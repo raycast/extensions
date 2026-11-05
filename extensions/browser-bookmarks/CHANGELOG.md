@@ -5,6 +5,10 @@
 - Added a `Secondary Browser` preference and an `Open in <Browser>` action (`⌥` + `↵`) to open a bookmark in a second browser ([#23662](https://github.com/raycast/extensions/issues/23662))
 - Added an `Open with…` submenu (`⌘` + `⇧` + `↵`) to open a bookmark in any installed browser
 
+## [Search Profiles] - 2026-10-26
+
+- Search 1.0.7 added profiles: each one has its own bookmarks, pins and spaces, and can be picked from the Select Profile submenu
+
 ## [Support for Search] - 2026-10-24
 
 - Added support for the `Search` browser on macOS: its bookmarks, its pinned tabs, and its tab groups
