@@ -7,6 +7,7 @@
 - Delete now asks for confirmation before deleting a task
 - Completing or deleting a task from its details view returns to the list instead of showing the old task
 - "Submit" in Add a Task is now "Add Task"
+- Defer, planned and due dates from Add a Task now use the default times set in OmniFocus (Settings > Dates & Times) instead of midnight, so a task due today is no longer overdue as soon as it's added
 - Due dates use an alarm icon instead of a calculator
 - "OmniFocus" is spelled correctly in messages and actions
 - OmniFocus is detected by its app ID, so it's found whatever the app is called
