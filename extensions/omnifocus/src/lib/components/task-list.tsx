@@ -1,10 +1,17 @@
-import { Action, ActionPanel, Color, Icon, Keyboard, List } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Keyboard, List, open } from "@raycast/api";
 import { OmniFocusTask } from "../types/task";
 import { groupTasks } from "../utils/group-tasks";
 import { useTaskActions } from "../hooks/use-task-actions";
 import { TaskDetailView } from "./task-detail-view";
 
 export type GroupBy = "none" | "project" | "tags" | "priority";
+
+const groupByOptions: { value: GroupBy; title: string }[] = [
+  { value: "none", title: "No Grouping" },
+  { value: "project", title: "Project" },
+  { value: "tags", title: "Tags" },
+  { value: "priority", title: "Priority" },
+];
 
 export type TaskListProps = {
   isLoading: boolean;
@@ -14,6 +21,8 @@ export type TaskListProps = {
   searchBarAccessory?: List.Props["searchBarAccessory"];
   isShowingDetail?: List.Props["isShowingDetail"];
   groupBy?: GroupBy;
+  /** When set, the actions include a "Group By" submenu. */
+  onGroupByChange?: (groupBy: GroupBy) => void;
 };
 
 function getAccessories(task: OmniFocusTask, isShowingDetail: TaskListProps["isShowingDetail"]): List.Item.Accessory[] {
@@ -66,6 +75,7 @@ export const TaskList: React.FunctionComponent<TaskListProps> = ({
   searchBarAccessory,
   isShowingDetail,
   groupBy = "none",
+  onGroupByChange,
 }) => {
   const { actionDelete, actionComplete, actionCleanup } = useTaskActions(onTaskUpdated);
   const groupedTasks = groupTasks(tasks, groupBy);
@@ -150,6 +160,13 @@ export const TaskList: React.FunctionComponent<TaskListProps> = ({
                           icon={Icon.CheckCircle}
                         />
                         <Action
+                          // eslint-disable-next-line @raycast/prefer-title-case -- "OmniFocus" is the product's name
+                          title="Open in OmniFocus"
+                          onAction={() => open(`omnifocus:///task/${t.id}`)}
+                          icon={Icon.AppWindow}
+                          shortcut={Keyboard.Shortcut.Common.Open}
+                        />
+                        <Action
                           title="Clean Up"
                           onAction={actionCleanup}
                           icon={Icon.Checkmark}
@@ -165,6 +182,24 @@ export const TaskList: React.FunctionComponent<TaskListProps> = ({
                           shortcut={Keyboard.Shortcut.Common.Remove}
                         />
                       </ActionPanel.Section>
+                      {onGroupByChange && (
+                        <ActionPanel.Section>
+                          <ActionPanel.Submenu
+                            title="Group By"
+                            icon={Icon.AppWindowList}
+                            shortcut={{ modifiers: ["cmd"], key: "g" }}
+                          >
+                            {groupByOptions.map((option) => (
+                              <Action
+                                key={option.value}
+                                title={option.title}
+                                icon={option.value === groupBy ? Icon.Checkmark : undefined}
+                                onAction={() => onGroupByChange(option.value)}
+                              />
+                            ))}
+                          </ActionPanel.Submenu>
+                        </ActionPanel.Section>
+                      )}
                     </ActionPanel>
                   }
                 />

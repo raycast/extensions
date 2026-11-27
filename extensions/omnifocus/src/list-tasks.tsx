@@ -12,10 +12,6 @@ type ViewMode = {
   groupBy: GroupBy;
 };
 
-const isValidGroupBy = (value: string | undefined): value is GroupBy => {
-  return value === "none" || value === "project" || value === "tags" || value === "priority";
-};
-
 export default function PerspectivesCommand() {
   // Everything below talks to OmniFocus, so only render it once the requirements check (installed + Pro)
   // has passed. Otherwise users without Pro get a generic load error instead of the explanation.
@@ -61,44 +57,23 @@ function PerspectivesView() {
   const customNames = perspectives?.customPerspectives.map((p) => p.name);
   const builtInNames = perspectives?.names.filter((name) => !customNames?.includes(name));
 
-  const handleViewChange = (value: string) => {
-    if (value.startsWith("group:")) {
-      // Update only grouping, maintain current perspective
-      const newGroupBy = value.replace("group:", "");
-      if (isValidGroupBy(newGroupBy)) {
-        setViewMode((current) => ({
-          ...current,
-          groupBy: newGroupBy,
-        }));
-      }
-    } else {
-      // Update only perspective, maintain current grouping
-      setViewMode((current) => ({
-        ...current,
-        perspective: value,
-      }));
-    }
-  };
-
-  const getDropdownValue = () => {
-    if (viewMode.groupBy !== "none") {
-      return `group:${viewMode.groupBy}`;
-    }
-    return viewMode.perspective;
-  };
-
   return (
     <TaskList
       isLoading={perspectiveLoading || isLoading}
       tasks={data}
-      title={viewMode.groupBy === "none" ? viewMode.perspective : `${viewMode.perspective} (${viewMode.groupBy})`}
+      title={viewMode.perspective}
       onTaskUpdated={async () => {
         await revalidate();
       }}
       isShowingDetail={preferences.showDetailsByDefault}
       groupBy={viewMode.groupBy}
+      onGroupByChange={(groupBy) => setViewMode((current) => ({ ...current, groupBy }))}
       searchBarAccessory={
-        <List.Dropdown tooltip="View Options" onChange={handleViewChange} defaultValue={getDropdownValue()}>
+        <List.Dropdown
+          tooltip="Perspective"
+          onChange={(perspective) => setViewMode((current) => ({ ...current, perspective }))}
+          defaultValue={viewMode.perspective}
+        >
           <List.Dropdown.Section title="Built-in Perspectives">
             {builtInNames?.map((n) => <List.Dropdown.Item key={n} title={n} value={n} />)}
           </List.Dropdown.Section>
@@ -107,13 +82,6 @@ function PerspectivesView() {
             {perspectives?.customPerspectives.map((p) => (
               <List.Dropdown.Item key={p.id} title={p.name} value={p.name} />
             ))}
-          </List.Dropdown.Section>
-
-          <List.Dropdown.Section title="Group Current View">
-            <List.Dropdown.Item title="No Grouping" value="group:none" />
-            <List.Dropdown.Item title="By Project" value="group:project" />
-            <List.Dropdown.Item title="By Tags" value="group:tags" />
-            <List.Dropdown.Item title="By Priority" value="group:priority" />
           </List.Dropdown.Section>
         </List.Dropdown>
       }

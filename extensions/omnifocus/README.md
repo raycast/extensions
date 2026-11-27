@@ -22,12 +22,12 @@ Add a task to OmniFocus with additional options:
 
 ### Search Tasks
 
-Browse the tasks of any built-in or custom perspective, optionally grouped by project, tag or priority. From this view you can:
+Browse the tasks of any built-in or custom perspective. Pick the perspective from the dropdown next to the search bar, and group the tasks by project, tag or priority with Group By (⌘G). From this view you can:
 
 - See task details such as dates, tags, project and note
 - Complete or delete tasks
 - Clean up the perspective
-- Open tasks in OmniFocus
+- Open tasks in OmniFocus (⌘O)
 
 Note: listing tasks switches the front OmniFocus window to the chosen perspective. This is a limitation of OmniFocus scripting.
 
