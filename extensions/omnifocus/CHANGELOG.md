@@ -1,5 +1,11 @@
 # OmniFocus Changelog
 
+## [Faster task lists] - {PR_MERGE_DATE}
+
+### Fixed
+
+- List Tasks no longer fails with "Cannot get your perspectives or the associated tasks" on perspectives with a few hundred tasks or more. Task details are now read inside OmniFocus in one step, so even perspectives with over a thousand tasks load in a couple of seconds
+
 ## [Fix special characters, nested tags and error handling] - 2026-12-03
 
 ### Fixed
