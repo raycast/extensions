@@ -1,5 +1,21 @@
 # OmniFocus Changelog
 
+## [Polish and cleanup] - {PR_MERGE_DATE}
+
+### Changed
+
+- Delete now asks for confirmation before deleting a task
+- Completing or deleting a task from its details view returns to the list instead of showing the old task
+- "Submit" in Add a Task is now "Add Task"
+- Due dates use an alarm icon instead of a calculator
+- "OmniFocus" is spelled correctly in messages and actions
+- OmniFocus is detected by its app ID, so it's found whatever the app is called
+- README rewritten: it was duplicated and described the removed inbox command
+
+### Removed
+
+- Leftover code from the List Inbox command removed in 1.1.0
+
 ## [Faster task lists] - 2026-12-03
 
 ### Fixed

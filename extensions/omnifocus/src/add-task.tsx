@@ -121,7 +121,7 @@ function AddTaskForm({ draftValues }: { draftValues?: FormValues }) {
       enableDrafts
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Submit" onSubmit={handleSubmit} />
+          <Action.SubmitForm title="Add Task" onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >

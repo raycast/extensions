@@ -6,54 +6,35 @@
 
 ## Commands
 
-### Quick Add To Inbox
+### Quick Add to Inbox
 
-Quickly add a task to your OmniFocus inbox directly from Raycast. Simply type your task and hit enter.
+Quickly add a task to your OmniFocus inbox directly from Raycast. Type your task and press Enter.
 
-### Add A Task
+### Add a Task
 
-Add a task to OmniFocus with additional options like:
+Add a task to OmniFocus with additional options:
 
-- Project assignment
-- Due date
-- Defer date
-- Tags
+- Project
+- Defer, planned and due dates (planned dates need OmniFocus 4.7 or later)
+- Tags, including new tags created on the fly
 - Flagged status
-- Notes
+- Note
 
-### List The Tasks In Your Inbox
+### List the Tasks of Your Perspectives
 
-View and manage all tasks currently in your OmniFocus inbox (neither completed nor dropped). From this view you can:
+Browse the tasks of any built-in or custom perspective, optionally grouped by project, tag or priority. From this view you can:
 
-- Complete tasks
-- Delete tasks
+- See task details such as dates, tags, project and note
+- Complete or delete tasks
+- Clean up the perspective
 - Open tasks in OmniFocus
-- See task metadata like tags, due dates, and defer dates
 
-# OmniFocus
+Note: listing tasks switches the front OmniFocus window to the chosen perspective. This is a limitation of OmniFocus scripting.
 
-## Commands
+## Preferences
 
-### Quick Add To Inbox
+List the Tasks of Your Perspectives has three preferences:
 
-Quickly add a task to your OmniFocus inbox directly from Raycast. Simply type your task and hit enter.
-
-### Add A Task
-
-Add a task to OmniFocus with additional options like:
-
-- Project assignment
-- Due date
-- Defer date
-- Tags
-- Flagged status
-- Notes
-
-### List The Tasks In Your Inbox
-
-View and manage all tasks currently in your OmniFocus inbox (neither completed nor dropped). From this view, you can:
-
-- Complete tasks
-- Delete tasks
-- Open tasks in OmniFocus
-- See task metadata like tags, due dates, and defer dates
+- **Show Details by Default**: show the details panel next to the list
+- **Default Perspective**: the perspective to open with (Inbox if empty)
+- **Default Grouping**: none, by project, by tags or by priority

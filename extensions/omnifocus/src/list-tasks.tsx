@@ -27,7 +27,7 @@ export default function PerspectivesCommand() {
 }
 
 function PerspectivesView() {
-  const preferences = getPreferenceValues();
+  const preferences = getPreferenceValues<Preferences.ListTasks>();
 
   // Initialize view mode with preferences but maintain state during session
   const [viewMode, setViewMode] = useState<ViewMode>({

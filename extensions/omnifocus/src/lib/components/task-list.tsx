@@ -73,7 +73,6 @@ export const TaskList: React.FunctionComponent<TaskListProps> = ({
   return (
     <List
       isLoading={isLoading}
-      navigationTitle={title}
       searchBarAccessory={searchBarAccessory}
       isShowingDetail={isShowingDetail && tasks && tasks.length > 0}
     >
@@ -115,7 +114,7 @@ export const TaskList: React.FunctionComponent<TaskListProps> = ({
                               value: t.dueDate ? new Date(t.dueDate).toLocaleDateString() : "",
                               color: Color.Orange,
                             }}
-                            icon={Icon.Calculator}
+                            icon={Icon.Alarm}
                           />
                           <List.Item.Detail.Metadata.TagList title="Tags">
                             {t.tags.map((tag) => (
