@@ -6,12 +6,13 @@
 
 - Delete now asks for confirmation before deleting a task
 - Completing or deleting a task from its details view returns to the list instead of showing the old task
-- "Submit" in Add a Task is now "Add Task"
-- Defer, planned and due dates from Add a Task now use the default times set in OmniFocus (Settings > Dates & Times) instead of midnight, so a task due today is no longer overdue as soon as it's added
+- The "Submit" button in Add Task is now called "Add Task"
+- Defer, planned and due dates from Add Task now use the default times set in OmniFocus (Settings > Dates & Times) instead of midnight, so a task due today is no longer overdue as soon as it's added
 - Due dates use an alarm icon instead of a calculator
 - "OmniFocus" is spelled correctly in messages and actions
 - OmniFocus is detected by its app ID, so it's found whatever the app is called
 - README rewritten: it was duplicated and described the removed inbox command
+- Commands renamed to follow Raycast's naming guidelines: "Add a Task" is now "Add Task", and "List the Tasks of Your Perspectives" is now "Search Tasks". Hotkeys, aliases and preferences are kept
 
 ### Removed
 

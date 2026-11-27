@@ -10,7 +10,7 @@
 
 Quickly add a task to your OmniFocus inbox directly from Raycast. Type your task and press Enter.
 
-### Add a Task
+### Add Task
 
 Add a task to OmniFocus with additional options:
 
@@ -20,7 +20,7 @@ Add a task to OmniFocus with additional options:
 - Flagged status
 - Note
 
-### List the Tasks of Your Perspectives
+### Search Tasks
 
 Browse the tasks of any built-in or custom perspective, optionally grouped by project, tag or priority. From this view you can:
 
@@ -33,7 +33,7 @@ Note: listing tasks switches the front OmniFocus window to the chosen perspectiv
 
 ## Preferences
 
-List the Tasks of Your Perspectives has three preferences:
+Search Tasks has three preferences:
 
 - **Show Details by Default**: show the details panel next to the list
 - **Default Perspective**: the perspective to open with (Inbox if empty)
