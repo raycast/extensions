@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Update Multi Books MCP Server] - {PR_MERGE_DATE}
+
+- Update Multi Books' description to the programs it connects today: Zoho Books organizations and FreeAgent companies. Xero is no longer one of them. The address, sign-in and registry id are unchanged.
+
 ## [Add Nana MCP Server] - 2026-11-27
 
 - Add Nana by eezly to the official registry: grocery prices, deals and carts at the major grocery chains in Canada, the US, France and the UK. Hosted Streamable HTTP server at https://api.eezly.app/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free.
