@@ -42,7 +42,10 @@ interface CanaryTarget {
 }
 
 // What the canary reports about the commit it runs, compared with the PR's latest commit.
-type CanaryCommit = { head: string } & ({ version: string; isLatest: boolean } | { error: string; status?: number });
+// unpublished: no folder has the file, e.g. a Signup canary, or a canary whose deploy hasn't finished.
+type CanaryCommit = { head: string } & (
+  { version: string; isLatest: boolean } | { error: string; status?: number; unpublished?: boolean }
+);
 
 interface GqlPr {
   number: number;
@@ -210,15 +213,17 @@ async function fetchCanaryCommit(canaryUrl: string, versionPath: string, headRef
     const signal = AbortSignal.timeout(VERSION_TIMEOUT_MS);
     const misses: string[] = [];
     let status: number | undefined;
+    let notFound = true;
     for (const url of urls) {
       const response = await fetch(url, { signal });
       status = response.ok ? undefined : response.status;
+      notFound &&= status === 403 || status === 404;
       const version = response.ok ? findCommit(await response.text()) : undefined;
       if (version) return { head, version, isLatest: headRefOid.toLowerCase().startsWith(version.toLowerCase()) };
       misses.push(`${url.pathname} ${response.ok ? "has no commit" : `responded ${response.status}`}`);
     }
     // The host root decides the status: deeper folders that don't exist often answer 403 on static hosting.
-    return { head, error: `${canary.host}: ${misses.join(", ")}`, status };
+    return { head, error: `${canary.host}: ${misses.join(", ")}`, status, unpublished: notFound && status === 404 };
   } catch (e) {
     return { head, error: e instanceof Error ? e.message : String(e) };
   }
@@ -286,6 +291,12 @@ function canaryAccessory({ canaryUrl, headRefOid }: PullRequest, commit?: Canary
   if (!canaryUrl) return { tag: { value: "no canary", color: Color.SecondaryText } };
   // A result for an earlier commit of this PR is stale until the check reruns.
   if (!commit || commit.head !== headRefOid.slice(0, 7)) return { tag: { value: "canary", color: Color.Green } };
+  if ("error" in commit && commit.unpublished) {
+    return {
+      tag: { value: "canary", color: Color.SecondaryText },
+      tooltip: `This canary doesn't publish its commit: ${commit.error}`,
+    };
+  }
   if ("error" in commit) {
     return {
       tag: { value: "canary", color: commit.status === 403 ? Color.Red : Color.Orange },

@@ -31,6 +31,7 @@ Each pull request shows its latest commit next to the title. With **Latest Commi
 | green      | The canary runs the pull request's latest commit.    |
 | yellow     | The canary runs an older commit. Hover to see which. |
 | orange     | The canary's commit couldn't be read. Hover for why. |
+| grey       | The canary has no commit file, e.g. a Signup canary. |
 | red        | The canary refused the check with a 403.             |
 
 The check is skipped for canaries on `localhost` or a private-network address, so a link in a PR description can't make the extension call services on your computer or network; those tags are orange too.
