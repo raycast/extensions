@@ -15,6 +15,7 @@ import {
 } from "./ssh";
 import {
   decideToggle,
+  duplicateTunnelNames,
   startAllVerdict,
   type ToggleDecision,
 } from "./lib/ui-decisions";
@@ -75,6 +76,10 @@ export default function Command() {
   const [lastErrors, setLastErrors] = useState<Record<string, string>>({});
   const [runningSince, setRunningSince] = useState<Record<string, number>>({});
   const [loadFailed, setLoadFailed] = useState(false);
+  // MenuBarExtra.isLoading until the initial load + startManager settle —
+  // an empty menu must not flash "No tunnels yet" or let actions run
+  // against a list that has not been read yet.
+  const [initialLoading, setInitialLoading] = useState(true);
 
   const refresh = useCallback(async () => {
     const ts = await loadTunnels();
@@ -97,6 +102,7 @@ export default function Command() {
         // killTree every live tunnel as an "orphan". Flag error state instead;
         // startManager is never called.
         setLoadFailed(true);
+        setInitialLoading(false);
         return;
       }
       setTunnels(ts);
@@ -127,6 +133,7 @@ export default function Command() {
           return next;
         });
       });
+      setInitialLoading(false); // initial load + startManager settled
     })();
     return () => {
       cancelled = true;
@@ -175,11 +182,13 @@ export default function Command() {
   }
 
   const openSetup = (tunnelId?: string) => {
+    // launchCommand can reject (setup command failed to launch) — catch and
+    // surface it; an uncaught rejection would fail silently for the user.
     void launchCommand({
       name: "setup",
       type: LaunchType.UserInitiated,
       context: tunnelId ? { tunnelId } : {},
-    });
+    }).catch(() => showHUD("Could not open the setup form"));
   };
 
   const runningCount = tunnels.filter(
@@ -194,6 +203,10 @@ export default function Command() {
   // pair rendered ~30px indented on real macOS menus (native layout bug,
   // container-level, first-position only). Flattening is also the simplest
   // honest shape: children order === menu row order.
+  // Greptile fix: same-name tunnels render identical status AND Edit titles
+  // at the same menu level — append the host to disambiguate BOTH rows of
+  // each colliding tunnel. Unique names keep their current titles verbatim.
+  const dupNames = duplicateTunnelNames(tunnels);
   const tunnelItems: ReactElement[] = [];
   if (loadFailed) {
     tunnelItems.push(
@@ -235,7 +248,7 @@ export default function Command() {
       <MenuBarExtra.Item
         key={t.id}
         icon={s.icon}
-        title={t.name}
+        title={dupNames.has(t.name) ? `${t.name} (${t.host})` : t.name}
         subtitle={`${tunnelSubtitle(t)} · ${s.label}`}
         tooltip={tip}
         onAction={() => void toggle(t)}
@@ -243,7 +256,11 @@ export default function Command() {
       <MenuBarExtra.Item
         key={`edit-${t.id}`}
         icon={Icon.Pencil}
-        title={`Edit "${t.name}"…`}
+        title={
+          dupNames.has(t.name)
+            ? `Edit "${t.name}" (${t.host})…`
+            : `Edit "${t.name}"…`
+        }
         tooltip={`Edit tunnel ${t.name} (host, port, key…)`}
         onAction={() => openSetup(t.id)}
       />,
@@ -253,6 +270,7 @@ export default function Command() {
   return (
     <MenuBarExtra
       icon={Icon.Plug}
+      isLoading={initialLoading}
       tooltip={`SSH Port Forward — ${runningCount}/${enabledCount} tunnel${enabledCount === 1 ? "" : "s"} running`}
       title={enabledCount > 0 ? `${runningCount}/${enabledCount}` : undefined}
     >

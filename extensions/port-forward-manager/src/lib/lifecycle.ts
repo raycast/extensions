@@ -169,6 +169,47 @@ export function adoptedPollVerdict(
 }
 
 /* ------------------------------------------------------------------ */
+/* Unload-time death accounting (Greptile fix — cap-10 across relaunch). */
+/*                                                                      */
+/* handleExit only runs in-process: an ssh that dies while NO command   */
+/* is loaded is never counted — the next mount reaps a dead-pid registry */
+/* record and respawns under the STALE persisted attempt count, so a    */
+/* tunnel that kept dying across relaunches could burn forever without  */
+/* reaching cap-10. startManager's dead-pid reap now counts the death:  */
+/* `unloadDeathCount` is the pure accounting decision — persisted       */
+/* attempts + 1 (clamped at the cap), classified so the caller can      */
+/* report "failed" honestly when the death tips the tunnel over the cap. */
+/* Only ENABLED tunnels count — consistent with handleExit, which skips  */
+/* reconnect accounting for a disabled tunnel entirely.                 */
+/* ------------------------------------------------------------------ */
+
+export type UnloadDeathCount =
+  /** disabled tunnel, or nothing to account — no attempts change. */
+  | { kind: "none" }
+  /** death counted, still under cap → respawn may proceed through retryGate. */
+  | { kind: "counted"; attempts: number }
+  /** death counted INTO the cap → no respawn; caller reports failed-at-cap. */
+  | { kind: "capped"; attempts: number };
+
+/**
+ * Attempt count for an enabled tunnel whose registry pid is dead at mount
+ * (the death was never seen by any handleExit). Returns `none` when the
+ * tunnel is disabled — a disabled tunnel's death is not a retry failure
+ * (same boundary as handleExit's `!tunnel.enabled → return`).
+ */
+export function unloadDeathCount(input: {
+  enabled: boolean;
+  attempts: number;
+  maxAttempts: number;
+}): UnloadDeathCount {
+  if (!input.enabled) return { kind: "none" };
+  const attempts = Math.min(input.attempts + 1, input.maxAttempts);
+  return attempts >= input.maxAttempts
+    ? { kind: "capped", attempts }
+    : { kind: "counted", attempts };
+}
+
+/* ------------------------------------------------------------------ */
 /* 'error'-event disposition (routed item B)                            */
 /*                                                                     */
 /* child 'error' does NOT prove death (post-fork errors exist). The old  */

@@ -281,6 +281,31 @@ export function startAllVerdict(
 }
 
 /* ------------------------------------------------------------------ */
+/* Menu-bar title disambiguation (Greptile fix — duplicate names).       */
+/*                                                                      */
+/* Raycast menu-bar items at the same level share one action-title      */
+/* namespace: two tunnels named identically render two indistinguishable */
+/* rows (status AND Edit rows). Names are not unique in storage — the    */
+/* honest fix is to detect collisions and let index.tsx append a         */
+/* distinguishing segment to BOTH rows of each colliding tunnel; unique  */
+/* names keep their current titles (zero churn).                         */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Names carried by ≥2 tunnels in the list — the set index.tsx uses to
+ * decide which rows need a disambiguator appended. Keyed on the raw
+ * persisted name (empty/whitespace names count — two unnamed tunnels
+ * collide too).
+ */
+export function duplicateTunnelNames(tunnels: TunnelConfig[]): Set<string> {
+  const counts = new Map<string, number>();
+  for (const t of tunnels) {
+    counts.set(t.name, (counts.get(t.name) ?? 0) + 1);
+  }
+  return new Set([...counts].filter(([, n]) => n > 1).map(([name]) => name));
+}
+
+/* ------------------------------------------------------------------ */
 /* Setup form validation (bugfix-wave-1 #19).                            */
 /*                                                                     */
 /* The old order checked PORT ROWS first (parseRows) and only then       */

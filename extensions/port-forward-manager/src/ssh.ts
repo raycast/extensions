@@ -4,6 +4,7 @@ import * as path from "path";
 import { environment, showToast, Toast } from "@raycast/api";
 import { loadTunnels, updateTunnels } from "./store";
 import {
+  claimRegistry,
   mutateRegistry,
   readRegistry,
   type PidRecord,
@@ -14,6 +15,7 @@ import {
   buildForwardArgs,
   corruptEntryAction,
   entryDisposition,
+  foreignClaimProtected,
   getProcessCmd,
   isOurs,
   killPidMatches,
@@ -32,6 +34,7 @@ import {
   retryGate,
   spawnEventStatus,
   stabilizedStatus,
+  unloadDeathCount,
 } from "./lib/lifecycle";
 import type { TunnelConfig, TunnelRuntimeEvent } from "./types";
 
@@ -330,18 +333,80 @@ function superviseAdopted(tunnel: TunnelConfig, pid: number): void {
   adoptedPolls.set(tunnel.id, timer);
 }
 
+/** The spawn claim this process holds (pid = our extension pid, not ssh). */
+function spawnClaim(tunnel: TunnelConfig): PidRecord {
+  return {
+    pid: process.pid,
+    startedAt: new Date().toISOString(),
+    keyPath: tunnel.keyPath,
+    claim: true,
+  };
+}
+
 /**
- * F8/F9: check a tunnel's pidfile entry.
+ * Release a spawn claim this process placed — used when the spawn path
+ * failed BEFORE the real pid record could replace it (sync spawn throw,
+ * or 'error' with no pid). Without the release our live+fresh claim
+ * suppresses OTHER processes' spawns for up to CLAIM_FRESH_MS.
+ * deleteIf(pid=process.pid) matches ONLY our own claim — a real record
+ * (child.pid ≠ process.pid) or a re-claim by a newer attempt survives.
+ */
+function releaseSpawnClaim(id: string): void {
+  mutateRegistry(pidFilePath, [
+    { kind: "deleteIf", id, expect: { pid: process.pid } },
+  ]);
+}
+
+/**
+ * F8/F9 + atomic spawn claim (Greptile fix): check a tunnel's pidfile entry
+ * and — when nothing live stands in the way — CLAIM the id atomically.
  * - entry exists + pid alive + matches this tunnel's ssh -> return the entry (adopt, no duplicate spawn).
- * - entry exists but pid is dead or not ours -> DELETE it from disk immediately and return null
- *   (the tunnel is allowed to spawn fresh). Never relies on an in-memory snapshot.
+ * - entry exists but pid is dead or not ours -> DELETE it, then claim+return null (spawn allowed).
+ * - entry absent or a clearable claim -> claim+return null inside the SAME
+ *   lockfile critical section the check ran in: only ONE process can win
+ *   "no entry → spawn". A live+fresh claim by another process returns the
+ *   claim record → the caller suppresses this cycle. A dead/stale claim or
+ *   OUR OWN earlier claim is clearable → reclaimable.
+ * Never relies on an in-memory snapshot.
  */
 function claimOrClearEntry(tunnel: TunnelConfig): PidRecord | null {
   // #10/#4: ONE registry read into a local; the delete is a conditional op
   // (deleteIf pid) applied onto a fresh locked read — a concurrently respawned
   // entry is preserved, never clobbered by a stale snapshot.
   const rec = readPidRegistry()[tunnel.id];
-  if (!rec) return null;
+  if (!rec) {
+    // Atomic claim: check + claim write share the lock critical section.
+    // Clearable = not protected by a live+fresh FOREIGN claim (own claims
+    // and dead/stale claims are reclaimable — one gate, same semantics
+    // every consumer shares).
+    const outcome = claimRegistry(
+      pidFilePath,
+      tunnel.id,
+      spawnClaim(tunnel),
+      (cur) =>
+        !foreignClaimProtected(cur, process.pid, isAlive(cur.pid), Date.now()),
+    );
+    if (outcome.kind === "claimed") return null;
+    // Held: either a real record landed (spawned by another process in the
+    // gap — adopt/verify it next cycle) or a live+fresh foreign claim.
+    emitEntryEvent(tunnel.id, "keep", tunnel.attempts ?? 0);
+    return outcome.rec;
+  }
+  // A claim record is NOT a real spawn — its pid is the claiming PROCESS.
+  // Feed it only to foreignClaimProtected/claimDisposition, never to
+  // isOurs/kill paths.
+  if (rec.claim === true) {
+    const outcome = claimRegistry(
+      pidFilePath,
+      tunnel.id,
+      spawnClaim(tunnel),
+      (cur) =>
+        !foreignClaimProtected(cur, process.pid, isAlive(cur.pid), Date.now()),
+    );
+    if (outcome.kind === "claimed") return null;
+    emitEntryEvent(tunnel.id, "keep", tunnel.attempts ?? 0);
+    return outcome.rec;
+  }
   const alive = isAlive(rec.pid);
   const cmd = alive ? getProcessCmd(rec.pid) : null;
   const disp = entryDisposition(tunnel, rec, alive, cmd);
@@ -391,7 +456,19 @@ function claimOrClearEntry(tunnel: TunnelConfig): PidRecord | null {
   mutateRegistry(pidFilePath, [
     { kind: "deleteIf", id: tunnel.id, expect: { pid: rec.pid } },
   ]);
-  return null;
+  // Entry cleared — claim BEFORE allowing the spawn: between this delete and
+  // our spawn, another process may pass its own check. The atomic claim makes
+  // exactly one process win "no entry → spawn".
+  const outcome = claimRegistry(
+    pidFilePath,
+    tunnel.id,
+    spawnClaim(tunnel),
+    (cur) =>
+      !foreignClaimProtected(cur, process.pid, isAlive(cur.pid), Date.now()),
+  );
+  if (outcome.kind === "claimed") return null;
+  emitEntryEvent(tunnel.id, "keep", tunnel.attempts ?? 0);
+  return outcome.rec;
 }
 
 /**
@@ -650,7 +727,10 @@ export function spawnTunnel(tunnel: TunnelConfig): void {
       stdio: ["ignore", "ignore", stderrFd ?? "ignore"],
     });
   } catch (err) {
-    // spawn threw synchronously (invalid args/stdio) — close the fd to avoid a leak, count as 1 failed attempt
+    // spawn threw synchronously (invalid args/stdio) — close the fd to avoid a leak, count as 1 failed attempt.
+    // Our pre-spawn claim was never replaced by a real record — release it so
+    // a live+fresh claim doesn't suppress other processes' spawns for 60s.
+    releaseSpawnClaim(tunnel.id);
     if (typeof stderrFd === "number") {
       try {
         fs.closeSync(stderrFd);
@@ -729,6 +809,8 @@ export function spawnTunnel(tunnel: TunnelConfig): void {
         // No pidfile entry was written, so handleExit's guard (rec undefined) would return
         // early and leave the UI stuck on "connecting" forever. Handle it in place as one
         // failed attempt -> reconnect loop + cap 10 + toast (like exit).
+        // The pre-spawn claim was never replaced by a real record — release it.
+        releaseSpawnClaim(tunnel.id);
         processes.delete(tunnel.id);
         if (!tunnel.enabled) return;
         scheduleReconnect(tunnel.id, tunnel, String(err));
@@ -863,6 +945,17 @@ export function stopTunnel(id: string): void {
   }
   processes.delete(id);
   if (rec) {
+    // rul_256f83b1: a protected live+fresh FOREIGN claim is never deleted —
+    // the claimer's spawn is mid-flight and dropping the claim re-opens
+    // the duplicate-spawn window it exists to close. No signal is sent
+    // either way (a claim pid is never killable — killPidMatches fails on
+    // a node argv); the kept entry lets the next relaunch re-evaluate it,
+    // and a landed spawn on a stopped tunnel is reaped by loop-2 (existing
+    // bound). Dead/stale/own claims flow to the normal disposition below.
+    if (foreignClaimProtected(rec, process.pid, isAlive(rec.pid), Date.now())) {
+      emit({ id, status: "stopped", attempts: 0 });
+      return;
+    }
     // F008: identity check trước khi kill — pidfile pid có thể bị OS tái sử dụng cho process
     // lạ; chỉ kill khi khớp identity đã ghi lúc spawn (handle match hoặc killPidMatches).
     // recIsChild → handle identity already proven → ps/isAlive unneeded (alive=true).
@@ -927,6 +1020,18 @@ export function ensureRunning(tunnel: TunnelConfig): void {
   // holds the port); a live FOREIGN pid no longer blocks respawn —
   // stale/foreign entries are cleared inside spawnTunnel → claimOrClearEntry.
   const rec = readPidRegistry()[tunnel.id];
+  if (rec?.claim === true) {
+    // A spawn claim is not an ssh: protected live+fresh foreign claim →
+    // another process is mid-spawn (suppress this cycle); dead/stale (or
+    // OUR OWN) → fall through to the spawn path where the atomic claim
+    // re-evaluates inside the lock.
+    if (foreignClaimProtected(rec, process.pid, isAlive(rec.pid), Date.now())) {
+      emitEntryEvent(tunnel.id, "keep", tunnel.attempts ?? 0);
+      return;
+    }
+    spawnTunnel(tunnel);
+    return;
+  }
   const alive = rec ? isAlive(rec.pid) : false;
   const cmd = alive && rec ? getProcessCmd(rec.pid) : null;
   const disp = entryDisposition(tunnel, rec, alive, cmd);
@@ -978,7 +1083,25 @@ export function startManager(
     // loop-2 maps the entry id back to this placeholder → not killed as orphan.
     if (tunnel.corrupt) continue;
     const rec = readPidRegistry()[tunnel.id];
-    if (rec) {
+    // Attempts the retry gate sees this cycle: normally the persisted count;
+    // the dead-pid reap below bumps it for a death that occurred while NO
+    // command was loaded (no handleExit ever ran for it).
+    let gateAttempts = tunnel.attempts ?? 0;
+    if (rec?.claim === true) {
+      // A spawn claim is not an ssh — a protected live+fresh foreign claim
+      // means another process is mid-spawn for this id; suppress this cycle
+      // (it lands or dies bounded). Dead/stale/own claims are cleared so
+      // the gate below proceeds.
+      if (
+        foreignClaimProtected(rec, process.pid, isAlive(rec.pid), Date.now())
+      ) {
+        emitEntryEvent(tunnel.id, "keep", tunnel.attempts ?? 0);
+        continue;
+      }
+      mutateRegistry(pidFilePath, [
+        { kind: "deleteIf", id: tunnel.id, expect: { pid: rec.pid } },
+      ]);
+    } else if (rec) {
       const alive = isAlive(rec.pid);
       const cmd = alive ? getProcessCmd(rec.pid) : null;
       const disp = entryDisposition(tunnel, rec, alive, cmd);
@@ -1029,6 +1152,40 @@ export function startManager(
       mutateRegistry(pidFilePath, [
         { kind: "deleteIf", id: tunnel.id, expect: { pid: rec.pid } },
       ]);
+      // Greptile fix — unload-time death accounting: a dead pid means the
+      // ssh exited while NO command was loaded, so no handleExit ran and
+      // the death was never counted. Count it toward persisted attempts
+      // BEFORE the retry gate — otherwise cap-10 can never be reached by
+      // deaths that happen between the ~30s relaunches. Disabled tunnels
+      // are not counted (same boundary as handleExit's enabled gate).
+      if (!alive) {
+        const counted = unloadDeathCount({
+          enabled: tunnel.enabled,
+          attempts: tunnel.attempts ?? 0,
+          maxAttempts: MAX_RECONNECT_ATTEMPTS,
+        });
+        if (counted.kind !== "none") {
+          gateAttempts = counted.attempts;
+          attempts.set(tunnel.id, counted.attempts);
+          // Same merged write site as scheduleReconnect — carry the stored
+          // deadline/lastError verbatim (field-diff treats unchanged fields
+          // as no-ops; a concurrent writer's value survives).
+          void persistAttempts(
+            tunnel.id,
+            counted.attempts,
+            tunnel.nextRetryAt,
+            tunnel.lastError,
+          );
+          emit({
+            id: tunnel.id,
+            status: counted.kind === "capped" ? "failed" : "connecting",
+            attempts: counted.attempts,
+            error:
+              tunnel.lastError ??
+              "ssh exited while the menu bar was not running",
+          });
+        }
+      }
     }
     // F003 + #8: single spawn gate — cap-10 stays durable (attempts >= MAX →
     // no auto-respawn; chỉ user toggle reset attempts=0 mới cho chạy lại) AND
@@ -1040,13 +1197,15 @@ export function startManager(
       retryGate({
         enabled: tunnel.enabled,
         corrupt: tunnel.corrupt,
-        attempts: tunnel.attempts ?? 0,
+        attempts: gateAttempts,
         nextRetryAt: tunnel.nextRetryAt,
         now: Date.now(),
         maxAttempts: MAX_RECONNECT_ATTEMPTS,
       }).kind === "spawn-now"
     ) {
-      spawnTunnel(tunnel);
+      // gateAttempts may exceed tunnel.attempts (dead-pid reap above) — pass
+      // the counted config so spawnTunnel seeds the in-memory curve correctly.
+      spawnTunnel({ ...tunnel, attempts: gateAttempts });
     }
   }
 
@@ -1075,6 +1234,16 @@ export function startManager(
     }
     if (!tunnel || !tunnel.enabled) {
       const rec = remaining[id];
+      // rul_256f83b1: a protected live+fresh FOREIGN claim is kept — the
+      // claimer's spawn is mid-flight; deleting the claim now re-opens the
+      // duplicate-spawn window, and the landed ssh on a disabled/deleted
+      // tunnel is reaped next relaunch (existing bound). Skip the emit too
+      // — the claim, not a stop, owns this cycle.
+      if (
+        rec &&
+        foreignClaimProtected(rec, process.pid, isAlive(rec.pid), Date.now())
+      )
+        continue;
       const alive = rec ? isAlive(rec.pid) : false;
       const cmd = alive ? getProcessCmd(rec.pid) : null;
       if (alive && cmd === null) {

@@ -59,9 +59,26 @@ export function buildForwardArgs(ports: PortMapping[]): string[] {
   );
 }
 
-/** Sub-tokens của toàn bộ forward args (vd "-L 8081:localhost:8081" → ["-L", "8081:localhost:8081"]). */
-export function forwardSubTokens(ports: PortMapping[]): string[] {
-  return buildForwardArgs(ports).flatMap((a) => a.split(/\s+/));
+/**
+ * Forward specs (`-L` / `-R` + spec token) in one cmdline — the multiset the
+ * candidate process is actually forwarding. ps renders our spawn argv as
+ * `… <host> -L 8080:localhost:80 -R 9001:localhost:9000`, so each direction
+ * flag is a whole token immediately followed by its spec. A flag with no
+ * following spec counts as a bare `-L`/`-R` spec — it can never equal a
+ * configured `direction:spec` entry, so a torn cmdline simply mismatches.
+ */
+export function cmdlineForwardSpecs(cmdline: string): string[] {
+  const tokens = cmdline.split(/\s+/);
+  const specs: string[] = [];
+  for (const [i, t] of tokens.entries()) {
+    if (t === "-L" || t === "-R") specs.push(`${t}:${tokens[i + 1] ?? ""}`);
+  }
+  return specs;
+}
+
+/** Sorted multiset copy — order of `-L`/`-R` args is not identity. */
+function sortedSpecs(specs: string[]): string[] {
+  return [...specs].sort();
 }
 
 /**
@@ -70,17 +87,33 @@ export function forwardSubTokens(ports: PortMapping[]): string[] {
  * space, ps nối argv bằng space → không token nào bằng nguyên cả arg; phải tách từng sub-token.
  * F011: host so khớp TOKEN-LEVEL (validate chặn space nên an toàn; chặn false positive
  * 'u@ex.com' trong 'u@ex.com.au'); keyPath giữ SUBSTRING (path có thể chứa space — split sẽ vỡ).
+ *
+ * Greptile fix: the port match is now EXACT SET EQUALITY (as a multiset),
+ * not `every-configured ⊆ cmdline`. The old subset rule adopted an ssh
+ * carrying our full spec PLUS extra forwards — a process bound to ports
+ * this tunnel never configured. `cmdlineForwardSpecs` re-derives the
+ * candidate's `-L`/`-R` set at token level (same F001 sub-token semantics:
+ * direction flag + spec token), so EXTRA forwarding specs reject the
+ * match — extras → not ours.
  */
 export function isOurs(tunnel: TunnelConfig, cmdline: string | null): boolean {
   if (!cmdline) return false;
   const cmdTokens = cmdline.split(/\s+/);
-  const portSubTokens = forwardSubTokens(tunnel.ports);
+  const configured = sortedSpecs(
+    tunnel.ports.map((p) =>
+      p.direction === "L"
+        ? `-L:${p.local}:localhost:${p.remote}`
+        : `-R:${p.remote}:localhost:${p.local}`,
+    ),
+  );
+  const candidate = sortedSpecs(cmdlineForwardSpecs(cmdline));
   return (
     cmdline.includes("ssh") && // binary path (/usr/bin/ssh) — substring
     keyPathInCmdline(tunnel.keyPath, cmdline) && // keyPath có thể có space — substring an toàn
     cmdTokens.includes(tunnel.host) && // host không có space (đã validate) — token exact
-    portSubTokens.length > 0 &&
-    portSubTokens.every((t) => cmdTokens.includes(t))
+    configured.length > 0 &&
+    configured.length === candidate.length &&
+    configured.every((s, i) => s === candidate[i])
   );
 }
 
@@ -95,6 +128,72 @@ export function keyPathInCmdline(
   cmdline: string | null,
 ): boolean {
   return !!keyPath && !!cmdline && cmdline.includes(keyPath);
+}
+
+/* ------------------------------------------------------------------ */
+/* Spawn-claim disposition (Greptile fix — atomic "no entry → spawn").   */
+/*                                                                      */
+/* A claim record (`claim: true`, pid = the CLAIMING extension process,  */
+/* startedAt = claim timestamp) is written atomically inside the         */
+/* registry lockfile by claimRegistry. Every reader that decides        */
+/* "may I spawn" must honor it BEFORE treating the pid as an ssh: the    */
+/* pid is a node/Raycast process, not a forwarder — isOurs would see a   */
+/* foreign cmdline → `clear`, and clearing a live+fresh claim re-opens   */
+/* the very check→spawn race the claim exists to close.                  */
+/* ------------------------------------------------------------------ */
+
+/** A claim older than this is orphaned (its holder died mid-spawn or wedged). */
+export const CLAIM_FRESH_MS = 60_000;
+
+export type ClaimDisposition =
+  /** live claimer + fresh claim → another process is mid-spawn for this id; suppress. */
+  | { action: "suppress" }
+  /** dead claimer or claim older than CLAIM_FRESH_MS (or unparsable timestamp) → orphaned; the claim may be overwritten/cleared. */
+  | { action: "clearable" };
+
+/**
+ * Verdict for ONE claim record seen by a would-be spawner.
+ * `claimerAlive` = signal-0 on `rec.pid` (the claiming PROCESS's pid).
+ * A live claimer suppresses only while the claim is fresh — a live process
+ * holding a stale claim means its spawn path wedged or the post-spawn `set`
+ * was lost; reclaiming beats wedging the tunnel for the process lifetime.
+ */
+export function claimDisposition(
+  rec: PidRecord,
+  claimerAlive: boolean,
+  now: number,
+): ClaimDisposition {
+  const claimedAt = Date.parse(rec.startedAt);
+  const fresh = Number.isFinite(claimedAt) && now - claimedAt < CLAIM_FRESH_MS;
+  return claimerAlive && fresh
+    ? { action: "suppress" }
+    : { action: "clearable" };
+}
+
+/**
+ * THE claim-protection gate — the single check every claim consumer shares
+ * so semantics cannot diverge (rul_256f83b1: a live+fresh FOREIGN claim
+ * record is never deleted/overwritten by a process that does not own it;
+ * stopTunnel and startManager loop-2 used to be claim-blind deleteIf
+ * sites).
+ *
+ * `rec` must be the record under evaluation; `selfPid` is the evaluating
+ * process's pid and `claimerAlive` the signal-0 result on `rec.pid`.
+ * False for: non-claim records (no flag), our own claims (selfPid match —
+ * reclaimable/deletable), and dead/stale claims (claimDisposition
+ * clearable — orphaned protection ends with its holder).
+ */
+export function foreignClaimProtected(
+  rec: PidRecord,
+  selfPid: number,
+  claimerAlive: boolean,
+  now: number,
+): boolean {
+  return (
+    rec.claim === true &&
+    rec.pid !== selfPid &&
+    claimDisposition(rec, claimerAlive, now).action === "suppress"
+  );
 }
 
 /* ------------------------------------------------------------------ */

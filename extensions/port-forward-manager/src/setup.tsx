@@ -4,6 +4,8 @@ import { execFile, spawn } from "child_process";
 import {
   Action,
   ActionPanel,
+  Alert,
+  confirmAlert,
   Form,
   Icon,
   popToRoot,
@@ -581,13 +583,53 @@ export default function Setup(
     }
   }
 
+  // #18-route2: delete must be confirmed — it removes the stored config AND
+  // kills the live ssh. Extracted so the confirmAlert wrapper stays readable.
+  async function deleteTunnel(tunnel: TunnelConfig) {
+    // Save FIRST, then stop: if we stop first, a menu-bar reconnect timer
+    // (waiting on backoff) would load the fresh config (still present) and respawn
+    // the just-deleted tunnel ("ghost"). Save first -> fresh lookup misses -> no respawn.
+    // #4 routed: merge-on-write mutator — a concurrent writer in
+    // the read→write gap (e.g. a menu-bar toggle or added tunnel)
+    // survives instead of being clobbered by a stale array write.
+    const ok = await updateTunnels((all) =>
+      all.filter((t) => t.id !== tunnel.id),
+    );
+    if (!ok) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Cannot read tunnel config — storage corrupted",
+      });
+      return;
+    }
+    stopTunnel(tunnel.id);
+    // #18: kill any test ssh still holding a -L port (the
+    // unmount cleanup covers this too — explicit so the bound
+    // does not depend on popToRoot teardown timing). Same
+    // runSerial bump as save(): invalidate a suspended run.
+    ++runSerial;
+    terminateTestChildren();
+    // Routed low: clear the flag beside the bump — no reliance
+    // on popToRoot unmounting the component.
+    testing = false;
+    await showToast({
+      style: Toast.Style.Success,
+      title: `Tunnel "${tunnel.name}" deleted`,
+    });
+    await popToRoot();
+  }
+
   if (!loaded) {
-    return <Form />;
+    // Show a loading spinner instead of a blank form while the stored
+    // config is being read (initial load is async).
+    return <Form isLoading />;
   }
 
   if (loadFailed) {
+    // navigationTitle removed (store review): the command title already
+    // identifies this view; the state lives in the Description.
     return (
-      <Form navigationTitle="Cannot read tunnels">
+      <Form>
         <Form.Description text="Tunnel storage is corrupted — nothing was loaded or written. Fix the stored config (or report it) before editing." />
       </Form>
     );
@@ -599,7 +641,7 @@ export default function Setup(
     // would have saved a DUPLICATE tunnel under the user's belief they were
     // editing the original.
     return (
-      <Form navigationTitle="Edit Tunnel — not found">
+      <Form>
         <Form.Description text="This tunnel no longer exists — it was deleted elsewhere. Go back, or close this form." />
       </Form>
     );
@@ -607,7 +649,6 @@ export default function Setup(
 
   return (
     <Form
-      navigationTitle={editing ? `Edit Tunnel — ${editing.name}` : "Add Tunnel"}
       actions={
         <ActionPanel>
           {/* KHÔNG có Form.Button trong @raycast/api (FormMembers: Checkbox/DatePicker/
@@ -647,43 +688,29 @@ export default function Setup(
               icon={Icon.Trash}
               style={Action.Style.Destructive}
               onAction={async () => {
-                // Save FIRST, then stop: if we stop first, a menu-bar reconnect timer
-                // (waiting on backoff) would load the fresh config (still present) and respawn
-                // the just-deleted tunnel ("ghost"). Save first -> fresh lookup misses -> no respawn.
-                // #4 routed: merge-on-write mutator — a concurrent writer in
-                // the read→write gap (e.g. a menu-bar toggle or added tunnel)
-                // survives instead of being clobbered by a stale array write.
-                const ok = await updateTunnels((all) =>
-                  all.filter((t) => t.id !== editing.id),
-                );
-                if (!ok) {
-                  await showToast({
-                    style: Toast.Style.Failure,
-                    title: "Cannot read tunnel config — storage corrupted",
-                  });
-                  return;
-                }
-                stopTunnel(editing.id);
-                // #18: kill any test ssh still holding a -L port (the
-                // unmount cleanup covers this too — explicit so the bound
-                // does not depend on popToRoot teardown timing). Same
-                // runSerial bump as save(): invalidate a suspended run.
-                ++runSerial;
-                terminateTestChildren();
-                // Routed low: clear the flag beside the bump — no reliance
-                // on popToRoot unmounting the component.
-                testing = false;
-                await showToast({
-                  style: Toast.Style.Success,
-                  title: `Tunnel "${editing.name}" deleted`,
+                // Destructive (config + live ssh) — require explicit
+                // confirmation before anything is touched.
+                const confirmed = await confirmAlert({
+                  title: `Delete "${editing.name}"?`,
+                  message:
+                    "This removes the tunnel config and stops its ssh forward.",
+                  primaryAction: {
+                    title: "Delete",
+                    style: Alert.ActionStyle.Destructive,
+                  },
                 });
-                await popToRoot();
+                if (confirmed) await deleteTunnel(editing);
               }}
             />
           )}
         </ActionPanel>
       }
     >
+      {/* navigationTitle removed (store review): editing context now lives
+          in the form content so the edit target stays identifiable. */}
+      {editing && (
+        <Form.Description text={`Editing tunnel “${editing.name}”`} />
+      )}
       <Form.TextField
         id="name"
         title="Name"

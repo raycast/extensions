@@ -22,6 +22,15 @@ export interface PidRecord {
   startedAt: string;
   /** keyPath of the tunnel at spawn time — used to verify identity when config was deleted/edited */
   keyPath: string;
+  /**
+   * SPAWN CLAIM (Greptile fix): present ONLY while a process is between the
+   * atomic check→claim and the post-spawn `set` that replaces it. `pid` is
+   * the CLAIMING EXTENSION's pid (not ssh) and `startedAt` is the claim
+   * timestamp — a live+fresh claim suppresses other processes' spawns so
+   * only one process wins "no entry → spawn" (see ssh-identity
+   * claimDisposition + ssh.ts claimOrClearEntry).
+   */
+  claim?: true;
 }
 
 export type PidRegistry = Record<string, PidRecord>;
@@ -99,6 +108,17 @@ function applyOps(registry: PidRegistry, ops: RegistryOp[]): PidRegistry {
   return next;
 }
 
+/**
+ * Result of an in-lock claim evaluation (`claimRegistry`):
+ *  - `held`    — the entry may NOT be claimed: `cur` is a real spawn record
+ *                (a pidfile pid the caller must disposition outside the lock)
+ *                or a live+fresh claim by another process → suppress spawn.
+ *  - `claimed` — the entry was absent or `clearable(cur)` → this process's
+ *                claim record was written atomically inside the lock.
+ */
+export type ClaimOutcome =
+  { kind: "held"; rec: PidRecord } | { kind: "claimed"; rec: PidRecord };
+
 /** A lockfile older than staleMs is assumed orphaned (holder died between create & unlink) — remove it. */
 function tryBreakStaleLock(lockPath: string, staleMs: number): void {
   try {
@@ -119,20 +139,15 @@ function waitSync(ms: number): void {
 }
 
 /**
- * Apply `ops` onto a FRESH read of `file` inside a lockfile critical section,
- * then write atomically. This is the shared mutation path — per-caller
- * read-modify-write snapshots are the bug this replaces.
+ * Run `fn` inside the lockfile critical section. Shared by mutateRegistry
+ * (ops onto a fresh locked read) and claimRegistry (atomic check→claim) —
+ * both need the same O_EXCL mutex + fresh re-read inside the lock.
  */
-export function mutateRegistry(
+function withRegistryLock<T>(
   file: string,
-  ops: RegistryOp[],
-  /**
-   * Lock-timing overrides — sanctioned testability seam for the deterministic
-   * lockfile tests (stale-break / contended-holder paths without real waits).
-   * Production callers pass nothing.
-   */
+  fn: () => T,
   opts?: { lockStaleMs?: number; lockMaxWaitMs?: number },
-): void {
+): T {
   const lockPath = `${file}.lock`;
   const staleMs = opts?.lockStaleMs ?? LOCK_STALE_MS;
   const deadline = Date.now() + (opts?.lockMaxWaitMs ?? LOCK_MAX_WAIT_MS);
@@ -150,11 +165,7 @@ export function mutateRegistry(
     }
   }
   try {
-    // Re-read INSIDE the critical section: ops apply onto the newest state so a
-    // concurrent writer's entries are preserved, not clobbered by a stale snapshot.
-    writeRegistryAtomic(file, applyOps(readRegistry(file), ops));
-  } catch {
-    /* supportPath unwritable — don't block the caller (same contract as before) */
+    return fn();
   } finally {
     if (locked) {
       try {
@@ -163,5 +174,88 @@ export function mutateRegistry(
         /* already removed */
       }
     }
+  }
+}
+
+/**
+ * Apply `ops` onto a FRESH read of `file` inside a lockfile critical section,
+ * then write atomically. This is the shared mutation path — per-caller
+ * read-modify-write snapshots are the bug this replaces.
+ */
+export function mutateRegistry(
+  file: string,
+  ops: RegistryOp[],
+  /**
+   * Lock-timing overrides — sanctioned testability seam for the deterministic
+   * lockfile tests (stale-break / contended-holder paths without real waits).
+   * Production callers pass nothing.
+   */
+  opts?: { lockStaleMs?: number; lockMaxWaitMs?: number },
+): void {
+  try {
+    withRegistryLock(
+      file,
+      () => {
+        // Re-read INSIDE the critical section: ops apply onto the newest
+        // state so a concurrent writer's entries are preserved, not
+        // clobbered by a stale snapshot.
+        writeRegistryAtomic(file, applyOps(readRegistry(file), ops));
+      },
+      opts,
+    );
+  } catch {
+    /* supportPath unwritable — don't block the caller (same contract as before) */
+  }
+}
+
+/**
+ * ATOMIC "no entry → spawn" claim (Greptile fix): the unlocked
+ * read→disposition→spawn sequence let two extension processes both see a
+ * clearable/absent entry and both spawn (duplicate ssh → EADDRINUSE ping-pong
+ * / wasted attempts). Here the check and the claim write happen in ONE
+ * lockfile critical section on a FRESH read:
+ *
+ *  - `cur` is a REAL spawn record (no claim flag) → `held`: the caller must
+ *    disposition it normally (adopt/clear) — claims never overwrite a real
+ *    record. `clearable` is intentionally NOT consulted: a spawn-time record
+ *    is never displaced by a claim.
+ *  - `cur` is a claim record (or absent) → `clearable(cur)` decides inside
+ *    the lock. Caller-injected because claimer-liveness (signal-0) and the
+ *    freshness window are ssh.ts policy, not registry mechanism.
+ *  - claimed → `claim` is written in the same critical section; the
+ *    post-spawn `set` op replaces it with the real ssh pid record.
+ *
+ * fs failure → `held` with the in-lock `cur` where available (suppressing
+ * one spawn cycle is the same safe direction as mutateRegistry's silent
+ * failure — the ~30s relaunch re-evaluates).
+ */
+export function claimRegistry(
+  file: string,
+  id: string,
+  claim: PidRecord,
+  /** policy check run INSIDE the lock on a claim record only (never on a real spawn record). */
+  clearable: (cur: PidRecord) => boolean,
+  opts?: { lockStaleMs?: number; lockMaxWaitMs?: number },
+): ClaimOutcome {
+  try {
+    return withRegistryLock(
+      file,
+      () => {
+        const cur = readRegistry(file)[id];
+        if (cur && cur.claim !== true) {
+          return { kind: "held", rec: cur };
+        }
+        if (cur !== undefined && !clearable(cur)) {
+          return { kind: "held", rec: cur };
+        }
+        writeRegistryAtomic(file, { ...readRegistry(file), [id]: claim });
+        return { kind: "claimed", rec: claim };
+      },
+      opts,
+    );
+  } catch {
+    // Unreadable file / unwritable dir — fail toward suppression (never
+    // toward a blind duplicate spawn); the entry state is unknown.
+    return { kind: "held", rec: claim };
   }
 }

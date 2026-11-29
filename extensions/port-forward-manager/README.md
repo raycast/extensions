@@ -23,15 +23,6 @@ Menubar extension to manage multiple SSH port-forward tunnels in parallel.
 ## SSH flags (fixed)
 `-i <key> -N -T -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o ExitOnForwardFailure=yes`
 
-## Dev
-```bash
-npm install
-npm run dev        # ray develop
-npm run lint
-npx tsc --noEmit
-npm run build
-```
-
 ## Example: Chrome DevTools
 Tunnel `-L 9222:localhost:9222` to a server running Chrome with `--remote-debugging-port=9222`,
 then open `http://localhost:9222` on the local machine.
