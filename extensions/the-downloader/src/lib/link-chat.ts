@@ -8,9 +8,12 @@ import {
   estimateTokens,
   formatTimestamp,
   hasBody,
+  hasLinks,
   isOverviewRequest,
+  outlineOf,
   selectChunks,
   truncateToTokens,
+  withoutLinks,
 } from "./link-context.js";
 import { timestampUrl } from "./sources/video.js";
 
@@ -44,6 +47,7 @@ const INSTRUCTIONS: Record<LinkKind, string> = {
   page: [
     "You answer questions about one web page or article, using its details and text provided.",
     "Base answers on the text, and quote short phrases from it where it helps.",
+    "The text is the page's own Markdown: its headings, lists, tables and code. Where it carries links, give one when asked where something leads or what the page cites.",
     ...SHARED_RULES,
   ].join(" "),
 };
@@ -137,9 +141,25 @@ export type PromptPlan = {
   prompt: string;
 };
 
-/** The prompt for one question, fitted into `budgetTokens`. */
+/** A context window this large has room for a long description in full. */
+const ROOMY_BUDGET = 20_000;
+const DESCRIPTION_CHARS = 2_000;
+const ROOMY_DESCRIPTION_CHARS = 8_000;
+
+/** A page's table of contents as a prompt section, or nothing when it has no headings. */
+function outlineSection(ctx: LinkContext, maxLines: number): string {
+  const lines = outlineOf(ctx.body, maxLines);
+  return lines.length ? `\n\n## Outline\n${lines.join("\n")}` : "";
+}
+
+/**
+ * The prompt for one question, fitted into `budgetTokens`. A page's text goes
+ * whole and with its links when that fits; without the links' addresses when
+ * that makes it fit; and otherwise as the excerpts that match the question,
+ * under the page's outline so the model still sees how the rest is laid out.
+ */
 export function buildPrompt(ctx: LinkContext, question: string, history: ChatTurn[], budgetTokens: number): PromptPlan {
-  const dossier = dossierMarkdown(ctx);
+  const dossier = dossierMarkdown(ctx, budgetTokens >= ROOMY_BUDGET ? ROOMY_DESCRIPTION_CHARS : DESCRIPTION_CHARS);
   const tail = questionTail(question, history);
   const names = BODY_NAMES[ctx.kind];
   const bodyBudget = budgetTokens - estimateTokens(dossier) - estimateTokens(tail) - 100;
@@ -152,16 +172,24 @@ export function buildPrompt(ctx: LinkContext, question: string, history: ChatTur
   if (estimateTokens(full) <= bodyBudget) {
     return { mode: "full", prompt: `${dossier}\n\n## ${names.full}\n${full}\n\n${tail}` };
   }
+  const body = withoutLinks(ctx.body);
+  if (hasLinks(ctx.body)) {
+    const plain = bodyText(body);
+    if (estimateTokens(plain) <= bodyBudget) {
+      return { mode: "full", prompt: `${dossier}\n\n## ${names.full}\n${plain}\n\n${tail}` };
+    }
+  }
 
   // The last question helps follow-ups like "tell me more about that".
   const query = [question, history.at(-1)?.question ?? ""].join(" ");
+  const outline = outlineSection(ctx, budgetTokens >= ROOMY_BUDGET ? 40 : 15);
   // Chunks no bigger than half the budget, so at least one always fits.
-  const budget = Math.max(bodyBudget, 120);
-  const picked = selectChunks(chunkBody(ctx.body, Math.min(350, Math.floor(budget / 2))), query, budget);
-  const excerpts = picked.map((c) => c.text).join(ctx.body.type === "segments" ? "\n…\n" : "\n\n…\n\n");
+  const budget = Math.max(bodyBudget - estimateTokens(outline), 120);
+  const picked = selectChunks(chunkBody(body, Math.min(350, Math.floor(budget / 2))), query, budget);
+  const excerpts = picked.map((c) => c.text).join(body.type === "segments" ? "\n…\n" : "\n\n…\n\n");
   return {
     mode: "excerpts",
-    prompt: `${dossier}\n\n## ${names.excerpts}\nThe full ${names.notes} is longer; these are the parts most relevant to the question.\n${excerpts}\n\n${tail}`,
+    prompt: `${dossier}${outline}\n\n## ${names.excerpts}\nThe full ${names.notes} is longer; these are the parts most relevant to the question.\n${excerpts}\n\n${tail}`,
   };
 }
 
@@ -348,7 +376,8 @@ export async function answerFromNotes(
   const tail = questionTail(question, history);
   const finalBudget = budgetFor(engine, options);
   const partBudget = Math.max(800, finalBudget - estimateTokens(facts) - estimateTokens(tail) - 300);
-  const parts = chunkBody(ctx.body, partBudget);
+  // Notes are taken on the text itself: link addresses would only use up each part's room.
+  const parts = chunkBody(withoutLinks(ctx.body), partBudget);
 
   if (parts.length === 1) {
     return requireText(
@@ -438,7 +467,8 @@ export function linkInfoForAI(ctx: LinkContext): string {
   } else if (ctx.kind === "post") {
     more = `## Content\n${ctx.images?.length ? `${ctx.images.length} images. ` : ""}Use the read-link tool to read the caption.`;
   } else {
-    more = "## Content\nUse the read-link tool to read the article.";
+    const outline = outlineOf(ctx.body, 40);
+    more = `${outline.length ? `## Outline\n${outline.join("\n")}\n\n` : ""}## Content\nUse the read-link tool to read the article.`;
   }
   return `${dossier}\n\n${kind}\n\n${more}${momentLinkLine(ctx)}${REPLY_LANGUAGE_LINE}\n`;
 }
@@ -450,7 +480,9 @@ export const TOOL_BODY_TOKENS = 50_000;
 export function linkTextForAI(ctx: LinkContext): string {
   const dossier = dossierMarkdown(ctx, 1_500);
   const name = BODY_NAMES[ctx.kind].full;
-  const full = bodyText(ctx.body);
+  const linked = bodyText(ctx.body);
+  // A page too long for the tool's room loses its link addresses before it loses text.
+  const full = estimateTokens(linked) <= TOOL_BODY_TOKENS ? linked : bodyText(withoutLinks(ctx.body));
   const text = truncateToTokens(full, TOOL_BODY_TOKENS);
   const cut = text === full ? "" : "\n\n(The text is longer; this is its start.)";
   const body = hasBody(ctx)

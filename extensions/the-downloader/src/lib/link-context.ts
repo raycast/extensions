@@ -13,7 +13,9 @@ export type LinkKind = "video" | "post" | "page";
 export type LinkFact = { label: string; value: string };
 
 export type LinkBody =
-  { type: "segments"; segments: TranscriptSegment[] } | { type: "paragraphs"; paragraphs: string[] };
+  | { type: "segments"; segments: TranscriptSegment[] }
+  /** `markdown`: the paragraphs are Markdown blocks (a page's headings, lists, tables, code and links). */
+  | { type: "paragraphs"; paragraphs: string[]; markdown?: boolean };
 
 /** Why the body is empty: a transcript reason, or a page without readable text. */
 /** `unreadable`: no text found; `access`: a login or paywall page, which never gets an archived copy. */
@@ -150,6 +152,55 @@ export function bodyText(body: LinkBody): string {
   return body.type === "segments" ? transcriptText(body.segments) : body.paragraphs.join("\n\n");
 }
 
+/** A Markdown link as html-markdown.ts writes it: escaped text, then an address without spaces or `)`. */
+const MARKDOWN_LINK = /\[((?:\\.|[^\]\\])*)\]\(((?:https?:|mailto:)[^\s)]*)\)/g;
+
+/** Markdown with each link rewritten by `write`, which gets the link's text and its address. */
+export function mapLinks(markdown: string, write: (text: string, address: string, whole: string) => string): string {
+  return markdown.replace(MARKDOWN_LINK, (whole: string, text: string, address: string) => write(text, address, whole));
+}
+
+/** Markdown with each link reduced to its text: the addresses are most of a link-heavy page's size. */
+export function withoutLinkAddresses(markdown: string): string {
+  return mapLinks(markdown, (text) => text);
+}
+
+/** True when a page's body carries link addresses that `withoutLinks` would take out. */
+export function hasLinks(body: LinkBody): boolean {
+  return (
+    body.type === "paragraphs" && !!body.markdown && body.paragraphs.some((p) => /\]\((?:https?:|mailto:)/.test(p))
+  );
+}
+
+/** The body without link addresses, for a context window too small to carry them. Other bodies are returned as they are. */
+export function withoutLinks(body: LinkBody): LinkBody {
+  if (body.type !== "paragraphs" || !body.markdown) return body;
+  return { ...body, paragraphs: body.paragraphs.map(withoutLinkAddresses) };
+}
+
+/**
+ * A page's headings as an indented list, at most `maxLines` of them: its table
+ * of contents, for a model that is shown only parts of the text. Empty for a
+ * body without at least two headings.
+ */
+export function outlineOf(body: LinkBody, maxLines = 40): string[] {
+  if (body.type !== "paragraphs" || !body.markdown) return [];
+  const headings = body.paragraphs
+    .map((p) => /^(#{1,4}) (.+)$/.exec(p))
+    .filter((m): m is RegExpExecArray => !!m)
+    .map((m) => ({ level: m[1].length, title: withoutLinkAddresses(m[2]).trim() }))
+    .filter((h) => h.title);
+  if (headings.length < 2) return [];
+  const top = Math.min(...headings.map((h) => h.level));
+  // When there are more than fit, the deepest levels go first: the outline keeps its shape.
+  let kept = headings;
+  for (let depth = 4; kept.length > maxLines && depth > top; depth--) kept = kept.filter((h) => h.level < depth);
+  return kept.slice(0, maxLines).map((h) => {
+    const title = h.title.length > 90 ? `${h.title.slice(0, 89)}…` : h.title;
+    return `${"  ".repeat(h.level - top)}- ${title}`;
+  });
+}
+
 function factLine(f: LinkFact): string {
   return f.label ? `- ${f.label}: ${f.value}` : `- ${f.value}`;
 }
@@ -193,6 +244,31 @@ export type Chunk = { start: number; end: number; text: string };
 /** `text` in pieces of at most about `maxTokens`: whole sentences where it has them, else even slices. */
 function splitToFit(text: string, maxTokens: number): string[] {
   if (estimateTokens(text) <= maxTokens) return [text];
+  // A table, a list or a code block: whole lines stay together, so a row is never cut in two.
+  if (text.includes("\n")) {
+    const pieces: string[] = [];
+    let lines: string[] = [];
+    let tokens = 0;
+    for (const line of text.split("\n")) {
+      const t = estimateTokens(line) + 1;
+      if (t > maxTokens) {
+        if (lines.length) pieces.push(lines.join("\n"));
+        lines = [];
+        tokens = 0;
+        pieces.push(...splitToFit(line, maxTokens));
+        continue;
+      }
+      if (lines.length && tokens + t > maxTokens) {
+        pieces.push(lines.join("\n"));
+        lines = [];
+        tokens = 0;
+      }
+      lines.push(line);
+      tokens += t;
+    }
+    if (lines.length) pieces.push(lines.join("\n"));
+    return pieces.filter((piece) => piece.trim());
+  }
   const pieces: string[] = [];
   let current = "";
   // A sentence ends at . ! ? followed by a space (not inside 23.5, v2.0 or example.com), or at 。！？.

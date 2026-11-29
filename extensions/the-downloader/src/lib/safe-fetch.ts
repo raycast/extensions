@@ -127,6 +127,12 @@ export type SafeFetchOptions = {
   maxRedirects?: number;
   /** Content types to accept, e.g. `text/html` or `image/` (a prefix). Anything when omitted. */
   accept?: string[];
+  /**
+   * Content types taken when the server sends them, without being asked for:
+   * the Accept header names only `accept`, so a site that can answer in
+   * several forms still sends the one in `accept`.
+   */
+  acceptAlso?: string[];
   /** Send this User-Agent instead of a browser's (some sites throttle a browser name over HTTP/1.1). */
   userAgent?: string;
   /** For tests: how names resolve. Defaults to the system resolver. */
@@ -345,7 +351,8 @@ export async function safeFetch(url: string, options: SafeFetchOptions = {}): Pr
         throw new HttpError(hop.status, host);
       }
       const type = hop.contentType.split(";")[0].trim().toLowerCase();
-      if (options.accept?.length && !options.accept.some((a) => (a.endsWith("/") ? type.startsWith(a) : type === a))) {
+      const accepted = [...(options.accept ?? []), ...(options.acceptAlso ?? [])];
+      if (options.accept?.length && !accepted.some((a) => (a.endsWith("/") ? type.startsWith(a) : type === a))) {
         // Close it: draining would read an endless or huge body with no cap or deadline.
         hop.response.destroy();
         throw new Error(`This link isn't a web page (${type || "unknown type"}).`);

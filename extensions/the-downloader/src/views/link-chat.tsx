@@ -351,7 +351,14 @@ function turnIcon(turn: Turn) {
 
 function AboutMetadata({ ctx, textOnly }: { ctx: LinkContext; textOnly: boolean }) {
   const best = ctx.video ? qualityName(maxHeight(ctx.video)) : undefined;
-  const skip = new Set(["Uploaded captions", "Automatic captions", "Transcript language", "Spoken language"]);
+  // For the model, not for this panel: caption lists, and an address too long for a label.
+  const skip = new Set([
+    "Uploaded captions",
+    "Automatic captions",
+    "Transcript language",
+    "Spoken language",
+    "Channel page",
+  ]);
   return (
     <List.Item.Detail.Metadata>
       {ctx.author && (

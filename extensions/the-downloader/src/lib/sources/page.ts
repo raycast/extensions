@@ -1,13 +1,17 @@
 import { Readability } from "@mozilla/readability";
 import { parseHTML } from "linkedom";
 import { decodeHtml } from "../charset.js";
-import { LinkContext, LinkFact, LinkLoadError } from "../link-context.js";
+import { htmlToMarkdownBlocks } from "../html-markdown.js";
+import { LinkContext, LinkFact, LinkLoadError, mapLinks } from "../link-context.js";
 import { HttpError, safeFetch } from "../safe-fetch.js";
 
 // Web pages and articles: fetched with safeFetch (never the local network),
 // decoded with their own charset, the main text found by Mozilla Readability
-// (Firefox's Reader View) on a linkedom document, and the title, site, author
-// and date taken from OpenGraph, JSON-LD and the <title>.
+// (Firefox's Reader View) on a linkedom document and kept as Markdown blocks
+// (headings, lists, tables, code and links survive), and the title, site,
+// author, dates, tags and structured data (a product's price, a recipe's
+// times, an event's date) taken from OpenGraph, JSON-LD and the <title>.
+// A link to a text or Markdown file is read as it is.
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const TIMEOUT_MS = 15_000;
@@ -85,6 +89,100 @@ function names(value: unknown): string | undefined {
 
 function isoDate(value: string | undefined): string | undefined {
   return /^\d{4}-\d{2}-\d{2}/.exec(value ?? "")?.[0];
+}
+
+const ofType = (o: Json, pattern: RegExp) => [o["@type"]].flat().some((t) => typeof t === "string" && pattern.test(t));
+
+/** A JSON-LD value as one line of text: a string, a number, or the `name` of an object. */
+function plain(value: unknown): string {
+  if (typeof value === "string" || typeof value === "number") return clean(String(value)).slice(0, 200);
+  if (value && typeof value === "object" && !Array.isArray(value)) return plain((value as Json).name);
+  return "";
+}
+
+/** `PT1H30M` → `1 h 30 min`; anything else as it is. */
+function duration(value: unknown): string {
+  const text = plain(value);
+  const m = /^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:\d+(?:\.\d+)?S)?$/i.exec(text);
+  if (!m || !(m[1] || m[2] || m[3])) return text;
+  const hours = Number(m[1] ?? 0) * 24 + Number(m[2] ?? 0);
+  return [hours ? `${hours} h` : "", m[3] && Number(m[3]) ? `${Number(m[3])} min` : ""].filter(Boolean).join(" ");
+}
+
+/** `https://schema.org/InStock` → `In stock`. */
+function availability(value: unknown): string {
+  const name = plain(value).split("/").pop() ?? "";
+  return name
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replace(/^(\w)(.*)$/, (_, a: string, b: string) => a + b.toLowerCase());
+}
+
+/**
+ * What a page says about itself in schema.org data beyond the article's
+ * byline: a product's brand, price and stock, a rating, a recipe's times and
+ * yield, an event's dates and place. On a shop or a recipe page this is often
+ * all there is to read: the text itself is drawn by JavaScript.
+ */
+export function structuredFacts(ld: Json[]): LinkFact[] {
+  const facts: LinkFact[] = [];
+  const add = (label: string, value: string) => {
+    if (value && !facts.some((f) => f.label === label)) facts.push({ label, value });
+  };
+  for (const o of ld) {
+    if (ofType(o, /^(Product|ProductGroup|SoftwareApplication|Book|Movie|VideoGame)$/)) {
+      add("Brand", plain(o.brand));
+      const offer = ([o.offers].flat()[0] ?? {}) as Json;
+      const currency = plain(offer.priceCurrency);
+      const price = plain(offer.price) || [plain(offer.lowPrice), plain(offer.highPrice)].filter(Boolean).join("–");
+      add("Price", [price, price ? currency : ""].filter(Boolean).join(" "));
+      add("Availability", availability(offer.availability));
+    }
+    if (o.aggregateRating && typeof o.aggregateRating === "object") {
+      const rating = o.aggregateRating as Json;
+      const value = plain(rating.ratingValue);
+      const count = plain(rating.ratingCount) || plain(rating.reviewCount);
+      if (value) add("Rating", `${value} of ${plain(rating.bestRating) || "5"}${count ? ` (${count} ratings)` : ""}`);
+    }
+    if (ofType(o, /^Recipe$/)) {
+      add("Prep time", duration(o.prepTime));
+      add("Cook time", duration(o.cookTime));
+      add("Total time", duration(o.totalTime));
+      add("Yield", plain([o.recipeYield].flat()[0]));
+    }
+    if (ofType(o, /Event$/)) {
+      add("Starts", plain(o.startDate));
+      add("Ends", plain(o.endDate));
+      const place = ([o.location].flat()[0] ?? {}) as Json;
+      add("Location", plain(place) || plain(place.address));
+    }
+  }
+  return facts;
+}
+
+/** The page's own tags: its section, `article:tag`s and keywords, each once. */
+function tagsOf(document: Doc, article: Json | undefined): string[] {
+  const listed = (value: unknown): string[] =>
+    [value].flat().flatMap((v) => (typeof v === "string" ? v.split(",") : []));
+  const metas: string[] = [];
+  for (const el of document.querySelectorAll('meta[property="article:tag"]')) {
+    metas.push(el.getAttribute("content") ?? "");
+  }
+  const all = [
+    metaContent(document, 'meta[property="article:section"]') ?? "",
+    ...metas.flatMap((tag) => tag.split(",")),
+    ...listed(article?.keywords),
+    ...listed(metaContent(document, 'meta[name="keywords"]')),
+  ];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of all) {
+    const tag = clean(raw);
+    const key = tag.toLowerCase();
+    if (!tag || tag.length > 40 || seen.has(key)) continue;
+    seen.add(key);
+    out.push(tag);
+  }
+  return out.slice(0, 20);
 }
 
 /** "Headline - Site" → "Headline" when the suffix is the site's name. */
@@ -183,15 +281,20 @@ function parseReadable(document: Doc) {
     }
   }
   try {
-    return new Readability(document as unknown as Document, { charThreshold: MIN_TEXT }).parse();
+    // Classes stay: a code block's language is one (`language-sh`), and nothing here renders the HTML.
+    return new Readability(document as unknown as Document, { charThreshold: MIN_TEXT, keepClasses: true }).parse();
   } catch (error) {
     console.error("Readability couldn't read the page", error);
     return null;
   }
 }
 
-/** A page's context together with its article as HTML (Readability's output), for saving it as Markdown. */
-export type PageArticle = { ctx: LinkContext; articleHtml: string };
+/**
+ * A page's context together with its article as HTML (Readability's output),
+ * for saving it as Markdown. `markdown` is set instead for a link to a text or
+ * Markdown file: the file's own text, ready to save.
+ */
+export type PageArticle = { ctx: LinkContext; articleHtml: string; markdown?: string };
 
 /** `parsePage`, keeping the article's HTML. `articleHtml` is empty when the page has no readable text. */
 export function readArticle(html: string, url: string, now = Date.now()): PageArticle {
@@ -231,12 +334,31 @@ export function readArticle(html: string, url: string, now = Date.now()): PageAr
   );
   const image = metaContent(document, 'meta[property="og:image"]', 'meta[name="twitter:image"]');
   const language = clean(document.documentElement?.getAttribute("lang")) || undefined;
+  const modified = isoDate(
+    (typeof article?.dateModified === "string" ? article.dateModified : undefined) ??
+      metaContent(document, 'meta[property="article:modified_time"]', 'meta[itemprop="dateModified"]'),
+  );
+  const tags = tagsOf(document, article);
+  const structured = structuredFacts(ld);
   const walled = behindAccessWall(ld, url);
 
   const readable = parseReadable(document);
-  let paragraphs = readable?.content ? paragraphsOf(readable.content) : [];
-  const words = paragraphs.join(" ").split(/\s+/).filter(Boolean).length;
-  if (paragraphs.join(" ").length < MIN_TEXT) paragraphs = [];
+  // The plain text decides whether there is an article at all, and counts its words.
+  const plainText = readable?.content ? paragraphsOf(readable.content) : [];
+  const words = plainText.join(" ").split(/\s+/).filter(Boolean).length;
+  let paragraphs: string[] = [];
+  let markdown = false;
+  if (readable?.content && plainText.join(" ").length >= MIN_TEXT) {
+    // What the chat reads: the article as Markdown, so a table keeps its rows,
+    // code its lines, and a link its address. Images are their descriptions.
+    // A link to another place on the same page (a footnote mark, a contents entry) leads nowhere for a reader of the text.
+    const here = stripHash(url);
+    const blocks = htmlToMarkdownBlocks(readable.content, url, { images: "alt" })
+      .map((block) => mapLinks(block, (text, address, whole) => (address.split("#")[0] === here ? text : whole)))
+      .filter((block) => block.trim());
+    markdown = blocks.length > 0;
+    paragraphs = markdown ? blocks : plainText;
+  }
 
   const title = withoutSiteSuffix(rawTitle || clean(readable?.title) || hostOf(url), site);
   const facts: LinkFact[] = [];
@@ -245,6 +367,8 @@ export function readArticle(html: string, url: string, now = Date.now()): PageAr
     facts.push({ label: "Words", value: String(words) });
   }
   if (language) facts.push({ label: "Language", value: language });
+  if (modified && modified !== published) facts.push({ label: "Updated", value: modified });
+  facts.push(...structured);
 
   const key = stripHash(url);
   const ctx: LinkContext = {
@@ -259,12 +383,78 @@ export function readArticle(html: string, url: string, now = Date.now()): PageAr
     facts,
     stats: [],
     description,
-    body: { type: "paragraphs", paragraphs },
+    tags: tags.length ? tags : undefined,
+    body: markdown ? { type: "paragraphs", paragraphs, markdown: true } : { type: "paragraphs", paragraphs },
     note: paragraphs.length ? undefined : walled ? ACCESS : UNREADABLE,
     noteReason: paragraphs.length ? undefined : walled ? "access" : "unreadable",
     fetchedAt: now,
   };
   return { ctx, articleHtml: paragraphs.length ? (readable?.content ?? "") : "" };
+}
+
+/** Content types read as they are: a text or Markdown file is its own article. */
+const TEXT_TYPES = ["text/plain", "text/markdown", "text/x-markdown"];
+
+/** Blank-line-separated blocks of a text file; a fenced code block stays in one piece. */
+function textBlocks(text: string): string[] {
+  const blocks: string[] = [];
+  let lines: string[] = [];
+  let fence: string | undefined;
+  const flush = () => {
+    const block = lines.join("\n").replace(/\s+$/, "");
+    if (block.trim()) blocks.push(block);
+    lines = [];
+  };
+  for (const line of text.split("\n")) {
+    const mark = /^\s{0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+    if (mark && !fence) fence = mark[0];
+    else if (mark && fence === mark[0]) fence = undefined;
+    if (!line.trim() && !fence) flush();
+    else lines.push(line);
+  }
+  flush();
+  return blocks;
+}
+
+/**
+ * A text or Markdown file as a page: its own text is the article, and the
+ * first heading (Markdown) or the file's name its title. Pure.
+ */
+export function readTextFile(text: string, url: string, markdown: boolean, now = Date.now()): PageArticle {
+  const key = stripHash(url);
+  // A file of bytes sent as text/plain isn't text.
+  const body = text.includes("\u0000") ? "" : text.replace(/\r\n?/g, "\n").trim();
+  const paragraphs = body.length >= MIN_TEXT ? textBlocks(body) : [];
+  let name = "";
+  try {
+    name = decodeURIComponent(new URL(url).pathname.split("/").filter(Boolean).pop() ?? "");
+  } catch {
+    name = "";
+  }
+  // A title stands at the top: a heading further down is a section's, and the file's name says more.
+  const heading = markdown ? /^#{1,2} +(.+?)\s*#*$/m.exec(body.slice(0, 1_500))?.[1] : undefined;
+  const words = body.split(/\s+/).filter(Boolean).length;
+  const facts: LinkFact[] = paragraphs.length
+    ? [
+        { label: "Reading time", value: `${Math.max(1, Math.round(words / WORDS_PER_MINUTE))} min` },
+        { label: "Words", value: String(words) },
+        { label: "Format", value: markdown ? "Markdown file" : "Text file" },
+      ]
+    : [];
+  const ctx: LinkContext = {
+    url: key,
+    kind: "page",
+    key,
+    site: hostOf(url),
+    title: clean(heading) || name || hostOf(url),
+    facts,
+    stats: [],
+    body: markdown ? { type: "paragraphs", paragraphs, markdown: true } : { type: "paragraphs", paragraphs },
+    note: paragraphs.length ? undefined : UNREADABLE,
+    noteReason: paragraphs.length ? undefined : "unreadable",
+    fetchedAt: now,
+  };
+  return { ctx, articleHtml: "", markdown: paragraphs.length ? `${body}\n` : undefined };
 }
 
 /** Fetch and read a web page. The URL must already be validated and normalized. */
@@ -279,6 +469,7 @@ export async function loadPageArticle(url: string, options: { signal?: AbortSign
     response = await safeFetch(url, {
       signal: options.signal,
       accept: ["text/html", "application/xhtml+xml"],
+      acceptAlso: TEXT_TYPES,
       maxBytes: MAX_BYTES,
       timeoutMs: TIMEOUT_MS,
     });
@@ -308,6 +499,11 @@ export async function loadPageArticle(url: string, options: { signal?: AbortSign
       );
     }
     throw error;
+  }
+  const type = response.contentType.split(";")[0].trim().toLowerCase();
+  if (TEXT_TYPES.includes(type)) {
+    const markdown = type !== "text/plain" || /\.(md|markdown|mdx)$/i.test(new URL(response.url).pathname);
+    return readTextFile(decodeHtml(response.body, response.contentType), response.url, markdown);
   }
   return readArticle(decodeHtml(response.body, response.contentType), response.url);
 }

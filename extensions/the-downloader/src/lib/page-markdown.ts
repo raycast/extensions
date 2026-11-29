@@ -71,7 +71,8 @@ export function pageMarkdown(page: PageArticle, now = new Date(), image?: (url: 
     ctx.archive ? `archived: ${ctx.archive.savedOn}` : undefined,
     ctx.archive ? `archive: ${yaml(ctx.archive.viewUrl)}` : undefined,
   ].filter(Boolean);
-  const body = htmlToMarkdown(page.articleHtml, ctx.url, { image });
+  // A text or Markdown file is saved as it is; a page's article is converted.
+  const body = page.markdown ?? htmlToMarkdown(page.articleHtml, ctx.url, { image });
   // Some articles repeat their headline as the first heading.
   const heading = /^# (.+)\n/.exec(body)?.[1]?.trim() === ctx.title.trim() ? "" : `# ${ctx.title.trim()}\n\n`;
   return `---\n${front.join("\n")}\n---\n\n${heading}${body}`;
@@ -132,7 +133,7 @@ async function loadReadableArticle(url: string, signal?: AbortSignal): Promise<P
     if (signal?.aborted) throw new AbortError();
     throw error;
   }
-  if (!page.articleHtml) {
+  if (!page.articleHtml && !page.markdown) {
     throw new Error(
       `${page.ctx.note ?? "Couldn't read this page's text."} Markdown needs readable text — choose the Complete save mode to keep the page as it is.`,
     );

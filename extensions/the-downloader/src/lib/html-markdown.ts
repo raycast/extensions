@@ -142,11 +142,14 @@ function imageSource(el: Element, base: string | undefined): string | undefined 
  * points at the saved copies.
  */
 let writeImage: ((url: string) => string) | undefined;
+/** Set while `htmlToMarkdown` runs: images as their description only (see `MarkdownOptions.images`). */
+let describeImages = false;
 
 function image(el: Element, base: string | undefined): string {
   const src = imageSource(el, base);
   if (!src) return "";
   const alt = escapeText((el.getAttribute("alt") ?? "").replace(/\s+/g, " ").trim());
+  if (describeImages) return alt ? `(Image: ${alt})` : "";
   return `![${alt}](${writeImage ? writeImage(src) : src})`;
 }
 
@@ -343,33 +346,53 @@ function blocksOf(el: Element, base: string | undefined): string[] {
   return out;
 }
 
+export type MarkdownOptions = {
+  /**
+   * Called with each image's absolute address; returns what to write in its
+   * place (text that is safe inside Markdown's `(...)`).
+   */
+  image?: (url: string) => string;
+  /**
+   * `alt` writes an image as its description, `(Image: a chart of…)`, and
+   * leaves out one without any: for a reader that can't open the address.
+   */
+  images?: "link" | "alt";
+};
+
 /**
- * Convert article HTML to Markdown. Relative links and images are resolved
- * against `baseUrl`; anything that isn't http(s) or mailto loses its link.
- * `options.image` is called with each image's absolute address and returns
- * what to write in its place (text that is safe inside Markdown's `(...)`).
+ * Article HTML as Markdown blocks in reading order: a heading, a paragraph, a
+ * whole list, a table or a code block each. See `htmlToMarkdown`.
  */
-export function htmlToMarkdown(
-  html: string,
-  baseUrl?: string,
-  options: { image?: (url: string) => string } = {},
-): string {
+export function htmlToMarkdownBlocks(html: string, baseUrl?: string, options: MarkdownOptions = {}): string[] {
   const { document } = parseHTML(`<!doctype html><html><body>${html}</body></html>`);
   const body = document.body as unknown as Element | null;
-  if (!body) return "";
+  if (!body) return [];
   let blocks: string[];
   writeImage = options.image;
+  describeImages = options.images === "alt";
   try {
     blocks = blocksOf(body, baseUrl);
   } finally {
     writeImage = undefined;
+    describeImages = false;
   }
-  const markdown = blocks
-    .join("\n\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim()
-    .replace(new RegExp(CODE_SPACE, "g"), " ")
-    .replace(new RegExp(CODE_TAB, "g"), "\t")
-    .replace(new RegExp(CODE_BLANK_LINE, "g"), "");
+  return blocks
+    .map((text) =>
+      text
+        .replace(/\n{3,}/g, "\n\n")
+        .trim()
+        .replace(new RegExp(CODE_SPACE, "g"), " ")
+        .replace(new RegExp(CODE_TAB, "g"), "\t")
+        .replace(new RegExp(CODE_BLANK_LINE, "g"), ""),
+    )
+    .filter(Boolean);
+}
+
+/**
+ * Convert article HTML to Markdown. Relative links and images are resolved
+ * against `baseUrl`; anything that isn't http(s) or mailto loses its link.
+ */
+export function htmlToMarkdown(html: string, baseUrl?: string, options: MarkdownOptions = {}): string {
+  const markdown = htmlToMarkdownBlocks(html, baseUrl, options).join("\n\n");
   return markdown ? `${markdown}\n` : "";
 }
