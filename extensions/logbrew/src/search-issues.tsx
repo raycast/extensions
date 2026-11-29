@@ -1,8 +1,9 @@
 import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
 import type { Issue, Outcome, Project } from "./api";
 import { SignOutAction, StatusView, severityIcon, severityTag, useConnection, useSignIn } from "./raycast";
+import { everyProject, projectChoice } from "./projects";
 import { issueLink, listIssues, listProjects } from "./logbrew";
-import { everyProject, projectChoice, screenOf, viewOf } from "./screens";
+import { screenOf, viewOf } from "./screens";
 import { useCachedPromise, useCachedState } from "@raycast/utils";
 import type { Connection } from "./raycast";
 import type { JSX } from "react";

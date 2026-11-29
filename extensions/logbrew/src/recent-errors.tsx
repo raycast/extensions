@@ -7,6 +7,7 @@ import { useCachedPromise, useCachedState } from "@raycast/utils";
 import type { Connection } from "./raycast";
 import type { Inputs } from "./screens";
 import type { JSX } from "react";
+import type { ProjectChoice } from "./projects";
 
 const nothing = 0;
 
@@ -77,12 +78,13 @@ async function loadErrors(
   return listRecentErrors(connection.platform, projectId);
 }
 
-function chosen(projects: readonly Project[], stored: string): string {
-  if (projects.some((project) => project.id === stored)) {
-    return stored;
+function chosen(projects: Outcome<readonly Project[]> | undefined, stored: string): ProjectChoice {
+  const choices = projects?.kind === "ok" ? projects.value : [];
+  if (choices.some((project) => project.id === stored)) {
+    return { choices, projectId: stored };
   }
-  const [first] = projects;
-  return first?.id ?? "";
+  const [first] = choices;
+  return { choices, projectId: first?.id ?? "" };
 }
 
 type Loaded = Readonly<{
@@ -102,20 +104,20 @@ export default function RecentErrors(): JSX.Element {
   const connection = useConnection();
   const [stored, setStored] = useCachedState("recent-errors-project", "");
   const projects = useCachedPromise(loadProjects, [connection], { keepPreviousData: true });
-  const projectList = projects.data?.kind === "ok" ? projects.data.value : [];
-  const projectId = chosen(projectList, stored);
+  const { choices, projectId } = chosen(projects.data, stored);
   const errors = useCachedPromise(loadErrors, [connection, projectId], { keepPreviousData: true });
   function reload(): void {
     projects.revalidate();
     errors.revalidate();
   }
-  const loading = errors.isLoading || projects.isLoading;
-  const result = errorsResult({ errors: errors.data, projects: projects.data });
-  const { signIn, start } = useSignIn(connection, reload, { loading, result });
+  const progress = {
+    loading: errors.isLoading || projects.isLoading,
+    result: errorsResult({ errors: errors.data, projects: projects.data }),
+  };
+  const { signIn, start } = useSignIn(connection, reload, progress);
   const view = viewOf({
-    hasProjects: projects.data?.kind === "ok" ? projectList.length > nothing : undefined,
-    loading,
-    result,
+    ...progress,
+    hasProjects: projects.data?.kind === "ok" ? choices.length > nothing : undefined,
     signIn,
     validUrl: connection !== undefined,
   });
@@ -124,8 +126,8 @@ export default function RecentErrors(): JSX.Element {
       filtering
       isLoading={errors.isLoading || projects.isLoading || signIn.kind === "starting" || signIn.kind === "waiting"}
       searchBarAccessory={
-        projectList.length > nothing ? (
-          <ProjectPicker onChange={setStored} projects={projectList} value={projectId} />
+        choices.length > nothing ? (
+          <ProjectPicker onChange={setStored} projects={choices} value={projectId} />
         ) : undefined
       }
       searchBarPlaceholder="Filter errors by message or service"

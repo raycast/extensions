@@ -28,11 +28,11 @@ type Lock = Readonly<{ owner: string; until: number }>;
 
 const lockKey = "refresh-lock";
 const requestTimeout = 15_000;
+const lockOutlivesRequestBy = 5000;
 const timing = {
   accessLifetime: 840_000,
   early: 30_000,
-  // Outlive the refresh request, so no other command sends the same refresh token while it runs.
-  lockLifetime: requestTimeout + 5000,
+  lockLifetime: requestTimeout + lockOutlivesRequestBy,
   lockRetry: 150,
   lockSettle: 40,
 } as const;

@@ -1,4 +1,4 @@
-import type { Failure, Issue, Outcome, Project } from "./api";
+import type { Failure, Issue, Outcome } from "./api";
 import type { SignIn, Stop } from "./sign-in";
 import type { NewIssues } from "./logbrew";
 
@@ -272,18 +272,6 @@ function settledSignIn(signIn: SignIn, progress: Progress): SignIn {
   return signIn.kind === "signedIn" && answered ? { kind: "idle" } : signIn;
 }
 
-type ProjectChoice = Readonly<{ choices: readonly Project[]; projectId: string }>;
-
-const everyProject = "";
-
-function projectChoice(projects: Outcome<readonly Project[]> | undefined, saved: string): ProjectChoice {
-  if (projects?.kind !== "ok") {
-    return { choices: [], projectId: saved };
-  }
-  const known = saved === everyProject || projects.value.some((project) => project.id === saved);
-  return { choices: projects.value, projectId: known ? saved : everyProject };
-}
-
 export {
   type Inputs,
   type Mark,
@@ -293,9 +281,7 @@ export {
   type Screen,
   type Topic,
   type View,
-  everyProject,
   menuOf,
-  projectChoice,
   screenOf,
   settledSignIn,
   viewOf,
