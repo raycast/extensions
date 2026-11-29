@@ -18,7 +18,7 @@ Metric by default. Switch to imperial (lb, in) in the extension preferences.
 
 ## Data and privacy
 
-Results come from the free, open [WIMSTA Calculation API](https://wimsta.com/tools/#calculation-api): no account and no API key. Your measurements are sent only as query parameters of that request and are not stored by the extension. Field values are remembered locally by Raycast between runs.
+Results come from the free, open [WIMSTA Calculation API](https://wimsta.com/tools/#calculation-api): no account and no API key. Your measurements are sent only as query parameters of that request and are not stored by the extension. Your last inputs (including dropdowns and checkboxes) are remembered locally in Raycast, separately for metric and imperial, so switching units never reinterprets a saved value.
 
 Formulas and sources: [WIMSTA Formula Registry](https://wimsta.com/registry/) (CC BY 4.0).
 

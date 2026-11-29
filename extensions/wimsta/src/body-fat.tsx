@@ -11,10 +11,38 @@ export default function Command() {
         height,
         { ...weight, required: false },
         { ...age, required: false },
-        { id: "waist_cm", kind: "number", title: "Waist", measure: "length", info: "Natural waist, narrowest point" },
-        { id: "neck_cm", kind: "number", title: "Neck", measure: "length", info: "Below the larynx (US Navy)" },
-        { id: "hip_cm", kind: "number", title: "Hips", measure: "length", info: "Widest point (US Navy women)" },
-        { id: "abdomen_cm", kind: "number", title: "Abdomen", measure: "length", info: "At the navel (US Navy men)" },
+        {
+          id: "waist_cm",
+          kind: "number",
+          example: 85,
+          title: "Waist",
+          measure: "length",
+          info: "Natural waist, narrowest point",
+        },
+        {
+          id: "neck_cm",
+          kind: "number",
+          example: 38,
+          title: "Neck",
+          measure: "length",
+          info: "Below the larynx (US Navy)",
+        },
+        {
+          id: "hip_cm",
+          kind: "number",
+          example: 100,
+          title: "Hips",
+          measure: "length",
+          info: "Widest point (US Navy women)",
+        },
+        {
+          id: "abdomen_cm",
+          kind: "number",
+          example: 90,
+          title: "Abdomen",
+          measure: "length",
+          info: "At the navel (US Navy men)",
+        },
       ]}
     />
   );
