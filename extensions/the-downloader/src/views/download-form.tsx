@@ -74,6 +74,14 @@ import {
 } from "../lib/page-markdown.js";
 import { DownloadInit, DownloadSession, trackRunningDownload } from "../lib/download-session.js";
 import { entryFromSnapshot, recordDownload } from "../lib/history.js";
+import {
+  LinkedFile,
+  LinkedFilesResult,
+  attachLinkedFiles,
+  linkedFileTitle,
+  linkedFilesNote,
+  loadLinkedFiles,
+} from "../lib/linked-files.js";
 import { QUALITY_VALUES, QualityValue, estimateQuality, maxHeight, qualityTitle } from "../lib/estimate.js";
 import { formatCount, qualityName } from "../lib/media-info.js";
 import { formatClock, plural, progressMessage } from "../lib/format.js";
@@ -319,6 +327,10 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   const metaAbortable = useRef<AbortController>(null);
   // The same for the playlist's list of videos.
   const listAbortable = useRef<AbortController>(null);
+  // And for the page read for its linked files.
+  const linkedAbortable = useRef<AbortController>(null);
+  // Controlled: the list of files is only fetched, and shown, while this is on.
+  const [withLinked, setWithLinked] = useState<boolean>(Boolean(prefs.webpageLinkedFiles));
 
   useEffect(() => {
     return () => {
@@ -417,6 +429,34 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         defaultFiletype(source, audioPreferred),
       );
   const ytdlpBound = resolveTool(source, filetype) === "yt-dlp";
+
+  // A webpage saved with its linked files: read the page for them, so they can be picked.
+  const wantLinked = validUrl && filetype === "website" && withLinked;
+  // Read the page once the link has stopped changing: a link typed by hand is a valid one at
+  // many points on the way, some of them another site's address.
+  const [settledUrl, setSettledUrl] = useState(url);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettledUrl(url), 500);
+    return () => clearTimeout(timer);
+  }, [url]);
+  const listLinked = wantLinked && settledUrl === url;
+  const { data: linkedList, isLoading: linkedLoading } = usePromise(
+    async (u: string, fetchIt: boolean): Promise<{ url: string; files?: LinkedFile[] } | undefined> => {
+      if (!fetchIt) return undefined;
+      const signal = linkedAbortable.current?.signal;
+      try {
+        return { url: u, files: await loadLinkedFiles(normalizeUrl(u), { signal }) };
+      } catch (error) {
+        if (signal?.aborted) throw error;
+        // Without the list they are looked for again when the page is saved, as the form says then.
+        return { url: u };
+      }
+    },
+    [url, listLinked],
+    { onError: () => undefined, abortable: linkedAbortable },
+  );
+  const linkedReady = listLinked && !linkedLoading && linkedList?.url === url;
+  const linkedFiles = linkedReady ? linkedList?.files : undefined;
 
   // A playlist or channel link (the probe read its first video): list its
   // videos, so some can be picked instead of downloading all of them.
@@ -696,23 +736,51 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       const { signal, done } = startAbortable(toast, session);
       session.working();
       try {
-        const saved: MarkdownSaveResult | { filePath: string; archive?: undefined; images?: undefined } = markdown
-          ? await savePageAsMarkdown(submitUrl, folder, {
-              signal,
-              localImages: Boolean(values.localImages ?? prefs.markdownImages),
-            })
-          : await runMonolithSave(getMonolithPath(), {
-              url: submitUrl,
-              outputPath: reserveWebpagePath(folder, submitUrl),
-              noJavaScript: mode === "lightweight",
-              idleMs: getIdleTimeoutMs(),
-              abortSignal: signal,
-            });
+        const saved:
+          MarkdownSaveResult | { filePath: string; archive?: undefined; images?: undefined; assets?: undefined } =
+          markdown
+            ? await savePageAsMarkdown(submitUrl, folder, {
+                signal,
+                localImages: Boolean(values.localImages ?? prefs.markdownImages),
+              })
+            : await runMonolithSave(getMonolithPath(), {
+                url: submitUrl,
+                outputPath: reserveWebpagePath(folder, submitUrl),
+                noJavaScript: mode === "lightweight",
+                idleMs: getIdleTimeoutMs(),
+                abortSignal: signal,
+              });
         const { filePath } = saved;
+        // The files the page links to, beside it: the ones picked in the form, or all it lists.
+        let linked: LinkedFilesResult | undefined;
+        if (values.linkedFiles ?? prefs.webpageLinkedFiles) {
+          toast.title = "Downloading Linked Files";
+          toast.message = undefined;
+          const picked = new Set((values.linkedFileItems as string[] | undefined) ?? []);
+          // Only this link's list: while another is loading, the form's is the previous link's.
+          const listed = linkedList && normalizeUrl(linkedList.url.trim()) === submitUrl ? linkedList.files : undefined;
+          linked = await attachLinkedFiles(
+            { filePath, markdown, assets: saved.assets },
+            listed && picked.size > 0 ? listed.filter((file) => picked.has(file.url)) : listed,
+            {
+              signal,
+              pageUrl: submitUrl,
+              onProgress: ({ index, total, name }) => {
+                toast.message = `${index} of ${total} · ${name}`;
+                session.working(`Linked file ${index} of ${total}: ${name}`);
+              },
+            },
+          );
+        }
         toast.style = Toast.Style.Success;
         toast.title = "Webpage Saved";
         // A page the site wouldn't show was read from the Internet Archive: say so.
-        toast.message = [path.basename(filePath), imagesNote(saved.images), archiveNote(saved.archive)]
+        toast.message = [
+          path.basename(filePath),
+          imagesNote(saved.images),
+          linkedFilesNote(linked),
+          archiveNote(saved.archive),
+        ]
           .filter(Boolean)
           .join(" · ");
         toast.primaryAction = { title: "Open Folder", onAction: () => showInFinder(filePath) };
@@ -1408,6 +1476,40 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
               label="Save images next to the file"
               defaultValue={prefs.markdownImages}
               info="Downloads the article's images into an assets folder beside the .md file, so the note works offline. Off: images stay links to the web."
+            />
+          )}
+          {filetype === "website" && (
+            <Form.Checkbox
+              id="linkedFiles"
+              title="Linked Files"
+              label="Also download the files this page links to"
+              value={withLinked}
+              onChange={setWithLinked}
+              info="Downloads the PDFs, slides, archives and other files the page links to on its own site into an assets folder beside the saved page. In a Markdown note, the links then point at the copies."
+            />
+          )}
+          {wantLinked && linkedReady && linkedFiles && linkedFiles.length > 0 && (
+            <Form.TagPicker
+              id="linkedFileItems"
+              // A new link starts with nothing picked.
+              key={`linked-${url}`}
+              title="Files"
+              placeholder={`All ${plural(linkedFiles.length, "file")}`}
+              info="Leave empty to download all of them, or pick the ones you want."
+            >
+              {linkedFiles.map((file) => (
+                <Form.TagPicker.Item key={file.url} value={file.url} title={linkedFileTitle(file)} />
+              ))}
+            </Form.TagPicker>
+          )}
+          {wantLinked && !linkedReady && <Form.Description title="Files" text="Looking for linked files…" />}
+          {wantLinked && linkedReady && linkedFiles?.length === 0 && (
+            <Form.Description title="Files" text="This page links to no files on its own site." />
+          )}
+          {wantLinked && linkedReady && !linkedFiles && (
+            <Form.Description
+              title="Files"
+              text="Couldn't read the page to list its files. They are looked for again when the page is saved."
             />
           )}
 

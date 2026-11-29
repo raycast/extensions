@@ -61,6 +61,8 @@ export type DownloadSnapshot = DownloadInit & {
   startedAt: number;
   finishedAt?: number;
   filePath?: string;
+  /** What a runner without progress output is doing right now, when it says: "Linked file 2 of 4: paper.pdf". */
+  detail?: string;
   /** Final headline and detail, mirrored from the toast. */
   resultTitle?: string;
   resultMessage?: string;
@@ -254,9 +256,9 @@ export class DownloadSession {
     this.update(patch);
   }
 
-  /** Mark a runner without progress output (monolith, transcripts, thumbnails) as working. */
-  working() {
-    this.update({ stage: "download" }, true);
+  /** Mark a runner without progress output (monolith, transcripts, thumbnails) as working; `detail` says on what. */
+  working(detail?: string) {
+    this.update({ stage: "download", detail }, true);
   }
 
   /** `items` and `folder` are for a playlist: how many videos it saved, and the folder they went into. */

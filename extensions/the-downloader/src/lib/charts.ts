@@ -46,11 +46,19 @@ const DETAILS: Partial<Record<DownloadKind, string>> = {
 
 /** What the card says while a runner without progress output works. */
 function workingDetail(s: DownloadSnapshot): string {
+  if (s.detail) return s.detail;
   // A page saved as Markdown is read by the extension itself: monolith has no part in it.
   if (s.kind === "website" && s.format === saveModeLabel("markdown")) {
     return "Reading the page and writing its article as Markdown: text, links, lists, code and tables.";
   }
   return DETAILS[s.kind] ?? "Working…";
+}
+
+/** What the card says under "Saved": the file's name, or for a webpage all that was saved with it. */
+function savedDetail(s: DownloadSnapshot): string {
+  // A page's result names its images and linked files too, and which of them weren't saved.
+  if (s.kind === "website" && s.resultMessage) return s.resultMessage;
+  return s.filePath ? path.basename(s.filePath) : (s.resultMessage ?? "Done.");
 }
 
 export function accentFor(kind: DownloadKind): string {
@@ -345,7 +353,7 @@ function chartCard(s: DownloadSnapshot, accent: string): string {
     body = messageCard("Stopped", "The download was stopped before it finished.", theme.muted);
   } else if (s.status === "done" && (noun ? s.itemSamples : s.speedSamples).length < 2) {
     // Finished before there was enough to chart.
-    body = messageCard("Saved", s.filePath ? path.basename(s.filePath) : (s.resultMessage ?? "Done."), theme.green);
+    body = messageCard("Saved", savedDetail(s), theme.green);
   } else if (noun) {
     body = sparkline(s.itemSamples, accent, `${noun[0].toUpperCase()}${noun.slice(1)}s over time`, (v) =>
       plural(Math.round(v), noun),
@@ -353,7 +361,7 @@ function chartCard(s: DownloadSnapshot, accent: string): string {
   } else if (s.kind === "video" || s.kind === "audio") {
     body = sparkline(s.speedSamples, accent, "Download speed", formatSpeed);
   } else if (s.status === "done") {
-    body = messageCard("Saved", s.filePath ? path.basename(s.filePath) : (s.resultMessage ?? "Done."), theme.green);
+    body = messageCard("Saved", savedDetail(s), theme.green);
   } else {
     body = messageCard("Working", workingDetail(s), theme.muted);
   }

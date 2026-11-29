@@ -740,6 +740,15 @@
       "required": false
     },
     {
+      "name": "webpageLinkedFiles",
+      "title": "Webpage: Linked Files",
+      "label": "Also download the files a page links to",
+      "description": "When a webpage is saved, also download the files it links to on its own site (PDFs, slides, archives, data, media) into an assets folder beside it. The Download form lists them to choose from; Fast Download takes all of them.",
+      "type": "checkbox",
+      "default": false,
+      "required": false
+    },
+    {
       "name": "markdownFolder",
       "title": "Webpage: Markdown Folder",
       "description": "Where webpages saved as Markdown go, such as a folder in your Obsidian vault. Empty: the Download Folder.",

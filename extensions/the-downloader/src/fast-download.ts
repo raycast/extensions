@@ -27,6 +27,7 @@ import { runSpotdlDownload, SpotdlDownloadError } from "./lib/spotdl.js";
 import { SPOTDL_SETUP_GUIDE_URL } from "./lib/docs.js";
 import { reserveWebpagePath, runMonolithSave } from "./lib/monolith.js";
 import { MarkdownSaveResult, archiveNote, imagesNote, savePageAsMarkdown } from "./lib/page-markdown.js";
+import { attachLinkedFiles, linkedFilesNote } from "./lib/linked-files.js";
 import { isMarkdownMode, saveModeLabel } from "./lib/filetype.js";
 import { progressMessage } from "./lib/format.js";
 import { DownloadKind, DownloadSession } from "./lib/download-session.js";
@@ -195,6 +196,7 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
     spotifyUserAuth,
     webpageSaveMode,
     markdownImages,
+    webpageLinkedFiles,
   } = getPreferenceValues<ExtensionPreferences>();
   const type = detectSource(url);
 
@@ -397,21 +399,39 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
     const session = track("website", url, saveModeLabel(webpageSaveMode), folder);
     let outcome: { filePath?: string; error?: unknown } = {};
     try {
-      const saved: MarkdownSaveResult | { filePath: string; archive?: undefined; images?: undefined } = markdown
-        ? await savePageAsMarkdown(url, folder, { signal, localImages: !!markdownImages })
-        : await runMonolithSave(monolithPath, {
-            url,
-            outputPath: reserveWebpagePath(downloadPath, url),
-            noJavaScript: webpageSaveMode === "lightweight",
-            idleMs: getIdleTimeoutMs(),
-            abortSignal: signal,
-          });
+      const saved:
+        MarkdownSaveResult | { filePath: string; archive?: undefined; images?: undefined; assets?: undefined } =
+        markdown
+          ? await savePageAsMarkdown(url, folder, { signal, localImages: !!markdownImages })
+          : await runMonolithSave(monolithPath, {
+              url,
+              outputPath: reserveWebpagePath(downloadPath, url),
+              noJavaScript: webpageSaveMode === "lightweight",
+              idleMs: getIdleTimeoutMs(),
+              abortSignal: signal,
+            });
       const { filePath } = saved;
+      // With Webpage: Linked Files on, every file the page links to on its own site goes beside it.
+      const linked = webpageLinkedFiles
+        ? await attachLinkedFiles({ filePath, markdown, assets: saved.assets }, undefined, {
+            signal,
+            pageUrl: url,
+            onProgress: ({ index, total, name }) => {
+              toast.title = `Downloading Linked Files${from}`;
+              toast.message = `${index} of ${total} · ${name}`;
+            },
+          })
+        : undefined;
       outcome = { filePath };
       toast.style = Toast.Style.Success;
       toast.title = "Saved";
       // A page the site wouldn't show was read from the Internet Archive: say so.
-      toast.message = [path.basename(filePath), imagesNote(saved.images), archiveNote(saved.archive)]
+      toast.message = [
+        path.basename(filePath),
+        imagesNote(saved.images),
+        linkedFilesNote(linked),
+        archiveNote(saved.archive),
+      ]
         .filter(Boolean)
         .join(" · ");
       toast.primaryAction = { title: "Open Folder", onAction: () => showInFinder(filePath) };

@@ -217,6 +217,8 @@ export type MarkdownSaveResult = {
   archive?: PageMarkdown["archive"];
   /** With `localImages`: how many of the page's images were saved beside the note. */
   images?: { saved: number; total: number };
+  /** The folder this save made for the note's images, and the files it put there. */
+  assets?: { dir: string; name: string; files: string[] };
 };
 
 /** What a toast adds about the saved images: `12 images saved`, `9 of 12 images saved`; empty when none were asked for. */
@@ -293,7 +295,11 @@ export async function savePageAsMarkdown(
       removeIfEmpty(dir);
       removeIfEmpty(path.join(folder, ASSETS_FOLDER));
     }
-    return { ...result, images: { saved: saved.size, total: urls.length } };
+    return {
+      ...result,
+      images: { saved: saved.size, total: urls.length },
+      ...(saved.size > 0 ? { assets: { ...assets, files: written } } : {}),
+    };
   } catch (error) {
     // Stopped (or the disk gave out): no note left pointing at images that aren't there.
     fs.rmSync(filePath, { force: true });
@@ -305,12 +311,12 @@ export async function savePageAsMarkdown(
 }
 
 /**
- * A new, empty folder for a note's images: `assets/<name>`, or `<name> (2)`,
+ * A new, empty folder for what is saved with a page: `assets/<name>`, or `<name> (2)`,
  * `(3)`… when that one exists. A note that was renamed or deleted leaves its
  * image folder behind, and another note may still point into it, so an
  * existing folder is never reused. Created exclusively, like the note itself.
  */
-function reserveAssetsDir(folder: string, name: string): { dir: string; name: string } {
+export function reserveAssetsDir(folder: string, name: string): { dir: string; name: string } {
   fs.mkdirSync(path.join(folder, ASSETS_FOLDER), { recursive: true });
   for (let n = 1; ; n++) {
     const candidate = n === 1 ? name : `${name} (${n})`;
