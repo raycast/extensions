@@ -97,12 +97,30 @@
       "required": false,
       "default": "en",
       "data": [
-        { "title": "English", "value": "en" },
-        { "title": "Deutsch", "value": "de" },
-        { "title": "Français", "value": "fr" },
-        { "title": "Español", "value": "es" },
-        { "title": "Italiano", "value": "it" },
-        { "title": "Nederlands", "value": "nl" }
+        {
+          "title": "English",
+          "value": "en"
+        },
+        {
+          "title": "Deutsch",
+          "value": "de"
+        },
+        {
+          "title": "Français",
+          "value": "fr"
+        },
+        {
+          "title": "Español",
+          "value": "es"
+        },
+        {
+          "title": "Italiano",
+          "value": "it"
+        },
+        {
+          "title": "Nederlands",
+          "value": "nl"
+        }
       ]
     },
     {
@@ -113,8 +131,14 @@
       "required": false,
       "default": "copy",
       "data": [
-        { "title": "Copy Code to Clipboard", "value": "copy" },
-        { "title": "Paste Code into Active Field", "value": "paste" }
+        {
+          "title": "Copy Code to Clipboard",
+          "value": "copy"
+        },
+        {
+          "title": "Paste Code into Active Field",
+          "value": "paste"
+        }
       ]
     },
     {
@@ -147,7 +171,8 @@
   ],
   "dependencies": {
     "@raycast/api": "^1.93.0",
-    "@raycast/utils": "^1.19.0"
+    "@raycast/utils": "^1.19.0",
+    "tldts": "^7.6.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.0.0",

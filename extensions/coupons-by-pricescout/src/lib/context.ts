@@ -1,15 +1,8 @@
 import { Clipboard } from "@raycast/api";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
+import { runAppleScript } from "@raycast/utils";
 import { normalizeDomain } from "./domain";
 import { DetectedContext } from "./types";
 
-const execFileAsync = promisify(execFile);
-
-/**
- * Liest die aktive URL des zuletzt fokussierten Browsers auf macOS aus.
- * Bricht schnell und lautlos ab, falls kein Browser aktiv ist oder keine Berechtigung vorliegt.
- */
 const BROWSER_URL_SCRIPT = `
 set browserList to {"Google Chrome", "Arc", "Safari", "Brave Browser", "Microsoft Edge", "Vivaldi", "Orion", "Dia", "Comet", "Opera", "Google Chrome Canary"}
 tell application "System Events"
@@ -59,10 +52,7 @@ return ""
 
 export async function getActiveBrowserContext(): Promise<DetectedContext | null> {
   try {
-    const { stdout } = await execFileAsync("osascript", ["-e", BROWSER_URL_SCRIPT], {
-      timeout: 1800,
-    });
-    const output = stdout.trim();
+    const output = (await runAppleScript(BROWSER_URL_SCRIPT, [], { timeout: 1800 })).trim();
     if (!output || !output.includes("||")) return null;
     const [browserName, rawUrl] = output.split("||");
     if (!rawUrl || !/^https?:\/\//i.test(rawUrl)) return null;
@@ -70,7 +60,6 @@ export async function getActiveBrowserContext(): Promise<DetectedContext | null>
     if (!domain) return null;
     return {
       domain,
-      url: rawUrl,
       source: "browser",
       browserName,
     };
@@ -87,10 +76,8 @@ export async function getClipboardContext(): Promise<DetectedContext | null> {
     if (!trimmed) return null;
     const domain = normalizeDomain(trimmed);
     if (!domain) return null;
-    const url = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${domain}`;
     return {
       domain,
-      url,
       source: "clipboard",
     };
   } catch {
@@ -99,7 +86,7 @@ export async function getClipboardContext(): Promise<DetectedContext | null> {
 }
 
 /**
- * Erkennt automatisch eine Shop-Domain aus dem aktiven Browser-Tab oder der Zwischenablage.
+ * Automatically detects a store domain from the active browser tab or clipboard.
  */
 export async function detectShopContext(): Promise<DetectedContext | null> {
   const browser = await getActiveBrowserContext();

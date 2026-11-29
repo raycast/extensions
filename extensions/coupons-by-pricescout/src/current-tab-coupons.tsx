@@ -1,46 +1,17 @@
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
-import { useCallback, useEffect, useState } from "react";
+import { usePromise } from "@raycast/utils";
+import { useState } from "react";
 import { CouponListView } from "./components/CouponListView";
 import { detectShopContext } from "./lib/context";
 import { normalizeDomain } from "./lib/domain";
-import { DetectedContext } from "./lib/types";
 
 export default function CurrentTabCouponsCommand() {
-  const [context, setContext] = useState<DetectedContext | null>(null);
-  const [manualDomain, setManualDomain] = useState<string | null>(null);
   const [searchText, setSearchText] = useState("");
-  const [isDetecting, setIsDetecting] = useState(true);
+  const { data: context, isLoading: isDetecting, revalidate } = usePromise(detectShopContext);
 
-  const detect = useCallback(async () => {
-    setIsDetecting(true);
-    const detected = await detectShopContext();
-    setContext(detected);
-    setIsDetecting(false);
-  }, []);
-
-  useEffect(() => {
-    detect();
-  }, [detect]);
-
-  const activeDomain = manualDomain || context?.domain || null;
-
-  if (activeDomain) {
-    const sourceHint = manualDomain
-      ? undefined
-      : context?.source === "browser"
-        ? context.browserName || "Browser Tab"
-        : "Clipboard";
-
-    return (
-      <CouponListView
-        domain={activeDomain}
-        sourceHint={sourceHint}
-        onChangeDomain={() => {
-          setManualDomain(null);
-          setContext(null);
-        }}
-      />
-    );
+  if (context?.domain) {
+    const sourceHint = context.source === "browser" ? context.browserName || "Browser Tab" : "Clipboard";
+    return <CouponListView domain={context.domain} sourceHint={sourceHint} isRoot />;
   }
 
   const typedDomain = normalizeDomain(searchText);
@@ -60,7 +31,7 @@ export default function CurrentTabCouponsCommand() {
           accessories={[{ tag: { value: "Enter ↵", color: Color.Green } }]}
           actions={
             <ActionPanel>
-              <Action title="Show Coupons" icon={Icon.Tag} onAction={() => setManualDomain(typedDomain)} />
+              <Action.Push title="Show Coupons" icon={Icon.Tag} target={<CouponListView domain={typedDomain} />} />
             </ActionPanel>
           }
         />
@@ -71,7 +42,7 @@ export default function CurrentTabCouponsCommand() {
           description="Open an online store in your browser, copy a URL, or type a domain above."
           actions={
             <ActionPanel>
-              <Action title="Detect Again" icon={Icon.ArrowClockwise} onAction={detect} />
+              <Action title="Detect Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
             </ActionPanel>
           }
         />

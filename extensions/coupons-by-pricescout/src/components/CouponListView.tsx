@@ -11,8 +11,10 @@ import {
   showHUD,
   showToast,
   Toast,
+  useNavigation,
 } from "@raycast/api";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
+import { useMemo, useRef, useState } from "react";
 import { getPreferredLanguage, searchCoupons, sendCouponFeedback } from "../lib/api";
 import {
   formatConditions,
@@ -21,11 +23,11 @@ import {
   formatRelativeTime,
   formatRestriction,
   formatSourceLabel,
-  getFaviconUrl,
   getPricescoutWebUrl,
+  getStoreIcon,
 } from "../lib/domain";
-import { getPinnedShops, recordRecentShop, togglePinnedShop } from "../lib/storage";
-import { Coupon, Preferences, SearchCouponsResponse } from "../lib/types";
+import { useSavedShops } from "../lib/storage";
+import { Coupon } from "../lib/types";
 import { ReportCouponForm } from "./ReportCouponForm";
 
 type CouponFilter = "all" | "verified" | "percent" | "amount" | "shipping";
@@ -34,7 +36,11 @@ interface CouponListViewProps {
   domain: string;
   initialStoreName?: string;
   sourceHint?: string;
-  onChangeDomain?: () => void;
+  isRoot?: boolean;
+}
+
+function isCouponVerified(coupon: Coupon): boolean {
+  return coupon.verified || (coupon.feedback != null && coupon.feedback.success > coupon.feedback.fail);
 }
 
 function getDiscountColor(coupon: Coupon, isLow: boolean): Color {
@@ -63,7 +69,7 @@ function getCouponIcon(coupon: Coupon, isBest: boolean, isLow: boolean): Image.I
   if (coupon.testedOk) {
     return { source: Icon.Bolt, tintColor: Color.Green };
   }
-  if (coupon.verified || (coupon.feedback && coupon.feedback.success > coupon.feedback.fail)) {
+  if (isCouponVerified(coupon)) {
     return { source: Icon.CheckCircle, tintColor: Color.Green };
   }
   return { source: Icon.Tag, tintColor: Color.Orange };
@@ -73,7 +79,7 @@ function getStatusBadge(coupon: Coupon, isLow: boolean): { text: string; color: 
   if (coupon.testedOk) {
     return { text: "Auto-Tested", color: Color.Green };
   }
-  if (coupon.verified || (coupon.feedback && coupon.feedback.success > coupon.feedback.fail)) {
+  if (isCouponVerified(coupon)) {
     return { text: "Verified", color: Color.Green };
   }
   if (isLow) {
@@ -101,7 +107,7 @@ function buildDetailMarkdown(coupon: Coupon, storeName: string, locale: string, 
 function matchesFilter(coupon: Coupon, filter: CouponFilter, isLow: boolean): boolean {
   switch (filter) {
     case "verified":
-      return !isLow && (coupon.testedOk || coupon.verified || coupon.pinned);
+      return !isLow && (coupon.testedOk || isCouponVerified(coupon) || coupon.pinned);
     case "percent":
       return coupon.discountType === "percent";
     case "amount":
@@ -113,27 +119,28 @@ function matchesFilter(coupon: Coupon, filter: CouponFilter, isLow: boolean): bo
   }
 }
 
-export function CouponListView({ domain, initialStoreName, sourceHint, onChangeDomain }: CouponListViewProps) {
+export function CouponListView({ domain, initialStoreName, sourceHint, isRoot = false }: CouponListViewProps) {
   const prefs = getPreferenceValues<Preferences>();
   const locale = getPreferredLanguage();
   const defaultAction = prefs.defaultAction || "copy";
+  const { pop } = useNavigation();
+  const { isPinned, togglePinnedShop, recordRecentShop } = useSavedShops();
 
-  const [data, setData] = useState<SearchCouponsResponse | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<CouponFilter>("all");
   const [showDetail, setShowDetail] = useState<boolean>(prefs.showDetailByDefault !== false);
-  const [isPinned, setIsPinned] = useState(false);
   const [votedCodes, setVotedCodes] = useState<Record<string, boolean>>({});
+  const freshRef = useRef(false);
 
-  const loadCoupons = useCallback(
-    async (fresh = false) => {
-      const controller = new AbortController();
-      setIsLoading(true);
-      setError(null);
-      try {
-        const res = await searchCoupons(domain, { lang: locale, fresh, signal: controller.signal });
-        setData(res);
+  const { data, isLoading, error, revalidate } = useCachedPromise(
+    async (targetDomain: string, lang: string) => {
+      const fresh = freshRef.current;
+      freshRef.current = false;
+      const res = await searchCoupons(targetDomain, { lang, fresh });
+      return { res, fresh };
+    },
+    [domain, locale],
+    {
+      onData: async ({ res, fresh }) => {
         await recordRecentShop({
           domain: res.domain,
           name: res.store?.name || res.domain,
@@ -147,42 +154,34 @@ export function CouponListView({ domain, initialStoreName, sourceHint, onChangeD
             message: `${res.coupons.length} coupons for ${res.store?.name || res.domain}`,
           });
         }
-      } catch (err) {
-        if ((err as Error)?.name === "AbortError") return;
-        const msg = err instanceof Error ? err.message : "Could not load coupons.";
-        setError(msg);
-        await showToast({ style: Toast.Style.Failure, title: "Failed to Load Coupons", message: msg });
-      } finally {
-        setIsLoading(false);
-      }
-      return () => controller.abort();
+      },
+      onError: async (err) => {
+        await showFailureToast(err, { title: "Failed to Load Coupons" });
+      },
     },
-    [domain, locale],
   );
 
-  useEffect(() => {
-    loadCoupons(false);
-  }, [loadCoupons]);
+  const response = data?.res;
+  const storeName = response?.store?.name || initialStoreName || domain;
+  const pinned = isPinned(domain);
 
-  useEffect(() => {
-    getPinnedShops().then((list) => {
-      setIsPinned(list.some((item) => item.domain === domain));
-    });
-  }, [domain]);
-
-  const storeName = data?.store?.name || initialStoreName || domain;
   const activeCoupons = useMemo(
-    () => (data?.coupons || []).filter((c) => matchesFilter(c, filter, false)),
-    [data, filter],
+    () => (response?.coupons || []).filter((c) => matchesFilter(c, filter, false)),
+    [response, filter],
   );
   const lowQualityCoupons = useMemo(
-    () => (filter === "verified" ? [] : (data?.lowQuality || []).filter((c) => matchesFilter(c, filter, true))),
-    [data, filter],
+    () => (filter === "verified" ? [] : (response?.lowQuality || []).filter((c) => matchesFilter(c, filter, true))),
+    [response, filter],
   );
 
   const hasBestPick = activeCoupons.length > 0 && (activeCoupons[0].pinned || activeCoupons[0].score >= 60);
   const bestCoupon = hasBestPick ? activeCoupons[0] : null;
   const regularCoupons = hasBestPick ? activeCoupons.slice(1) : activeCoupons;
+
+  function handleRefresh() {
+    freshRef.current = true;
+    revalidate();
+  }
 
   async function handleCopyCode(code: string) {
     await Clipboard.copy(code);
@@ -213,16 +212,15 @@ export function CouponListView({ domain, initialStoreName, sourceHint, onChangeD
   }
 
   async function handleTogglePin() {
-    const res = await togglePinnedShop({
+    const nowPinned = await togglePinnedShop({
       domain,
       name: storeName,
-      logo: data?.store?.logo,
-      couponCount: data?.coupons.length,
+      logo: response?.store?.logo,
+      couponCount: response?.coupons.length,
     });
-    setIsPinned(res.pinned);
     await showToast({
       style: Toast.Style.Success,
-      title: res.pinned ? `Pinned ${storeName}` : `Unpinned ${storeName}`,
+      title: nowPinned ? `Pinned ${storeName}` : `Unpinned ${storeName}`,
     });
   }
 
@@ -369,8 +367,8 @@ export function CouponListView({ domain, initialStoreName, sourceHint, onChangeD
                 onAction={() => setShowDetail((v) => !v)}
               />
               <Action
-                title={isPinned ? "Unpin Store" : "Pin Store"}
-                icon={isPinned ? Icon.PinDisabled : Icon.Pin}
+                title={pinned ? "Unpin Store" : "Pin Store"}
+                icon={pinned ? Icon.PinDisabled : Icon.Pin}
                 shortcut={Keyboard.Shortcut.Common.Pin}
                 onAction={handleTogglePin}
               />
@@ -378,20 +376,20 @@ export function CouponListView({ domain, initialStoreName, sourceHint, onChangeD
                 title="Refresh Coupons"
                 icon={Icon.ArrowClockwise}
                 shortcut={Keyboard.Shortcut.Common.Refresh}
-                onAction={() => loadCoupons(true)}
+                onAction={handleRefresh}
               />
               <Action.Push
                 title="Submit New Coupon"
                 icon={Icon.PlusCircle}
                 shortcut={Keyboard.Shortcut.Common.New}
-                target={<ReportCouponForm initialDomain={domain} onSuccess={() => loadCoupons(true)} />}
+                target={<ReportCouponForm initialDomain={domain} onSuccess={handleRefresh} />}
               />
-              {onChangeDomain && (
+              {!isRoot && (
                 <Action
                   title="Search Another Domain"
                   icon={Icon.MagnifyingGlass}
                   shortcut={{ modifiers: ["cmd"], key: "l" }}
-                  onAction={onChangeDomain}
+                  onAction={pop}
                 />
               )}
             </ActionPanel.Section>
@@ -404,15 +402,15 @@ export function CouponListView({ domain, initialStoreName, sourceHint, onChangeD
   const totalShown = activeCoupons.length + lowQualityCoupons.length;
   const navSubtitle = sourceHint
     ? `${domain} · ${sourceHint}`
-    : data?.store?.successRate24h
-      ? `${domain} · ${Math.round(data.store.successRate24h)}% success rate`
+    : response?.store?.successRate24h
+      ? `${domain} · ${Math.round(response.store.successRate24h)}% success rate`
       : domain;
 
   return (
     <List
       isLoading={isLoading}
       isShowingDetail={showDetail && totalShown > 0}
-      navigationTitle={`${storeName} – Coupons`}
+      navigationTitle={isRoot ? undefined : `${storeName} – Coupons`}
       searchBarPlaceholder={`Filter coupons for ${storeName}…`}
       searchBarAccessory={
         <List.Dropdown tooltip="Filter Coupons" value={filter} onChange={(value) => setFilter(value as CouponFilter)}>
@@ -424,24 +422,22 @@ export function CouponListView({ domain, initialStoreName, sourceHint, onChangeD
         </List.Dropdown>
       }
     >
-      {error ? (
+      {error && !response ? (
         <List.EmptyView
           icon={{ source: Icon.ExclamationMark, tintColor: Color.Red }}
           title="Could Not Load Coupons"
-          description={error}
+          description={error.message}
           actions={
             <ActionPanel>
-              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={() => loadCoupons(false)} />
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
               <Action.OpenInBrowser title="Open on Pricescout" url={getPricescoutWebUrl(domain)} />
-              {onChangeDomain && (
-                <Action title="Search Another Domain" icon={Icon.MagnifyingGlass} onAction={onChangeDomain} />
-              )}
+              {!isRoot && <Action title="Search Another Domain" icon={Icon.MagnifyingGlass} onAction={pop} />}
             </ActionPanel>
           }
         />
       ) : !isLoading && totalShown === 0 ? (
         <List.EmptyView
-          icon={{ source: data?.store?.logo || getFaviconUrl(domain), fallback: Icon.Tag }}
+          icon={getStoreIcon(domain, response?.store?.logo)}
           title={filter !== "all" ? "No Coupons Match This Filter" : `No Coupons Found for ${storeName}`}
           description={
             filter !== "all"
@@ -456,13 +452,13 @@ export function CouponListView({ domain, initialStoreName, sourceHint, onChangeD
               <Action.Push
                 title="Submit New Coupon"
                 icon={Icon.PlusCircle}
-                target={<ReportCouponForm initialDomain={domain} onSuccess={() => loadCoupons(true)} />}
+                target={<ReportCouponForm initialDomain={domain} onSuccess={handleRefresh} />}
               />
               <Action
                 title="Refresh Coupons"
                 icon={Icon.ArrowClockwise}
                 shortcut={Keyboard.Shortcut.Common.Refresh}
-                onAction={() => loadCoupons(true)}
+                onAction={handleRefresh}
               />
               <Action.OpenInBrowser title="Search on Pricescout" url={getPricescoutWebUrl(domain)} />
               <Action.OpenInBrowser title="Open Store in Browser" url={`https://${domain}`} />

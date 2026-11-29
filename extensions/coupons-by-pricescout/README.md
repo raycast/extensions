@@ -6,7 +6,7 @@ Find verified coupons, promo codes, and discount vouchers for any online store r
 
 - **Instant Coupon Lookup**: Enter any store domain or search by store name to see verified coupon codes, promo codes, percentage discounts, amount-off deals, and free shipping offers.
 - **Active Browser Tab & Clipboard Detection**: Automatically detects the store you are shopping on in Chrome, Safari, Arc, Brave, Edge, Vivaldi, Orion, and more.
-- **Keyboard-First Workflow**: Copy a coupon code (`↵`) or paste it directly into the checkout field (`⌘↵`), filter by discount type, pin favorite stores (`⌘⇧P`), and vote whether a code worked (`⌘⇧Y` / `⌘⇧N`).
+- **Keyboard-First Workflow**: Copy a coupon code (`↵`) or paste it directly into the checkout field (`⌘↵`), filter by discount type, pin favorite stores (`⌘.`), and vote whether a code worked (`⌘⇧Y` / `⌘⇧N`).
 - **Community-Powered Savings**: Submit working coupon codes directly to the Pricescout Community so everyone saves more.
 
 ## Commands

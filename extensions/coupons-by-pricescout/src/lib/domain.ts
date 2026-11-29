@@ -1,35 +1,13 @@
+import { Icon, Image } from "@raycast/api";
+import { getFavicon } from "@raycast/utils";
+import { parse } from "tldts";
 import { Coupon } from "./types";
-
-const MULTI_PART_TLDS = new Set([
-  "co.uk",
-  "org.uk",
-  "com.au",
-  "com.br",
-  "com.mx",
-  "co.jp",
-  "co.nz",
-  "co.za",
-  "co.in",
-  "com.tr",
-  "com.sg",
-  "com.hk",
-  "com.tw",
-  "com.ar",
-  "com.co",
-  "co.kr",
-  "com.my",
-  "com.ph",
-  "com.id",
-  "co.at",
-  "com.pl",
-  "com.ua",
-]);
 
 const IGNORED_HOSTS = new Set(["localhost", "127.0.0.1", "0.0.0.0", "::1"]);
 
 /**
- * Normalizes any input (URL, hostname, domain) to its registrable domain.
- * Returns null for invalid or local/private hosts.
+ * Normalizes any input (URL, hostname, domain) to its registrable domain using the Public Suffix List.
+ * Returns null for invalid, local, or private hosts.
  */
 export function normalizeDomain(input: string): string | null {
   let raw = input.trim().toLowerCase();
@@ -56,23 +34,24 @@ export function normalizeDomain(input: string): string | null {
 
   host = host.replace(/^www\d*\./, "").replace(/\.$/, "");
   if (!host || host.length > 190 || IGNORED_HOSTS.has(host)) return null;
-  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return null;
-  if (!/^([a-z0-9-]+\.)+[a-z]{2,}$/.test(host)) return null;
 
-  const parts = host.split(".");
-  if (parts.length > 2) {
-    const last2 = parts.slice(-2).join(".");
-    host = MULTI_PART_TLDS.has(last2) ? parts.slice(-3).join(".") : last2;
+  const parsed = parse(host, { allowPrivateDomains: false });
+  if (!parsed.domain || parsed.isIp || !parsed.isIcann) return null;
+  return parsed.domain;
+}
+
+export function getStoreIcon(domain: string, logo?: string | null): Image.ImageLike {
+  if (logo) {
+    return {
+      source: logo,
+      fallback: Icon.Globe,
+      mask: Image.Mask.RoundedRectangle,
+    };
   }
-  return host;
-}
-
-export function looksLikeDomain(input: string): boolean {
-  return normalizeDomain(input) !== null;
-}
-
-export function getFaviconUrl(domain: string, size = 64): string {
-  return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=${size}`;
+  return getFavicon(`https://${domain}`, {
+    fallback: Icon.Globe,
+    mask: Image.Mask.RoundedRectangle,
+  });
 }
 
 export function getPricescoutWebUrl(domain: string): string {

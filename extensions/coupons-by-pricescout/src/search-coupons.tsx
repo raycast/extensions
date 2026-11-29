@@ -1,150 +1,115 @@
 import {
   Action,
   ActionPanel,
+  Alert,
   Color,
+  confirmAlert,
   getPreferenceValues,
   Icon,
-  Image,
   Keyboard,
   LaunchProps,
   List,
   showToast,
   Toast,
 } from "@raycast/api";
-import { useEffect, useMemo, useState } from "react";
+import { usePromise } from "@raycast/utils";
+import { useMemo, useState } from "react";
 import { CouponListView } from "./components/CouponListView";
 import { ReportCouponForm } from "./components/ReportCouponForm";
 import { searchStores } from "./lib/api";
 import { detectShopContext } from "./lib/context";
-import { getFaviconUrl, getPricescoutWebUrl, normalizeDomain } from "./lib/domain";
-import { clearRecentShops, getPinnedShops, getRecentShops, removeRecentShop, togglePinnedShop } from "./lib/storage";
-import { DetectedContext, Preferences, SavedShop, StoreSuggestion } from "./lib/types";
+import { getPricescoutWebUrl, getStoreIcon, normalizeDomain } from "./lib/domain";
+import { useSavedShops } from "./lib/storage";
 
-interface SearchCouponsArguments {
-  domain?: string;
-}
-
-export default function SearchCouponsCommand(props: LaunchProps<{ arguments: SearchCouponsArguments }>) {
+export default function SearchCouponsCommand(props: LaunchProps<{ arguments: Arguments.SearchCoupons }>) {
   const initialArg = props.arguments?.domain?.trim() || "";
   const directDomain = useMemo(() => (initialArg ? normalizeDomain(initialArg) : null), [initialArg]);
 
-  const [selectedDomain, setSelectedDomain] = useState<string | null>(directDomain);
-  const [selectedName, setSelectedName] = useState<string | undefined>(undefined);
   const [searchText, setSearchText] = useState(directDomain ? "" : initialArg);
-  const [suggestions, setSuggestions] = useState<StoreSuggestion[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
-
-  const [detected, setDetected] = useState<DetectedContext | null>(null);
-  const [pinnedShops, setPinnedShops] = useState<SavedShop[]>([]);
-  const [recentShops, setRecentShops] = useState<SavedShop[]>([]);
-
   const prefs = getPreferenceValues<Preferences>();
   const autoDetect = prefs.autoDetectContext !== false;
 
-  useEffect(() => {
-    let active = true;
-    Promise.all([getPinnedShops(), getRecentShops()]).then(([pinned, recent]) => {
-      if (!active) return;
-      setPinnedShops(pinned);
-      setRecentShops(recent);
-    });
+  const {
+    pinnedShops,
+    recentShops,
+    isLoading: isLoadingStorage,
+    togglePinnedShop,
+    removeRecentShop,
+    clearRecentShops,
+  } = useSavedShops();
 
-    if (autoDetect && !directDomain) {
-      detectShopContext().then((ctx) => {
-        if (active) setDetected(ctx);
-      });
-    }
-    return () => {
-      active = false;
-    };
-  }, [autoDetect, directDomain, selectedDomain]);
+  const { data: detected, isLoading: isDetecting } = usePromise(detectShopContext, [], {
+    execute: autoDetect && !directDomain,
+  });
 
-  useEffect(() => {
-    const query = searchText.trim();
-    if (query.length < 2) {
-      setSuggestions([]);
-      setIsSearching(false);
-      return;
-    }
+  const trimmedQuery = searchText.trim();
+  const {
+    data: storeResults,
+    isLoading: isSearching,
+    error: searchError,
+    revalidate: revalidateStores,
+  } = usePromise(
+    async (query: string) => {
+      const res = await searchStores(query);
+      return res.stores || [];
+    },
+    [trimmedQuery],
+    {
+      execute: !directDomain && trimmedQuery.length >= 2,
+    },
+  );
 
-    const controller = new AbortController();
-    setIsSearching(true);
-    const timer = setTimeout(async () => {
-      try {
-        const res = await searchStores(query, controller.signal);
-        setSuggestions(res.stores || []);
-      } catch (err) {
-        if ((err as Error)?.name !== "AbortError") {
-          setSuggestions([]);
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setIsSearching(false);
-        }
-      }
-    }, 220);
-
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [searchText]);
-
-  if (selectedDomain) {
-    return (
-      <CouponListView
-        domain={selectedDomain}
-        initialStoreName={selectedName}
-        onChangeDomain={() => {
-          setSelectedDomain(null);
-          setSelectedName(undefined);
-        }}
-      />
-    );
+  if (directDomain) {
+    return <CouponListView domain={directDomain} isRoot />;
   }
 
+  const suggestions = trimmedQuery.length >= 2 ? storeResults || [] : [];
   const typedDomain = normalizeDomain(searchText);
   const pinnedDomains = new Set(pinnedShops.map((s) => s.domain));
   const filteredRecent = recentShops.filter((s) => !pinnedDomains.has(s.domain));
 
-  function openDomain(domain: string, name?: string) {
-    setSelectedDomain(domain);
-    setSelectedName(name);
-  }
-
   async function handleTogglePin(shop: { domain: string; name: string; logo?: string | null; couponCount?: number }) {
-    const res = await togglePinnedShop(shop);
-    setPinnedShops(res.items);
+    const pinned = await togglePinnedShop(shop);
     await showToast({
       style: Toast.Style.Success,
-      title: res.pinned ? `Pinned ${shop.name}` : `Unpinned ${shop.name}`,
+      title: pinned ? `Pinned ${shop.name}` : `Unpinned ${shop.name}`,
     });
   }
 
-  async function handleRemoveRecent(domain: string) {
-    const next = await removeRecentShop(domain);
-    setRecentShops(next);
+  async function handleRemoveRecent(domain: string, name: string) {
+    const confirmed = await confirmAlert({
+      title: "Remove Recent Store?",
+      message: `Remove ${name} (${domain}) from your recent stores?`,
+      primaryAction: {
+        title: "Remove",
+        style: Alert.ActionStyle.Destructive,
+      },
+    });
+    if (!confirmed) return;
+    await removeRecentShop(domain);
+    await showToast({ style: Toast.Style.Success, title: `Removed ${name}` });
   }
 
   async function handleClearRecent() {
+    const confirmed = await confirmAlert({
+      title: "Clear All Recent Stores?",
+      message: "This will permanently remove your recent store history.",
+      primaryAction: {
+        title: "Clear History",
+        style: Alert.ActionStyle.Destructive,
+      },
+    });
+    if (!confirmed) return;
     await clearRecentShops();
-    setRecentShops([]);
     await showToast({ style: Toast.Style.Success, title: "Cleared Recent Stores" });
   }
 
-  function renderShopIcon(domain: string, logo?: string | null): Image.ImageLike {
-    return {
-      source: logo || getFaviconUrl(domain),
-      fallback: Icon.Globe,
-      mask: Image.Mask.RoundedRectangle,
-    };
-  }
-
-  const hasQuery = searchText.trim().length > 0;
+  const hasQuery = trimmedQuery.length > 0;
+  const listLoading = hasQuery ? isSearching : isLoadingStorage || isDetecting;
 
   return (
     <List
-      isLoading={isSearching}
+      isLoading={listLoading}
       searchText={searchText}
       onSearchTextChange={setSearchText}
       throttle
@@ -156,13 +121,17 @@ export default function SearchCouponsCommand(props: LaunchProps<{ arguments: Sea
             <List.Section title="Direct Domain">
               <List.Item
                 key={`direct-${typedDomain}`}
-                icon={renderShopIcon(typedDomain)}
+                icon={getStoreIcon(typedDomain)}
                 title={typedDomain}
                 subtitle="Load coupons directly"
                 accessories={[{ tag: { value: "Enter ↵", color: Color.Green } }]}
                 actions={
                   <ActionPanel>
-                    <Action title="Show Coupons" icon={Icon.Tag} onAction={() => openDomain(typedDomain)} />
+                    <Action.Push
+                      title="Show Coupons"
+                      icon={Icon.Tag}
+                      target={<CouponListView domain={typedDomain} />}
+                    />
                     <Action.OpenInBrowser
                       title="Open on Pricescout"
                       url={getPricescoutWebUrl(typedDomain)}
@@ -186,7 +155,7 @@ export default function SearchCouponsCommand(props: LaunchProps<{ arguments: Sea
                 .map((store) => (
                   <List.Item
                     key={store.domain}
-                    icon={renderShopIcon(store.domain, store.logo)}
+                    icon={getStoreIcon(store.domain, store.logo)}
                     title={store.name || store.domain}
                     subtitle={store.domain}
                     accessories={
@@ -196,10 +165,10 @@ export default function SearchCouponsCommand(props: LaunchProps<{ arguments: Sea
                     }
                     actions={
                       <ActionPanel>
-                        <Action
+                        <Action.Push
                           title="Show Coupons"
                           icon={Icon.Tag}
-                          onAction={() => openDomain(store.domain, store.name)}
+                          target={<CouponListView domain={store.domain} initialStoreName={store.name} />}
                         />
                         <Action
                           title={pinnedDomains.has(store.domain) ? "Unpin Store" : "Pin Store"}
@@ -231,7 +200,19 @@ export default function SearchCouponsCommand(props: LaunchProps<{ arguments: Sea
                 ))}
             </List.Section>
           )}
-          {!isSearching && !typedDomain && suggestions.length === 0 && (
+          {!isSearching && !typedDomain && searchError && (
+            <List.EmptyView
+              icon={{ source: Icon.ExclamationMark, tintColor: Color.Red }}
+              title="Could Not Search Stores"
+              description={searchError.message}
+              actions={
+                <ActionPanel>
+                  <Action title="Retry Search" icon={Icon.ArrowClockwise} onAction={revalidateStores} />
+                </ActionPanel>
+              }
+            />
+          )}
+          {!isSearching && !typedDomain && !searchError && suggestions.length === 0 && (
             <List.EmptyView
               icon={Icon.MagnifyingGlass}
               title="No Stores Found"
@@ -245,7 +226,7 @@ export default function SearchCouponsCommand(props: LaunchProps<{ arguments: Sea
             <List.Section title="Detected">
               <List.Item
                 key={`detected-${detected.domain}`}
-                icon={renderShopIcon(detected.domain)}
+                icon={getStoreIcon(detected.domain)}
                 title={detected.domain}
                 subtitle="Load coupons immediately"
                 accessories={[
@@ -258,7 +239,11 @@ export default function SearchCouponsCommand(props: LaunchProps<{ arguments: Sea
                 ]}
                 actions={
                   <ActionPanel>
-                    <Action title="Show Coupons" icon={Icon.Bolt} onAction={() => openDomain(detected.domain)} />
+                    <Action.Push
+                      title="Show Coupons"
+                      icon={Icon.Bolt}
+                      target={<CouponListView domain={detected.domain} />}
+                    />
                     <Action.OpenInBrowser
                       title="Open on Pricescout"
                       url={getPricescoutWebUrl(detected.domain)}
@@ -268,7 +253,7 @@ export default function SearchCouponsCommand(props: LaunchProps<{ arguments: Sea
                       title="Submit Coupon"
                       icon={Icon.PlusCircle}
                       shortcut={Keyboard.Shortcut.Common.New}
-                      target={<ReportCouponForm initialDomain={detected.domain} initialUrl={detected.url} />}
+                      target={<ReportCouponForm initialDomain={detected.domain} />}
                     />
                   </ActionPanel>
                 }
@@ -281,7 +266,7 @@ export default function SearchCouponsCommand(props: LaunchProps<{ arguments: Sea
               {pinnedShops.map((shop) => (
                 <List.Item
                   key={`pin-${shop.domain}`}
-                  icon={renderShopIcon(shop.domain, shop.logo)}
+                  icon={getStoreIcon(shop.domain, shop.logo)}
                   title={shop.name}
                   subtitle={shop.domain}
                   accessories={[
@@ -292,10 +277,10 @@ export default function SearchCouponsCommand(props: LaunchProps<{ arguments: Sea
                   ]}
                   actions={
                     <ActionPanel>
-                      <Action
+                      <Action.Push
                         title="Show Coupons"
                         icon={Icon.Tag}
-                        onAction={() => openDomain(shop.domain, shop.name)}
+                        target={<CouponListView domain={shop.domain} initialStoreName={shop.name} />}
                       />
                       <Action
                         title="Unpin Store"
@@ -326,7 +311,7 @@ export default function SearchCouponsCommand(props: LaunchProps<{ arguments: Sea
               {filteredRecent.map((shop) => (
                 <List.Item
                   key={`recent-${shop.domain}`}
-                  icon={renderShopIcon(shop.domain, shop.logo)}
+                  icon={getStoreIcon(shop.domain, shop.logo)}
                   title={shop.name}
                   subtitle={shop.domain}
                   accessories={
@@ -336,10 +321,10 @@ export default function SearchCouponsCommand(props: LaunchProps<{ arguments: Sea
                   }
                   actions={
                     <ActionPanel>
-                      <Action
+                      <Action.Push
                         title="Show Coupons"
                         icon={Icon.Tag}
-                        onAction={() => openDomain(shop.domain, shop.name)}
+                        target={<CouponListView domain={shop.domain} initialStoreName={shop.name} />}
                       />
                       <Action
                         title="Pin Store"
@@ -357,7 +342,7 @@ export default function SearchCouponsCommand(props: LaunchProps<{ arguments: Sea
                         icon={Icon.Trash}
                         style={Action.Style.Destructive}
                         shortcut={Keyboard.Shortcut.Common.Remove}
-                        onAction={() => handleRemoveRecent(shop.domain)}
+                        onAction={() => handleRemoveRecent(shop.domain, shop.name)}
                       />
                       <Action
                         title="Clear Recent Stores"
@@ -373,7 +358,7 @@ export default function SearchCouponsCommand(props: LaunchProps<{ arguments: Sea
             </List.Section>
           )}
 
-          {!detected && pinnedShops.length === 0 && filteredRecent.length === 0 && (
+          {!listLoading && !detected && pinnedShops.length === 0 && filteredRecent.length === 0 && (
             <List.EmptyView
               icon={{ source: "extension-icon.png" }}
               title="Coupons by Pricescout"

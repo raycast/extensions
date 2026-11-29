@@ -1,11 +1,3 @@
-export interface Preferences {
-  language?: string;
-  defaultAction?: "copy" | "paste";
-  autoDetectContext?: boolean;
-  showDetailByDefault?: boolean;
-  apiBaseUrl?: string;
-}
-
 export type DiscountType = "percent" | "amount" | "shipping" | "gift" | "unknown";
 export type CouponQuality = "high" | "medium" | "low";
 export type CouponRestriction = "sitewide" | "strong" | "weak" | "min_order" | "none";
@@ -96,7 +88,6 @@ export interface SavedShop {
 
 export interface DetectedContext {
   domain: string;
-  url: string;
   source: "browser" | "clipboard";
   browserName?: string;
 }

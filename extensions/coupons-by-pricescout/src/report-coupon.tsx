@@ -1,14 +1,17 @@
-import { LaunchProps } from "@raycast/api";
+import { getPreferenceValues, LaunchProps } from "@raycast/api";
 import { ReportCouponForm } from "./components/ReportCouponForm";
 import { normalizeDomain } from "./lib/domain";
 
-interface ReportCouponArguments {
-  domain?: string;
-}
-
-export default function ReportCouponCommand(props: LaunchProps<{ arguments: ReportCouponArguments }>) {
+export default function ReportCouponCommand(props: LaunchProps<{ arguments: Arguments.ReportCoupon }>) {
+  const prefs = getPreferenceValues<Preferences>();
   const arg = props.arguments?.domain?.trim() || "";
   const initialDomain = arg ? normalizeDomain(arg) || arg : "";
 
-  return <ReportCouponForm initialDomain={initialDomain} autoDetect={!initialDomain} />;
+  return (
+    <ReportCouponForm
+      initialDomain={initialDomain}
+      autoDetect={!initialDomain && prefs.autoDetectContext !== false}
+      isRoot
+    />
+  );
 }

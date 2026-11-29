@@ -1,5 +1,5 @@
 import { getPreferenceValues } from "@raycast/api";
-import { FeedbackResponse, Preferences, ReportResponse, SearchCouponsResponse, SearchStoresResponse } from "./types";
+import { FeedbackResponse, ReportResponse, SearchCouponsResponse, SearchStoresResponse } from "./types";
 
 export const DEFAULT_API_BASE = "https://pricescout.edan.io/api";
 export const RAYCAST_CLIENT_ID = "raycast";
@@ -31,9 +31,10 @@ function buildRaycastHeaders(isJsonPost = false): Record<string, string> {
 }
 
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const timeoutSignal = AbortSignal.timeout(15_000);
   const response = await fetch(url, {
     ...init,
-    signal: init?.signal ?? AbortSignal.timeout(15_000),
+    signal: init?.signal ? AbortSignal.any([init.signal, timeoutSignal]) : timeoutSignal,
   });
 
   if (response.status === 429) {
@@ -131,12 +132,12 @@ export async function sendCouponFeedback(params: {
 
 /**
  * Submits a new coupon code to POST /api/report.php.
+ * Never transmits full private page URLs – only the normalized store domain.
  */
 export async function reportCoupon(params: {
   domain: string;
   code: string;
   title?: string;
-  sourceUrl?: string;
   lang?: string;
 }): Promise<ReportResponse> {
   const url = `${getApiBase()}/report.php`;
@@ -147,7 +148,6 @@ export async function reportCoupon(params: {
       domain: params.domain,
       code: params.code,
       title: params.title?.trim() || undefined,
-      url: params.sourceUrl?.trim() || undefined,
       source: RAYCAST_CLIENT_ID,
       client: RAYCAST_CLIENT_ID,
       lang: params.lang || getPreferredLanguage(),
