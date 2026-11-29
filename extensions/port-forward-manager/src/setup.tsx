@@ -13,6 +13,7 @@ import {
   Toast,
   type LaunchProps,
 } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
 import { loadTunnels, updateTunnels } from "./store";
 import { stripCorruptMarker } from "./lib/tunnels";
 import {
@@ -202,53 +203,53 @@ export default function Setup(
     };
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const ts = await loadTunnels();
-      if (cancelled) return;
-      if (ts === null) {
-        // corrupt storage — NOT "empty list", NOT "tunnel missing": flag the
-        // corrupt state instead of claiming the edit target was deleted.
-        setLoadFailed(true);
-        setLoaded(true);
-        return;
-      }
+  // Greptile r3: shared async-read hook instead of a hand-rolled
+  // useState+useEffect load (data-hooks rule). `ts` resolves to the
+  // TunnelConfig[] | null contract — null = corrupt storage, NOT empty.
+  const { data: ts } = usePromise(loadTunnels);
 
-      const tunnelId = props.launchContext?.tunnelId;
-      const target = tunnelId ? ts.find((t) => t.id === tunnelId) : null;
-      if (tunnelId && !target) {
-        setNotFound(true); // never silent Add-mode (#11)
-      }
-      setEditing(target ?? null);
-      if (target) {
-        // Strip the corrupt-placeholder display marker from the editable name
-        // — `corrupt` self-heals on parse but the persisted NAME doesn't; a
-        // save of the raw marker would write "⚠ … (corrupt config)" into a
-        // now-valid tunnel's name. Only placeholders are rewritten — a
-        // legitimate user name passes through verbatim.
-        setName(target.corrupt ? stripCorruptMarker(target.name) : target.name);
-        setHost(target.host);
-        // mappings hiện có + 1 row trống ở cuối (tiện thêm tiếp)
-        const existing = target.ports.map((p) => ({
-          local: String(p.local),
-          remote: String(p.remote),
-          direction: p.direction,
-        }));
-        existing.push({ local: "", remote: "", direction: "L" });
-        setRows(existing);
-        // A corrupt placeholder's keyPath is the NUL sentinel — a path that
-        // cannot exist. Loading it into the FilePicker would display a bogus
-        // selection; leave it empty, the key validation still forces a real
-        // private key before save.
-        setKeyPath(target.corrupt ? [] : [target.keyPath]);
-      }
+  // On data arrival: the corrupt-null branch and the #11 notFound logic —
+  // identical semantics to the old mount-load effect.
+  useEffect(() => {
+    if (ts === undefined) return; // still loading
+    if (ts === null) {
+      // corrupt storage — NOT "empty list", NOT "tunnel missing": flag the
+      // corrupt state instead of claiming the edit target was deleted.
+      setLoadFailed(true);
       setLoaded(true);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+      return;
+    }
+
+    const tunnelId = props.launchContext?.tunnelId;
+    const target = tunnelId ? ts.find((t) => t.id === tunnelId) : null;
+    if (tunnelId && !target) {
+      setNotFound(true); // never silent Add-mode (#11)
+    }
+    setEditing(target ?? null);
+    if (target) {
+      // Strip the corrupt-placeholder display marker from the editable name
+      // — `corrupt` self-heals on parse but the persisted NAME doesn't; a
+      // save of the raw marker would write "⚠ … (corrupt config)" into a
+      // now-valid tunnel's name. Only placeholders are rewritten — a
+      // legitimate user name passes through verbatim.
+      setName(target.corrupt ? stripCorruptMarker(target.name) : target.name);
+      setHost(target.host);
+      // mappings hiện có + 1 row trống ở cuối (tiện thêm tiếp)
+      const existing = target.ports.map((p) => ({
+        local: String(p.local),
+        remote: String(p.remote),
+        direction: p.direction,
+      }));
+      existing.push({ local: "", remote: "", direction: "L" });
+      setRows(existing);
+      // A corrupt placeholder's keyPath is the NUL sentinel — a path that
+      // cannot exist. Loading it into the FilePicker would display a bogus
+      // selection; leave it empty, the key validation still forces a real
+      // private key before save.
+      setKeyPath(target.corrupt ? [] : [target.keyPath]);
+    }
+    setLoaded(true);
+  }, [ts]);
 
   const updateRow = (i: number, patch: Partial<RowState>) => {
     setRows((prev) =>

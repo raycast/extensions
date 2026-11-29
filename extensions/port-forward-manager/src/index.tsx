@@ -6,6 +6,7 @@ import {
   launchCommand,
   showHUD,
 } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
 import { loadTunnels, updateTunnels } from "./store";
 import {
   MAX_RECONNECT_ATTEMPTS,
@@ -81,6 +82,11 @@ export default function Command() {
   // against a list that has not been read yet.
   const [initialLoading, setInitialLoading] = useState(true);
 
+  // Greptile r3: shared async-read hook instead of a hand-rolled
+  // useState+useEffect load (data-hooks rule). `loaded` resolves to the
+  // TunnelConfig[] | null contract — null = corrupt storage, NOT empty.
+  const { data: loaded } = usePromise(loadTunnels);
+
   const refresh = useCallback(async () => {
     const ts = await loadTunnels();
     if (ts === null) {
@@ -92,53 +98,49 @@ export default function Command() {
     setTunnels(ts);
   }, []);
 
+  // On data arrival: the #3 null branch and startManager wiring live here —
+  // identical semantics to the old mount-load effect (setTunnels before
+  // startManager; isLoading stays true until this settles).
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const ts = await loadTunnels();
-      if (cancelled) return;
-      if (ts === null) {
-        // #3: a corrupt read must NEVER reach startManager as [] — loop-2 would
-        // killTree every live tunnel as an "orphan". Flag error state instead;
-        // startManager is never called.
-        setLoadFailed(true);
-        setInitialLoading(false);
-        return;
+    if (loaded === undefined) return; // still loading
+    if (loaded === null) {
+      // #3: a corrupt read must NEVER reach startManager as [] — loop-2 would
+      // killTree every live tunnel as an "orphan". Flag error state instead;
+      // startManager is never called.
+      setLoadFailed(true);
+      setInitialLoading(false);
+      return;
+    }
+    setTunnels(loaded);
+    startManager(loaded, (event) => {
+      setStatuses((prev) => ({ ...prev, [event.id]: event.status }));
+      setAttempts((prev) => ({ ...prev, [event.id]: event.attempts }));
+      if (event.error !== undefined) {
+        setLastErrors((prev) => ({ ...prev, [event.id]: event.error! }));
       }
-      setTunnels(ts);
-      startManager(ts, (event) => {
-        setStatuses((prev) => ({ ...prev, [event.id]: event.status }));
-        setAttempts((prev) => ({ ...prev, [event.id]: event.attempts }));
-        if (event.error !== undefined) {
-          setLastErrors((prev) => ({ ...prev, [event.id]: event.error! }));
-        }
-        if (event.status === "running") {
-          // A recovered tunnel no longer carries a last error — clear the
-          // runtime record so the tooltip stops showing the stale reason
-          // (the persisted lastError is cleared by the attempts:0 write).
-          setLastErrors((prev) => {
-            const next = { ...prev };
-            delete next[event.id];
-            return next;
-          });
-        }
-        setRunningSince((prev) => {
+      if (event.status === "running") {
+        // A recovered tunnel no longer carries a last error — clear the
+        // runtime record so the tooltip stops showing the stale reason
+        // (the persisted lastError is cleared by the attempts:0 write).
+        setLastErrors((prev) => {
           const next = { ...prev };
-          if (event.status === "running" && event.since !== undefined) {
-            next[event.id] = event.since;
-          } else {
-            // non-running status, or running without a since → no stale timestamp
-            delete next[event.id];
-          }
+          delete next[event.id];
           return next;
         });
+      }
+      setRunningSince((prev) => {
+        const next = { ...prev };
+        if (event.status === "running" && event.since !== undefined) {
+          next[event.id] = event.since;
+        } else {
+          // non-running status, or running without a since → no stale timestamp
+          delete next[event.id];
+        }
+        return next;
       });
-      setInitialLoading(false); // initial load + startManager settled
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    });
+    setInitialLoading(false); // initial load + startManager settled
+  }, [loaded]);
 
   async function toggle(t: TunnelConfig) {
     // #4 routed: merge-on-write — decideToggle runs inside the updateTunnels
