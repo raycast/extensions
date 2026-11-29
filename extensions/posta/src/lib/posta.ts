@@ -1,4 +1,5 @@
 import { getApplications, open, showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { execFile } from "child_process";
 import { join } from "path";
 import { promisify } from "util";
@@ -46,11 +47,7 @@ async function checkPosta(): Promise<InstalledPosta | undefined> {
   try {
     posta = await findPosta();
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Could not read Posta's version",
-      message: error instanceof Error ? error.message : String(error),
-    });
+    await showFailureToast(error, { title: "Could not read Posta's version" });
     return undefined;
   }
   if (!posta) {
@@ -69,16 +66,14 @@ async function checkPosta(): Promise<InstalledPosta | undefined> {
 }
 
 async function openPostaURL(url: string): Promise<boolean> {
-  if (!(await checkPosta())) return false;
+  const posta = await checkPosta();
+  if (!posta) return false;
   try {
-    await open(url);
+    // Send the link to the copy that passed the version check, not whichever copy macOS picks.
+    await open(url, posta.path);
     return true;
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Could not open Posta",
-      message: error instanceof Error ? error.message : String(error),
-    });
+    await showFailureToast(error, { title: "Could not open Posta" });
     return false;
   }
 }
@@ -107,10 +102,6 @@ export async function openPostaApp(): Promise<void> {
     }
     await open(posta.path);
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Could not open Posta",
-      message: error instanceof Error ? error.message : String(error),
-    });
+    await showFailureToast(error, { title: "Could not open Posta" });
   }
 }

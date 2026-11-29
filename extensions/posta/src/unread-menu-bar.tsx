@@ -1,5 +1,5 @@
 import { getPreferenceValues, Icon, Keyboard, launchCommand, LaunchType, MenuBarExtra } from "@raycast/api";
-import { useSQL } from "@raycast/utils";
+import { showFailureToast, useSQL } from "@raycast/utils";
 import { databaseExists, DB_PATH, decodeEntities, MessageRow, messageCountQuery, messagesQuery } from "./lib/db";
 import { openMessage, openPostaApp } from "./lib/posta";
 
@@ -44,7 +44,14 @@ export default function Command() {
         {unread > SHOWN ? (
           <MenuBarExtra.Item
             title="Show All Unread Mail"
-            onAction={() => launchCommand({ name: "unread-mail", type: LaunchType.UserInitiated })}
+            onAction={async () => {
+              try {
+                await launchCommand({ name: "unread-mail", type: LaunchType.UserInitiated });
+              } catch (error) {
+                // launchCommand throws when the Unread Mail command is disabled.
+                await showFailureToast(error, { title: "Could not open Unread Mail" });
+              }
+            }}
           />
         ) : null}
         <MenuBarExtra.Item title="Open Posta" shortcut={Keyboard.Shortcut.Common.Open} onAction={openPostaApp} />
