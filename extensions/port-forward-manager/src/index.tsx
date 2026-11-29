@@ -15,8 +15,8 @@ import {
 } from "./ssh";
 import {
   decideToggle,
-  duplicateTunnelNames,
   startAllVerdict,
+  tunnelDisplayTitles,
   type ToggleDecision,
 } from "./lib/ui-decisions";
 import type { TunnelConfig, TunnelStatus } from "./types";
@@ -203,10 +203,11 @@ export default function Command() {
   // pair rendered ~30px indented on real macOS menus (native layout bug,
   // container-level, first-position only). Flattening is also the simplest
   // honest shape: children order === menu row order.
-  // Greptile fix: same-name tunnels render identical status AND Edit titles
-  // at the same menu level — append the host to disambiguate BOTH rows of
-  // each colliding tunnel. Unique names keep their current titles verbatim.
-  const dupNames = duplicateTunnelNames(tunnels);
+  // Greptile r2: guaranteed-unique display title per tunnel (name →
+  // +host → +local bind ports → +id-sorted ordinal), the SAME title on
+  // the status row AND the Edit item — identical titles impossible at
+  // every level. Unique names keep their current titles verbatim.
+  const displayTitles = tunnelDisplayTitles(tunnels);
   const tunnelItems: ReactElement[] = [];
   if (loadFailed) {
     tunnelItems.push(
@@ -244,11 +245,12 @@ export default function Command() {
     ]
       .filter(Boolean)
       .join(" — ");
+    const title = displayTitles.get(t.id) ?? t.name;
     tunnelItems.push(
       <MenuBarExtra.Item
         key={t.id}
         icon={s.icon}
-        title={dupNames.has(t.name) ? `${t.name} (${t.host})` : t.name}
+        title={title}
         subtitle={`${tunnelSubtitle(t)} · ${s.label}`}
         tooltip={tip}
         onAction={() => void toggle(t)}
@@ -256,11 +258,7 @@ export default function Command() {
       <MenuBarExtra.Item
         key={`edit-${t.id}`}
         icon={Icon.Pencil}
-        title={
-          dupNames.has(t.name)
-            ? `Edit "${t.name}" (${t.host})…`
-            : `Edit "${t.name}"…`
-        }
+        title={`Edit "${title}"…`}
         tooltip={`Edit tunnel ${t.name} (host, port, key…)`}
         onAction={() => openSetup(t.id)}
       />,

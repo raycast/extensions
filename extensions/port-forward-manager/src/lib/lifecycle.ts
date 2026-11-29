@@ -210,6 +210,52 @@ export function unloadDeathCount(input: {
 }
 
 /* ------------------------------------------------------------------ */
+/* Adopted-tunnel stability reset (Greptile round-2 — attempts-reset      */
+/* evidence parity).                                                      */
+/*                                                                      */
+/* The spawn path's stableTimer resets attempts→0 after ≥stableMs of    */
+/* demonstrated liveness — but that evidence point existed ONLY for     */
+/* fresh spawns. An ADOPTED ssh (already alive ≥ stableMs by definition */
+/* of still running, or surviving to it inside supervision) earned the  */
+/* identical evidence yet kept its stale persisted count — a healthy    */
+/* tunnel could hit cap-10 purely through unload-time death accounting. */
+/*                                                                      */
+/* The decision below applies the SAME evidence standard to adoption:   */
+/* elapsed ≥ stableMs → reset now; younger → arm the remainder; no      */
+/* trustworthy timestamp → no opinion (bounded: never reset without     */
+/* evidence). The wiring (attempts.set + persistAttempts + timer) stays */
+/* in ssh.ts — this module owns only the pure verdict.                  */
+/* ------------------------------------------------------------------ */
+
+export type AdoptedStabilityReset =
+  /** adopted ssh already outlived the stability window → reset attempts to 0 now. */
+  | { kind: "reset" }
+  /** adopted ssh younger than the window → arm a one-shot timer for the remaining ms. */
+  | { kind: "arm"; delayMs: number }
+  /** no trustworthy startedAt → no reset evidence; keep the persisted count. */
+  | { kind: "none" };
+
+/**
+ * Stability-reset verdict for one adoption. `startedAt` = PidRecord epoch ms
+ * (undefined when the ISO parse failed — sinceFromStartedAt). A future
+ * startedAt (clock skew) is treated as elapsed 0 — arm the full window
+ * rather than reset on unverifiable evidence.
+ */
+export function adoptedStabilityReset(input: {
+  startedAt?: number;
+  now: number;
+  stableMs: number;
+}): AdoptedStabilityReset {
+  if (input.startedAt === undefined || !Number.isFinite(input.startedAt)) {
+    return { kind: "none" };
+  }
+  const elapsed = Math.max(0, input.now - input.startedAt);
+  return elapsed >= input.stableMs
+    ? { kind: "reset" }
+    : { kind: "arm", delayMs: input.stableMs - elapsed };
+}
+
+/* ------------------------------------------------------------------ */
 /* 'error'-event disposition (routed item B)                            */
 /*                                                                     */
 /* child 'error' does NOT prove death (post-fork errors exist). The old  */

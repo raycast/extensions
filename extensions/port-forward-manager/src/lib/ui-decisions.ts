@@ -281,28 +281,133 @@ export function startAllVerdict(
 }
 
 /* ------------------------------------------------------------------ */
-/* Menu-bar title disambiguation (Greptile fix — duplicate names).       */
+/* Menu-bar display titles (Greptile r2 — uniqueness BY CONSTRUCTION).   */
 /*                                                                      */
 /* Raycast menu-bar items at the same level share one action-title      */
-/* namespace: two tunnels named identically render two indistinguishable */
-/* rows (status AND Edit rows). Names are not unique in storage — the    */
-/* honest fix is to detect collisions and let index.tsx append a         */
-/* distinguishing segment to BOTH rows of each colliding tunnel; unique  */
-/* names keep their current titles (zero churn).                         */
+/* namespace: two items with identical titles do not dispatch onAction   */
+/* correctly. The round-1 `duplicateTunnelNames` boolean was NOT        */
+/* airtight — same name AND same host still collided. Now the title     */
+/* itself is computed with progressive disambiguation applied only to  */
+/* the still-colliding subset, so identical titles are impossible at    */
+/* every level — and the SAME title feeds the status row AND the Edit   */
+/* item.                                                                */
 /* ------------------------------------------------------------------ */
 
-/**
- * Names carried by ≥2 tunnels in the list — the set index.tsx uses to
- * decide which rows need a disambiguator appended. Keyed on the raw
- * persisted name (empty/whitespace names count — two unnamed tunnels
- * collide too).
- */
-export function duplicateTunnelNames(tunnels: TunnelConfig[]): Set<string> {
-  const counts = new Map<string, number>();
-  for (const t of tunnels) {
-    counts.set(t.name, (counts.get(t.name) ?? 0) + 1);
+/** Max local bind ports spelled into a title — beyond it, a `,+N` tail.
+ * Three `:NNNNN` segments ≈ 18 chars: enough to disambiguate real
+ * configs without letting a menu title run away. */
+const TITLE_PORT_CAP = 3;
+
+/** Compact bind-port segment: `:8080`, `:8080,:8081`, capped `:a,:b,:c,+N`. */
+function titlePortSegment(t: TunnelConfig): string {
+  const ports = [...new Set(t.ports.map((p) => p.local))].sort((a, b) => a - b);
+  if (ports.length === 0) return "";
+  const shown = ports.slice(0, TITLE_PORT_CAP);
+  const tail =
+    ports.length > TITLE_PORT_CAP ? `,+${ports.length - TITLE_PORT_CAP}` : "";
+  return `:${shown.join(":")}${tail}`;
+}
+
+function groupBy<T>(items: T[], key: (t: T) => string): Map<string, T[]> {
+  const m = new Map<string, T[]>();
+  for (const t of items) {
+    const k = key(t);
+    const g = m.get(k);
+    if (g) g.push(t);
+    else m.set(k, [t]);
   }
-  return new Set([...counts].filter(([, n]) => n > 1).map(([name]) => name));
+  return m;
+}
+
+/**
+ * Guaranteed-unique display title per tunnel id — deterministic: same
+ * tunnel set → same titles on every render (membership by name, then
+ * host, then canonical bind-port key; final ordinals are id-sorted, no
+ * Date.now/Math.random).
+ *
+ * Levels, each applied only to the still-colliding subset:
+ *  1. `name` — alone when unique
+ *  2. `name (host)` — on a name collision
+ *  3. `name (host · :ports)` — on a name+host collision; the LOCAL bind
+ *     port (`p.local` for both directions — the port actually bound on
+ *     this machine) is the honest distinguisher, compact+capped
+ *  4. `… #N` — true full-duplicates (identical name+host+ports): a 1-based
+ *     ordinal on EVERY member, id-sorted so it is stable across renders
+ */
+export function tunnelDisplayTitles(
+  tunnels: TunnelConfig[],
+): Map<string, string> {
+  const titles = new Map<string, string>();
+  for (const nameGroup of groupBy(tunnels, (t) => t.name).values()) {
+    if (nameGroup.length === 1) {
+      titles.set(nameGroup[0].id, nameGroup[0].name);
+      continue;
+    }
+    for (const hostGroup of groupBy(nameGroup, (t) => t.host).values()) {
+      const nameHost = `${hostGroup[0].name} (${hostGroup[0].host})`;
+      if (hostGroup.length === 1) {
+        titles.set(hostGroup[0].id, nameHost);
+        continue;
+      }
+      // Group by the DISPLAYED segment, not the full port multiset — two
+      // tunnels differing only beyond the TITLE_PORT_CAP tail render the
+      // same string and MUST land in the same group so level-4 ordinals
+      // disambiguate them (r1 hole: full-multiset keying let the cap
+      // collapse produce identical titles).
+      for (const portGroup of groupBy(hostGroup, titlePortSegment).values()) {
+        const t0 = portGroup[0];
+        const seg = titlePortSegment(t0);
+        const base = seg ? `${t0.name} (${t0.host} · ${seg})` : nameHost;
+        if (portGroup.length === 1) {
+          titles.set(t0.id, base);
+          continue;
+        }
+        // Full duplicates — ordinal on every member, id-sorted for
+        // deterministic stability across renders.
+        const sorted = [...portGroup].sort((a, b) =>
+          a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+        );
+        sorted.forEach((t, i) => titles.set(t.id, `${base} #${i + 1}`));
+      }
+    }
+  }
+  // Cross-level fixpoint (rul review): disambiguation above only runs
+  // WITHIN each level — a literal name can equal a title generated at
+  // another level (`db (u@h1)`, `db (u@h1 · :5432)`, `… #1` are all
+  // legal names — validateSetupForm requires only non-empty). Every
+  // pass appends id-sorted ` #N` ordinals to the CURRENT titles of each
+  // colliding group.
+  //
+  // Termination: two ids that share a colliding group get ordinals
+  // #i_a ≠ #i_b — their titles thereafter share the same base but differ
+  // at the ordinal character, and any further ` #N` append only extends
+  // them, so the same PAIR can never collide again. Each pair collides
+  // at most once → at most n·(n−1)/2 minting passes; the cap below is a
+  // defensive bound.
+  const maxPasses = 1 + (tunnels.length * (tunnels.length - 1)) / 2;
+  let remaining: string[] = [];
+  for (let pass = 0; pass < maxPasses; pass++) {
+    const byTitle = groupBy(tunnels, (t) => titles.get(t.id) ?? "");
+    const collisions = [...byTitle.values()].filter((g) => g.length > 1);
+    if (collisions.length === 0) return titles;
+    remaining = collisions.map((g) => titles.get(g[0].id) ?? "");
+    for (const g of collisions) {
+      const sorted = [...g].sort((a, b) => (a.id < b.id ? -1 : 1));
+      for (const [i, t] of sorted.entries()) {
+        titles.set(t.id, `${titles.get(t.id)} #${i + 1}`);
+      }
+    }
+  }
+  // The pair-bound above makes this unreachable for DISTINCT ids — the
+  // only reachable cause is a duplicate tunnel id (a storage-level
+  // contract violation: one map entry can't hold two titles, so the
+  // entries mint nothing and burn every pass). Fail fast per repo
+  // discipline — silently returning colliding titles is worse than
+  // crashing loudly in dev/telemetry.
+  throw new Error(
+    `tunnelDisplayTitles: title collisions survive ${maxPasses} passes — ` +
+      `duplicate tunnel ids? Colliding: ${[...new Set(remaining)].join(" | ")}`,
+  );
 }
 
 /* ------------------------------------------------------------------ */

@@ -27,6 +27,7 @@ import {
 } from "./lib/ssh-identity";
 import {
   adoptedPollVerdict,
+  adoptedStabilityReset,
   backoffMs,
   entryEventStatus,
   errorDisposition,
@@ -93,6 +94,20 @@ const adoptedPolls = new Map<string, NodeJS.Timeout>();
  * stopTunnel / on `lost`.
  */
 const ADOPTED_POLL_MS = 5_000;
+/**
+ * One-shot attempts-reset timers armed by superviseAdopted (Greptile-r2:
+ * the adopt path had no stability-reset evidence — the spawn path's
+ * stableTimer reset existed only for fresh spawns, so a healthy adopted
+ * tunnel could hit cap-10 through repeated unload-time deaths). Lives in
+ * a sibling map to adoptedPolls: an adopted ssh younger than STABLE_MS
+ * earns the same ≥20s-alive reset once it reaches the window. Cleared
+ * everywhere an adoptedPolls entry is cleared (stopTunnel, spawnTunnel's
+ * stale-poll clear, superviseAdopted's own `lost` path) — never a stale
+ * reset after stop/replace.
+ */
+const adoptedStableTimers = new Map<string, NodeJS.Timeout>();
+/** The ≥20s-alive evidence window — shared by stableTimer and the adopted-tunnel reset. */
+const STABLE_MS = 20_000;
 let statusListener: StatusListener | null = null;
 /** ids intentionally stopped by the user — their later exit event must not auto-reconnect. */
 const stoppedByUser = new Set<string>();
@@ -298,10 +313,57 @@ function sinceFromStartedAt(startedAt: string): number | undefined {
  * and enabled — the pid is never signalled: identity loss means it may be
  * foreign). `ps` failure on a live pid → inconclusive this tick (kept).
  * Idempotent per tunnel id (a second adopt replaces the poll).
+ *
+ * Greptile-r2: adoption now also applies the spawn path's attempts-reset
+ * evidence standard — the adopted ssh demonstrably outlives the ≥STABLE_MS
+ * window (rec.startedAt) OR is armed to earn it while supervised
+ * (adoptedStabilityReset is the pure verdict; the armed timer only fires
+ * while THIS poll still owns the id and the adopted pid is still alive,
+ * so a stop/replace/death can never be reset on top of).
  */
-function superviseAdopted(tunnel: TunnelConfig, pid: number): void {
+function superviseAdopted(tunnel: TunnelConfig, rec: PidRecord): void {
+  const pid = rec.pid;
   const existing = adoptedPolls.get(tunnel.id);
   if (existing) clearInterval(existing);
+  const staleArm = adoptedStableTimers.get(tunnel.id);
+  if (staleArm) {
+    clearTimeout(staleArm);
+    adoptedStableTimers.delete(tunnel.id);
+  }
+  const reset = () => {
+    attempts.set(tunnel.id, 0);
+    void persistAttempts(tunnel.id, 0); // same merged write as stableTimer
+  };
+  const verdict = adoptedStabilityReset({
+    startedAt: sinceFromStartedAt(rec.startedAt),
+    now: Date.now(),
+    stableMs: STABLE_MS,
+  });
+  if (verdict.kind === "reset") {
+    // uptime evidence already exists — same reset stableTimer performs.
+    reset();
+  } else if (verdict.kind === "arm") {
+    const arm = setTimeout(() => {
+      adoptedStableTimers.delete(tunnel.id);
+      // Fire only while THIS poll still owns the id AND the pid passes the
+      // poll's own verdict (adoptedPollVerdict — alive + isOurs identity):
+      // a foreign process reusing the pid inside one poll gap (≤ADOPTED_
+      // POLL_MS) must not earn a false reset. `ps` failure on a live pid →
+      // inconclusive → no reset (same honesty bar as the poll; the arm
+      // lapses and supervision keeps re-evaluating liveness each tick).
+      const alive = isAlive(pid);
+      const cmd = alive ? getProcessCmd(pid) : null;
+      const v = adoptedPollVerdict(
+        alive,
+        alive ? (cmd === null ? null : isOurs(tunnel, cmd)) : null,
+      );
+      if (adoptedPolls.get(tunnel.id) === timer && v.kind === "still-ours") {
+        reset();
+      }
+    }, verdict.delayMs);
+    arm.unref();
+    adoptedStableTimers.set(tunnel.id, arm);
+  }
   const timer = setInterval(() => {
     const alive = isAlive(pid);
     const cmd = alive ? getProcessCmd(pid) : null;
@@ -314,6 +376,13 @@ function superviseAdopted(tunnel: TunnelConfig, pid: number): void {
     if (verdict.kind === "lost") {
       clearInterval(timer);
       adoptedPolls.delete(tunnel.id);
+      // Greptile-r2: the armed stability-reset dies with its supervision —
+      // a `lost` adopted pid must never be reset on top of.
+      const arm = adoptedStableTimers.get(tunnel.id);
+      if (arm) {
+        clearTimeout(arm);
+        adoptedStableTimers.delete(tunnel.id);
+      }
       const error = alive
         ? "adopted pid taken by foreign process"
         : "adopted ssh exited";
@@ -436,7 +505,7 @@ function claimOrClearEntry(tunnel: TunnelConfig): PidRecord | null {
       // all adopt sites): a later `lost` continues the curve so cap-10 stays
       // durable across adoptions — an adopted ssh dying IS a new failure.
       attempts.set(tunnel.id, tunnel.attempts ?? 0);
-      superviseAdopted(tunnel, rec.pid); // #6
+      superviseAdopted(tunnel, rec); // #6
     }
     return rec;
   }
@@ -757,6 +826,13 @@ export function spawnTunnel(tunnel: TunnelConfig): void {
     clearInterval(stalePoll);
     adoptedPolls.delete(tunnel.id);
   }
+  // Same cleanup for a stability-reset arm left by a previous adopt — a
+  // fresh spawn's stableTimer owns the reset evidence now.
+  const staleArm = adoptedStableTimers.get(tunnel.id);
+  if (staleArm) {
+    clearTimeout(staleArm);
+    adoptedStableTimers.delete(tunnel.id);
+  }
 
   // F5: write the pidfile IMMEDIATELY after spawn() — child.pid is available synchronously,
   // no need to wait for the "spawn" event (the spawn->'spawn' window could leave an
@@ -864,7 +940,7 @@ export function spawnTunnel(tunnel: TunnelConfig): void {
           since: spawnedAt,
         });
       }
-    }, 20_000);
+    }, STABLE_MS);
     stableTimer.unref();
     emit({
       id: tunnel.id,
@@ -942,6 +1018,13 @@ export function stopTunnel(id: string): void {
   if (poll) {
     clearInterval(poll);
     adoptedPolls.delete(id);
+  }
+  // Same for an armed stability-reset — a user stop cancels every pending
+  // reset on this id (no stale reset after stop).
+  const arm = adoptedStableTimers.get(id);
+  if (arm) {
+    clearTimeout(arm);
+    adoptedStableTimers.delete(id);
   }
   processes.delete(id);
   if (rec) {
@@ -1048,7 +1131,7 @@ export function ensureRunning(tunnel: TunnelConfig): void {
     );
     if (disp.action === "adopt" && rec) {
       attempts.set(tunnel.id, tunnel.attempts ?? 0); // persisted curve — see claimOrClearEntry
-      superviseAdopted(tunnel, rec.pid); // #6
+      superviseAdopted(tunnel, rec); // #6
     }
     return;
   }
@@ -1122,7 +1205,7 @@ export function startManager(
           attempts: tunnel.attempts ?? 0,
           since: sinceFromStartedAt(rec.startedAt), // #17: wire startedAt → UI "up since"
         });
-        superviseAdopted(tunnel, rec.pid); // #6: no exit event exists for an adopted ssh
+        superviseAdopted(tunnel, rec); // #6: no exit event exists for an adopted ssh
         continue;
       }
       if (disp.action === "keep") {
