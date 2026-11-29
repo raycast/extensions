@@ -23,6 +23,7 @@ import {
   formatDuration,
   inlineCode,
   modShortcut,
+  stripCommandArgsFromArray,
 } from "./lib/format";
 import { fetchServicesAndInterfaces, fetchWireGuardPeers, runInterfaceAction, runServiceAction } from "./lib/openwrt";
 import type {
@@ -167,7 +168,21 @@ export default function ManageServicesCommand() {
   } = useCachedOpenWrtData(
     "services",
     (signal) => fetchServicesAndInterfaces(getPreferenceValues<ExtensionPreferences>(), signal),
-    { variant: prefs.pinnedServices?.trim() || "" },
+    {
+      variant: prefs.pinnedServices?.trim() || "",
+      prepareForCache: (snapshot) =>
+        snapshot.map((entry) =>
+          entry.kind === "service"
+            ? {
+                ...entry,
+                instances: entry.instances.map((inst) => ({
+                  ...inst,
+                  command: stripCommandArgsFromArray(inst.command),
+                })),
+              }
+            : entry,
+        ),
+    },
   );
 
   const allItems = useMemo(() => items ?? [], [items]);

@@ -23,6 +23,7 @@ import {
   formatDuration,
   inlineCode,
   modShortcut,
+  stripCommandLineArgs,
 } from "./lib/format";
 import { fetchActiveConnections, fetchProcessList, signalRouterProcess } from "./lib/openwrt-extras";
 import type { ConntrackEntry, ExtensionPreferences, RouterProcessEntry } from "./lib/types";
@@ -158,6 +159,18 @@ export default function ConnectionsProcessesCommand() {
         kind: "conntrack",
         entries: await fetchActiveConnections(prefs, signal),
       };
+    },
+    {
+      prepareForCache: (value) =>
+        value.kind === "processes"
+          ? {
+              kind: "processes",
+              entries: value.entries.map((entry) => ({
+                ...entry,
+                command: stripCommandLineArgs(entry.command),
+              })),
+            }
+          : value,
     },
   );
 

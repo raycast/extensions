@@ -299,54 +299,74 @@ export function formatTimestamp(epochSeconds: number | null | undefined): string
 
 const REDACTED_VALUE = "[REDACTED]";
 
-const SENSITIVE_CLI_FLAGS = new Set([
-  "--password",
-  "--pass",
-  "--passwd",
-  "--passphrase",
-  "--secret",
-  "--token",
-  "--api-key",
-  "--apikey",
-  "--auth",
-  "--auth-token",
-  "--auth-key",
-  "--psk",
-  "--key",
-  "--private-key",
-  "--cookie",
-  "--session",
-  "--bearer",
-  "--credentials",
-  "-p",
-  "-P",
-]);
+const SENSITIVE_CLI_FLAGS = new Set(["--key", "-p", "-P"]);
+const SENSITIVE_LONG_FLAG_PATTERN =
+  /^--[a-z0-9._-]*(?:pass(?:word|phrase|wd)?|secret|token|api[-_]?key|apikey|auth|psk|private[-_]?key|cred(?:ential)?s?|cookie|session|bearer)[a-z0-9._-]*$/i;
+const USER_PASS_FLAGS = new Set(["-u", "-U", "--user", "--proxy-user"]);
+const ATTACHED_SHORT_SECRET_PATTERN = /^(-[pP])(.+)$/;
+const ATTACHED_SHORT_USERPASS_PATTERN = /^(-[uU])([^:\s]+):(.+)$/;
+const SHELL_BINARY_PATTERN = /(?:^|\/)(?:sh|ash|bash|dash|zsh|ksh|busybox)$/i;
+const SHELL_COMMAND_FLAG_PATTERN = /^-[a-z]*[ce]$/;
 
 const SENSITIVE_ENV_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
-const SENSITIVE_ENV_SECRET_PATTERN = /(PASS|PASSWORD|SECRET|TOKEN|API_KEY|APIKEY|AUTH|PSK|PRIVATE_KEY|COOKIE|SESSION)/i;
+const SENSITIVE_ENV_SECRET_PATTERN =
+  /(PASS|PASSWORD|PASSWD|PASSPHRASE|SECRET|TOKEN|API_KEY|APIKEY|AUTH|PSK|PRIVATE_KEY|CRED|COOKIE|SESSION|BEARER)/i;
 const URL_CREDENTIAL_PATTERN = /([a-zA-Z][a-zA-Z\d+\-.]*:\/\/[^/\s:@?#]*:)([^/\s?#]+)@/g;
-const AUTH_HEADER_PATTERN = /(Authorization:\s*(?:(?:Bearer|Basic|Token|Digest|Negotiate|OAuth)\s+)?)(.+)$/i;
+const URL_QUERY_SECRET_PATTERN =
+  /([?&](?:token|access[-_]?token|refresh[-_]?token|api[-_]?key|apikey|key|secret|password|pass|passwd|passphrase|auth|sig|signature|session|cookie)=)([^&#\s]+)/gi;
+const SENSITIVE_HEADER_VALUE_PATTERN =
+  /((?:Proxy-)?Authorization:\s*(?:(?:Bearer|Basic|Token|Digest|Negotiate|OAuth)\s+)?|(?:X-Api-Key|X-Auth-Token|Cookie):\s*)(.+)$/i;
+const SENSITIVE_HEADER_NAME_PATTERN = /^(?:(?:Proxy-)?Authorization|X-Api-Key|X-Auth-Token|Cookie):$/i;
 const AUTH_SCHEME_PATTERN = /^(?:Bearer|Basic|Token|Digest|Negotiate|OAuth)$/i;
+const KERNEL_THREAD_PATTERN = /^\[[^\]]+\]$/;
 
 function isSensitiveFlag(flag: string): boolean {
-  if (flag === "-p" || flag === "-P") {
+  if (SENSITIVE_CLI_FLAGS.has(flag) || SENSITIVE_CLI_FLAGS.has(flag.toLowerCase())) {
     return true;
   }
-  return flag.startsWith("--") && SENSITIVE_CLI_FLAGS.has(flag.toLowerCase());
+  return SENSITIVE_LONG_FLAG_PATTERN.test(flag);
+}
+
+function isUserPassFlag(flag: string): boolean {
+  return USER_PASS_FLAGS.has(flag) || USER_PASS_FLAGS.has(flag.toLowerCase());
+}
+
+function redactUserPassValue(value: string): string {
+  const colonIndex = value.indexOf(":");
+  if (colonIndex === -1) {
+    return value;
+  }
+  return `${value.slice(0, colonIndex)}:${REDACTED_VALUE}`;
 }
 
 function redactInlineSecrets(value: string): string {
-  let result = value.replace(AUTH_HEADER_PATTERN, `$1${REDACTED_VALUE}`);
+  let result = value.replace(SENSITIVE_HEADER_VALUE_PATTERN, `$1${REDACTED_VALUE}`);
   result = result.replace(URL_CREDENTIAL_PATTERN, `$1${REDACTED_VALUE}@`);
+  result = result.replace(URL_QUERY_SECRET_PATTERN, `$1${REDACTED_VALUE}`);
   return result;
 }
 
-function sanitizeTokenSequence(tokens: string[]): string[] {
+function sanitizeTokenSequence(tokens: string[], depth = 0): string[] {
   const sanitized: string[] = [];
   let redactNextCount = 0;
+  let redactNextUserPass = false;
+  let sanitizeNextShellCommand = false;
+  let seenShellBinary = false;
 
   for (let i = 0; i < tokens.length; i += 1) {
     const token = tokens[i];
+    if (sanitizeNextShellCommand) {
+      sanitizeNextShellCommand = false;
+      sanitized.push(depth < 2 ? sanitizeCommandLineInternal(token, depth + 1) : REDACTED_VALUE);
+      continue;
+    }
+
+    if (redactNextUserPass) {
+      redactNextUserPass = false;
+      sanitized.push(redactUserPassValue(token));
+      continue;
+    }
+
     if (redactNextCount > 0) {
       redactNextCount -= 1;
       if (redactNextCount === 1 && AUTH_SCHEME_PATTERN.test(token)) {
@@ -358,13 +378,41 @@ function sanitizeTokenSequence(tokens: string[]): string[] {
       continue;
     }
 
+    if (i <= 1 && SHELL_BINARY_PATTERN.test(token)) {
+      seenShellBinary = true;
+    }
+
+    if (seenShellBinary && SHELL_COMMAND_FLAG_PATTERN.test(token)) {
+      sanitized.push(token);
+      sanitizeNextShellCommand = true;
+      continue;
+    }
+
     if (isSensitiveFlag(token)) {
       sanitized.push(token);
       redactNextCount = 1;
       continue;
     }
 
-    if (/^Authorization:$/i.test(token)) {
+    if (isUserPassFlag(token)) {
+      sanitized.push(token);
+      redactNextUserPass = true;
+      continue;
+    }
+
+    const attachedSecret = ATTACHED_SHORT_SECRET_PATTERN.exec(token);
+    if (attachedSecret) {
+      sanitized.push(`${attachedSecret[1]}${REDACTED_VALUE}`);
+      continue;
+    }
+
+    const attachedUserPass = ATTACHED_SHORT_USERPASS_PATTERN.exec(token);
+    if (attachedUserPass) {
+      sanitized.push(`${attachedUserPass[1]}${attachedUserPass[2]}:${REDACTED_VALUE}`);
+      continue;
+    }
+
+    if (SENSITIVE_HEADER_NAME_PATTERN.test(token)) {
       sanitized.push(token);
       const next = tokens[i + 1];
       if (next !== undefined) {
@@ -376,8 +424,13 @@ function sanitizeTokenSequence(tokens: string[]): string[] {
     const eqIndex = token.indexOf("=");
     if (eqIndex > 0) {
       const key = token.slice(0, eqIndex);
+      const val = token.slice(eqIndex + 1);
       if (isSensitiveFlag(key)) {
         sanitized.push(`${key}=${REDACTED_VALUE}`);
+        continue;
+      }
+      if (isUserPassFlag(key)) {
+        sanitized.push(`${key}=${redactUserPassValue(val)}`);
         continue;
       }
       if (SENSITIVE_ENV_NAME_PATTERN.test(key) && SENSITIVE_ENV_SECRET_PATTERN.test(key)) {
@@ -394,7 +447,7 @@ function sanitizeTokenSequence(tokens: string[]): string[] {
 
 /** Redacts passwords, tokens, and credentials from an array of CLI arguments. */
 export function sanitizeCommandArgs(args: string[]): string[] {
-  return sanitizeTokenSequence(args);
+  return sanitizeTokenSequence(args, 0);
 }
 
 interface CommandSegment {
@@ -465,8 +518,7 @@ function tokenizeCommandLine(input: string): CommandSegment[] {
   return segments;
 }
 
-/** Redacts passwords, tokens, and credentials from a shell/process command line while preserving readable flags and paths. */
-export function sanitizeCommandLine(input: string): string {
+function sanitizeCommandLineInternal(input: string, depth: number): string {
   if (!input) {
     return input;
   }
@@ -477,7 +529,10 @@ export function sanitizeCommandLine(input: string): string {
     return input;
   }
 
-  const sanitizedTokens = sanitizeTokenSequence(tokenSegments.map((segment) => segment.unquoted));
+  const sanitizedTokens = sanitizeTokenSequence(
+    tokenSegments.map((segment) => segment.unquoted),
+    depth,
+  );
   let tokenIdx = 0;
 
   return segments
@@ -496,4 +551,47 @@ export function sanitizeCommandLine(input: string): string {
       return nextValue;
     })
     .join("");
+}
+
+/** Redacts passwords, tokens, and credentials from a shell/process command line while preserving readable flags and paths. */
+export function sanitizeCommandLine(input: string): string {
+  return sanitizeCommandLineInternal(input, 0);
+}
+
+function isEnvAssignmentToken(token: string): boolean {
+  const eqIndex = token.indexOf("=");
+  return eqIndex > 0 && SENSITIVE_ENV_NAME_PATTERN.test(token.slice(0, eqIndex));
+}
+
+/** Strips all CLI arguments from a process command line for safe persistence in Cache, retaining only the executable or kernel thread name. */
+export function stripCommandLineArgs(command: string): string {
+  const trimmed = command.trim();
+  if (!trimmed) {
+    return "";
+  }
+  if (KERNEL_THREAD_PATTERN.test(trimmed)) {
+    return trimmed;
+  }
+  const tokens = tokenizeCommandLine(trimmed)
+    .filter((segment) => segment.kind === "token")
+    .map((segment) => segment.unquoted)
+    .filter(Boolean);
+  if (tokens.length === 0) {
+    return "";
+  }
+  const executable = tokens.find((token) => !isEnvAssignmentToken(token));
+  if (!executable) {
+    return REDACTED_VALUE;
+  }
+  return redactInlineSecrets(executable);
+}
+
+/** Strips all CLI arguments from a procd command array for safe persistence in Cache, retaining only the executable path. */
+export function stripCommandArgsFromArray(args: string[]): string[] {
+  const executable = args.find((arg) => arg.trim().length > 0 && !isEnvAssignmentToken(arg.trim()));
+  if (!executable) {
+    return [];
+  }
+  const stripped = stripCommandLineArgs(executable);
+  return stripped ? [stripped] : [];
 }

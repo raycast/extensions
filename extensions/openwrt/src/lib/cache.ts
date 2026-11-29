@@ -5,7 +5,7 @@ import { usePromise } from "@raycast/utils";
 import type { ExtensionPreferences } from "./types";
 import { clearSessionCache, normalizeRouterUrl } from "./ubus";
 
-const CACHE_VERSION = 1;
+const CACHE_VERSION = 2;
 
 interface StoredCachePayload<T> {
   version: number;
@@ -122,6 +122,7 @@ export function useCachedOpenWrtData<T>(
   fetcher: (signal?: AbortSignal) => Promise<T>,
   options?: {
     variant?: string;
+    prepareForCache?: (data: T) => T;
   },
 ): {
   data: T | undefined;
@@ -142,6 +143,8 @@ export function useCachedOpenWrtData<T>(
   const [settledKey, setSettledKey] = useState<string | null>(null);
   const abortable = useRef<AbortController | undefined>(undefined);
   const activeFetchKeyRef = useRef(cacheKey);
+  const prepareForCacheRef = useRef(options?.prepareForCache);
+  prepareForCacheRef.current = options?.prepareForCache;
   const revalidateRef = useRef<() => Promise<{ key: string; data: T } | undefined>>(async () => undefined);
 
   useEffect(() => {
@@ -180,7 +183,8 @@ export function useCachedOpenWrtData<T>(
       abortable,
       failureToastOptions: { title: "Failed to fetch OpenWrt data" },
       onData: (result) => {
-        const updatedAt = writeCachedEntry(result.key, result.data);
+        const dataToCache = prepareForCacheRef.current ? prepareForCacheRef.current(result.data) : result.data;
+        const updatedAt = writeCachedEntry(result.key, dataToCache);
         setLiveState({ key: result.key, data: result.data, updatedAt });
         setErrorState(null);
       },
