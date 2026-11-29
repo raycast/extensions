@@ -3,7 +3,6 @@ import {
   ActionPanel,
   type Application,
   closeMainWindow,
-  showHUD,
   environment,
   getFrontmostApplication,
   Icon,
@@ -14,7 +13,8 @@ import {
 import { execFile } from "node:child_process";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
 
 import { generateId, isDuplicate, loadShortcuts, saveShortcuts } from "./data";
 import { ShortcutRow } from "./shortcut-row";
@@ -35,10 +35,28 @@ export default function Command() {
   return <MenuShortcuts />;
 }
 
-export function MenuShortcuts({ activeApp }: { activeApp?: Application }) {
-  const [app, setApp] = useState<Application>();
-  const [items, setItems] = useState<MenuItem[]>();
-  const [error, setError] = useState<string>();
+export function MenuShortcuts({ activeApp, navigationTitle }: { activeApp?: Application; navigationTitle?: string }) {
+  const abortable = useRef<AbortController | null>(null);
+  const { data, error, isLoading } = usePromise(
+    async (targetApp: Application | undefined) => {
+      const signal = abortable.current?.signal;
+      if (process.platform !== "darwin") throw new Error("This preview requires macOS.");
+      const target = targetApp ?? (await getFrontmostApplication());
+      signal?.throwIfAborted();
+      if (!target.bundleId) throw new Error("Focus an application, then reopen this command.");
+      const { stdout } = await runFile("/usr/bin/osascript", ["-l", "JavaScript", menuScript, target.bundleId], {
+        signal,
+        timeout: 20000,
+        maxBuffer: 4 * 1024 * 1024,
+      });
+      const result: { items: MenuItem[] } | { error: string } = JSON.parse(stdout);
+      if ("error" in result) throw new Error(result.error);
+      return { app: target, items: result.items };
+    },
+    [activeApp],
+    { abortable }
+  );
+  const { app, items } = data ?? {};
   const saving = useRef(false);
 
   const running = useRef(false);
@@ -55,7 +73,7 @@ export function MenuShortcuts({ activeApp }: { activeApp?: Application }) {
       const result = JSON.parse(stdout);
       if (result.error) throw new Error(result.error);
     } catch (e) {
-      await showHUD(e instanceof Error ? e.message : "Could not run menu item.");
+      await showFailureToast(e, { title: "Could not run menu item" });
     } finally {
       running.current = false;
     }
@@ -84,43 +102,16 @@ export function MenuShortcuts({ activeApp }: { activeApp?: Application }) {
         message: `${app.name} · ${item.title}`,
       });
     } catch (e) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could Not Add Shortcut",
-        message: e instanceof Error ? e.message : String(e),
-      });
+      await showFailureToast(e, { title: "Could Not Add Shortcut" });
     } finally {
       saving.current = false;
     }
   }
 
-  useEffect(() => {
-    const controller = new AbortController();
-    async function readMenu() {
-      if (process.platform !== "darwin") throw new Error("This preview requires macOS.");
-      const target = activeApp ?? (await getFrontmostApplication());
-      if (controller.signal.aborted) return;
-      if (!target.bundleId) throw new Error("Focus an application, then reopen this command.");
-      setApp(target);
-      const { stdout } = await runFile("/usr/bin/osascript", ["-l", "JavaScript", menuScript, target.bundleId], {
-        signal: controller.signal,
-        timeout: 20000,
-        maxBuffer: 4 * 1024 * 1024,
-      });
-      const result: { items: MenuItem[] } | { error: string } = JSON.parse(stdout);
-      if ("error" in result) throw new Error(result.error);
-      if (!controller.signal.aborted) setItems(result.items);
-    }
-    readMenu().catch((e: Error) => {
-      if (!controller.signal.aborted) setError(e.message);
-    });
-    return () => controller.abort();
-  }, [activeApp]);
-
   return (
     <List
-      navigationTitle={app ? `${app.name} Menu Shortcuts` : "Menu Shortcuts"}
-      isLoading={!items && !error}
+      navigationTitle={navigationTitle}
+      isLoading={isLoading}
       searchBarPlaceholder="Search menu actions, paths, or keys…"
     >
       <List.EmptyView
@@ -134,7 +125,7 @@ export function MenuShortcuts({ activeApp }: { activeApp?: Application }) {
                 : "No Menu Shortcuts Found"
         }
         description={
-          error ??
+          error?.message ??
           (items?.length === 0
             ? "This app did not expose recognizable keyboard shortcuts in its current menu."
             : undefined)

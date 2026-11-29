@@ -3,7 +3,6 @@ import {
   ActionPanel,
   Form,
   Icon,
-  Keyboard,
   List,
   PopToRootType,
   environment,
@@ -51,22 +50,26 @@ interface FormValues {
   tags: string;
 }
 
-export function ShortcutForm({ existing, mutate }: { existing?: Shortcut; mutate?: () => void }) {
+export function ShortcutForm({
+  existing,
+  mutate,
+  navigationTitle,
+}: {
+  existing?: Shortcut;
+  mutate?: () => void;
+  navigationTitle?: string;
+}) {
   const editing = existing !== undefined;
   const { pop } = useNavigation();
   const recorder = useRef<AbortController | null>(null);
   useEffect(() => () => recorder.current?.abort(), []);
 
-  const [knownCategories, setKnownCategories] = useState<string[]>(existing?.category ? [existing.category] : []);
+  const { data: knownCategories = existing?.category ? [existing.category] : [] } = usePromise(async () =>
+    distinctCategories(await loadShortcuts())
+  );
   const [chosenCategory, setCategory] = useState<string>();
   const [categoryFilter, setCategoryFilter] = useState("");
   const [categoryPicked, setCategoryPicked] = useState(false);
-
-  useEffect(() => {
-    loadShortcuts().then((items) => {
-      setKnownCategories(distinctCategories(items));
-    });
-  }, [existing?.id]);
 
   const { data: appChoices, isLoading: appsLoading } = usePromise(loadApps, [!editing], { execute: isMac });
   const apps = appChoices?.apps ?? [];
@@ -193,7 +196,8 @@ export function ShortcutForm({ existing, mutate }: { existing?: Shortcut; mutate
             <Action
               title="Record Hotkey"
               icon={Icon.CircleFilled}
-              shortcut={Keyboard.Shortcut.Common.Refresh}
+              // eslint-disable-next-line @raycast/prefer-common-shortcut, @raycast/no-ambiguous-platform-shortcut -- macOS-only; ⌘R records a hotkey rather than refreshing the view.
+              shortcut={{ modifiers: ["cmd"], key: "r" }}
               onAction={recordHotkey}
             />
           )}
@@ -201,7 +205,7 @@ export function ShortcutForm({ existing, mutate }: { existing?: Shortcut; mutate
           {isMac && <ModifierActions onAppend={appendKey} />}
         </ActionPanel>
       }
-      navigationTitle={editing ? "Edit Shortcut" : "Add Shortcut"}
+      navigationTitle={navigationTitle}
     >
       <Form.TextField
         title="Keys"

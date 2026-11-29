@@ -22,7 +22,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { useRef, useState } from "react";
 import { parseKeyChord } from "./key-chord";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { distinctCategories, generateId, loadShortcuts, saveShortcuts } from "./data";
 import { swapPinnedShortcuts } from "./schema";
 import { MenuShortcuts } from "./browse-menu-shortcuts";
@@ -38,7 +38,7 @@ export default function Command() {
   const [searchText, setSearchText] = useState("");
   const isSearching = searchText.trim().length > 0;
   const [filter, setFilter] = useState<string>("all");
-  const { isLoading, data: shortcutsData, revalidate } = usePromise(loadShortcuts);
+  const { isLoading, data: shortcutsData, error, revalidate } = usePromise(loadShortcuts);
   const shortcuts = shortcutsData ?? [];
 
   const categories = distinctCategories(shortcuts);
@@ -73,7 +73,7 @@ export default function Command() {
       );
       if (stdout.trim()) await showHUD(stdout.trim());
     } catch (error) {
-      await showHUD(error instanceof Error ? error.message : "Could not run shortcut.");
+      await showFailureToast(error, { title: "Could not run shortcut" });
     } finally {
       running.current = false;
     }
@@ -129,7 +129,22 @@ export default function Command() {
       filtering
       onSearchTextChange={setSearchText}
     >
-      {waitingForActiveApp || (isLoading && !shortcutsData) ? null : shortcuts.length === 0 ? (
+      {error ? (
+        <List.EmptyView
+          title="Could Not Load Shortcuts"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Retry"
+                icon={Icon.ArrowClockwise}
+                shortcut={Keyboard.Shortcut.Common.Refresh}
+                onAction={revalidate}
+              />
+            </ActionPanel>
+          }
+        />
+      ) : waitingForActiveApp || (isLoading && !shortcutsData) ? null : shortcuts.length === 0 ? (
         <List.EmptyView
           title="No shortcuts yet"
           description="Add your first custom shortcut"
@@ -139,7 +154,7 @@ export default function Command() {
                 title="Add Shortcut"
                 icon={Icon.Plus}
                 shortcut={Keyboard.Shortcut.Common.New}
-                target={<ShortcutForm mutate={reload} />}
+                target={<ShortcutForm navigationTitle="Add Shortcut" mutate={reload} />}
               />
               <Action.Push title="Import from JSON…" icon={Icon.Upload} target={<ImportForm mutate={reload} />} />
             </ActionPanel>
@@ -169,14 +184,19 @@ export default function Command() {
                           title="Edit Shortcut"
                           icon={Icon.Pencil}
                           shortcut={Keyboard.Shortcut.Common.Edit}
-                          target={<ShortcutForm existing={s} mutate={reload} />}
+                          target={<ShortcutForm navigationTitle="Edit Shortcut" existing={s} mutate={reload} />}
                         />
-                        {key === "active" && (
+                        {key === "active" && activeApp && (
                           <Action.Push
                             title="Browse App Menu Shortcuts"
                             icon={Icon.List}
                             shortcut={appActionShortcut("b")}
-                            target={<MenuShortcuts activeApp={activeApp} />}
+                            target={
+                              <MenuShortcuts
+                                navigationTitle={`${activeApp.name} Menu Shortcuts`}
+                                activeApp={activeApp}
+                              />
+                            }
                             onPop={reload}
                           />
                         )}
@@ -184,7 +204,7 @@ export default function Command() {
                           title="Add Shortcut"
                           icon={Icon.Plus}
                           shortcut={Keyboard.Shortcut.Common.New}
-                          target={<ShortcutForm mutate={reload} />}
+                          target={<ShortcutForm navigationTitle="Add Shortcut" mutate={reload} />}
                         />
                         <Action
                           title="Duplicate Shortcut"
@@ -351,17 +371,13 @@ async function exportToDownloads(items: Shortcut[]) {
   try {
     await writeFile(path, json, { flag: "wx" });
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Could not export shortcuts",
-      message: error instanceof Error ? error.message : String(error),
-    });
+    await showFailureToast(error, { title: "Could not export shortcuts" });
     return;
   }
   try {
     await Clipboard.copy(json);
-  } catch {
-    await showToast({ style: Toast.Style.Failure, title: "File saved, but clipboard copy failed", message: path });
+  } catch (error) {
+    await showFailureToast(error, { title: `Saved to ${path}, but clipboard copy failed` });
     return;
   }
   await showHUD(`Exported ${items.length} shortcuts to ${path}`);
@@ -371,11 +387,7 @@ async function copyAllAsMarkdown(items: Shortcut[]) {
   try {
     await Clipboard.copy(toMarkdown(items));
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Could not copy Markdown",
-      message: error instanceof Error ? error.message : String(error),
-    });
+    await showFailureToast(error, { title: "Could not copy Markdown" });
     return;
   }
   await showToast({

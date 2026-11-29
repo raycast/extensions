@@ -3,6 +3,50 @@
 ObjC.import("AppKit");
 ObjC.import("CoreGraphics");
 
+const special = {
+  // macOS virtual key codes for F1–F20, in function-key order.
+  ...Object.fromEntries(
+    [122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111, 105, 107, 113, 106, 64, 79, 80, 90].map((keyCode, i) => [
+      keyCode,
+      `F${i + 1}`,
+    ])
+  ),
+  36: "Return",
+  48: "Tab",
+  49: "Space",
+  51: "Delete",
+  53: "Esc",
+  117: "Forward Delete",
+  123: "←",
+  124: "→",
+  125: "↓",
+  126: "↑",
+  115: "Home",
+  119: "End",
+  116: "Page Up",
+  121: "Page Down",
+};
+function modifierPrefix(flags) {
+  return [
+    [18, "⌃"],
+    [19, "⌥"],
+    [17, "⇧"],
+    [20, "⌘"],
+  ]
+    .filter(([bit]) => flags & (1 << bit))
+    .map(([, symbol]) => symbol)
+    .join("");
+}
+
+function recordedKey(event) {
+  if (special[event.keyCode]) return special[event.keyCode];
+  const raw = ObjC.unwrap(event.charactersByApplyingModifiers(0)) || "";
+  const code = raw.charCodeAt(0);
+  if (code >= 0xf704 && code <= 0xf726) return "F" + (code - 0xf703);
+  if (code >= 32 && !(code >= 127 && code < 160) && !/[\uf700-\uf8ff]/.test(raw))
+    return /^[a-z]$/.test(raw) ? raw.toUpperCase() : raw;
+}
+
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- osascript calls run by convention.
 function run() {
   const app = $.NSApplication.sharedApplication;
@@ -50,36 +94,6 @@ function run() {
   app.activateIgnoringOtherApps(true);
   window.makeKeyAndOrderFront(null);
 
-  const special = {
-    // macOS virtual key codes for F1–F20, in function-key order.
-    ...Object.fromEntries([122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111, 105, 107, 113, 106, 64, 79, 80, 90]
-      .map((keyCode, i) => [keyCode, `F${i + 1}`])),
-    36: "Return",
-    48: "Tab",
-    49: "Space",
-    51: "Delete",
-    53: "Esc",
-    117: "Forward Delete",
-    123: "←",
-    124: "→",
-    125: "↓",
-    126: "↑",
-    115: "Home",
-    119: "End",
-    116: "Page Up",
-    121: "Page Down",
-  };
-  function modifierPrefix(flags) {
-    return [
-      [18, "⌃"],
-      [19, "⌥"],
-      [17, "⇧"],
-      [20, "⌘"],
-    ]
-      .filter(([bit]) => flags & (1 << bit))
-      .map(([, symbol]) => symbol)
-      .join("");
-  }
   let captured = "";
   let deadline = $.NSDate.dateWithTimeIntervalSinceNow(10);
   let displayedSeconds = 10;
@@ -129,16 +143,8 @@ function run() {
         }
 
         if (captured || (event.type === $.NSEventTypeKeyDown && event.isARepeat)) continue;
-        const raw = special[event.keyCode] ? "" : ObjC.unwrap(event.charactersByApplyingModifiers(0)) || "";
-        const code = raw.charCodeAt(0);
-        const key =
-          special[event.keyCode] || (code >= 0xf704 && code <= 0xf726 ? "F" + (code - 0xf703) : raw.toUpperCase());
-        if (
-          special[event.keyCode] ||
-          (key && code >= 32 && !(code >= 127 && code < 160) && !/[\uf700-\uf8ff]/.test(key))
-        ) {
-          finishChord(prefix + key);
-        }
+        const key = recordedKey(event);
+        if (key) finishChord(prefix + key);
       } else {
         app.sendEvent(event);
         if (escape.state === 1) return modifierPrefix(event.modifierFlags) + "Esc";

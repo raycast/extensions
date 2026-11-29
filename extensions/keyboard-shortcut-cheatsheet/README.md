@@ -33,10 +33,30 @@ Entries are stored locally in Raycast `LocalStorage`. The extension does not sen
 [{ "category": "Safari", "title": "New Tab", "keys": "⌘T", "tags": ["tabs"] }]
 ```
 
-## Development
-
-Use Node.js 22. Run `npm ci`, then `npm run dev` to open the development build in Raycast. Run `npm test`, `npm run lint`, and `npm run build` before submitting changes.
-
 ## Credits
 
-Based on [Shortcut Library](https://www.raycast.com/rhrabun/shortcut-library) by Roman (`rhrabun`), licensed under the [MIT License](LICENSE). The original library was inspired by Omarchy’s keybindings browser.
+Based on [Shortcut Library](https://www.raycast.com/rhrabun/shortcut-library) by Roman (`rhrabun`), licensed under the MIT License. The original library was inspired by Omarchy’s keybindings browser.
+
+```text
+MIT License
+
+Copyright (c) 2026 roman
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

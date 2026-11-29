@@ -16,22 +16,47 @@ function scalar(element, name) {
   return value === undefined ? undefined : ObjC.unwrap(value);
 }
 
+const special = {
+  " ": "Space",
+  "\t": "⇥",
+  "\r": "↩",
+  "\u001b": "⎋",
+  "\b": "⌫",
+  "\u007f": "⌫",
+  "\uf728": "⌦",
+  "\uf729": "Home",
+  "\uf72b": "End",
+  "\uf72c": "Page Up",
+  "\uf72d": "Page Down",
+  "\uf700": "↑",
+  "\uf701": "↓",
+  "\uf702": "←",
+  "\uf703": "→",
+};
+const virtual = {
+  36: "↩",
+  48: "⇥",
+  49: "Space",
+  51: "⌫",
+  53: "⎋",
+  115: "Home",
+  116: "Page Up",
+  117: "⌦",
+  119: "End",
+  121: "Page Down",
+  123: "←",
+  124: "→",
+  125: "↓",
+  126: "↑",
+};
+[122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111, 105, 107, 113, 106, 64, 79, 80, 90].forEach((code, i) => {
+  special[String.fromCharCode(0xf704 + i)] = virtual[code] = `F${i + 1}`;
+});
+
 function shortcut(element) {
   const char = scalar(element, "AXMenuItemCmdChar");
-  const special = {
-    " ": "Space",
-    "\t": "⇥",
-    "\r": "↩",
-    "\u001b": "⎋",
-    "\b": "⌫",
-    "\u007f": "⌫",
-    "\uf700": "↑",
-    "\uf701": "↓",
-    "\uf702": "←",
-    "\uf703": "→",
-  };
-  const virtual = { 36: "↩", 48: "⇥", 49: "Space", 51: "⌫", 53: "⎋", 117: "⌦", 123: "←", 124: "→", 125: "↓", 126: "↑" };
-  const key = special[char] ?? (char || virtual[scalar(element, "AXMenuItemCmdVirtualKey")]);
+  const label = special[char] ?? (char && !/[\ue000-\uf8ff]/.test(char) ? char : undefined);
+  const key = label ?? virtual[scalar(element, "AXMenuItemCmdVirtualKey")];
   if (!key) return;
   const mods = scalar(element, "AXMenuItemCmdModifiers");
   if (mods === undefined) return;
@@ -46,10 +71,14 @@ function run([bundleId, selection]) {
     return fail("Allow Raycast in System Settings → Privacy & Security → Accessibility, then reopen this command.");
   const apps = $.NSRunningApplication.runningApplicationsWithBundleIdentifier(bundleId);
   if (!apps.count) return fail("The selected application is no longer running.");
-  if (apps.count > 1) return fail("Multiple instances of this app are running. Close the other instances and try again.");
+  if (apps.count > 1)
+    return fail("Multiple instances of this app are running. Close the other instances and try again.");
   const selected = selection ? JSON.parse(selection) : undefined;
   const pid = apps.firstObject.processIdentifier;
-  if (selected && (selected.pid !== pid || $.NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier !== pid))
+  if (
+    selected &&
+    (selected.pid !== pid || $.NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier !== pid)
+  )
     return fail("The selected app is no longer active. Focus it and reopen this command.");
   const app = $.AXUIElementCreateApplication(pid);
   const menu = attribute(app, "AXMenuBar");
@@ -67,10 +96,15 @@ function run([bundleId, selection]) {
         if (title) titles.push(title);
       }
     }
-    if (scalar(element, "AXRole") !== "AXMenuItem" || JSON.stringify(titles) !== JSON.stringify(selected.titles) || shortcut(element) !== selected.keys)
+    if (
+      scalar(element, "AXRole") !== "AXMenuItem" ||
+      JSON.stringify(titles) !== JSON.stringify(selected.titles) ||
+      shortcut(element) !== selected.keys
+    )
       return fail("The menu changed. Reopen this command.");
     if (!scalar(element, "AXEnabled")) return fail("This menu item is not enabled.");
-    if ($.AXUIElementPerformAction(element, $("AXPress")) !== 0) return fail("The application could not perform this menu action.");
+    if ($.AXUIElementPerformAction(element, $("AXPress")) !== 0)
+      return fail("The application could not perform this menu action.");
     return JSON.stringify({ ok: true });
   }
   const items = [];

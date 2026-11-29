@@ -10,19 +10,30 @@ function run([bundleId, chord]) {
   if (ObjC.unwrap(target.bundleIdentifier) !== bundleId) return "The selected app is no longer active.";
   const { flags, character, code } = JSON.parse(chord);
   let key = code;
+  let eventFlags = flags;
   if (key === undefined) {
     // Resolve the printable key on the current keyboard layout, not a US key-code table.
-    for (let i = 0; i <= 50; i++) {
-      if ([36, 48, 49].includes(i)) continue;
-      const event = $.CGEventCreateKeyboardEvent(null, i, true);
-      const text = ObjC.unwrap($.NSEvent.eventWithCGEvent(event).charactersByApplyingModifiers(0));
-      if (text && text.toLowerCase() === character) { key = i; break; }
+    // Prefer the base key before inferring modifiers needed to type a symbol.
+    const shift = $.NSEventModifierFlagShift;
+    const option = $.NSEventModifierFlagOption;
+    for (const layoutFlags of [0, shift, option, shift | option]) {
+      for (let i = 0; i <= 50; i++) {
+        if ([36, 48, 49].includes(i)) continue;
+        const event = $.CGEventCreateKeyboardEvent(null, i, true);
+        const text = ObjC.unwrap($.NSEvent.eventWithCGEvent(event).charactersByApplyingModifiers(layoutFlags));
+        if (text && text.toLowerCase() === character) {
+          key = i;
+          eventFlags |= layoutFlags;
+          break;
+        }
+      }
+      if (key !== undefined) break;
     }
     if (key === undefined) return "This key is not available on the current keyboard layout.";
   }
   for (const down of [true, false]) {
     const event = $.CGEventCreateKeyboardEvent(null, key, down);
-    $.CGEventSetFlags(event, flags);
+    $.CGEventSetFlags(event, eventFlags);
     $.CGEventPostToPid(target.processIdentifier, event);
   }
   return "";
