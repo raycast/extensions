@@ -22,7 +22,7 @@ import { rowIcon } from "./row-icons";
 import { platformShortcut } from "./shortcuts";
 import { SortByMenu, SortOrder } from "./sort";
 import { generateTotp, parseOtpauthUri } from "./totp";
-import { SessionLockedView } from "./session-lock-view";
+import { ReloadOptions, SessionLockedView } from "./session-lock-view";
 import { CustomField, Item, ItemDetail, PassCliError } from "./types";
 import { getCurrentTotpCode } from "./use-totp-code";
 
@@ -41,7 +41,10 @@ interface ItemActionsProps {
   /** Given in the list only: the item view has no details panel. */
   isShowingDetail?: boolean;
   onToggleDetail?: () => void;
+  /** Loads the list again; in the item view, the list behind it. */
   onRefresh?: () => void;
+  /** Closes the view showing these actions once logged out, e.g. the item view: the list behind it shows the login. */
+  onLoggedOut?: () => void;
   onUse: (item: Item) => void;
   /** Given in the list only, like isShowingDetail. */
   sortOrder?: SortOrder;
@@ -55,6 +58,7 @@ export const ItemActions = memo(function ItemActions({
   isShowingDetail,
   onToggleDetail,
   onRefresh,
+  onLoggedOut,
   onUse,
   sortOrder,
   onSortOrderChange,
@@ -85,15 +89,19 @@ export const ItemActions = memo(function ItemActions({
    */
   async function showFailure(title: string, error: unknown) {
     if (error instanceof PassCliError && error.type === "session_locked") {
-      const backToList = () => {
+      const backToList = (options?: ReloadOptions) => {
         pop();
+        if (options?.isLoggedOut) onLoggedOut?.();
         onRefresh?.();
       };
       await showToast({
         style: Toast.Style.Failure,
         title: "Session Locked",
         message: "Unlock it, then try again.",
-        primaryAction: { title: "Unlock Session", onAction: () => push(<SessionLockedView reload={backToList} />) },
+        primaryAction: {
+          title: "Unlock Session",
+          onAction: () => push(<SessionLockedView reload={backToList} navigationTitle="Session Locked" />),
+        },
       });
       return;
     }
@@ -191,7 +199,7 @@ export const ItemActions = memo(function ItemActions({
       key="view-details"
       title="View Details"
       icon={Icon.Info}
-      target={<ItemView item={item} store={store} onUse={onUse} />}
+      target={<ItemView item={item} store={store} onUse={onUse} onRefresh={onRefresh} />}
       onPush={() => onUse(item)}
     />
   ) : null;
@@ -402,7 +410,7 @@ export const ItemActions = memo(function ItemActions({
           />
         )}
         {sortOrder && onSortOrderChange && <SortByMenu value={sortOrder} onChange={onSortOrderChange} />}
-        {onRefresh && (
+        {isInList && onRefresh && (
           <Action
             title="Refresh Items"
             icon={Icon.ArrowClockwise}

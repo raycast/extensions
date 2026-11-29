@@ -174,10 +174,12 @@ function itemActions(
     isInList = true,
     // By default the item's details are already loaded.
     store,
+    onLoggedOut,
   }: {
     canFillFrontmostApp?: boolean;
     isInList?: boolean;
     store?: { peek: () => ItemDetail | undefined; load?: () => Promise<ItemDetail> };
+    onLoggedOut?: () => void;
   } = {},
 ) {
   const events: string[] = [];
@@ -267,6 +269,12 @@ function itemActions(
     onToggleDetail: isInList ? () => undefined : undefined,
     onUse: () => events.push("use"),
     onRefresh: () => events.push("refresh"),
+    onLoggedOut: onLoggedOut
+      ? () => {
+          events.push("close");
+          onLoggedOut();
+        }
+      : undefined,
   });
   return { entries: actions(panel), panel, events, fills, contents, concealed, huds, toasts, pushed };
 }
@@ -4751,21 +4759,81 @@ test("a copy refused by a locked session offers to unlock it, then comes back to
   assert.deepEqual(locked.events.slice(-2), ["pop", "refresh"]);
 });
 
+interface FakeFormProps {
+  initialValues?: Record<string, unknown>;
+  validation?: Record<string, (value: unknown) => string | undefined>;
+  onSubmit: (values: Record<string, unknown>) => unknown;
+}
+
+/**
+ * @raycast/utils' useForm on the harness's hooks: each field validated on submit, which stops there if one fails, and
+ * a field's error cleared once its value passes.
+ */
+function fakeUseForm(react: ReturnType<typeof hookHarness>["react"], calls: FakeFormProps[]) {
+  return (props: FakeFormProps) => {
+    calls.push(props);
+    const [values, setValues] = react.useState(props.initialValues ?? {}) as [
+      Record<string, unknown>,
+      (next: (current: Record<string, unknown>) => Record<string, unknown>) => void,
+    ];
+    const [errors, setErrors] = react.useState({}) as [
+      Record<string, string | undefined>,
+      (next: (current: Record<string, string | undefined>) => Record<string, string | undefined>) => void,
+    ];
+    const validate = (id: string, value: unknown) => props.validation?.[id]?.(value);
+    const setValue = (id: string, value: unknown) => setValues((current) => ({ ...current, [id]: value }));
+    return {
+      values,
+      setValue,
+      handleSubmit: async (submitted: Record<string, unknown>) => {
+        const failed = Object.keys(props.validation ?? {}).filter((id) => validate(id, submitted[id]));
+        if (failed.length) {
+          setErrors(() => Object.fromEntries(failed.map((id) => [id, validate(id, submitted[id])])));
+          return false;
+        }
+        await props.onSubmit(submitted);
+        return true;
+      },
+      itemProps: new Proxy(
+        {},
+        {
+          get: (_target, id) =>
+            typeof id !== "string" || id === "then"
+              ? undefined
+              : {
+                  id,
+                  value: values[id] ?? null,
+                  error: errors[id],
+                  onChange: (value: unknown) => {
+                    if (errors[id] && !validate(id, value)) setErrors((current) => ({ ...current, [id]: undefined }));
+                    setValue(id, value);
+                  },
+                  onBlur: () => undefined,
+                },
+        },
+      ),
+    };
+  };
+}
+
 function sessionLockedScreen({
   platform = "darwin",
   unlock = async () => "unlocked",
   logout = async () => undefined,
   confirmed = true,
+  navigationTitle,
 }: {
   platform?: string;
   unlock?: (code: string) => Promise<string>;
   logout?: (force: boolean) => Promise<void>;
   confirmed?: boolean;
+  navigationTitle?: string;
 } = {}) {
   const harness = hookHarness();
   const toasts: { style: string; title: string; message?: string }[] = [];
   const events: string[] = [];
   const copied: string[] = [];
+  const forms: FakeFormProps[] = [];
   const { SessionLockedView } = loadView(
     "session-lock-view.tsx",
     {
@@ -4808,19 +4876,22 @@ function sessionLockedScreen({
         },
         unlockCommand: async () => "& 'C:\\Users\\someone\\pass-cli.exe' session unlock",
       },
+      "@raycast/utils": { useForm: fakeUseForm(harness.react, forms) },
     },
     { process: { platform, env: {} } },
   );
-  const reload = async (options?: { isUnlocked?: boolean }) => {
-    events.push(options?.isUnlocked ? "reload (unlocked)" : "reload");
+  const reload = async (options?: { isUnlocked?: boolean; isLoggedOut?: boolean }) => {
+    events.push(options?.isUnlocked ? "reload (unlocked)" : options?.isLoggedOut ? "reload (logged out)" : "reload");
   };
-  const render = () => harness.render(SessionLockedView, { reload }) as unknown as Element;
+  const render = () => harness.render(SessionLockedView, { reload, navigationTitle }) as unknown as Element;
   const menu = () => actions(render().props.actions);
   const action = (title: string) => menu().find((entry) => entry.title === title)!;
   const field = () => actions(render()).find((entry) => entry.id === "code")!;
   const type = (code: string) => (field().onChange as (value: string) => void)(code);
-  const submit = () => (action("Unlock Session").onSubmit as () => Promise<void>)();
-  return { render, menu, action, field, type, submit, toasts, events, copied };
+  // Raycast gives the form's values to its submit action.
+  const submit = () =>
+    (action("Unlock Session").onSubmit as (values: unknown) => Promise<void>)({ code: field().value });
+  return { harness, render, menu, action, field, type, submit, toasts, events, copied, forms };
 }
 
 test("the lock code typed in the Session Locked screen unlocks the session, then the view loads again", async () => {
@@ -4875,7 +4946,8 @@ test("a session ended while unlocking, e.g. after too many wrong codes, goes to 
   });
   screen.type("example-999");
   await screen.submit();
-  assert.deepEqual(screen.events, ["unlock", "reload"]);
+  // The view knows: one shown over another, such as an item's own view, closes too.
+  assert.deepEqual(screen.events, ["unlock", "reload (logged out)"]);
   assert.equal(screen.toasts[screen.toasts.length - 1].title, "Logged Out");
 });
 
@@ -4888,7 +4960,7 @@ test("a forgotten lock code can only be left by logging out on this computer, wh
   assert.equal(screen.action("Logout").style, "destructive");
   await (screen.action("Logout").onAction as () => Promise<void>)();
   // Proton refuses to end a locked session, which `logout --force` removes from this computer.
-  assert.deepEqual(screen.events, ["confirm", "logout --force", "reload"]);
+  assert.deepEqual(screen.events, ["confirm", "logout --force", "reload (logged out)"]);
 
   await (screen.action("Check Again").onAction as () => Promise<void>)();
   assert.equal(screen.events[screen.events.length - 1], "reload");
@@ -4907,6 +4979,99 @@ test("on Windows, where pass-cli can't get the code from Raycast, the screen giv
   await (entries[1].onAction as () => Promise<void>)();
   assert.deepEqual(screen.copied, ["& 'C:\\Users\\someone\\pass-cli.exe' session unlock"]);
   assert.deepEqual(screen.events, ["hud: Unlock Command Copied"]);
+});
+
+/** A copy refused by a locked session, then Unlock Session in its toast: the lock screen pushed over the actions' view. */
+async function lockScreenFromCopy(options: Parameters<typeof itemActions>[3] = {}) {
+  const locked = itemActions(undefined, item, undefined, {
+    ...options,
+    store: {
+      peek: () => undefined,
+      load: async () => {
+        throw sessionLocked();
+      },
+    },
+  });
+  await (locked.entries.find((entry) => entry.title === "Copy Password")!.onAction as () => Promise<void>)();
+  locked.toasts[locked.toasts.length - 1].primaryAction!.onAction();
+  const screen = locked.pushed[locked.pushed.length - 1] as { type: unknown; props: Element["props"] };
+  return { ...locked, screen };
+}
+
+test("logging out from an item's own view closes it too, and the list behind it shows the login", async () => {
+  const fromItem = await lockScreenFromCopy({ isInList: false, onLoggedOut: () => undefined });
+  await (fromItem.screen.props.reload as (options?: { isLoggedOut?: boolean }) => Promise<void>)({ isLoggedOut: true });
+  assert.deepEqual(fromItem.events.slice(-3), ["pop", "close", "refresh"]);
+  // Once unlocked, the item's view stays.
+  const unlocked = await lockScreenFromCopy({ isInList: false, onLoggedOut: () => undefined });
+  await (unlocked.screen.props.reload as (options?: { isUnlocked?: boolean }) => Promise<void>)({ isUnlocked: true });
+  assert.deepEqual(unlocked.events.slice(-2), ["pop", "refresh"]);
+
+  // View Details gives the item's view the list's reload, and the item's view closes itself.
+  const viewDetails = itemActions().entries.find((entry) => entry.title === "View Details")!;
+  const target = viewDetails.target as { props: { onRefresh?: () => void } };
+  assert.equal(typeof target.props.onRefresh, "function");
+  const popped: string[] = [];
+  const { ItemView } = loadView("item-view.tsx", {
+    "react/jsx-runtime": typedJsx,
+    "@raycast/api": { Detail: { Metadata: {} }, useNavigation: () => ({ pop: () => popped.push("pop") }) },
+    "./format": { escapeMarkdown: (text: string) => text, noteToMarkdown: (text: string) => text },
+    "./item-actions": { ItemActions: function ItemActions() {} },
+    "./item-detail-panel": { renderItemMetadata: () => null },
+    "./item-detail-store": { useItemDetail: () => ({ detail: undefined, error: undefined, isLoading: false }) },
+    "./item-panel": { getPanelRows: () => ({ main: [], details: [] }) },
+    "./use-totp-code": { useTotpCode: () => ({ code: undefined, failed: false }) },
+  });
+  const refresh = () => undefined;
+  const view = (ItemView as unknown as (props: unknown) => Element)({
+    item,
+    store: {},
+    onUse: () => undefined,
+    onRefresh: refresh,
+  });
+  const menu = view.props.actions as Element;
+  assert.equal(menu.props.onRefresh, refresh);
+  (menu.props.onLoggedOut as () => void)();
+  assert.deepEqual(popped, ["pop"]);
+});
+
+test("the Session Locked screen keeps the command's title as its first screen, and has its own over a list", async () => {
+  assert.equal(sessionLockedScreen().render().props.navigationTitle, undefined);
+  assert.equal(
+    sessionLockedScreen({ navigationTitle: "Session Locked" }).render().props.navigationTitle,
+    "Session Locked",
+  );
+  const { screen } = await lockScreenFromCopy();
+  assert.equal(screen.props.navigationTitle, "Session Locked");
+});
+
+test("the lock code field says what to type while empty", () => {
+  assert.equal(sessionLockedScreen().field().placeholder, "Enter your lock code");
+});
+
+test("the Session Locked form checks the lock code with Raycast's useForm", () => {
+  const screen = sessionLockedScreen();
+  screen.render();
+  const form = screen.forms[screen.forms.length - 1];
+  assert.ok(form, "the form uses useForm");
+  assert.equal(form.validation?.code?.(""), "Enter your lock code");
+  assert.equal(form.validation?.code?.("example-123"), undefined);
+});
+
+test("an unlock that ends after its screen was closed changes no screen", async () => {
+  let finish: (outcome: string) => void = () => undefined;
+  const screen = sessionLockedScreen({ unlock: () => new Promise((resolve) => (finish = resolve)) });
+  screen.render();
+  const close = screen.harness.effects[0]?.() as (() => void) | undefined;
+  screen.type("example-123");
+  const submitted = screen.submit();
+  await new Promise(setImmediate);
+  // Esc while pass-cli checks the code.
+  close?.();
+  finish("unlocked");
+  await submitted;
+  assert.deepEqual(screen.events, ["unlock"]);
+  assert.equal(screen.toasts[screen.toasts.length - 1].title, "Session Unlocked");
 });
 
 test("once unlocked, the items shown before the session locked come back at once, without waiting for pass-cli", async () => {

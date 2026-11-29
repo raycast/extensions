@@ -12,7 +12,8 @@ import {
   showHUD,
   showToast,
 } from "@raycast/api";
-import { useState } from "react";
+import { useForm } from "@raycast/utils";
+import { useEffect, useRef, useState } from "react";
 import { logout, unlockCommand, unlockSession } from "./pass-cli";
 import { PassCliError } from "./types";
 
@@ -22,21 +23,39 @@ const TOO_MANY_CODES = "Too many wrong codes log you out of pass-cli.";
 export interface ReloadOptions {
   /** The session was just unlocked: what the view already has can show at once, without asking pass-cli first. */
   isUnlocked?: boolean;
+  /** The session was just logged out or ended: a view shown over another, such as an item's own view, closes too. */
+  isLoggedOut?: boolean;
 }
 
 interface SessionLockedViewProps {
-  /** Runs once unlocked, logged out, or for Check Again. */
+  /** Runs once unlocked, logged out, or for Check Again, while the screen is still shown. */
   reload: (options?: ReloadOptions) => void | Promise<void>;
+  /** Only when shown over another view: as a command's first screen, it keeps the command's title. */
+  navigationTitle?: string;
 }
 
 /**
  * The session has a lock code and is locked: Proton refuses every command until it's unlocked. On macOS the code is
  * typed here, and goes to pass-cli's own prompt; elsewhere, pass-cli can only get it in a terminal.
  */
-export function SessionLockedView({ reload }: SessionLockedViewProps) {
-  const [code, setCode] = useState("");
-  const [codeError, setCodeError] = useState<string | undefined>();
+export function SessionLockedView({ reload: reloadView, navigationTitle }: SessionLockedViewProps) {
   const [isBusy, setIsBusy] = useState(false);
+  // An unlock or logout can end after the screen was closed, e.g. with Esc: it then changes no screen.
+  const isOpen = useRef(true);
+  useEffect(() => {
+    isOpen.current = true;
+    return () => {
+      isOpen.current = false;
+    };
+  }, []);
+  const reload = async (options?: ReloadOptions) => {
+    if (isOpen.current) await reloadView(options);
+  };
+  const { handleSubmit, itemProps, setValue } = useForm<{ code: string }>({
+    initialValues: { code: "" },
+    validation: { code: (value) => (value ? undefined : "Enter your lock code") },
+    onSubmit: ({ code }) => unlock(code),
+  });
 
   async function run(task: () => Promise<void>) {
     if (isBusy) return;
@@ -48,15 +67,10 @@ export function SessionLockedView({ reload }: SessionLockedViewProps) {
     }
   }
 
-  const unlock = () =>
+  const unlock = (typed: string) =>
     run(async () => {
-      if (!code) {
-        setCodeError("Enter your lock code");
-        return;
-      }
-      const typed = code;
       // Whatever happens, the code doesn't stay on screen.
-      setCode("");
+      setValue("code", "");
       const toast = await showToast({ style: Toast.Style.Animated, title: "Unlocking Session" });
       try {
         await unlockSession(typed);
@@ -69,7 +83,7 @@ export function SessionLockedView({ reload }: SessionLockedViewProps) {
           // E.g. after too many wrong codes: the login screen follows.
           toast.title = "Logged Out";
           toast.message = "pass-cli ended the session. Log in again.";
-          await reload();
+          await reload({ isLoggedOut: true });
           return;
         }
         toast.title = "Couldn't Unlock";
@@ -94,7 +108,7 @@ export function SessionLockedView({ reload }: SessionLockedViewProps) {
         await logout(true);
         toast.style = Toast.Style.Success;
         toast.title = "Logged Out";
-        await reload();
+        await reload({ isLoggedOut: true });
       } catch (error) {
         toast.style = Toast.Style.Failure;
         toast.title = "Couldn't Log Out";
@@ -137,11 +151,11 @@ export function SessionLockedView({ reload }: SessionLockedViewProps) {
 
   return (
     <Form
-      navigationTitle="Session Locked"
+      navigationTitle={navigationTitle}
       isLoading={isBusy}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Unlock Session" icon={Icon.LockUnlocked} onSubmit={unlock} />
+          <Action.SubmitForm title="Unlock Session" icon={Icon.LockUnlocked} onSubmit={handleSubmit} />
           {checkAgainAction}
           {logOutAction}
         </ActionPanel>
@@ -151,17 +165,7 @@ export function SessionLockedView({ reload }: SessionLockedViewProps) {
         title="Session Locked"
         text="Your pass-cli session is locked. Enter your lock code to unlock it."
       />
-      <Form.PasswordField
-        id="code"
-        title="Lock Code"
-        value={code}
-        error={codeError}
-        autoFocus
-        onChange={(value) => {
-          setCode(value);
-          if (value) setCodeError(undefined);
-        }}
-      />
+      <Form.PasswordField {...itemProps.code} title="Lock Code" placeholder="Enter your lock code" autoFocus />
       <Form.Description text={`${TOO_MANY_CODES} Forgot your code? Choose Logout in the Actions, then log in again.`} />
     </Form>
   );
