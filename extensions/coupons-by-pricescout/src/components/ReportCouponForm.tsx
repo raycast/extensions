@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
 import { useForm, usePromise } from "@raycast/utils";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { reportCoupon } from "../lib/api";
 import { detectShopContext } from "../lib/context";
 import { normalizeDomain } from "../lib/domain";
@@ -28,6 +28,7 @@ export function ReportCouponForm({
 }: ReportCouponFormProps) {
   const { pop } = useNavigation();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const domainEditedRef = useRef(false);
 
   const { handleSubmit, itemProps, setValue } = useForm<ReportFormValues>({
     initialValues: {
@@ -94,7 +95,7 @@ export function ReportCouponForm({
   const { isLoading: isDetecting } = usePromise(detectShopContext, [], {
     execute: autoDetect && !initialDomain,
     onData: (ctx) => {
-      if (ctx?.domain) {
+      if (ctx?.domain && !domainEditedRef.current) {
         setValue("domain", ctx.domain);
       }
     },
@@ -111,7 +112,15 @@ export function ReportCouponForm({
       }
     >
       <Form.Description text="Share a working coupon code with the Pricescout Community." />
-      <Form.TextField {...itemProps.domain} title="Store Domain" placeholder="e.g. example.com" />
+      <Form.TextField
+        {...itemProps.domain}
+        title="Store Domain"
+        placeholder="e.g. example.com"
+        onChange={(value) => {
+          domainEditedRef.current = true;
+          itemProps.domain.onChange?.(value);
+        }}
+      />
       <Form.TextField
         {...itemProps.code}
         title="Coupon Code"
