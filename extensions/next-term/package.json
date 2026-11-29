@@ -20,7 +20,7 @@
       "name": "search-projects",
       "title": "Search Projects",
       "subtitle": "Next Term",
-      "description": "Next Term projects and any folder on your Mac; type part of a name and Return opens it in Next Term.",
+      "description": "Next Term projects and matching folders in your home folder; type part of a name and Return opens it in Next Term.",
       "mode": "view",
       "arguments": [
         {

@@ -139,17 +139,22 @@ export function projects(answer: Projects): Project[] {
   return [...open.map((path) => ({ path, open: true })), ...recent.map((path) => ({ path, open: false }))];
 }
 
-/** Folders whose names hold this text, on this Mac, from Spotlight: none for fewer than 2 characters. */
+/** Folders in the home folder whose names hold this text, from Spotlight: none for fewer than 2 characters. */
 export function findFolders(text: string, signal?: AbortSignal): Promise<string[]> {
-  const words = text.replace(/["\\*]/g, "").trim();
+  const words = text.trim();
   if (words.length < 2) return Promise.resolve([]);
-  const query = `kMDItemContentType == "public.folder" && kMDItemFSName == "*${words}*"cd`;
+  const query = `kMDItemContentType == "public.folder" && kMDItemFSName == "*${spotlightText(words)}*"cd`;
   return new Promise((resolve) => {
     execFile("/usr/bin/mdfind", ["-onlyin", homedir(), query], { timeout: 10_000, signal }, (error, stdout) => {
       if (error) return resolve([]);
       resolve(folders(stdout.split("\n"), words));
     });
   });
+}
+
+/** Text for a quoted Spotlight value, matched as typed: `"` and `\` would end or break it, `*` and `?` are wildcards. */
+export function spotlightText(text: string): string {
+  return text.replace(/[\\"*?]/g, (character) => `\\${character}`);
 }
 
 /** Folders a person opens as a project: not inside an app's, a package manager's or a build's folders. */
