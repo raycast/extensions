@@ -30,10 +30,10 @@ export default function useStacks(processes: Process[] | undefined) {
     commandLine: p.commandLine,
   }));
 
-  const { data } = useCachedPromise(detectStacks, [requests], {
+  const { data: stacks, revalidate: revalidateStack } = useCachedPromise(detectStacks, [requests], {
     keepPreviousData: true,
     execute: requests.length > 0,
   });
 
-  return data ?? {};
+  return { stacks: stacks ?? {}, revalidateStack };
 }

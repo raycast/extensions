@@ -74,7 +74,9 @@ describe("framework detection from the command line", () => {
     ['"C:\\Program Files\\nodejs\\node.exe" "C:\\app\\node_modules\\vite\\bin\\vite.js"', "Vite"],
     ["C:\\app\\node_modules\\.bin\\nuxi.cmd dev", "Nuxt"],
     ["python manage.py runserver", "Django"],
-    ["/usr/bin/python3 -m uvicorn main:app", "FastAPI"],
+    ["python '/Users/My App/manage.py' runserver", "Django"],
+    ["/usr/bin/python3 -m streamlit run app.py", "Streamlit"],
+    ["/usr/bin/python3 -mstreamlit run app.py", "Streamlit"],
   ])("finds the framework in %s", (commandLine, framework) => {
     expect(frameworkFromCommand(commandLine)?.name).toBe(framework);
   });
@@ -82,6 +84,12 @@ describe("framework detection from the command line", () => {
   it("ignores scripts that are not frameworks and inherited object keys", () => {
     expect(frameworkFromCommand("node dist/server.js")).toBeUndefined();
     expect(frameworkFromCommand("node constructor toString")).toBeUndefined();
+  });
+
+  it("ignores framework names in later arguments", () => {
+    expect(frameworkFromCommand("node dist/server.js vite")).toBeUndefined();
+    expect(frameworkFromCommand("node dist/server.js --plugin vite")).toBeUndefined();
+    expect(frameworkFromCommand("python app.py --server flask")).toBeUndefined();
   });
 });
 

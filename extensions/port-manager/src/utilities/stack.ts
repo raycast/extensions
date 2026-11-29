@@ -99,7 +99,6 @@ const FRAMEWORKS: Record<string, StackItem> = {
   django: item("Django", "django"),
   "django-admin": item("Django", "django"),
   flask: item("Flask", "flask"),
-  uvicorn: item("FastAPI", "fastapi"),
   fastapi: item("FastAPI", "fastapi"),
   jupyter: item("Jupyter", "jupyter"),
   "jupyter-lab": item("Jupyter", "jupyter"),
@@ -107,7 +106,6 @@ const FRAMEWORKS: Record<string, StackItem> = {
   streamlit: item("Streamlit", "streamlit"),
   artisan: item("Laravel", "laravel"),
   rails: item("Rails", "rubyonrails"),
-  puma: item("Rails", "rubyonrails"),
 };
 
 /**
@@ -149,17 +147,52 @@ export function detectRuntime(source: StackSource) {
   }
 }
 
+/** The name a token names, without its directory or script and npm shim extensions. */
+function binaryName(token: string) {
+  // `.cmd` and `.ps1` are the npm shims in `node_modules\.bin` on Windows.
+  return path.posix.basename(token).replace(/\.(c|m)?js$|\.(cmd|ps1|exe)$/i, "");
+}
+
+/**
+ * The framework named by the script an interpreter runs, a `-m` module, or a path under
+ * `node_modules`. Other arguments are ignored, so a value that happens to contain a framework name
+ * does not mislabel the process.
+ */
 export function frameworkFromCommand(commandLine: string) {
-  for (const raw of commandLine.split(/\s+/)) {
-    // Windows command lines quote paths and use backslashes.
-    const token = raw.replace(/^"|"$/g, "").replace(/\\/g, "/");
-    const packageName = token.match(/node_modules\/((?:@[^/]+\/)?[^/.][^/]*)\//)?.[1];
-    // `.cmd` and `.ps1` are the npm shims in `node_modules\.bin` on Windows.
-    const binary = path.posix.basename(token).replace(/\.(c|m)?js$|\.(cmd|ps1|exe)$/i, "");
-    for (const candidate of [binary, packageName]) {
-      if (candidate !== undefined && Object.prototype.hasOwnProperty.call(FRAMEWORKS, candidate)) {
-        return FRAMEWORKS[candidate];
-      }
+  // Windows command lines quote paths and use backslashes. Split on whitespace but keep quoted
+  // paths, which may contain spaces, in one token.
+  const tokens = [...commandLine.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map((match) =>
+    (match[1] ?? match[2] ?? match[3] ?? "").replace(/\\/g, "/"),
+  );
+  const candidates: (string | undefined)[] = [];
+  let scriptSeen = false;
+
+  for (let index = 0; index < tokens.length; index++) {
+    const token = tokens[index];
+    // The first token is the executable, unless it is an npm shim that Windows runs directly.
+    if (index === 0 && !token.includes("node_modules/")) continue;
+
+    if (token.startsWith("-")) {
+      // `python -m package.module` runs the module named by the flag, which may also be attached.
+      const module = token === "-m" ? tokens[++index] : token.startsWith("-m") ? token.slice(2) : undefined;
+      if (module !== undefined && module !== "") candidates.push(module.split(".")[0]);
+      continue;
+    }
+
+    if (token.includes("node_modules/")) {
+      // Any path under `node_modules` names the package, or the npm shim, it runs.
+      const packageName = token.match(/node_modules\/((?:@[^/]+\/)?[^/.][^/]*)\//)?.[1];
+      candidates.push(binaryName(token), packageName);
+    } else if (!scriptSeen) {
+      // The first positional argument is the script the interpreter runs.
+      candidates.push(binaryName(token));
+      scriptSeen = true;
+    }
+  }
+
+  for (const candidate of candidates) {
+    if (candidate !== undefined && Object.prototype.hasOwnProperty.call(FRAMEWORKS, candidate)) {
+      return FRAMEWORKS[candidate];
     }
   }
 }

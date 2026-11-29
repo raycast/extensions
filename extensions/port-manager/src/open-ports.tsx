@@ -25,7 +25,7 @@ export default function Command() {
   const { primaryPortAction } = getPreferenceValues();
   const { processes, revalidateProcesses, isLoadingProcesses, processesError } = useProcesses();
   const { getNamedPort } = useNamedPorts();
-  const stacks = useStacks(processes);
+  const { stacks, revalidateStack } = useStacks(processes);
 
   const [isShowingDetail, setIsShowingDetail] = useCachedState("showDetail", true);
   const [exposureFilter, setExposureFilter] = useCachedState<ExposureFilter>("exposureFilter", "all");
@@ -61,7 +61,14 @@ export default function Command() {
           description={processesError instanceof Error ? processesError.message : "Unknown error"}
           actions={
             <ActionPanel>
-              <Action title="Reload" icon={Icon.ArrowClockwise} onAction={revalidateProcesses} />
+              <Action
+                title="Reload"
+                icon={Icon.ArrowClockwise}
+                onAction={() => {
+                  revalidateProcesses();
+                  revalidateStack();
+                }}
+              />
             </ActionPanel>
           }
         />
