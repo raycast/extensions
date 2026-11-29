@@ -491,7 +491,7 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
         abortSignal: signal,
         cookiesFromBrowser: extras.cookiesFromBrowser,
         embedMetadata: extras.embedMetadata,
-        removeSponsors: extras.removeSponsors,
+        sponsorCut: extras.sponsorCut,
         forceIpv4: extras.forceIpv4,
       },
       () => undefined,

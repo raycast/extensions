@@ -20,7 +20,7 @@ import {
 } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { Video } from "../types.js";
-import { detectSource } from "../lib/detect.js";
+import { detectSource, isYouTube } from "../lib/detect.js";
 import {
   Filetype,
   LinkProbe,
@@ -54,6 +54,7 @@ import { clipLabel, clipSuffix, parseClip } from "../lib/clip.js";
 import { audioLanguages, languageSuffix, takesAudioLanguage } from "../lib/audio-language.js";
 import { parseSubtitleValue, subtitleTracks, subtitleValue } from "../lib/subtitles.js";
 import { getVideoExtras } from "../lib/config.js";
+import { SPONSOR_CUTS, parseSponsorCut } from "../lib/sponsorblock.js";
 import { ensureFreshTools, hintOutdatedTool } from "../lib/tool-updates.js";
 import { uniqueFilePath } from "../lib/unique-path.js";
 import { GalleryDownloadError, isLoginRequiredError, runGalleryDownload } from "../lib/gallerydl.js";
@@ -232,6 +233,27 @@ function failToast(toast: Toast, error: unknown): boolean {
   toast.primaryAction = { title: "Copy Error", onAction: () => Clipboard.copy(message) };
   return true;
 }
+
+const CLIP_INFO = [
+  "Saves only part of the video. Type the start and the end time with a dash between them:",
+  "",
+  "• 1:30-2:45 saves from 1:30 to 2:45.",
+  "• 90-120 is the same, in seconds.",
+  "• 1:30- saves from 1:30 to the end.",
+  "• -0:45 saves the first 45 seconds.",
+  "",
+  "Leave it empty for the whole video. A clip is cut at the exact second, so it has to be re-encoded: a long one takes a while. Subtitles and SponsorBlock aren't used for a clip.",
+].join("\n");
+
+const SPONSORBLOCK_INFO = [
+  "Cuts parts out of the downloaded file that viewers have marked on SponsorBlock (YouTube only):",
+  "",
+  "• Sponsors: paid promotion.",
+  "• Self-Promotion: the channel's own merchandise and memberships, and reminders to like and subscribe.",
+  "• Intros and Outros: opening and closing sequences, recaps and previews.",
+  "",
+  "A video nobody has marked is saved whole. yt-dlp asks sponsor.ajay.app about the video. The default is the Video: SponsorBlock preference.",
+].join("\n");
 
 /** Put the page's article on the clipboard as Markdown, without saving a file. */
 async function copyPageAsMarkdown(url: string) {
@@ -1032,7 +1054,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           abortSignal: signal,
           cookiesFromBrowser: extras.cookiesFromBrowser,
           embedMetadata: extras.embedMetadata,
-          removeSponsors: extras.removeSponsors,
+          // The form's own choice for this download; the preference where the field isn't shown.
+          sponsorCut: parseSponsorCut(values.sponsorBlock ?? extras.sponsorCut),
           forceIpv4: extras.forceIpv4,
         },
         () => undefined,
@@ -1312,9 +1335,23 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
               value={clipText}
               onChange={setClipText}
               error={clipError}
-              placeholder="Whole video — or 1:30-2:45"
-              info="Download only part of it: start-end, such as 1:30-2:45, 90-120 (seconds) or 1:30- (to the end). The cut is exact, so a long clip takes a while to encode, and subtitles and SponsorBlock are left out of it. Leave empty for the whole video."
+              placeholder="1:30-2:45 — empty for the whole video"
+              info={CLIP_INFO}
             />
+          )}
+
+          {/* Not with a clip: SponsorBlock's times are the whole video's. */}
+          {mediaFiletype && isYouTube(url) && !clip && (
+            <Form.Dropdown
+              id="sponsorBlock"
+              title="SponsorBlock"
+              defaultValue={parseSponsorCut(prefs.videoSponsorBlock)}
+              info={SPONSORBLOCK_INFO}
+            >
+              {SPONSOR_CUTS.map((cut) => (
+                <Form.Dropdown.Item key={cut.value} value={cut.value} title={cut.title} />
+              ))}
+            </Form.Dropdown>
           )}
 
           {asPlaylist && listReady && playlist && playlist.entries.length > 0 && (

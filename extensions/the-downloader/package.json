@@ -548,11 +548,28 @@
     {
       "name": "videoSponsorBlock",
       "title": "Video: SponsorBlock",
-      "label": "Remove Sponsor Segments",
-      "description": "Cut sponsored segments out of YouTube downloads, using SponsorBlock's community data. yt-dlp asks sponsor.ajay.app about the video.",
-      "type": "checkbox",
-      "default": false,
-      "required": false
+      "description": "Cut these parts out of YouTube downloads, using SponsorBlock's community data. yt-dlp asks sponsor.ajay.app about the video. The Download form can change it for one download.",
+      "type": "dropdown",
+      "default": "none",
+      "required": false,
+      "data": [
+        {
+          "title": "Keep Everything",
+          "value": "none"
+        },
+        {
+          "title": "Remove Sponsors",
+          "value": "sponsor"
+        },
+        {
+          "title": "Remove Sponsors and Self-Promotion",
+          "value": "promo"
+        },
+        {
+          "title": "Remove Sponsors, Self-Promotion, Intros and Outros",
+          "value": "extras"
+        }
+      ]
     },
     {
       "name": "videoCookies",

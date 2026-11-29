@@ -15,6 +15,7 @@ import {
   killProcessTree,
   runWithWatchdog,
 } from "./run.js";
+import { SponsorCut, sponsorCategories } from "./sponsorblock.js";
 
 /**
  * Pull the first JSON object out of yt-dlp's stdout. yt-dlp can emit `[debug]`
@@ -294,8 +295,8 @@ export type VideoDownloadArgs = {
   cookiesFromBrowser?: string;
   /** Write the title, artist, date and chapters into the file, and the thumbnail as its cover where the format has one. */
   embedMetadata?: boolean;
-  /** Cut sponsor segments out with SponsorBlock's community data (YouTube only; yt-dlp asks sponsor.ajay.app). */
-  removeSponsors?: boolean;
+  /** Which segments to cut out with SponsorBlock's community data (YouTube only; yt-dlp asks sponsor.ajay.app). */
+  sponsorCut?: SponsorCut;
   /** The Force IPv4 preference: the download must use it too, not only the metadata fetch. */
   forceIpv4?: boolean;
   /** Download only this part of the video. */
@@ -383,7 +384,8 @@ export function buildVideoDownloadArgs(a: VideoDownloadArgs): string[] {
     if (THUMBNAIL_TARGETS.has(target)) args.push("--embed-thumbnail");
   }
   // Not for a clip: SponsorBlock's times are the whole video's, and the clip's own clock starts at its cut.
-  if (a.removeSponsors && !a.clip) args.push("--sponsorblock-remove", "sponsor");
+  const removed = a.clip ? [] : sponsorCategories(a.sponsorCut);
+  if (removed.length > 0) args.push("--sponsorblock-remove", removed.join(","));
   if (a.clip) args.push("--download-sections", sectionArg(a.clip), "--force-keyframes-at-cuts");
   if (a.playlist?.items?.length) {
     const items = [...new Set(a.playlist.items.filter((n) => Number.isInteger(n) && n > 0))].sort((x, y) => x - y);

@@ -105,12 +105,17 @@ function matches(host: string, domains: string[]): boolean {
   return domains.some((d) => host === d || host.endsWith(`.${d}`));
 }
 
+/** True for YouTube links (youtube.com and its subdomains, youtu.be). */
+export function isYouTube(url: string): boolean {
+  return matches(hostnameOf(url), ["youtube.com", "youtu.be"]);
+}
+
 /**
  * True for YouTube links. yt-dlp needs a JavaScript runtime (Deno) to read
  * YouTube's player; other sites download without one.
  */
 export function needsJsRuntime(url: string): boolean {
-  return matches(hostnameOf(url), ["youtube.com", "youtu.be"]);
+  return isYouTube(url);
 }
 
 /**

@@ -1,5 +1,6 @@
 import { getPreferenceValues } from "@raycast/api";
 import { resolveVideoBrowser } from "./browsers.js";
+import { SponsorCut, parseSponsorCut } from "./sponsorblock.js";
 
 export { videoFormatSelector } from "./video-format.js";
 
@@ -33,7 +34,8 @@ export type VideoExtras = {
   /** Why the chosen browser can't be used (no profile found, empty custom spec). The download shouldn't start. */
   cookieWarning?: string;
   embedMetadata: boolean;
-  removeSponsors: boolean;
+  /** Which SponsorBlock segments are cut out of YouTube downloads. */
+  sponsorCut: SponsorCut;
   forceIpv4: boolean;
 };
 
@@ -46,7 +48,7 @@ export function getVideoExtras(): VideoExtras {
     cookiesFromBrowser: browser?.spec || undefined,
     cookieWarning: browser?.warning,
     embedMetadata: !!prefs.videoEmbedMetadata,
-    removeSponsors: !!prefs.videoSponsorBlock,
+    sponsorCut: parseSponsorCut(prefs.videoSponsorBlock),
     forceIpv4: !!prefs.forceIpv4,
   };
 }

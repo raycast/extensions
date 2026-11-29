@@ -45,6 +45,7 @@ import {
   getytdlPath,
 } from "../utils.js";
 import Updater from "./updater.js";
+import { parseSponsorCut, sponsorCutTitle } from "../lib/sponsorblock.js";
 
 /** A short, old, public video: reading its details shows whether yt-dlp, Deno and the network work together. */
 const TEST_LINK = "https://www.youtube.com/watch?v=jNQXAC9IVRw";
@@ -111,7 +112,7 @@ function settings(): Diagnostics["settings"] {
     { label: "Cookies from Browser", value: prefs.cookiesFromBrowser || "none" },
     { label: "Video: Browser Cookies", value: onOff(prefs.videoCookies) },
     { label: "Video: Metadata", value: onOff(prefs.videoEmbedMetadata) },
-    { label: "Video: SponsorBlock", value: onOff(prefs.videoSponsorBlock) },
+    { label: "Video: SponsorBlock", value: sponsorCutTitle(parseSponsorCut(prefs.videoSponsorBlock)) },
     { label: "Webpage: Save Mode", value: saveModeLabel(prefs.webpageSaveMode) },
     { label: "Force IPv4", value: onOff(prefs.forceIpv4) },
     { label: "Network Idle Timeout", value: `${Math.round(getIdleTimeoutMs() / 1000)}s` },

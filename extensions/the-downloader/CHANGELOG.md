@@ -15,7 +15,7 @@
 - **Download History** — export the list as CSV or JSON, remove the entries whose files are gone, and see each day's total size.
 - **Recent Links** — type `@` in Raycast AI Chat and choose Recent Links to mention a link you downloaded or chatted about. Its transcript, caption or article is attached to the message, from the same cache Chat About Link and `read-link` use.
 - **Video: Metadata** — optionally write the title, channel, date and chapters into the file, with the thumbnail as cover art.
-- **Video: SponsorBlock** — optionally cut sponsored segments out of YouTube downloads.
+- **SponsorBlock** — cut sponsors out of YouTube downloads, or also self-promotion, intros and outros. Chosen in the Download form for one download, with the default under Video: SponsorBlock in the preferences.
 - **Video: Browser Cookies** — optionally give yt-dlp the browser chosen under Cookies from Browser, for age-restricted, private or members-only videos. The Custom Browser Spec takes a Firefox container (`firefox::Work`).
 - **FLAC and WAV** audio for videos, next to MP3, M4A and Opus.
 - **Filetype Checked Against the Link** — the form asks yt-dlp what each link holds and offers only what it can give: no Video for an audio-only track, no Audio for a silent clip, no Transcript without captions, no Image without a thumbnail, and only Website for a page with no media (a Wikipedia article, say), whatever the site. A webpage with a video also offers Image and Transcript. The Filetype info says what was left out and why; a link yt-dlp can't read for another reason shows why, and the download can still be tried.

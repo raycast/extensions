@@ -59,7 +59,7 @@ In the extension's preferences:
 
 - **Video: Audio Format** — MP3, M4A, Opus, FLAC or WAV.
 - **Video: Metadata** — write the title, channel, date and chapters into the file, with the thumbnail as cover art.
-- **Video: SponsorBlock** — cut sponsored segments out of YouTube downloads, using [SponsorBlock](https://sponsor.ajay.app)'s community data (yt-dlp asks its server about the video).
+- **Video: SponsorBlock** — cut sponsors out of YouTube downloads, or also self-promotion, intros and outros, using [SponsorBlock](https://sponsor.ajay.app)'s community data (yt-dlp asks its server about the video). The Download form has the same choice for one download.
 - **Video: Browser Cookies** — use your browser's login for age-restricted, private or members-only videos. See [BROWSER_COOKIES.md](https://github.com/raycast/extensions/blob/main/extensions/the-downloader/BROWSER_COOKIES.md).
 
 ## Supported sites
