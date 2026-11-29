@@ -4,7 +4,7 @@ Timers that don't shout. When a timer ends, a thin outline with rounded corners 
 
 ## Commands
 
-- **Start Glow Timer**: type a duration and an optional label, for example `25m` `Deep work`. Accepts `25` (minutes), `90s`, `5m`, `1h30m`, `1.5h`, `10:00` and `1:05:00`.
+- **Start Glow Timer**: type a duration and an optional label, for example `25m` `Deep work`. Accepts `25` (minutes), `90s`, `5m`, `10 mins`, `1 hour`, `1h30m`, `1.5h`, `10:00` and `1:05:00`.
 - **Manage Glow Timers**: running timers with live countdowns, cancel or restart, and quick presets. Type `20m standup` in the search bar to start one.
 - **Preview Glow**: shows the edge pulse right away so you can tune the look.
 - **Dismiss Glow**: turns the pulse off immediately.

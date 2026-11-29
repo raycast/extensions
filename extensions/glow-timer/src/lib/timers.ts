@@ -37,7 +37,8 @@ const STORE = path.join(environment.supportPath, "timers.json");
 /* ---------- duration parsing ---------- */
 
 /**
- * Accepts: "25" (minutes), "90s", "5m", "1h30m", "1h 30m 10s", "1.5h", "10:00" (mm:ss), "1:05:00" (h:mm:ss).
+ * Accepts: "25" (minutes), "90s", "5m", "10 mins", "1 hour", "1h30m", "1h 30m 10s", "1.5h",
+ * "10:00" (mm:ss), "1:05:00" (h:mm:ss).
  * Returns milliseconds, or null if the input can't be understood.
  */
 export function parseDuration(input: string): number | null {
@@ -54,7 +55,8 @@ export function parseDuration(input: string): number | null {
     return ((h * 60 + m) * 60 + sec) * 1000;
   }
 
-  const re = /(\d+(?:\.\d+)?)\s*(h|hr|hrs|hours?|m|min|mins|minutes?|s|sec|secs|seconds?)/g;
+  // Longest unit names first, so "mins" is not read as "m" plus a leftover "ins".
+  const re = /(\d+(?:\.\d+)?)\s*(hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)(?![a-z])/g;
   let total = 0;
   let matched = "";
   let m: RegExpExecArray | null;
