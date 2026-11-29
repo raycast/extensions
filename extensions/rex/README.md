@@ -24,6 +24,8 @@ Lists all open sessions so you can directly select or search and filter by name,
 - Close session (⌃X): This destroys the session, closes its terminal blocks, and terminates programs running in them. Rex means business.
 - New session (⇧⌘N): Enter a name and create a new session with a shell window.
 
+> NOTE: this is really only a timesaver if you assign a hotkey. For instance HYPER+P (for Projects).
+
 ### Rex Activity (See activity across panes)
 
 Run Rex Activity to browse pane statuses and foreground processes, with details for the selected pane. Press Enter on an activity to focus that pane in Rex.
