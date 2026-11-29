@@ -174,7 +174,12 @@ export function useRepositoriesList() {
       setRepositories((currentRepositories) =>
         currentRepositories.map((repo) =>
           repo.path === repositoryPath
-            ? { ...repo, lastOpenedAt: visitedAt, languageStats: stats ?? repo.languageStats }
+            ? {
+                ...repo,
+                // A scan that started earlier can finish later. Keep the newer visit in that case.
+                lastOpenedAt: Math.max(repo.lastOpenedAt, visitedAt),
+                languageStats: stats ?? repo.languageStats,
+              }
             : repo,
         ),
       );
