@@ -154,6 +154,41 @@ function binaryName(token: string) {
 }
 
 /**
+ * Options whose value is the next token, keyed by interpreter, so the value is not mistaken for the
+ * script, as in `python -W ignore manage.py runserver`.
+ */
+const OPTION_VALUES: Record<string, Set<string>> = {
+  python: new Set(["-W", "-X", "-c"]),
+  ruby: new Set(["-I", "-r", "-e", "-C", "-E", "-F", "-K", "-T", "-x", "-0"]),
+  php: new Set(["-c", "-d", "-z"]),
+  node: new Set([
+    "-r",
+    "--require",
+    "--loader",
+    "--experimental-loader",
+    "--import",
+    "--inspect-port",
+    "--max-old-space-size",
+    "--env-file",
+    "--conditions",
+    "-C",
+    "--title",
+  ]),
+  bun: new Set(["-r", "--require", "--preload", "--config", "--cwd"]),
+  deno: new Set(["--config", "--import-map", "--cert", "--location", "--v8-flags"]),
+};
+
+function interpreterOptionValues(executable: string) {
+  const name = binaryName(executable).toLowerCase();
+  if (/^python[\d.]*w?$/.test(name)) return OPTION_VALUES.python;
+  if (name === "ruby") return OPTION_VALUES.ruby;
+  if (/^php(-fpm)?[\d.]*$/.test(name)) return OPTION_VALUES.php;
+  if (/^(node|nodejs)$/.test(name)) return OPTION_VALUES.node;
+  if (name === "bun") return OPTION_VALUES.bun;
+  if (name === "deno") return OPTION_VALUES.deno;
+}
+
+/**
  * The framework named by the script an interpreter runs, a `-m` module, or a path under
  * `node_modules`. Other arguments are ignored, so a value that happens to contain a framework name
  * does not mislabel the process.
@@ -164,6 +199,7 @@ export function frameworkFromCommand(commandLine: string) {
   const tokens = [...commandLine.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map((match) =>
     (match[1] ?? match[2] ?? match[3] ?? "").replace(/\\/g, "/"),
   );
+  const optionValues = interpreterOptionValues(tokens[0] ?? "");
   const candidates: (string | undefined)[] = [];
   let scriptSeen = false;
 
@@ -175,7 +211,12 @@ export function frameworkFromCommand(commandLine: string) {
     if (token.startsWith("-")) {
       // `python -m package.module` runs the module named by the flag, which may also be attached.
       const module = token === "-m" ? tokens[++index] : token.startsWith("-m") ? token.slice(2) : undefined;
-      if (module !== undefined && module !== "") candidates.push(module.split(".")[0]);
+      if (module !== undefined && module !== "") {
+        candidates.push(module.split(".")[0]);
+      } else if (module === undefined && optionValues?.has(token)) {
+        // The next token is the option's value, so it cannot be the script either.
+        index++;
+      }
       continue;
     }
 

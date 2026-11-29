@@ -74,9 +74,15 @@ describe("framework detection from the command line", () => {
     ['"C:\\Program Files\\nodejs\\node.exe" "C:\\app\\node_modules\\vite\\bin\\vite.js"', "Vite"],
     ["C:\\app\\node_modules\\.bin\\nuxi.cmd dev", "Nuxt"],
     ["python manage.py runserver", "Django"],
+    ["python3 -W ignore manage.py runserver", "Django"],
     ["python '/Users/My App/manage.py' runserver", "Django"],
     ["/usr/bin/python3 -m streamlit run app.py", "Streamlit"],
     ["/usr/bin/python3 -mstreamlit run app.py", "Streamlit"],
+    ["node -r ts-node/register /app/node_modules/.bin/astro dev", "Astro"],
+    ["bun --preload ./setup.ts /app/node_modules/.bin/vite dev", "Vite"],
+    ["deno --config deno.json /app/node_modules/.bin/vite dev", "Vite"],
+    ["ruby -I lib script/rails server", "Rails"],
+    ["php -c /etc/php.ini artisan serve", "Laravel"],
   ])("finds the framework in %s", (commandLine, framework) => {
     expect(frameworkFromCommand(commandLine)?.name).toBe(framework);
   });
@@ -137,6 +143,9 @@ describe("stack detection", () => {
   it("detects Python frameworks without a working directory", async () => {
     const stack = await detectStack({ name: "python3", commandLine: "python3 -m flask run" });
     expect(stack.framework?.name).toBe("Flask");
+    expect(
+      (await detectStack({ name: "python3", commandLine: "python3 -W ignore manage.py runserver" })).framework?.name,
+    ).toBe("Django");
   });
 });
 
