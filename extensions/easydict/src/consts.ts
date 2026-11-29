@@ -28,7 +28,7 @@ export const RELEASE_MARKDOWN = `
 
 ### ✨ New Features
 
-- Added **Search Selected Text**, which reads the selection before Raycast opens and then starts a fresh search. Pressing its hotkey on a new selection replaces a search that is still open, where re-invoking **Search Word** only brings the previous search back. With nothing selected, it reopens the last search and restores any manually chosen target language (kept for 30 minutes and cleared with **Clear Query Cache**).
+- Added **Search Selected Text**, which reads the selection before Raycast opens and then starts a fresh search. Pressing its hotkey on a new selection replaces a search that is still open, where re-invoking **Search Word** only brings the previous search back. With nothing selected, it reopens the last search and restores any manually chosen target language (kept for 30 minutes; cleared when you clear the search bar, or with **Clear Query Cache** when caching is enabled).
   - Thanks to [@d3faulter](https://github.com/d3faulter)!
 - In **Manage Providers**, built-in dictionary and translation providers can be enabled or disabled. Changes made there override the Extension Settings checkbox for queries (marked with \`*\`); toggling back to match Extension Settings or choosing **Follow Extension Settings** clears the override, while API keys and other options stay in Extension Settings.
   - Thanks to [@RUSRUSHB](https://github.com/RUSRUSHB)!
@@ -60,7 +60,7 @@ export const RELEASE_MARKDOWN = `
 
 ### ✨ 新特性
 
-- 新增 **Search Selected Text** 命令，会在 Raycast 获取焦点前读取选中文本并发起全新查询。在窗口未关闭时通过快捷键查询新选区，可直接替换当前结果（直接再次唤起 **Search Word** 通常只会回到上一次界面）。若当前未选中任何文本，则会重新打开上一次查询并恢复当时手动选择的目标语言（保留 30 分钟，并会随 **Clear Query Cache** 一并清除）。
+- 新增 **Search Selected Text** 命令，会在 Raycast 获取焦点前读取选中文本并发起全新查询。在窗口未关闭时通过快捷键查询新选区，可直接替换当前结果（直接再次唤起 **Search Word** 通常只会回到上一次界面）。若当前未选中任何文本，则会重新打开上一次查询并恢复当时手动选择的目标语言（保留 30 分钟，清空搜索框时立即清除；开启查询缓存时也会随 **Clear Query Cache** 一并清除）。
   - 感谢 [@d3faulter](https://github.com/d3faulter)！
 - 支持在 **Manage Providers** 中直接启用或停用内置词典与翻译服务。在此修改的状态会覆盖扩展设置中的对应开关（标签旁显示 \`*\`）；切换回与扩展设置一致或选择 **Follow Extension Settings** 即可清除覆盖，API Key 及其他选项仍保留在扩展设置中。
   - 感谢 [@RUSRUSHB](https://github.com/RUSRUSHB)！

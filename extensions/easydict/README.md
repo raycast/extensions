@@ -166,7 +166,7 @@ Once installed, the extension provides 6 commands in Raycast:
 Depending on your workflow, assign a global hotkey (such as `Cmd+E`) to either command:
 
 - **Assign to Search Word**: Select text and press your hotkey to look it up—great for occasional single lookups.
-- **Assign to Search Selected Text** *(recommended for consecutive lookups)*: Reads the selection before Raycast takes focus and always replaces any search that is still open, whereas re-invoking **Search Word** while it is open may simply return to the previous search. If nothing is selected, it reopens the last query and restores any manually chosen target language (retained for 30 minutes and cleared with **Clear Query Cache**).
+- **Assign to Search Selected Text** *(recommended for consecutive lookups)*: Reads the selection before Raycast takes focus and always replaces any search that is still open, whereas re-invoking **Search Word** while it is open may simply return to the previous search. If nothing is selected, it reopens the last query and restores any manually chosen target language (retained for 30 minutes; cleared when you clear the search bar, or with **Clear Query Cache** when caching is enabled).
 
 ### Shortcuts
 
