@@ -1,44 +1,40 @@
 import { Action, ActionPanel, Detail, Icon } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { usePromise } from "@raycast/utils";
+import { useRef } from "react";
 
 const base = "https://commander.liquiditylabsstudio.com";
 const endpoint = base + "/mcp";
 
 export default function Connect() {
-  const [status, setStatus] = useState(
-    "Checking the public health endpoint...",
+  const abortable = useRef<AbortController | null>(null);
+
+  const { data, isLoading, revalidate } = usePromise(
+    async () => {
+      // The utils hook handles cancellation and refresh state together.
+      // Capture this request's controller so an old timeout cannot abort a newer refresh.
+      const controller = abortable.current;
+      const timeout = setTimeout(() => controller?.abort(), 10000);
+      try {
+        const response = await fetch(base + "/healthz", {
+          signal: controller?.signal,
+          redirect: "error",
+        });
+        return response.ok
+          ? "Service reachable"
+          : "Service returned HTTP " + response.status;
+      } catch {
+        return controller?.signal.aborted
+          ? "Health check timed out"
+          : "Service could not be reached";
+      } finally {
+        clearTimeout(timeout);
+      }
+    },
+    [],
+    { abortable },
   );
-  const [loading, setLoading] = useState(true);
-  const [attempt, setAttempt] = useState(0);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 10000);
-    setLoading(true);
-    setStatus("Checking the public health endpoint...");
-    fetch(base + "/healthz", { signal: controller.signal, redirect: "error" })
-      .then((response) => {
-        setStatus(
-          response.ok
-            ? "Service reachable"
-            : "Service returned HTTP " + response.status,
-        );
-      })
-      .catch(() => {
-        if (!controller.signal.aborted)
-          setStatus("Service could not be reached");
-        else setStatus("Health check timed out");
-      })
-      .finally(() => {
-        clearTimeout(timer);
-        setLoading(false);
-      });
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [attempt]);
-
+  const status = data ?? "Checking the public health endpoint...";
   const markdown = [
     "# BlackVault Commander",
     "**" +
@@ -52,13 +48,13 @@ export default function Connect() {
     "4. Select Dynamic OAuth and install. Sign in and review the requested permissions.",
     "5. Open **Manage MCP Servers** to verify the server is running. Use @blackvault-commander in Raycast AI.",
     "Raycast Pro and a BlackVault account with an authorized, paired Windows computer are required for MCP tool use. The Commander service has a separate free plan and optional paid plan.",
-    "On iPhone and iPad, add the same server URL in Raycast’s native MCP settings and complete OAuth. This desktop Store companion is not required on iOS.",
+    "On supported Raycast mobile clients with native MCP settings, use the same server URL and OAuth. Check feature availability on your device.",
     "Only connect devices you have permission to administer. This extension never collects passwords or access tokens.",
   ].join("\n\n");
 
   return (
     <Detail
-      isLoading={loading}
+      isLoading={isLoading}
       markdown={markdown}
       actions={
         <ActionPanel>
@@ -69,7 +65,7 @@ export default function Connect() {
           <Action
             title="Refresh Service Status"
             icon={Icon.ArrowClockwise}
-            onAction={() => setAttempt((value) => value + 1)}
+            onAction={revalidate}
           />
           <Action.OpenInBrowser title="Open Commander Website" url={base} />
           <Action.OpenInBrowser
