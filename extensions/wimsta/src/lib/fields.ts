@@ -17,6 +17,8 @@ export const weight: NumberField = {
   title: "Weight",
   measure: "weight",
   example: 70,
+  min: 20,
+  max: 350,
   required: true,
 };
 export const height: NumberField = {
@@ -25,6 +27,8 @@ export const height: NumberField = {
   title: "Height",
   measure: "height",
   example: 175,
+  min: 100,
+  max: 250,
   required: true,
 };
 export const age: NumberField = {
@@ -33,6 +37,8 @@ export const age: NumberField = {
   title: "Age",
   measure: "plain",
   example: 30,
+  min: 18,
+  max: 100,
   required: true,
   info: "18–100",
 };
@@ -42,5 +48,7 @@ export const bodyFat: NumberField = {
   title: "Body fat %",
   measure: "plain",
   example: 20,
+  min: 3,
+  max: 65,
   info: "If you know it, Katch-McArdle / lean-mass results are added",
 };

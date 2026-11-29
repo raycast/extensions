@@ -57,7 +57,7 @@
       "name": "body-fat",
       "title": "Body Fat Calculator",
       "subtitle": "WIMSTA",
-      "description": "Body-fat percentage across every validated formula your measurements allow (US Navy, Deurenberg, CUN-BAE, RFM, Covert Bailey).",
+      "description": "Body-fat percentage across every validated formula your measurements allow (US Navy, Deurenberg, CUN-BAE, RFM).",
       "mode": "view"
     },
     {

@@ -52,8 +52,10 @@ export function buildUrl(calculator: string, params: Params): string {
 export async function calc(calculator: string, params: Params): Promise<CalcResponse> {
   const res = await fetch(buildUrl(calculator, params), {
     headers: { Accept: "application/json", "User-Agent": "wimsta-raycast" },
+    signal: AbortSignal.timeout(15000),
   });
-  const body = (await res.json()) as CalcResponse & { error?: string };
+  // A non-JSON error page (e.g. a 502) falls back to the HTTP status message below.
+  const body = (await res.json().catch(() => ({}))) as CalcResponse & { error?: string };
   if (!res.ok || body.error) throw new Error(body.error ?? `HTTP ${res.status}`);
   return body;
 }

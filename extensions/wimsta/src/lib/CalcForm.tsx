@@ -9,6 +9,7 @@ import {
   getPreferenceValues,
   useNavigation,
 } from "@raycast/api";
+import { useState } from "react";
 import { showFailureToast, useForm, usePromise } from "@raycast/utils";
 import { calc, type CalcResponse, type Params } from "./api";
 import { headline, toMarkdown } from "./format";
@@ -23,6 +24,9 @@ export type NumberField = {
   measure: Measure;
   /** Typical metric value, shown as the placeholder (converted for imperial). */
   example: number;
+  /** Range the API accepts, in metric units (kg, cm). */
+  min?: number;
+  max?: number;
   required?: boolean;
   info?: string;
 };
@@ -88,8 +92,10 @@ export function CalcForm(props: Props) {
     async (key: string) => {
       const raw = await LocalStorage.getItem<string>(key);
       try {
-        return raw ? (JSON.parse(raw) as FormValues) : {};
+        const v: unknown = raw ? JSON.parse(raw) : null;
+        return v && typeof v === "object" ? (v as FormValues) : {};
       } catch {
+        // Unreadable saved inputs: start with an empty form rather than failing.
         return {};
       }
     },
@@ -109,6 +115,7 @@ function CalcFormInner({
   const { units } = getPreferenceValues<Preferences>();
   const imperial = units === "imperial";
   const { push } = useNavigation();
+  const [submitting, setSubmitting] = useState(false);
 
   const initialValues: FormValues = {};
   const validation: Record<string, (value: string | boolean | undefined) => string | undefined> = {};
@@ -123,8 +130,16 @@ function CalcFormInner({
           .trim()
           .replace(",", ".");
         if (!s) return f.required ? "Required" : undefined;
-        const n = Number(s);
-        return !Number.isFinite(n) || n <= 0 ? "Enter a number" : undefined;
+        if (!/^\d+(\.\d+)?$/.test(s)) return "Enter a number, e.g. " + fromMetric(f.example, f.measure, imperial);
+        const metric = toMetric(Number(s), f.measure, imperial);
+        if (f.min !== undefined && f.max !== undefined && (metric < f.min || metric > f.max)) {
+          let lo = fromMetric(f.min, f.measure, imperial);
+          let hi = fromMetric(f.max, f.measure, imperial);
+          while (toMetric(lo, f.measure, imperial) < f.min) lo++;
+          while (toMetric(hi, f.measure, imperial) > f.max) hi--;
+          return `Between ${lo} and ${hi}${unitLabel(f.measure, imperial).replace(/[()]/g, "")}`;
+        }
+        return undefined;
       };
     }
   }
@@ -147,18 +162,24 @@ function CalcFormInner({
           if (s) params[f.id] = toMetric(Number(s), f.measure, imperial);
         }
       }
+      if (submitting) return;
+      setSubmitting(true);
       try {
-        await LocalStorage.setItem(storageKey, JSON.stringify(values));
         const r = await calc(calculator, params);
+        // Remember inputs only after a successful calculation; a storage error must not hide the result.
+        await LocalStorage.setItem(storageKey, JSON.stringify(values)).catch(() => undefined);
         push(<Result r={r} title={title} imperial={imperial} />);
       } catch (e) {
         await showFailureToast(e, { title: "Could not calculate" });
+      } finally {
+        setSubmitting(false);
       }
     },
   });
 
   return (
     <Form
+      isLoading={submitting}
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Calculate" icon={Icon.Calculator} onSubmit={handleSubmit} />
@@ -168,21 +189,28 @@ function CalcFormInner({
       {fields.map((f) => {
         if (f.kind === "dropdown")
           return (
-            <Form.Dropdown key={f.id} title={f.title} {...itemProps[f.id]}>
+            <Form.Dropdown key={f.id} title={f.title} {...(itemProps[f.id] as Form.ItemProps<string>)}>
               {f.options.map((o) => (
                 <Form.Dropdown.Item key={o.value} value={o.value} title={o.title} />
               ))}
             </Form.Dropdown>
           );
         if (f.kind === "checkbox")
-          return <Form.Checkbox key={f.id} title={f.title} label={f.label} {...itemProps[f.id]} />;
+          return (
+            <Form.Checkbox
+              key={f.id}
+              title={f.title}
+              label={f.label}
+              {...(itemProps[f.id] as Form.ItemProps<boolean>)}
+            />
+          );
         return (
           <Form.TextField
             key={f.id}
             title={f.title + unitLabel(f.measure, imperial) + (f.required ? "" : " — optional")}
             placeholder={`e.g. ${fromMetric(f.example, f.measure, imperial)}`}
             info={f.info}
-            {...itemProps[f.id]}
+            {...(itemProps[f.id] as Form.ItemProps<string>)}
           />
         );
       })}
