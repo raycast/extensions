@@ -1,11 +1,9 @@
 import { Toast, getPreferenceValues, openExtensionPreferences, showToast } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
-import { resolve } from "node:path";
 
 import {
   DEFAULT_FILENAME_TEMPLATE,
   downloadFile,
-  ensureUniquePath,
   formatFilename,
   isUsableDirectory,
   resolveFolder,
@@ -68,12 +66,15 @@ export async function saveTweetMedia(parsed: ParsedTweet): Promise<SaveResult | 
         date: todayIso(),
       });
       const suffix = targets.length > 1 && !templateHasIndex ? `_${i + 1}` : "";
-      const destination = ensureUniquePath(resolve(downloadFolder, `${filename}${suffix}.${item.extension}`));
-
       toast.title = targets.length > 1 ? `Downloading ${i + 1}/${targets.length}…` : "Downloading…";
-      await downloadFile(item.url, destination, (fraction) => {
-        toast.message = `${Math.round(fraction * 100)}%`;
-      });
+      const destination = await downloadFile(
+        item.url,
+        downloadFolder,
+        `${filename}${suffix}.${item.extension}`,
+        (fraction) => {
+          toast.message = `${Math.round(fraction * 100)}%`;
+        },
+      );
       files.push({ path: destination, kind: item.kind });
     }
 

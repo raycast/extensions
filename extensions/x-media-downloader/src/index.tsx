@@ -24,6 +24,7 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Index 
   const downloadFolder = resolveFolder(getPreferenceValues<Preferences>().downloadFolder);
   const initialUrl = (props.arguments?.url ?? "").trim();
   const [savedFiles, setSavedFiles] = useState<SavedFile[]>([]);
+  const [activeDownloads, setActiveDownloads] = useState(0);
 
   const { handleSubmit, itemProps, setValue, values } = useForm<FormValues>({
     initialValues: { postUrl: initialUrl },
@@ -36,8 +37,13 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Index 
     onSubmit: async ({ postUrl }) => {
       const parsed = parseTweetUrl(postUrl);
       if (!parsed) return;
-      const result = await saveTweetMedia(parsed);
-      if (result) setSavedFiles(result.files);
+      setActiveDownloads((count) => count + 1);
+      try {
+        const result = await saveTweetMedia(parsed);
+        if (result) setSavedFiles(result.files);
+      } finally {
+        setActiveDownloads((count) => count - 1);
+      }
     },
   });
 
@@ -59,6 +65,7 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Index 
 
   return (
     <Form
+      isLoading={activeDownloads > 0}
       actions={
         <ActionPanel>
           <Action.SubmitForm icon={Icon.Download} title="Download Media" onSubmit={handleSubmit} />

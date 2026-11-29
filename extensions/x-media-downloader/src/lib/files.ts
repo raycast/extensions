@@ -1,8 +1,8 @@
 import axios from "axios";
-import { createWriteStream, existsSync, lstatSync } from "node:fs";
-import { unlink } from "node:fs/promises";
+import { statSync } from "node:fs";
+import { open, unlink } from "node:fs/promises";
 import { homedir } from "node:os";
-import { parse, resolve } from "node:path";
+import { dirname, parse, resolve } from "node:path";
 import { pipeline } from "node:stream/promises";
 
 export const DEFAULT_FILENAME_TEMPLATE = "{username}_{tweetId}";
@@ -42,12 +42,15 @@ export function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-export function ensureUniquePath(target: string): string {
-  if (!existsSync(target)) return target;
+async function reserveUniqueFile(target: string) {
   const { dir, name, ext } = parse(target);
-  for (let i = 2; i < 1000; i++) {
-    const candidate = resolve(dir, `${name} (${i})${ext}`);
-    if (!existsSync(candidate)) return candidate;
+  for (let i = 1; i < 1000; i++) {
+    const path = i === 1 ? target : resolve(dir, `${name} (${i})${ext}`);
+    try {
+      return { path, file: await open(path, "wx") };
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    }
   }
   throw new Error(`Too many duplicate files for: ${target}`);
 }
@@ -61,7 +64,7 @@ export function resolveFolder(preference: string | undefined): string {
 
 export function isUsableDirectory(path: string): boolean {
   try {
-    return existsSync(path) && lstatSync(path).isDirectory();
+    return statSync(path).isDirectory();
   } catch {
     return false;
   }
@@ -69,23 +72,30 @@ export function isUsableDirectory(path: string): boolean {
 
 export async function downloadFile(
   fileUrl: string,
-  destination: string,
+  folder: string,
+  filename: string,
   onProgress?: (fraction: number) => void,
   signal?: AbortSignal,
-): Promise<void> {
-  const response = await axios.get(fileUrl, {
-    responseType: "stream",
-    signal,
-    onDownloadProgress: (event) => {
-      if (onProgress && typeof event.progress === "number") {
-        onProgress(event.progress);
-      }
-    },
-  });
+): Promise<string> {
+  const directory = resolve(folder);
+  const target = resolve(directory, filename);
+  if (dirname(target) !== directory) throw new Error("Invalid download filename");
+  const { path, file } = await reserveUniqueFile(target);
   try {
-    await pipeline(response.data, createWriteStream(destination));
+    const response = await axios.get(fileUrl, {
+      responseType: "stream",
+      signal,
+      onDownloadProgress: (event) => {
+        if (onProgress && typeof event.progress === "number") {
+          onProgress(event.progress);
+        }
+      },
+    });
+    await pipeline(response.data, file.createWriteStream());
+    return path;
   } catch (error) {
-    await unlink(destination).catch(() => {});
+    await file.close().catch(() => {});
+    await unlink(path).catch(() => {});
     throw error;
   }
 }

@@ -21,6 +21,8 @@ interface VxTwitterResponse {
   media_extended?: VxTwitterMedia[];
 }
 
+const IMAGE_FORMATS = new Set(["jpg", "jpeg", "png", "webp", "gif", "avif"]);
+
 export async function fetchTweetMedia(parsed: ParsedTweet, signal?: AbortSignal): Promise<TweetMedia[]> {
   const { data } = await axios.get<VxTwitterResponse>(
     `https://api.vxtwitter.com/${encodeURIComponent(parsed.username)}/status/${parsed.tweetId}`,
@@ -58,7 +60,10 @@ function plural(count: number, noun: string): string {
 function originalImage(imageUrl: string): TweetMedia {
   const url = new URL(imageUrl);
   const extensionMatch = url.pathname.match(/\.(\w+)$/);
-  const extension = url.searchParams.get("format") ?? extensionMatch?.[1] ?? "jpg";
+  const extension =
+    [url.searchParams.get("format"), extensionMatch?.[1]]
+      .map((format) => format?.toLowerCase())
+      .find((format) => format && IMAGE_FORMATS.has(format)) ?? "jpg";
   if (extensionMatch) url.pathname = url.pathname.slice(0, -extensionMatch[0].length);
   url.searchParams.set("format", extension);
   url.searchParams.set("name", "orig");
