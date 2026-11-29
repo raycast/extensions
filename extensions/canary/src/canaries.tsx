@@ -11,13 +11,7 @@ const github = OAuthService.github({
 
 const PR_PAGE_SIZE = 50;
 const MAX_PR_PAGES = 6;
-const URL_PATTERN = /https?:\/\/[^\s)>\]]+/g;
-// CI tags the line it owns with a hidden marker, e.g. "- [SaaS Canary](<url>) <!-- canary-preview -->".
-const CANARY_MARKER = /<!--\s*[\w-]*canary[\w-]*\s*-->/i;
-// Without a marker: a link labelled in plain words, e.g. "[Signup Canary](<url>)", or "Canary …: <url>". File links
-// such as [`libs/pr-canary-name.ts`](…) in generated sections don't count.
-const LABELLED_URL =
-  /\[[^\]\n`/.]*canary[^\]\n`/.]*\]\((https?:\/\/[^\s)>\]]+)|canary[^:\n]*:\s*(https?:\/\/[^\s)>\]]+)/gi;
+const URL_PATTERN = /https?:\/\/[^\s)>\]`]+/g;
 const VERSION_TIMEOUT_MS = 10_000;
 const DEFAULT_VERSION_PATH = "/build-info.json";
 const MAX_VERSION_FOLDERS = 4;
@@ -360,30 +354,26 @@ function toPullRequest(pr: GqlPr, matchers: Matchers): PullRequest {
     headRefName: pr.headRefName,
     updatedAt: pr.updatedAt,
     headRefOid: pr.headRefOid,
-    canaryUrl: matchers.urlPrefix ? findPrefixedUrl(body, matchers.urlPrefix) : findCanaryUrl(body),
+    canaryUrl: matchers.urlPrefix ? findPrefixedUrl(body, matchers.urlPrefix) : findCanaryUrl(body, pr.number),
     extraUrl: matchers.extraUrlPrefix ? findPrefixedUrl(body, matchers.extraUrlPrefix) : undefined,
   };
 }
 
-// The URL on a line CI marked as the canary, else the first link labelled Canary.
-function findCanaryUrl(body: string): string | undefined {
-  const marked = body
-    .split("\n")
-    .filter((line) => CANARY_MARKER.test(line))
-    .flatMap((line) => line.match(URL_PATTERN) ?? []);
-  const labelled = [...body.matchAll(LABELLED_URL)].map((match) => match[1] ?? match[2]);
-  return [...marked, ...labelled].find(isPreviewUrl);
+// The first URL deployed for this PR: its path or host starts with pr-<number>, e.g. "https://dashboard…/pr-123/login"
+// or "https://pr-123.preview…". CI lists the main canary first. This also rules out GitHub links and the
+// previews of other PRs that a description may mention.
+function findCanaryUrl(body: string, number: number): string | undefined {
+  const name = `pr-${number}`;
+  return body.match(URL_PATTERN)?.find((url) => {
+    try {
+      const { hostname, pathname } = new URL(url);
+      return pathname.split("/")[1]?.toLowerCase() === name || hostname.split(".")[0] === name;
+    } catch {
+      return false;
+    }
+  });
 }
 
 function findPrefixedUrl(body: string, prefix: string): string | undefined {
   return body.match(URL_PATTERN)?.find((url) => url.startsWith(prefix));
-}
-
-// A preview is never hosted on GitHub: links there point at files, issues or CI runs.
-function isPreviewUrl(url: string): boolean {
-  try {
-    return !/(^|\.)github\.com$/i.test(new URL(url).hostname);
-  } catch {
-    return false;
-  }
 }

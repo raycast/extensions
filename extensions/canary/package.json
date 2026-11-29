@@ -52,7 +52,7 @@
     {
       "name": "urlPrefix",
       "title": "Canary URL Prefix",
-      "description": "Use the URL in the PR description that starts with this. Empty = the line CI marks as the canary, else the link labelled Canary",
+      "description": "Use the URL in the PR description that starts with this. Empty = the first URL under /pr-<number> of the PR",
       "type": "textfield",
       "required": false,
       "placeholder": "https://dashboard."

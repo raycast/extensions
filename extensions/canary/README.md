@@ -7,20 +7,20 @@ Lists your open GitHub pull requests and opens the preview environment ("canary"
 ## Requirements
 
 - A GitHub account with access to the repository.
-- A CI job that writes the preview URL into the pull request description.
+- A CI job that writes the preview URL into the pull request description, under `/pr-<number>` or on a `pr-<number>.` host, or a **Canary URL Prefix** that matches it.
 
 The extension reads your pull requests and their descriptions through the GitHub API. On first run it asks you to sign in with GitHub (`repo` and `read:org` scopes). If your organization restricts third-party OAuth apps, set a **Personal Access Token** instead (see below).
 
 ## Setup
 
-| Preference                | Description                                                                                                                                                                                                                                                                                   |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Repository**            | The GitHub repository, as `owner/name`.                                                                                                                                                                                                                                                       |
-| **Canary URL Prefix**     | Opens the URL in the PR description that starts with this prefix, e.g. `https://dashboard.`. Leave empty to use the line CI marks with a hidden canary marker (e.g. `<!-- canary-preview -->`), else the first link labelled Canary, e.g. `[SaaS Canary](…)`. Links to GitHub are never used. |
-| **Extra Link URL Prefix** | Optional. A second link to pull from the PR description, e.g. your deploy dashboard.                                                                                                                                                                                                          |
-| **Personal Access Token** | Optional. Used instead of the GitHub sign-in. Needs read access to pull requests (classic tokens: `repo`). Stored in Raycast's preferences.                                                                                                                                                   |
-| **Latest Commit Check**   | On by default. Colors the **canary** tag yellow when the canary doesn't run the pull request's latest commit (see below).                                                                                                                                                                     |
-| **Canary Version Path**   | The file on the canary that returns the commit it runs, looked up in each folder of the canary URL. Empty means `build-info.json`.                                                                                                                                                            |
+| Preference                | Description                                                                                                                                                                                                                                         |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Repository**            | The GitHub repository, as `owner/name`.                                                                                                                                                                                                             |
+| **Canary URL Prefix**     | Opens the URL in the PR description that starts with this prefix, e.g. `https://dashboard.`. Leave empty to use the first URL whose path or host starts with `pr-<number>` of that pull request, e.g. `https://dashboard.example.com/pr-123/login`. |
+| **Extra Link URL Prefix** | Optional. A second link to pull from the PR description, e.g. your deploy dashboard.                                                                                                                                                                |
+| **Personal Access Token** | Optional. Used instead of the GitHub sign-in. Needs read access to pull requests (classic tokens: `repo`). Stored in Raycast's preferences.                                                                                                         |
+| **Latest Commit Check**   | On by default. Colors the **canary** tag yellow when the canary doesn't run the pull request's latest commit (see below).                                                                                                                           |
+| **Canary Version Path**   | The file on the canary that returns the commit it runs, looked up in each folder of the canary URL. Empty means `build-info.json`.                                                                                                                  |
 
 ## Is the canary on my latest commit?
 
@@ -56,5 +56,5 @@ Press ⌘K on a pull request to see them all.
 ## Troubleshooting
 
 - **"…is not visible" error:** the token can't see the repository. Check the repository name. If GitHub's message mentions SAML enforcement, authorize the token for your organization (GitHub → Settings → Tokens → Configure SSO). If you signed in with OAuth, an organization owner may need to approve Raycast for the organization, or you can use a Personal Access Token instead.
-- **A pull request shows "no canary":** its description doesn't contain a canary link yet. Check that your CI has written it, and that **Canary URL Prefix**, if set, matches it.
+- **A pull request shows "no canary":** its description doesn't contain a URL for that pull request yet. Check that your CI has written it. If its URL doesn't contain `pr-<number>`, set **Canary URL Prefix** to match it.
 - **Empty list:** only open pull requests authored by you in the configured repository are shown.

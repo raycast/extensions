@@ -1,9 +1,9 @@
 # PR Canary Changelog
 
-## [Canary Marker in PR Description] - {PR_MERGE_DATE}
+## [Canary Found by Its URL] - {PR_MERGE_DATE}
 
-- Read the canary from the line CI marks with a hidden canary marker, e.g. `<!-- canary-preview -->`, before any link labelled Canary
-- Ignore file links whose name contains canary and links to GitHub, which could be taken for the canary
+- Find the canary by its URL instead of its label: the first URL whose path or host starts with `pr-<number>` of the pull request, e.g. `https://dashboard.example.com/pr-123/login`
+- Links to GitHub, files and other pull requests' previews are no longer taken for the canary
 - Read only the PR description: PR comments are no longer read, and the CI Comment Author preference is gone
 
 ## [Canary in PR Description] - 2026-11-26
