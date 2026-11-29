@@ -1,5 +1,11 @@
 # PR Canary Changelog
 
+## [Canary Marker in PR Description] - {PR_MERGE_DATE}
+
+- Read the canary from the line CI marks with a hidden canary marker, e.g. `<!-- canary-preview -->`, before any link labelled Canary
+- Ignore file links whose name contains canary and links to GitHub, which could be taken for the canary
+- Read only the PR description: PR comments are no longer read, and the CI Comment Author preference is gone
+
 ## [Canary in PR Description] - 2026-11-26
 
 - Read the canary URL from the PR description, where CI may now post it, before falling back to PR comments
