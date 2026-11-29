@@ -54,8 +54,13 @@ export async function calc(calculator: string, params: Params): Promise<CalcResp
     headers: { Accept: "application/json", "User-Agent": "wimsta-raycast" },
     signal: AbortSignal.timeout(15000),
   });
-  // A non-JSON error page (e.g. a 502) falls back to the HTTP status message below.
-  const body = (await res.json().catch(() => ({}))) as CalcResponse & { error?: string };
+  // A non-JSON error page (e.g. a 502) falls back to the HTTP status message below;
+  // a body that fails to read on a 2xx response (stall, timeout) is a real error.
+  const body = (await res.json().catch((error: unknown) => {
+    if (res.ok) throw error;
+    return {};
+  })) as CalcResponse & { error?: string };
   if (!res.ok || body.error) throw new Error(body.error ?? `HTTP ${res.status}`);
+  if (!body.result) throw new Error("Unexpected response from the WIMSTA API");
   return body;
 }
