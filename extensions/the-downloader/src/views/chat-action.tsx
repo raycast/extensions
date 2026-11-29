@@ -1,4 +1,4 @@
-import { isDownloadRunning } from "../lib/download-session.js";
+import { isDownloadRunning, stopRunningDownloads } from "../lib/download-session.js";
 import { Action, Alert, Icon, Keyboard, LaunchType, Toast, confirmAlert, launchCommand, showToast } from "@raycast/api";
 
 /** Opens Chat About Link from the form, the preview, the live view and the history. */
@@ -19,18 +19,20 @@ export function ChatAboutLinkAction({ url }: { url: string }) {
       icon={Icon.SpeechBubbleActive}
       shortcut={CHAT_SHORTCUT}
       onAction={async () => {
-        // The chat replaces this command, and closing it stops what it runs.
-        if (
-          isDownloadRunning() &&
-          !(await confirmAlert({
+        // The chat replaces this command, so the download can't go on: nothing would show it or be able to stop it.
+        if (isDownloadRunning()) {
+          const stop = await confirmAlert({
             title: "Stop the Download?",
             message: "Chat About Link opens in place of this command, which stops the download that's running.",
             icon: Icon.SpeechBubbleActive,
             primaryAction: { title: "Stop and Open Chat", style: Alert.ActionStyle.Destructive },
             dismissAction: { title: "Keep Downloading" },
-          }))
-        )
-          return;
+          });
+          if (!stop) return;
+        }
+        // Stopped here, not left to the command closing: Raycast can unload it
+        // without unmounting the form, and yt-dlp would then run on to the end.
+        await stopRunningDownloads();
         await launchCommand({ name: "chat-link", type: LaunchType.UserInitiated, context: { url } }).catch((error) =>
           showToast({
             style: Toast.Style.Failure,

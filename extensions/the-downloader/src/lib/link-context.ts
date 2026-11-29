@@ -201,8 +201,13 @@ export function outlineOf(body: LinkBody, maxLines = 40): string[] {
   });
 }
 
+/** The label of the fact that lists where a video is replayed most. */
+export const MOST_REPLAYED = "Most replayed";
+
 function factLine(f: LinkFact): string {
-  return f.label ? `- ${f.label}: ${f.value}` : `- ${f.value}`;
+  // Moments are written as the transcript writes them, so an answer that names one links to it.
+  const value = f.label === MOST_REPLAYED ? f.value.replace(new RegExp(STAMP, "g"), "[$&]") : f.value;
+  return f.label ? `- ${f.label}: ${value}` : `- ${value}`;
 }
 
 /** Plain-Markdown facts about the link for the model: who, where, when, statistics, chapters, tags and description. */

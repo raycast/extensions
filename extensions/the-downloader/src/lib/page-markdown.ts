@@ -30,6 +30,8 @@ export function markdownBasename(title: string | undefined, url: string): string
     .replace(UNSAFE, " ")
     .replace(/\s+/g, " ")
     .trim()
+    // A text file's own name is its title: `README.md` is saved as `README.md`, not `README.md.md`.
+    .replace(/\.(md|markdown|mdx|txt)$/i, "")
     .replace(/^[. ]+|[. ]+$/g, "");
   // Cut on a code point, not inside a surrogate pair: at most MAX_NAME
   // characters and MAX_NAME_BYTES of UTF-8. File names top out at 255 bytes,

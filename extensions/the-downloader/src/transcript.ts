@@ -6,6 +6,7 @@ import { environment } from "@raycast/api";
 import { forceIpv4, getDenoPath, getffmpegPath, getIdleTimeoutMs, getytdlPath, sanitizeVideoTitle } from "./utils.js";
 import { LiveStreamError, fetchVideoInfo, isLiveStream, outputTemplateIn } from "./lib/ytdlp.js";
 import { runWithWatchdog } from "./lib/run.js";
+import { ytdlpTarget } from "./lib/url.js";
 import SRTParser from "srt-parser-2";
 import { Video } from "./types.js";
 
@@ -196,7 +197,7 @@ export function buildTranscriptArgs(o: {
     ...(o.cookiesFromBrowser ? ["--cookies-from-browser", o.cookiesFromBrowser] : []),
     "-o",
     o.outputTemplate,
-    o.url,
+    ytdlpTarget(o.url, o.cookiesFromBrowser),
   ];
 }
 

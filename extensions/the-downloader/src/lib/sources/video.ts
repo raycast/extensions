@@ -2,7 +2,7 @@ import { NoTranscriptError, NoTranscriptReason, TranscriptSegment, fetchTranscri
 import { Format, Video } from "../../types.js";
 import { hostnameOf } from "../detect.js";
 import { plural } from "../format.js";
-import { LinkContext, LinkFact, formatTimestamp } from "../link-context.js";
+import { LinkContext, LinkFact, MOST_REPLAYED, formatTimestamp } from "../link-context.js";
 import { formatCount, knownSiteName } from "../media-info.js";
 
 // Videos: yt-dlp's metadata plus the timestamped transcript, as a LinkContext.
@@ -179,7 +179,7 @@ function factsOf(video: Video, language?: string): LinkFact[] {
   add("License", video.license);
   add("Channel page", video.channel_url && /^https?:\/\//.test(video.channel_url) ? video.channel_url : undefined);
   const replayed = mostReplayed(video.heatmap);
-  add("Most replayed", replayed.map(formatTimestamp).join(", "));
+  add(MOST_REPLAYED, replayed.map(formatTimestamp).join(", "));
   return facts;
 }
 

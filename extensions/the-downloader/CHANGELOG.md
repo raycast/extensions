@@ -21,7 +21,11 @@
 - **FLAC and WAV** audio for videos, next to MP3, M4A and Opus.
 - **Filetype Checked Against the Link** — the form asks yt-dlp what each link holds and offers only what it can give: no Video for an audio-only track, no Audio for a silent clip, no Transcript without captions, no Image without a thumbnail, and only Website for a page with no media (a Wikipedia article, say), whatever the site. A webpage with a video also offers Image and Transcript. The Filetype info says what was left out and why; a link yt-dlp can't read for another reason shows why, and the download can still be tried.
 - **Raycast AI Model** — GPT-6.2 Sol joins the list.
+- **Audio from Raycast AI Chat** — `@the-downloader` can save only a video's audio (MP3, M4A, Opus, FLAC or WAV), and asks before it downloads anything.
 - **Fixes**
+  - A public Vimeo video downloads without an account again: yt-dlp's reader for vimeo.com pages now needs a login, so the video is read through Vimeo's player.
+  - A video that does need a login says to turn on Video: Browser Cookies, instead of listing yt-dlp's command-line options.
+  - The reason a download failed is readable in dark mode.
   - Force IPv4 now applies to the download, the thumbnail and the transcript, not only to the preview.
   - A download folder with `%` in its name works, and very long titles no longer exceed the file-name limit.
   - A playlist or channel link shows its first video's details right away instead of reading every entry first.

@@ -309,10 +309,10 @@ function sparkline(samples: number[], color: string, title: string, format: (v: 
     ${text(lastX + 12, labelY, format(samples[samples.length - 1]), { size: 14, weight: 600 })}`;
 }
 
-function messageCard(title: string, message: string, color: string): string {
+function messageCard(title: string, message: string, color: string, messageColor = theme.muted): string {
   const lines = wrapText(message, 78, 3);
   return `${text(14, 28, title, { size: 14, weight: 700, color })}
-    ${lines.map((l, i) => text(14, 52 + i * 18, l, { size: 12, color: theme.muted })).join("")}`;
+    ${lines.map((l, i) => text(14, 52 + i * 18, l, { size: 12, color: messageColor })).join("")}`;
 }
 
 function chartCard(s: DownloadSnapshot, accent: string): string {
@@ -324,7 +324,13 @@ function chartCard(s: DownloadSnapshot, accent: string): string {
   if (s.status === "failed") {
     fill = theme.red;
     fillOpacity = 0.14;
-    body = messageCard(s.resultTitle ?? "Download failed", s.resultMessage ?? "Something went wrong.", theme.red);
+    // The reason in the text color: grey on the red tint is hard to read, in dark mode most of all.
+    body = messageCard(
+      s.resultTitle ?? "Download failed",
+      s.resultMessage ?? "Something went wrong.",
+      theme.red,
+      theme.text,
+    );
   } else if (s.status === "cancelled") {
     body = messageCard("Stopped", "The download was stopped before it finished.", theme.muted);
   } else if (s.status === "done" && (noun ? s.itemSamples : s.speedSamples).length < 2) {

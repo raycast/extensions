@@ -340,20 +340,46 @@ export function useDownloadSession(session: DownloadSession): DownloadSnapshot {
   return useSyncExternalStore(session.subscribe, session.getSnapshot);
 }
 
-/** Downloads this command is running, so an action that would close it can say so first. */
-const running = new Set<AbortController>();
+/** Downloads this command has started and not yet seen end, so an action that would close it can stop them first. */
+const tracked = new Set<{ controller: AbortController; ended: Promise<void> }>();
 
-/** Count `controller`'s download as running until it's aborted or the returned function is called. */
+/**
+ * Track `controller`'s download until the returned function is called: when
+ * its runner has returned, whether it finished, failed or was stopped (by then
+ * the tool has exited and its partial files are removed).
+ */
 export function trackRunningDownload(controller: AbortController): () => void {
-  running.add(controller);
-  const untrack = () => {
-    running.delete(controller);
+  let end: () => void = () => undefined;
+  const entry = { controller, ended: new Promise<void>((resolve) => (end = resolve)) };
+  tracked.add(entry);
+  return () => {
+    tracked.delete(entry);
+    end();
   };
-  controller.signal.addEventListener("abort", untrack, { once: true });
-  return untrack;
 }
 
 /** True while this command runs a download (one the form started; Fast Download has no view to leave). */
 export function isDownloadRunning(): boolean {
-  return running.size > 0;
+  return [...tracked].some((entry) => !entry.controller.signal.aborted);
+}
+
+/** How long `stopRunningDownloads` waits for the tools to exit: past the grace period before a kill is forced. */
+export const STOP_WAIT_MS = 6_000;
+
+/**
+ * Stop every download this command runs and wait until each has ended, or
+ * `waitMs` at most. An action that replaces the command calls this itself:
+ * the tools run in their own process groups, so they outlive a command that
+ * Raycast unloads without unmounting its view.
+ */
+export async function stopRunningDownloads(waitMs = STOP_WAIT_MS): Promise<void> {
+  const entries = [...tracked];
+  if (entries.length === 0) return;
+  for (const entry of entries) entry.controller.abort();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    Promise.all(entries.map((entry) => entry.ended)),
+    new Promise<void>((resolve) => (timer = setTimeout(resolve, waitMs))),
+  ]);
+  if (timer) clearTimeout(timer);
 }

@@ -28,7 +28,7 @@ Chat About Link's settings also set the **Answer Style** (Balanced, Short with a
 
 **Automatic** uses Raycast AI when you have it, then Apple Intelligence, then a running Ollama. You can also switch engines from the dropdown in the chat. When a transcript or article is longer than the model's context, Chat About Link sends the passages that match the question, and reads summaries part by part so nothing is skipped.
 
-In Raycast AI Chat, mention **@the-downloader** to download videos, read any link (`read-link`: a video's timestamped transcript, a post's caption or an article) or get its details and statistics (`get-link-info`). The extension also includes three Skills: **Summarize Link**, **Study Notes** and **Performance Check**.
+In Raycast AI Chat, mention **@the-downloader** to download videos or only their audio (it asks first), read any link (`read-link`: a video's timestamped transcript, a post's caption or an article) or get its details and statistics (`get-link-info`). The extension also includes three Skills: **Summarize Link**, **Study Notes** and **Performance Check**.
 
 Type **@** in the AI Chat composer and choose **Recent Links** to mention a link you downloaded or chatted about before: its transcript, caption or article is attached to your message, so you don't need to paste the link again.
 

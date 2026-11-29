@@ -36,7 +36,7 @@ const INSTRUCTIONS: Record<LinkKind, string> = {
     "You answer questions about one online video, using the video information and transcript provided.",
     "Base answers on the transcript and metadata.",
     SHARED_RULES[0],
-    "Point to moments with timestamps in square brackets, like [4:05] or [1:02:30], taken from the transcript lines.",
+    "Point to moments with timestamps in square brackets, like [4:05] or [1:02:30], taken from the transcript lines, the chapters or the most replayed moments.",
     ...SHARED_RULES.slice(1),
   ].join(" "),
   post: [

@@ -266,20 +266,50 @@ function fenced(el: Element): string {
   return `${fence}${language ?? ""}\n${body}\n${fence}`;
 }
 
-function table(el: Element, base: string | undefined): string {
+/** A cell's text as one line. */
+const cellLine = (cell: Element, base: string | undefined) =>
+  tidyInline(inlineChildren(cell, base)).replace(/\s*\n/g, " ");
+
+/**
+ * A table with code blocks in its cells. A Markdown table's cell is one line,
+ * which would run the code's lines together, so each row is written as its
+ * cells one under another, every cell under its column's heading, the code
+ * fenced. A heading inside a cell becomes bold text: it is a sample, not a
+ * section of the page.
+ */
+function unrolledTable(rows: Element[][], base: string | undefined): string[] {
+  const titled = rows.length > 1 && rows[0].every((cell) => cell.localName === "th");
+  const titles = titled ? rows[0].map((cell) => cellLine(cell, base).replace(/\*\*/g, "")) : [];
+  const out: string[] = [];
+  for (const cells of titled ? rows.slice(1) : rows) {
+    cells.forEach((cell, i) => {
+      const blocks = blocksOf(cell, base).map((part) =>
+        /^#{1,6} /.test(part) && !part.includes("\n") ? wrap(part.replace(/^#+ /, ""), "**") : part,
+      );
+      if (blocks.length === 0) return;
+      if (titles[i]) out.push(`**${titles[i]}**`);
+      out.push(...blocks);
+    });
+  }
+  return out;
+}
+
+function table(el: Element, base: string | undefined): string[] {
+  const cellRows = Array.from(el.querySelectorAll("tr")).map((row) =>
+    Array.from(row.children).filter((c) => c.localName === "td" || c.localName === "th"),
+  );
+  if (cellRows.some((cells) => cells.some((cell) => cell.querySelector("pre")))) return unrolledTable(cellRows, base);
   const rows: string[][] = [];
-  for (const row of Array.from(el.querySelectorAll("tr"))) {
-    const cells = Array.from(row.children)
-      .filter((c) => c.localName === "td" || c.localName === "th")
-      .map((c) => tidyInline(inlineChildren(c, base)).replace(/\s*\n/g, " ").replace(/\|/g, "\\|"));
+  for (const row of cellRows) {
+    const cells = row.map((c) => cellLine(c, base).replace(/\|/g, "\\|"));
     if (cells.some(Boolean)) rows.push(cells);
   }
-  if (rows.length === 0) return "";
+  if (rows.length === 0) return [];
   const width = Math.max(...rows.map((r) => r.length));
   // One column is a layout table, not data: read it as paragraphs.
-  if (width < 2) return rows.map((r) => r[0]).join("\n\n");
+  if (width < 2) return [rows.map((r) => r[0]).join("\n\n")];
   const line = (cells: string[]) => `| ${Array.from({ length: width }, (_, i) => cells[i] ?? "").join(" | ")} |`;
-  return [line(rows[0]), line(Array.from({ length: width }, () => "---")), ...rows.slice(1).map(line)].join("\n");
+  return [[line(rows[0]), line(Array.from({ length: width }, () => "---")), ...rows.slice(1).map(line)].join("\n")];
 }
 
 /** One block element as zero or more Markdown blocks. */
@@ -303,7 +333,7 @@ function block(el: Element, base: string | undefined): string[] {
     case "ol":
       return [list(el, base)].filter(Boolean);
     case "table":
-      return [table(el, base)].filter(Boolean);
+      return table(el, base);
     case "blockquote": {
       const inner = blocksOf(el, base).join("\n\n");
       return inner

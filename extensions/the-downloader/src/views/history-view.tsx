@@ -260,8 +260,8 @@ export function DownloadHistory() {
     }
   }
 
-  // Entries whose file was moved or deleted since the download.
-  const missing = (entries ?? []).filter((e) => exists.get(e.id) === false);
+  // Entries of the list shown whose file was moved or deleted since the download.
+  const missing = visible.filter((e) => exists.get(e.id) === false);
 
   async function removeMissing() {
     const confirmed = await confirmAlert({

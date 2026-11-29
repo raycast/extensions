@@ -21,16 +21,43 @@ import { isValidUrl, normalizeUrl } from "../lib/url.js";
 import { filetypeGuidance } from "../lib/filetype.js";
 import { recordDownload } from "../lib/history.js";
 import { assertPublicHost } from "../lib/safe-fetch.js";
+import { Tool } from "@raycast/api";
 
 type Input = {
   /**
    * The URL of the video to download.
    */
   url: string;
+  /**
+   * What to save. Leave it out, or pass "video", for the video itself. To save
+   * only the sound, pass the audio format asked for: "mp3", "m4a", "opus",
+   * "flac" or "wav" ("mp3" when audio is asked for without a format).
+   */
+  format?: "video" | "mp3" | "m4a" | "opus" | "flac" | "wav";
+};
+
+const AUDIO_FORMATS = ["mp3", "m4a", "opus", "flac", "wav"];
+
+/** The audio format the model asked for, or undefined for a video. The value is the model's, so only a known one counts. */
+function audioFormatOf(format: unknown): string | undefined {
+  const value = typeof format === "string" ? format.trim().toLowerCase() : "";
+  return AUDIO_FORMATS.includes(value) ? value : undefined;
+}
+
+/** A download writes a file the user didn't pick in a form: ask first, and say what and where. */
+export const confirmation: Tool.Confirmation<Input> = async (input) => {
+  const audio = audioFormatOf(input.format);
+  return {
+    message: audio ? `Download this link's audio as ${audio.toUpperCase()}?` : "Download this video?",
+    info: [
+      { name: "Link", value: String(input.url ?? "") },
+      { name: "Folder", value: downloadPath },
+    ],
+  };
 };
 
 export default async function tool(input: Input) {
-  // This tool only does video (yt-dlp). A gallery or a Spotify link would hand
+  // This tool only does video and its audio (yt-dlp). A gallery or a Spotify link would hand
   // yt-dlp a URL it can't use and fail with a raw "No video formats found"
   // dump, so point to the Download command instead. Sites it doesn't recognize
   // are tried through yt-dlp's site extractors, which cover far more than the
@@ -85,15 +112,17 @@ export default async function tool(input: Input) {
   // formats. The shared runner (like the Download form) keeps `--no-playlist`
   // in step with the metadata fetch, remuxes instead of re-encoding, falls back
   // to mkv when WebM can't hold the streams, and reports the saved file.
-  const bestFormat = getVideoFormats(video)[0];
+  // Asked for audio: the best audio stream, converted to that format.
+  const audioFormat = audioFormatOf(input.format);
+  const bestFormat = audioFormat ? undefined : getVideoFormats(video)[0];
   const config = getConfig();
   const format = bestFormat
     ? getFormatValue(bestFormat)
     : composeVideoFormat({
-        mediaType: "video",
+        mediaType: audioFormat ? "audio" : "video",
         quality: config.videoQuality,
         container: config.videoContainer,
-        audioFormat: config.audioFormat,
+        audioFormat: audioFormat ?? config.audioFormat,
       });
 
   let filePath: string;
@@ -113,7 +142,9 @@ export default async function tool(input: Input) {
       () => undefined,
     ));
   } catch (error) {
-    throw new Error(`Failed to download video: ${error instanceof Error ? error.message : String(error)}`);
+    throw new Error(
+      `Failed to download ${audioFormat ? "audio" : "video"}: ${error instanceof Error ? error.message : String(error)}`,
+    );
   }
 
   if (!filePath) {
@@ -124,14 +155,18 @@ export default async function tool(input: Input) {
   await recordDownload({
     id: randomUUID(),
     url,
-    kind: "video",
+    kind: audioFormat ? "audio" : "video",
     status: "done",
     title: sanitizeVideoTitle(video.title),
     uploader: video.uploader ?? video.channel ?? undefined,
     thumbnail: video.thumbnail ?? undefined,
     source: video.extractor_key ?? undefined,
     duration: video.duration || undefined,
-    format: bestFormat ? `${bestFormat.resolution} · ${bestFormat.ext.toUpperCase()}` : undefined,
+    format: audioFormat
+      ? audioFormat.toUpperCase()
+      : bestFormat
+        ? `${bestFormat.resolution} · ${bestFormat.ext.toUpperCase()}`
+        : undefined,
     folder: downloadPath,
     filePath,
     startedAt,

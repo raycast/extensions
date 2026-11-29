@@ -16,6 +16,7 @@ import {
   runWithWatchdog,
 } from "./run.js";
 import { SponsorCut, sponsorCategories } from "./sponsorblock.js";
+import { ytdlpTarget } from "./url.js";
 
 /**
  * Pull the first JSON object out of yt-dlp's stdout. yt-dlp can emit `[debug]`
@@ -76,6 +77,9 @@ export function playlistTemplateIn(folder: string): string {
     "%(playlist_index)03d - %(title).170B (%(id)s).%(ext)s",
   );
 }
+
+/** What a probe fails with when yt-dlp answers without any video; `isNoMediaError` knows it. */
+export const NO_MEDIA_FOUND = "No media found at this link.";
 
 type ProbeOptions = { signal?: AbortSignal; timeoutMs?: number; knownSitesOnly?: boolean; cookiesFromBrowser?: string };
 
@@ -139,6 +143,7 @@ export async function fetchVideoInfo(
   denoPath?: string,
   opts?: ProbeOptions,
 ): Promise<Video> {
+  const target = ytdlpTarget(url, opts?.cookiesFromBrowser);
   const args = [
     forceIpv4 ? "--force-ipv4" : "",
     denoPath ? "--js-runtimes" : "",
@@ -152,9 +157,15 @@ export async function fetchVideoInfo(
     "--no-warnings",
     "--quiet",
     "--dump-json",
-    url,
+    target,
   ].filter(Boolean);
-  return extractDumpJson(await runForJson(ytdlPath, args, opts));
+  const stdout = await runForJson(ytdlPath, args, opts);
+  // Success with nothing printed: yt-dlp knows the site and found no video on
+  // this page of it (an article of a publisher whose player it supports).
+  if (!stdout.trim()) throw new Error(NO_MEDIA_FOUND);
+  const video = extractDumpJson(stdout);
+  // Read through another address: the video's page is still the link that was given.
+  return target === url ? video : { ...video, webpage_url: url };
 }
 
 /** One video of a playlist, as the Download form lists it. `index` is its 1-based place in the playlist. */
@@ -382,6 +393,9 @@ export function buildVideoDownloadArgs(a: VideoDownloadArgs): string[] {
     args.push("--embed-metadata");
     // WebM and WAV have no cover image; asking for one there fails the whole download.
     if (THUMBNAIL_TARGETS.has(target)) args.push("--embed-thumbnail");
+    // A clip has its own clock: the whole video's chapters would go in as a
+    // track as long as the video, and players would show that as its length.
+    if (a.clip) args.push("--no-embed-chapters");
   }
   // Not for a clip: SponsorBlock's times are the whole video's, and the clip's own clock starts at its cut.
   const removed = a.clip ? [] : sponsorCategories(a.sponsorCut);
@@ -415,7 +429,7 @@ export function buildVideoDownloadArgs(a: VideoDownloadArgs): string[] {
     PROGRESS_TEMPLATE,
     "--print",
     `after_move:${FILEPATH_TAG}%(filepath)s`,
-    a.url,
+    ytdlpTarget(a.url, a.cookiesFromBrowser),
   );
   return args;
 }
@@ -591,7 +605,7 @@ export function buildThumbnailArgs(a: ThumbnailDownloadArgs): string[] {
     ...(a.denoPath ? ["--js-runtimes", `deno:${a.denoPath}`] : []),
     "-o",
     a.outputTemplate,
-    a.url,
+    ytdlpTarget(a.url, a.cookiesFromBrowser),
   ];
 }
 

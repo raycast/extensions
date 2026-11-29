@@ -54,6 +54,10 @@ export function isNoMediaError(text: string): boolean {
 /** What a failure says when the tool finds nothing to download at the link (the form, the download view, the chat). */
 export const NO_MEDIA_MESSAGE = "No video, audio or images at this link that can be downloaded.";
 
+/** What takes the place of yt-dlp's `Use --cookies, --cookies-from-browser…` advice. */
+export const LOGIN_HINT =
+  "To use your login, turn on Video: Browser Cookies in the extension's preferences and choose the browser you're signed in with.";
+
 /**
  * The part of a tool's error output worth showing in a toast: yt-dlp's last
  * `ERROR:` line, or else the last few lines — never the pages of warnings that
@@ -67,7 +71,8 @@ export function errorSummary(text: string, max = 500): string {
     const tool = /^([\w.-]+):\s*error:/m.exec(text)?.[1] ?? "The tool";
     return `${tool} doesn't know ${unknown[1]}: it is older than this extension expects. Update it (Update Libraries), then try again.`;
   }
-  const picked = failureLine(text);
+  // yt-dlp's advice is for its command line; here a login comes from a preference.
+  const picked = failureLine(text).replace(/\s*Use --cookies\b[\s\S]*$/, ` ${LOGIN_HINT}`);
   return picked.length > max ? `${picked.slice(0, max)}…` : picked;
 }
 
