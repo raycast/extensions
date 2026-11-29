@@ -40,19 +40,19 @@ Run Rex Activity to browse pane statuses and foreground processes, with details 
 
 ## Screenshots
 
-![Rex Sessions list, showing a name search and the session actions](media/screenshot-1.png)
+![Rex Sessions list, showing a name search and the session actions](media/screenshot-1.avif)
 
 _Rex Sessions list, showing a name search and the session actions._
 
-![New Session form with the session name field](media/screenshot-2.png)
+![New Session form with the session name field](media/screenshot-2.avif)
 
 _New Session form with the session name field._
 
-![Rex Activity list with status-priority sections and the selected pane’s details](media/screenshot-3.png)
+![Rex Activity list with status-priority sections and the selected pane’s details](media/screenshot-3.avif)
 
 _Rex Activity list with status-priority sections and the selected pane’s details._
 
-![Activity filter menu showing Active/Idle, All Sessions, host scopes, and server toggles](media/screenshot-4.png)
+![Activity filter menu showing Active/Idle, All Sessions, host scopes, and server toggles](media/screenshot-4.avif)
 
 _Activity filter menu showing Active/Idle, All Sessions, host scopes, and server toggles._
 
