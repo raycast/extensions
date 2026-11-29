@@ -2,12 +2,11 @@ import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
 import type { Issue, Outcome, Project } from "./api";
 import { SignOutAction, StatusView, severityIcon, severityTag, useConnection, useSignIn } from "./raycast";
 import { issueLink, listIssues, listProjects } from "./logbrew";
-import { screenOf, viewOf } from "./screens";
+import { everyProject, projectChoice, screenOf, viewOf } from "./screens";
 import { useCachedPromise, useCachedState } from "@raycast/utils";
 import type { Connection } from "./raycast";
 import type { JSX } from "react";
 
-const everyProject = "";
 const single = 1;
 const nothing = 0;
 
@@ -77,17 +76,17 @@ async function loadIssues(
 
 export default function SearchIssues(): JSX.Element {
   const connection = useConnection();
-  const [projectId, setProjectId] = useCachedState("search-issues-project", everyProject);
+  const [saved, setSaved] = useCachedState("search-issues-project", everyProject);
   const projects = useCachedPromise(loadProjects, [connection], { keepPreviousData: true });
+  const { choices, projectId } = projectChoice(projects.data, saved);
   const issues = useCachedPromise(loadIssues, [connection, projectId], { keepPreviousData: true });
   function reload(): void {
     projects.revalidate();
     issues.revalidate();
   }
-  const { signIn, start } = useSignIn(connection, reload);
-  const projectList = projects.data?.kind === "ok" ? projects.data.value : [];
+  const { signIn, start } = useSignIn(connection, reload, { loading: issues.isLoading, result: issues.data });
   const view = viewOf({
-    hasProjects: projects.data?.kind === "ok" ? projectList.length > nothing : undefined,
+    hasProjects: projects.data?.kind === "ok" ? choices.length > nothing : undefined,
     loading: issues.isLoading,
     result: issues.data,
     signIn,
@@ -99,8 +98,8 @@ export default function SearchIssues(): JSX.Element {
       filtering
       isLoading={issues.isLoading || projects.isLoading || signIn.kind === "starting" || signIn.kind === "waiting"}
       searchBarAccessory={
-        view.kind === "ready" ? (
-          <ProjectFilter onChange={setProjectId} projects={projectList} value={projectId} />
+        choices.length > nothing ? (
+          <ProjectFilter onChange={setSaved} projects={choices} value={projectId} />
         ) : undefined
       }
       searchBarPlaceholder="Search issues by title, message, or service"

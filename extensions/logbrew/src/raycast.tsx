@@ -9,7 +9,7 @@ import {
   open,
   openExtensionPreferences,
 } from "@raycast/api";
-import type { Mark, Screen } from "./screens";
+import type { Mark, Progress, Screen } from "./screens";
 import { send, sleep } from "./http";
 import { startSignIn, waitForApproval } from "./sign-in";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -20,9 +20,8 @@ import type { Platform } from "./session";
 import type { Severity } from "./api";
 import type { SignIn } from "./sign-in";
 import { originsFrom } from "./logbrew";
+import { settledSignIn } from "./screens";
 import { signOut } from "./session";
-
-type LogBrewPreferences = Readonly<{ apiUrl: string }>;
 
 type Connection = Readonly<{ origins: Origins; platform: Platform }>;
 
@@ -54,7 +53,7 @@ const marks: Readonly<Record<Mark, Image.ImageLike>> = {
 };
 
 function connect(): Connection | undefined {
-  const origins = originsFrom(getPreferenceValues<LogBrewPreferences>().apiUrl);
+  const origins = originsFrom(getPreferenceValues<Preferences>().apiUrl);
   if (origins === undefined) {
     return undefined;
   }
@@ -93,11 +92,18 @@ async function signInWith(
 function useSignIn(
   connection: Connection | undefined,
   onSignedIn: () => void,
+  progress: Progress,
 ): Readonly<{
   signIn: SignIn;
   start: () => void;
 }> {
-  const [signIn, setSignIn] = useState<SignIn>({ kind: "idle" });
+  const [stored, setSignIn] = useState<SignIn>({ kind: "idle" });
+  const signIn = settledSignIn(stored, progress);
+  useEffect(() => {
+    if (signIn !== stored) {
+      setSignIn(signIn);
+    }
+  }, [signIn, stored]);
   const cancelled = useRef(false);
   useEffect(
     () => (): void => {

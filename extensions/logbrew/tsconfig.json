@@ -1,6 +1,6 @@
 {
   "$schema": "https://json.schemastore.org/tsconfig",
-  "include": ["src/**/*", "eslint.config.mjs", "raycast-eslint-config.d.ts"],
+  "include": ["src/**/*", "eslint.config.mjs", "raycast-env.d.ts", "raycast-eslint-config.d.ts"],
   "compilerOptions": {
     "allowJs": true,
     "allowUnreachableCode": false,
@@ -28,7 +28,7 @@
     "skipLibCheck": true,
     "strict": true,
     "target": "es2022",
-    "types": ["bun", "node"],
+    "types": ["node"],
     "verbatimModuleSyntax": true
   }
 }

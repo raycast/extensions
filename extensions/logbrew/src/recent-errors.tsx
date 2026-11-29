@@ -109,11 +109,13 @@ export default function RecentErrors(): JSX.Element {
     projects.revalidate();
     errors.revalidate();
   }
-  const { signIn, start } = useSignIn(connection, reload);
+  const loading = errors.isLoading || projects.isLoading;
+  const result = errorsResult({ errors: errors.data, projects: projects.data });
+  const { signIn, start } = useSignIn(connection, reload, { loading, result });
   const view = viewOf({
     hasProjects: projects.data?.kind === "ok" ? projectList.length > nothing : undefined,
-    loading: errors.isLoading || projects.isLoading,
-    result: errorsResult({ errors: errors.data, projects: projects.data }),
+    loading,
+    result,
     signIn,
     validUrl: connection !== undefined,
   });

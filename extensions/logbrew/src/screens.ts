@@ -1,4 +1,4 @@
-import type { Failure, Issue, Outcome } from "./api";
+import type { Failure, Issue, Outcome, Project } from "./api";
 import type { SignIn, Stop } from "./sign-in";
 import type { NewIssues } from "./logbrew";
 
@@ -264,4 +264,39 @@ function menuOf(result: Outcome<NewIssues> | undefined, loading: boolean): Menu 
   return countMenu(result.value);
 }
 
-export { type Inputs, type Mark, type Menu, type Next, type Screen, type Topic, type View, menuOf, screenOf, viewOf };
+type Progress = Readonly<{ loading: boolean; result: Outcome<unknown> | undefined }>;
+
+function settledSignIn(signIn: SignIn, progress: Progress): SignIn {
+  const { loading, result } = progress;
+  const answered = !loading && result !== undefined && result.kind !== "signedOut";
+  return signIn.kind === "signedIn" && answered ? { kind: "idle" } : signIn;
+}
+
+type ProjectChoice = Readonly<{ choices: readonly Project[]; projectId: string }>;
+
+const everyProject = "";
+
+function projectChoice(projects: Outcome<readonly Project[]> | undefined, saved: string): ProjectChoice {
+  if (projects?.kind !== "ok") {
+    return { choices: [], projectId: saved };
+  }
+  const known = saved === everyProject || projects.value.some((project) => project.id === saved);
+  return { choices: projects.value, projectId: known ? saved : everyProject };
+}
+
+export {
+  type Inputs,
+  type Mark,
+  type Menu,
+  type Next,
+  type Progress,
+  type Screen,
+  type Topic,
+  type View,
+  everyProject,
+  menuOf,
+  projectChoice,
+  screenOf,
+  settledSignIn,
+  viewOf,
+};

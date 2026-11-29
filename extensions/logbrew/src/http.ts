@@ -1,7 +1,6 @@
 import type { Reply } from "./api";
 import type { Request } from "./session";
-
-const requestTimeout = 15_000;
+import { requestTimeout } from "./session";
 
 function headersFor(request: Request): Headers {
   const headers = new Headers({ accept: "application/json" });
@@ -16,7 +15,7 @@ function headersFor(request: Request): Headers {
 
 async function send(request: Request): Promise<Reply> {
   const response = await fetch(request.url, {
-    body: request.body,
+    ...(request.body === undefined ? {} : { body: request.body }),
     headers: headersFor(request),
     method: request.method,
     signal: AbortSignal.timeout(requestTimeout),
@@ -32,7 +31,9 @@ async function send(request: Request): Promise<Reply> {
 
 async function sleep(milliseconds: number): Promise<void> {
   const { promise, resolve } = Promise.withResolvers<undefined>();
-  setTimeout(resolve, milliseconds);
+  setTimeout(() => {
+    resolve(undefined);
+  }, milliseconds);
   await promise;
 }
 
