@@ -452,6 +452,10 @@ const POSTPROCESS_IDLE_SCALE = 10;
 const DESTINATION_RE = /^\[download\] Destination:\s*(.+)$/;
 /** `[Merger] Merging formats into "…"` — the file the streams are being joined into. */
 const MERGE_TARGET_RE = /^\[Merger\] Merging formats into "(.+)"$/;
+/** `[info] Writing video thumbnail 37 to: …` — the cover image yt-dlp fetched to embed in the file. */
+const THUMBNAIL_RE = /^\[info\] Writing video thumbnail .*? to:\s*(.+)$/;
+/** `[ThumbnailsConvertor] Converting thumbnail "…webp" to png` — the same image in a format the file can hold. */
+const THUMBNAIL_CONVERT_RE = /^\[ThumbnailsConvertor\] Converting thumbnail "(.+)" to (\w+)$/;
 /** A stream yt-dlp downloaded to merge or convert: `Title (id).f137.mp4`. Never the name of a finished file. */
 const INTERMEDIATE_RE = /\.f[0-9A-Za-z_-]+\.[0-9A-Za-z]+$/;
 
@@ -460,9 +464,22 @@ const INTERMEDIATE_RE = /\.f[0-9A-Za-z_-]+\.[0-9A-Za-z]+$/;
  * `.part` file, its `.ytdl` resume note and any `.part-Frag…` pieces — and,
  * when Stop came during the merge, the downloaded streams themselves
  * (`….f137.mp4`, which only exist to be merged) and the half-written
- * `….temp.mp4` of each `mergeTargets` file. Never a finished file.
+ * `….temp.mp4` of each `mergeTargets` file. `thumbnails` are the cover images
+ * this run wrote to embed, which yt-dlp removes itself once they are in the
+ * file. Never a finished file.
  */
-export function removePartialDownloads(destinations: string[], mergeTargets: string[] = []): void {
+export function removePartialDownloads(
+  destinations: string[],
+  mergeTargets: string[] = [],
+  thumbnails: string[] = [],
+): void {
+  for (const thumbnail of thumbnails) {
+    try {
+      fs.rmSync(thumbnail, { force: true });
+    } catch {
+      /* still locked or already gone */
+    }
+  }
   for (const target of mergeTargets) {
     const ext = path.extname(target);
     try {
@@ -519,6 +536,8 @@ export async function runVideoDownload(
   let writingSubtitles = false;
   const destinations: string[] = [];
   const mergeTargets: string[] = [];
+  // Cover images written to embed (only with `embedMetadata`): left behind when the run is stopped.
+  const thumbnails: string[] = [];
   // ffmpeg prints nothing while it merges, converts or cuts, which on a long
   // video takes longer than the idle window allows a download to be silent.
   let postProcessing = false;
@@ -535,6 +554,15 @@ export async function runVideoDownload(
     }
     const mergeTarget = MERGE_TARGET_RE.exec(line.trim());
     if (mergeTarget) mergeTargets.push(mergeTarget[1]);
+    if (options.embedMetadata) {
+      const thumbnail = THUMBNAIL_RE.exec(line.trim());
+      if (thumbnail) thumbnails.push(thumbnail[1].trim());
+      const converted = THUMBNAIL_CONVERT_RE.exec(line.trim());
+      if (converted) {
+        const ext = path.extname(converted[1]);
+        thumbnails.push(`${converted[1].slice(0, converted[1].length - ext.length)}.${converted[2]}`);
+      }
+    }
     const event = parseYtdlpLine(line);
     if (event) {
       if (writingSubtitles && event.type === "progress") return;
@@ -568,7 +596,7 @@ export async function runVideoDownload(
     });
   } catch (error) {
     // The whole process tree has exited by now, so nothing holds the files open.
-    if (error instanceof AbortError) removePartialDownloads(destinations, mergeTargets);
+    if (error instanceof AbortError) removePartialDownloads(destinations, mergeTargets, thumbnails);
     throw error;
   }
   const { code, stderr } = result;

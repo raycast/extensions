@@ -26,6 +26,8 @@
   - A public Vimeo video downloads without an account again: yt-dlp's reader for vimeo.com pages now needs a login, so the video is read through Vimeo's player.
   - A video that does need a login says to turn on Video: Browser Cookies, instead of listing yt-dlp's command-line options.
   - The reason a download failed is readable in dark mode.
+  - Smallest File keeps a video's own language: on a video with dubbed soundtracks it used to save a dub.
+  - A DRM-protected video says it can't be downloaded, instead of suggesting other formats.
   - Force IPv4 now applies to the download, the thumbnail and the transcript, not only to the preview.
   - A download folder with `%` in its name works, and very long titles no longer exceed the file-name limit.
   - A playlist or channel link shows its first video's details right away instead of reading every entry first.

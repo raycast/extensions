@@ -990,8 +990,9 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     const picked = ((values.playlistItems as string[] | undefined) ?? []).map(Number).filter(Number.isInteger);
     const list = asPlaylist ? { items: picked } : undefined;
     const cut = list ? undefined : clip;
-    // A soundtrack other than the original, from the ones this link offered.
-    const dub = list ? undefined : soundtracks.find((s) => s.code === values.audioLanguage && !s.original);
+    // The soundtrack picked from the ones this link offered (the original comes first), and whether it is a dub.
+    const track = list ? undefined : (soundtracks.find((s) => s.code === values.audioLanguage) ?? soundtracks[0]);
+    const dub = track && !track.original ? track : undefined;
     // An exact format with picture and sound in one file carries its own
     // soundtrack: saying "German" on a file that isn't would be worse than refusing.
     if (dub && !takesAudioLanguage(format.split("#")[0])) {
@@ -1045,7 +1046,9 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
               ? suffixedTemplateIn(folder, suffix)
               : outputTemplateIn(folder),
           clip: cut,
-          audioLanguage: dub?.code,
+          // The original is asked for by name too, where the format has an audio stream
+          // of its own: what yt-dlp takes unasked depends on the selector (see `videoFormatSelector`).
+          audioLanguage: track && takesAudioLanguage(format.split("#")[0]) ? track.code : undefined,
           subtitles,
           playlist: list,
           ffmpegPath: getffmpegPath(),

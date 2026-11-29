@@ -1,6 +1,7 @@
 import path from "node:path";
 import { DownloadKind, DownloadSnapshot, Stage, knownTotalBytes, stagesFor } from "./download-session.js";
 import { formatBytes, formatClock, formatSpeed, plural, wrapText } from "./format.js";
+import { saveModeLabel } from "./filetype.js";
 import { kindTitle } from "./kinds.js";
 import { FONT, svg, theme, xml } from "./svg.js";
 
@@ -42,6 +43,15 @@ const DETAILS: Partial<Record<DownloadKind, string>> = {
   transcript: "yt-dlp is fetching the subtitles; they are cleaned up into plain text before saving.",
   thumbnail: "yt-dlp is fetching the thumbnail at the best resolution the site offers.",
 };
+
+/** What the card says while a runner without progress output works. */
+function workingDetail(s: DownloadSnapshot): string {
+  // A page saved as Markdown is read by the extension itself: monolith has no part in it.
+  if (s.kind === "website" && s.format === saveModeLabel("markdown")) {
+    return "Reading the page and writing its article as Markdown: text, links, lists, code and tables.";
+  }
+  return DETAILS[s.kind] ?? "Working…";
+}
 
 export function accentFor(kind: DownloadKind): string {
   return ACCENT[kind];
@@ -345,7 +355,7 @@ function chartCard(s: DownloadSnapshot, accent: string): string {
   } else if (s.status === "done") {
     body = messageCard("Saved", s.filePath ? path.basename(s.filePath) : (s.resultMessage ?? "Done."), theme.green);
   } else {
-    body = messageCard("Working", DETAILS[s.kind] ?? "Working…", theme.muted);
+    body = messageCard("Working", workingDetail(s), theme.muted);
   }
 
   return `<g transform="translate(0,${CHART_Y})">
