@@ -30,7 +30,7 @@ export function useSpaceship<T>(endpoint: string) {
         const res = result as SuccessResult<T>;
         return {
           data: res.items,
-          hasMore: res.total === LIMIT,
+          hasMore: res.items.length === LIMIT,
         };
       },
       initialData: [],
