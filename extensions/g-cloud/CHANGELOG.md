@@ -1,5 +1,14 @@
 # Google Cloud CLI Changelog
 
+## [Cross-Platform Keyboard Shortcuts] - {PR_MERGE_DATE}
+
+- Switched actions to Raycast's common shortcuts wherever one fits (Open, Open With, New, Refresh, Copy, Copy Name, Duplicate, Remove), so they follow each platform's bindings
+- Delete and remove actions now all use the common Remove shortcut (`⌃X` on macOS, `Ctrl+D` on Windows), and the "Copy … Name" actions use Copy Name (`⌘⌥C`)
+- Gave every remaining shortcut an explicit Windows binding
+- Moved **Clear Cache** off `⌘⇧C`, which is the copy shortcut, to `⌘⇧⌫`, and **Enable/Disable Service** to `⌘⇧E`
+- Removed shortcuts that Raycast reserves and ignores (`⌘K` and `⌘Esc` on Cancel, `⌘⏎` on the file picker's submit) and the `⌘⇧C` Cancel shortcut in the bucket forms; Esc still cancels
+- Fixed a TypeScript error in the Hub's service counts that stopped the extension from building
+
 ## [Add Artifact Registry] - 2026-11-27
 
 - Added **Artifact Registry** to the service hub — browse repositories across all regions with format, mode, and total size
