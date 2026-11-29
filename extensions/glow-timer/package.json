@@ -1,0 +1,255 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "glow-timer",
+  "title": "Glow Timer",
+  "description": "Timers that end with a soft glow around the edge of your screen, with a live countdown in the menu bar.",
+  "icon": "extension-icon.png",
+  "author": "wayne_tan",
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "start-timer",
+      "title": "Start Glow Timer",
+      "description": "Start a timer that ends with a soft glow around the edges of your screen.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "duration",
+          "placeholder": "25m, 1h30m, 90s, 10:00",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "label",
+          "placeholder": "Label (optional)",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "manage-timers",
+      "title": "Manage Glow Timers",
+      "description": "See running timers with live countdowns, cancel or restart them, or start a preset.",
+      "mode": "view"
+    },
+    {
+      "name": "dismiss-glow",
+      "title": "Dismiss Glow",
+      "description": "Turn off the screen edge glow right away without cancelling other timers.",
+      "mode": "no-view"
+    },
+    {
+      "name": "test-glow",
+      "title": "Preview Glow",
+      "description": "Show the screen edge glow right away so you can check your color and style.",
+      "mode": "no-view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "color",
+      "title": "Glow Color",
+      "description": "Color of the glow.",
+      "type": "dropdown",
+      "required": false,
+      "default": "#30D158",
+      "data": [
+        {
+          "title": "Success Green",
+          "value": "#30D158"
+        },
+        {
+          "title": "Soft Blue (calm)",
+          "value": "#7AA7FF"
+        },
+        {
+          "title": "Sage Green (calm)",
+          "value": "#8FCB9B"
+        },
+        {
+          "title": "Lavender (calm)",
+          "value": "#B39DDB"
+        },
+        {
+          "title": "Warm Amber (calm)",
+          "value": "#FFC56E"
+        },
+        {
+          "title": "Seafoam (calm)",
+          "value": "#6ED3C4"
+        },
+        {
+          "title": "Soft White (calm)",
+          "value": "#F2F2F7"
+        },
+        {
+          "title": "Red (urgent)",
+          "value": "#FF3B30"
+        },
+        {
+          "title": "Orange",
+          "value": "#FF9500"
+        },
+        {
+          "title": "Pink",
+          "value": "#FF2D55"
+        }
+      ]
+    },
+    {
+      "name": "customColor",
+      "title": "Custom Color (hex)",
+      "description": "Overrides the dropdown, e.g. #00FFAA.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "#00FFAA"
+    },
+    {
+      "name": "thickness",
+      "title": "Line Width",
+      "description": "Width of the glowing edge line.",
+      "type": "dropdown",
+      "required": false,
+      "default": "3",
+      "data": [
+        {
+          "title": "Hairline (2pt)",
+          "value": "2"
+        },
+        {
+          "title": "Thin (3pt)",
+          "value": "3"
+        },
+        {
+          "title": "Medium (5pt)",
+          "value": "5"
+        },
+        {
+          "title": "Bold (8pt)",
+          "value": "8"
+        }
+      ]
+    },
+    {
+      "name": "glowSeconds",
+      "title": "Glow Duration",
+      "description": "How long the glow stays on.",
+      "type": "dropdown",
+      "required": false,
+      "default": "10",
+      "data": [
+        {
+          "title": "5 seconds",
+          "value": "5"
+        },
+        {
+          "title": "10 seconds",
+          "value": "10"
+        },
+        {
+          "title": "30 seconds",
+          "value": "30"
+        },
+        {
+          "title": "1 minute",
+          "value": "60"
+        },
+        {
+          "title": "Until dismissed",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "name": "pulse",
+      "title": "Animation",
+      "description": "Fade the line gently in and out.",
+      "type": "checkbox",
+      "label": "Pulse softly",
+      "required": false,
+      "default": true
+    },
+    {
+      "name": "showCountdown",
+      "title": "Menu Bar Countdown",
+      "description": "Show the time remaining in the menu bar next to your battery and clock.",
+      "type": "checkbox",
+      "label": "Show countdown in the menu bar",
+      "required": false,
+      "default": true
+    },
+    {
+      "name": "sound",
+      "title": "Sound",
+      "description": "System sound to play when the timer ends.",
+      "type": "dropdown",
+      "required": false,
+      "default": "Glass",
+      "data": [
+        {
+          "title": "None",
+          "value": "none"
+        },
+        {
+          "title": "Glass",
+          "value": "Glass"
+        },
+        {
+          "title": "Hero",
+          "value": "Hero"
+        },
+        {
+          "title": "Ping",
+          "value": "Ping"
+        },
+        {
+          "title": "Submarine",
+          "value": "Submarine"
+        },
+        {
+          "title": "Funk",
+          "value": "Funk"
+        },
+        {
+          "title": "Purr",
+          "value": "Purr"
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.14.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "^5.6.0"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "keywords": [
+    "timer",
+    "pomodoro",
+    "focus",
+    "menu bar",
+    "countdown",
+    "glow",
+    "screen edge",
+    "reminder"
+  ]
+}
