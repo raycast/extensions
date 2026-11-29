@@ -139,6 +139,36 @@ export function projects(answer: Projects): Project[] {
   return [...open.map((path) => ({ path, open: true })), ...recent.map((path) => ({ path, open: false }))];
 }
 
+/** Folders whose names hold this text, on this Mac, from Spotlight: none for fewer than 2 characters. */
+export function findFolders(text: string, signal?: AbortSignal): Promise<string[]> {
+  const words = text.replace(/["\\*]/g, "").trim();
+  if (words.length < 2) return Promise.resolve([]);
+  const query = `kMDItemContentType == "public.folder" && kMDItemFSName == "*${words}*"cd`;
+  return new Promise((resolve) => {
+    execFile("/usr/bin/mdfind", ["-onlyin", homedir(), query], { timeout: 10_000, signal }, (error, stdout) => {
+      if (error) return resolve([]);
+      resolve(folders(stdout.split("\n"), words));
+    });
+  });
+}
+
+/** Folders a person opens as a project: not inside an app's, a package manager's or a build's folders. */
+const skipped = /\/(Library|node_modules|vendor|\.[^/]+|build|dist|DerivedData|Pods|target|__pycache__)(\/|$)/;
+
+/** The folders worth suggesting, the name that starts with the text first, then the shortest path; at most 20. */
+export function folders(paths: string[], text: string): string[] {
+  const home = homedir();
+  const lower = text.toLowerCase();
+  return paths
+    .filter((path) => path.startsWith(home + "/") && !skipped.test(path.slice(home.length)))
+    .sort((a, b) => {
+      const starts =
+        Number(!name(a).toLowerCase().startsWith(lower)) - Number(!name(b).toLowerCase().startsWith(lower));
+      return starts || a.length - b.length || a.localeCompare(b);
+    })
+    .slice(0, 20);
+}
+
 export async function failed(error: unknown): Promise<void> {
   await showHUD(error instanceof Error ? error.message : String(error));
 }
