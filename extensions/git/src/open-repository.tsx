@@ -128,7 +128,11 @@ export default function OpenRepository({ arguments: args }: { arguments: Argumen
       ? useCachedState<GitView>("git-current-view", "branches")
       : useState<GitView>(preferences.initialTab as GitView);
 
-  const [repositoryPath, setRepositoryPath] = useState<string>(args.path);
+  // The parent resolves the last visited repository after the stored list loads, so the path must
+  // follow `args.path` instead of being captured once on mount. A repository picked inside the view
+  // overrides it until the command closes.
+  const [switchedPath, setSwitchedPath] = useState<string | null>(null);
+  const repositoryPath = switchedPath ?? args.path;
 
   // Hook for working with a Git repository (synchronous validation)
   const { gitManager, error } = useGitRepository(repositoryPath);
@@ -178,7 +182,7 @@ export default function OpenRepository({ arguments: args }: { arguments: Argumen
     tags: tagsContext,
     currentView,
     navigateTo: setCurrentView,
-    switchTo: setRepositoryPath,
+    switchTo: setSwitchedPath,
   };
 
   // Render the corresponding view
