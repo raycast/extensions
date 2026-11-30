@@ -1,4 +1,4 @@
-import { Tool } from "@raycast/api";
+import { Action, Tool } from "@raycast/api";
 import { ardia } from "../lib";
 
 type Input = {
@@ -12,7 +12,11 @@ type Input = {
 
 export const confirmation: Tool.Confirmation<Input> = async (input) => {
   if (input.action === "list" || input.action === "get") return undefined;
-  return { message: `${input.action} notes for ${input.site}?`, info: [{ name: "Text", value: input.text ?? "" }] };
+  return {
+    style: input.action === "set" || input.action === "rm" ? Action.Style.Destructive : Action.Style.Regular,
+    message: `${input.action} notes for ${input.site}?`,
+    info: [{ name: "Text", value: input.text ?? "" }],
+  };
 };
 
 /** Read or write Ardia's plain-text notes per site. */

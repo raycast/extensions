@@ -1,4 +1,4 @@
-import { Tool } from "@raycast/api";
+import { Action, Tool } from "@raycast/api";
 import { call } from "../lib";
 
 type Input = {
@@ -7,6 +7,7 @@ type Input = {
 };
 
 export const confirmation: Tool.Confirmation<Input> = async (input) => ({
+  style: Action.Style.Destructive,
   message: "Remove this Air Traffic rule?",
   info: [{ name: "Rule id", value: input.id }],
 });

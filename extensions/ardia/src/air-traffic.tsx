@@ -11,6 +11,7 @@ import {
   useNavigation,
   Keyboard,
 } from "@raycast/api";
+import { ErrorView } from "./error-view";
 import { useCachedPromise } from "@raycast/utils";
 import { act, call } from "./lib";
 import { FallbackForm, RuleForm } from "./rule-form";
@@ -28,19 +29,22 @@ type Rules = { rules: Rule[]; profiles: { id: string; name: string; groups: { ke
 
 function TestForm() {
   const { pop } = useNavigation();
-  const { data: apps } = useCachedPromise(async () => (await getApplications()).filter((a) => a.bundleId));
+  const { data: apps, isLoading } = useCachedPromise(async () => (await getApplications()).filter((a) => a.bundleId));
   const app = (id: string) => {
     const a = apps?.find((x) => x.bundleId === id);
     return a ? { name: a.name, bundleId: a.bundleId } : undefined;
   };
   return (
     <Form
+      isLoading={isLoading}
       actions={
         <ActionPanel>
           <Action.SubmitForm
             title="Test"
             onSubmit={async (v: { url: string; from: string }) => {
+              let ok = false;
               await act("Test URL", async () => {
+                ok = true;
                 const r = await call("airTraffic.test", { url: v.url, ...(app(v.from) ? { from: app(v.from) } : {}) });
                 await import("@raycast/api").then(({ showToast, Toast }) =>
                   showToast({
@@ -50,7 +54,7 @@ function TestForm() {
                   }),
                 );
               });
-              pop();
+              if (ok) pop();
             }}
           />
         </ActionPanel>
@@ -68,10 +72,17 @@ function TestForm() {
 }
 
 export default function Command() {
-  const { data, isLoading, revalidate } = useCachedPromise(() => call<Rules>("airTraffic.rules"));
+  const { data, error, isLoading, revalidate } = useCachedPromise(() => call<Rules>("airTraffic.rules"));
   const profileName = (id: string) => data?.profiles.find((p) => p.id === id)?.name ?? id;
   const groupName = (r: Rule) =>
     data?.profiles.find((p) => p.id === r.profileId)?.groups.find((g) => g.key === r.groupKey)?.name;
+  if (error && !data)
+    return (
+      <List>
+        <ErrorView error={error} retry={revalidate} />
+      </List>
+    );
+
   return (
     <List
       isLoading={isLoading}

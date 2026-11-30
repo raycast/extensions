@@ -1,11 +1,12 @@
 import { Action, ActionPanel, Alert, Color, Icon, List, confirmAlert } from "@raycast/api";
+import { ErrorView } from "./error-view";
 import { useCachedPromise } from "@raycast/utils";
 import { act, call, Profile } from "./lib";
 
 type Win = { id: string; focused?: boolean; kind?: string };
 
 export default function Command() {
-  const { data, isLoading, revalidate } = useCachedPromise(() => call<Profile[]>("profiles.list"));
+  const { data, error, isLoading, revalidate } = useCachedPromise(() => call<Profile[]>("profiles.list"));
   const focusedWindow = async () => {
     const w = await call<Win[] | { windows: Win[] }>("windows");
     const list = Array.isArray(w) ? w : w.windows;
@@ -13,6 +14,13 @@ export default function Command() {
     if (!f) throw new Error("No Ardia window open");
     return f.id;
   };
+  if (error && !data)
+    return (
+      <List>
+        <ErrorView error={error} retry={revalidate} />
+      </List>
+    );
+
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search profiles">
       {(data ?? []).map((p) => (

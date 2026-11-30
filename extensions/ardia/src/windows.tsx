@@ -1,14 +1,22 @@
 import { Action, ActionPanel, Alert, Color, Icon, List, confirmAlert } from "@raycast/api";
+import { ErrorView } from "./error-view";
 import { useCachedPromise } from "@raycast/utils";
 import { act, call } from "./lib";
 
 type Win = { id: string; kind?: string; focused?: boolean; profile?: string; profileName?: string; activeTab?: string };
 
 export default function Command() {
-  const { data, isLoading, revalidate } = useCachedPromise(async () => {
+  const { data, error, isLoading, revalidate } = useCachedPromise(async () => {
     const w = await call<Win[] | { windows: Win[] }>("windows");
     return Array.isArray(w) ? w : w.windows;
   });
+  if (error && !data)
+    return (
+      <List>
+        <ErrorView error={error} retry={revalidate} />
+      </List>
+    );
+
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Windows">
       {(data ?? []).map((w) => (

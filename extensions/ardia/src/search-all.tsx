@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
+import { ErrorView } from "./error-view";
 import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
 import { act, ardia, call, faviconUrl, host, Profile } from "./lib";
@@ -10,13 +11,14 @@ export default function Command() {
   const [q, setQ] = useState("");
   const tabsQ = useCachedPromise(async () => {
     const [tabs, profiles] = await Promise.all([call<Tab[]>("tabs.list"), call<Profile[]>("profiles.list")]);
-    return { tabs, names: new Map(profiles.map((p) => [p.id, p.name])) };
+    return { tabs, profiles };
   });
   const hist = useCachedPromise(
     async (s: string) => (s ? (await call<{ items: Hist[] }>("history.search", { query: s, limit: 30 })).items : []),
     [q],
     { keepPreviousData: true },
   );
+  const names = new Map((tabsQ.data?.profiles ?? []).map((p) => [p.id, p.name]));
   const needle = q.toLowerCase();
   const tabs = (tabsQ.data?.tabs ?? []).filter(
     (t) => !needle || `${t.customTitle ?? ""} ${t.title} ${t.url}`.toLowerCase().includes(needle),
@@ -24,6 +26,12 @@ export default function Command() {
   const openUrls = new Set(tabs.map((t) => t.url));
   const history = (hist.data ?? []).filter((h) => !openUrls.has(h.url));
 
+  if (tabsQ.error && !tabsQ.data)
+    return (
+      <List>
+        <ErrorView error={tabsQ.error} retry={tabsQ.revalidate} />
+      </List>
+    );
   return (
     <List
       isLoading={tabsQ.isLoading || hist.isLoading}
@@ -38,7 +46,7 @@ export default function Command() {
             icon={faviconUrl(t.url)}
             title={t.customTitle || t.title || t.url}
             subtitle={host(t.url)}
-            accessories={[{ tag: tabsQ.data?.names.get(t.profile) ?? t.profile }]}
+            accessories={[{ tag: names.get(t.profile) ?? t.profile }]}
             actions={
               <ActionPanel>
                 <Action

@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Color, Icon, List, Alert, confirmAlert, Keyboard } from "@raycast/api";
+import { ErrorView } from "./error-view";
 import { useCachedPromise } from "@raycast/utils";
 import { act, ardia, call, faviconUrl, host, Profile } from "./lib";
 
@@ -18,7 +19,7 @@ type Tab = {
 };
 
 export default function Command() {
-  const { data, isLoading, revalidate } = useCachedPromise(async () => {
+  const { data, error, isLoading, revalidate } = useCachedPromise(async () => {
     const [tabs, profiles] = await Promise.all([call<Tab[]>("tabs.list"), call<Profile[]>("profiles.list")]);
     return { tabs, profiles };
   });
@@ -27,6 +28,13 @@ export default function Command() {
   for (const t of data?.tabs ?? []) byProfile.set(t.profile, [...(byProfile.get(t.profile) ?? []), t]);
 
   const run = (title: string, args: string[]) => act(title, () => ardia(args), revalidate);
+
+  if (error && !data)
+    return (
+      <List>
+        <ErrorView error={error} retry={revalidate} />
+      </List>
+    );
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search tabs across all profiles">
@@ -77,12 +85,7 @@ export default function Command() {
                     onAction={() => run("Mute toggle", ["tabs", t.muted ? "unmute" : "mute", t.id])}
                     shortcut={{ modifiers: ["cmd"], key: "m" }}
                   />
-                  <Action
-                    title="Sleep"
-                    icon={Icon.Moon}
-                    onAction={() => run("Sleep", ["tabs", "sleep", t.id])}
-                    shortcut={Keyboard.Shortcut.Common.Save}
-                  />
+                  <Action title="Sleep" icon={Icon.Moon} onAction={() => run("Sleep", ["tabs", "sleep", t.id])} />
                   <Action title="Wake" icon={Icon.Sun} onAction={() => run("Wake", ["tabs", "wake", t.id])} />
                   <Action
                     title="Close Tab"

@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Alert, Icon, List, confirmAlert } from "@raycast/api";
+import { ErrorView } from "./error-view";
 import { useCachedPromise } from "@raycast/utils";
 import { act, ardia, call, faviconUrl, host, Profile } from "./lib";
 
@@ -12,10 +13,10 @@ type Tab = {
   page: string;
 };
 
-const norm = (u: string) => u.split("#")[0].replace(/\/$/, "");
+const norm = (u: string) => u;
 
 export default function Command() {
-  const { data, isLoading, revalidate } = useCachedPromise(async () => {
+  const { data, error, isLoading, revalidate } = useCachedPromise(async () => {
     const [tabs, profiles] = await Promise.all([call<Tab[]>("tabs.list"), call<Profile[]>("profiles.list")]);
     return { tabs, profiles };
   });
@@ -49,6 +50,13 @@ export default function Command() {
     if (await confirmAlert({ title, message, primaryAction: { title: "Close", style: Alert.ActionStyle.Destructive } }))
       act("Close tabs", () => ardia(["tabs", "close", ...ids]), revalidate);
   };
+
+  if (error && !data)
+    return (
+      <List>
+        <ErrorView error={error} retry={revalidate} />
+      </List>
+    );
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Clean up tabs (pinned and active tabs are never closed)">

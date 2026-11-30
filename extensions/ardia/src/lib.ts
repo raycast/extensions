@@ -1,11 +1,11 @@
 import { execFile } from "child_process";
 import { existsSync } from "fs";
 import { homedir } from "os";
-import { showFailureToast } from "@raycast/utils";
+import { getFavicon, showFailureToast } from "@raycast/utils";
 import { getPreferenceValues, showToast, Toast } from "@raycast/api";
 
 function bin(): string {
-  const custom = (getPreferenceValues<{ ardiaPath?: string }>().ardiaPath ?? "").trim();
+  const custom = (getPreferenceValues<Preferences>().ardiaPath ?? "").trim();
   if (custom) return custom;
   return (
     [`${homedir()}/.local/bin/ardia`, "/opt/homebrew/bin/ardia", "/usr/local/bin/ardia"].find((p) => existsSync(p)) ??
@@ -71,7 +71,7 @@ export function host(url: string): string {
 }
 
 export function faviconUrl(url: string) {
-  return { source: `https://www.google.com/s2/favicons?sz=64&domain=${encodeURIComponent(host(url))}` };
+  return getFavicon(url);
 }
 
 export type Profile = { id: string; name: string; default?: boolean };

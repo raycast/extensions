@@ -10,6 +10,7 @@ import {
   useNavigation,
   Keyboard,
 } from "@raycast/api";
+import { ErrorView } from "./error-view";
 import { useCachedPromise } from "@raycast/utils";
 import { act, ardia, call, faviconUrl, host, Profile } from "./lib";
 
@@ -123,7 +124,7 @@ function GroupForm({ group, profiles, onDone }: { group?: Group; profiles: Profi
         </ActionPanel>
       }
     >
-      <Form.TextField id="name" title="Name" defaultValue={group?.name} />
+      <Form.TextField id="name" title="Name" placeholder="Group name" defaultValue={group?.name} />
       <Form.TextField id="icon" title="Icon" placeholder="🚀, symbol:star or none" defaultValue={group?.icon ?? ""} />
       <Form.Dropdown id="color" title="Color" defaultValue={group?.color ?? "neutral"}>
         {COLORS.map((c) => (
@@ -145,11 +146,17 @@ function GroupForm({ group, profiles, onDone }: { group?: Group; profiles: Profi
   );
 }
 
-function GroupTabs({ group }: { group: Group }) {
-  const { data, isLoading } = useCachedPromise(() => call<Tab[]>("tabs.list"));
-  const tabs = (data ?? []).filter((t) => group.tabs.includes(t.id));
+function GroupTabs({ group, onDone }: { group: Group; onDone: () => void }) {
+  const { data, isLoading, revalidate } = useCachedPromise(async () => {
+    const [tabs, groups] = await Promise.all([
+      call<Tab[]>("tabs.list"),
+      ardia(["groups", "--json"]).then((o) => JSON.parse(o) as Group[]),
+    ]);
+    return { tabs, ids: groups.find((g) => g.id === group.id)?.tabs ?? [] };
+  });
+  const tabs = (data?.tabs ?? []).filter((t) => data?.ids.includes(t.id));
   return (
-    <List isLoading={isLoading} navigationTitle={group.name}>
+    <List isLoading={isLoading} navigationTitle={group.name} searchBarPlaceholder="Search tabs in group">
       {tabs.map((t) => (
         <List.Item
           key={t.id}
@@ -170,7 +177,16 @@ function GroupTabs({ group }: { group: Group }) {
               <Action.CopyToClipboard title="Copy URL" content={t.url} />
               <Action
                 title="Remove from Group"
-                onAction={() => act("Remove from group", () => ardia(["tabs", "move", t.id, "--top"]))}
+                onAction={() =>
+                  act(
+                    "Remove from group",
+                    () => ardia(["tabs", "move", t.id, "--top"]),
+                    () => {
+                      revalidate();
+                      onDone();
+                    },
+                  )
+                }
               />
             </ActionPanel>
           }
@@ -181,7 +197,7 @@ function GroupTabs({ group }: { group: Group }) {
 }
 
 export default function Command() {
-  const { data, isLoading, revalidate } = useCachedPromise(async () => {
+  const { data, error, isLoading, revalidate } = useCachedPromise(async () => {
     const [groups, profiles] = await Promise.all([
       ardia(["groups", "--json"]).then((o) => JSON.parse(o) as Group[]),
       call<Profile[]>("profiles.list"),
@@ -192,6 +208,13 @@ export default function Command() {
   const pname = (id: string) => profiles.find((p) => p.id === id)?.name ?? id;
   const name = (id: string | null) => data?.groups.find((g) => g.id === id)?.name;
   const run = (title: string, args: string[]) => act(title, () => ardia(args), revalidate);
+
+  if (error && !data)
+    return (
+      <List>
+        <ErrorView error={error} retry={revalidate} />
+      </List>
+    );
 
   return (
     <List
@@ -222,7 +245,7 @@ export default function Command() {
           ]}
           actions={
             <ActionPanel>
-              <Action.Push title="Show Tabs" icon={Icon.List} target={<GroupTabs group={g} />} />
+              <Action.Push title="Show Tabs" icon={Icon.List} target={<GroupTabs group={g} onDone={revalidate} />} />
               <Action.Push
                 title="New Group…"
                 icon={Icon.Plus}

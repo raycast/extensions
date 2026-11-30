@@ -1,16 +1,24 @@
 import { Action, ActionPanel, Alert, Icon, List, confirmAlert } from "@raycast/api";
+import { ErrorView } from "./error-view";
 import { useCachedPromise } from "@raycast/utils";
 import { act, call } from "./lib";
 
 type D = { id: string; filename: string; path?: string; state: string; paused: boolean; url: string };
 
 export default function Command() {
-  const { data, isLoading, revalidate } = useCachedPromise(
+  const { data, error, isLoading, revalidate } = useCachedPromise(
     async () => (await call<{ items: D[] }>("downloads.list")).items,
   );
   const m = (title: string, method: string, d: D) => (
     <Action title={title} onAction={() => act(title, () => call(method, { id: d.id }), revalidate)} />
   );
+  if (error && !data)
+    return (
+      <List>
+        <ErrorView error={error} retry={revalidate} />
+      </List>
+    );
+
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search downloads">
       {(data ?? []).map((d) => (

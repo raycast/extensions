@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "ardia",
   "title": "Ardia",
-  "description": "Control the Ardia browser: tabs, profiles, extensions, Air Traffic rules, history, bookmarks, downloads, and every method of the ardia CLI.",
+  "description": "Control Ardia tabs, profiles, groups, history, bookmarks and downloads with AI tools; requires Ardia and its CLI installed.",
   "icon": "extension-icon.png",
   "author": "nikow",
   "license": "MIT",
@@ -18,80 +18,93 @@
       "name": "search-tabs",
       "title": "Search Tabs",
       "description": "Search, activate, reload, mute, sleep and close tabs across all profiles.",
-      "mode": "view"
+      "mode": "view",
+      "subtitle": "Ardia"
     },
     {
       "name": "search-history",
       "title": "Search History",
       "description": "Search Ardia's browsing history.",
-      "mode": "view"
+      "mode": "view",
+      "subtitle": "Ardia"
     },
     {
       "name": "search-bookmarks",
       "title": "Search Bookmarks",
       "description": "Search, open and remove Ardia bookmarks.",
-      "mode": "view"
+      "mode": "view",
+      "subtitle": "Ardia"
     },
     {
       "name": "downloads",
       "title": "Downloads",
       "description": "List, open, reveal, pause, resume and cancel downloads.",
-      "mode": "view"
+      "mode": "view",
+      "subtitle": "Ardia"
     },
     {
       "name": "profiles",
       "title": "Profiles",
       "description": "Switch profile, set default, open a URL in a profile, delete profiles.",
-      "mode": "view"
+      "mode": "view",
+      "subtitle": "Ardia"
     },
     {
       "name": "extensions",
       "title": "Browser Extensions",
       "description": "Enable, pin, reload and remove browser extensions per profile.",
-      "mode": "view"
+      "mode": "view",
+      "subtitle": "Ardia"
     },
     {
       "name": "air-traffic",
       "title": "Air Traffic Rules",
       "description": "List, test, reorder and remove Air Traffic Control rules.",
-      "mode": "view"
+      "mode": "view",
+      "subtitle": "Ardia"
     },
     {
       "name": "windows",
       "title": "Windows",
       "description": "List, focus, close and create Ardia windows.",
-      "mode": "view"
+      "mode": "view",
+      "subtitle": "Ardia"
     },
     {
       "name": "groups",
       "title": "Tab Groups",
       "description": "Create, edit, move, ungroup, close and delete tab groups.",
-      "mode": "view"
+      "mode": "view",
+      "subtitle": "Ardia"
     },
     {
       "name": "menu-bar",
       "title": "Ardia Menu Bar",
       "description": "Show the active profile and switch profiles or open windows from the menu bar.",
       "mode": "menu-bar",
-      "interval": "1m"
+      "interval": "1m",
+      "subtitle": "Ardia"
     },
     {
       "name": "cleanup-tabs",
       "title": "Clean up Tabs",
       "description": "Close duplicate tabs, close tabs by domain or put a profile's tabs to sleep, with preview.",
-      "mode": "view"
+      "mode": "view",
+      "subtitle": "Ardia"
     },
     {
       "name": "search-all",
       "title": "Search Tabs and History",
       "description": "Search open tabs and browsing history in one list.",
-      "mode": "view"
+      "mode": "view",
+      "subtitle": "Ardia"
     },
     {
       "name": "new-window-in-profile",
       "title": "New Window in Profile",
       "description": "Pick one of your Ardia profiles and open a new window in it.",
-      "mode": "view"
+      "mode": "view",
+      "subtitle": "Ardia"
     }
   ],
   "dependencies": {
@@ -189,7 +202,109 @@
     }
   ],
   "ai": {
-    "instructions": "Ardia is a browser with profiles. Use list-profiles to resolve profile names to ids before other tools. Prefer specific tools; use the call-method tool (method 'methods' lists everything) for anything else."
+    "instructions": "Ardia is a browser with profiles. Use list-profiles to resolve profile names to ids before other tools. Prefer specific tools; use the call-method tool (method 'methods' lists everything) for anything else.",
+    "evals": [
+      {
+        "input": "@ardia which profiles do I have?",
+        "expected": [
+          {
+            "callsTool": {
+              "name": "list-profiles"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@ardia list my open tabs",
+        "expected": [
+          {
+            "callsTool": {
+              "name": "list-tabs"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@ardia search my history for github",
+        "expected": [
+          {
+            "callsTool": {
+              "name": "search-history",
+              "arguments": {
+                "query": "github"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@ardia show my air traffic rules",
+        "expected": [
+          {
+            "callsTool": {
+              "name": "list-air-traffic-rules"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@ardia open https://example.com in the Work profile",
+        "expected": [
+          {
+            "callsTool": {
+              "name": "list-profiles"
+            }
+          }
+        ],
+        "mocks": {
+          "list-profiles": [
+            {
+              "id": "default",
+              "name": "Privat",
+              "default": true
+            },
+            {
+              "id": "p1",
+              "name": "Work",
+              "default": false
+            }
+          ]
+        }
+      },
+      {
+        "input": "@ardia list my tab groups",
+        "expected": [
+          {
+            "callsTool": {
+              "name": "list-groups"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@ardia search my bookmarks for docs",
+        "expected": [
+          {
+            "callsTool": {
+              "name": "search-bookmarks",
+              "arguments": {
+                "query": "docs"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@ardia show the extensions installed in my default profile",
+        "expected": [
+          {
+            "callsTool": {
+              "name": "list-extensions"
+            }
+          }
+        ]
+      }
+    ]
   },
   "preferences": [
     {

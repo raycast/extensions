@@ -1,4 +1,4 @@
-import { Tool } from "@raycast/api";
+import { Action, Tool } from "@raycast/api";
 import { ardia } from "../lib";
 
 type Input = {
@@ -17,6 +17,7 @@ type Input = {
 };
 
 export const confirmation: Tool.Confirmation<Input> = async (input) => ({
+  style: input.action === "delete" || input.action === "close" ? Action.Style.Destructive : Action.Style.Regular,
   message: `${input.action} tab group?`,
   info: [
     { name: "Group", value: input.group ?? input.name ?? "new" },

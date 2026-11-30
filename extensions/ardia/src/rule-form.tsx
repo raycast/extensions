@@ -27,7 +27,7 @@ export function RuleForm({ rule, rules, onDone }: { rule?: Rule; rules: Rules; o
   const [profile, setProfile] = useState(rule?.profileId ?? LAST);
   const [kind, setKind] = useState(rule?.when?.kind ?? "any");
   const [open, setOpen] = useState(rule?.open ?? "tab");
-  const { data: apps } = usePromise(async () => {
+  const { data: apps, isLoading } = usePromise(async () => {
     const list = await getApplications();
     return list.filter((a) => a.bundleId).sort((a, b) => a.name.localeCompare(b.name));
   });
@@ -37,6 +37,7 @@ export function RuleForm({ rule, rules, onDone }: { rule?: Rule; rules: Rules; o
 
   return (
     <Form
+      isLoading={isLoading}
       navigationTitle={rule ? "Edit Rule" : "New Air Traffic Rule"}
       actions={
         <ActionPanel>

@@ -21,7 +21,7 @@ type Input = {
 export const confirmation: Tool.Confirmation<Input> = async (input) => ({
   message: "Add this Air Traffic rule?",
   info: [
-    { name: "From", value: input.appName ?? "any app" },
+    { name: "From", value: input.appName ?? input.bundleId ?? "any app" },
     { name: "Links", value: `${input.kind}${input.value ? `: ${input.value}` : ""}` },
     { name: "Profile", value: input.profile ?? "last used" },
     { name: "Open", value: input.open ?? "tab" },
@@ -35,7 +35,10 @@ export default async function tool(input: Input) {
   if (input.kind === "pattern") when.pattern = input.value ?? "";
   if (input.kind === "contains" || input.kind === "equals") when.text = input.value ?? "";
   return call("airTraffic.addRule", {
-    from: input.appName ? { name: input.appName, ...(input.bundleId ? { bundleId: input.bundleId } : {}) } : null,
+    from:
+      input.appName || input.bundleId
+        ? { name: input.appName ?? input.bundleId ?? "", ...(input.bundleId ? { bundleId: input.bundleId } : {}) }
+        : null,
     when,
     profile: input.profile ?? null,
     open: input.open ?? "tab",

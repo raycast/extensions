@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Alert, Color, Icon, List, confirmAlert } from "@raycast/api";
+import { ErrorView } from "./error-view";
 import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
 import { act, call, Profile } from "./lib";
@@ -8,7 +9,7 @@ type Ext = { id: string; name: string; version: string; description: string; ena
 export default function Command() {
   const [profile, setProfile] = useState("default");
   const profiles = useCachedPromise(() => call<Profile[]>("profiles.list"));
-  const { data, isLoading, revalidate } = useCachedPromise(
+  const { data, error, isLoading, revalidate } = useCachedPromise(
     (p: string) => call<Ext[]>("extensions.list", { profile: p }),
     [profile],
   );
@@ -18,6 +19,13 @@ export default function Command() {
       onAction={() => act(title, () => call(method, { profile, id: e.id, ...extra }), revalidate)}
     />
   );
+  if (error && !data)
+    return (
+      <List>
+        <ErrorView error={error} retry={revalidate} />
+      </List>
+    );
+
   return (
     <List
       isLoading={isLoading || profiles.isLoading}
