@@ -7,7 +7,13 @@ export function compareMachinesByName(left: Machine, right: Machine): number {
 }
 
 export function machineListItemKeywords(machine: Machine): string[] {
-  return [machine.status, machine.region ?? ""];
+  return machine.region ? [machine.status, machine.region] : [machine.status];
+}
+
+export function machineListHasCachedMachines(
+  machines: Machine[] | undefined,
+): boolean {
+  return machines !== undefined && machines.length > 0;
 }
 
 export async function fetchSortedMachines(

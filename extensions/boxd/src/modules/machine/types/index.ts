@@ -12,3 +12,4 @@ export type {
   MachineRegionFormFieldProps,
   SpecSizeFormFieldProps,
 } from "@/modules/machine/types/form";
+export type { MachineListEmptySlotProps } from "@/modules/machine/types/list";

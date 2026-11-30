@@ -1,12 +1,10 @@
 import { List } from "@raycast/api";
 import {
-  MachineListEmptyView,
+  MachineListEmptySlot,
   MachineListItem,
-  MACHINE_LIST_LOAD_ERROR_TITLE,
   MACHINE_LIST_SEARCH_PLACEHOLDER,
   useMachineList,
 } from "@/modules/machine";
-import { ListLoadErrorEmptyView } from "@/modules/shared";
 
 export default function Command() {
   const {
@@ -25,13 +23,13 @@ export default function Command() {
       searchBarPlaceholder={MACHINE_LIST_SEARCH_PLACEHOLDER}
       searchBarAccessory={searchBarAccessory}
     >
-      {machineListError && (
-        <ListLoadErrorEmptyView
-          error={machineListError}
-          loadErrorTitle={MACHINE_LIST_LOAD_ERROR_TITLE}
-          onRetry={reloadMachineList}
-        />
-      )}
+      <MachineListEmptySlot
+        region={region}
+        machines={machines}
+        machineListError={machineListError}
+        isMachineListLoading={isMachineListLoading}
+        reloadMachineList={reloadMachineList}
+      />
       {!machineListError &&
         machines?.map((machine) => (
           <MachineListItem
@@ -41,12 +39,6 @@ export default function Command() {
             reloadMachineList={reloadMachineList}
           />
         ))}
-      {!machineListError && !isMachineListLoading && machines?.length === 0 && (
-        <MachineListEmptyView
-          region={region}
-          reloadMachineList={reloadMachineList}
-        />
-      )}
     </List>
   );
 }
