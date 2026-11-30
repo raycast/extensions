@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Winly MCP Server] - {PR_MERGE_DATE}
+
+- Add Winly to the official registry: run your Instagram and Facebook DMs from Claude, ChatGPT or any AI agent. Hosted Streamable HTTP server at https://app.sbccrm.com/bld/api/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration) or an API key in the `X-API-Key` header, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Databuddy MCP Server] - 2026-11-30
 
 - Add Databuddy to the official registry: cookieless web and product analytics (traffic, signups, funnels, errors, Core Web Vitals, session replays) and investigations that show why a metric moved. Hosted Streamable HTTP server at https://api.databuddy.cc/v1/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
