@@ -1,8 +1,12 @@
 # TextArray Changelog
 
-## [More Tools, Icons and Actions] - 2026-09-25
+## [New Tools] - {PR_MERGE_DATE}
 
-- The catalog grows from 540+ to 650+ tools: every tool published on textarray.com up to 2026-09-24.
+- The catalog grows from 860+ to 930+ tools: every tool published on textarray.com up to 2026-11-30.
+
+## [More Tools, Icons and Actions] - {PR_MERGE_DATE}
+
+- The catalog grows from 540+ to 860+ tools: every tool published on textarray.com up to 2026-11-09.
 - Every tool shows its own icon, the same glyph it has on textarray.com.
 - Preview Result (`⌘Y`): see the output and its tally before pasting or copying it.
 - Use Result as Input (`⌘⇧I`, `Ctrl+Shift+I` on Windows): chain tools — the output becomes the next tool's input.
