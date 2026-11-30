@@ -89,6 +89,7 @@ export type { UnitRegistry } from "./units";
 export { createBudgetCurrencyRegistry, createCurrencyRegistry } from "./currencies";
 export type { CurrencyRegistry } from "./currencies";
 export {
+  MissingRateError,
   ParseError,
   type ParsedResult,
   type Token,

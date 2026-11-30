@@ -33,3 +33,14 @@ export class ParseError extends Error {
     this.name = "ParseError";
   }
 }
+
+/** The input names a currency the registry has no rate for. */
+export class MissingRateError extends ParseError {
+  constructor(
+    public readonly code: string,
+    position?: number,
+  ) {
+    super(`No exchange rate for ${code.toUpperCase()}`, position);
+    this.name = "MissingRateError";
+  }
+}

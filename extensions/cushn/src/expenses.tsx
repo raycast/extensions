@@ -12,6 +12,7 @@ import {
 } from "./cushn";
 import {
   type CurrencyRegistry,
+  MissingRateError,
   ParseError,
   type ParsedResult,
   createBudgetCurrencyRegistry,
@@ -21,13 +22,16 @@ import { formatMoney, leftText } from "./format";
 import { OpenCushnAction } from "./open-cushn-action";
 import { LoadErrorView } from "./views";
 
-type Draft = { parsed: ParsedResult } | { error: string } | null;
+type Draft = { parsed: ParsedResult } | { missingRate: string } | { error: string } | null;
+
+const DRAFT_ID = "draft";
 
 function parseDraft(input: string, currencies: CurrencyRegistry): Draft {
   try {
     const parsed = parseInputLenient(input, { currencies });
     return parsed && { parsed };
   } catch (error) {
+    if (error instanceof MissingRateError) return { missingRate: error.code };
     if (error instanceof ParseError) return { error: error.message };
     throw error;
   }
@@ -41,7 +45,9 @@ export function Expenses({ budget, allocation }: { budget: Budget; allocation: A
   const expenses = usePromise(listExpenses, [budget.id, allocation.id], {
     failureToastOptions: { title: "Couldn't load expenses" },
   });
-  const rates = usePromise(getExchangeRates, [], { onError: () => undefined });
+  const rates = usePromise(getExchangeRates, [], {
+    failureToastOptions: { title: "Couldn't load exchange rates" },
+  });
   const currencies = useMemo(
     () => createBudgetCurrencyRegistry(currency, rates.data?.exchangeRates?.rates),
     [currency, rates.data],
@@ -95,10 +101,17 @@ export function Expenses({ budget, allocation }: { budget: Budget; allocation: A
       searchText={input}
       onSearchTextChange={setInput}
       filtering={false}
+      selectedItemId={draft ? DRAFT_ID : undefined}
     >
       {draft && (
         <List.Section title="New Expense">
-          <DraftItem draft={draft} currency={currency} attribution={rates.data?.attribution.label} onAdd={add} />
+          <DraftItem
+            draft={draft}
+            currency={currency}
+            rates={rates.data ? { attribution: rates.data.attribution.label } : rates.error ? "failed" : "loading"}
+            onRetryRates={rates.revalidate}
+            onAdd={add}
+          />
         </List.Section>
       )}
       {expenses.error && !expenses.data ? (
@@ -118,27 +131,62 @@ export function Expenses({ budget, allocation }: { budget: Budget; allocation: A
 function DraftItem(props: {
   draft: NonNullable<Draft>;
   currency: string;
-  attribution: string | undefined;
+  rates: { attribution: string } | "loading" | "failed";
+  onRetryRates: () => void;
   onAdd: (parsed: ParsedResult) => void;
 }) {
+  if ("missingRate" in props.draft) {
+    const code = props.draft.missingRate.toUpperCase();
+    if (props.rates === "loading") {
+      return (
+        <List.Item
+          id={DRAFT_ID}
+          icon={Icon.CircleProgress}
+          title="Loading exchange rates…"
+          subtitle={`To convert ${code}`}
+        />
+      );
+    }
+    if (props.rates === "failed") {
+      return (
+        <List.Item
+          id={DRAFT_ID}
+          icon={Icon.Warning}
+          title="Couldn't load exchange rates"
+          subtitle={`Needed to convert ${code}`}
+          actions={
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={props.onRetryRates} />
+            </ActionPanel>
+          }
+        />
+      );
+    }
+    return (
+      <List.Item
+        id={DRAFT_ID}
+        icon={Icon.Warning}
+        title="Can't read this expense"
+        subtitle={`No exchange rate for ${code}`}
+      />
+    );
+  }
   if ("error" in props.draft) {
-    return <List.Item icon={Icon.Warning} title="Can't read this expense" subtitle={props.draft.error} />;
+    return <List.Item id={DRAFT_ID} icon={Icon.Warning} title="Can't read this expense" subtitle={props.draft.error} />;
   }
   const { parsed } = props.draft;
   if (!parsed.title) {
-    return <List.Item icon={Icon.Pencil} title="Add a title" subtitle="e.g. Coffee 20" />;
+    return <List.Item id={DRAFT_ID} icon={Icon.Pencil} title="Add a title" subtitle="e.g. Coffee 20" />;
   }
   const base = props.currency.toLowerCase();
   const converted = parsed.currencies.some((code) => code !== base);
+  const attribution = typeof props.rates === "object" ? props.rates.attribution : undefined;
   return (
     <List.Item
+      id={DRAFT_ID}
       icon={Icon.Plus}
       title={parsed.title}
-      subtitle={
-        converted
-          ? `Converted to ${base.toUpperCase()}${props.attribution ? ` · ${props.attribution}` : ""}`
-          : undefined
-      }
+      subtitle={converted ? `Converted to ${base.toUpperCase()}${attribution ? ` · ${attribution}` : ""}` : undefined}
       accessories={[{ text: `${converted ? "≈ " : ""}${formatMoney(parsed.amount, props.currency)}` }]}
       actions={
         <ActionPanel>

@@ -1,5 +1,5 @@
 import { type CurrencyRegistry } from "./currencies";
-import { ParseError, type Token } from "./types";
+import { MissingRateError, ParseError, type Token } from "./types";
 import { defaultUnits, type UnitRegistry } from "./units";
 
 const OPERATOR_CHARS = new Set(["+", "-", "*", "/"]);
@@ -36,7 +36,7 @@ export interface TokenizeOptions {
  *     the number ("200 eur", "200eur") — placing them before would clash
  *     with title parsing.
  *   - A currency the registry resolves but has no rate for throws
- *     `No exchange rate for EUR`.
+ *     `MissingRateError` ("No exchange rate for EUR").
  */
 export function tokenize(input: string, options: TokenizeOptions = {}): Token[] {
   const units = options.units ?? defaultUnits;
@@ -207,7 +207,7 @@ function wordEnd(input: string, start: number): number {
 function rateOf(currencies: CurrencyRegistry, code: string, position: number): number {
   const rate = currencies.rate(code);
   if (rate === undefined) {
-    throw new ParseError(`No exchange rate for ${code.toUpperCase()}`, position);
+    throw new MissingRateError(code, position);
   }
   return rate;
 }
