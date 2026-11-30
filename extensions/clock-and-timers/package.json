@@ -1,8 +1,8 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
-  "name": "timers-and-countdowns",
-  "title": "Timers and Countdowns",
-  "description": "Start named countdown timers with natural language and ring when they finish",
+  "name": "clock-and-timers",
+  "title": "Clock & Timers",
+  "description": "See the current time and start named countdown timers with natural language that ring when they finish",
   "icon": "extension-icon.png",
   "author": "sander_cokart",
   "platforms": [
@@ -10,10 +10,18 @@
     "macOS"
   ],
   "categories": [
-    "Productivity"
+    "Productivity",
+    "System"
   ],
   "license": "MIT",
   "commands": [
+    {
+      "name": "time",
+      "title": "Time",
+      "description": "Shows the current system time as the command subtitle; open it to see the time with seconds.",
+      "mode": "no-view",
+      "interval": "10s"
+    },
     {
       "name": "start-timer",
       "title": "Start Timer",
