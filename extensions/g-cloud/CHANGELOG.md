@@ -1,6 +1,6 @@
 # Google Cloud CLI Changelog
 
-## [Update Raycast API] - {PR_MERGE_DATE}
+## [Update Raycast API] - 2026-11-30
 
 - Updated `@raycast/api` to 2.14.1 and `@raycast/utils` to 2.3.3, with `@types/node` and `@types/react` matching the Raycast 2 extension template
 - Fixed a TypeScript error in the Hub's service counts that stopped the extension from building
