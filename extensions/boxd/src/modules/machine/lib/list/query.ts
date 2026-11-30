@@ -10,6 +10,12 @@ export function machineListItemKeywords(machine: Machine): string[] {
   return machine.region ? [machine.status, machine.region] : [machine.status];
 }
 
+export function machineListHasCachedMachines(
+  machines: Machine[] | undefined,
+): boolean {
+  return machines !== undefined && machines.length > 0;
+}
+
 export async function fetchSortedMachines(
   selectedRegion: SelectedRegion,
 ): Promise<Machine[]> {

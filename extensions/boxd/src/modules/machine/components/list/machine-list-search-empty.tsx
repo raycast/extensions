@@ -5,7 +5,6 @@ import {
 } from "@/modules/machine/lib/list/constants";
 import type { ReactElement } from "react";
 
-/** Shown when the list has machines but the search bar filters all of them out. */
 export function MachineListSearchEmptyView(): ReactElement {
   return (
     <List.EmptyView

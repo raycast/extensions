@@ -8,6 +8,7 @@ export {
 export {
   MachineListActions,
   MachineListEmptyView,
+  MachineListEmptySlot,
   MachineListLoadingView,
   MachineListSearchEmptyView,
   MachineListItem,
