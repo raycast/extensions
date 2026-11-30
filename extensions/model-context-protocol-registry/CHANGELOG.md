@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Databuddy MCP Server] - 2026-11-30
+
+- Add Databuddy to the official registry: cookieless web and product analytics (traffic, signups, funnels, errors, Core Web Vitals, session replays) and investigations that show why a metric moved. Hosted Streamable HTTP server at https://api.databuddy.cc/v1/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add SceneAgent MCP Server] - 2026-11-30
 
 - Add SceneAgent to the official registry: real2sim for robotics, turning 3D captures (Gaussian splats, photogrammetry, LiDAR or video) into simulation-ready scenes with collision, predicted physics and parts, exported as USD or MJCF for Isaac Sim, Isaac Lab and MuJoCo. Hosted Streamable HTTP server at https://app.sceneagent.dev/mcp with a SceneAgent API token as a Bearer header, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
