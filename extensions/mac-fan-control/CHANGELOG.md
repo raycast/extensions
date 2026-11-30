@@ -2,10 +2,11 @@
 
 ## [In-App Setup] - {PR_MERGE_DATE}
 
-- New **Set Up Fan Control** command: installs the helper and its passwordless write rule with
-  one administrator prompt, so no terminal setup is needed
-- Fan Status, Cool Until Below, Thermal Trigger and the menu bar offer the setup action when the
-  helper is missing
+- New **Set Up Fan Control** command: builds the helper from the C source shipped with the
+  extension and installs it with its passwordless write rule from one administrator prompt, so
+  no terminal setup is needed
+- Fan Status, Cool Until Below, Thermal Trigger, Set Fan Speed, Set Fans to Maximum, Set Fans to
+  Automatic and the menu bar offer the setup action when the helper is missing
 
 ## [Thermal Trigger] - 2026-11-25
 

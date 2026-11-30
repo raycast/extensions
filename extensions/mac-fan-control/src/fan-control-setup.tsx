@@ -15,7 +15,9 @@ import {
   CORE_PATH,
   SUDOERS_PATH,
   installCore,
+  installToolchain,
   isCancelled,
+  needsToolchain,
   readInstallState,
 } from "./install";
 import { openCommand } from "./launch";
@@ -35,14 +37,14 @@ function markdown(ready: boolean): string {
     "",
     "Fan speed is written through a small helper that runs as root, plus one `sudoers` rule scoped to that helper, so Raycast can change speed without a password prompt every time.",
     "",
+    "The helper is compiled from the C source shipped with the extension by the Xcode Command Line Tools, so nothing is downloaded and every byte that runs as root is visible in the repository.",
+    "",
     "Installing asks for your administrator password once — Touch ID works — and writes:",
     "",
     `| Path | What it is |
 | --- | --- |
 | \`${CORE_PATH}\` | The helper, owned by \`root:wheel\`, mode \`0755\` |
 | \`${SUDOERS_PATH}\` | \`${userInfo().username} ALL=(root) NOPASSWD: ${CORE_PATH}\`, validated with \`visudo\` before it is written |`,
-    "",
-    "Nothing is downloaded: the helper ships inside the extension.",
   ].join("\n");
 }
 
@@ -81,6 +83,14 @@ export default function Command() {
           style: Toast.Style.Failure,
           title: "Installation cancelled",
         });
+      } else if (error instanceof Error && needsToolchain(error)) {
+        await showFailureToast(error, {
+          title: "Command Line Tools missing",
+          primaryAction: {
+            title: "Install Command Line Tools",
+            onAction: installCommandLineTools,
+          },
+        });
       } else {
         await showFailureToast(error, {
           title: "Could not install Fan Control",
@@ -88,6 +98,20 @@ export default function Command() {
       }
     } finally {
       setInstalling(false);
+    }
+  }
+
+  async function installCommandLineTools() {
+    try {
+      await installToolchain();
+      await showToast({
+        style: Toast.Style.Animated,
+        title: "Finish the Command Line Tools install, then refresh",
+      });
+    } catch (error) {
+      await showFailureToast(error, {
+        title: "Could not start the Command Line Tools installer",
+      });
     }
   }
 
@@ -109,6 +133,12 @@ export default function Command() {
               color={data?.passwordless ? Color.Green : Color.Orange}
             />
           </Detail.Metadata.TagList>
+          <Detail.Metadata.TagList title="Command Line Tools">
+            <Detail.Metadata.TagList.Item
+              text={data?.toolchain ? "Installed" : "Missing"}
+              color={data?.toolchain ? Color.Green : Color.Red}
+            />
+          </Detail.Metadata.TagList>
           <Detail.Metadata.Separator />
           <Detail.Metadata.Label title="Helper Path" text={CORE_PATH} />
           <Detail.Metadata.Label title="Rule Path" text={SUDOERS_PATH} />
@@ -121,6 +151,13 @@ export default function Command() {
             icon={Icon.Download}
             onAction={install}
           />
+          {data && !data.toolchain ? (
+            <Action
+              title="Install Command Line Tools"
+              icon={Icon.Hammer}
+              onAction={installCommandLineTools}
+            />
+          ) : null}
           {data?.installed ? (
             <Action
               title="Open Fan Status"

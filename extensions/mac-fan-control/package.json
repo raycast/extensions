@@ -17,7 +17,7 @@
       "name": "fan-control-setup",
       "title": "Set up Fan Control",
       "subtitle": "Mac Fan Control",
-      "description": "Install the root-owned fan helper and its passwordless write rule from Raycast.",
+      "description": "Build and install the root-owned fan helper and its passwordless write rule from Raycast.",
       "mode": "view"
     },
     {
