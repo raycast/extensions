@@ -1,0 +1,12 @@
+# Corsair Changelog
+
+## [Initial Version] - {PR_MERGE_DATE}
+
+- Search Corsair across every connected app, with full records, app filters and reconnect prompts.
+- My Items, Add Item and the Items Needing You menu bar command.
+- Manage Apps with credits, connect links and each app's actions.
+- Search Routines and Create Routine.
+- Search Memories and Save Memory.
+- Upload Files from Finder to Corsair Files.
+- Connect AI Clients for Claude, ChatGPT, Cursor, VS Code, Claude Code, Codex, Gemini CLI and Zed.
+- Raycast AI through Corsair's MCP server, a Search Records mention search, and Daily Brief and Meeting Prep skills.
