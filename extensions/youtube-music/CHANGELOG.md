@@ -1,5 +1,9 @@
 # YouTube Music Changelog
 
+## [Ardia Browser Support] - {PR_MERGE_DATE}
+
+- Added support for controlling playback in Ardia. Install **Command Line** from **Ardia → Settings → Plugins**, then select Ardia in the extension preferences. No Apple Events setup is required for Ardia.
+
 ## [Search and Play] - 2026-11-06
 
 - Added: `Play Music` command — search YouTube Music from Raycast and start the chosen track in the selected browser.
