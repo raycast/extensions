@@ -42,12 +42,26 @@ export default function Command() {
     >
       <List.EmptyView
         icon={Icon.Text}
-        title="Your library has no snippets yet"
-        description="Add one, or bring the snippets you keep in Raycast."
+        title={snippets.length === 0 ? "Your library has no snippets yet" : "No snippets match your search"}
+        description={
+          snippets.length === 0
+            ? "Add one, or bring the snippets you keep in Raycast."
+            : "Try another keyword, name or text."
+        }
         actions={
           <ActionPanel>
-            <Action.Push title="Import Raycast Snippets" icon={Icon.Download} target={<ImportRaycastSnippets />} />
-            <Action.Push title="Create Snippet" icon={Icon.Plus} target={<CreateSnippet />} />
+            <Action.Push
+              title="Import Raycast Snippets"
+              icon={Icon.Download}
+              target={<ImportRaycastSnippets onImported={revalidate} />}
+            />
+            <Action.Push title="Create Snippet" icon={Icon.Plus} target={<CreateSnippet onCreated={revalidate} />} />
+            <Action
+              title="Reload"
+              icon={Icon.ArrowClockwise}
+              shortcut={Keyboard.Shortcut.Common.Refresh}
+              onAction={revalidate}
+            />
           </ActionPanel>
         }
       />
@@ -81,7 +95,7 @@ export default function Command() {
                   title="Create Snippet"
                   icon={Icon.Plus}
                   shortcut={Keyboard.Shortcut.Common.New}
-                  target={<CreateSnippet />}
+                  target={<CreateSnippet onCreated={revalidate} />}
                 />
                 <Action.OpenInBrowser
                   title="Edit in Slashtype"

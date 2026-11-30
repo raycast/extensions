@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Detail, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
+import { useForm } from "@raycast/utils";
 import { readFile, stat } from "node:fs/promises";
 import { basename } from "node:path";
-import { useState } from "react";
 import { INSTALL_COMMAND, LIBRARY_PAGE, PLAN_PAGE, slashtype, type ImportResult } from "./api";
 
 const MAX_BYTES = 1_000_000;
@@ -66,58 +66,56 @@ function Result({ result }: { result: ImportResult }) {
   );
 }
 
-export default function Command() {
+export default function Command(props: { onImported?: () => void }) {
   const { push } = useNavigation();
-  const [fileError, setFileError] = useState<string | undefined>();
-
-  async function submit(values: Values) {
-    const path = values.file?.[0];
-    if (!path) {
-      setFileError("Choose the file Export Snippets saved");
-      return;
-    }
-    const toast = await showToast({ style: Toast.Style.Animated, title: "Importing snippets" });
-    try {
-      const size = (await stat(path)).size;
-      if (size > MAX_BYTES) throw new Error("This file is larger than an import takes (1 MB).");
-      const content = (await readFile(path)).toString("base64");
-      const result = await slashtype<ImportResult>("/api/v1/import", {
-        method: "POST",
-        body: { fileName: basename(path), content, slash: values.slash },
-      });
-      toast.style = Toast.Style.Success;
-      toast.title = `Added ${plural(result.added, "snippet", "snippets")}`;
-      push(<Result result={result} />);
-    } catch (error) {
-      toast.style = Toast.Style.Failure;
-      toast.title = "Nothing was imported";
-      toast.message = error instanceof Error ? error.message : String(error);
-    }
-  }
+  const { handleSubmit, itemProps } = useForm<Values>({
+    async onSubmit(values) {
+      const path = values.file[0];
+      const toast = await showToast({ style: Toast.Style.Animated, title: "Importing snippets" });
+      try {
+        const size = (await stat(path)).size;
+        if (size > MAX_BYTES) throw new Error("This file is larger than an import takes (1 MB).");
+        const content = (await readFile(path)).toString("base64");
+        const result = await slashtype<ImportResult>("/api/v1/import", {
+          method: "POST",
+          body: { fileName: basename(path), content, slash: values.slash },
+        });
+        toast.style = Toast.Style.Success;
+        toast.title = `Added ${plural(result.added, "snippet", "snippets")}`;
+        props.onImported?.();
+        push(<Result result={result} />);
+      } catch (error) {
+        toast.style = Toast.Style.Failure;
+        toast.title = "Nothing was imported";
+        toast.message = error instanceof Error ? error.message : String(error);
+      }
+    },
+    initialValues: { file: [], slash: false },
+    validation: {
+      file: (value) => (value && value.length > 0 ? undefined : "Choose the file Export Snippets saved"),
+    },
+  });
 
   return (
     <Form
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Import Snippets" icon={Icon.Download} onSubmit={submit} />
+          <Action.SubmitForm title="Import Snippets" icon={Icon.Download} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
       <Form.Description text="In Raycast, run Export Snippets. Then choose the file it saved. Snippets whose keyword is already in your library are left as they are." />
       <Form.FilePicker
-        id="file"
         title="Snippets File"
         allowMultipleSelection={false}
         canChooseDirectories={false}
-        error={fileError}
-        onChange={() => setFileError(undefined)}
+        {...itemProps.file}
       />
       <Form.Checkbox
-        id="slash"
         title="Keywords"
         label="Put / in front of keywords that start with a letter or number"
         info="Slashtype types a snippet as soon as its keyword is complete, so a plain addr would also expand at the start of address. With this on, addr becomes /addr."
-        defaultValue={false}
+        {...itemProps.slash}
       />
     </Form>
   );

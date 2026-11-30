@@ -13,7 +13,7 @@ function keywordProblem(value: string | undefined): string | undefined {
   return undefined;
 }
 
-export default function Command() {
+export default function Command(props: { onCreated?: () => void }) {
   const { handleSubmit, itemProps, reset } = useForm<Values>({
     async onSubmit(values) {
       const keyword = values.keyword.trim();
@@ -27,6 +27,7 @@ export default function Command() {
         toast.title = `Added ${keyword}`;
         toast.message = "Every Mac you connected types it after its next sync.";
         reset({ keyword: "", name: "", text: "" });
+        props.onCreated?.();
       } catch (error) {
         toast.style = Toast.Style.Failure;
         toast.title = `${keyword} was not added`;
