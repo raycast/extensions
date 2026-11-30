@@ -58,10 +58,16 @@ export function rexPath() {
 }
 
 export async function rex(host: string | undefined, args: string[]) {
-  const { stdout } = await promisify(execFile)(rexPath(), [...(host ? ["-S", host] : []), ...args], {
-    timeout: 20000,
-  });
-  return stdout;
+  // Never start a Rex server in the background when Rex isn't running
+  const flags = ["--autostart=false", ...(host ? ["-S", host] : [])];
+  try {
+    const { stdout } = await promisify(execFile)(rexPath(), [...flags, ...args], { timeout: 20000 });
+    return stdout;
+  } catch (error) {
+    const stderr = (error as { stderr?: string }).stderr ?? "";
+    if (stderr.includes("no Rex server is running")) throw new Error("Rex isn't running. Open Rex and try again.");
+    throw error;
+  }
 }
 
 async function script(host: string | undefined, name: string, args: object, client?: string) {
