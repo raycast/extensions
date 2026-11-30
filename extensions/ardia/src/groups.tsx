@@ -147,13 +147,16 @@ function GroupForm({ group, profiles, onDone }: { group?: Group; profiles: Profi
 }
 
 function GroupTabs({ group, onDone }: { group: Group; onDone: () => void }) {
-  const { data, isLoading, revalidate } = useCachedPromise(async () => {
-    const [tabs, groups] = await Promise.all([
-      call<Tab[]>("tabs.list"),
-      ardia(["groups", "--json"]).then((o) => JSON.parse(o) as Group[]),
-    ]);
-    return { tabs, ids: groups.find((g) => g.id === group.id)?.tabs ?? [] };
-  });
+  const { data, isLoading, revalidate } = useCachedPromise(
+    async (groupId: string) => {
+      const [tabs, groups] = await Promise.all([
+        call<Tab[]>("tabs.list"),
+        ardia(["groups", "--json"]).then((o) => JSON.parse(o) as Group[]),
+      ]);
+      return { tabs, ids: groups.find((g) => g.id === groupId)?.tabs ?? [] };
+    },
+    [group.id],
+  );
   const tabs = (data?.tabs ?? []).filter((t) => data?.ids.includes(t.id));
   return (
     <List isLoading={isLoading} navigationTitle={group.name} searchBarPlaceholder="Search tabs in group">
