@@ -32,6 +32,7 @@
     {
       "name": "toggle-magnifier",
       "title": "Toggle Magnifier",
+      "subtitle": "Screen Magnifier",
       "description": "Show or hide a magnifying lens that follows the mouse cursor.",
       "icon": "command-icon.png",
       "mode": "no-view",
@@ -51,6 +52,7 @@
     {
       "name": "recent-colors",
       "title": "Recent Colors",
+      "subtitle": "Screen Magnifier",
       "description": "Browse the colors you copied with the lens, and copy or paste them in any format.",
       "mode": "view",
       "keywords": [
@@ -421,7 +423,8 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.14.1"
+    "@raycast/api": "^2.14.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",

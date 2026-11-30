@@ -65,18 +65,3 @@ When filled in, this overrides Color Format. Leave it empty to use the dropdown.
 | `{p3r}` `{p3g}` `{p3b}` | Display P3, 0–1 |
 
 HEX, RGB, HSL and HSB are clamped to sRGB. OKLCH, OKLab and P3 keep wide-gamut colors that sRGB can't represent.
-
-## How it works
-
-The lens is a small native helper in `swift/`, built by Raycast from source with [extensions-swift-tools](https://github.com/raycast/extensions-swift-tools). The command calls `launchMagnifier` (`Helper.swift`), which starts the same executable again as a separate process so the lens keeps running after the command finishes. The command later stops it with `SIGTERM`.
-
-The helper captures the display under the cursor with ScreenCaptureKit, leaving its own window out of the capture. It crops around the cursor and draws the result in a floating panel (`Magnifier.swift`). It samples colors in `Color.swift`, which also saves each copied color for Recent Colors. Recent Colors formats them with the same code, through `formatColors`. The panel lets clicks through unless Copy Color is on. While the lens runs, the shortcuts are registered as global hotkeys (Carbon `RegisterEventHotKey`) and released when it exits.
-
-## Development
-
-```sh
-npm install
-npm run dev
-```
-
-Needs Xcode 16.3 or later. `npm run dev` compiles the Swift package and opens the extension in Raycast.

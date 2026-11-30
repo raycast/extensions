@@ -1,15 +1,5 @@
-import {
-  Action,
-  ActionPanel,
-  Alert,
-  confirmAlert,
-  getPreferenceValues,
-  Icon,
-  Keyboard,
-  List,
-  showToast,
-  Toast,
-} from "@raycast/api";
+import { Action, ActionPanel, Alert, confirmAlert, getPreferenceValues, Icon, Keyboard, List } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
 import fs from "node:fs";
 import { useEffect, useState } from "react";
 import { formatColors } from "swift:../swift";
@@ -57,24 +47,27 @@ async function loadItems(): Promise<Item[]> {
 }
 
 export default function Command() {
-  const [items, setItems] = useState<Item[]>();
+  const { data: items, isLoading, error, revalidate } = usePromise(loadItems);
   const [showingDetail, setShowingDetail] = useState(false);
   // White shapes in assets/, matching the Lens Shape setting.
   const swatch = `swatch-${getPreferenceValues<Preferences>().shape}.png`;
 
   useEffect(() => {
-    loadItems()
-      .then(setItems)
-      .catch((error) => {
-        setItems([]);
-        showToast({ style: Toast.Style.Failure, title: "Couldn't load recent colors", message: String(error) });
-      });
+    // The lens may save colors while this list is open. watchFile (polling) survives
+    // the helper's atomic writes, which replace the file.
+    fs.watchFile(HISTORY_FILE, { interval: 500 }, () => revalidate());
+    return () => fs.unwatchFile(HISTORY_FILE);
   }, []);
 
-  function remove(item: Item) {
-    const rest = (items ?? []).filter((i) => i !== item);
-    writeHistory(rest.map((i) => i.entry));
-    setItems(rest);
+  async function remove(item: Item) {
+    const confirmed = await confirmAlert({
+      title: "Remove this color?",
+      primaryAction: { title: "Remove", style: Alert.ActionStyle.Destructive },
+    });
+    if (!confirmed) return;
+    // Re-read the file: the lens may have added colors since this list loaded.
+    writeHistory(readHistory().filter((e) => e.date !== item.entry.date));
+    revalidate();
   }
 
   async function clear() {
@@ -84,16 +77,33 @@ export default function Command() {
     });
     if (!confirmed) return;
     writeHistory([]);
-    setItems([]);
+    revalidate();
   }
 
   return (
-    <List isLoading={!items} isShowingDetail={showingDetail && !!items?.length}>
-      <List.EmptyView
-        icon={Icon.EyeDropper}
-        title="No recent colors"
-        description="Turn on the lens with Toggle Magnifier, then copy a color with the Copy Color shortcut or a click."
-      />
+    <List
+      searchBarPlaceholder="Search recent colors"
+      isLoading={isLoading}
+      isShowingDetail={showingDetail && !!items?.length}
+    >
+      {error ? (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Couldn't load recent colors"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <List.EmptyView
+          icon={Icon.EyeDropper}
+          title="No recent colors"
+          description="Turn on the lens with Toggle Magnifier, then copy a color with the Copy Color shortcut or a click."
+        />
+      )}
       {items?.map((item) => (
         <List.Item
           key={item.entry.date}

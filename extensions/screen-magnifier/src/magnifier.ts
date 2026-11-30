@@ -23,9 +23,10 @@ export function runningPid(): number | undefined {
   try {
     const pid = Number(fs.readFileSync(PID_FILE, "utf8"));
     process.kill(pid, 0);
-    // Guard against the pid having been reused by an unrelated process.
-    const command = execFileSync("ps", ["-p", String(pid), "-o", "comm="], { encoding: "utf8" }).trim();
-    return command.endsWith("MagnifierHelper") ? pid : undefined;
+    // Guard against the pid having been reused by an unrelated process. The helper's
+    // file name depends on the build ("swift" in Raycast), so match the lens subcommand.
+    const args = execFileSync("ps", ["-p", String(pid), "-o", "args="], { encoding: "utf8" });
+    return args.includes(" runMagnifier ") ? pid : undefined;
   } catch {
     return undefined;
   }
