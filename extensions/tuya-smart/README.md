@@ -83,6 +83,11 @@ Limitations, which are worth knowing before relying on it:
   extension once while the cloud works to refresh it.
 - Discovering new devices always needs the cloud.
 
+## Windows
+
+Everything except the Tuya Smart Menu Bar command works on Windows. Raycast does not
+support menu bar commands there, so pinned switches are toggled from the main list instead.
+
 ## Deeplinks, Shortcuts and Siri
 
 The Control Device command takes arguments, so it can be opened as a deeplink from Apple

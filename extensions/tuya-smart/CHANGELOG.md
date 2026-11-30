@@ -3,7 +3,8 @@
 ## [Windows Support] - {PR_MERGE_DATE}
 
 - The extension is now available on Windows. Cloud control, the local network fallback,
-  the menu bar command, deeplinks and AI tools work the same as on macOS.
+  deeplinks and AI tools work on both platforms. The menu bar command remains macOS-only,
+  because Raycast does not support menu bar commands on Windows.
 - Show Details toggles with Ctrl+Shift+D on Windows (Cmd+Shift+D on macOS).
 
 ## [Redesigned List, Error Handling, Light Controls, Menu Bar, AI Tools and Shortcuts] - 2026-09-01
