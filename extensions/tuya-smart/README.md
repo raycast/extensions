@@ -83,10 +83,11 @@ Limitations, which are worth knowing before relying on it:
   extension once while the cloud works to refresh it.
 - Discovering new devices always needs the cloud.
 
-## Shortcuts and Siri
+## Deeplinks, Shortcuts and Siri
 
 The Control Device command takes arguments, so it can be opened as a deeplink from Apple
-Shortcuts, and through Shortcuts from Siri:
+Shortcuts, and through Shortcuts from Siri. On Windows, anything that can open a URL works
+the same way, such as a desktop shortcut, a Stream Deck button or `start` in a script:
 
 ```
 raycast://extensions/andresmorelos/tuya-smart/control-device?arguments={"query":"turn on kitchen lamp"}

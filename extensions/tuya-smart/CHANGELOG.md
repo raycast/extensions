@@ -1,5 +1,11 @@
 # Tuya Smart Changelog
 
+## [Windows Support] - {PR_MERGE_DATE}
+
+- The extension is now available on Windows. Cloud control, the local network fallback,
+  the menu bar command, deeplinks and AI tools work the same as on macOS.
+- Show Details toggles with Ctrl+Shift+D on Windows (Cmd+Shift+D on macOS).
+
 ## [Redesigned List, Error Handling, Light Controls, Menu Bar, AI Tools and Shortcuts] - 2026-09-01
 
 - Pinning is now per device rather than per switch, which is what the redesigned list
