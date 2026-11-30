@@ -2,7 +2,7 @@
 // Only LinkerBell's public interfaces are used (URL scheme, state file and AppleScript commands), nothing private.
 // Tinycast-compatible: no AI/BrowserExtension/WindowManagement APIs, no streaming, no stdin writes;
 // external processes only via execFile with an argument list.
-import { Clipboard, getSelectedText, Icon, Image, open, showToast, Toast } from "@raycast/api";
+import { Clipboard, getFrontmostApplication, getSelectedText, Icon, Image, open, showToast, Toast } from "@raycast/api";
 import { execFile, execFileSync, type ExecFileException } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -114,11 +114,12 @@ export function toWebURL(text: string | undefined): string | undefined {
   return `https://${s}`;
 }
 
-function osascript(script: string, timeout: number, maxBuffer = 1024 * 1024): Promise<string> {
+/** Runs an AppleScript; `args` reach its `on run argv` handler as data, never as script text. */
+function osascript(script: string, timeout: number, maxBuffer = 1024 * 1024, args: string[] = []): Promise<string> {
   return new Promise((resolve, reject) => {
     execFile(
       "/usr/bin/osascript",
-      ["-e", script],
+      ["-e", script, ...args],
       { timeout, maxBuffer },
       (error: ExecFileException | null, stdout: string, stderr: string) => {
         if (error) reject(new Error(error.killed ? "timed out" : stderr || error.message));
@@ -128,18 +129,32 @@ function osascript(script: string, timeout: number, maxBuffer = 1024 * 1024): Pr
   });
 }
 
-/** The front tab's web URL of a running Chrome or Safari, if any (needs Automation once). One script per browser:
- * AppleScript compiles a whole script first, and Chrome's terms don't compile on a Mac without Chrome. */
+/** The front tab's scripts, per bundle id of the browser that was frontmost before the launcher opened. */
+const FRONT_TAB: Record<string, { app: string; expression: string }> = {
+  "com.google.Chrome": { app: "Google Chrome", expression: "URL of active tab of front window" },
+  "com.apple.Safari": { app: "Safari", expression: "URL of front document" },
+};
+
+/** The front tab's web URL of the browser the user was in (Chrome or Safari; needs Automation once), else nothing:
+ * a browser in the background never supplies the link. */
 async function frontBrowserTab(): Promise<string | undefined> {
-  const tab = (app: string, expression: string) =>
-    osascript(`if application "${app}" is running then tell application "${app}" to return ${expression}`, 3000)
+  const tab = (front: { app: string; expression: string }) =>
+    osascript(
+      `if application "${front.app}" is running then tell application "${front.app}" to return ${front.expression}`,
+      3000,
+    )
       .then(toWebURL)
       .catch(() => undefined);
-  const [chrome, safari] = await Promise.all([
-    tab("Google Chrome", "URL of active tab of front window"),
-    tab("Safari", "URL of front document"),
-  ]);
-  return chrome ?? safari;
+  let frontmost: string | undefined;
+  try {
+    frontmost = (await getFrontmostApplication()).bundleId;
+  } catch {
+    // A launcher without this API: use the front tab only if exactly one of the browsers has one.
+    const urls = (await Promise.all(Object.values(FRONT_TAB).map(tab))).filter((u) => u !== undefined);
+    return urls.length === 1 ? urls[0] : undefined;
+  }
+  const front = FRONT_TAB[frontmost ?? ""];
+  return front ? tab(front) : undefined;
 }
 
 /** The link to work with: argument, then selected text, then clipboard, then the front browser tab. */
@@ -208,8 +223,11 @@ const BUNDLE_ID = "com.gardenofconcepts.linkerbell";
 
 /** Runs an AppleScript command against LinkerBell. The app answers within 20 s, with a partial list if a browser
  * hangs, so the timeout is a bit longer than that. */
-function tellLinkerBell(command: string): Promise<string> {
-  return osascript(`tell application id "${BUNDLE_ID}" to ${command}`, 25000, 16 * 1024 * 1024);
+function tellLinkerBell(command: string, args: string[] = []): Promise<string> {
+  const script = args.length
+    ? `on run argv\ntell application id "${BUNDLE_ID}" to ${command}\nend run`
+    : `tell application id "${BUNDLE_ID}" to ${command}`;
+  return osascript(script, 25000, 16 * 1024 * 1024, args);
 }
 
 async function tellJSON<T>(command: string): Promise<T[]> {
@@ -240,7 +258,7 @@ export interface OpenTab {
 export const listTabs = () => tellJSON<OpenTab>("list tabs");
 
 export async function focusTab(id: string): Promise<boolean> {
-  return (await tellLinkerBell(`focus tab "${id.replace(/["\\]/g, "")}"`)) === "true";
+  return (await tellLinkerBell("focus tab (item 1 of argv)", [id])) === "true";
 }
 
 /** A bookmark as LinkerBell's AppleScript command `list bookmarks` returns it. */

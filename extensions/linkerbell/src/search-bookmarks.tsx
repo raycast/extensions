@@ -18,14 +18,14 @@ const SHOWN = 300;
 /** Search the bookmarks of all browser profiles and open one in its profile. */
 export default function Command() {
   const [state] = useState(readState);
-  const { data, isLoading, error } = usePromise(listBookmarks, [], { onError: () => undefined }); // ApiError shows it, no toast
+  const { data, isLoading, error, revalidate } = usePromise(listBookmarks, [], { onError: () => undefined }); // ApiError shows it, no toast
   const [search, setSearch] = useState("");
   const shown = useMemo(
     () => (data ?? []).filter((b) => matchesAllWords(search, [b.title, b.url, b.folder, b.profile])).slice(0, SHOWN),
     [data, search],
   );
   if (!isInstalled()) return <NotInstalled />;
-  if (error) return <ApiError error={error} />;
+  if (error && !isLoading) return <ApiError error={error} onRetry={revalidate} />;
 
   const openBookmark = async (b: BrowserBookmark, extra: Record<string, string> = {}) => {
     await closeMainWindow();
@@ -56,7 +56,6 @@ export default function Command() {
               <Action
                 title="Open in New Window"
                 icon={Icon.Window}
-                shortcut={{ modifiers: ["cmd"], key: "return" }}
                 onAction={() => openBookmark(b, { "new-window": "1" })}
               />
               <Action.CopyToClipboard title="Copy URL" content={b.url} />

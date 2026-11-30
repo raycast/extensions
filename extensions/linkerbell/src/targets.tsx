@@ -64,8 +64,8 @@ export function TargetSections(props: { state: State; search: string; actions: (
 
 /** Pick a profile or browser for a link: open it there, in a new window, or privately. The link may still be
  * loading (selection, clipboard, front tab); an action waits for it instead of doing nothing. */
-export function ProfilePicker(props: { state: State; link: Promise<string | undefined> }) {
-  const { state, link } = props;
+export function ProfilePicker(props: { state: State; link: Promise<string | undefined>; pushed?: boolean }) {
+  const { state, link, pushed } = props;
   const { data: url, isLoading } = usePromise(() => link, []);
   const [search, setSearch] = useState("");
 
@@ -81,8 +81,8 @@ export function ProfilePicker(props: { state: State; link: Promise<string | unde
       isLoading={isLoading}
       filtering={false}
       onSearchTextChange={setSearch}
-      searchBarPlaceholder="Search profiles and browsers"
-      navigationTitle={url ? `Open ${url}` : "Open Link in Profile"}
+      searchBarPlaceholder={url ? `Open ${url} in…` : "Search profiles and browsers"}
+      navigationTitle={pushed && url ? `Open ${url}` : undefined}
     >
       {!isLoading && !url ? (
         <List.EmptyView
@@ -97,12 +97,7 @@ export function ProfilePicker(props: { state: State; link: Promise<string | unde
           actions={(t) => (
             <ActionPanel>
               <Action title="Open" icon={Icon.Globe} onAction={() => open(t)} />
-              <Action
-                title="Open in New Window"
-                icon={Icon.Window}
-                shortcut={{ modifiers: ["cmd"], key: "return" }}
-                onAction={() => open(t, { "new-window": "1" })}
-              />
+              <Action title="Open in New Window" icon={Icon.Window} onAction={() => open(t, { "new-window": "1" })} />
               {t.privateWindow && (
                 <Action
                   title="Open Privately"

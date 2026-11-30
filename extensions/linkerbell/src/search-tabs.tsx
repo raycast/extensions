@@ -8,9 +8,9 @@ import { ProfilePicker } from "./targets";
 /** Search the open tabs of Chrome, Safari and other Chromium browsers and jump to one. */
 export default function Command() {
   const [state] = useState(readState);
-  const { data, isLoading, error } = usePromise(listTabs, [], { onError: () => undefined }); // ApiError shows it, no toast
+  const { data, isLoading, error, revalidate } = usePromise(listTabs, [], { onError: () => undefined }); // ApiError shows it, no toast
   if (!isInstalled()) return <NotInstalled />;
-  if (error) return <ApiError error={error} />;
+  if (error && !isLoading) return <ApiError error={error} onRetry={revalidate} />;
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search tabs by title, address or profile">
@@ -44,7 +44,7 @@ export default function Command() {
                   title="Open in Another Profile"
                   icon={Icon.Person}
                   shortcut={Keyboard.Shortcut.Common.Open}
-                  target={<ProfilePicker state={state} link={Promise.resolve(tab.url)} />}
+                  target={<ProfilePicker state={state} link={Promise.resolve(tab.url)} pushed />}
                 />
               )}
             </ActionPanel>

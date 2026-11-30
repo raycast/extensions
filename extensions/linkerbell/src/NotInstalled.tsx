@@ -39,18 +39,19 @@ const PROBLEMS = {
 };
 
 /** Empty state for a failed AppleScript call to LinkerBell (tabs, bookmarks), with the way out. */
-export function ApiError(props: { error: unknown }) {
+export function ApiError(props: { error: unknown; onRetry: () => void }) {
   const problem = apiProblem(props.error);
   return (
     <List>
       <List.EmptyView
         {...PROBLEMS[problem]}
         actions={
-          problem === "automation" ? (
-            <ActionPanel>
+          <ActionPanel>
+            {problem === "automation" && (
               <Action.Open title="Open Automation Settings" icon={Icon.Gear} target={AUTOMATION_SETTINGS} />
-            </ActionPanel>
-          ) : undefined
+            )}
+            <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={props.onRetry} />
+          </ActionPanel>
         }
       />
     </List>
