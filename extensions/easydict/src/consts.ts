@@ -13,7 +13,7 @@ export const userAgent =
 
 export const networkTimeout = 15000;
 
-export const EASYDICT_VERSION = "3.6.0";
+export const EASYDICT_VERSION = "3.7.0";
 
 const GITHUB_REPO = "https://github.com/tisfeng/Raycast-Easydict";
 
@@ -26,6 +26,23 @@ export function getReleaseTagUrl(version: string): string {
 export const RELEASE_MARKDOWN = `
 ## [v${EASYDICT_VERSION}]
 
+### ✨ New Features
+
+- Added **Search Selected Text**, which reads the selection before Raycast opens and then starts a fresh search. Pressing its hotkey on a new selection replaces a search that is still open, where re-invoking **Search Word** only brings the previous search back. With nothing selected, it reopens the last search and restores any manually chosen target language (kept for 30 minutes; cleared when you clear the search bar, or with **Clear Query Cache** when caching is enabled).
+  - Thanks to [@d3faulter](https://github.com/d3faulter)!
+- In **Manage Providers**, built-in dictionary and translation providers can be enabled or disabled. Changes made there override the Extension Settings checkbox for queries (marked with \`*\`); toggling back to match Extension Settings or choosing **Follow Extension Settings** clears the override, while API keys and other options stay in Extension Settings.
+  - Thanks to [@RUSRUSHB](https://github.com/RUSRUSHB)!
+
+### 🐞 Bug Fixes
+
+- Updated \`@deeplx/core\` to fix DeepLX Translate failures.
+- Fixed Baidu Translate language codes for Slovak, Malay, Slovenian, Hindi, Khmer, and Lao, and stopped sending unsupported Mongolian queries to Baidu.
+
+---
+
+<details>
+<summary>Recent Updates [v3.6.0]</summary>
+
 ### ⚠️ Behavioral Changes
 
 - Removed Tencent Cloud TMT translation and language detection. To translate with Tencent, add the **Tencent TokenHub** preset in **Manage Providers** and enter a separate TokenHub API key. The preset defaults to \`hy-mt2-lite\`. Previously saved Tencent translations remain available in **Favorite Words**.
@@ -35,29 +52,28 @@ export const RELEASE_MARKDOWN = `
 - Added **Wiktionary Dictionary**, a free dictionary that fills gaps such as English ↔ Danish. It shows available target-language translations for English words and labels English definitions when they serve as a fallback. Results can include IPA pronunciation, recorded audio, word forms, and usage examples. The setup screen now shows all three built-in dictionary switches. Wiktionary is off by default and can be enabled in the extension settings.
   - Thanks to [@d3faulter](https://github.com/d3faulter)!
 
----
-
-<details>
-<summary>Recent Updates [v3.5.0]</summary>
-
-### ✨ New Features
-
-#### Windows OCR Screenshot Translation
-
-- **OCR Translate** now works on Windows: drag-select a screen area, recognize the text locally with the built-in Windows OCR engine, and query it in Easydict. Install an OCR language pack in Windows Settings to recognize languages other than your Windows display language.
-- Added the **Select OCR Language** command to pin an installed Windows OCR language; the default **Automatic (Windows profile)** uses the OCR languages from your Windows language settings.
-
-Thanks to [@duckieeeduck](https://github.com/duckieeeduck) for the original Windows implementation ([raycast/extensions#30884](https://github.com/raycast/extensions/pull/30884))!
-
-### 🐞 Bug Fixes
-
-- Query Cache, AI Query Cache, AnkiConnect URL, and Anki Deck no longer appear in the first-run preferences form. These are optional settings, and leaving them empty falls back to their defaults.
-
 </details>
 
 ---
 
 ## [v${EASYDICT_VERSION}]
+
+### ✨ 新特性
+
+- 新增 **Search Selected Text** 命令，会在 Raycast 获取焦点前读取选中文本并发起全新查询。在窗口未关闭时通过快捷键查询新选区，可直接替换当前结果（直接再次唤起 **Search Word** 通常只会回到上一次界面）。若当前未选中任何文本，则会重新打开上一次查询并恢复当时手动选择的目标语言（保留 30 分钟，清空搜索框时立即清除；开启查询缓存时也会随 **Clear Query Cache** 一并清除）。
+  - 感谢 [@d3faulter](https://github.com/d3faulter)！
+- 支持在 **Manage Providers** 中直接启用或停用内置词典与翻译服务。在此修改的状态会覆盖扩展设置中的对应开关（标签旁显示 \`*\`）；切换回与扩展设置一致或选择 **Follow Extension Settings** 即可清除覆盖，API Key 及其他选项仍保留在扩展设置中。
+  - 感谢 [@RUSRUSHB](https://github.com/RUSRUSHB)！
+
+### 🐞 修复
+
+- 更新 \`@deeplx/core\`，修复 DeepLX 翻译失效的问题。
+- 修正百度翻译对斯洛伐克语、马来语、斯洛文尼亚语、印地语、高棉语和老挝语的语种代码，并停止向百度发送不支持的蒙古语查询。
+
+---
+
+<details>
+<summary>最近更新 [v3.6.0]</summary>
 
 ### ⚠️ 行为变更
 
@@ -67,24 +83,6 @@ Thanks to [@duckieeeduck](https://github.com/duckieeeduck) for the original Wind
 
 - 新增 **Wiktionary Dictionary**，无需 API 密钥，可补充英语与丹麦语等语言对的词典查询。查英语单词时会显示可用的目标语言译文，并为作为回退的英文释义加上标注。词条可包含国际音标、发音录音、词形变化和用法示例。设置界面现在会显示三个内置词典的开关。Wiktionary 默认关闭，可在扩展设置中启用。
   - 感谢 [@d3faulter](https://github.com/d3faulter)！
-
----
-
-<details>
-<summary>最近更新 [v3.5.0]</summary>
-
-### ✨ 新特性
-
-#### Windows OCR 截图翻译
-
-- **OCR Translate** 现已支持 Windows：框选屏幕区域，使用系统内置的 Windows OCR 引擎在本地识别文字，并在 Easydict 中查询。如需识别 Windows 显示语言以外的语言，请在 Windows 设置中安装对应的 OCR 语言包。
-- 新增 **Select OCR Language** 命令，可将某个已安装的 Windows OCR 语言固定为使用语言；默认的 **Automatic (Windows profile)** 会使用 Windows 语言设置中的 OCR 语言。
-
-感谢 [@duckieeeduck](https://github.com/duckieeeduck) 提供 Windows 版原始实现（[raycast/extensions#30884](https://github.com/raycast/extensions/pull/30884)）。
-
-### 🐞 修复
-
-- Query Cache、AI Query Cache、AnkiConnect URL 和 Anki Deck 不再出现在首次运行的偏好设置表单中。这些均为可选设置，留空时会回退到默认值。
 
 </details>
 
