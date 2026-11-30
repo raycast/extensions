@@ -1,6 +1,6 @@
 # OpenWrt Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-11-30
 
 - Added **Router Status** command displaying uptime, load average, CPU/temperature telemetry, memory/swap/storage, conntrack stats, network interfaces, Wi-Fi radios, cached offline fallback, and confirmed router reboot.
 - Added **Search Clients** command merging DHCP/DHCPv6 leases, host hints, and `iwinfo` Wi-Fi associations with IPv4/IPv6/MAC copy actions, router-side ping, static DHCP lease assignment, and confirmed Wi-Fi client disconnect.
