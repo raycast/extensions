@@ -115,13 +115,16 @@ export function toWebURL(text: string | undefined): string | undefined {
 
 /** Runs an AppleScript; `args` reach its `on run argv` handler as data, never as script text. */
 function osascript(script: string, timeout: number, maxBuffer = 1024 * 1024, args: string[] = []): Promise<string> {
+  const started = Date.now();
   return new Promise((resolve, reject) => {
     execFile(
       "/usr/bin/osascript",
       ["-e", script, ...args],
       { timeout, maxBuffer },
       (error: ExecFileException | null, stdout: string, stderr: string) => {
-        if (error) reject(new Error(error.killed ? "timed out" : stderr || error.message));
+        // Not every runtime sets `killed` on a timeout, so the elapsed time tells it too.
+        const timedOut = error && (error.killed || Date.now() - started >= timeout);
+        if (error) reject(new Error(timedOut ? "timed out" : stderr || error.message));
         else resolve(stdout.trim());
       },
     );
@@ -158,17 +161,23 @@ async function frontBrowserTab(): Promise<string | undefined> {
 
 /** The link to work with: argument, then selected text, then clipboard, then the front browser tab. */
 export async function resolveLink(argument?: string): Promise<string | undefined> {
+  return (await findLink(argument))?.url;
+}
+
+/** Like `resolveLink`, and whether the link is the front browser tab (the user is already looking at it). */
+export async function findLink(argument?: string): Promise<{ url: string; frontTab: boolean } | undefined> {
   const fromArgument = toWebURL(argument);
-  if (fromArgument) return fromArgument;
+  if (fromArgument) return { url: fromArgument, frontTab: false };
   try {
     const selected = toWebURL(await getSelectedText());
-    if (selected) return selected;
+    if (selected) return { url: selected, frontTab: false };
   } catch {
     // nothing selected, or not available in this launcher
   }
   const clipboard = toWebURL(await Clipboard.readText());
-  if (clipboard) return clipboard;
-  return frontBrowserTab();
+  if (clipboard) return { url: clipboard, frontTab: false };
+  const tab = await frontBrowserTab();
+  return tab ? { url: tab, frontTab: true } : undefined;
 }
 
 type App = { name: string; path: string };
