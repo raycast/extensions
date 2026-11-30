@@ -1,5 +1,6 @@
 import {
   Action,
+  ActionPanel,
   Form,
   LaunchType,
   launchCommand,
@@ -21,10 +22,6 @@ import {
   useMachineCreateRegionPlacement,
   type ReloadMachineList,
 } from "@/modules/machine";
-import {
-  FormAsyncLoadActions,
-  FormAsyncLoadDescriptions,
-} from "@/modules/shared";
 import { boxdClient } from "./lib/boxd";
 
 type CreateMachineCommandProps = Readonly<{
@@ -53,7 +50,6 @@ export default function Command({
     sortedRegions,
     placementContext,
     isMachineCreateRegionPlacementLoading,
-    machineCreateRegionPlacementError,
   } = useMachineCreateRegionPlacement();
 
   const { handleSubmit, itemProps } = useForm<CreateMachineFormInput>({
@@ -73,11 +69,6 @@ export default function Command({
     },
   });
 
-  const regionsCatalogLoad = {
-    error: machineCreateRegionPlacementError,
-    loading: isMachineCreateRegionPlacementLoading,
-    isEmpty: sortedRegions.length === 0,
-  };
   const regionsCatalogReady =
     !isMachineCreateRegionPlacementLoading && sortedRegions.length > 0;
 
@@ -85,23 +76,16 @@ export default function Command({
     <Form
       isLoading={isMachineCreateRegionPlacementLoading}
       actions={
-        <FormAsyncLoadActions
-          submit={
-            regionsCatalogReady && (
-              <Action.SubmitForm
-                title={CREATE_MACHINE_SUBMIT_ACTION_TITLE}
-                onSubmit={handleSubmit}
-              />
-            )
-          }
-        />
+        regionsCatalogReady && (
+          <ActionPanel>
+            <Action.SubmitForm
+              title={CREATE_MACHINE_SUBMIT_ACTION_TITLE}
+              onSubmit={handleSubmit}
+            />
+          </ActionPanel>
+        )
       }
     >
-      <FormAsyncLoadDescriptions
-        {...regionsCatalogLoad}
-        showNoRegionsEmpty={false}
-      />
-
       {regionsCatalogReady && (
         <>
           <MachineNameFormField {...itemProps.name} />
