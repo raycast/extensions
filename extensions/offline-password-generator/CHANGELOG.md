@@ -1,5 +1,28 @@
 # Offline Password Generator Changelog
 
+## [v1.2.0] - {PR_MERGE_DATE}
+
+### Added
+
+- Generate from Profile, with pinned, favorite, built-in, and saved profiles in separate sections
+- Favorites, pins, and one default profile for Random, Memorable, and PIN
+- Quick commands that use a default profile in memory and otherwise keep their previous behavior
+- Profile import and export for configuration, with an optional metadata section
+- High Security, Long Passphrase, Wi-Fi Passphrase, Legacy Compatibility, and Device PIN profiles
+- Bulk selection, regeneration, plain-text delimiters, JSON, raw CSV, spreadsheet-safe CSV, numbering, and saved batch presets
+- Policy compliance beside the strength estimate, with compliant, noncompliant, and indeterminate results
+- Separate visibility defaults, changed only by Save Visibility Default
+- Generate Alternatives, which opens Bulk Generate Passwords with the current rules and does not save them
+
+### Notes
+
+- A library that already has more than 50 profiles is kept. New profiles are refused once the library is at the limit.
+- Import skip is the default. A failed metadata write does not roll back a profile import. The two documents are not one transaction.
+- Spreadsheet-safe CSV can change cell text so a spreadsheet is less likely to treat it as a formula. Those cells are not the original passwords.
+- Long Passphrase uses spaced hyphens because a bare hyphen occurs inside a bundled word.
+- Mixed-profile batches are not included.
+- Show and hide affect the open command only. Masking is not encryption.
+
 ## [Initial Release] - {PR_MERGE_DATE}
 
 ### Added

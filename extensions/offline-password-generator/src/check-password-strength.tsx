@@ -1,6 +1,14 @@
-import { Action, ActionPanel, Clipboard, Form, Icon } from "@raycast/api";
+import { Action, ActionPanel, Clipboard, Form, Icon, showToast, Toast } from "@raycast/api";
 import { useEffect, useRef, useState } from "react";
+import { createDefaultConfig } from "./lib/defaults";
+import { evaluateProfilePolicy, policyStateLabel } from "./lib/policy-compliance";
+import { builtinProfiles, profileFromActiveMode, type PasswordProfile } from "./lib/profiles";
+import { showSafeFailure } from "./show-safe-failure";
+import { createRaycastConfigStore, createRaycastProfileStore, createRaycastVisibilityStore } from "./lib/storage";
 import { COMPOSITION_NOTE, createStrengthSession, publishAnalysis, type StrengthAnalysis } from "./lib/strength-check";
+import { type PasswordConfig } from "./lib/types";
+import { interactiveRecovery } from "./lib/validate";
+import { visibilityMessage } from "./lib/visibility";
 
 function meter(score: number): string {
   return `${"●".repeat(score)}${"○".repeat(4 - score)}`;
@@ -12,10 +20,31 @@ export default function Command() {
   const [password, setPassword] = useState("");
   const [visible, setVisible] = useState(false);
   const [analysis, setAnalysis] = useState<StrengthAnalysis>({ status: "empty" });
+  const [policyId, setPolicyId] = useState("none");
+  const [profiles, setProfiles] = useState<PasswordProfile[]>([]);
+  const [currentConfig, setCurrentConfig] = useState<PasswordConfig>(createDefaultConfig());
+  const visibilityStore = useRef(createRaycastVisibilityStore());
+  const [visibilityWritable, setVisibilityWritable] = useState(true);
 
   useEffect(() => {
+    let active = true;
+    void (async () => {
+      const loadedProfiles = await createRaycastProfileStore().load();
+      const loadedConfig = interactiveRecovery(await createRaycastConfigStore().load());
+      const loadedVisibility = await visibilityStore.current.load();
+      if (!active) {
+        return;
+      }
+      setProfiles(loadedProfiles.status === "valid" ? loadedProfiles.profiles : []);
+      setCurrentConfig(loadedConfig.config);
+      if (loadedVisibility.status === "valid" || loadedVisibility.status === "missing") {
+        setVisible(loadedVisibility.preferences.strength);
+        setVisibilityWritable(true);
+      }
+    })();
     mounted.current = true;
     return () => {
+      active = false;
       mounted.current = false;
       session.current.clear();
       setPassword("");
@@ -57,6 +86,8 @@ export default function Command() {
   }
 
   const report = analysis.status === "ready" ? analysis.report : null;
+  const selectedPolicy = policyProfile(policyId, profiles, currentConfig);
+  const compliance = selectedPolicy && password.length > 0 ? evaluateProfilePolicy(password, selectedPolicy) : null;
 
   return (
     <Form
@@ -89,9 +120,47 @@ export default function Command() {
             shortcut={{ modifiers: ["cmd"], key: "backspace" }}
             onAction={clear}
           />
+          <Action
+            title="Save Visibility Default"
+            icon={Icon.Gear}
+            onAction={() => {
+              void (async () => {
+                if (!visibilityWritable) {
+                  await showSafeFailure(visibilityMessage("read-only"));
+                  return;
+                }
+                const loaded = await visibilityStore.current.load();
+                if (loaded.status !== "valid" && loaded.status !== "missing") {
+                  await showSafeFailure(
+                    visibilityMessage(loaded.status === "unsupported-version" ? "read-only" : "corrupt"),
+                  );
+                  return;
+                }
+                const saved = await visibilityStore.current.save(loaded.revision, {
+                  ...loaded.preferences,
+                  strength: visible,
+                });
+                if (!saved.ok) {
+                  await showSafeFailure(visibilityMessage(saved.reason));
+                  return;
+                }
+                await showToast({ style: Toast.Style.Success, title: "Visibility default saved" });
+              })();
+            }}
+          />
         </ActionPanel>
       }
     >
+      <Form.Dropdown id="policy" title="Policy" value={policyId} storeValue={false} onChange={setPolicyId}>
+        <Form.Dropdown.Item value="none" title="No Policy" />
+        <Form.Dropdown.Item value="current" title="Current Generator Settings" />
+        {builtinProfiles().map((profile) => (
+          <Form.Dropdown.Item key={profile.id} value={profile.id} title={profile.name} />
+        ))}
+        {profiles.map((profile) => (
+          <Form.Dropdown.Item key={profile.id} value={profile.id} title={profile.name} />
+        ))}
+      </Form.Dropdown>
       {visible ? (
         <Form.TextField
           id="password"
@@ -138,6 +207,50 @@ export default function Command() {
           <Form.Description title="Suggestions" text={report.recommendations.join(" ")} />
         </>
       ) : null}
+      {compliance ? (
+        <>
+          <Form.Separator />
+          <Form.Description title="Policy" text={policyStateLabel(compliance.state)} />
+          {compliance.requirements.map((item) => (
+            <Form.Description
+              key={item.id}
+              title={item.label}
+              text={`${requirementLabel(item.status)}. ${item.detail}`}
+            />
+          ))}
+          <Form.Description
+            title="Strength and Policy"
+            text="These results are independent. A compliant password can still be weak, and a strong password can still violate a policy."
+          />
+        </>
+      ) : null}
     </Form>
   );
+}
+
+function requirementLabel(status: "passed" | "failed" | "cannot-evaluate" | "not-applicable"): string {
+  if (status === "passed") {
+    return "Passed";
+  }
+  if (status === "failed") {
+    return "Failed";
+  }
+  if (status === "cannot-evaluate") {
+    return "Cannot evaluate";
+  }
+  return "Not applicable";
+}
+
+function policyProfile(
+  policyId: string,
+  profiles: readonly PasswordProfile[],
+  config: PasswordConfig,
+): PasswordProfile | null {
+  if (policyId === "none") {
+    return null;
+  }
+  if (policyId === "current") {
+    return profileFromActiveMode(config, "Current", "00000000-0000-4000-8000-0000000000aa");
+  }
+  return [...builtinProfiles(), ...profiles].find((profile) => profile.id === policyId) ?? null;
 }

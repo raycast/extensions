@@ -85,6 +85,14 @@
       "description": "Create a token, UUID, encryption key, or application secret on this Mac",
       "mode": "view",
       "icon": "generate-developer-secret.png"
+    },
+    {
+      "name": "generate-from-profile",
+      "title": "Generate from Profile",
+      "subtitle": "Offline Password Generator",
+      "description": "Generate a password from a profile without changing your current settings",
+      "mode": "view",
+      "icon": "generate-from-profile.png"
     }
   ],
   "dependencies": {

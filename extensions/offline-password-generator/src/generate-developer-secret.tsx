@@ -65,7 +65,8 @@ import {
 } from "./lib/developer-settings";
 import { type ByteEncoding } from "./lib/encoding";
 import { type SecretFormat } from "./lib/format-secret";
-import { createRaycastDeveloperStore } from "./lib/storage";
+import { createRaycastDeveloperStore, createRaycastVisibilityStore } from "./lib/storage";
+import { visibilityMessage } from "./lib/visibility";
 import { showSafeFailure } from "./show-safe-failure";
 
 const PASTE_SHORTCUT: Keyboard.Shortcut = { modifiers: ["cmd", "shift"], key: "return" };
@@ -76,6 +77,8 @@ type LoadStatus = "missing" | "valid" | "corrupt" | "unsupported-version";
 
 export default function Command(): ReactElement {
   const store = useRef(createRaycastDeveloperStore());
+  const visibilityStore = useRef(createRaycastVisibilityStore());
+  const [visibilityWritable, setVisibilityWritable] = useState(true);
   const gate = useRef(createActionGate());
   const sessionRef = useRef<DeveloperSession | null>(null);
   const writableRef = useRef(false);
@@ -88,6 +91,25 @@ export default function Command(): ReactElement {
   const [status, setStatus] = useState<LoadStatus>("missing");
   const { push } = useNavigation();
   const { data: loaded, isLoading } = usePromise(async () => store.current.load());
+
+  useEffect(() => {
+    let active = true;
+    void visibilityStore.current.load().then((loadedVisibility) => {
+      if (!active) {
+        return;
+      }
+      if (loadedVisibility.status === "valid" || loadedVisibility.status === "missing") {
+        setVisible(loadedVisibility.preferences.developer);
+        setVisibilityWritable(true);
+      } else {
+        setVisible(false);
+        setVisibilityWritable(false);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -398,6 +420,30 @@ export default function Command(): ReactElement {
     onRegenerate: regenerate,
     onCopyAndRegenerate: copyAndRegenerate,
     onToggleVisibility: () => setVisible((current) => !current),
+    onSaveVisibility: () => {
+      void (async () => {
+        if (!visibilityWritable) {
+          await showSafeFailure(visibilityMessage("read-only"));
+          return;
+        }
+        const loadedVisibility = await visibilityStore.current.load();
+        if (loadedVisibility.status !== "valid" && loadedVisibility.status !== "missing") {
+          await showSafeFailure(
+            visibilityMessage(loadedVisibility.status === "unsupported-version" ? "read-only" : "corrupt"),
+          );
+          return;
+        }
+        const saved = await visibilityStore.current.save(loadedVisibility.revision, {
+          ...loadedVisibility.preferences,
+          developer: visible,
+        });
+        if (!saved.ok) {
+          await showSafeFailure(visibilityMessage(saved.reason));
+          return;
+        }
+        await showToast({ style: Toast.Style.Success, title: "Visibility default saved" });
+      })();
+    },
     onDecrease: () => {
       const next = nextDeveloperSize(sessionRef.current?.settings ?? settings, -1);
       if (next) {
@@ -998,6 +1044,7 @@ type CommandControls = {
   onRegenerate: (index: number | "all") => void;
   onCopyAndRegenerate: (index: number) => void;
   onToggleVisibility: () => void;
+  onSaveVisibility: () => void;
   onDecrease: () => void;
   onIncrease: () => void;
   onReset: () => void;
@@ -1052,6 +1099,7 @@ function SharedActions(props: { controls: CommandControls; includeCopy?: boolean
         shortcut={{ modifiers: ["cmd", "shift"], key: "h" }}
         onAction={controls.onToggleVisibility}
       />
+      <Action title="Save Visibility Default" icon={Icon.Gear} onAction={controls.onSaveVisibility} />
       {controls.decreased ? (
         <Action
           title="Decrease Size"

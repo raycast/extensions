@@ -68,6 +68,25 @@ export function createBulkBatch(
   return items;
 }
 
+export function pruneBulkSelection(selected: readonly string[], items: readonly { id: string }[]): string[] {
+  const ids = new Set(items.map((item) => item.id));
+  return selected.filter((id) => ids.has(id));
+}
+
+export function regenerateBulkItems(
+  items: readonly BulkItem[],
+  itemIds: readonly string[],
+  config: PasswordConfig,
+  randomInt?: RandomInt,
+): BulkItem[] | null {
+  const selected = new Set(itemIds);
+  if ([...selected].some((id) => !items.some((item) => item.id === id))) {
+    return null;
+  }
+  const prepared = prepareGeneration(config, randomInt);
+  return items.map((item) => (selected.has(item.id) ? itemFrom(item.id, prepared.sample(), prepared) : item));
+}
+
 export function regenerateBulkItem(
   items: readonly BulkItem[],
   itemId: string,

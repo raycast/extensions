@@ -9,12 +9,15 @@ import {
   Form,
   Icon,
   Keyboard,
+  launchCommand,
+  LaunchType,
   List,
   showHUD,
   showToast,
   Toast,
   useNavigation,
   type Image,
+  type LaunchProps,
 } from "@raycast/api";
 import { useEffect, useRef, useState, type ReactElement, type RefObject } from "react";
 import { AdvancedSettings } from "./advanced-settings";
@@ -36,7 +39,15 @@ import { toggleRandomCategory } from "./lib/policy";
 import { applyProfile, builtinProfiles, findMatchingProfile, type PasswordProfile } from "./lib/profiles";
 import { profileMutationsAllowed, profileStoreMessage, type ProfileLoadResult } from "./lib/profile-store";
 import { createPasswordResult } from "./lib/password-result";
-import { createRaycastConfigStore, createRaycastProfileStore } from "./lib/storage";
+import { readApplyProfileId } from "./lib/launch-context";
+import { createRaycastConfigStore, createRaycastProfileStore, createRaycastVisibilityStore } from "./lib/storage";
+import {
+  createDefaultVisibility,
+  sessionVisibility,
+  visibilityMessage,
+  type VisibilityPreferences,
+} from "./lib/visibility";
+import { type DocumentRevision } from "./lib/versioned-document";
 import {
   MAX_LENGTH,
   MAX_PIN_LENGTH,
@@ -52,7 +63,7 @@ import {
   type PasswordResult,
   type PasswordType,
 } from "./lib/types";
-import { fieldError, interactiveRecovery, validateDraft } from "./lib/validate";
+import { fieldError, interactiveRecovery, validateConfig, validateDraft } from "./lib/validate";
 import { PasswordDetail } from "./password-detail";
 
 const SEPARATORS: ReadonlyArray<{ value: string; title: string }> = [
@@ -145,12 +156,13 @@ type CommandControls = {
   onRegenerated: (result: PasswordResult) => void;
   onClear: () => void;
   onToggleVisibility: () => void;
+  onSaveVisibility: () => void;
   onApply: (config: PasswordConfig) => void;
   onReset: () => void;
   onAdvanced: (() => void) | null;
 };
 
-export default function Command() {
+export default function Command(props: LaunchProps) {
   const { push } = useNavigation();
   const store = useRef(createRaycastConfigStore());
   const lastValidRef = useRef<PasswordConfig>(createDefaultConfig());
@@ -159,9 +171,14 @@ export default function Command() {
   const passwordRef = useRef<string | null>(null);
   const configRef = useRef<PasswordConfig | null>(null);
   const [loading, setLoading] = useState(true);
-  const [visible, setVisible] = useState(true);
+  const visibilityStore = useRef(createRaycastVisibilityStore());
+  const [visibility, setVisibility] = useState<VisibilityPreferences>(createDefaultVisibility());
+  const [visibilityRevision, setVisibilityRevision] = useState<DocumentRevision>({ tag: "missing" });
+  const [visibilityWritable, setVisibilityWritable] = useState(true);
+  const [sessionByMode, setSessionByMode] = useState<Partial<Record<PasswordType, boolean>>>({});
   const [selectedId, setSelectedId] = useState("password");
   const [draft, setDraft] = useState<PasswordDraft>(() => toDraft(createDefaultConfig()));
+  const visible = sessionVisibility(visibility[draft.type], sessionByMode[draft.type] ?? null);
   const [result, setResult] = useState<PasswordResult | null>(null);
   const [profileLoad, setProfileLoad] = useState<ProfileLoadResult>({
     status: "missing",
@@ -191,7 +208,25 @@ export default function Command() {
     flushCurrent,
     onRegenerated: setResult,
     onClear: () => setResult(null),
-    onToggleVisibility: () => setVisible((current) => !current),
+    onToggleVisibility: () => setSessionByMode((current) => ({ ...current, [draft.type]: !visible })),
+    onSaveVisibility: () => {
+      void (async () => {
+        if (!visibilityWritable) {
+          await showSafeFailure(visibilityMessage("read-only"));
+          return;
+        }
+        const next = { ...visibility, [draft.type]: visible };
+        const saved = await visibilityStore.current.save(visibilityRevision, next);
+        if (!saved.ok) {
+          await showSafeFailure(visibilityMessage(saved.reason));
+          return;
+        }
+        setVisibility(saved.preferences);
+        setVisibilityRevision(saved.revision);
+        setSessionByMode((current) => ({ ...current, [draft.type]: undefined }));
+        await showToast({ style: Toast.Style.Success, title: "Visibility default saved" });
+      })();
+    },
     onApply: (config) => commitDraft(toDraft(config)),
     onReset: () => {
       void reset();
@@ -216,8 +251,33 @@ export default function Command() {
     void (async () => {
       try {
         const recovery = interactiveRecovery(await store.current.load());
+        const visibilityLoad = await visibilityStore.current.load();
         if (!active) {
           return;
+        }
+        if (visibilityLoad.status === "valid" || visibilityLoad.status === "missing") {
+          setVisibility(visibilityLoad.preferences);
+          setVisibilityRevision(visibilityLoad.revision);
+          setVisibilityWritable(true);
+        } else {
+          setVisibilityWritable(false);
+        }
+        let nextConfig = recovery.config;
+        const requested = readApplyProfileId(props.launchContext);
+        if (requested) {
+          const loadedProfiles = await profileStore.current.load();
+          const available = [
+            ...builtinProfiles(),
+            ...(loadedProfiles.status === "valid" ? loadedProfiles.profiles : []),
+          ];
+          const profile = available.find((item) => item.id === requested);
+          if (profile) {
+            try {
+              nextConfig = applyProfile(recovery.config, profile);
+            } catch {
+              nextConfig = recovery.config;
+            }
+          }
         }
         if (recovery.persistDefaults) {
           try {
@@ -232,7 +292,7 @@ export default function Command() {
         if (recovery.warning) {
           await showSafeFailure(recovery.warning);
         }
-        publish(recovery.config, false);
+        publish(nextConfig, nextConfig !== recovery.config);
       } catch {
         if (active) {
           setResult(null);
@@ -317,7 +377,7 @@ export default function Command() {
       }
       const defaults = createDefaultConfig();
       lastValidRef.current = defaults;
-      setVisible(true);
+      setSessionByMode({});
       setDraft(toDraft(defaults));
       setResult(createPassword(defaults));
     });
@@ -1016,6 +1076,31 @@ function SharedActions(props: { controls: CommandControls; includeCopy?: boolean
         shortcut={{ modifiers: ["cmd", "shift"], key: "h" }}
         onAction={controls.onToggleVisibility}
       />
+      <Action title="Save Visibility Default" icon={Icon.Gear} onAction={controls.onSaveVisibility} />
+      <ActionPanel.Submenu title="Generate Alternatives" icon={Icon.AppWindowList}>
+        {[5, 10, 20].map((count) => (
+          <Action
+            key={count}
+            title={`${count} Alternatives`}
+            icon={Icon.List}
+            onAction={() => {
+              const config = controls.configRef.current;
+              if (!config) {
+                return;
+              }
+              const validated = validateConfig(config);
+              if (!validated.ok) {
+                return;
+              }
+              void launchCommand({
+                name: "bulk-generate-passwords",
+                type: LaunchType.UserInitiated,
+                context: { config: validated.config, count },
+              });
+            }}
+          />
+        ))}
+      </ActionPanel.Submenu>
       {props.includeAdvanced === false || controls.onAdvanced === null ? null : (
         <Action
           title="Open Advanced Random Settings"

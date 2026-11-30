@@ -1,6 +1,8 @@
 import { cloneMemorable, clonePasswordConfig, clonePin, cloneRandom } from "./clone-config";
 import { createDefaultConfig } from "./defaults";
 import {
+  MAX_LENGTH,
+  MIN_LENGTH,
   type MemorableConfig,
   type PasswordConfig,
   type PasswordType,
@@ -19,6 +21,10 @@ export type PasswordProfile = {
 };
 
 export type ProfileWriteResult = { ok: true; profiles: PasswordProfile[] } | { ok: false; message: string };
+
+export const MAX_USER_PROFILES = 50;
+export const PROFILE_LIMIT_MESSAGE =
+  "You can save up to 50 profiles. Profiles already saved above that limit stay available.";
 
 const USER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -76,6 +82,88 @@ const BUILTIN_PROFILES: readonly PasswordProfile[] = [
     })(),
   ),
   builtin("builtin:pin", "PIN", "pin", createDefaultConfig()),
+  builtin(
+    "builtin:high-security",
+    "High Security",
+    "random",
+    (() => {
+      const config = createDefaultConfig();
+      config.random.length = 32;
+      config.random.excludeAmbiguous = true;
+      config.random.policy = {
+        minimumLength: MIN_LENGTH,
+        maximumLength: MAX_LENGTH,
+        minimumUppercase: 2,
+        minimumLowercase: 2,
+        minimumDigits: 2,
+        minimumSymbols: 2,
+      };
+      return config;
+    })(),
+  ),
+  builtin(
+    "builtin:long-passphrase",
+    "Long Passphrase",
+    "memorable",
+    (() => {
+      const config = createDefaultConfig();
+      config.memorable.wordCount = 8;
+      config.memorable.capitalize = true;
+      config.memorable.useFullWords = true;
+      config.memorable.separator = " - ";
+      return config;
+    })(),
+  ),
+  builtin(
+    "builtin:wifi-passphrase",
+    "Wi-Fi Passphrase",
+    "random",
+    (() => {
+      const config = createDefaultConfig();
+      config.random.length = 24;
+      config.random.symbols = false;
+      config.random.excludeAmbiguous = true;
+      config.random.policy = {
+        minimumLength: 8,
+        maximumLength: 63,
+        minimumUppercase: 1,
+        minimumLowercase: 1,
+        minimumDigits: 1,
+        minimumSymbols: 0,
+      };
+      return config;
+    })(),
+  ),
+  builtin(
+    "builtin:legacy-compatibility",
+    "Legacy Compatibility",
+    "random",
+    (() => {
+      const config = createDefaultConfig();
+      config.random.length = 8;
+      config.random.symbols = false;
+      config.random.excludeAmbiguous = true;
+      config.random.policy = {
+        minimumLength: 8,
+        maximumLength: 8,
+        minimumUppercase: 1,
+        minimumLowercase: 1,
+        minimumDigits: 1,
+        minimumSymbols: 0,
+      };
+      return config;
+    })(),
+  ),
+  builtin(
+    "builtin:device-pin",
+    "Device PIN",
+    "pin",
+    (() => {
+      const config = createDefaultConfig();
+      config.pin.length = 4;
+      return config;
+    })(),
+  ),
 ];
 
 export function builtinProfiles(): PasswordProfile[] {
@@ -266,10 +354,21 @@ function rejectBuiltin(id: string): ProfileWriteResult | null {
   return null;
 }
 
+export function acceptsProfileCount(currentCount: number, nextCount: number): boolean {
+  return nextCount <= MAX_USER_PROFILES || nextCount <= currentCount;
+}
+
+export function suggestProfileCopyName(profiles: readonly PasswordProfile[], name: string): string | null {
+  return copyName(profiles, name);
+}
+
 export function createUserProfile(profiles: readonly PasswordProfile[], profile: PasswordProfile): ProfileWriteResult {
   const builtin = rejectBuiltin(profile.id);
   if (builtin) {
     return builtin;
+  }
+  if (!acceptsProfileCount(profiles.length, profiles.length + 1)) {
+    return { ok: false, message: PROFILE_LIMIT_MESSAGE };
   }
   return validateProfileList([...profiles.map(cloneProfile), profile]);
 }

@@ -91,13 +91,31 @@ Switching type keeps the other type's settings. Advanced Random Settings is list
 
 ## Password profiles
 
-Built-in profiles are Strong Random, Long Random, Alphanumeric, Memorable, Short Memorable, and PIN. They are not stored. Duplicate one to customize it. Built-in profiles cannot be renamed, edited, or deleted.
+Built-in profiles are Strong Random, Long Random, Alphanumeric, High Security, Memorable, Short Memorable, Long Passphrase, Wi-Fi Passphrase, Legacy Compatibility, PIN, and Device PIN. They are not stored. Duplicate one to customize it. Built-in profiles cannot be renamed, edited, or deleted. High Security is 32 characters from every class, with at least two of each and ambiguous characters removed. Long Passphrase is eight capitalized words separated by spaced hyphens. A bare hyphen is not used because the word `yo-yo` contains one, and the generator rejects an ambiguous separator. Wi-Fi Passphrase is a 24-character WPA2/WPA3 Personal passphrase of letters and digits, within the 8–63 character range. It is not a 64-character hexadecimal PSK and is not a promise that every router will accept it. Legacy Compatibility is eight letters and digits for older systems. It is weaker than the other random profiles and is not recommended for general use. Device PIN is four digits. The existing PIN profile remains six digits.
 
 A profile stores one password type and its rules. It never stores a generated password. Applying a profile replaces only that type's rules and the selected type. The other types stay as they are. Saving a profile stores the type that is currently selected.
 
-Profile names are unique after trimming and case-insensitive comparison, including against built-in names. Two commands cannot overwrite each other's profile list: a save that started from an older copy is rejected, and the list has to be opened again.
+Profile names are unique after trimming and case-insensitive comparison, including against built-in names. Two commands cannot overwrite each other's profile list: a save that started from an older copy is rejected, and the list has to be opened again. That check is a best-effort re-read inside one command. It is not an atomic compare-and-swap across two Raycast commands. If both write, the later write wins.
 
-If saved profiles cannot be read, they stay on disk until you confirm a reset. A profile document from an unsupported version stays on disk and cannot be changed.
+You can save up to 50 profiles. A library that already has more than 50 stays readable. You can generate from it, edit it, export it, delete from it, and replace a profile when that does not add another one. Creating or importing an additional profile is refused. Nothing is deleted automatically to get under the limit.
+
+Favorites, pins, and one default profile per mode are stored separately from the profile configuration. A built-in profile can be favorited, pinned, or chosen as a default without changing its rules. Quick Random Password, Quick Memorable Password, and Quick PIN use the default profile for that mode when it still exists and matches the mode. Otherwise they use the saved settings for that mode, as before. Neither path writes the generator document. Generate from Profile also generates without writing it. Open in Offline Password Generator is the explicit action that applies a profile to the generator.
+
+If saved profiles cannot be read, they stay on disk until you confirm a reset. A profile document from an unsupported version stays on disk and cannot be changed. The same protection applies to profile preferences, visibility preferences, and batch presets. Resetting one document does not reset the others.
+
+### Profile import and export
+
+Export copies configuration JSON to the clipboard. It does not include generated passwords. Favorites, pins, defaults, and visibility are included only when you choose the metadata export. The document looks like this:
+
+```json
+{
+  "version": 1,
+  "kind": "offline-password-generator-profiles",
+  "profiles": []
+}
+```
+
+Import reads the clipboard only after you choose Import from Clipboard, or reads a file only after you choose it. The file size is checked before the file is read. A document larger than 64 KiB, with more than 50 profiles, with an unsupported version, or with an unknown or secret-bearing field is rejected before anything is saved. Skip is the default action. Copy, rename, and replace are explicit. Replace asks for confirmation and cannot overwrite a built-in profile. If a copied or renamed profile receives a new identifier, imported favorites, pins, and defaults follow that new identifier. A skipped profile does not receive them. A default that does not match the final profile and mode is cleared. Profile storage and metadata storage are separate writes. If the profiles are saved and the metadata write fails, the command says so. It does not try to roll back the profiles, because that could overwrite a newer change. Those two writes are not one transaction.
 
 ## Advanced password policies
 
@@ -110,9 +128,13 @@ The selected length still has to fall inside those bounds. Minimums apply only t
 
 ## Bulk password generation
 
-Bulk Generate Passwords reads the current generator settings, or applies a selected profile in memory. It does not write generator settings. You can generate 2 to 100 passwords. Changing the source, the batch size, or closing the command cancels the batch that was in progress. A failed batch is not shown as complete. Identical passwords are kept when the available choices are few.
+Bulk Generate Passwords reads the current generator settings, or applies a selected profile in memory. Generate Alternatives opens it with a validated copy of the current generator rules and does not change those saved rules or a saved batch preset. It does not write generator settings. You can generate 2 to 100 passwords. Changing the source, the batch size, or closing the command cancels the batch that was in progress. A failed batch is not shown as complete. Identical passwords are kept when the available choices are few.
 
-Copy stays in the command and uses the concealed clipboard option. Regenerating one password or the whole batch uses the same prepared rules for that configuration.
+The list selects one row at a time. Selected passwords are marked in the row. Select, select all, and clear selection change that mark. Regenerating the selection keeps the other rows and their identifiers. Replacing the batch drops selections that no longer exist.
+
+Copy stays in the command and uses the concealed clipboard option. Output can be one password per line, comma-separated, space-separated, or a custom delimiter. If a password contains the delimiter, the command warns that the text can be read in more than one way. JSON is an array of the exact passwords. Raw CSV quotes fields that need it and keeps the exact password. Spreadsheet-safe CSV is a transformed copy: a leading single quote is added when a value starts with `=`, `+`, `-`, `@`, tab, or carriage return, or when it contains a control character. Those cells are not the generated passwords, and the format does not claim to be safe in every spreadsheet. Numbering is presentation metadata. It is not part of the password, and JSON does not include it.
+
+A saved batch preset stores the source, count, format, delimiter, numbering, and visibility choice. It does not store generated passwords. A preset that points at a missing profile is not generated. Batches that mix several profiles are not included in this release.
 
 ## Offline strength analysis
 
@@ -121,6 +143,8 @@ Check Password Strength runs locally with the zxcvbn dictionaries bundled from `
 The password is hidden until you choose Show Password. Paste Password is the only clipboard read, and it does not run when the command opens. Leave the command, or choose Clear Password, and the entered password is discarded. A paste or check that finishes after that does not put the password back.
 
 Passwords longer than 256 characters are rejected with “Enter at most 256 characters.” The result shows a score, composition counts, pattern categories, and recommendations. Guessing resistance is labeled as an estimate that assumes a slow offline hash at 10,000 guesses per second. It is not the exact entropy shown for a generated password. Character variety alone does not determine strength.
+
+You can also check the password against no policy, a built-in profile, a saved profile, or the current generator settings. Each requirement is passed, failed, cannot evaluate, or not applicable. Any failure makes the result noncompliant. A result with no failures and an unevaluable requirement is indeterminate, not compliant. Strength and policy compliance are independent. The checker does not assign generation entropy to a password you typed. For a memorable profile it does not claim that the words belong to the word list, and it does not claim a word count when the separator does not make the split clear. PIN checks use the text, so leading zeros count. The report does not repeat the password.
 
 ## Keyboard shortcuts
 
@@ -142,9 +166,11 @@ Arrow keys move between rows and never copy. `⌘←` and `⌘→` stay availabl
 
 Check Password Strength uses `⌘⇧H` to show or hide the password, `⌘⇧V` to paste, and `⌘⌫` to clear it.
 
+Generate from Profile uses `⌘⇧↵` to paste, `⌘R` to generate again, and `⌘⇧H` to show or hide the current preview. Show and hide change only the open command. Save Visibility Default is the action that stores the choice. Hiding a value changes the preview, not the password that is copied. A masked value is not encryption, and it does not stop another local application from reading the window or the pasteboard.
+
 ## Security and privacy
 
-Generator settings are stored locally under `password-generator:config`. Profiles are stored separately under `password-generator:profiles`. Developer settings are stored under `password-generator:developer`. None of these documents contains a generated password, token, UUID, or key.
+Generator settings are stored locally under `password-generator:config`. Profiles are stored separately under `password-generator:profiles`. Favorites, pins, and default profiles are stored under `password-generator:profile-meta`. Visibility preferences are stored under `password-generator:visibility`. Batch presets are stored under `password-generator:batch`. Developer settings are stored under `password-generator:developer`. None of these documents contains a generated password, token, UUID, or key.
 
 Copy uses Raycast's `concealed` option so Raycast does not record the copy in Raycast Clipboard History. That does not encrypt the clipboard, and it does not stop the frontmost application, another clipboard manager, or any other process with pasteboard access from reading the password. Paste has no concealed option.
 
@@ -154,7 +180,7 @@ Report a vulnerability privately through GitHub vulnerability reporting on the s
 
 ### Storage
 
-Generator settings are `{ "version": 3, "config": { ... } }`. The application version is 1.0.0. Those numbers are independent. The older key `password-generator:config:v1` is read once and then removed after a successful migration.
+Generator settings are `{ "version": 3, "config": { ... } }`. The extension release and the storage document versions are independent. The older key `password-generator:config:v1` is read once and then removed after a successful migration.
 
 Profiles are `{ "version": 1, "profiles": [ ... ] }`. The profile document version is separate from the generator document version and from the extension version.
 
@@ -168,6 +194,9 @@ Developer settings are `{ "version": 1, "settings": { ... } }`. Token, UUID, AES
 - Missing profile storage starts empty. Built-in profiles remain available.
 - A corrupt profile document is left on disk until you confirm a reset in Manage Password Profiles.
 - A profile document whose version is not 1 is left on disk and cannot be changed.
+- Missing profile preferences start with no favorites, pins, or defaults. A corrupt preferences document stays on disk until you confirm a reset. An unsupported version stays on disk and is not overwritten.
+- Visibility defaults keep random, memorable, PIN, and bulk previews shown, and keep developer secrets and typed passwords hidden. Show and hide do not change those defaults.
+- Missing batch presets start empty. Generated batches are not written there.
 
 ## Known limitations
 
@@ -177,6 +206,8 @@ Developer settings are `{ "version": 1, "settings": { ... } }`. Token, UUID, AES
 - Strength estimates are not exact entropy and do not prove that a password is uncompromised.
 - Short PINs and short passphrases remain easy to guess.
 - A developer secret stays in memory until the command closes. JavaScript cannot guarantee that the memory is erased. Reopening the command draws a new secret.
+- A profile preference save compares the document it last read. Two commands can still overwrite each other. The comparison is not an atomic cross-process transaction.
+- Mixed-profile batches are not available. One batch uses one configuration.
 
 ## Third-party attribution
 

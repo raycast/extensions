@@ -65,6 +65,17 @@ export function prepareGeneration(
   };
 }
 
+export function generationFacts(
+  config: PasswordConfig,
+): { type: PasswordType; entropyBits: number; strength: StrengthLabel } | null {
+  try {
+    const prepared = prepareGeneration(config);
+    return { type: prepared.type, entropyBits: prepared.entropyBits, strength: prepared.strength };
+  } catch {
+    return null;
+  }
+}
+
 export function createPasswordResult(
   config: PasswordConfig,
   randomInt: RandomInt = (max) => cryptoRandomInt(max),
