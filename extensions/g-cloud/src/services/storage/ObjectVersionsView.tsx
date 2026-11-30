@@ -9,6 +9,7 @@ import {
   Detail,
   Color,
   useNavigation,
+  Keyboard,
 } from "@raycast/api";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { exec } from "child_process";
@@ -422,7 +423,10 @@ export default function ObjectVersionsView({ projectId, gcloudPath, bucketName, 
               <Action
                 title="Restore Version"
                 icon={Icon.ArrowClockwise}
-                shortcut={{ modifiers: ["cmd", "shift"], key: "r" }}
+                shortcut={{
+                  macOS: { modifiers: ["cmd", "shift"], key: "r" },
+                  Windows: { modifiers: ["ctrl", "shift"], key: "r" },
+                }}
                 onAction={() => restoreVersion(version.generation)}
               />
             )}
@@ -430,19 +434,19 @@ export default function ObjectVersionsView({ projectId, gcloudPath, bucketName, 
               title="Delete Version"
               icon={Icon.Trash}
               style={Action.Style.Destructive}
-              shortcut={{ modifiers: ["cmd", "shift"], key: "backspace" }}
+              shortcut={Keyboard.Shortcut.Common.Remove}
               onAction={() => deleteVersion(version.generation)}
             />
             <Action
               title="Back to Versions"
               icon={Icon.ArrowLeft}
-              shortcut={{ modifiers: ["cmd"], key: "b" }}
+              shortcut={{ macOS: { modifiers: ["cmd"], key: "b" }, Windows: { modifiers: ["ctrl"], key: "b" } }}
               onAction={() => pop()}
             />
             <Action
               title="Refresh"
               icon={Icon.ArrowClockwise}
-              shortcut={{ modifiers: ["cmd"], key: "r" }}
+              shortcut={Keyboard.Shortcut.Common.Refresh}
               onAction={fetchVersions}
             />
           </ActionPanel>
@@ -479,10 +483,15 @@ export default function ObjectVersionsView({ projectId, gcloudPath, bucketName, 
           <Action
             title="Refresh"
             icon={Icon.ArrowClockwise}
-            shortcut={{ modifiers: ["cmd"], key: "r" }}
+            shortcut={Keyboard.Shortcut.Common.Refresh}
             onAction={fetchVersions}
           />
-          <Action title="Back" icon={Icon.ArrowLeft} shortcut={{ modifiers: ["cmd"], key: "b" }} onAction={pop} />
+          <Action
+            title="Back"
+            icon={Icon.ArrowLeft}
+            shortcut={{ macOS: { modifiers: ["cmd"], key: "b" }, Windows: { modifiers: ["ctrl"], key: "b" } }}
+            onAction={pop}
+          />
         </ActionPanel>
       }
     >
@@ -496,10 +505,15 @@ export default function ObjectVersionsView({ projectId, gcloudPath, bucketName, 
               <Action
                 title="Refresh"
                 icon={Icon.ArrowClockwise}
-                shortcut={{ modifiers: ["cmd"], key: "r" }}
+                shortcut={Keyboard.Shortcut.Common.Refresh}
                 onAction={fetchVersions}
               />
-              <Action title="Back" icon={Icon.ArrowLeft} shortcut={{ modifiers: ["cmd"], key: "b" }} onAction={pop} />
+              <Action
+                title="Back"
+                icon={Icon.ArrowLeft}
+                shortcut={{ macOS: { modifiers: ["cmd"], key: "b" }, Windows: { modifiers: ["ctrl"], key: "b" } }}
+                onAction={pop}
+              />
             </ActionPanel>
           }
         />
@@ -531,14 +545,17 @@ export default function ObjectVersionsView({ projectId, gcloudPath, bucketName, 
                   <Action
                     title="View Details"
                     icon={Icon.Eye}
-                    shortcut={{ modifiers: ["cmd"], key: "o" }}
+                    shortcut={Keyboard.Shortcut.Common.Open}
                     onAction={() => viewVersionDetails(version)}
                   />
                   {!version.isCurrent && (
                     <Action
                       title="Restore Version"
                       icon={Icon.ArrowClockwise}
-                      shortcut={{ modifiers: ["cmd", "shift"], key: "r" }}
+                      shortcut={{
+                        macOS: { modifiers: ["cmd", "shift"], key: "r" },
+                        Windows: { modifiers: ["ctrl", "shift"], key: "r" },
+                      }}
                       onAction={() => restoreVersion(version.generation)}
                     />
                   )}
@@ -546,19 +563,19 @@ export default function ObjectVersionsView({ projectId, gcloudPath, bucketName, 
                     title="Delete Version"
                     icon={Icon.Trash}
                     style={Action.Style.Destructive}
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "backspace" }}
+                    shortcut={Keyboard.Shortcut.Common.Remove}
                     onAction={() => deleteVersion(version.generation)}
                   />
                   <Action
                     title="Refresh"
                     icon={Icon.ArrowClockwise}
-                    shortcut={{ modifiers: ["cmd"], key: "r" }}
+                    shortcut={Keyboard.Shortcut.Common.Refresh}
                     onAction={fetchVersions}
                   />
                   <Action
                     title="Back"
                     icon={Icon.ArrowLeft}
-                    shortcut={{ modifiers: ["cmd"], key: "b" }}
+                    shortcut={{ macOS: { modifiers: ["cmd"], key: "b" }, Windows: { modifiers: ["ctrl"], key: "b" } }}
                     onAction={pop}
                   />
                 </ActionPanel>
