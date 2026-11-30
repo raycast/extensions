@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Action, ActionPanel, Color, Detail, Icon, Keyboard, List, Toast, showToast } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { setSpotifyClient } from "./helpers/withSpotifyClient";
@@ -131,6 +131,22 @@ function buildPlainLyricsMarkdown(songInfo: SongInfo | null, lyricsText: string)
     .join("\n\n")}`;
 }
 
+function buildErrorMarkdown(error: string): string {
+  return `# Error\n\n${error}\n\n## Tips:\n- Try searching for a different version of the song\n- Check if the song is available on LRCLIB\n- Some songs may not have lyrics available`;
+}
+
+function buildLoadingMarkdown(songInfo: SongInfo | null): string {
+  return `# Loading lyrics for "${songInfo?.title || "current song"}"\n\nPlease wait while we fetch the lyrics...`;
+}
+
+type PlainLyricsSnapshot = {
+  songInfo: SongInfo | null;
+  lyricsText: string;
+  isPlaying: boolean;
+  isLoading: boolean;
+  error: string;
+};
+
 function LyricsShareAndSearchSection({ songInfo, lyricsText }: { songInfo: SongInfo; lyricsText: string }) {
   return (
     <ActionPanel.Section title="Lyrics">
@@ -214,25 +230,72 @@ function PlaybackControlActions({
 }
 
 function PlainLyricsDetail({
-  songInfo,
-  markdown,
-  lyricsText,
-  isPlaying,
+  subscribeLiveState,
+  getLiveSnapshot,
   onTogglePlayback,
   onSkip,
   onRefresh,
 }: {
-  songInfo: SongInfo;
-  markdown: string;
-  lyricsText: string;
-  isPlaying: boolean;
+  subscribeLiveState: (listener: () => void) => () => void;
+  getLiveSnapshot: () => PlainLyricsSnapshot;
   onTogglePlayback: () => void;
   onSkip: (direction: "next" | "previous") => void;
   onRefresh: () => void;
 }) {
+  const { songInfo, lyricsText, isPlaying, isLoading, error } = useSyncExternalStore(
+    subscribeLiveState,
+    getLiveSnapshot,
+    getLiveSnapshot,
+  );
+
+  const shareAndSearchActions = songInfo ? (
+    <LyricsShareAndSearchSection songInfo={songInfo} lyricsText={lyricsText} />
+  ) : null;
+  const playbackControlActions = songInfo ? (
+    <PlaybackControlActions isPlaying={isPlaying} onTogglePlayback={onTogglePlayback} onSkip={onSkip} />
+  ) : null;
+
+  if (error) {
+    return (
+      <Detail
+        isLoading={isLoading}
+        markdown={buildErrorMarkdown(error)}
+        navigationTitle={songInfo ? `${songInfo.title} - ${songInfo.artist}` : undefined}
+        actions={
+          <ActionPanel>
+            <ActionPanel.Section>
+              <RefreshAction onRefresh={onRefresh} />
+            </ActionPanel.Section>
+            {shareAndSearchActions}
+            {playbackControlActions}
+          </ActionPanel>
+        }
+      />
+    );
+  }
+
+  if (!songInfo || !lyricsText) {
+    return (
+      <Detail
+        isLoading={isLoading}
+        markdown={buildLoadingMarkdown(songInfo)}
+        navigationTitle={songInfo ? `${songInfo.title} - ${songInfo.artist}` : undefined}
+        actions={
+          <ActionPanel>
+            <ActionPanel.Section>
+              <RefreshAction onRefresh={onRefresh} />
+            </ActionPanel.Section>
+            {playbackControlActions}
+          </ActionPanel>
+        }
+      />
+    );
+  }
+
   return (
     <Detail
-      markdown={markdown}
+      isLoading={isLoading}
+      markdown={buildPlainLyricsMarkdown(songInfo, lyricsText)}
       navigationTitle={`${songInfo.title} - ${songInfo.artist}`}
       actions={
         <ActionPanel>
@@ -262,16 +325,18 @@ export default function FindLyricsCommand() {
 
   const mountedRef = useRef(true);
   const syncOwnerRef = useRef(0);
-  const inFlightSyncCountRef = useRef(0);
+  const activeSyncTokenRef = useRef<number | null>(null);
+  const activeForegroundSyncTokenRef = useRef<number | null>(null);
   const inFlightMutationCountRef = useRef(0);
   const pendingRecoverySyncRef = useRef(false);
-  const foregroundLoadingCountRef = useRef(0);
   const lyricsHandledTrackKeyRef = useRef<string | null>(null);
   const songInfoRef = useRef<SongInfo | null>(null);
   const playbackSyncRef = useRef<PlaybackSyncState | null>(null);
   const desiredPlayingRef = useRef<boolean | null>(null);
   const inFlightToggleCountRef = useRef(0);
   const playbackQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const seekQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const latestSeekTokenRef = useRef(0);
   const lastTrackEndSyncAtRef = useRef(0);
 
   const clearPlaybackForError = useCallback((errorMessage: string) => {
@@ -291,14 +356,16 @@ export default function FindLyricsCommand() {
       forceLyricsRefetch = false,
       initialSnapshot,
     }: { background?: boolean; forceLyricsRefetch?: boolean; initialSnapshot?: PlaybackSnapshot } = {}) => {
-      if (background && (inFlightSyncCountRef.current > 0 || inFlightMutationCountRef.current > 0)) return;
+      const isLatestSyncActive =
+        activeSyncTokenRef.current !== null && activeSyncTokenRef.current === syncOwnerRef.current;
+      if (background && (isLatestSyncActive || inFlightMutationCountRef.current > 0)) return;
 
       pendingRecoverySyncRef.current = false;
-      inFlightSyncCountRef.current += 1;
       const mySyncToken = ++syncOwnerRef.current;
+      activeSyncTokenRef.current = mySyncToken;
 
       if (!background) {
-        foregroundLoadingCountRef.current += 1;
+        activeForegroundSyncTokenRef.current = mySyncToken;
         setIsLoading(true);
       }
 
@@ -365,15 +432,19 @@ export default function FindLyricsCommand() {
           console.error("Error refreshing playback for lyrics:", err);
         }
       } finally {
-        inFlightSyncCountRef.current = Math.max(0, inFlightSyncCountRef.current - 1);
-        if (!background) {
-          foregroundLoadingCountRef.current = Math.max(0, foregroundLoadingCountRef.current - 1);
-          if (mountedRef.current && foregroundLoadingCountRef.current === 0) {
+        if (activeSyncTokenRef.current === mySyncToken) {
+          activeSyncTokenRef.current = null;
+        }
+        if (!background && activeForegroundSyncTokenRef.current === mySyncToken) {
+          activeForegroundSyncTokenRef.current = null;
+          if (mountedRef.current) {
             setIsLoading(false);
           }
         }
+        const latestSyncStillRunning =
+          activeSyncTokenRef.current !== null && activeSyncTokenRef.current === syncOwnerRef.current;
         if (
-          inFlightSyncCountRef.current === 0 &&
+          !latestSyncStillRunning &&
           inFlightMutationCountRef.current === 0 &&
           pendingRecoverySyncRef.current &&
           mountedRef.current
@@ -444,9 +515,11 @@ export default function FindLyricsCommand() {
 
   const releaseMutation = useCallback(() => {
     inFlightMutationCountRef.current = Math.max(0, inFlightMutationCountRef.current - 1);
+    const latestSyncStillRunning =
+      activeSyncTokenRef.current !== null && activeSyncTokenRef.current === syncOwnerRef.current;
     if (
       inFlightMutationCountRef.current === 0 &&
-      inFlightSyncCountRef.current === 0 &&
+      !latestSyncStillRunning &&
       pendingRecoverySyncRef.current &&
       mountedRef.current
     ) {
@@ -543,13 +616,22 @@ export default function FindLyricsCommand() {
     }
 
     const actionToken = ++syncOwnerRef.current;
+    latestSeekTokenRef.current = actionToken;
     inFlightMutationCountRef.current += 1;
-    try {
+
+    // Serialize seek dispatches so overlapping seeks are validated and sent in press order.
+    const seekPromise = seekQueueRef.current.then(async () => {
+      if (!mountedRef.current || syncOwnerRef.current !== actionToken) {
+        return;
+      }
+
       const currentSnapshot = await getCurrentPlayback();
       if (!mountedRef.current) return;
 
       if (syncOwnerRef.current !== actionToken) {
-        pendingRecoverySyncRef.current = true;
+        if (syncOwnerRef.current !== latestSeekTokenRef.current) {
+          pendingRecoverySyncRef.current = true;
+        }
         return;
       }
 
@@ -579,7 +661,9 @@ export default function FindLyricsCommand() {
       }
 
       if (songInfoRef.current?.trackKey !== actionTrack.trackKey || syncOwnerRef.current !== actionToken) {
-        pendingRecoverySyncRef.current = true;
+        if (syncOwnerRef.current !== latestSeekTokenRef.current) {
+          pendingRecoverySyncRef.current = true;
+        }
         return;
       }
 
@@ -587,7 +671,7 @@ export default function FindLyricsCommand() {
       const nextSync: PlaybackSyncState = {
         anchorProgressMs: line.timeMs,
         anchorTimeMs: now,
-        isPlaying: playbackSyncRef.current?.isPlaying ?? currentSnapshot.sync.isPlaying,
+        isPlaying: currentSnapshot.sync.isPlaying,
         durationMs: targetDurationMs,
       };
       playbackSyncRef.current = nextSync;
@@ -595,6 +679,11 @@ export default function FindLyricsCommand() {
       setDisplayProgressMs(line.timeMs);
       setAutoFollow(true);
       await showToast({ title: `Seeked to ${formatMs(line.timeMs)}` });
+    });
+    seekQueueRef.current = seekPromise.catch(() => undefined);
+
+    try {
+      await seekPromise;
     } catch (err) {
       if (err instanceof PlaybackStateError) {
         if (!mountedRef.current) return;
@@ -615,6 +704,26 @@ export default function FindLyricsCommand() {
   const error = playbackError || lyricsError;
   const isPlaying = playbackSync?.isPlaying ?? false;
   const lyricsText = lyricsResult?.lyrics ?? "";
+
+  const liveSnapshot = useMemo<PlainLyricsSnapshot>(
+    () => ({ songInfo, lyricsText, isPlaying, isLoading, error }),
+    [songInfo, lyricsText, isPlaying, isLoading, error],
+  );
+  const liveSnapshotRef = useRef(liveSnapshot);
+  liveSnapshotRef.current = liveSnapshot;
+  const liveListenersRef = useRef<Set<() => void>>(new Set());
+
+  useEffect(() => {
+    liveListenersRef.current.forEach((listener) => listener());
+  }, [liveSnapshot]);
+
+  const subscribeLiveState = useCallback((listener: () => void) => {
+    liveListenersRef.current.add(listener);
+    return () => {
+      liveListenersRef.current.delete(listener);
+    };
+  }, []);
+  const getLiveSnapshot = useCallback(() => liveSnapshotRef.current, []);
 
   const refreshAction = <RefreshAction onRefresh={handleRefresh} />;
 
@@ -638,11 +747,10 @@ export default function FindLyricsCommand() {
   ) : null;
 
   if (error) {
-    const errorMarkdown = `# Error\n\n${error}\n\n## Tips:\n- Try searching for a different version of the song\n- Check if the song is available on LRCLIB\n- Some songs may not have lyrics available`;
     return (
       <Detail
         isLoading={isLoading}
-        markdown={errorMarkdown}
+        markdown={buildErrorMarkdown(error)}
         actions={
           <ActionPanel>
             <ActionPanel.Section>{refreshAction}</ActionPanel.Section>
@@ -658,7 +766,7 @@ export default function FindLyricsCommand() {
     return (
       <Detail
         isLoading={isLoading}
-        markdown={`# Loading lyrics for "${songInfo?.title || "current song"}"\n\nPlease wait while we fetch the lyrics...`}
+        markdown={buildLoadingMarkdown(songInfo)}
         actions={
           <ActionPanel>
             <ActionPanel.Section>{refreshAction}</ActionPanel.Section>
@@ -668,8 +776,6 @@ export default function FindLyricsCommand() {
       />
     );
   }
-
-  const plainMarkdown = buildPlainLyricsMarkdown(songInfo, lyricsText);
 
   if (syncedLines.length > 0 && songInfo) {
     const activeIndex = findActiveLyricIndex(syncedLines, displayProgressMs);
@@ -735,10 +841,8 @@ export default function FindLyricsCommand() {
                         title="View Plain Lyrics"
                         target={
                           <PlainLyricsDetail
-                            songInfo={songInfo}
-                            markdown={plainMarkdown}
-                            lyricsText={lyricsText}
-                            isPlaying={isPlaying}
+                            subscribeLiveState={subscribeLiveState}
+                            getLiveSnapshot={getLiveSnapshot}
                             onTogglePlayback={handleTogglePlayback}
                             onSkip={handleSkip}
                             onRefresh={handleRefresh}
@@ -761,6 +865,8 @@ export default function FindLyricsCommand() {
       </List>
     );
   }
+
+  const plainMarkdown = buildPlainLyricsMarkdown(songInfo, lyricsText);
 
   return (
     <Detail

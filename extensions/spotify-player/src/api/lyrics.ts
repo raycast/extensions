@@ -1,9 +1,33 @@
 const REQUEST_TIMEOUT_MS = 10000;
+const DEFAULT_RETRY_AFTER_MS = 5000;
 const LRCLIB_API_URL = "https://lrclib.net/api/get";
 const LEADING_TIMESTAMPS_RE = /^((?:\[\d{1,3}:\d{2}(?:[.:]\d{1,3})?\])+)(.*)$/;
 const SINGLE_TIMESTAMP_RE = /\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]/g;
 const INLINE_WORD_TIMESTAMP_RE = /<\d{1,3}:\d{2}(?:[.:]\d{1,3})?>/g;
 const LRC_METADATA_TAG_RE = /^\[(?:ar|al|ti|au|length|by|offset|re|ve|la|id):[^\]]*\]$/i;
+
+let lrclibRateLimitedUntil = 0;
+
+export function resetLyricsRateLimit(): void {
+  lrclibRateLimitedUntil = 0;
+}
+
+function parseRetryAfterMs(header: string | null): number {
+  if (!header) return DEFAULT_RETRY_AFTER_MS;
+
+  const trimmed = header.trim();
+  const seconds = Number(trimmed);
+  if (trimmed.length > 0 && Number.isFinite(seconds) && seconds >= 0) {
+    return Math.round(seconds * 1000);
+  }
+
+  const targetTime = Date.parse(trimmed);
+  if (Number.isFinite(targetTime)) {
+    return Math.max(0, targetTime - Date.now());
+  }
+
+  return DEFAULT_RETRY_AFTER_MS;
+}
 
 export type LyricsQuery = {
   title: string;
@@ -147,6 +171,10 @@ function normalizeLyrics(lyrics?: string | null): string | null {
 }
 
 export async function findLyrics(query: LyricsQuery): Promise<LyricsResult> {
+  if (Date.now() < lrclibRateLimitedUntil) {
+    return { lyrics: null, error: true };
+  }
+
   const searchParams = new URLSearchParams({
     track_name: query.title,
     artist_name: query.artist,
@@ -171,6 +199,13 @@ export async function findLyrics(query: LyricsQuery): Promise<LyricsResult> {
     if (response.status === 404) {
       void response.body?.cancel?.().catch(() => undefined);
       return { lyrics: null };
+    }
+
+    if (response.status === 429) {
+      void response.body?.cancel?.().catch(() => undefined);
+      const retryAfterMs = parseRetryAfterMs(response.headers.get("Retry-After"));
+      lrclibRateLimitedUntil = Math.max(lrclibRateLimitedUntil, Date.now() + retryAfterMs);
+      return { lyrics: null, error: true };
     }
 
     if (!response.ok) {

@@ -6,7 +6,7 @@ import { act, create } from "react-test-renderer";
 import { createRequire } from "node:module";
 
 const loadSource = createRequire(import.meta.url);
-const { parseSyncedLyrics, findActiveLyricIndex, findLyrics } = loadSource("../api/lyrics.ts");
+const { parseSyncedLyrics, findActiveLyricIndex, findLyrics, resetLyricsRateLimit } = loadSource("../api/lyrics.ts");
 const { getCurrentlyPlaying, getCurrentlyPlayingUncached } = loadSource("../api/getCurrentlyPlaying.ts");
 const { seek } = loadSource("../api/seek.ts");
 const { invalidateCache } = loadSource("../helpers/apiCache.ts");
@@ -1105,6 +1105,277 @@ test("FindLyricsCommand validates track identity and duration bounds before disp
       await settle();
       assert.deepEqual(seekCalls, []);
       assert.equal(renderer.root.findAllByType("List.Item")[0].props.title, "Track 2 lyric");
+    } finally {
+      await unmount(renderer);
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("PlainLyricsDetail stays synchronized with live Pause and Next updates", async () => {
+  resetStats();
+  const originalFetch = globalThis.fetch;
+
+  try {
+    globalThis.fetch = async (url) => {
+      const isSecond = url.includes("Song+t2");
+      return new Response(
+        JSON.stringify({
+          instrumental: false,
+          plainLyrics: isSecond ? "Second song plain lyrics" : "First song plain lyrics",
+          syncedLyrics: isSecond ? "[00:05.00]Second song line" : "[00:05.00]First song line",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    };
+
+    const client = fixture();
+    let current = { is_playing: true, progress_ms: 6000, trackId: "t1" };
+    client.getMePlayerCurrentlyPlaying = async () => ({
+      is_playing: current.is_playing,
+      progress_ms: current.progress_ms,
+      item: track(current.trackId),
+      currently_playing_type: "track",
+    });
+    client.putMePlayerPause = async () => {
+      current.is_playing = false;
+    };
+    client.postMePlayerNext = async () => {
+      current = { is_playing: true, progress_ms: 0, trackId: "t2" };
+    };
+
+    const renderer = await mount(React.createElement(FindLyricsCommand));
+    try {
+      const pushAction = findAction(renderer.root.findAllByType("List.Item")[0], "View Plain Lyrics");
+      const pushedRenderer = await mount(pushAction.props.target);
+      try {
+        assert.match(pushedRenderer.root.findByType("Detail").props.markdown, /First song plain lyrics/);
+        assert.ok(findAction(pushedRenderer.root.findByType("Detail"), "Pause"));
+
+        // Pressing Pause inside the pushed view updates the pushed view's button to Play.
+        await act(async () => findAction(pushedRenderer.root.findByType("Detail"), "Pause").props.onAction());
+        await settle();
+        assert.ok(findAction(pushedRenderer.root.findByType("Detail"), "Play"));
+
+        // Pressing Next inside the pushed view updates markdown, navigationTitle, and Copy Lyrics content.
+        await act(async () => findAction(pushedRenderer.root.findByType("Detail"), "Next").props.onAction());
+        await settle();
+        const updatedDetail = pushedRenderer.root.findByType("Detail");
+        assert.match(updatedDetail.props.markdown, /Second song plain lyrics/);
+        assert.match(updatedDetail.props.navigationTitle, /Song t2/);
+        const copyLyricsAction = updatedDetail.findAll(
+          (item) => item.type === "Action.CopyToClipboard" && item.props.title === "Copy Lyrics",
+        )[0];
+        assert.equal(copyLyricsAction.props.content, "Second song plain lyrics");
+      } finally {
+        await unmount(pushedRenderer);
+      }
+    } finally {
+      await unmount(renderer);
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("FindLyricsCommand serializes overlapping seeks and anchors with fresh Spotify playing state", async (t) => {
+  t.mock.timers.enable({ apis: ["setInterval", "Date"] });
+  resetStats();
+  const originalFetch = globalThis.fetch;
+
+  try {
+    globalThis.fetch = async () =>
+      new Response(
+        JSON.stringify({
+          instrumental: false,
+          plainLyrics: "Line 1\nLine 2\nLine 3",
+          syncedLyrics: "[00:10.00]Line 1\n[00:20.00]Line 2\n[00:30.00]Line 3",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+
+    const client = fixture();
+    let isPlaying = true;
+    let progressMs = 11_000;
+    const seekEvents = [];
+    let releaseFirstSeek;
+
+    client.getMePlayerCurrentlyPlaying = async () => ({
+      is_playing: isPlaying,
+      progress_ms: progressMs,
+      item: track("s1"),
+      currently_playing_type: "track",
+    });
+    client.putMePlayerSeek = (ms) => {
+      seekEvents.push(`start:${ms}`);
+      if (ms === 20_000) {
+        return new Promise((resolve) => {
+          releaseFirstSeek = () => {
+            progressMs = ms;
+            seekEvents.push(`end:${ms}`);
+            resolve();
+          };
+        });
+      }
+      progressMs = ms;
+      seekEvents.push(`end:${ms}`);
+      return Promise.resolve();
+    };
+
+    const renderer = await mount(React.createElement(FindLyricsCommand));
+    try {
+      const items = renderer.root.findAllByType("List.Item");
+      let firstSeek;
+      let secondSeek;
+
+      // Start first seek (00:20) and wait until it is in flight, then start second seek (00:30).
+      await act(async () => {
+        firstSeek = findAction(items[1], "Seek to 00:20").props.onAction();
+      });
+      await settle();
+      assert.ok(releaseFirstSeek);
+
+      // Spotify is also paused externally before second seek dispatches.
+      isPlaying = false;
+      await act(async () => {
+        secondSeek = findAction(items[2], "Seek to 00:30").props.onAction();
+      });
+      await settle();
+
+      // Second seek must stay queued until first seek finishes.
+      assert.deepEqual(seekEvents, ["start:20000"]);
+
+      await act(async () => releaseFirstSeek());
+      await act(async () => Promise.all([firstSeek, secondSeek]));
+      await settle();
+
+      assert.deepEqual(seekEvents, ["start:20000", "end:20000", "start:30000", "end:30000"]);
+      assert.equal(renderer.root.findByType("List").props.selectedItemId, "line-2");
+      // Fresh currentSnapshot.sync.isPlaying (false) must win over stale ref (true).
+      assert.match(renderer.root.findByType("List.Section").props.subtitle, /Paused/);
+    } finally {
+      await unmount(renderer);
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("findLyrics honors LRCLIB 429 Retry-After across fallback and retries without blocking ordinary 500s", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const originalFetch = globalThis.fetch;
+
+  try {
+    let lrclibRequests = 0;
+    let statusMode = "500";
+    globalThis.fetch = async () => {
+      lrclibRequests += 1;
+      if (statusMode === "500") {
+        return new Response("Upstream error", { status: 500 });
+      }
+      if (statusMode === "429") {
+        return new Response("Too Many Requests", { status: 429, headers: { "Retry-After": "30" } });
+      }
+      return new Response(
+        JSON.stringify({
+          instrumental: false,
+          plainLyrics: "Recovered",
+          syncedLyrics: "[00:05.00]Recovered",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    };
+
+    // Ordinary 500 does not trigger cooldown.
+    assert.deepEqual(await findLyrics({ title: "Song", artist: "Artist", album: "Album", duration: 200 }), {
+      lyrics: null,
+      error: true,
+    });
+    assert.equal(lrclibRequests, 1);
+
+    // 429 with Retry-After: 30 blocks further requests until 30s passes.
+    statusMode = "429";
+    assert.deepEqual(await findLyrics({ title: "Song", artist: "Artist", album: "Album", duration: 200 }), {
+      lyrics: null,
+      error: true,
+    });
+    assert.equal(lrclibRequests, 2);
+
+    statusMode = "200";
+    await act(async () => t.mock.timers.tick(5_000));
+    assert.deepEqual(
+      await findLyrics({ title: "Song (Remastered)", artist: "Artist", album: "Album", duration: 200 }),
+      {
+        lyrics: null,
+        error: true,
+      },
+    );
+    assert.equal(lrclibRequests, 2);
+
+    // After the 30s Retry-After window expires, requests resume normally.
+    await act(async () => t.mock.timers.tick(25_000));
+    const recovered = await findLyrics({ title: "Song", artist: "Artist", album: "Album", duration: 200 });
+    assert.equal(lrclibRequests, 3);
+    assert.equal(recovered.lyrics, "Recovered");
+  } finally {
+    resetLyricsRateLimit();
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("FindLyricsCommand does not let a stalled superseded background poll block future playback polling", async (t) => {
+  t.mock.timers.enable({ apis: ["setInterval", "Date"] });
+  resetStats();
+  const originalFetch = globalThis.fetch;
+
+  try {
+    let holdFirstPollLyrics = false;
+    let currentTrackId = "t1";
+    globalThis.fetch = async (url) => {
+      if (holdFirstPollLyrics) {
+        holdFirstPollLyrics = false;
+        return new Promise(() => {});
+      }
+      const isT2 = url.includes("Song+t2");
+      return new Response(
+        JSON.stringify({
+          instrumental: false,
+          plainLyrics: isT2 ? "Track 2 lyric" : "Track 1 lyric",
+          syncedLyrics: isT2 ? "[00:05.00]Track 2 lyric" : "[00:05.00]Track 1 lyric",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    };
+
+    const client = fixture();
+    client.getMePlayerCurrentlyPlaying = async () => ({
+      is_playing: true,
+      progress_ms: 6000,
+      item: track(currentTrackId),
+      currently_playing_type: "track",
+    });
+
+    const renderer = await mount(React.createElement(FindLyricsCommand));
+    try {
+      assert.equal(renderer.root.findAllByType("List.Item")[0].props.title, "Track 1 lyric");
+
+      // Background poll starts for t2 and stalls forever on LRCLIB.
+      currentTrackId = "t2";
+      holdFirstPollLyrics = true;
+      await act(async () => t.mock.timers.tick(5000));
+      await settle();
+
+      // Foreground Refresh supersedes the stalled poll and completes cleanly for t2.
+      await act(async () => findAction(renderer.root.findAllByType("Detail")[0], "Refresh").props.onAction());
+      await settle();
+      assert.equal(renderer.root.findAllByType("List.Item")[0].props.title, "Track 2 lyric");
+
+      // Another track change (t1) on the next 5s poll must NOT be blocked by the stalled obsolete poll.
+      currentTrackId = "t1";
+      await act(async () => t.mock.timers.tick(5000));
+      await settle();
+      assert.equal(renderer.root.findAllByType("List.Item")[0].props.title, "Track 1 lyric");
     } finally {
       await unmount(renderer);
     }
