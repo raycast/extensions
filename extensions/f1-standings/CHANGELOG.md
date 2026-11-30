@@ -1,6 +1,6 @@
 # F1 Standings Changelog
 
-## [🐞 Fixed "Could not load seasons" error] - {PR_MERGE_DATE}
+## [🐞 Fixed "Could not load seasons" error] - 2026-11-30
 
 - Send a custom `User-Agent` with API requests, as the Jolpica API now rejects default user agents such as `node-fetch`
 
