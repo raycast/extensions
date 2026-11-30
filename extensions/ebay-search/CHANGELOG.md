@@ -1,6 +1,6 @@
 # eBay Search Changelog
 
-## [Initial Release] - {PR_MERGE_DATE}
+## [Initial Release] - 2026-11-30
 
 - Search active or sold eBay listings using a typed query or selected text.
 - Choose the US or Canadian marketplace.
