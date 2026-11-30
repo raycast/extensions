@@ -1,0 +1,71 @@
+{
+  "ok": true,
+  "result": {
+    "projects": [
+      {
+        "id": "github:acme/checkout",
+        "displayName": "checkout",
+        "badgeColor": "#737373",
+        "kind": "git",
+        "providerIdentity": {
+          "provider": "github",
+          "owner": "acme",
+          "repo": "checkout"
+        },
+        "gitRemoteIdentity": {
+          "canonicalKey": "github.com/acme/checkout",
+          "remoteName": "origin",
+          "remoteUrl": "https://github.com/acme/checkout.git"
+        },
+        "sourceRepoIds": [
+          "repo-checkout"
+        ],
+        "createdAt": 1700000000000,
+        "updatedAt": 1700000000000
+      },
+      {
+        "id": "repo:notes",
+        "displayName": "notes",
+        "badgeColor": "#737373",
+        "kind": "folder",
+        "sourceRepoIds": [
+          "repo-notes"
+        ],
+        "createdAt": 1700003600000,
+        "updatedAt": 1700003600000
+      },
+      {
+        "id": "repo:scratch",
+        "displayName": "scratch",
+        "badgeColor": "#737373",
+        "kind": "git",
+        "sourceRepoIds": [
+          "repo-scratch"
+        ],
+        "createdAt": 1700007200000,
+        "updatedAt": 1700007200000
+      },
+      {
+        "id": "gitlab:team/api",
+        "displayName": "api",
+        "badgeColor": "#737373",
+        "kind": "git",
+        "providerIdentity": {
+          "provider": "gitlab",
+          "owner": "team",
+          "repo": "api"
+        },
+        "gitRemoteIdentity": {
+          "canonicalKey": "gitlab.example.com/team/api",
+          "remoteName": "origin",
+          "remoteUrl": "git@gitlab.example.com:team/api.git"
+        },
+        "sourceRepoIds": [
+          "repo-api"
+        ],
+        "createdAt": 1700000000000,
+        "updatedAt": 1700000000000
+      }
+    ]
+  }
+}

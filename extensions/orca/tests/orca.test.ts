@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 
 import type { OrcaTerminal, OrcaWorktree } from "../src/orca.ts";
 import {
+  MIN_ORCA_VERSION,
   buildSections,
   cleanTitle,
   sessionLabel,
@@ -141,7 +142,9 @@ test("a command or flag Orca does not know means Orca is too old", () => {
   const unknown = (message: string) =>
     orcaError(cliFailure(JSON.stringify({ ok: false, error: { code: "invalid_argument", message } }))).message;
 
-  assert.match(unknown("Unknown command: agent launch"), /Update Orca to 1\.4\.229 or later/);
+  assert.ok(
+    unknown("Unknown command: agent launch").includes(`Update Orca to ${MIN_ORCA_VERSION} or later`),
+  );
   assert.match(unknown("Unknown flag --wait-submit for command: terminal send"), /Update Orca/);
   // Same code, but a real mistake in the input: Orca's own words are the useful ones.
   assert.equal(unknown("Worktree not found: path:/gone"), "Worktree not found: path:/gone");

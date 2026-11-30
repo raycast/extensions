@@ -1,0 +1,62 @@
+{
+  "ok": true,
+  "result": {
+    "setups": [
+      {
+        "id": "repo-checkout",
+        "projectId": "github:acme/checkout",
+        "hostId": "local",
+        "repoId": "repo-checkout",
+        "path": "/Users/you/code/checkout",
+        "displayName": "checkout",
+        "kind": "git",
+        "gitUsername": "you",
+        "setupState": "ready",
+        "setupMethod": "imported-existing-folder",
+        "createdAt": 1700000000000,
+        "updatedAt": 1700000000000
+      },
+      {
+        "id": "repo-notes",
+        "projectId": "repo:notes",
+        "hostId": "local",
+        "repoId": "repo-notes",
+        "path": "/Users/you/notes",
+        "displayName": "notes",
+        "kind": "folder",
+        "setupState": "ready",
+        "setupMethod": "legacy-repo",
+        "createdAt": 1700003600000,
+        "updatedAt": 1700003600000
+      },
+      {
+        "id": "repo-scratch",
+        "projectId": "repo:scratch",
+        "hostId": "local",
+        "repoId": "repo-scratch",
+        "path": "/Users/you/code/scratch",
+        "displayName": "scratch",
+        "kind": "git",
+        "gitUsername": "you",
+        "setupState": "ready",
+        "setupMethod": "legacy-repo",
+        "createdAt": 1700007200000,
+        "updatedAt": 1700007200000
+      },
+      {
+        "id": "repo-api",
+        "projectId": "gitlab:team/api",
+        "hostId": "local",
+        "repoId": "repo-api",
+        "path": "/Users/you/code/api",
+        "displayName": "api",
+        "kind": "git",
+        "gitUsername": "you",
+        "setupState": "ready",
+        "setupMethod": "imported-existing-folder",
+        "createdAt": 1700000000000,
+        "updatedAt": 1700000000000
+      }
+    ]
+  }
+}
