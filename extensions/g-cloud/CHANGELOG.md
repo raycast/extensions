@@ -7,6 +7,10 @@
 - Gave every remaining shortcut an explicit Windows binding
 - Moved **Clear Cache** off `⌘⇧C`, which is the copy shortcut, to `⌘⇧⌫`, and **Enable/Disable Service** to `⌘⇧E`
 - Removed shortcuts that Raycast reserves and ignores (`⌘K` and `⌘Esc` on Cancel, `⌘⏎` on the file picker's submit) and the `⌘⇧C` Cancel shortcut in the bucket forms; Esc still cancels
+
+## [Update Raycast API] - 2026-11-30
+
+- Updated `@raycast/api` to 2.14.1 and `@raycast/utils` to 2.3.3, with `@types/node` and `@types/react` matching the Raycast 2 extension template
 - Fixed a TypeScript error in the Hub's service counts that stopped the extension from building
 
 ## [Add Artifact Registry] - 2026-11-27
