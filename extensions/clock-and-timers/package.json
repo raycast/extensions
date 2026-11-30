@@ -19,6 +19,7 @@
       "name": "time",
       "title": "Time",
       "description": "Shows the current system time as the command subtitle; open it to see the time with seconds.",
+      "icon": "time.png",
       "mode": "no-view",
       "interval": "10s"
     },
@@ -26,6 +27,7 @@
       "name": "start-timer",
       "title": "Start Timer",
       "description": "Start a countdown from natural language. Name is optional, in the phrase or as an argument.",
+      "icon": "start-timer.png",
       "mode": "no-view",
       "arguments": [
         {
@@ -46,12 +48,14 @@
       "name": "stop-timer",
       "title": "Stop Timer",
       "description": "See running timers and stop the one you want.",
+      "icon": "stop-timer.png",
       "mode": "view"
     },
     {
       "name": "change-ring-sound",
       "title": "Change Ring Sound",
       "description": "Preview system sounds and choose the one that plays when a timer finishes.",
+      "icon": "change-ring-sound.png",
       "mode": "view"
     }
   ],
