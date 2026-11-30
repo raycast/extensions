@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add PromptGale MCP Server] - 2026-11-30
+
+- Add PromptGale to the official registry: ask AI answer engines such as ChatGPT, Google AI Overviews, Google AI Mode and Gemini a prompt from a chosen country and get the answer, cited sources, search queries and brand mentions. Hosted Streamable HTTP server at https://promptgale.com/mcp with OAuth 2.1 sign-in or an API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Databuddy MCP Server] - 2026-11-30
 
 - Add Databuddy to the official registry: cookieless web and product analytics (traffic, signups, funnels, errors, Core Web Vitals, session replays) and investigations that show why a metric moved. Hosted Streamable HTTP server at https://api.databuddy.cc/v1/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
