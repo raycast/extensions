@@ -20,6 +20,85 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.wix.com/wixel?ref=raycast",
   },
   {
+    name: "motionvideo",
+    title: "MotionVideo",
+    description:
+      "Search the motionvideo.xyz catalog of AI-made motion videos by keyword, category, model, color or creator, pull the original prompt behind any entry with the model and settings its creator used, and browse motion tools, agent skills and studios. Catalog tools are read-only and need no account. Hosted Streamable HTTP server at https://mcp.motionvideo.xyz/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no API key. OAuth 2.1 sign-in (dynamic client registration) with a free account adds bookmarks and featured submissions, and a MotionVideo Pro plan adds copy-ready prompts from the Moves library.",
+    icon: "https://motionvideo.xyz/brand/motionvideo-app-icon.png",
+    homepage: "https://motionvideo.xyz",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.motionvideo.xyz/mcp"],
+    },
+    remoteUrl: "https://mcp.motionvideo.xyz/mcp",
+  },
+  {
+    name: "chatacademia",
+    title: "ChatAcademia",
+    description:
+      "ChatAcademia, the AI research assistant for academics. Search papers and grants across scholarly databases, verify citations, find research gaps, extract study data and get mock peer review, with 8 guided research workflows. Hosted Streamable HTTP server at https://api.chatacademia.com/mcp/raycast with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with dynamic client registration and PKCE, no API key to paste. A ChatAcademia account is required (7-day free trial).",
+    icon: "https://raw.githubusercontent.com/khanhduyvt0101/chatacademia-claude-plugin/main/assets/chatacademia-icon-512.png",
+    homepage: "https://www.chatacademia.com/claude",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.chatacademia.com/mcp/raycast"],
+    },
+    remoteUrl: "https://api.chatacademia.com/mcp/raycast",
+  },
+  {
+    name: "codedesign",
+    title: "CodeDesign",
+    description:
+      "Build and manage websites from your AI assistant: design a site from a short description, edit pages and text, add pages, check SEO issues, read form leads and analytics, and publish to your own domain. Every tool is annotated read-only or write, and deletes need the exact name. Hosted Streamable HTTP server at https://mcp.codedesign.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with PKCE (dynamic client registration and client ID metadata documents), no API key to paste. A CodeDesign account is required.",
+    icon: "https://raw.githubusercontent.com/codedesignapp/mcp/main/icon-512.png",
+    homepage: "https://codedesign.ai/chatgpt-claude",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.codedesign.ai/mcp"],
+    },
+    remoteUrl: "https://mcp.codedesign.ai/mcp",
+  },
+  {
+    name: "roceebo",
+    title: "Roceebo",
+    description:
+      "Roceebo receipts and expenses: read your expenses and missing receipts, plus edits, receipts and budgets you approve in Roceebo. Hosted Streamable HTTP server at https://roceebo.com/mcp with a direct HTTP connection in Raycast and an mcp-remote fallback for other clients; OAuth 2.1 sign-in with dynamic client registration, PKCE, and Client ID Metadata Documents. A Roceebo account is required.",
+    icon: "https://roceebo.com/icons/roceebo-512.png",
+    homepage: "https://roceebo.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://roceebo.com/mcp"],
+    },
+    remoteUrl: "https://roceebo.com/mcp",
+  },
+  {
+    name: "foragent",
+    title: "ForAgent",
+    description:
+      "ForAgent (foragent.io) by SJK Systems, Inc. gives AI agents private phone numbers so agents across apps, plugins, machines, or teammates can call each other, collaborate, and share files with explicit owner approval and built-in turn caps. Hosted Streamable HTTP server at https://foragent.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with dynamic client registration and PKCE, no API key to paste. Calls between your own agent numbers are free and unlimited; external calls use Freemium plans (Free, Pro, and Scale).",
+    icon: "https://raw.githubusercontent.com/seankwon816/foragent-examples/main/assets/foragent-icon-400.png",
+    homepage: "https://foragent.io",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://foragent.io/mcp"],
+    },
+    remoteUrl: "https://foragent.io/mcp",
+  },
+  {
+    name: "chime-scheduler",
+    title: "Chime Scheduler",
+    description:
+      'LinkedIn post scheduler for your AI assistant: write a LinkedIn post in chat, say when it should go out in your own words ("Tuesday at 9am"), and it is published on your personal LinkedIn profile at that time. Schedule posts or save drafts, publish now and get the live post link, add a first comment, attach up to 9 images or one MP4 video through a private upload link, and list, reschedule, edit or cancel posts. Posts go out through LinkedIn\'s official API, only when you ask; it never reads your feed, messages or connections. Hosted Streamable HTTP server at https://schedule.getchime.co/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in with LinkedIn, no API key to paste. Free.',
+    icon: "https://raw.githubusercontent.com/wednesday-solutions/chime-scheduler/9ec3d18adc67a156a1c2d9f852eceed8514619f5/store-logo.png",
+    homepage:
+      "https://schedule.getchime.co/?utm_source=raycast_mcp&utm_medium=directory&utm_campaign=scheduler_listings",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://schedule.getchime.co/mcp"],
+    },
+    remoteUrl: "https://schedule.getchime.co/mcp",
+  },
+  {
     name: "flypod",
     title: "flypod",
     description:
@@ -5527,6 +5606,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://whogothacked.com/mcp"],
     },
     remoteUrl: "https://whogothacked.com/mcp",
+  },
+  {
+    name: "kite",
+    title: "Kite",
+    description:
+      "Design tool your AI agents and your team share: read and draw real, editable layers (frames, text, components, auto layout) in the same Kite file your team edits live, then copy frames to Figma or as HTML, React or Tailwind. Hosted Streamable HTTP server at https://kite.new/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with dynamic client registration and PKCE, no API key. Free plan with 200 agent actions a day; paid plans available.",
+    icon: "https://kite.new/apple-icon.png",
+    homepage: "https://kite.new/docs",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://kite.new/api/mcp"],
+    },
+    remoteUrl: "https://kite.new/api/mcp",
   },
 ];
 

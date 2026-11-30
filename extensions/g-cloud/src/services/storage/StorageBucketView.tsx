@@ -259,7 +259,7 @@ export default function StorageBucketView({ projectId, gcloudPath, onProjectChan
                 }
               }}
             />
-            <Action title="Cancel" onAction={pop} shortcut={{ modifiers: ["cmd"], key: "escape" }} />
+            <Action title="Cancel" onAction={pop} />
           </ActionPanel>
         }
       >
