@@ -14,8 +14,14 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { createDeeplink, getFavicon, showFailureToast } from "@raycast/utils";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  createDeeplink,
+  getFavicon,
+  showFailureToast,
+  useCachedPromise,
+  usePromise,
+} from "@raycast/utils";
+import { useEffect, useMemo, useState } from "react";
 import { AppItem, Folder, FolderSortOrder } from "../types";
 import { launchAllApps, launchApp } from "../utils/apps";
 import { t } from "../utils/i18n";
@@ -108,55 +114,49 @@ export function AppGrid({
   const [asyncFallbackIcons, setAsyncFallbackIcons] = useState<
     Record<string, string>
   >({});
-  const [allFolders, setAllFolders] = useState<Folder[]>(
-    () => initialAllFolders ?? getFoldersSync() ?? [],
+  const initialContext = useMemo(() => {
+    const syncFolders = initialAllFolders ?? getFoldersSync();
+    if (!syncFolders) return undefined;
+    return {
+      allFolders: syncFolders,
+      showShortcutHints: initialShowShortcutHints ?? getShowShortcutHintsSync(),
+    };
+  }, []);
+
+  const { data: gridContext, revalidate: revalidateContext } = useCachedPromise(
+    async () => {
+      const [allFolders, showShortcutHints] = await Promise.all([
+        getFolders(),
+        getShowShortcutHints(),
+      ]);
+      return { allFolders, showShortcutHints };
+    },
+    [],
+    {
+      initialData: initialContext,
+      keepPreviousData: true,
+      execute: !initialAllFolders,
+    },
   );
-  const [showShortcutHints, setShowShortcutHintsState] = useState<boolean>(
-    () => initialShowShortcutHints ?? getShowShortcutHintsSync(),
-  );
-  const [runningAppPaths, setRunningAppPaths] = useState<Set<string>>(() => {
+
+  const allFolders = gridContext?.allFolders ?? [];
+  const showShortcutHints = gridContext?.showShortcutHints ?? true;
+
+  const initialRunningPaths = useMemo(() => {
     const syncRunning = getCachedRunningAppPathsSync();
     return syncRunning
       ? computeRunningInFolder(folder.apps, syncRunning)
-      : new Set();
-  });
-
-  const refreshContext = useCallback(async () => {
-    const [folders, hints] = await Promise.all([
-      getFolders(),
-      getShowShortcutHints(),
-    ]);
-    setAllFolders(folders);
-    setShowShortcutHintsState(hints);
+      : new Set<string>();
   }, []);
 
-  const refreshRunningApps = useCallback(async (apps: AppItem[]) => {
-    const allRunning = await getRunningAppPaths();
-    const nextSet = computeRunningInFolder(apps, allRunning);
-    setRunningAppPaths((prev) => {
-      if (prev.size === nextSet.size) {
-        let identical = true;
-        for (const p of nextSet) {
-          if (!prev.has(p)) {
-            identical = false;
-            break;
-          }
-        }
-        if (identical) return prev;
-      }
-      return nextSet;
-    });
-  }, []);
-
-  useEffect(() => {
-    if (!initialAllFolders) {
-      void refreshContext();
-    }
-  }, [initialAllFolders, refreshContext]);
-
-  useEffect(() => {
-    void refreshRunningApps(currentFolder.apps);
-  }, [currentFolder.apps, refreshRunningApps]);
+  const {
+    data: runningAppPaths = initialRunningPaths,
+    revalidate: revalidateRunning,
+  } = usePromise(
+    async (items: AppItem[]) =>
+      computeRunningInFolder(items, await getRunningAppPaths()),
+    [currentFolder.apps],
+  );
 
   // Sync local state when parent folder prop updates
   useEffect(() => {
@@ -191,7 +191,7 @@ export function AppGrid({
     try {
       const next = !showShortcutHints;
       await setShowShortcutHints(next);
-      setShowShortcutHintsState(next);
+      await revalidateContext();
       if (onUpdateFolder) {
         await onUpdateFolder();
       }
@@ -261,7 +261,7 @@ export function AppGrid({
       if (refreshed) {
         setCurrentFolder(refreshed);
       }
-      setAllFolders(freshFolders);
+      await revalidateContext();
       if (onUpdateFolder) {
         await onUpdateFolder();
       }
@@ -306,7 +306,7 @@ export function AppGrid({
         title: t.appRemovedTitle,
         message: t.appRemovedMessage(app.name),
       });
-      await refreshContext();
+      await revalidateContext();
       if (onUpdateFolder) {
         await onUpdateFolder();
       }
@@ -324,7 +324,7 @@ export function AppGrid({
       );
       if (updated) {
         setCurrentFolder(updated);
-        await refreshContext();
+        await revalidateContext();
         if (onUpdateFolder) {
           await onUpdateFolder();
         }
@@ -400,13 +400,13 @@ export function AppGrid({
   async function handleQuitAllApps() {
     await quitAllAppsInFolder(currentFolder.apps, currentFolder.name);
     await new Promise((resolve) => setTimeout(resolve, 300));
-    await refreshRunningApps(currentFolder.apps);
+    await revalidateRunning();
   }
 
   async function handleQuitSingleApp(app: AppItem) {
     await quitSingleApp(app);
     await new Promise((resolve) => setTimeout(resolve, 300));
-    await refreshRunningApps(currentFolder.apps);
+    await revalidateRunning();
   }
 
   async function handleCleanUpMissing() {

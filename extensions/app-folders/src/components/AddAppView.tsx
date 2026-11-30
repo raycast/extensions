@@ -11,10 +11,10 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { showFailureToast, useForm } from "@raycast/utils";
+import { showFailureToast, useCachedPromise, useForm } from "@raycast/utils";
 import fsSync from "fs";
 import path from "path";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { AppItem, Folder } from "../types";
 import { getCachedInstalledAppsSync, scanInstalledApps } from "../utils/apps";
 import { t } from "../utils/i18n";
@@ -104,19 +104,32 @@ export function AddCustomAppForm({
           return;
         }
 
+        const actuallyAdded: AppItem[] = [];
         for (const app of validApps) {
-          if (app.type === "app") {
-            void getHighResAppIcon(app.path);
+          const added = await addAppToFolder(folder.id, app);
+          if (added) {
+            if (app.type === "app") {
+              void getHighResAppIcon(app.path);
+            }
+            actuallyAdded.push(app);
           }
-          await addAppToFolder(folder.id, app);
         }
 
-        await onAppsAdded(validApps);
+        if (actuallyAdded.length === 0) {
+          await showToast({
+            style: Toast.Style.Failure,
+            title: "Already in Folder",
+            message: "All selected items are already in this folder.",
+          });
+          return;
+        }
+
+        await onAppsAdded(actuallyAdded);
         await showToast({
           style: Toast.Style.Success,
           title: t.appAddedTitle,
           message: t.appAddedMessage(
-            validApps.map((a) => a.name).join(", "),
+            actuallyAdded.map((a) => a.name).join(", "),
             folder.name,
           ),
         });
@@ -266,56 +279,34 @@ interface AddAppViewProps {
 export function AddAppView({ folder, onAppAdded }: AddAppViewProps) {
   const { pop } = useNavigation();
   const initialSnapshot = useMemo(() => getCachedInstalledAppsSync(), []);
-  const [allAppsData, setAllAppsData] = useState<AppItem[] | undefined>(
-    () => initialSnapshot?.items,
-  );
-  const [isLoading, setIsLoading] = useState<boolean>(
-    () => !initialSnapshot?.items,
-  );
-  const [error, setError] = useState<Error | null>(null);
+  const {
+    data: allAppsData,
+    isLoading,
+    error,
+    mutate,
+  } = useCachedPromise(() => scanInstalledApps(false), [], {
+    initialData: initialSnapshot?.items,
+    keepPreviousData: true,
+    execute: !initialSnapshot?.isFresh,
+  });
 
-  async function refreshApps(forceRefresh: boolean, notify = false) {
+  async function refreshApps() {
     try {
-      if (forceRefresh) {
-        setIsLoading(true);
-        await showToast({
-          style: Toast.Style.Animated,
-          title: t.refreshAppsAction,
-        });
-      }
-      const items = await scanInstalledApps(forceRefresh);
-      setError(null);
-      setAllAppsData((prev) => {
-        if (
-          !forceRefresh &&
-          prev &&
-          prev.length === items.length &&
-          prev.every(
-            (p, i) => p.path === items[i].path && p.name === items[i].name,
-          )
-        ) {
-          return prev;
-        }
-        return items;
+      await showToast({
+        style: Toast.Style.Animated,
+        title: t.refreshAppsAction,
       });
-      if (notify) {
-        await showToast({
-          style: Toast.Style.Success,
-          title: t.appsRefreshedToast,
-        });
-      }
+      await mutate(scanInstalledApps(true), {
+        shouldRevalidateAfter: false,
+      });
+      await showToast({
+        style: Toast.Style.Success,
+        title: t.appsRefreshedToast,
+      });
     } catch (err) {
-      setError(err instanceof Error ? err : new Error(String(err)));
-    } finally {
-      setIsLoading(false);
+      await showFailureToast(err, { title: t.errorTitle });
     }
   }
-
-  useEffect(() => {
-    if (!initialSnapshot?.isFresh) {
-      void refreshApps(false);
-    }
-  }, []);
   const [addedPaths, setAddedPaths] = useState<Set<string>>(
     () => new Set(folder.apps.map((a) => a.path)),
   );
@@ -404,7 +395,7 @@ export function AddAppView({ folder, onAppAdded }: AddAppViewProps) {
               <Action
                 title={t.retry}
                 icon={Icon.ArrowClockwise}
-                onAction={() => void refreshApps(true, true)}
+                onAction={() => void refreshApps()}
               />
               <Action.Push
                 title={t.addCustomAppAction}
@@ -529,7 +520,6 @@ export function AddAppView({ folder, onAppAdded }: AddAppViewProps) {
                       <Action
                         title={t.addAndReturn}
                         icon={Icon.Check}
-                        shortcut={{ modifiers: ["cmd"], key: "return" }}
                         onAction={() => handleToggleApp(app, true)}
                       />
                     )}
@@ -568,7 +558,7 @@ export function AddAppView({ folder, onAppAdded }: AddAppViewProps) {
                       title={t.refreshAppsAction}
                       icon={Icon.ArrowClockwise}
                       shortcut={Keyboard.Shortcut.Common.Refresh}
-                      onAction={() => void refreshApps(true, true)}
+                      onAction={() => void refreshApps()}
                     />
                   </ActionPanel>
                 }

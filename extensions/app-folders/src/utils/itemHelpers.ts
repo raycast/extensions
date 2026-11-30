@@ -51,7 +51,7 @@ export function getCanonicalPath(targetPath: string): string {
  * Checks whether a string looks like a URL with an explicit scheme (e.g. https://, obsidian://).
  */
 export function isUrlString(value: string): boolean {
-  return /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(value.trim());
+  return /^[a-zA-Z][a-zA-Z0-9+.-]*:(?:\/\/|[^/\s])/.test(value.trim());
 }
 
 /**
@@ -147,7 +147,7 @@ export function normalizeUrlInput(raw: string): string | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
 
-  const hasScheme = isUrlString(trimmed);
+  const hasScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed);
   const candidate = hasScheme ? trimmed : `https://${trimmed}`;
 
   try {

@@ -251,12 +251,12 @@ async function readFoldersUnlocked(
 
 async function saveFoldersUnlocked(folders: Folder[]): Promise<void> {
   const serialized = JSON.stringify(folders);
+  await LocalStorage.setItem(STORAGE_KEY, serialized);
   memoryFoldersCache = cloneFolders(folders);
   if (lastSerializedFolders !== serialized) {
     lastSerializedFolders = serialized;
     getMirrorCache()?.set(MIRROR_FOLDERS_KEY, serialized);
   }
-  await LocalStorage.setItem(STORAGE_KEY, serialized);
 }
 
 /**
@@ -833,9 +833,9 @@ export async function getShowShortcutHints(): Promise<boolean> {
  * Persists the ⌘1–⌘9 shortcut badge display state to LocalStorage and sync mirror.
  */
 export async function setShowShortcutHints(show: boolean): Promise<void> {
+  await LocalStorage.setItem(SETTINGS_SHOW_SHORTCUT_HINTS, show);
   memoryShowShortcutHintsCache = show;
   getMirrorCache()?.set(MIRROR_HINTS_KEY, String(show));
-  await LocalStorage.setItem(SETTINGS_SHOW_SHORTCUT_HINTS, show);
 }
 
 /**

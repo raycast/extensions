@@ -10,9 +10,14 @@ import {
   LaunchProps,
   showToast,
   Toast,
+  useNavigation,
 } from "@raycast/api";
-import { createDeeplink, showFailureToast } from "@raycast/utils";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  createDeeplink,
+  showFailureToast,
+  useCachedPromise,
+} from "@raycast/utils";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AddAppView, AddCustomAppForm } from "./components/AddAppView";
 import { AddUrlForm } from "./components/AddUrlForm";
 import { AppGrid } from "./components/AppGrid";
@@ -45,7 +50,6 @@ import {
   moveFolder,
   removeMissingItemsFromFolder,
   resetToDefaultFolders,
-  revalidateStorageSnapshot,
   setShowShortcutHints,
 } from "./utils/storage";
 
@@ -55,74 +59,71 @@ import {
 export default function Command(
   props: LaunchProps<{ launchContext?: { folderId?: string } }>,
 ) {
+  const { push } = useNavigation();
   const [renderVersion, setRenderVersion] = useState(0);
-  const [contextFolderId, setContextFolderId] = useState<string | undefined>(
-    props.launchContext?.folderId,
-  );
-  const [folders, setFolders] = useState<Folder[] | null>(() =>
-    getFoldersSync(),
-  );
-  const [showShortcutHints, setShowShortcutHintsState] = useState<boolean>(() =>
-    getShowShortcutHintsSync(),
-  );
-  const [error, setError] = useState<Error | null>(null);
+  const hasPushedContextRef = useRef(false);
 
-  const visibleFolders = folders ?? [];
+  const initialDashboard = useMemo(() => {
+    const syncFolders = getFoldersSync();
+    if (!syncFolders) return undefined;
+    return {
+      folders: syncFolders,
+      showShortcutHints: getShowShortcutHintsSync(),
+    };
+  }, []);
+
+  const {
+    data: dashboardData,
+    isLoading,
+    error,
+    revalidate,
+  } = useCachedPromise(
+    async () => {
+      const [folders, showShortcutHints] = await Promise.all([
+        getFolders(),
+        getShowShortcutHints(),
+      ]);
+      return { folders, showShortcutHints };
+    },
+    [],
+    {
+      initialData: initialDashboard,
+      keepPreviousData: true,
+    },
+  );
+
+  const visibleFolders = dashboardData?.folders ?? [];
+  const showShortcutHints = dashboardData?.showShortcutHints ?? true;
   const quickOpenFolders = useMemo(
     () => visibleFolders.slice(0, 9),
     [visibleFolders],
   );
 
-  const revalidate = useCallback(async () => {
-    try {
-      const [nextFolders, nextHints] = await Promise.all([
-        getFolders(),
-        getShowShortcutHints(),
-      ]);
-      setFolders(nextFolders);
-      setShowShortcutHintsState(nextHints);
-      setError(null);
-    } catch (err) {
-      setError(err instanceof Error ? err : new Error(String(err)));
-    }
-  }, []);
-
   useEffect(() => {
-    let isMounted = true;
     void getRunningAppPaths();
-    revalidateStorageSnapshot()
-      .then((res) => {
-        if (!isMounted) return;
-        if (res.changed || folders === null) {
-          setFolders(res.folders);
-          setShowShortcutHintsState(res.showShortcutHints);
-        }
-        setError(null);
-      })
-      .catch((err) => {
-        if (isMounted && folders === null) {
-          setError(err instanceof Error ? err : new Error(String(err)));
-        }
-      });
-    return () => {
-      isMounted = false;
-    };
   }, []);
 
   useEffect(() => {
-    if (
-      contextFolderId &&
-      folders !== null &&
-      folders.length > 0 &&
-      !folders.some((f) => f.id === contextFolderId)
-    ) {
-      setContextFolderId(undefined);
+    const targetId = props.launchContext?.folderId;
+    if (!targetId || hasPushedContextRef.current || !dashboardData) return;
+    hasPushedContextRef.current = true;
+    const contextTarget = dashboardData.folders.find((f) => f.id === targetId);
+    if (contextTarget) {
+      push(
+        <AppGrid
+          folder={contextTarget}
+          initialAllFolders={dashboardData.folders}
+          initialShowShortcutHints={dashboardData.showShortcutHints}
+          onUpdateFolder={revalidate}
+        />,
+      );
+    } else {
       void showToast({
         style: Toast.Style.Failure,
         title: t.folderNotFoundTitle,
       });
     }
-  }, [contextFolderId, folders]);
+  }, [props.launchContext?.folderId, dashboardData, push, revalidate]);
 
   useEffect(() => {
     if (visibleFolders.length === 0) return;
@@ -233,11 +234,11 @@ export default function Command(
     }
   }
 
-  if (folders === null && !error) {
+  if (!dashboardData && isLoading) {
     return <Grid isLoading={true} />;
   }
 
-  if (error && folders === null) {
+  if (error && !dashboardData) {
     return (
       <Grid searchBarPlaceholder={t.searchFoldersPlaceholder}>
         <Grid.EmptyView
@@ -256,22 +257,6 @@ export default function Command(
         />
       </Grid>
     );
-  }
-
-  if (contextFolderId) {
-    const contextTarget = visibleFolders.find((f) => f.id === contextFolderId);
-    if (contextTarget) {
-      return (
-        <AppGrid
-          folder={contextTarget}
-          initialAllFolders={visibleFolders}
-          initialShowShortcutHints={showShortcutHints}
-          onUpdateFolder={revalidate}
-          isRoot={true}
-          onBack={() => setContextFolderId(undefined)}
-        />
-      );
-    }
   }
 
   async function handleCleanUpFolderMissing(folder: Folder, count: number) {
@@ -299,7 +284,7 @@ export default function Command(
 
   return (
     <Grid
-      isLoading={folders === null}
+      isLoading={!dashboardData && isLoading}
       columns={6}
       aspectRatio="1"
       fit={Grid.Fit.Contain}

@@ -10,8 +10,12 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { createDeeplink, showFailureToast } from "@raycast/utils";
-import { useCallback, useEffect, useState } from "react";
+import {
+  createDeeplink,
+  showFailureToast,
+  useCachedPromise,
+} from "@raycast/utils";
+import { useEffect, useMemo, useState } from "react";
 import { AddAppView, AddCustomAppForm } from "./components/AddAppView";
 import { AddUrlForm } from "./components/AddUrlForm";
 import { AppGrid } from "./components/AppGrid";
@@ -44,7 +48,6 @@ import {
   moveFolder,
   removeAllMissingItems,
   resetToDefaultFolders,
-  revalidateStorageSnapshot,
 } from "./utils/storage";
 
 /**
@@ -52,49 +55,41 @@ import {
  */
 export default function ManageFolders() {
   const [, setRenderVersion] = useState(0);
-  const [foldersData, setFoldersData] = useState<Folder[] | null>(() =>
-    getFoldersSync(),
-  );
-  const [showShortcutHints, setShowShortcutHintsState] = useState<boolean>(() =>
-    getShowShortcutHintsSync(),
-  );
-  const [error, setError] = useState<Error | null>(null);
-  const folders = foldersData ?? [];
 
-  const revalidate = useCallback(async () => {
-    try {
-      const [nextFolders, nextHints] = await Promise.all([
+  const initialSnapshot = useMemo(() => {
+    const syncFolders = getFoldersSync();
+    if (!syncFolders) return undefined;
+    return {
+      folders: syncFolders,
+      showShortcutHints: getShowShortcutHintsSync(),
+    };
+  }, []);
+
+  const {
+    data: snapshot,
+    isLoading,
+    error,
+    revalidate,
+  } = useCachedPromise(
+    async () => {
+      const [folders, showShortcutHints] = await Promise.all([
         getFolders(),
         getShowShortcutHints(),
       ]);
-      setFoldersData(nextFolders);
-      setShowShortcutHintsState(nextHints);
-      setError(null);
-    } catch (err) {
-      setError(err instanceof Error ? err : new Error(String(err)));
-    }
-  }, []);
+      return { folders, showShortcutHints };
+    },
+    [],
+    {
+      initialData: initialSnapshot,
+      keepPreviousData: true,
+    },
+  );
+
+  const folders = snapshot?.folders ?? [];
+  const showShortcutHints = snapshot?.showShortcutHints ?? true;
 
   useEffect(() => {
-    let isMounted = true;
     void getRunningAppPaths();
-    revalidateStorageSnapshot()
-      .then((res) => {
-        if (!isMounted) return;
-        if (res.changed || foldersData === null) {
-          setFoldersData(res.folders);
-          setShowShortcutHintsState(res.showShortcutHints);
-        }
-        setError(null);
-      })
-      .catch((err) => {
-        if (isMounted && foldersData === null) {
-          setError(err instanceof Error ? err : new Error(String(err)));
-        }
-      });
-    return () => {
-      isMounted = false;
-    };
   }, []);
 
   useEffect(() => {
@@ -196,11 +191,11 @@ export default function ManageFolders() {
     }
   }
 
-  if (foldersData === null && !error) {
+  if (!snapshot && isLoading) {
     return <List isLoading={true} />;
   }
 
-  if (error && foldersData === null) {
+  if (error && !snapshot) {
     return (
       <List searchBarPlaceholder={t.searchFoldersPlaceholder}>
         <List.EmptyView
@@ -223,7 +218,7 @@ export default function ManageFolders() {
 
   return (
     <List
-      isLoading={foldersData === null}
+      isLoading={!snapshot && isLoading}
       searchBarPlaceholder={t.searchFoldersPlaceholder}
     >
       {folders.length === 0 ? (
