@@ -8,6 +8,7 @@ import {
   getPreferenceValues,
   showHUD,
   showToast,
+  useNavigation,
 } from "@raycast/api";
 import { memo, type ReactElement } from "react";
 import { canFillFrontmostApp, fillApp, getTargetApp } from "./autofill";
@@ -21,7 +22,8 @@ import { rowIcon } from "./row-icons";
 import { platformShortcut } from "./shortcuts";
 import { SortByMenu, SortOrder } from "./sort";
 import { generateTotp, parseOtpauthUri } from "./totp";
-import { CustomField, Item, ItemDetail } from "./types";
+import { ReloadOptions, SessionLockedView } from "./session-lock-view";
+import { CustomField, Item, ItemDetail, PassCliError } from "./types";
 import { getCurrentTotpCode } from "./use-totp-code";
 
 /** What Copy gives for a custom field: a TOTP field's current code rather than its secret. */
@@ -39,7 +41,10 @@ interface ItemActionsProps {
   /** Given in the list only: the item view has no details panel. */
   isShowingDetail?: boolean;
   onToggleDetail?: () => void;
+  /** Loads the list again; in the item view, the list behind it. */
   onRefresh?: () => void;
+  /** Closes the view showing these actions once logged out, e.g. the item view: the list behind it shows the login. */
+  onLoggedOut?: () => void;
   onUse: (item: Item) => void;
   /** Given in the list only, like isShowingDetail. */
   sortOrder?: SortOrder;
@@ -53,11 +58,13 @@ export const ItemActions = memo(function ItemActions({
   isShowingDetail,
   onToggleDetail,
   onRefresh,
+  onLoggedOut,
   onUse,
   sortOrder,
   onSortOrderChange,
 }: ItemActionsProps) {
   const preferences = getPreferenceValues<Preferences>();
+  const { push, pop } = useNavigation();
   // Keeps secrets out of Raycast's clipboard history.
   const concealSecrets = preferences.copyPasswordTransient ?? true;
   // Loaded details are newer than the cached item, e.g. when a password was added since.
@@ -75,6 +82,35 @@ export const ItemActions = memo(function ItemActions({
   const typeFields = fieldsOf(item.type).filter((spec) =>
     detail ? detail.fields?.[spec.id] !== undefined : !spec.optional,
   );
+
+  /**
+   * Says why an action failed. A locked session offers to unlock it, after which the action can run again: the list
+   * loads again meanwhile, which also shows the login screen if Logout was chosen instead.
+   */
+  async function showFailure(title: string, error: unknown) {
+    if (error instanceof PassCliError && error.type === "session_locked") {
+      const backToList = (options?: ReloadOptions) => {
+        pop();
+        if (options?.isLoggedOut) onLoggedOut?.();
+        onRefresh?.();
+      };
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Session Locked",
+        message: "Unlock it, then try again.",
+        primaryAction: {
+          title: "Unlock Session",
+          onAction: () => push(<SessionLockedView reload={backToList} navigationTitle="Session Locked" />),
+        },
+      });
+      return;
+    }
+    await showToast({
+      style: Toast.Style.Failure,
+      title,
+      message: error instanceof Error ? error.message : String(error),
+    });
+  }
 
   async function loadDetail(): Promise<ItemDetail> {
     const loaded = store.peek(item);
@@ -96,11 +132,7 @@ export const ItemActions = memo(function ItemActions({
       // The HUD closes Raycast's window.
       await showHUD(`${label} Copied`);
     } catch (error: unknown) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: `Failed to Copy ${label}`,
-        message: error instanceof Error ? error.message : String(error),
-      });
+      await showFailure(`Failed to Copy ${label}`, error);
     }
   }
 
@@ -143,11 +175,7 @@ export const ItemActions = memo(function ItemActions({
         clipboardValueFailureHud: "Filled, but couldn't copy the TOTP code",
       });
     } catch (error: unknown) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to Fill",
-        message: error instanceof Error ? error.message : String(error),
-      });
+      await showFailure("Failed to Fill", error);
     }
   }
 
@@ -160,11 +188,7 @@ export const ItemActions = memo(function ItemActions({
       onUse(item);
       await fillApp(target, { values: [code] });
     } catch (error: unknown) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to Paste TOTP Code",
-        message: error instanceof Error ? error.message : String(error),
-      });
+      await showFailure("Failed to Paste TOTP Code", error);
     }
   }
 
@@ -175,7 +199,7 @@ export const ItemActions = memo(function ItemActions({
       key="view-details"
       title="View Details"
       icon={Icon.Info}
-      target={<ItemView item={item} store={store} onUse={onUse} />}
+      target={<ItemView item={item} store={store} onUse={onUse} onRefresh={onRefresh} />}
       onPush={() => onUse(item)}
     />
   ) : null;
@@ -249,19 +273,17 @@ export const ItemActions = memo(function ItemActions({
     />
   ) : null;
 
+  const typeFieldActions = typeFields.map((spec) => (
+    <Action
+      key={spec.id}
+      title={`Copy ${spec.title}`}
+      icon={rowIcon(spec.id) ?? Icon.Clipboard}
+      shortcut={spec.isMain ? Keyboard.Shortcut.Common.Copy : undefined}
+      onAction={() => copy(spec.title, async () => (await loadDetail()).fields?.[spec.id], Boolean(spec.secret))}
+    />
+  ));
+  // In the order of the details panel's rows, the title last.
   const copyActions = [
-    copyPasswordAction,
-    isNote && showNoteAction,
-    isNote && copyNoteAction,
-    ...typeFields.map((spec) => (
-      <Action
-        key={spec.id}
-        title={`Copy ${spec.title}`}
-        icon={rowIcon(spec.id) ?? Icon.Clipboard}
-        shortcut={spec.isMain ? Keyboard.Shortcut.Common.Copy : undefined}
-        onAction={() => copy(spec.title, async () => (await loadDetail()).fields?.[spec.id], Boolean(spec.secret))}
-      />
-    )),
     username && (
       <Action
         key="copy-username"
@@ -280,6 +302,10 @@ export const ItemActions = memo(function ItemActions({
         onAction={() => copy("Email", async () => email, false)}
       />
     ),
+    copyPasswordAction,
+    isNote && showNoteAction,
+    isNote && copyNoteAction,
+    ...typeFieldActions,
     copyTotpAction,
     <Action
       key="copy-title"
@@ -290,14 +316,14 @@ export const ItemActions = memo(function ItemActions({
       onAction={() => copy("Title", async () => title, false)}
     />,
   ];
-  // Fill Login heads the Paste section where it isn't Enter's action.
+  // Fill Login heads the Paste section where it isn't Enter's action; the rest follows the Copy actions.
   const pasteActions = canFillFrontmostApp
     ? [
         fillAction,
-        email && <Action key="paste-email" title="Paste Email" icon={Icon.Envelope} onAction={() => fill("email")} />,
         username && (
           <Action key="paste-username" title="Paste Username" icon={Icon.Person} onAction={() => fill("username")} />
         ),
+        email && <Action key="paste-email" title="Paste Email" icon={Icon.Envelope} onAction={() => fill("email")} />,
         pastePasswordAction,
         pasteTotpAction,
       ]
@@ -315,10 +341,11 @@ export const ItemActions = memo(function ItemActions({
     openWebsite: [openWebsiteAction],
   };
   // Where the item lacks the chosen action, an item opens its details and a note shows its note. The item view has
-  // neither: its first Copy action takes Enter.
+  // neither: Copy Password takes Enter, or a note's Copy Note, or the type's first field, or else the first Copy action.
   const enterAction =
     (enterChoices[preferences.primaryAction ?? "details"] ?? []).find(Boolean) ??
     (isNote ? showNoteAction : viewDetailsAction) ??
+    [copyPasswordAction, isNote && copyNoteAction, ...typeFieldActions].find(Boolean) ??
     copyActions.find(Boolean);
   /** The actions of a section, without Enter's, which stands alone at the top. */
   const without = (actions: (ReactElement | null | false | undefined | "")[]) =>
@@ -386,7 +413,7 @@ export const ItemActions = memo(function ItemActions({
           />
         )}
         {sortOrder && onSortOrderChange && <SortByMenu value={sortOrder} onChange={onSortOrderChange} />}
-        {onRefresh && (
+        {isInList && onRefresh && (
           <Action
             title="Refresh Items"
             icon={Icon.ArrowClockwise}

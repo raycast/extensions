@@ -11,11 +11,7 @@ const github = OAuthService.github({
 
 const PR_PAGE_SIZE = 50;
 const MAX_PR_PAGES = 6;
-const COMMENT_PAGE_SIZE = 100;
-const MAX_COMMENT_PAGES = 5;
-const TRUSTED_ASSOCIATIONS = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
-// "Canary available at: <url>" in a comment, or a markdown link "[SaaS Canary](<url>)" in the PR description.
-const LABELLED_URL = /\[[^\]\n]*canary[^\]\n]*\]\((https?:\/\/[^\s)>\]]+)|canary[^:\n]*:\s*(https?:\/\/[^\s)>\]]+)/i;
+const URL_PATTERN = /https?:\/\/[^\s)>\]`]+/g;
 const VERSION_TIMEOUT_MS = 10_000;
 const DEFAULT_VERSION_PATH = "/build-info.json";
 const MAX_VERSION_FOLDERS = 4;
@@ -25,7 +21,6 @@ const COMMIT_KEYS = ["commit", "sha", "gitCommit", "revision", "version"];
 interface Matchers {
   urlPrefix: string;
   extraUrlPrefix: string;
-  commentAuthor: string;
 }
 
 interface PullRequest {
@@ -47,21 +42,12 @@ interface CanaryTarget {
 }
 
 // What the canary reports about the commit it runs, compared with the PR's latest commit.
-type CanaryCommit = { head: string } & ({ version: string; isLatest: boolean } | { error: string; status?: number });
-
-interface GqlComment {
-  author: { login: string; __typename: string } | null;
-  authorAssociation: string;
-  body: string;
-}
-
-interface GqlComments {
-  pageInfo: { hasPreviousPage: boolean; startCursor: string | null };
-  nodes: GqlComment[];
-}
+// unpublished: no folder has the file, e.g. a Signup canary, or a canary whose deploy hasn't finished.
+type CanaryCommit = { head: string } & (
+  { version: string; isLatest: boolean } | { error: string; status?: number; unpublished?: boolean }
+);
 
 interface GqlPr {
-  id: string;
   number: number;
   title: string;
   url: string;
@@ -70,11 +56,7 @@ interface GqlPr {
   updatedAt: string;
   headRefOid: string;
   body: string;
-  comments: GqlComments;
 }
-
-const COMMENT_FIELDS = `
-fragment CommentFields on IssueComment { author { login __typename } authorAssociation body }`;
 
 const PRS_QUERY = `
 query($q: String!, $after: String) {
@@ -82,27 +64,11 @@ query($q: String!, $after: String) {
     pageInfo { hasNextPage endCursor }
     nodes {
       ... on PullRequest {
-        id number title url isDraft headRefName updatedAt headRefOid body
-        comments(last: ${COMMENT_PAGE_SIZE}) {
-          pageInfo { hasPreviousPage startCursor }
-          nodes { ...CommentFields }
-        }
+        number title url isDraft headRefName updatedAt headRefOid body
       }
     }
   }
-}${COMMENT_FIELDS}`;
-
-const OLDER_COMMENTS_QUERY = `
-query($id: ID!, $before: String) {
-  node(id: $id) {
-    ... on PullRequest {
-      comments(last: ${COMMENT_PAGE_SIZE}, before: $before) {
-        pageInfo { hasPreviousPage startCursor }
-        nodes { ...CommentFields }
-      }
-    }
-  }
-}${COMMENT_FIELDS}`;
+}`;
 
 export default withAccessToken(github)(Command);
 
@@ -111,14 +77,10 @@ function Command() {
     repo,
     urlPrefix = "",
     extraUrlPrefix = "",
-    commentAuthor = "",
     checkCanaryCommit = true,
     versionPath = "",
   } = getPreferenceValues<Preferences.Canaries>();
-  const { data, isLoading, error, revalidate } = useCachedPromise(fetchPrs, [
-    repo,
-    { urlPrefix, extraUrlPrefix, commentAuthor },
-  ]);
+  const { data, isLoading, error, revalidate } = useCachedPromise(fetchPrs, [repo, { urlPrefix, extraUrlPrefix }]);
   // The list cached by an older version of the extension may lack newer fields; skip those entries until the fetch
   // that is already running replaces them.
   const prs = useMemo(() => (data ?? []).filter((pr) => typeof pr.headRefOid === "string"), [data]);
@@ -209,7 +171,6 @@ function Command() {
 async function fetchPrs(repo: string, matchers: Matchers): Promise<PullRequest[]> {
   const viewer = await checkRepositoryAccess(repo);
   const q = `is:pr is:open author:${viewer} repo:${repo} sort:updated-desc`;
-  const isTrusted = trustedBy(matchers.commentAuthor);
 
   const prs: GqlPr[] = [];
   let after: string | null = null;
@@ -221,7 +182,7 @@ async function fetchPrs(repo: string, matchers: Matchers): Promise<PullRequest[]
     after = search.pageInfo.endCursor;
   }
 
-  return Promise.all(prs.map((pr) => toPullRequest(pr, matchers, isTrusted)));
+  return prs.map((pr) => toPullRequest(pr, matchers));
 }
 
 async function fetchCanaryCommits(targets: CanaryTarget[], versionPath: string): Promise<Record<number, CanaryCommit>> {
@@ -244,7 +205,7 @@ async function fetchCanaryCommit(canaryUrl: string, versionPath: string, headRef
     if (urls.some((url) => url.origin !== canary.origin) || !/^https?:$/.test(canary.protocol)) {
       return { head, error: "Canary Version Path must be a path on the canary's own host" };
     }
-    // The link comes from a PR comment, so never let it point these automatic requests at this computer or its network.
+    // The link comes from a PR description, so never let it point these automatic requests at this computer or its network.
     if (await isPrivateHost(canary.hostname)) {
       return { head, error: `Not checked: ${canary.hostname} is a local or private-network address` };
     }
@@ -252,15 +213,17 @@ async function fetchCanaryCommit(canaryUrl: string, versionPath: string, headRef
     const signal = AbortSignal.timeout(VERSION_TIMEOUT_MS);
     const misses: string[] = [];
     let status: number | undefined;
+    let notFound = true;
     for (const url of urls) {
       const response = await fetch(url, { signal });
       status = response.ok ? undefined : response.status;
+      notFound &&= status === 403 || status === 404;
       const version = response.ok ? findCommit(await response.text()) : undefined;
       if (version) return { head, version, isLatest: headRefOid.toLowerCase().startsWith(version.toLowerCase()) };
       misses.push(`${url.pathname} ${response.ok ? "has no commit" : `responded ${response.status}`}`);
     }
     // The host root decides the status: deeper folders that don't exist often answer 403 on static hosting.
-    return { head, error: `${canary.host}: ${misses.join(", ")}`, status };
+    return { head, error: `${canary.host}: ${misses.join(", ")}`, status, unpublished: notFound && status === 404 };
   } catch (e) {
     return { head, error: e instanceof Error ? e.message : String(e) };
   }
@@ -328,6 +291,12 @@ function canaryAccessory({ canaryUrl, headRefOid }: PullRequest, commit?: Canary
   if (!canaryUrl) return { tag: { value: "no canary", color: Color.SecondaryText } };
   // A result for an earlier commit of this PR is stale until the check reruns.
   if (!commit || commit.head !== headRefOid.slice(0, 7)) return { tag: { value: "canary", color: Color.Green } };
+  if ("error" in commit && commit.unpublished) {
+    return {
+      tag: { value: "canary", color: Color.SecondaryText },
+      tooltip: `This canary doesn't publish its commit: ${commit.error}`,
+    };
+  }
   if ("error" in commit) {
     return {
       tag: { value: "canary", color: commit.status === 403 ? Color.Red : Color.Orange },
@@ -384,33 +353,10 @@ async function graphql<T>(query: string, variables: Record<string, string | null
   return data;
 }
 
-async function toPullRequest(
-  pr: GqlPr,
-  matchers: Matchers,
-  isTrusted: (comment: GqlComment) => boolean,
-): Promise<PullRequest> {
-  // CI may keep the preview links in the PR description, which it rewrites in place, so that is checked first. Only the
-  // author (you) and people with write access can edit it.
-  const description = [{ body: pr.body ?? "" }];
-  let canaryUrl = findUrl(description, matchers.urlPrefix, LABELLED_URL);
-  let extraUrl = matchers.extraUrlPrefix ? findUrl(description, matchers.extraUrlPrefix) : undefined;
-  let comments = pr.comments;
-
-  // Newest comment wins (a redeploy posts a fresh URL); older pages are only fetched while no canary was found.
-  for (let page = 0; !canaryUrl || (matchers.extraUrlPrefix && !extraUrl); page++) {
-    const newestFirst = comments.nodes.filter(isTrusted).reverse();
-    canaryUrl ??= findUrl(newestFirst, matchers.urlPrefix, LABELLED_URL);
-    if (!extraUrl && matchers.extraUrlPrefix) extraUrl = findUrl(newestFirst, matchers.extraUrlPrefix);
-    if (canaryUrl || !comments.pageInfo.hasPreviousPage || page + 1 >= MAX_COMMENT_PAGES) break;
-
-    const older: { node: { comments: GqlComments } | null } = await graphql(OLDER_COMMENTS_QUERY, {
-      id: pr.id,
-      before: comments.pageInfo.startCursor,
-    });
-    if (!older.node) break;
-    comments = older.node.comments;
-  }
-
+// The links come from the PR description, which CI rewrites in place. Only the author (you) and people with write
+// access to the repository can edit it.
+function toPullRequest(pr: GqlPr, matchers: Matchers): PullRequest {
+  const body = pr.body ?? "";
   return {
     number: pr.number,
     title: pr.title,
@@ -419,38 +365,26 @@ async function toPullRequest(
     headRefName: pr.headRefName,
     updatedAt: pr.updatedAt,
     headRefOid: pr.headRefOid,
-    canaryUrl,
-    extraUrl,
+    canaryUrl: matchers.urlPrefix ? findPrefixedUrl(body, matchers.urlPrefix) : findCanaryUrl(body, pr.number),
+    extraUrl: matchers.extraUrlPrefix ? findPrefixedUrl(body, matchers.extraUrlPrefix) : undefined,
   };
 }
 
-// Anyone can comment on a public PR, so only comments from the configured CI account (or, when unset, bot accounts and
-// repository maintainers) may supply a URL that Enter opens.
-function trustedBy(commentAuthor: string): (comment: GqlComment) => boolean {
-  const login = normalizeLogin(commentAuthor);
-  return (comment) =>
-    login
-      ? normalizeLogin(comment.author?.login ?? "") === login
-      : comment.author?.__typename === "Bot" || TRUSTED_ASSOCIATIONS.has(comment.authorAssociation);
-}
-
-function normalizeLogin(login: string): string {
-  return login
-    .trim()
-    .toLowerCase()
-    .replace(/\[bot\]$/, "");
-}
-
-function findUrl(commentsNewestFirst: { body: string }[], prefix: string, labelled?: RegExp): string | undefined {
-  for (const { body } of commentsNewestFirst) {
-    if (prefix) {
-      const url = body.match(/https?:\/\/[^\s)>\]]+/g)?.find((u) => u.startsWith(prefix));
-      if (url) return url;
-    } else if (labelled) {
-      const match = body.match(labelled);
-      const url = match?.[1] ?? match?.[2];
-      if (url) return url;
+// The first URL deployed for this PR: its path or host starts with pr-<number>, e.g. "https://dashboard…/pr-123/login"
+// or "https://pr-123.preview…". CI lists the main canary first. This also rules out GitHub links and the
+// previews of other PRs that a description may mention.
+function findCanaryUrl(body: string, number: number): string | undefined {
+  const name = `pr-${number}`;
+  return body.match(URL_PATTERN)?.find((url) => {
+    try {
+      const { hostname, pathname } = new URL(url);
+      return pathname.split("/")[1]?.toLowerCase() === name || hostname.split(".")[0] === name;
+    } catch {
+      return false;
     }
-  }
-  return undefined;
+  });
+}
+
+function findPrefixedUrl(body: string, prefix: string): string | undefined {
+  return body.match(URL_PATTERN)?.find((url) => url.startsWith(prefix));
 }
