@@ -1,6 +1,7 @@
 import { Action, ActionPanel, Icon, List, getApplications, showHUD, useNavigation } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { setAppMode } from "../lib/app-mode";
+import { errorMessage } from "../lib/control";
 import { reportFailure } from "../lib/toast";
 import type { AppRoutingMode } from "../lib/types";
 
@@ -20,13 +21,14 @@ export function AppPicker({
   onDone?: () => void | Promise<void>;
 }) {
   const { pop } = useNavigation();
-  const { data, isLoading } = usePromise(async () => {
+  const { data, isLoading, error, revalidate } = usePromise(async () => {
     const apps = await getApplications();
     return apps
       .filter((app) => Boolean(app.bundleId))
       .map((app) => ({ name: app.name, bundleId: app.bundleId as string }))
       .sort((a, b) => a.name.localeCompare(b.name));
   }, []);
+  const apps = error ? [] : (data ?? []);
 
   return (
     <List
@@ -35,7 +37,7 @@ export function AppPicker({
       searchBarPlaceholder="Search installed apps…"
       selectedItemId={frontmostBundleId}
     >
-      {(data ?? []).map((app) => (
+      {apps.map((app) => (
         <List.Item
           key={app.bundleId}
           id={app.bundleId}
@@ -54,7 +56,18 @@ export function AppPicker({
           }
         />
       ))}
-      {!isLoading && (data ?? []).length === 0 ? (
+      {error ? (
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Couldn't load applications"
+          description={errorMessage(error)}
+          actions={
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      ) : !isLoading && apps.length === 0 ? (
         <List.EmptyView icon={Icon.AppWindow} title="No applications found" />
       ) : null}
     </List>

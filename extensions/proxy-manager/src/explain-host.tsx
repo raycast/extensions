@@ -1,8 +1,9 @@
-import { Action, ActionPanel, Color, Detail, Form, Icon, LaunchProps, showHUD } from "@raycast/api";
+import { Action, ActionPanel, Color, Detail, Form, Icon, LaunchProps, showHUD, useNavigation } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import * as api from "./lib/api";
 import { frontmostApp, preferredHost } from "./lib/context";
+import type { AppContext } from "./lib/context";
 import { errorMessage } from "./lib/control";
 import { hostFromInput } from "./lib/host";
 import { goToCommand, openDashboard, revealTarget } from "./lib/navigation";
@@ -18,7 +19,8 @@ type Values = { host: string };
  * form — so the command is never a dead end.
  */
 export default function ExplainHost(props: LaunchProps<{ arguments: Arguments.ExplainHost }>) {
-  const [manual, setManual] = useState<string | null | undefined>(undefined);
+  const { push, pop } = useNavigation();
+  const [autoPushed, setAutoPushed] = useState(false);
 
   const { data: detected, isLoading: detecting } = usePromise(async () => {
     const app = await frontmostApp();
@@ -26,31 +28,38 @@ export default function ExplainHost(props: LaunchProps<{ arguments: Arguments.Ex
     return { host, app };
   }, []);
 
-  const host = manual === undefined ? (detected?.host ?? null) : manual;
-  const app = detected?.app ?? null;
+  // The form stays at the root so Esc always returns to it; an auto-detected
+  // host is pushed on top instead of replacing the root view.
+  useEffect(() => {
+    if (autoPushed || !detected?.host) return;
+    setAutoPushed(true);
+    push(<HostExplanation host={detected.host} app={detected.app} onAnother={() => pop()} />);
+  }, [autoPushed, detected, pop, push]);
 
+  if (detecting || (detected?.host && !autoPushed)) {
+    return <Detail isLoading markdown="Looking at the tab you're on…" />;
+  }
+
+  return (
+    <HostForm
+      onSubmit={(host) => push(<HostExplanation host={host} app={detected?.app ?? null} onAnother={() => pop()} />)}
+    />
+  );
+}
+
+function HostExplanation({ host, app, onAnother }: { host: string; app: AppContext | null; onAnother: () => void }) {
   const {
     data: result,
     isLoading,
     error,
     revalidate,
   } = usePromise(
-    async (target: string | null, bundleId?: string) =>
-      target
-        ? {
-            explanation: await api.explainHost(target, bundleId),
-            status: await api.getStatus(),
-          }
-        : null,
+    async (target: string, bundleId?: string) => ({
+      explanation: await api.explainHost(target, bundleId),
+      status: await api.getStatus(),
+    }),
     [host, app?.bundleId],
   );
-
-  if (host === null) {
-    if (manual === undefined && detecting) {
-      return <Detail isLoading markdown="Looking at the tab you're on…" />;
-    }
-    return <HostForm onSubmit={setManual} />;
-  }
 
   if (error) {
     return (
@@ -60,7 +69,7 @@ export default function ExplainHost(props: LaunchProps<{ arguments: Arguments.Ex
           <ActionPanel>
             <Action title="Open Proxy Manager" icon={Icon.AppWindow} onAction={() => openDashboard()} />
             <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={() => revalidate()} />
-            <Action title="Explain Another Host" icon={Icon.MagnifyingGlass} onAction={() => setManual(null)} />
+            <Action title="Explain Another Host" icon={Icon.MagnifyingGlass} onAction={onAnother} />
           </ActionPanel>
         }
       />
@@ -148,7 +157,7 @@ export default function ExplainHost(props: LaunchProps<{ arguments: Arguments.Ex
           </ActionPanel.Section>
 
           <ActionPanel.Section>
-            <Action title="Explain Another Host" icon={Icon.MagnifyingGlass} onAction={() => setManual(null)} />
+            <Action title="Explain Another Host" icon={Icon.MagnifyingGlass} onAction={onAnother} />
             <Action
               title="Add Target…"
               icon={Icon.Plus}

@@ -1,21 +1,23 @@
-import { Alert, Color, Icon, Toast, confirmAlert, showToast } from "@raycast/api";
+import { Alert, Color, Icon, confirmAlert } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { errorMessage, isNotRunning, launchApp } from "./control";
 
 /** Failure toast that offers the one action which unblocks the common cause. */
 export async function reportFailure(error: unknown, title: string): Promise<void> {
-  const toast = await showToast({
-    style: Toast.Style.Failure,
+  await showFailureToast(error, {
     title,
     message: errorMessage(error),
+    ...(isNotRunning(error)
+      ? {
+          primaryAction: {
+            title: "Open Proxy Manager",
+            onAction: () => {
+              void launchApp();
+            },
+          },
+        }
+      : {}),
   });
-  if (isNotRunning(error)) {
-    toast.primaryAction = {
-      title: "Open Proxy Manager",
-      onAction: () => {
-        void launchApp();
-      },
-    };
-  }
 }
 
 export async function confirmDestructive(options: {
