@@ -20,6 +20,70 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://api.genaya.com/mcp",
   },
   {
+    name: "databuddy",
+    title: "Databuddy",
+    description:
+      "Cookieless web and product analytics from your AI assistant: ask about traffic, signups, funnels, errors, Core Web Vitals and session replays, and read investigations that show the evidence for why a metric moved. Changes to goals, funnels, feature flags and short links are previewed and wait for your approval. Official server run by Databuddy. Hosted Streamable HTTP server at https://api.databuddy.cc/v1/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in, where you choose the organization, websites and permissions. A Databuddy account is required (free plan available).",
+    icon: "https://raw.githubusercontent.com/databuddy-analytics/skills/main/assets/logo.png",
+    homepage: "https://www.databuddy.cc/docs/api/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.databuddy.cc/v1/mcp"],
+    },
+    remoteUrl: "https://api.databuddy.cc/v1/mcp",
+  },
+  {
+    name: "sceneagent",
+    title: "SceneAgent",
+    description:
+      "Real2sim for robotics: turn a 3D capture of a real room or object (Gaussian splat, photogrammetry, LiDAR or video) into a simulation-ready scene. Each object is segmented and given collision, predicted physics (material, mass, friction) and parts with joints, then exported as USD or MJCF for Isaac Sim, Isaac Lab and MuJoCo. Agents can also render scenes, generate digital sisters with varied objects and lighting, and run policy evaluation experiments. Hosted Streamable HTTP server at https://app.sceneagent.dev/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Calls need a SceneAgent API token from https://app.sceneagent.dev/account, sent as a Bearer token; in Raycast, replace YOUR_SCENEAGENT_TOKEN in the Authorization header. A SceneAgent account is required.",
+    icon: "https://sceneagent.dev/sceneagent-icon-512.png",
+    homepage: "https://sceneagent.dev/uses/mcp",
+    configuration: {
+      command: "npx",
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://app.sceneagent.dev/mcp",
+        "--header",
+        "Authorization:${SCENEAGENT_AUTH_HEADER}",
+      ],
+      env: {
+        SCENEAGENT_AUTH_HEADER: "Bearer YOUR_SCENEAGENT_TOKEN",
+      },
+    },
+    remoteUrl: "https://app.sceneagent.dev/mcp",
+    headers: {
+      Authorization: "Bearer YOUR_SCENEAGENT_TOKEN",
+    },
+  },
+  {
+    name: "maps-agent",
+    title: "Maps Agent",
+    description:
+      "Google Business Profile and local SEO: guides, research, definitions, categories and a public profile audit. 10 tools: 8 read-only, plus requesting an audit and sending feedback. Hosted remote Streamable HTTP server at https://maps-agent.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.",
+    icon: "https://raw.githubusercontent.com/maps-agent/mcp/main/assets/icon.png",
+    homepage: "https://maps-agent.com/agents",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://maps-agent.com/mcp"],
+    },
+    remoteUrl: "https://maps-agent.com/mcp",
+  },
+  {
+    name: "sulihuli",
+    title: "SuliHuli",
+    description:
+      "Find and compare electric vehicles by range, charging, battery, price, incentives and ownership cost. Figures carry a source and date. 10 read-only tools. Hosted remote Streamable HTTP server at https://sulihuli.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.",
+    icon: "https://raw.githubusercontent.com/sulihuli/mcp/main/assets/logo-512.png",
+    homepage: "https://sulihuli.com/agents",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://sulihuli.com/api/mcp"],
+    },
+    remoteUrl: "https://sulihuli.com/api/mcp",
+  },
+  {
     name: "electroatlas",
     title: "ElectroAtlas",
     description:

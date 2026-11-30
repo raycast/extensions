@@ -4,6 +4,22 @@
 
 - Add Genaya to the official registry: ask about appointments, clients, invoices, calls, tasks and revenue in your Genaya organization, and confirm the changes it prepares (a task, a reschedule, an invoice draft or a text) before they run. Hosted Streamable HTTP server at https://api.genaya.com/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Needs a Genaya account (paid plans, each starting with a 14-day free trial).
 
+## [Add Databuddy MCP Server] - 2026-11-30
+
+- Add Databuddy to the official registry: cookieless web and product analytics (traffic, signups, funnels, errors, Core Web Vitals, session replays) and investigations that show why a metric moved. Hosted Streamable HTTP server at https://api.databuddy.cc/v1/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add SceneAgent MCP Server] - 2026-11-30
+
+- Add SceneAgent to the official registry: real2sim for robotics, turning 3D captures (Gaussian splats, photogrammetry, LiDAR or video) into simulation-ready scenes with collision, predicted physics and parts, exported as USD or MJCF for Isaac Sim, Isaac Lab and MuJoCo. Hosted Streamable HTTP server at https://app.sceneagent.dev/mcp with a SceneAgent API token as a Bearer header, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Maps Agent MCP Server] - 2026-11-30
+
+- Add Maps Agent to the official registry: Google Business Profile and local SEO: guides, research, definitions, categories and a public profile audit. 10 tools: 8 read-only, plus requesting an audit and sending feedback. Hosted remote Streamable HTTP server at https://maps-agent.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.
+
+## [Add SuliHuli MCP Server] - 2026-11-30
+
+- Add SuliHuli to the official registry: Find and compare electric vehicles by range, charging, battery, price, incentives and ownership cost. Figures carry a source and date. 10 read-only tools. Hosted remote Streamable HTTP server at https://sulihuli.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.
+
 ## [Add ElectroAtlas MCP Server] - 2026-11-30
 
 - Add ElectroAtlas to the official registry: Electric cars and plug-in hybrids in Russia: prices in rubles, rated and winter range, sales, dealers, import fees and ownership cost. Answers are in Russian and link to the catalog with sources. 14 read-only tools. Hosted remote Streamable HTTP server at https://electroatlas.ru/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.
