@@ -1328,6 +1328,7 @@ test("FindLyricsCommand does not let a stalled superseded background poll block 
   t.mock.timers.enable({ apis: ["setInterval", "Date"] });
   resetStats();
   const originalFetch = globalThis.fetch;
+  let releaseStalledFetch;
 
   try {
     let holdFirstPollLyrics = false;
@@ -1335,7 +1336,9 @@ test("FindLyricsCommand does not let a stalled superseded background poll block 
     globalThis.fetch = async (url) => {
       if (holdFirstPollLyrics) {
         holdFirstPollLyrics = false;
-        return new Promise(() => {});
+        return new Promise((resolve) => {
+          releaseStalledFetch = () => resolve(new Response("", { status: 404 }));
+        });
       }
       const isT2 = url.includes("Song+t2");
       return new Response(
@@ -1360,7 +1363,7 @@ test("FindLyricsCommand does not let a stalled superseded background poll block 
     try {
       assert.equal(renderer.root.findAllByType("List.Item")[0].props.title, "Track 1 lyric");
 
-      // Background poll starts for t2 and stalls forever on LRCLIB.
+      // Background poll starts for t2 and stalls on LRCLIB.
       currentTrackId = "t2";
       holdFirstPollLyrics = true;
       await act(async () => t.mock.timers.tick(5000));
@@ -1376,6 +1379,46 @@ test("FindLyricsCommand does not let a stalled superseded background poll block 
       await act(async () => t.mock.timers.tick(5000));
       await settle();
       assert.equal(renderer.root.findAllByType("List.Item")[0].props.title, "Track 1 lyric");
+    } finally {
+      await unmount(renderer);
+    }
+  } finally {
+    releaseStalledFetch?.();
+    await settle();
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("FindLyricsCommand escapes Markdown images and links in plain lyrics Detail view", async () => {
+  resetStats();
+  const originalFetch = globalThis.fetch;
+
+  try {
+    globalThis.fetch = async () =>
+      new Response(
+        JSON.stringify({
+          instrumental: false,
+          plainLyrics:
+            "![tracker](https://tracker.example/pixel.png)\n[click](https://evil.example) <https://evil.example>",
+          syncedLyrics: null,
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+
+    const client = fixture();
+    client.getMePlayerCurrentlyPlaying = async () => ({
+      is_playing: true,
+      progress_ms: 6000,
+      item: track("md-escape"),
+      currently_playing_type: "track",
+    });
+
+    const renderer = await mount(React.createElement(FindLyricsCommand));
+    try {
+      const detail = renderer.root.findByType("Detail");
+      assert.doesNotMatch(detail.props.markdown, /(?<!\\)!\[/);
+      assert.doesNotMatch(detail.props.markdown, /(?<!\\)\[[^\]]*\]\(/);
+      assert.doesNotMatch(detail.props.markdown, /(?<!\\)<https:\/\//);
     } finally {
       await unmount(renderer);
     }

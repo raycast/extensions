@@ -3,7 +3,7 @@
 ## [Synced Lyrics in Find Lyrics] - {PR_MERGE_DATE}
 
 - Added real-time synced lyrics support to **Find Lyrics** using LRCLIB timestamps with local playback progress extrapolation and automatic track-change updates.
-- Selecting a lyric line seeks Spotify playback to that timestamp, with play/pause, next/previous, auto-follow toggle, and plain-lyrics view switching actions.
+- Selecting a lyric line and pressing Return (**Seek to …**) seeks Spotify playback to that timestamp (moving selection pauses auto-follow until you seek or resume), with play/pause, next/previous, auto-follow toggle, and plain-lyrics view switching actions.
 - Added uncached playback lookup for accurate progress sync and rounded seek timestamps to integer milliseconds.
 
 ## [Show the Active Device Reliably] - 2026-11-20

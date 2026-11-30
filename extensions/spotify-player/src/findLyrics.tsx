@@ -121,12 +121,18 @@ async function fetchLyricsWithFallback(song: SongInfo): Promise<LyricsResult> {
   return primaryResult.error ? { lyrics: null, error: true } : fallbackResult;
 }
 
+function escapeMarkdownText(text: string): string {
+  return text.replace(/[\\!()[\]<>&]/g, "\\$&");
+}
+
 function buildPlainLyricsMarkdown(songInfo: SongInfo | null, lyricsText: string): string {
-  return `# ${songInfo?.title}\n\n**Artist:** ${songInfo?.artist}\n\n${
-    songInfo?.album ? `**Album:** ${songInfo.album}\n\n` : ""
-  }---\n\n${lyricsText
+  const title = escapeMarkdownText(songInfo?.title ?? "");
+  const artist = escapeMarkdownText(songInfo?.artist ?? "");
+  const album = songInfo?.album ? escapeMarkdownText(songInfo.album) : "";
+
+  return `# ${title}\n\n**Artist:** ${artist}\n\n${album ? `**Album:** ${album}\n\n` : ""}---\n\n${lyricsText
     .split("\n")
-    .map((line: string) => line.trim())
+    .map((line: string) => escapeMarkdownText(line.trim()))
     .filter((line: string) => line.length > 0)
     .join("\n\n")}`;
 }
@@ -335,6 +341,7 @@ export default function FindLyricsCommand() {
   const desiredPlayingRef = useRef<boolean | null>(null);
   const inFlightToggleCountRef = useRef(0);
   const playbackQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const skipQueueRef = useRef<Promise<void>>(Promise.resolve());
   const seekQueueRef = useRef<Promise<void>>(Promise.resolve());
   const latestSeekTokenRef = useRef(0);
   const lastTrackEndSyncAtRef = useRef(0);
@@ -595,8 +602,10 @@ export default function FindLyricsCommand() {
   const handleSkip = async (direction: "next" | "previous") => {
     syncOwnerRef.current += 1;
     inFlightMutationCountRef.current += 1;
+    const skipPromise = skipQueueRef.current.then(() => (direction === "next" ? skipToNext() : skipToPrevious()));
+    skipQueueRef.current = skipPromise.catch(() => undefined);
     try {
-      await (direction === "next" ? skipToNext() : skipToPrevious());
+      await skipPromise;
       triggerMenuBarRefresh();
       await syncPlayback({ background: false });
       await showToast({ title: direction === "next" ? "Skipped to next" : "Skipped to previous" });
@@ -619,8 +628,9 @@ export default function FindLyricsCommand() {
     latestSeekTokenRef.current = actionToken;
     inFlightMutationCountRef.current += 1;
 
-    // Serialize seek dispatches so overlapping seeks are validated and sent in press order.
+    // Serialize seek dispatches and wait for any in-flight track skips before validating and seeking.
     const seekPromise = seekQueueRef.current.then(async () => {
+      await skipQueueRef.current;
       if (!mountedRef.current || syncOwnerRef.current !== actionToken) {
         return;
       }

@@ -518,7 +518,7 @@
       "name": "findLyrics",
       "title": "Find Lyrics",
       "subtitle": "Spotify",
-      "description": "Find and display time-synced or plain lyrics for the currently playing song, with click-to-seek and playback controls.",
+      "description": "Find and display time-synced or plain lyrics for the currently playing song, with lyric-line seeking and playback controls.",
       "mode": "view"
     }
   ],
