@@ -85,9 +85,10 @@ function* readEntries<T>(entries: [string, LocalStorage.Value][], prefix: string
   }
 }
 
-export async function readSavedConversations(accountId: string): Promise<SavedConversations> {
+export async function readSavedConversations(accountId: string, signal?: AbortSignal): Promise<SavedConversations> {
   const prefix = accountPrefix(accountId);
   const values: Record<string, LocalStorage.Value> = await LocalStorage.allItems().catch(() => ({}));
+  signal?.throwIfAborted();
   const entries = Object.entries(values);
   const directRooms = new Map(readEntries<DirectRoomCheck>(entries, `${prefix}direct:`));
   const spaces = [...readEntries<Space>(entries, `${prefix}space:`)].map(([, space]) => space).filter(({ id }) => id);
