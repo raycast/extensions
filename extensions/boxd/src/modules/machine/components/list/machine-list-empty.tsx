@@ -29,7 +29,7 @@ export function MachineListEmptyView({
           ? MACHINE_LIST_EMPTY_ALL_REGIONS_DESCRIPTION
           : MACHINE_LIST_EMPTY_REGION_DESCRIPTION
       }
-      icon={Icon.HardDrive}
+      icon={Icon.Cloud}
       actions={
         <ActionPanel>
           <Action.Push

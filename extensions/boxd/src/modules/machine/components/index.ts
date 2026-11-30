@@ -8,5 +8,6 @@ export {
 export {
   MachineListActions,
   MachineListEmptyView,
+  MachineListLoadingView,
   MachineListItem,
 } from "@/modules/machine/components/list";

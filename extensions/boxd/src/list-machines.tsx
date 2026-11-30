@@ -2,6 +2,7 @@ import { List } from "@raycast/api";
 import {
   MachineListEmptyView,
   MachineListItem,
+  MachineListLoadingView,
   MACHINE_LIST_LOAD_ERROR_TITLE,
   MACHINE_LIST_SEARCH_PLACEHOLDER,
   useMachineList,
@@ -19,6 +20,9 @@ export default function Command() {
     mutateMachineList,
   } = useMachineList();
 
+  const hasMachinesToShow =
+    !machineListError && machines && machines.length > 0;
+
   return (
     <List
       isLoading={isMachineListLoading}
@@ -32,7 +36,8 @@ export default function Command() {
           onRetry={reloadMachineList}
         />
       )}
-      {!machineListError &&
+      {isMachineListLoading && <MachineListLoadingView />}
+      {hasMachinesToShow &&
         machines?.map((machine) => (
           <MachineListItem
             key={machine.id}
@@ -41,7 +46,7 @@ export default function Command() {
             reloadMachineList={reloadMachineList}
           />
         ))}
-      {!machineListError && !isMachineListLoading && machines?.length === 0 && (
+      {!hasMachinesToShow && !isMachineListLoading && (
         <MachineListEmptyView
           region={region}
           reloadMachineList={reloadMachineList}

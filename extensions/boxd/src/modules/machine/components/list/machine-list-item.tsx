@@ -26,7 +26,7 @@ export function MachineListItem({
   return (
     <List.Item
       title={machine.name}
-      subtitle={machine.access.url || undefined}
+      subtitle={machine.access.url ?? null}
       keywords={machineListItemKeywords(machine)}
       icon={{
         source: Icon.HardDrive,

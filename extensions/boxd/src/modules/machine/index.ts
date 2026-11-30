@@ -2,6 +2,7 @@ export {
   IsolatedFormField,
   MachineListActions,
   MachineListEmptyView,
+  MachineListLoadingView,
   MachineListItem,
   MachineNameFormField,
   MachineOsFormField,
