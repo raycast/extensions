@@ -63,7 +63,8 @@
       "title": "Server Password",
       "description": "Optional Basic Auth password when connecting to a custom Server URL",
       "type": "password",
-      "required": false
+      "required": false,
+      "placeholder": "Optional server password"
     },
     {
       "name": "autoStartService",
@@ -77,7 +78,8 @@
   ],
   "dependencies": {
     "@opencode/client": "^2.4.3",
-    "@raycast/api": "^2.14.1"
+    "@raycast/api": "^2.14.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
@@ -92,7 +94,6 @@
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
-    "publish": "npx @raycast/api@latest publish",
-    "test": "node --test --experimental-strip-types 'src/**/*.test.ts'"
+    "publish": "npx @raycast/api@latest publish"
   }
 }

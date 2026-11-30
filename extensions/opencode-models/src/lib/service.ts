@@ -212,7 +212,7 @@ export async function connectToOpenCodeService(
   const customUrl = prefs.serverUrl?.trim();
   if (customUrl) {
     const normalizedUrl = normalizeServerUrl(customUrl);
-    const password = prefs.serverPassword?.trim();
+    const password = prefs.serverPassword;
     const endpoint: Endpoint = {
       url: normalizedUrl,
       auth: password ? { type: "basic", username: "opencode", password } : undefined,

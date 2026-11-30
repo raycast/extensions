@@ -560,7 +560,7 @@ export async function* streamOpenCodeCompletion(
         const now = nowFn();
         const lastGc = await getLastGcTimestamp(deps.storage).catch(() => 0);
         if (now - lastGc >= GC_INTERVAL_MS) {
-          void cleanupExpiredSessions(client, deps.storage, workspaceDir, now).catch(() => {});
+          void cleanupExpiredSessions(client, deps.storage, workspaceDir, now, bridge).catch(() => {});
         }
       }
     }

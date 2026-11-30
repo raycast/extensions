@@ -3,11 +3,12 @@ import type { AI } from "@raycast/api";
 import type { ExperimentalSessionImportInput, JsonValue, OpenCodeClient, SessionInfo } from "@opencode/client";
 import { extractUserPromptParts, type AttachmentDeps } from "./attachments.ts";
 import type { BridgeSystemPart, BridgeToolResultItem } from "./bridge-plugin.ts";
+import { createBridgeRpcClient, type BridgeRpcClient } from "./client.ts";
 import { OpenCodeModelsError } from "./errors.ts";
 import {
   clearStoredSessions,
+  deleteStoredSession,
   loadSessionMap,
-  saveSessionMap,
   setLastGcTimestamp,
   type StorageAdapter,
   type StoredSessionRecord,
@@ -546,7 +547,9 @@ export async function cleanupExpiredSessions(
   storage: StorageAdapter,
   workspaceDir: string,
   now: number = Date.now(),
+  bridge?: Pick<BridgeRpcClient, "cleanupSession">,
 ): Promise<number> {
+  const bridgeClient = bridge ?? createBridgeRpcClient(client, workspaceDir);
   const sessions = await listRaycastWorkspaceSessions(client, workspaceDir);
   sessions.sort((a, b) => (b.time?.updated ?? 0) - (a.time?.updated ?? 0));
 
@@ -563,8 +566,11 @@ export async function cleanupExpiredSessions(
 
   let removedCount = 0;
   const removedIds = new Set<string>();
+  const cleanedBridgeIds = new Set<string>();
   for (const s of toRemove) {
     try {
+      await bridgeClient.cleanupSession(s.id).catch(() => {});
+      cleanedBridgeIds.add(s.id);
       await client.session.remove({ sessionID: s.id });
       removedIds.add(s.id);
       removedCount++;
@@ -574,15 +580,14 @@ export async function cleanupExpiredSessions(
   }
 
   const storedMap = await loadSessionMap(storage);
-  let storageChanged = false;
   for (const [rcId, rec] of Object.entries(storedMap)) {
     if (removedIds.has(rec.opencodeSessionId) || rec.lastUsedAt < cutoff) {
-      delete storedMap[rcId];
-      storageChanged = true;
+      if (!cleanedBridgeIds.has(rec.opencodeSessionId)) {
+        await bridgeClient.cleanupSession(rec.opencodeSessionId).catch(() => {});
+        cleanedBridgeIds.add(rec.opencodeSessionId);
+      }
+      await deleteStoredSession(storage, rcId);
     }
-  }
-  if (storageChanged) {
-    await saveSessionMap(storage, storedMap);
   }
   await setLastGcTimestamp(storage, now);
   return removedCount;
@@ -595,15 +600,27 @@ export async function cleanupAllRaycastSessions(
   client: OpenCodeClient,
   storage: StorageAdapter,
   workspaceDir: string,
+  bridge?: Pick<BridgeRpcClient, "cleanupSession">,
 ): Promise<number> {
+  const bridgeClient = bridge ?? createBridgeRpcClient(client, workspaceDir);
   const sessions = await listRaycastWorkspaceSessions(client, workspaceDir);
   let removed = 0;
+  const cleanedBridgeIds = new Set<string>();
   for (const s of sessions) {
     try {
+      await bridgeClient.cleanupSession(s.id).catch(() => {});
+      cleanedBridgeIds.add(s.id);
       await client.session.remove({ sessionID: s.id });
       removed++;
     } catch {
       // Continue deleting remaining sessions
+    }
+  }
+  const storedMap = await loadSessionMap(storage);
+  for (const rec of Object.values(storedMap)) {
+    if (!cleanedBridgeIds.has(rec.opencodeSessionId)) {
+      await bridgeClient.cleanupSession(rec.opencodeSessionId).catch(() => {});
+      cleanedBridgeIds.add(rec.opencodeSessionId);
     }
   }
   await clearStoredSessions(storage);

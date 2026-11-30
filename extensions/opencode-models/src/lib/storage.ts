@@ -2,6 +2,7 @@ export interface StorageAdapter {
   getItem<T extends string>(key: string): Promise<T | undefined>;
   setItem(key: string, value: string): Promise<void>;
   removeItem(key: string): Promise<void>;
+  allItems(): Promise<Record<string, unknown>>;
 }
 
 export interface CurationState {
@@ -24,27 +25,10 @@ export interface StoredSessionRecord {
 export type SessionMap = Record<string, StoredSessionRecord>;
 
 const CURATION_KEY = "opencode-models:curation:v1";
-const SESSIONS_KEY = "opencode-models:sessions:v1";
+const SESSION_KEY_PREFIX = "opencode-models:session:v1:";
+const LEGACY_SESSIONS_KEY = "opencode-models:sessions:v1";
 const LAST_GC_KEY = "opencode-models:last-gc:v1";
 const PROJECT_CACHE_KEY = "opencode-models:projects:v1";
-
-/**
- * In-memory StorageAdapter implementation for unit testing outside Raycast.
- */
-export function createMemoryStorage(): StorageAdapter {
-  const map = new Map<string, string>();
-  return {
-    async getItem<T extends string>(key: string): Promise<T | undefined> {
-      return map.get(key) as T | undefined;
-    },
-    async setItem(key: string, value: string): Promise<void> {
-      map.set(key, value);
-    },
-    async removeItem(key: string): Promise<void> {
-      map.delete(key);
-    },
-  };
-}
 
 function safeParseJson<T>(raw: string | undefined, fallback: T): T {
   if (!raw) return fallback;
@@ -136,27 +120,38 @@ export async function setProviderModelsEnabled(
   return next;
 }
 
+function sessionKey(raycastSessionId: string): string {
+  return `${SESSION_KEY_PREFIX}${raycastSessionId}`;
+}
+
+function parseStoredSession(raw: unknown): StoredSessionRecord | undefined {
+  const parsed = typeof raw === "string" ? safeParseJson<unknown>(raw, undefined) : raw;
+  if (parsed && typeof parsed === "object" && typeof (parsed as StoredSessionRecord).opencodeSessionId === "string") {
+    return parsed as StoredSessionRecord;
+  }
+  return undefined;
+}
+
 export async function loadSessionMap(storage: StorageAdapter): Promise<SessionMap> {
-  const parsed = safeParseJson<Record<string, unknown>>(await storage.getItem(SESSIONS_KEY), {});
+  const items = await storage.allItems();
   const out: SessionMap = {};
-  for (const [k, v] of Object.entries(parsed)) {
-    if (v && typeof v === "object" && typeof (v as StoredSessionRecord).opencodeSessionId === "string") {
-      out[k] = v as StoredSessionRecord;
+  for (const [k, v] of Object.entries(items)) {
+    if (!k.startsWith(SESSION_KEY_PREFIX)) continue;
+    const rcId = k.slice(SESSION_KEY_PREFIX.length);
+    if (!rcId) continue;
+    const rec = parseStoredSession(v);
+    if (rec) {
+      out[rcId] = rec;
     }
   }
   return out;
-}
-
-export async function saveSessionMap(storage: StorageAdapter, sessions: SessionMap): Promise<void> {
-  await storage.setItem(SESSIONS_KEY, JSON.stringify(sessions));
 }
 
 export async function getStoredSession(
   storage: StorageAdapter,
   raycastSessionId: string,
 ): Promise<StoredSessionRecord | undefined> {
-  const map = await loadSessionMap(storage);
-  return map[raycastSessionId];
+  return parseStoredSession(await storage.getItem(sessionKey(raycastSessionId)));
 }
 
 export async function upsertStoredSession(
@@ -164,21 +159,19 @@ export async function upsertStoredSession(
   raycastSessionId: string,
   record: StoredSessionRecord,
 ): Promise<void> {
-  const map = await loadSessionMap(storage);
-  map[raycastSessionId] = record;
-  await saveSessionMap(storage, map);
+  await storage.setItem(sessionKey(raycastSessionId), JSON.stringify(record));
 }
 
 export async function deleteStoredSession(storage: StorageAdapter, raycastSessionId: string): Promise<void> {
-  const map = await loadSessionMap(storage);
-  if (raycastSessionId in map) {
-    delete map[raycastSessionId];
-    await saveSessionMap(storage, map);
-  }
+  await storage.removeItem(sessionKey(raycastSessionId));
 }
 
 export async function clearStoredSessions(storage: StorageAdapter): Promise<void> {
-  await storage.removeItem(SESSIONS_KEY);
+  const items = await storage.allItems();
+  const removals = Object.keys(items)
+    .filter((k) => k.startsWith(SESSION_KEY_PREFIX) || k === LEGACY_SESSIONS_KEY)
+    .map((k) => storage.removeItem(k));
+  await Promise.all(removals);
 }
 
 export async function getLastGcTimestamp(storage: StorageAdapter): Promise<number> {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   AI,
   Action,
@@ -6,13 +6,14 @@ import {
   Alert,
   Color,
   Icon,
+  Keyboard,
   List,
   Toast,
   confirmAlert,
   openExtensionPreferences,
   showToast,
-  Keyboard,
 } from "@raycast/api";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { buildCatalogEntries, type CatalogEntry } from "./lib/catalog.ts";
 import { createBridgeRpcClient, createOpenCodeClient } from "./lib/client.ts";
 import { formatOpenCodeError } from "./lib/errors.ts";
@@ -25,16 +26,64 @@ import {
   toggleModelEnabled,
   toggleProviderEnabled,
   type CurationState,
+  type StorageAdapter,
 } from "./lib/storage.ts";
 import { ensureWorkspace } from "./lib/workspace.ts";
 
-interface ManageModelsState {
-  connection?: ServiceConnection;
+interface ManageModelsData {
+  connection: ServiceConnection;
   entries: CatalogEntry[];
   curation: CurationState;
   bridgeStatus: { ready: boolean; detail: string };
-  workspaceDir?: string;
-  error?: string;
+  workspaceDir: string;
+}
+
+async function loadManageModelsData(storage: StorageAdapter, supportPath: string): Promise<ManageModelsData> {
+  const prefs = readPreferences();
+  try {
+    const connection = await connectToOpenCodeService(prefs);
+    const client = createOpenCodeClient(connection);
+    const ensured = await ensureWorkspace(supportPath);
+    const bridge = createBridgeRpcClient(client, ensured.workspaceDir);
+
+    const [modelsRes, providersRes, defaultRes, curation, bridgeCheck] = await Promise.all([
+      client.model.list(),
+      client.provider.list(),
+      client.model.default().catch(() => undefined),
+      loadCuration(storage),
+      bridge.waitForReady(prefs.serverUrl ? 1500 : 8000),
+    ]);
+
+    const entries = buildCatalogEntries(modelsRes.data, providersRes.data, defaultRes?.data ?? undefined, curation);
+    return {
+      connection,
+      entries,
+      curation,
+      workspaceDir: ensured.workspaceDir,
+      bridgeStatus: bridgeCheck.ready
+        ? { ready: true, detail: `Active (v${bridgeCheck.version})` }
+        : { ready: false, detail: bridgeCheck.reason },
+    };
+  } catch (err) {
+    throw new Error(formatOpenCodeError(err), { cause: err });
+  }
+}
+
+function applyCurationToData(prev: ManageModelsData, nextCuration: CurationState): ManageModelsData {
+  return {
+    ...prev,
+    curation: nextCuration,
+    entries: prev.entries.map((entry) => {
+      const isProviderDisabled = nextCuration.disabledProviders.includes(entry.providerID);
+      const isModelDisabled = nextCuration.disabledModels.includes(entry.id);
+      return {
+        ...entry,
+        isProviderDisabled,
+        isModelDisabled,
+        isEnabledInRaycast: !isProviderDisabled && !isModelDisabled,
+      };
+    }),
+  };
 }
 
 function formatContextWindow(tokens: number | undefined): string | undefined {
@@ -58,138 +107,101 @@ export default function Command() {
   const storage = useMemo(() => createRaycastStorage(), []);
   const supportPath = useMemo(() => getSupportPath(), []);
 
-  const [isLoading, setIsLoading] = useState(true);
   const [showingDetail, setShowingDetail] = useState(false);
   const [filterValue, setFilterValue] = useState("all");
-  const [state, setState] = useState<ManageModelsState>({
-    entries: [],
-    curation: { disabledProviders: [], disabledModels: [] },
-    bridgeStatus: { ready: false, detail: "Checking bridge plugin..." },
+
+  const { data, isLoading, error, revalidate, mutate } = usePromise(loadManageModelsData, [storage, supportPath], {
+    failureToastOptions: { title: "OpenCode Service Unavailable" },
   });
 
-  const loadData = useCallback(
-    async (options?: { forceAutoStart?: boolean }) => {
-      setIsLoading(true);
-      const prefs = readPreferences();
+  const entries = useMemo(() => data?.entries ?? [], [data?.entries]);
+  const curation = data?.curation ?? { disabledProviders: [], disabledModels: [] };
+
+  const applyCurationUpdate = useCallback(
+    async (updateFn: () => Promise<CurationState>, toastTitleFor: (next: CurationState) => string) => {
+      let nextCuration: CurationState;
       try {
-        const connection = await connectToOpenCodeService(prefs, {
-          forceAutoStart: options?.forceAutoStart,
-        });
-        const client = createOpenCodeClient(connection);
-        const ensured = await ensureWorkspace(supportPath);
-        const bridge = createBridgeRpcClient(client, ensured.workspaceDir);
-
-        const [modelsRes, providersRes, defaultRes, curation, bridgeCheck] = await Promise.all([
-          client.model.list(),
-          client.provider.list(),
-          client.model.default().catch(() => undefined),
-          loadCuration(storage),
-          bridge.waitForReady(prefs.serverUrl ? 1500 : 8000),
-        ]);
-
-        const entries = buildCatalogEntries(modelsRes.data, providersRes.data, defaultRes?.data ?? undefined, curation);
-        setState({
-          connection,
-          entries,
-          curation,
-          workspaceDir: ensured.workspaceDir,
-          bridgeStatus: bridgeCheck.ready
-            ? { ready: true, detail: `Active (v${bridgeCheck.version})` }
-            : { ready: false, detail: bridgeCheck.reason },
-        });
+        nextCuration = await updateFn();
       } catch (err) {
-        const curation = await loadCuration(storage).catch(() => ({ disabledProviders: [], disabledModels: [] }));
-        setState({
-          entries: [],
-          curation,
-          bridgeStatus: { ready: false, detail: "Service offline" },
-          error: formatOpenCodeError(err),
+        await showFailureToast(err, { title: "Failed to save model preference" });
+        return;
+      }
+
+      if (data) {
+        await mutate(Promise.resolve(), {
+          optimisticUpdate: (prev) => applyCurationToData(prev ?? data, nextCuration),
+          shouldRevalidateAfter: false,
         });
-      } finally {
-        setIsLoading(false);
+      }
+
+      try {
+        await AI.refreshModels();
+        await showToast({ style: Toast.Style.Success, title: toastTitleFor(nextCuration) });
+      } catch (err) {
+        await showFailureToast(err, { title: "Saved preference, but failed to refresh Raycast" });
       }
     },
-    [storage, supportPath],
+    [data, mutate],
   );
-
-  useEffect(() => {
-    void loadData();
-  }, [loadData]);
-
-  const recomputeWithCuration = useCallback(async (nextCuration: CurationState, toastTitle: string) => {
-    setState((prev) => ({
-      ...prev,
-      curation: nextCuration,
-      entries: prev.entries.map((entry) => {
-        const isProviderDisabled = nextCuration.disabledProviders.includes(entry.providerID);
-        const isModelDisabled = nextCuration.disabledModels.includes(entry.id);
-        return {
-          ...entry,
-          isProviderDisabled,
-          isModelDisabled,
-          isEnabledInRaycast: !isProviderDisabled && !isModelDisabled,
-        };
-      }),
-    }));
-    try {
-      await AI.refreshModels();
-      await showToast({ style: Toast.Style.Success, title: toastTitle });
-    } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Saved preference, but failed to refresh Raycast",
-        message: formatOpenCodeError(err),
-      });
-    }
-  }, []);
 
   const handleToggleModel = useCallback(
     async (entry: CatalogEntry) => {
-      const next = await toggleModelEnabled(storage, entry.id);
-      const willBeDisabled = next.disabledModels.includes(entry.id);
-      await recomputeWithCuration(next, willBeDisabled ? `Disabled ${entry.title}` : `Enabled ${entry.title}`);
+      await applyCurationUpdate(
+        () => toggleModelEnabled(storage, entry.id),
+        (next) => (next.disabledModels.includes(entry.id) ? `Disabled ${entry.title}` : `Enabled ${entry.title}`),
+      );
     },
-    [recomputeWithCuration, storage],
+    [applyCurationUpdate, storage],
   );
 
   const handleToggleProvider = useCallback(
     async (providerID: string, providerName: string) => {
-      const next = await toggleProviderEnabled(storage, providerID);
-      const isHidden = next.disabledProviders.includes(providerID);
-      await recomputeWithCuration(next, isHidden ? `Hid provider ${providerName}` : `Shown provider ${providerName}`);
+      await applyCurationUpdate(
+        () => toggleProviderEnabled(storage, providerID),
+        (next) =>
+          next.disabledProviders.includes(providerID)
+            ? `Hid provider ${providerName}`
+            : `Shown provider ${providerName}`,
+      );
     },
-    [recomputeWithCuration, storage],
+    [applyCurationUpdate, storage],
   );
 
   const handleSetProviderModels = useCallback(
     async (providerID: string, providerName: string, modelIds: string[], enabled: boolean) => {
-      const next = await setProviderModelsEnabled(storage, providerID, modelIds, enabled);
-      await recomputeWithCuration(
-        next,
-        enabled ? `Enabled all ${providerName} models` : `Disabled all ${providerName} models`,
+      await applyCurationUpdate(
+        () => setProviderModelsEnabled(storage, providerID, modelIds, enabled),
+        () => (enabled ? `Enabled all ${providerName} models` : `Disabled all ${providerName} models`),
       );
     },
-    [recomputeWithCuration, storage],
+    [applyCurationUpdate, storage],
   );
 
   const handleRefresh = useCallback(async () => {
     const toast = await showToast({ style: Toast.Style.Animated, title: "Refreshing OpenCode models..." });
-    await loadData();
     try {
+      const result: unknown = await revalidate();
+      if (result instanceof Error || !result) {
+        throw result instanceof Error ? result : new Error("Failed to load models from OpenCode.");
+      }
       await AI.refreshModels();
       toast.style = Toast.Style.Success;
       toast.title = "Models refreshed";
     } catch (err) {
       toast.style = Toast.Style.Failure;
-      toast.title = "Failed to refresh Raycast models";
+      toast.title = "Failed to refresh OpenCode models";
       toast.message = formatOpenCodeError(err);
     }
-  }, [loadData]);
+  }, [revalidate]);
 
   const handleStartService = useCallback(async () => {
     const toast = await showToast({ style: Toast.Style.Animated, title: "Starting OpenCode service..." });
-    await loadData({ forceAutoStart: true });
     try {
+      await connectToOpenCodeService(readPreferences(), { forceAutoStart: true });
+      const result: unknown = await revalidate();
+      if (result instanceof Error || !result) {
+        throw result instanceof Error ? result : new Error("Failed to load models from OpenCode.");
+      }
       await AI.refreshModels();
       toast.style = Toast.Style.Success;
       toast.title = "OpenCode service ready";
@@ -198,10 +210,10 @@ export default function Command() {
       toast.title = "Could not start OpenCode service";
       toast.message = formatOpenCodeError(err);
     }
-  }, [loadData]);
+  }, [revalidate]);
 
   const handleCleanupSessions = useCallback(async () => {
-    if (!state.connection || !state.workspaceDir) return;
+    if (!data?.connection || !data?.workspaceDir) return;
     const confirmed = await confirmAlert({
       title: "Clean Up Raycast OpenCode Sessions?",
       message:
@@ -215,8 +227,9 @@ export default function Command() {
 
     const toast = await showToast({ style: Toast.Style.Animated, title: "Cleaning up sessions..." });
     try {
-      const client = createOpenCodeClient(state.connection);
-      const removed = await cleanupAllRaycastSessions(client, storage, state.workspaceDir);
+      const client = createOpenCodeClient(data.connection);
+      const bridge = createBridgeRpcClient(client, data.workspaceDir);
+      const removed = await cleanupAllRaycastSessions(client, storage, data.workspaceDir, bridge);
       toast.style = Toast.Style.Success;
       toast.title = `Cleaned up ${removed} OpenCode ${removed === 1 ? "session" : "sessions"}`;
     } catch (err) {
@@ -224,11 +237,11 @@ export default function Command() {
       toast.title = "Failed to clean up sessions";
       toast.message = formatOpenCodeError(err);
     }
-  }, [state.connection, state.workspaceDir, storage]);
+  }, [data?.connection, data?.workspaceDir, storage]);
 
   const providers = useMemo(() => {
     const map = new Map<string, { id: string; name: string; entries: CatalogEntry[] }>();
-    for (const entry of state.entries) {
+    for (const entry of entries) {
       const group = map.get(entry.providerID);
       if (group) {
         group.entries.push(entry);
@@ -241,7 +254,18 @@ export default function Command() {
       }
     }
     return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
-  }, [state.entries]);
+  }, [entries]);
+
+  const providerModelIdsById = useMemo(() => {
+    const map = new Map<string, string[]>();
+    for (const provider of providers) {
+      map.set(
+        provider.id,
+        provider.entries.map((entry) => entry.id),
+      );
+    }
+    return map;
+  }, [providers]);
 
   const visibleGroups = useMemo(() => {
     return providers
@@ -259,15 +283,15 @@ export default function Command() {
       .filter((group) => group.entries.length > 0);
   }, [filterValue, providers]);
 
-  const enabledTotal = useMemo(() => state.entries.filter((entry) => entry.isEnabledInRaycast).length, [state.entries]);
+  const enabledTotal = useMemo(() => entries.filter((entry) => entry.isEnabledInRaycast).length, [entries]);
 
-  if (state.error && state.entries.length === 0) {
+  if (error && !data) {
     return (
       <List isLoading={isLoading} searchBarPlaceholder="Search OpenCode models...">
         <List.EmptyView
           icon={{ source: Icon.ExclamationMark, tintColor: Color.Red }}
           title="OpenCode Service Unavailable"
-          description={state.error}
+          description={formatOpenCodeError(error)}
           actions={
             <ActionPanel>
               <Action title="Start OpenCode Service" icon={Icon.Play} onAction={handleStartService} />
@@ -275,7 +299,7 @@ export default function Command() {
                 title="Retry"
                 icon={Icon.ArrowClockwise}
                 shortcut={Keyboard.Shortcut.Common.Refresh}
-                onAction={() => void loadData()}
+                onAction={() => void revalidate()}
               />
               <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
             </ActionPanel>
@@ -292,9 +316,9 @@ export default function Command() {
       searchBarPlaceholder="Search OpenCode models or providers..."
       searchBarAccessory={
         <List.Dropdown tooltip="Filter Models" value={filterValue} onChange={setFilterValue}>
-          <List.Dropdown.Item title={`All Models (${state.entries.length})`} value="all" />
+          <List.Dropdown.Item title={`All Models (${entries.length})`} value="all" />
           <List.Dropdown.Item title={`Enabled Only (${enabledTotal})`} value="enabled" />
-          <List.Dropdown.Item title={`Disabled Only (${state.entries.length - enabledTotal})`} value="disabled" />
+          <List.Dropdown.Item title={`Disabled Only (${entries.length - enabledTotal})`} value="disabled" />
           <List.Dropdown.Section title="Providers">
             {providers.map((provider) => (
               <List.Dropdown.Item
@@ -307,47 +331,47 @@ export default function Command() {
         </List.Dropdown>
       }
     >
-      {state.connection ? (
+      {data?.connection ? (
         <List.Section title="OpenCode Service">
           <List.Item
-            title={`OpenCode v${state.connection.info.version}`}
-            subtitle={state.connection.endpoint.url}
+            title={`OpenCode v${data.connection.info.version}`}
+            subtitle={data.connection.endpoint.url}
             icon={{
-              source: state.bridgeStatus.ready ? Icon.CheckCircle : Icon.Warning,
-              tintColor: state.bridgeStatus.ready ? Color.Green : Color.Orange,
+              source: data.bridgeStatus.ready ? Icon.CheckCircle : Icon.Warning,
+              tintColor: data.bridgeStatus.ready ? Color.Green : Color.Orange,
             }}
             accessories={[
               {
                 tag: {
-                  value: state.bridgeStatus.ready ? "Bridge Active" : "Bridge Issue",
-                  color: state.bridgeStatus.ready ? Color.Green : Color.Orange,
+                  value: data.bridgeStatus.ready ? "Bridge Active" : "Bridge Issue",
+                  color: data.bridgeStatus.ready ? Color.Green : Color.Orange,
                 },
-                tooltip: state.bridgeStatus.detail,
+                tooltip: data.bridgeStatus.detail,
               },
               {
-                text: `${enabledTotal}/${state.entries.length} enabled`,
+                text: `${enabledTotal}/${entries.length} enabled`,
               },
             ]}
             detail={
               <List.Item.Detail
                 metadata={
                   <List.Item.Detail.Metadata>
-                    <List.Item.Detail.Metadata.Label title="Service URL" text={state.connection.endpoint.url} />
+                    <List.Item.Detail.Metadata.Label title="Service URL" text={data.connection.endpoint.url} />
                     <List.Item.Detail.Metadata.Label
                       title="Server Mode"
-                      text={state.connection.isCustomServer ? "Custom Server URL" : "Local Background Service"}
+                      text={data.connection.isCustomServer ? "Custom Server URL" : "Local Background Service"}
                     />
                     <List.Item.Detail.Metadata.Label
                       title="OpenCode Version"
-                      text={`v${state.connection.info.version}`}
+                      text={`v${data.connection.info.version}`}
                     />
-                    <List.Item.Detail.Metadata.Label title="Bridge Plugin" text={state.bridgeStatus.detail} />
-                    {state.workspaceDir ? (
-                      <List.Item.Detail.Metadata.Label title="Isolated Workspace" text={state.workspaceDir} />
+                    <List.Item.Detail.Metadata.Label title="Bridge Plugin" text={data.bridgeStatus.detail} />
+                    {data.workspaceDir ? (
+                      <List.Item.Detail.Metadata.Label title="Isolated Workspace" text={data.workspaceDir} />
                     ) : null}
                     <List.Item.Detail.Metadata.Label
                       title="Models"
-                      text={`${enabledTotal} enabled / ${state.entries.length} total`}
+                      text={`${enabledTotal} enabled / ${entries.length} total`}
                     />
                   </List.Item.Detail.Metadata>
                 }
@@ -383,8 +407,8 @@ export default function Command() {
 
       {visibleGroups.map((group) => {
         const enabledInGroup = group.entries.filter((e) => e.isEnabledInRaycast).length;
-        const groupModelIds = group.entries.map((e) => e.id);
-        const providerHidden = state.curation.disabledProviders.includes(group.id);
+        const fullGroupModelIds = providerModelIdsById.get(group.id) ?? group.entries.map((e) => e.id);
+        const providerHidden = curation.disabledProviders.includes(group.id);
 
         return (
           <List.Section
@@ -392,7 +416,7 @@ export default function Command() {
             title={group.name}
             subtitle={
               providerHidden
-                ? `Provider hidden (${group.entries.length} models)`
+                ? `Provider hidden (${fullGroupModelIds.length} models)`
                 : `${enabledInGroup}/${group.entries.length} enabled`
             }
           >
@@ -553,14 +577,14 @@ export default function Command() {
                           title={`Enable All in ${entry.providerName}`}
                           icon={Icon.Check}
                           onAction={() =>
-                            void handleSetProviderModels(entry.providerID, entry.providerName, groupModelIds, true)
+                            void handleSetProviderModels(entry.providerID, entry.providerName, fullGroupModelIds, true)
                           }
                         />
                         <Action
                           title={`Disable All in ${entry.providerName}`}
                           icon={Icon.MinusCircle}
                           onAction={() =>
-                            void handleSetProviderModels(entry.providerID, entry.providerName, groupModelIds, false)
+                            void handleSetProviderModels(entry.providerID, entry.providerName, fullGroupModelIds, false)
                           }
                         />
                       </ActionPanel.Section>

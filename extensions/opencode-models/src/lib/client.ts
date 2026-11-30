@@ -64,10 +64,19 @@ export function createBridgeRpcClient(client: OpenCodeClient, workspaceDir: stri
     ping,
     async waitForReady(timeoutMs = 30_000): Promise<BridgeReadyResult> {
       const deadline = Date.now() + timeoutMs;
+      let evictedForUpgrade = false;
       while (true) {
         try {
           const res = await ping();
           if (res.version !== BRIDGE_PLUGIN_VERSION) {
+            if (Date.now() < deadline) {
+              if (!evictedForUpgrade) {
+                evictedForUpgrade = true;
+                await client.debug.location.evict({ location }).catch(() => {});
+              }
+              await delay(250);
+              continue;
+            }
             return {
               ready: false,
               reason: `Bridge plugin version mismatch (expected ${BRIDGE_PLUGIN_VERSION}, got ${res.version}).`,

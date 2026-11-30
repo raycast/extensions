@@ -14,7 +14,7 @@ Use AI models configured in your local **OpenCode (`>= 2.0`)** installation insi
 ## Requirements
 
 - **OpenCode CLI `>= 2.0`** installed and configured with at least one enabled provider.
-- **macOS** with Raycast AI enabled.
+- **macOS** with a **Raycast Pro plan** (required for extension-provided models).
 
 ## Setup
 
@@ -29,7 +29,7 @@ No manual configuration is required. If the OpenCode background service (`openco
 When you run a completion in Raycast:
 
 1. The extension connects to your local OpenCode service using `@opencode/client/service` (or starts `opencode serve --service` if enabled).
-2. Inside Raycast's own private support directory (`<supportPath>/opencode-workspace/`), the extension creates a minimal isolated workspace containing `.opencode/plugins/raycast-bridge.js`.
+2. Inside Raycast's own private support directory (`<supportPath>/opencode-workspace/`), the extension creates a minimal isolated workspace containing `.opencode/plugins/`.
    - **Your normal OpenCode config is never modified**: it never writes to `~/.config/opencode/` or any git repository.
    - Because OpenCode discovers workspace plugins strictly per workspace directory, normal OpenCode TUI/Desktop/CLI sessions outside this workspace are completely unaffected.
 3. For each Raycast turn, the location-local bridge plugin:
@@ -56,4 +56,4 @@ All preferences are optional:
 
 - **OpenCode CLI not found**: Verify `opencode --version` outputs `2.x` in Terminal, or set **OpenCode CLI Path** to `which opencode`.
 - **Newly added models do not appear**: Run **Refresh Models** from Raycast.
-- **Resetting Raycast session state**: Run **Clean Up Raycast Sessions** inside **Manage Models**.
+- **Resetting Raycast session state**: Run **Clean up Raycast Sessions** inside **Manage Models**.

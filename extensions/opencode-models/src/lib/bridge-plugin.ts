@@ -1,4 +1,5 @@
-export const BRIDGE_PLUGIN_VERSION = 1;
+export const BRIDGE_PLUGIN_VERSION = 2;
+export const BRIDGE_PLUGIN_FILENAME = `raycast-bridge-v${BRIDGE_PLUGIN_VERSION}.js`;
 export const BRIDGE_PLUGIN_ID = "raycast-opencode-models-bridge";
 export const BRIDGE_RPC_ID = "raycast-bridge";
 export const BRIDGE_NAMESPACE = "rc";
@@ -98,8 +99,40 @@ const BRIDGE_RPC_DEF = {
   events: {},
 };
 
+function canonicalize(value) {
+  if (value === null || typeof value !== "object") {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => (item === undefined ? null : canonicalize(item)));
+  }
+  const out = {};
+  for (const key of Object.keys(value).sort()) {
+    const child = value[key];
+    if (child !== undefined) {
+      out[key] = canonicalize(child);
+    }
+  }
+  return out;
+}
+
 function toolSignature(tool) {
-  return JSON.stringify([tool.description ?? "", tool.inputSchema ?? {}]);
+  return JSON.stringify(canonicalize([tool.wireName, tool.description ?? "", tool.inputSchema ?? {}]));
+}
+
+function fnv1a32(input, seed) {
+  let hash = seed >>> 0;
+  for (let i = 0; i < input.length; i++) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, "0");
+}
+
+function makeRegisteredToolName(wireName, sig) {
+  const hash = fnv1a32(sig, 0x811c9dc5) + fnv1a32(sig, 0x050c5d1f);
+  const safePrefix = String(wireName).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 44) || "tool";
+  return \`\${safePrefix}_\${hash}\`;
 }
 
 function toToolContent(result) {
@@ -139,18 +172,36 @@ export default {
       }
     }
 
+    function pruneUnusedTools() {
+      const referenced = new Set();
+      for (const config of sessions.values()) {
+        if (!Array.isArray(config.tools)) continue;
+        for (const item of config.tools) {
+          if (item?.regName) referenced.add(item.regName);
+        }
+      }
+      let removed = false;
+      for (const regName of registeredTools.keys()) {
+        if (!referenced.has(regName)) {
+          registeredTools.delete(regName);
+          removed = true;
+        }
+      }
+      return removed;
+    }
+
     await ctx.tool.transform((editor) => {
       editor.namespace({
         name: NAMESPACE,
         description: "Raycast AI Extension client-executed tools",
       });
       for (const tool of registeredTools.values()) {
-        const effectiveId = \`\${NAMESPACE}_\${tool.wireName}\`;
+        const effectiveId = \`\${NAMESPACE}_\${tool.regName}\`;
         if (editor.get(effectiveId)) {
           editor.remove(effectiveId);
         }
         editor.add({
-          name: tool.wireName,
+          name: tool.regName,
           options: {
             namespace: NAMESPACE,
             codemode: false,
@@ -222,12 +273,12 @@ export default {
       }
 
       const nextTools = {};
-      const desired = Array.isArray(config.toolWireNames) ? [...config.toolWireNames].sort() : [];
-      for (const wireName of desired) {
-        const registeredName = \`\${NAMESPACE}_\${wireName}\`;
+      const desired = Array.isArray(config.tools) ? config.tools : [];
+      for (const item of desired) {
+        const registeredName = \`\${NAMESPACE}_\${item.regName}\`;
         const def = draft.tools[registeredName];
         if (def) {
-          nextTools[wireName] = def;
+          nextTools[item.wireName] = def;
         }
       }
       draft.tools = nextTools;
@@ -245,10 +296,9 @@ export default {
         const { sessionID, systemParts, temperature, toolChoice, tools } = input;
         const incomingTools = Array.isArray(tools) ? tools : [];
         let changed = false;
-        const wireNames = [];
+        const sessionTools = [];
         for (const t of incomingTools) {
           const wireName = String(t.wireName);
-          wireNames.push(wireName);
           const normalized = {
             wireName,
             description: typeof t.description === "string" ? t.description : "",
@@ -258,23 +308,28 @@ export default {
                 : { type: "object", properties: {} },
           };
           const sig = toolSignature(normalized);
-          const existing = registeredTools.get(wireName);
-          if (!existing || existing.sig !== sig) {
-            registeredTools.set(wireName, { ...normalized, sig });
+          const regName = makeRegisteredToolName(wireName, sig);
+          sessionTools.push({ wireName, regName });
+          if (!registeredTools.has(regName)) {
+            registeredTools.set(regName, { regName, ...normalized, sig });
             changed = true;
           }
         }
+        sessionTools.sort((a, b) => a.wireName.localeCompare(b.wireName));
         sessions.set(sessionID, {
           systemParts: Array.isArray(systemParts) ? systemParts : [],
           temperature: typeof temperature === "number" ? temperature : undefined,
           toolChoice,
-          toolWireNames: wireNames,
+          tools: sessionTools,
         });
+        if (pruneUnusedTools()) {
+          changed = true;
+        }
         if (changed) {
-          reloadPromise = reloadPromise.then(() => ctx.tool.reload());
+          reloadPromise = reloadPromise.catch(() => {}).then(() => ctx.tool.reload());
           await reloadPromise;
         }
-        return { ok: true, reloaded: changed, toolCount: wireNames.length };
+        return { ok: true, reloaded: changed, toolCount: sessionTools.length };
       },
       async getPendingCalls(input) {
         const { sessionID } = input;
@@ -316,6 +371,10 @@ export default {
         const { sessionID } = input;
         sessions.delete(sessionID);
         clearPendingForSession(sessionID, "Session cleaned up");
+        if (pruneUnusedTools()) {
+          reloadPromise = reloadPromise.catch(() => {}).then(() => ctx.tool.reload());
+          await reloadPromise.catch(() => {});
+        }
         return { ok: true };
       },
     });
@@ -327,6 +386,7 @@ export default {
       }
       pendingCalls.clear();
       sessions.clear();
+      registeredTools.clear();
       await rpc.dispose();
     };
   },

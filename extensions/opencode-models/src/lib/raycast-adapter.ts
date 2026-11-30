@@ -21,6 +21,9 @@ export function createRaycastStorage(): StorageAdapter {
     removeItem(key: string): Promise<void> {
       return LocalStorage.removeItem(key);
     },
+    allItems(): Promise<Record<string, unknown>> {
+      return LocalStorage.allItems();
+    },
   };
 }
 
@@ -28,7 +31,7 @@ export function createRaycastStorage(): StorageAdapter {
  * Reads extension preferences from Raycast runtime.
  */
 export function readPreferences(): OpenCodePreferences {
-  const raw = getPreferenceValues<OpenCodePreferences>();
+  const raw = getPreferenceValues<Preferences>();
   return {
     opencodePath: raw.opencodePath?.trim() || undefined,
     serverUrl: raw.serverUrl?.trim() || undefined,
