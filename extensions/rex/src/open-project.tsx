@@ -12,7 +12,7 @@ function open_(project: Project, options: { command?: string; tab: boolean }, do
 
 export default function Command() {
   const { command } = getPreferenceValues<Preferences>();
-  const { data, isLoading, revalidate } = useCachedPromise(allProjects, [], {
+  const { data, error, isLoading, revalidate } = useCachedPromise(allProjects, [], {
     failureToastOptions: { title: "Couldn't list projects" },
   });
   const { data: sorted, visitItem } = useFrecencySorting(data, { key });
@@ -31,12 +31,7 @@ export default function Command() {
       />
     );
     const goTo = (
-      <Action
-        title="Go to Session"
-        icon={Icon.AppWindow}
-        shortcut={{ modifiers: ["cmd"], key: "return" }}
-        onAction={() => open_(project, { tab: false }, done)}
-      />
+      <Action title="Go to Session" icon={Icon.AppWindow} onAction={() => open_(project, { tab: false }, done)} />
     );
     return (
       <List.Item
@@ -80,6 +75,23 @@ export default function Command() {
 
   const withSession = sorted.filter((p) => p.session);
   const rest = sorted.filter((p) => !p.session);
+
+  if (error && !data) {
+    return (
+      <List>
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Couldn't list projects"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      </List>
+    );
+  }
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search projects">

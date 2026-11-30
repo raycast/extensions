@@ -5,13 +5,11 @@ import {
   Color,
   Icon,
   List,
-  Toast,
   confirmAlert,
   getPreferenceValues,
-  showToast,
   Keyboard,
 } from "@raycast/api";
-import { useCachedPromise, useCachedState } from "@raycast/utils";
+import { showFailureToast, useCachedPromise, useCachedState } from "@raycast/utils";
 import { useEffect } from "react";
 import { reveal } from "./reveal";
 import { allSessions, closeTab, goToTab, newTabIn, RexSession, State, Tab, tilde } from "./rex";
@@ -43,7 +41,7 @@ export default function Command() {
   const { command } = getPreferenceValues<Preferences>();
   const run = command?.trim() || undefined;
   const [filter, setFilter] = useCachedState("filter", "all");
-  const { data, isLoading, revalidate } = useCachedPromise(allSessions, [], {
+  const { data, error, isLoading, revalidate } = useCachedPromise(allSessions, [], {
     failureToastOptions: { title: "Couldn't list sessions" },
     keepPreviousData: true,
   });
@@ -104,11 +102,7 @@ export default function Command() {
                   await closeTab(session, tab);
                   revalidate();
                 } catch (error) {
-                  await showToast({
-                    style: Toast.Style.Failure,
-                    title: "Couldn't close the tab",
-                    message: error instanceof Error ? error.message : String(error),
-                  });
+                  await showFailureToast(error, { title: "Couldn't close the tab" });
                 }
               }}
             />
@@ -124,6 +118,23 @@ export default function Command() {
       />
     );
   };
+
+  if (error && !data) {
+    return (
+      <List>
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Couldn't list sessions"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      </List>
+    );
+  }
 
   return (
     <List

@@ -90,9 +90,11 @@ export function roots() {
   if (typed.length > 0) return typed;
   // Spelled as on disk, as macOS finds ~/code for ~/Code too
   const home = realpathSync.native(homedir());
-  const found = DEFAULT_ROOTS.filter((r) => existsSync(join(homedir(), r))).map(
-    (r) => `~${realpathSync.native(join(homedir(), r)).slice(home.length)}`,
-  );
+  const found = DEFAULT_ROOTS.filter((r) => existsSync(join(homedir(), r))).map((r) => {
+    const real = realpathSync.native(join(homedir(), r));
+    // A folder linked from elsewhere keeps the name it has in the home folder
+    return real.startsWith(home + "/") ? `~${real.slice(home.length)}` : `~/${r}`;
+  });
   return [...new Set(found)];
 }
 
@@ -145,7 +147,9 @@ function withSessions(projects: Project[], sessions: Session[]) {
 }
 
 async function hostProjects(host?: string): Promise<Project[]> {
-  const listed = (await script(host, "list.lua", { roots: roots(), scan: Boolean(host) })) as {
+  // Another host checks every folder itself: which defaults exist there has nothing to do with this Mac
+  const folders = host ? searchedFolders() : roots();
+  const listed = (await script(host, "list.lua", { roots: folders, scan: Boolean(host) })) as {
     sessions: Session[];
     projects?: string[];
   };
