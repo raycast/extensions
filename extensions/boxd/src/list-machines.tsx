@@ -11,7 +11,6 @@ export default function Command() {
     region,
     searchBarAccessory,
     machines,
-    machineListError,
     isMachineListLoading,
     reloadMachineList,
     mutateMachineList,
@@ -26,19 +25,17 @@ export default function Command() {
       <MachineListEmptySlot
         region={region}
         machines={machines}
-        machineListError={machineListError}
         isMachineListLoading={isMachineListLoading}
         reloadMachineList={reloadMachineList}
       />
-      {!machineListError &&
-        machines?.map((machine) => (
-          <MachineListItem
-            key={machine.id}
-            machine={machine}
-            mutateMachineList={mutateMachineList}
-            reloadMachineList={reloadMachineList}
-          />
-        ))}
+      {machines?.map((machine) => (
+        <MachineListItem
+          key={machine.id}
+          machine={machine}
+          mutateMachineList={mutateMachineList}
+          reloadMachineList={reloadMachineList}
+        />
+      ))}
     </List>
   );
 }

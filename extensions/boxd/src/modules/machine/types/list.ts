@@ -5,7 +5,6 @@ import type { SelectedRegion } from "@/modules/region/types";
 export type MachineListEmptySlotProps = Readonly<{
   region: SelectedRegion;
   machines: Machine[] | undefined;
-  machineListError: Error | undefined;
   isMachineListLoading: boolean;
   reloadMachineList: ReloadMachineList;
 }>;

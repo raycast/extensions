@@ -8,8 +8,6 @@ import {
 import { useForm } from "@raycast/utils";
 import { createMachineWithFeedback } from "@/modules/machine/actions";
 import {
-  CREATE_MACHINE_REGIONS_LOAD_ERROR_TITLE,
-  CREATE_MACHINE_RELOAD_REGIONS_TITLE,
   CREATE_MACHINE_SUBMIT_ACTION_TITLE,
   DEFAULT_MACHINE_OS,
   DEFAULT_REGION_FORM_VALUE,
@@ -26,7 +24,6 @@ import {
 import {
   FormAsyncLoadActions,
   FormAsyncLoadDescriptions,
-  isAsyncLoadReady,
 } from "@/modules/shared";
 import { boxdClient } from "./lib/boxd";
 
@@ -57,7 +54,6 @@ export default function Command({
     placementContext,
     isMachineCreateRegionPlacementLoading,
     machineCreateRegionPlacementError,
-    reloadMachineCreateRegionPlacement,
   } = useMachineCreateRegionPlacement();
 
   const { handleSubmit, itemProps } = useForm<CreateMachineFormInput>({
@@ -80,18 +76,16 @@ export default function Command({
   const regionsCatalogLoad = {
     error: machineCreateRegionPlacementError,
     loading: isMachineCreateRegionPlacementLoading,
-    isEmpty: false,
+    isEmpty: sortedRegions.length === 0,
   };
-  const regionsCatalogReady = isAsyncLoadReady(regionsCatalogLoad);
+  const regionsCatalogReady =
+    !isMachineCreateRegionPlacementLoading && sortedRegions.length > 0;
 
   return (
     <Form
       isLoading={isMachineCreateRegionPlacementLoading}
       actions={
         <FormAsyncLoadActions
-          error={machineCreateRegionPlacementError}
-          onRetry={reloadMachineCreateRegionPlacement}
-          retryTitle={CREATE_MACHINE_RELOAD_REGIONS_TITLE}
           submit={
             regionsCatalogReady && (
               <Action.SubmitForm
@@ -105,7 +99,6 @@ export default function Command({
     >
       <FormAsyncLoadDescriptions
         {...regionsCatalogLoad}
-        loadErrorTitle={CREATE_MACHINE_REGIONS_LOAD_ERROR_TITLE}
         showNoRegionsEmpty={false}
       />
 

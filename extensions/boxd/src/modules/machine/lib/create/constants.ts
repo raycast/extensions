@@ -1,7 +1,3 @@
-export const CREATE_MACHINE_REGIONS_LOAD_ERROR_TITLE = "Could not load regions";
-
-export const CREATE_MACHINE_RELOAD_REGIONS_TITLE = "Reload Regions";
-
 export const CREATE_MACHINE_SUBMIT_ACTION_TITLE = "Create Machine";
 
 export const MACHINE_NAME_FIELD_TITLE = "Name";
