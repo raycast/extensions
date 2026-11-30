@@ -5,6 +5,12 @@
 - On macOS, sessions with a time limit kept the display awake until they ended, even with **Prevent display sleep** off: Caffeinate For, Caffeinate Until, the menu bar's durations, schedules, and AI requests with a duration or end time. With that option off, Coffee now lets the display turn off after the delay set in System Settings > Lock Screen, and no longer turns on a display that's off when one of these sessions starts.
 - With **Prevent system sleep** also off, your Mac can now sleep during these sessions, except on AC power when **Prevent system sleep on AC power** is on. With every option off, they keep only the system awake, which is what `caffeinate` does by default.
 
+## [Allow the screen saver while the display stays awake] - 2026-11-30
+
+- Add the **Allow screen saver** preference. On macOS, **Prevent display sleep** also kept the screen saver from starting. With this option, Coffee keeps the display awake and starts the screen saver after the Lock Screen delay, following macOS's default rules, for example waiting while another app keeps the display awake during video playback or a call. Your Mac still locks if it requires a password after the screen saver begins.
+- Coffee no longer loses track of its own session when macOS briefly can't list running processes.
+- If Coffee can't check its state right after you start or stop it, the start or stop now stands, and a paused schedule stays paused.
+
 ## [Keep preventing disk sleep in sessions without a time limit] - 2026-11-30
 
 - On macOS, **Prevent disk sleep** stopped working 5 seconds into sessions without a time limit, such as Caffeinate, Toggle Caffeinate, Caffeinate While, the menu bar's Indefinitely, and caffeination when Raycast starts. It now lasts for the whole session. If one was already running when you updated, start it again to apply the fix.
