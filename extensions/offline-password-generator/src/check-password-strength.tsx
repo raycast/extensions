@@ -3,6 +3,7 @@ import { usePromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import { createDefaultConfig } from "./lib/defaults";
 import { evaluateProfilePolicy, policyStateLabel } from "./lib/policy-compliance";
+import { isPasswordType } from "./lib/modes";
 import { builtinProfiles, profileFromActiveMode, type PasswordProfile } from "./lib/profiles";
 import { showSafeFailure } from "./show-safe-failure";
 import { createRaycastConfigStore, createRaycastProfileStore, createRaycastVisibilityStore } from "./lib/storage";
@@ -90,7 +91,8 @@ export default function Command() {
   }
 
   const report = analysis.status === "ready" ? analysis.report : null;
-  const selectedPolicy = policyProfile(policyId, profiles, currentConfig);
+  const recoveryPolicy = policyId === "current" && !isPasswordType(currentConfig.type);
+  const selectedPolicy = recoveryPolicy ? null : policyProfile(policyId, profiles, currentConfig);
   const compliance = selectedPolicy && password.length > 0 ? evaluateProfilePolicy(password, selectedPolicy) : null;
 
   return (
@@ -212,6 +214,12 @@ export default function Command() {
           <Form.Description title="Suggestions" text={report.recommendations.join(" ")} />
         </>
       ) : null}
+      {recoveryPolicy ? (
+        <Form.Description
+          title="Policy"
+          text="Recovery codes are not a password policy. Choose a password profile to check this password."
+        />
+      ) : null}
       {compliance ? (
         <>
           <Form.Separator />
@@ -255,6 +263,9 @@ function policyProfile(
     return null;
   }
   if (policyId === "current") {
+    if (!isPasswordType(config.type)) {
+      return null;
+    }
     return profileFromActiveMode(config, "Current", "00000000-0000-4000-8000-0000000000aa");
   }
   return [...builtinProfiles(), ...profiles].find((profile) => profile.id === policyId) ?? null;

@@ -628,6 +628,7 @@ export default function Command(props: LaunchProps) {
                   <Action
                     title="Regenerate Selected Code"
                     icon={Icon.ArrowClockwise}
+                    shortcut={Keyboard.Shortcut.Common.Refresh}
                     onAction={() => replaceRecoveryCodes([entry.id])}
                   />
                   <Action
@@ -635,7 +636,7 @@ export default function Command(props: LaunchProps) {
                     icon={Icon.Repeat}
                     onAction={() => replaceRecoveryCodes(recoveryBatch.codes.map((code) => code.id))}
                   />
-                  <SharedActions controls={controls} includeCopy={false} />
+                  <SharedActions controls={controls} includeCopy={false} includePasswordActions={false} />
                 </ActionPanel>
               }
             />
@@ -944,9 +945,10 @@ export default function Command(props: LaunchProps) {
               subtitle={`${draft.memorable.minWordLength}–${draft.memorable.maxWordLength} before shortening`}
               icon={Icon.Filter}
               detail={detail()}
-              accessories={
-                draft.memorable.useFullWords ? undefined : [{ text: "Shortening can still produce 4-character tokens" }]
-              }
+              accessories={[
+                ...(fieldError(errors, "wordLength") ? [{ text: fieldError(errors, "wordLength") ?? "" }] : []),
+                ...(draft.memorable.useFullWords ? [] : [{ text: "Shortening can still produce 4-character tokens" }]),
+              ]}
               actions={
                 <ActionPanel>
                   <Action
@@ -1041,6 +1043,7 @@ export default function Command(props: LaunchProps) {
               subtitle={`Allowed ${draft.pin.allowedDigits || "none"}; excluded ${draft.pin.excludedDigits || "none"}`}
               icon={Icon.Hashtag}
               detail={detail()}
+              accessories={errorAccessory(fieldError(errors, "allowedDigits") ?? fieldError(errors, "excludedDigits"))}
               actions={
                 <ActionPanel>
                   <Action
@@ -1085,6 +1088,7 @@ export default function Command(props: LaunchProps) {
               enabled={draft.pin.noRepeat}
               detail={detail()}
               controls={controls}
+              error={fieldError(errors, "noRepeat")}
               onToggle={() => commitDraft({ ...draft, pin: { ...draft.pin, noRepeat: !draft.pin.noRepeat } })}
             />
           </>
@@ -1170,6 +1174,7 @@ export default function Command(props: LaunchProps) {
               subtitle={draft.recovery.count}
               icon={Icon.Hashtag}
               detail={recoveryDetail()}
+              accessories={errorAccessory(fieldError(errors, "recoveryCount"))}
               actions={
                 <ActionPanel>
                   <Action
@@ -1192,7 +1197,7 @@ export default function Command(props: LaunchProps) {
                       )
                     }
                   />
-                  <SharedActions controls={controls} includeCopy={false} />
+                  <SharedActions controls={controls} includeCopy={false} includePasswordActions={false} />
                 </ActionPanel>
               }
             />
@@ -1202,6 +1207,9 @@ export default function Command(props: LaunchProps) {
               subtitle={draft.recovery.groups}
               icon={Icon.AppWindowGrid3x3}
               detail={recoveryDetail()}
+              accessories={errorAccessory(
+                fieldError(errors, "recoveryGroups") ?? fieldError(errors, "recoveryGroupLength"),
+              )}
               actions={
                 <ActionPanel>
                   <Action
@@ -1224,7 +1232,7 @@ export default function Command(props: LaunchProps) {
                       )
                     }
                   />
-                  <SharedActions controls={controls} includeCopy={false} />
+                  <SharedActions controls={controls} includeCopy={false} includePasswordActions={false} />
                 </ActionPanel>
               }
             />
@@ -1234,6 +1242,7 @@ export default function Command(props: LaunchProps) {
               subtitle={draft.recovery.groupLength}
               icon={Icon.Ruler}
               detail={recoveryDetail()}
+              accessories={errorAccessory(fieldError(errors, "recoveryGroupLength"))}
               actions={
                 <ActionPanel>
                   <Action
@@ -1256,7 +1265,7 @@ export default function Command(props: LaunchProps) {
                       )
                     }
                   />
-                  <SharedActions controls={controls} includeCopy={false} />
+                  <SharedActions controls={controls} includeCopy={false} includePasswordActions={false} />
                 </ActionPanel>
               }
             />
@@ -1266,27 +1275,31 @@ export default function Command(props: LaunchProps) {
               subtitle={`${draft.recovery.uppercase ? "A" : ""}${draft.recovery.lowercase ? "a" : ""}${draft.recovery.digits ? "9" : ""}`}
               icon={Icon.Text}
               detail={recoveryDetail()}
+              accessories={errorAccessory(fieldError(errors, "recoveryAlphabet"))}
               actions={
                 <ActionPanel>
                   <Action
                     title={draft.recovery.uppercase ? "Remove Uppercase" : "Add Uppercase"}
+                    icon={Icon.Text}
                     onAction={() =>
                       commitDraft({ ...draft, recovery: { ...draft.recovery, uppercase: !draft.recovery.uppercase } })
                     }
                   />
                   <Action
                     title={draft.recovery.lowercase ? "Remove Lowercase" : "Add Lowercase"}
+                    icon={Icon.Text}
                     onAction={() =>
                       commitDraft({ ...draft, recovery: { ...draft.recovery, lowercase: !draft.recovery.lowercase } })
                     }
                   />
                   <Action
                     title={draft.recovery.digits ? "Remove Digits" : "Add Digits"}
+                    icon={Icon.Hashtag}
                     onAction={() =>
                       commitDraft({ ...draft, recovery: { ...draft.recovery, digits: !draft.recovery.digits } })
                     }
                   />
-                  <SharedActions controls={controls} includeCopy={false} />
+                  <SharedActions controls={controls} includeCopy={false} includePasswordActions={false} />
                 </ActionPanel>
               }
             />
@@ -1298,6 +1311,7 @@ export default function Command(props: LaunchProps) {
               }
               icon={Icon.Minus}
               detail={recoveryDetail()}
+              accessories={errorAccessory(fieldError(errors, "recoverySeparator"))}
               actions={
                 <ActionPanel>
                   <ChoiceAction
@@ -1315,7 +1329,7 @@ export default function Command(props: LaunchProps) {
                     selected={draft.recovery.separator === ""}
                     onSelect={() => commitDraft({ ...draft, recovery: { ...draft.recovery, separator: "" } })}
                   />
-                  <SharedActions controls={controls} includeCopy={false} />
+                  <SharedActions controls={controls} includeCopy={false} includePasswordActions={false} />
                 </ActionPanel>
               }
             />
@@ -1325,6 +1339,7 @@ export default function Command(props: LaunchProps) {
               enabled={draft.recovery.unique}
               detail={recoveryDetail()}
               controls={controls}
+              includePasswordActions={false}
               onToggle={() =>
                 commitDraft({ ...draft, recovery: { ...draft.recovery, unique: !draft.recovery.unique } })
               }
@@ -1374,6 +1389,10 @@ function sizeError(errors: readonly FieldError[], draft: PasswordDraft) {
   return message ? [{ text: message }] : undefined;
 }
 
+function errorAccessory(message: string | undefined) {
+  return message ? [{ text: message }] : undefined;
+}
+
 function typeTitle(type: GeneratorMode): string {
   switch (type) {
     case "memorable":
@@ -1416,6 +1435,7 @@ function ToggleRow(props: {
   controls: CommandControls;
   onToggle: () => void;
   error?: string;
+  includePasswordActions?: boolean;
 }) {
   return (
     <List.Item
@@ -1432,7 +1452,7 @@ function ToggleRow(props: {
             icon={Icon.Switch}
             onAction={props.onToggle}
           />
-          <SharedActions controls={props.controls} />
+          <SharedActions controls={props.controls} includePasswordActions={props.includePasswordActions} />
         </ActionPanel>
       }
     />
@@ -1619,92 +1639,102 @@ function CopyAction(props: { controls: CommandControls; shortcut?: Keyboard.Shor
   );
 }
 
-function SharedActions(props: { controls: CommandControls; includeCopy?: boolean; includeAdvanced?: boolean }) {
+function SharedActions(props: {
+  controls: CommandControls;
+  includeCopy?: boolean;
+  includeAdvanced?: boolean;
+  includePasswordActions?: boolean;
+}) {
   const controls = props.controls;
+  const passwordActions = props.includePasswordActions !== false;
   return (
     <>
       {props.includeCopy === false ? null : <CopyAction controls={controls} />}
-      <Action
-        title="Paste Password"
-        icon={Icon.TextCursor}
-        shortcut={PASTE_SHORTCUT}
-        onAction={() => {
-          void controls.gate.run(async (token) => {
-            const currentPassword = controls.passwordRef.current;
-            if (!controls.gate.isCurrent(token) || currentPassword === null) {
-              return;
-            }
-            if (!(await controls.flushCurrent(token, currentPassword))) {
-              return;
-            }
-            try {
-              await Clipboard.paste(currentPassword);
-            } catch {
-              await showFailure("paste");
-            }
-          });
-        }}
-      />
-      <Action
-        title="Regenerate Password"
-        icon={Icon.RotateClockwise}
-        shortcut={Keyboard.Shortcut.Common.Refresh}
-        onAction={() => {
-          void controls.gate.run(async (token) => {
-            const currentConfig = controls.configRef.current;
-            if (!controls.gate.isCurrent(token) || currentConfig === null) {
-              return;
-            }
-            const generated = createPassword(currentConfig);
-            if (!controls.gate.isCurrent(token)) {
-              return;
-            }
-            if (!generated) {
-              controls.onClear();
-              await showFailure("generate");
-              return;
-            }
-            controls.onRegenerated(generated);
-          });
-        }}
-      />
-      <Action
-        title="Copy and Regenerate"
-        icon={Icon.ArrowClockwise}
-        shortcut={Keyboard.Shortcut.Common.Copy}
-        onAction={() => {
-          void controls.gate.run(async (token) => {
-            const currentPassword = controls.passwordRef.current;
-            const currentConfig = controls.configRef.current;
-            if (!controls.gate.isCurrent(token) || currentPassword === null || currentConfig === null) {
-              return;
-            }
-            if (!(await controls.flushCurrent(token, currentPassword))) {
-              return;
-            }
-            try {
-              await Clipboard.copy(currentPassword, concealedCopyOptions());
-            } catch {
-              await showFailure("copy");
-              return;
-            }
-            if (!controls.gate.isCurrent(token)) {
-              return;
-            }
-            const generated = createPassword(currentConfig);
-            if (!controls.gate.isCurrent(token)) {
-              return;
-            }
-            if (!generated) {
-              controls.onClear();
-              await showFailure("generate");
-              return;
-            }
-            controls.onRegenerated(generated);
-            await showToast({ style: Toast.Style.Success, title: "Password copied" });
-          });
-        }}
-      />
+      {passwordActions ? (
+        <>
+          <Action
+            title="Paste Password"
+            icon={Icon.TextCursor}
+            shortcut={PASTE_SHORTCUT}
+            onAction={() => {
+              void controls.gate.run(async (token) => {
+                const currentPassword = controls.passwordRef.current;
+                if (!controls.gate.isCurrent(token) || currentPassword === null) {
+                  return;
+                }
+                if (!(await controls.flushCurrent(token, currentPassword))) {
+                  return;
+                }
+                try {
+                  await Clipboard.paste(currentPassword);
+                } catch {
+                  await showFailure("paste");
+                }
+              });
+            }}
+          />
+          <Action
+            title="Regenerate Password"
+            icon={Icon.RotateClockwise}
+            shortcut={Keyboard.Shortcut.Common.Refresh}
+            onAction={() => {
+              void controls.gate.run(async (token) => {
+                const currentConfig = controls.configRef.current;
+                if (!controls.gate.isCurrent(token) || currentConfig === null) {
+                  return;
+                }
+                const generated = createPassword(currentConfig);
+                if (!controls.gate.isCurrent(token)) {
+                  return;
+                }
+                if (!generated) {
+                  controls.onClear();
+                  await showFailure("generate");
+                  return;
+                }
+                controls.onRegenerated(generated);
+              });
+            }}
+          />
+          <Action
+            title="Copy and Regenerate"
+            icon={Icon.ArrowClockwise}
+            shortcut={Keyboard.Shortcut.Common.Copy}
+            onAction={() => {
+              void controls.gate.run(async (token) => {
+                const currentPassword = controls.passwordRef.current;
+                const currentConfig = controls.configRef.current;
+                if (!controls.gate.isCurrent(token) || currentPassword === null || currentConfig === null) {
+                  return;
+                }
+                if (!(await controls.flushCurrent(token, currentPassword))) {
+                  return;
+                }
+                try {
+                  await Clipboard.copy(currentPassword, concealedCopyOptions());
+                } catch {
+                  await showFailure("copy");
+                  return;
+                }
+                if (!controls.gate.isCurrent(token)) {
+                  return;
+                }
+                const generated = createPassword(currentConfig);
+                if (!controls.gate.isCurrent(token)) {
+                  return;
+                }
+                if (!generated) {
+                  controls.onClear();
+                  await showFailure("generate");
+                  return;
+                }
+                controls.onRegenerated(generated);
+                await showToast({ style: Toast.Style.Success, title: "Password copied" });
+              });
+            }}
+          />
+        </>
+      ) : null}
       <Action
         title={controls.visible ? "Hide Password" : "Show Password"}
         icon={controls.visible ? Icon.EyeDisabled : Icon.Eye}

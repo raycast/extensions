@@ -122,7 +122,7 @@ Export copies configuration JSON to the clipboard. It does not include generated
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "kind": "offline-password-generator-profiles",
   "profiles": []
 }

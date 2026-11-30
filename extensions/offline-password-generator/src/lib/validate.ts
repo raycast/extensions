@@ -15,7 +15,6 @@ import { recoveryAlphabet, recoveryBodyLength, recoverySeparatorError, recoveryS
 import {
   CONFIG_VERSION,
   MAX_LENGTH,
-  MAX_PATTERN_OUTPUT,
   MAX_PIN_LENGTH,
   MAX_RECOVERY_BODY,
   MAX_RECOVERY_COUNT,
@@ -575,9 +574,6 @@ export function validatePatternConfig(
           : "excludedCharacters",
       message: poolError,
     });
-  }
-  if ([...config.template].length > MAX_PATTERN_OUTPUT && !poolError) {
-    errors.push({ field: "template", message: "The generated password can be at most 128 characters." });
   }
   if (errors.length > 0) {
     return { ok: false, errors };
