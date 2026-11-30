@@ -403,7 +403,7 @@ export default function Command() {
           actions={
             <ActionPanel>
               <CopyAction controls={controls} />
-              <CopyAction controls={controls} shortcut={{ modifiers: ["cmd"], key: "return" }} />
+              <CopyAction controls={controls} />
               <SharedActions controls={controls} includeCopy={false} />
             </ActionPanel>
           }
