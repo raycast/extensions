@@ -7,7 +7,19 @@ export function compareMachinesByName(left: Machine, right: Machine): number {
 }
 
 export function machineListItemKeywords(machine: Machine): string[] {
-  return machine.region ? [machine.status, machine.region] : [machine.status];
+  const keywords: string[] = [machine.status];
+  if (machine.region) {
+    keywords.push(machine.region);
+  }
+  const domain = machine.access.domain;
+  if (domain) {
+    keywords.push(domain);
+  }
+  const url = machine.access.url;
+  if (url) {
+    keywords.push(url);
+  }
+  return keywords;
 }
 
 export function machineListHasCachedMachines(
