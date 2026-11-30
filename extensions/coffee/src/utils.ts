@@ -11,6 +11,7 @@ import { getUserStopDecision } from "./userStopPolicy";
 import {
   CaffeinationReason,
   CaffeinationState,
+  conditionalStopResult,
   ConditionalStopResult,
   getMacCaffeinationState,
   LegacySession,
@@ -18,6 +19,7 @@ import {
   parseReason,
   SessionPrevention,
   startMacCaffeinate,
+  stateAfter,
   stopMacCaffeinate,
   stopMacCaffeinateIfMatches,
   stopMacLegacyCaffeinate,
@@ -124,7 +126,12 @@ export async function startCaffeinate(
     prevention = session.prevention;
     await setWindowsSessionInfo(session.sessionId, { reason, prevention });
   } else {
-    prevention = (await startMacCaffeinate(generateArgs(timeout !== null, extraArgs), reason)).prevention;
+    const { preventDisplay, allowScreenSaver } = getPreferenceValues<Preferences>();
+    prevention = (
+      await startMacCaffeinate(generateArgs(timeout !== null, extraArgs), reason, {
+        allowScreenSaver: preventDisplay && allowScreenSaver,
+      })
+    ).prevention;
   }
 
   // showHUD closes the window and Raycast 2 unloads view commands, so spawn
@@ -144,11 +151,10 @@ export async function stopCaffeinate(
   options?: { pauseRunningSchedule?: boolean },
 ) {
   const pausedSchedule = options?.pauseRunningSchedule ? await pauseRunningSchedule() : undefined;
-  let state: CaffeinationState;
+  let state: CaffeinationState | undefined;
   try {
     if (process.platform === "win32") {
       await windowsStopCaffeinate();
-      state = await getCaffeinationState();
     } else {
       state = await stopMacCaffeinate();
     }
@@ -156,6 +162,7 @@ export async function stopCaffeinate(
     if (pausedSchedule) await restorePausedSchedule(pausedSchedule);
     throw e;
   }
+  state ??= await stateAfter(getCaffeinationState);
   // Windows reasons are tied to worker identity. Leave them in place so a
   // concurrent replacement cannot lose its metadata during this stop's cleanup.
   if (process.platform !== "win32") await LocalStorage.removeItem(CAFFEINATION_REASON_KEY);
@@ -209,7 +216,7 @@ export async function stopCaffeinateIfMatches(
     const state = await getCaffeinationState();
     if (state.sessionId !== expectedSessionId || state.reason?.kind !== "schedule") return { stopped: false, state };
     const stopped = await windowsStopCaffeinateIfMatches(expectedSessionId);
-    result = { stopped, state: await getCaffeinationState() };
+    result = await conditionalStopResult(stopped, getCaffeinationState);
   } else {
     result = await stopMacCaffeinateIfMatches(expectedSessionId);
   }
