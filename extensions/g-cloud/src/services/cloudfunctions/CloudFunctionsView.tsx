@@ -11,6 +11,7 @@ import {
   Form,
   confirmAlert,
   Alert,
+  Keyboard,
 } from "@raycast/api";
 import { useState, useEffect, useMemo } from "react";
 import { ApiErrorView } from "../../components/ApiErrorView";
@@ -242,7 +243,7 @@ ${
           <Action
             title="Create Function"
             icon={Icon.Plus}
-            shortcut={{ modifiers: ["cmd"], key: "n" }}
+            shortcut={Keyboard.Shortcut.Common.New}
             onAction={showCreateFunctionForm}
           />
           <Action title="Refresh" icon={Icon.RotateClockwise} onAction={fetchFunctions} />
@@ -266,7 +267,7 @@ ${
               <Action
                 title="Create Function"
                 icon={Icon.Plus}
-                shortcut={{ modifiers: ["cmd"], key: "n" }}
+                shortcut={Keyboard.Shortcut.Common.New}
                 onAction={showCreateFunctionForm}
               />
               <Action.OpenInBrowser
@@ -300,7 +301,10 @@ ${
                       <Action
                         title="Invoke Function"
                         icon={Icon.Play}
-                        shortcut={{ modifiers: ["cmd"], key: "i" }}
+                        shortcut={{
+                          macOS: { modifiers: ["cmd"], key: "i" },
+                          Windows: { modifiers: ["ctrl"], key: "i" },
+                        }}
                         onAction={() => showInvokeForm(fn)}
                       />
                     )}
@@ -321,27 +325,27 @@ ${
                       <Action.OpenInBrowser
                         title="Open Function URL"
                         url={url}
-                        shortcut={{ modifiers: ["cmd"], key: "o" }}
+                        shortcut={Keyboard.Shortcut.Common.Open}
                       />
                     )}
                     <Action.OpenInBrowser
                       title="Open in Console"
                       url={`https://console.cloud.google.com/functions/details/${location}/${functionName}?project=${projectId}`}
-                      shortcut={{ modifiers: ["cmd", "shift"], key: "o" }}
+                      shortcut={Keyboard.Shortcut.Common.OpenWith}
                     />
                   </ActionPanel.Section>
                   <ActionPanel.Section title="Manage">
                     <Action
                       title="Create Function"
                       icon={Icon.Plus}
-                      shortcut={{ modifiers: ["cmd"], key: "n" }}
+                      shortcut={Keyboard.Shortcut.Common.New}
                       onAction={showCreateFunctionForm}
                     />
                     <Action
                       title="Delete Function"
                       icon={Icon.Trash}
                       style={Action.Style.Destructive}
-                      shortcut={{ modifiers: ["cmd"], key: "backspace" }}
+                      shortcut={Keyboard.Shortcut.Common.Remove}
                       onAction={() => handleDeleteFunction(fn)}
                     />
                   </ActionPanel.Section>
@@ -349,13 +353,13 @@ ${
                     <Action.CopyToClipboard
                       title="Copy Function Name"
                       content={functionName}
-                      shortcut={{ modifiers: ["cmd"], key: "c" }}
+                      shortcut={Keyboard.Shortcut.Common.CopyName}
                     />
                     {url && (
                       <Action.CopyToClipboard
                         title="Copy Function URL"
                         content={url}
-                        shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
+                        shortcut={Keyboard.Shortcut.Common.Copy}
                       />
                     )}
                   </ActionPanel.Section>
