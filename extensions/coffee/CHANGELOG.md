@@ -4,6 +4,12 @@
 
 - On Windows, a session ended outside Coffee, for example from Task Manager, could still show as running while another program had Coffee's keep-awake process open, and Decaffeinate failed with "failed to terminate caffeination worker". Coffee now shows the session as stopped, and Decaffeinate works ([#34022](https://github.com/raycast/extensions/issues/34022)).
 
+## [Allow the screen saver while the display stays awake] - 2026-11-30
+
+- Add the **Allow screen saver** preference. On macOS, **Prevent display sleep** also kept the screen saver from starting. With this option, Coffee keeps the display awake and starts the screen saver after the Lock Screen delay, following macOS's default rules, for example waiting while another app keeps the display awake during video playback or a call. Your Mac still locks if it requires a password after the screen saver begins.
+- Coffee no longer loses track of its own session when macOS briefly can't list running processes.
+- If Coffee can't check its state right after you start or stop it, the start or stop now stands, and a paused schedule stays paused.
+
 ## [Keep preventing disk sleep in sessions without a time limit] - 2026-11-30
 
 - On macOS, **Prevent disk sleep** stopped working 5 seconds into sessions without a time limit, such as Caffeinate, Toggle Caffeinate, Caffeinate While, the menu bar's Indefinitely, and caffeination when Raycast starts. It now lasts for the whole session. If one was already running when you updated, start it again to apply the fix.
