@@ -296,9 +296,7 @@ export function AddAppView({ folder, onAppAdded }: AddAppViewProps) {
         style: Toast.Style.Animated,
         title: t.refreshAppsAction,
       });
-      await mutate(scanInstalledApps(true), {
-        shouldRevalidateAfter: false,
-      });
+      await mutate(scanInstalledApps(true));
       await showToast({
         style: Toast.Style.Success,
         title: t.appsRefreshedToast,

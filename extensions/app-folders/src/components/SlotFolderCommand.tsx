@@ -4,10 +4,9 @@ import { useEffect, useMemo } from "react";
 import { t } from "../utils/i18n";
 import { prewarmFoldersIcons } from "../utils/iconExtractor";
 import {
-  getFolders,
   getFoldersSync,
-  getShowShortcutHints,
   getShowShortcutHintsSync,
+  revalidateStorageSnapshot,
 } from "../utils/storage";
 import { AppGrid } from "./AppGrid";
 import { CreateFolderForm } from "./CreateFolderForm";
@@ -37,10 +36,7 @@ export function SlotFolderCommand({ slot }: SlotFolderCommandProps) {
     revalidate,
   } = useCachedPromise(
     async () => {
-      const [folders, showShortcutHints] = await Promise.all([
-        getFolders(),
-        getShowShortcutHints(),
-      ]);
+      const { folders, showShortcutHints } = await revalidateStorageSnapshot();
       return { folders, showShortcutHints };
     },
     [],

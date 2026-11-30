@@ -41,13 +41,12 @@ import {
 import {
   deleteFolder,
   formatFolderTitle,
-  getFolders,
   getFoldersSync,
-  getShowShortcutHints,
   getShowShortcutHintsSync,
   moveFolder,
   removeAllMissingItems,
   resetToDefaultFolders,
+  revalidateStorageSnapshot,
 } from "./utils/storage";
 
 /**
@@ -72,10 +71,7 @@ export default function ManageFolders() {
     revalidate,
   } = useCachedPromise(
     async () => {
-      const [folders, showShortcutHints] = await Promise.all([
-        getFolders(),
-        getShowShortcutHints(),
-      ]);
+      const { folders, showShortcutHints } = await revalidateStorageSnapshot();
       return { folders, showShortcutHints };
     },
     [],

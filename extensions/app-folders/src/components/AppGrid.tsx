@@ -50,12 +50,12 @@ import {
   formatFolderTitle,
   getFolders,
   getFoldersSync,
-  getShowShortcutHints,
   getShowShortcutHintsSync,
   moveAppInFolder,
   moveAppToAnotherFolder,
   removeAppFromFolder,
   removeMissingItemsFromFolder,
+  revalidateStorageSnapshot,
   setShowShortcutHints,
   updateFolder,
 } from "../utils/storage";
@@ -125,17 +125,14 @@ export function AppGrid({
 
   const { data: gridContext, revalidate: revalidateContext } = useCachedPromise(
     async () => {
-      const [allFolders, showShortcutHints] = await Promise.all([
-        getFolders(),
-        getShowShortcutHints(),
-      ]);
+      const { folders: allFolders, showShortcutHints } =
+        await revalidateStorageSnapshot();
       return { allFolders, showShortcutHints };
     },
     [],
     {
       initialData: initialContext,
       keepPreviousData: true,
-      execute: !initialAllFolders,
     },
   );
 

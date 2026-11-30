@@ -43,13 +43,12 @@ import {
 import {
   deleteFolder,
   formatFolderTitle,
-  getFolders,
   getFoldersSync,
-  getShowShortcutHints,
   getShowShortcutHintsSync,
   moveFolder,
   removeMissingItemsFromFolder,
   resetToDefaultFolders,
+  revalidateStorageSnapshot,
   setShowShortcutHints,
 } from "./utils/storage";
 
@@ -79,10 +78,7 @@ export default function Command(
     revalidate,
   } = useCachedPromise(
     async () => {
-      const [folders, showShortcutHints] = await Promise.all([
-        getFolders(),
-        getShowShortcutHints(),
-      ]);
+      const { folders, showShortcutHints } = await revalidateStorageSnapshot();
       return { folders, showShortcutHints };
     },
     [],
@@ -105,7 +101,14 @@ export default function Command(
 
   useEffect(() => {
     const targetId = props.launchContext?.folderId;
-    if (!targetId || hasPushedContextRef.current || !dashboardData) return;
+    if (
+      !targetId ||
+      hasPushedContextRef.current ||
+      isLoading ||
+      !dashboardData
+    ) {
+      return;
+    }
     hasPushedContextRef.current = true;
     const contextTarget = dashboardData.folders.find((f) => f.id === targetId);
     if (contextTarget) {
@@ -123,7 +126,13 @@ export default function Command(
         title: t.folderNotFoundTitle,
       });
     }
-  }, [props.launchContext?.folderId, dashboardData, push, revalidate]);
+  }, [
+    props.launchContext?.folderId,
+    isLoading,
+    dashboardData,
+    push,
+    revalidate,
+  ]);
 
   useEffect(() => {
     if (visibleFolders.length === 0) return;
