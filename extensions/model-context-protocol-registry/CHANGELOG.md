@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add FourA MCP Server] - 2026-11-30
+
+- Add FourA to the official registry: live web data (read any public page through smart HTTP, rotating proxies or a full browser, follow the API a page calls, search Google) and a separate tool that sends data to a site. Hosted Streamable HTTP server at https://mcp.foura.ai/mcp with a FourA API key as a Bearer header, a direct HTTP connection in Raycast and an npx fallback for other clients.
+
 ## [Add Databuddy MCP Server] - 2026-11-30
 
 - Add Databuddy to the official registry: cookieless web and product analytics (traffic, signups, funnels, errors, Core Web Vitals, session replays) and investigations that show why a metric moved. Hosted Streamable HTTP server at https://api.databuddy.cc/v1/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
