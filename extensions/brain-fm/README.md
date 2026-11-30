@@ -2,17 +2,13 @@
 
 Control your signed-in Brain.fm web player from Raycast on macOS.
 
-## What's new
-
-- New **Brain.fm Menu Bar** command with the current track, timer and play/pause/skip controls.
-- Added Brave, Microsoft Edge and Vivaldi as supported browsers.
-
 ## Commands
 
 - **Now Playing** shows the current track, timer, playback state, and browser Media Session information. Its actions control playback and refresh the status.
 - **Play** and **Pause** are idempotent: calling Play while already playing, or Pause while already paused, leaves playback in that state.
 - **Play/Pause** toggles the current session.
 - **Skip Track** and **Previous Track** use the corresponding Brain.fm player buttons and confirm a new track title before reporting success. When titles are unavailable, a changed audio source path is the fallback. Renewed query tokens and fragments are ignored.
+- **Brain.fm Menu Bar** shows the current track and timer in the menu bar, with play/pause, skip and previous controls.
 
 ## Setup
 
