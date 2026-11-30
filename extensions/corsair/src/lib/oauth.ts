@@ -32,6 +32,9 @@ class OAuthRequestError extends Error {
   }
 }
 
+// RFC 6749 §5.2 codes that mean the sign-in is over, not that the server is busy.
+const SESSION_ENDED = new Set(["invalid_grant", "invalid_client", "unauthorized_client"]);
+
 // Its own provider id: Raycast AI keeps a separate sign-in for the MCP server in package.json.
 export const oauthClient = new OAuth.PKCEClient({
   redirectMethod: OAuth.RedirectMethod.Web,
@@ -171,8 +174,11 @@ async function currentToken(interactive: boolean): Promise<string> {
       await oauthClient.setTokens(fresh);
       return fresh.access_token;
     } catch (err) {
-      // Only a refusal ends the session; a network blip keeps it for the next try.
-      if (!(err instanceof OAuthRequestError)) throw err;
+      // Only a refusal of the sign-in itself ends the session. A network failure, a 429 or a 5xx
+      // keeps the refresh token for the next try.
+      if (!(err instanceof OAuthRequestError) || !SESSION_ENDED.has(err.code ?? "")) {
+        throw new Error("Corsair couldn't refresh your sign-in. Try again in a moment.", { cause: err });
+      }
       await oauthClient.removeTokens();
       if (err.code === "invalid_client") await LocalStorage.removeItem(REGISTRATION_KEY);
     }

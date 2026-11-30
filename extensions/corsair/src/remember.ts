@@ -1,9 +1,11 @@
-import { LaunchProps, LaunchType, Toast, launchCommand, showToast } from "@raycast/api";
+import { LaunchProps, Toast, showToast } from "@raycast/api";
 import { withAccessToken } from "@raycast/utils";
 
 import { createMemory } from "./lib/corsair";
 import { showError } from "./lib/format";
+import { openCommand } from "./lib/launch";
 import { corsairAuth } from "./lib/oauth";
+import { shortcut } from "./lib/shortcuts";
 
 async function remember(props: LaunchProps<{ arguments: Arguments.Remember }>) {
   const text = props.arguments.text.trim();
@@ -15,8 +17,8 @@ async function remember(props: LaunchProps<{ arguments: Arguments.Remember }>) {
     toast.message = text;
     toast.primaryAction = {
       title: "Open Memories",
-      shortcut: { modifiers: ["cmd", "shift"], key: "o" },
-      onAction: () => launchCommand({ name: "memories", type: LaunchType.UserInitiated }),
+      shortcut: shortcut(["cmd", "shift"], "o"),
+      onAction: () => openCommand("memories", "Search Memories"),
     };
   } catch (err) {
     toast.hide();

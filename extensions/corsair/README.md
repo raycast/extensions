@@ -7,6 +7,7 @@
 | Command | What it does |
 | --- | --- |
 | Search Corsair | Ask in your own words, like "unread today", "what did Sam send about the launch" or "ENG-25". Corsair reads who, what and when out of the question itself, so this needs no AI plan. Empty, it shows what's new across your apps. Open a record in its app, read it in full, or turn it into an item. |
+| Chat with Corsair | Ask Corsair's own assistant about your work, or ask it to do something in your apps. It answers from your connected apps, shows each step it takes, and asks before anything your approval rules hold back. It runs on your Corsair credits, so it needs no Raycast AI. |
 | My Items | Your open to-dos, with what needs you first and the email, issue or doc each one links. Mark them done. |
 | Add Item | Add a to-do in one line, from anywhere. |
 | Manage Apps | Who you're signed in as, your credits, your connected apps and accounts, and every app you can add. Connect, reconnect or add another account, and browse what each app can do. |
@@ -20,7 +21,7 @@
 
 ## Raycast AI
 
-These need Raycast AI, which comes with Raycast Pro.
+These need Raycast AI, which comes with Raycast Pro. Without it, Chat with Corsair gives you Corsair's own assistant.
 
 - Type **@corsair** in AI Chat or Quick AI and ask anything about your work, or ask it to act: "@corsair open a GitHub issue for the bug Sam reported in #support". Raycast AI uses Corsair's MCP server directly, so it has every tool Corsair has.
 - Type **@corsair**, choose **Search Records** and pick an email, issue or doc to attach it to the chat as context.

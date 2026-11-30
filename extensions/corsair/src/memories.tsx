@@ -19,6 +19,7 @@ import { CorsairSection } from "./components/actions";
 import { createMemory, deleteMemory, searchMemories, updateMemory, type Memory } from "./lib/corsair";
 import { escapeMarkdown, fullDate, showError, toDate } from "./lib/format";
 import { corsairAuth } from "./lib/oauth";
+import { ErrorEmptyView } from "./components/ErrorView";
 
 const ME_MD = /(^|\/)me\.md$/i;
 
@@ -71,9 +72,9 @@ function MemoryForm({ memory, onSaved }: { memory?: Memory; onSaved: () => void 
 
 function SearchMemories(props: LaunchProps) {
   const [query, setQuery] = useState(props.fallbackText ?? "");
-  const { data, isLoading, mutate, revalidate } = useCachedPromise(searchMemories, [query], {
+  const { data, isLoading, error, mutate, revalidate } = useCachedPromise(searchMemories, [query], {
     keepPreviousData: true,
-    onError: (err) => showError(err, "Couldn't load your memories"),
+    failureToastOptions: { title: "Couldn't load your memories" },
   });
 
   async function remove(memory: Memory) {
@@ -117,17 +118,21 @@ function SearchMemories(props: LaunchProps) {
       searchText={query}
       onSearchTextChange={setQuery}
     >
-      <List.EmptyView
-        icon={Icon.LightBulb}
-        title={query ? "No memories match" : "No memories yet"}
-        description="Save facts and preferences once, and every AI tool connected to Corsair can recall them."
-        actions={
-          <ActionPanel>
-            {newMemory}
-            <CorsairSection onRefresh={revalidate} />
-          </ActionPanel>
-        }
-      />
+      {error && !data ? (
+        <ErrorEmptyView error={error} onRetry={revalidate} />
+      ) : (
+        <List.EmptyView
+          icon={Icon.LightBulb}
+          title={query ? "No memories match" : "No memories yet"}
+          description="Save facts and preferences once, and every AI tool connected to Corsair can recall them."
+          actions={
+            <ActionPanel>
+              {newMemory}
+              <CorsairSection onRefresh={revalidate} />
+            </ActionPanel>
+          }
+        />
+      )}
       {memories.map((memory) => {
         const isMe = ME_MD.test(memory.id) || ME_MD.test(memory.name);
         return (

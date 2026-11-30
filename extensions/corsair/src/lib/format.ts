@@ -1,6 +1,5 @@
-import { Toast, showToast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 
-import { CorsairError } from "./mcp";
 import { SignInRequiredError } from "./oauth";
 
 const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
@@ -50,12 +49,7 @@ export function errorMessage(err: unknown): string {
   return String(err);
 }
 
-/** A failure toast that says whose fault it is and keeps Corsair's reference for support. */
+/** A failure toast with Raycast's standard actions; a lost sign-in says so in its title. */
 export async function showError(err: unknown, title = "Something went wrong"): Promise<void> {
-  if (err instanceof SignInRequiredError) {
-    await showToast({ style: Toast.Style.Failure, title: "Signed out of Corsair", message: err.message });
-    return;
-  }
-  const ref = err instanceof CorsairError && err.ref ? ` (ref ${err.ref})` : "";
-  await showToast({ style: Toast.Style.Failure, title, message: `${errorMessage(err)}${ref}` });
+  await showFailureToast(err, { title: err instanceof SignInRequiredError ? "Signed out of Corsair" : title });
 }

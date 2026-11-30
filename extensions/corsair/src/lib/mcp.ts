@@ -12,7 +12,8 @@ export class CorsairError extends Error {
     readonly code?: string,
     readonly ref?: string,
   ) {
-    super(message);
+    // The reference goes in the message, so every toast and error view shows it for support.
+    super(ref ? `${message} (ref ${ref})` : message);
     this.name = "CorsairError";
   }
 }

@@ -7,9 +7,10 @@ import { connectApp } from "./components/app-actions";
 import { OperationsList } from "./components/OperationsList";
 import { appIcon, appName, hubLinks } from "./lib/apps";
 import { listApps, type CorsairAccount, type Integration } from "./lib/corsair";
-import { plural, showError } from "./lib/format";
+import { plural } from "./lib/format";
 import { corsairAuth, whoAmI } from "./lib/oauth";
 import { shortcut } from "./lib/shortcuts";
+import { ErrorEmptyView } from "./components/ErrorView";
 
 function ProfileItem({ revalidate }: { revalidate: () => void }) {
   const { data: me } = useCachedPromise(whoAmI, [], { keepPreviousData: true });
@@ -145,16 +146,16 @@ function AppItem({ app, revalidate, needsSetup }: { app: Integration; revalidate
 
 function ManageApps(props: LaunchProps) {
   const [search, setSearch] = useState(props.fallbackText ?? "");
-  const { data, isLoading, revalidate } = useCachedPromise(listApps, [], {
+  const { data, isLoading, error, revalidate } = useCachedPromise(listApps, [], {
     keepPreviousData: true,
-    onError: (err) => showError(err, "Couldn't load your apps"),
+    failureToastOptions: { title: "Couldn't load your apps" },
   });
   // The catalog is in the hundreds, so Corsair searches it rather than listing it.
   const term = search.trim();
   const { data: found, isLoading: searching } = useCachedPromise(listApps, [term], {
     execute: term.length > 1,
     keepPreviousData: true,
-    onError: (err) => showError(err, "Couldn't search apps"),
+    failureToastOptions: { title: "Couldn't search apps" },
   });
 
   const connected = (data?.integrations ?? [])
@@ -204,7 +205,8 @@ function ManageApps(props: LaunchProps) {
           <AppItem key={app.id} app={app} revalidate={revalidate} needsSetup />
         ))}
       </List.Section>
-      {!isLoading && !searching && shown.length === 0 && notConnected.length === 0 && (
+      {error && !data && <ErrorEmptyView error={error} onRetry={revalidate} />}
+      {!error && !isLoading && !searching && shown.length === 0 && notConnected.length === 0 && (
         <List.EmptyView
           icon={Icon.Plug}
           title={term ? `No app called "${term}"` : "No apps connected yet"}

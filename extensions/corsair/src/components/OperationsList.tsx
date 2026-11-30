@@ -5,8 +5,8 @@ import { useState } from "react";
 import { appIcon, appName } from "../lib/apps";
 import { listOperations } from "../lib/corsair";
 import { parseOperations } from "../lib/operations";
-import { showError } from "../lib/format";
 import { CorsairSection } from "./actions";
+import { ErrorEmptyView } from "./ErrorView";
 
 const RISK_COLORS: Record<string, Color> = {
   read: Color.Green,
@@ -16,13 +16,13 @@ const RISK_COLORS: Record<string, Color> = {
 
 export function OperationsList({ app }: { app: string }) {
   const [search, setSearch] = useState("");
-  const { data, isLoading, revalidate } = useCachedPromise(
+  const { data, isLoading, error, revalidate } = useCachedPromise(
     async (id: string, q: string) => {
       const reply = await listOperations(id, q.trim() || undefined);
       return parseOperations(Object.values(reply.operations ?? {}).join("\n\n"));
     },
     [app, search],
-    { keepPreviousData: true, onError: (err) => showError(err, `Couldn't list ${appName(app)} actions`) },
+    { keepPreviousData: true, failureToastOptions: { title: `Couldn't list ${appName(app)} actions` } },
   );
   const ops = data ?? [];
   const withInput = ops.some((o) => o.input);
@@ -36,11 +36,15 @@ export function OperationsList({ app }: { app: string }) {
       onSearchTextChange={setSearch}
       isShowingDetail={withInput}
     >
-      <List.EmptyView
-        icon={appIcon(app)}
-        title="No matching actions"
-        description="Describe what you want to do, like 'create issue'."
-      />
+      {error && !data ? (
+        <ErrorEmptyView error={error} onRetry={revalidate} />
+      ) : (
+        <List.EmptyView
+          icon={appIcon(app)}
+          title="No matching actions"
+          description="Describe what you want to do, like 'create issue'."
+        />
+      )}
       {ops.map((op) => (
         <List.Item
           key={op.path}

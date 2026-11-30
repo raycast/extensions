@@ -31,15 +31,16 @@ import { fullDate, relativeTime, showError, toDate } from "./lib/format";
 import { corsairAuth } from "./lib/oauth";
 import { isBuild, routineHandle, routineIcon, routineStatus, routineTitle, routineWhen, runIcon } from "./lib/routines";
 import { shortcut } from "./lib/shortcuts";
+import { ErrorEmptyView, errorMarkdown } from "./components/ErrorView";
 
 function RunDetail({ run }: { run: RoutineRun }) {
-  const { data, isLoading } = useCachedPromise(runDetail, [run.id], {
-    onError: (err) => showError(err, "Couldn't open the run"),
+  const { data, isLoading, error } = useCachedPromise(runDetail, [run.id], {
+    failureToastOptions: { title: "Couldn't open the run" },
   });
   const markdown = [
     `# Run ${run.id}`,
     run.error ? `> ${run.error}` : "",
-    data ? `\`\`\`json\n${JSON.stringify(data, null, 2)}\n\`\`\`` : "",
+    data ? `\`\`\`json\n${JSON.stringify(data, null, 2)}\n\`\`\`` : error ? errorMarkdown(error) : "",
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -66,13 +67,17 @@ function RunDetail({ run }: { run: RoutineRun }) {
 }
 
 function RunsList({ routine }: { routine: Routine }) {
-  const { data, isLoading, revalidate } = useCachedPromise(routineRuns, [routineHandle(routine)], {
+  const { data, isLoading, error, revalidate } = useCachedPromise(routineRuns, [routineHandle(routine)], {
     keepPreviousData: true,
-    onError: (err) => showError(err, "Couldn't load runs"),
+    failureToastOptions: { title: "Couldn't load runs" },
   });
   return (
     <List isLoading={isLoading} navigationTitle={routineTitle(routine)} searchBarPlaceholder="Filter runs">
-      <List.EmptyView icon={Icon.Clock} title="No runs yet" description="Runs show here once the routine fires." />
+      {error && !data ? (
+        <ErrorEmptyView error={error} onRetry={revalidate} />
+      ) : (
+        <List.EmptyView icon={Icon.Clock} title="No runs yet" description="Runs show here once the routine fires." />
+      )}
       {(data ?? []).map((run) => (
         <List.Item
           key={run.id}
@@ -128,9 +133,9 @@ function AnswerForm({ routine, onDone }: { routine: Routine; onDone: () => void 
 }
 
 function SearchRoutines() {
-  const { data, isLoading, mutate, revalidate } = useCachedPromise(listRoutines, [], {
+  const { data, isLoading, error, mutate, revalidate } = useCachedPromise(listRoutines, [], {
     keepPreviousData: true,
-    onError: (err) => showError(err, "Couldn't load your routines"),
+    failureToastOptions: { title: "Couldn't load your routines" },
   });
 
   async function change(routine: Routine, action: "pause" | "resume" | "remove") {
@@ -239,21 +244,25 @@ function SearchRoutines() {
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Filter your routines">
-      <List.EmptyView
-        icon={Icon.Repeat}
-        title="No routines yet"
-        description="Describe one, like 'Every Monday at 9am, post open PRs in #eng'."
-        actions={
-          <ActionPanel>
-            <Action.Push
-              title="Create Routine"
-              icon={Icon.Plus}
-              target={<CreateRoutineForm onCreated={revalidate} />}
-            />
-            <CorsairSection onRefresh={revalidate} />
-          </ActionPanel>
-        }
-      />
+      {error && !data ? (
+        <ErrorEmptyView error={error} onRetry={revalidate} />
+      ) : (
+        <List.EmptyView
+          icon={Icon.Repeat}
+          title="No routines yet"
+          description="Describe one, like 'Every Monday at 9am, post open PRs in #eng'."
+          actions={
+            <ActionPanel>
+              <Action.Push
+                title="Create Routine"
+                icon={Icon.Plus}
+                target={<CreateRoutineForm onCreated={revalidate} />}
+              />
+              <CorsairSection onRefresh={revalidate} />
+            </ActionPanel>
+          }
+        />
+      )}
       <List.Section title="Being Built" subtitle={builds.length ? String(builds.length) : undefined}>
         {builds.map(row)}
       </List.Section>

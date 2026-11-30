@@ -1,7 +1,8 @@
-import { Icon, LaunchType, MenuBarExtra, launchCommand, open } from "@raycast/api";
+import { Icon, MenuBarExtra, open } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 
 import { appIcon, hubLinks } from "./lib/apps";
+import { openCommand } from "./lib/launch";
 import { listItems, type Item } from "./lib/corsair";
 import { authorizeSilently, SignInRequiredError } from "./lib/oauth";
 import { shortcut } from "./lib/shortcuts";
@@ -20,8 +21,6 @@ async function load(): Promise<State> {
   return { items: await listItems(), signedIn: true };
 }
 
-const openCommand = (name: string) => launchCommand({ name, type: LaunchType.UserInitiated });
-
 const short = (s: string | null, n = 60) => (!s ? "Untitled" : s.length > n ? `${s.slice(0, n)}…` : s);
 
 export default function ItemsNeedingYou() {
@@ -38,7 +37,11 @@ export default function ItemsNeedingYou() {
       tooltip={needsYou.length ? `${needsYou.length} Corsair items need you` : "Corsair"}
     >
       {data && !data.signedIn && (
-        <MenuBarExtra.Item title="Sign In to Corsair" icon={Icon.Key} onAction={() => openCommand("my-items")} />
+        <MenuBarExtra.Item
+          title="Sign In to Corsair"
+          icon={Icon.Key}
+          onAction={() => openCommand("my-items", "My Items")}
+        />
       )}
       {error && !(error instanceof SignInRequiredError) && (
         <MenuBarExtra.Item title="Couldn't reach Corsair" subtitle={error.message.slice(0, 60)} icon={Icon.Warning} />
@@ -50,14 +53,14 @@ export default function ItemsNeedingYou() {
               key={item.id}
               title={short(item.title)}
               icon={item.apps?.[0] ? appIcon(item.apps[0]) : Icon.Circle}
-              onAction={() => openCommand("my-items")}
+              onAction={() => openCommand("my-items", "My Items")}
             />
           ))}
           {others > 0 && (
             <MenuBarExtra.Item
               title={`${others} more open item${others === 1 ? "" : "s"}`}
               icon={Icon.List}
-              onAction={() => openCommand("my-items")}
+              onAction={() => openCommand("my-items", "My Items")}
             />
           )}
         </MenuBarExtra.Section>
@@ -67,13 +70,13 @@ export default function ItemsNeedingYou() {
           title="Search Corsair"
           icon={Icon.MagnifyingGlass}
           shortcut={shortcut(["cmd"], "f")}
-          onAction={() => openCommand("search")}
+          onAction={() => openCommand("search", "Search Corsair")}
         />
         <MenuBarExtra.Item
           title="My Items"
           icon={Icon.CheckList}
           shortcut={shortcut(["cmd"], "i")}
-          onAction={() => openCommand("my-items")}
+          onAction={() => openCommand("my-items", "My Items")}
         />
         <MenuBarExtra.Item title="Open Corsair" icon={Icon.Globe} onAction={() => open(hubLinks.home)} />
       </MenuBarExtra.Section>

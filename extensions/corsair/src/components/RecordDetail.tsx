@@ -4,8 +4,9 @@ import { useState } from "react";
 
 import { appIcon, appName } from "../lib/apps";
 import { openRecord, type FullRecord } from "../lib/corsair";
-import { fullDate, showError } from "../lib/format";
+import { fullDate } from "../lib/format";
 import { CorsairSection } from "./actions";
+import { errorMarkdown } from "./ErrorView";
 import { AddItemAction } from "./item-actions";
 import { shortcut } from "../lib/shortcuts";
 
@@ -30,10 +31,11 @@ export function RecordDetail({ id, title, url }: { id: string; title: string; ur
   const {
     data: record,
     isLoading,
+    error,
     revalidate,
   } = useCachedPromise(openRecord, [id, page], {
     keepPreviousData: true,
-    onError: (err) => showError(err, "Couldn't open the record"),
+    failureToastOptions: { title: "Couldn't open the record" },
   });
   const link = record?.url ?? url;
   const fields = Object.entries(record?.fields ?? {})
@@ -44,7 +46,7 @@ export function RecordDetail({ id, title, url }: { id: string; title: string; ur
     <Detail
       isLoading={isLoading}
       navigationTitle={appName(record?.app)}
-      markdown={markdownOf(record, title)}
+      markdown={error && !record ? errorMarkdown(error) : markdownOf(record, title)}
       metadata={
         record && (
           <Detail.Metadata>

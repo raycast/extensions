@@ -8,9 +8,10 @@ import { AddItemAction } from "./components/item-actions";
 import { RecordDetail } from "./components/RecordDetail";
 import { appIcon, appName } from "./lib/apps";
 import { listApps, search, type SearchHit, type SearchReply } from "./lib/corsair";
-import { escapeMarkdown, fullDate, personName, relativeTime, showError, toDate } from "./lib/format";
+import { escapeMarkdown, fullDate, personName, relativeTime, toDate } from "./lib/format";
 import { corsairAuth } from "./lib/oauth";
 import { shortcut } from "./lib/shortcuts";
+import { ErrorEmptyView } from "./components/ErrorView";
 
 const ALL = "all";
 
@@ -176,10 +177,10 @@ function SearchCorsair(props: LaunchProps) {
   // Only an app that is signed in can be reconnected; one this link never connected isn't the person's to fix here.
   const signedIn = new Set((apps?.integrations ?? []).filter((i) => i.connected).map((i) => i.id));
 
-  const { data, isLoading, revalidate } = useCachedPromise(
+  const { data, isLoading, error, revalidate } = useCachedPromise(
     (q: string, a: string) => search({ query: q, apps: a === ALL ? undefined : [a] }),
     [query, app],
-    { keepPreviousData: true, onError: (err) => showError(err, "Search failed") },
+    { keepPreviousData: true, failureToastOptions: { title: "Search failed" } },
   );
 
   const hits = data?.hits ?? [];
@@ -218,7 +219,8 @@ function SearchCorsair(props: LaunchProps) {
         </List.Dropdown>
       }
     >
-      {!isLoading && hits.length === 0 && nearMisses.length === 0 && (
+      {error && !data && <ErrorEmptyView error={error} onRetry={revalidate} />}
+      {!error && !isLoading && hits.length === 0 && nearMisses.length === 0 && (
         <List.EmptyView
           icon={isRecent ? Icon.Tray : Icon.MagnifyingGlass}
           title={isRecent ? "Nothing new yet" : "Nothing matched"}

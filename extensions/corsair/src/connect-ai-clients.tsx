@@ -180,7 +180,13 @@ export default function ConnectAIClients() {
                 />
               )}
               {client.settings && <Action.OpenInBrowser title={client.settings.title} url={client.settings.url} />}
-              <Action.CopyToClipboard title="Copy MCP URL" content={MCP_URL} shortcut={Keyboard.Shortcut.Common.Copy} />
+              {client.copy?.content !== MCP_URL && (
+                <Action.CopyToClipboard
+                  title="Copy MCP URL"
+                  content={MCP_URL}
+                  shortcut={client.copy ? undefined : Keyboard.Shortcut.Common.Copy}
+                />
+              )}
               <Action.OpenInBrowser title="Read Setup Docs" url="https://docs.corsair.dev/cloud/mcp" icon={Icon.Book} />
               <CorsairSection />
             </ActionPanel>

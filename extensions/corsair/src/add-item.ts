@@ -1,9 +1,11 @@
-import { LaunchProps, Toast, launchCommand, LaunchType, showToast } from "@raycast/api";
+import { LaunchProps, Toast, showToast } from "@raycast/api";
 import { withAccessToken } from "@raycast/utils";
 
 import { createItem } from "./lib/corsair";
 import { showError } from "./lib/format";
+import { openCommand } from "./lib/launch";
 import { corsairAuth } from "./lib/oauth";
+import { shortcut } from "./lib/shortcuts";
 
 async function addItem(props: LaunchProps<{ arguments: Arguments.AddItem }>) {
   const title = props.arguments.title.trim();
@@ -15,8 +17,8 @@ async function addItem(props: LaunchProps<{ arguments: Arguments.AddItem }>) {
     toast.message = title;
     toast.primaryAction = {
       title: "Open My Items",
-      shortcut: { modifiers: ["cmd", "shift"], key: "o" },
-      onAction: () => launchCommand({ name: "my-items", type: LaunchType.UserInitiated }),
+      shortcut: shortcut(["cmd", "shift"], "o"),
+      onAction: () => openCommand("my-items", "My Items"),
     };
   } catch (err) {
     toast.hide();

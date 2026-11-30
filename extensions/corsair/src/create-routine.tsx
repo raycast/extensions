@@ -1,19 +1,9 @@
-import {
-  Action,
-  ActionPanel,
-  Form,
-  Icon,
-  LaunchProps,
-  LaunchType,
-  Toast,
-  launchCommand,
-  showToast,
-  useNavigation,
-} from "@raycast/api";
+import { Action, ActionPanel, Form, Icon, LaunchProps, Toast, showToast, useNavigation } from "@raycast/api";
 import { useForm, withAccessToken } from "@raycast/utils";
 
 import { createRoutine } from "./lib/corsair";
 import { showError } from "./lib/format";
+import { openCommand } from "./lib/launch";
 import { corsairAuth } from "./lib/oauth";
 
 type Values = { intent: string };
@@ -46,7 +36,7 @@ export function CreateRoutineForm({ onCreated, draft }: { onCreated?: () => void
           "It shows under Being Built in Search Routines until it's ready.";
         toast.primaryAction = {
           title: "Open Routines",
-          onAction: () => launchCommand({ name: "routines", type: LaunchType.UserInitiated }),
+          onAction: () => openCommand("routines", "Search Routines"),
         };
         reset({ intent: "" });
         if (onCreated) {
@@ -62,7 +52,7 @@ export function CreateRoutineForm({ onCreated, draft }: { onCreated?: () => void
 
   return (
     <Form
-      navigationTitle="Create Routine"
+      navigationTitle={onCreated ? "Create Routine" : undefined}
       enableDrafts={!onCreated}
       actions={
         <ActionPanel>

@@ -9,6 +9,7 @@ import { completeItem, listItems, type Item, type ItemChild } from "./lib/corsai
 import { escapeMarkdown, fullDate, showError, toDate } from "./lib/format";
 import { corsairAuth } from "./lib/oauth";
 import { shortcut } from "./lib/shortcuts";
+import { ErrorEmptyView } from "./components/ErrorView";
 
 const recordId = (c: ItemChild) => (c.entityType && c.entityId ? `${c.app}:${c.entityType}:${c.entityId}` : undefined);
 
@@ -82,11 +83,12 @@ function MyItems() {
   const {
     data: items,
     isLoading,
+    error,
     mutate,
     revalidate,
   } = useCachedPromise(listItems, [], {
     keepPreviousData: true,
-    onError: (err) => showError(err, "Couldn't load your items"),
+    failureToastOptions: { title: "Couldn't load your items" },
   });
 
   async function markDone(item: Item) {
@@ -202,17 +204,21 @@ function MyItems() {
       isShowingDetail={showingDetail && all.length > 0}
       searchBarPlaceholder="Filter your items"
     >
-      <List.EmptyView
-        icon={Icon.CheckCircle}
-        title="Nothing needs doing"
-        description="Add an item with Add Item, or let Corsair sort to-dos out of your email and chat."
-        actions={
-          <ActionPanel>
-            <Action.Push title="Add Item" icon={Icon.Plus} target={<AddItemForm onCreated={revalidate} />} />
-            <CorsairSection onRefresh={revalidate} />
-          </ActionPanel>
-        }
-      />
+      {error && !items ? (
+        <ErrorEmptyView error={error} onRetry={revalidate} />
+      ) : (
+        <List.EmptyView
+          icon={Icon.CheckCircle}
+          title="Nothing needs doing"
+          description="Add an item with Add Item, or let Corsair sort to-dos out of your email and chat."
+          actions={
+            <ActionPanel>
+              <Action.Push title="Add Item" icon={Icon.Plus} target={<AddItemForm onCreated={revalidate} />} />
+              <CorsairSection onRefresh={revalidate} />
+            </ActionPanel>
+          }
+        />
+      )}
       <List.Section title="Needs You" subtitle={needsYou.length ? String(needsYou.length) : undefined}>
         {needsYou.map(row)}
       </List.Section>
