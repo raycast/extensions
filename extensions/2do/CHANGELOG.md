@@ -1,6 +1,6 @@
 # 2Do Changelog
 
-## [Cancel Task] - {PR_MERGE_DATE}
+## [Cancel Task] - 2026-11-30
 
 - Cancel Task action (⇧⌘D), with preferences for Complete and Tag, Tag Only, Move to List and Complete, or Delete
 - Mark as Not Done on a cancelled task removes the cancel tag, or asks which list to restore after Move to List and Complete
