@@ -9,6 +9,7 @@ import {
   confirmAlert,
   Alert,
   useNavigation,
+  Keyboard,
 } from "@raycast/api";
 import { GCloudConfig } from "../types";
 import { activateConfiguration, deleteConfiguration } from "../ConfigurationsService";
@@ -32,7 +33,7 @@ export function ConfigurationDetailView({ config, gcloudPath, onRefresh }: Props
   async function handleActivate() {
     const toast = await showToast({ style: Toast.Style.Animated, title: `Activating ${config.name}...` });
     try {
-      await activateConfiguration(gcloudPath, config.name);
+      await activateConfiguration(gcloudPath, config.name, config.properties?.core?.project);
       toast.style = Toast.Style.Success;
       toast.title = `Activated ${config.name}`;
       await onRefresh();
@@ -96,7 +97,7 @@ export function ConfigurationDetailView({ config, gcloudPath, onRefresh }: Props
               title="Delete Configuration"
               icon={Icon.Trash}
               style={Action.Style.Destructive}
-              shortcut={{ modifiers: ["cmd", "shift"], key: "x" }}
+              shortcut={Keyboard.Shortcut.Common.Remove}
               onAction={handleDelete}
             />
           )}

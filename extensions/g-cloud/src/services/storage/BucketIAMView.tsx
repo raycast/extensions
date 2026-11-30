@@ -11,6 +11,7 @@ import {
   useNavigation,
   Form,
   Alert,
+  Keyboard,
 } from "@raycast/api";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { exec } from "child_process";
@@ -242,15 +243,13 @@ export default function BucketIAMView({ projectId, gcloudPath, bucketName }: Buc
             <Action.SubmitForm
               title="Add Binding"
               icon={Icon.Plus}
-              shortcut={{ modifiers: ["cmd", "shift"], key: "a" }}
+              shortcut={{
+                macOS: { modifiers: ["cmd", "shift"], key: "a" },
+                Windows: { modifiers: ["ctrl", "shift"], key: "a" },
+              }}
               onSubmit={createBinding}
             />
-            <Action
-              title="Cancel"
-              icon={Icon.XmarkCircle}
-              shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
-              onAction={() => pop()}
-            />
+            <Action title="Cancel" icon={Icon.XmarkCircle} onAction={() => pop()} />
           </ActionPanel>
         }
       >
@@ -649,22 +648,17 @@ export default function BucketIAMView({ projectId, gcloudPath, bucketName }: Buc
         }
         actions={
           <ActionPanel>
-            <Action
-              title="Add Member"
-              icon={Icon.Plus}
-              shortcut={{ modifiers: ["cmd"], key: "n" }}
-              onAction={addBinding}
-            />
+            <Action title="Add Member" icon={Icon.Plus} shortcut={Keyboard.Shortcut.Common.New} onAction={addBinding} />
             <Action
               title="Back to Roles"
               icon={Icon.ArrowLeft}
-              shortcut={{ modifiers: ["cmd"], key: "b" }}
+              shortcut={{ macOS: { modifiers: ["cmd"], key: "b" }, Windows: { modifiers: ["ctrl"], key: "b" } }}
               onAction={() => pop()}
             />
             <Action
               title="Refresh"
               icon={Icon.ArrowClockwise}
-              shortcut={{ modifiers: ["cmd"], key: "r" }}
+              shortcut={Keyboard.Shortcut.Common.Refresh}
               onAction={fetchIAMPolicy}
             />
           </ActionPanel>
@@ -750,6 +744,7 @@ export default function BucketIAMView({ projectId, gcloudPath, bucketName }: Buc
       searchBarAccessory={
         <QuickProjectSwitcher
           gcloudPath={gcloudPath}
+          currentProjectId={projectId}
           onProjectSelect={(selectedProjectId) => {
             if (selectedProjectId !== projectId) {
               push(<BucketIAMView projectId={selectedProjectId} gcloudPath={gcloudPath} bucketName={bucketName} />);
@@ -759,19 +754,19 @@ export default function BucketIAMView({ projectId, gcloudPath, bucketName }: Buc
       }
       actions={
         <ActionPanel>
-          <Action
-            title="Add Binding"
-            icon={Icon.Plus}
-            shortcut={{ modifiers: ["cmd"], key: "n" }}
-            onAction={addBinding}
-          />
+          <Action title="Add Binding" icon={Icon.Plus} shortcut={Keyboard.Shortcut.Common.New} onAction={addBinding} />
           <Action
             title="Refresh"
             icon={Icon.ArrowClockwise}
-            shortcut={{ modifiers: ["cmd"], key: "r" }}
+            shortcut={Keyboard.Shortcut.Common.Refresh}
             onAction={fetchIAMPolicy}
           />
-          <Action title="Back" icon={Icon.ArrowLeft} shortcut={{ modifiers: ["cmd"], key: "b" }} onAction={pop} />
+          <Action
+            title="Back"
+            icon={Icon.ArrowLeft}
+            shortcut={{ macOS: { modifiers: ["cmd"], key: "b" }, Windows: { modifiers: ["ctrl"], key: "b" } }}
+            onAction={pop}
+          />
         </ActionPanel>
       }
     >
@@ -785,16 +780,21 @@ export default function BucketIAMView({ projectId, gcloudPath, bucketName }: Buc
               <Action
                 title="Add Binding"
                 icon={Icon.Plus}
-                shortcut={{ modifiers: ["cmd"], key: "n" }}
+                shortcut={Keyboard.Shortcut.Common.New}
                 onAction={addBinding}
               />
               <Action
                 title="Refresh"
                 icon={Icon.ArrowClockwise}
-                shortcut={{ modifiers: ["cmd"], key: "r" }}
+                shortcut={Keyboard.Shortcut.Common.Refresh}
                 onAction={fetchIAMPolicy}
               />
-              <Action title="Back" icon={Icon.ArrowLeft} shortcut={{ modifiers: ["cmd"], key: "b" }} onAction={pop} />
+              <Action
+                title="Back"
+                icon={Icon.ArrowLeft}
+                shortcut={{ macOS: { modifiers: ["cmd"], key: "b" }, Windows: { modifiers: ["ctrl"], key: "b" } }}
+                onAction={pop}
+              />
             </ActionPanel>
           }
         />
@@ -817,25 +817,25 @@ export default function BucketIAMView({ projectId, gcloudPath, bucketName }: Buc
                   <Action
                     title="View Details"
                     icon={Icon.Eye}
-                    shortcut={{ modifiers: ["cmd"], key: "o" }}
+                    shortcut={Keyboard.Shortcut.Common.Open}
                     onAction={() => viewRoleDetails(binding.role, binding)}
                   />
                   <Action
                     title="Add Member"
                     icon={Icon.Plus}
-                    shortcut={{ modifiers: ["cmd"], key: "n" }}
+                    shortcut={Keyboard.Shortcut.Common.New}
                     onAction={addBinding}
                   />
                   <Action
                     title="Refresh"
                     icon={Icon.ArrowClockwise}
-                    shortcut={{ modifiers: ["cmd"], key: "r" }}
+                    shortcut={Keyboard.Shortcut.Common.Refresh}
                     onAction={fetchIAMPolicy}
                   />
                   <Action
                     title="Back"
                     icon={Icon.ArrowLeft}
-                    shortcut={{ modifiers: ["cmd"], key: "b" }}
+                    shortcut={{ macOS: { modifiers: ["cmd"], key: "b" }, Windows: { modifiers: ["ctrl"], key: "b" } }}
                     onAction={pop}
                   />
                 </ActionPanel>
@@ -858,25 +858,25 @@ export default function BucketIAMView({ projectId, gcloudPath, bucketName }: Buc
                       title="Remove Member"
                       icon={Icon.Trash}
                       style={Action.Style.Destructive}
-                      shortcut={{ modifiers: ["cmd", "shift"], key: "backspace" }}
+                      shortcut={Keyboard.Shortcut.Common.Remove}
                       onAction={() => removeBinding(binding.role, member)}
                     />
                     <Action
                       title="Add Member"
                       icon={Icon.Plus}
-                      shortcut={{ modifiers: ["cmd"], key: "n" }}
+                      shortcut={Keyboard.Shortcut.Common.New}
                       onAction={addBinding}
                     />
                     <Action
                       title="Refresh"
                       icon={Icon.ArrowClockwise}
-                      shortcut={{ modifiers: ["cmd"], key: "r" }}
+                      shortcut={Keyboard.Shortcut.Common.Refresh}
                       onAction={fetchIAMPolicy}
                     />
                     <Action
                       title="Back"
                       icon={Icon.ArrowLeft}
-                      shortcut={{ modifiers: ["cmd"], key: "b" }}
+                      shortcut={{ macOS: { modifiers: ["cmd"], key: "b" }, Windows: { modifiers: ["ctrl"], key: "b" } }}
                       onAction={pop}
                     />
                   </ActionPanel>
