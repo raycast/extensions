@@ -7,14 +7,14 @@ import type {
   Region,
   RegionOption,
 } from "@boxd-sh/sdk";
-import { boxdApiBaseUrl } from "@/lib/boxd/config";
+import { boxdApiBaseUrl } from "@/modules/boxd/lib/config";
 
 function requireApiKey(): string {
   const key = getPreferenceValues<Preferences>().apiKey?.trim();
   return key;
 }
 
-export class BoxdClient {
+class BoxdClient {
   constructor(private readonly client: Boxd) {}
 
   async listRegions(params?: { org?: string }): Promise<Region[]> {

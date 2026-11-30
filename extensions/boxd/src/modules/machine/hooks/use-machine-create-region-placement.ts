@@ -1,6 +1,6 @@
 import { usePromise } from "@raycast/utils";
 import { useMemo } from "react";
-import { boxdClient } from "@/lib/boxd";
+import { boxdClient } from "@/modules/boxd";
 import type { MachineCreateRegionPlacementResult } from "@/modules/machine/types/hooks";
 import { sortRegionsByName, useRegionsCatalog } from "@/modules/region";
 

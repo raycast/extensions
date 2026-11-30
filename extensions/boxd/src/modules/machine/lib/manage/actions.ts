@@ -4,6 +4,7 @@ import type { Image } from "@raycast/api";
 import {
   capitalizeFirstCharacter,
   platformShortcut,
+  withEllipsis,
 } from "@/modules/shared/lib";
 
 /** SDK `Machines` methods used from the list (`start`, `stop`, `delete`, …). */
@@ -26,7 +27,7 @@ export function machineManageActionLabel(action: MachineManageAction): string {
 }
 
 export function machineManageProgressTitle(label: string): string {
-  return `${label}…`;
+  return withEllipsis(label);
 }
 
 export function machineManageFailureTitle(action: MachineManageAction): string {

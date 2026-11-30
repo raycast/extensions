@@ -5,7 +5,7 @@ import type {
   RegionScopedQueryFields,
 } from "@/modules/region/types";
 
-export type MachineListQueryFields = Readonly<{
+type MachineListQueryFields = Readonly<{
   machines: RegionScopedQueryFields<Machine[]>["regionScopedData"];
   machineListError: RegionScopedQueryFields<Machine[]>["regionScopedError"];
   isMachineListLoading: RegionScopedQueryFields<

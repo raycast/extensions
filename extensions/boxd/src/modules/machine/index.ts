@@ -1,16 +1,14 @@
 export {
   IsolatedFormField,
-  MachineListActions,
-  MachineListEmptyView,
-  MachineListEmptySlot,
-  MachineListLoadingView,
-  MachineListSearchEmptyView,
-  MachineListItem,
   MachineNameFormField,
   MachineOsFormField,
   MachineRegionFormField,
   SpecSizeFormField,
-} from "@/modules/machine/components";
+} from "@/modules/machine/components/form";
+export {
+  MachineListEmptySlot,
+  MachineListItem,
+} from "@/modules/machine/components/list";
 export {
   useMachineCreateRegionPlacement,
   useMachineList,
@@ -20,32 +18,7 @@ export {
   DEFAULT_MACHINE_OS,
   DEFAULT_REGION_FORM_VALUE,
   DEFAULT_SPEC_FORM_VALUE,
-  toMachineCreateParams,
   type CreateMachineFormInput,
-  type RegionFormValue,
-  type RegionPlacementContext,
 } from "@/modules/machine/lib/create";
-export {
-  fetchSortedMachines,
-  MACHINE_LIST_EMPTY_ALL_REGIONS_DESCRIPTION,
-  MACHINE_LIST_EMPTY_REGION_DESCRIPTION,
-  MACHINE_LIST_EMPTY_TITLE,
-  MACHINE_LIST_SEARCH_PLACEHOLDER,
-  compareMachinesByName,
-  formatMachineStatus,
-  machineListAccessories,
-  machineListItemKeywords,
-  machineStatusTint,
-} from "@/modules/machine/lib/list";
-export type {
-  IsolatedFormFieldProps,
-  MachineNameFormFieldProps,
-  MachineOsFormFieldProps,
-  MachineRegionFormFieldProps,
-  MachineListResult,
-  MachineListQueryFields,
-  MachineCreateRegionPlacementResult,
-  MutateMachineList,
-  ReloadMachineList,
-  SpecSizeFormFieldProps,
-} from "@/modules/machine/types";
+export { MACHINE_LIST_SEARCH_PLACEHOLDER } from "@/modules/machine/lib/list";
+export type { ReloadMachineList } from "@/modules/machine/types";

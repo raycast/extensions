@@ -7,9 +7,9 @@ import type { Region } from "@boxd-sh/sdk";
  */
 
 /** Use the org default region from boxd; if unset, the org home region. */
-export const ORG_DEFAULT_REGION = "org-default" as const;
+const ORG_DEFAULT_REGION = "org-default" as const;
 
-export type OrgDefaultRegion = typeof ORG_DEFAULT_REGION;
+type OrgDefaultRegion = typeof ORG_DEFAULT_REGION;
 
 export type RegionFormValue = OrgDefaultRegion | (string & {});
 

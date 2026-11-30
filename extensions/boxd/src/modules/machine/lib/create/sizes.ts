@@ -1,19 +1,19 @@
 import type { MachineSize } from "@boxd-sh/sdk";
 
 /** Form value: omit `spec.size` and use the org default. */
-export const ORG_DEFAULT_MACHINE_SIZE = "org-default" as const;
+const ORG_DEFAULT_MACHINE_SIZE = "org-default" as const;
 
-export type OrgDefaultMachineSize = typeof ORG_DEFAULT_MACHINE_SIZE;
+type OrgDefaultMachineSize = typeof ORG_DEFAULT_MACHINE_SIZE;
 
 /** Spec dropdown value: org default or a concrete size token. */
 export type SpecFormValue = OrgDefaultMachineSize | MachineSize;
 
-export type MachineSizeOption = Readonly<{
+type MachineSizeOption = Readonly<{
   value: MachineSize;
   title: string;
 }>;
 
-export type OrgDefaultSpecOption = Readonly<{
+type OrgDefaultSpecOption = Readonly<{
   value: OrgDefaultMachineSize;
   title: string;
 }>;

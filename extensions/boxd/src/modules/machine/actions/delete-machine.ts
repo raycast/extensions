@@ -1,4 +1,4 @@
-import { Alert, confirmAlert, showToast, Toast } from "@raycast/api";
+import { Alert, confirmAlert } from "@raycast/api";
 import type { Machine } from "@boxd-sh/sdk";
 import {
   DELETE_MACHINE_CONFIRMATION_ACTION_TITLE,
@@ -10,7 +10,7 @@ import {
 } from "@/modules/machine/lib/manage/constants";
 import { manageMachine } from "@/modules/machine/lib/manage/machine";
 import type { MutateMachineList } from "@/modules/machine/types/hooks";
-import { getErrorMessage } from "@/modules/shared/errors";
+import { runWithToastFeedback } from "@/modules/shared/lib";
 
 type ConfirmDeleteMachineOptions = Readonly<{
   mutateMachineList?: MutateMachineList;
@@ -33,30 +33,17 @@ export async function confirmDeleteMachine(
     return;
   }
 
-  const toast = await showToast({
-    style: Toast.Style.Animated,
-    title: DELETE_MACHINE_PROGRESS_TITLE,
+  await runWithToastFeedback({
+    failureTitle: DELETE_MACHINE_FAILURE_TITLE,
+    getSuccessMessage: () => machine.name,
+    progressTitle: DELETE_MACHINE_PROGRESS_TITLE,
+    successTitle: DELETE_MACHINE_SUCCESS_TITLE,
+    task: async () => {
+      if (mutateMachineList) {
+        await mutateMachineList(manageMachine(machine, "delete"));
+      } else {
+        await manageMachine(machine, "delete");
+      }
+    },
   });
-
-  try {
-    if (mutateMachineList) {
-      await mutateMachineList(manageMachine(machine, "delete"));
-    } else {
-      await manageMachine(machine, "delete");
-    }
-    await toast.hide();
-    await showToast({
-      style: Toast.Style.Success,
-      title: DELETE_MACHINE_SUCCESS_TITLE,
-      message: machine.name,
-    });
-  } catch (error) {
-    await toast.hide();
-    const message = getErrorMessage(error);
-    await showToast({
-      style: Toast.Style.Failure,
-      title: DELETE_MACHINE_FAILURE_TITLE,
-      message,
-    });
-  }
 }
