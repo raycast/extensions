@@ -1,6 +1,6 @@
 # Vesslo Changelog
 
-## [Clearer App Details and Request Filters] - {PR_MERGE_DATE}
+## [Clearer App Details and Request Filters] - 2026-11-30
 
 - Organize app versions, sources, and identity fields in native detail metadata while keeping review warnings visible.
 - Open an app in Vesslo or show it in Finder directly from View App Details, now available with `⌘⇧I`.
