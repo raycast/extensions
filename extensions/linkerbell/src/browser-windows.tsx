@@ -48,6 +48,7 @@ export default function Command() {
                 <Action
                   title="Open Current Link Here"
                   icon={Icon.Link}
+                  shortcut={{ modifiers: ["cmd"], key: "return" }}
                   onAction={async () => {
                     const url = await resolveLink();
                     if (!url) return showHUD("No link found: select or copy one");

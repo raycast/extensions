@@ -97,7 +97,12 @@ export function ProfilePicker(props: { state: State; link: Promise<string | unde
           actions={(t) => (
             <ActionPanel>
               <Action title="Open" icon={Icon.Globe} onAction={() => open(t)} />
-              <Action title="Open in New Window" icon={Icon.Window} onAction={() => open(t, { "new-window": "1" })} />
+              <Action
+                title="Open in New Window"
+                icon={Icon.Window}
+                shortcut={{ modifiers: ["cmd"], key: "return" }}
+                onAction={() => open(t, { "new-window": "1" })}
+              />
               {t.privateWindow && (
                 <Action
                   title="Open Privately"

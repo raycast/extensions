@@ -56,6 +56,7 @@ export default function Command() {
               <Action
                 title="Open in New Window"
                 icon={Icon.Window}
+                shortcut={{ modifiers: ["cmd"], key: "return" }}
                 onAction={() => openBookmark(b, { "new-window": "1" })}
               />
               <Action.CopyToClipboard title="Copy URL" content={b.url} />
