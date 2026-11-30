@@ -1,5 +1,5 @@
 import { Clipboard, Icon, launchCommand, LaunchType, MenuBarExtra, open, showHUD } from "@raycast/api";
-import { showFailureToast, usePromise } from "@raycast/utils";
+import { usePromise } from "@raycast/utils";
 import { FRESH_MINUTES, FreshLogin, freshLogins } from "./util/codes";
 import { getToken, InvalidTokenError } from "./util/jmap";
 
@@ -12,14 +12,15 @@ async function load(): Promise<State> {
 
 export default function LoginCodes() {
   // Not useCachedPromise: codes are secrets and its cache is plain files on disk.
-  const { data, isLoading, error } = usePromise(load);
+  // A menu bar command can't show toasts, so failures are shown as a menu item instead.
+  const { data, isLoading, error, revalidate } = usePromise(load, [], { onError: () => {} });
   const logins = data?.signedIn && !error ? data.logins : [];
   const latestCode = logins.find((l) => l.code)?.code;
   const openSearch = async () => {
     try {
       await launchCommand({ name: "search", type: LaunchType.UserInitiated });
-    } catch (error) {
-      await showFailureToast(error, { title: "Couldn't open Search Email" });
+    } catch {
+      await showHUD("Couldn't open Search Email");
     }
   };
 
@@ -35,6 +36,14 @@ export default function LoginCodes() {
           title={data?.signedIn === false ? "Set Up Fastmail…" : "Fastmail Token No Longer Works…"}
           icon={Icon.Key}
           onAction={openSearch}
+        />
+      ) : error ? (
+        <MenuBarExtra.Item
+          title="Couldn't Check Fastmail"
+          subtitle="Click to retry"
+          icon={Icon.Warning}
+          tooltip={error.message}
+          onAction={revalidate}
         />
       ) : logins.length === 0 ? (
         <MenuBarExtra.Item title={`No login codes in the last ${FRESH_MINUTES} minutes`} />

@@ -1,5 +1,5 @@
 import { AI, environment, getPreferenceValues, LaunchType, LocalStorage } from "@raycast/api";
-import { Email, EmailContent, getEmailContents, Link } from "./jmap";
+import { Email, EmailContent, getEmailContents, Link, LOGIN_CODES_KEY } from "./jmap";
 
 export type LoginInfo = { code: string | null; link: string | null };
 
@@ -24,13 +24,12 @@ export function looksLikeLogin(email: Email): boolean {
 // checkedByAI tells a pattern-only result (from a background refresh, or before AI was turned on)
 // apart from one AI has already looked at, so AI can still have a go later.
 type StoredEntries = Record<string, LoginInfo & { expiresAt: number; checkedByAI: boolean }>;
-const STORAGE_KEY = "loginCodes";
 
 // Raycast AI allows a handful of requests a minute, so a load asks about a few emails in one request.
 const MAX_AI_EMAILS = 5;
 
 async function storedEntries(): Promise<StoredEntries> {
-  const stored = await LocalStorage.getItem<string>(STORAGE_KEY);
+  const stored = await LocalStorage.getItem<string>(LOGIN_CODES_KEY);
   const entries = stored ? (JSON.parse(stored) as StoredEntries) : {};
   const now = Date.now();
   return Object.fromEntries(Object.entries(entries).filter(([, entry]) => entry.expiresAt > now));
@@ -39,7 +38,7 @@ async function storedEntries(): Promise<StoredEntries> {
 // Merged into what's saved now, not what was saved when this lookup started, so a lookup
 // that finished in the meantime (another command, the menu bar) keeps its results.
 async function saveEntries(found: StoredEntries): Promise<void> {
-  await LocalStorage.setItem(STORAGE_KEY, JSON.stringify({ ...(await storedEntries()), ...found }));
+  await LocalStorage.setItem(LOGIN_CODES_KEY, JSON.stringify({ ...(await storedEntries()), ...found }));
 }
 
 export async function detectLoginInfo(emails: Email[]): Promise<Map<string, LoginInfo>> {

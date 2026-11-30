@@ -10,6 +10,7 @@ const USING = ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail"];
 const PAGE_SIZE = 40;
 const MAX_BODY_BYTES = 100_000;
 const TOKEN_KEY = "apiToken";
+export const LOGIN_CODES_KEY = "loginCodes";
 const ATTACHMENTS_DIR = join(tmpdir(), "raycast-fastmail");
 const ATTACHMENT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
@@ -90,6 +91,9 @@ export async function saveToken(token: string): Promise<void> {
   await LocalStorage.setItem(TOKEN_KEY, session.token);
   sessionPromise = Promise.resolve(session);
   mailboxesPromise = null;
+  // Email IDs are only unique within an account, so nothing from the previous account may be reused.
+  contentCache.clear();
+  await LocalStorage.removeItem(LOGIN_CODES_KEY);
 }
 
 async function fetchSession(token: string): Promise<Session> {
