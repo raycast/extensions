@@ -1,0 +1,78 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "rex",
+  "title": "Rex",
+  "description": "Open projects in Rex and jump to any session or tab, with what each agent is doing.",
+  "icon": "command-icon.png",
+  "author": "marckohlbrugge",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Developer Tools",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "open-project",
+      "title": "Search Projects",
+      "subtitle": "Rex",
+      "description": "Find a project and open a new tab in its Rex session, creating the session if needed.",
+      "mode": "view"
+    },
+    {
+      "name": "search-sessions",
+      "title": "Search Sessions",
+      "subtitle": "Rex",
+      "description": "Find a tab in any Rex session, on this Mac or another host, filtered by status such as Needs you or Working.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "command",
+      "title": "Command",
+      "description": "Typed into each new tab, such as claude or nvim. Leave empty for a plain shell.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "claude"
+    },
+    {
+      "name": "projectFolders",
+      "title": "Projects Folders",
+      "description": "Comma-separated folders whose git repos are your projects. Leave empty to use whichever of ~/Code, ~/Projects, ~/Developer, ~/dev, ~/src, ~/repos, ~/git, ~/GitHub, ~/Documents/GitHub and ~/workspace exist.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "~/Code, ~/Projects"
+    },
+    {
+      "name": "otherHosts",
+      "title": "Other Hosts",
+      "label": "Include projects on other Rex hosts",
+      "description": "Also list projects on the hosts in `rex hosts`, using the same folders there.",
+      "type": "checkbox",
+      "required": false,
+      "default": true
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.11.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
