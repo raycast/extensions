@@ -61,6 +61,12 @@ export default function Command() {
     { execute: canSearch, failureToastOptions: { title: "Could Not Search Library" } },
   );
 
+  function refreshLibrary() {
+    // An explicit refresh must fetch a new first page; ordinary searches still reuse cached pages.
+    fetchFirstLibraryPage.clearCache();
+    return revalidate();
+  }
+
   const isTyping = searchText.trim() !== query;
   const saves = canSearch ? (data ?? []) : [];
 
@@ -72,13 +78,13 @@ export default function Command() {
       searchText={searchText}
       onSearchTextChange={setSearchText}
       filtering={false}
-      onRefresh={revalidate}
+      onRefresh={refreshLibrary}
       pagination={pagination ? { ...pagination, pageSize: MAX_SEARCH_PAGE_SIZE } : undefined}
       sectionTitle={canSearch ? "Results" : undefined}
       sectionSubtitle={describeSearchesLeft(searchesLeft)}
       emptyView={
         canSearch && error ? (
-          <SaveeErrorView error={error} onRetry={revalidate} />
+          <SaveeErrorView error={error} onRetry={refreshLibrary} />
         ) : canSearch ? (
           <Grid.EmptyView
             icon={Icon.MagnifyingGlass}
