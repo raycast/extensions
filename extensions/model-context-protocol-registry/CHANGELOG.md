@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Maps Agent MCP Server] - 2026-11-30
+
+- Add Maps Agent to the official registry: Google Business Profile and local SEO: guides, research, definitions, categories and a public profile audit. 10 tools: 8 read-only, plus requesting an audit and sending feedback. Hosted remote Streamable HTTP server at https://maps-agent.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.
+
 ## [Add SuliHuli MCP Server] - 2026-11-30
 
 - Add SuliHuli to the official registry: Find and compare electric vehicles by range, charging, battery, price, incentives and ownership cost. Figures carry a source and date. 10 read-only tools. Hosted remote Streamable HTTP server at https://sulihuli.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.
