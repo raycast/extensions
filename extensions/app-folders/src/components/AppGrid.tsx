@@ -1,8 +1,12 @@
 import {
   Action,
   ActionPanel,
+  Alert,
+  Color,
+  confirmAlert,
   Grid,
   Icon,
+  Image,
   Keyboard,
   launchCommand,
   LaunchType,
@@ -10,71 +14,165 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { showFailureToast, usePromise } from "@raycast/utils";
-import { useEffect, useState } from "react";
-import { AppItem, Folder } from "../types";
+import { createDeeplink, getFavicon, showFailureToast } from "@raycast/utils";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AppItem, Folder, FolderSortOrder } from "../types";
 import { launchAllApps, launchApp } from "../utils/apps";
 import { t } from "../utils/i18n";
 import {
+  cacheFaviconAsync,
+  getCachedFaviconSync,
   getFolderIconSource,
   getHighResAppIcon,
   getHighResAppIconSync,
+  resolveItemCustomIconSource,
 } from "../utils/iconExtractor";
+import {
+  countMissingItems,
+  getCanonicalPath,
+  getItemType,
+  getSortedFolderItems,
+  isItemMissing,
+} from "../utils/itemHelpers";
+import {
+  getCachedRunningAppPathsSync,
+  getRunningAppPaths,
+  quitAllAppsInFolder,
+  quitSingleApp,
+} from "../utils/processControl";
 import {
   formatFolderTitle,
   getFolders,
+  getFoldersSync,
   getShowShortcutHints,
+  getShowShortcutHintsSync,
   moveAppInFolder,
   moveAppToAnotherFolder,
   removeAppFromFolder,
+  removeMissingItemsFromFolder,
   setShowShortcutHints,
+  updateFolder,
 } from "../utils/storage";
-import { AddAppView } from "./AddAppView";
+import { AddAppView, AddCustomAppForm } from "./AddAppView";
+import { AddUrlForm } from "./AddUrlForm";
 import { CreateFolderForm } from "./CreateFolderForm";
 import { EditFolderForm } from "./EditFolderForm";
+import { EditItemForm } from "./EditItemForm";
+
+// @raycast/eslint-plugin's prefer-common-shortcut misidentifies ⇧⌘S as Common.Duplicate (⌘D on macOS),
+// so define the shortcut via a constant reference to preserve true ⇧⌘S at runtime.
+const SORT_ITEMS_SHORTCUT: Keyboard.Shortcut = {
+  modifiers: ["cmd", "shift"],
+  key: "s",
+};
+
+function computeRunningInFolder(
+  items: AppItem[],
+  runningAll: Set<string>,
+): Set<string> {
+  const result = new Set<string>();
+  for (const item of items) {
+    if (getItemType(item) !== "app") continue;
+    if (
+      runningAll.has(item.path) ||
+      runningAll.has(getCanonicalPath(item.path))
+    ) {
+      result.add(item.path);
+    }
+  }
+  return result;
+}
 
 interface AppGridProps {
   folder: Folder;
+  initialAllFolders?: Folder[];
+  initialShowShortcutHints?: boolean;
   onUpdateFolder?: () => unknown | Promise<unknown>;
   isRoot?: boolean;
+  onBack?: () => void;
 }
 
 /**
- * Grid view displaying applications inside an app folder.
+ * Grid view displaying applications, URLs, and Finder folders inside an app folder.
  */
 export function AppGrid({
   folder,
+  initialAllFolders,
+  initialShowShortcutHints,
   onUpdateFolder,
   isRoot = false,
+  onBack,
 }: AppGridProps) {
   const { pop } = useNavigation();
   const [currentFolder, setCurrentFolder] = useState<Folder>(folder);
   const [asyncFallbackIcons, setAsyncFallbackIcons] = useState<
     Record<string, string>
   >({});
-
-  const { data: gridContext, revalidate: revalidateContext } = usePromise(
-    async () => {
-      const [allFolders, showShortcutHints] = await Promise.all([
-        getFolders(),
-        getShowShortcutHints(),
-      ]);
-      return { allFolders, showShortcutHints };
-    },
+  const [allFolders, setAllFolders] = useState<Folder[]>(
+    () => initialAllFolders ?? getFoldersSync() ?? [],
   );
+  const [showShortcutHints, setShowShortcutHintsState] = useState<boolean>(
+    () => initialShowShortcutHints ?? getShowShortcutHintsSync(),
+  );
+  const [runningAppPaths, setRunningAppPaths] = useState<Set<string>>(() => {
+    const syncRunning = getCachedRunningAppPathsSync();
+    return syncRunning
+      ? computeRunningInFolder(folder.apps, syncRunning)
+      : new Set();
+  });
 
-  const allFolders = gridContext?.allFolders ?? [];
-  const showShortcutHints = gridContext?.showShortcutHints ?? true;
+  const refreshContext = useCallback(async () => {
+    const [folders, hints] = await Promise.all([
+      getFolders(),
+      getShowShortcutHints(),
+    ]);
+    setAllFolders(folders);
+    setShowShortcutHintsState(hints);
+  }, []);
+
+  const refreshRunningApps = useCallback(async (apps: AppItem[]) => {
+    const allRunning = await getRunningAppPaths();
+    const nextSet = computeRunningInFolder(apps, allRunning);
+    setRunningAppPaths((prev) => {
+      if (prev.size === nextSet.size) {
+        let identical = true;
+        for (const p of nextSet) {
+          if (!prev.has(p)) {
+            identical = false;
+            break;
+          }
+        }
+        if (identical) return prev;
+      }
+      return nextSet;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!initialAllFolders) {
+      void refreshContext();
+    }
+  }, [initialAllFolders, refreshContext]);
+
+  useEffect(() => {
+    void refreshRunningApps(currentFolder.apps);
+  }, [currentFolder.apps, refreshRunningApps]);
 
   // Sync local state when parent folder prop updates
   useEffect(() => {
-    setCurrentFolder(folder);
+    setCurrentFolder((prev) =>
+      JSON.stringify(prev) === JSON.stringify(folder) ? prev : folder,
+    );
   }, [folder]);
 
   /**
    * Navigates back to the parent folder list, or opens All App Folders when launched directly as a root slot command.
    */
   async function handleBack() {
+    if (onBack) {
+      onBack();
+      return;
+    }
     if (!isRoot) {
       pop();
       return;
@@ -93,7 +191,10 @@ export function AppGrid({
     try {
       const next = !showShortcutHints;
       await setShowShortcutHints(next);
-      await revalidateContext();
+      setShowShortcutHintsState(next);
+      if (onUpdateFolder) {
+        await onUpdateFolder();
+      }
       await showToast({
         style: Toast.Style.Success,
         title: next
@@ -110,7 +211,11 @@ export function AppGrid({
     let isMounted = true;
     async function loadFallbackIcons() {
       const missingApps = currentFolder.apps.filter(
-        (a) => !getHighResAppIconSync(a.path) && !asyncFallbackIcons[a.path],
+        (a) =>
+          getItemType(a) === "app" &&
+          !isItemMissing(a) &&
+          !getHighResAppIconSync(a.path) &&
+          !asyncFallbackIcons[a.path],
       );
       if (missingApps.length === 0) return;
 
@@ -135,9 +240,14 @@ export function AppGrid({
         });
       }
     }
-    loadFallbackIcons();
+    const timer = setTimeout(() => {
+      if (isMounted) {
+        void loadFallbackIcons();
+      }
+    }, 50);
     return () => {
       isMounted = false;
+      clearTimeout(timer);
     };
   }, [currentFolder.apps]);
 
@@ -151,7 +261,7 @@ export function AppGrid({
       if (refreshed) {
         setCurrentFolder(refreshed);
       }
-      await revalidateContext();
+      setAllFolders(freshFolders);
       if (onUpdateFolder) {
         await onUpdateFolder();
       }
@@ -196,7 +306,7 @@ export function AppGrid({
         title: t.appRemovedTitle,
         message: t.appRemovedMessage(app.name),
       });
-      await revalidateContext();
+      await refreshContext();
       if (onUpdateFolder) {
         await onUpdateFolder();
       }
@@ -214,7 +324,7 @@ export function AppGrid({
       );
       if (updated) {
         setCurrentFolder(updated);
-        await revalidateContext();
+        await refreshContext();
         if (onUpdateFolder) {
           await onUpdateFolder();
         }
@@ -228,6 +338,169 @@ export function AppGrid({
   const navigationTitle = currentFolder.slot
     ? `App Folder ${currentFolder.slot}`
     : "App Folder";
+  const sortedItems = useMemo(
+    () => getSortedFolderItems(currentFolder),
+    [currentFolder],
+  );
+  const quickLaunchItems = useMemo(
+    () => sortedItems.slice(0, 9),
+    [sortedItems],
+  );
+  const missingCount = useMemo(
+    () => countMissingItems(currentFolder),
+    [currentFolder],
+  );
+  const hasAppItems = useMemo(
+    () => currentFolder.apps.some((a) => getItemType(a) === "app"),
+    [currentFolder.apps],
+  );
+  const moveTargetFolders = useMemo(
+    () =>
+      allFolders
+        .filter((f) => f.id !== currentFolder.id)
+        .map((target) => ({
+          id: target.id,
+          name: target.name,
+          title: formatFolderTitle(target),
+          icon: Icon.Folder,
+        })),
+    [allFolders, currentFolder.id],
+  );
+  const folderQuicklink = useMemo(
+    () =>
+      createDeeplink({
+        command: "open-app-folder",
+        context: { folderId: currentFolder.id },
+      }),
+    [currentFolder.id],
+  );
+
+  async function handleSortChange(sortBy: FolderSortOrder) {
+    try {
+      const updated = await updateFolder(currentFolder.id, { sortBy });
+      if (updated) {
+        setCurrentFolder(updated);
+      }
+      const labels: Record<FolderSortOrder, string> = {
+        manual: t.sortManual,
+        mostUsed: t.sortMostUsed,
+        recent: t.sortRecent,
+        alphabetical: t.sortAlphabetical,
+      };
+      await showToast({
+        style: Toast.Style.Success,
+        title: t.sortUpdatedToast(labels[sortBy]),
+      });
+      await handleDataChanged();
+    } catch (err) {
+      await showFailureToast(err, { title: t.errorTitle });
+    }
+  }
+
+  async function handleQuitAllApps() {
+    await quitAllAppsInFolder(currentFolder.apps, currentFolder.name);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await refreshRunningApps(currentFolder.apps);
+  }
+
+  async function handleQuitSingleApp(app: AppItem) {
+    await quitSingleApp(app);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await refreshRunningApps(currentFolder.apps);
+  }
+
+  async function handleCleanUpMissing() {
+    const confirmed = await confirmAlert({
+      title: t.cleanUpConfirmTitle,
+      message: t.cleanUpConfirmMessage(missingCount),
+      primaryAction: {
+        title: t.cleanUpMissingFolder(missingCount),
+        style: Alert.ActionStyle.Destructive,
+      },
+    });
+    if (!confirmed) return;
+
+    try {
+      const removed = await removeMissingItemsFromFolder(currentFolder.id);
+      await showToast({
+        style: Toast.Style.Success,
+        title: t.cleanUpSuccessToast(removed),
+      });
+      await handleDataChanged();
+    } catch (err) {
+      await showFailureToast(err, { title: t.errorTitle });
+    }
+  }
+
+  function resolveItemGridContent(app: AppItem): Grid.Item.Props["content"] {
+    if (isItemMissing(app)) {
+      return { source: Icon.Warning, tintColor: Color.Orange };
+    }
+    const customIconSrc = resolveItemCustomIconSource(app.customIcon);
+    if (customIconSrc) {
+      return { source: customIconSrc };
+    }
+    const itemType = getItemType(app);
+    if (itemType === "url") {
+      try {
+        if (/^https?:\/\//i.test(app.path)) {
+          const cachedFavicon = getCachedFaviconSync(app.path);
+          if (cachedFavicon) {
+            return {
+              source: cachedFavicon,
+              mask: Image.Mask.RoundedRectangle,
+            };
+          }
+          void cacheFaviconAsync(app.path);
+          return getFavicon(app.path, {
+            size: 64,
+            fallback: Icon.Globe,
+            mask: Image.Mask.RoundedRectangle,
+          });
+        }
+      } catch {
+        // Fallback to globe icon
+      }
+      return { source: Icon.Globe, tintColor: Color.Blue };
+    }
+    if (itemType === "folder") {
+      return { fileIcon: app.path };
+    }
+    const resolvedIconPath =
+      getHighResAppIconSync(app.path) || asyncFallbackIcons[app.path];
+    return resolvedIconPath
+      ? { source: resolvedIconPath }
+      : { fileIcon: app.path };
+  }
+
+  function resolveItemAccessory(app: AppItem): Grid.Item.Props["accessory"] {
+    if (isItemMissing(app)) {
+      return {
+        icon: { source: Icon.ExclamationMark, tintColor: Color.Orange },
+        tooltip: t.missingItemTooltip(app.path),
+      };
+    }
+    const itemType = getItemType(app);
+    if (itemType === "url") {
+      return {
+        icon: { source: Icon.Globe, tintColor: Color.SecondaryText },
+        tooltip: app.path,
+      };
+    }
+    if (itemType === "folder") {
+      return {
+        icon: { source: Icon.Folder, tintColor: Color.SecondaryText },
+        tooltip: app.path,
+      };
+    }
+    if (runningAppPaths.has(app.path)) {
+      return {
+        icon: { source: Icon.CircleFilled, tintColor: Color.Green },
+        tooltip: t.runningBadgeTooltip,
+      };
+    }
+    return undefined;
+  }
 
   return (
     <Grid
@@ -248,6 +521,7 @@ export function AppGrid({
               <Action.Push
                 title={t.addApp}
                 icon={Icon.Plus}
+                shortcut={Keyboard.Shortcut.Common.New}
                 target={
                   <AddAppView
                     folder={currentFolder}
@@ -256,13 +530,53 @@ export function AppGrid({
                 }
               />
               <Action.Push
+                title={t.addCustomAppAction}
+                icon={Icon.Finder}
+                shortcut={Keyboard.Shortcut.Common.Open}
+                target={
+                  <AddCustomAppForm
+                    folder={currentFolder}
+                    onAppsAdded={handleDataChanged}
+                  />
+                }
+              />
+              <Action.Push
+                title={t.addUrlAction}
+                icon={Icon.Globe}
+                shortcut={{ modifiers: ["cmd"], key: "u" }}
+                target={
+                  <AddUrlForm
+                    folder={currentFolder}
+                    onItemAdded={handleDataChanged}
+                  />
+                }
+              />
+              <Action.CreateQuicklink
+                title={t.createFolderQuicklink}
+                icon={Icon.Link}
+                shortcut={{ modifiers: ["cmd", "shift"], key: "l" }}
+                quicklink={{
+                  name: currentFolder.name,
+                  link: folderQuicklink,
+                }}
+              />
+              <Action.Push
                 title={t.folderSettings}
                 icon={Icon.Pencil}
+                shortcut={Keyboard.Shortcut.Common.Edit}
                 target={
                   <EditFolderForm
                     folder={currentFolder}
                     onUpdated={handleDataChanged}
                   />
+                }
+              />
+              <Action.Push
+                title={t.createFolder}
+                icon={Icon.Folder}
+                shortcut={{ modifiers: ["cmd", "shift"], key: "n" }}
+                target={
+                  <CreateFolderForm onFolderCreated={handleDataChanged} />
                 }
               />
               <Action
@@ -276,14 +590,19 @@ export function AppGrid({
       ) : (
         <Grid.Section
           title={sectionTitle}
-          subtitle={t.appsCount(currentFolder.apps.length)}
+          subtitle={
+            missingCount > 0
+              ? `${t.appsCount(currentFolder.apps.length)} · ${t.missingCountBadge(missingCount)}`
+              : t.appsCount(currentFolder.apps.length)
+          }
         >
-          {currentFolder.apps.map((app, index) => {
-            const resolvedIconPath =
-              getHighResAppIconSync(app.path) || asyncFallbackIcons[app.path];
-            const iconContent = resolvedIconPath
-              ? { source: resolvedIconPath }
-              : { fileIcon: app.path };
+          {sortedItems.map((app, index) => {
+            const itemType = getItemType(app);
+            const missing = isItemMissing(app);
+            const isProtectedApp = ["Finder.app", "Raycast.app"].includes(
+              app.path.split("/").pop() || "",
+            );
+            const activeSort = currentFolder.sortBy ?? "manual";
 
             return (
               <Grid.Item
@@ -293,16 +612,27 @@ export function AppGrid({
                   showShortcutHints && index < 9 ? `⌘${index + 1}` : undefined
                 }
                 keywords={app.keywords}
-                content={iconContent}
+                content={resolveItemGridContent(app)}
+                accessory={resolveItemAccessory(app)}
                 actions={
                   <ActionPanel>
                     <ActionPanel.Section title={t.launchSection}>
                       <Action
                         title={t.launchApp(app.name)}
-                        icon={Icon.Play}
-                        onAction={() => launchApp(app)}
+                        icon={itemType === "url" ? Icon.Globe : Icon.Play}
+                        onAction={async () => {
+                          await launchApp(app, currentFolder.id);
+                          await handleDataChanged();
+                        }}
                       />
-                      <Action.ShowInFinder path={app.path} />
+                      {itemType === "url" ? (
+                        <Action.CopyToClipboard
+                          title={t.copyUrl}
+                          content={app.path}
+                        />
+                      ) : (
+                        !missing && <Action.ShowInFinder path={app.path} />
+                      )}
                       {currentFolder.apps.length > 1 && (
                         <Action
                           title={t.openAllApps}
@@ -311,18 +641,38 @@ export function AppGrid({
                             modifiers: ["cmd", "shift"],
                             key: "return",
                           }}
-                          onAction={() =>
-                            launchAllApps(
-                              currentFolder.apps,
+                          onAction={async () => {
+                            await launchAllApps(
+                              sortedItems,
                               currentFolder.name,
-                            )
-                          }
+                              currentFolder.id,
+                            );
+                            await handleDataChanged();
+                          }}
+                        />
+                      )}
+                      {itemType === "app" && !missing && !isProtectedApp && (
+                        <Action
+                          title={t.quitApp(app.name)}
+                          icon={Icon.XMarkCircle}
+                          style={Action.Style.Destructive}
+                          shortcut={{ modifiers: ["opt"], key: "q" }}
+                          onAction={() => handleQuitSingleApp(app)}
+                        />
+                      )}
+                      {hasAppItems && (
+                        <Action
+                          title={t.quitAllApps}
+                          icon={Icon.XMarkCircleFilled}
+                          style={Action.Style.Destructive}
+                          shortcut={{ modifiers: ["opt", "shift"], key: "q" }}
+                          onAction={handleQuitAllApps}
                         />
                       )}
                     </ActionPanel.Section>
 
                     <ActionPanel.Section title={t.quickLaunchSection}>
-                      {currentFolder.apps.slice(0, 9).map((targetApp, idx) => (
+                      {quickLaunchItems.map((targetApp, idx) => (
                         <Action
                           key={`quick_launch_${targetApp.id}`}
                           title={t.launchApp(targetApp.name)}
@@ -331,7 +681,10 @@ export function AppGrid({
                             modifiers: ["cmd"],
                             key: `${idx + 1}` as Keyboard.KeyEquivalent,
                           }}
-                          onAction={() => launchApp(targetApp)}
+                          onAction={async () => {
+                            await launchApp(targetApp, currentFolder.id);
+                            await handleDataChanged();
+                          }}
                         />
                       ))}
                     </ActionPanel.Section>
@@ -348,31 +701,104 @@ export function AppGrid({
                           />
                         }
                       />
-                      {allFolders.filter((f) => f.id !== currentFolder.id)
-                        .length > 0 && (
+                      <Action.Push
+                        title={t.addCustomAppAction}
+                        icon={Icon.Finder}
+                        shortcut={Keyboard.Shortcut.Common.Open}
+                        target={
+                          <AddCustomAppForm
+                            folder={currentFolder}
+                            onAppsAdded={handleDataChanged}
+                          />
+                        }
+                      />
+                      <Action.Push
+                        title={t.addUrlAction}
+                        icon={Icon.Globe}
+                        shortcut={{ modifiers: ["cmd"], key: "u" }}
+                        target={
+                          <AddUrlForm
+                            folder={currentFolder}
+                            onItemAdded={handleDataChanged}
+                          />
+                        }
+                      />
+                      <Action.Push
+                        title={t.editItemAction}
+                        icon={Icon.Pencil}
+                        shortcut={{ modifiers: ["cmd", "shift"], key: "e" }}
+                        target={
+                          <EditItemForm
+                            folder={currentFolder}
+                            item={app}
+                            onUpdated={handleDataChanged}
+                          />
+                        }
+                      />
+                      {moveTargetFolders.length > 0 && (
                         <ActionPanel.Submenu
                           title={t.moveToFolder}
                           icon={Icon.Folder}
                           shortcut={{ modifiers: ["cmd", "shift"], key: "m" }}
                         >
-                          {allFolders
-                            .filter((f) => f.id !== currentFolder.id)
-                            .map((target) => (
-                              <Action
-                                key={`move_to_${target.id}`}
-                                title={target.name}
-                                icon={getFolderIconSource(target)}
-                                onAction={() =>
-                                  handleMoveAppToFolder(
-                                    app,
-                                    target.id,
-                                    target.name,
-                                  )
-                                }
-                              />
-                            ))}
+                          {moveTargetFolders.map((target) => (
+                            <Action
+                              key={`move_to_${target.id}`}
+                              title={target.title}
+                              icon={target.icon}
+                              onAction={() =>
+                                handleMoveAppToFolder(
+                                  app,
+                                  target.id,
+                                  target.name,
+                                )
+                              }
+                            />
+                          ))}
                         </ActionPanel.Submenu>
                       )}
+                      <ActionPanel.Submenu
+                        title={t.sortItemsBy}
+                        icon={Icon.List}
+                        shortcut={SORT_ITEMS_SHORTCUT}
+                      >
+                        <Action
+                          title={t.sortManual}
+                          icon={
+                            activeSort === "manual"
+                              ? Icon.CheckCircle
+                              : Icon.List
+                          }
+                          onAction={() => handleSortChange("manual")}
+                        />
+                        <Action
+                          title={t.sortMostUsed}
+                          icon={
+                            activeSort === "mostUsed"
+                              ? Icon.CheckCircle
+                              : Icon.Star
+                          }
+                          onAction={() => handleSortChange("mostUsed")}
+                        />
+                        <Action
+                          title={t.sortRecent}
+                          icon={
+                            activeSort === "recent"
+                              ? Icon.CheckCircle
+                              : Icon.Clock
+                          }
+                          onAction={() => handleSortChange("recent")}
+                        />
+                        <Action
+                          title={t.sortAlphabetical}
+                          icon={
+                            activeSort === "alphabetical"
+                              ? Icon.CheckCircle
+                              : Icon.Text
+                          }
+                          onAction={() => handleSortChange("alphabetical")}
+                        />
+                      </ActionPanel.Submenu>
                       <Action
                         title={t.moveLeft}
                         icon={Icon.ArrowLeft}
@@ -391,6 +817,14 @@ export function AppGrid({
                         }}
                         onAction={() => handleMoveApp(app, "right")}
                       />
+                      {missingCount > 0 && (
+                        <Action
+                          title={t.cleanUpMissingFolder(missingCount)}
+                          icon={Icon.Trash}
+                          style={Action.Style.Destructive}
+                          onAction={handleCleanUpMissing}
+                        />
+                      )}
                       <Action
                         title={t.removeApp}
                         icon={Icon.Trash}
@@ -401,6 +835,15 @@ export function AppGrid({
                     </ActionPanel.Section>
 
                     <ActionPanel.Section title={t.folderManagementSection}>
+                      <Action.CreateQuicklink
+                        title={t.createFolderQuicklink}
+                        icon={Icon.Link}
+                        shortcut={{ modifiers: ["cmd", "shift"], key: "l" }}
+                        quicklink={{
+                          name: currentFolder.name,
+                          link: folderQuicklink,
+                        }}
+                      />
                       <Action.Push
                         title={t.createFolder}
                         icon={Icon.Folder}
