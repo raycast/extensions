@@ -24,7 +24,7 @@ function markdown(ready: boolean): string {
       "",
       "mitmproxy and `jq` are installed, so every command can drive the proxy.",
       "",
-      "Starting the proxy asks once before trusting the mitmproxy root CA in your login keychain, and macOS asks for your password when the system proxy changes.",
+      "Starting the proxy needs an administrator account, because macOS only lets one change the system proxy. HTTPS is decrypted with mitmproxy's own root CA: **Proxy Status → Install Root CA…** opens it so Keychain Access can trust it once.",
     ].join("\n");
   }
   return [
@@ -37,7 +37,7 @@ function markdown(ready: boolean): string {
 | mitmproxy | \`brew install --cask mitmproxy\` |
 | jq | \`brew install jq\` |`,
     "",
-    "Starting the proxy asks once before trusting the mitmproxy root CA in your login keychain, and macOS asks for your password when the system proxy changes.",
+    "Starting the proxy needs an administrator account, because macOS only lets one change the system proxy. HTTPS is decrypted with mitmproxy's own root CA: **Proxy Status → Install Root CA…** opens it so Keychain Access can trust it once.",
   ].join("\n");
 }
 

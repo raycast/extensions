@@ -1,7 +1,7 @@
 # MITM Proxy
 
 Control a local [mitmproxy](https://mitmproxy.org) intercept from Raycast: turn the
-system proxy on and off, inspect the captured HTTP/HTTPS flows, and manage the
+system proxy on and off, inspect the captured HTTP/HTTPS flows, and install the
 mitmproxy root certificate.
 
 This is a developer tool for inspecting your own traffic on your own Mac. It runs
@@ -31,7 +31,8 @@ mitmproxy and `jq` are the only things to install.
 Starting the proxy:
 
 1. Starts `mitmweb` detached on port `8080`, with its web UI on port `8081`.
-2. Trusts the mitmproxy root CA in the login keychain, so HTTPS can be decrypted.
+2. Generates its root CA in `~/.mitmproxy` the first time; install that CA once so
+   HTTPS can be decrypted (see below).
 3. Points the active network service at `127.0.0.1:8080`.
 4. Keeps the proxy on whichever network service is carrying traffic, even when you
    switch between Wi-Fi and Ethernet.
@@ -46,9 +47,19 @@ in the process list. Use **Proxy Status → Copy UI Password** to read it.
 
 ## The root certificate
 
-mitmproxy decrypts HTTPS with its own certificate authority. Starting the proxy
-asks for confirmation before trusting that CA in your login keychain. You can
-remove it at any time with **Proxy Status → Untrust Root CA**.
+mitmproxy decrypts HTTPS with its own certificate authority, generated in
+`~/.mitmproxy` on the first start. macOS only accepts that CA once it is trusted in
+the login keychain, and a Raycast extension is not allowed to touch the keychain,
+so trusting it is the one step you do yourself:
+
+1. **Proxy Status → Install Root CA…** opens `mitmproxy-ca-cert.p12` in Keychain
+   Access.
+2. Add it to the **login** keychain.
+3. Open the certificate, expand **Trust**, and set **When using this certificate**
+   to **Always Trust**.
+
+HTTPS interception works from then on. To remove it again, search for `mitmproxy`
+in Keychain Access and delete the certificate.
 
 ## Configuration
 
@@ -67,7 +78,9 @@ MITM_INSECURE=1         # skip upstream certificate verification
 - **`mitmweb` not found** — run **Set up MITM Proxy → Install Dependencies**.
 - **The proxy is on but pages do not load** — another process may hold port
   `8080`. **Proxy Status** shows the listener, or change `MITM_PORT`.
+- **HTTPS pages fail while the proxy is on** — the root CA is not trusted yet; see
+  [The root certificate](#the-root-certificate).
 - **A network service still points at a dead proxy** — toggling the proxy off
   clears every service that points at `127.0.0.1:8080`.
-- **HTTPS pages fail after stopping the proxy** — remove the CA from **Proxy
-  Status** if you no longer need it.
+- **HTTPS pages fail after stopping the proxy** — remove the mitmproxy certificate
+  from the login keychain in Keychain Access if you no longer need it.

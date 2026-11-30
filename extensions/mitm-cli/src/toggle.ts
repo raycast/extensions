@@ -11,17 +11,19 @@ export default async function command() {
   });
 
   try {
-    const performed = await toggleProxy();
-    if (!performed) {
-      toast.style = Toast.Style.Failure;
-      toast.title = "Cancelled";
-      return;
-    }
-
+    const before = await getStatus();
+    await toggleProxy();
     const after = await getStatus();
+
     toast.style = Toast.Style.Success;
     toast.title = after.running ? "mitmproxy on" : "mitmproxy off";
-    toast.message = after.running ? (after.service ?? undefined) : undefined;
+    if (after.running && !before.ca && after.ca) {
+      // First start generates the CA, and HTTPS stays broken until the user
+      // trusts it, so the toast says where that happens.
+      toast.message = "Install the root CA from Proxy Status to decrypt HTTPS";
+    } else if (after.running) {
+      toast.message = after.service ?? undefined;
+    }
   } catch (error) {
     await toast.hide();
     await showFailureToast(error, {

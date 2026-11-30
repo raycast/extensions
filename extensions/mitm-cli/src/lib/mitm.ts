@@ -1,4 +1,4 @@
-import { confirmAlert, environment, getPreferenceValues } from "@raycast/api";
+import { environment, getPreferenceValues } from "@raycast/api";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
@@ -8,14 +8,10 @@ import { promisify } from "node:util";
 const execFileAsync = promisify(execFile);
 
 /**
- * Starting or trusting the root CA can raise a keychain prompt, and a prompt
- * outlives any default timeout: the command has to wait for the answer.
+ * Starting mitmproxy also rewrites the system proxy on the active network
+ * service, which can take a few seconds on a machine with many services.
  */
 const PROMPT_TIMEOUT_MILLISECONDS = 120_000;
-
-interface Preferences {
-  mitmPath?: string;
-}
 
 interface CommandError extends Error {
   stderr?: string;
@@ -85,9 +81,14 @@ export interface ProxyStatus {
   password: string | null;
   service: string | null;
   interface: string | null;
+  /** The process holding the proxy port while mitmproxy is not running. */
+  listener: string | null;
+  /** The proxy port the script is configured to listen on. */
+  port: number;
   proxy: boolean;
   https: boolean;
   bypass: string[];
+  /** mitmweb has written its root CA; macOS trust is set by the user. */
   ca: boolean;
 }
 
@@ -113,42 +114,19 @@ export function getFlows(count = 200): Promise<Flow[]> {
 }
 
 /**
- * Trusting the root CA is what makes HTTPS interception work, so no start path
- * may reach it silently: every command that can start the proxy asks first.
+ * Trusting the root CA is a Keychain write, which Raycast extensions may not
+ * perform, so the extension only opens the generated bundle: Keychain Access
+ * asks the user to add it and mark it as trusted.
  */
-export async function confirmRootCertificate(
-  status: ProxyStatus,
-): Promise<boolean> {
-  if (status.ca) {
-    return true;
-  }
-  return confirmAlert({
-    title: "Trust the mitmproxy root CA?",
-    message:
-      "mitmproxy decrypts HTTPS with its own certificate authority. Continuing trusts that CA in your login keychain; `mitm untrust` removes it again.",
-    primaryAction: { title: "Trust and Start" },
-  });
+export function installRootCertificate(): Promise<string> {
+  return runMitm(["install-ca"]);
 }
 
 /**
- * Starts or stops the proxy, asking for confirmation first when starting would
- * trust the root CA. Returns false when the user declines.
+ * Starts or stops the proxy and the system proxy that points at it.
  */
-export async function toggleProxy(): Promise<boolean> {
-  const status = await getStatus();
-  if (!status.running && !(await confirmRootCertificate(status))) {
-    return false;
-  }
+export async function toggleProxy(): Promise<void> {
   await runMitm(["toggle"], PROMPT_TIMEOUT_MILLISECONDS);
-  return true;
-}
-
-export function trustRootCertificate(): Promise<string> {
-  return runMitm(["trust"], PROMPT_TIMEOUT_MILLISECONDS);
-}
-
-export function untrustRootCertificate(): Promise<string> {
-  return runMitm(["untrust"]);
 }
 
 export function flowUrl(flow: Flow): string {

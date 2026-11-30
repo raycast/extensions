@@ -6,7 +6,7 @@
 # @raycast.icon 🔀
 # @raycast.packageName DevTools
 # @raycast.description Start, stop and inspect the mitmproxy intercept setup.
-# @raycast.argument1 {"type":"dropdown","placeholder":"action","optional":true,"data":[{"title":"toggle","value":"toggle"},{"title":"on","value":"on"},{"title":"off","value":"off"},{"title":"status","value":"status"},{"title":"url","value":"url"},{"title":"open","value":"open"},{"title":"password","value":"password"},{"title":"restart","value":"restart"},{"title":"trust","value":"trust"},{"title":"untrust","value":"untrust"},{"title":"ca","value":"ca"},{"title":"flows","value":"flows"},{"title":"help","value":"help"}]}
+# @raycast.argument1 {"type":"dropdown","placeholder":"action","optional":true,"data":[{"title":"toggle","value":"toggle"},{"title":"on","value":"on"},{"title":"off","value":"off"},{"title":"status","value":"status"},{"title":"url","value":"url"},{"title":"open","value":"open"},{"title":"password","value":"password"},{"title":"restart","value":"restart"},{"title":"install-ca","value":"install-ca"},{"title":"ca","value":"ca"},{"title":"flows","value":"flows"},{"title":"help","value":"help"}]}
 #
 # mitm — the whole mitmproxy intercept setup behind one command.
 #
@@ -17,7 +17,7 @@
 #   mitm open             open the UI in the default browser
 #   mitm password         password only, for scripting
 #   mitm restart
-#   mitm trust | untrust  install / remove the mitmproxy root CA
+#   mitm install-ca       open the root CA so Keychain Access can add it
 #   mitm ca               path to the root CA
 #   mitm flows [count]    most recent flows: method, status, host, path
 #   mitm help
@@ -34,6 +34,11 @@
 # reads it from config.yaml in its confdir, never from its command line: process
 # arguments are readable by every local user, and this password unlocks captured
 # traffic. Override it with MITM_WEB_PASSWORD in the local config.
+#
+# The root CA is the one thing this script does not install: Raycast extensions
+# may not access the macOS Keychain, and trusting a CA is a Keychain write.
+# `mitm install-ca` only opens the generated bundle, and Keychain Access asks the
+# user to add it and mark it as trusted.
 #
 # Settings come from ~/.config/mitm/config (or $MITM_CONFIG) when it exists, and
 # from the environment otherwise: MITM_PORT (8080), MITM_WEB_PORT (8081),
@@ -69,7 +74,8 @@ typeset -r LOG_FILE="$STATE_DIRECTORY/mitm.log"
 typeset -r FOLLOW_PID_FILE="$STATE_DIRECTORY/mitm.follow.pid"
 typeset -r FOLLOW_LOG="$STATE_DIRECTORY/mitm.follow.log"
 typeset -r CA_CERTIFICATE="$STATE_DIRECTORY/mitmproxy-ca-cert.pem"
-typeset -r LOGIN_KEYCHAIN="$HOME/Library/Keychains/login.keychain-db"
+# The PKCS#12 copy is the one Keychain Access opens without asking questions.
+typeset -r CA_BUNDLE="$STATE_DIRECTORY/mitmproxy-ca-cert.p12"
 typeset -r PROXY_PORT="${MITM_PORT:-8080}"
 typeset -r WEB_PORT="${MITM_WEB_PORT:-8081}"
 
@@ -84,8 +90,8 @@ warn() {
 state_word() {
   if [[ -t 1 ]]; then
     case "$1" in
-      on|running|trusted) print -r -- $'\e[32m'"$1"$'\e[0m' ;;
-      off|stopped|untrusted) print -r -- $'\e[2m'"$1"$'\e[0m' ;;
+      on|running|generated) print -r -- $'\e[32m'"$1"$'\e[0m' ;;
+      off|stopped|absent) print -r -- $'\e[2m'"$1"$'\e[0m' ;;
       *) print -r -- "$1" ;;
     esac
   else
@@ -257,6 +263,13 @@ port_in_use() {
   lsof -nP -iTCP:"$PROXY_PORT" -sTCP:LISTEN >/dev/null 2>&1
 }
 
+# When the proxy is not running but the port is taken, the other listener is the
+# one thing standing between the user and a start, so the status view names it.
+listener_details() {
+  lsof -nP -iTCP:"$PROXY_PORT" -sTCP:LISTEN 2>/dev/null |
+    awk 'NR == 2 { print $1 " (pid " $2 ")" }'
+}
+
 ui_url() {
   local port
   port="$(running_web_port 2>/dev/null)" || port="$WEB_PORT"
@@ -271,12 +284,11 @@ stored_password() {
   <"$PASSWORD_FILE"
 }
 
-# Trust is a setting on the certificate, not its presence in the keychain: a
-# certificate imported without being trusted still fails every HTTPS connection,
-# so only a full trust evaluation answers the question.
-ca_trusted() {
-  [[ -f "$CA_CERTIFICATE" ]] || return 1
-  security verify-cert -c "$CA_CERTIFICATE" -p ssl >/dev/null 2>&1
+# mitmweb writes the CA on its first start. Whether macOS trusts it afterwards is
+# a Keychain setting, and this extension may not read or write those, so all that
+# can be reported here is that the certificate exists.
+ca_generated() {
+  [[ -f "$CA_CERTIFICATE" ]]
 }
 
 proxy_points_at() {
@@ -349,40 +361,18 @@ enable_proxy() {
   networksetup -setproxybypassdomains "$service" "${bypass[@]}"
 }
 
-trust_ca() {
-  if [[ ! -f "$CA_CERTIFICATE" ]]; then
+# Trusting the CA is a Keychain write, which a Raycast extension may not do, so
+# this only hands the bundle to Keychain Access: the user adds it and marks it as
+# trusted there. Removal is the same place, documented in the README.
+install_ca() {
+  if ! ca_generated; then
     warn "no root CA at $CA_CERTIFICATE — run 'mitm on' first"
     return 1
   fi
-  if ca_trusted; then
-    say "root CA already trusted in the login keychain"
-    return 0
-  fi
-  security add-trusted-cert -r trustRoot -k "$LOGIN_KEYCHAIN" "$CA_CERTIFICATE" || {
-    warn "could not trust the root CA in the login keychain"
-    return 1
-  }
-  if ! ca_trusted; then
-    warn "the root CA is still not trusted after adding it to the login keychain"
-    return 1
-  fi
-  say "root CA trusted in the login keychain"
-}
-
-untrust_ca() {
-  local removed=0
-  while security find-certificate -c mitmproxy "$LOGIN_KEYCHAIN" >/dev/null 2>&1; do
-    if ! security delete-certificate -c mitmproxy "$LOGIN_KEYCHAIN" >/dev/null 2>&1; then
-      warn "could not remove the root CA from the login keychain"
-      return 1
-    fi
-    removed=1
-  done
-  if (( removed )); then
-    say "root CA removed from the login keychain"
-  else
-    say "root CA is not in the login keychain — nothing to remove"
-  fi
+  local bundle="$CA_CERTIFICATE"
+  [[ -f "$CA_BUNDLE" ]] && bundle="$CA_BUNDLE"
+  open "$bundle"
+  say "add the mitmproxy certificate to the login keychain, then set it to 'Always Trust'"
 }
 
 # The proxy is stored per network service, so moving from Ethernet to Wi-Fi
@@ -531,19 +521,13 @@ start_proxy() {
     return 1
   fi
 
-  if ! trust_ca; then
-    warn "not enabling the proxy — HTTPS cannot be decrypted without a trusted root CA"
-    kill "$new_pid" 2>/dev/null
-    rm -f "$PID_FILE"
-    return 1
-  fi
-
   disable_proxy_everywhere
   enable_proxy "$service" "$PROXY_PORT"
 
   [[ "${MITM_NO_FOLLOW:-0}" == 1 ]] || start_follower
   say "on — '$service' proxied through 127.0.0.1:$PROXY_PORT"
   say "flows at $(ui_url)"
+  say "root CA: install it once with 'mitm install-ca' to decrypt HTTPS"
   say "password $password"
   if [[ "${MITM_NO_OPEN:-0}" != 1 ]]; then
     open "$(ui_url)"
@@ -586,12 +570,13 @@ show_status_json() {
   service="$(active_service 2>/dev/null)"
   pid="$(running_pid 2>/dev/null)" || pid=""
 
-  local proxy_on=false https_on=false ca_on=false
+  local proxy_on=false https_on=false ca_on=false listener=""
   if [[ -n "$service" ]]; then
     proxy_enabled "$service" web && proxy_on=true
     proxy_enabled "$service" secure && https_on=true
   fi
-  ca_trusted && ca_on=true
+  ca_generated && ca_on=true
+  [[ -n "$pid" ]] || listener="$(listener_details)"
 
   jq -n \
     --argjson running "$([[ -n "$pid" ]] && echo true || echo false)" \
@@ -600,6 +585,8 @@ show_status_json() {
     --arg password "$(stored_password 2>/dev/null)" \
     --arg service "$service" \
     --arg interface "$interface" \
+    --arg listener "$listener" \
+    --argjson port "$PROXY_PORT" \
     --argjson proxy "$proxy_on" \
     --argjson https "$https_on" \
     --arg bypass "$(proxy_bypass "$service" 2>/dev/null)" \
@@ -612,6 +599,8 @@ show_status_json() {
       password: (if $password == "" then null else $password end),
       service: (if $service == "" then null else $service end),
       interface: (if $interface == "" then null else $interface end),
+      listener: (if $listener == "" then null else $listener end),
+      port: $port,
       proxy: $proxy,
       https: $https,
       bypass: ($bypass | split(" ") | map(select(length > 0))),
@@ -667,10 +656,10 @@ show_status() {
     print -r -- "bypass:   $(proxy_bypass "$service")"
   fi
 
-  if ca_trusted; then
-    print -r -- "ca:       $(state_word trusted)"
+  if ca_generated; then
+    print -r -- "ca:       generated at $CA_CERTIFICATE (trust it in Keychain Access)"
   else
-    print -r -- "ca:       $(state_word untrusted)"
+    print -r -- "ca:       $(state_word absent) — mitmweb writes it on the first start"
   fi
 }
 
@@ -753,7 +742,7 @@ show_help() {
   print -r -- "  mitm password         password only, for scripting"
   print -r -- "  mitm follow | unfollow  keep the proxy on the active network service"
   print -r -- "  mitm restart"
-  print -r -- "  mitm trust | untrust  install / remove the mitmproxy root CA"
+  print -r -- "  mitm install-ca       open the root CA so Keychain Access can add it"
   print -r -- "  mitm ca               path to the root CA"
   print -r -- "  mitm flows [count] [--json]   most recent flows"
   print -r -- "  mitm help"
@@ -804,8 +793,7 @@ main() {
       stop_proxy
       start_proxy
       ;;
-    trust) trust_ca ;;
-    untrust) untrust_ca ;;
+    install-ca) install_ca ;;
     ca) print -r -- "$CA_CERTIFICATE" ;;
     flows)
       shift

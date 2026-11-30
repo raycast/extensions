@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "mitm-cli",
   "title": "MITM Proxy",
-  "description": "Toggle a local mitmproxy intercept, browse captured HTTP/HTTPS flows, and manage the macOS system proxy and root CA.",
+  "description": "Toggle a local mitmproxy intercept, browse captured HTTP/HTTPS flows, and install the mitmproxy root CA.",
   "icon": "icon.png",
   "author": "triuzzi",
   "categories": [
@@ -47,7 +47,7 @@
       "name": "mitmPath",
       "title": "mitm CLI Path",
       "description": "Optional. Defaults to the script bundled with the extension.",
-      "type": "textfield",
+      "type": "file",
       "required": false
     }
   ],
