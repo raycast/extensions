@@ -10,6 +10,7 @@ import {
   Color,
   confirmAlert,
   Form,
+  Keyboard,
 } from "@raycast/api";
 import { useState, useEffect, useMemo } from "react";
 import { IAMService, IAMPrincipal, IAMRole } from "./IAMService";
@@ -27,9 +28,10 @@ interface IAMViewProps {
   gcloudPath: string;
   resourceName?: string;
   resourceType?: string;
+  onProjectChange?: (projectId: string) => void;
 }
 
-export default function IAMView({ projectId, gcloudPath, resourceName, resourceType }: IAMViewProps) {
+export default function IAMView({ projectId, gcloudPath, resourceName, resourceType, onProjectChange }: IAMViewProps) {
   const [isLoading, setIsLoading] = useState(true);
   const [principals, setPrincipals] = useState<IAMPrincipal[]>([]);
   const [searchText, setSearchText] = useState("");
@@ -673,16 +675,21 @@ ${resourceName ? `- Resource Name: ${resourceName}` : "- No specific resource na
       searchBarAccessory={
         <QuickProjectSwitcher
           gcloudPath={gcloudPath}
+          currentProjectId={projectId}
           onProjectSelect={(selectedProjectId) => {
             if (selectedProjectId !== projectId) {
-              push(
-                <IAMView
-                  projectId={selectedProjectId}
-                  gcloudPath={gcloudPath}
-                  resourceType={resourceType}
-                  resourceName={resourceName}
-                />,
-              );
+              if (onProjectChange && !resourceName) {
+                onProjectChange(selectedProjectId);
+              } else {
+                push(
+                  <IAMView
+                    projectId={selectedProjectId}
+                    gcloudPath={gcloudPath}
+                    resourceType={resourceType}
+                    resourceName={resourceName}
+                  />,
+                );
+              }
             }
           }}
         />
@@ -696,7 +703,7 @@ ${resourceName ? `- Resource Name: ${resourceName}` : "- No specific resource na
             title="Refresh"
             icon={Icon.RotateClockwise}
             onAction={fetchIAMPolicy}
-            shortcut={{ modifiers: ["cmd"], key: "r" }}
+            shortcut={Keyboard.Shortcut.Common.Refresh}
           />
           <Action title="Show Debug Info" icon={Icon.Terminal} onAction={showDebugInfo} />
           {selectedType && (
