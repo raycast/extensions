@@ -1,4 +1,4 @@
-import { Detail } from "@raycast/api";
+import { Detail, useNavigation } from "@raycast/api";
 import { escapeMarkdown, noteToMarkdown } from "./format";
 import { ItemActions } from "./item-actions";
 import { renderItemMetadata } from "./item-detail-panel";
@@ -11,10 +11,13 @@ interface ItemViewProps {
   item: Item;
   store: ItemDetailStore;
   onUse: (item: Item) => void;
+  /** Loads the list behind it again, e.g. to show the login once logged out from a Session Locked screen. */
+  onRefresh?: () => void;
 }
 
 /** An item in its own view (View Details): the rows of the details panel, beside the title and the full note. */
-export function ItemView({ item, store, onUse }: ItemViewProps) {
+export function ItemView({ item, store, onUse, onRefresh }: ItemViewProps) {
+  const { pop } = useNavigation();
   const { detail, error, isLoading } = useItemDetail(store, item);
   const { code: totp, failed: totpFailed } = useTotpCode(item, detail);
   const rows = getPanelRows({ item, detail, totp, totpFailed, isLoading, error });
@@ -39,7 +42,9 @@ export function ItemView({ item, store, onUse }: ItemViewProps) {
         },
         error,
       )}
-      actions={<ItemActions item={item} detail={detail} store={store} onUse={onUse} />}
+      actions={
+        <ItemActions item={item} detail={detail} store={store} onUse={onUse} onRefresh={onRefresh} onLoggedOut={pop} />
+      }
     />
   );
 }

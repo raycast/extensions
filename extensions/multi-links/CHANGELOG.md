@@ -1,5 +1,10 @@
 # Multi Links Changelog
 
+## [Recover Joined Web Links] - 2026-11-30
+
+- Recover and open web links in selection order when Raycast removes the line breaks between them.
+- Preserve Chrome text fragments, including commas, so links still open at the highlighted text.
+
 ## [2.0.0] - 2026-08-03
 
 - Added "Open Multiple Links History" view-mode command — replay past batches with Open All Again / Copy URLs / Pin / Delete actions
