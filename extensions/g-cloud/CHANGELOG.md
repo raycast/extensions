@@ -1,6 +1,6 @@
 # Google Cloud CLI Changelog
 
-## [Cross-Platform Keyboard Shortcuts] - {PR_MERGE_DATE}
+## [Cross-Platform Keyboard Shortcuts] - 2026-11-30
 
 - Switched actions to Raycast's common shortcuts wherever one fits (Open, Open With, New, Refresh, Copy, Copy Name, Duplicate, Remove), so they follow each platform's bindings
 - Delete and remove actions now all use the common Remove shortcut (`⌃X` on macOS, `Ctrl+D` on Windows), and the "Copy … Name" actions use Copy Name (`⌘⌥C`)
