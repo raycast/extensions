@@ -8,6 +8,7 @@ import { isRecord } from "@/shared/validation";
 
 import {
   type AIProviderProfile,
+  type BuiltinEnabledOverrides,
   type JSONOutputMode,
   type LegacyAIProviderAssignment,
   type StoredAIProviderState,
@@ -129,9 +130,15 @@ function isStoredAIProviderState(value: unknown): value is StoredAIProviderState
   ) {
     return false;
   }
+  if (value.builtinEnabled !== undefined && !isBuiltinEnabledOverrides(value.builtinEnabled)) return false;
   if (value.legacyProviderAssignments === undefined) return true;
   if (!isLegacyProviderAssignments(value.legacyProviderAssignments)) return false;
   return Object.keys(value.legacyProviderAssignments).every((provider) => migrated.includes(provider));
+}
+
+function isBuiltinEnabledOverrides(value: unknown): value is BuiltinEnabledOverrides {
+  if (!isRecord(value)) return false;
+  return Object.entries(value).every(([key, enabled]) => key.trim().length > 0 && typeof enabled === "boolean");
 }
 
 export function isStoredAIProviderStateV1(value: unknown): value is StoredAIProviderStateV1 {

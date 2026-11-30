@@ -19,6 +19,7 @@ import { webQueryServices } from "@/providers/web";
 import { logError, logTrace } from "@/shared/logger";
 import { shortcuts } from "@/shared/shortcuts";
 
+import { clearLastQuery } from "./lastQuery";
 import ReleaseNotesPage from "./ReleaseNotePage";
 
 // Action.Push mounts this component when navigating, so the full page is not built for every list row.
@@ -284,6 +285,7 @@ function SettingsActions({ isShowingReleasePrompt }: { isShowingReleasePrompt: b
           title="Clear Query Cache"
           onAction={() => {
             clearQueryCache();
+            clearLastQuery();
             showToast({ style: Toast.Style.Success, title: "Query Cache Cleared" });
           }}
         />
