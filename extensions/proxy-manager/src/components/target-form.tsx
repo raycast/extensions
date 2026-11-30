@@ -16,12 +16,15 @@ export function TargetForm({
   target,
   initialPattern,
   prefill,
+  navigationTitle,
   onSaved,
 }: {
   target?: Target;
   initialPattern?: string;
   /** Filled in after mount, once the active tab has been read. Never overwrites typing. */
   prefill?: string;
+  /** Only for pushed views; the `add-target` command relies on Raycast's command title. */
+  navigationTitle?: string;
   onSaved?: (kind: "added" | "updated", pattern: string) => void | Promise<void>;
 }) {
   const initial = target?.pattern ?? initialPattern ?? "";
@@ -82,7 +85,7 @@ export function TargetForm({
 
   return (
     <Form
-      navigationTitle={editing ? `Edit ${target?.pattern}` : "Add Target"}
+      navigationTitle={navigationTitle}
       actions={
         <ActionPanel>
           <ActionPanel.Section>

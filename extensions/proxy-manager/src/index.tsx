@@ -231,6 +231,7 @@ export default function Command() {
                 icon={Icon.Plus}
                 target={
                   <TargetForm
+                    navigationTitle="Add Target"
                     initialPattern={site?.host ?? suggestion ?? undefined}
                     onSaved={async () => {
                       pop();
@@ -277,6 +278,7 @@ export default function Command() {
                     shortcut={{ modifiers: ["cmd"], key: "e" }}
                     target={
                       <TargetForm
+                        navigationTitle={`Edit ${target.pattern}`}
                         target={target}
                         onSaved={async () => {
                           pop();
@@ -331,6 +333,7 @@ export default function Command() {
                   icon={Icon.Plus}
                   target={
                     <TargetForm
+                      navigationTitle="Add Target"
                       onSaved={async () => {
                         pop();
                         await revalidate();

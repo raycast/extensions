@@ -138,10 +138,10 @@
     "@raycast/utils": "2.3.3"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "1.0.11",
+    "@raycast/eslint-config": "2.2.0",
     "@types/node": "22.19.17",
     "@types/react": "19.0.10",
-    "eslint": "8.57.1",
+    "eslint": "9.39.5",
     "prettier": "3.6.2",
     "typescript": "5.9.3"
   },
