@@ -10,7 +10,7 @@ export function MachineListLoadingView(): ReactElement {
     <List.EmptyView
       title={MACHINE_LIST_LOADING_TITLE}
       description={MACHINE_LIST_LOADING_DESCRIPTION}
-      icon={Icon.MagnifyingGlass}
+      icon={Icon.CircleProgress}
     />
   );
 }
