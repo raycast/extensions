@@ -1,5 +1,12 @@
 # proton-pass Changelog
 
+## [Actions in the Order of the Details] - 2026-11-30
+
+- An item's Copy actions follow the order of its details: Copy Username, Copy Email, Copy Password and Copy TOTP Code, then Copy Title. Copy Password used to come first
+- The Paste section follows the same order below Fill Login: Paste Username, Paste Email, Paste Password and Paste TOTP Code. Paste Email used to come before Paste Username
+- An identity's address parts, such as its street address and city, are copied right after its whole address
+- Each action keeps its shortcut, such as ⌘⇧C for Copy Password, and Enter's action stays the same
+
 ## [Session Lock] - 2026-11-30
 
 - A pass-cli session with a lock code (`pass-cli session create-lock`) locks itself after a while unused, and pass-cli then refuses every command. The extension used to show that as an unknown error. Browse Items, the vault list and Get TOTP Code now show a Session Locked screen instead of the items: on macOS, type your lock code there to unlock the session; on Windows, it gives the command to run in PowerShell
