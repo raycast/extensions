@@ -51,8 +51,14 @@
       "title": "Somafm Menu Bar Player",
       "description": "Control playback and access favorite stations from the menu bar",
       "mode": "menu-bar",
-      "interval": "10m",
+      "interval": "1m",
       "disabledByDefault": false
+    },
+    {
+      "name": "stop-playback",
+      "title": "Stop SomaFM Playback",
+      "description": "Stop the SomaFM station that is playing in the background",
+      "mode": "no-view"
     }
   ],
   "preferences": [

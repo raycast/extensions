@@ -4,6 +4,7 @@ import { exec, spawn } from "child_process";
 import { promisify } from "util";
 import { Station } from "../types/station";
 import { addToRecentlyPlayed } from "./storage";
+import { refreshMenuBar, stopPlayback } from "./playback";
 
 const execAsync = promisify(exec);
 
@@ -59,12 +60,15 @@ async function launchPlayer(
   playerName: string,
   toast: Toast,
 ): Promise<void> {
+  // One station at a time: stop whatever headless stream is already playing.
+  await stopPlayback();
   await spawnPlayer(command, args);
   await addToRecentlyPlayed(station.id);
   toast.style = Toast.Style.Success;
   toast.title = `Playing ${station.title}`;
   toast.message = playerName ? `Opened in ${playerName}` : `Opened ${station.title}`;
   await closeMainWindow();
+  await refreshMenuBar();
 }
 
 export async function playStation(station: Station): Promise<void> {

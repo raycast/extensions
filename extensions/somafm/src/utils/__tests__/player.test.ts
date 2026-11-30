@@ -19,11 +19,17 @@ vi.mock("../storage", () => ({
   addToRecentlyPlayed: vi.fn(),
 }));
 
+vi.mock("../playback", () => ({
+  stopPlayback: vi.fn(),
+  refreshMenuBar: vi.fn(),
+}));
+
 import { closeMainWindow, getPreferenceValues, showToast, Toast } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { spawn } from "child_process";
 import { playStation } from "../player";
 import { addToRecentlyPlayed } from "../storage";
+import { refreshMenuBar, stopPlayback } from "../playback";
 
 const mockStation = {
   id: "groovesalad",
@@ -82,6 +88,24 @@ describe("playStation", () => {
     expect(child.unref).toHaveBeenCalled();
     expect(toast.style).toBe(Toast.Style.Success);
     expect(toast.title).toBe("Playing Groove Salad");
+  });
+
+  it("stops the current stream before starting the new one, then refreshes the menu bar", async () => {
+    const toast = createMockToast();
+    vi.mocked(showToast).mockResolvedValue(toast as Toast);
+
+    const child = createMockChildProcess();
+    vi.mocked(spawn).mockReturnValue(child as never);
+
+    const playPromise = playStation(mockStation);
+    process.nextTick(() => child.emit("spawn"));
+    await playPromise;
+
+    const stopOrder = vi.mocked(stopPlayback).mock.invocationCallOrder[0];
+    const spawnOrder = vi.mocked(spawn).mock.invocationCallOrder[0];
+    const refreshOrder = vi.mocked(refreshMenuBar).mock.invocationCallOrder[0];
+    expect(stopOrder).toBeLessThan(spawnOrder);
+    expect(refreshOrder).toBeGreaterThan(spawnOrder);
   });
 
   it("shows failure toast when spawn errors", async () => {
