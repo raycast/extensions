@@ -1,0 +1,6 @@
+node_modules
+dist
+dist-test
+package-lock.json
+assets
+raycast-env.d.ts

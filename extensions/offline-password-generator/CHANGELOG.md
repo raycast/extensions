@@ -1,0 +1,22 @@
+# Offline Password Generator Changelog
+
+## [v1.0.0 - Initial Release] - {PR_MERGE_DATE}
+
+### Added
+
+- Generate Password with Random, Memorable, and PIN types, a live preview, exact entropy, and a strength label
+- Quick Random Password, Quick Memorable Password, and Quick PIN, without changing the selected type
+- Memorable passphrases from the bundled EFF Short Wordlist 2.0
+- Random policies for length, character sets, custom symbols, excluded characters, ambiguous characters, and minimum counts
+- Uniform sampling for those policies, including exact entropy when minimum counts differ from the default
+- Password profiles, including built-in profiles and Manage Password Profiles
+- Bulk Generate Passwords for in-memory batches of 2 to 100
+- Check Password Strength, running entirely on this Mac, with a 256-character limit
+- Concealed clipboard copy, separate light and dark icons, and versioned local settings
+- Migration for existing generator documents from storage version 1 and version 2 to version 3
+
+### Notes
+
+- Generated passwords and passwords typed into the strength checker are not stored
+- Clipboard expiration is not included. A copied password stays on the clipboard until something else replaces it
+- Strength estimates assume a slow offline hash at 10,000 guesses per second. They are not the exact entropy shown for a generated password, and the checker does not compare the password with an online breach list
