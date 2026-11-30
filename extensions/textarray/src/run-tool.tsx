@@ -14,102 +14,50 @@ import {
   Action,
   ActionPanel,
   Clipboard,
-  Color,
   Detail,
   Icon,
   List,
-  LocalStorage,
   Toast,
   closeMainWindow,
-  getSelectedText,
   showHUD,
   showToast,
   Keyboard,
   useNavigation,
 } from "@raycast/api";
 import { catalog, type CatalogTool } from "./catalog.gen";
-
-const SITE = "https://textarray.com";
-
-/** UTF-8 → base64url, no padding — mirrors src/lib/share.ts encodeBase64Url. */
-function encodeBase64Url(text: string): string {
-  return Buffer.from(text, "utf-8")
-    .toString("base64")
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
-}
-
-const NO_INPUT = "No text. Select text or copy it first.";
+import { ClipboardHistory } from "./clipboard-history";
+import { OptionsForm } from "./options-form";
+import {
+  NO_INPUT,
+  SITE,
+  type RunResult,
+  pushRecent,
+  readInput,
+  readPinned,
+  readRecents,
+  runTool,
+  targetDeeplink,
+  toolIcon,
+  toolUrl,
+  writePinned,
+} from "./lib";
 
 const USE_AS_INPUT: Keyboard.Shortcut = {
   macOS: { modifiers: ["cmd", "shift"], key: "i" },
   Windows: { modifiers: ["ctrl", "shift"], key: "i" },
 };
 
-/** Pinned slugs, kept in Raycast's own LocalStorage — never leaves the Mac. */
-const PINNED_KEY = "pinned";
+const CLIPBOARD_HISTORY: Keyboard.Shortcut = {
+  macOS: { modifiers: ["cmd", "shift"], key: "h" },
+  Windows: { modifiers: ["ctrl", "shift"], key: "h" },
+};
 
-async function readPinned(): Promise<string[]> {
-  const raw = await LocalStorage.getItem<string>(PINNED_KEY);
-  if (!raw) return [];
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed)
-      ? parsed.filter((s): s is string => typeof s === "string")
-      : [];
-  } catch {
-    return [];
-  }
-}
+const COPY_DEEPLINK: Keyboard.Shortcut = {
+  macOS: { modifiers: ["cmd", "shift"], key: "d" },
+  Windows: { modifiers: ["ctrl", "shift"], key: "d" },
+};
 
-/** The site's glyph for the tool, repainted in the theme's text colour. */
-function toolIcon(tool: CatalogTool) {
-  return { source: tool.icon, tintColor: Color.PrimaryText };
-}
-
-/** The tool's page with the input preloaded via the local-only #s= fragment. */
-function toolUrl(tool: CatalogTool, input: string): string {
-  const base = `${SITE}/${tool.slug}`;
-  if (!input) return base;
-  return `${base}#s=${encodeBase64Url(JSON.stringify({ input }))}`;
-}
-
-/** Selected text, falling back to the clipboard. Empty string when neither. */
-async function readInput(): Promise<string> {
-  try {
-    const sel = await getSelectedText();
-    if (sel) return sel;
-  } catch {
-    // no selection, or the frontmost app doesn't expose one — fall through
-  }
-  try {
-    const clip = await Clipboard.readText();
-    if (clip) return clip;
-  } catch {
-    // clipboard unavailable
-  }
-  return "";
-}
-
-interface RunResult {
-  output?: string;
-  error?: string;
-  tally?: string;
-}
-
-async function runTool(tool: CatalogTool, input: string): Promise<RunResult> {
-  try {
-    const res = await tool.run(input, {}, { locale: "en" });
-    if (res.error) return { error: res.error };
-    const tally = res.tally.map((p) => p.text).join(" · ");
-    return { output: res.output, tally };
-  } catch (e) {
-    return {
-      error: e instanceof Error ? e.message : "The tool failed to run.",
-    };
-  }
-}
+const ALL = "all";
 
 /** Markdown for the result view: the output verbatim in a fenced block. */
 /**
@@ -152,6 +100,7 @@ function ResultView(props: {
 }) {
   const { tool, input, onUseAsInput } = props;
   const [res, setRes] = useState<RunResult | undefined>();
+  const [optionsVersion, setOptionsVersion] = useState(0);
   const { pop } = useNavigation();
 
   useEffect(() => {
@@ -162,7 +111,7 @@ function ResultView(props: {
       return;
     }
     runTool(tool, input).then(setRes);
-  }, [tool, input]);
+  }, [tool, input, optionsVersion]);
 
   const output = res?.output ?? "";
   return (
@@ -216,6 +165,19 @@ function ResultView(props: {
               url={toolUrl(tool, input)}
               shortcut={Keyboard.Shortcut.Common.Open}
             />
+            {tool.options.length > 0 ? (
+              <Action.Push
+                title="Set Options"
+                icon={Icon.Gear}
+                shortcut={Keyboard.Shortcut.Common.Edit}
+                target={
+                  <OptionsForm
+                    tool={tool}
+                    onSaved={() => setOptionsVersion((v) => v + 1)}
+                  />
+                }
+              />
+            ) : null}
           </ActionPanel>
         ) : undefined
       }
@@ -227,15 +189,32 @@ export default function Command() {
   const [input, setInput] = useState<string>("");
   const [loadingInput, setLoadingInput] = useState(true);
   const [pinned, setPinned] = useState<string[]>([]);
+  const [recents, setRecents] = useState<string[]>([]);
+  const [category, setCategory] = useState(ALL);
 
   useEffect(() => {
     readInput()
       .then(setInput)
       .finally(() => setLoadingInput(false));
     readPinned().then(setPinned);
+    readRecents().then(setRecents);
   }, []);
 
-  const sections = useMemo(() => groupByCategory(catalog), []);
+  const categories = useMemo(() => groupByCategory(catalog), []);
+  const sections = useMemo(
+    () =>
+      category === ALL
+        ? categories
+        : categories.filter(([name]) => name === category),
+    [categories, category],
+  );
+  const recentTools = useMemo(
+    () =>
+      recents
+        .map((slug) => catalog.find((t) => t.slug === slug))
+        .filter((t): t is CatalogTool => t !== undefined),
+    [recents],
+  );
   const pinnedTools = useMemo(
     () =>
       pinned
@@ -249,7 +228,7 @@ export default function Command() {
       ? pinned.filter((s) => s !== tool.slug)
       : [...pinned, tool.slug];
     setPinned(next);
-    await LocalStorage.setItem(PINNED_KEY, JSON.stringify(next));
+    await writePinned(next);
     await showToast({
       style: Toast.Style.Success,
       title: next.includes(tool.slug) ? "Pinned" : "Unpinned",
@@ -281,6 +260,7 @@ export default function Command() {
   async function paste(tool: CatalogTool) {
     const res = await result(tool);
     if (!res) return;
+    setRecents(await pushRecent(tool.slug));
     await Clipboard.paste(res.output ?? "");
     await closeMainWindow();
     await showHUD(res.tally ? `Pasted · ${res.tally}` : "Pasted");
@@ -289,6 +269,7 @@ export default function Command() {
   async function copy(tool: CatalogTool) {
     const res = await result(tool);
     if (!res) return;
+    setRecents(await pushRecent(tool.slug));
     await Clipboard.copy(res.output ?? "");
     await closeMainWindow();
     await showHUD(res.tally ? `Copied · ${res.tally}` : "Copied");
@@ -298,6 +279,7 @@ export default function Command() {
     const res = await result(tool);
     if (!res) return;
     setInput(res.output ?? "");
+    setRecents(await pushRecent(tool.slug));
     await showToast({
       style: Toast.Style.Success,
       title: "Result is now the input",
@@ -315,7 +297,7 @@ export default function Command() {
         keywords={[tool.slug, tool.category]}
         icon={toolIcon(tool)}
         accessories={
-          isPinned && section !== "pinned"
+          isPinned && section !== "pinned" && section !== "recent"
             ? [{ icon: Icon.Pin, tooltip: "Pinned" }]
             : undefined
         }
@@ -384,6 +366,27 @@ export default function Command() {
                 shortcut={Keyboard.Shortcut.Common.CopyDeeplink}
               />
             </ActionPanel.Section>
+            <ActionPanel.Section>
+              {tool.options.length > 0 ? (
+                <Action.Push
+                  title="Set Options"
+                  icon={Icon.Gear}
+                  shortcut={Keyboard.Shortcut.Common.Edit}
+                  target={<OptionsForm tool={tool} />}
+                />
+              ) : null}
+              <Action.Push
+                title="Pick Input from Clipboard History"
+                icon={Icon.Clipboard}
+                shortcut={CLIPBOARD_HISTORY}
+                target={<ClipboardHistory onPick={setInput} />}
+              />
+              <Action.CopyToClipboard
+                title="Copy Tool Deeplink for Quicklink"
+                content={targetDeeplink(tool.slug)}
+                shortcut={COPY_DEEPLINK}
+              />
+            </ActionPanel.Section>
           </ActionPanel>
         }
       />
@@ -393,7 +396,19 @@ export default function Command() {
   return (
     <List
       isLoading={loadingInput}
-      searchBarPlaceholder="Search 650+ text tools…"
+      searchBarPlaceholder="Search 900+ text tools…"
+      searchBarAccessory={
+        <List.Dropdown
+          tooltip="Category"
+          value={category}
+          onChange={setCategory}
+        >
+          <List.Dropdown.Item title="All categories" value={ALL} />
+          {categories.map(([name]) => (
+            <List.Dropdown.Item key={name} title={name} value={name} />
+          ))}
+        </List.Dropdown>
+      }
       navigationTitle={
         input ? `TextArray · ${input.length} chars in` : "TextArray"
       }
@@ -403,13 +418,14 @@ export default function Command() {
           {pinnedTools.map((tool) => item(tool, "pinned"))}
         </List.Section>
       ) : null}
-      {sections.map(([category, tools]) => (
-        <List.Section
-          key={category}
-          title={category}
-          subtitle={`${tools.length}`}
-        >
-          {tools.map((tool) => item(tool, category))}
+      {recentTools.length > 0 && category === ALL ? (
+        <List.Section title="Recent" subtitle={`${recentTools.length}`}>
+          {recentTools.map((tool) => item(tool, "recent"))}
+        </List.Section>
+      ) : null}
+      {sections.map(([name, tools]) => (
+        <List.Section key={name} title={name} subtitle={`${tools.length}`}>
+          {tools.map((tool) => item(tool, name))}
         </List.Section>
       ))}
     </List>

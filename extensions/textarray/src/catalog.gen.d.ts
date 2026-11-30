@@ -20,6 +20,26 @@ export type ToolRun = (
   ctx: { second?: string; locale: string },
 ) => ToolResult | Promise<ToolResult>;
 
+export type CatalogOption =
+  | { kind: 'checkbox'; key: string; label: string; default: boolean }
+  | {
+      kind: 'select';
+      key: string;
+      label: string;
+      default: string;
+      choices: { value: string; label: string }[];
+    }
+  | {
+      kind: 'number' | 'range';
+      key: string;
+      label: string;
+      default: number;
+      min?: number;
+      max?: number;
+      step?: number;
+    }
+  | { kind: 'text'; key: string; label: string; default: string; secret?: boolean };
+
 export interface CatalogTool {
   slug: string;
   name: string;
@@ -28,6 +48,8 @@ export interface CatalogTool {
   mode: 'transform' | 'generate';
   /** Glyph path relative to the extension's assets/ — tint it with Color.PrimaryText. */
   icon: string;
+  /** The tool's options, English labels. Defaults are the values run() expects when nothing is set. */
+  options: CatalogOption[];
   run: ToolRun;
 }
 
