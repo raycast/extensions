@@ -1,6 +1,6 @@
 # Wiro AI Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-11-30
 
 - Generate Image: pick a text-to-image model from the Wiro AI catalog, write a prompt and see the price for your settings before you run it
 - Edit Image: edit an image from Finder or the clipboard with a prompt, upscale it, remove its background or restore an old photo
