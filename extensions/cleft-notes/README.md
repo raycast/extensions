@@ -2,12 +2,6 @@
 
 Search Cleft notes and raw transcripts in Raycast, and start, stop, or continue voice notes with Cleft's native Apple Shortcuts actions.
 
-## What's new
-
-- Preview pane with the note summary and a **snippet of where your search matched**.
-- Notes grouped by Today / Yesterday / This Week / This Month / Older.
-- Paste Summary action.
-
 ## Setup
 
 1. Install and sign in to [Cleft for Mac](https://cleftnotes.com/).
@@ -27,6 +21,8 @@ Each capture shortcut contains one Cleft App Intent and no keyboard simulation. 
 | Stop and Save Recording     | Run Cleft's native Stop Recording action.                                                                                                                    |
 | Continue Last Note          | Run Cleft's native Continue Last Note action. This appends to Cleft's latest note.                                                                           |
 | Configure Cleft Integration | Install capture shortcuts and configure search.                                                                                                              |
+
+Search Notes groups notes by Today, Yesterday, This Week, This Month and Older, and its preview pane shows the summary with a snippet of where your search matched. Actions copy the summary or transcript, or paste the summary.
 
 Search reads only documented Cleft Markdown exports with `source: cleft` and a numeric `cleft_id`. It ignores other Markdown files, hidden files, and symlinks. Refresh Notes reads updated exports. Search supports 5,000 Markdown files, six nested folder levels, 2 MiB per file, and 32 MiB total per refresh; the list shows the first 200 matches and indicates skipped or limited files.
 
