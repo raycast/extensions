@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import {
   Action,
   ActionPanel,
@@ -8,6 +7,7 @@ import {
   showToast,
   useNavigation,
 } from "@raycast/api";
+import { useForm, usePromise } from "@raycast/utils";
 import type { CatalogOption, CatalogTool } from "./catalog.gen";
 import {
   readOptions,
@@ -17,6 +17,8 @@ import {
 } from "./lib";
 
 const id = (o: CatalogOption) => `o:${o.key}`;
+
+type FormState = Record<string, string | boolean>;
 
 /** Why a number field is invalid, or undefined when it is fine. */
 function numberProblem(o: CatalogOption, raw: string): string | undefined {
@@ -28,6 +30,26 @@ function numberProblem(o: CatalogOption, raw: string): string | undefined {
   return undefined;
 }
 
+/** Example text for a field, never the saved value of a secret. */
+function placeholderFor(o: CatalogOption): string {
+  if (o.kind === "number" || o.kind === "range") {
+    return o.min !== undefined && o.max !== undefined
+      ? `${o.min} to ${o.max}`
+      : "A number";
+  }
+  if (o.kind === "text") return o.secret ? "Key or passphrase" : "Text";
+  return "";
+}
+
+function toFormState(tool: CatalogTool, values: OptionValues): FormState {
+  const state: FormState = {};
+  for (const o of tool.options) {
+    const v = values[o.key];
+    state[id(o)] = o.kind === "checkbox" ? Boolean(v) : String(v ?? "");
+  }
+  return state;
+}
+
 /**
  * The tool's options as a Form. Saved per tool and used by every command that
  * runs it — list, chains, Transform Selection and the generators.
@@ -36,68 +58,79 @@ export function OptionsForm(props: {
   tool: CatalogTool;
   onSaved?: () => void;
 }) {
-  const { tool, onSaved } = props;
+  const { tool } = props;
+  const { data: values, revalidate } = usePromise(readOptions, [tool]);
+  if (values === undefined) return <Form isLoading />;
+  return (
+    <OptionsFormBody
+      key={JSON.stringify(values)}
+      {...props}
+      values={values}
+      reload={revalidate}
+    />
+  );
+}
+
+function OptionsFormBody(props: {
+  tool: CatalogTool;
+  values: OptionValues;
+  onSaved?: () => void;
+  reload: () => void;
+}) {
+  const { tool, values, onSaved, reload } = props;
   const { pop } = useNavigation();
-  const [values, setValues] = useState<OptionValues | undefined>();
-  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
 
-  useEffect(() => {
-    readOptions(tool).then(setValues);
-  }, [tool]);
-
-  function set(o: CatalogOption, value: string | number | boolean) {
-    setValues((prev) => ({ ...prev, [o.key]: value }));
-  }
-
-  async function save(raw: Form.Values) {
-    const next: OptionValues = {};
-    const problems: Record<string, string | undefined> = {};
-    for (const o of tool.options) {
-      const v = raw[id(o)];
-      if (o.kind === "number" || o.kind === "range") {
-        const problem = numberProblem(o, String(v ?? ""));
-        if (problem) problems[id(o)] = problem;
-        next[o.key] = Number(v);
-      } else if (o.kind === "checkbox") {
-        next[o.key] = Boolean(v);
-      } else {
-        next[o.key] = String(v ?? "");
-      }
+  const validation: NonNullable<
+    Parameters<typeof useForm<FormState>>[0]["validation"]
+  > = {};
+  for (const o of tool.options) {
+    if (o.kind === "number" || o.kind === "range") {
+      validation[id(o)] = (v) => numberProblem(o, String(v ?? ""));
     }
-    setErrors(problems);
-    if (Object.values(problems).some(Boolean)) return;
-    await writeOptions(tool, next);
-    await showToast({
-      style: Toast.Style.Success,
-      title: "Options saved",
-      message: tool.name,
-    });
-    onSaved?.();
-    pop();
   }
+
+  const { handleSubmit, itemProps } = useForm<FormState>({
+    initialValues: toFormState(tool, values),
+    validation,
+    onSubmit: async (raw) => {
+      const next: OptionValues = {};
+      for (const o of tool.options) {
+        const v = raw[id(o)];
+        if (o.kind === "number" || o.kind === "range") next[o.key] = Number(v);
+        else if (o.kind === "checkbox") next[o.key] = Boolean(v);
+        else next[o.key] = String(v ?? "");
+      }
+      await writeOptions(tool, next);
+      await showToast({
+        style: Toast.Style.Success,
+        title: "Options Saved",
+        message: tool.name,
+      });
+      onSaved?.();
+      pop();
+    },
+  });
 
   async function reset() {
     await resetOptions(tool);
-    setValues(await readOptions(tool));
-    setErrors({});
+    reload();
     onSaved?.();
     await showToast({
       style: Toast.Style.Success,
-      title: "Options reset",
+      title: "Options Reset",
       message: tool.name,
     });
   }
 
   return (
     <Form
-      isLoading={values === undefined}
       navigationTitle={`${tool.name} · Options`}
       actions={
         <ActionPanel>
           <Action.SubmitForm
             title="Save Options"
             icon={Icon.Check}
-            onSubmit={save}
+            onSubmit={handleSubmit}
           />
           <Action
             title="Reset to Defaults"
@@ -107,80 +140,61 @@ export function OptionsForm(props: {
         </ActionPanel>
       }
     >
-      {values
-        ? tool.options.map((o) => {
-            const value = values[o.key];
-            switch (o.kind) {
-              case "checkbox":
-                return (
-                  <Form.Checkbox
-                    key={o.key}
-                    id={id(o)}
-                    label={o.label}
-                    value={Boolean(value)}
-                    onChange={(v) => set(o, v)}
+      {tool.options.map((o) => {
+        switch (o.kind) {
+          case "checkbox":
+            return (
+              <Form.Checkbox
+                key={o.key}
+                label={o.label}
+                {...(itemProps[id(o)] as Form.ItemProps<boolean>)}
+              />
+            );
+          case "select":
+            return (
+              <Form.Dropdown
+                key={o.key}
+                title={o.label}
+                {...(itemProps[id(o)] as Form.ItemProps<string>)}
+              >
+                {o.choices.map((c) => (
+                  <Form.Dropdown.Item
+                    key={c.value}
+                    value={c.value}
+                    title={c.label}
                   />
-                );
-              case "select":
-                return (
-                  <Form.Dropdown
-                    key={o.key}
-                    id={id(o)}
-                    title={o.label}
-                    value={String(value)}
-                    onChange={(v) => set(o, v)}
-                  >
-                    {o.choices.map((c) => (
-                      <Form.Dropdown.Item
-                        key={c.value}
-                        value={c.value}
-                        title={c.label}
-                      />
-                    ))}
-                  </Form.Dropdown>
-                );
-              case "number":
-              case "range":
-                return (
-                  <Form.TextField
-                    key={o.key}
-                    id={id(o)}
-                    title={o.label}
-                    info={
-                      o.min !== undefined && o.max !== undefined
-                        ? `${o.min} to ${o.max}`
-                        : undefined
-                    }
-                    value={String(value)}
-                    error={errors[id(o)]}
-                    onChange={(v) => {
-                      set(o, v);
-                      setErrors((e) => ({ ...e, [id(o)]: undefined }));
-                    }}
-                  />
-                );
-              case "text":
-                return o.secret ? (
-                  <Form.PasswordField
-                    key={o.key}
-                    id={id(o)}
-                    title={o.label}
-                    info="Saved in Raycast's encrypted local storage."
-                    value={String(value)}
-                    onChange={(v) => set(o, v)}
-                  />
-                ) : (
-                  <Form.TextField
-                    key={o.key}
-                    id={id(o)}
-                    title={o.label}
-                    value={String(value)}
-                    onChange={(v) => set(o, v)}
-                  />
-                );
-            }
-          })
-        : null}
+                ))}
+              </Form.Dropdown>
+            );
+          case "number":
+          case "range":
+            return (
+              <Form.TextField
+                key={o.key}
+                title={o.label}
+                placeholder={placeholderFor(o)}
+                {...(itemProps[id(o)] as Form.ItemProps<string>)}
+              />
+            );
+          case "text":
+            return o.secret ? (
+              <Form.PasswordField
+                key={o.key}
+                title={o.label}
+                placeholder={placeholderFor(o)}
+                info="Saved in Raycast's encrypted local storage."
+                {...(itemProps[id(o)] as Form.ItemProps<string>)}
+              />
+            ) : (
+              <Form.TextField
+                key={o.key}
+                title={o.label}
+                placeholder={placeholderFor(o)}
+                {...(itemProps[id(o)] as Form.ItemProps<string>)}
+              />
+            );
+        }
+      })}
     </Form>
   );
 }

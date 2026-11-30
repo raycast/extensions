@@ -10,11 +10,11 @@ import {
   Color,
   LocalStorage,
   closeMainWindow,
-  environment,
   getPreferenceValues,
   getSelectedText,
   showHUD,
 } from "@raycast/api";
+import { createDeeplink } from "@raycast/utils";
 import { catalog, type CatalogOption, type CatalogTool } from "./catalog.gen";
 
 export const SITE = "https://textarray.com";
@@ -33,6 +33,24 @@ export interface Chain {
   name: string;
   /** Tool slugs, run in order: each step's output is the next step's input. */
   steps: string[];
+}
+
+/**
+ * `text` in a fenced block longer than any backtick run inside it, so neither
+ * output nor an error message — which can echo a fragment of the input — is
+ * ever read as Markdown (a stray image link would be fetched by `Detail`). A
+ * loop, not `Math.max(...runs)`: a large code-like output has more backtick
+ * runs than a call can take arguments.
+ */
+export function fenced(text: string): string {
+  let longest = 0;
+  let run = 0;
+  for (const ch of text) {
+    run = ch === "`" ? run + 1 : 0;
+    if (run > longest) longest = run;
+  }
+  const fence = "`".repeat(Math.max(3, longest + 1));
+  return `${fence}\n${text}\n${fence}`;
 }
 
 /** UTF-8 → base64url, no padding — mirrors src/lib/share.ts encodeBase64Url. */
@@ -270,20 +288,25 @@ export async function runChain(
  * in — drop it into a Quicklink to give any tool or chain its own hotkey.
  */
 export function targetDeeplink(target: string): string {
-  const { ownerOrAuthorName, extensionName } = environment;
-  const args = encodeURIComponent(JSON.stringify({ tool: target }));
-  return `raycast://extensions/${ownerOrAuthorName}/${extensionName}/transform-selection?arguments=${args}`;
+  return createDeeplink({
+    command: "transform-selection",
+    arguments: { tool: target },
+  });
 }
 
-interface OutputPreferences {
-  outputAction?: "paste" | "copy";
-}
-
-/** Pastes or copies, per the extension preference, then closes Raycast. */
-export async function deliver(output: string, note: string): Promise<void> {
-  const { outputAction } = getPreferenceValues<OutputPreferences>();
-  if (outputAction === "copy") {
-    await Clipboard.copy(output);
+/**
+ * Pastes or copies, then closes Raycast. `mode` is what the caller asked for;
+ * left out, the extension preference decides — which is what the no-window
+ * commands do. An explicit "Paste" action in a view always pastes.
+ */
+export async function deliver(
+  output: string,
+  note: string,
+  options: { mode?: "paste" | "copy"; concealed?: boolean } = {},
+): Promise<void> {
+  const mode = options.mode ?? getPreferenceValues<Preferences>().outputAction;
+  if (mode === "copy") {
+    await Clipboard.copy(output, { concealed: options.concealed });
     await closeMainWindow();
     await showHUD(note ? `Copied · ${note}` : "Copied");
     return;
@@ -293,8 +316,31 @@ export async function deliver(output: string, note: string): Promise<void> {
   await showHUD(note ? `Pasted · ${note}` : "Pasted");
 }
 
+/**
+ * Runs a no-window command body inside one error boundary, so a failed storage
+ * or clipboard call ends in a message instead of a silent exit.
+ */
+export async function guarded(body: () => Promise<void>): Promise<void> {
+  try {
+    await body();
+  } catch (e) {
+    await showHUD(
+      e instanceof Error && e.message
+        ? `TextArray failed: ${e.message}`
+        : "TextArray failed. Try again.",
+    );
+  }
+}
+
+/** Generators whose output is a secret and must stay out of Clipboard History. */
+const SECRET_GENERATORS = new Set(["password-generator"]);
+
 /** Runs a generator on its saved options and delivers the output. */
-export async function runGenerator(slug: string): Promise<void> {
+export function runGenerator(slug: string): Promise<void> {
+  return guarded(() => generate(slug));
+}
+
+async function generate(slug: string): Promise<void> {
   const tool = toolBySlug(slug);
   if (!tool) {
     await showHUD(`Tool "${slug}" is not in the catalog`);
@@ -306,7 +352,17 @@ export async function runGenerator(slug: string): Promise<void> {
     return;
   }
   await pushRecent(slug);
-  await deliver(res.output, res.tally ?? "");
+  await deliver(res.output, res.tally ?? "", {
+    concealed: SECRET_GENERATORS.has(slug),
+  });
+}
+
+/** A tool whose slug or name is the (lowercased) query. */
+export function findTool(q: string): CatalogTool | undefined {
+  return (
+    catalog.find((t) => t.slug === q) ??
+    catalog.find((t) => t.name.toLowerCase() === q)
+  );
 }
 
 /** Matches a typed name against tools (slug or name) and chains (name). */
@@ -316,10 +372,10 @@ export function findTarget(
 ): { tool?: CatalogTool; chain?: Chain } | undefined {
   const q = query.trim().toLowerCase();
   if (!q) return undefined;
+  // Tools win: a Quicklink copied from a tool must keep running that tool,
+  // whatever the user later names a chain. ChainForm rejects such names too.
+  const tool = findTool(q);
+  if (tool) return { tool };
   const chain = chains.find((c) => c.name.toLowerCase() === q);
-  if (chain) return { chain };
-  const tool =
-    catalog.find((t) => t.slug === q) ??
-    catalog.find((t) => t.name.toLowerCase() === q);
-  return tool ? { tool } : undefined;
+  return chain ? { chain } : undefined;
 }

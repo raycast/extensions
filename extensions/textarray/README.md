@@ -24,7 +24,7 @@ URL fragment (`#s=…`), which the browser never sends to a server.
    - `⌘⇧H` — pick the input from your clipboard history
    - `⌘O` — open the full tool on textarray.com
    - `⌘R` — reload the input from the current selection
-   - `⌘⇧P` — pin the tool; the last tools you used appear under **Recent**
+   - `⌘.` (`Ctrl+.` on Windows) — pin the tool; the last tools you used appear under **Recent**
 
 ### Run TextArray Chain
 
@@ -36,7 +36,7 @@ duplicates, and run it in one step. Chains use each tool's saved options.
 A command without a window. It runs one tool or chain on the selection and pastes
 the result. To bind a tool to its own hotkey, press `⌘⇧D` on it in
 **Run TextArray Tool** to copy its deeplink, create a Quicklink with that link,
-and assign the Quicklink a hotkey. Or set the command's **Default tool**
+and assign the Quicklink a hotkey. Or set the command's **Default Tool**
 preference and hotkey the command itself. Chains work the same way, by name.
 
 ### Generators

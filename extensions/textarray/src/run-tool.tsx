@@ -9,7 +9,7 @@
  * the browser never sends to a server — same local-only guarantee as the site's
  * share links.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Action,
   ActionPanel,
@@ -24,6 +24,7 @@ import {
   Keyboard,
   useNavigation,
 } from "@raycast/api";
+import { useLocalStorage, usePromise } from "@raycast/utils";
 import { catalog, type CatalogTool } from "./catalog.gen";
 import { ClipboardHistory } from "./clipboard-history";
 import { OptionsForm } from "./options-form";
@@ -33,13 +34,11 @@ import {
   type RunResult,
   pushRecent,
   readInput,
-  readPinned,
-  readRecents,
+  fenced,
   runTool,
   targetDeeplink,
   toolIcon,
   toolUrl,
-  writePinned,
 } from "./lib";
 
 const USE_AS_INPUT: Keyboard.Shortcut = {
@@ -60,23 +59,6 @@ const COPY_DEEPLINK: Keyboard.Shortcut = {
 const ALL = "all";
 
 /** Markdown for the result view: the output verbatim in a fenced block. */
-/**
- * `text` in a fenced block longer than any backtick run inside it, so neither
- * output nor an error message — which can echo a fragment of the input — is
- * ever read as Markdown. A loop, not `Math.max(...runs)`: a large code-like
- * output has more backtick runs than a call can take arguments.
- */
-function fenced(text: string): string {
-  let longest = 0;
-  let run = 0;
-  for (const ch of text) {
-    run = ch === "`" ? run + 1 : 0;
-    if (run > longest) longest = run;
-  }
-  const fence = "`".repeat(Math.max(3, longest + 1));
-  return `${fence}\n${text}\n${fence}`;
-}
-
 function resultMarkdown(tool: CatalogTool, res: RunResult): string {
   if (res.error) return `## ${tool.name}\n\n${fenced(res.error)}`;
   return fenced(res.output ?? "");
@@ -99,19 +81,23 @@ function ResultView(props: {
   onUseAsInput: (text: string) => void;
 }) {
   const { tool, input, onUseAsInput } = props;
-  const [res, setRes] = useState<RunResult | undefined>();
   const [optionsVersion, setOptionsVersion] = useState(0);
   const { pop } = useNavigation();
 
-  useEffect(() => {
-    // Same guard as paste/copy: a transform with nothing to transform must not
-    // open a blank result that offers to paste, copy or chain it.
-    if (tool.mode === "transform" && !input) {
-      setRes({ error: NO_INPUT });
-      return;
-    }
-    runTool(tool, input).then(setRes);
-  }, [tool, input, optionsVersion]);
+  const { data: res } = usePromise(
+    async (
+      forTool: CatalogTool,
+      forInput: string,
+      // Only here so a saved option re-runs the tool.
+      _optionsVersion: number, // eslint-disable-line @typescript-eslint/no-unused-vars
+    ): Promise<RunResult> => {
+      // Same guard as paste/copy: a transform with nothing to transform must
+      // not open a blank result that offers to paste, copy or chain it.
+      if (forTool.mode === "transform" && !forInput) return { error: NO_INPUT };
+      return runTool(forTool, forInput);
+    },
+    [tool, input, optionsVersion],
+  );
 
   const output = res?.output ?? "";
   return (
@@ -186,19 +172,22 @@ function ResultView(props: {
 }
 
 export default function Command() {
-  const [input, setInput] = useState<string>("");
-  const [loadingInput, setLoadingInput] = useState(true);
-  const [pinned, setPinned] = useState<string[]>([]);
-  const [recents, setRecents] = useState<string[]>([]);
+  const {
+    data: loadedInput,
+    isLoading: loadingInput,
+    revalidate: reloadInput,
+  } = usePromise(readInput);
+  // What the user picked or chained overrides what was read from the selection.
+  const [pickedInput, setInput] = useState<string | undefined>();
+  const input = pickedInput ?? loadedInput ?? "";
+  const { value: pinned = [], setValue: setPinned } = useLocalStorage<string[]>(
+    "pinned",
+    [],
+  );
+  const { value: recents = [], setValue: setRecents } = useLocalStorage<
+    string[]
+  >("recents", []);
   const [category, setCategory] = useState(ALL);
-
-  useEffect(() => {
-    readInput()
-      .then(setInput)
-      .finally(() => setLoadingInput(false));
-    readPinned().then(setPinned);
-    readRecents().then(setRecents);
-  }, []);
 
   const categories = useMemo(() => groupByCategory(catalog), []);
   const sections = useMemo(
@@ -227,8 +216,7 @@ export default function Command() {
     const next = pinned.includes(tool.slug)
       ? pinned.filter((s) => s !== tool.slug)
       : [...pinned, tool.slug];
-    setPinned(next);
-    await writePinned(next);
+    await setPinned(next);
     await showToast({
       style: Toast.Style.Success,
       title: next.includes(tool.slug) ? "Pinned" : "Unpinned",
@@ -328,10 +316,9 @@ export default function Command() {
                 title="Reload Input from Selection"
                 icon={Icon.ArrowClockwise}
                 shortcut={Keyboard.Shortcut.Common.Refresh}
-                onAction={async () => {
-                  setLoadingInput(true);
-                  setInput(await readInput());
-                  setLoadingInput(false);
+                onAction={() => {
+                  setInput(undefined);
+                  reloadInput();
                 }}
               />
             </ActionPanel.Section>
@@ -396,7 +383,11 @@ export default function Command() {
   return (
     <List
       isLoading={loadingInput}
-      searchBarPlaceholder="Search 900+ text tools…"
+      searchBarPlaceholder={
+        input
+          ? `Search 900+ text tools… (${input.length} chars in)`
+          : "Search 900+ text tools…"
+      }
       searchBarAccessory={
         <List.Dropdown
           tooltip="Category"
@@ -408,9 +399,6 @@ export default function Command() {
             <List.Dropdown.Item key={name} title={name} value={name} />
           ))}
         </List.Dropdown>
-      }
-      navigationTitle={
-        input ? `TextArray · ${input.length} chars in` : "TextArray"
       }
     >
       {pinnedTools.length > 0 ? (

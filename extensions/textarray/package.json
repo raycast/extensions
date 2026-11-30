@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "textarray",
   "title": "TextArray",
-  "description": "900+ text tools that run locally — transform the selected text or clipboard: case, encoding, cleaning, formatting, ciphers and more. Save options, chain tools, give any tool a hotkey. Nothing leaves your machine.",
+  "description": "Transform selected text or clipboard content locally with tools for case changes, encoding, cleaning, formatting and ciphers.",
   "icon": "icon.png",
   "author": "apptiary_com",
   "categories": [
@@ -35,7 +35,7 @@
         {
           "name": "tool",
           "type": "text",
-          "placeholder": "Tool or chain name",
+          "placeholder": "Tool or Chain Name",
           "required": false
         }
       ],
@@ -44,9 +44,9 @@
           "name": "defaultTool",
           "type": "textfield",
           "required": false,
-          "title": "Default tool",
+          "title": "Default Tool",
           "description": "Tool slug, tool name or chain name used when no argument is given.",
-          "placeholder": "trim-whitespace"
+          "placeholder": "trim-lines"
         }
       ]
     },
@@ -73,7 +73,8 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.0.5"
+    "@raycast/api": "^2.0.5",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
@@ -99,7 +100,7 @@
       "name": "outputAction",
       "type": "dropdown",
       "required": false,
-      "title": "No-window commands",
+      "title": "No-Window Commands",
       "label": "Deliver the result by",
       "description": "What Transform Selection and the generators do with the result.",
       "default": "paste",

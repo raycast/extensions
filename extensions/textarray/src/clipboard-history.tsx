@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import {
   Action,
   ActionPanel,
@@ -7,6 +6,7 @@ import {
   List,
   useNavigation,
 } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
 
 /** Raycast keeps the last six clipboard items reachable by offset 0–5. */
 const OFFSETS = [0, 1, 2, 3, 4, 5];
@@ -19,12 +19,8 @@ function preview(text: string): string {
 /** Pick one of the recent clipboard items as the input for the tools. */
 export function ClipboardHistory(props: { onPick: (text: string) => void }) {
   const { pop } = useNavigation();
-  const [items, setItems] = useState<
-    { offset: number; text: string }[] | undefined
-  >();
-
-  useEffect(() => {
-    Promise.all(
+  const { data: items, isLoading } = usePromise(async () => {
+    const all = await Promise.all(
       OFFSETS.map(async (offset) => {
         try {
           return { offset, text: (await Clipboard.readText({ offset })) ?? "" };
@@ -32,13 +28,14 @@ export function ClipboardHistory(props: { onPick: (text: string) => void }) {
           return { offset, text: "" };
         }
       }),
-    ).then((all) => setItems(all.filter((i) => i.text)));
-  }, []);
+    );
+    return all.filter((i) => i.text);
+  });
 
   return (
     <List
-      isLoading={items === undefined}
-      navigationTitle="Clipboard history"
+      isLoading={isLoading}
+      navigationTitle="Clipboard History"
       searchBarPlaceholder="Pick the text to run tools on…"
     >
       {items?.length === 0 ? (

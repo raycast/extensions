@@ -11,6 +11,7 @@ import {
   NO_INPUT,
   deliver,
   findTarget,
+  guarded,
   pushRecent,
   readChains,
   readInput,
@@ -18,16 +19,18 @@ import {
   runTool,
 } from "./lib";
 
-interface Preferences {
-  defaultTool?: string;
+export default function Command(
+  props: LaunchProps<{ arguments: Arguments.TransformSelection }>,
+) {
+  return guarded(() => transform(props));
 }
 
-export default async function Command(
+async function transform(
   props: LaunchProps<{ arguments: Arguments.TransformSelection }>,
 ) {
   const query =
     props.arguments.tool?.trim() ||
-    getPreferenceValues<Preferences>().defaultTool ||
+    getPreferenceValues<Preferences.TransformSelection>().defaultTool ||
     "";
   if (!query) {
     await showHUD(
