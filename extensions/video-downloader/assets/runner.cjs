@@ -82,19 +82,26 @@ function run(payload) {
     patchStatus(payload.statusPath, fields);
   };
 
-  const partStemFromTemplate = (outputTemplate) => {
-    if (!outputTemplate) return "";
-    return path
-      .basename(outputTemplate)
-      .replace(/\.%\(ext\)s$/i, "")
-      .replace(/%\([^)]+\)s/g, "");
-  };
-
   const partBelongsToJob = (partFileName, outputTemplate) => {
-    const stem = partStemFromTemplate(outputTemplate);
-    if (!stem || stem.length < 4) return false;
-    const base = partFileName.replace(/\.part$/i, "");
-    return base.startsWith(stem) || partFileName.startsWith(stem);
+    if (!outputTemplate) return true;
+    const base = path.basename(outputTemplate);
+    const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    let pattern = "";
+    let last = 0;
+    const tokenRe = /%\([^)]+\)s/g;
+    let match;
+    while ((match = tokenRe.exec(base))) {
+      pattern += escapeRegex(base.slice(last, match.index));
+      pattern += ".*?";
+      last = match.index + match[0].length;
+    }
+    pattern += escapeRegex(base.slice(last));
+    const nameCore = partFileName.replace(/\.part$/i, "");
+    try {
+      return new RegExp(`^${pattern}$`, "i").test(nameCore);
+    } catch {
+      return false;
+    }
   };
 
   const checkCancel = () => {

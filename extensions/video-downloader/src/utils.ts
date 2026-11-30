@@ -1,4 +1,5 @@
-import { Clipboard, LaunchType, getPreferenceValues, launchCommand, showHUD, showToast, Toast } from "@raycast/api";
+import { Clipboard, LaunchType, getPreferenceValues, launchCommand, showHUD, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { formatDuration, intervalToDuration } from "date-fns";
 import validator from "validator";
 import { Format, Video } from "./types.js";
@@ -14,8 +15,7 @@ export async function launchVideoDownloaderCommand(name: "index" | "downloads"):
   try {
     await launchCommand({ name, type: LaunchType.UserInitiated });
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    await showToast({ style: Toast.Style.Failure, title: "Could Not Open Command", message });
+    await showFailureToast(error, { title: "Could Not Open Command" });
   }
 }
 
