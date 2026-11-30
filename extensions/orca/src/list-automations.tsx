@@ -195,17 +195,18 @@ function AutomationItem({
               )
             }
           />
-          <Action
-            title="Run Now"
-            icon={Icon.Play}
-            shortcut={RUN_NOW_SHORTCUT}
-            onAction={handleRunNow}
-          />
+          {/* Deuxième position = ⌘↵ : réservée à une action sans effet de bord. */}
           <Action
             title={showingDetail ? "Hide Details" : "Show Details"}
             icon={Icon.Sidebar}
             shortcut={TOGGLE_DETAIL_SHORTCUT}
             onAction={onToggleDetail}
+          />
+          <Action
+            title="Run Now"
+            icon={Icon.Play}
+            shortcut={RUN_NOW_SHORTCUT}
+            onAction={handleRunNow}
           />
           {automation.prompt.trim() !== "" && (
             <Action.CopyToClipboard

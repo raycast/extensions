@@ -45,6 +45,15 @@ const DAY_LABELS: Record<string, string> = {
 const WEEKDAYS = "MO,TU,WE,TH,FR";
 const WEEKENDS = "SA,SU";
 
+/** Les clés que formatRrule sait mettre en mots, par fréquence. */
+const ALLOWED_KEYS: Record<string, Set<string>> = {
+  MINUTELY: new Set(["FREQ", "INTERVAL"]),
+  HOURLY: new Set(["FREQ", "INTERVAL", "BYMINUTE"]),
+  DAILY: new Set(["FREQ", "INTERVAL", "BYHOUR", "BYMINUTE"]),
+  WEEKLY: new Set(["FREQ", "INTERVAL", "BYDAY", "BYHOUR", "BYMINUTE"]),
+  MONTHLY: new Set(["FREQ", "INTERVAL", "BYMONTHDAY", "BYHOUR", "BYMINUTE"]),
+};
+
 const asRecord = (value: unknown): Record<string, unknown> =>
   typeof value === "object" && value !== null
     ? (value as Record<string, unknown>)
@@ -90,6 +99,19 @@ export function formatRrule(rrule: string): string {
   }
 
   const freq = parts.get("FREQ");
+  // Une clé ou une valeur que ce formateur ignorerait changerait le sens de la
+  // règle (BYDAY sur un DAILY, BYHOUR=9,17…) : dans ce cas, la règle brute.
+  const allowedKeys = ALLOWED_KEYS[freq ?? ""];
+  if (!allowedKeys || [...parts.keys()].some((key) => !allowedKeys.has(key))) {
+    return trimmed;
+  }
+  for (const key of ["INTERVAL", "BYHOUR", "BYMINUTE", "BYMONTHDAY"]) {
+    const value = parts.get(key);
+    if (value !== undefined && parseIntField(value) === null) return trimmed;
+  }
+  const byDayCodes = parts.get("BYDAY")?.split(",");
+  if (byDayCodes?.some((code) => !(code in DAY_LABELS))) return trimmed;
+
   const interval = parseIntField(parts.get("INTERVAL")) ?? 1;
   const hour = parseIntField(parts.get("BYHOUR"));
   const minute = parseIntField(parts.get("BYMINUTE")) ?? 0;

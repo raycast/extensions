@@ -12,7 +12,11 @@ import {
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { useRef } from "react";
 
-import { Automation, parseAutomationShow } from "./automations.ts";
+import {
+  Automation,
+  parseAutomationList,
+  parseAutomationShow,
+} from "./automations.ts";
 import { SLOW_CALL, callOrca } from "./orca.ts";
 import { shortenHomePath } from "./paths.ts";
 import { formatDateTime, formatSince, formatUntil } from "./time.ts";
@@ -69,15 +73,22 @@ async function loadAutomation(
   orcaPath: string,
   automation: Automation,
 ): Promise<Automation> {
-  const result = await callOrca<unknown>(
-    orcaPath,
-    ["automations", "show", automation.id, "--json"],
-    SLOW_CALL,
-  );
-  // `show` does not repeat the last run, so the list's is carried over.
+  const [result, listResult] = await Promise.all([
+    callOrca<unknown>(
+      orcaPath,
+      ["automations", "show", automation.id, "--json"],
+      SLOW_CALL,
+    ),
+    callOrca<unknown>(orcaPath, ["automations", "list", "--json"], SLOW_CALL),
+  ]);
+  // `show` ne répète pas le dernier run : on le relit dans la liste à chaque
+  // chargement, sinon un Refresh après Run Now garderait le statut d'ouverture.
+  const listed =
+    parseAutomationList(listResult).find((item) => item.id === automation.id) ??
+    automation;
   const parsed = parseAutomationShow(result, {
-    lastRunStatus: automation.lastRunStatus,
-    lastRunAt: automation.lastRunAt,
+    lastRunStatus: listed.lastRunStatus,
+    lastRunAt: listed.lastRunAt,
   });
   return parsed ?? automation;
 }

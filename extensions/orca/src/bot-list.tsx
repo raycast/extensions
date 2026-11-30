@@ -8,6 +8,7 @@ import {
   LocalStorage,
   Toast,
   getPreferenceValues,
+  openExtensionPreferences,
   showToast,
   useNavigation,
 } from "@raycast/api";
@@ -120,6 +121,7 @@ export function BotList({ prompt }: { prompt?: string } = {}) {
     data: bots,
     isLoading,
     error,
+    revalidate,
   } = usePromise(loadBots, [orcaPath, defaultBot], {
     failureToastOptions: { title: "Could not list bots" },
   });
@@ -176,6 +178,20 @@ export function BotList({ prompt }: { prompt?: string } = {}) {
           icon={Icon.Warning}
           title="Could not reach Orca"
           description={error.message}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Retry"
+                icon={Icon.ArrowClockwise}
+                onAction={revalidate}
+              />
+              <Action
+                title="Open Extension Preferences"
+                icon={Icon.Gear}
+                onAction={openExtensionPreferences}
+              />
+            </ActionPanel>
+          }
         />
       ) : bots !== undefined && bots.length === 0 ? (
         // Only when Orca has no bot at all: a search with no match is Raycast's own empty view.

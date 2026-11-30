@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "orca",
   "title": "Orca",
-  "description": "See which Claude and Codex agents in the Orca orchestrator are waiting for input, list running agents, start new agents from saved prompts, ask your Orca bots, and browse automations, projects and past sessions.",
+  "description": "See which Orca agents wait for input, start agents from saved prompts, ask your bots, and browse automations, projects and past sessions.",
   "icon": "icon.png",
   "author": "dmitry_s",
   "contributors": [

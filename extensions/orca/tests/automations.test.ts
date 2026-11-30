@@ -136,3 +136,19 @@ test("common rules read as words, and an unknown one is shown as it is", () => {
   );
   assert.equal(formatRrule("FREQ=YEARLY;BYMONTH=1"), "FREQ=YEARLY;BYMONTH=1");
 });
+
+test("a rule with a part the words would drop is shown as it is", () => {
+  for (const rule of [
+    "FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=9",
+    "FREQ=DAILY;BYHOUR=9,17",
+    "FREQ=WEEKLY;BYDAY=1MO",
+    "FREQ=MONTHLY;BYMONTHDAY=1;BYSETPOS=-1",
+    "FREQ=HOURLY;BYHOUR=9",
+  ]) {
+    assert.equal(formatRrule(rule), rule);
+  }
+  assert.equal(
+    formatRrule("FREQ=DAILY;BYHOUR=9;BYMINUTE=30"),
+    "Daily at 9:30 AM",
+  );
+});

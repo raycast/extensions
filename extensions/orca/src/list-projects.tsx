@@ -20,12 +20,13 @@ import {
   primaryWorktreeOf,
 } from "./projects.ts";
 
-const SHOW_WORKTREES_SHORTCUT: Keyboard.Shortcut = {
-  modifiers: ["cmd"],
-  key: "return",
+type ProjectsResult = {
+  projects: OrcaProject[];
+  /** Orca a coupé la liste des worktrees : les comptes par projet sont des minimums. */
+  worktreesTruncated: boolean;
 };
 
-async function loadProjects(orcaPath: string): Promise<OrcaProject[]> {
+async function loadProjects(orcaPath: string): Promise<ProjectsResult> {
   const [projects, setups, worktrees] = await Promise.all([
     callOrca<unknown>(orcaPath, ["project", "list", "--json"], SLOW_CALL),
     callOrca<unknown>(orcaPath, ["project", "setups", "--json"], SLOW_CALL),
@@ -35,7 +36,13 @@ async function loadProjects(orcaPath: string): Promise<OrcaProject[]> {
       SLOW_CALL,
     ),
   ]);
-  return parseProjects(projects, setups, worktrees);
+  return {
+    projects: parseProjects(projects, setups, worktrees),
+    worktreesTruncated:
+      typeof worktrees === "object" &&
+      worktrees !== null &&
+      (worktrees as Record<string, unknown>).truncated === true,
+  };
 }
 
 /** Makes the worktree the one Orca shows, then brings Orca to the front. */
@@ -136,10 +143,12 @@ function WorktreeListView({
 function ProjectItem({
   orcaPath,
   project,
+  worktreesTruncated,
   onRefresh,
 }: {
   orcaPath: string;
   project: OrcaProject;
+  worktreesTruncated: boolean;
   onRefresh: () => void;
 }) {
   const { push } = useNavigation();
@@ -154,11 +163,11 @@ function ProjectItem({
   } else if (project.activeWorktrees.length > 1) {
     accessories.push({
       tag: {
-        value: `${project.activeWorktrees.length} worktrees`,
+        value: `${project.activeWorktrees.length}${worktreesTruncated ? "+" : ""} worktrees`,
         color: Color.Blue,
       },
     });
-  } else if (project.activeWorktrees.length === 0) {
+  } else if (project.activeWorktrees.length === 0 && !worktreesTruncated) {
     accessories.push({
       tag: { value: "No Worktree", color: Color.SecondaryText },
     });
@@ -193,7 +202,6 @@ function ProjectItem({
               <Action
                 title="Show Worktrees"
                 icon={Icon.List}
-                shortcut={SHOW_WORKTREES_SHORTCUT}
                 onAction={() =>
                   push(
                     <WorktreeListView orcaPath={orcaPath} project={project} />,
@@ -245,14 +253,15 @@ function ProjectItem({
 
 export default function Command() {
   const { orcaPath } = getPreferenceValues<Preferences.ListProjects>();
-  const {
-    data: projects,
-    isLoading,
-    error,
-    revalidate,
-  } = useCachedPromise(loadProjects, [orcaPath], {
-    failureToastOptions: { title: "Could not list projects" },
-  });
+  const { data, isLoading, error, revalidate } = useCachedPromise(
+    loadProjects,
+    [orcaPath],
+    {
+      failureToastOptions: { title: "Could not list projects" },
+    },
+  );
+  const projects = data?.projects;
+  const worktreesTruncated = data?.worktreesTruncated ?? false;
 
   return (
     <List
@@ -297,14 +306,23 @@ export default function Command() {
           }
         />
       ) : null}
-      {(projects ?? []).map((project) => (
-        <ProjectItem
-          key={project.id}
-          orcaPath={orcaPath}
-          project={project}
-          onRefresh={revalidate}
-        />
-      ))}
+      <List.Section
+        subtitle={
+          worktreesTruncated
+            ? "Some worktrees not shown: Orca truncated the list"
+            : undefined
+        }
+      >
+        {(projects ?? []).map((project) => (
+          <ProjectItem
+            key={project.id}
+            orcaPath={orcaPath}
+            project={project}
+            worktreesTruncated={worktreesTruncated}
+            onRefresh={revalidate}
+          />
+        ))}
+      </List.Section>
     </List>
   );
 }
