@@ -10,6 +10,7 @@
 #include <IOKit/IOKitLib.h>
 #include <libproc.h>
 #include <sys/file.h>
+#include <sys/stat.h>
 
 #define SELECTOR 2
 #define CMD_READ 5
@@ -337,20 +338,54 @@ static int processStartTime(pid_t pid, uint64_t *started) {
   return 0;
 }
 
-static int readWatch(WatchKind kind, Watch *watch) {
+// A record written before start times were kept (the v1.2.3 format) cannot be
+// verified the same way, but leaving its worker running is worse: it would see a
+// newer record, conclude it had lost ownership and release the fans. A genuine
+// legacy worker was forked before its record was written, which a reused pid
+// never is, so the record's modification time is enough to tell them apart.
+static int readLegacyWatch(WatchKind kind, Watch *watch) {
   FILE *file = fopen(watchPath(kind), "r");
   if (!file) return 0;
   watch->kind = kind;
   int parsed;
   if (kind == WATCH_COOL)
-    parsed = fscanf(file, "%d %llu %lf %lf %lf", &watch->pid, &watch->started,
+    parsed = fscanf(file, "%d %lf %lf %lf", &watch->pid, &watch->percent,
+                    &watch->below, &watch->ceiling) == 4;
+  else
+    parsed = fscanf(file, "%d %lf %lf %lf %lf %d %d", &watch->pid, &watch->on,
+                    &watch->percent, &watch->below, &watch->ceiling,
+                    &watch->sensor, &watch->holding) == 7;
+  fclose(file);
+  if (!parsed) return 0;
+
+  struct stat record;
+  if (stat(watchPath(kind), &record)) return 0;
+  uint64_t started;
+  if (processStartTime(watch->pid, &started)) return 0;
+  uint64_t written = (uint64_t)record.st_mtimespec.tv_sec * 1000000 +
+                     (uint64_t)record.st_mtimespec.tv_nsec / 1000;
+  if (started > written) return 0;
+  watch->started = started;
+  return 1;
+}
+
+static int readWatch(WatchKind kind, Watch *watch) {
+  FILE *file = fopen(watchPath(kind), "r");
+  if (!file) return 0;
+  watch->kind = kind;
+  int parsed;
+  // The marker matters: a record without a start time parses as numbers too, so
+  // without it a legacy file would be read as if its percentage were a start
+  // time and the worker behind it would never be found.
+  if (kind == WATCH_COOL)
+    parsed = fscanf(file, "v2 %d %llu %lf %lf %lf", &watch->pid, &watch->started,
                     &watch->percent, &watch->below, &watch->ceiling) == 5;
   else
-    parsed = fscanf(file, "%d %llu %lf %lf %lf %lf %d %d", &watch->pid, &watch->started,
+    parsed = fscanf(file, "v2 %d %llu %lf %lf %lf %lf %d %d", &watch->pid, &watch->started,
                     &watch->on, &watch->percent, &watch->below, &watch->ceiling,
                     &watch->sensor, &watch->holding) == 8;
   fclose(file);
-  if (!parsed) return 0;
+  if (!parsed) return readLegacyWatch(kind, watch);
   uint64_t started;
   if (processStartTime(watch->pid, &started)) return 0;
   return started == watch->started;
@@ -363,10 +398,10 @@ static int writeWatch(const Watch *watch) {
   if (!file) return 1;
   int written;
   if (watch->kind == WATCH_COOL)
-    written = fprintf(file, "%d %llu %.2f %.2f %.2f\n", watch->pid,
+    written = fprintf(file, "v2 %d %llu %.2f %.2f %.2f\n", watch->pid,
                       (unsigned long long)watch->started, watch->percent, watch->below, watch->ceiling);
   else
-    written = fprintf(file, "%d %llu %.2f %.2f %.2f %.2f %d %d\n", watch->pid,
+    written = fprintf(file, "v2 %d %llu %.2f %.2f %.2f %.2f %d %d\n", watch->pid,
                       (unsigned long long)watch->started, watch->on, watch->percent,
                       watch->below, watch->ceiling, watch->sensor, watch->holding);
   int failed = written < 0;

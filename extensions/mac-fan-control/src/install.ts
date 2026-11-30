@@ -64,7 +64,8 @@ export function needsSetup(error: Error): boolean {
 // runs `ray build`, and compiling a helper at runtime is not allowed.
 async function builtHelperPath(): Promise<string> {
   const swift = await import("swift:../swift/MacFanControl");
-  return resolve(swift.helperPath());
+  // The generated bridge is async, so the path arrives in a promise.
+  return resolve(await swift.helperPath());
 }
 
 function appleScriptLiteral(text: string): string {
