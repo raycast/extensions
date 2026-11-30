@@ -25,7 +25,7 @@ export function createMusicLink(text: string): string | undefined {
     return;
   }
 
-  if (host === "music.apple.com") {
+  if (host === "music.apple.com" || host === "geo.music.apple.com") {
     const match = url.pathname.match(/^\/[a-z]{2}\/(album|song)\/(?:[^/]+\/)?(\d+)\/?$/);
     if (!match) return;
 

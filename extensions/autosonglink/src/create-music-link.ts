@@ -2,7 +2,14 @@ import { Clipboard, showHUD } from "@raycast/api";
 import { createMusicLink } from "./music-link";
 
 export default async function Command() {
-  const clipboardText = await Clipboard.readText();
+  let clipboardText: string | undefined;
+  try {
+    clipboardText = await Clipboard.readText();
+  } catch {
+    await showHUD("Could not read the clipboard. Try again.");
+    return;
+  }
+
   if (!clipboardText?.trim()) {
     await showHUD("Clipboard is empty. Copy a music link first.");
     return;
@@ -14,6 +21,12 @@ export default async function Command() {
     return;
   }
 
-  await Clipboard.copy(link);
+  try {
+    await Clipboard.copy(link);
+  } catch {
+    await showHUD("Could not copy the music link. Try again.");
+    return;
+  }
+
   await showHUD("Music link copied to clipboard");
 }

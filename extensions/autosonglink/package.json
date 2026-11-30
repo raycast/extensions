@@ -17,7 +17,6 @@
     {
       "name": "create-music-link",
       "title": "Create Music Link",
-      "subtitle": "AutoSongLink",
       "description": "Convert the music link in your clipboard to a universal link and copy it back.",
       "mode": "no-view"
     }
