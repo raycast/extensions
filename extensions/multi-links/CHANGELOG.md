@@ -1,6 +1,6 @@
 # Multi Links Changelog
 
-## [Recover Joined Web Links] - {PR_MERGE_DATE}
+## [Recover Joined Web Links] - 2026-11-30
 
 - Recover and open web links in selection order when Raycast removes the line breaks between them.
 - Preserve Chrome text fragments, including commas, so links still open at the highlighted text.
