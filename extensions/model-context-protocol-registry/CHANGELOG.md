@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Wixel MCP Server] - {PR_MERGE_DATE}
+## [Add Wixel MCP Server] - 2026-11-30
 
 - Add Wixel, the AI design studio by Wix, to the official registry: images, logos, slide decks, videos, documents and invitations from a request in plain words, plus quick image edits. Hosted Streamable HTTP server at https://mcp.wix.com/wixel with OAuth 2.1 sign-in (dynamic client registration, PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
