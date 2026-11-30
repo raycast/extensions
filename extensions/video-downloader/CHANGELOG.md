@@ -1,6 +1,6 @@
 # Video Downloader Changelog
 
-## [Improvement] - 2026-11-30
+## [Improvement] - {PR_MERGE_DATE}
 
 - Downloads continue in the background after you dismiss Raycast (ESC) or quit the app; progress and history live in the new **Downloads** command
 - **Downloads** lists active and finished jobs with keyboard shortcuts to cancel (Ctrl+X), open the file or folder, copy paths, remove list entries, and clear finished downloads

@@ -8,10 +8,8 @@ import {
   Form,
   Icon,
   Keyboard,
-  LaunchType,
   getPreferenceValues,
   getSelectedText,
-  launchCommand,
   open,
   showHUD,
   showToast,
@@ -42,6 +40,7 @@ import {
   isMac,
   isValidHHMM,
   isValidUrl,
+  launchVideoDownloaderCommand,
   normalizeVideoUrl,
   parseHHMM,
   sanitizeVideoTitle,
@@ -185,7 +184,7 @@ export default function DownloadVideo() {
           macOS: { modifiers: ["cmd", "shift"], key: "d" },
           Windows: { modifiers: ["ctrl", "shift"], key: "d" },
         },
-        onAction: () => launchCommand({ name: "downloads", type: LaunchType.UserInitiated }),
+        onAction: () => void launchVideoDownloaderCommand("downloads"),
       };
 
       const settleFromStatus = (status: NonNullable<ReturnType<typeof readDownloadStatus>>) => {
@@ -252,7 +251,7 @@ export default function DownloadVideo() {
               macOS: { modifiers: ["cmd", "shift"], key: "d" },
               Windows: { modifiers: ["ctrl", "shift"], key: "d" },
             },
-            onAction: () => launchCommand({ name: "downloads", type: LaunchType.UserInitiated }),
+            onAction: () => void launchVideoDownloaderCommand("downloads"),
           };
 
           if (filePath) {
@@ -521,7 +520,7 @@ export default function DownloadVideo() {
                 macOS: { modifiers: ["cmd", "shift"], key: "d" },
                 Windows: { modifiers: ["ctrl", "shift"], key: "d" },
               }}
-              onAction={() => launchCommand({ name: "downloads", type: LaunchType.UserInitiated })}
+              onAction={() => void launchVideoDownloaderCommand("downloads")}
             />
             <Action.Push icon={Icon.Hammer} title="Update Libraries" target={<Updater />} />
           </ActionPanel.Section>

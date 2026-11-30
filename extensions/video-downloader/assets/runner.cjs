@@ -72,10 +72,29 @@ function run(payload) {
   let knownTotalBytes = 0;
 
   const writeProgress = (fields) => {
+    if (fields.state && fields.state !== "downloading") {
+      patchStatus(payload.statusPath, fields);
+      return;
+    }
     const now = Date.now();
     if (now - lastProgressWrite < 450) return;
     lastProgressWrite = now;
     patchStatus(payload.statusPath, fields);
+  };
+
+  const partStemFromTemplate = (outputTemplate) => {
+    if (!outputTemplate) return "";
+    return path
+      .basename(outputTemplate)
+      .replace(/\.%\(ext\)s$/i, "")
+      .replace(/%\([^)]+\)s/g, "");
+  };
+
+  const partBelongsToJob = (partFileName, outputTemplate) => {
+    const stem = partStemFromTemplate(outputTemplate);
+    if (!stem || stem.length < 4) return false;
+    const base = partFileName.replace(/\.part$/i, "");
+    return base.startsWith(stem) || partFileName.startsWith(stem);
   };
 
   const checkCancel = () => {
@@ -104,7 +123,7 @@ function run(payload) {
   const partWatch =
     payload.watchDirectory &&
     setInterval(() => {
-      if (cancelRequested) return;
+      if (cancelRequested || knownTotalBytes > 0) return;
       try {
         const dir = payload.watchDirectory;
         if (!dir || !fs.existsSync(dir)) return;
@@ -114,6 +133,7 @@ function run(payload) {
 
         for (const name of fs.readdirSync(dir)) {
           if (!name.endsWith(".part")) continue;
+          if (payload.outputTemplate && !partBelongsToJob(name, payload.outputTemplate)) continue;
           const full = path.join(dir, name);
           const st = fs.statSync(full);
           if (st.mtimeMs < cutoff && full !== trackingPartPath) continue;
@@ -123,17 +143,12 @@ function run(payload) {
           }
         }
 
-        if (bestSize > 0) {
+        if (bestSize > 0 && bestPath) {
           trackingPartPath = bestPath;
-          const progress = { downloadedBytes: bestSize };
-          if (knownTotalBytes > 0) {
-            progress.totalBytes = knownTotalBytes;
-            progress.percent = Math.min(100, (bestSize / knownTotalBytes) * 100);
-          }
           writeProgress({
             state: "downloading",
             partialPath: bestPath,
-            progress,
+            progress: { downloadedBytes: bestSize },
           });
         }
       } catch {

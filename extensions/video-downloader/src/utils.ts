@@ -1,4 +1,4 @@
-import { Clipboard, getPreferenceValues, showHUD, Toast } from "@raycast/api";
+import { Clipboard, LaunchType, getPreferenceValues, launchCommand, showHUD, showToast, Toast } from "@raycast/api";
 import { formatDuration, intervalToDuration } from "date-fns";
 import validator from "validator";
 import { Format, Video } from "./types.js";
@@ -9,6 +9,15 @@ import { delimiter, dirname } from "path";
 
 export const isWindows = process.platform === "win32";
 export const isMac = process.platform === "darwin";
+
+export async function launchVideoDownloaderCommand(name: "index" | "downloads"): Promise<void> {
+  try {
+    await launchCommand({ name, type: LaunchType.UserInitiated });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    await showToast({ style: Toast.Style.Failure, title: "Could Not Open Command", message });
+  }
+}
 
 // A downloaded file path is reported by yt-dlp's `--print after_move:filepath`
 // on stdout. Detect it cross-platform: an absolute POSIX path on macOS/Linux,

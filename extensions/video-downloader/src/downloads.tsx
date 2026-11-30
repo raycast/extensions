@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { Action, ActionPanel, Icon, Keyboard, List, launchCommand, LaunchType, open, showHUD } from "@raycast/api";
+import { Action, ActionPanel, Alert, Icon, Keyboard, List, confirmAlert, open, showHUD } from "@raycast/api";
 import { useCallback, useEffect, useState } from "react";
 import {
   cancelBackgroundDownload,
@@ -11,7 +11,7 @@ import {
   removeDownloadStatus,
   type DownloadStatus,
 } from "./lib/background.js";
-import { isMac } from "./utils.js";
+import { isMac, launchVideoDownloaderCommand } from "./utils.js";
 
 function listIcon(status: DownloadStatus): Icon {
   switch (status.state) {
@@ -56,7 +56,7 @@ function stateLabel(state: DownloadStatus["state"]): string {
     case "failed":
       return "Failed";
     case "cancelled":
-      return "Cancelled";
+      return "Canceled";
     case "interrupted":
       return "Interrupted";
     default:
@@ -75,6 +75,22 @@ function accessoryText(status: DownloadStatus): string | undefined {
   }
   if (status.error) return status.error.slice(0, 80);
   return undefined;
+}
+
+async function confirmRemoveFromList(): Promise<boolean> {
+  return confirmAlert({
+    title: "Remove from List?",
+    message: "This removes the download entry and log from Raycast. Files on disk are not deleted.",
+    primaryAction: { title: "Remove", style: Alert.ActionStyle.Destructive },
+  });
+}
+
+async function confirmClearFinished(): Promise<boolean> {
+  return confirmAlert({
+    title: "Clear Finished Downloads?",
+    message: "This removes all finished entries and their logs from Raycast. Files on disk are not deleted.",
+    primaryAction: { title: "Clear", style: Alert.ActionStyle.Destructive },
+  });
 }
 
 export default function Downloads() {
@@ -113,8 +129,13 @@ export default function Downloads() {
             <Action.Open title="Open File" target={status.outputPath} />
           </>
         ) : (
-          <Action title="Open Log File" icon={Icon.Text} onAction={() => openLog(status)} />
+          <>
+            <Action title="Open Log File" icon={Icon.Text} onAction={() => openLog(status)} />
+            <Action.CopyToClipboard title="Copy URL" content={status.url} shortcut={Keyboard.Shortcut.Common.Copy} />
+          </>
         )}
+      </ActionPanel.Section>
+      <ActionPanel.Section title="Download">
         {!isTerminalState(status.state) && (
           <Action
             title="Cancel Download"
@@ -130,9 +151,9 @@ export default function Downloads() {
           <Action
             title="Remove from List"
             icon={Icon.Trash}
-            shortcut={Keyboard.Shortcut.Common.Remove}
             style={Action.Style.Destructive}
-            onAction={() => {
+            onAction={async () => {
+              if (!(await confirmRemoveFromList())) return;
               removeDownloadStatus(status.id);
               refresh();
             }}
@@ -144,7 +165,7 @@ export default function Downloads() {
           title="New Download"
           icon={Icon.Plus}
           shortcut={Keyboard.Shortcut.Common.New}
-          onAction={() => launchCommand({ name: "index", type: LaunchType.UserInitiated })}
+          onAction={() => void launchVideoDownloaderCommand("index")}
         />
         <Action
           title="Refresh"
@@ -159,7 +180,7 @@ export default function Downloads() {
             shortcut={Keyboard.Shortcut.Common.CopyPath}
           />
         )}
-        <Action.CopyToClipboard title="Copy URL" content={status.url} shortcut={Keyboard.Shortcut.Common.Copy} />
+        <Action.CopyToClipboard title="Copy URL" content={status.url} />
         <Action.OpenInBrowser title="Open URL" url={status.url} shortcut={Keyboard.Shortcut.Common.Open} />
         {status.error && <Action.CopyToClipboard title="Copy Error" content={status.error} />}
         {finished.length > 0 && (
@@ -168,7 +189,8 @@ export default function Downloads() {
             icon={Icon.Trash}
             shortcut={Keyboard.Shortcut.Common.RemoveAll}
             style={Action.Style.Destructive}
-            onAction={() => {
+            onAction={async () => {
+              if (!(await confirmClearFinished())) return;
               clearFinishedDownloadStatuses();
               refresh();
             }}
@@ -190,7 +212,7 @@ export default function Downloads() {
                 title="New Download"
                 icon={Icon.Download}
                 shortcut={Keyboard.Shortcut.Common.New}
-                onAction={() => launchCommand({ name: "index", type: LaunchType.UserInitiated })}
+                onAction={() => void launchVideoDownloaderCommand("index")}
               />
             </ActionPanel>
           }

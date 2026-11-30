@@ -284,6 +284,7 @@ export function startBackgroundDownload(input: StartBackgroundDownloadInput): St
     JSON.stringify({
       ...payload,
       watchDirectory: path.dirname(input.outputTemplate),
+      outputTemplate: input.outputTemplate,
       startedAtMs,
     }),
   );
@@ -319,6 +320,13 @@ export function cancelBackgroundDownload(id: string): void {
   } catch {
     // ignore
   }
+  // Write terminal state from the extension so Windows taskkill cannot prevent the runner from updating JSON.
+  writeStatusAtomic(status.statusPath, {
+    ...status,
+    state: "cancelled",
+    error: null,
+    updatedAt: new Date().toISOString(),
+  });
   killDownloadTree(status.runnerPid);
 }
 
