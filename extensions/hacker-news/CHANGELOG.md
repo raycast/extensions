@@ -1,6 +1,6 @@
 # Hacker News Changelog
 
-## [Fix Front Page order] - {PR_MERGE_DATE}
+## [Fix Front Page order] - 2026-11-30
 
 - Front Page stories now match the order on news.ycombinator.com instead of being sorted newest-first
 
