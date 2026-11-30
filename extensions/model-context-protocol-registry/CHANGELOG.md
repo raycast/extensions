@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add ChatAcademia MCP Server] - {PR_MERGE_DATE}
+## [Add ChatAcademia MCP Server] - 2026-11-30
 
 - Add ChatAcademia to the official registry: the AI research assistant for academics (paper and grant search, citation verification, research gaps, data extraction, mock peer review). Hosted Streamable HTTP server at https://api.chatacademia.com/mcp/raycast with OAuth 2.1 sign-in (dynamic client registration, PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
