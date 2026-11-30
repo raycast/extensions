@@ -1,6 +1,7 @@
 /* Copyright (c) 2022~present by tisfeng, maxchang3, All Rights Reserved. */
 
 import { DictionaryType, TranslationType } from "@/core/results/kinds";
+import type { BuiltinEnabledOverrides } from "@/providers/profiles/types";
 import type { BooleanPreferenceKey } from "@/types/preferences";
 
 type BuiltinProviderCategory = "dictionary" | "translation";
@@ -62,14 +63,56 @@ export const builtinTranslationProviders = builtinProviderCatalog.filter(
   (provider) => provider.category === "translation",
 );
 
-export function getBuiltinProviderPreferenceStatus(provider: BuiltinProvider, preferences: Preferences) {
-  return {
-    enabledInPreferences: preferences[provider.preference],
-    implicitlyEnabledBy:
-      provider.type === TranslationType.DeepL && preferences.enableLingueeDictionary && preferences.deepLAuthKey
-        ? "Linguee"
-        : provider.type === TranslationType.Youdao && preferences.enableYoudaoDictionary
-          ? "Youdao Dictionary"
-          : undefined,
-  };
+export type BuiltinProviderStatus =
+  | { mode: "standalone" | "disabled"; hasOverride: boolean }
+  | { mode: "supplement"; hasOverride: false; implicitlyEnabledBy: string };
+
+export function getBuiltinProviderStatus(
+  provider: BuiltinProvider,
+  preferences: Preferences,
+  overrides?: BuiltinEnabledOverrides,
+): BuiltinProviderStatus {
+  const override = overrides?.[provider.providerKey];
+  if (override !== undefined) {
+    return { mode: override ? "standalone" : "disabled", hasOverride: true };
+  }
+
+  if (preferences[provider.preference]) {
+    return { mode: "standalone", hasOverride: false };
+  }
+
+  if (
+    provider.type === TranslationType.DeepL &&
+    preferences.deepLAuthKey &&
+    (overrides?.[getBuiltinProviderKey("dictionary", DictionaryType.Linguee)] ?? preferences.enableLingueeDictionary)
+  ) {
+    return { mode: "supplement", implicitlyEnabledBy: "Linguee", hasOverride: false };
+  }
+
+  if (
+    provider.type === TranslationType.Youdao &&
+    (overrides?.[getBuiltinProviderKey("dictionary", DictionaryType.Youdao)] ?? preferences.enableYoudaoDictionary)
+  ) {
+    return { mode: "supplement", implicitlyEnabledBy: DictionaryType.Youdao, hasOverride: false };
+  }
+
+  return { mode: "disabled", hasOverride: false };
+}
+
+export function withBuiltinEnabledOverride(
+  provider: BuiltinProvider,
+  preferences: Preferences,
+  overrides: BuiltinEnabledOverrides | undefined,
+  enabled: boolean | undefined,
+): BuiltinEnabledOverrides | undefined {
+  const next = { ...overrides };
+  delete next[provider.providerKey];
+  if (enabled !== undefined) {
+    const defaultStatus = getBuiltinProviderStatus(provider, preferences, next);
+    const targetMode = enabled ? "standalone" : "disabled";
+    if (defaultStatus.mode !== targetMode) {
+      next[provider.providerKey] = enabled;
+    }
+  }
+  return Object.keys(next).length > 0 ? next : undefined;
 }
