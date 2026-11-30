@@ -1,6 +1,6 @@
 # proton-pass Changelog
 
-## [Actions in the Order of the Details] - {PR_MERGE_DATE}
+## [Actions in the Order of the Details] - 2026-11-30
 
 - An item's Copy actions follow the order of its details: Copy Username, Copy Email, Copy Password and Copy TOTP Code, then Copy Title. Copy Password used to come first
 - The Paste section follows the same order below Fill Login: Paste Username, Paste Email, Paste Password and Paste TOTP Code. Paste Email used to come before Paste Username
