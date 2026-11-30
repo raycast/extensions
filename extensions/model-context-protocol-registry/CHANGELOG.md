@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add ChatAcademia MCP Server] - 2026-11-30
+
+- Add ChatAcademia to the official registry: the AI research assistant for academics (paper and grant search, citation verification, research gaps, data extraction, mock peer review). Hosted Streamable HTTP server at https://api.chatacademia.com/mcp/raycast with OAuth 2.1 sign-in (dynamic client registration, PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add CodeDesign MCP Server] - 2026-11-30
 
 - Add CodeDesign to the official registry: AI website builder that designs a site from a short description, edits pages and text, adds pages, checks SEO issues, reads form leads and analytics, and publishes to your own domain. Hosted Streamable HTTP server at https://mcp.codedesign.ai/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration and client ID metadata documents), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
