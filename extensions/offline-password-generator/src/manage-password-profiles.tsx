@@ -44,6 +44,7 @@ import {
   type PasswordProfile,
 } from "./lib/profiles";
 import { profileMutationsAllowed, profileStoreMessage, type ProfileLoadResult } from "./lib/profile-store";
+import { isQuickCommandMode } from "./lib/modes";
 import {
   commitImportPlan,
   PARTIAL_IMPORT_MESSAGE,
@@ -54,7 +55,12 @@ import { createRaycastProfileMetaStore, createRaycastProfileStore, createRaycast
 import { type PasswordType } from "./lib/types";
 import { createDefaultVisibility } from "./lib/visibility";
 
-const MODE_TITLE: Record<PasswordType, string> = { random: "Random", memorable: "Memorable", pin: "PIN" };
+const MODE_TITLE: Record<PasswordType, string> = {
+  random: "Random",
+  memorable: "Memorable",
+  pin: "PIN",
+  pattern: "Pattern",
+};
 
 function emptyLoad(): ProfileLoadResult {
   return { status: "missing", revision: { tag: "missing" }, profiles: [] };
@@ -248,7 +254,8 @@ export default function Command(props: LaunchProps) {
   function profileActions(profile: PasswordProfile, primary: "edit" | "duplicate") {
     const favorite = meta.favorites.includes(profile.id);
     const pinned = meta.pinned.includes(profile.id);
-    const isDefault = meta.defaults[profile.type] === profile.id;
+    const quickMode = isQuickCommandMode(profile.type) ? profile.type : null;
+    const isDefault = quickMode !== null && meta.defaults[quickMode] === profile.id;
     return (
       <ActionPanel>
         {primary === "edit" ? <Action title="Edit Profile" icon={Icon.Pencil} onAction={() => edit(profile)} /> : null}
@@ -278,11 +285,13 @@ export default function Command(props: LaunchProps) {
           icon={Icon.Pin}
           onAction={() => void persistMeta(withPinned(meta, profile.id, !pinned))}
         />
-        <Action
-          title={isDefault ? "Clear Default Profile" : `Set as Default ${MODE_TITLE[profile.type]} Profile`}
-          icon={Icon.CheckCircle}
-          onAction={() => void persistMeta(withDefault(meta, profile.type, isDefault ? null : profile.id))}
-        />
+        {quickMode ? (
+          <Action
+            title={isDefault ? "Clear Default Profile" : `Set as Default ${MODE_TITLE[quickMode]} Profile`}
+            icon={Icon.CheckCircle}
+            onAction={() => void persistMeta(withDefault(meta, quickMode, isDefault ? null : profile.id))}
+          />
+        ) : null}
         {isBuiltinProfileId(profile.id) ? null : (
           <Action title="Export Profile" icon={Icon.Upload} onAction={() => void exportProfiles([profile], false)} />
         )}
@@ -551,7 +560,7 @@ function accessories(profile: PasswordProfile, meta: ProfileMeta): List.Item.Acc
   if (meta.favorites.includes(profile.id)) {
     items.push({ icon: Icon.Star, tooltip: "Favorite" });
   }
-  if (meta.defaults[profile.type] === profile.id) {
+  if (isQuickCommandMode(profile.type) && meta.defaults[profile.type] === profile.id) {
     items.push({ tag: { value: "Default", color: Color.Green } });
   }
   if (isBuiltinProfileId(profile.id)) {

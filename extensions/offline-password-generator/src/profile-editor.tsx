@@ -34,6 +34,9 @@ function draftFromProfile(profile: PasswordProfile): PasswordDraft {
   if (profile.pin) {
     config.pin = { ...profile.pin };
   }
+  if (profile.pattern) {
+    config.pattern = { ...profile.pattern };
+  }
   return toDraft(config);
 }
 
@@ -81,7 +84,15 @@ export function ProfileEditor(props: {
     >
       <Form.Description
         title="Type"
-        text={draft.type === "random" ? "Random" : draft.type === "memorable" ? "Memorable" : "PIN"}
+        text={
+          draft.type === "random"
+            ? "Random"
+            : draft.type === "memorable"
+              ? "Memorable"
+              : draft.type === "pattern"
+                ? "Pattern"
+                : "PIN"
+        }
       />
       <Form.TextField
         id="name"
@@ -212,8 +223,13 @@ export function ProfileEditor(props: {
           <Form.Checkbox
             id="capitalize"
             label="Capitalize First Letter"
-            value={draft.memorable.capitalize}
-            onChange={(value) => setDraft({ ...draft, memorable: { ...draft.memorable, capitalize: value } })}
+            value={draft.memorable.capitalization !== "lower"}
+            onChange={(value) =>
+              setDraft({
+                ...draft,
+                memorable: { ...draft.memorable, capitalization: value ? "first" : "lower" },
+              })
+            }
           />
           <Form.Checkbox
             id="fullWords"
@@ -245,7 +261,14 @@ export function ProfileEditor(props: {
             value={customSeparator}
             error={
               separatorChoice === "custom"
-                ? memorableSeparatorError(customSeparator, draft.memorable.useFullWords)
+                ? memorableSeparatorError({
+                    separator: customSeparator,
+                    useFullWords: draft.memorable.useFullWords,
+                    capitalization: draft.memorable.capitalization,
+                    minWordLength: Number(draft.memorable.minWordLength),
+                    maxWordLength: Number(draft.memorable.maxWordLength),
+                    wordListId: draft.memorable.wordListId,
+                  })
                 : undefined
             }
             onChange={(value) => {
@@ -257,14 +280,58 @@ export function ProfileEditor(props: {
         </>
       ) : null}
       {draft.type === "pin" ? (
-        <Form.TextField
-          id="pinLength"
-          title="PIN Length"
-          placeholder="6"
-          value={draft.pin.length}
-          error={fieldError(errors, "pinLength")}
-          onChange={(value) => setDraft({ ...draft, pin: { length: value } })}
-        />
+        <>
+          <Form.TextField
+            id="pinLength"
+            title="PIN Length"
+            placeholder="6"
+            value={draft.pin.length}
+            error={fieldError(errors, "pinLength")}
+            onChange={(value) => setDraft({ ...draft, pin: { ...draft.pin, length: value } })}
+          />
+          <Form.TextField
+            id="allowedDigits"
+            title="Allowed Digits"
+            placeholder="0123456789"
+            value={draft.pin.allowedDigits}
+            error={fieldError(errors, "allowedDigits")}
+            onChange={(value) => setDraft({ ...draft, pin: { ...draft.pin, allowedDigits: value } })}
+          />
+          <Form.TextField
+            id="excludedDigits"
+            title="Excluded Digits"
+            placeholder="0"
+            value={draft.pin.excludedDigits}
+            error={fieldError(errors, "excludedDigits")}
+            info="Excluded digits are removed even when they are also allowed. Leading zeros are kept."
+            onChange={(value) => setDraft({ ...draft, pin: { ...draft.pin, excludedDigits: value } })}
+          />
+          <Form.Checkbox
+            id="noRepeat"
+            label="No Repeated Digits"
+            value={draft.pin.noRepeat}
+            onChange={(value) => setDraft({ ...draft, pin: { ...draft.pin, noRepeat: value } })}
+          />
+        </>
+      ) : null}
+      {draft.type === "pattern" ? (
+        <>
+          <Form.TextField
+            id="template"
+            title="Template"
+            placeholder="AAAA-9999-aaaa"
+            value={draft.pattern.template}
+            error={fieldError(errors, "template")}
+            info="A uppercase, a lowercase, 9 digit, * symbol, # letter or digit. A backslash keeps the next character. Other characters are fixed and add no entropy."
+            onChange={(value) => setDraft({ ...draft, pattern: { ...draft.pattern, template: value } })}
+          />
+          <Form.Checkbox
+            id="patternAmbiguous"
+            label="Exclude Ambiguous Characters"
+            value={draft.pattern.excludeAmbiguous}
+            onChange={(value) => setDraft({ ...draft, pattern: { ...draft.pattern, excludeAmbiguous: value } })}
+          />
+        </>
       ) : null}
     </Form>
   );

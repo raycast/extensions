@@ -1,15 +1,17 @@
-import { cloneMemorable, clonePasswordConfig, clonePin, cloneRandom } from "./clone-config";
-import { createDefaultConfig } from "./defaults";
+import { cloneMemorable, clonePasswordConfig, clonePattern, clonePin, cloneRandom } from "./clone-config";
+import { assertNever, isPasswordType } from "./modes";
+import { createDefaultConfig, createDefaultMemorable, createDefaultPattern, createDefaultPin } from "./defaults";
 import {
   MAX_LENGTH,
   MIN_LENGTH,
   type MemorableConfig,
   type PasswordConfig,
   type PasswordType,
+  type PatternConfig,
   type PinConfig,
   type RandomConfig,
 } from "./types";
-import { validateMemorableConfig, validatePinConfig, validateRandomConfig } from "./validate";
+import { validateMemorableConfig, validatePatternConfig, validatePinConfig, validateRandomConfig } from "./validate";
 
 export type PasswordProfile = {
   id: string;
@@ -18,6 +20,7 @@ export type PasswordProfile = {
   random?: RandomConfig;
   memorable?: MemorableConfig;
   pin?: PinConfig;
+  pattern?: PatternConfig;
 };
 
 export type ProfileWriteResult = { ok: true; profiles: PasswordProfile[] } | { ok: false; message: string };
@@ -33,13 +36,30 @@ export function normalizeProfileName(name: string): string {
 }
 
 function cloneProfile(profile: PasswordProfile): PasswordProfile {
-  if (profile.type === "random" && profile.random) {
-    return { id: profile.id, name: profile.name, type: "random", random: cloneRandom(profile.random) };
+  switch (profile.type) {
+    case "random":
+      if (!profile.random) {
+        throw new Error("Could not generate a password.");
+      }
+      return { id: profile.id, name: profile.name, type: "random", random: cloneRandom(profile.random) };
+    case "memorable":
+      if (!profile.memorable) {
+        throw new Error("Could not generate a password.");
+      }
+      return { id: profile.id, name: profile.name, type: "memorable", memorable: cloneMemorable(profile.memorable) };
+    case "pin":
+      if (!profile.pin) {
+        throw new Error("Could not generate a password.");
+      }
+      return { id: profile.id, name: profile.name, type: "pin", pin: clonePin(profile.pin) };
+    case "pattern":
+      if (!profile.pattern) {
+        throw new Error("Could not generate a password.");
+      }
+      return { id: profile.id, name: profile.name, type: "pattern", pattern: clonePattern(profile.pattern) };
+    default:
+      return assertNever(profile.type);
   }
-  if (profile.type === "memorable" && profile.memorable) {
-    return { id: profile.id, name: profile.name, type: "memorable", memorable: cloneMemorable(profile.memorable) };
-  }
-  return { id: profile.id, name: profile.name, type: "pin", pin: clonePin(profile.pin ?? { length: 6 }) };
 }
 
 function builtin(id: string, name: string, type: PasswordType, config: PasswordConfig): PasswordProfile {
@@ -108,7 +128,7 @@ const BUILTIN_PROFILES: readonly PasswordProfile[] = [
     (() => {
       const config = createDefaultConfig();
       config.memorable.wordCount = 8;
-      config.memorable.capitalize = true;
+      config.memorable.capitalization = "first";
       config.memorable.useFullWords = true;
       config.memorable.separator = " - ";
       return config;
@@ -164,6 +184,64 @@ const BUILTIN_PROFILES: readonly PasswordProfile[] = [
       return config;
     })(),
   ),
+  builtin(
+    "builtin:pattern-groups",
+    "Pattern Groups",
+    "pattern",
+    (() => {
+      const config = createDefaultConfig();
+      config.pattern = createDefaultPattern();
+      config.pattern.template = "AAAA-9999-aaaa";
+      return config;
+    })(),
+  ),
+  builtin(
+    "builtin:pattern-compatibility",
+    "Pattern Compatibility",
+    "pattern",
+    (() => {
+      const config = createDefaultConfig();
+      config.pattern = createDefaultPattern();
+      config.pattern.template = "aaAA99**";
+      config.pattern.excludeAmbiguous = true;
+      return config;
+    })(),
+  ),
+  builtin(
+    "builtin:pin-no-repeat",
+    "PIN No Repeats",
+    "pin",
+    (() => {
+      const config = createDefaultConfig();
+      config.pin.length = 6;
+      config.pin.noRepeat = true;
+      return config;
+    })(),
+  ),
+  builtin(
+    "builtin:memorable-long-words",
+    "Long Words",
+    "memorable",
+    (() => {
+      const config = createDefaultConfig();
+      config.memorable.useFullWords = true;
+      config.memorable.minWordLength = 8;
+      config.memorable.maxWordLength = 10;
+      return config;
+    })(),
+  ),
+  builtin(
+    "builtin:memorable-short-words",
+    "Short Words",
+    "memorable",
+    (() => {
+      const config = createDefaultConfig();
+      config.memorable.useFullWords = true;
+      config.memorable.minWordLength = 3;
+      config.memorable.maxWordLength = 4;
+      return config;
+    })(),
+  ),
 ];
 
 export function builtinProfiles(): PasswordProfile[] {
@@ -198,14 +276,22 @@ function nameTaken(profiles: readonly PasswordProfile[], name: string, ignoreId?
 }
 
 export function profileFromActiveMode(config: PasswordConfig, name: string, id: string): PasswordProfile {
+  if (!isPasswordType(config.type)) {
+    throw new Error("Could not generate a password.");
+  }
   const trimmed = name.trim();
-  if (config.type === "memorable") {
-    return { id, name: trimmed, type: "memorable", memorable: cloneMemorable(config.memorable) };
+  switch (config.type) {
+    case "memorable":
+      return { id, name: trimmed, type: "memorable", memorable: cloneMemorable(config.memorable) };
+    case "pin":
+      return { id, name: trimmed, type: "pin", pin: clonePin(config.pin) };
+    case "pattern":
+      return { id, name: trimmed, type: "pattern", pattern: clonePattern(config.pattern) };
+    case "random":
+      return { id, name: trimmed, type: "random", random: cloneRandom(config.random) };
+    default:
+      return assertNever(config.type);
   }
-  if (config.type === "pin") {
-    return { id, name: trimmed, type: "pin", pin: clonePin(config.pin) };
-  }
-  return { id, name: trimmed, type: "random", random: cloneRandom(config.random) };
 }
 
 export function createBlankProfile(type: PasswordType, name: string, id: string): PasswordProfile {
@@ -214,27 +300,53 @@ export function createBlankProfile(type: PasswordType, name: string, id: string)
   return profileFromActiveMode(config, name, id);
 }
 
-export function applyProfile(config: PasswordConfig, profile: PasswordProfile): PasswordConfig {
-  const next = clonePasswordConfig(config);
-  if (profile.type === "random" && profile.random && profile.memorable === undefined && profile.pin === undefined) {
-    next.type = "random";
-    next.random = cloneRandom(profile.random);
-    return next;
-  }
-  if (profile.type === "memorable" && profile.memorable && profile.random === undefined && profile.pin === undefined) {
-    next.type = "memorable";
-    next.memorable = cloneMemorable(profile.memorable);
-    return next;
-  }
-  if (profile.type === "pin" && profile.pin && profile.random === undefined && profile.memorable === undefined) {
-    next.type = "pin";
-    next.pin = clonePin(profile.pin);
-    return next;
-  }
-  throw new Error("Could not apply the profile.");
+function singleMode(profile: PasswordProfile): boolean {
+  const present = [profile.random, profile.memorable, profile.pin, profile.pattern].filter(
+    (value) => value !== undefined,
+  );
+  return present.length === 1;
 }
 
-function modeValue(config: RandomConfig | MemorableConfig | PinConfig): string {
+export function applyProfile(config: PasswordConfig, profile: PasswordProfile): PasswordConfig {
+  if (!singleMode(profile)) {
+    throw new Error("Could not apply the profile.");
+  }
+  const next = clonePasswordConfig(config);
+  switch (profile.type) {
+    case "random":
+      if (!profile.random) {
+        throw new Error("Could not apply the profile.");
+      }
+      next.type = "random";
+      next.random = cloneRandom(profile.random);
+      return next;
+    case "memorable":
+      if (!profile.memorable) {
+        throw new Error("Could not apply the profile.");
+      }
+      next.type = "memorable";
+      next.memorable = cloneMemorable(profile.memorable);
+      return next;
+    case "pin":
+      if (!profile.pin) {
+        throw new Error("Could not apply the profile.");
+      }
+      next.type = "pin";
+      next.pin = clonePin(profile.pin);
+      return next;
+    case "pattern":
+      if (!profile.pattern) {
+        throw new Error("Could not apply the profile.");
+      }
+      next.type = "pattern";
+      next.pattern = clonePattern(profile.pattern);
+      return next;
+    default:
+      return assertNever(profile.type);
+  }
+}
+
+function modeValue(config: object): string {
   return JSON.stringify(config);
 }
 
@@ -259,8 +371,54 @@ export function findMatchingProfile(
     if (profile.type === "pin" && profile.pin && modeValue(profile.pin) === modeValue(config.pin)) {
       return profile;
     }
+    if (profile.type === "pattern" && profile.pattern && modeValue(profile.pattern) === modeValue(config.pattern)) {
+      return profile;
+    }
   }
   return null;
+}
+
+export function readStoredProfile(
+  input: unknown,
+): { ok: true; profile: PasswordProfile } | { ok: false; message: string } {
+  if (typeof input !== "object" || input === null || Array.isArray(input)) {
+    return validateProfileRecord(input);
+  }
+  const record = { ...(input as Record<string, unknown>) };
+  const memorable = record.memorable;
+  if (
+    typeof memorable === "object" &&
+    memorable !== null &&
+    !Array.isArray(memorable) &&
+    typeof (memorable as { capitalize?: unknown }).capitalize === "boolean" &&
+    !Object.hasOwn(memorable, "capitalization")
+  ) {
+    const source = memorable as Record<string, unknown>;
+    const defaults = createDefaultMemorable();
+    record.memorable = {
+      wordCount: source.wordCount,
+      capitalization: source.capitalize ? "first" : "lower",
+      useFullWords: source.useFullWords,
+      separator: source.separator,
+      minWordLength: defaults.minWordLength,
+      maxWordLength: defaults.maxWordLength,
+      wordListId: defaults.wordListId,
+    };
+  }
+  const pin = record.pin;
+  if (typeof pin === "object" && pin !== null && !Array.isArray(pin)) {
+    const source = pin as Record<string, unknown>;
+    if (Object.keys(source).length === 1 && Object.hasOwn(source, "length")) {
+      const defaults = createDefaultPin();
+      record.pin = {
+        length: source.length,
+        allowedDigits: defaults.allowedDigits,
+        excludedDigits: defaults.excludedDigits,
+        noRepeat: defaults.noRepeat,
+      };
+    }
+  }
+  return validateProfileRecord(record);
 }
 
 export function validateProfileRecord(
@@ -270,12 +428,12 @@ export function validateProfileRecord(
     return { ok: false, message: "This profile configuration is invalid." };
   }
   const record = input as Record<string, unknown>;
-  const modeKeys = ["random", "memorable", "pin"].filter((key) => Object.hasOwn(record, key));
+  const modeKeys = ["random", "memorable", "pin", "pattern"].filter((key) => Object.hasOwn(record, key));
   const keys = Object.keys(record);
   if (
     typeof record.id !== "string" ||
     typeof record.name !== "string" ||
-    (record.type !== "random" && record.type !== "memorable" && record.type !== "pin") ||
+    !isPasswordType(record.type) ||
     modeKeys.length !== 1 ||
     modeKeys[0] !== record.type ||
     keys.length !== 4
@@ -302,7 +460,12 @@ export function validateProfileRecord(
   if (record.type === "memorable") {
     const memorable = validateMemorableConfig(record.memorable);
     if (!memorable.ok) {
-      return { ok: false, message: "This profile configuration is invalid." };
+      return {
+        ok: false,
+        message: memorable.errors.some((error) => error.message.includes("word list"))
+          ? "This import uses a word list that is not installed."
+          : "This profile configuration is invalid.",
+      };
     }
     return {
       ok: true,
@@ -312,6 +475,16 @@ export function validateProfileRecord(
         type: "memorable",
         memorable: cloneMemorable(memorable.config),
       },
+    };
+  }
+  if (record.type === "pattern") {
+    const pattern = validatePatternConfig(record.pattern);
+    if (!pattern.ok) {
+      return { ok: false, message: "This profile configuration is invalid." };
+    }
+    return {
+      ok: true,
+      profile: { id: record.id, name: record.name.trim(), type: "pattern", pattern: clonePattern(pattern.config) },
     };
   }
   const pin = validatePinConfig(record.pin);

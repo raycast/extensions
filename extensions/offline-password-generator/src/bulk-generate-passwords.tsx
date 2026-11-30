@@ -32,6 +32,7 @@ import {
   regenerateBulkItem,
   regenerateBulkItems,
   resolveBulkConfig,
+  supportsPasswordBatch,
   validateBatchSize,
   type BulkItem,
   type BulkSource,
@@ -151,9 +152,14 @@ export default function Command(props: LaunchProps) {
     setItems([]);
     const available = [...builtinProfiles(), ...profiles];
     const resolved = resolveBulkConfig(config, available, source);
-    if (!resolved) {
+    if (!resolved || !supportsPasswordBatch(resolved)) {
       setStatus("error");
-      void showSafeFailure("That profile is no longer available.");
+      setItems([]);
+      void showSafeFailure(
+        resolved
+          ? "Recovery codes stay in Offline Password Generator. Choose Random, Memorable, PIN, or Pattern for a password batch."
+          : "That profile is no longer available.",
+      );
       return;
     }
     void (async () => {

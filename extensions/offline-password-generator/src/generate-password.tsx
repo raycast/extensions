@@ -34,6 +34,16 @@ import {
   visibleSettingIds,
 } from "./lib/mode-controls";
 import { memorableSeparatorError } from "./lib/memorable";
+import { assertNever, isPasswordType } from "./lib/modes";
+import { PATTERN_PRESETS, PATTERN_REFERENCE, patternPresetTitle } from "./lib/pattern";
+import { PIN_ZERO_ENTROPY } from "./lib/pin";
+import {
+  createRecoveryBatch,
+  RECOVERY_BATCH_GUIDANCE,
+  RECOVERY_GUIDANCE,
+  regenerateRecoveryCodes,
+  type RecoveryBatch,
+} from "./lib/recovery";
 import { toggleRandomCategory } from "./lib/policy";
 import { applyProfile, builtinProfiles, findMatchingProfile, type PasswordProfile } from "./lib/profiles";
 import { profileMutationsAllowed, profileStoreMessage, type ProfileLoadResult } from "./lib/profile-store";
@@ -50,17 +60,25 @@ import { type DocumentRevision } from "./lib/versioned-document";
 import {
   MAX_LENGTH,
   MAX_PIN_LENGTH,
+  MAX_RECOVERY_COUNT,
+  MAX_RECOVERY_GROUP_LENGTH,
+  MAX_RECOVERY_GROUPS,
   MAX_WORD_COUNT,
+  MAX_WORD_LENGTH,
   MIN_LENGTH,
   MIN_PIN_LENGTH,
+  MIN_RECOVERY_COUNT,
+  MIN_RECOVERY_GROUP_LENGTH,
+  MIN_RECOVERY_GROUPS,
   MIN_WORD_COUNT,
+  MIN_WORD_LENGTH,
   RANDOM_LENGTH_PRESETS,
   type FieldError,
+  type GeneratorMode,
   type MemorableSeparator,
   type PasswordConfig,
   type PasswordDraft,
   type PasswordResult,
-  type PasswordType,
 } from "./lib/types";
 import { fieldError, interactiveRecovery, validateConfig, validateDraft } from "./lib/validate";
 import { PasswordDetail } from "./password-detail";
@@ -174,11 +192,15 @@ export default function Command(props: LaunchProps) {
   const [visibility, setVisibility] = useState<VisibilityPreferences>(createDefaultVisibility());
   const [visibilityRevision, setVisibilityRevision] = useState<DocumentRevision>({ tag: "missing" });
   const [visibilityWritable, setVisibilityWritable] = useState(true);
-  const [sessionByMode, setSessionByMode] = useState<Partial<Record<PasswordType, boolean>>>({});
+  const [sessionByMode, setSessionByMode] = useState<Partial<Record<GeneratorMode, boolean>>>({});
   const [selectedId, setSelectedId] = useState("password");
   const [draft, setDraft] = useState<PasswordDraft>(() => toDraft(createDefaultConfig()));
   const visible = sessionVisibility(visibility[draft.type], sessionByMode[draft.type] ?? null);
+  const allowSaveRef = useRef(true);
+  const storageKindRef = useRef<"ok" | "corrupt" | "unsupported">("ok");
   const [result, setResult] = useState<PasswordResult | null>(null);
+  const [recoveryBatch, setRecoveryBatch] = useState<RecoveryBatch | null>(null);
+  const [selectedCodeId, setSelectedCodeId] = useState<string | null>(null);
   const [profileLoad, setProfileLoad] = useState<ProfileLoadResult>({
     status: "missing",
     revision: { tag: "missing" },
@@ -278,13 +300,13 @@ export default function Command(props: LaunchProps) {
             }
           }
         }
-        if (recovery.persistDefaults) {
-          try {
-            await store.current.reset();
-          } catch {
-            await showFailure("save");
-          }
-        }
+        allowSaveRef.current = recovery.allowSave;
+        storageKindRef.current =
+          recovery.warning && !recovery.allowSave
+            ? recovery.warning.includes("unsupported")
+              ? "unsupported"
+              : "corrupt"
+            : "ok";
         if (!active) {
           return;
         }
@@ -309,19 +331,38 @@ export default function Command(props: LaunchProps) {
 
     function publish(config: PasswordConfig, persist: boolean): void {
       lastValidRef.current = config;
-      const generated = createPassword(config);
       setDraft(toDraft(config));
-      if (!generated) {
-        setResult(null);
-        void showFailure("generate");
-        return;
-      }
-      setResult(generated);
-      if (persist) {
+      rememberGeneration(config);
+      if (persist && allowSaveRef.current) {
         store.current.schedule(config);
       }
     }
   }, []);
+
+  function rememberGeneration(config: PasswordConfig): void {
+    if (config.type === "recovery") {
+      setResult(null);
+      try {
+        const batch = createRecoveryBatch(config.recovery);
+        setRecoveryBatch(batch);
+        setSelectedCodeId(batch.codes[0]?.id ?? null);
+      } catch {
+        setRecoveryBatch(null);
+        setSelectedCodeId(null);
+        void showFailure("generate");
+      }
+      return;
+    }
+    setRecoveryBatch(null);
+    setSelectedCodeId(null);
+    const generated = createPassword(config);
+    if (!generated) {
+      setResult(null);
+      void showFailure("generate");
+      return;
+    }
+    setResult(generated);
+  }
 
   function commitDraft(nextDraft: PasswordDraft): void {
     gate.current.invalidate();
@@ -330,18 +371,15 @@ export default function Command(props: LaunchProps) {
     if (!nextValidation.ok) {
       store.current.cancelPending();
       setResult(null);
-      return;
-    }
-    const generated = createPassword(nextValidation.config);
-    if (!generated) {
-      store.current.cancelPending();
-      setResult(null);
-      void showFailure("generate");
+      setRecoveryBatch(null);
+      setSelectedCodeId(null);
       return;
     }
     lastValidRef.current = nextValidation.config;
-    setResult(generated);
-    store.current.schedule(nextValidation.config);
+    rememberGeneration(nextValidation.config);
+    if (allowSaveRef.current) {
+      store.current.schedule(nextValidation.config);
+    }
   }
 
   async function flushCurrent(token: number, currentPassword: string): Promise<boolean> {
@@ -355,9 +393,13 @@ export default function Command(props: LaunchProps) {
   }
 
   async function reset(): Promise<void> {
+    if (storageKindRef.current === "unsupported") {
+      await showSafeFailure("Saved settings use an unsupported version and were left unchanged.");
+      return;
+    }
     const confirmed = await confirmAlert({
       title: "Reset to Defaults",
-      message: "This replaces the saved rules for Random, Memorable, and PIN.",
+      message: "This replaces the saved generator settings after you confirm.",
       primaryAction: { title: "Reset to Defaults", style: Alert.ActionStyle.Destructive },
     });
     if (!confirmed) {
@@ -365,6 +407,14 @@ export default function Command(props: LaunchProps) {
     }
     gate.current.invalidate();
     void gate.current.run(async (token) => {
+      try {
+        await store.current.reset();
+      } catch {
+        await showFailure("save");
+        return;
+      }
+      allowSaveRef.current = true;
+      storageKindRef.current = "ok";
       try {
         await store.current.reset();
       } catch {
@@ -385,9 +435,16 @@ export default function Command(props: LaunchProps) {
   function detail(): ReactElement {
     return (
       <PasswordDetail
-        password={password}
+        password={draft.type === "recovery" ? null : password}
         visible={visible}
-        result={result}
+        result={draft.type === "recovery" ? null : result}
+        note={
+          draft.type === "pattern"
+            ? PATTERN_REFERENCE
+            : result?.type === "pin" && result.entropyBits === 0
+              ? PIN_ZERO_ENTROPY
+              : null
+        }
         separator={
           draft.type === "memorable"
             ? { icon: separatorIcon(draft.memorable.separator), text: separatorSymbol(draft.memorable.separator) }
@@ -406,13 +463,69 @@ export default function Command(props: LaunchProps) {
     commitDraft(toDraft(applyProfile(base, profile)));
   }
 
-  function chooseType(type: PasswordType): void {
+  function chooseType(type: GeneratorMode): void {
     const next = selectPasswordType(draft, type);
     if (next === draft) {
       return;
     }
     commitDraft(next);
     setSelectedId((current) => selectionAfterModeChange(current, type));
+  }
+
+  function replaceRecoveryCodes(ids: readonly string[]): void {
+    if (!activeConfig || activeConfig.type !== "recovery" || !recoveryBatch) {
+      return;
+    }
+    const next = regenerateRecoveryCodes(recoveryBatch, activeConfig.recovery, ids);
+    if (!next) {
+      setRecoveryBatch(null);
+      void showFailure("generate");
+      return;
+    }
+    setRecoveryBatch(next);
+  }
+
+  async function copyText(value: string, title: string): Promise<void> {
+    try {
+      await Clipboard.copy(value, concealedCopyOptions());
+      await showHUD(title);
+    } catch {
+      await showFailure("copy");
+    }
+  }
+
+  function recoveryDetail(): ReactElement {
+    const shown =
+      visible && recoveryBatch
+        ? recoveryBatch.codes.map((entry, index) => `${index + 1}. ${entry.code}`).join("\n\n")
+        : "Recovery codes are hidden.";
+    return (
+      <List.Item.Detail
+        markdown={shown}
+        metadata={
+          <List.Item.Detail.Metadata>
+            <List.Item.Detail.Metadata.Label
+              title="One code"
+              text={
+                recoveryBatch
+                  ? `${recoveryBatch.perCodeEntropyBits.toFixed(1)} bits if generated on its own`
+                  : "Not available"
+              }
+            />
+            <List.Item.Detail.Metadata.Label
+              title={recoveryBatch?.unique ? "Ordered unique batch" : "Independent codes"}
+              text={
+                recoveryBatch
+                  ? `${recoveryBatch.batchEntropyBits.toFixed(1)} bits of sampling randomness. This is not the security of an account that accepts any one code.`
+                  : "Not available"
+              }
+            />
+            <List.Item.Detail.Metadata.Label title="Use" text={RECOVERY_GUIDANCE} />
+            <List.Item.Detail.Metadata.Label title="Account guessing" text={RECOVERY_BATCH_GUIDANCE} />
+          </List.Item.Detail.Metadata>
+        }
+      />
+    );
   }
 
   function chooseLength(length: number): void {
@@ -424,7 +537,7 @@ export default function Command(props: LaunchProps) {
   }
 
   function choosePinLength(length: number): void {
-    commitDraft({ ...draft, pin: { length: String(length) } });
+    commitDraft({ ...draft, pin: { ...draft.pin, length: String(length) } });
   }
 
   function chooseSeparator(separator: MemorableSeparator): void {
@@ -445,29 +558,90 @@ export default function Command(props: LaunchProps) {
       isShowingDetail
       filtering
       searchBarPlaceholder="Search settings"
-      selectedItemId={selectionAfterModeChange(selectedId, draft.type)}
+      selectedItemId={
+        recoveryBatch?.codes.some((code) => code.id === selectedId)
+          ? selectedId
+          : selectionAfterModeChange(selectedId, draft.type)
+      }
       onSelectionChange={(id) => {
-        if (id && visibleSettingIds(draft.type).includes(id)) {
+        if (!id) {
+          return;
+        }
+        if (recoveryBatch?.codes.some((code) => code.id === id)) {
+          setSelectedId(id);
+          setSelectedCodeId(id);
+          return;
+        }
+        if (visibleSettingIds(draft.type).includes(id)) {
           setSelectedId(id);
         }
       }}
     >
-      <List.Section title="Password">
-        <List.Item
-          id="password"
-          title="Password"
-          subtitle={result ? result.strength : "Not available"}
-          icon={Icon.Key}
-          detail={detail()}
-          actions={
-            <ActionPanel>
-              <CopyAction controls={controls} />
-              <CopyAction controls={controls} />
-              <SharedActions controls={controls} includeCopy={false} />
-            </ActionPanel>
-          }
-        />
-      </List.Section>
+      {visibleSettingIds(draft.type).includes("password") ? (
+        <List.Section title="Password">
+          <List.Item
+            id="password"
+            title="Password"
+            subtitle={result ? result.strength : "Not available"}
+            icon={Icon.Key}
+            detail={detail()}
+            actions={
+              <ActionPanel>
+                <CopyAction controls={controls} />
+                <CopyAction controls={controls} />
+                <SharedActions controls={controls} includeCopy={false} />
+              </ActionPanel>
+            }
+          />
+        </List.Section>
+      ) : null}
+      {draft.type === "recovery" && recoveryBatch ? (
+        <List.Section title="Recovery Codes">
+          {recoveryBatch.codes.map((entry, index) => (
+            <List.Item
+              key={entry.id}
+              id={entry.id}
+              title={`Recovery Code ${index + 1}`}
+              subtitle={visible ? entry.code : "Hidden"}
+              icon={entry.id === selectedCodeId ? Icon.CheckCircle : Icon.Circle}
+              keywords={["recovery", "code", String(index + 1)]}
+              detail={recoveryDetail()}
+              actions={
+                <ActionPanel>
+                  <Action
+                    title={entry.id === selectedCodeId ? "Selected Recovery Code" : "Select Recovery Code"}
+                    icon={Icon.CheckCircle}
+                    onAction={() => setSelectedCodeId(entry.id)}
+                  />
+                  <Action
+                    title="Copy Recovery Code"
+                    icon={Icon.Clipboard}
+                    onAction={() => void copyText(entry.code, "Recovery code copied")}
+                  />
+                  <Action
+                    title="Copy All Recovery Codes"
+                    icon={Icon.CopyClipboard}
+                    onAction={() =>
+                      void copyText(recoveryBatch.codes.map((code) => code.code).join("\n"), "Recovery codes copied")
+                    }
+                  />
+                  <Action
+                    title="Regenerate Selected Code"
+                    icon={Icon.ArrowClockwise}
+                    onAction={() => replaceRecoveryCodes([entry.id])}
+                  />
+                  <Action
+                    title="Regenerate All Recovery Codes"
+                    icon={Icon.Repeat}
+                    onAction={() => replaceRecoveryCodes(recoveryBatch.codes.map((code) => code.id))}
+                  />
+                  <SharedActions controls={controls} includeCopy={false} />
+                </ActionPanel>
+              }
+            />
+          ))}
+        </List.Section>
+      ) : null}
       <List.Section title="Settings">
         <List.Item
           id="type"
@@ -496,165 +670,181 @@ export default function Command(props: LaunchProps) {
                   selected={draft.type === "pin"}
                   onSelect={() => chooseType("pin")}
                 />
+                <ChoiceAction
+                  title="Pattern"
+                  icon={Icon.Text}
+                  selected={draft.type === "pattern"}
+                  onSelect={() => chooseType("pattern")}
+                />
+                <ChoiceAction
+                  title="Recovery Codes"
+                  icon={Icon.Key}
+                  selected={draft.type === "recovery"}
+                  onSelect={() => chooseType("recovery")}
+                />
               </ActionPanel.Submenu>
               <SharedActions controls={controls} />
             </ActionPanel>
           }
         />
-        <List.Item
-          id="profile"
-          title="Profile"
-          subtitle={matchedProfile?.name ?? "Custom"}
-          icon={Icon.Layers}
-          detail={detail()}
-          actions={
-            <ActionPanel>
-              <Action
-                title="Apply Profile"
-                icon={Icon.Layers}
-                onAction={() =>
-                  push(
-                    <ApplyProfile
-                      builtins={builtinProfiles()}
-                      saved={savedProfiles}
-                      load={profileLoad}
-                      onApply={applySelected}
-                    />,
-                  )
-                }
-              />
-              <Action
-                title="Save as Profile"
-                icon={Icon.Plus}
-                onAction={() => {
-                  if (!activeConfig) {
-                    void showFailure("save");
-                    return;
+        {visibleSettingIds(draft.type).includes("profile") ? (
+          <List.Item
+            id="profile"
+            title="Profile"
+            subtitle={matchedProfile?.name ?? "Custom"}
+            icon={Icon.Layers}
+            detail={detail()}
+            actions={
+              <ActionPanel>
+                <Action
+                  title="Apply Profile"
+                  icon={Icon.Layers}
+                  onAction={() =>
+                    push(
+                      <ApplyProfile
+                        builtins={builtinProfiles()}
+                        saved={savedProfiles}
+                        load={profileLoad}
+                        onApply={applySelected}
+                      />,
+                    )
                   }
-                  if (!profileMutationsAllowed(profileLoad)) {
-                    void showSafeFailure(
-                      profileStoreMessage(profileLoad.status === "unsupported-version" ? "read-only" : "corrupt"),
+                />
+                <Action
+                  title="Save as Profile"
+                  icon={Icon.Plus}
+                  onAction={() => {
+                    if (!activeConfig) {
+                      void showFailure("save");
+                      return;
+                    }
+                    if (!profileMutationsAllowed(profileLoad)) {
+                      void showSafeFailure(
+                        profileStoreMessage(profileLoad.status === "unsupported-version" ? "read-only" : "corrupt"),
+                      );
+                      return;
+                    }
+                    push(
+                      <SaveProfileForm
+                        config={activeConfig}
+                        profiles={savedProfiles}
+                        revision={profileLoad.revision}
+                        store={profileStore.current}
+                        onSaved={setProfileLoad}
+                      />,
                     );
-                    return;
-                  }
-                  push(
-                    <SaveProfileForm
-                      config={activeConfig}
-                      profiles={savedProfiles}
-                      revision={profileLoad.revision}
-                      store={profileStore.current}
-                      onSaved={setProfileLoad}
-                    />,
-                  );
-                }}
-              />
-              <SharedActions controls={controls} />
-            </ActionPanel>
-          }
-        />
-        <List.Item
-          id="size"
-          title={draft.type === "memorable" ? "Word Count" : draft.type === "pin" ? "PIN Length" : "Length"}
-          subtitle={sizeSubtitle(draft, activeConfig)}
-          icon={Icon.Ruler}
-          detail={detail()}
-          accessories={sizeError(errors, draft)}
-          actions={
-            <ActionPanel>
-              {draft.type === "random" ? (
-                <ActionPanel.Submenu title="Length" icon={Icon.Ruler}>
-                  {randomLengthOptions(currentLength).map((length) => (
-                    <ChoiceAction
-                      key={length}
-                      title={`${length} Characters`}
-                      selected={length === currentLength}
-                      onSelect={() => chooseLength(length)}
+                  }}
+                />
+                <SharedActions controls={controls} />
+              </ActionPanel>
+            }
+          />
+        ) : null}
+        {visibleSettingIds(draft.type).includes("size") ? (
+          <List.Item
+            id="size"
+            title={draft.type === "memorable" ? "Word Count" : draft.type === "pin" ? "PIN Length" : "Length"}
+            subtitle={sizeSubtitle(draft, activeConfig)}
+            icon={Icon.Ruler}
+            detail={detail()}
+            accessories={sizeError(errors, draft)}
+            actions={
+              <ActionPanel>
+                {draft.type === "random" ? (
+                  <ActionPanel.Submenu title="Length" icon={Icon.Ruler}>
+                    {randomLengthOptions(currentLength).map((length) => (
+                      <ChoiceAction
+                        key={length}
+                        title={`${length} Characters`}
+                        selected={length === currentLength}
+                        onSelect={() => chooseLength(length)}
+                      />
+                    ))}
+                    <Action
+                      title="Custom Length"
+                      icon={Icon.Pencil}
+                      onAction={() =>
+                        push(
+                          <CustomNumberForm
+                            navigationTitle="Custom Length"
+                            fieldTitle="Length"
+                            actionTitle="Set Length"
+                            placeholder="20"
+                            minimum={MIN_LENGTH}
+                            maximum={MAX_LENGTH}
+                            initialValue={currentLength}
+                            onSubmit={chooseLength}
+                          />,
+                        )
+                      }
                     />
-                  ))}
-                  <Action
-                    title="Custom Length"
-                    icon={Icon.Pencil}
-                    onAction={() =>
-                      push(
-                        <CustomNumberForm
-                          navigationTitle="Custom Length"
-                          fieldTitle="Length"
-                          actionTitle="Set Length"
-                          placeholder="20"
-                          minimum={MIN_LENGTH}
-                          maximum={MAX_LENGTH}
-                          initialValue={currentLength}
-                          onSubmit={chooseLength}
-                        />,
-                      )
-                    }
-                  />
-                </ActionPanel.Submenu>
-              ) : null}
-              {draft.type === "memorable" ? (
-                <ActionPanel.Submenu title="Word Count" icon={Icon.Ruler}>
-                  {WORD_COUNTS.map((count) => (
-                    <ChoiceAction
-                      key={count}
-                      title={`${count} Words`}
-                      selected={count === currentWords}
-                      onSelect={() => chooseWordCount(count)}
+                  </ActionPanel.Submenu>
+                ) : null}
+                {draft.type === "memorable" ? (
+                  <ActionPanel.Submenu title="Word Count" icon={Icon.Ruler}>
+                    {WORD_COUNTS.map((count) => (
+                      <ChoiceAction
+                        key={count}
+                        title={`${count} Words`}
+                        selected={count === currentWords}
+                        onSelect={() => chooseWordCount(count)}
+                      />
+                    ))}
+                    <Action
+                      title="Custom Word Count"
+                      icon={Icon.Pencil}
+                      onAction={() =>
+                        push(
+                          <CustomNumberForm
+                            navigationTitle="Custom Word Count"
+                            fieldTitle="Words"
+                            actionTitle="Set Word Count"
+                            placeholder="6"
+                            minimum={MIN_WORD_COUNT}
+                            maximum={MAX_WORD_COUNT}
+                            initialValue={currentWords}
+                            onSubmit={chooseWordCount}
+                          />,
+                        )
+                      }
                     />
-                  ))}
-                  <Action
-                    title="Custom Word Count"
-                    icon={Icon.Pencil}
-                    onAction={() =>
-                      push(
-                        <CustomNumberForm
-                          navigationTitle="Custom Word Count"
-                          fieldTitle="Words"
-                          actionTitle="Set Word Count"
-                          placeholder="6"
-                          minimum={MIN_WORD_COUNT}
-                          maximum={MAX_WORD_COUNT}
-                          initialValue={currentWords}
-                          onSubmit={chooseWordCount}
-                        />,
-                      )
-                    }
-                  />
-                </ActionPanel.Submenu>
-              ) : null}
-              {draft.type === "pin" ? (
-                <ActionPanel.Submenu title="Digit Count" icon={Icon.Ruler}>
-                  {PIN_LENGTHS.map((length) => (
-                    <ChoiceAction
-                      key={length}
-                      title={`${length} Digits`}
-                      selected={length === currentDigits}
-                      onSelect={() => choosePinLength(length)}
+                  </ActionPanel.Submenu>
+                ) : null}
+                {draft.type === "pin" ? (
+                  <ActionPanel.Submenu title="Digit Count" icon={Icon.Ruler}>
+                    {PIN_LENGTHS.map((length) => (
+                      <ChoiceAction
+                        key={length}
+                        title={`${length} Digits`}
+                        selected={length === currentDigits}
+                        onSelect={() => choosePinLength(length)}
+                      />
+                    ))}
+                    <Action
+                      title="Custom Digit Count"
+                      icon={Icon.Pencil}
+                      onAction={() =>
+                        push(
+                          <CustomNumberForm
+                            navigationTitle="Custom Digit Count"
+                            fieldTitle="Digits"
+                            actionTitle="Set Digit Count"
+                            placeholder="6"
+                            minimum={MIN_PIN_LENGTH}
+                            maximum={MAX_PIN_LENGTH}
+                            initialValue={currentDigits}
+                            onSubmit={choosePinLength}
+                          />,
+                        )
+                      }
                     />
-                  ))}
-                  <Action
-                    title="Custom Digit Count"
-                    icon={Icon.Pencil}
-                    onAction={() =>
-                      push(
-                        <CustomNumberForm
-                          navigationTitle="Custom Digit Count"
-                          fieldTitle="Digits"
-                          actionTitle="Set Digit Count"
-                          placeholder="6"
-                          minimum={MIN_PIN_LENGTH}
-                          maximum={MAX_PIN_LENGTH}
-                          initialValue={currentDigits}
-                          onSubmit={choosePinLength}
-                        />,
-                      )
-                    }
-                  />
-                </ActionPanel.Submenu>
-              ) : null}
-              <SharedActions controls={controls} />
-            </ActionPanel>
-          }
-        />
+                  </ActionPanel.Submenu>
+                ) : null}
+                <SharedActions controls={controls} />
+              </ActionPanel>
+            }
+          />
+        ) : null}
         {draft.type === "random" ? (
           <>
             <ToggleRow
@@ -694,14 +884,45 @@ export default function Command(props: LaunchProps) {
         ) : null}
         {draft.type === "memorable" ? (
           <>
-            <ToggleRow
+            <List.Item
               id="capitalize"
-              title="Capitalize First Letter"
-              enabled={draft.memorable.capitalize}
+              title="Capitalization"
+              subtitle={
+                draft.memorable.capitalization === "upper"
+                  ? "Uppercase"
+                  : draft.memorable.capitalization === "first"
+                    ? "First letter"
+                    : "Lowercase"
+              }
+              icon={Icon.Text}
               detail={detail()}
-              controls={controls}
-              onToggle={() =>
-                commitDraft({ ...draft, memorable: { ...draft.memorable, capitalize: !draft.memorable.capitalize } })
+              actions={
+                <ActionPanel>
+                  <ActionPanel.Submenu title="Capitalization" icon={Icon.Text}>
+                    <ChoiceAction
+                      title="Lowercase"
+                      selected={draft.memorable.capitalization === "lower"}
+                      onSelect={() =>
+                        commitDraft({ ...draft, memorable: { ...draft.memorable, capitalization: "lower" } })
+                      }
+                    />
+                    <ChoiceAction
+                      title="First Letter"
+                      selected={draft.memorable.capitalization === "first"}
+                      onSelect={() =>
+                        commitDraft({ ...draft, memorable: { ...draft.memorable, capitalization: "first" } })
+                      }
+                    />
+                    <ChoiceAction
+                      title="Uppercase"
+                      selected={draft.memorable.capitalization === "upper"}
+                      onSelect={() =>
+                        commitDraft({ ...draft, memorable: { ...draft.memorable, capitalization: "upper" } })
+                      }
+                    />
+                  </ActionPanel.Submenu>
+                  <SharedActions controls={controls} />
+                </ActionPanel>
               }
             />
             <ToggleRow
@@ -715,6 +936,61 @@ export default function Command(props: LaunchProps) {
                   ...draft,
                   memorable: { ...draft.memorable, useFullWords: !draft.memorable.useFullWords },
                 })
+              }
+            />
+            <List.Item
+              id="word-length"
+              title="Source Word Length"
+              subtitle={`${draft.memorable.minWordLength}–${draft.memorable.maxWordLength} before shortening`}
+              icon={Icon.Filter}
+              detail={detail()}
+              accessories={
+                draft.memorable.useFullWords ? undefined : [{ text: "Shortening can still produce 4-character tokens" }]
+              }
+              actions={
+                <ActionPanel>
+                  <Action
+                    title="Set Minimum Source Length"
+                    icon={Icon.Pencil}
+                    onAction={() =>
+                      push(
+                        <CustomNumberForm
+                          navigationTitle="Minimum Source Word Length"
+                          fieldTitle="Minimum"
+                          actionTitle="Set Minimum"
+                          placeholder="1"
+                          minimum={MIN_WORD_LENGTH}
+                          maximum={MAX_WORD_LENGTH}
+                          initialValue={Number(draft.memorable.minWordLength)}
+                          onSubmit={(value) =>
+                            commitDraft({ ...draft, memorable: { ...draft.memorable, minWordLength: String(value) } })
+                          }
+                        />,
+                      )
+                    }
+                  />
+                  <Action
+                    title="Set Maximum Source Length"
+                    icon={Icon.Pencil}
+                    onAction={() =>
+                      push(
+                        <CustomNumberForm
+                          navigationTitle="Maximum Source Word Length"
+                          fieldTitle="Maximum"
+                          actionTitle="Set Maximum"
+                          placeholder="32"
+                          minimum={MIN_WORD_LENGTH}
+                          maximum={MAX_WORD_LENGTH}
+                          initialValue={Number(draft.memorable.maxWordLength)}
+                          onSubmit={(value) =>
+                            commitDraft({ ...draft, memorable: { ...draft.memorable, maxWordLength: String(value) } })
+                          }
+                        />,
+                      )
+                    }
+                  />
+                  <SharedActions controls={controls} />
+                </ActionPanel>
               }
             />
             <List.Item
@@ -753,6 +1029,304 @@ export default function Command(props: LaunchProps) {
                   </ActionPanel.Submenu>
                   <SharedActions controls={controls} />
                 </ActionPanel>
+              }
+            />
+          </>
+        ) : null}
+        {draft.type === "pin" ? (
+          <>
+            <List.Item
+              id="pin-pool"
+              title="Digit Pool"
+              subtitle={`Allowed ${draft.pin.allowedDigits || "none"}; excluded ${draft.pin.excludedDigits || "none"}`}
+              icon={Icon.Hashtag}
+              detail={detail()}
+              actions={
+                <ActionPanel>
+                  <Action
+                    title="Set Allowed Digits"
+                    icon={Icon.Pencil}
+                    onAction={() =>
+                      push(
+                        <CustomTextForm
+                          navigationTitle="Allowed Digits"
+                          fieldTitle="Digits"
+                          actionTitle="Set Allowed Digits"
+                          placeholder="0123456789"
+                          initialValue={draft.pin.allowedDigits}
+                          onSubmit={(value) => commitDraft({ ...draft, pin: { ...draft.pin, allowedDigits: value } })}
+                        />,
+                      )
+                    }
+                  />
+                  <Action
+                    title="Set Excluded Digits"
+                    icon={Icon.XMarkCircle}
+                    onAction={() =>
+                      push(
+                        <CustomTextForm
+                          navigationTitle="Excluded Digits"
+                          fieldTitle="Digits"
+                          actionTitle="Set Excluded Digits"
+                          placeholder="0"
+                          initialValue={draft.pin.excludedDigits}
+                          onSubmit={(value) => commitDraft({ ...draft, pin: { ...draft.pin, excludedDigits: value } })}
+                        />,
+                      )
+                    }
+                  />
+                  <SharedActions controls={controls} />
+                </ActionPanel>
+              }
+            />
+            <ToggleRow
+              id="pin-repeat"
+              title="No Repeated Digits"
+              enabled={draft.pin.noRepeat}
+              detail={detail()}
+              controls={controls}
+              onToggle={() => commitDraft({ ...draft, pin: { ...draft.pin, noRepeat: !draft.pin.noRepeat } })}
+            />
+          </>
+        ) : null}
+        {draft.type === "pattern" ? (
+          <>
+            <List.Item
+              id="template"
+              title="Template"
+              subtitle={draft.pattern.template || "Required"}
+              icon={Icon.Text}
+              detail={detail()}
+              accessories={fieldError(errors, "template") ? [{ text: fieldError(errors, "template") }] : undefined}
+              actions={
+                <ActionPanel>
+                  <Action
+                    title="Edit Template"
+                    icon={Icon.Pencil}
+                    onAction={() =>
+                      push(
+                        <CustomTextForm
+                          navigationTitle="Pattern Template"
+                          fieldTitle="Template"
+                          actionTitle="Set Template"
+                          placeholder="AAAA-9999-aaaa"
+                          info={PATTERN_REFERENCE}
+                          initialValue={draft.pattern.template}
+                          onSubmit={(value) =>
+                            commitDraft({ ...draft, pattern: { ...draft.pattern, template: value } })
+                          }
+                        />,
+                      )
+                    }
+                  />
+                  <SharedActions controls={controls} includeCopy={false} />
+                </ActionPanel>
+              }
+            />
+            <List.Item
+              id="preset"
+              title="Preset"
+              subtitle={patternPresetTitle(draft.pattern.template)}
+              icon={Icon.List}
+              detail={detail()}
+              actions={
+                <ActionPanel>
+                  <ActionPanel.Submenu title="Pattern Preset" icon={Icon.List}>
+                    {PATTERN_PRESETS.map((preset) => (
+                      <ChoiceAction
+                        key={preset.id}
+                        title={preset.title}
+                        selected={preset.template === draft.pattern.template}
+                        onSelect={() =>
+                          commitDraft({ ...draft, pattern: { ...draft.pattern, template: preset.template } })
+                        }
+                      />
+                    ))}
+                  </ActionPanel.Submenu>
+                  <SharedActions controls={controls} includeCopy={false} />
+                </ActionPanel>
+              }
+            />
+            <ToggleRow
+              id="pattern-ambiguous"
+              title="Exclude Ambiguous Characters"
+              enabled={draft.pattern.excludeAmbiguous}
+              detail={detail()}
+              controls={controls}
+              onToggle={() =>
+                commitDraft({
+                  ...draft,
+                  pattern: { ...draft.pattern, excludeAmbiguous: !draft.pattern.excludeAmbiguous },
+                })
+              }
+            />
+          </>
+        ) : null}
+        {draft.type === "recovery" ? (
+          <>
+            <List.Item
+              id="recovery-count"
+              title="Code Count"
+              subtitle={draft.recovery.count}
+              icon={Icon.Hashtag}
+              detail={recoveryDetail()}
+              actions={
+                <ActionPanel>
+                  <Action
+                    title="Set Code Count"
+                    icon={Icon.Pencil}
+                    onAction={() =>
+                      push(
+                        <CustomNumberForm
+                          navigationTitle="Recovery Code Count"
+                          fieldTitle="Codes"
+                          actionTitle="Set Code Count"
+                          placeholder="10"
+                          minimum={MIN_RECOVERY_COUNT}
+                          maximum={MAX_RECOVERY_COUNT}
+                          initialValue={Number(draft.recovery.count)}
+                          onSubmit={(value) =>
+                            commitDraft({ ...draft, recovery: { ...draft.recovery, count: String(value) } })
+                          }
+                        />,
+                      )
+                    }
+                  />
+                  <SharedActions controls={controls} includeCopy={false} />
+                </ActionPanel>
+              }
+            />
+            <List.Item
+              id="recovery-groups"
+              title="Groups"
+              subtitle={draft.recovery.groups}
+              icon={Icon.AppWindowGrid3x3}
+              detail={recoveryDetail()}
+              actions={
+                <ActionPanel>
+                  <Action
+                    title="Set Groups"
+                    icon={Icon.Pencil}
+                    onAction={() =>
+                      push(
+                        <CustomNumberForm
+                          navigationTitle="Recovery Groups"
+                          fieldTitle="Groups"
+                          actionTitle="Set Groups"
+                          placeholder="3"
+                          minimum={MIN_RECOVERY_GROUPS}
+                          maximum={MAX_RECOVERY_GROUPS}
+                          initialValue={Number(draft.recovery.groups)}
+                          onSubmit={(value) =>
+                            commitDraft({ ...draft, recovery: { ...draft.recovery, groups: String(value) } })
+                          }
+                        />,
+                      )
+                    }
+                  />
+                  <SharedActions controls={controls} includeCopy={false} />
+                </ActionPanel>
+              }
+            />
+            <List.Item
+              id="recovery-length"
+              title="Characters per Group"
+              subtitle={draft.recovery.groupLength}
+              icon={Icon.Ruler}
+              detail={recoveryDetail()}
+              actions={
+                <ActionPanel>
+                  <Action
+                    title="Set Group Length"
+                    icon={Icon.Pencil}
+                    onAction={() =>
+                      push(
+                        <CustomNumberForm
+                          navigationTitle="Characters per Group"
+                          fieldTitle="Characters"
+                          actionTitle="Set Group Length"
+                          placeholder="4"
+                          minimum={MIN_RECOVERY_GROUP_LENGTH}
+                          maximum={MAX_RECOVERY_GROUP_LENGTH}
+                          initialValue={Number(draft.recovery.groupLength)}
+                          onSubmit={(value) =>
+                            commitDraft({ ...draft, recovery: { ...draft.recovery, groupLength: String(value) } })
+                          }
+                        />,
+                      )
+                    }
+                  />
+                  <SharedActions controls={controls} includeCopy={false} />
+                </ActionPanel>
+              }
+            />
+            <List.Item
+              id="recovery-case"
+              title="Alphabet"
+              subtitle={`${draft.recovery.uppercase ? "A" : ""}${draft.recovery.lowercase ? "a" : ""}${draft.recovery.digits ? "9" : ""}`}
+              icon={Icon.Text}
+              detail={recoveryDetail()}
+              actions={
+                <ActionPanel>
+                  <Action
+                    title={draft.recovery.uppercase ? "Remove Uppercase" : "Add Uppercase"}
+                    onAction={() =>
+                      commitDraft({ ...draft, recovery: { ...draft.recovery, uppercase: !draft.recovery.uppercase } })
+                    }
+                  />
+                  <Action
+                    title={draft.recovery.lowercase ? "Remove Lowercase" : "Add Lowercase"}
+                    onAction={() =>
+                      commitDraft({ ...draft, recovery: { ...draft.recovery, lowercase: !draft.recovery.lowercase } })
+                    }
+                  />
+                  <Action
+                    title={draft.recovery.digits ? "Remove Digits" : "Add Digits"}
+                    onAction={() =>
+                      commitDraft({ ...draft, recovery: { ...draft.recovery, digits: !draft.recovery.digits } })
+                    }
+                  />
+                  <SharedActions controls={controls} includeCopy={false} />
+                </ActionPanel>
+              }
+            />
+            <List.Item
+              id="recovery-separator"
+              title="Separator"
+              subtitle={
+                draft.recovery.separator === "" ? "None" : draft.recovery.separator === " " ? "Space" : "Hyphen"
+              }
+              icon={Icon.Minus}
+              detail={recoveryDetail()}
+              actions={
+                <ActionPanel>
+                  <ChoiceAction
+                    title="Hyphen"
+                    selected={draft.recovery.separator === "-"}
+                    onSelect={() => commitDraft({ ...draft, recovery: { ...draft.recovery, separator: "-" } })}
+                  />
+                  <ChoiceAction
+                    title="Space"
+                    selected={draft.recovery.separator === " "}
+                    onSelect={() => commitDraft({ ...draft, recovery: { ...draft.recovery, separator: " " } })}
+                  />
+                  <ChoiceAction
+                    title="None"
+                    selected={draft.recovery.separator === ""}
+                    onSelect={() => commitDraft({ ...draft, recovery: { ...draft.recovery, separator: "" } })}
+                  />
+                  <SharedActions controls={controls} includeCopy={false} />
+                </ActionPanel>
+              }
+            />
+            <ToggleRow
+              id="recovery-unique"
+              title="Unique Codes"
+              enabled={draft.recovery.unique}
+              detail={recoveryDetail()}
+              controls={controls}
+              onToggle={() =>
+                commitDraft({ ...draft, recovery: { ...draft.recovery, unique: !draft.recovery.unique } })
               }
             />
           </>
@@ -800,24 +1374,38 @@ function sizeError(errors: readonly FieldError[], draft: PasswordDraft) {
   return message ? [{ text: message }] : undefined;
 }
 
-function typeTitle(type: PasswordType): string {
-  if (type === "memorable") {
-    return "Memorable";
+function typeTitle(type: GeneratorMode): string {
+  switch (type) {
+    case "memorable":
+      return "Memorable";
+    case "pin":
+      return "PIN";
+    case "pattern":
+      return "Pattern";
+    case "recovery":
+      return "Recovery Codes";
+    case "random":
+      return "Random";
+    default:
+      return assertNever(type);
   }
-  if (type === "pin") {
-    return "PIN";
-  }
-  return "Random";
 }
 
-function typeIcon(type: PasswordType): Image.ImageLike {
-  if (type === "memorable") {
-    return Icon.QuotationMarks;
+function typeIcon(type: GeneratorMode): Image.ImageLike {
+  switch (type) {
+    case "memorable":
+      return Icon.QuotationMarks;
+    case "pin":
+      return Icon.Hashtag;
+    case "pattern":
+      return Icon.Text;
+    case "recovery":
+      return Icon.Key;
+    case "random":
+      return Icon.Shuffle;
+    default:
+      return assertNever(type);
   }
-  if (type === "pin") {
-    return Icon.Hashtag;
-  }
-  return Icon.Shuffle;
 }
 
 function ToggleRow(props: {
@@ -904,10 +1492,58 @@ function CustomNumberForm(props: {
   );
 }
 
+function CustomTextForm(props: {
+  navigationTitle: string;
+  fieldTitle: string;
+  actionTitle: string;
+  placeholder: string;
+  initialValue: string;
+  info?: string;
+  onSubmit: (value: string) => void;
+}) {
+  const { pop } = useNavigation();
+  const [value, setValue] = useState(props.initialValue);
+  return (
+    <Form
+      enableDrafts={false}
+      navigationTitle={props.navigationTitle}
+      actions={
+        <ActionPanel>
+          <Action
+            title={props.actionTitle}
+            icon={Icon.Check}
+            onAction={() => {
+              props.onSubmit(value);
+              pop();
+            }}
+          />
+        </ActionPanel>
+      }
+    >
+      <Form.TextField
+        id="value"
+        title={props.fieldTitle}
+        placeholder={props.placeholder}
+        value={value}
+        info={props.info}
+        autoFocus
+        onChange={setValue}
+      />
+    </Form>
+  );
+}
+
 function CustomSeparatorForm(props: { initialValue: string; onSubmit: (separator: string) => void }) {
   const { pop } = useNavigation();
   const [value, setValue] = useState(props.initialValue);
-  const error = memorableSeparatorError(value, true);
+  const error = memorableSeparatorError({
+    separator: value,
+    useFullWords: true,
+    capitalization: "lower",
+    minWordLength: 1,
+    maxWordLength: 32,
+    wordListId: "eff-short-2",
+  });
 
   return (
     <Form
@@ -1076,29 +1712,41 @@ function SharedActions(props: { controls: CommandControls; includeCopy?: boolean
         onAction={controls.onToggleVisibility}
       />
       <Action title="Save Visibility Default" icon={Icon.Gear} onAction={controls.onSaveVisibility} />
-      <ActionPanel.Submenu title="Generate Alternatives" icon={Icon.AppWindowList}>
-        {[5, 10, 20].map((count) => (
-          <Action
-            key={count}
-            title={`${count} Alternatives`}
-            icon={Icon.List}
-            onAction={() => {
-              const config = controls.configRef.current;
-              if (!config) {
-                return;
-              }
-              const validated = validateConfig(config);
-              if (!validated.ok) {
-                return;
-              }
-              void launchExtensionCommand({
-                name: "bulk-generate-passwords",
-                context: { config: validated.config, count },
-              });
-            }}
-          />
-        ))}
-      </ActionPanel.Submenu>
+      {controls.configRef.current && isPasswordType(controls.configRef.current.type) ? (
+        <ActionPanel.Submenu title="Generate Alternatives" icon={Icon.AppWindowList}>
+          {[5, 10, 20].map((count) => (
+            <Action
+              key={count}
+              title={`${count} Alternatives`}
+              icon={Icon.List}
+              onAction={() => {
+                const config = controls.configRef.current;
+                if (!config || !isPasswordType(config.type)) {
+                  return;
+                }
+                const validated = validateConfig(config);
+                if (!validated.ok || !isPasswordType(validated.config.type)) {
+                  return;
+                }
+                void launchExtensionCommand({
+                  name: "bulk-generate-passwords",
+                  context: { config: validated.config, count },
+                });
+              }}
+            />
+          ))}
+        </ActionPanel.Submenu>
+      ) : (
+        <Action
+          title="Recovery Codes Stay in This Command"
+          icon={Icon.Info}
+          onAction={() =>
+            void showSafeFailure(
+              "Recovery codes stay in Offline Password Generator. Bulk generation is for one password per row.",
+            )
+          }
+        />
+      )}
       {props.includeAdvanced === false || controls.onAdvanced === null ? null : (
         <Action
           title="Open Advanced Random Settings"

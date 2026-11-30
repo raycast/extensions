@@ -1,5 +1,5 @@
 import { builtinProfiles, isBuiltinProfileId, type PasswordProfile } from "./profiles";
-import { type PasswordType } from "./types";
+import { type QuickCommandMode } from "./types";
 import { containsSecretField } from "./validate";
 import {
   createDocumentQueue,
@@ -301,7 +301,7 @@ export function withPinned(meta: ProfileMeta, id: string, pinned: boolean): Prof
   return next;
 }
 
-export function withDefault(meta: ProfileMeta, mode: PasswordType, id: string | null): ProfileMeta {
+export function withDefault(meta: ProfileMeta, mode: QuickCommandMode, id: string | null): ProfileMeta {
   const next = cloneMeta(meta);
   next.defaults[mode] = id;
   return next;
@@ -328,7 +328,7 @@ export function withoutProfileReference(meta: ProfileMeta, id: string): ProfileM
 
 export function resolveDefaultProfile(
   meta: ProfileMeta,
-  mode: PasswordType,
+  mode: QuickCommandMode,
   profiles: readonly PasswordProfile[],
 ): PasswordProfile | null {
   const id = meta.defaults[mode];

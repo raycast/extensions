@@ -1,8 +1,6 @@
-import { EFF_SHORT_WORDLIST_2 } from "./eff-short-wordlist-2";
-import { type MemorableConfig, type MemorableSeparator } from "./types";
 import { type RandomInt } from "./generate";
-
-const WORD_LIST: readonly string[] = EFF_SHORT_WORDLIST_2;
+import { type Capitalization, type MemorableConfig, type MemorableSeparator } from "./types";
+import { loadWordList } from "./wordlist";
 
 export function isPrefixFree(tokens: readonly string[]): boolean {
   const ordered = [...tokens].sort();
@@ -17,18 +15,39 @@ export function isPrefixFree(tokens: readonly string[]): boolean {
 }
 
 export function transformToken(word: string, useFullWords: boolean): string {
-  if (useFullWords || word.length <= 4) {
+  const points = [...word];
+  if (useFullWords || points.length <= 4) {
     return word;
   }
-  return word.slice(0, 4);
+  return points.slice(0, 4).join("");
 }
 
-export function memorableTokenPool(config: Pick<MemorableConfig, "useFullWords">): string[] {
+export function applyCapitalization(token: string, capitalization: Capitalization): string {
+  const points = [...token];
+  if (capitalization === "lower" || points.length === 0) {
+    return token;
+  }
+  if (capitalization === "upper") {
+    return points.map((character) => character.toLocaleUpperCase("en-US")).join("");
+  }
+  const [first, ...rest] = points;
+  return `${(first ?? "").toLocaleUpperCase("en-US")}${rest.join("")}`;
+}
+
+export function memorableTokenPool(config: MemorableConfig): string[] {
+  const words = loadWordList(config.wordListId);
+  if (!words) {
+    return [];
+  }
   const seen = new Set<string>();
   const pool: string[] = [];
-  for (const word of WORD_LIST) {
-    const token = transformToken(word, config.useFullWords);
-    if (seen.has(token)) {
+  for (const word of words) {
+    const sourceLength = [...word].length;
+    if (sourceLength < config.minWordLength || sourceLength > config.maxWordLength) {
+      continue;
+    }
+    const token = applyCapitalization(transformToken(word, config.useFullWords), config.capitalization);
+    if (token.length === 0 || seen.has(token)) {
       continue;
     }
     seen.add(token);
@@ -37,9 +56,27 @@ export function memorableTokenPool(config: Pick<MemorableConfig, "useFullWords">
   return pool;
 }
 
-export function memorableSeparatorError(separator: string, useFullWords: boolean): string | undefined {
-  const pool = memorableTokenPool({ useFullWords });
+export function memorableSeparatorError(
+  config: Pick<
+    MemorableConfig,
+    "separator" | "useFullWords" | "capitalization" | "minWordLength" | "maxWordLength" | "wordListId"
+  >,
+): string | undefined {
+  if (!loadWordList(config.wordListId)) {
+    return "This word list is not installed.";
+  }
+  if (config.minWordLength > config.maxWordLength) {
+    return "The minimum word length cannot be greater than the maximum.";
+  }
+  const pool = memorableTokenPool({ ...config, wordCount: 3 });
+  if (pool.length === 0) {
+    return "No words match these lengths.";
+  }
+  const separator = config.separator;
   if (separator === "digit") {
+    if (pool.some((token) => [...token].some((character) => character >= "0" && character <= "9"))) {
+      return "A random digit cannot separate these words because a word already contains a digit.";
+    }
     return undefined;
   }
   if (separator === "") {
@@ -47,7 +84,7 @@ export function memorableSeparatorError(separator: string, useFullWords: boolean
       ? undefined
       : "These words cannot be joined without a separator because the boundaries would be ambiguous.";
   }
-  if (separator.length > 8) {
+  if ([...separator].length > 8) {
     return "Use at most 8 characters.";
   }
   if (
@@ -55,8 +92,8 @@ export function memorableSeparatorError(separator: string, useFullWords: boolean
       if (character === " ") {
         return false;
       }
-      const code = character.charCodeAt(0);
-      return code < 0x21 || code > 0x7e || /[A-Za-z]/.test(character);
+      const code = character.codePointAt(0) ?? 0;
+      return code < 0x21 || code > 0x7e || /[A-Za-z]/u.test(character);
     })
   ) {
     return "Use printable symbols, digits, or spaces. Letters are not allowed.";
@@ -67,7 +104,7 @@ export function memorableSeparatorError(separator: string, useFullWords: boolean
   return undefined;
 }
 
-export function memorableEntropyBits(config: MemorableConfig, poolSize: number): number {
+export function memorableEntropyBits(config: MemorableConfig, poolSize = memorableTokenPool(config).length): number {
   if (poolSize < 1 || config.wordCount < 1) {
     return 0;
   }
@@ -78,29 +115,22 @@ export function memorableEntropyBits(config: MemorableConfig, poolSize: number):
   return tokenBits;
 }
 
-function capitalize(token: string): string {
-  return `${token.slice(0, 1).toUpperCase()}${token.slice(1)}`;
-}
-
 export function generateMemorablePassword(config: MemorableConfig, randomInt: RandomInt): string {
+  if (memorableSeparatorError(config)) {
+    throw new Error("Could not generate a password.");
+  }
   const pool = memorableTokenPool(config);
   if (pool.length === 0) {
     throw new Error("Could not generate a password.");
   }
-  if (memorableSeparatorError(config.separator, config.useFullWords)) {
-    throw new Error("Could not generate a password.");
-  }
-
   const tokens: string[] = [];
   for (let index = 0; index < config.wordCount; index += 1) {
     const draw = randomInt(pool.length);
     if (!Number.isInteger(draw) || draw < 0 || draw >= pool.length) {
       throw new Error("The random source returned an unusable value.");
     }
-    const token = pool[draw] ?? "";
-    tokens.push(config.capitalize ? capitalize(token) : token);
+    tokens.push(pool[draw] ?? "");
   }
-
   return joinTokens(tokens, config.separator, randomInt);
 }
 

@@ -64,13 +64,25 @@ Custom symbols appear only while Symbols is on. Duplicates are removed. Excluded
 
 Memorable mode joins words from the EFF Short Wordlist 2.0. The list is bundled locally and contains 1,296 words with unique three-character prefixes. The default is six words separated by periods.
 
-You can use three to eight words, capitalize each word, keep the full word or its first four letters, and choose a period, underscore, space, comma, colon, slash, plus, asterisk, pipe, no separator, a random digit, or your own separator of up to 8 symbols. A hyphen is rejected because the list includes a hyphenated word.
+You can use three to eight words. Capitalization is lowercase, an initial capital, or uppercase, and it adds no entropy. Minimum and maximum lengths filter the source dictionary before any shortening. Keeping the first four characters can still produce a four-character token, so those limits are not a promise about the generated token. The default list is the bundled EFF Short Wordlist 2.0. A missing list is rejected and is not replaced with English. You can keep the full word or its first four characters, and choose a period, underscore, space, comma, colon, slash, plus, asterisk, pipe, no separator, a random digit, or your own separator of up to 8 symbols. A separator that appears inside an eligible word, including a hyphen because the list contains `yo-yo`, is rejected.
 
-Random digits add entropy. Capitalization and fixed separators, including a custom one, do not.
+Random digits add entropy. Capitalization and fixed separators, including a custom one, do not. Entropy uses the final transformed and deduplicated pool.
 
 ## PIN generation
 
-PIN mode is a digit string, including leading zeros. The default is six digits, from four to twelve. A PIN is only suitable where the service limits guessing attempts. Its entropy is the base-2 logarithm of `10^length`.
+PIN mode is a digit string, including leading zeros. The default is six digits from `0123456789`, with no excluded digits and with repeats allowed. Length is four to twelve. Excluded digits are removed even if they are also allowed. When repeats are allowed, entropy is `L × log2(N)`. When repeats are forbidden, entropy is `log2(P(N, L))`. A pool of one digit has zero entropy and is labeled Weak. A PIN is only suitable where the service limits guessing attempts. Sequence, year, and pattern bans are not applied.
+
+## Pattern generation
+
+Pattern mode follows a template measured in Unicode code points. `A` is an uppercase letter, `a` is lowercase, `9` is a digit, `*` is a symbol, and `#` is a letter or digit. A backslash keeps the next code point as a literal. Every other character is a fixed literal and adds no entropy. `AA-9999` is seven code points. A template may contain at most 256 code points, and the result may contain at most 128. The template must include at least one placeholder, and every placeholder must have a non-empty pool. Unpaired surrogates, controls, and invisible formatting characters are rejected. The password is not normalized after it is sampled. Entropy is the sum of `log2(pool size)` over the variable positions. Matching a template later does not prove that the password was generated randomly.
+
+## Recovery codes
+
+Recovery Codes is a mode inside Offline Password Generator. It is not a tenth command and it does not create a single password result. The default is ten codes, three groups of four characters, uppercase and digits, ambiguous characters removed, a hyphen separator, and unique codes. That default alphabet has 32 characters and each code has 60 bits of entropy. Count is 1–20, groups are 2–6, and each group is 3–8 characters, with at most 32 characters in the code body.
+
+Unique codes are chosen by sampling ranks in the exact output space with `BigInt`, without converting that space to a JavaScript number. Regenerating one code keeps the others and does not reuse a retained code. The entropy of one code, the randomness of an ordered unique batch, and the guessing resistance of an account that accepts any one of the codes are different quantities. The batch total is not the security of that account. These are local candidate codes for an application you control. They are not registered with a provider. Recovery codes stay in memory.
+
+Bulk Generate Passwords does not turn a recovery configuration into a password batch. Generate Alternatives is available for Random, Memorable, PIN, and Pattern only.
 
 ## Developer secrets
 
@@ -92,7 +104,7 @@ Switching type keeps the other type's settings. Advanced Random Settings is list
 
 ## Password profiles
 
-Built-in profiles are Strong Random, Long Random, Alphanumeric, High Security, Memorable, Short Memorable, Long Passphrase, Wi-Fi Passphrase, Legacy Compatibility, PIN, and Device PIN. They are not stored. Duplicate one to customize it. Built-in profiles cannot be renamed, edited, or deleted. High Security is 32 characters from every class, with at least two of each and ambiguous characters removed. Long Passphrase is eight capitalized words separated by spaced hyphens. A bare hyphen is not used because the word `yo-yo` contains one, and the generator rejects an ambiguous separator. Wi-Fi Passphrase is a 24-character WPA2/WPA3 Personal passphrase of letters and digits, within the 8–63 character range. It is not a 64-character hexadecimal PSK and is not a promise that every router will accept it. Legacy Compatibility is eight letters and digits for older systems. It is weaker than the other random profiles and is not recommended for general use. Device PIN is four digits. The existing PIN profile remains six digits.
+Built-in profiles are Strong Random, Long Random, Alphanumeric, High Security, Memorable, Short Memorable, Long Passphrase, Wi-Fi Passphrase, Legacy Compatibility, PIN, Device PIN, Pattern Groups, Pattern Compatibility, PIN No Repeats, Long Words, and Short Words. They are not stored. Duplicate one to customize it. Built-in profiles cannot be renamed, edited, or deleted. High Security is 32 characters from every class, with at least two of each and ambiguous characters removed. Long Passphrase is eight capitalized words separated by spaced hyphens. A bare hyphen is not used because the word `yo-yo` contains one, and the generator rejects an ambiguous separator. Wi-Fi Passphrase is a 24-character WPA2/WPA3 Personal passphrase of letters and digits, within the 8–63 character range. It is not a 64-character hexadecimal PSK and is not a promise that every router will accept it. Legacy Compatibility is eight letters and digits for older systems. It is weaker than the other random profiles and is not recommended for general use. Device PIN is four digits. Pattern profiles can be saved, duplicated, favorited, and pinned. They cannot be the default for Quick Random Password, Quick Memorable Password, or Quick PIN. Recovery settings are not password profiles. The existing PIN profile remains six digits.
 
 A profile stores one password type and its rules. It never stores a generated password. Applying a profile replaces only that type's rules and the selected type. The other types stay as they are. Saving a profile stores the type that is currently selected.
 
@@ -181,27 +193,31 @@ Report a vulnerability privately through GitHub vulnerability reporting on the s
 
 ### Storage
 
-Generator settings are `{ "version": 3, "config": { ... } }`. The extension release and the storage document versions are independent. The older key `password-generator:config:v1` is read once and then removed after a successful migration.
+Generator settings are `{ "version": 4, "config": { ... } }`. The extension release and the storage document versions are independent. The older key `password-generator:config:v1` is read once and then removed after a successful migration.
 
-Profiles are `{ "version": 1, "profiles": [ ... ] }`. The profile document version is separate from the generator document version and from the extension version.
+Profiles are `{ "version": 2, "profiles": [ ... ] }`. The profile document version is separate from the generator document version and from the extension version. Profile export is transfer version 2. Import accepts transfer version 1 and version 2. An unsupported transfer version is rejected and does not change storage.
 
 Developer settings are `{ "version": 1, "settings": { ... } }`. Token, UUID, AES, and application settings are stored separately inside that document. A missing document uses the defaults. A corrupt document stays on disk until you confirm a reset. A document whose version is not 1 stays on disk and is not overwritten.
 
 - Missing generator storage uses the defaults.
-- A valid generator version 1 document keeps its random settings. Memorable and PIN settings start at their defaults, and the document is rewritten as version 3.
-- A valid generator version 2 document keeps its three password types, adds the default random minimums, and is rewritten as version 3.
-- A corrupt generator document is replaced with the defaults when you open Offline Password Generator. A quick command does not copy anything. Bulk generation uses the defaults in memory and does not repair the saved document.
-- A generator document whose version is not 1, 2, or 3 is left on disk. Offline Password Generator shows the defaults without overwriting it. A quick command does not copy anything.
+- A valid generator version 1 document keeps its random settings. Memorable and PIN settings start at their defaults, and the document is rewritten as version 4.
+- A valid generator version 2 document keeps its three password types, adds the default random minimums, and is rewritten as version 4.
+- A valid generator version 3 document keeps its settings. Memorable capitalization, word-length filters, the English word list, and the PIN digit pool are filled from the previous behavior, and the document is rewritten as version 4.
+- A corrupt generator document stays on disk. Offline Password Generator shows the defaults in memory and does not save over the document until you confirm Reset to Defaults. A failed migration is not a reason to replace it. A quick command does not copy anything.
+- A generator document whose version is not 1, 2, 3, or 4 is left on disk, including when you choose Reset to Defaults. Offline Password Generator shows the defaults without overwriting it. A quick command does not copy anything.
 - Missing profile storage starts empty. Built-in profiles remain available.
+- A valid profile version 1 document keeps identifiers, names, and settings. Older memorable and PIN payloads are upgraded, and the document is rewritten as version 2. A library above the 50-profile creation limit is not truncated.
 - A corrupt profile document is left on disk until you confirm a reset in Manage Password Profiles.
-- A profile document whose version is not 1 is left on disk and cannot be changed.
-- Missing profile preferences start with no favorites, pins, or defaults. A corrupt preferences document stays on disk until you confirm a reset. An unsupported version stays on disk and is not overwritten.
-- Visibility defaults keep random, memorable, PIN, and bulk previews shown, and keep developer secrets and typed passwords hidden. Show and hide do not change those defaults.
-- Missing batch presets start empty. Generated batches are not written there.
+- A profile document whose version is not 1 or 2 is left on disk and cannot be changed.
+- Missing profile preferences start with no favorites, pins, or defaults. A corrupt preferences document stays on disk until you confirm a reset. An unsupported version stays on disk and is not overwritten. Existing default assignments are kept.
+- Visibility defaults keep random, memorable, PIN, pattern, and bulk previews shown, and keep recovery codes, developer secrets, and typed passwords hidden. Show and hide do not change those defaults. A visibility version 1 document keeps its choices and adds those pattern and recovery defaults.
+- Missing batch presets start empty. Generated batches, passwords, recovery codes, and developer secrets are not written there.
+- Storage writes are serialized inside one command. Two Raycast processes can still race. There is no cross-process lock.
 
 ## Known limitations
 
-- macOS is the supported platform.
+- Pronounceable passwords, Hebrew and Arabic dictionaries, random capitalization, mixed-profile batches, and hashing, encoding, checksum, JWT, and password-comparison utilities are not included.
+- German and French word lists are not bundled. Only the EFF Short Wordlist 2.0 is installed.
 - Clipboard expiration, a password vault, password history, cloud sync, and online breach checking are not included.
 - A concealed copy can still be read by anything else with pasteboard access.
 - Strength estimates are not exact entropy and do not prove that a password is uncompromised.

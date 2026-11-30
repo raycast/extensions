@@ -16,6 +16,7 @@ export function PasswordDetail(props: {
   visible: boolean;
   result: PasswordResult | null;
   separator?: { icon: Image.ImageLike; text: string } | null;
+  note?: string | null;
 }) {
   const shown = props.password === null ? null : props.visible ? props.password : "•".repeat(props.password.length);
   const markdown = shown === null ? "Set a valid configuration to generate a password." : renderPasswordMarkdown(shown);
@@ -55,6 +56,7 @@ export function PasswordDetail(props: {
           ) : null}
           <List.Item.Detail.Metadata.Separator />
           <List.Item.Detail.Metadata.Label title="Generation" text="On this Mac" icon={Icon.Lock} />
+          {props.note ? <List.Item.Detail.Metadata.Label title="Note" text={props.note} /> : null}
           {props.result?.type === "pin" ? <List.Item.Detail.Metadata.Label title="Note" text={PIN_GUIDANCE} /> : null}
         </List.Item.Detail.Metadata>
       }

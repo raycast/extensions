@@ -6,6 +6,7 @@ import { concealedCopyOptions } from "./lib/clipboard";
 import { createDefaultConfig } from "./lib/defaults";
 import { failureMessage } from "./lib/errors";
 import { launchExtensionCommand } from "./launch-extension-command";
+import { isQuickCommandMode } from "./lib/modes";
 import { profileDescription, profileEntropyText, profileSearchText, profileSummary } from "./lib/profile-catalog";
 import {
   allProfiles,
@@ -31,7 +32,12 @@ import { type ReactElement } from "react";
 
 type HeldPassword = { profileId: string; result: PasswordResult };
 
-const MODE_TITLE: Record<PasswordType, string> = { random: "Random", memorable: "Memorable", pin: "PIN" };
+const MODE_TITLE: Record<PasswordType, string> = {
+  random: "Random",
+  memorable: "Memorable",
+  pin: "PIN",
+  pattern: "Pattern",
+};
 
 export default function Command() {
   const profileStore = useMemo(() => createRaycastProfileStore(), []);
@@ -229,19 +235,25 @@ export default function Command() {
               icon={Icon.Pin}
               onAction={() => void saveMeta(withPinned(meta, profile.id, !meta.pinned.includes(profile.id)))}
             />
-            <Action
-              title={
-                meta.defaults[profile.type] === profile.id
-                  ? "Clear Default Profile"
-                  : `Set as Default ${MODE_TITLE[profile.type]} Profile`
+            {(() => {
+              const mode = profile.type;
+              if (!isQuickCommandMode(mode)) {
+                return null;
               }
-              icon={Icon.CheckCircle}
-              onAction={() =>
-                void saveMeta(
-                  withDefault(meta, profile.type, meta.defaults[profile.type] === profile.id ? null : profile.id),
-                )
-              }
-            />
+              return (
+                <Action
+                  title={
+                    meta.defaults[mode] === profile.id
+                      ? "Clear Default Profile"
+                      : `Set as Default ${MODE_TITLE[mode]} Profile`
+                  }
+                  icon={Icon.CheckCircle}
+                  onAction={() =>
+                    void saveMeta(withDefault(meta, mode, meta.defaults[mode] === profile.id ? null : profile.id))
+                  }
+                />
+              );
+            })()}
             <Action
               title={visible ? "Hide Password" : "Show Password"}
               icon={visible ? Icon.EyeDisabled : Icon.Eye}
@@ -369,7 +381,7 @@ function accessories(profile: PasswordProfile, meta: ProfileMeta): List.Item.Acc
   if (meta.favorites.includes(profile.id)) {
     items.push({ icon: Icon.Star, tooltip: "Favorite" });
   }
-  if (meta.defaults[profile.type] === profile.id) {
+  if (isQuickCommandMode(profile.type) && meta.defaults[profile.type] === profile.id) {
     items.push({ tag: { value: "Default", color: Color.Green } });
   }
   return items;

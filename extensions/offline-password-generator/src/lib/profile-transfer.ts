@@ -7,15 +7,16 @@ import {
   suggestProfileCopyName,
   validateProfileList,
   validateProfileRecord,
+  readStoredProfile,
   type PasswordProfile,
 } from "./profiles";
 import { isProfileReferenceId, validateProfileMeta, type ProfileDefaults, type ProfileMeta } from "./profile-meta";
-import { type PasswordType } from "./types";
+import { type PasswordType, type QuickCommandMode } from "./types";
 import { containsSecretField } from "./validate";
-import { validateVisibility, type VisibilityPreferences } from "./visibility";
+import { readTransferVisibility, type VisibilityPreferences } from "./visibility";
 import { hasDangerousKey, isRecord } from "./versioned-document";
 
-export const TRANSFER_VERSION = 1;
+export const TRANSFER_VERSION = 2;
 export const TRANSFER_KIND = "offline-password-generator-profiles";
 export const MAX_IMPORT_BYTES = 64 * 1024;
 export const MAX_IMPORT_PROFILES = 50;
@@ -56,7 +57,7 @@ export type PlannedImport = {
   lines: string[];
 };
 
-const MODES: readonly PasswordType[] = ["random", "memorable", "pin"];
+const MODES: readonly QuickCommandMode[] = ["random", "memorable", "pin"];
 
 function fail(message: string): { ok: false; message: string } {
   return { ok: false, message };
@@ -130,7 +131,7 @@ function parseMetadata(value: unknown, profiles: readonly PasswordProfile[]): Tr
   }
   let visibility: VisibilityPreferences | null = null;
   if (Object.hasOwn(value, "visibility")) {
-    const parsed = validateVisibility(value.visibility);
+    const parsed = readTransferVisibility(value.visibility);
     if (!parsed.ok) {
       return null;
     }
@@ -175,7 +176,7 @@ export function parseProfileTransfer(
   if (typeof parsed.version !== "number" || !Number.isInteger(parsed.version)) {
     return fail(IMPORT_INVALID);
   }
-  if (parsed.version !== TRANSFER_VERSION || parsed.kind !== TRANSFER_KIND) {
+  if ((parsed.version !== 1 && parsed.version !== TRANSFER_VERSION) || parsed.kind !== TRANSFER_KIND) {
     return fail(IMPORT_UNSUPPORTED);
   }
   if (!Array.isArray(parsed.profiles) || parsed.profiles.length > MAX_IMPORT_PROFILES) {
@@ -183,7 +184,7 @@ export function parseProfileTransfer(
   }
   const profiles: PasswordProfile[] = [];
   for (const entry of parsed.profiles) {
-    const profile = validateProfileRecord(entry);
+    const profile = parsed.version === 1 ? readStoredProfile(entry) : validateProfileRecord(entry);
     if (!profile.ok) {
       return fail(IMPORT_INVALID);
     }

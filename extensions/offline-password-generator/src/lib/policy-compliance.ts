@@ -1,5 +1,9 @@
 import { buildPools } from "./charset";
+import { assertNever, isPasswordType } from "./modes";
 import { memorableSeparatorError } from "./memorable";
+import { patternAlphabets } from "./pattern";
+import { parsePatternTemplate } from "./pattern-parser";
+import { effectiveDigits } from "./pin";
 import { applyProfile, type PasswordProfile } from "./profiles";
 import { createDefaultConfig } from "./defaults";
 import { AMBIGUOUS_CHARACTERS, type PasswordConfig, type RandomConfig } from "./types";
@@ -149,10 +153,7 @@ function memorableCompliance(profile: PasswordProfile, password: string): Policy
       "Word membership cannot be verified from the typed text.",
     ),
   ];
-  const separable =
-    config.separator !== "" &&
-    config.separator !== "digit" &&
-    !memorableSeparatorError(config.separator, config.useFullWords);
+  const separable = config.separator !== "" && config.separator !== "digit" && !memorableSeparatorError(config);
   if (!separable) {
     requirements.push(
       requirement("word-count", "Word count", "cannot-evaluate", "The separator does not show a single word count."),
@@ -187,10 +188,14 @@ function memorableCompliance(profile: PasswordProfile, password: string): Policy
     return requirements;
   }
   const caseMatches = parts.every((part) => {
-    const first = Array.from(part)[0] ?? "";
+    const characters = Array.from(part);
+    if (config.capitalization === "upper") {
+      return characters.every((character) => character === character.toLocaleUpperCase("en-US"));
+    }
+    const first = characters[0] ?? "";
     const upper = first.toLocaleUpperCase("en-US");
     const lower = first.toLocaleLowerCase("en-US");
-    if (config.capitalize) {
+    if (config.capitalization === "first") {
       return first === upper && first !== lower;
     }
     return first === lower;
@@ -207,13 +212,15 @@ function memorableCompliance(profile: PasswordProfile, password: string): Policy
 }
 
 function pinCompliance(profile: PasswordProfile, password: string): PolicyRequirement[] {
-  const length = profile.pin?.length;
-  if (!length) {
+  const pin = profile.pin;
+  if (!pin) {
     return [requirement("pin", "PIN", "cannot-evaluate", "This profile cannot be checked.")];
   }
+  const pool = effectiveDigits(pin.allowedDigits, pin.excludedDigits);
   const characters = charactersOf(password);
-  const lengthMatches = characters.length === length;
-  const digits = characters.every((character) => character >= "0" && character <= "9");
+  const lengthMatches = characters.length === pin.length;
+  const digits = characters.every((character) => pool.includes(character));
+  const unique = new Set(characters).size === characters.length;
   return [
     requirement(
       "pin-length",
@@ -225,10 +232,82 @@ function pinCompliance(profile: PasswordProfile, password: string): PolicyRequir
       "pin-digits",
       "Digits",
       digits ? "passed" : "failed",
-      digits ? "Uses only digits, including any leading zeros." : "Includes a character that is not a digit.",
+      digits
+        ? "Uses only digits from the allowed pool, including any leading zeros."
+        : "Includes a digit this profile does not generate.",
     ),
-    requirement("pin-exclusions", "Excluded digits", "not-applicable", "This PIN profile does not exclude digits."),
+    requirement(
+      "pin-repeat",
+      "Repeated digits",
+      pin.noRepeat ? (unique ? "passed" : "failed") : "not-applicable",
+      pin.noRepeat
+        ? unique
+          ? "Does not repeat a digit."
+          : "Repeats a digit."
+        : "This profile allows repeated digits.",
+    ),
   ];
+}
+
+function patternCompliance(profile: PasswordProfile, password: string): PolicyRequirement[] {
+  const pattern = profile.pattern;
+  if (!pattern) {
+    return [requirement("pattern", "Pattern", "cannot-evaluate", "This profile cannot be checked.")];
+  }
+  const parsed = parsePatternTemplate(pattern.template);
+  if (!parsed.ok) {
+    return [requirement("pattern", "Pattern", "cannot-evaluate", "This pattern cannot be checked.")];
+  }
+  const alphabets = patternAlphabets(pattern);
+  const characters = [...password];
+  const lengthMatches = characters.length === parsed.pattern.codePoints;
+  const requirements: PolicyRequirement[] = [
+    requirement(
+      "pattern-length",
+      "Length",
+      lengthMatches ? "passed" : "failed",
+      lengthMatches ? "Matches the template length." : "Does not match the template length.",
+    ),
+  ];
+  if (!lengthMatches) {
+    requirements.push(
+      requirement(
+        "pattern-slots",
+        "Template",
+        "cannot-evaluate",
+        "The template cannot be compared when the length differs. A match would not show that the password was generated randomly.",
+      ),
+    );
+    return requirements;
+  }
+  const mismatches = parsed.pattern.slots.some((slot, index) => {
+    const character = characters[index] ?? "";
+    if (slot.kind === "literal") {
+      return character !== slot.value;
+    }
+    const pool =
+      slot.kind === "upper"
+        ? alphabets.upper
+        : slot.kind === "lower"
+          ? alphabets.lower
+          : slot.kind === "digit"
+            ? alphabets.digit
+            : slot.kind === "symbol"
+              ? alphabets.symbol
+              : alphabets.alnum;
+    return !pool.includes(character);
+  });
+  requirements.push(
+    requirement(
+      "pattern-slots",
+      "Template",
+      mismatches ? "failed" : "passed",
+      mismatches
+        ? "Does not match the template. A match would not show that the password was generated randomly."
+        : "Matches the template positions. This does not show that the password was generated randomly.",
+    ),
+  );
+  return requirements;
 }
 
 export function evaluateProfilePolicy(password: string, profile: PasswordProfile): PolicyCompliance {
@@ -241,12 +320,26 @@ export function evaluateProfilePolicy(password: string, profile: PasswordProfile
   if (!validateConfig(config).ok) {
     return indeterminate("This profile cannot be checked.");
   }
-  const requirements =
-    profile.type === "random"
-      ? randomCompliance(config.random, password)
-      : profile.type === "memorable"
-        ? memorableCompliance(profile, password)
-        : pinCompliance(profile, password);
+  if (!isPasswordType(profile.type)) {
+    return indeterminate("This profile cannot be checked.");
+  }
+  let requirements: PolicyRequirement[];
+  switch (profile.type) {
+    case "random":
+      requirements = randomCompliance(config.random, password);
+      break;
+    case "memorable":
+      requirements = memorableCompliance(profile, password);
+      break;
+    case "pin":
+      requirements = pinCompliance(profile, password);
+      break;
+    case "pattern":
+      requirements = patternCompliance(profile, password);
+      break;
+    default:
+      return assertNever(profile.type);
+  }
   return { state: complianceState(requirements), requirements };
 }
 

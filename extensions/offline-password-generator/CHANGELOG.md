@@ -1,5 +1,24 @@
 # Offline Password Generator Changelog
 
+## [v1.3.0] - {PR_MERGE_DATE}
+
+### Added
+
+- Pattern passwords in Offline Password Generator, using a code-point template and the same parser for profiles, bulk generation, alternatives, and policy checks
+- Recovery codes in the same command, sampled as unique ranks over an exact `BigInt` output space and kept in memory
+- PIN digit pools, excluded digits, and an optional no-repeat draw
+- Memorable source-word length filters, lowercase, first-letter, and uppercase capitalization, and an English word-list registry
+- Pattern Groups, Pattern Compatibility, PIN No Repeats, Long Words, and Short Words profiles
+- Generator document version 4, profile document version 2, profile transfer version 2, and visibility preferences for pattern and recovery codes
+
+### Notes
+
+- A corrupt or unsupported generator document is not replaced automatically. Reset to Defaults replaces a corrupt document only after confirmation and does not replace an unsupported one.
+- Recovery codes are local candidates. The entropy of one code is not the security of an account that accepts any code in a batch.
+- Bulk Generate Passwords does not generate a recovery configuration as another password type.
+- Additional dictionaries, pronounceable passwords, and the deferred utility commands are not part of this release.
+- The extension still has nine root-search commands.
+
 ## [v1.2.0] - {PR_MERGE_DATE}
 
 ### Added

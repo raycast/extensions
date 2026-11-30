@@ -1,7 +1,7 @@
 import { generationFacts } from "./password-result";
-import { type PasswordProfile } from "./profiles";
+import { applyProfile, type PasswordProfile } from "./profiles";
 import { createDefaultConfig } from "./defaults";
-import { applyProfile } from "./profiles";
+import { assertNever } from "./modes";
 
 const DESCRIPTIONS: Record<string, string> = {
   "builtin:strong-random": "Everyday strong password. Same rules as the default random generator.",
@@ -21,33 +21,50 @@ const DESCRIPTIONS: Record<string, string> = {
 };
 
 export function profileSummary(profile: PasswordProfile): string {
-  if (profile.type === "random" && profile.random) {
-    const random = profile.random;
-    const classes = [
-      random.uppercase ? "uppercase" : "",
-      random.lowercase ? "lowercase" : "",
-      random.numbers ? "digits" : "",
-      random.symbols ? "symbols" : "",
-    ].filter((entry) => entry.length > 0);
-    const ambiguous = random.excludeAmbiguous ? "Ambiguous characters excluded." : "Ambiguous characters allowed.";
-    return `${random.length} characters. ${classes.join(", ")}. ${ambiguous}`;
+  switch (profile.type) {
+    case "random": {
+      if (!profile.random) {
+        return "Unsupported profile.";
+      }
+      const random = profile.random;
+      const classes = [
+        random.uppercase ? "uppercase" : "",
+        random.lowercase ? "lowercase" : "",
+        random.numbers ? "digits" : "",
+        random.symbols ? "symbols" : "",
+      ].filter((entry) => entry.length > 0);
+      const ambiguous = random.excludeAmbiguous ? "Ambiguous characters excluded." : "Ambiguous characters allowed.";
+      return `${random.length} characters. ${classes.join(", ")}. ${ambiguous}`;
+    }
+    case "memorable": {
+      if (!profile.memorable) {
+        return "Unsupported profile.";
+      }
+      const memorable = profile.memorable;
+      const separator =
+        memorable.separator === "digit"
+          ? "a random digit"
+          : memorable.separator === ""
+            ? "no separator"
+            : memorable.separator;
+      const words = memorable.useFullWords ? "full words" : "shortened words";
+      const capital =
+        memorable.capitalization === "upper"
+          ? "uppercase"
+          : memorable.capitalization === "first"
+            ? "capitalized"
+            : "lowercase";
+      return `${memorable.wordCount} ${words}, ${capital}, separator ${separator}.`;
+    }
+    case "pin":
+      return profile.pin
+        ? `${profile.pin.length} digits${profile.pin.noRepeat ? ", no repeated digits" : ""}.`
+        : "Unsupported profile.";
+    case "pattern":
+      return profile.pattern ? `Template ${profile.pattern.template}.` : "Unsupported profile.";
+    default:
+      return assertNever(profile.type);
   }
-  if (profile.type === "memorable" && profile.memorable) {
-    const memorable = profile.memorable;
-    const separator =
-      memorable.separator === "digit"
-        ? "a random digit"
-        : memorable.separator === ""
-          ? "no separator"
-          : memorable.separator;
-    const words = memorable.useFullWords ? "full words" : "shortened words";
-    const capital = memorable.capitalize ? "capitalized" : "lowercase";
-    return `${memorable.wordCount} ${words}, ${capital}, separator ${separator}.`;
-  }
-  if (profile.type === "pin" && profile.pin) {
-    return `${profile.pin.length} digits.`;
-  }
-  return profile.type;
 }
 
 export function profileDescription(profile: PasswordProfile): string {

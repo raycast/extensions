@@ -28,12 +28,31 @@ function removalSet(config: RandomConfig): Set<string> {
 
 function filterCharacters(source: string, removed: Set<string>): string {
   let result = "";
+  const seen = new Set<string>();
   for (const character of source) {
-    if (!removed.has(character)) {
-      result += character;
+    if (removed.has(character) || seen.has(character)) {
+      continue;
     }
+    seen.add(character);
+    result += character;
   }
   return result;
+}
+
+export function poolAfterExclusions(
+  source: string,
+  options: { excludeAmbiguous: boolean; excludedCharacters: string },
+): string {
+  const removed = new Set<string>();
+  if (options.excludeAmbiguous) {
+    for (const character of AMBIGUOUS_CHARACTERS) {
+      removed.add(character);
+    }
+  }
+  for (const character of options.excludedCharacters) {
+    removed.add(character);
+  }
+  return filterCharacters(source, removed);
 }
 
 export function buildPools(config: RandomConfig): CharacterPools {

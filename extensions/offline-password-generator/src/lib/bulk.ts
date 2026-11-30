@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { clonePasswordConfig } from "./clone-config";
+import { isPasswordType } from "./modes";
 import { prepareGeneration } from "./password-result";
 import { applyProfile, type PasswordProfile } from "./profiles";
 import { type RandomInt } from "./generate";
@@ -12,6 +13,10 @@ export type BulkItem = {
   password: string;
   result: PasswordResult;
 };
+
+export function supportsPasswordBatch(config: PasswordConfig): boolean {
+  return isPasswordType(config.type);
+}
 
 export function validateBatchSize(value: number): boolean {
   return Number.isInteger(value) && value >= 2 && value <= 100;
@@ -109,7 +114,7 @@ export async function collectBatch(options: {
   randomInt?: RandomInt;
   nextId?: () => string;
 }): Promise<{ ok: true; items: BulkItem[] } | { ok: false; reason: "cancelled" | "failed" }> {
-  if (!validateBatchSize(options.count)) {
+  if (!validateBatchSize(options.count) || !supportsPasswordBatch(options.config)) {
     return { ok: false, reason: "failed" };
   }
   let prepared: ReturnType<typeof prepareGeneration>;

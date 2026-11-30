@@ -1,15 +1,16 @@
 import { createHash } from "node:crypto";
 import { containsSecretField } from "./validate";
-import { validateProfileList, type PasswordProfile } from "./profiles";
+import { readStoredProfile, validateProfileList, validateProfileRecord, type PasswordProfile } from "./profiles";
 
 export const PROFILE_STORAGE_KEY = "password-generator:profiles";
-export const PROFILE_DOCUMENT_VERSION = 1;
+export const PROFILE_DOCUMENT_VERSION = 2;
 
 export type ProfileRevision = { tag: "missing" } | { tag: "string"; value: string } | { tag: "other" };
 
 export type ProfileLoadResult =
   | { status: "missing"; revision: { tag: "missing" }; profiles: PasswordProfile[] }
   | { status: "valid"; revision: { tag: "string"; value: string }; profiles: PasswordProfile[] }
+  | { status: "legacy"; revision: { tag: "string"; value: string }; profiles: PasswordProfile[] }
   | { status: "corrupt"; revision: ProfileRevision }
   | { status: "unsupported-version"; revision: { tag: "string"; value: string } };
 
@@ -102,17 +103,28 @@ function parseProfileDocument(raw: string): ProfileLoadResult {
   if (typeof record.version !== "number" || !Number.isInteger(record.version)) {
     return { status: "corrupt", revision };
   }
-  if (record.version !== PROFILE_DOCUMENT_VERSION) {
+  if (record.version !== 1 && record.version !== PROFILE_DOCUMENT_VERSION) {
     return { status: "unsupported-version", revision };
   }
   if (!Array.isArray(record.profiles)) {
     return { status: "corrupt", revision };
   }
-  const validated = validateProfileList(record.profiles as PasswordProfile[]);
-  if (!validated.ok) {
+  const profiles: PasswordProfile[] = [];
+  for (const entry of record.profiles) {
+    const validated = record.version === 1 ? readStoredProfile(entry) : validateProfileRecord(entry);
+    if (!validated.ok) {
+      return { status: "corrupt", revision };
+    }
+    profiles.push(validated.profile);
+  }
+  const unique = validateProfileList(profiles);
+  if (!unique.ok) {
     return { status: "corrupt", revision };
   }
-  return { status: "valid", revision, profiles: validated.profiles };
+  if (record.version === 1) {
+    return { status: "legacy", revision, profiles: unique.profiles };
+  }
+  return { status: "valid", revision, profiles: unique.profiles };
 }
 
 export type ProfileStore = {
@@ -147,7 +159,20 @@ export function createProfileStore(storage: StorageLike): ProfileStore {
       return { revision, loaded: { status: "corrupt", revision } };
     }
     const loaded = parseProfileDocument(raw);
-    return { revision: loaded.revision, loaded };
+    if (loaded.status !== "legacy") {
+      return { revision: loaded.revision, loaded };
+    }
+    try {
+      const serial = serializeProfiles(loaded.profiles);
+      await storage.setItem(PROFILE_STORAGE_KEY, serial);
+      const revision = { tag: "string" as const, value: fingerprint(serial) };
+      return { revision, loaded: { status: "valid", revision, profiles: loaded.profiles } };
+    } catch {
+      return {
+        revision: loaded.revision,
+        loaded: { status: "valid", revision: loaded.revision, profiles: loaded.profiles },
+      };
+    }
   };
 
   return {
