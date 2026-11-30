@@ -7,16 +7,17 @@ import {
   MACHINE_LIST_EMPTY_TITLE,
 } from "@/modules/machine/lib/list/constants";
 import { ALL_REGIONS, type SelectedRegion } from "@/modules/region/types";
+import type { ReloadMachineList } from "@/modules/machine/types/hooks";
 import type { ReactElement } from "react";
 
 type MachineListEmptyViewProps = Readonly<{
   region: SelectedRegion;
-  handleMachineCreate: () => void;
+  reloadMachineList: ReloadMachineList;
 }>;
 
 export function MachineListEmptyView({
   region,
-  handleMachineCreate,
+  reloadMachineList,
 }: MachineListEmptyViewProps): ReactElement {
   const showingAllRegions = region === ALL_REGIONS;
 
@@ -34,7 +35,7 @@ export function MachineListEmptyView({
           <Action.Push
             title={MACHINE_LIST_CREATE_ACTION_TITLE}
             icon={Icon.Plus}
-            target={<CreateMachine handleMachineCreate={handleMachineCreate} />}
+            target={<CreateMachine reloadMachineList={reloadMachineList} />}
           />
         </ActionPanel>
       }

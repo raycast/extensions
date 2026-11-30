@@ -27,6 +27,7 @@ export function useRegionScopedPromise<T>(
     error: regionScopedError,
     isLoading: isRegionScopedLoading,
     revalidate: reloadRegionScopedData,
+    mutate: mutateRegionScopedData,
   } = usePromise(query, [region], {
     execute: region !== undefined,
   });
@@ -43,5 +44,6 @@ export function useRegionScopedPromise<T>(
     regionScopedError,
     isRegionScopedLoading,
     reloadRegionScopedData,
+    mutateRegionScopedData,
   };
 }

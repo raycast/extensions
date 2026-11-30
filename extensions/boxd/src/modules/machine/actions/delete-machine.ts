@@ -9,15 +9,16 @@ import {
   deleteMachineConfirmationTitle,
 } from "@/modules/machine/lib/manage/constants";
 import { manageMachine } from "@/modules/machine/lib/manage/machine";
+import type { MutateMachineList } from "@/modules/machine/types/hooks";
 import { getErrorMessage } from "@/modules/shared/errors";
 
 type ConfirmDeleteMachineOptions = Readonly<{
-  handleMachineDelete?: () => void;
+  mutateMachineList?: MutateMachineList;
 }>;
 
 export async function confirmDeleteMachine(
   machine: Machine,
-  { handleMachineDelete }: ConfirmDeleteMachineOptions = {},
+  { mutateMachineList }: ConfirmDeleteMachineOptions = {},
 ): Promise<void> {
   const confirmed = await confirmAlert({
     title: deleteMachineConfirmationTitle(machine.name),
@@ -38,14 +39,17 @@ export async function confirmDeleteMachine(
   });
 
   try {
-    await manageMachine(machine, "delete");
+    if (mutateMachineList) {
+      await mutateMachineList(manageMachine(machine, "delete"));
+    } else {
+      await manageMachine(machine, "delete");
+    }
     await toast.hide();
     await showToast({
       style: Toast.Style.Success,
       title: DELETE_MACHINE_SUCCESS_TITLE,
       message: machine.name,
     });
-    handleMachineDelete?.();
   } catch (error) {
     await toast.hide();
     const message = getErrorMessage(error);

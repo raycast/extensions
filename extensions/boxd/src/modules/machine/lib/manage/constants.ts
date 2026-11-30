@@ -1,5 +1,3 @@
-export const START_MACHINE_STATUS_REFRESH_DELAY_MS = 2000;
-
 export const DELETE_MACHINE_CONFIRMATION_MESSAGE =
   "This permanently destroys the machine and its disk.";
 export const DELETE_MACHINE_CONFIRMATION_ACTION_TITLE = "Delete";

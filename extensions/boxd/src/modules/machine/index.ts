@@ -43,6 +43,9 @@ export type {
   MachineOsFormFieldProps,
   MachineRegionFormFieldProps,
   MachineListResult,
+  MachineListQueryFields,
   MachineCreateRegionPlacementResult,
+  MutateMachineList,
+  ReloadMachineList,
   SpecSizeFormFieldProps,
 } from "@/modules/machine/types";
