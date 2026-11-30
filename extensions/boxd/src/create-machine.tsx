@@ -21,6 +21,7 @@ import {
   SpecSizeFormField,
   type CreateMachineFormInput,
   useMachineCreateRegionPlacement,
+  type ReloadMachineList,
 } from "@/modules/machine";
 import {
   FormAsyncLoadActions,
@@ -30,18 +31,18 @@ import {
 import { boxdClient } from "./lib/boxd";
 
 type CreateMachineCommandProps = Readonly<{
-  handleMachineCreate?: () => void;
+  reloadMachineList?: ReloadMachineList;
 }>;
 
 export default function Command({
-  handleMachineCreate,
+  reloadMachineList,
 }: CreateMachineCommandProps) {
   const { pop } = useNavigation();
 
   const handleMachineCreateSuccess = async (): Promise<void> => {
-    if (handleMachineCreate) {
+    if (reloadMachineList) {
       pop();
-      handleMachineCreate();
+      void reloadMachineList();
       return;
     }
     // Close the client to avoid holding the channel open for the new command window.

@@ -1,14 +1,28 @@
 import type { Machine, Region } from "@boxd-sh/sdk";
 import type { RegionPlacementContext } from "@/modules/machine/lib/create/regions";
-import type { RegionFilterResult } from "@/modules/region/types";
+import type {
+  RegionFilterResult,
+  RegionScopedQueryFields,
+} from "@/modules/region/types";
 
-export type MachineListResult = RegionFilterResult &
-  Readonly<{
-    machines: Machine[] | undefined;
-    machineListError: Error | undefined;
-    isMachineListLoading: boolean;
-    reloadMachineList: () => void;
-  }>;
+export type MachineListQueryFields = Readonly<{
+  machines: RegionScopedQueryFields<Machine[]>["regionScopedData"];
+  machineListError: RegionScopedQueryFields<Machine[]>["regionScopedError"];
+  isMachineListLoading: RegionScopedQueryFields<
+    Machine[]
+  >["isRegionScopedLoading"];
+  reloadMachineList: RegionScopedQueryFields<
+    Machine[]
+  >["reloadRegionScopedData"];
+  mutateMachineList: RegionScopedQueryFields<
+    Machine[]
+  >["mutateRegionScopedData"];
+}>;
+
+export type MachineListResult = RegionFilterResult & MachineListQueryFields;
+
+export type MutateMachineList = MachineListQueryFields["mutateMachineList"];
+export type ReloadMachineList = MachineListQueryFields["reloadMachineList"];
 
 export type MachineCreateRegionPlacementResult = Readonly<{
   sortedRegions: readonly Region[];

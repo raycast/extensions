@@ -1,5 +1,6 @@
 import type { Region } from "@boxd-sh/sdk";
 import type { List } from "@raycast/api";
+import type { MutatePromise } from "@raycast/utils";
 import type { ReactElement } from "react";
 import type { AsyncSlice } from "@/modules/shared/types/query";
 import type { SelectedRegion } from "@/modules/region/types/region";
@@ -33,7 +34,8 @@ export type RegionScopedQueryFields<T> = Readonly<{
   regionScopedData: T | undefined;
   regionScopedError: Error | undefined;
   isRegionScopedLoading: boolean;
-  reloadRegionScopedData: () => void;
+  reloadRegionScopedData: () => Promise<Awaited<T>>;
+  mutateRegionScopedData: MutatePromise<Awaited<T>, undefined>;
 }>;
 
 export type RegionScopedPromiseResult<T> = RegionFilterResult &

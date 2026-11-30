@@ -6,31 +6,18 @@ import {
   machineManageProgressTitle,
   type MachineManageAction,
 } from "@/modules/machine/lib/manage/actions";
-import { START_MACHINE_STATUS_REFRESH_DELAY_MS } from "@/modules/machine/lib/manage/constants";
 import { manageMachine } from "@/modules/machine/lib/manage/machine";
+import type { MutateMachineList } from "@/modules/machine/types/hooks";
 import { getErrorMessage } from "@/modules/shared/errors";
 
 type ManageMachineWithFeedbackOptions = Readonly<{
-  handleMachineActionComplete?: () => void;
+  mutateMachineList?: MutateMachineList;
 }>;
-
-function runHandleMachineActionComplete(
-  action: MachineManageAction,
-  handleMachineActionComplete?: () => void,
-): void {
-  if (!handleMachineActionComplete) {
-    return;
-  }
-  handleMachineActionComplete();
-  if (action === "start") {
-    setTimeout(handleMachineActionComplete, START_MACHINE_STATUS_REFRESH_DELAY_MS);
-  }
-}
 
 export async function manageMachineWithFeedback(
   machine: Machine,
   action: MachineManageAction,
-  { handleMachineActionComplete }: ManageMachineWithFeedbackOptions = {},
+  { mutateMachineList }: ManageMachineWithFeedbackOptions = {},
 ): Promise<void> {
   const label = machineManageActionLabel(action);
   const toast = await showToast({
@@ -40,14 +27,17 @@ export async function manageMachineWithFeedback(
   });
 
   try {
-    await manageMachine(machine, action);
+    if (mutateMachineList) {
+      await mutateMachineList(manageMachine(machine, action));
+    } else {
+      await manageMachine(machine, action);
+    }
     await toast.hide();
     await showToast({
       style: Toast.Style.Success,
       title: label,
       message: machine.name,
     });
-    runHandleMachineActionComplete(action, handleMachineActionComplete);
   } catch (error) {
     await toast.hide();
     const message = getErrorMessage(error);

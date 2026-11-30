@@ -7,7 +7,7 @@ export function compareMachinesByName(left: Machine, right: Machine): number {
 }
 
 export function machineListItemKeywords(machine: Machine): string[] {
-  return [machine.status, machine.region ?? "", machine.org?.name ?? ""];
+  return [machine.status, machine.region ?? ""];
 }
 
 export async function fetchSortedMachines(

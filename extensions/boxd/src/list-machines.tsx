@@ -16,6 +16,7 @@ export default function Command() {
     machineListError,
     isMachineListLoading,
     reloadMachineList,
+    mutateMachineList,
   } = useMachineList();
 
   return (
@@ -36,15 +37,14 @@ export default function Command() {
           <MachineListItem
             key={machine.id}
             machine={machine}
-            handleMachineListRefresh={reloadMachineList}
-            handleMachineDelete={reloadMachineList}
-            handleMachineCreate={reloadMachineList}
+            mutateMachineList={mutateMachineList}
+            reloadMachineList={reloadMachineList}
           />
         ))}
       {!machineListError && !isMachineListLoading && machines?.length === 0 && (
         <MachineListEmptyView
           region={region}
-          handleMachineCreate={reloadMachineList}
+          reloadMachineList={reloadMachineList}
         />
       )}
     </List>

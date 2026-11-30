@@ -6,20 +6,22 @@ import {
   machineStatusTint,
 } from "@/modules/machine/lib/list/display";
 import { machineListItemKeywords } from "@/modules/machine/lib/list/query";
+import type {
+  MutateMachineList,
+  ReloadMachineList,
+} from "@/modules/machine/types/hooks";
 import type { ReactElement } from "react";
 
 type MachineListItemProps = Readonly<{
   machine: Machine;
-  handleMachineListRefresh: () => void;
-  handleMachineDelete: () => void;
-  handleMachineCreate: () => void;
+  mutateMachineList: MutateMachineList;
+  reloadMachineList: ReloadMachineList;
 }>;
 
 export function MachineListItem({
   machine,
-  handleMachineListRefresh,
-  handleMachineDelete,
-  handleMachineCreate,
+  mutateMachineList,
+  reloadMachineList,
 }: MachineListItemProps): ReactElement {
   return (
     <List.Item
@@ -34,9 +36,8 @@ export function MachineListItem({
       actions={
         <MachineListActions
           machine={machine}
-          handleMachineListRefresh={handleMachineListRefresh}
-          handleMachineDelete={handleMachineDelete}
-          handleMachineCreate={handleMachineCreate}
+          mutateMachineList={mutateMachineList}
+          reloadMachineList={reloadMachineList}
         />
       }
     />

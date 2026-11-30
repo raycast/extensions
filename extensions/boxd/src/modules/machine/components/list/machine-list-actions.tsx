@@ -34,20 +34,22 @@ import {
 } from "@/modules/machine/lib/list/shortcuts";
 import { boxdConsoleMachineUrl } from "@/modules/machine/lib/list/urls";
 import { canOpenTerminal } from "@/modules/machine/lib/terminal";
+import type {
+  MutateMachineList,
+  ReloadMachineList,
+} from "@/modules/machine/types/hooks";
 import type { ReactElement } from "react";
 
 type MachineListActionsProps = Readonly<{
   machine: Machine;
-  handleMachineListRefresh: () => void;
-  handleMachineDelete: () => void;
-  handleMachineCreate: () => void;
+  mutateMachineList: MutateMachineList;
+  reloadMachineList: ReloadMachineList;
 }>;
 
 export function MachineListActions({
   machine,
-  handleMachineListRefresh,
-  handleMachineDelete,
-  handleMachineCreate,
+  mutateMachineList,
+  reloadMachineList,
 }: MachineListActionsProps): ReactElement {
   const manageActions = machineManageActionsForStatus(machine.status);
   const canDelete = machine.status !== "destroyed";
@@ -98,7 +100,7 @@ export function MachineListActions({
               shortcut={machineManageActionShortcut(action)}
               onAction={() =>
                 manageMachineWithFeedback(machine, action, {
-                  handleMachineActionComplete: handleMachineListRefresh,
+                  mutateMachineList,
                 })
               }
             />
@@ -110,7 +112,7 @@ export function MachineListActions({
               shortcut={machineManageActionShortcut("delete")}
               style={Action.Style.Destructive}
               onAction={() =>
-                confirmDeleteMachine(machine, { handleMachineDelete })
+                confirmDeleteMachine(machine, { mutateMachineList })
               }
             />
           )}
@@ -121,13 +123,13 @@ export function MachineListActions({
           title={MACHINE_LIST_CREATE_ACTION_TITLE}
           icon={Icon.Plus}
           shortcut={MACHINE_LIST_CREATE_SHORTCUT}
-          target={<CreateMachine handleMachineCreate={handleMachineCreate} />}
+          target={<CreateMachine reloadMachineList={reloadMachineList} />}
         />
         <Action
           title={MACHINE_LIST_REFRESH_ACTION_TITLE}
           icon={Icon.ArrowClockwise}
           shortcut={MACHINE_LIST_REFRESH_SHORTCUT}
-          onAction={handleMachineListRefresh}
+          onAction={() => void reloadMachineList()}
         />
       </ActionPanel.Section>
     </ActionPanel>
