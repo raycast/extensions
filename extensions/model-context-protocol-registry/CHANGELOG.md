@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Update Hermoso MCP Servers] - {PR_MERGE_DATE}
+
+- Update the descriptions of the Hermoso entries: Hermoso now also launches the site or app your AI writes (hosting, a domain, email on that domain and card payments), publishes to 18 channels and runs campaigns on 14 ad platforms. Hermoso: Ads Manager and Hermoso: Social Media Manager carry the same counts. The connections are unchanged.
+
 ## [Add Databuddy MCP Server] - 2026-11-30
 
 - Add Databuddy to the official registry: cookieless web and product analytics (traffic, signups, funnels, errors, Core Web Vitals, session replays) and investigations that show why a metric moved. Hosted Streamable HTTP server at https://api.databuddy.cc/v1/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
