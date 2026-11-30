@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add SeeU MCP Server] - {PR_MERGE_DATE}
+
+- Add SeeU to the official registry: background computer use for your own Mac. The AI sees app windows, clicks, types and scrolls in native apps, browsers and iPhone Mirroring without taking the mouse or switching the front window. Local stdio server started through the `seeu-computeruse` npm launcher; requires SeeU installed from GitHub and set up once.
+
 ## [Add Databuddy MCP Server] - 2026-11-30
 
 - Add Databuddy to the official registry: cookieless web and product analytics (traffic, signups, funnels, errors, Core Web Vitals, session replays) and investigations that show why a metric moved. Hosted Streamable HTTP server at https://api.databuddy.cc/v1/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
