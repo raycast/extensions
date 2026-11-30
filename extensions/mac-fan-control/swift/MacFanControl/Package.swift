@@ -7,19 +7,13 @@ let package = Package(
     platforms: [.macOS(.v13)],
     dependencies: [
         .package(url: "https://github.com/raycast/extensions-swift-tools", from: "1.0.4"),
+        .package(url: "https://github.com/triuzzi/macos-fan-control", from: "2.0.0"),
     ],
     targets: [
-        // The core from triuzzi/macos-fan-control v1.2.4, vendored unmodified: the
-        // entry point is renamed with a define, so this file matches the tag.
-        .target(
-            name: "CFanControl",
-            cSettings: [.define("main", to: "fan_control_main")],
-            linkerSettings: [.linkedFramework("IOKit"), .linkedFramework("CoreFoundation")]
-        ),
         .executableTarget(
             name: "MacFanControl",
             dependencies: [
-                "CFanControl",
+                .product(name: "FanControlCore", package: "macos-fan-control"),
                 .product(name: "RaycastSwiftMacros", package: "extensions-swift-tools"),
                 .product(name: "RaycastSwiftPlugin", package: "extensions-swift-tools"),
                 .product(name: "RaycastTypeScriptPlugin", package: "extensions-swift-tools"),

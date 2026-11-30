@@ -20,10 +20,9 @@ single rule it needs:
 - `/etc/sudoers.d/macos-fan-control` — `<you> ALL=(root) NOPASSWD: /usr/local/bin/fan_control`,
   validated with `visudo` before it is written
 
-Nothing is downloaded: the helper is built by `ray build` from `swift/MacFanControl`, which
-wraps the C core of
-[`triuzzi/macos-fan-control`](https://github.com/triuzzi/macos-fan-control) tag `v1.2.4`
-vendored unmodified, so the code that runs as root is the code in this repository.
+The helper is built by `ray build` from `swift/MacFanControl`, which depends on
+[`triuzzi/macos-fan-control`](https://github.com/triuzzi/macos-fan-control) `2.0.0` and pins it
+in `Package.resolved`, so the code that runs as root is that package's source at that tag.
 
 That rule lets the extension change fan speed **without a password prompt**. It is scoped to
 that single binary, which lives in a root-only-writable directory, so no user process can swap

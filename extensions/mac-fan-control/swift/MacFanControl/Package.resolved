@@ -10,6 +10,15 @@
       }
     },
     {
+      "identity" : "macos-fan-control",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/triuzzi/macos-fan-control",
+      "state" : {
+        "revision" : "48cda6f326540955eb15ba561b41926355d2339e",
+        "version" : "2.0.0"
+      }
+    },
+    {
       "identity" : "swift-syntax",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/swiftlang/swift-syntax.git",
