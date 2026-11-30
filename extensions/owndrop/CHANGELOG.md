@@ -1,6 +1,6 @@
 # OwnDrop Changelog
 
-## [Copy & Drop and Setup Guide] - {PR_MERGE_DATE}
+## [Copy & Drop and Setup Guide] - 2026-11-30
 
 - Added Copy & Drop to copy selected text, links, or files to the clipboard and send them to OwnDrop, with progress and partial failure reporting for multiple files. File selection works in Finder and the active File Explorer tab.
 - Renamed the existing commands to Drop Clipboard and Browse Drops while preserving their command IDs and hotkeys.
