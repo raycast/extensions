@@ -1,6 +1,6 @@
 # Changelog
 
-## [Fix] - {PR_MERGE_DATE}
+## [Fix] - 2026-11-30
 
 - Fix: on Raycast 2, `Ask Question` forgot the last used model and switched back to the first model in the list each time the command or a saved conversation was opened. The model dropdown is now shown while models are loading, which stops Raycast from selecting the first model on its own.
 
