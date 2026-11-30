@@ -1,7 +1,8 @@
 import { Action, ActionPanel, Clipboard, Form, Icon, open, showToast, Toast } from "@raycast/api";
+import { useRef } from "react";
 import { FormValidation, useForm } from "@raycast/utils";
 
-import { type CreateListingResponse, request, webUrl } from "./lib/api";
+import { type CreateListingResponse, request, SubmissionKey, webUrl } from "./lib/api";
 import { reportError, tokenSettingsUrl } from "./lib/errors";
 import { useConnectedMarketplaces, usePlatformNames } from "./lib/hooks";
 
@@ -45,6 +46,8 @@ function photoUrls(value: string): string[] {
 export default function CreateListing() {
   const platformName = usePlatformNames();
   const marketplaces = useConnectedMarketplaces();
+  // One key per listing: retrying the unchanged form reuses it, so a lost response can't create a duplicate.
+  const submission = useRef(new SubmissionKey()).current;
 
   const { handleSubmit, itemProps, reset, focus } = useForm<Values>({
     initialValues: { condition: "good", quantity: "1", createInventoryItem: true, platforms: [] },
@@ -72,6 +75,7 @@ export default function CreateListing() {
             brand: values.brand.trim() || undefined,
             createInventoryItem: values.createInventoryItem,
           },
+          submission,
         });
         const url = `${webUrl()}/listings/${res.listing.id}/edit`;
         const posted = res.jobs.map((j) => platformName(j.platform));
@@ -130,7 +134,7 @@ export default function CreateListing() {
       </Form.Dropdown>
       <Form.TextField title="Brand" placeholder="Nike" {...itemProps.brand} />
       <Form.TextField title="Size" placeholder="10" {...itemProps.size} />
-      <Form.TextField title="Quantity" {...itemProps.quantity} />
+      <Form.TextField title="Quantity" placeholder="1" {...itemProps.quantity} />
       <Form.TextField title="SKU" placeholder="Optional; your SKU preset fills it if blank" {...itemProps.sku} />
       <Form.TextArea
         title="Photo URLs"

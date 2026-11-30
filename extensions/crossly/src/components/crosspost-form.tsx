@@ -1,7 +1,8 @@
 import { Action, ActionPanel, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
 import { useForm } from "@raycast/utils";
+import { useRef } from "react";
 
-import { type ListingDetail, request } from "../lib/api";
+import { type ListingDetail, request, SubmissionKey } from "../lib/api";
 import { reportError } from "../lib/errors";
 import { useConnectedMarketplaces, usePlatformNames } from "../lib/hooks";
 
@@ -17,6 +18,7 @@ export function CrosspostForm({ listing, onDone }: { listing: ListingDetail; onD
   const liveOn = new Set(listing.platformListings.filter((p) => p.status === "active").map((p) => p.platform));
   const options = (marketplaces.data ?? []).filter((m) => !liveOn.has(m.id));
   const title = listing.title || listing.name || "this listing";
+  const submission = useRef(new SubmissionKey()).current;
 
   const { handleSubmit, itemProps } = useForm<Values>({
     async onSubmit(values) {
@@ -24,6 +26,7 @@ export function CrosspostForm({ listing, onDone }: { listing: ListingDetail; onD
       try {
         const res = await request<{ message?: string; bulkJobId: string | null }>("POST", "/listings/bulk-crosspost", {
           body: { listingIds: [listing.id], platforms: values.platforms },
+          submission,
         });
         toast.style = Toast.Style.Success;
         toast.title = "Crosspost queued";

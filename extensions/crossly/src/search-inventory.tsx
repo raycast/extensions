@@ -168,7 +168,7 @@ export default function SearchInventory() {
                     <Action.CopyToClipboard
                       title="Copy SKU"
                       content={item.sku}
-                      shortcut={Keyboard.Shortcut.Common.Copy}
+                      shortcut={Keyboard.Shortcut.Common.CopyName}
                     />
                   ) : null}
                   <Action.CopyToClipboard title="Copy Title" content={item.defaultTitle} />

@@ -1,5 +1,5 @@
 import { Icon, Keyboard, launchCommand, LaunchType, MenuBarExtra, open, openExtensionPreferences } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
 
 import { CrosslyError, webUrl } from "./lib/api";
 import { formatMoney, saleNet, totalsByCurrency } from "./lib/format";
@@ -7,6 +7,14 @@ import { usePlatformNames } from "./lib/hooks";
 import { loadSales } from "./lib/sales";
 
 const RECENT = 8;
+
+async function showRecentSales() {
+  try {
+    await launchCommand({ name: "recent-sales", type: LaunchType.UserInitiated });
+  } catch (error) {
+    await showFailureToast(error, { title: "Couldn't open Recent Sales" });
+  }
+}
 
 export default function TodaysSales() {
   const platformName = usePlatformNames();
@@ -73,7 +81,7 @@ export default function TodaysSales() {
           title="Show Recent Sales"
           icon={Icon.List}
           shortcut={Keyboard.Shortcut.Common.Open}
-          onAction={() => launchCommand({ name: "recent-sales", type: LaunchType.UserInitiated })}
+          onAction={showRecentSales}
         />
         <MenuBarExtra.Item title="Open Crossly" icon={Icon.Globe} onAction={() => open(`${webUrl()}/sales`)} />
       </MenuBarExtra.Section>

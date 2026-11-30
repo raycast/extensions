@@ -1,8 +1,5 @@
 # Crossly for Raycast
 
-[![CI](https://github.com/crossly-dev/crossly-raycast/actions/workflows/ci.yml/badge.svg)](https://github.com/crossly-dev/crossly-raycast/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-
 A [Raycast](https://raycast.com) extension for [Crossly](https://crossly.net), the multi-marketplace crossposting
 platform for resellers. List once, sell on eBay, Poshmark, Mercari, Depop and more, and look up a listing, check
 today's sales or answer an offer without opening a browser tab.
@@ -16,11 +13,26 @@ today's sales or answer an offer without opening a browser tab.
 | **Create Listing** | Title, price, description, condition, brand, size, quantity, SKU and photo URLs, then pick marketplaces from the ones you've connected. Crossly creates the listing and crossposts it; the toast links straight to it. |
 | **Recent Sales** | Today, the last 7 days or the last 30 days. Revenue, fees and net profit totals in the section header, then every sale with its marketplace and profit. |
 | **Offers** | Buyer offers on your Crossly marketplace listings, bundles included. Accept, counter or decline. |
-| **Today's Sales** | Menu bar: today's net profit, refreshed every 10 minutes, with your latest sales one click away. |
+| **Today's Sales** | Menu bar: today's net profit, refreshed every 10 minutes, with your latest sales one click away. macOS only (Raycast shows menu bar commands on macOS). |
+
+All commands except Today's Sales work on macOS and Windows.
+
+### Shortcuts
+
+| Shortcut (macOS / Windows) | Action |
+| --- | --- |
+| ⌘⇧C / Ctrl+Shift+C | Copy Crossly Link (Search Listings, Search Inventory) |
+| ⌘⌥C / Ctrl+Alt+C | Copy SKU (Search Listings, Search Inventory) |
+| ⌘⇧L / Ctrl+Shift+L | Copy the marketplace link (Search Listings) |
+| ⌘D / Ctrl+D | Show or hide details (Search Inventory) |
+| ⌘N / Ctrl+N | Crosspost to more marketplaces (Search Listings) |
+| ⌃X / Ctrl+D | Delist everywhere (Search Listings) |
+| ⌘R / Ctrl+R | Refresh |
 
 ## Setup
 
-The extension signs in with a Crossly **Personal Access Token**.
+**Requires a Crossly account.** [Create one at crossly.net](https://crossly.net/register) and connect the marketplaces you sell
+on. The extension signs in with a Crossly **Personal Access Token**.
 
 1. On [crossly.net](https://crossly.net) open **Settings → API & developers → Personal Access Tokens** and click
    **New Token**.
@@ -46,7 +58,7 @@ If the token is revoked or expires, the commands say so and offer to open the ex
 | Preference | |
 | --- | --- |
 | Personal Access Token | Required. Stored by Raycast in its encrypted preferences. |
-| Crossly URL | Optional. Defaults to `https://crossly.net`. |
+| Crossly URL | Optional. Defaults to `https://crossly.net`. Must be `https://`; plain `http://` is refused (your token would travel unencrypted) except for `localhost`. |
 
 ## How it talks to Crossly
 
@@ -62,37 +74,10 @@ Everything goes through Crossly's public API (`https://crossly.net/api/v1`, [doc
 | Offers | `GET /v1/offers?status=`, `POST /v1/offers/{id}/respond` |
 | All | `GET /v1/platforms` (marketplace display names) |
 
-Writes send an `Idempotency-Key`, so a retried request never posts or delists twice. Destructive actions (delist,
-decline) ask for confirmation first.
+Writes send an `Idempotency-Key` that stays the same when you retry an unchanged submission, so a retry after a lost
+connection never posts, crossposts or delists twice. Destructive actions (delist, decline) ask for confirmation
+first.
 
 Net profit is computed the way Crossly computes it: sale price − marketplace fee − shipping you paid − cost of goods.
 Cancelled and refunded sales are listed separately and left out of the totals. Totals are never added up across
 currencies.
-
-## Development
-
-```bash
-npm install
-npm run dev      # ray develop: loads the extension into Raycast with hot reload
-npm run build    # ray build
-npm run lint     # ray lint: ESLint, Prettier, manifest and icon checks
-```
-
-Requires Node 22.22 or newer and Raycast.
-
-### Demo data (no Crossly account needed)
-
-`scripts/mock-server.mjs` (plain Node, no dependencies) answers every endpoint above with made-up demo data in the
-real response shapes. Use it for screenshots or to try the commands offline:
-
-```bash
-npm run mock     # http://localhost:4599
-```
-
-Then set the extension's **Crossly URL** preference to `http://localhost:4599` and the token to any value starting
-with `crossly_pat_` (`crossly_pat_invalid` returns 401, to see the invalid-token screens). Writes (delist, crosspost,
-offer replies) change the demo data in memory until the server restarts.
-
-## License
-
-[MIT](LICENSE)

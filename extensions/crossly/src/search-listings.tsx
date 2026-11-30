@@ -326,7 +326,7 @@ function ListingActions({
           />
         ) : null}
         {listing?.sku ? (
-          <Action.CopyToClipboard title="Copy SKU" content={listing.sku} shortcut={Keyboard.Shortcut.Common.Copy} />
+          <Action.CopyToClipboard title="Copy SKU" content={listing.sku} shortcut={Keyboard.Shortcut.Common.CopyName} />
         ) : null}
         <Action.CopyToClipboard title="Copy Title" content={row.title} />
       </ActionPanel.Section>

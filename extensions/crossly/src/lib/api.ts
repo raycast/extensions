@@ -16,6 +16,11 @@ export class CrosslyError extends Error {
   get isAuth(): boolean {
     return this.status === 401;
   }
+
+  /** The Crossly URL preference is unusable (not a URL, or plain http to a remote host). */
+  get isBaseUrl(): boolean {
+    return this.code === "insecure_base_url" || this.code === "invalid_base_url";
+  }
 }
 
 /** The web app's origin, e.g. https://crossly.net (no trailing slash). */
@@ -23,6 +28,37 @@ export function webUrl(): string {
   const { baseUrl } = getPreferenceValues<Preferences>();
   const raw = (baseUrl || "https://crossly.net").trim().replace(/\/+$/, "");
   return /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+}
+
+const LOOPBACK_HOSTS = new Set(["localhost", "[::1]", "::1"]);
+
+function isLoopback(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return LOOPBACK_HOSTS.has(host) || /^127(\.\d{1,3}){3}$/.test(host);
+}
+
+/**
+ * Null when the Crossly URL is safe to send the token to: https, or plain http to a loopback address (the local demo
+ * server). Anything else would put the Personal Access Token on the wire unencrypted, so no request is authenticated.
+ */
+export function insecureUrlError(): CrosslyError | null {
+  let url: URL;
+  try {
+    url = new URL(webUrl());
+  } catch {
+    return new CrosslyError(
+      0,
+      "invalid_base_url",
+      `"${webUrl()}" is not a valid Crossly URL. Fix it in the extension preferences.`,
+    );
+  }
+  if (url.protocol === "https:") return null;
+  if (url.protocol === "http:" && isLoopback(url.hostname)) return null;
+  return new CrosslyError(
+    0,
+    "insecure_base_url",
+    `The Crossly URL must start with https:// (plain http:// is allowed only for localhost). "${url.origin}" would send your token unencrypted.`,
+  );
 }
 
 /** Absolute URL of a public API v1 path, e.g. apiUrl("/listings", { page: 1 }). */
@@ -34,13 +70,13 @@ export function apiUrl(path: string, query: Record<string, string | number | boo
   return url.toString();
 }
 
+/** Request headers. The token is attached only when the Crossly URL passes insecureUrlError(). */
 export function authHeaders(): Record<string, string> {
+  const headers: Record<string, string> = { Accept: "application/json", "User-Agent": "crossly-raycast" };
+  if (insecureUrlError()) return headers;
   const { apiKey } = getPreferenceValues<Preferences>();
-  return {
-    Authorization: `Bearer ${apiKey.trim()}`,
-    Accept: "application/json",
-    "User-Agent": "crossly-raycast",
-  };
+  headers.Authorization = `Bearer ${apiKey.trim()}`;
+  return headers;
 }
 
 /** Turns a non-2xx response into a CrosslyError, reading the /v1 error envelope when there is one. */
@@ -68,24 +104,82 @@ async function toError(response: Response): Promise<CrosslyError> {
 
 /** parseResponse for useFetch: JSON on 2xx, CrosslyError otherwise. */
 export async function parseResponse<T>(response: Response): Promise<T> {
+  const insecure = insecureUrlError();
+  if (insecure) throw insecure;
   if (!response.ok) throw await toError(response);
   return (await response.json()) as T;
 }
 
-/** A one-off request (writes, enrichment reads). POST/PATCH carry an Idempotency-Key so a retry never doubles. */
+/**
+ * One Idempotency-Key per submission, not per HTTP call. The key is reused while the same payload is retried and the
+ * outcome is unknown (network error, 5xx, 429), so a create whose response was lost is replayed by Crossly instead of
+ * running twice. It rotates when the payload changes, and after any definite answer (2xx, or a 4xx that rejected the
+ * request), so the next listing, or a corrected retry, gets a fresh key.
+ */
+export class SubmissionKey {
+  private key: string | undefined;
+  private fingerprint: string | undefined;
+
+  /** The key for this payload: the pending one when the payload is unchanged, else a new one. */
+  for(fingerprint: string): string {
+    if (!this.key || this.fingerprint !== fingerprint) {
+      this.key = randomUUID();
+      this.fingerprint = fingerprint;
+    }
+    return this.key;
+  }
+
+  /** Forget the key: the next submission starts fresh. */
+  rotate(): void {
+    this.key = undefined;
+    this.fingerprint = undefined;
+  }
+}
+
+/** Keys for writes that aren't tied to a form (delist, offer replies), one per distinct method + URL + body. */
+const actionKeys = new Map<string, SubmissionKey>();
+
+function settled(status: number): boolean {
+  return status < 500 && status !== 429;
+}
+
+/**
+ * A one-off request (writes, enrichment reads). Writes carry an Idempotency-Key from `submission` (a form's
+ * SubmissionKey) or, without one, a per-action key, so retrying the same write never doubles.
+ */
 export async function request<T>(
   method: "GET" | "POST" | "PATCH" | "DELETE",
   path: string,
-  options: { query?: Record<string, string | number | boolean | undefined>; body?: unknown } = {},
+  options: {
+    query?: Record<string, string | number | boolean | undefined>;
+    body?: unknown;
+    submission?: SubmissionKey;
+  } = {},
 ): Promise<T> {
+  const insecure = insecureUrlError();
+  if (insecure) throw insecure;
+  const url = apiUrl(path, options.query);
+  const body = options.body === undefined ? undefined : JSON.stringify(options.body);
   const headers: Record<string, string> = authHeaders();
-  if (options.body !== undefined) headers["Content-Type"] = "application/json";
-  if (method !== "GET") headers["Idempotency-Key"] = randomUUID();
-  const response = await fetch(apiUrl(path, options.query), {
-    method,
-    headers,
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
-  });
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+
+  let submission: SubmissionKey | undefined;
+  const fingerprint = `${method} ${url} ${body ?? ""}`;
+  if (method !== "GET") {
+    submission = options.submission;
+    if (!submission) {
+      submission = actionKeys.get(fingerprint) ?? new SubmissionKey();
+      actionKeys.set(fingerprint, submission);
+    }
+    headers["Idempotency-Key"] = submission.for(fingerprint);
+  }
+
+  // A thrown fetch (offline, timeout) leaves the key pending: the write may or may not have happened.
+  const response = await fetch(url, { method, headers, body });
+  if (submission && settled(response.status)) {
+    submission.rotate();
+    if (!options.submission) actionKeys.delete(fingerprint);
+  }
   if (!response.ok) throw await toError(response);
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
