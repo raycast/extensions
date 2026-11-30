@@ -1,5 +1,12 @@
 import { type DeveloperKind, type DeveloperSettings } from "./developer-settings";
 
+export function clampSecretIndex(index: number, batchSize: number): number {
+  if (!Number.isInteger(batchSize) || batchSize < 1 || !Number.isInteger(index) || index < 0) {
+    return 0;
+  }
+  return Math.min(index, batchSize - 1);
+}
+
 export function activeBatchSize(settings: DeveloperSettings): number {
   if (settings.kind === "token") {
     return settings.tokenMode.batchSize;

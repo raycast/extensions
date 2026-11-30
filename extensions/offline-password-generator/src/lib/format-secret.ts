@@ -27,6 +27,38 @@ export function formatSecret(
   return { ok: true, text: `export ${variableName}=${quoted}` };
 }
 
+export function formatSecretBatch(
+  values: readonly string[],
+  format: SecretFormat,
+  variableName: string,
+): { ok: true; text: string } | { ok: false; message: typeof VARIABLE_NAME_ERROR } {
+  if (values.length === 0) {
+    return { ok: true, text: "" };
+  }
+  if (format === "plain") {
+    return { ok: true, text: values.join("\n") };
+  }
+  if (!VARIABLE_NAME.test(variableName)) {
+    return { ok: false, message: VARIABLE_NAME_ERROR };
+  }
+  if (values.length === 1) {
+    return formatSecret(values[0] ?? "", format, variableName);
+  }
+  if (format === "json") {
+    return { ok: true, text: JSON.stringify({ [variableName]: values }) };
+  }
+  if (format === "yaml") {
+    const lines = values.map((value) => `  - ${yamlDoubleQuote(value)}`);
+    return { ok: true, text: `${variableName}:\n${lines.join("\n")}` };
+  }
+  const lines = values.map((value, index) => {
+    const quoted = `'${value.replaceAll("'", "'\\''")}'`;
+    const name = `${variableName}_${index + 1}`;
+    return format === "env" ? `${name}=${quoted}` : `export ${name}=${quoted}`;
+  });
+  return { ok: true, text: lines.join("\n") };
+}
+
 function yamlDoubleQuote(value: string): string {
   let escaped = "";
   for (const character of value) {

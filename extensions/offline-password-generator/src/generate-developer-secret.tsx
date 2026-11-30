@@ -16,11 +16,17 @@ import {
   useNavigation,
   type Image,
 } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { DeveloperSecretDetail } from "./developer-secret-detail";
 import { createActionGate, type ActionGate } from "./lib/actions";
 import { concealedCopyOptions } from "./lib/clipboard";
-import { developerKindTitle, visibleDeveloperRowIds } from "./lib/developer-controls";
+import {
+  activeBatchSize,
+  clampSecretIndex,
+  developerKindTitle,
+  visibleDeveloperRowIds,
+} from "./lib/developer-controls";
 import {
   createDeveloperSession,
   presentDeveloperBatch,
@@ -75,59 +81,65 @@ export default function Command(): ReactElement {
   const writableRef = useRef(false);
   const secretIndexRef = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const unsavedRef = useRef(false);
   const [session, setSession] = useState<DeveloperSession | null>(null);
   const [visible, setVisible] = useState(false);
   const [selectedId, setSelectedId] = useState("secret-0");
-  const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState<LoadStatus>("missing");
   const { push } = useNavigation();
+  const { data: loaded, isLoading } = usePromise(async () => store.current.load());
 
   useEffect(() => {
-    let cancelled = false;
-    void store.current.load().then((loaded) => {
-      if (cancelled) {
-        return;
-      }
-      const settings =
-        loaded.status === "valid" || loaded.status === "missing" ? loaded.settings : createDefaultDeveloperSettings();
-      writableRef.current = loaded.status === "valid" || loaded.status === "missing";
-      setStatus(loaded.status);
-      try {
-        const created = createDeveloperSession(settings);
-        if (cancelled) {
-          return;
-        }
-        sessionRef.current = created;
-        setSession(created);
-      } catch {
-        void showSafeFailure("Could not generate a secret.");
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
-      }
-      if (loaded.status === "corrupt") {
-        void showSafeFailure("Saved developer settings are unreadable.");
-      } else if (loaded.status === "unsupported-version") {
-        void showSafeFailure("Saved developer settings use an unsupported version.");
-      }
-    });
     return () => {
-      cancelled = true;
       if (timer.current) {
         clearTimeout(timer.current);
         timer.current = null;
-        if (writableRef.current && sessionRef.current) {
-          void store.current.save(sessionRef.current.settings);
-        }
       }
+      const latest = sessionRef.current;
+      if (!writableRef.current || !unsavedRef.current || latest === null) {
+        return;
+      }
+      void store.current.save(latest.settings).then((saved) => {
+        if (!saved.ok) {
+          void showSafeFailure("Could not save developer settings.");
+        }
+      });
     };
   }, []);
+
+  useEffect(() => {
+    if (loaded === undefined) {
+      return;
+    }
+    let cancelled = false;
+    const settings =
+      loaded.status === "valid" || loaded.status === "missing" ? loaded.settings : createDefaultDeveloperSettings();
+    writableRef.current = loaded.status === "valid" || loaded.status === "missing";
+    setStatus(loaded.status);
+    try {
+      const created = createDeveloperSession(settings);
+      if (!cancelled) {
+        sessionRef.current = created;
+        setSession(created);
+      }
+    } catch {
+      void showSafeFailure("Could not generate a secret.");
+    }
+    if (loaded.status === "corrupt") {
+      void showSafeFailure("Saved developer settings are unreadable.");
+    } else if (loaded.status === "unsupported-version") {
+      void showSafeFailure("Saved developer settings use an unsupported version.");
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [loaded]);
 
   function commit(next: DeveloperSession): void {
     gate.current.invalidate();
     sessionRef.current = next;
     setSession(next);
+    secretIndexRef.current = clampSecretIndex(secretIndexRef.current, activeBatchSize(next.settings));
     setSelectedId((current) => {
       const ids = visibleDeveloperRowIds(next.settings);
       if (current.startsWith("secret-") && !ids.includes(current)) {
@@ -139,13 +151,35 @@ export default function Command(): ReactElement {
     if (!writableRef.current) {
       return;
     }
+    unsavedRef.current = true;
     if (timer.current) {
       clearTimeout(timer.current);
     }
     timer.current = setTimeout(() => {
       timer.current = null;
-      void store.current.save(next.settings);
+      void writeLatest().then((saved) => {
+        if (!saved) {
+          void showSafeFailure("Could not save developer settings.");
+        }
+      });
     }, 200);
+  }
+
+  async function writeLatest(): Promise<boolean> {
+    const latest = sessionRef.current;
+    if (!writableRef.current || latest === null) {
+      return true;
+    }
+    const snapshot = latest.settings;
+    const saved = await store.current.save(snapshot);
+    if (!saved.ok) {
+      unsavedRef.current = true;
+      return false;
+    }
+    if (sessionRef.current?.settings === snapshot) {
+      unsavedRef.current = false;
+    }
+    return true;
   }
 
   function tryCommit(update: () => DeveloperSession): void {
@@ -171,12 +205,8 @@ export default function Command(): ReactElement {
       clearTimeout(timer.current);
       timer.current = null;
     }
-    const latest = sessionRef.current;
-    if (latest === null) {
-      return false;
-    }
-    const saved = await store.current.save(latest.settings);
-    return gate.current.isCurrent(token) && saved.ok;
+    const saved = await writeLatest();
+    return gate.current.isCurrent(token) && saved;
   }
 
   function presented(index: number): PresentedSecret | null {
@@ -333,7 +363,7 @@ export default function Command(): ReactElement {
   }
 
   if (session === null) {
-    return <List isLoading={loading} />;
+    return <List isLoading={isLoading || loaded === undefined} />;
   }
 
   const settings = session.settings;
@@ -385,7 +415,7 @@ export default function Command(): ReactElement {
 
   return (
     <List
-      isLoading={loading}
+      isLoading={isLoading}
       isShowingDetail
       filtering
       searchBarPlaceholder="Search settings"
@@ -1105,6 +1135,7 @@ function NumberForm(props: {
         title={props.fieldTitle}
         value={value}
         error={error}
+        placeholder={String(props.initialValue)}
         info={`Whole number from ${props.minimum} to ${props.maximum}.`}
         autoFocus
         onChange={setValue}
@@ -1142,6 +1173,7 @@ function VariableForm(props: { initialValue: string; onSubmit: (value: string) =
       <Form.TextField
         id="variableName"
         title="Variable Name"
+        placeholder="APP_SECRET"
         value={value}
         error={error}
         info="Letters, digits, and underscores. This name is saved. The secret is not."

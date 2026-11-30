@@ -17,7 +17,7 @@ import {
   type UuidVersion,
 } from "./developer-settings";
 import { encodeBytes } from "./encoding";
-import { formatSecret } from "./format-secret";
+import { formatSecret, formatSecretBatch } from "./format-secret";
 import { generateToken, TOKEN_NOTE } from "./secret-token";
 import {
   formatUuid,
@@ -329,16 +329,26 @@ export function presentDeveloperSecret(session: DeveloperSession, index: number)
 }
 
 export function presentDeveloperBatch(session: DeveloperSession): string | null {
-  const count = session.materials[materialKey(session.settings.kind)].length;
+  const kind = session.settings.kind;
+  const count = session.materials[materialKey(kind)].length;
   const values: string[] = [];
   for (let index = 0; index < count; index += 1) {
     const presented = presentDeveloperSecret(session, index);
     if (presented === null) {
       return null;
     }
-    values.push(presented.formatted);
+    values.push(presented.rawEncoded);
   }
-  return values.join("\n");
+  const mode =
+    kind === "uuid"
+      ? session.settings.uuidMode
+      : kind === "aes"
+        ? session.settings.aesMode
+        : kind === "application"
+          ? session.settings.applicationMode
+          : session.settings.tokenMode;
+  const formatted = formatSecretBatch(values, mode.format, mode.variableName);
+  return formatted.ok ? formatted.text : null;
 }
 
 function replaceSettings(session: DeveloperSession, settings: DeveloperSettings): DeveloperSession {

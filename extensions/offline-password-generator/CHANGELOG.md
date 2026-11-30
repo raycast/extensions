@@ -1,20 +1,6 @@
 # Offline Password Generator Changelog
 
-## [v1.1.0 - Developer Toolkit] - {PR_MERGE_DATE}
-
-### Added
-
-- Generate Developer Secret, with separate settings for tokens, UUID v4 and v7, AES raw keys, and application secrets
-- Hex, Base64, and Base64URL output, plus JSON, YAML, environment, and shell formatting that is copied and never executed
-- In-memory batches of 1 to 20 secrets, concealed copy, and a developer settings document that does not store generated values
-
-### Notes
-
-- Encoding does not add entropy. UUID v7 timestamps are not random and are not ordered within the same millisecond
-- A UUID is an identifier, not a password. An AES key is raw key material, not an encryption scheme. An application secret is not an API key issued by another service
-- Reopening the command draws new bytes from the saved settings. The previous secret is not restored because it was never stored
-
-## [v1.0.0 - Initial Release] - {PR_MERGE_DATE}
+## [Initial Release] - {PR_MERGE_DATE}
 
 ### Added
 
@@ -28,9 +14,16 @@
 - Check Password Strength, running entirely on this Mac, with a 256-character limit
 - Concealed clipboard copy, separate light and dark icons, and versioned local settings
 - Migration for existing generator documents from storage version 1 and version 2 to version 3
+- Generate Developer Secret, with separate settings for tokens, UUID v4 and v7, AES raw keys, and application secrets
+- Hex, Base64, and Base64URL output, plus JSON, YAML, environment, and shell formatting that is copied and never executed
+- In-memory batches of 1 to 20 secrets, concealed copy, and a developer settings document that does not store generated values
 
 ### Notes
 
 - Generated passwords and passwords typed into the strength checker are not stored
 - Clipboard expiration is not included. A copied password stays on the clipboard until something else replaces it
 - Strength estimates assume a slow offline hash at 10,000 guesses per second. They are not the exact entropy shown for a generated password, and the checker does not compare the password with an online breach list
+- Encoding does not add entropy. UUID v7 timestamps are not random and are not ordered within the same millisecond
+- A UUID is an identifier, not a password. An AES key is raw key material, not an encryption scheme. An application secret is not an API key issued by another service
+- Reopening Generate Developer Secret draws new bytes from the saved settings. The previous secret is not restored because it was never stored
+- Copy All Secrets keeps every value: plain text stays one secret per line, JSON and YAML become one collection, and environment or shell output assigns a numbered variable to each secret
