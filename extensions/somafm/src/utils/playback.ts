@@ -1,5 +1,6 @@
 import { LaunchType, launchCommand } from "@raycast/api";
 import { execFile } from "child_process";
+import { userInfo } from "os";
 import { Station } from "../types/station";
 
 /**
@@ -40,8 +41,9 @@ export function parseRunningStreams(psOutput: string): RunningStream[] {
 
 function listProcesses(): Promise<string> {
   return new Promise((resolve, reject) => {
+    // Only this user's processes (-x includes ones without a terminal, like VLC started from Raycast).
     // -ww: never truncate the command line, or the stream URL could be cut off.
-    execFile("ps", ["-axww", "-o", "pid=,command="], (error, stdout) => {
+    execFile("ps", ["-x", "-ww", "-U", String(userInfo().uid), "-o", "pid=,command="], (error, stdout) => {
       if (error) reject(error);
       else resolve(stdout);
     });
@@ -55,8 +57,9 @@ export async function findRunningStreams(): Promise<RunningStream[]> {
 function signal(pid: number, sig: NodeJS.Signals): void {
   try {
     process.kill(pid, sig);
-  } catch {
-    // Already gone.
+  } catch (error) {
+    // The stream exiting on its own is fine; anything else (e.g. no permission) is a real failure.
+    if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
   }
 }
 

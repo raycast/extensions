@@ -1,5 +1,4 @@
 import {
-  Cache,
   Icon,
   LaunchType,
   MenuBarExtra,
@@ -9,56 +8,12 @@ import {
   open,
   showHUD,
 } from "@raycast/api";
-import { useCachedState } from "@raycast/utils";
-import { useEffect, useState } from "react";
+import { showFailureToast, useCachedPromise, withCache } from "@raycast/utils";
 import { playStation } from "./utils/player";
 import { Station } from "./types/station";
 import { getFavorites, getRecentlyPlayed } from "./utils/storage";
 import { fetchStations } from "./utils/api";
 import { RunningStream, findRunningStreams, findStationForStream, stopPlayback } from "./utils/playback";
-
-const cache = new Cache();
-const STATIONS_CACHE_KEY = "menu-bar-stations";
-const STATIONS_TTL_MS = 10 * 60 * 1000;
-
-interface CachedStations {
-  fetchedAt: number;
-  stations: Station[];
-}
-
-/**
- * The menu bar refreshes every minute. Station data (including what song is on) is only fetched
- * again when something is playing, when the user opened the menu, or when the cache is stale, so an
- * idle menu bar does not hit the SomaFM API every minute.
- */
-async function getStations(fresh: boolean): Promise<Station[]> {
-  const raw = cache.get(STATIONS_CACHE_KEY);
-  let cached: CachedStations | undefined;
-  try {
-    cached = raw ? (JSON.parse(raw) as CachedStations) : undefined;
-  } catch {
-    cached = undefined;
-  }
-
-  if (cached && !fresh && Date.now() - cached.fetchedAt < STATIONS_TTL_MS) {
-    return cached.stations;
-  }
-
-  const stations = await fetchStations({ showErrorToast: false });
-  if (stations.length > 0) {
-    cache.set(STATIONS_CACHE_KEY, JSON.stringify({ fetchedAt: Date.now(), stations }));
-    return stations;
-  }
-  return cached?.stations ?? [];
-}
-
-async function openBrowseStations() {
-  try {
-    await launchCommand({ name: "browse-stations", type: LaunchType.UserInitiated });
-  } catch (error) {
-    console.error("Failed to launch browse-stations command:", error);
-  }
-}
 
 interface MenuState {
   stations: Station[];
@@ -69,56 +24,58 @@ interface MenuState {
 
 const EMPTY_STATE: MenuState = { stations: [], favoriteIds: [], recentIds: [], streams: [] };
 
-export default function Command() {
-  // Every run of a menu bar command starts from scratch. Starting from the state the menu last
-  // showed, and replacing it in one step once everything is loaded, keeps the title from flashing
-  // through "nothing playing" and "SomaFM" on the way to the station name.
-  const [state, setState] = useCachedState<MenuState>("menu-bar-state", EMPTY_STATE);
-  const { stations, favoriteIds, recentIds, streams } = state;
-  const [isLoading, setIsLoading] = useState(true);
+/**
+ * The menu bar refreshes every minute. While nothing is playing, station data comes from a copy
+ * cached for up to 10 minutes, so an idle menu bar does not call the SomaFM API every minute.
+ */
+const getCachedStations = withCache(() => fetchStations({ showErrorToast: false }), {
+  maxAge: 10 * 60 * 1000,
+  validate: (stations) => stations.length > 0,
+});
 
-  useEffect(() => {
-    load();
-  }, []);
+async function loadMenuState(): Promise<MenuState> {
+  const [streams, favoriteIds, recent] = await Promise.all([findRunningStreams(), getFavorites(), getRecentlyPlayed()]);
 
-  async function load() {
-    try {
-      const [running, favorites, recent] = await Promise.all([
-        findRunningStreams(),
-        getFavorites(),
-        getRecentlyPlayed(),
-      ]);
-      const fresh = running.length > 0 || environment.launchType === LaunchType.UserInitiated;
-      setState({
-        streams: running,
-        favoriteIds: favorites,
-        recentIds: recent.map((item) => item.stationId),
-        stations: await getStations(fresh),
-      });
-    } catch (error) {
-      console.error("Failed to load menu bar state:", error);
-    } finally {
-      setIsLoading(false);
-    }
+  // Fetch live data (with the current song) while something plays or when the user opens the menu.
+  const fresh = streams.length > 0 || environment.launchType === LaunchType.UserInitiated;
+  let stations = fresh ? await fetchStations({ showErrorToast: false }) : [];
+  if (stations.length === 0) {
+    stations = await getCachedStations();
   }
 
+  return { streams, favoriteIds, recentIds: recent.map((item) => item.stationId), stations };
+}
+
+async function openBrowseStations() {
+  try {
+    await launchCommand({ name: "browse-stations", type: LaunchType.UserInitiated });
+  } catch (error) {
+    console.error("Failed to launch browse-stations command:", error);
+  }
+}
+
+export default function Command() {
+  // Every run of a menu bar command starts from scratch. The cached result of the last load is shown
+  // right away and replaced in one step, so the title does not flash while the menu refreshes.
+  const { data, isLoading, mutate } = useCachedPromise(loadMenuState, [], {
+    initialData: EMPTY_STATE,
+    keepPreviousData: true,
+  });
+  const { stations, favoriteIds, recentIds, streams } = data;
+
   async function handlePlayStation(station: Station) {
-    setIsLoading(true);
     await closeMainWindow();
-    await playStation(station);
-    // Re-read what is playing here, so the title updates without reopening the menu.
-    await load();
+    // Reloads afterwards, so the title shows the new station without reopening the menu.
+    await mutate(playStation(station));
   }
 
   async function handleStop() {
-    setIsLoading(true);
     try {
-      await stopPlayback();
-      await showHUD("SomaFM stopped");
+      const stopped = await mutate(stopPlayback());
+      await showHUD(stopped > 0 ? "SomaFM stopped" : "No background SomaFM stream is playing");
     } catch (error) {
-      console.error("Failed to stop playback:", error);
+      await showFailureToast(error, { title: "Failed to stop playback" });
     }
-    await load();
   }
 
   const isPlaying = streams.length > 0;

@@ -8,6 +8,7 @@ vi.mock("child_process", () => ({
 }));
 
 import { launchCommand } from "@raycast/api";
+import { userInfo } from "os";
 import { findStationForStream, parseRunningStreams, refreshMenuBar, stopPlayback } from "../playback";
 import { Station } from "../../types/station";
 
@@ -67,6 +68,32 @@ describe("stopPlayback", () => {
     expect(kill).toHaveBeenCalledWith(57958, "SIGTERM");
     expect(kill).not.toHaveBeenCalledWith(312, expect.anything());
     expect(kill).not.toHaveBeenCalledWith(expect.anything(), "SIGKILL");
+  });
+
+  it("lists only the current user's processes", async () => {
+    respondToPs(`      1 /sbin/launchd`);
+    await stopPlayback();
+    expect(mockExecFile).toHaveBeenCalledWith(
+      "ps",
+      ["-x", "-ww", "-U", String(userInfo().uid), "-o", "pid=,command="],
+      expect.any(Function),
+    );
+  });
+
+  it("fails when a stream cannot be signalled, instead of reporting it stopped", async () => {
+    respondToPs(psOutput);
+    kill.mockImplementation(() => {
+      throw Object.assign(new Error("operation not permitted"), { code: "EPERM" });
+    });
+    await expect(stopPlayback()).rejects.toThrow("operation not permitted");
+  });
+
+  it("treats a stream that already exited as stopped", async () => {
+    respondToPs(psOutput, `      1 /sbin/launchd`);
+    kill.mockImplementation(() => {
+      throw Object.assign(new Error("no such process"), { code: "ESRCH" });
+    });
+    expect(await stopPlayback()).toBe(2);
   });
 
   it("force-kills a stream that ignores SIGTERM", async () => {

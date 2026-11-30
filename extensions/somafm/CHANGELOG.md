@@ -5,7 +5,7 @@
 ### Added
 
 - Menu bar shows the playing station and current song, with a Stop item (⌘S)
-- Stop SomaFM Playback command, which you can bind to a hotkey
+- Stop SomaFM Playback command, which you can bind to a hotkey (for stations playing in the background in VLC)
 - Stop Playback action (⌘⇧S) in Browse Stations
 - Menu bar lists recently played stations when you have no favorites
 

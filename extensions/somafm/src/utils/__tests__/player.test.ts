@@ -108,6 +108,37 @@ describe("playStation", () => {
     expect(refreshOrder).toBeGreaterThan(spawnOrder);
   });
 
+  it("finishes one switch before starting the next when plays overlap", async () => {
+    vi.mocked(showToast).mockImplementation(async () => createMockToast() as Toast);
+    vi.mocked(spawn).mockImplementation(() => {
+      const child = createMockChildProcess();
+      process.nextTick(() => child.emit("spawn"));
+      return child as never;
+    });
+
+    // The first stop is slow, so the second play arrives while the first switch is still running.
+    let finishFirstStop: () => void = () => {};
+    vi.mocked(stopPlayback)
+      .mockImplementationOnce(() => new Promise<number>((resolve) => (finishFirstStop = () => resolve(0))))
+      .mockResolvedValueOnce(1);
+
+    const first = playStation(mockStation);
+    const second = playStation({ ...mockStation, id: "dronezone", title: "Drone Zone" });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(stopPlayback).toHaveBeenCalledTimes(1);
+
+    finishFirstStop();
+    await Promise.all([first, second]);
+
+    const stops = vi.mocked(stopPlayback).mock.invocationCallOrder;
+    const spawns = vi.mocked(spawn).mock.invocationCallOrder;
+    expect(stops).toHaveLength(2);
+    expect(spawns).toHaveLength(2);
+    expect(stops[0]).toBeLessThan(spawns[0]);
+    expect(spawns[0]).toBeLessThan(stops[1]);
+    expect(stops[1]).toBeLessThan(spawns[1]);
+  });
+
   it("shows failure toast when spawn errors", async () => {
     const toast = createMockToast();
     vi.mocked(showToast).mockResolvedValue(toast as Toast);

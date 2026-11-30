@@ -56,7 +56,7 @@ export default function Command() {
       const stopped = await stopPlayback();
       await showToast({
         style: Toast.Style.Success,
-        title: stopped > 0 ? "Stopped playback" : "Nothing is playing",
+        title: stopped > 0 ? "Stopped playback" : "No background SomaFM stream is playing",
       });
       await refreshMenuBar();
     } catch (error) {

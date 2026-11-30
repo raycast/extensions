@@ -53,6 +53,19 @@ async function spawnPlayer(command: string, args: string[]): Promise<void> {
   });
 }
 
+// Each switch stops the current stream and then starts the new one. Running switches one after
+// another keeps two quick plays from both stopping first and then both starting a stream.
+let pendingSwitch: Promise<unknown> = Promise.resolve();
+
+function switchStream(command: string, args: string[]): Promise<void> {
+  const run = pendingSwitch.then(async () => {
+    await stopPlayback();
+    await spawnPlayer(command, args);
+  });
+  pendingSwitch = run.catch(() => undefined);
+  return run;
+}
+
 async function launchPlayer(
   command: string,
   args: string[],
@@ -61,8 +74,7 @@ async function launchPlayer(
   toast: Toast,
 ): Promise<void> {
   // One station at a time: stop whatever headless stream is already playing.
-  await stopPlayback();
-  await spawnPlayer(command, args);
+  await switchStream(command, args);
   await addToRecentlyPlayed(station.id);
   toast.style = Toast.Style.Success;
   toast.title = `Playing ${station.title}`;
