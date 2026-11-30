@@ -8,6 +8,8 @@
 #include <fcntl.h>
 #include <math.h>
 #include <IOKit/IOKitLib.h>
+#include <libproc.h>
+#include <sys/file.h>
 
 #define SELECTOR 2
 #define CMD_READ 5
@@ -30,6 +32,9 @@
 #endif
 #ifndef TRIGGER_STATE
 #define TRIGGER_STATE "/var/run/fan_control.trigger"
+#endif
+#ifndef LOCK_PATH
+#define LOCK_PATH "/var/run/fan_control.lock"
 #endif
 
 typedef struct {
@@ -58,13 +63,23 @@ typedef enum { WATCH_COOL, WATCH_TRIGGER } WatchKind;
 typedef struct {
   WatchKind kind;
   int pid;
+  uint64_t started;
   double percent, below, ceiling;
   double on;
   int sensor;
   int holding;
 } Watch;
 
+// What the watcher reports over the pipe: a pid alone is not an identity,
+// because macOS reuses numbers.
+typedef struct {
+  int pid;
+  uint64_t started;
+} WatcherIdentity;
+
 static io_connect_t connection;
+// Held by the command that is writing, released by the kernel when it exits.
+static int lockDescriptor = -1;
 static int readWatch(WatchKind kind, Watch *watch);
 static void stopWatchers(void);
 static const char *sensorName(int sensor);
@@ -312,20 +327,33 @@ static const char *watchPath(WatchKind kind) {
   return kind == WATCH_COOL ? COOL_STATE : TRIGGER_STATE;
 }
 
+// The start time is what tells two processes that shared a pid apart, so it is
+// recorded with the pid and checked before anything is signalled.
+static int processStartTime(pid_t pid, uint64_t *started) {
+  struct proc_bsdinfo info;
+  int read = proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, sizeof info);
+  if (read != (int)sizeof info) return 1;
+  *started = (uint64_t)info.pbi_start_tvsec * 1000000 + (uint64_t)info.pbi_start_tvusec;
+  return 0;
+}
+
 static int readWatch(WatchKind kind, Watch *watch) {
   FILE *file = fopen(watchPath(kind), "r");
   if (!file) return 0;
   watch->kind = kind;
   int parsed;
   if (kind == WATCH_COOL)
-    parsed = fscanf(file, "%d %lf %lf %lf", &watch->pid, &watch->percent, &watch->below, &watch->ceiling) == 4;
+    parsed = fscanf(file, "%d %llu %lf %lf %lf", &watch->pid, &watch->started,
+                    &watch->percent, &watch->below, &watch->ceiling) == 5;
   else
-    parsed = fscanf(file, "%d %lf %lf %lf %lf %d %d", &watch->pid, &watch->on, &watch->percent,
-                    &watch->below, &watch->ceiling, &watch->sensor, &watch->holding) == 7;
+    parsed = fscanf(file, "%d %llu %lf %lf %lf %lf %d %d", &watch->pid, &watch->started,
+                    &watch->on, &watch->percent, &watch->below, &watch->ceiling,
+                    &watch->sensor, &watch->holding) == 8;
   fclose(file);
   if (!parsed) return 0;
-  if (kill(watch->pid, 0) == 0 || errno == EPERM) return 1;
-  return 0;
+  uint64_t started;
+  if (processStartTime(watch->pid, &started)) return 0;
+  return started == watch->started;
 }
 
 // Returns 0 when the state is durably recorded. A watcher whose state cannot be
@@ -335,9 +363,11 @@ static int writeWatch(const Watch *watch) {
   if (!file) return 1;
   int written;
   if (watch->kind == WATCH_COOL)
-    written = fprintf(file, "%d %.2f %.2f %.2f\n", watch->pid, watch->percent, watch->below, watch->ceiling);
+    written = fprintf(file, "%d %llu %.2f %.2f %.2f\n", watch->pid,
+                      (unsigned long long)watch->started, watch->percent, watch->below, watch->ceiling);
   else
-    written = fprintf(file, "%d %.2f %.2f %.2f %.2f %d %d\n", watch->pid, watch->on, watch->percent,
+    written = fprintf(file, "%d %llu %.2f %.2f %.2f %.2f %d %d\n", watch->pid,
+                      (unsigned long long)watch->started, watch->on, watch->percent,
                       watch->below, watch->ceiling, watch->sensor, watch->holding);
   int failed = written < 0;
   if (fclose(file)) failed = 1;
@@ -346,7 +376,10 @@ static int writeWatch(const Watch *watch) {
 
 static void removeOwnWatch(WatchKind kind) {
   Watch watch;
-  if (readWatch(kind, &watch) == 1 && watch.pid == (int)getpid()) unlink(watchPath(kind));
+  uint64_t started;
+  if (processStartTime(getpid(), &started)) return;
+  if (readWatch(kind, &watch) == 1 && watch.pid == (int)getpid() && watch.started == started)
+    unlink(watchPath(kind));
 }
 
 static void stopWatch(WatchKind kind) {
@@ -364,6 +397,25 @@ static void stopWatchers(void) {
   stopWatch(WATCH_TRIGGER);
 }
 
+// Two commands that both stop the watchers before either starts its own would
+// fight over the fans: the first watcher to notice it lost ownership releases
+// them while the second keeps reporting a cooldown. One lock around every
+// command that writes makes those sequences run one at a time.
+static int lockCommands(void) {
+  lockDescriptor = open(LOCK_PATH, O_CREAT | O_RDWR, 0644);
+  if (lockDescriptor < 0) {
+    fprintf(stderr, "fan_control: cannot open %s\n", LOCK_PATH);
+    return 1;
+  }
+  if (flock(lockDescriptor, LOCK_EX)) {
+    fprintf(stderr, "fan_control: cannot lock %s\n", LOCK_PATH);
+    close(lockDescriptor);
+    lockDescriptor = -1;
+    return 1;
+  }
+  return 0;
+}
+
 // One loop for both watchers: a cooldown holds until the dies are below the
 // threshold, a trigger arms and holds on the hysteresis band. Only the process
 // that forced the fans owns them, so every exit path hands them back first.
@@ -372,7 +424,8 @@ static void watchLoop(int count, Watch *watch) {
     usleep(COOL_POLL_MICROSECONDS);
 
     Watch owner;
-    if (readWatch(watch->kind, &owner) != 1 || owner.pid != (int)getpid()) {
+    if (readWatch(watch->kind, &owner) != 1 || owner.pid != (int)getpid() ||
+        owner.started != watch->started) {
       if (watch->kind == WATCH_COOL || watch->holding) automatic(count);
       _exit(0);
     }
@@ -432,6 +485,10 @@ static int startWatch(int count, Watch *watch) {
     setsid();
     if (fork() > 0) _exit(0);
 
+    // A watcher outlives the command that started it, so it must not keep the
+    // command lock open: the next write would wait on a process that never exits.
+    if (lockDescriptor >= 0) { close(lockDescriptor); lockDescriptor = -1; }
+
     int devnull = open("/dev/null", O_RDWR);
     if (devnull >= 0) { dup2(devnull, 0); dup2(devnull, 1); dup2(devnull, 2); if (devnull > 2) close(devnull); }
 
@@ -440,28 +497,32 @@ static int startWatch(int count, Watch *watch) {
     IOServiceClose(connection);
     if (openSMC()) _exit(1);
 
-    int own = (int)getpid();
-    watch->pid = own;
-    ssize_t reported = write(channel[1], &own, sizeof own);
+    WatcherIdentity identity;
+    identity.pid = (int)getpid();
+    if (processStartTime(identity.pid, &identity.started)) _exit(1);
+    watch->pid = identity.pid;
+    watch->started = identity.started;
+    ssize_t reported = write(channel[1], &identity, sizeof identity);
     close(channel[1]);
-    if (reported != (ssize_t)sizeof own) _exit(1);
+    if (reported != (ssize_t)sizeof identity) _exit(1);
 
     watchLoop(count, watch);
     _exit(0);
   }
 
   close(channel[1]);
-  int child = 0;
-  ssize_t reported = read(channel[0], &child, sizeof child);
+  WatcherIdentity identity = {0};
+  ssize_t reported = read(channel[0], &identity, sizeof identity);
   close(channel[0]);
-  if (reported != (ssize_t)sizeof child || child <= 0) {
+  if (reported != (ssize_t)sizeof identity || identity.pid <= 0) {
     fprintf(stderr, "fan_control: the watcher did not start\n");
     return 1;
   }
 
-  watch->pid = child;
+  watch->pid = identity.pid;
+  watch->started = identity.started;
   if (writeWatch(watch)) {
-    kill(child, SIGKILL);
+    kill(identity.pid, SIGKILL);
     fprintf(stderr, "fan_control: cannot record the watcher state\n");
     return 1;
   }
@@ -641,6 +702,7 @@ int main(int argc, char **argv) {
     if (onTemperature >= ceiling) { fprintf(stderr, "fan_control: --on must be under the %.0fC ceiling\n", ceiling); IOServiceClose(connection); return 2; }
   }
   if (writes && geteuid() != 0) { fprintf(stderr, "fan_control: %s needs root\n", command); IOServiceClose(connection); return 1; }
+  if (writes && lockCommands()) { IOServiceClose(connection); return 1; }
 
   if (!strcmp(command, "status")) code = status(fans, json, withTemperatures);
   else if (!strcmp(command, "max")) { stopWatchers(); code = force(fans, 100); }

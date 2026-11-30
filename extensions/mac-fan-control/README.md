@@ -13,18 +13,17 @@ itself has no SMC knowledge — it renders what the core reports.
 ## Setup
 
 Run **Set Up Fan Control** from Raycast and approve the administrator prompt once — Touch ID
-works. It compiles the helper from the C source shipped with the extension and installs it,
-plus the single rule it needs:
+works. It installs the helper Raycast builds from the Swift package in this extension, plus the
+single rule it needs:
 
 - `/usr/local/bin/fan_control` — the helper, owned by `root:wheel`, mode `0755`
 - `/etc/sudoers.d/macos-fan-control` — `<you> ALL=(root) NOPASSWD: /usr/local/bin/fan_control`,
   validated with `visudo` before it is written
 
-Building the helper needs the **Xcode Command Line Tools**; the setup view shows whether they
-are present and offers to start the install. Nothing is downloaded: the source that runs as
-root is in this repository, and it is the same source
-[`triuzzi/macos-fan-control`](https://github.com/triuzzi/macos-fan-control) builds its own
-helper from.
+Nothing is downloaded: the helper is built by `ray build` from `swift/MacFanControl`, which
+wraps the C core of
+[`triuzzi/macos-fan-control`](https://github.com/triuzzi/macos-fan-control) tag `v1.2.4`
+vendored unmodified, so the code that runs as root is the code in this repository.
 
 That rule lets the extension change fan speed **without a password prompt**. It is scoped to
 that single binary, which lives in a root-only-writable directory, so no user process can swap
@@ -65,8 +64,6 @@ renders their state.
 ## Troubleshooting
 
 - **"fan_control is not installed"** — run **Set Up Fan Control**.
-- **"The Xcode Command Line Tools are required to build the fan helper"** — run **Set Up Fan
-  Control → Install Command Line Tools**, finish the install, then refresh.
 - **"sudo needs a password, the NOPASSWD rule is missing"** — run **Set Up Fan Control** to
   rewrite the rule (for example after renaming your macOS user).
 - **No fans listed** — the machine is not Apple Silicon, or no fans are present.
