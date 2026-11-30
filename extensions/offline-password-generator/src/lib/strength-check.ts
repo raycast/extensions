@@ -217,6 +217,9 @@ export function createStrengthSession(clipboard: { readText: () => Promise<strin
       if (token !== generation) {
         return false;
       }
+      if (value !== password) {
+        generation += 1;
+      }
       password = value;
       return true;
     },

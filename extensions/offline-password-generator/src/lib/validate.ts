@@ -468,22 +468,19 @@ function readDraftPolicy(
   };
 }
 
-export function validateDraft(draft: PasswordDraft): ValidationResult {
-  const errors: FieldError[] = [];
+export function validateDraft(
+  draft: PasswordDraft,
+  fallback: PasswordConfig = createDefaultConfig(),
+): ValidationResult {
   const length = readInteger(draft.random.length, "length", MIN_LENGTH, MAX_LENGTH);
   const wordCount = readInteger(draft.memorable.wordCount, "wordCount", MIN_WORD_COUNT, MAX_WORD_COUNT);
   const pinLength = readInteger(draft.pin.length, "pinLength", MIN_PIN_LENGTH, MAX_PIN_LENGTH);
   const draftPolicy = readDraftPolicy(draft.random, typeof length === "number" ? length : MAX_LENGTH);
+  const randomErrors: FieldError[] = [];
   if (typeof length !== "number") {
-    errors.push(length);
+    randomErrors.push(length);
   }
-  if (typeof wordCount !== "number") {
-    errors.push(wordCount);
-  }
-  if (typeof pinLength !== "number") {
-    errors.push(pinLength);
-  }
-  errors.push(...draftPolicy.errors);
+  randomErrors.push(...draftPolicy.errors);
 
   const random = semanticRandom({
     length: typeof length === "number" ? length : MIN_LENGTH,
@@ -499,13 +496,17 @@ export function validateDraft(draft: PasswordDraft): ValidationResult {
   if (!random.ok) {
     for (const error of random.errors) {
       if (error.field !== "length" || typeof length === "number") {
-        if (!draftPolicy.errors.some((existing) => existing.field === error.field)) {
-          errors.push(error);
+        if (!randomErrors.some((existing) => existing.field === error.field)) {
+          randomErrors.push(error);
         }
       }
     }
   }
 
+  const memorableErrors: FieldError[] = [];
+  if (typeof wordCount !== "number") {
+    memorableErrors.push(wordCount);
+  }
   const memorableInput: MemorableConfig = {
     wordCount: typeof wordCount === "number" ? wordCount : MIN_WORD_COUNT,
     capitalize: draft.memorable.capitalize,
@@ -514,20 +515,27 @@ export function validateDraft(draft: PasswordDraft): ValidationResult {
   };
   const separatorError = memorableSeparatorError(memorableInput.separator, memorableInput.useFullWords);
   if (separatorError) {
-    errors.push({ field: "separator", message: separatorError });
+    memorableErrors.push({ field: "separator", message: separatorError });
   }
 
-  if (errors.length > 0 || !random.ok) {
-    return { ok: false, errors };
+  const pinErrors: FieldError[] = [];
+  if (typeof pinLength !== "number") {
+    pinErrors.push(pinLength);
+  }
+
+  const activeErrors =
+    draft.type === "random" ? randomErrors : draft.type === "memorable" ? memorableErrors : pinErrors;
+  if (activeErrors.length > 0) {
+    return { ok: false, errors: activeErrors };
   }
 
   return {
     ok: true,
     config: Object.freeze({
       type: draft.type,
-      random: random.config,
-      memorable: Object.freeze(memorableInput),
-      pin: Object.freeze({ length: pinLength as number }),
+      random: random.ok && randomErrors.length === 0 ? random.config : fallback.random,
+      memorable: memorableErrors.length === 0 ? Object.freeze(memorableInput) : fallback.memorable,
+      pin: pinErrors.length === 0 ? Object.freeze({ length: pinLength as number }) : fallback.pin,
     }),
   };
 }

@@ -4,7 +4,7 @@
 
 ### Added
 
-- Generate Password with Random, Memorable, and PIN types, a live preview, exact entropy, and a strength label
+- Offline Password Generator with Random, Memorable, and PIN types, a live preview, exact entropy, and a strength label
 - Quick Random Password, Quick Memorable Password, and Quick PIN, without changing the selected type
 - Memorable passphrases from the bundled EFF Short Wordlist 2.0
 - Random policies for length, character sets, custom symbols, excluded characters, ambiguous characters, and minimum counts

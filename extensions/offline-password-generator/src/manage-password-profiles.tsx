@@ -1,18 +1,9 @@
-import {
-  Action,
-  ActionPanel,
-  Alert,
-  confirmAlert,
-  Form,
-  Icon,
-  List,
-  showToast,
-  Toast,
-  useNavigation,
-} from "@raycast/api";
+import { Action, ActionPanel, Alert, confirmAlert, Form, Icon, List, useNavigation } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
 import { randomUUID } from "node:crypto";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { ProfileEditor } from "./profile-editor";
+import { showSafeFailure } from "./show-safe-failure";
 import {
   builtinProfiles,
   createBlankProfile,
@@ -34,40 +25,24 @@ function emptyLoad(): ProfileLoadResult {
 export default function Command() {
   const { push } = useNavigation();
   const store = useRef(createRaycastProfileStore());
-  const [load, setLoad] = useState<ProfileLoadResult>(emptyLoad());
-  const [loading, setLoading] = useState(true);
+  const { data, isLoading, revalidate } = usePromise(async () => store.current.load());
+  const load = data ?? emptyLoad();
   const mutable = profileMutationsAllowed(load);
   const saved = load.status === "valid" ? load.profiles : [];
 
-  useEffect(() => {
-    let active = true;
-    void store.current.load().then((result) => {
-      if (!active) {
-        return;
-      }
-      setLoad(result);
-      setLoading(false);
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  async function persist(profiles: readonly PasswordProfile[]): Promise<void> {
+  async function persist(profiles: readonly PasswordProfile[]): Promise<boolean> {
     if (!mutable) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: profileStoreMessage(load.status === "unsupported-version" ? "read-only" : "corrupt"),
-      });
-      return;
+      await showSafeFailure(profileStoreMessage(load.status === "unsupported-version" ? "read-only" : "corrupt"));
+      return false;
     }
     const savedResult = await store.current.save(load.revision, profiles);
     if (!savedResult.ok) {
-      await showToast({ style: Toast.Style.Failure, title: profileStoreMessage(savedResult.reason) });
-      setLoad(await store.current.load());
-      return;
+      await showSafeFailure(profileStoreMessage(savedResult.reason));
+      await revalidate();
+      return false;
     }
-    setLoad({ status: "valid", revision: savedResult.revision, profiles: savedResult.profiles });
+    await revalidate();
+    return true;
   }
 
   function create(type: PasswordType): void {
@@ -75,13 +50,13 @@ export default function Command() {
     push(
       <ProfileEditor
         profile={createBlankProfile(type, "", id)}
-        onSubmit={(next) => {
+        onSubmit={async (next) => {
           const created = createUserProfile(saved, next);
           if (!created.ok) {
-            void showToast({ style: Toast.Style.Failure, title: created.message });
-            return;
+            await showSafeFailure(created.message);
+            return false;
           }
-          void persist(created.profiles);
+          return persist(created.profiles);
         }}
       />,
     );
@@ -91,20 +66,20 @@ export default function Command() {
     push(
       <ProfileEditor
         profile={profile}
-        onSubmit={(next) => {
+        onSubmit={async (next) => {
           const updated = updateProfile(saved, next);
           if (!updated.ok) {
-            void showToast({ style: Toast.Style.Failure, title: updated.message });
-            return;
+            await showSafeFailure(updated.message);
+            return false;
           }
-          void persist(updated.profiles);
+          return persist(updated.profiles);
         }}
       />,
     );
   }
 
   return (
-    <List isLoading={loading} searchBarPlaceholder="Search profiles" filtering>
+    <List isLoading={isLoading} searchBarPlaceholder="Search profiles" filtering>
       <List.Section title="Built-in">
         {builtinProfiles().map((profile) => (
           <List.Item
@@ -122,7 +97,7 @@ export default function Command() {
                     onAction={() => {
                       const copy = duplicateProfile(saved, profile.id, randomUUID());
                       if (!copy.ok) {
-                        void showToast({ style: Toast.Style.Failure, title: copy.message });
+                        void showSafeFailure(copy.message);
                         return;
                       }
                       void persist(copy.profiles);
@@ -160,11 +135,11 @@ export default function Command() {
                       const reset = await store.current.resetCorrupt(load.revision, confirmed);
                       if (!reset.ok) {
                         if (reset.reason !== "confirmation-required") {
-                          await showToast({ style: Toast.Style.Failure, title: profileStoreMessage(reset.reason) });
+                          await showSafeFailure(profileStoreMessage(reset.reason));
                         }
                         return;
                       }
-                      setLoad({ status: "valid", revision: reset.revision, profiles: [] });
+                      await revalidate();
                     })();
                   }}
                 />
@@ -211,13 +186,13 @@ export default function Command() {
                     push(
                       <RenameProfileForm
                         initialName={profile.name}
-                        onSubmit={(name) => {
+                        onSubmit={async (name) => {
                           const renamed = renameProfile(saved, profile.id, name);
                           if (!renamed.ok) {
-                            void showToast({ style: Toast.Style.Failure, title: renamed.message });
-                            return;
+                            await showSafeFailure(renamed.message);
+                            return false;
                           }
-                          void persist(renamed.profiles);
+                          return persist(renamed.profiles);
                         }}
                       />,
                     )
@@ -229,7 +204,7 @@ export default function Command() {
                   onAction={() => {
                     const copy = duplicateProfile(saved, profile.id, randomUUID());
                     if (!copy.ok) {
-                      void showToast({ style: Toast.Style.Failure, title: copy.message });
+                      void showSafeFailure(copy.message);
                       return;
                     }
                     void persist(copy.profiles);
@@ -274,7 +249,7 @@ function CreateAction(props: { onCreate: (type: PasswordType) => void }) {
   );
 }
 
-function RenameProfileForm(props: { initialName: string; onSubmit: (name: string) => void }) {
+function RenameProfileForm(props: { initialName: string; onSubmit: (name: string) => Promise<boolean> }) {
   const { pop } = useNavigation();
   const [name, setName] = useState(props.initialName);
   const trimmed = name.trim();
@@ -295,8 +270,11 @@ function RenameProfileForm(props: { initialName: string; onSubmit: (name: string
               if (error) {
                 return;
               }
-              props.onSubmit(trimmed);
-              pop();
+              void props.onSubmit(trimmed).then((saved) => {
+                if (saved) {
+                  pop();
+                }
+              });
             }}
           />
         </ActionPanel>
@@ -305,6 +283,7 @@ function RenameProfileForm(props: { initialName: string; onSubmit: (name: string
       <Form.TextField
         id="name"
         title="Name"
+        placeholder="Work"
         value={name}
         error={name.length === 0 ? undefined : error}
         autoFocus

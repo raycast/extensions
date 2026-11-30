@@ -13,6 +13,7 @@ import {
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { concealedCopyOptions } from "./lib/clipboard";
 import { failureMessage } from "./lib/errors";
+import { showSafeFailure } from "./show-safe-failure";
 import {
   collectBatch,
   regenerateBulkItem,
@@ -57,16 +58,13 @@ export default function Command() {
         setConfig(recovery.config);
         setProfiles(profileLoad.status === "valid" ? profileLoad.profiles : []);
         if (recovery.persistDefaults) {
-          await showToast({
-            style: Toast.Style.Failure,
-            title: "Saved settings were unreadable. Defaults are used for this batch only.",
-          });
+          await showSafeFailure("Saved settings were unreadable. Defaults are used for this batch only.");
         } else if (recovery.warning) {
-          await showToast({ style: Toast.Style.Failure, title: recovery.warning });
+          await showSafeFailure(recovery.warning);
         }
       } catch {
         if (active) {
-          await showToast({ style: Toast.Style.Failure, title: failureMessage("load") });
+          await showSafeFailure(failureMessage("load"));
         }
       } finally {
         if (active) {
@@ -108,7 +106,7 @@ export default function Command() {
         setItems([]);
         setStatus(result.reason === "failed" ? "error" : "idle");
         if (result.reason === "failed") {
-          await showToast({ style: Toast.Style.Failure, title: failureMessage("generate") });
+          await showSafeFailure(failureMessage("generate"));
         }
         return;
       }
@@ -157,7 +155,7 @@ export default function Command() {
       await Clipboard.copy(text, concealedCopyOptions());
       await showToast({ style: Toast.Style.Success, title });
     } catch {
-      await showToast({ style: Toast.Style.Failure, title: failureMessage("copy") });
+      await showSafeFailure(failureMessage("copy"));
     }
   }
 
@@ -217,7 +215,7 @@ export default function Command() {
                         setItems(next);
                       }
                     } catch {
-                      void showToast({ style: Toast.Style.Failure, title: failureMessage("generate") });
+                      void showSafeFailure(failureMessage("generate"));
                     }
                   }}
                 />

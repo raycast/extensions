@@ -18,6 +18,7 @@ type WriteJob = {
   config: PasswordConfig;
   started: boolean;
   cancelled: boolean;
+  generation: number;
 };
 
 export type ConfigStore = {
@@ -44,6 +45,8 @@ export function createConfigStore(
   const jobs = new Set<WriteJob>();
   let timer: unknown = null;
   let pending: WriteJob | null = null;
+  let failed: WriteJob | null = null;
+  let generation = 0;
   let tail: Promise<void> = Promise.resolve();
 
   const clearTimer = (): void => {
@@ -69,7 +72,13 @@ export function createConfigStore(
       }
       try {
         await storage.setItem(CONFIG_STORAGE_KEY, serializeConfig(validated.config));
+        if (failed === job) {
+          failed = null;
+        }
       } catch {
+        if (job.generation === generation && !job.cancelled) {
+          failed = job;
+        }
         throw new PersistenceError();
       }
     });
@@ -135,11 +144,13 @@ export function createConfigStore(
         return;
       }
       clearTimer();
+      generation += 1;
+      failed = null;
       if (pending && !pending.started) {
         pending.cancelled = true;
         jobs.delete(pending);
       }
-      const job: WriteJob = { config: validated.config, started: false, cancelled: false };
+      const job: WriteJob = { config: validated.config, started: false, cancelled: false, generation };
       pending = job;
       jobs.add(job);
       timer = scheduler.set(() => {
@@ -164,13 +175,20 @@ export function createConfigStore(
       if (timer !== null && pending && !pending.cancelled) {
         clearTimer();
         await enqueue(pending);
-        return;
+      } else {
+        await tail;
       }
-      await tail;
+      if (failed && failed.generation === generation && !failed.cancelled) {
+        const job = failed;
+        failed = null;
+        await enqueue(job);
+      }
     },
 
     async reset(): Promise<void> {
       clearTimer();
+      generation += 1;
+      failed = null;
       for (const job of jobs) {
         if (!job.started) {
           job.cancelled = true;
@@ -179,7 +197,7 @@ export function createConfigStore(
       }
       pending = null;
       await tail;
-      const job: WriteJob = { config: createDefaultConfig(), started: false, cancelled: false };
+      const job: WriteJob = { config: createDefaultConfig(), started: false, cancelled: false, generation };
       await enqueue(job);
     },
   };

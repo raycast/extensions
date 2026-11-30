@@ -1,6 +1,7 @@
-import { Clipboard, showHUD, showToast, Toast } from "@raycast/api";
+import { Clipboard, showHUD } from "@raycast/api";
 import { concealedCopyOptions } from "./lib/clipboard";
 import { failureMessage } from "./lib/errors";
+import { showSafeFailure } from "./show-safe-failure";
 import { createPasswordResult } from "./lib/password-result";
 import { configForQuickCommand } from "./lib/quick-dispatch";
 import { createRaycastConfigStore } from "./lib/storage";
@@ -28,12 +29,12 @@ export async function runQuickCommand(mode: QuickCommandMode): Promise<void> {
     try {
       await Clipboard.copy(password, concealedCopyOptions());
     } catch {
-      await showToast({ style: Toast.Style.Failure, title: failureMessage("copy") });
+      await showSafeFailure(failureMessage("copy"));
       return;
     }
 
     await showHUD("Password copied");
   } catch {
-    await showToast({ style: Toast.Style.Failure, title: failureMessage("load") });
+    await showSafeFailure(failureMessage("load"));
   }
 }

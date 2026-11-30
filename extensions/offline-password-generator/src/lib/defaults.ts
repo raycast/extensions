@@ -1,4 +1,5 @@
 import { defaultPolicyFor } from "./policy";
+import { validateConfig } from "./validate";
 import {
   DEFAULT_LENGTH,
   DEFAULT_PIN_LENGTH,
@@ -70,23 +71,25 @@ export function toDraft(config: PasswordConfig): PasswordDraft {
 }
 
 export function stepSize(config: PasswordConfig, direction: -1 | 1): PasswordConfig | null {
+  let next: PasswordConfig | null = null;
   if (config.type === "random") {
     const length = config.random.length + direction;
     if (length < 4 || length > 128) {
       return null;
     }
-    return { ...config, random: { ...config.random, length } };
-  }
-  if (config.type === "memorable") {
+    next = { ...config, random: { ...config.random, length } };
+  } else if (config.type === "memorable") {
     const wordCount = config.memorable.wordCount + direction;
     if (wordCount < 3 || wordCount > 8) {
       return null;
     }
-    return { ...config, memorable: { ...config.memorable, wordCount } };
+    next = { ...config, memorable: { ...config.memorable, wordCount } };
+  } else {
+    const length = config.pin.length + direction;
+    if (length < 4 || length > 12) {
+      return null;
+    }
+    next = { ...config, pin: { length } };
   }
-  const length = config.pin.length + direction;
-  if (length < 4 || length > 12) {
-    return null;
-  }
-  return { ...config, pin: { length } };
+  return validateConfig(next).ok ? next : null;
 }

@@ -37,10 +37,17 @@ function draftFromProfile(profile: PasswordProfile): PasswordDraft {
   return toDraft(config);
 }
 
-export function ProfileEditor(props: { profile: PasswordProfile; onSubmit: (profile: PasswordProfile) => void }) {
+export function ProfileEditor(props: {
+  profile: PasswordProfile;
+  onSubmit: (profile: PasswordProfile) => Promise<boolean>;
+}) {
   const { pop } = useNavigation();
   const [name, setName] = useState(props.profile.name);
   const [draft, setDraft] = useState<PasswordDraft>(() => draftFromProfile(props.profile));
+  const initialSeparator = draft.memorable.separator;
+  const initialSeparatorIsPreset = SEPARATORS.some((item) => item.value === initialSeparator);
+  const [separatorChoice, setSeparatorChoice] = useState(initialSeparatorIsPreset ? initialSeparator : "custom");
+  const [customSeparator, setCustomSeparator] = useState(initialSeparatorIsPreset ? "" : initialSeparator);
   const validation = validateDraft(draft);
   const errors = validation.ok ? [] : validation.errors;
   const trimmed = name.trim();
@@ -62,8 +69,11 @@ export function ProfileEditor(props: { profile: PasswordProfile; onSubmit: (prof
               if (nameError || !validation.ok) {
                 return;
               }
-              props.onSubmit(profileFromActiveMode(validation.config, trimmed, props.profile.id));
-              pop();
+              void props.onSubmit(profileFromActiveMode(validation.config, trimmed, props.profile.id)).then((saved) => {
+                if (saved) {
+                  pop();
+                }
+              });
             }}
           />
         </ActionPanel>
@@ -76,6 +86,7 @@ export function ProfileEditor(props: { profile: PasswordProfile; onSubmit: (prof
       <Form.TextField
         id="name"
         title="Name"
+        placeholder="Work"
         value={name}
         error={name.length === 0 ? undefined : nameError}
         onChange={setName}
@@ -85,6 +96,7 @@ export function ProfileEditor(props: { profile: PasswordProfile; onSubmit: (prof
           <Form.TextField
             id="length"
             title="Length"
+            placeholder="20"
             value={draft.random.length}
             error={fieldError(errors, "length")}
             onChange={(value) => setDraft({ ...draft, random: { ...draft.random, length: value } })}
@@ -117,6 +129,7 @@ export function ProfileEditor(props: { profile: PasswordProfile; onSubmit: (prof
             <Form.TextField
               id="customSymbols"
               title="Custom Symbols"
+              placeholder="!@#$%^&*-_=+?"
               value={draft.random.customSymbols}
               error={fieldError(errors, "customSymbols")}
               onChange={(value) => setDraft({ ...draft, random: { ...draft.random, customSymbols: value } })}
@@ -125,6 +138,7 @@ export function ProfileEditor(props: { profile: PasswordProfile; onSubmit: (prof
           <Form.TextField
             id="excludedCharacters"
             title="Excluded Characters"
+            placeholder="Optional"
             value={draft.random.excludedCharacters}
             error={fieldError(errors, "excludedCharacters")}
             onChange={(value) => setDraft({ ...draft, random: { ...draft.random, excludedCharacters: value } })}
@@ -138,6 +152,7 @@ export function ProfileEditor(props: { profile: PasswordProfile; onSubmit: (prof
           <Form.TextField
             id="minimumLength"
             title="Minimum Length"
+            placeholder="4"
             value={draft.random.minimumLength}
             error={fieldError(errors, "minimumLength")}
             onChange={(value) => setDraft({ ...draft, random: { ...draft.random, minimumLength: value } })}
@@ -145,6 +160,7 @@ export function ProfileEditor(props: { profile: PasswordProfile; onSubmit: (prof
           <Form.TextField
             id="maximumLength"
             title="Maximum Length"
+            placeholder="128"
             value={draft.random.maximumLength}
             error={fieldError(errors, "maximumLength")}
             onChange={(value) => setDraft({ ...draft, random: { ...draft.random, maximumLength: value } })}
@@ -152,6 +168,7 @@ export function ProfileEditor(props: { profile: PasswordProfile; onSubmit: (prof
           <Form.TextField
             id="minimumUppercase"
             title="Minimum Uppercase"
+            placeholder="1"
             value={draft.random.minimumUppercase}
             error={fieldError(errors, "minimumUppercase")}
             onChange={(value) => setDraft({ ...draft, random: { ...draft.random, minimumUppercase: value } })}
@@ -159,6 +176,7 @@ export function ProfileEditor(props: { profile: PasswordProfile; onSubmit: (prof
           <Form.TextField
             id="minimumLowercase"
             title="Minimum Lowercase"
+            placeholder="1"
             value={draft.random.minimumLowercase}
             error={fieldError(errors, "minimumLowercase")}
             onChange={(value) => setDraft({ ...draft, random: { ...draft.random, minimumLowercase: value } })}
@@ -166,6 +184,7 @@ export function ProfileEditor(props: { profile: PasswordProfile; onSubmit: (prof
           <Form.TextField
             id="minimumDigits"
             title="Minimum Digits"
+            placeholder="1"
             value={draft.random.minimumDigits}
             error={fieldError(errors, "minimumDigits")}
             onChange={(value) => setDraft({ ...draft, random: { ...draft.random, minimumDigits: value } })}
@@ -173,6 +192,7 @@ export function ProfileEditor(props: { profile: PasswordProfile; onSubmit: (prof
           <Form.TextField
             id="minimumSymbols"
             title="Minimum Symbols"
+            placeholder="1"
             value={draft.random.minimumSymbols}
             error={fieldError(errors, "minimumSymbols")}
             onChange={(value) => setDraft({ ...draft, random: { ...draft.random, minimumSymbols: value } })}
@@ -184,6 +204,7 @@ export function ProfileEditor(props: { profile: PasswordProfile; onSubmit: (prof
           <Form.TextField
             id="wordCount"
             title="Word Count"
+            placeholder="6"
             value={draft.memorable.wordCount}
             error={fieldError(errors, "wordCount")}
             onChange={(value) => setDraft({ ...draft, memorable: { ...draft.memorable, wordCount: value } })}
@@ -203,13 +224,13 @@ export function ProfileEditor(props: { profile: PasswordProfile; onSubmit: (prof
           <Form.Dropdown
             id="separator"
             title="Separator"
-            value={
-              SEPARATORS.some((item) => item.value === draft.memorable.separator) ? draft.memorable.separator : "custom"
-            }
+            value={separatorChoice}
             onChange={(value) => {
-              if (value !== "custom") {
-                setDraft({ ...draft, memorable: { ...draft.memorable, separator: value } });
-              }
+              setSeparatorChoice(value);
+              setDraft({
+                ...draft,
+                memorable: { ...draft.memorable, separator: value === "custom" ? customSeparator : value },
+              });
             }}
           >
             {SEPARATORS.map((separator) => (
@@ -220,13 +241,18 @@ export function ProfileEditor(props: { profile: PasswordProfile; onSubmit: (prof
           <Form.TextField
             id="customSeparator"
             title="Custom Separator"
-            value={SEPARATORS.some((item) => item.value === draft.memorable.separator) ? "" : draft.memorable.separator}
+            placeholder=".."
+            value={customSeparator}
             error={
-              SEPARATORS.some((item) => item.value === draft.memorable.separator)
-                ? undefined
-                : memorableSeparatorError(draft.memorable.separator, draft.memorable.useFullWords)
+              separatorChoice === "custom"
+                ? memorableSeparatorError(customSeparator, draft.memorable.useFullWords)
+                : undefined
             }
-            onChange={(value) => setDraft({ ...draft, memorable: { ...draft.memorable, separator: value } })}
+            onChange={(value) => {
+              setCustomSeparator(value);
+              setSeparatorChoice("custom");
+              setDraft({ ...draft, memorable: { ...draft.memorable, separator: value } });
+            }}
           />
         </>
       ) : null}
@@ -234,6 +260,7 @@ export function ProfileEditor(props: { profile: PasswordProfile; onSubmit: (prof
         <Form.TextField
           id="pinLength"
           title="PIN Length"
+          placeholder="6"
           value={draft.pin.length}
           error={fieldError(errors, "pinLength")}
           onChange={(value) => setDraft({ ...draft, pin: { length: value } })}

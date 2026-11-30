@@ -93,9 +93,23 @@ export default function Command() {
       }
     >
       {visible ? (
-        <Form.TextField id="password" title="Password" value={password} autoFocus onChange={update} />
+        <Form.TextField
+          id="password"
+          title="Password"
+          placeholder="A password to check"
+          value={password}
+          autoFocus
+          onChange={update}
+        />
       ) : (
-        <Form.PasswordField id="password" title="Password" value={password} autoFocus onChange={update} />
+        <Form.PasswordField
+          id="password"
+          title="Password"
+          placeholder="A password to check"
+          value={password}
+          autoFocus
+          onChange={update}
+        />
       )}
       {analysis.status === "too-long" || analysis.status === "error" ? (
         <Form.Description title="Password" text={analysis.message} />

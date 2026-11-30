@@ -1,9 +1,11 @@
 import {
   Action,
   ActionPanel,
+  Alert,
   Clipboard,
   closeMainWindow,
   Color,
+  confirmAlert,
   Form,
   Icon,
   Keyboard,
@@ -22,6 +24,7 @@ import { createActionGate, type ActionGate } from "./lib/actions";
 import { concealedCopyOptions } from "./lib/clipboard";
 import { createDefaultConfig, stepSize, toDraft } from "./lib/defaults";
 import { failureMessage } from "./lib/errors";
+import { showSafeFailure } from "./show-safe-failure";
 import {
   selectionAfterModeChange,
   selectPasswordType,
@@ -128,7 +131,7 @@ function randomLengthOptions(length: number): number[] {
 }
 
 async function showFailure(kind: Parameters<typeof failureMessage>[0]): Promise<void> {
-  await showToast({ style: Toast.Style.Failure, title: failureMessage(kind) });
+  await showSafeFailure(failureMessage(kind));
 }
 
 type CommandControls = {
@@ -150,6 +153,7 @@ type CommandControls = {
 export default function Command() {
   const { push } = useNavigation();
   const store = useRef(createRaycastConfigStore());
+  const lastValidRef = useRef<PasswordConfig>(createDefaultConfig());
   const profileStore = useRef(createRaycastProfileStore());
   const gate = useRef(createActionGate());
   const passwordRef = useRef<string | null>(null);
@@ -165,7 +169,10 @@ export default function Command() {
     profiles: [],
   });
 
-  const validation = validateDraft(draft);
+  const validation = validateDraft(draft, lastValidRef.current);
+  if (validation.ok) {
+    lastValidRef.current = validation.config;
+  }
   const activeConfig = validation.ok ? validation.config : null;
   const password = result?.password ?? null;
   passwordRef.current = password;
@@ -186,7 +193,9 @@ export default function Command() {
     onClear: () => setResult(null),
     onToggleVisibility: () => setVisible((current) => !current),
     onApply: (config) => commitDraft(toDraft(config)),
-    onReset: reset,
+    onReset: () => {
+      void reset();
+    },
     onAdvanced: draft.type === "random" ? () => push(<AdvancedSettings draft={draft} onChange={commitDraft} />) : null,
   };
 
@@ -221,7 +230,7 @@ export default function Command() {
           return;
         }
         if (recovery.warning) {
-          await showToast({ style: Toast.Style.Failure, title: recovery.warning });
+          await showSafeFailure(recovery.warning);
         }
         publish(recovery.config, false);
       } catch {
@@ -240,6 +249,7 @@ export default function Command() {
     };
 
     function publish(config: PasswordConfig, persist: boolean): void {
+      lastValidRef.current = config;
       const generated = createPassword(config);
       setDraft(toDraft(config));
       if (!generated) {
@@ -257,7 +267,7 @@ export default function Command() {
   function commitDraft(nextDraft: PasswordDraft): void {
     gate.current.invalidate();
     setDraft(nextDraft);
-    const nextValidation = validateDraft(nextDraft);
+    const nextValidation = validateDraft(nextDraft, lastValidRef.current);
     if (!nextValidation.ok) {
       store.current.cancelPending();
       setResult(null);
@@ -270,6 +280,7 @@ export default function Command() {
       void showFailure("generate");
       return;
     }
+    lastValidRef.current = nextValidation.config;
     setResult(generated);
     store.current.schedule(nextValidation.config);
   }
@@ -284,7 +295,15 @@ export default function Command() {
     return gate.current.isCurrent(token) && passwordRef.current === currentPassword;
   }
 
-  function reset(): void {
+  async function reset(): Promise<void> {
+    const confirmed = await confirmAlert({
+      title: "Reset to Defaults",
+      message: "This replaces the saved rules for Random, Memorable, and PIN.",
+      primaryAction: { title: "Reset to Defaults", style: Alert.ActionStyle.Destructive },
+    });
+    if (!confirmed) {
+      return;
+    }
     gate.current.invalidate();
     void gate.current.run(async (token) => {
       try {
@@ -297,6 +316,7 @@ export default function Command() {
         return;
       }
       const defaults = createDefaultConfig();
+      lastValidRef.current = defaults;
       setVisible(true);
       setDraft(toDraft(defaults));
       setResult(createPassword(defaults));
@@ -383,6 +403,7 @@ export default function Command() {
           actions={
             <ActionPanel>
               <CopyAction controls={controls} />
+              <CopyAction controls={controls} shortcut={{ modifiers: ["cmd"], key: "return" }} />
               <SharedActions controls={controls} includeCopy={false} />
             </ActionPanel>
           }
@@ -452,12 +473,9 @@ export default function Command() {
                     return;
                   }
                   if (!profileMutationsAllowed(profileLoad)) {
-                    void showToast({
-                      style: Toast.Style.Failure,
-                      title: profileStoreMessage(
-                        profileLoad.status === "unsupported-version" ? "read-only" : "corrupt",
-                      ),
-                    });
+                    void showSafeFailure(
+                      profileStoreMessage(profileLoad.status === "unsupported-version" ? "read-only" : "corrupt"),
+                    );
                     return;
                   }
                   push(
@@ -869,14 +887,21 @@ function CustomSeparatorForm(props: { initialValue: string; onSubmit: (separator
 }
 
 function ChoiceAction(props: { title: string; icon?: Image.ImageLike; selected: boolean; onSelect: () => void }) {
-  return <Action title={props.title} icon={props.selected ? Icon.Checkmark : props.icon} onAction={props.onSelect} />;
+  return (
+    <Action
+      title={props.title}
+      icon={props.selected ? Icon.Checkmark : (props.icon ?? Icon.Circle)}
+      onAction={props.onSelect}
+    />
+  );
 }
 
-function CopyAction(props: { controls: CommandControls }) {
+function CopyAction(props: { controls: CommandControls; shortcut?: Keyboard.Shortcut }) {
   return (
     <Action
       title="Copy Password"
       icon={Icon.Clipboard}
+      shortcut={props.shortcut}
       onAction={() => {
         void props.controls.gate.run(async (token) => {
           const currentPassword = props.controls.passwordRef.current;

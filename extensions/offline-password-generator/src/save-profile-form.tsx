@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
+import { showSafeFailure } from "./show-safe-failure";
 import { randomUUID } from "node:crypto";
 import { useState } from "react";
 import { createUserProfile, profileFromActiveMode, type PasswordProfile } from "./lib/profiles";
@@ -41,12 +42,12 @@ export function SaveProfileForm(props: {
               const profile = profileFromActiveMode(props.config, trimmed, randomUUID());
               const next = createUserProfile(props.profiles, profile);
               if (!next.ok) {
-                void showToast({ style: Toast.Style.Failure, title: next.message });
+                void showSafeFailure(next.message);
                 return;
               }
               void props.store.save(props.revision, next.profiles).then(async (saved) => {
                 if (!saved.ok) {
-                  await showToast({ style: Toast.Style.Failure, title: profileStoreMessage(saved.reason) });
+                  await showSafeFailure(profileStoreMessage(saved.reason));
                   return;
                 }
                 props.onSaved({ status: "valid", revision: saved.revision, profiles: saved.profiles });
