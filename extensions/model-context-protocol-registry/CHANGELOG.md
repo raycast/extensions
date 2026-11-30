@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add SuliHuli MCP Server] - 2026-11-30
+
+- Add SuliHuli to the official registry: Find and compare electric vehicles by range, charging, battery, price, incentives and ownership cost. Figures carry a source and date. 10 read-only tools. Hosted remote Streamable HTTP server at https://sulihuli.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.
+
 ## [Add ElectroAtlas MCP Server] - 2026-11-30
 
 - Add ElectroAtlas to the official registry: Electric cars and plug-in hybrids in Russia: prices in rubles, rated and winter range, sales, dealers, import fees and ownership cost. Answers are in Russian and link to the catalog with sources. 14 read-only tools. Hosted remote Streamable HTTP server at https://electroatlas.ru/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.
