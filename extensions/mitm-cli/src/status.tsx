@@ -48,9 +48,7 @@ function render(status: ProxyStatus): string {
 
 export default function Command() {
   const { data, isLoading, error, revalidate } = usePromise(getStatus, [], {
-    onError: (error) => {
-      showFailureToast(error, { title: "Cannot read mitm status" });
-    },
+    failureToastOptions: { title: "Cannot read mitm status" },
   });
 
   async function run(action: () => Promise<unknown>) {

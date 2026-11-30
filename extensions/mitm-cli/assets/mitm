@@ -371,7 +371,7 @@ install_ca() {
   fi
   local bundle="$CA_CERTIFICATE"
   [[ -f "$CA_BUNDLE" ]] && bundle="$CA_BUNDLE"
-  open "$bundle"
+  open "$bundle" || return 1
   say "add the mitmproxy certificate to the login keychain, then set it to 'Always Trust'"
 }
 
