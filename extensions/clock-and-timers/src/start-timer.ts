@@ -44,25 +44,29 @@ export default async function Command(props: LaunchProps<{ arguments: Arguments.
     input,
     name,
   };
-  const replaced = await upsertTimer(timer);
-  const duration = formatHumanDuration(parsed.endAt - now.getTime());
-  const label = formatTimerName(timer);
-  const verb = replaced ? "restarted" : "started";
-
-  await showHUD(`${label} ${verb} — ${duration}`, {
-    clearRootSearch: true,
-    popToRootType: PopToRootType.Immediate,
-  });
-
-  const result = await waitForTimer(timer.id);
-  if (result === "stopped") {
-    return;
-  }
-
   try {
-    await ring();
-  } catch {
-    // Sound is best-effort; the HUD still confirms the timer finished.
+    const replaced = await upsertTimer(timer);
+    const duration = formatHumanDuration(parsed.endAt - now.getTime());
+    const label = formatTimerName(timer);
+    const verb = replaced ? "restarted" : "started";
+
+    await showHUD(`${label} ${verb} — ${duration}`, {
+      clearRootSearch: true,
+      popToRootType: PopToRootType.Immediate,
+    });
+
+    const result = await waitForTimer(timer.id);
+    if (result === "stopped") {
+      return;
+    }
+
+    try {
+      await ring();
+    } catch {
+      // Sound is best-effort; the HUD still confirms the timer finished.
+    }
+    await showHUD(`${label} finished`);
+  } catch (error) {
+    await showFailureToast(error, { title: "Could not run the timer" });
   }
-  await showHUD(`${label} finished`);
 }

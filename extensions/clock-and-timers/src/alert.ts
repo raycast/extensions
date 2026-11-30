@@ -1,3 +1,4 @@
+import { runPowerShellScript } from "@raycast/utils";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { getSelectedRingSound, type RingSound } from "./sounds";
@@ -15,12 +16,7 @@ export async function playSound(sound: RingSound): Promise<void> {
   }
 
   if (process.platform === "win32") {
-    await execFileAsync("powershell.exe", [
-      "-NoProfile",
-      "-NonInteractive",
-      "-Command",
-      `(New-Object System.Media.SoundPlayer '${powershellPath(sound.path)}').PlaySync()`,
-    ]);
+    await runPowerShellScript(`(New-Object System.Media.SoundPlayer '${powershellPath(sound.path)}').PlaySync()`);
   }
 }
 

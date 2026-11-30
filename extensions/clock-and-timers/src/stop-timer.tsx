@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Alert, Color, confirmAlert, Icon, Keyboard, List, showToast, Toast } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
-import { useCallback, useEffect, useState } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { useEffect, useState } from "react";
 import {
   formatHumanDuration,
   formatTimerEndTime,
@@ -20,41 +20,43 @@ function remainingLabel(timer: ActiveTimer, now: number): string {
   return `${formatHumanDuration(remaining)} left`;
 }
 
+async function loadTimers(): Promise<ActiveTimer[]> {
+  await removeExpiredTimers();
+  return (await getActiveTimers()).slice().sort((left, right) => left.endAt - right.endAt);
+}
+
 export default function Command() {
-  const [timers, setTimers] = useState<ActiveTimer[]>([]);
+  const { data, isLoading, revalidate } = usePromise(loadTimers, [], {
+    failureToastOptions: { title: "Could not load timers" },
+  });
+  const timers = data ?? [];
   const [now, setNow] = useState(Date.now());
-  const [isLoading, setIsLoading] = useState(true);
-
-  const refresh = useCallback(async () => {
-    setTimers((await getActiveTimers()).slice().sort((left, right) => left.endAt - right.endAt));
-    setIsLoading(false);
-  }, []);
-
-  useEffect(() => {
-    void removeExpiredTimers().then(() => refresh());
-  }, [refresh]);
 
   useEffect(() => {
     const interval = setInterval(() => {
       setNow(Date.now());
-      void refresh();
+      revalidate();
     }, 1000);
     return () => clearInterval(interval);
-  }, [refresh]);
+  }, [revalidate]);
 
   async function stop(timer: ActiveTimer) {
-    const stopped = await removeTimer(timer.id);
-    await refresh();
-    if (!stopped) {
-      await showFailureToast(new Error("It may have finished or been stopped already."), {
-        title: "Timer was already gone",
+    try {
+      const stopped = await removeTimer(timer.id);
+      revalidate();
+      if (!stopped) {
+        await showFailureToast(new Error("It may have finished or been stopped already."), {
+          title: "Timer was already gone",
+        });
+        return;
+      }
+      await showToast({
+        style: Toast.Style.Success,
+        title: `Stopped ${formatTimerName(stopped)}`,
       });
-      return;
+    } catch (error) {
+      await showFailureToast(error, { title: "Could not stop the timer" });
     }
-    await showToast({
-      style: Toast.Style.Success,
-      title: `Stopped ${formatTimerName(stopped)}`,
-    });
   }
 
   async function stopAll() {
@@ -69,16 +71,20 @@ export default function Command() {
     if (!confirmed) {
       return;
     }
-    const count = await stopAllTimers();
-    await refresh();
-    await showToast({
-      style: Toast.Style.Success,
-      title: count === 1 ? "Stopped 1 timer" : `Stopped ${count} timers`,
-    });
+    try {
+      const count = await stopAllTimers();
+      revalidate();
+      await showToast({
+        style: Toast.Style.Success,
+        title: count === 1 ? "Stopped 1 timer" : `Stopped ${count} timers`,
+      });
+    } catch (error) {
+      await showFailureToast(error, { title: "Could not stop the timers" });
+    }
   }
 
   return (
-    <List isLoading={isLoading} searchBarPlaceholder="Search running timers">
+    <List isLoading={isLoading && data === undefined} searchBarPlaceholder="Search running timers">
       <List.EmptyView
         icon={Icon.Clock}
         title="No timers running"

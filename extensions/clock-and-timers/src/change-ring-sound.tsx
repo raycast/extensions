@@ -1,19 +1,17 @@
 import { Action, ActionPanel, Color, Icon, List, showToast, Toast } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
-import { useEffect, useState } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { playSound } from "./alert";
 import { getSelectedRingSound, listRingSounds, setSelectedRingSound, type RingSound } from "./sounds";
 
 export default function Command() {
   const sounds = listRingSounds();
-  const [selectedId, setSelectedId] = useState<string>();
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    getSelectedRingSound()
-      .then((sound) => setSelectedId(sound?.id))
-      .finally(() => setIsLoading(false));
-  }, []);
+  const {
+    data: selectedId,
+    isLoading,
+    mutate,
+  } = usePromise(async () => (await getSelectedRingSound())?.id, [], {
+    failureToastOptions: { title: "Could not load the ring sound" },
+  });
 
   async function preview(sound: RingSound) {
     try {
@@ -24,8 +22,12 @@ export default function Command() {
   }
 
   async function select(sound: RingSound) {
-    await setSelectedRingSound(sound.id);
-    setSelectedId(sound.id);
+    try {
+      await mutate(setSelectedRingSound(sound.id), { optimisticUpdate: () => sound.id });
+    } catch (error) {
+      await showFailureToast(error, { title: "Could not save the ring sound" });
+      return;
+    }
     await showToast({ style: Toast.Style.Success, title: `Ring sound set to ${sound.title}` });
     await preview(sound);
   }
