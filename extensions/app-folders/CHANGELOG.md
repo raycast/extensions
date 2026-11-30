@@ -1,6 +1,6 @@
 # App Folders Changelog
 
-## [Recursive App Discovery & Workspace Upgrades] - {PR_MERGE_DATE}
+## [Recursive App Discovery & Workspace Upgrades] - 2026-11-30
 
 - Find apps inside subfolders (like `/Applications/Folder/Subfolder/App.app`) by combining Raycast's app index with recursive directory scanning (fixes #34153)
 - Create Quicklinks (`⇧⌘L`) to open any folder beyond the 5 built-in shortcut slots
