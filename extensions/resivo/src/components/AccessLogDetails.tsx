@@ -14,7 +14,12 @@ export const AccessLogDetails: React.FC<AccessLogItemProps> = ({ component, logI
   const filterBySearchText = (x: AccessLogListItem) => x.subtitle.toLowerCase().includes(searchText.toLowerCase());
 
   return (
-    <List navigationTitle={`Door: ${component}`} onSearchTextChange={setSearchText} isLoading={false}>
+    <List
+      navigationTitle={`Door: ${component}`}
+      searchBarPlaceholder="Search people..."
+      onSearchTextChange={setSearchText}
+      isLoading={false}
+    >
       <List.Section title="Today">
         {logItems
           .filter((x) => x.date >= DateTime.now().startOf("day") && filterBySearchText(x))

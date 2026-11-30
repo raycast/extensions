@@ -8,7 +8,11 @@ export type AccessLogListItem = {
   date: DateTime;
 };
 
-export type ComponentGroupedAccessLog = { [key: string]: AccessLogListItem[] };
+export type DoorAccessLog = {
+  deviceId: string;
+  deviceName: string;
+  items: AccessLogListItem[];
+};
 
 const getTitle = (entry: AccessLogEntry) => {
   return DateTime.fromISO(entry.timestamp).toFormat("cccc HH:mm:ss");
@@ -24,21 +28,25 @@ const getSubTitle = (entry: AccessLogEntry) => {
   return entry.messageType.endsWith("Denied") ? `${who} (denied)` : who;
 };
 
-export const groupByComponent = (entries: AccessLogEntry[]): ComponentGroupedAccessLog => {
-  return entries.reduce<ComponentGroupedAccessLog>((acc, entry) => {
-    const componentTitle = entry.data.deviceName;
-    const listItem: AccessLogListItem = {
+export const groupByDoor = (entries: AccessLogEntry[]): DoorAccessLog[] => {
+  const groups = new Map<string, DoorAccessLog>();
+
+  for (const entry of entries) {
+    const deviceId = entry.scope.deviceId;
+    let group = groups.get(deviceId);
+
+    if (!group) {
+      group = { deviceId, deviceName: entry.data.deviceName, items: [] };
+      groups.set(deviceId, group);
+    }
+
+    group.items.push({
       id: entry.id,
       title: getTitle(entry),
       subtitle: getSubTitle(entry),
       date: DateTime.fromISO(entry.timestamp),
-    };
+    });
+  }
 
-    if (!acc[componentTitle]) {
-      acc[componentTitle] = [];
-    }
-    acc[componentTitle].push(listItem);
-
-    return acc;
-  }, {});
+  return [...groups.values()];
 };

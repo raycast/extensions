@@ -91,11 +91,7 @@ export const useDoors = () => {
       return components.filter((x) => x.isConnectedDevice && x.deviceType !== "accessManagerDoor");
     },
     [],
-    {
-      onError: (error) => {
-        showFailureToast(error, { title: "Failed to load doors." });
-      },
-    },
+    { failureToastOptions: { title: "Failed to load doors." } },
   );
 };
 
@@ -122,11 +118,7 @@ export const useAccessLogs = () => {
       return entries.filter((x) => DateTime.fromISO(x.timestamp) >= from);
     },
     [],
-    {
-      onError: (error) => {
-        showFailureToast(error, { title: "Failed to load access logs." });
-      },
-    },
+    { failureToastOptions: { title: "Failed to load access logs." } },
   );
 };
 
@@ -151,7 +143,12 @@ export const setMode = async (device: ResivoDevice, mode: ResivoOperatingMode, o
     const current = await request<ResivoDevice>(`/v8/iot-devices/${device.id}`);
     await request(`/v8/iot-devices/${device.id}`, {
       method: "PUT",
-      body: { deviceConfiguration: { ...current.deviceConfiguration, operatingMode: { mode } } },
+      body: {
+        deviceConfiguration: {
+          ...current.deviceConfiguration,
+          operatingMode: { ...current.deviceConfiguration?.operatingMode, mode },
+        },
+      },
     });
 
     onSuccess();
