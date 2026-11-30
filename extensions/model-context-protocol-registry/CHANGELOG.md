@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add SURESOFT STATIC, CT and COVER MCP Servers] - {PR_MERGE_DATE}
+
+- Add SURESOFT STATIC, SURESOFT CT and SURESOFT COVER to the official registry: read-only servers that answer questions about Suresoft Technologies' static analysis, C/C++ unit and integration testing, and code coverage tools from their official product pages, with the source URL in every answer. Hosted Streamable HTTP servers at https://apps.suresofttech.com/{static,ct,cover}/mcp with no sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Databuddy MCP Server] - 2026-11-30
 
 - Add Databuddy to the official registry: cookieless web and product analytics (traffic, signups, funnels, errors, Core Web Vitals, session replays) and investigations that show why a metric moved. Hosted Streamable HTTP server at https://api.databuddy.cc/v1/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
