@@ -1,6 +1,6 @@
 # Mash Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-11-30
 
 - Search Mash: see your latest chats on this machine, find past chats with your coding agents as you type, grouped Today, This week and Earlier by last activity, each with its project, machine and agent; open a chat in the Mash desktop app at the matching message (↵), glance at the match and the messages around it beside the list with the chat's details (⌘Y: agent, project, machine, last activity, message count and the match's place), and copy a link, message ID or passage.
 - Search every source at once (this machine by words and by meaning, and your other machines) in one list that fills in as each answers, keeps rows in place once you move the selection, and offers to retry a machine that doesn't answer.
