@@ -76,7 +76,7 @@ Achievement information is displayed when a supported game has a valid achieveme
 ## Troubleshooting
 
 - **Achievements not appearing?** Check your RetroAchievements username and Web API Key, internet connection, selected emulator core, and whether the game has a supported achievement set.
-- **Cover artwork not appearing?** Ensure your ROM filenames follow recognised Libretro or No-Intro naming conventions. Some games may not have artwork available.
+- **Cover artwork not appearing?** Ensure your ROM filenames follow recognized Libretro or No-Intro naming conventions. Some games may not have artwork available.
 - **Cover Unavailable?** The artwork source may be temporarily inaccessible. Check your internet connection and try again later.
 - **Missing game details?** Ensure Show Game Details is enabled in the extension preferences. Individual information fields are only displayed when data is available.
 - **Missing or outdated games?** Open Manage Libraries and use Force Update Metadata to refresh your library.
