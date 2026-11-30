@@ -1,6 +1,6 @@
 # Prayer Times Changelog
 
-## [Reminder Sync Writes Less] - {PR_MERGE_DATE}
+## [Reminder Sync Writes Less] - 2026-11-30
 
 - Reminder sync treats times within 2 minutes of the plan as unchanged, so two Macs a minute apart no longer rewrite each other's reminders
 - A reminder's notes and title are written only when they change, never for a due date or alarm change alone
