@@ -633,7 +633,8 @@ export default function FindLyricsCommand() {
 
   if (syncedLines.length > 0 && songInfo) {
     const activeIndex = findActiveLyricIndex(syncedLines, displayProgressMs);
-    const selectedItemId = autoFollow && !searchText ? `line-${activeIndex >= 0 ? activeIndex : 0}` : undefined;
+    const followedId = `line-${activeIndex >= 0 ? activeIndex : 0}`;
+    const selectedItemId = autoFollow && !searchText ? followedId : undefined;
     const sectionSubtitle = `${formatMs(displayProgressMs)} / ${formatMs(songInfo.durationMs)} • ${
       isPlaying ? "Playing" : "Paused"
     }${autoFollow ? "" : " • Auto-follow paused"}`;
@@ -645,6 +646,12 @@ export default function FindLyricsCommand() {
         searchBarPlaceholder="Filter lyrics..."
         onSearchTextChange={setSearchText}
         selectedItemId={selectedItemId}
+        onSelectionChange={(id) => {
+          if (!autoFollow || !id || searchText) return;
+          if (id !== followedId) {
+            setAutoFollow(false);
+          }
+        }}
       >
         <List.Section title={`${songInfo.title} — ${songInfo.artist}`} subtitle={sectionSubtitle}>
           {syncedLines.map((line, index) => {

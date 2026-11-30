@@ -824,3 +824,88 @@ test("FindLyricsCommand keeps retrying when cleaned title lookup fails transient
     globalThis.fetch = originalFetch;
   }
 });
+
+test("FindLyricsCommand pauses auto-follow when user selects a different line and restores it on seek or manual resume", async (t) => {
+  t.mock.timers.enable({ apis: ["setInterval", "Date"] });
+  resetStats();
+  const originalFetch = globalThis.fetch;
+
+  try {
+    globalThis.fetch = async () =>
+      new Response(
+        JSON.stringify({
+          instrumental: false,
+          plainLyrics: "First line\nSecond line\nThird line",
+          syncedLyrics: "[00:10.00]First line\n[00:15.00]Second line\n[00:20.00]Third line",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+
+    const state = {
+      is_playing: true,
+      progress_ms: 11000,
+    };
+    const client = fixture();
+    client.getMePlayerCurrentlyPlaying = async () => ({
+      is_playing: state.is_playing,
+      progress_ms: state.progress_ms,
+      item: track("s1"),
+      currently_playing_type: "track",
+    });
+    client.putMePlayerSeek = async (ms) => {
+      state.progress_ms = ms;
+    };
+
+    const renderer = await mount(React.createElement(FindLyricsCommand));
+    try {
+      const list = renderer.root.findByType("List");
+      assert.equal(list.props.selectedItemId, "line-0");
+      assert.doesNotMatch(renderer.root.findByType("List.Section").props.subtitle, /Auto-follow paused/);
+
+      // Selecting the active line or null (empty search result) keeps auto-follow active.
+      await act(async () => list.props.onSelectionChange("line-0"));
+      await act(async () => list.props.onSelectionChange(null));
+      assert.equal(renderer.root.findByType("List").props.selectedItemId, "line-0");
+
+      // Filtering via search bar releases selectedItemId without disabling auto-follow once cleared.
+      await act(async () => renderer.root.findByType("List").props.onSearchTextChange("Third"));
+      assert.equal(renderer.root.findByType("List").props.selectedItemId, undefined);
+      await act(async () => renderer.root.findByType("List").props.onSelectionChange("line-2"));
+      await act(async () => renderer.root.findByType("List").props.onSearchTextChange(""));
+      assert.equal(renderer.root.findByType("List").props.selectedItemId, "line-0");
+
+      // Selecting a different line while unfiltered pauses auto-follow so highlight stays free for browsing/seeking.
+      await act(async () => renderer.root.findByType("List").props.onSelectionChange("line-2"));
+      assert.equal(renderer.root.findByType("List").props.selectedItemId, undefined);
+      assert.match(renderer.root.findByType("List.Section").props.subtitle, /Auto-follow paused/);
+
+      // Playback progressing to the next line must not re-lock selection while auto-follow is paused.
+      await act(async () => t.mock.timers.tick(4200));
+      await settle();
+      assert.equal(renderer.root.findByType("List").props.selectedItemId, undefined);
+      assert.match(renderer.root.findByType("List.Section").props.subtitle, /Auto-follow paused/);
+
+      // Seeking to a line re-enables auto-follow.
+      const thirdItem = renderer.root.findAllByType("List.Item")[2];
+      await act(async () => findAction(thirdItem, "Seek to 00:20").props.onAction());
+      await settle();
+      assert.equal(renderer.root.findByType("List").props.selectedItemId, "line-2");
+      assert.doesNotMatch(renderer.root.findByType("List.Section").props.subtitle, /Auto-follow paused/);
+
+      // Manual toggle still pauses and resumes auto-follow.
+      await act(async () =>
+        findAction(renderer.root.findAllByType("List.Item")[2], "Pause Auto-Follow").props.onAction(),
+      );
+      assert.equal(renderer.root.findByType("List").props.selectedItemId, undefined);
+      assert.match(renderer.root.findByType("List.Section").props.subtitle, /Auto-follow paused/);
+      await act(async () =>
+        findAction(renderer.root.findAllByType("List.Item")[2], "Resume Auto-Follow").props.onAction(),
+      );
+      assert.equal(renderer.root.findByType("List").props.selectedItemId, "line-2");
+    } finally {
+      await unmount(renderer);
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
