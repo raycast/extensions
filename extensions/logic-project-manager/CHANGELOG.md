@@ -1,6 +1,6 @@
 # Logic Project Manager Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-11-30
 
 - Search, sort, group, and pin your Logic Pro projects, with Detail and Overview views and Stage, Genre, and Year filters
 - Start with `#` in Search Projects to combine filters: name, stage, genre, collection, created date, key, BPM or BPM range, and time signature
