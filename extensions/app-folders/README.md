@@ -1,57 +1,79 @@
 # App Folders
 
-Organize your Mac apps into simple, smartphone-style folders and open them in a couple of keystrokes.
+Launch your workspace in one keystroke—group apps, links, and folders in one place, then open them one by one or launch and quit everything at once.
 
 ---
 
 ## Why App Folders?
 
-We all have apps we use a few times a week. They aren't used often enough to earn a permanent spot on your Dock or a dedicated global hotkey for each one, but typing their names every single time feels slower than it needs to be.
+We all have apps, links, and project folders we reach for a few times a week. They don't need a permanent spot on the Dock or their own global hotkey, but typing each name out every time still gets old.
 
-**App Folders** brings the familiar concept of smartphone app folders to Raycast. Group related apps into a folder, bind that folder to a single shortcut, and press `⌘1`–`⌘9` to open the exact app you need. One shortcut now gives you instant access to an entire group of apps.
+**App Folders** brings app folders right into Raycast. Group related tools together, assign a folder to a shortcut (or Quicklink), and press `⌘1`–`⌘9` to open any item—or `⇧⌘↵` to launch the whole folder at once.
 
 ### What You Can Do
 
-- **Keep Related Apps Together**: Group your favorite tools, dev utilities, design suites, or study apps into clean folders.
+- **Keep Your Workspaces Together**: Group Mac apps, web links, Obsidian notes (`⌘U`), and Finder folders (`⌘O`) into clean, focused folders.
 - **Open Anything with `⌘ + Number`**:
-  - On the main folder screen, press `⌘1`–`⌘9` to jump straight into a folder.
-  - Inside a folder, press `⌘1`–`⌘9` to launch that app right away.
-- **Open All Apps at Once (`⇧⌘↵`)**: Launch all apps in a folder simultaneously with one keystroke (perfect for "morning work" or "study" mode).
-- **Smartphone-style Translucent Previews**: See up to 4 mini app icons neatly arranged inside a modern translucent squircle box, just like iOS / iPadOS home screen app folders.
-- **Toggle Shortcut Badges (`⇧⌘H`)**: Show or hide the `⌘1`–`⌘9` shortcut badges under items with a single keystroke.
-- **Move Apps Between Folders (`⇧⌘M`)**: Seamlessly move an app to another folder with a single action without deleting and re-searching.
-- **Bind Global Hotkeys to Your Favorite Folders**: Assign up to 5 folders to dedicated shortcut slots (`App Folder 1` through `App Folder 5`) in Raycast Settings, so you can pop open a specific folder from anywhere on your Mac.
-- **Make It Yours**: Enjoy modern translucent squircle boxes, classic macOS folders, or pick your own custom `.png`, `.ico`, or `.icns` icon (or paste a copied image file with `⇧⌘V` in Folder Settings).
-- **Add Multiple Apps at Once**: Press `⌘N` inside any folder, search your installed apps, and hit `Enter` to check off as many apps as you want without the list closing on you.
-- **Search Apps Across Folders**: Forgot which folder you put an app in? Just type the app's name on the main **All App Folders** screen and it will filter right to the folder that holds it.
-- **JSON Backup & Restore**: Export your folder configuration to clipboard and restore it anytime (note: local custom icon files reference file paths and should be re-selected when moving to another Mac).
+  - On **All App Folders**, press `⌘1`–`⌘9` to jump straight into a folder.
+  - Inside a folder, press `⌘1`–`⌘9` to launch that item right away.
+- **Launch & Quit Everything at Once (`⇧⌘↵` / `⌥⇧Q`)**: Open every item in a folder with one keystroke—including opening multiple Obsidian notes in separate tabs cleanly even if Obsidian was closed—and quit all running apps in that folder (`⌥⇧Q`) or just one app (`⌥Q`) when you wrap up.
+- **Unlimited Folder Quicklinks (`⇧⌘L`)**: Alongside the 5 built-in shortcut slots (`App Folder 1`–`5`), create a Raycast Quicklink for any folder and give it its own global hotkey or alias.
+- **Smart Sorting & Status Indicators (`⇧⌘S`)**: Sort items by Manual Order, Most Used, Recently Launched, or Name (A–Z), see green dots on running apps, and clear out uninstalled or moved items in one click.
+- **Translucent 2×2 Previews**: See up to 4 mini icons inside a frosted glass box.
+- **Toggle Shortcut Badges (`⇧⌘H`)**: Show or hide the `⌘1`–`⌘9` labels under items whenever you want a cleaner look.
+- **Move Items Between Folders (`⇧⌘M`)**: Move an app, link, or folder to another App Folder without removing and re-adding it.
+- **Bind Global Hotkeys to Your Top Folders**: Assign up to 5 folders to `App Folder 1`–`App Folder 5` in Raycast Settings so you can pop open a workspace from anywhere on your Mac.
+- **Make It Yours**: Pick between translucent app boxes, classic macOS folders, or your own `.png`, `.ico`, or `.icns` icon (or paste a copied image with `⇧⌘V`), and customize individual item names and icons (`⇧⌘E`).
+- **Add Multiple Apps at Once**: Press `⌘N` inside a folder, search your installed apps (including nested subfolders), and hit `Enter` to check off as many as you want without the list closing—or press `⌘O` to pick `.app` bundles or Finder folders directly.
+- **Search Across All Folders**: Forgot which folder an app lives in? Type its name on **All App Folders** and Raycast filters straight to the folder that holds it.
+- **JSON Backup & Restore**: Copy your folder setup to the clipboard as JSON and restore or merge it anytime (note: local custom icon files use file paths, so re-pick them if you move to another Mac).
 
 ### Keyboard Shortcuts
 
 | Where | Action | Shortcut |
 | :--- | :--- | :--- |
 | **All App Folders** | Open folder | `Enter` or `⌘1` – `⌘9` |
-| | Open all apps in folder | `⇧⌘↵` |
+| | Open all items in folder at once | `⇧⌘↵` |
+| | Quit all running apps in folder | `⌥⇧Q` |
+| | Create Quicklink to folder | `⇧⌘L` |
 | | Toggle `⌘1`–`⌘9` shortcut badges | `⇧⌘H` |
 | | Create a new folder | `⌘N` |
 | | Add or remove apps in folder | `⇧⌘A` |
+| | Add app or folder from Finder | `⌘O` |
+| | Add URL or deeplink to folder | `⌘U` |
 | | Edit folder name, icon, or slot | `⌘E` |
 | | Reorder folder left / right | `⌘⌥←` / `⌘⌥→` |
 | | Delete folder | `⌃X` |
-| **Inside a Folder** | Open app | `Enter` or `⌘1` – `⌘9` |
-| | Reveal in Finder | `⌘↵` |
-| | Open all apps in folder | `⇧⌘↵` |
+| **Inside a Folder** | Open item | `Enter` or `⌘1` – `⌘9` |
+| | Show in Finder (or Copy URL for links) | `⌘↵` |
+| | Open all items in folder at once | `⇧⌘↵` |
+| | Quit selected app | `⌥Q` |
+| | Quit all running apps in folder | `⌥⇧Q` |
 | | Toggle `⌘1`–`⌘9` shortcut badges | `⇧⌘H` |
-| | Move app to another folder | `⇧⌘M` |
+| | Move item to another folder | `⇧⌘M` |
+| | Sort items (Manual / Most Used / Recent / A–Z) | `⇧⌘S` |
 | | Add or remove apps | `⌘N` |
-| | Reorder app left / right | `⌘⌥←` / `⌘⌥→` |
-| | Remove app from folder | `⌃X` |
+| | Add app or folder from Finder | `⌘O` |
+| | Add URL or deeplink | `⌘U` |
+| | Edit item name or custom icon | `⇧⌘E` |
+| | Reorder item left / right | `⌘⌥←` / `⌘⌥→` |
+| | Remove item from folder | `⌃X` |
+| | Create Quicklink to folder | `⇧⌘L` |
 | | Edit folder settings | `⌘E` |
 | | Create a new folder | `⇧⌘N` |
+| **Add Apps List** | Add or remove app (keep list open) | `Enter` |
+| | Add app and return to folder | `⌘↵` |
+| | Done and return to folder | `⌘D` |
+| | Add app or folder from Finder | `⌘O` |
+| | Add URL or deeplink | `⌘U` |
 | **Manage App Folders** | Open folder | `Enter` |
-| | Open all apps in folder | `⇧⌘↵` |
+| | Open all items in folder at once | `⇧⌘↵` |
+| | Quit all running apps in folder | `⌥⇧Q` |
 | | Create a new folder | `⌘N` |
 | | Add or remove apps in folder | `⇧⌘A` |
+| | Add app or folder from Finder | `⌘O` |
+| | Add URL or deeplink | `⌘U` |
+| | Create Quicklink to folder | `⇧⌘L` |
 | | Reorder folder up / down | `⌘⌥↑` / `⌘⌥↓` |
 | | Edit folder settings | `⌘E` |
 | | Delete folder | `⌃X` |
