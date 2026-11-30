@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Kite MCP Server] - 2026-11-30
+
+- Add Kite to the official registry: a design tool where agents read and draw editable layers in the same file a team edits live. Hosted Streamable HTTP server at https://kite.new/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with dynamic client registration and PKCE.
+
 ## [Add Chime Scheduler MCP Server] - 2026-11-30
 
 - Add Chime Scheduler to the official registry: a LinkedIn post scheduler for your AI assistant. Schedule, publish now, draft, edit or cancel LinkedIn posts, with first comments, images and video. Hosted Streamable HTTP server at https://schedule.getchime.co/mcp with OAuth sign-in with LinkedIn, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
