@@ -19,19 +19,6 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://promptgale.com/mcp",
   },
-
-
-
-
-
-
-
-
-
-
-
-
-
   {
     name: "databuddy",
     title: "Databuddy",
