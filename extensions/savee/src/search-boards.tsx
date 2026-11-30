@@ -2,7 +2,7 @@ import { Action, ActionPanel, Grid, Icon, Keyboard } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { listBoards } from "./api";
 import { BoardSaves } from "./components/BoardSaves";
-import { showSaveeError } from "./errors";
+import { SaveeErrorView } from "./components/SaveeErrorView";
 import { FlatBoard, flattenBoards, formatSaveCount } from "./save-utils";
 
 function BoardItem({ board, onRefresh }: { board: FlatBoard; onRefresh: () => void }) {
@@ -39,8 +39,8 @@ function BoardItem({ board, onRefresh }: { board: FlatBoard; onRefresh: () => vo
 }
 
 export default function Command() {
-  const { data, isLoading, revalidate } = useCachedPromise(async () => flattenBoards(await listBoards()), [], {
-    onError: showSaveeError,
+  const { data, error, isLoading, revalidate } = useCachedPromise(async () => flattenBoards(await listBoards()), [], {
+    failureToastOptions: { title: "Could Not Load Boards" },
   });
 
   const boards = data ?? [];
@@ -50,7 +50,11 @@ export default function Command() {
   return (
     <Grid columns={4} aspectRatio="3/2" fit={Grid.Fit.Fill} isLoading={isLoading} searchBarPlaceholder="Search boards">
       {!isLoading && boards.length === 0 ? (
-        <Grid.EmptyView icon={Icon.AppWindowGrid3x3} title="No boards yet" description="Create one on savee.com" />
+        error ? (
+          <SaveeErrorView error={error} onRetry={revalidate} />
+        ) : (
+          <Grid.EmptyView icon={Icon.AppWindowGrid3x3} title="No boards yet" description="Create one on savee.com" />
+        )
       ) : null}
       <Grid.Section title="Your Boards">
         {yours.map((board) => (

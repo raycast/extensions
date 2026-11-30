@@ -33,11 +33,7 @@ export function SaveActions({ save, onRefresh, isDetail = false }: SaveActionsPr
           shortcut={Keyboard.Shortcut.Common.Copy}
           onAction={() => copyMedia(save)}
         />
-        <Action.CopyToClipboard
-          title="Copy Savee Link"
-          content={save.url}
-          shortcut={Keyboard.Shortcut.Common.CopyDeeplink}
-        />
+        <Action.CopyToClipboard title="Copy Savee Link" content={save.url} />
         {save.source_url ? (
           <Action.CopyToClipboard
             title="Copy Source Link"

@@ -1,4 +1,5 @@
-import { openExtensionPreferences, showToast, Toast } from "@raycast/api";
+import { openExtensionPreferences } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { SaveeError } from "./api";
 import { MissingTokenError, usesPersonalAccessToken } from "./auth";
 import { formatWait } from "./rate-limit";
@@ -56,8 +57,7 @@ export function describeError(error: unknown): ErrorInfo {
 
 export async function showSaveeError(error: unknown): Promise<void> {
   const { title, message, needsPreferences } = describeError(error);
-  await showToast({
-    style: Toast.Style.Failure,
+  await showFailureToast(error, {
     title,
     message,
     primaryAction: needsPreferences

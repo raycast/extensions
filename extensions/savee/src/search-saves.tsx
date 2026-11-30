@@ -3,20 +3,20 @@ import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
 import { listFeed, listSaves, MAX_PAGE_SIZE } from "./api";
 import { SaveGrid } from "./components/SaveGrid";
-import { showSaveeError } from "./errors";
+import { SaveeErrorView } from "./components/SaveeErrorView";
 
 type Scope = "saves" | "feed";
 
 export default function Command() {
   const [scope, setScope] = useState<Scope>("saves");
 
-  const { data, isLoading, pagination, revalidate } = useCachedPromise(
+  const { data, error, isLoading, pagination, revalidate } = useCachedPromise(
     (currentScope: Scope) => async (options: { cursor?: string }) => {
       const page = currentScope === "feed" ? await listFeed(options.cursor) : await listSaves(options.cursor);
       return { data: page.data, hasMore: page.has_more, cursor: page.next_cursor ?? undefined };
     },
     [scope],
-    { onError: showSaveeError },
+    { failureToastOptions: { title: "Could Not Load Saves" } },
   );
 
   return (
@@ -35,13 +35,19 @@ export default function Command() {
         </Grid.Dropdown>
       }
       emptyView={
-        <Grid.EmptyView
-          icon={Icon.Bookmark}
-          title={scope === "feed" ? "Your feed is empty" : "No saves yet"}
-          description={
-            scope === "feed" ? "Follow people on Savee to fill it" : "Save something on savee.com and it shows up here"
-          }
-        />
+        error ? (
+          <SaveeErrorView error={error} onRetry={revalidate} />
+        ) : (
+          <Grid.EmptyView
+            icon={Icon.Bookmark}
+            title={scope === "feed" ? "Your feed is empty" : "No saves yet"}
+            description={
+              scope === "feed"
+                ? "Follow people on Savee to fill it"
+                : "Save something on savee.com and it shows up here"
+            }
+          />
+        )
       }
     />
   );
