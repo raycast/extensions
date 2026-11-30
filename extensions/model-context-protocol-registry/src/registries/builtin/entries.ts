@@ -7,6 +7,32 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "promptgale",
+    title: "PromptGale",
+    description:
+      "Ask AI answer engines such as ChatGPT, Google AI Overviews, Google AI Mode and Gemini a prompt from a chosen country, and get back the answer, its cited sources, the search queries it ran and brand mentions as JSON. 27 tools: run prompts, batches and map grids, and read results, credits and usage; reading is free, prompts spend credits, and cancel tools release queued credits. Official server run by PromptGale. Hosted Streamable HTTP server at https://promptgale.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration or client ID metadata documents) or a PromptGale API key. A PromptGale plan or the 1-day trial is required.",
+    icon: "https://promptgale.com/apple-icon.png",
+    homepage: "https://promptgale.com/mcp-server",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://promptgale.com/mcp"],
+    },
+    remoteUrl: "https://promptgale.com/mcp",
+  },
+
+
+
+
+
+
+
+
+
+
+
+
+
+  {
     name: "databuddy",
     title: "Databuddy",
     description:
