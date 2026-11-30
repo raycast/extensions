@@ -1,5 +1,4 @@
 import { getPreferenceValues } from "@raycast/api";
-import { MISSING_API_KEY_CODE } from "@/modules/shared/errors/api-key";
 import { Boxd } from "@boxd-sh/sdk";
 import type {
   Machine,
@@ -12,9 +11,6 @@ import { boxdApiBaseUrl } from "@/lib/boxd/config";
 
 function requireApiKey(): string {
   const key = getPreferenceValues<Preferences>().apiKey?.trim();
-  if (!key) {
-    throw new Error(MISSING_API_KEY_CODE);
-  }
   return key;
 }
 

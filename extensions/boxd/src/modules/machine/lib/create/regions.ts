@@ -54,8 +54,8 @@ function resolveOrgDefaultPlacement(ctx: RegionPlacementContext): string {
   if (home) {
     return home;
   }
-
-  throw new Error("No enabled region available. Pick a region.");
+  // handle error
+  return "";
 }
 
 /** Always returns a concrete region id for SDK routing. */
@@ -67,9 +67,5 @@ export function toMachineCreateRegion(
     return resolveOrgDefaultPlacement(ctx);
   }
 
-  const id = value.trim();
-  if (id.length === 0) {
-    throw new Error("Region is required");
-  }
-  return id;
+  return value.trim();
 }

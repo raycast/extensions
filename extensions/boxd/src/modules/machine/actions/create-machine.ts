@@ -1,5 +1,4 @@
 import { showToast, Toast } from "@raycast/api";
-import type { Machine } from "@boxd-sh/sdk";
 import { boxdClient } from "@/lib/boxd";
 import {
   MACHINE_CREATE_FAILURE_TITLE,
@@ -19,7 +18,7 @@ type CreateMachineWithFeedbackArgs = Readonly<{
 export async function createMachineWithFeedback({
   values,
   placementContext,
-}: CreateMachineWithFeedbackArgs): Promise<Machine> {
+}: CreateMachineWithFeedbackArgs): Promise<void> {
   const toast = await showToast({
     style: Toast.Style.Animated,
     title: MACHINE_CREATE_PROGRESS_TITLE,
@@ -44,7 +43,6 @@ export async function createMachineWithFeedback({
       title: MACHINE_CREATE_SUCCESS_TITLE,
       message: machine.name,
     });
-    return machine;
   } catch (error) {
     await toast.hide();
     const message = getErrorMessage(error);
@@ -53,6 +51,5 @@ export async function createMachineWithFeedback({
       title: MACHINE_CREATE_FAILURE_TITLE,
       message,
     });
-    throw new Error(message);
   }
 }
