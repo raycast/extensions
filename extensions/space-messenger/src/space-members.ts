@@ -6,20 +6,21 @@ export async function findOtherMember(
   roomId: string,
   account: Person,
   signal: AbortSignal,
-): Promise<Membership | null> {
+): Promise<Membership | null | undefined> {
   const pages = new Set<string>();
   let next: string | undefined;
+  let foundAccount = false;
   do {
     const page = await webex.listMemberships(roomId, signal, next);
-    const other = page.items.find(
-      ({ personId, personEmail }) =>
-        (personId || personEmail) &&
-        !isAccountPerson(account, { id: personId, emails: personEmail ? [personEmail] : undefined }),
-    );
-    if (other) return other;
+    for (const member of page.items) {
+      const { personId, personEmail } = member;
+      if (!personId && !personEmail) continue;
+      if (!isAccountPerson(account, { id: personId, emails: personEmail ? [personEmail] : undefined })) return member;
+      foundAccount = true;
+    }
     next = page.next;
     if (next && pages.has(next)) throw new Error("Webex returned a repeated membership page.");
     if (next) pages.add(next);
   } while (next);
-  return null;
+  return foundAccount ? null : undefined;
 }

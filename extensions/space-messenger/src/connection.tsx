@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Action, ActionPanel, Detail, environment, Form, Icon, useNavigation } from "@raycast/api";
+import { Action, ActionPanel, Detail, environment, Form, Icon, popToRoot, useNavigation } from "@raycast/api";
 import { ReactNode, useRef, useState } from "react";
 import type { ConnectionPreview, Session } from "./auth";
 import { localOAuthConfigPath, oauthConfigError, oauthIsConfigured } from "./oauth-config";
@@ -13,11 +13,13 @@ const developerTokenGuide = "https://developer.webex.com/messaging/docs/getting-
 export function Connection({
   children,
   previewView,
+  onAccountChange,
 }: Readonly<{
   children?: (session: Session | undefined, preview: ConnectionPreview | undefined) => ReactNode;
   previewView?: "spaces" | "people";
+  onAccountChange?: () => Promise<void>;
 }>) {
-  const connection = useWebexConnection(previewView);
+  const connection = useWebexConnection(previewView, onAccountChange);
   const { session, preview, error, isLoading } = connection;
   if (children && (session || isLoading)) return <>{children(session, preview)}</>;
 
@@ -82,10 +84,12 @@ function connectionPrompt(): string {
 }
 
 export function ManageConnectionAction() {
-  return <Action.Push title="Manage Webex Connection" icon={Icon.Cog} target={<Connection />} />;
+  return (
+    <Action.Push title="Manage Webex Connection" icon={Icon.Cog} target={<Connection onAccountChange={popToRoot} />} />
+  );
 }
 
-function DeveloperTokenForm({ onSave }: Readonly<{ onSave: (session: Session) => void }>) {
+function DeveloperTokenForm({ onSave }: Readonly<{ onSave: (session: Session) => Promise<void> }>) {
   const { pop } = useNavigation();
   const busy = useRef(false);
   const [error, setError] = useState<string>();
@@ -108,7 +112,7 @@ function DeveloperTokenForm({ onSave }: Readonly<{ onSave: (session: Session) =>
       busy.current = false;
     }
     pop();
-    onSave(session);
+    await onSave(session);
   }
 
   return (
@@ -123,7 +127,13 @@ function DeveloperTokenForm({ onSave }: Readonly<{ onSave: (session: Session) =>
       }
     >
       <Form.Description text="For local testing. Webex developer tokens expire after 12 hours." />
-      <Form.PasswordField id="token" title="Personal Access Token" error={error} onChange={() => setError(undefined)} />
+      <Form.PasswordField
+        id="token"
+        title="Personal Access Token"
+        placeholder="Paste your Webex developer token"
+        error={error}
+        onChange={() => setError(undefined)}
+      />
     </Form>
   );
 }

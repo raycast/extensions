@@ -57,6 +57,7 @@ export function ComposeMessage({
       <Form.TextArea
         id="message"
         title="Message"
+        placeholder="Write a message…"
         value={draft}
         error={error}
         onChange={(value) => {

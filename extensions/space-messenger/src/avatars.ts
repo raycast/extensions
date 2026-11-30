@@ -34,7 +34,7 @@ export function isAvatarUrl(value?: string): value is string {
 async function fetchAvatar(url: string, signal: AbortSignal) {
   for (let remainingRedirects = 3; remainingRedirects >= 0; remainingRedirects--) {
     const response = await fetch(url, { signal, redirect: "manual" });
-    if (response.status < 300 || response.status >= 400) return { response, url };
+    if (response.status < 300 || response.status >= 400) return response;
     const location = response.headers.get("location");
     await response.body?.cancel();
     if (!location) return;
@@ -46,9 +46,8 @@ async function fetchAvatar(url: string, signal: AbortSignal) {
 export async function downloadAvatar(url: string, signal?: AbortSignal): Promise<string | null> {
   try {
     const deadline = AbortSignal.timeout(6_000);
-    const result = await fetchAvatar(url, signal ? AbortSignal.any([signal, deadline]) : deadline);
-    if (!result) return null;
-    const { response } = result;
+    const response = await fetchAvatar(url, signal ? AbortSignal.any([signal, deadline]) : deadline);
+    if (!response) return null;
     const type = response.headers
       .get("content-type")
       ?.split(";")[0]
@@ -71,7 +70,7 @@ export async function downloadAvatar(url: string, signal?: AbortSignal): Promise
         size += value.byteLength;
         if (size > maxImageBytes) {
           await reader.cancel();
-          return result.url;
+          return null;
         }
         chunks.push(value);
       }

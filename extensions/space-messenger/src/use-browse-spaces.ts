@@ -45,10 +45,11 @@ function useOtherMembers(session: Session | undefined, roomIds: string[]): Reado
         if (signal.aborted) return;
         const member = await findOtherMember(session.webex, id, session.person, signal).catch(() => undefined);
         if (signal.aborted) return;
-        if (member !== undefined) cache.set(JSON.stringify([accountId, id]), member, membershipLifetime);
+        if (member === undefined) continue;
+        cache.set(JSON.stringify([accountId, id]), member, membershipLifetime);
         setResult((current) => ({
           accountId,
-          members: new Map(current?.members).set(id, member ?? null),
+          members: new Map(current?.members).set(id, member),
         }));
       }
     };
@@ -94,8 +95,6 @@ function useSpaceMembers(
 ) {
   const savedPeople = saved?.people ?? noPeople;
   const savedById = new Map(savedPeople.map((person) => [person.id, person]));
-  const accountNamed = account ? spaces.filter((space) => spaceMatchesAccount(space, account)) : [];
-  const accountNamedIds = new Set(accountNamed.map(({ id }) => id));
   const peopleByRoom = new Map<string, Person>();
 
   for (const { id, type } of spaces) {
@@ -106,9 +105,7 @@ function useSpaceMembers(
 
   const members = useOtherMembers(
     session,
-    spaces
-      .filter(({ id, type }) => (type === "direct" || accountNamedIds.has(id)) && !peopleByRoom.has(id))
-      .map(({ id }) => id),
+    spaces.filter(({ id, type }) => type === "direct" && !peopleByRoom.has(id)).map(({ id }) => id),
   );
   for (const { id, type } of spaces) {
     if (type !== "direct" || peopleByRoom.has(id)) continue;
@@ -121,8 +118,10 @@ function useSpaceMembers(
   return {
     peopleByRoom,
     avatars,
-    checkingMembership: !!session && accountNamed.some(({ id }) => !peopleByRoom.has(id) && !members.has(id)),
-    visibleSpaces: spaces.filter(({ id }) => !accountNamedIds.has(id) || peopleByRoom.has(id) || !!members.get(id)),
+    visibleSpaces: spaces.filter(
+      (space) =>
+        !account || space.type !== "direct" || members.get(space.id) !== null || !spaceMatchesAccount(space, account),
+    ),
   };
 }
 
@@ -141,15 +140,9 @@ export function useBrowseSpaces(session?: Session, preview?: ConnectionPreview) 
   const query = search.trim().toLocaleLowerCase();
   const accountKnown = session || account?.displayName || account?.emails?.length;
   const candidates = accountKnown ? findSpaces(displayed, saved?.spaces, query) : [];
-  const {
-    visibleSpaces: spaces,
-    checkingMembership,
-    peopleByRoom,
-    avatars,
-  } = useSpaceMembers(candidates, session, account, saved);
+  const { visibleSpaces: spaces, peopleByRoom, avatars } = useSpaceMembers(candidates, session, account, saved);
   const connecting = !session && preview?.spaces !== undefined;
-  const isLoading =
-    spaces.length === 0 && ((displayed.length === 0 && (connecting || page.isLoading)) || checkingMembership);
+  const isLoading = spaces.length === 0 && (connecting || page.isLoading);
 
   return {
     search,
@@ -160,7 +153,7 @@ export function useBrowseSpaces(session?: Session, preview?: ConnectionPreview) 
     isLoading,
     connecting,
     hasSearched: !!query,
-    showEmptyResult: page.hasLoaded && !page.isLoading && !checkingMembership,
+    showEmptyResult: page.hasLoaded && !page.isLoading,
     error: page.error,
     reload: page.reload,
     loadMore: page.loadMore,

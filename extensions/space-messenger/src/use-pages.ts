@@ -1,90 +1,72 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { setTimeout } from "node:timers/promises";
+import { usePromise } from "@raycast/utils";
+import { useMemo, useRef } from "react";
 import { errorMessage, Page } from "./webex";
 
 const noItems: never[] = [];
 
 type LoadPage<T> = (next: string | undefined, signal: AbortSignal, refresh: boolean) => Promise<Page<T>>;
-type State<T> = Page<T> & {
-  loadPage: LoadPage<T>;
-  isLoading: boolean;
-  hasLoaded: boolean;
-  error?: string;
-};
+type Cursor = { next: string; visited: string[] };
+type PageResult<T> = { loadPage: LoadPage<T>; items?: T[]; error?: string; next?: Cursor };
 
 export function usePages<T extends { id: string }>(loadPage: LoadPage<T>, { enabled = true, delay = 0 } = {}) {
-  const [state, setState] = useState<State<T>>();
-  const pending = useRef<AbortController>(null);
-  const scheduled = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const loadedPages = useRef(new Set<string>());
-  const load = useCallback(
-    async (next?: string, refresh = false) => {
-      if (!enabled || pending.current) return;
-      const controller = new AbortController();
-      pending.current = controller;
-      setState((previous) => ({
-        ...(previous?.loadPage === loadPage ? previous : { items: [], loadPage, hasLoaded: false }),
-        isLoading: true,
-        error: undefined,
-      }));
-
-      try {
-        const page = await loadPage(next, controller.signal, refresh);
-        if (controller.signal.aborted) return;
-        if (next) loadedPages.current.add(next);
-        else loadedPages.current.clear();
-        const nextPage = page.next && !loadedPages.current.has(page.next) ? page.next : undefined;
-        setState((previous) => {
-          if (previous?.loadPage !== loadPage) return previous;
-          const combined = next ? [...previous.items, ...page.items] : page.items;
-          const items = [...new Map(combined.map((item) => [item.id, item])).values()];
+  const abortable = useRef<AbortController>(null);
+  const pagesBeforeRefresh = useRef<PageResult<T>[] | null>(null);
+  const { data, isLoading, pagination, revalidate } = usePromise(
+    (loadPage: LoadPage<T>, delay: number) =>
+      async ({
+        cursor,
+      }: {
+        cursor?: Cursor;
+      }): Promise<{ data: PageResult<T>[]; hasMore: boolean; cursor?: Cursor }> => {
+        const signal = abortable.current!.signal;
+        const previous = cursor ? null : pagesBeforeRefresh.current;
+        const refresh = previous !== null;
+        pagesBeforeRefresh.current = null;
+        try {
+          if (!cursor && !refresh && delay) await setTimeout(delay, undefined, { signal });
+          const page = await loadPage(cursor?.next, signal, refresh);
+          const visited = cursor ? [...cursor.visited, cursor.next] : [];
+          const next = page.next && !visited.includes(page.next) ? { next: page.next, visited } : undefined;
+          return { data: [{ loadPage, items: page.items, next }], hasMore: !!next, cursor: next };
+        } catch (error) {
+          if (signal.aborted) return { data: [], hasMore: false };
+          // Keep loaded rows and the cursor so the user can retry the failed request.
+          const next = cursor ?? previous?.at(-1)?.next;
           return {
-            items,
-            next: nextPage,
-            isLoading: false,
-            hasLoaded: true,
-            loadPage,
+            data: [...(previous ?? []), { loadPage, error: errorMessage(error), next }],
+            hasMore: !!next,
+            cursor: next,
           };
-        });
-      } catch (error) {
-        if (!controller.signal.aborted) {
-          setState((previous) =>
-            previous?.loadPage === loadPage ? { ...previous, isLoading: false, error: errorMessage(error) } : previous,
-          );
         }
-      } finally {
-        if (pending.current === controller) pending.current = null;
-      }
-    },
-    [enabled, loadPage],
+      },
+    [loadPage, delay],
+    { abortable, execute: enabled },
   );
 
-  useEffect(() => {
-    if (!enabled) return;
-    scheduled.current = setTimeout(() => {
-      scheduled.current = undefined;
-      void load();
-    }, delay);
-    return () => {
-      clearTimeout(scheduled.current);
-      scheduled.current = undefined;
-      pending.current?.abort();
-      pending.current = null;
-    };
-  }, [delay, enabled, load]);
+  // usePromise holds the previous data during reloads. A changed search must only show its own results.
+  const pages = enabled && data?.[0]?.loadPage === loadPage ? data : undefined;
+  const items = useMemo(() => {
+    if (!pages) return noItems;
+    const entries = pages.flatMap(({ items }) => items?.map((item) => [item.id, item] as const) ?? []);
+    return [...new Map(entries).values()];
+  }, [pages]);
 
-  const page = state?.loadPage === loadPage && enabled ? state : undefined;
   return {
-    items: page?.items ?? noItems,
-    hasLoaded: page?.hasLoaded ?? false,
-    error: page?.error,
-    isLoading: enabled && (page?.isLoading ?? true),
+    items,
+    hasLoaded: pages?.some((page) => page.items !== undefined) ?? false,
+    error: isLoading ? undefined : pages?.at(-1)?.error,
+    isLoading: enabled && (isLoading || !pages),
     reload: () => {
-      clearTimeout(scheduled.current);
-      scheduled.current = undefined;
-      pending.current?.abort();
-      pending.current = null;
-      return load(undefined, true);
+      if (!enabled) return;
+      pagesBeforeRefresh.current = pages?.filter((page) => page.items !== undefined) ?? [];
+      return revalidate();
     },
-    loadMore: page?.next ? () => load(page.next) : undefined,
+    loadMore:
+      pages && pagination?.hasMore
+        ? () => {
+            if (!isLoading) pagination.onLoadMore();
+          }
+        : undefined,
   };
 }

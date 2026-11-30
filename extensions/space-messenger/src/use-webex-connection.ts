@@ -6,7 +6,7 @@ type Auth = typeof import("./auth");
 type PreviewView = "spaces" | "people";
 type Connect = (auth: Auth, signal: AbortSignal) => Promise<Session | undefined>;
 
-export function useWebexConnection(previewView?: PreviewView) {
+export function useWebexConnection(previewView?: PreviewView, onAccountChange?: () => Promise<void>) {
   const [session, setSession] = useState<Session>();
   const [preview, setPreview] = useState<ConnectionPreview>();
   const [error, setError] = useState<string>();
@@ -63,22 +63,33 @@ export function useWebexConnection(previewView?: PreviewView) {
     error,
     isLoading,
     reload: () => reload(),
-    signIn: () => connect((auth) => auth.signInWithWebex()),
+    signIn: () =>
+      connect(async (auth) => {
+        const next = await auth.signInWithWebex();
+        await onAccountChange?.();
+        return next;
+      }),
     signOut: () =>
       connect(async (auth) => {
         await auth.signOutOfWebex();
+        await onAccountChange?.();
         return undefined;
       }),
     removeToken: () =>
       connect(async (auth, signal) => {
         await auth.removeDeveloperToken();
+        if (onAccountChange) {
+          await onAccountChange();
+          return;
+        }
         if (!signal.aborted) setSession(undefined);
         return auth.restoreSession(undefined, undefined, signal);
       }),
-    applySession: (next: Session) => {
+    applySession: async (next: Session) => {
       setPreview(undefined);
       setSession(next);
       setError(undefined);
+      await onAccountChange?.();
     },
   };
 }
