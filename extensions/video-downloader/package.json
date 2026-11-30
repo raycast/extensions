@@ -16,7 +16,8 @@
     "yusifaliyevpro",
     "xilopaint",
     "chrismessina",
-    "showbiz0"
+    "showbiz0",
+    "RUSRUSHB"
   ],
   "categories": [
     "Applications",
@@ -37,6 +38,13 @@
       "title": "Download Video",
       "subtitle": "Video Downloader",
       "description": "Download video with parameters",
+      "mode": "view"
+    },
+    {
+      "name": "downloads",
+      "title": "Downloads",
+      "subtitle": "Video Downloader",
+      "description": "View and manage background downloads",
       "mode": "view"
     }
   ],

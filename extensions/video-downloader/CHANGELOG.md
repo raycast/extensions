@@ -1,5 +1,12 @@
 # Video Downloader Changelog
 
+## [Improvement] - 2026-11-30
+
+- Downloads continue in the background after you dismiss Raycast (ESC) or quit the app; progress and history live in the new **Downloads** command
+- **Downloads** lists active and finished jobs with keyboard shortcuts to cancel (Ctrl+X), open the file or folder, copy paths, remove list entries, and clear finished downloads
+- macOS shows a system notification when a background download completes or fails; Windows downloads use the same background runner without notification fallback
+- Duplicate downloads targeting the same output file are blocked while one is already running; interrupted jobs are marked if the background process exits unexpectedly
+
 ## [Fix] - 2026-10-31
 
 - Auto-dubbed YouTube videos no longer fill the Format dropdown with identical-looking copies of each format, one per dubbed language. Each format is listed once, and a new Audio Language dropdown (shown only for dubbed videos) picks the soundtrack, defaulting to the original.

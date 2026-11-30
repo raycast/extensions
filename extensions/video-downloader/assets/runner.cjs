@@ -1,0 +1,319 @@
+"use strict";
+
+const { spawn } = require("node:child_process");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const REAL_DOWNLOAD_MARKER = "real-download: ";
+
+/** @param {string} statusPath @param {object} patch */
+function patchStatus(statusPath, patch) {
+  let current = {};
+  try {
+    current = JSON.parse(fs.readFileSync(statusPath, "utf8"));
+  } catch {
+    return;
+  }
+  const next = { ...current, ...patch, updatedAt: new Date().toISOString() };
+  if (patch.progress) {
+    const prev = current.progress || {};
+    const merged = { ...prev, ...patch.progress };
+    const prevTotal = Number(prev.totalBytes) || 0;
+    const patchTotal = Number(patch.progress.totalBytes) || 0;
+    const total = patchTotal > 0 ? patchTotal : prevTotal;
+    if (total > 0) {
+      merged.totalBytes = total;
+      const downloaded = Number(merged.downloadedBytes) || 0;
+      if (downloaded > 0) {
+        merged.percent = Math.min(100, (downloaded / total) * 100);
+      } else if (typeof merged.percent !== "number" || Number.isNaN(merged.percent)) {
+        merged.percent = prev.percent ?? 0;
+      }
+    }
+    next.progress = merged;
+  }
+  const tmp = `${statusPath}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(next, null, 2));
+  fs.renameSync(tmp, statusPath);
+}
+
+function notifyMac(title, message) {
+  if (process.platform !== "darwin") return;
+  const safe = (s) => String(s ?? "").replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  const { execFile } = require("node:child_process");
+  execFile(
+    "osascript",
+    ["-e", `display notification "${safe(message)}" with title "${safe(title)}"`],
+    () => {},
+  );
+}
+
+function looksLikeFilePath(line) {
+  return process.platform === "win32" ? /^[a-zA-Z]:\\/.test(line) : line.startsWith("/");
+}
+
+/**
+ * @param {{ id: string, statusPath: string, logPath: string, cancelPath: string, ytdlpPath: string, args: string[], env?: Record<string, string>, title?: string, medium?: string, watchDirectory?: string, startedAtMs?: number }} payload
+ */
+function run(payload) {
+  const logStream = fs.createWriteStream(payload.logPath, { flags: "a" });
+  const log = (line) => {
+    logStream.write(`${line}\n`);
+  };
+
+  let cancelRequested = false;
+  let ytdlp = null;
+  let lastErrorLine = "";
+  let filePath = "";
+  let realDownloads = 0;
+  let skippedDownloads = 0;
+  let lastProgressWrite = 0;
+  let trackingPartPath = "";
+  let knownTotalBytes = 0;
+
+  const writeProgress = (fields) => {
+    const now = Date.now();
+    if (now - lastProgressWrite < 450) return;
+    lastProgressWrite = now;
+    patchStatus(payload.statusPath, fields);
+  };
+
+  const checkCancel = () => {
+    if (cancelRequested) return true;
+    try {
+      if (fs.existsSync(payload.cancelPath)) {
+        cancelRequested = true;
+        return true;
+      }
+    } catch {
+      // ignore
+    }
+    return false;
+  };
+
+  const cancelInterval = setInterval(() => {
+    if (checkCancel() && ytdlp) {
+      try {
+        ytdlp.kill("SIGINT");
+      } catch {
+        // ignore
+      }
+    }
+  }, 250);
+
+  const partWatch =
+    payload.watchDirectory &&
+    setInterval(() => {
+      if (cancelRequested) return;
+      try {
+        const dir = payload.watchDirectory;
+        if (!dir || !fs.existsSync(dir)) return;
+        const cutoff = (payload.startedAtMs || 0) - 10_000;
+        let bestSize = 0;
+        let bestPath = trackingPartPath;
+
+        for (const name of fs.readdirSync(dir)) {
+          if (!name.endsWith(".part")) continue;
+          const full = path.join(dir, name);
+          const st = fs.statSync(full);
+          if (st.mtimeMs < cutoff && full !== trackingPartPath) continue;
+          if (st.size > bestSize) {
+            bestSize = st.size;
+            bestPath = full;
+          }
+        }
+
+        if (bestSize > 0) {
+          trackingPartPath = bestPath;
+          const progress = { downloadedBytes: bestSize };
+          if (knownTotalBytes > 0) {
+            progress.totalBytes = knownTotalBytes;
+            progress.percent = Math.min(100, (bestSize / knownTotalBytes) * 100);
+          }
+          writeProgress({
+            state: "downloading",
+            partialPath: bestPath,
+            progress,
+          });
+        }
+      } catch {
+        // ignore
+      }
+    }, 1000);
+
+  const onSignal = () => {
+    cancelRequested = true;
+    if (ytdlp) {
+      try {
+        ytdlp.kill("SIGINT");
+      } catch {
+        // ignore
+      }
+    }
+  };
+  process.on("SIGINT", onSignal);
+  process.on("SIGTERM", onSignal);
+
+  patchStatus(payload.statusPath, {
+    state: "starting",
+    runnerPid: process.pid,
+    updatedAt: new Date().toISOString(),
+  });
+
+  ytdlp = spawn(payload.ytdlpPath, payload.args, {
+    env: { ...process.env, ...payload.env },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+
+  patchStatus(payload.statusPath, { ytdlpPid: ytdlp.pid, state: "downloading" });
+
+  const pendingStdoutRef = { value: "" };
+  const pendingStderrRef = { value: "" };
+
+  const consumeOutputLine = (line, stream) => {
+    const trimmed = line.trim();
+    if (!trimmed) return;
+
+    log(`[${stream}] ${trimmed}`);
+
+    if (trimmed.includes("DLPROGRESS ")) {
+      const parts = trimmed.slice(trimmed.indexOf("DLPROGRESS ") + "DLPROGRESS ".length).split(/\s+/);
+      const downloadedBytes = Number(parts[0]) || 0;
+      const totalBytes = Number(parts[1]) || 0;
+      const speed = Number(parts[2]) || 0;
+      const eta = Number(parts[3]) || 0;
+      if (totalBytes > 0) knownTotalBytes = totalBytes;
+      const effectiveTotal = totalBytes > 0 ? totalBytes : knownTotalBytes;
+      const percent = effectiveTotal > 0 ? (downloadedBytes / effectiveTotal) * 100 : 0;
+      writeProgress({
+        state: "downloading",
+        progress: {
+          percent,
+          downloadedBytes,
+          ...(effectiveTotal > 0 ? { totalBytes: effectiveTotal } : {}),
+          speed,
+          eta,
+        },
+      });
+      return;
+    }
+
+    const progressMatch = /\[download\]\s+(\d+(?:\.\d+)?)%/.exec(trimmed);
+    if (progressMatch) {
+      const percent = Number(progressMatch[1]);
+      writeProgress({
+        state: "downloading",
+        progress: { percent },
+      });
+      return;
+    }
+
+    if (/\[(Merger|VideoConvertor|VideoRemuxer|Remux|ExtractAudio|Fixup)/i.test(trimmed)) {
+      writeProgress({ state: "finalizing" });
+      return;
+    }
+
+    if (trimmed === `${REAL_DOWNLOAD_MARKER}True`) realDownloads++;
+    else if (trimmed === `${REAL_DOWNLOAD_MARKER}False`) skippedDownloads++;
+    else if (looksLikeFilePath(trimmed)) filePath = trimmed;
+
+    if (trimmed.startsWith("ERROR:")) lastErrorLine = trimmed;
+  };
+
+  const pumpLines = (text, pendingRef, stream) => {
+    const combined = pendingRef.value + text;
+    const lines = combined.split(/\r?\n|\r/);
+    pendingRef.value = lines.pop() ?? "";
+    for (const line of lines) consumeOutputLine(line, stream);
+  };
+
+  ytdlp.stdout.on("data", (data) => {
+    pumpLines(data.toString(), pendingStdoutRef, "stdout");
+  });
+
+  ytdlp.stderr.on("data", (data) => {
+    pumpLines(data.toString(), pendingStderrRef, "stderr");
+  });
+
+  ytdlp.on("close", (code) => {
+    clearInterval(cancelInterval);
+    if (partWatch) clearInterval(partWatch);
+    if (pendingStdoutRef.value) consumeOutputLine(pendingStdoutRef.value, "stdout");
+    if (pendingStderrRef.value) consumeOutputLine(pendingStderrRef.value, "stderr");
+    logStream.end();
+
+    const medium = payload.medium ?? "Video";
+    const title = payload.title ?? "Download";
+
+    if (cancelRequested) {
+      patchStatus(payload.statusPath, {
+        state: "cancelled",
+        exitCode: code,
+        outputPath: filePath || undefined,
+        error: null,
+      });
+      notifyMac("Video Downloader", `${medium} download cancelled`);
+      process.exit(0);
+      return;
+    }
+
+    if (code !== 0) {
+      const reason = code === null ? "yt-dlp was terminated" : `yt-dlp exited with code ${code}`;
+      patchStatus(payload.statusPath, {
+        state: "failed",
+        exitCode: code,
+        outputPath: filePath || undefined,
+        error: lastErrorLine || reason,
+      });
+      notifyMac("Video Downloader", `${medium} download failed`);
+      process.exit(1);
+      return;
+    }
+
+    const allSkipped = skippedDownloads > 0 && realDownloads === 0;
+    patchStatus(payload.statusPath, {
+      state: "completed",
+      exitCode: 0,
+      outputPath: filePath || undefined,
+      error: null,
+      skippedAll: allSkipped,
+      realDownloads,
+      skippedDownloads,
+    });
+    notifyMac(
+      "Video Downloader",
+      allSkipped ? `${medium} already on disk` : `${medium} downloaded: ${title}`,
+    );
+    process.exit(0);
+  });
+
+  ytdlp.on("error", (err) => {
+    clearInterval(cancelInterval);
+    if (partWatch) clearInterval(partWatch);
+    logStream.end();
+    patchStatus(payload.statusPath, {
+      state: "failed",
+      error: err.message,
+    });
+    notifyMac("Video Downloader", "Could not start yt-dlp");
+    process.exit(1);
+  });
+}
+
+const chunks = [];
+process.stdin.on("data", (c) => chunks.push(c));
+process.stdin.on("end", () => {
+  try {
+    const payload = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    if (!payload?.statusPath || !payload?.ytdlpPath || !Array.isArray(payload.args)) {
+      process.exit(1);
+      return;
+    }
+    fs.mkdirSync(path.dirname(payload.statusPath), { recursive: true });
+    fs.mkdirSync(path.dirname(payload.logPath), { recursive: true });
+    run(payload);
+  } catch (err) {
+    process.stderr.write(String(err));
+    process.exit(1);
+  }
+});
