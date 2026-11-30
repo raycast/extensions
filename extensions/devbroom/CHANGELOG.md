@@ -1,6 +1,6 @@
 # Devbroom Changelog
 
-## [Use the Devbroom App Icon] - {PR_MERGE_DATE}
+## [Use the Devbroom App Icon] - 2026-11-30
 
 - The extension now has the same icon as the Devbroom app
 
