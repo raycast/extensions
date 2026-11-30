@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "crossly",
   "title": "Crossly",
-  "description": "Search Crossly listings and inventory, create and crosspost listings, track sales, and answer offers. Requires a Crossly account.",
+  "description": "Search Crossly listings and inventory, create and crosspost listings, track sales, and answer offers with your Crossly account.",
   "icon": "crossly-icon.png",
   "author": "ethan_levine",
   "categories": [
