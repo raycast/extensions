@@ -1,5 +1,5 @@
 import { usePromise } from "@raycast/utils";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import type { ConnectionPreview, Session } from "./auth";
 import { useAvatarImages } from "./avatars";
 import { isAccountEmail, isAccountPerson, spaceName } from "./presentation";
@@ -10,23 +10,47 @@ import { usePages } from "./use-pages";
 import type { Membership, Person, Space } from "./webex";
 
 const noPeople: Person[] = [];
-const noMembers: ReadonlyMap<string, Membership | null> = new Map();
+type RoomMembers = ReadonlyMap<string, Membership | null>;
+type MemberResults = { session: Session; ids: string[]; members: RoomMembers };
+
+const noMembers: RoomMembers = new Map();
 const membershipRequests = 3;
 const membershipLifetime = 2 * 60_000;
 
 function spaceMatchesAccount(space: Space, account: Person): boolean {
   if (space.errors?.title) return false;
   const name = space.title?.trim().toLowerCase();
-  const title = name?.endsWith("(you)") && /\s/.test(name.charAt(name.length - 6)) ? name.slice(0, -5).trimEnd() : name;
+  const title = name?.endsWith("(you)") && /\s/.test(name.at(-6) ?? "") ? name.slice(0, -5).trimEnd() : name;
   return !!title && (title === account.displayName?.trim().toLowerCase() || isAccountEmail(account, title));
 }
 
-function useOtherMembers(session: Session | undefined, roomIds: string[]): ReadonlyMap<string, Membership | null> {
+function createMemberResults() {
+  let current: MemberResults | undefined;
+  const listeners = new Set<() => void>();
+  return {
+    getSnapshot: () => current,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    publish(results: MemberResults) {
+      current = results;
+      for (const listener of listeners) listener();
+    },
+  };
+}
+
+function useOtherMembers(session: Session | undefined, roomIds: string[]) {
   const [cache] = useState(() => new ReadCache<Membership | null>(150));
+  const [results] = useState(createMemberResults);
+  const latest = useSyncExternalStore(results.subscribe, results.getSnapshot);
   const abortable = useRef<AbortController>(null);
+  const previousLoad = useRef<Promise<void>>(null);
   const loadRoomMembers = useCallback(
     async (ids: string[], signal: AbortSignal) => {
-      if (!session) return noMembers;
+      if (!session) return;
       const { person, webex } = session;
       const members = new Map<string, Membership | null>();
       const pending: string[] = [];
@@ -36,40 +60,47 @@ function useOtherMembers(session: Session | undefined, roomIds: string[]): Reado
         else members.set(id, member);
       }
 
+      // Publish each result while usePromise tracks the lifetime of the whole lookup.
+      const publish = () => results.publish({ session, ids, members: new Map(members) });
+      publish();
       const queue = pending.values();
       const loadMembers = async () => {
         for (const id of queue) {
-          signal.throwIfAborted();
+          if (signal.aborted) return;
           const member = await findOtherMember(webex, id, person, signal).catch(() => undefined);
-          signal.throwIfAborted();
+          if (signal.aborted) return;
           if (member === undefined) continue;
           cache.set(JSON.stringify([person.id, id]), member, membershipLifetime);
           members.set(id, member);
+          publish();
         }
       };
       await Promise.all(Array.from({ length: Math.min(membershipRequests, pending.length) }, loadMembers));
-      return members;
     },
-    [cache, session],
+    [cache, results, session],
   );
-  const { data } = usePromise(
-    async (load: typeof loadRoomMembers, ids: string[]) => ({
-      load,
-      ids,
-      members: await load(ids, abortable.current!.signal),
-    }),
+  const { isLoading } = usePromise(
+    (load: typeof loadRoomMembers, ids: string[]) => {
+      const signal = abortable.current!.signal;
+      // Wait for the cancelled workers to exit before starting any replacement requests.
+      const nextLoad = Promise.resolve(previousLoad.current).then(() => {
+        signal.throwIfAborted();
+        return load(ids, signal);
+      });
+      previousLoad.current = nextLoad.catch(() => undefined);
+      return nextLoad;
+    },
     [loadRoomMembers, roomIds],
     { abortable, execute: !!session && roomIds.length > 0 },
   );
 
-  if (!session || roomIds.length === 0) return noMembers;
-  // usePromise retains its previous result while loading a different session or list of rooms.
+  if (!session || roomIds.length === 0) return { members: noMembers, isLoading: false };
   if (
-    data?.load === loadRoomMembers &&
-    data.ids.length === roomIds.length &&
-    roomIds.every((id, i) => id === data.ids[i])
+    latest?.session === session &&
+    latest.ids.length === roomIds.length &&
+    roomIds.every((id, i) => id === latest.ids[i])
   ) {
-    return data.members;
+    return { members: latest.members, isLoading };
   }
 
   const cached = new Map<string, Membership | null>();
@@ -77,7 +108,7 @@ function useOtherMembers(session: Session | undefined, roomIds: string[]): Reado
     const member = cache.peek(JSON.stringify([session.person.id, id]));
     if (member !== undefined) cached.set(id, member);
   }
-  return cached;
+  return { members: cached, isLoading: true };
 }
 
 function useSavedConversations(accountId?: string) {
@@ -120,7 +151,7 @@ function useSpaceMembers(
     if (person && !isAccountPerson(account, person)) peopleByRoom.set(id, savedById.get(person.id) ?? person);
   }
 
-  const members = useOtherMembers(
+  const { members, isLoading } = useOtherMembers(
     session,
     spaces.filter(({ id, type }) => type === "direct" && !peopleByRoom.has(id)).map(({ id }) => id),
   );
@@ -132,14 +163,15 @@ function useSpaceMembers(
 
   const directPeople = [...new Map([...peopleByRoom.values()].map((person) => [person.id, person])).values()];
   const avatars = useAvatarImages(directPeople, session, savedPeople, { lookupProfiles: true });
-  return {
-    peopleByRoom,
-    avatars,
-    visibleSpaces: spaces.filter(
-      (space) =>
-        !account || space.type !== "direct" || members.get(space.id) !== null || !spaceMatchesAccount(space, account),
-    ),
-  };
+  let checkingMembership = false;
+  const visibleSpaces = spaces.filter((space) => {
+    if (!account || space.type !== "direct" || !spaceMatchesAccount(space, account)) return true;
+    const member = members.get(space.id);
+    if (peopleByRoom.has(space.id) || member) return true;
+    if (member === undefined && isLoading) checkingMembership = true;
+    return false;
+  });
+  return { peopleByRoom, avatars, visibleSpaces, checkingMembership };
 }
 
 export function useBrowseSpaces(session?: Session, preview?: ConnectionPreview) {
@@ -157,9 +189,14 @@ export function useBrowseSpaces(session?: Session, preview?: ConnectionPreview) 
   const query = search.trim().toLocaleLowerCase();
   const accountKnown = session || account?.displayName || account?.emails?.length;
   const candidates = accountKnown ? findSpaces(displayed, saved?.spaces, query) : [];
-  const { visibleSpaces: spaces, peopleByRoom, avatars } = useSpaceMembers(candidates, session, account, saved);
+  const {
+    visibleSpaces: spaces,
+    peopleByRoom,
+    avatars,
+    checkingMembership,
+  } = useSpaceMembers(candidates, session, account, saved);
   const connecting = !session && preview?.spaces !== undefined;
-  const isLoading = spaces.length === 0 && (connecting || page.isLoading);
+  const isLoading = spaces.length === 0 && (connecting || page.isLoading || checkingMembership);
 
   return {
     search,
@@ -170,7 +207,7 @@ export function useBrowseSpaces(session?: Session, preview?: ConnectionPreview) 
     isLoading,
     connecting,
     hasSearched: !!query,
-    showEmptyResult: page.hasLoaded && !page.isLoading,
+    showEmptyResult: page.hasLoaded && !page.isLoading && !checkingMembership,
     error: page.error,
     reload: page.reload,
     loadMore: page.loadMore,
