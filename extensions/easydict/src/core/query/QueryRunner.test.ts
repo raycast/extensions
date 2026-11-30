@@ -363,22 +363,17 @@ describe("query results and services", () => {
     expect(getCachedQueryResult(service, query)).toMatchObject({ content: { paragraphs: ["accepted"] } });
   });
 
-  it("adds a late dictionary service once without letting it claim automatic audio", async () => {
-    const lateDictionary = providers.dictionaryService({
-      type: DictionaryType.AI,
-      canTriggerAutomaticAudio: false,
-    });
-    const snapshot = { dictionaryServices: [dictionary, lateDictionary], translationServices: [] };
-    runner.queryTextWithTextInfo(createQueryInput("incremental"));
+  it("keeps the service configuration from query start while language detection is pending", async () => {
+    const detection = createDeferred<DetectionDecision>();
+    detectLanguage.mockReturnValueOnce(detection.promise);
+    runner.queryText("override", "zh-CHS");
 
-    runner.setServices(snapshot);
-    runner.setServices(snapshot);
-    expect(providers.dictionaryRequests).toHaveLength(2);
-    await resolveDictionary(1);
-    expect(onAudio).not.toHaveBeenCalled();
-
+    runner.setServices({ dictionaryServices: [], translationServices: [] });
+    detection.resolve({ type: LanguageDetectType.Bing, language: "en", confirmed: true });
+    await nextTurn();
+    expect(providers.dictionaryRequests).toHaveLength(1);
     await resolveDictionary(0);
-    expect(onAudio).toHaveBeenCalledOnce();
+    expect(runner.getSnapshot().queryResults).toHaveLength(1);
   });
 
   it("uses a reloaded same-ID configuration for regeneration and the next query without restarting current requests", async () => {
@@ -436,16 +431,22 @@ describe("query results and services", () => {
     expect(runner.getSnapshot().isLoading).toBe(false);
   });
 
-  it("automatically plays each new word when consecutive lookups have the same provider count", async () => {
+  it("automatically plays each new word from a built-in dictionary even when an AI dictionary answers first", async () => {
+    const aiDictionary = providers.dictionaryService({ type: DictionaryType.AI, canTriggerAutomaticAudio: false });
+    runner.setServices({ dictionaryServices: [aiDictionary, dictionary], translationServices: [] });
     runner.queryTextWithTextInfo(createQueryInput("first"));
     await resolveDictionary(0);
-    runner.queryTextWithTextInfo(createQueryInput("second"));
+    expect(onAudio).not.toHaveBeenCalled();
     await resolveDictionary(1);
+
+    runner.queryTextWithTextInfo(createQueryInput("second"));
+    await resolveDictionary(2);
+    await resolveDictionary(3);
 
     expect(onAudio.mock.calls.map(([word]) => word.word)).toEqual(["first", "second"]);
     expect(onAudio).toHaveBeenLastCalledWith(
       expect.objectContaining({ word: "second" }),
-      providers.dictionaryRequests[1].signal,
+      providers.dictionaryRequests[3].signal,
     );
   });
 });
