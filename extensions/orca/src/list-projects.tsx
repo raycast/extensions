@@ -22,7 +22,7 @@ import {
 
 type ProjectsResult = {
   projects: OrcaProject[];
-  /** Orca a coupé la liste des worktrees : les comptes par projet sont des minimums. */
+  /** Orca cut the worktree list short: the per-project counts are minimums. */
   worktreesTruncated: boolean;
 };
 

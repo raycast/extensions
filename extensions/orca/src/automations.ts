@@ -45,7 +45,7 @@ const DAY_LABELS: Record<string, string> = {
 const WEEKDAYS = "MO,TU,WE,TH,FR";
 const WEEKENDS = "SA,SU";
 
-/** Les clés que formatRrule sait mettre en mots, par fréquence. */
+/** The keys formatRrule can put into words, per frequency. */
 const ALLOWED_KEYS: Record<string, Set<string>> = {
   MINUTELY: new Set(["FREQ", "INTERVAL"]),
   HOURLY: new Set(["FREQ", "INTERVAL", "BYMINUTE"]),
@@ -99,8 +99,8 @@ export function formatRrule(rrule: string): string {
   }
 
   const freq = parts.get("FREQ");
-  // Une clé ou une valeur que ce formateur ignorerait changerait le sens de la
-  // règle (BYDAY sur un DAILY, BYHOUR=9,17…) : dans ce cas, la règle brute.
+  // A key or value this formatter would ignore changes what the rule means
+  // (BYDAY on a DAILY, BYHOUR=9,17…): show the raw rule instead.
   const allowedKeys = ALLOWED_KEYS[freq ?? ""];
   if (!allowedKeys || [...parts.keys()].some((key) => !allowedKeys.has(key))) {
     return trimmed;

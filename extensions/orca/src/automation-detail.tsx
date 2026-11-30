@@ -81,8 +81,8 @@ async function loadAutomation(
     ),
     callOrca<unknown>(orcaPath, ["automations", "list", "--json"], SLOW_CALL),
   ]);
-  // `show` ne répète pas le dernier run : on le relit dans la liste à chaque
-  // chargement, sinon un Refresh après Run Now garderait le statut d'ouverture.
+  // `show` does not repeat the last run, so it is read from the list on every
+  // load: otherwise a Refresh after Run Now would keep the status it opened with.
   const listed =
     parseAutomationList(listResult).find((item) => item.id === automation.id) ??
     automation;

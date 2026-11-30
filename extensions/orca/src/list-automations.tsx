@@ -195,7 +195,7 @@ function AutomationItem({
               )
             }
           />
-          {/* Deuxième position = ⌘↵ : réservée à une action sans effet de bord. */}
+          {/* Second place is ⌘↵: kept for an action with no side effect. */}
           <Action
             title={showingDetail ? "Hide Details" : "Show Details"}
             icon={Icon.Sidebar}
