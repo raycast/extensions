@@ -7,6 +7,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "up-to-tech",
+    title: "Up To Tech",
+    description:
+      "Founder finance from your AI assistant: find European VC, PE, corporate and public investors by sector, country, stage and cheque size; compare the cost of equity, venture debt, revenue-based financing, loans and grants; simulate a round (SAFE, BSA-AIR, convertibles, priced) and the cap table across rounds; check runway, unit economics and a hiring plan; and see a company's P&L and EBITDA five years ago, today and in five years, with and without AI. 31 tools, 19 read-only; the others draft a pitch or deck review, or send a pitch, deck link or meeting request, and nothing is sent before you confirm. Investor data: Tech.eu. Official server run by Up To Tech. Hosted remote Streamable HTTP server at https://upto.tech/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.",
+    icon: "https://upto.tech/logo-512.png",
+    homepage: "https://upto.tech/deck-challenge",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://upto.tech/mcp"],
+    },
+    remoteUrl: "https://upto.tech/mcp",
+  },
+  {
     name: "databuddy",
     title: "Databuddy",
     description:
