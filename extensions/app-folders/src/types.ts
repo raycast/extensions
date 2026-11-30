@@ -2,11 +2,17 @@
  * Core data models used by the App Folders extension.
  */
 
-// Individual application item
+export type FolderItemType = "app" | "url" | "folder";
+
+export type FolderSortOrder = "manual" | "mostUsed" | "recent" | "alphabetical";
+
+// Individual application, URL, or Finder folder item
 export interface AppItem {
-  id: string; // Unique ID (absolute file path)
-  name: string; // Display name of the application (e.g. "Slack", "Safari")
-  path: string; // Absolute path on the macOS filesystem
+  id: string; // Unique ID (absolute file path or URL)
+  name: string; // Display name of the item (e.g. "Slack", "Safari", "GitHub")
+  path: string; // Absolute path on the macOS filesystem or URL
+  type?: FolderItemType; // Item kind (defaults to "app" for backward compatibility)
+  customIcon?: string; // Optional custom image path overriding the default item icon
   keywords?: string[]; // Search keywords
   launchCount?: number; // Total launch count
   lastLaunchedAt?: number; // Timestamp of last launch
@@ -16,9 +22,11 @@ export interface AppItem {
 export interface Folder {
   id: string; // Unique ID (UUID based on timestamp)
   name: string; // Folder name (e.g. "Utilities", "Design")
-  icon?: string; // Optional custom emoji or image file path
+  icon?: string; // Optional custom image file path or built-in asset
+  emoji?: string; // Optional emoji prefix shown before the folder title
   previewStyle?: "auto" | "plain"; // 'auto': translucent 2x2 squircle box, 'plain': classic macOS folder
+  sortBy?: FolderSortOrder; // Display order inside the folder (defaults to 'manual')
   slot?: number; // Optional shortcut slot number (1 to 5)
-  apps: AppItem[]; // List of applications inside the folder
+  apps: AppItem[]; // List of items inside the folder
   createdAt: number; // Creation timestamp
 }
