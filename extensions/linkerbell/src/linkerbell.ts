@@ -1,7 +1,6 @@
 // Everything the commands share: where state.json lives, how to read it, how to call the linkerbell:// API.
 // Only LinkerBell's public interfaces are used (URL scheme, state file and AppleScript commands), nothing private.
-// Tinycast-compatible: no AI/BrowserExtension/WindowManagement APIs, no streaming, no stdin writes;
-// external processes only via execFile with an argument list.
+// External processes only via execFile with an argument list; API data reaches scripts as arguments, never as text.
 import { Clipboard, getFrontmostApplication, getSelectedText, Icon, Image, open, showToast, Toast } from "@raycast/api";
 import { execFile, execFileSync, type ExecFileException } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";

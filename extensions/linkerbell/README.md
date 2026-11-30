@@ -30,7 +30,3 @@ Search profiles by browser and profile name together, like `brave work`.
 The extension reads LinkerBell's status file (`~/Library/Application Support/LinkerBell/state.json`: profiles,
 browsers, open windows) and asks the running app for tabs and bookmarks when you open a search. Nothing is stored, and
 nothing leaves your Mac. "Front tab" asks macOS once for permission to read Chrome's or Safari's current address.
-
-## Tinycast
-
-The extension also runs in [Tinycast](https://tinycast.dev), which installs it from the Raycast Store.

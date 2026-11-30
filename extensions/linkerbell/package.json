@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "linkerbell",
   "title": "LinkerBell",
-  "description": "Open links in the right browser profile or window, and search your open tabs and bookmarks. Requires the LinkerBell app.",
+  "description": "Open links in the right browser profile or window and search your open tabs and bookmarks with the LinkerBell app.",
   "icon": "icon.png",
   "author": "gardenofconcepts",
   "categories": [
