@@ -5166,7 +5166,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     title: "Image to Text",
     description:
       "Recognize text in images and retrieve earlier recognition results. Install uv and connect an Ace Data Cloud application key. Usage is billed to that account.",
-    icon: "https://cdn.acedata.cloud/uploads/ad333990-ea8e-4889-83c5-67385fc8d7b0",
+    icon: "https://cdn.acedata.cloud/uploads/plugin-image-to-text-d1f3dde54cfb4ef90caa.png",
     homepage: "https://github.com/AceDataCloud/Image2TextMCP",
     apiKeyUrl:
       "https://platform.acedata.cloud/console/applications?utm_source=raycast&utm_medium=referral&utm_campaign=evergreen",
