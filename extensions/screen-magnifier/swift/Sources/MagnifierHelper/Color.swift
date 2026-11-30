@@ -110,9 +110,9 @@ func withHistoryLock(file: String, _ body: () throws -> Void) throws {
 /// Adds a copied color to the front of the history, keeping the last 50. Copying
 /// the same color again moves it to the front instead of adding it twice in a row.
 func addToHistory(_ color: SampledColor, file: String) {
-    let hex = color.formatted("{hex}")
     try? updateHistory(file: file) { entries in
-        if let first = entries.first, SampledColor(r: first.r, g: first.g, b: first.b).formatted("{hex}") == hex {
+        // Exact values, not HEX: wide-gamut colors can share a HEX and still differ.
+        if let first = entries.first, first.r == color.r, first.g == color.g, first.b == color.b {
             entries.removeFirst()
         }
         entries.insert(HistoryEntry(r: color.r, g: color.g, b: color.b, date: Date().timeIntervalSince1970 * 1000), at: 0)
