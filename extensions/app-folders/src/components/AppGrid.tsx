@@ -31,6 +31,7 @@ import {
   getFolderIconSource,
   getHighResAppIcon,
   getHighResAppIconSync,
+  refreshStaleFolderIcon,
   resolveItemCustomIconSource,
 } from "../utils/iconExtractor";
 import {
@@ -114,6 +115,7 @@ export function AppGrid({
   const [asyncFallbackIcons, setAsyncFallbackIcons] = useState<
     Record<string, string>
   >({});
+  const [, setIconRefreshTick] = useState(0);
   const initialContext = useMemo(() => {
     const syncFolders = initialAllFolders ?? getFoldersSync();
     if (!syncFolders) return undefined;
@@ -216,27 +218,41 @@ export function AppGrid({
           !asyncFallbackIcons[a.path]
         );
       });
-      if (missingApps.length === 0) return;
-
-      const results = await Promise.all(
-        missingApps.map(async (app) => ({
-          path: app.path,
-          icon: await getHighResAppIcon(app.path),
-        })),
+      const cachedFolders = currentFolder.apps.filter(
+        (a) =>
+          getItemType(a) === "folder" &&
+          !isItemMissing(a) &&
+          Boolean(getHighResAppIconSync(a.path)),
       );
+      if (missingApps.length === 0 && cachedFolders.length === 0) return;
+
+      const [results, refreshedFolders] = await Promise.all([
+        Promise.all(
+          missingApps.map(async (app) => ({
+            path: app.path,
+            icon: await getHighResAppIcon(app.path),
+          })),
+        ),
+        Promise.all(cachedFolders.map((f) => refreshStaleFolderIcon(f.path))),
+      ]);
 
       if (isMounted) {
-        setAsyncFallbackIcons((prev) => {
-          let updated = false;
-          const next = { ...prev };
-          for (const item of results) {
-            if (item.icon && next[item.path] !== item.icon) {
-              next[item.path] = item.icon;
-              updated = true;
+        if (results.length > 0) {
+          setAsyncFallbackIcons((prev) => {
+            let updated = false;
+            const next = { ...prev };
+            for (const item of results) {
+              if (item.icon && next[item.path] !== item.icon) {
+                next[item.path] = item.icon;
+                updated = true;
+              }
             }
-          }
-          return updated ? next : prev;
-        });
+            return updated ? next : prev;
+          });
+        }
+        if (refreshedFolders.some(Boolean)) {
+          setIconRefreshTick((v) => v + 1);
+        }
       }
     }
     const timer = setTimeout(() => {

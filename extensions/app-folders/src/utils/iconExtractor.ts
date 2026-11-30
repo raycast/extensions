@@ -211,8 +211,75 @@ export function getHighResAppIconSync(appPath: string): string | null {
   return null;
 }
 
+async function extractIconViaJXA(
+  targetPath: string,
+  outputPng: string,
+): Promise<void> {
+  const jxaScript = `
+ObjC.import("AppKit");
+function run(argv) {
+  const targetApp = argv[0];
+  const outputPng = argv[1];
+  const size = 256;
+  const ws = $.NSWorkspace.sharedWorkspace;
+  const icon = ws.iconForFile(targetApp);
+  const rep = $.NSBitmapImageRep.alloc.initWithBitmapDataPlanesPixelsWidePixelsHighBitsPerSampleSamplesPerPixelHasAlphaIsPlanarColorSpaceNameBytesPerRowBitsPerPixel(
+    null, size, size, 8, 4, true, false, $.NSCalibratedRGBColorSpace, 0, 0
+  );
+  $.NSGraphicsContext.saveGraphicsState;
+  const ctx = $.NSGraphicsContext.graphicsContextWithBitmapImageRep(rep);
+  $.NSGraphicsContext.setCurrentContext(ctx);
+  ctx.setImageInterpolation($.NSImageInterpolationHigh);
+  icon.drawInRect($.NSMakeRect(0, 0, size, size));
+  $.NSGraphicsContext.restoreGraphicsState;
+  const png = rep.representationUsingTypeProperties($.NSBitmapImageFileTypePNG, $({}));
+  png.writeToFileAtomically(outputPng, true);
+}
+`;
+  await runAppleScript(jxaScript, [targetPath, outputPng], {
+    language: "JavaScript",
+  });
+}
+
 /**
- * Extracts and caches a 512x512 PNG icon from an .app bundle asynchronously.
+ * Re-extracts a cached Finder folder icon if the folder or its custom `Icon\r` file
+ * was modified more recently than the cached PNG.
+ */
+export async function refreshStaleFolderIcon(
+  folderPath: string,
+): Promise<string | null> {
+  if (!folderPath.startsWith("/")) return null;
+  const cachedPngPath = getCachedPngPath(folderPath);
+  const [pngStat, folderStat, iconFileStat] = await Promise.all([
+    fs.stat(cachedPngPath).catch(() => null),
+    fs.stat(folderPath).catch(() => null),
+    fs.stat(path.join(folderPath, "Icon\r")).catch(() => null),
+  ]);
+  if (!folderStat) return null;
+
+  const latestMtime = Math.max(folderStat.mtimeMs, iconFileStat?.mtimeMs ?? 0);
+  if (pngStat && latestMtime <= pngStat.mtimeMs) {
+    return null;
+  }
+
+  return runWithConcurrencyLimit(async () => {
+    try {
+      await fs.mkdir(path.dirname(cachedPngPath), { recursive: true });
+      await extractIconViaJXA(folderPath, cachedPngPath);
+      if (await pathExistsAsync(cachedPngPath)) {
+        inMemoryIconCache.set(folderPath, cachedPngPath);
+        missingCachedIconChecks.delete(folderPath);
+        return cachedPngPath;
+      }
+    } catch {
+      // Keep existing cached icon if refresh fails
+    }
+    return null;
+  });
+}
+
+/**
+ * Extracts and caches a 256x256 PNG icon from an .app bundle or Finder folder asynchronously.
  * Deduplicates concurrent requests for the same appPath and limits process concurrency.
  */
 export async function getHighResAppIcon(
@@ -266,31 +333,8 @@ export async function getHighResAppIcon(
         }
       }
 
-      // 2. Fallback for Assets.car bundles: draw 256x256 8-bit sRGB PNG via NSBitmapImageRep
-      const jxaScript = `
-ObjC.import("AppKit");
-function run(argv) {
-  const targetApp = argv[0];
-  const outputPng = argv[1];
-  const size = 256;
-  const ws = $.NSWorkspace.sharedWorkspace;
-  const icon = ws.iconForFile(targetApp);
-  const rep = $.NSBitmapImageRep.alloc.initWithBitmapDataPlanesPixelsWidePixelsHighBitsPerSampleSamplesPerPixelHasAlphaIsPlanarColorSpaceNameBytesPerRowBitsPerPixel(
-    null, size, size, 8, 4, true, false, $.NSCalibratedRGBColorSpace, 0, 0
-  );
-  $.NSGraphicsContext.saveGraphicsState;
-  const ctx = $.NSGraphicsContext.graphicsContextWithBitmapImageRep(rep);
-  $.NSGraphicsContext.setCurrentContext(ctx);
-  ctx.setImageInterpolation($.NSImageInterpolationHigh);
-  icon.drawInRect($.NSMakeRect(0, 0, size, size));
-  $.NSGraphicsContext.restoreGraphicsState;
-  const png = rep.representationUsingTypeProperties($.NSBitmapImageFileTypePNG, $({}));
-  png.writeToFileAtomically(outputPng, true);
-}
-`;
-      await runAppleScript(jxaScript, [appPath, cachedPngPath], {
-        language: "JavaScript",
-      });
+      // 2. Fallback for Assets.car bundles and Finder folders: draw 256x256 8-bit sRGB PNG via NSBitmapImageRep
+      await extractIconViaJXA(appPath, cachedPngPath);
 
       if (await pathExistsAsync(cachedPngPath)) {
         inMemoryIconCache.set(appPath, cachedPngPath);
