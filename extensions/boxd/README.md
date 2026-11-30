@@ -17,7 +17,7 @@ Search for either command in Raycast to begin.
 
 ### Browse machines
 
-Use **List Machines** to search the machines you can access. Each result shows its status and region. Select a region from the search-bar dropdown to narrow the list, or select all regions.
+Use **List Machines** to search the machines you can access. Each row shows its domain, status, and region; hover the globe accessory for the public URL. Select a region from the search-bar dropdown to narrow the list, or select all regions.
 
 The action panel has three sections.
 

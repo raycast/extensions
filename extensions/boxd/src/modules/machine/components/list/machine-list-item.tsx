@@ -1,9 +1,10 @@
-import { Icon, List } from "@raycast/api";
+import { List } from "@raycast/api";
 import type { Machine } from "@boxd-sh/sdk";
 import { MachineListActions } from "@/modules/machine/components/list/machine-list-actions";
 import {
   machineListAccessories,
-  machineStatusTint,
+  machineListIcon,
+  machineListSubtitle,
 } from "@/modules/machine/lib/list/display";
 import { machineListItemKeywords } from "@/modules/machine/lib/list/query";
 import type {
@@ -26,12 +27,9 @@ export function MachineListItem({
   return (
     <List.Item
       title={machine.name}
-      subtitle={machine.access.url ?? null}
+      subtitle={machineListSubtitle(machine)}
       keywords={machineListItemKeywords(machine)}
-      icon={{
-        source: Icon.HardDrive,
-        tintColor: machineStatusTint(machine.status),
-      }}
+      icon={machineListIcon(machine)}
       accessories={machineListAccessories(machine)}
       actions={
         <MachineListActions

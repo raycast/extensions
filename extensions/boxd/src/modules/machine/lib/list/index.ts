@@ -31,5 +31,8 @@ export {
 export {
   formatMachineStatus,
   machineListAccessories,
+  machineListIcon,
+  machineListSubtitle,
+  machineStatusIcon,
   machineStatusTint,
 } from "@/modules/machine/lib/list/display";
