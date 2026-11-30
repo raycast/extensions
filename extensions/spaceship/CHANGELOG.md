@@ -1,6 +1,6 @@
 # Spaceship Changelog
 
-## [Add Pagination] - {PR_MERGE_DATE}
+## [Add Pagination] - 2026-11-30
 
 - Fetch more than 20 items at a time thanks to `pagination`
 
