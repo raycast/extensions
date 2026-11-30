@@ -1,6 +1,6 @@
 # Home Assistant Changelog
 
-## [Fix Assist pipeline selection, errors and conversation memory] - {PR_MERGE_DATE}
+## [Fix Assist pipeline selection, errors and conversation memory] - 2026-11-30
 
 - Assist now opens on Home Assistant's preferred pipeline instead of the first one in the list, and remembers the pipeline you pick
 - Fix "invalid agent ID" for pipelines saved with the legacy `homeassistant` conversation agent id, by sending `conversation.home_assistant` instead
