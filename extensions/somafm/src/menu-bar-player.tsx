@@ -1,50 +1,10 @@
-import {
-  Icon,
-  LaunchType,
-  MenuBarExtra,
-  closeMainWindow,
-  environment,
-  launchCommand,
-  open,
-  showHUD,
-} from "@raycast/api";
-import { showFailureToast, useCachedPromise, withCache } from "@raycast/utils";
+import { Icon, LaunchType, MenuBarExtra, closeMainWindow, launchCommand, open, showHUD } from "@raycast/api";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
+import { useRef } from "react";
 import { playStation } from "./utils/player";
 import { Station } from "./types/station";
-import { getFavorites, getRecentlyPlayed } from "./utils/storage";
-import { fetchStations } from "./utils/api";
-import { RunningStream, findRunningStreams, findStationForStream, stopPlayback } from "./utils/playback";
-
-interface MenuState {
-  stations: Station[];
-  favoriteIds: string[];
-  recentIds: string[];
-  streams: RunningStream[];
-}
-
-const EMPTY_STATE: MenuState = { stations: [], favoriteIds: [], recentIds: [], streams: [] };
-
-/**
- * The menu bar refreshes every minute. While nothing is playing, station data comes from a copy
- * cached for up to 10 minutes, so an idle menu bar does not call the SomaFM API every minute.
- */
-const getCachedStations = withCache(() => fetchStations({ showErrorToast: false }), {
-  maxAge: 10 * 60 * 1000,
-  validate: (stations) => stations.length > 0,
-});
-
-async function loadMenuState(): Promise<MenuState> {
-  const [streams, favoriteIds, recent] = await Promise.all([findRunningStreams(), getFavorites(), getRecentlyPlayed()]);
-
-  // Fetch live data (with the current song) while something plays or when the user opens the menu.
-  const fresh = streams.length > 0 || environment.launchType === LaunchType.UserInitiated;
-  let stations = fresh ? await fetchStations({ showErrorToast: false }) : [];
-  if (stations.length === 0) {
-    stations = await getCachedStations();
-  }
-
-  return { streams, favoriteIds, recentIds: recent.map((item) => item.stationId), stations };
-}
+import { findStationForStream, stopPlayback } from "./utils/playback";
+import { EMPTY_MENU_STATE, loadMenuState } from "./utils/menu-state";
 
 async function openBrowseStations() {
   try {
@@ -57,11 +17,13 @@ async function openBrowseStations() {
 export default function Command() {
   // Every run of a menu bar command starts from scratch. The cached result of the last load is shown
   // right away and replaced in one step, so the title does not flash while the menu refreshes.
-  const { data, isLoading, mutate } = useCachedPromise(loadMenuState, [], {
-    initialData: EMPTY_STATE,
+  const lastStations = useRef<Station[]>([]);
+  const { data, isLoading, mutate } = useCachedPromise(() => loadMenuState(lastStations.current), [], {
+    initialData: EMPTY_MENU_STATE,
     keepPreviousData: true,
   });
   const { stations, favoriteIds, recentIds, streams } = data;
+  if (stations.length > 0) lastStations.current = stations;
 
   async function handlePlayStation(station: Station) {
     await closeMainWindow();
