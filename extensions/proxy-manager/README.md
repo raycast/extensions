@@ -88,20 +88,6 @@ tail -f ~/Library/Application\ Support/ProxyManager/integration-audit.jsonl
 - The socket is `0600` and only accepts connections from the same UID; the token is a second, accidental-access guard. This protects against unapproved apps, not against malware running as you.
 - The extension sends a fixed identity (`Raycast`) for the consent sheet. It never asks for, stores or transmits credentials.
 
-## Development
-
-This folder is the extension as the Store receives it. The [source repository](https://github.com/chaim-chv/proxy-manager-raycast) also holds the tests, the design notes, the agent skills and the icon/screenshot scripts; its [AGENTS.md](https://github.com/chaim-chv/proxy-manager-raycast/blob/main/AGENTS.md) is the working guide, and the protocol reference lives in [docs/control-protocol.md](https://github.com/chaim-chv/proxy-manager-raycast/blob/main/docs/control-protocol.md).
-
-```bash
-bun install
-bun run dev        # watcher + import into Raycast
-bun run build      # distribution build + type check
-bun run lint       # manifest, icon, ESLint, Prettier
-bun test           # unit tests, when the tests folder is present
-```
-
-`package-lock.json` is committed because the Store's CI installs with npm; development uses bun.
-
 ## License
 
 MIT. The extension icon is ProxyManager's own mark; the agent skill bundled in the source repository is adapted from Apache-2.0 material, credited in [THIRD-PARTY-NOTICES.md](https://github.com/chaim-chv/proxy-manager-raycast/blob/main/THIRD-PARTY-NOTICES.md).

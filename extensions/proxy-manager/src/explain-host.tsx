@@ -170,7 +170,6 @@ function HostForm({ onSubmit }: { onSubmit: (host: string) => void }) {
 
   return (
     <Form
-      navigationTitle="Explain Host Routing"
       actions={
         <ActionPanel>
           <Action.SubmitForm<Values>

@@ -101,7 +101,7 @@ export default function Command() {
       : null;
 
   return (
-    <List isLoading={isLoading} searchBarPlaceholder="Search app rules…" navigationTitle="App Routing">
+    <List isLoading={isLoading} searchBarPlaceholder="Search app rules…">
       {frontmost ? (
         <List.Section title="This App">
           <List.Item
