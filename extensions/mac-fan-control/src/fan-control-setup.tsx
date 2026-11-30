@@ -35,7 +35,7 @@ function markdown(ready: boolean): string {
     "",
     "Fan speed is written through a small helper that runs as root, plus one `sudoers` rule scoped to that helper, so Raycast can change speed without a password prompt every time.",
     "",
-    "The helper is the binary Raycast builds from the Swift package in this extension, which wraps the C core of [macos-fan-control](https://github.com/triuzzi/macos-fan-control). Nothing is downloaded, and every byte that runs as root is built from this repository.",
+    "The helper is the binary Raycast builds from the Swift package in this extension and its pinned dependencies, including [macos-fan-control](https://github.com/triuzzi/macos-fan-control). Nothing is downloaded during setup.",
     "",
     "Installing asks for your administrator password once — Touch ID works — and writes:",
     "",
