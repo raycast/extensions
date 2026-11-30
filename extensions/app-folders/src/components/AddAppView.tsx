@@ -108,7 +108,7 @@ export function AddCustomAppForm({
         for (const app of validApps) {
           const added = await addAppToFolder(folder.id, app);
           if (added) {
-            if (app.type === "app") {
+            if (app.type === "app" || app.type === "folder") {
               void getHighResAppIcon(app.path);
             }
             actuallyAdded.push(app);

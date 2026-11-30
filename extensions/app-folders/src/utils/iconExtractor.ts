@@ -641,8 +641,9 @@ export async function prewarmFoldersIcons(folders: Folder[]): Promise<boolean> {
     const uniqueAppPaths = new Set<string>();
     for (const folder of folders) {
       for (const app of folder.apps) {
+        const itemType = getItemType(app);
         if (
-          getItemType(app) === "app" &&
+          (itemType === "app" || itemType === "folder") &&
           !isItemMissing(app) &&
           !getHighResAppIconSync(app.path)
         ) {

@@ -36,7 +36,7 @@ export const t = {
 
   // Feature 2: Launch All Apps
   startingObsidianToast: "Starting Obsidian...",
-  openAllApps: "Open All in Folder",
+  openAllApps: "Open All Apps in Folder",
   launchAllSuccessTitle: "Opened Folder",
   launchAllSuccessMessage: (count: number, name: string) =>
     `Opened ${count} ${count === 1 ? "item" : "items"} in "${name}".`,

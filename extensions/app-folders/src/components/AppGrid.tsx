@@ -207,13 +207,15 @@ export function AppGrid({
   useEffect(() => {
     let isMounted = true;
     async function loadFallbackIcons() {
-      const missingApps = currentFolder.apps.filter(
-        (a) =>
-          getItemType(a) === "app" &&
+      const missingApps = currentFolder.apps.filter((a) => {
+        const type = getItemType(a);
+        return (
+          (type === "app" || type === "folder") &&
           !isItemMissing(a) &&
           !getHighResAppIconSync(a.path) &&
-          !asyncFallbackIcons[a.path],
-      );
+          !asyncFallbackIcons[a.path]
+        );
+      });
       if (missingApps.length === 0) return;
 
       const results = await Promise.all(
@@ -461,7 +463,11 @@ export function AppGrid({
       return { source: Icon.Globe, tintColor: Color.Blue };
     }
     if (itemType === "folder") {
-      return { fileIcon: app.path };
+      const resolvedFolderIcon =
+        getHighResAppIconSync(app.path) || asyncFallbackIcons[app.path];
+      return resolvedFolderIcon
+        ? { source: resolvedFolderIcon }
+        : { fileIcon: app.path };
     }
     const resolvedIconPath =
       getHighResAppIconSync(app.path) || asyncFallbackIcons[app.path];
