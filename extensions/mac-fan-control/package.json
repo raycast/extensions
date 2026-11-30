@@ -72,7 +72,7 @@
     }
   ],
   "dependencies": {
-    "macos-fan-control-client": "^1.2.2",
+    "macos-fan-control-client": "^1.2.3",
     "@raycast/api": "^2.6.3",
     "@raycast/utils": "^2.3.2"
   },
