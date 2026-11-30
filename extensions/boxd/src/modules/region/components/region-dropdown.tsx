@@ -5,7 +5,7 @@ import {
   ALL_REGIONS_DROPDOWN_ITEM_TITLE,
   REGION_DROPDOWN_TOOLTIP,
 } from "@/modules/region/lib/constants";
-import { sortRegionsByName } from "@/modules/region/lib/params";
+import { sortRegionsByName } from "@/modules/region/lib";
 import { ALL_REGIONS, type RegionDropdownProps } from "@/modules/region/types";
 
 /** Region picker for `List` `searchBarAccessory`. */

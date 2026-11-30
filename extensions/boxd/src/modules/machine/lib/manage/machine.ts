@@ -1,5 +1,5 @@
 import type { Machine } from "@boxd-sh/sdk";
-import { boxdClient } from "@/lib/boxd";
+import { boxdClient } from "@/modules/boxd";
 import type { MachineManageAction } from "@/modules/machine/lib/manage/actions";
 
 export async function manageMachine(

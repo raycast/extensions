@@ -4,3 +4,4 @@ export { MachineListEmptySlot } from "@/modules/machine/components/list/machine-
 export { MachineListLoadingView } from "@/modules/machine/components/list/machine-list-loading";
 export { MachineListSearchEmptyView } from "@/modules/machine/components/list/machine-list-search-empty";
 export { MachineListItem } from "@/modules/machine/components/list/machine-list-item";
+export { ListMachinesCommand } from "@/modules/machine/components/list/list-machines-command";

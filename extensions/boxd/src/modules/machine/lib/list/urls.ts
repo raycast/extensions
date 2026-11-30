@@ -1,5 +1,5 @@
 import type { Machine } from "@boxd-sh/sdk";
-import { boxdConsoleBaseUrl } from "@/lib/boxd/config";
+import { boxdConsoleBaseUrl } from "@/modules/boxd";
 
 const MACHINES_PATH = "/machines";
 const MACHINE_QUERY_PARAMETER = "m";

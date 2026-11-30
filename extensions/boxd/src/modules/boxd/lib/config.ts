@@ -1,6 +1,6 @@
 import { getPreferenceValues } from "@raycast/api";
 
-export const DEFAULT_BOXD_API_BASE_URL = "https://boxd.sh:9443";
+const DEFAULT_BOXD_API_BASE_URL = "https://boxd.sh:9443";
 
 const CONSOLE_SUBDOMAIN_PREFIX = "app.";
 const SECURE_URL_PROTOCOL = "https:";

@@ -1,6 +1,4 @@
-import { showToast, Toast } from "@raycast/api";
-import type { Machine } from "@boxd-sh/sdk";
-import { boxdClient } from "@/lib/boxd";
+import { boxdClient } from "@/modules/boxd";
 import {
   MACHINE_CREATE_FAILURE_TITLE,
   MACHINE_CREATE_PROGRESS_TITLE,
@@ -9,7 +7,7 @@ import {
   type CreateMachineFormInput,
   type RegionPlacementContext,
 } from "@/modules/machine/lib/create";
-import { getErrorMessage } from "@/modules/shared/errors";
+import { runWithToastFeedback } from "@/modules/shared/lib";
 
 type CreateMachineWithFeedbackArgs = Readonly<{
   values: CreateMachineFormInput;
@@ -19,40 +17,24 @@ type CreateMachineWithFeedbackArgs = Readonly<{
 export async function createMachineWithFeedback({
   values,
   placementContext,
-}: CreateMachineWithFeedbackArgs): Promise<Machine> {
-  const toast = await showToast({
-    style: Toast.Style.Animated,
-    title: MACHINE_CREATE_PROGRESS_TITLE,
-  });
-
-  try {
-    const machine = await boxdClient.createMachine(
-      toMachineCreateParams(
-        {
-          name: values.name,
-          region: values.region,
-          size: values.size,
-          os: values.os,
-          isolated: values.isolated,
-        },
-        placementContext,
+}: CreateMachineWithFeedbackArgs): Promise<void> {
+  await runWithToastFeedback({
+    failureTitle: MACHINE_CREATE_FAILURE_TITLE,
+    getSuccessMessage: (machine) => machine.name,
+    progressTitle: MACHINE_CREATE_PROGRESS_TITLE,
+    successTitle: MACHINE_CREATE_SUCCESS_TITLE,
+    task: () =>
+      boxdClient.createMachine(
+        toMachineCreateParams(
+          {
+            name: values.name,
+            region: values.region,
+            size: values.size,
+            os: values.os,
+            isolated: values.isolated,
+          },
+          placementContext,
+        ),
       ),
-    );
-    await toast.hide();
-    await showToast({
-      style: Toast.Style.Success,
-      title: MACHINE_CREATE_SUCCESS_TITLE,
-      message: machine.name,
-    });
-    return machine;
-  } catch (error) {
-    await toast.hide();
-    const message = getErrorMessage(error);
-    await showToast({
-      style: Toast.Style.Failure,
-      title: MACHINE_CREATE_FAILURE_TITLE,
-      message,
-    });
-    throw new Error(message);
-  }
+  });
 }

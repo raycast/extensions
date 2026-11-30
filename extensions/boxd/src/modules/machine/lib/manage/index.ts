@@ -3,6 +3,8 @@ export {
   machineManageActionLabel,
   machineManageActionsForStatus,
   machineManageActionShortcut,
+  machineManageFailureTitle,
+  machineManageProgressTitle,
   type MachineManageAction,
 } from "@/modules/machine/lib/manage/actions";
 export {

@@ -174,13 +174,14 @@ See the [Raycast publishing guide](https://developers.raycast.com/basics/publish
 
 ## Project layout
 
-| Path                     | Purpose                                                                          |
-| ------------------------ | -------------------------------------------------------------------------------- |
-| `src/list-machines.tsx`  | Machine list command                                                             |
-| `src/create-machine.tsx` | Machine creation command                                                         |
-| `src/lib/boxd/`          | SDK client and API or console URL configuration                                  |
-| `src/modules/machine/`   | Machine actions, list UI, creation form, lifecycle logic, and terminal launchers |
-| `src/modules/region/`    | Region discovery and list filtering                                              |
+| Path                     | Purpose                                                                   |
+| ------------------------ | ------------------------------------------------------------------------- |
+| `src/list-machines.tsx`  | Raycast entry: list machines command                                      |
+| `src/create-machine.tsx` | Raycast entry: create machine command                                     |
+| `src/modules/boxd/`      | boxd SDK client and API or console URL configuration                      |
+| `src/modules/machine/`   | Machine entity: actions, components, hooks, lib, types                    |
+| `src/modules/region/`    | Region entity: filtering, catalog hooks, dropdown UI, types               |
+| `src/modules/shared/`    | Cross-cutting UI fields, errors, sorting, toasts, shortcuts, shared types |
 
 ## License
 

@@ -7,16 +7,20 @@ export {
   MACHINE_LIST_EMPTY_ALL_REGIONS_DESCRIPTION,
   MACHINE_LIST_EMPTY_REGION_DESCRIPTION,
   MACHINE_LIST_EMPTY_TITLE,
-  MACHINE_LIST_LOAD_ERROR_TITLE,
+  MACHINE_LIST_LOADING_DESCRIPTION,
+  MACHINE_LIST_LOADING_TITLE,
   MACHINE_LIST_MANAGE_SECTION_TITLE,
   MACHINE_LIST_OPEN_CONSOLE_ACTION_TITLE,
   MACHINE_LIST_OPEN_DESKTOP_ACTION_TITLE,
+  MACHINE_LIST_OPEN_TERMINAL_ACTION_TITLE,
   MACHINE_LIST_REFRESH_ACTION_TITLE,
+  MACHINE_LIST_SEARCH_EMPTY_DESCRIPTION,
+  MACHINE_LIST_SEARCH_EMPTY_TITLE,
   MACHINE_LIST_SEARCH_PLACEHOLDER,
 } from "@/modules/machine/lib/list/constants";
 export {
-  compareMachinesByName,
   fetchSortedMachines,
+  machineListHasCachedMachines,
   machineListItemKeywords,
 } from "@/modules/machine/lib/list/query";
 export { boxdConsoleMachineUrl } from "@/modules/machine/lib/list/urls";
@@ -29,10 +33,7 @@ export {
   MACHINE_LIST_REFRESH_SHORTCUT,
 } from "@/modules/machine/lib/list/shortcuts";
 export {
-  formatMachineStatus,
   machineListAccessories,
   machineListIcon,
   machineListSubtitle,
-  machineStatusIcon,
-  machineStatusTint,
 } from "@/modules/machine/lib/list/display";

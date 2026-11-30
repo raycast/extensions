@@ -3,11 +3,11 @@ import { Color, Icon, List } from "@raycast/api";
 import type { Image } from "@raycast/api";
 import { capitalizeFirstCharacter } from "@/modules/shared/lib";
 
-export function formatMachineStatus(status: MachineStatus): string {
+function formatMachineStatus(status: MachineStatus): string {
   return capitalizeFirstCharacter(status);
 }
 
-export function machineStatusIcon(status: MachineStatus): Icon {
+function machineStatusIcon(status: MachineStatus): Icon {
   switch (status) {
     case "running":
       return Icon.Terminal;
@@ -30,7 +30,7 @@ export function machineStatusIcon(status: MachineStatus): Icon {
   }
 }
 
-export function machineStatusTint(status: MachineStatus): Color {
+function machineStatusTint(status: MachineStatus): Color {
   switch (status) {
     case "running":
       return Color.Green;

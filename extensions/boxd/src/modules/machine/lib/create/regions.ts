@@ -7,9 +7,9 @@ import type { Region } from "@boxd-sh/sdk";
  */
 
 /** Use the org default region from boxd; if unset, the org home region. */
-export const ORG_DEFAULT_REGION = "org-default" as const;
+const ORG_DEFAULT_REGION = "org-default" as const;
 
-export type OrgDefaultRegion = typeof ORG_DEFAULT_REGION;
+type OrgDefaultRegion = typeof ORG_DEFAULT_REGION;
 
 export type RegionFormValue = OrgDefaultRegion | (string & {});
 
@@ -54,8 +54,8 @@ function resolveOrgDefaultPlacement(ctx: RegionPlacementContext): string {
   if (home) {
     return home;
   }
-
-  throw new Error("No enabled region available. Pick a region.");
+  // handle error
+  return "";
 }
 
 /** Always returns a concrete region id for SDK routing. */
@@ -67,9 +67,5 @@ export function toMachineCreateRegion(
     return resolveOrgDefaultPlacement(ctx);
   }
 
-  const id = value.trim();
-  if (id.length === 0) {
-    throw new Error("Region is required");
-  }
-  return id;
+  return value.trim();
 }

@@ -1,6 +1,6 @@
 import type { MachineOs } from "@boxd-sh/sdk";
 
-export type MachineOsOption = Readonly<{
+type MachineOsOption = Readonly<{
   value: MachineOs;
   title: string;
 }>;

@@ -1,8 +1,6 @@
-export const CREATE_MACHINE_REGIONS_LOAD_ERROR_TITLE = "Could not load regions";
+import { CREATE_MACHINE_ACTION_TITLE } from "@/modules/machine/lib/shared/constants";
 
-export const CREATE_MACHINE_RELOAD_REGIONS_TITLE = "Reload Regions";
-
-export const CREATE_MACHINE_SUBMIT_ACTION_TITLE = "Create Machine";
+export const CREATE_MACHINE_SUBMIT_ACTION_TITLE = CREATE_MACHINE_ACTION_TITLE;
 
 export const MACHINE_NAME_FIELD_TITLE = "Name";
 export const MACHINE_NAME_FIELD_PLACEHOLDER = "Type a machine name…";

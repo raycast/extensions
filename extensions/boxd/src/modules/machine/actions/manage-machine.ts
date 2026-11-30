@@ -1,4 +1,3 @@
-import { showToast, Toast } from "@raycast/api";
 import type { Machine } from "@boxd-sh/sdk";
 import {
   machineManageActionLabel,
@@ -8,7 +7,7 @@ import {
 } from "@/modules/machine/lib/manage/actions";
 import { manageMachine } from "@/modules/machine/lib/manage/machine";
 import type { MutateMachineList } from "@/modules/machine/types/hooks";
-import { getErrorMessage } from "@/modules/shared/errors";
+import { runWithToastFeedback } from "@/modules/shared/lib";
 
 type ManageMachineWithFeedbackOptions = Readonly<{
   mutateMachineList?: MutateMachineList;
@@ -20,31 +19,18 @@ export async function manageMachineWithFeedback(
   { mutateMachineList }: ManageMachineWithFeedbackOptions = {},
 ): Promise<void> {
   const label = machineManageActionLabel(action);
-  const toast = await showToast({
-    style: Toast.Style.Animated,
-    title: machineManageProgressTitle(label),
-    message: machine.name,
+  await runWithToastFeedback({
+    failureTitle: machineManageFailureTitle(action),
+    getSuccessMessage: () => machine.name,
+    progressMessage: machine.name,
+    progressTitle: machineManageProgressTitle(label),
+    successTitle: label,
+    task: async () => {
+      if (mutateMachineList) {
+        await mutateMachineList(manageMachine(machine, action));
+      } else {
+        await manageMachine(machine, action);
+      }
+    },
   });
-
-  try {
-    if (mutateMachineList) {
-      await mutateMachineList(manageMachine(machine, action));
-    } else {
-      await manageMachine(machine, action);
-    }
-    await toast.hide();
-    await showToast({
-      style: Toast.Style.Success,
-      title: label,
-      message: machine.name,
-    });
-  } catch (error) {
-    await toast.hide();
-    const message = getErrorMessage(error);
-    await showToast({
-      style: Toast.Style.Failure,
-      title: machineManageFailureTitle(action),
-      message,
-    });
-  }
 }
