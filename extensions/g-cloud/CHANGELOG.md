@@ -1,5 +1,10 @@
 # Google Cloud CLI Changelog
 
+## [Update Raycast API] - 2026-11-30
+
+- Updated `@raycast/api` to 2.14.1 and `@raycast/utils` to 2.3.3, with `@types/node` and `@types/react` matching the Raycast 2 extension template
+- Fixed a TypeScript error in the Hub's service counts that stopped the extension from building
+
 ## [Add Artifact Registry] - 2026-11-27
 
 - Added **Artifact Registry** to the service hub — browse repositories across all regions with format, mode, and total size
