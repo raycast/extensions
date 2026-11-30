@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "offline-password-generator",
   "title": "Offline Password Generator",
-  "description": "Generate random passwords, memorable passphrases, and PINs offline, with profiles, batches, and local strength checks.",
+  "description": "Generate random passwords, memorable passphrases, PINs, and developer secrets offline, with profiles, batches, and local strength checks.",
   "icon": "icon.png",
   "author": "nader_mandalawi",
   "platforms": [
@@ -16,7 +16,10 @@
     "password",
     "passphrase",
     "generator",
-    "security"
+    "security",
+    "token",
+    "uuid",
+    "secret"
   ],
   "commands": [
     {
@@ -74,6 +77,14 @@
       "description": "Save, edit, and reuse password rules",
       "mode": "view",
       "icon": "manage-password-profiles.png"
+    },
+    {
+      "name": "generate-developer-secret",
+      "title": "Generate Developer Secret",
+      "subtitle": "Offline Password Generator",
+      "description": "Create a token, UUID, encryption key, or application secret on this Mac",
+      "mode": "view",
+      "icon": "generate-developer-secret.png"
     }
   ],
   "dependencies": {

@@ -544,7 +544,18 @@ export function fieldError(errors: readonly FieldError[], field: ConfigField): s
   return errors.find((error) => error.field === field)?.message;
 }
 
-const SECRET_KEYS = new Set(["password", "passwords"]);
+const SECRET_KEYS = new Set([
+  "password",
+  "passwords",
+  "secret",
+  "secrets",
+  "token",
+  "tokens",
+  "jwt",
+  "jwts",
+  "key",
+  "keys",
+]);
 
 export function containsSecretField(value: unknown, depth = 0): boolean {
   if (depth > 8 || value === null || typeof value !== "object") {

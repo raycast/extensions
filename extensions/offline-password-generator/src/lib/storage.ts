@@ -1,4 +1,5 @@
 import { LocalStorage } from "@raycast/api";
+import { createDeveloperStore, type DeveloperStore } from "./developer-store";
 import { createConfigStore, type ConfigStore } from "./persistence";
 import { createProfileStore, type ProfileStore } from "./profile-store";
 
@@ -14,4 +15,8 @@ export function createRaycastConfigStore(): ConfigStore {
 
 export function createRaycastProfileStore(): ProfileStore {
   return createProfileStore(raycastStorage);
+}
+
+export function createRaycastDeveloperStore(): DeveloperStore {
+  return createDeveloperStore(raycastStorage);
 }

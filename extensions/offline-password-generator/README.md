@@ -2,7 +2,7 @@
 
 ![Offline Password Generator icon](media/icon.png)
 
-A secure, customizable, and privacy-focused password generator for Raycast. Generate random passwords, memorable passphrases, PINs, and password batches, manage reusable profiles, and analyze password strength entirely offline.
+A secure, customizable, and privacy-focused password generator for Raycast. Generate random passwords, memorable passphrases, PINs, password batches, and developer secrets, manage reusable profiles, and analyze password strength entirely offline.
 
 Passwords are created on your Mac with Node.js `crypto`, shown only in the command, and never written to storage or logs. The extension does not make network requests.
 
@@ -15,15 +15,16 @@ Passwords are created on your Mac with Node.js `crypto`, shown only in the comma
 - Custom random policies: length bounds, character sets, symbols, exclusions, and minimum counts
 - Bulk generation of 2 to 100 passwords, kept only in memory
 - Offline strength analysis with the bundled zxcvbn dictionaries
+- Tokens, UUID v4 and v7 identifiers, AES raw keys, and application secrets
 - Concealed clipboard copy, native Raycast UI, and light and dark icons
 
 ## Installation
 
-Install Offline Password Generator from the Raycast Store. Open Raycast and run any of the seven commands.
+Install Offline Password Generator from the Raycast Store. Open Raycast and run any of the eight commands.
 
 ## Commands
 
-The extension exposes exactly these seven commands:
+The extension exposes exactly these eight commands:
 
 | Command                    | Purpose                                                                                      |
 | -------------------------- | -------------------------------------------------------------------------------------------- |
@@ -34,6 +35,7 @@ The extension exposes exactly these seven commands:
 | Check Password Strength    | Estimate how hard a password is to guess, entirely on this Mac.                              |
 | Bulk Generate Passwords    | Generate a batch and copy the ones you need. The batch stays in memory.                      |
 | Manage Password Profiles   | Save, edit, rename, duplicate, and delete reusable rules.                                    |
+| Generate Developer Secret  | Create a token, UUID, AES key, or application secret on this Mac. The value stays in memory. |
 
 Each command has its own light and dark icon. A quick command uses that type's defaults when nothing has been saved. If the saved generator document is corrupt or from an unsupported version, a quick command stops without copying.
 
@@ -68,6 +70,22 @@ Random digits add entropy. Capitalization and fixed separators, including a cust
 ## PIN generation
 
 PIN mode is a digit string, including leading zeros. The default is six digits, from four to twelve. A PIN is only suitable where the service limits guessing attempts. Its entropy is the base-2 logarithm of `10^length`.
+
+## Developer secrets
+
+Generate Developer Secret is separate from password generation. It keeps its own settings and does not read or write password profiles or the generator document. Generated values stay in memory for the open command. Closing it discards them. Opening it again uses the saved settings and draws new bytes.
+
+Each mode remembers its own settings. Switching from Token to UUID and back restores the token encoding, format, and size. Changing encoding, hexadecimal case, Base64 padding, output format, the variable name, or UUID punctuation re-encodes the current bytes. Changing a size, version, preset, or batch, or choosing Regenerate, draws new bytes.
+
+Token sizes are 128, 192, 256, 384, and 512 bits, or a custom length from 16 to 128 bytes. Entropy is the number of random bytes times 8. Hex, Base64, and Base64URL change the text, not the entropy. A batch contains 1 to 20 values and is not saved.
+
+UUID v4 has 122 random bits. UUID v7 has a 48-bit millisecond timestamp and 74 random bits. The timestamp is not entropy, and two UUID v7 values from the same millisecond are not ordered. A UUID is an identifier, not a password or a signing key. The command does not give it a password strength label.
+
+AES-128, AES-192, and AES-256 produce raw key bytes. Creating a key does not encrypt anything. Application presets create random secrets for software you control. They are not API keys issued by another service. JWT HMAC presets refuse a key shorter than the hash output: 32 bytes for SHA-256, 48 for SHA-384, and 64 for SHA-512.
+
+Copy can use plain text, JSON, YAML, an environment assignment, or a shell assignment. The shell text is copied. It is never executed. Formatting is not encryption. The detail pane shows the encoded length and the formatted length separately.
+
+Enter on the secret copies it. Enter on a setting changes that setting. Arrow keys move between rows and do not copy. Copy uses the concealed clipboard option. The same clipboard limits described below apply to secrets.
 
 Switching type keeps the other type's settings. Advanced Random Settings is listed only while Random is selected. Hiding it leaves the symbol list, exclusions, ambiguous-character choice, and minimums saved.
 
@@ -126,7 +144,7 @@ Check Password Strength uses `⌘⇧H` to show or hide the password, `⌘⇧V` t
 
 ## Security and privacy
 
-Generator settings are stored locally under `password-generator:config`. Profiles are stored separately under `password-generator:profiles`. Neither document contains a generated password.
+Generator settings are stored locally under `password-generator:config`. Profiles are stored separately under `password-generator:profiles`. Developer settings are stored under `password-generator:developer`. None of these documents contains a generated password, token, UUID, or key.
 
 Copy uses Raycast's `concealed` option so Raycast does not record the copy in Raycast Clipboard History. That does not encrypt the clipboard, and it does not stop the frontmost application, another clipboard manager, or any other process with pasteboard access from reading the password. Paste has no concealed option.
 
@@ -139,6 +157,8 @@ Report a vulnerability privately through GitHub vulnerability reporting on the s
 Generator settings are `{ "version": 3, "config": { ... } }`. The application version is 1.0.0. Those numbers are independent. The older key `password-generator:config:v1` is read once and then removed after a successful migration.
 
 Profiles are `{ "version": 1, "profiles": [ ... ] }`. The profile document version is separate from the generator document version and from the extension version.
+
+Developer settings are `{ "version": 1, "settings": { ... } }`. Token, UUID, AES, and application settings are stored separately inside that document. A missing document uses the defaults. A corrupt document stays on disk until you confirm a reset. A document whose version is not 1 stays on disk and is not overwritten.
 
 - Missing generator storage uses the defaults.
 - A valid generator version 1 document keeps its random settings. Memorable and PIN settings start at their defaults, and the document is rewritten as version 3.
@@ -156,6 +176,7 @@ Profiles are `{ "version": 1, "profiles": [ ... ] }`. The profile document versi
 - A concealed copy can still be read by anything else with pasteboard access.
 - Strength estimates are not exact entropy and do not prove that a password is uncompromised.
 - Short PINs and short passphrases remain easy to guess.
+- A developer secret stays in memory until the command closes. JavaScript cannot guarantee that the memory is erased. Reopening the command draws a new secret.
 
 ## Third-party attribution
 
