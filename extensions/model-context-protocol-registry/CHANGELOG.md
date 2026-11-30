@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add ElectroAtlas MCP Server] - 2026-11-30
+
+- Add ElectroAtlas to the official registry: Electric cars and plug-in hybrids in Russia: prices in rubles, rated and winter range, sales, dealers, import fees and ownership cost. Answers are in Russian and link to the catalog with sources. 14 read-only tools. Hosted remote Streamable HTTP server at https://electroatlas.ru/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.
+
 ## [Add Wixel MCP Server] - 2026-11-30
 
 - Add Wixel, the AI design studio by Wix, to the official registry: images, logos, slide decks, videos, documents and invitations from a request in plain words, plus quick image edits. Hosted Streamable HTTP server at https://mcp.wix.com/wixel with OAuth 2.1 sign-in (dynamic client registration, PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
