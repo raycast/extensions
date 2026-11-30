@@ -3,6 +3,7 @@ import {
   MachineListEmptyView,
   MachineListItem,
   MachineListLoadingView,
+  MachineListSearchEmptyView,
   MACHINE_LIST_LOAD_ERROR_TITLE,
   MACHINE_LIST_SEARCH_PLACEHOLDER,
   useMachineList,
@@ -46,6 +47,7 @@ export default function Command() {
             reloadMachineList={reloadMachineList}
           />
         ))}
+      {hasMachinesToShow && <MachineListSearchEmptyView />}
       {!hasMachinesToShow && !isMachineListLoading && (
         <MachineListEmptyView
           region={region}

@@ -1,4 +1,6 @@
 export const MACHINE_LIST_SEARCH_PLACEHOLDER = "Search machines…";
+export const MACHINE_LIST_SEARCH_EMPTY_TITLE = "No Machines";
+export const MACHINE_LIST_SEARCH_EMPTY_DESCRIPTION = "Try another search.";
 export const MACHINE_LIST_LOAD_ERROR_TITLE = "Could not load machines";
 /** Short status line for the loading empty state (list title / VoiceOver). */
 export const MACHINE_LIST_LOADING_TITLE = "Loading";

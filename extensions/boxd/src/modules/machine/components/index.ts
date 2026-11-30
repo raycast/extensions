@@ -9,5 +9,6 @@ export {
   MachineListActions,
   MachineListEmptyView,
   MachineListLoadingView,
+  MachineListSearchEmptyView,
   MachineListItem,
 } from "@/modules/machine/components/list";

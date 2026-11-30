@@ -3,6 +3,7 @@ export {
   MachineListActions,
   MachineListEmptyView,
   MachineListLoadingView,
+  MachineListSearchEmptyView,
   MachineListItem,
   MachineNameFormField,
   MachineOsFormField,
