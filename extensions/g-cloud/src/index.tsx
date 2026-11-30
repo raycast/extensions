@@ -523,7 +523,7 @@ export default function GoogleCloudHub({ initialService }: GoogleCloudHubProps =
           <Action
             title="Refresh"
             icon={Icon.RotateClockwise}
-            shortcut={{ modifiers: ["cmd"], key: "r" }}
+            shortcut={Keyboard.Shortcut.Common.Refresh}
             onAction={refreshAll}
           />
           {projectPinActions}
@@ -554,13 +554,13 @@ export default function GoogleCloudHub({ initialService }: GoogleCloudHubProps =
                     <Action.OpenInBrowser
                       title="Open in Console"
                       url={resource.consoleUrl}
-                      shortcut={{ modifiers: ["cmd"], key: "o" }}
+                      shortcut={Keyboard.Shortcut.Common.Open}
                     />
                   )}
                   <Action.CopyToClipboard
                     title="Copy Name"
                     content={resource.name}
-                    shortcut={{ modifiers: ["cmd"], key: "c" }}
+                    shortcut={Keyboard.Shortcut.Common.CopyName}
                   />
                   <ActionPanel.Section title="Quick Access">
                     <Action
@@ -603,8 +603,9 @@ export default function GoogleCloudHub({ initialService }: GoogleCloudHubProps =
       >
         {SERVICES.map((service) => {
           // Logs and Artifact Registry skip eager counts from the Hub.
-          const hasCount = service.id !== "logs" && service.id !== "artifactregistry";
-          const count = hasCount ? serviceCounts?.[service.id] : undefined;
+          const countKey = service.id === "logs" || service.id === "artifactregistry" ? undefined : service.id;
+          const hasCount = countKey !== undefined;
+          const count = countKey ? serviceCounts?.[countKey] : undefined;
           return (
             <List.Item
               key={service.id}
@@ -628,7 +629,7 @@ export default function GoogleCloudHub({ initialService }: GoogleCloudHubProps =
                   <Action
                     title="Refresh Counts"
                     icon={Icon.RotateClockwise}
-                    shortcut={{ modifiers: ["cmd"], key: "r" }}
+                    shortcut={Keyboard.Shortcut.Common.Refresh}
                     onAction={refreshAll}
                   />
                   {projectPinActions}

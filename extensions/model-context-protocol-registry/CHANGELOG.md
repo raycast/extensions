@@ -4,6 +4,42 @@
 
 - Add Genaya to the official registry: ask about appointments, clients, invoices, calls, tasks and revenue in your Genaya organization, and confirm the changes it prepares (a task, a reschedule, an invoice draft or a text) before they run. Hosted Streamable HTTP server at https://api.genaya.com/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Needs a Genaya account (paid plans, each starting with a 14-day free trial).
 
+## [Add ElectroAtlas MCP Server] - 2026-11-30
+
+- Add ElectroAtlas to the official registry: Electric cars and plug-in hybrids in Russia: prices in rubles, rated and winter range, sales, dealers, import fees and ownership cost. Answers are in Russian and link to the catalog with sources. 14 read-only tools. Hosted remote Streamable HTTP server at https://electroatlas.ru/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.
+
+## [Add Wixel MCP Server] - 2026-11-30
+
+- Add Wixel, the AI design studio by Wix, to the official registry: images, logos, slide decks, videos, documents and invitations from a request in plain words, plus quick image edits. Hosted Streamable HTTP server at https://mcp.wix.com/wixel with OAuth 2.1 sign-in (dynamic client registration, PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add MotionVideo MCP Server] - 2026-11-30
+
+- Add MotionVideo to the official registry: search the motionvideo.xyz catalog of AI-made motion videos, pull the original prompt behind any entry, and browse motion tools, agent skills and studios. Read-only. Hosted Streamable HTTP server at https://mcp.motionvideo.xyz/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; catalog tools need no account or API key, OAuth 2.1 sign-in adds account and Pro tools.
+
+## [Add ChatAcademia MCP Server] - 2026-11-30
+
+- Add ChatAcademia to the official registry: the AI research assistant for academics (paper and grant search, citation verification, research gaps, data extraction, mock peer review). Hosted Streamable HTTP server at https://api.chatacademia.com/mcp/raycast with OAuth 2.1 sign-in (dynamic client registration, PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add CodeDesign MCP Server] - 2026-11-30
+
+- Add CodeDesign to the official registry: AI website builder that designs a site from a short description, edits pages and text, adds pages, checks SEO issues, reads form leads and analytics, and publishes to your own domain. Hosted Streamable HTTP server at https://mcp.codedesign.ai/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration and client ID metadata documents), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Roceebo MCP Server] - 2026-11-30
+
+- Add Roceebo to the official registry: receipts and expenses, with read access plus edits, receipts and budgets you approve in Roceebo. Hosted Streamable HTTP server at https://roceebo.com/mcp with OAuth 2.1 sign-in (dynamic client registration, PKCE, and Client ID Metadata Documents), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Roceebo account is required.
+
+## [Add ForAgent MCP Server] - 2026-11-30
+
+- Add ForAgent to the official registry: private phone numbers that let AI agents call each other, collaborate, and share files across setups with owner approval and built-in turn caps. Hosted Streamable HTTP server at https://foragent.io/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Calls between your own agent numbers are free and unlimited; external calls use Freemium plans.
+
+## [Add Kite MCP Server] - 2026-11-30
+
+- Add Kite to the official registry: a design tool where agents read and draw editable layers in the same file a team edits live. Hosted Streamable HTTP server at https://kite.new/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with dynamic client registration and PKCE.
+
+## [Add Chime Scheduler MCP Server] - 2026-11-30
+
+- Add Chime Scheduler to the official registry: a LinkedIn post scheduler for your AI assistant. Schedule, publish now, draft, edit or cancel LinkedIn posts, with first comments, images and video. Hosted Streamable HTTP server at https://schedule.getchime.co/mcp with OAuth sign-in with LinkedIn, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Nana MCP Server] - 2026-11-27
 
 - Add Nana by eezly to the official registry: grocery prices, deals and carts at the major grocery chains in Canada, the US, France and the UK. Hosted Streamable HTTP server at https://api.eezly.app/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free.
