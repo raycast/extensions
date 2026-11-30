@@ -37,8 +37,8 @@ export function ImportFileForm(props: { onText: (text: string) => void }) {
                 void showSafeFailure(read.message);
                 return;
               }
-              props.onText(read.text);
               pop();
+              props.onText(read.text);
             }}
           />
         </ActionPanel>
@@ -261,7 +261,15 @@ function RenameImportForm(props: { initialName: string; onSubmit: (name: string)
         </ActionPanel>
       }
     >
-      <Form.TextField id="name" title="Name" value={name} error={error} autoFocus onChange={setName} />
+      <Form.TextField
+        id="name"
+        title="Name"
+        placeholder="Work Imported"
+        value={name}
+        error={error}
+        autoFocus
+        onChange={setName}
+      />
     </Form>
   );
 }

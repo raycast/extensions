@@ -1,7 +1,9 @@
 import {
   Action,
   ActionPanel,
+  Alert,
   Clipboard,
+  confirmAlert,
   Form,
   Icon,
   Keyboard,
@@ -182,7 +184,16 @@ export default function Command(props: LaunchProps) {
 
   useEffect(() => {
     setSelectedIds((current) => pruneBulkSelection(current, items));
-    setItemVisibility({});
+    const present = new Set(items.map((item) => item.id));
+    setItemVisibility((current) => {
+      const next: Record<string, boolean> = {};
+      for (const [id, shown] of Object.entries(current)) {
+        if (present.has(id)) {
+          next[id] = shown;
+        }
+      }
+      return next;
+    });
   }, [items]);
 
   useEffect(() => {
@@ -245,10 +256,10 @@ export default function Command(props: LaunchProps) {
 
   const selectedItems = items.filter((item) => selectedIds.includes(item.id));
 
-  async function savePreset(name: string): Promise<void> {
+  async function savePreset(name: string): Promise<boolean> {
     if (!batchWritable) {
       await showSafeFailure("Batch presets use an unsupported version.");
-      return;
+      return false;
     }
     const preset: BatchPreset = {
       id: randomUUID(),
@@ -263,18 +274,19 @@ export default function Command(props: LaunchProps) {
     const next = upsertBatchPreset(batchSettings, preset);
     if (!next) {
       await showSafeFailure("This batch preset is invalid.");
-      return;
+      return false;
     }
     const saved = await batchStore.current.save(batchRevision, next);
     if (!saved.ok) {
       await showSafeFailure(
         saved.reason === "invalid" ? "This batch preset is invalid." : "Could not save the batch preset.",
       );
-      return;
+      return false;
     }
     setBatchSettings(saved.settings);
     setBatchRevision(saved.revision);
     await showToast({ style: Toast.Style.Success, title: "Batch preset saved" });
+    return true;
   }
 
   return (
@@ -486,6 +498,14 @@ export default function Command(props: LaunchProps) {
                   style={Action.Style.Destructive}
                   onAction={() => {
                     void (async () => {
+                      const confirmed = await confirmAlert({
+                        title: "Delete Batch Preset?",
+                        message: "This removes the saved preset. Generated passwords are not stored.",
+                        primaryAction: { title: "Delete Preset", style: Alert.ActionStyle.Destructive },
+                      });
+                      if (!confirmed) {
+                        return;
+                      }
                       const next = deleteBatchPreset(batchSettings, preset.id);
                       const saved = await batchStore.current.save(batchRevision, next);
                       if (!saved.ok) {
@@ -510,7 +530,7 @@ export default function Command(props: LaunchProps) {
               <Action
                 title="Save Batch Preset"
                 icon={Icon.SaveDocument}
-                onAction={() => push(<PresetNameForm onSubmit={(name) => void savePreset(name)} />)}
+                onAction={() => push(<PresetNameForm onSubmit={savePreset} />)}
               />
             </ActionPanel>
           }
@@ -679,6 +699,7 @@ function DelimiterForm(props: { initialValue: string; onSubmit: (value: string) 
       <Form.TextField
         id="delimiter"
         title="Delimiter"
+        placeholder="|"
         value={value}
         error={error}
         info="Used by the custom plain-text format. A password that contains it can be ambiguous."
@@ -689,7 +710,7 @@ function DelimiterForm(props: { initialValue: string; onSubmit: (value: string) 
   );
 }
 
-function PresetNameForm(props: { onSubmit: (name: string) => void }) {
+function PresetNameForm(props: { onSubmit: (name: string) => Promise<boolean> }) {
   const { pop } = useNavigation();
   const [value, setValue] = useState("");
   const trimmed = value.trim();
@@ -710,8 +731,11 @@ function PresetNameForm(props: { onSubmit: (name: string) => void }) {
               if (error) {
                 return;
               }
-              props.onSubmit(trimmed);
-              pop();
+              void props.onSubmit(trimmed).then((saved) => {
+                if (saved) {
+                  pop();
+                }
+              });
             }}
           />
         </ActionPanel>

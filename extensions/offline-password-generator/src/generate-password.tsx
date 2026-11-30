@@ -9,8 +9,6 @@ import {
   Form,
   Icon,
   Keyboard,
-  launchCommand,
-  LaunchType,
   List,
   showHUD,
   showToast,
@@ -27,6 +25,7 @@ import { createActionGate, type ActionGate } from "./lib/actions";
 import { concealedCopyOptions } from "./lib/clipboard";
 import { createDefaultConfig, stepSize, toDraft } from "./lib/defaults";
 import { failureMessage } from "./lib/errors";
+import { launchExtensionCommand } from "./launch-extension-command";
 import { showSafeFailure } from "./show-safe-failure";
 import {
   selectionAfterModeChange,
@@ -1092,9 +1091,8 @@ function SharedActions(props: { controls: CommandControls; includeCopy?: boolean
               if (!validated.ok) {
                 return;
               }
-              void launchCommand({
+              void launchExtensionCommand({
                 name: "bulk-generate-passwords",
-                type: LaunchType.UserInitiated,
                 context: { config: validated.config, count },
               });
             }}

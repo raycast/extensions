@@ -1,22 +1,11 @@
-import {
-  Action,
-  ActionPanel,
-  Clipboard,
-  Color,
-  Icon,
-  Keyboard,
-  launchCommand,
-  LaunchType,
-  List,
-  showToast,
-  Toast,
-} from "@raycast/api";
+import { Action, ActionPanel, Clipboard, Color, Icon, Keyboard, List, showToast, Toast } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { randomUUID } from "node:crypto";
 import { useMemo, useState } from "react";
 import { concealedCopyOptions } from "./lib/clipboard";
 import { createDefaultConfig } from "./lib/defaults";
 import { failureMessage } from "./lib/errors";
+import { launchExtensionCommand } from "./launch-extension-command";
 import { profileDescription, profileEntropyText, profileSearchText, profileSummary } from "./lib/profile-catalog";
 import {
   allProfiles,
@@ -211,9 +200,8 @@ export default function Command() {
               title="Open in Offline Password Generator"
               icon={Icon.AppWindow}
               onAction={() =>
-                void launchCommand({
+                void launchExtensionCommand({
                   name: "generate-password",
-                  type: LaunchType.UserInitiated,
                   context: { applyProfileId: profile.id },
                 })
               }
@@ -223,9 +211,8 @@ export default function Command() {
                 title="Edit Profile"
                 icon={Icon.Pencil}
                 onAction={() =>
-                  void launchCommand({
+                  void launchExtensionCommand({
                     name: "manage-password-profiles",
-                    type: LaunchType.UserInitiated,
                     context: { editProfileId: profile.id },
                   })
                 }

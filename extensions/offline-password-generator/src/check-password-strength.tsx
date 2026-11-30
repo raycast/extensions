@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Clipboard, Form, Icon, showToast, Toast } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import { createDefaultConfig } from "./lib/defaults";
 import { evaluateProfilePolicy, policyStateLabel } from "./lib/policy-compliance";
@@ -18,33 +19,36 @@ export default function Command() {
   const mounted = useRef(true);
   const session = useRef(createStrengthSession({ readText: () => Clipboard.readText() }));
   const [password, setPassword] = useState("");
-  const [visible, setVisible] = useState(false);
   const [analysis, setAnalysis] = useState<StrengthAnalysis>({ status: "empty" });
   const [policyId, setPolicyId] = useState("none");
-  const [profiles, setProfiles] = useState<PasswordProfile[]>([]);
-  const [currentConfig, setCurrentConfig] = useState<PasswordConfig>(createDefaultConfig());
+  const [sessionVisible, setSessionVisible] = useState<boolean | null>(null);
   const visibilityStore = useRef(createRaycastVisibilityStore());
-  const [visibilityWritable, setVisibilityWritable] = useState(true);
+  const settingsQuery = usePromise(async () => {
+    const [loadedProfiles, loadedConfig, loadedVisibility] = await Promise.all([
+      createRaycastProfileStore().load(),
+      createRaycastConfigStore().load(),
+      visibilityStore.current.load(),
+    ]);
+    return {
+      profiles: loadedProfiles.status === "valid" ? loadedProfiles.profiles : [],
+      config: interactiveRecovery(loadedConfig).config,
+      visibility: loadedVisibility,
+    };
+  });
+  const profiles = settingsQuery.data?.profiles ?? [];
+  const currentConfig = settingsQuery.data?.config ?? createDefaultConfig();
+  const loadedVisibility = settingsQuery.data?.visibility;
+  const visibilityWritable =
+    loadedVisibility === undefined || loadedVisibility.status === "valid" || loadedVisibility.status === "missing";
+  const storedVisible =
+    loadedVisibility?.status === "valid" || loadedVisibility?.status === "missing"
+      ? loadedVisibility.preferences.strength
+      : false;
+  const visible = sessionVisible ?? storedVisible;
 
   useEffect(() => {
-    let active = true;
-    void (async () => {
-      const loadedProfiles = await createRaycastProfileStore().load();
-      const loadedConfig = interactiveRecovery(await createRaycastConfigStore().load());
-      const loadedVisibility = await visibilityStore.current.load();
-      if (!active) {
-        return;
-      }
-      setProfiles(loadedProfiles.status === "valid" ? loadedProfiles.profiles : []);
-      setCurrentConfig(loadedConfig.config);
-      if (loadedVisibility.status === "valid" || loadedVisibility.status === "missing") {
-        setVisible(loadedVisibility.preferences.strength);
-        setVisibilityWritable(true);
-      }
-    })();
     mounted.current = true;
     return () => {
-      active = false;
       mounted.current = false;
       session.current.clear();
       setPassword("");
@@ -92,13 +96,14 @@ export default function Command() {
   return (
     <Form
       enableDrafts={false}
+      isLoading={settingsQuery.isLoading}
       actions={
         <ActionPanel>
           <Action
             title={visible ? "Hide Password" : "Show Password"}
             icon={visible ? Icon.EyeDisabled : Icon.Eye}
             shortcut={{ modifiers: ["cmd", "shift"], key: "h" }}
-            onAction={() => setVisible((current) => !current)}
+            onAction={() => setSessionVisible(!visible)}
           />
           <Action
             title="Paste Password"

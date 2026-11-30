@@ -20,11 +20,11 @@ Passwords are created on your Mac with Node.js `crypto`, shown only in the comma
 
 ## Installation
 
-Install Offline Password Generator from the Raycast Store. Open Raycast and run any of the eight commands.
+Install Offline Password Generator from the Raycast Store. Open Raycast and run any of the nine commands.
 
 ## Commands
 
-The extension exposes exactly these eight commands:
+The extension exposes exactly these nine commands:
 
 | Command                    | Purpose                                                                                      |
 | -------------------------- | -------------------------------------------------------------------------------------------- |
@@ -36,6 +36,7 @@ The extension exposes exactly these eight commands:
 | Bulk Generate Passwords    | Generate a batch and copy the ones you need. The batch stays in memory.                      |
 | Manage Password Profiles   | Save, edit, rename, duplicate, and delete reusable rules.                                    |
 | Generate Developer Secret  | Create a token, UUID, AES key, or application secret on this Mac. The value stays in memory. |
+| Generate from Profile      | Generate a password from a saved or built-in profile without changing the current settings.  |
 
 Each command has its own light and dark icon. A quick command uses that type's defaults when nothing has been saved. If the saved generator document is corrupt or from an unsupported version, a quick command stops without copying.
 
