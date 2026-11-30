@@ -1,6 +1,6 @@
 # Aktar Changelog
 
-## [WebDAV and SFTP Destinations] - {PR_MERGE_DATE}
+## [WebDAV and SFTP Destinations] - 2026-11-30
 
 - Destinations can be WebDAV or SFTP servers as well as S3-compatible buckets (WebDAV needs Aktar for Mac 0.23.0 or Aktar for Windows 0.17.0, SFTP Aktar for Mac 0.24.0 or Aktar for Windows 0.18.0). Browse Buckets shows each destination's kind next to its provider, with its own icon, and you can search destinations by kind
 - WebDAV and SFTP destinations have no temporary links and can't delete files after a while, so Browse Buckets leaves out Copy Temporary Link and the temporary link QR codes for them, and Upload File hides Delete After when one is picked
