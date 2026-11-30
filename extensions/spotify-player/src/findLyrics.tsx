@@ -41,6 +41,12 @@ type PlaybackSnapshot = {
   sync: PlaybackSyncState;
 };
 
+class PlaybackStateError extends Error {}
+
+function isTimestampBeyondDuration(timeMs: number, durationMs: number): boolean {
+  return durationMs > 0 && (timeMs > durationMs || (timeMs / 1000) * 1000 > durationMs);
+}
+
 function getEstimatedProgressMs(sync: PlaybackSyncState, now = Date.now()): number {
   const raw = sync.isPlaying ? sync.anchorProgressMs + Math.max(0, now - sync.anchorTimeMs) : sync.anchorProgressMs;
   return sync.durationMs > 0 ? Math.min(raw, sync.durationMs) : raw;
@@ -49,21 +55,16 @@ function getEstimatedProgressMs(sync: PlaybackSyncState, now = Date.now()): numb
 async function getCurrentPlayback(): Promise<PlaybackSnapshot> {
   await setSpotifyClient();
 
-  const fetchStart = Date.now();
   const currentlyPlayingData = await getCurrentlyPlayingUncached();
-  const fetchEnd = Date.now();
-  const fetchedAt = Math.round((fetchStart + fetchEnd) / 2);
+  // Anchor at response receipt so any global 429 Retry-After wait is not counted as playback progress.
+  const fetchedAt = Date.now();
 
-  if (!currentlyPlayingData) {
-    throw new Error("Unable to get playback information from Spotify");
-  }
-
-  if (!currentlyPlayingData.item) {
-    throw new Error("Nothing is currently playing on Spotify");
+  if (!currentlyPlayingData || !currentlyPlayingData.item) {
+    throw new PlaybackStateError("Nothing is currently playing on Spotify");
   }
 
   if (currentlyPlayingData.currently_playing_type === "episode") {
-    throw new Error("Lyrics are only available for music tracks, not podcasts or episodes");
+    throw new PlaybackStateError("Lyrics are only available for music tracks, not podcasts or episodes");
   }
 
   const track = currentlyPlayingData.item as TrackObject;
@@ -273,11 +274,23 @@ export default function FindLyricsCommand() {
   const playbackQueueRef = useRef<Promise<void>>(Promise.resolve());
   const lastTrackEndSyncAtRef = useRef(0);
 
+  const clearPlaybackForError = useCallback((errorMessage: string) => {
+    songInfoRef.current = null;
+    playbackSyncRef.current = null;
+    lyricsHandledTrackKeyRef.current = null;
+    setSongInfo(null);
+    setPlaybackSync(null);
+    setLyricsResult(null);
+    setLyricsError("");
+    setPlaybackError(errorMessage);
+  }, []);
+
   const syncPlayback = useCallback(
     async ({
       background = false,
       forceLyricsRefetch = false,
-    }: { background?: boolean; forceLyricsRefetch?: boolean } = {}) => {
+      initialSnapshot,
+    }: { background?: boolean; forceLyricsRefetch?: boolean; initialSnapshot?: PlaybackSnapshot } = {}) => {
       if (background && (inFlightSyncCountRef.current > 0 || inFlightMutationCountRef.current > 0)) return;
 
       pendingRecoverySyncRef.current = false;
@@ -290,7 +303,7 @@ export default function FindLyricsCommand() {
       }
 
       try {
-        const snapshot = await getCurrentPlayback();
+        const snapshot = initialSnapshot ?? (await getCurrentPlayback());
         if (!mountedRef.current || syncOwnerRef.current !== mySyncToken) return;
 
         const previousTrackKey = songInfoRef.current?.trackKey;
@@ -340,21 +353,14 @@ export default function FindLyricsCommand() {
         if (!mountedRef.current || syncOwnerRef.current !== mySyncToken) return;
         const errorMessage = err instanceof Error ? err.message : "Failed to fetch lyrics. Please try again.";
         const hasLoadedTrack = Boolean(songInfoRef.current);
-        const isPlaybackStateError =
-          errorMessage.includes("Nothing is currently playing") ||
-          errorMessage.includes("only available for music tracks");
+        const isPlaybackStateError = err instanceof PlaybackStateError;
 
         if (!background || !hasLoadedTrack || isPlaybackStateError) {
           if (isPlaybackStateError) {
-            songInfoRef.current = null;
-            playbackSyncRef.current = null;
-            lyricsHandledTrackKeyRef.current = null;
-            setSongInfo(null);
-            setPlaybackSync(null);
-            setLyricsResult(null);
-            setLyricsError("");
+            clearPlaybackForError(errorMessage);
+          } else {
+            setPlaybackError(errorMessage);
           }
-          setPlaybackError(errorMessage);
         } else {
           console.error("Error refreshing playback for lyrics:", err);
         }
@@ -376,7 +382,7 @@ export default function FindLyricsCommand() {
         }
       }
     },
-    [],
+    [clearPlaybackForError],
   );
 
   useEffect(() => {
@@ -531,10 +537,35 @@ export default function FindLyricsCommand() {
   const handleSeekToLine = async (line: SyncedLyricLine) => {
     const actionTrack = songInfo;
     if (!actionTrack) return;
+    if (isTimestampBeyondDuration(line.timeMs, actionTrack.durationMs)) {
+      await showToast({ style: Toast.Style.Failure, title: "Lyric timestamp exceeds track duration" });
+      return;
+    }
+
     const actionToken = ++syncOwnerRef.current;
     inFlightMutationCountRef.current += 1;
     try {
-      const result = await seek(line.timeMs / 1000, actionTrack.durationMs);
+      const currentSnapshot = await getCurrentPlayback();
+      if (!mountedRef.current) return;
+
+      if (syncOwnerRef.current !== actionToken) {
+        pendingRecoverySyncRef.current = true;
+        return;
+      }
+
+      if (currentSnapshot.song.trackKey !== actionTrack.trackKey) {
+        await syncPlayback({ background: false, initialSnapshot: currentSnapshot });
+        await showToast({ title: "Track changed, refreshed lyrics" });
+        return;
+      }
+
+      const targetDurationMs = currentSnapshot.song.durationMs || actionTrack.durationMs;
+      if (isTimestampBeyondDuration(line.timeMs, targetDurationMs)) {
+        await showToast({ style: Toast.Style.Failure, title: "Lyric timestamp exceeds track duration" });
+        return;
+      }
+
+      const result = await seek(line.timeMs / 1000, targetDurationMs);
       if (!mountedRef.current) return;
 
       if (result === "error") {
@@ -553,12 +584,11 @@ export default function FindLyricsCommand() {
       }
 
       const now = Date.now();
-      const currentSync = playbackSyncRef.current;
       const nextSync: PlaybackSyncState = {
         anchorProgressMs: line.timeMs,
         anchorTimeMs: now,
-        isPlaying: currentSync?.isPlaying ?? true,
-        durationMs: actionTrack.durationMs,
+        isPlaying: playbackSyncRef.current?.isPlaying ?? currentSnapshot.sync.isPlaying,
+        durationMs: targetDurationMs,
       };
       playbackSyncRef.current = nextSync;
       setPlaybackSync(nextSync);
@@ -566,6 +596,16 @@ export default function FindLyricsCommand() {
       setAutoFollow(true);
       await showToast({ title: `Seeked to ${formatMs(line.timeMs)}` });
     } catch (err) {
+      if (err instanceof PlaybackStateError) {
+        if (!mountedRef.current) return;
+        if (syncOwnerRef.current !== actionToken) {
+          pendingRecoverySyncRef.current = true;
+          return;
+        }
+        clearPlaybackForError(err.message);
+        await showToast({ style: Toast.Style.Failure, title: err.message });
+        return;
+      }
       await showFailureToast(err, { title: "Failed to seek" });
     } finally {
       releaseMutation();

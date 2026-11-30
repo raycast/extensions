@@ -30,21 +30,26 @@ type LrclibLyricsResponse = {
   syncedLyrics?: string | null;
 };
 
-async function fetchWithTimeout(url: string): Promise<Response> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-
-  try {
-    return await fetch(url, {
-      signal: controller.signal,
-      headers: {
-        Accept: "application/json",
-        "User-Agent": "Raycast Spotify Player (https://www.raycast.com/mattisssa/spotify-player)",
-      },
-    });
-  } finally {
-    clearTimeout(timeout);
+async function readJsonWithAbort<T>(response: Response, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) {
+    throw new Error("LRCLIB request timed out");
   }
+
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(new Error("LRCLIB request timed out"));
+    signal.addEventListener("abort", onAbort, { once: true });
+
+    response.json().then(
+      (data) => {
+        signal.removeEventListener("abort", onAbort);
+        resolve(data as T);
+      },
+      (err) => {
+        signal.removeEventListener("abort", onAbort);
+        reject(err);
+      },
+    );
+  });
 }
 
 function stripInlineWordTimestamps(text: string): string {
@@ -151,18 +156,29 @@ export async function findLyrics(query: LyricsQuery): Promise<LyricsResult> {
     searchParams.set("album_name", query.album);
   }
 
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
   try {
-    const response = await fetchWithTimeout(`${LRCLIB_API_URL}?${searchParams.toString()}`);
+    const response = await fetch(`${LRCLIB_API_URL}?${searchParams.toString()}`, {
+      signal: controller.signal,
+      headers: {
+        Accept: "application/json",
+        "User-Agent": "Raycast Spotify Player (https://www.raycast.com/mattisssa/spotify-player)",
+      },
+    });
 
     if (response.status === 404) {
+      void response.body?.cancel?.().catch(() => undefined);
       return { lyrics: null };
     }
 
     if (!response.ok) {
+      void response.body?.cancel?.().catch(() => undefined);
       throw new Error(`LRCLIB request failed: ${response.status}`);
     }
 
-    const result = (await response.json()) as LrclibLyricsResponse;
+    const result = await readJsonWithAbort<LrclibLyricsResponse>(response, controller.signal);
 
     if (result.instrumental) {
       return { lyrics: "Instrumental", instrumental: true };
@@ -179,5 +195,7 @@ export async function findLyrics(query: LyricsQuery): Promise<LyricsResult> {
   } catch (error) {
     console.error("Error fetching lyrics:", error);
     return { lyrics: null, error: true };
+  } finally {
+    clearTimeout(timeout);
   }
 }

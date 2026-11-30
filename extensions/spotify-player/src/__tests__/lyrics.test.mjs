@@ -479,6 +479,8 @@ test("FindLyricsCommand rejects stale seek completions when track changes while 
       await act(async () => {
         pendingSeek = findAction(renderer.root.findAllByType("List.Item")[1], "Seek to 00:45").props.onAction();
       });
+      await settle();
+      assert.ok(releaseSeek);
 
       // Track changes to t2 at 6s while t1's seek to 45s is still pending.
       await act(async () => findAction(renderer.root.findAllByType("List.Item")[0], "Next").props.onAction());
@@ -902,6 +904,207 @@ test("FindLyricsCommand pauses auto-follow when user selects a different line an
         findAction(renderer.root.findAllByType("List.Item")[2], "Resume Auto-Follow").props.onAction(),
       );
       assert.equal(renderer.root.findByType("List").props.selectedItemId, "line-2");
+    } finally {
+      await unmount(renderer);
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("findLyrics keeps timeout active until response.json() body read finishes", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const originalFetch = globalThis.fetch;
+
+  try {
+    let seenSignal;
+    globalThis.fetch = async (_url, init) => {
+      seenSignal = init.signal;
+      return {
+        status: 200,
+        ok: true,
+        json: () => new Promise(() => {}),
+      };
+    };
+
+    const pending = findLyrics({ title: "Stalled", artist: "Artist", album: "Album", duration: 200 });
+    await act(async () => {
+      t.mock.timers.tick(10_000);
+    });
+    const res = await pending;
+    assert.equal(seenSignal?.aborted, true);
+    assert.deepEqual(res, { lyrics: null, error: true });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("FindLyricsCommand anchors progress at response receipt so retry delays do not skew lyrics", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"] });
+  resetStats();
+  const originalFetch = globalThis.fetch;
+
+  try {
+    globalThis.fetch = async () =>
+      new Response(
+        JSON.stringify({
+          instrumental: false,
+          plainLyrics: "Line 1\nLine 2",
+          syncedLyrics: "[00:04.00]Line 1\n[00:10.00]Line 2",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+
+    const client = fixture();
+    client.getMePlayerCurrentlyPlaying = () =>
+      new Promise((resolve) => {
+        setTimeout(() => {
+          resolve({
+            is_playing: true,
+            progress_ms: 5000,
+            item: track("retry-delay"),
+            currently_playing_type: "track",
+          });
+        }, 20_000);
+      });
+
+    let renderer;
+    await act(async () => {
+      renderer = create(React.createElement(FindLyricsCommand));
+    });
+    await act(async () => {
+      t.mock.timers.tick(20_000);
+    });
+    await settle();
+
+    try {
+      const list = renderer.root.findByType("List");
+      // If 20s wait were averaged via midpoint, progress would jump to 15s (line-1); receipt anchoring keeps 5s (line-0).
+      assert.equal(list.props.selectedItemId, "line-0");
+      assert.match(renderer.root.findByType("List.Section").props.subtitle, /^00:05 \/ 03:54/);
+    } finally {
+      await unmount(renderer);
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("FindLyricsCommand clears loaded song on 204 empty playback while preserving it on transient request errors", async (t) => {
+  t.mock.timers.enable({ apis: ["setInterval", "Date"] });
+  resetStats();
+  const originalFetch = globalThis.fetch;
+
+  try {
+    globalThis.fetch = async () =>
+      new Response(
+        JSON.stringify({
+          instrumental: false,
+          plainLyrics: "Track 1 lyric",
+          syncedLyrics: "[00:05.00]Track 1 lyric",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+
+    let mode = "playing";
+    const client = fixture();
+    client.getMePlayerCurrentlyPlaying = async () => {
+      if (mode === "transient-error") {
+        throw new Error("Unable to get playback information from Spotify");
+      }
+      if (mode === "empty-204") {
+        return undefined;
+      }
+      return {
+        is_playing: true,
+        progress_ms: 6000,
+        item: track("t1"),
+        currently_playing_type: "track",
+      };
+    };
+
+    const renderer = await mount(React.createElement(FindLyricsCommand));
+    try {
+      assert.equal(renderer.root.findAllByType("List.Item")[0].props.title, "Track 1 lyric");
+
+      // Transient error (even with matching legacy message) must keep the loaded lyrics on background polls.
+      mode = "transient-error";
+      await act(async () => t.mock.timers.tick(5000));
+      await settle();
+      assert.equal(renderer.root.findAllByType("List.Item")[0].props.title, "Track 1 lyric");
+
+      // 204 No Content (undefined playback data) must clear previous lyrics and seek actions.
+      mode = "empty-204";
+      await act(async () => t.mock.timers.tick(5000));
+      await settle();
+      assert.equal(renderer.root.findAllByType("List.Item").length, 0);
+      assert.match(renderer.root.findByType("Detail").props.markdown, /Nothing is currently playing on Spotify/);
+    } finally {
+      await unmount(renderer);
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("FindLyricsCommand validates track identity and duration bounds before dispatching seek", async () => {
+  resetStats();
+  const originalFetch = globalThis.fetch;
+
+  try {
+    globalThis.fetch = async (url) => {
+      if (url.includes("Song+t2")) {
+        return new Response(
+          JSON.stringify({
+            instrumental: false,
+            plainLyrics: "Track 2 lyric",
+            syncedLyrics: "[00:05.00]Track 2 lyric",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          instrumental: false,
+          plainLyrics: "Line 1\nOut of bounds line",
+          syncedLyrics: "[00:45.00]Line 1\n[04:00.00]Out of bounds line",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    };
+
+    const client = fixture();
+    let activeTrackId = "t1";
+    const seekCalls = [];
+    let nextCalls = 0;
+    client.getMePlayerCurrentlyPlaying = async () => ({
+      is_playing: true,
+      progress_ms: 46_000,
+      item: track(activeTrackId),
+      currently_playing_type: "track",
+    });
+    client.putMePlayerSeek = async (ms) => {
+      seekCalls.push(ms);
+    };
+    client.postMePlayerNext = async () => {
+      nextCalls += 1;
+    };
+
+    const renderer = await mount(React.createElement(FindLyricsCommand));
+    try {
+      // Out-of-duration lyric timestamp (240000ms > 234000ms) is rejected without calling seek or skipping track.
+      await act(async () => findAction(renderer.root.findAllByType("List.Item")[1], "Seek to 04:00").props.onAction());
+      await settle();
+      assert.deepEqual(seekCalls, []);
+      assert.equal(nextCalls, 0);
+      assert.equal(toasts.at(-1).title, "Lyric timestamp exceeds track duration");
+
+      // Track changed externally to t2 before user clicks t1's 00:45 line -> refreshes to t2 without seeking t2.
+      activeTrackId = "t2";
+      await act(async () => findAction(renderer.root.findAllByType("List.Item")[0], "Seek to 00:45").props.onAction());
+      await settle();
+      assert.deepEqual(seekCalls, []);
+      assert.equal(renderer.root.findAllByType("List.Item")[0].props.title, "Track 2 lyric");
     } finally {
       await unmount(renderer);
     }
