@@ -164,6 +164,22 @@ async function createSession(mode: Mode, token: string, signal?: AbortSignal): P
   return { mode, person, webex };
 }
 
+async function showSavedPreview(
+  token: string,
+  view: "spaces" | "people",
+  showPreview: (preview: ConnectionPreview) => void,
+  signal?: AbortSignal,
+) {
+  const showsSpaces = view === "spaces";
+  const [spaces, account] = await Promise.all([
+    showsSpaces ? readSavedSpaces(token) : undefined,
+    getConversationAccount(token),
+  ]);
+  const conversations = account ? await readSavedConversations(account.id) : undefined;
+  signal?.throwIfAborted();
+  showPreview({ account, spaces: showsSpaces ? (spaces?.page ?? null) : undefined, conversations });
+}
+
 export async function restoreSession(
   previewView?: "spaces" | "people",
   showPreview?: (preview: ConnectionPreview) => void,
@@ -186,15 +202,7 @@ export async function restoreSession(
     if (oauthTokens) token = await getOAuthAccessToken(oauthTokens);
     if (!token) return;
 
-    if (previewView && showPreview) {
-      const [spaces, account] = await Promise.all([
-        previewView === "spaces" ? readSavedSpaces(token) : undefined,
-        getConversationAccount(token),
-      ]);
-      const conversations = account ? await readSavedConversations(account.id) : undefined;
-      signal?.throwIfAborted();
-      showPreview({ account, spaces: previewView === "spaces" ? (spaces?.page ?? null) : undefined, conversations });
-    }
+    if (previewView && showPreview) await showSavedPreview(token, previewView, showPreview, signal);
 
     return await createSession(mode, token, signal);
   } catch (error) {

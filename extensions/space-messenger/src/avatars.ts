@@ -7,6 +7,8 @@ import { saveContactAvatar } from "./saved-conversations";
 import { Person, WebexResponseError } from "./webex";
 
 const maxImageBytes = 256 * 1024;
+// Webex serves avatar sizes by the URL's trailing ~<pixels> segment. The API returns ~1600.
+const avatarRenditionSize = 192;
 const avatarLifetime = 30 * 60_000;
 const missingAvatarLifetime = 60_000;
 const profileLookupLifetime = 120_000;
@@ -43,7 +45,23 @@ async function fetchAvatar(url: string, signal: AbortSignal) {
   }
 }
 
+function smallerRendition(url: string): string | undefined {
+  const rendition = new URL(url);
+  if (!/~1600$/.test(rendition.pathname)) return;
+  rendition.pathname = rendition.pathname.replace(/~1600$/, `~${avatarRenditionSize}`);
+  return rendition.href;
+}
+
 export async function downloadAvatar(url: string, signal?: AbortSignal): Promise<string | null> {
+  const smaller = smallerRendition(url);
+  if (smaller) {
+    const photo = await downloadImage(smaller, signal);
+    if (photo || signal?.aborted) return photo;
+  }
+  return downloadImage(url, signal);
+}
+
+async function downloadImage(url: string, signal?: AbortSignal): Promise<string | null> {
   try {
     const deadline = AbortSignal.timeout(6_000);
     const response = await fetchAvatar(url, signal ? AbortSignal.any([signal, deadline]) : deadline);
@@ -87,7 +105,7 @@ export function useAvatarImages(
   people: Person[],
   session: Session | undefined,
   savedPeople: Person[],
-  { lookupProfiles = false } = {},
+  { lookupProfiles = false, lookupSavedContacts = true } = {},
 ): ReadonlyMap<string, string> {
   const [photos] = useState(() => new ReadCache<string | null>(64));
   const [profileUrls] = useState(() => new ReadCache<string | null>(96));
@@ -111,9 +129,11 @@ export function useAvatarImages(
       jobs.clear();
       pending.clear();
     };
-  }, [jobs, lookupProfiles, pending, session]);
+  }, [jobs, lookupProfiles, lookupSavedContacts, pending, session]);
 
   useEffect(() => {
+    const canLookUpProfile = (savedContact: boolean) =>
+      !!session && (lookupProfiles || (lookupSavedContacts && savedContact));
     const ready = new Map<string, string>();
     const requests: AvatarRequest[] = JSON.parse(requestKey);
     const keys = new Map(requests.map((request) => [request.id, JSON.stringify(request)]));
@@ -130,10 +150,7 @@ export function useAvatarImages(
       const cached = isAvatarUrl(url) ? photos.get(url) : undefined;
       if (cached) {
         ready.set(id, cached);
-      } else if (
-        !jobs.has(id) &&
-        ((isAvatarUrl(url) && cached === undefined) || (session && (savedContact || lookupProfiles)))
-      ) {
+      } else if (!jobs.has(id) && ((isAvatarUrl(url) && cached === undefined) || canLookUpProfile(savedContact))) {
         pending.set(id, request);
       }
     }
@@ -170,7 +187,7 @@ export function useAvatarImages(
       let photo = await loadPhoto(url, signal);
       if (signal.aborted) return;
 
-      if (!photo && session && (savedContact || lookupProfiles)) {
+      if (!photo && canLookUpProfile(savedContact)) {
         const profileUrl = await readProfileUrl(id, signal);
         if (signal.aborted) return;
         if (profileUrl && profileUrl !== url) {
@@ -203,7 +220,7 @@ export function useAvatarImages(
       }
     }
     startPending();
-  }, [jobs, lookupProfiles, pending, photos, profileUrls, requestKey, session]);
+  }, [jobs, lookupProfiles, lookupSavedContacts, pending, photos, profileUrls, requestKey, session]);
 
   return images;
 }

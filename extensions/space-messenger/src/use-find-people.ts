@@ -8,6 +8,7 @@ import { usePages } from "./use-pages";
 import type { Person } from "./webex";
 
 const noPeople: DirectContact[] = [];
+const maxSuggestions = 25;
 
 function isCompleteEmail(query: string): boolean {
   const parts = query.split("@");
@@ -100,15 +101,17 @@ export function useFindPeople(session?: Session, preview?: ConnectionPreview, { 
     enabled && !page.hasLoaded && !page.error ? webex?.getCachedPeople(query, isEmailSearch) : undefined;
   const remembered = savedPeople ?? preview?.conversations?.people ?? noPeople;
   const directory = cachedPeople?.items ?? page.items;
+  const showingSuggestions = showSavedContacts && !query;
   const people = useMemo(() => {
-    if (showSavedContacts && !query) {
+    if (showingSuggestions) {
       return remembered
         .filter((person) => !isAccountPerson(account, person))
-        .sort((a, b) => (b.lastMessageAt ?? 0) - (a.lastMessageAt ?? 0));
+        .sort((a, b) => (b.lastMessageAt ?? 0) - (a.lastMessageAt ?? 0))
+        .slice(0, maxSuggestions);
     }
     return mergePeople(account, remembered, directory, query);
-  }, [account, directory, query, remembered, showSavedContacts]);
-  const avatarImages = useAvatarImages(people, session, remembered);
+  }, [account, directory, query, remembered, showingSuggestions]);
+  const avatarImages = useAvatarImages(people, session, remembered, { lookupSavedContacts: !showingSuggestions });
   const readingSavedPeople = enabled && savedPeople === undefined && !preview?.conversations;
   const nameSearchRestricted = webex?.isNameSearchRestricted ?? false;
   const isLoading =
