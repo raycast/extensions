@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
+  expandHomePath,
   getVaultNameFromPath,
   getVaultsFromPreferences,
   getVaultsFromObsidianJson,
@@ -144,6 +145,65 @@ describe("obsidian", () => {
       expect(vaults.length).toBe(2);
       expect(vaults[0].path).toBe(vault1);
       expect(vaults[1].path).toBe(vault2);
+    });
+
+    it("should expand a vault path that starts with ~", () => {
+      const vault = path.join(tempDir, "Personal");
+      fs.mkdirSync(vault, { recursive: true });
+      // Reach the temp vault through the home folder so the test never writes inside it
+      const tildePath = `~/${path.relative(os.homedir(), vault)}`;
+
+      vi.mocked(getPreferenceValues).mockReturnValue({ vaultPath: tildePath });
+
+      const vaults = getVaultsFromPreferences();
+
+      expect(vaults.length).toBe(1);
+      expect(vaults[0].path).toBe(vault);
+      expect(vaults[0].key).toBe(vault);
+      expect(vaults[0].name).toBe("Personal");
+    });
+
+    it("should mix ~ and absolute vault paths", () => {
+      const vault1 = path.join(tempDir, "vault1");
+      const vault2 = path.join(tempDir, "vault2");
+      fs.mkdirSync(vault1, { recursive: true });
+      fs.mkdirSync(vault2, { recursive: true });
+
+      vi.mocked(getPreferenceValues).mockReturnValue({
+        vaultPath: `~/${path.relative(os.homedir(), vault1)} , ${vault2}`,
+      });
+
+      const vaults = getVaultsFromPreferences();
+
+      expect(vaults.map((v) => v.path)).toEqual([vault1, vault2]);
+    });
+
+    it("should filter out a ~ vault path that does not exist", () => {
+      vi.mocked(getPreferenceValues).mockReturnValue({
+        vaultPath: `~/${path.relative(os.homedir(), path.join(tempDir, "missing"))}`,
+      });
+
+      expect(getVaultsFromPreferences()).toEqual([]);
+    });
+  });
+
+  describe("expandHomePath", () => {
+    it("should expand ~ on its own to the home folder", () => {
+      expect(expandHomePath("~")).toBe(os.homedir());
+    });
+
+    it("should expand a leading ~/ to the home folder", () => {
+      expect(expandHomePath("~/obsidian/Personal")).toBe(path.join(os.homedir(), "obsidian", "Personal"));
+    });
+
+    it("should leave absolute and relative paths untouched", () => {
+      expect(expandHomePath("/Users/test/obsidian/Personal")).toBe("/Users/test/obsidian/Personal");
+      expect(expandHomePath("obsidian/Personal")).toBe("obsidian/Personal");
+    });
+
+    it("should only expand ~ at the start of the path", () => {
+      expect(expandHomePath("/vaults/~/Personal")).toBe("/vaults/~/Personal");
+      expect(expandHomePath("~other/Personal")).toBe("~other/Personal");
     });
   });
 

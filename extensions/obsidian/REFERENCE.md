@@ -18,6 +18,7 @@ Last time verified all: 2025-12-11 (macOS)
 
 - [ ] Path to Vault
   - [ ] manually set the path to a vaulte here to override the automatic Obsidian vault detection
+  - [ ] a path starting with `~` (e.g. `~/obsidian/Personal`) resolves to the vault in your home folder
 - [ ] Config filename
   - [ ] default to .obsidian
   - [ ] set a config filename if the .obsidian folder got renamed
