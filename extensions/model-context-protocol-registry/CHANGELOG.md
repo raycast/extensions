@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add PromptGale MCP Server] - 2026-11-30
+## [Add PromptGale MCP Server] - {PR_MERGE_DATE}
 
 - Add PromptGale to the official registry: ask AI answer engines such as ChatGPT, Google AI Overviews, Google AI Mode and Gemini a prompt from a chosen country and get the answer, cited sources, search queries and brand mentions. Hosted Streamable HTTP server at https://promptgale.com/mcp with OAuth 2.1 sign-in or an API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
