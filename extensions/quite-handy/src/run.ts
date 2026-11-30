@@ -1,4 +1,5 @@
 import { closeMainWindow, showHUD } from "@raycast/api";
+import { runAppleScript } from "@raycast/utils";
 import { execFile } from "child_process";
 import { join } from "path";
 import { promisify } from "util";
@@ -24,8 +25,7 @@ JSON.stringify({
 
 async function apps(): Promise<{ handler: string | null; app: string | null }> {
   try {
-    const { stdout } = await exec("osascript", ["-l", "JavaScript", "-e", lookup]);
-    return JSON.parse(stdout);
+    return JSON.parse(await runAppleScript(lookup, { language: "JavaScript" }));
   } catch {
     return { handler: null, app: null };
   }
