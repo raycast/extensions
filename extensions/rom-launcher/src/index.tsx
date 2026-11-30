@@ -9,9 +9,9 @@ import {
   Color,
   Keyboard,
   environment,
-  showToast,
-  Toast,
 } from "@raycast/api";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { setTimeout as delay } from "node:timers/promises";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import * as path from "path";
 import { spawn } from "child_process";
@@ -73,19 +73,11 @@ async function revealRomInExplorer(gamePath: string): Promise<void> {
   try {
     const fileStat = await fs.stat(gamePath);
     if (!fileStat.isFile()) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could not show ROM in Explorer",
-        message: "The selected path is not a file.",
-      });
-      return;
+      throw new Error("The selected path is not a file.");
     }
-  } catch {
-    await showToast({
-      style: Toast.Style.Failure,
+  } catch (error) {
+    await showFailureToast(error, {
       title: "Could not show ROM in Explorer",
-      message:
-        "The ROM file or its containing folder is missing or inaccessible.",
     });
     return;
   }
@@ -94,13 +86,12 @@ async function revealRomInExplorer(gamePath: string): Promise<void> {
     process.env.WINDIR || process.env.SystemRoot || "C:\\Windows";
   const explorerPath = path.join(windowsRoot, "explorer.exe");
   let failureReported = false;
-  const reportFailure = () => {
+
+  const reportFailure = (error: unknown) => {
     if (failureReported) return;
     failureReported = true;
-    void showToast({
-      style: Toast.Style.Failure,
+    void showFailureToast(error, {
       title: "Could not show ROM in Explorer",
-      message: "Windows could not reveal the selected ROM file.",
     });
   };
 
@@ -113,8 +104,8 @@ async function revealRomInExplorer(gamePath: string): Promise<void> {
     });
     explorer.once("error", reportFailure);
     explorer.unref();
-  } catch {
-    reportFailure();
+  } catch (error) {
+    reportFailure(error);
   }
 }
 
@@ -965,92 +956,112 @@ const GameDetail = ({
     }
   }, [cachedAchievements, isSelected]);
 
-  const [cover, setCover] = useState<{ key: string; value: CoverState }>({
-    key: "",
-    value: { state: "loading" },
-  });
   const coverKey = `${game.console}_${path.parse(game.path).name}`;
   const candidateSignature = JSON.stringify(boxartUrls);
   const coverDisplayKey = `${coverKey}\u0000${candidateSignature}`;
+  const coverAbortable = useRef<AbortController | undefined>(undefined);
 
-  useEffect(() => {
-    if (!isSelected) return;
-    let isMounted = true;
-    const controller = new AbortController();
-    let timer: NodeJS.Timeout | undefined;
-    setCover({ key: coverDisplayKey, value: { state: "loading" } });
+  const { data: cover } = usePromise(
+    async (
+      key: string,
+      signature: string,
+      urls: string[],
+    ): Promise<{ key: string; value: CoverResult }> => {
+      const signal = coverAbortable.current?.signal;
+      const displayKey = `${key}\u0000${signature}`;
 
-    const cached = imageUrlCache.get(coverKey);
-    if (
-      cached &&
-      cached.expiresAt > Date.now() &&
-      cached.candidates === candidateSignature
-    ) {
-      setCover({
-        key: coverDisplayKey,
-        value: { state: "resolved", url: cached.url },
-      });
-    } else if (!boxartUrls.length) {
-      setCover({ key: coverDisplayKey, value: { state: "missing" } });
-    } else {
-      timer = setTimeout(async () => {
-        try {
-          // Stored URLs are hints only: every new session resolves in candidate order again.
-          const stored = await LocalStorage.getItem<string>(
-            `${COVER_CACHE_PREFIX}${coverKey}`,
-          ).catch(() => undefined);
-          let previous: CachedCover | undefined;
-          try {
-            if (stored) previous = JSON.parse(stored) as CachedCover;
-          } catch {
-            previous = undefined;
-          }
-          if (!isMounted || controller.signal.aborted) return;
-          const result = await findFirstValidUrl(boxartUrls, controller.signal);
-          if (
-            !isMounted ||
-            controller.signal.aborted ||
-            result.state === "cancelled"
-          )
-            return;
-          setCover({ key: coverDisplayKey, value: result });
-          if (result.state === "resolved") {
-            const expiresAt =
-              previous?.url === result.url &&
-              previous.candidates === candidateSignature &&
-              previous.expiresAt > Date.now()
-                ? previous.expiresAt
-                : Date.now() + COVER_CACHE_TTL;
-            const entry = {
-              url: result.url,
-              expiresAt,
-              candidates: candidateSignature,
-            };
-            addToCache(coverKey, entry);
-            await LocalStorage.setItem(
-              `${COVER_CACHE_PREFIX}${coverKey}`,
-              JSON.stringify(entry),
-            ).catch((error) => {
-              console.warn("Cover URL cache write failed", error);
-            });
-          }
-        } catch (error) {
-          if (isMounted && !controller.signal.aborted) {
-            console.warn("Cover resolution failed", error);
-            setCover({ key: coverDisplayKey, value: { state: "unavailable" } });
-          }
+      if (!signal || signal.aborted) {
+        return { key: displayKey, value: { state: "cancelled" } };
+      }
+
+      try {
+        const cached = imageUrlCache.get(key);
+
+        if (
+          cached &&
+          cached.expiresAt > Date.now() &&
+          cached.candidates === signature
+        ) {
+          return {
+            key: displayKey,
+            value: { state: "resolved", url: cached.url },
+          };
         }
-      }, 1000);
-    }
-    return () => {
-      isMounted = false;
-      if (timer) clearTimeout(timer);
-      controller.abort();
-    };
-  }, [coverKey, coverDisplayKey, candidateSignature, boxartUrls, isSelected]);
+
+        if (!urls.length) {
+          return { key: displayKey, value: { state: "missing" } };
+        }
+
+        await delay(1000, undefined, { signal });
+
+        // Stored URLs are hints only: every new session resolves in candidate order again.
+        const stored = await LocalStorage.getItem<string>(
+          `${COVER_CACHE_PREFIX}${key}`,
+        ).catch(() => undefined);
+
+        let previous: CachedCover | undefined;
+
+        try {
+          if (stored) previous = JSON.parse(stored) as CachedCover;
+        } catch {
+          previous = undefined;
+        }
+
+        if (signal.aborted) {
+          return { key: displayKey, value: { state: "cancelled" } };
+        }
+
+        const result = await findFirstValidUrl(urls, signal);
+
+        if (signal.aborted || result.state === "cancelled") {
+          return { key: displayKey, value: { state: "cancelled" } };
+        }
+
+        if (result.state === "resolved") {
+          const expiresAt =
+            previous?.url === result.url &&
+            previous.candidates === signature &&
+            previous.expiresAt > Date.now()
+              ? previous.expiresAt
+              : Date.now() + COVER_CACHE_TTL;
+
+          const entry = {
+            url: result.url,
+            expiresAt,
+            candidates: signature,
+          };
+
+          addToCache(key, entry);
+
+          void LocalStorage.setItem(
+            `${COVER_CACHE_PREFIX}${key}`,
+            JSON.stringify(entry),
+          ).catch((error) => {
+            console.warn("Cover URL cache write failed", error);
+          });
+        }
+
+        return { key: displayKey, value: result };
+      } catch (error) {
+        if (signal.aborted) {
+          return { key: displayKey, value: { state: "cancelled" } };
+        }
+
+        console.warn("Cover resolution failed", error);
+        return { key: displayKey, value: { state: "unavailable" } };
+      }
+    },
+    [coverKey, candidateSignature, boxartUrls],
+    {
+      abortable: coverAbortable,
+      execute: Boolean(isSelected),
+    },
+  );
 
   const coverState: CoverState =
-    isSelected && cover.key === coverDisplayKey
+    isSelected &&
+    cover?.key === coverDisplayKey &&
+    cover.value.state !== "cancelled"
       ? cover.value
       : { state: "loading" };
   const displayUrl =
@@ -1111,19 +1122,35 @@ const GameDetail = ({
       ),
     ];
   }, [achievementData, achievementSupported, credentialsMissing]);
-  const [badges, setBadges] = useState<{
-    urls: string[];
-    images: ReadonlyMap<string, string>;
-  }>();
+  const badgeSignature = JSON.stringify(badgeUrls);
+  const badgeAbortable = useRef<AbortController | undefined>(undefined);
 
-  useEffect(() => {
-    if (!isSelected || !badgeUrls.length) return;
-    const controller = new AbortController();
-    void loadBadgeImages(badgeUrls, controller.signal).then((images) => {
-      if (!controller.signal.aborted) setBadges({ urls: badgeUrls, images });
-    });
-    return () => controller.abort();
-  }, [isSelected, badgeUrls]);
+  const { data: badges, error: badgeError } = usePromise(
+    async (urls: string[]) => {
+      const signal = badgeAbortable.current?.signal;
+      const signature = JSON.stringify(urls);
+
+      if (!signal || signal.aborted || !urls.length) {
+        return {
+          signature,
+          images: new Map<string, string>(),
+        };
+      }
+
+      return {
+        signature,
+        images: await loadBadgeImages(urls, signal),
+      };
+    },
+    [badgeUrls],
+    {
+      abortable: badgeAbortable,
+      execute: Boolean(isSelected),
+      onError: (error) => {
+        console.warn("Achievement badge loading failed", error);
+      },
+    },
+  );
 
   const markdownContent = renderDetailPresentation({
     appearance: environment.appearance,
@@ -1135,9 +1162,13 @@ const GameDetail = ({
     achievementLoading: loadingAchievements,
     credentialsMissing,
     achievements: achievementData,
-    badgeImages: badges?.urls === badgeUrls ? badges.images : undefined,
+    badgeImages:
+      badges?.signature === badgeSignature ? badges.images : undefined,
     badgeImagesLoading:
-      isSelected && badgeUrls.length > 0 && badges?.urls !== badgeUrls,
+      Boolean(isSelected) &&
+      badgeUrls.length > 0 &&
+      badges?.signature !== badgeSignature &&
+      !badgeError,
     playStats,
     meta,
     system: systemDef?.name || game.console,
@@ -1569,11 +1600,15 @@ export default function Command() {
                   icon={Icon.PlayFilled}
                   onAction={() => launchGame(game)}
                 />
+                {/* eslint-disable @raycast/prefer-common-shortcut -- Revealing a file is not an edit action. */}
                 {process.platform === "win32" ? (
                   <Action
                     title="Show in Explorer"
                     icon={Icon.HardDrive}
-                    shortcut={Keyboard.Shortcut.Common.Edit}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd"], key: "e" },
+                      Windows: { modifiers: ["ctrl"], key: "e" },
+                    }}
                     onAction={() => {
                       void revealRomInExplorer(game.path);
                     }}
@@ -1582,9 +1617,13 @@ export default function Command() {
                   <Action.ShowInFinder
                     title="Show in Explorer"
                     path={game.path}
-                    shortcut={Keyboard.Shortcut.Common.Edit}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd"], key: "e" },
+                      Windows: { modifiers: ["ctrl"], key: "e" },
+                    }}
                   />
                 )}
+                {/* eslint-enable @raycast/prefer-common-shortcut */}
                 {SUPPORTED_RA_CORES.has(game.core) &&
                   achievementCache[game.path]?.total > 0 && (
                     <Action.Push

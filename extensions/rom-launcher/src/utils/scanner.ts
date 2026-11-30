@@ -54,6 +54,19 @@ async function walkDir(
   return results;
 }
 
+// Shared system ROM names checked against these nine arcade DAT catalogs.
+const ARCADE_DAT_CORES = new Set([
+  "mame_libretro",
+  "mame2000_libretro",
+  "mame2003_libretro",
+  "mame2003_plus_libretro",
+  "mame2010_libretro",
+  "mame2015_libretro",
+  "mame2016_libretro",
+  "fbneo_libretro",
+  "fbalpha_libretro",
+]);
+
 // Only scan-time filters are retained, scoped to the current library.
 async function loadSystemRomFilter(lib: Library): Promise<Set<string>> {
   const names = new Set<string>();
@@ -64,10 +77,19 @@ async function loadSystemRomFilter(lib: Library): Promise<Set<string>> {
 
     for (const rule of rules.split(",")) {
       const [core, platform, extension] = rule.split("/");
-      if (core !== lib.core) continue;
-      if (platform === "*" && arcade && extension === "archive") {
+      if (
+        platform === "*" &&
+        arcade &&
+        extension === "archive" &&
+        (core === lib.core ||
+          (core === "arcade-dat" && ARCADE_DAT_CORES.has(lib.core)))
+      ) {
         names.add(`archive:${name}`);
-      } else if (platform === lib.console && /^[a-z0-9]+$/.test(extension)) {
+      } else if (
+        core === lib.core &&
+        platform === lib.console &&
+        /^[a-z0-9]+$/.test(extension)
+      ) {
         names.add(`file:${name}.${extension}`);
       }
     }

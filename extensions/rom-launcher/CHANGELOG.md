@@ -8,6 +8,8 @@
 - Copy Full Path action with keyboard shortcuts for macOS and Windows.
 - Dedicated placeholders distinguishing missing cover artwork from temporarily unavailable artwork.
 
+**Note for existing users:** Run **Manage Libraries → Force Update Metadata** to apply the new system ROM filters to your existing libraries.
+
 ### Improved
 
 - Redesigned game detail panel with adaptive card layouts.
@@ -20,7 +22,6 @@
 - Game title sizing and handling of long game names.
 - Conditional display of available game information.
 - Updated dependencies and improved dependency security.
-- Code quality and lint compliance.
 - Store screenshots and documentation.
 
 ### Fixed
