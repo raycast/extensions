@@ -43,26 +43,49 @@ export async function getAutoSearchResults(searchText: string, signal: any): Pro
     signal,
     headers: {
       "Content-Type": "application/json; charset=UTF-8",
+      // Bing can return 204 for the default Node user agent, including after a regional redirect.
+      "User-Agent":
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36",
     },
   });
 
-  if (!response.ok) {
-    return Promise.reject(response.statusText);
+  if (!response.ok || response.status === 204) {
+    return [];
   }
 
   const text = await response.text();
-  const json = JSON.parse(text);
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    return [];
+  }
+
+  if (!Array.isArray(json) || !Array.isArray(json[1])) {
+    return [];
+  }
 
   const results: SearchResult[] = [];
+  for (const item of json[1]) {
+    if (typeof item !== "string" || !item.trim()) {
+      continue;
+    }
 
-  json[1].map((item: string, i: number) => {
+    let encodedQuery: string;
+    try {
+      encodedQuery = encodeURIComponent(item);
+    } catch {
+      // An unpaired UTF-16 surrogate must not discard the other suggestions.
+      continue;
+    }
+
     results.push({
       id: nanoid(),
       query: item,
       description: `Search Bing for '${item}'`,
-      url: `https://www.bing.com/search?q=${encodeURIComponent(item)}`,
+      url: `https://www.bing.com/search?q=${encodedQuery}`,
     });
-  });
+  }
 
   return results;
 }
