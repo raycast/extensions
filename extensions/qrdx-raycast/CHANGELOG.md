@@ -1,6 +1,6 @@
 # QRdx Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-11-30
 
 - **Generate QR:** make a QR code from a URL, an email address, a phone number or any text. Pick the body pattern, eye frame, eye center and call-to-action frame from previews (⌘1 to ⌘4), and set the foreground, background, eye and center colors, the frame's label and colors, error correction, a logo, the size and the quiet zone. The patterns and frames are the ones the `qrdx` library offers.
 - **The code's preview:** copy the code as PNG or SVG, save either to your Downloads folder, save its settings to Saved QR Codes, or open it in the QRdx Playground (⌘O). After Generate, Edit (or Esc) goes back to the form with your settings. A logo given by its address is loaded and drawn into the code.
