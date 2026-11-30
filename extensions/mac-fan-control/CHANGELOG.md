@@ -1,5 +1,9 @@
 # Mac Fan Control Changelog
 
+## [Menu Bar Temperature] - {PR_MERGE_DATE}
+
+- The Fan Menu Bar can now show the hottest, CPU or GPU temperature instead of the fan speed, chosen with the new **Menu Bar Value** preference
+
 ## [Thermal Trigger] - 2026-11-25
 
 - New **Thermal Trigger** command: arm a hysteresis thermostat that spins the fans to a chosen
