@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Thalius Hippocampus MCP Server] - 2026-11-30
+
+- Add Thalius Hippocampus to the official registry: agentic memory for company documents, with the exact passage and its page and link, answers across many files, and notes saved back to the workspace. Hosted Streamable HTTP server at https://hippocampus.thalius.ai/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Databuddy MCP Server] - 2026-11-30
 
 - Add Databuddy to the official registry: cookieless web and product analytics (traffic, signups, funnels, errors, Core Web Vitals, session replays) and investigations that show why a metric moved. Hosted Streamable HTTP server at https://api.databuddy.cc/v1/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
