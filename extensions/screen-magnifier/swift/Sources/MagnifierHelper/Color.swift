@@ -78,25 +78,45 @@ struct SampledColor {
     }
 }
 
-/// One copied color in the Recent Colors file, which the extension reads (src/history.ts).
+/// One copied color in the Recent Colors file, which the extension reads (src/recent-colors.tsx).
 struct HistoryEntry: Codable {
     let r: Double, g: Double, b: Double
     /// Milliseconds since 1970, as JavaScript dates use.
     let date: Double
 }
 
+/// Every change to the history goes through here, from the lens and from Recent Colors
+/// (`removeFromHistory`, `clearHistory`). The lock keeps the two from overwriting each
+/// other's changes, and a file that can't be read is left alone instead of replaced.
+func updateHistory(file: String, _ change: (inout [HistoryEntry]) -> Void) throws {
+    try withHistoryLock(file: file) {
+        let url = URL(fileURLWithPath: file)
+        var entries = FileManager.default.fileExists(atPath: file)
+            ? try JSONDecoder().decode([HistoryEntry].self, from: Data(contentsOf: url))
+            : []
+        change(&entries)
+        try JSONEncoder().encode(entries).write(to: url, options: .atomic)
+    }
+}
+
+func withHistoryLock(file: String, _ body: () throws -> Void) throws {
+    let lock = open(file + ".lock", O_CREAT | O_RDWR, 0o644)
+    guard lock >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+    defer { close(lock) }
+    flock(lock, LOCK_EX)
+    try body()
+}
+
 /// Adds a copied color to the front of the history, keeping the last 50. Copying
 /// the same color again moves it to the front instead of adding it twice in a row.
 func addToHistory(_ color: SampledColor, file: String) {
-    let url = URL(fileURLWithPath: file)
-    var entries = (try? JSONDecoder().decode([HistoryEntry].self, from: Data(contentsOf: url))) ?? []
     let hex = color.formatted("{hex}")
-    if let first = entries.first, SampledColor(r: first.r, g: first.g, b: first.b).formatted("{hex}") == hex {
-        entries.removeFirst()
-    }
-    entries.insert(HistoryEntry(r: color.r, g: color.g, b: color.b, date: Date().timeIntervalSince1970 * 1000), at: 0)
-    if let data = try? JSONEncoder().encode(Array(entries.prefix(50))) {
-        try? data.write(to: url, options: .atomic)
+    try? updateHistory(file: file) { entries in
+        if let first = entries.first, SampledColor(r: first.r, g: first.g, b: first.b).formatted("{hex}") == hex {
+            entries.removeFirst()
+        }
+        entries.insert(HistoryEntry(r: color.r, g: color.g, b: color.b, date: Date().timeIntervalSince1970 * 1000), at: 0)
+        entries = Array(entries.prefix(50))
     }
 }
 

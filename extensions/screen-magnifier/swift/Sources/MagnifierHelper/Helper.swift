@@ -82,6 +82,16 @@ struct LaunchResult: Encodable {
     }
 }
 
+/// Removes the color copied at `date` from Recent Colors.
+@raycast func removeFromHistory(file: String, date: Double) throws {
+    try updateHistory(file: file) { $0.removeAll { $0.date == date } }
+}
+
+/// Doesn't read the file first, so it also resets a history that can't be read.
+@raycast func clearHistory(file: String) throws {
+    try withHistoryLock(file: file) { try Data("[]".utf8).write(to: URL(fileURLWithPath: file), options: .atomic) }
+}
+
 /// Read by the hotkey handler, which is a C callback and can't capture context.
 var activeMagnifier: Magnifier?
 

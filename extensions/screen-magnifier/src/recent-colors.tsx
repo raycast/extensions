@@ -1,8 +1,8 @@
 import { Action, ActionPanel, Alert, confirmAlert, getPreferenceValues, Icon, Keyboard, List } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import fs from "node:fs";
 import { useEffect, useState } from "react";
-import { formatColors } from "swift:../swift";
+import { clearHistory, formatColors, removeFromHistory } from "swift:../swift";
 import { COLOR_TEMPLATES, colorTemplate, HISTORY_FILE } from "./magnifier";
 
 // Written by the helper on every copy, newest first; see HistoryEntry in Color.swift.
@@ -20,16 +20,11 @@ const FORMATS: [string, string][] = [
   ["Display P3", COLOR_TEMPLATES.p3],
 ];
 
+// Only the helper writes this file (see updateHistory in Color.swift); it saves atomically,
+// so it can't be read half-written.
 function readHistory(): Entry[] {
-  try {
-    return JSON.parse(fs.readFileSync(HISTORY_FILE, "utf8"));
-  } catch {
-    return [];
-  }
-}
-
-function writeHistory(entries: Entry[]) {
-  fs.writeFileSync(HISTORY_FILE, JSON.stringify(entries));
+  if (!fs.existsSync(HISTORY_FILE)) return [];
+  return JSON.parse(fs.readFileSync(HISTORY_FILE, "utf8"));
 }
 
 async function loadItems(): Promise<Item[]> {
@@ -65,8 +60,11 @@ export default function Command() {
       primaryAction: { title: "Remove", style: Alert.ActionStyle.Destructive },
     });
     if (!confirmed) return;
-    // Re-read the file: the lens may have added colors since this list loaded.
-    writeHistory(readHistory().filter((e) => e.date !== item.entry.date));
+    try {
+      await removeFromHistory(HISTORY_FILE, item.entry.date);
+    } catch (error) {
+      await showFailureToast(error, { title: "Couldn't remove the color" });
+    }
     revalidate();
   }
 
@@ -76,7 +74,11 @@ export default function Command() {
       primaryAction: { title: "Clear", style: Alert.ActionStyle.Destructive },
     });
     if (!confirmed) return;
-    writeHistory([]);
+    try {
+      await clearHistory(HISTORY_FILE);
+    } catch (error) {
+      await showFailureToast(error, { title: "Couldn't clear recent colors" });
+    }
     revalidate();
   }
 
@@ -94,6 +96,13 @@ export default function Command() {
           actions={
             <ActionPanel>
               <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              <Action
+                title="Clear Recent Colors"
+                icon={Icon.XMarkCircle}
+                style={Action.Style.Destructive}
+                shortcut={Keyboard.Shortcut.Common.RemoveAll}
+                onAction={clear}
+              />
             </ActionPanel>
           }
         />
