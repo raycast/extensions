@@ -1,6 +1,12 @@
 # Dia Changelog
 
-## [Windows Support] - {PR_MERGE_DATE}
+## [Search Tabs Across Spaces on Windows] - 2026-11-30
+
+- Search Tabs visits each space and restores the original space after searching. Selecting a result opens its space.
+- Tab and space commands can temporarily reveal a hidden sidebar and restore it afterward.
+- Close Tab respects custom shortcuts and removes a closed tab from the results without searching every space again.
+
+## [Windows Support] - 2026-11-19
 
 - Added Windows support for searching history, bookmarks, and installed extensions, and opening URLs in Dia.
 - Added experimental Windows tab and space controls: search tabs in each window's active space, focus and close tabs, read page text, and list and switch spaces. Dia must be open with its sidebar visible.
