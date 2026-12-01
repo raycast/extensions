@@ -1,5 +1,5 @@
 import { showToast, Toast } from "@raycast/api";
-import { getErrorMessage } from "@/modules/shared/errors";
+import { getErrorMessage } from "@/modules/shared/lib/error-message";
 
 type RunWithToastFeedbackArgs<T> = Readonly<{
   failureTitle: string;

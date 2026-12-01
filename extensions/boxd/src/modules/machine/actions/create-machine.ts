@@ -13,13 +13,15 @@ import { runWithToastFeedback } from "@/modules/shared/lib";
 type CreateMachineWithFeedbackArgs = Readonly<{
   values: CreateMachineFormInput;
   placementContext: RegionPlacementContext;
+  onSuccess?: () => void | Promise<void>;
 }>;
 
 export async function createMachineWithFeedback({
   values,
   placementContext,
+  onSuccess,
 }: CreateMachineWithFeedbackArgs): Promise<void> {
-  await runWithToastFeedback({
+  const machine = await runWithToastFeedback({
     failureTitle: MACHINE_CREATE_FAILURE_TITLE,
     getSuccessMessage: (machine) => machineDisplayName(machine),
     progressTitle: MACHINE_CREATE_PROGRESS_TITLE,
@@ -38,4 +40,8 @@ export async function createMachineWithFeedback({
         ),
       ),
   });
+
+  if (machine) {
+    await onSuccess?.();
+  }
 }

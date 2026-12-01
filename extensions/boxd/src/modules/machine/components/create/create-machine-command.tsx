@@ -4,7 +4,7 @@ import { useForm } from "@raycast/utils";
 import { CredentialGuard } from "@/modules/boxd/components/credential-guard";
 import { credentialFailureFrom } from "@/modules/boxd/lib/auth";
 import { createMachineWithFeedback } from "@/modules/machine/actions";
-import { useCreateMachineSuccess } from "@/modules/machine/hooks/use-create-machine-success";
+import { useMachineCreateCompletion } from "@/modules/machine/hooks/use-machine-create-completion";
 import { useMachineCreateRegionPlacement } from "@/modules/machine/hooks/use-machine-create-region-placement";
 import {
   IsolatedFormField,
@@ -25,7 +25,7 @@ import type { CreateMachineCommandProps } from "@/modules/machine/types/create-c
 export function CreateMachineCommand({
   reloadMachineList,
 }: CreateMachineCommandProps): ReactElement {
-  const onCreateSuccess = useCreateMachineSuccess(reloadMachineList);
+  const completeMachineCreate = useMachineCreateCompletion(reloadMachineList);
   const {
     sortedRegions,
     placementContext,
@@ -43,8 +43,10 @@ export function CreateMachineCommand({
       await createMachineWithFeedback({
         values,
         placementContext,
+        onSuccess: async () => {
+          await completeMachineCreate();
+        },
       });
-      await onCreateSuccess();
     },
     initialValues: {
       name: undefined,
