@@ -15,9 +15,11 @@ const tool = async (input: Input) => {
     resend.inboxes.threads.get({ ...selector, threadId: input.threadId }),
     resend.inboxes.threads.emails.list({ ...selector, threadId: input.threadId, limit: 100 }),
   ]);
+  const { data, has_more } = unwrapResponse(emails, "list inbox thread emails");
   return {
     ...unwrapResponse(thread, "retrieve inbox thread"),
-    emails: unwrapResponse(emails, "list inbox thread emails").data,
+    emails: data,
+    ...(has_more ? { note: "Only the first 100 emails of this thread were returned. The thread has more." } : {}),
   };
 };
 

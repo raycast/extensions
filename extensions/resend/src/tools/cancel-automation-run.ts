@@ -1,4 +1,4 @@
-import { Tool } from "@raycast/api";
+import { Action, Tool } from "@raycast/api";
 import { getResend, withResend } from "../lib/oauth";
 import { unwrapResponse } from "./utils";
 
@@ -20,6 +20,7 @@ const tool = async (input: Input) => {
 };
 
 export const confirmation: Tool.Confirmation<Input> = async (input) => ({
+  style: Action.Style.Destructive,
   title: "Cancel Automation Run",
   message: "Stop this run before its remaining steps execute? This cannot be undone.",
   info: [

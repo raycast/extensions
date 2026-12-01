@@ -1,11 +1,30 @@
-import { Action, ActionPanel, Color, Detail, Form, Icon, List, showToast, Toast, useNavigation } from "@raycast/api";
-import { showFailureToast, useCachedPromise } from "@raycast/utils";
+import {
+  Action,
+  ActionPanel,
+  Color,
+  Detail,
+  Form,
+  Icon,
+  Keyboard,
+  List,
+  showToast,
+  Toast,
+  useNavigation,
+} from "@raycast/api";
+import { showFailureToast, useCachedPromise, useForm } from "@raycast/utils";
 import { useState } from "react";
 import type { Inbox, InboxMessage, InboxMessageFolder, InboxSelector, InboxThread, MoveThreadFolder } from "resend";
 import { getResend, withResend } from "./lib/oauth";
 import ErrorComponent from "./components/ErrorComponent";
 
 export default withResend(Inboxes);
+
+const THREAD_EMAIL_LIMIT = 100;
+
+const archiveShortcut: Keyboard.Shortcut = {
+  macOS: { modifiers: ["cmd"], key: "e" },
+  Windows: { modifiers: ["ctrl"], key: "e" },
+};
 
 const FOLDERS: { value: InboxMessageFolder; title: string; icon: Icon }[] = [
   { value: "inbox", title: "Inbox", icon: Icon.Tray },
@@ -31,9 +50,7 @@ function Inboxes() {
     [],
     {
       initialData: [],
-      onError: async (error) => {
-        await showFailureToast(error, { title: "Could Not Load Inboxes" });
-      },
+      failureToastOptions: { title: "Could Not Load Inboxes" },
     },
   );
 
@@ -67,7 +84,11 @@ function Inboxes() {
             ]}
             actions={
               <ActionPanel>
-                <Action.Push title="Open Inbox" icon={Icon.Tray} target={<InboxThreads inbox={inbox} />} />
+                <Action.Push
+                  title="Open Inbox"
+                  icon={Icon.Tray}
+                  target={<InboxThreads inbox={inbox} onChange={revalidate} />}
+                />
                 <Action.CopyToClipboard title="Copy Email Address" content={inbox.email_address} />
                 <Action.CopyToClipboard title="Copy Inbox ID" content={inbox.id} />
                 <Action title="Reload Inboxes" icon={Icon.Redo} onAction={revalidate} />
@@ -80,7 +101,7 @@ function Inboxes() {
   );
 }
 
-function InboxThreads({ inbox }: { inbox: Inbox }) {
+function InboxThreads({ inbox, onChange }: { inbox: Inbox; onChange: () => void }) {
   const [folder, setFolder] = useState<InboxMessageFolder>("inbox");
   const [query, setQuery] = useState("");
   const selector: InboxSelector = { inboxId: inbox.id };
@@ -92,24 +113,27 @@ function InboxThreads({ inbox }: { inbox: Inbox }) {
     pagination,
     revalidate,
   } = useCachedPromise(
-    (folder: InboxMessageFolder, query: string) => async (options) => {
-      const filters = { ...selector, folders: [folder], after: options.lastItem?.id };
+    (inboxId: string, folder: InboxMessageFolder, query: string) => async (options) => {
+      const filters = { inboxId, folders: [folder], after: options.lastItem?.id };
       const threads = getResend().inboxes.threads;
       const response = query ? await threads.search({ ...filters, query }) : await threads.list(filters);
       if (response.error) throw new Error(response.error.message);
       return { data: response.data.data, hasMore: response.data.has_more };
     },
-    [folder, query.trim()],
+    [inbox.id, folder, query.trim()],
     {
       initialData: [],
       keepPreviousData: true,
-      onError: async (error) => {
-        await showFailureToast(error, { title: "Could Not Load Threads" });
-      },
+      failureToastOptions: { title: "Could Not Load Threads" },
     },
   );
 
   if (error) return <ErrorComponent error={error} />;
+
+  function refresh() {
+    revalidate();
+    onChange();
+  }
 
   async function updateThread(thread: InboxThread, change: { read: boolean } | { folder: MoveThreadFolder }) {
     const toast = await showToast(Toast.Style.Animated, "Updating thread");
@@ -118,7 +142,7 @@ function InboxThreads({ inbox }: { inbox: Inbox }) {
       if (response.error) throw new Error(response.error.message);
       toast.style = Toast.Style.Success;
       toast.title = "read" in change ? `Marked as ${change.read ? "Read" : "Unread"}` : `Moved to ${change.folder}`;
-      revalidate();
+      refresh();
     } catch (error) {
       await showFailureToast(error, { title: "Could Not Update Thread" });
     }
@@ -158,26 +182,30 @@ function InboxThreads({ inbox }: { inbox: Inbox }) {
               <Action.Push
                 title="Read Thread"
                 icon={Icon.Eye}
-                target={<ThreadDetail selector={selector} thread={thread} onChange={revalidate} />}
+                target={<ThreadDetail selector={selector} thread={thread} onChange={refresh} />}
               />
+              <Action.CopyToClipboard title="Copy Thread ID" content={thread.id} />
               <Action
                 title={thread.read ? "Mark as Unread" : "Mark as Read"}
                 icon={thread.read ? Icon.Dot : Icon.CheckCircle}
-                shortcut={{ modifiers: ["cmd", "shift"], key: "u" }}
+                shortcut={{
+                  macOS: { modifiers: ["cmd", "shift"], key: "u" },
+                  Windows: { modifiers: ["ctrl", "shift"], key: "u" },
+                }}
                 onAction={() => updateThread(thread, { read: !thread.read })}
               />
               {thread.folder === "inbox" ? (
                 <Action
                   title="Archive Thread"
                   icon={Icon.Box}
-                  shortcut={{ modifiers: ["cmd"], key: "e" }}
+                  shortcut={archiveShortcut}
                   onAction={() => updateThread(thread, { folder: "archive" })}
                 />
               ) : (
                 <Action
                   title="Move to Inbox"
                   icon={Icon.Tray}
-                  shortcut={{ modifiers: ["cmd"], key: "e" }}
+                  shortcut={archiveShortcut}
                   onAction={() => updateThread(thread, { folder: "inbox" })}
                 />
               )}
@@ -186,12 +214,11 @@ function InboxThreads({ inbox }: { inbox: Inbox }) {
                   title="Move to Trash"
                   icon={Icon.Trash}
                   style={Action.Style.Destructive}
-                  shortcut={{ modifiers: ["ctrl"], key: "x" }}
+                  shortcut={Keyboard.Shortcut.Common.Remove}
                   onAction={() => updateThread(thread, { folder: "trash" })}
                 />
               )}
               <ActionPanel.Section>
-                <Action.CopyToClipboard title="Copy Thread ID" content={thread.id} />
                 <Action title="Reload Threads" icon={Icon.Redo} onAction={revalidate} />
               </ActionPanel.Section>
             </ActionPanel>
@@ -212,28 +239,26 @@ function ThreadDetail({
   onChange: () => void;
 }) {
   const {
-    data: emails,
+    data: { emails, hasMore },
     isLoading,
     error,
     revalidate,
   } = useCachedPromise(
     async (threadId: string) => {
       const threads = getResend().inboxes.threads;
-      const response = await threads.emails.list({ ...selector, threadId, limit: 100 });
+      const response = await threads.emails.list({ ...selector, threadId, limit: THREAD_EMAIL_LIMIT });
       if (response.error) throw new Error(response.error.message);
       if (!thread.read) {
         const marked = await threads.update({ ...selector, threadId, read: true });
         if (marked.error) await showFailureToast(marked.error.message, { title: "Could Not Mark Thread as Read" });
         else onChange();
       }
-      return response.data.data;
+      return { emails: response.data.data, hasMore: response.data.has_more };
     },
     [thread.id],
     {
-      initialData: [],
-      onError: async (error) => {
-        await showFailureToast(error, { title: "Could Not Load Thread" });
-      },
+      initialData: { emails: [], hasMore: false },
+      failureToastOptions: { title: "Could Not Load Thread" },
     },
   );
 
@@ -258,7 +283,13 @@ function ThreadDetail({
     <Detail
       isLoading={isLoading}
       navigationTitle={thread.subject || "Thread"}
-      markdown={[`# ${thread.subject || "(No Subject)"}`, ...emails.map(formatEmail)].join("\n\n---\n\n")}
+      markdown={[
+        `# ${thread.subject || "(No Subject)"}`,
+        ...emails.map(formatEmail),
+        ...(hasMore
+          ? [`_Showing the first ${THREAD_EMAIL_LIMIT} emails. Open the thread in Resend to read the rest._`]
+          : []),
+      ].join("\n\n---\n\n")}
       actions={
         latestInbound && (
           <ActionPanel>
@@ -266,7 +297,10 @@ function ThreadDetail({
             <Action.Push
               title="Reply All"
               icon={Icon.Reply}
-              shortcut={{ modifiers: ["cmd", "shift"], key: "r" }}
+              shortcut={{
+                macOS: { modifiers: ["cmd", "shift"], key: "r" },
+                Windows: { modifiers: ["ctrl", "shift"], key: "r" },
+              }}
               target={replyTarget(true)}
             />
             <Action.CopyToClipboard title="Copy Thread ID" content={thread.id} />
@@ -291,51 +325,49 @@ function ReplyForm({
   onSent: () => void;
 }) {
   const { pop } = useNavigation();
-  const [bodyError, setBodyError] = useState<string>();
-
-  async function send({ text }: { text: string }) {
-    if (!text.trim()) {
-      setBodyError("The reply cannot be empty");
-      return;
-    }
-
-    const toast = await showToast(Toast.Style.Animated, "Sending reply");
-    try {
-      const response = await getResend().inboxes.threads.emails.reply({
-        ...selector,
-        threadId,
-        emailId: email.id,
-        text,
-        ...(replyAll ? { replyAll: true } : {}),
-      });
-      if (response.error) throw new Error(response.error.message);
-      toast.style = Toast.Style.Success;
-      toast.title = "Sent Reply";
-      onSent();
-      pop();
-    } catch (error) {
-      await showFailureToast(error, { title: "Could Not Send Reply" });
-    }
-  }
+  const [isSending, setIsSending] = useState(false);
+  const { handleSubmit, itemProps } = useForm<{ text: string }>({
+    async onSubmit({ text }) {
+      if (isSending) return;
+      setIsSending(true);
+      const toast = await showToast(Toast.Style.Animated, "Sending reply");
+      try {
+        const response = await getResend().inboxes.threads.emails.reply({
+          ...selector,
+          threadId,
+          emailId: email.id,
+          text,
+          ...(replyAll ? { replyAll: true } : {}),
+        });
+        if (response.error) throw new Error(response.error.message);
+        toast.style = Toast.Style.Success;
+        toast.title = "Sent Reply";
+        onSent();
+        pop();
+      } catch (error) {
+        await showFailureToast(error, { title: "Could Not Send Reply" });
+      } finally {
+        setIsSending(false);
+      }
+    },
+    validation: {
+      text: (value) => (value?.trim() ? undefined : "The reply cannot be empty"),
+    },
+  });
 
   return (
     <Form
+      isLoading={isSending}
       navigationTitle={replyAll ? "Reply All" : "Reply"}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Send Reply" icon={Icon.Airplane} onSubmit={send} />
+          <Action.SubmitForm title="Send Reply" icon={Icon.Airplane} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
       <Form.Description title="To" text={replyAll ? `${email.from} and everyone on the thread` : email.from} />
       <Form.Description title="Subject" text={email.subject || "(No Subject)"} />
-      <Form.TextArea
-        id="text"
-        title="Message"
-        error={bodyError}
-        onChange={() => setBodyError(undefined)}
-        enableMarkdown={false}
-      />
+      <Form.TextArea title="Message" placeholder="Write your reply…" enableMarkdown={false} {...itemProps.text} />
     </Form>
   );
 }
