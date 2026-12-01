@@ -117,7 +117,9 @@ export type EntryFormValues = {
   intervalDays: string;
 };
 
-export const PERSONAL_SPACE = "";
+// Raycast dropdowns do not handle an empty value, so the personal space has
+// its own id here and becomes null on the way to the API.
+export const PERSONAL_SPACE = "personal";
 export const NOTADAY_APP_URL = "https://app.notaday.com";
 
 export class ApiError extends Error {
@@ -197,8 +199,12 @@ export function spaceName(spaces: Space[], workspaceId?: string | null) {
   return spaces.find((space) => space.id === workspaceId)?.name ?? "Space";
 }
 
+export function toApiSpace(workspaceId: string | undefined) {
+  return workspaceId && workspaceId !== PERSONAL_SPACE ? workspaceId : null;
+}
+
 export function inSpace(item: { workspaceId?: string | null }, workspaceId: string) {
-  return (item.workspaceId ?? PERSONAL_SPACE) === workspaceId;
+  return (item.workspaceId || PERSONAL_SPACE) === workspaceId;
 }
 
 export async function parseChannelsResponse(response: Response): Promise<Channel[]> {
@@ -229,7 +235,7 @@ export async function createChannel(apiToken: string, values: ChannelFormValues)
     description: values.description.trim(),
     color: normalizeColor(values.color, "#8fd3c7"),
     archived: values.archived,
-    workspaceId: values.workspaceId || null,
+    workspaceId: toApiSpace(values.workspaceId),
   });
 }
 
@@ -251,7 +257,7 @@ export async function createTag(apiToken: string, values: TagFormValues) {
     name: values.name.trim(),
     color: normalizeColor(values.color, "#8a8a8a"),
     archived: values.archived,
-    workspaceId: values.workspaceId || null,
+    workspaceId: toApiSpace(values.workspaceId),
   });
 }
 
@@ -370,8 +376,8 @@ async function writeEntry(url: string, method: "POST" | "PATCH", apiToken: strin
       title: values.title.trim(),
       description: values.description.trim(),
       type: values.type,
-      workspaceId: values.workspaceId || null,
-      assigneeId: (values.workspaceId && values.assigneeId) || null,
+      workspaceId: toApiSpace(values.workspaceId),
+      assigneeId: (toApiSpace(values.workspaceId) && values.assigneeId) || null,
       channelId: values.channelId || null,
       tagIds: values.tagIds,
       dueDate: values.dueDate?.toISOString() ?? null,

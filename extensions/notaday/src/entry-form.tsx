@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Color, Form, Icon, Toast, showToast, useNavigation } from "@raycast/api";
+import { Action, ActionPanel, Color, Form, Icon, Image, Toast, showToast, useNavigation } from "@raycast/api";
 import { FormValidation, useFetch, useForm } from "@raycast/utils";
 import {
   API_BASE_URL,
@@ -82,7 +82,7 @@ export function EntryForm({
       title: entry?.title ?? "",
       description: entry?.description ?? "",
       type: entry?.type === "routine" ? "routine" : "task",
-      workspaceId: entry?.workspaceId ?? PERSONAL_SPACE,
+      workspaceId: entry?.workspaceId || PERSONAL_SPACE,
       assigneeId: entry?.assigneeId ?? "",
       channelId: entry?.channelId ?? "",
       tagIds: entry?.tagIds ?? [],
@@ -106,7 +106,9 @@ export function EntryForm({
   });
 
   // A list that is still loading or failed to load says nothing about the
-  // entry, so its current choice is kept rather than cleared.
+  // entry, so its current choice is kept rather than cleared. Raycast also
+  // reports a dropdown's first item as a change when the value is not among
+  // its items yet; those reports are ignored until the list is known.
   const channelsKnown = !isLoadingChannels && !channelsError;
   const tagsKnown = !isLoadingTags && !tagsError;
   const spacesKnown = !isLoadingSpaces && !spacesError;
@@ -262,45 +264,61 @@ export function EntryForm({
 
       <Form.Separator />
 
-      {spaces.length > 0 || values.workspaceId ? (
-        <Form.Dropdown title="Space" {...itemProps.workspaceId} onChange={handleSpaceChange}>
+      {!isLoadingSpaces && (spaces.length > 0 || values.workspaceId !== PERSONAL_SPACE) ? (
+        <Form.Dropdown
+          title="Space"
+          {...itemProps.workspaceId}
+          onChange={(value) => spacesKnown && handleSpaceChange(value)}
+        >
           <Form.Dropdown.Item value={PERSONAL_SPACE} title="Personal" icon={Icon.Person} />
           {spaces.map((space) => (
             <Form.Dropdown.Item
               key={space.id}
               value={space.id}
               title={space.name}
-              icon={{ source: Icon.TwoPeople, tintColor: space.color }}
+              icon={{ source: Icon.Layers, tintColor: space.color }}
             />
           ))}
         </Form.Dropdown>
       ) : null}
 
       {selectedSpace ? (
-        <Form.Dropdown title="Assignee" {...itemProps.assigneeId} value={selectedAssigneeId}>
+        <Form.Dropdown
+          title="Assignee"
+          {...itemProps.assigneeId}
+          value={selectedAssigneeId}
+          onChange={(value) => spacesKnown && setValue("assigneeId", value)}
+        >
           <Form.Dropdown.Item value="" title="Nobody" />
           {selectedSpace.members.map((member) => (
             <Form.Dropdown.Item
               key={member.userId}
               value={member.userId}
               title={member.name}
-              icon={member.picture ? { source: member.picture } : Icon.Person}
+              icon={member.picture ? { source: member.picture, mask: Image.Mask.Circle } : Icon.Person}
             />
           ))}
         </Form.Dropdown>
       ) : null}
 
-      <Form.Dropdown title="Channel" {...itemProps.channelId} value={selectedChannelId}>
-        <Form.Dropdown.Item value="" title="No Channel" />
-        {spaceChannels.map((channel) => (
-          <Form.Dropdown.Item
-            key={channel.id}
-            value={channel.id}
-            title={channel.name}
-            icon={{ source: Icon.Circle, tintColor: channel.color }}
-          />
-        ))}
-      </Form.Dropdown>
+      {isLoadingChannels ? null : (
+        <Form.Dropdown
+          title="Channel"
+          {...itemProps.channelId}
+          value={selectedChannelId}
+          onChange={(value) => channelsKnown && setValue("channelId", value)}
+        >
+          <Form.Dropdown.Item value="" title="No Channel" />
+          {spaceChannels.map((channel) => (
+            <Form.Dropdown.Item
+              key={channel.id}
+              value={channel.id}
+              title={channel.name}
+              icon={{ source: Icon.Circle, tintColor: channel.color }}
+            />
+          ))}
+        </Form.Dropdown>
+      )}
 
       <Form.TagPicker title="Tags" {...itemProps.tagIds} value={selectedTagIds}>
         {spaceTags.map((tag) => (

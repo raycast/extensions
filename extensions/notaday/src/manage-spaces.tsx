@@ -5,6 +5,7 @@ import {
   Clipboard,
   Form,
   Icon,
+  Image,
   Keyboard,
   List,
   Toast,
@@ -76,7 +77,7 @@ function SpacesList({ apiToken }: { apiToken: string }) {
         />
       ) : (
         <List.EmptyView
-          icon={Icon.TwoPeople}
+          icon={Icon.Layers}
           title="No Spaces"
           description="Create a Space to share entries, channels, and tags with up to ten people."
           actions={<ActionPanel>{createAction}</ActionPanel>}
@@ -89,7 +90,7 @@ function SpacesList({ apiToken }: { apiToken: string }) {
         return (
           <List.Item
             key={space.id}
-            icon={{ source: Icon.TwoPeople, tintColor: space.color }}
+            icon={{ source: Icon.Layers, tintColor: space.color }}
             title={space.name}
             subtitle={isOwner ? "Owner" : "Member"}
             accessories={[
@@ -342,7 +343,7 @@ function SpaceMembers({
         {members.map((member) => (
           <List.Item
             key={member.userId}
-            icon={member.picture ? { source: member.picture } : Icon.Person}
+            icon={member.picture ? { source: member.picture, mask: Image.Mask.Circle } : Icon.Person}
             title={member.name}
             subtitle={member.userId === currentUserId ? "You" : undefined}
             accessories={[{ text: member.role === "owner" ? "Owner" : "Member" }]}

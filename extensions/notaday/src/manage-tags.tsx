@@ -159,7 +159,7 @@ function TagForm({ apiToken, tag, onSaved }: { apiToken: string; tag?: Tag; onSa
               key={space.id}
               value={space.id}
               title={space.name}
-              icon={{ source: Icon.TwoPeople, tintColor: space.color }}
+              icon={{ source: Icon.Layers, tintColor: space.color }}
             />
           ))}
         </Form.Dropdown>

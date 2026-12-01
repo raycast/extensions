@@ -4,6 +4,7 @@ import {
   Color,
   Detail,
   Icon,
+  Image,
   List,
   Toast,
   openExtensionPreferences,
@@ -103,7 +104,7 @@ function EntriesList({ apiToken }: { apiToken: string }) {
                 key={space.id}
                 value={space.id}
                 title={space.name}
-                icon={{ source: Icon.TwoPeople, tintColor: space.color }}
+                icon={{ source: Icon.Layers, tintColor: space.color }}
               />
             ))}
           </List.Dropdown>
@@ -122,33 +123,37 @@ function EntriesList({ apiToken }: { apiToken: string }) {
         }
       />
 
-      {sortedEntries.map((entry) => (
-        <List.Item
-          key={entry.id}
-          icon={iconForEntry(entry)}
-          title={entry.title}
-          subtitle={entry.description}
-          accessories={accessoriesForEntry(entry, spaces)}
-          actions={
-            <ActionPanel>
-              <Action
-                title="Edit Entry"
-                icon={Icon.Pencil}
-                onAction={() => {
-                  push(<EntryForm apiToken={apiToken} entry={entry} mode="edit" onSaved={revalidate} />);
-                }}
-              />
-              <Action.CopyToClipboard title="Copy Title" content={entry.title} />
-              {entry.description ? (
-                <Action.CopyToClipboard title="Copy Description" content={entry.description} />
-              ) : null}
-              <Action.CopyToClipboard title="Copy Entry ID" content={entry.id} />
-              <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />
-              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
-            </ActionPanel>
-          }
-        />
-      ))}
+      {sortedEntries.map((entry) => {
+        const accessories = accessoriesForEntry(entry, spaces);
+        return (
+          <List.Item
+            key={entry.id}
+            icon={{ value: iconForEntry(entry), tooltip: titleCase(entry.type) }}
+            title={entry.title}
+            // A long row cuts off its details, which matter more than the description.
+            subtitle={accessories.length > 3 ? undefined : entry.description}
+            accessories={accessories}
+            actions={
+              <ActionPanel>
+                <Action
+                  title="Edit Entry"
+                  icon={Icon.Pencil}
+                  onAction={() => {
+                    push(<EntryForm apiToken={apiToken} entry={entry} mode="edit" onSaved={revalidate} />);
+                  }}
+                />
+                <Action.CopyToClipboard title="Copy Title" content={entry.title} />
+                {entry.description ? (
+                  <Action.CopyToClipboard title="Copy Description" content={entry.description} />
+                ) : null}
+                <Action.CopyToClipboard title="Copy Entry ID" content={entry.id} />
+                <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />
+                <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+              </ActionPanel>
+            }
+          />
+        );
+      })}
     </List>
   );
 }
@@ -168,7 +173,7 @@ function iconForEntry(entry: Entry) {
 }
 
 function accessoriesForEntry(entry: Entry, spaces: Space[]): List.Item.Accessory[] {
-  const accessories: List.Item.Accessory[] = [{ text: titleCase(entry.type) }];
+  const accessories: List.Item.Accessory[] = [];
   const space = spaces.find((item) => item.id === entry.workspaceId);
 
   if (space) {
@@ -177,9 +182,8 @@ function accessoriesForEntry(entry: Entry, spaces: Space[]): List.Item.Accessory
     const assignee = space.members.find((member) => member.userId === entry.assigneeId);
     if (assignee) {
       accessories.push({
-        icon: assignee.picture ? { source: assignee.picture } : Icon.Person,
-        text: assignee.name,
-        tooltip: "Assignee",
+        icon: assignee.picture ? { source: assignee.picture, mask: Image.Mask.Circle } : Icon.Person,
+        tooltip: `Assigned to ${assignee.name}`,
       });
     }
   }
