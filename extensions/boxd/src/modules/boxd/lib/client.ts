@@ -7,7 +7,7 @@ import type {
   RegionOption,
 } from "@boxd-sh/sdk";
 import { CredentialError } from "@/modules/boxd/lib/auth/credential-error";
-import { toCredentialError } from "@/modules/boxd/lib/auth/map-sdk-error";
+import { mapSdkInvokeError } from "@/modules/boxd/lib/auth/map-sdk-error";
 import { boxdApiBaseUrl, boxdApiKey } from "@/modules/boxd/lib/config";
 import { CredentialErrorKind } from "@/modules/boxd/types/credentials";
 
@@ -21,7 +21,7 @@ class BoxdClient {
     try {
       return await operation();
     } catch (cause: unknown) {
-      throw toCredentialError(cause);
+      mapSdkInvokeError(cause);
     }
   }
 
