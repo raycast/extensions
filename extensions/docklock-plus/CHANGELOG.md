@@ -1,6 +1,6 @@
 # DockLock Plus Changelog
 
-## [More Reliable Dock Size Controls] - {PR_MERGE_DATE}
+## [More Reliable Dock Size Controls] - 2026-12-01
 
 - Fixed Set Dock Size sometimes showing an error on the first attempt when DockLock was busy.
 - You can now choose any percentage while DockLock is busy. The picker labels a cached size as Last Known and lets you refresh the current size with Command-R.
