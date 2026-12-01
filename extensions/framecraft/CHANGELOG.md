@@ -1,6 +1,6 @@
 # FrameCraft Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-01
 
 - Capture the paused frame from Jellyfin, Emby (experimental), IINA or QuickTime at full resolution and bit depth, including HDR
 - Read only the needed window of large remote MKV/WebM and MPEG-TS/M2TS files over parallel HTTP Range requests
