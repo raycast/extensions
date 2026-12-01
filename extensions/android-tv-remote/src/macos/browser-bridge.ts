@@ -1,13 +1,12 @@
 import { BrowserExtension, environment } from "@raycast/api";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-
-const execFileAsync = promisify(execFile);
+import { runAppleScript } from "@raycast/utils";
 
 export interface ActiveBrowserMediaTab {
   browserName: string;
   url: string;
   title?: string;
+  windowId?: number;
+  tabIndex?: number;
   currentTimeSeconds?: number;
   directMediaSrc?: string;
   appleEventsJsEnabled: boolean;
@@ -29,13 +28,12 @@ const JS_SNIPPET_READ_VIDEO = `(function(){try{var v=document.querySelector('vid
 
 const JS_SNIPPET_PAUSE_VIDEO = `(function(){try{var v=document.querySelector('video');if(v&&!v.paused){v.pause();return 'paused';}return 'idle';}catch(e){return 'err';}})()`;
 
-async function runAppleScript(script: string): Promise<{ ok: boolean; stdout: string; stderr: string }> {
+async function execAppleScriptSafe(script: string, args: string[] = []): Promise<{ ok: boolean; stdout: string }> {
   try {
-    const { stdout, stderr } = await execFileAsync("/usr/bin/osascript", ["-e", script], { timeout: 2000 });
-    return { ok: true, stdout: stdout.trim(), stderr: stderr.trim() };
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    return { ok: false, stdout: "", stderr: msg };
+    const out = await runAppleScript(script, args, { timeout: 2000 });
+    return { ok: true, stdout: out.trim() };
+  } catch {
+    return { ok: false, stdout: "" };
   }
 }
 
@@ -43,7 +41,7 @@ async function runAppleScript(script: string): Promise<{ ok: boolean; stdout: st
  * Returns running supported browsers ordered with the frontmost / most recently active browser FIRST!
  */
 async function listRunningBrowsersOrdered(): Promise<string[]> {
-  const res = await runAppleScript(`
+  const res = await execAppleScriptSafe(`
     tell application "System Events"
       set frontProc to ""
       try
@@ -61,23 +59,25 @@ async function listRunningBrowsersOrdered(): Promise<string[]> {
   const allCandidates = [...SUPPORTED_CHROMIUM_BROWSERS, "Safari"];
   const running = allCandidates.filter((b) => visRaw?.includes(b) || frontProc === b);
 
-  // Put frontmost browser first if user invoked a global hotkey directly while inside the browser!
   running.sort((a, b) => (a === frontProc ? -1 : b === frontProc ? 1 : 0));
   return running;
 }
 
 async function tryExtractTabFromBrowser(appName: string): Promise<ActiveBrowserMediaTab | undefined> {
   if (appName === "Safari") {
-    const urlRes = await runAppleScript(
-      `tell application "Safari" to if (count of windows) > 0 then return URL of current tab of front window`
-    );
-    const url = urlRes.stdout;
+    const metaRes = await execAppleScriptSafe(`
+      tell application "Safari"
+        if (count of windows) is 0 then return ""
+        set w to front window
+        set t to current tab of w
+        return (id of w as text) & "||" & (index of t as text) & "||" & (URL of t as text) & "||" & (name of t as text)
+      end tell
+    `);
+    if (!metaRes.ok || !metaRes.stdout) return undefined;
+    const [winIdStr, tabIdxStr, url, title] = metaRes.stdout.split("||");
     if (!url || !/^https?:\/\//i.test(url)) return undefined;
 
-    const titleRes = await runAppleScript(
-      `tell application "Safari" to if (count of windows) > 0 then return name of current tab of front window`
-    );
-    const jsRes = await runAppleScript(
+    const jsRes = await execAppleScriptSafe(
       `tell application "Safari" to do JavaScript "${JS_SNIPPET_READ_VIDEO}" in current tab of front window`
     );
 
@@ -96,30 +96,49 @@ async function tryExtractTabFromBrowser(appName: string): Promise<ActiveBrowserM
     return {
       browserName: "Safari",
       url,
-      title: titleRes.stdout || undefined,
+      title: title || undefined,
+      windowId: parseInt(winIdStr, 10) || undefined,
+      tabIndex: parseInt(tabIdxStr, 10) || undefined,
       currentTimeSeconds: sec > 0 ? sec : undefined,
       directMediaSrc: directSrc,
       appleEventsJsEnabled: jsRes.ok,
     };
   }
 
-  // Chromium + Dia / Arc family: try `URL of active tab of front window` first, then `URL of current tab of front window`
-  let urlRes = await runAppleScript(
-    `tell application "${appName}" to if (count of windows) > 0 then return URL of active tab of front window`
-  );
-  if (!urlRes.ok || !urlRes.stdout) {
-    urlRes = await runAppleScript(
-      `tell application "${appName}" to if (count of windows) > 0 then return URL of current tab of front window`
-    );
+  // Chromium + Dia / Arc family
+  let metaRes = await execAppleScriptSafe(`
+    tell application "${appName}"
+      if (count of windows) is 0 then return ""
+      set w to front window
+      set winId to ""
+      try
+        set winId to (id of w as text)
+      end try
+      set tabIdx to ""
+      try
+        set tabIdx to (active tab index of w as text)
+      end try
+      set t to active tab of w
+      return winId & "||" & tabIdx & "||" & (URL of t as text) & "||" & (title of t as text)
+    end tell
+  `);
+
+  if (!metaRes.ok || !metaRes.stdout) {
+    metaRes = await execAppleScriptSafe(`
+      tell application "${appName}"
+        if (count of windows) is 0 then return ""
+        set w to front window
+        set t to current tab of w
+        return "||" & "||" & (URL of t as text) & "||" & (title of t as text)
+      end tell
+    `);
   }
 
-  const url = urlRes.stdout;
+  if (!metaRes.ok || !metaRes.stdout) return undefined;
+  const [winIdStr, tabIdxStr, url, title] = metaRes.stdout.split("||");
   if (!url || !/^https?:\/\//i.test(url)) return undefined;
 
-  const titleRes = await runAppleScript(
-    `tell application "${appName}" to if (count of windows) > 0 then return title of active tab of front window`
-  );
-  const jsRes = await runAppleScript(
+  const jsRes = await execAppleScriptSafe(
     `tell application "${appName}" to execute active tab of front window javascript "${JS_SNIPPET_READ_VIDEO}"`
   );
 
@@ -138,7 +157,9 @@ async function tryExtractTabFromBrowser(appName: string): Promise<ActiveBrowserM
   return {
     browserName: appName,
     url,
-    title: titleRes.stdout || undefined,
+    title: title || undefined,
+    windowId: parseInt(winIdStr, 10) || undefined,
+    tabIndex: parseInt(tabIdxStr, 10) || undefined,
     currentTimeSeconds: sec > 0 ? sec : undefined,
     directMediaSrc: directSrc,
     appleEventsJsEnabled: jsRes.ok,
@@ -146,20 +167,92 @@ async function tryExtractTabFromBrowser(appName: string): Promise<ActiveBrowserM
 }
 
 /**
- * Pauses the `<video>` element ONLY in the chosen browser tab after TV handoff succeeds.
+ * Pauses the `<video>` element ONLY in the exact captured browser tab (matching window ID, tab index, and URL)
+ * so switching tabs while the TV connects can never pause an unrelated tab.
  */
 export async function pauseBrowserTab(tab: ActiveBrowserMediaTab): Promise<void> {
   if (!tab.appleEventsJsEnabled || tab.browserName === "Browser Extension") {
     return;
   }
+
+  const args = [String(tab.windowId ?? 0), String(tab.tabIndex ?? 0), tab.url];
+
   if (tab.browserName === "Safari") {
-    await runAppleScript(
-      `tell application "Safari" to if (count of windows) > 0 then do JavaScript "${JS_SNIPPET_PAUSE_VIDEO}" in current tab of front window`
+    await execAppleScriptSafe(
+      `
+      on run argv
+        set winId to (item 1 of argv) as integer
+        set tabIdx to (item 2 of argv) as integer
+        set expectedUrl to item 3 of argv
+        tell application "Safari"
+          if winId > 0 and tabIdx > 0 then
+            try
+              set targetWin to first window whose id is winId
+              set targetTab to tab tabIdx of targetWin
+              if (URL of targetTab as text) is expectedUrl then
+                do JavaScript "${JS_SNIPPET_PAUSE_VIDEO}" in targetTab
+                return "ok"
+              end if
+            end try
+          end if
+          repeat with w in windows
+            repeat with t in tabs of w
+              if (URL of t as text) is expectedUrl then
+                do JavaScript "${JS_SNIPPET_PAUSE_VIDEO}" in t
+                return "ok"
+              end if
+            end repeat
+          end repeat
+        end tell
+        return "noop"
+      end run
+      `,
+      args
     );
     return;
   }
-  await runAppleScript(
-    `tell application "${tab.browserName}" to if (count of windows) > 0 then execute active tab of front window javascript "${JS_SNIPPET_PAUSE_VIDEO}"`
+
+  await execAppleScriptSafe(
+    `
+    on run argv
+      set winId to (item 1 of argv) as integer
+      set tabIdx to (item 2 of argv) as integer
+      set expectedUrl to item 3 of argv
+      tell application "${tab.browserName}"
+        if winId > 0 and tabIdx > 0 then
+          try
+            set targetWin to first window whose id is winId
+            set targetTab to tab tabIdx of targetWin
+            if (URL of targetTab as text) is expectedUrl then
+              execute targetTab javascript "${JS_SNIPPET_PAUSE_VIDEO}"
+              return "ok"
+            end if
+          end try
+        end if
+        try
+          repeat with w in windows
+            repeat with t in tabs of w
+              if (URL of t as text) is expectedUrl then
+                execute t javascript "${JS_SNIPPET_PAUSE_VIDEO}"
+                return "ok"
+              end if
+            end repeat
+          end repeat
+        end try
+        if (count of windows) > 0 then
+          try
+            set activeT to active tab of front window
+            if (URL of activeT as text) is expectedUrl then
+              execute activeT javascript "${JS_SNIPPET_PAUSE_VIDEO}"
+              return "ok"
+            end if
+          end try
+        end if
+      end tell
+      return "noop"
+    end run
+    `,
+    args
   );
 }
 
@@ -169,7 +262,6 @@ export async function pauseBrowserTab(tab: ActiveBrowserMediaTab): Promise<void>
  * Prioritizes tabs actively playing media (YouTube, Netflix, Prime, Disney+, Twitch, Spotify) if multiple browsers are open!
  */
 export async function getActiveBrowserMediaTab(): Promise<ActiveBrowserMediaTab> {
-  // 1. Check Raycast BrowserExtension API if installed (works on Dia, Firefox, Zen, Chrome, Brave, Arc!)
   let extensionFallbackTab: ActiveBrowserMediaTab | undefined;
   if (environment.canAccess(BrowserExtension)) {
     try {
@@ -189,7 +281,6 @@ export async function getActiveBrowserMediaTab(): Promise<ActiveBrowserMediaTab>
     }
   }
 
-  // 2. Check all running macOS browsers in frontmost order, preferring streaming/video URLs first
   const runningBrowsers = await listRunningBrowsersOrdered();
   const discoveredTabs: ActiveBrowserMediaTab[] = [];
 
@@ -205,7 +296,6 @@ export async function getActiveBrowserMediaTab(): Promise<ActiveBrowserMediaTab>
       /youtube\.com|youtu\.be|netflix\.com|primevideo\.com|disneyplus\.com|hotstar\.com|jiocinema\.com|twitch\.tv|spotify\.com|plex\.tv|\.mp4|\.m3u8/i.test(
         u
       );
-    // Prefer a tab with a playing video or known streaming site if multiple browsers are open simultaneously!
     const best =
       discoveredTabs.find((t) => (t.currentTimeSeconds ?? 0) > 0) ??
       discoveredTabs.find((t) => isMediaSite(t.url)) ??

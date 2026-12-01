@@ -52,16 +52,28 @@ export default function TypeTextCommand() {
   }, [activeTv]);
 
   async function sendPayload(payload: string, closeAfter = false) {
-    if (!payload) return;
-    const toast = await showToast({ style: Toast.Style.Animated, title: "Sending text to TV…" });
+    const canClearActiveIme = Boolean(imeState?.imeActive && (imeState.fieldCounter ?? 0) > 0);
+    if (payload === "" && !canClearActiveIme) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Enter text to send",
+        message: "Or focus a text field on your TV first to clear its contents.",
+      });
+      return;
+    }
+
+    const toast = await showToast({
+      style: Toast.Style.Animated,
+      title: payload === "" ? "Clearing TV field…" : "Sending text to TV…",
+    });
     try {
       const res = await deliverSmartTextToTv(payload, {
-        pressEnter: submitEnterAfter,
+        pressEnter: payload === "" ? false : submitEnterAfter,
         existingClient: clientRef.current,
         targetTv: activeTv,
       });
       toast.style = Toast.Style.Success;
-      toast.title = "Sent to TV";
+      toast.title = payload === "" ? "Cleared TV field" : "Sent to TV";
       toast.message = res.method;
       if (closeAfter) {
         await closeMainWindow();

@@ -44,6 +44,7 @@ export class PairingRevokedError extends Error {
 export interface LiveTvRemoteState {
   connected: boolean;
   poweredOn: boolean;
+  powerStateKnown: boolean;
   volumeLevel?: number;
   volumeMax?: number;
   volumeMuted?: boolean;
@@ -82,6 +83,7 @@ export class AtvRemoteClient extends EventEmitter {
   public state: LiveTvRemoteState = {
     connected: false,
     poweredOn: true,
+    powerStateKnown: false,
     imeActive: false,
     imeCounter: 0,
     fieldCounter: 0,
@@ -231,6 +233,8 @@ export class AtvRemoteClient extends EventEmitter {
     // 4. Power state telemetry
     if (msg.remoteStart !== undefined) {
       this.state.poweredOn = msg.remoteStart.started;
+      this.state.powerStateKnown = true;
+      this.emit("powerState", msg.remoteStart.started);
       onReady(); // Some firmware builds emit RemoteStart immediately once ready
     }
 
@@ -352,6 +356,27 @@ export class AtvRemoteClient extends EventEmitter {
     return "keycodes";
   }
 
+  /**
+   * Waits for the TV's `RemoteStart` frame so callers (`sleep`, `wake`) know confirmed power state
+   * rather than assuming default `poweredOn: true` before telemetry arrives.
+   */
+  waitForPowerState(timeoutMs = 450): Promise<boolean | undefined> {
+    if (this.state.powerStateKnown) {
+      return Promise.resolve(this.state.poweredOn);
+    }
+    return new Promise((resolve) => {
+      const onPower = (started: boolean) => {
+        clearTimeout(timer);
+        resolve(started);
+      };
+      const timer = setTimeout(() => {
+        this.removeListener("powerState", onPower);
+        resolve(this.state.powerStateKnown ? this.state.poweredOn : undefined);
+      }, timeoutMs);
+      this.once("powerState", onPower);
+    });
+  }
+
   disconnect(): void {
     if (this.activeLongPressKey !== null && this.socket && !this.socket.destroyed) {
       try {
@@ -367,6 +392,7 @@ export class AtvRemoteClient extends EventEmitter {
     this.socket = null;
     this.configured = false;
     this.state.connected = false;
+    this.state.powerStateKnown = false;
     this.decoder.reset();
   }
 

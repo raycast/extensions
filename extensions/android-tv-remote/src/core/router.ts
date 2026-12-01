@@ -186,15 +186,31 @@ export async function executeSmartSystemAction(
       ownClient = true;
     }
     try {
-      if (ownClient) {
-        await new Promise((r) => setTimeout(r, 60));
+      let confirmedPoweredOn = await client.waitForPowerState(450);
+      if (confirmedPoweredOn === undefined) {
+        const cast = new CastV2Client(targetTv.endpoints.ip, targetTv.endpoints.castPort);
+        try {
+          const st = await cast.getStatus(800);
+          confirmedPoweredOn = !st.isStandBy;
+        } catch {
+          // Cast status unavailable
+        } finally {
+          cast.disconnect();
+        }
       }
-      // If already in standby, do nothing so `sleep` remains strictly idempotent
-      if (client.state.poweredOn === false) {
+
+      if (confirmedPoweredOn === false) {
+        // Already in standby — never toggle power when asleep!
         return;
       }
-      // Many OEMs (Xiaomi, TCL, Hisense) ignore KEYCODE_SLEEP (223) over Remote v2 and require KEYCODE_POWER (26)
-      await client.sendAction("power_toggle");
+
+      if (confirmedPoweredOn === true) {
+        // Power state is confirmed ON: KEYCODE_POWER (26) works reliably on Xiaomi/TCL/Hisense/Google TV
+        await client.sendAction("power_toggle");
+      } else {
+        // Power state is unconfirmed: send ONLY discrete KEYCODE_SLEEP (223) so we can never wake a sleeping TV
+        await client.sendAction("sleep");
+      }
     } finally {
       if (ownClient) client.disconnect();
     }
@@ -360,6 +376,15 @@ export async function deliverSmartTextToTv(
   try {
     if (ownClient) {
       await new Promise((r) => setTimeout(r, 60));
+    }
+
+    // Empty string clears the TV's focused EditText via RemoteImeBatchEdit
+    if (text === "") {
+      if (client.state.imeActive && client.state.fieldCounter > 0) {
+        await client.sendText("", "replace");
+        return { method: "Cleared TV Field (IME)", tv: updatedTv };
+      }
+      throw new Error("Focus a text field on your TV first (so Gboard opens) to clear its contents.");
     }
 
     const activePkg = client.state.currentAppPackage ?? "";
@@ -591,8 +616,7 @@ export async function openUrlOrMediaOnTv(
     const startSec = yt.startSeconds;
     const adbPath = resolveAdbBinaryPath(prefs.adbPath);
 
-    // SmartTube routing: target SmartTube package explicitly over Wireless ADB if available,
-    // otherwise try SmartTube's registered custom URI scheme before generic HTTPS AppLink!
+    // SmartTube routing: NEVER fall back to generic YouTube HTTPS / vnd.youtube:// links that launch Official YouTube!
     if (prefs.youtubeClient === "smarttube") {
       const scanned = await getScannedAppsForTv(tv.id);
       const scannedSmartTube = scanned.find(
@@ -612,34 +636,49 @@ export async function openUrlOrMediaOnTv(
                   : `Opened SmartTube on ${tv.name}`;
             return { summary: desc, tv };
           } catch {
-            // Try next candidate or Remote v2
+            // Try next SmartTube package variant
           }
         }
       }
 
       const { client, updatedTv } = await connectResilientRemote(tv, 1400);
       try {
-        const smartTubeSchemeUri = yt.canonicalHttpsUrl.replace(
+        const smartTubeLaunchUri = yt.canonicalHttpsUrl.replace(
+          /^https?:\/\/(?:www\.|music\.)?youtube\.com\//i,
+          "smarttube://"
+        );
+        const { rejectedByTv: smartSchemeRejected } = await client.launchAppLink(smartTubeLaunchUri);
+        if (!smartSchemeRejected) {
+          return {
+            summary:
+              yt.kind === "search"
+                ? `Searched SmartTube for "${yt.query}" on ${updatedTv.name}`
+                : `Opened SmartTube on ${updatedTv.name}`,
+            tv: updatedTv,
+          };
+        }
+
+        const vndLaunchUri = yt.canonicalHttpsUrl.replace(
           /^https?:\/\/(?:www\.|music\.)?youtube\.com\//i,
           "vnd.youtube.launch://"
         );
-        const { rejectedByTv: schemeRejected } = await client.launchAppLink(smartTubeSchemeUri);
-        if (schemeRejected) {
-          const { rejectedByTv: vndRejected } = await client.launchAppLink(yt.vndUri);
-          if (vndRejected) {
-            await client.launchAppLink(yt.canonicalHttpsUrl);
-          }
+        const { rejectedByTv: vndLaunchRejected } = await client.launchAppLink(vndLaunchUri);
+        if (!vndLaunchRejected) {
+          return {
+            summary:
+              yt.kind === "search"
+                ? `Searched SmartTube for "${yt.query}" on ${updatedTv.name}`
+                : `Opened SmartTube on ${updatedTv.name}`,
+            tv: updatedTv,
+          };
         }
-        const desc =
-          yt.kind === "search"
-            ? `Searched SmartTube for "${yt.query}" on ${updatedTv.name}`
-            : startSec
-              ? `Opened YouTube (${formatDuration(startSec)}) on ${updatedTv.name}`
-              : `Opened SmartTube on ${updatedTv.name}`;
-        return { summary: desc, tv: updatedTv };
       } finally {
         client.disconnect();
       }
+
+      throw new Error(
+        "SmartTube did not accept a direct custom URI scheme on this TV, and Official YouTube would intercept generic YouTube links. Pair Wireless ADB in 'Launch TV App → Scan Installed TV Apps' to route links directly into SmartTube, or switch Preferred YouTube App to 'YouTube (Official)'."
+      );
     }
 
     // Official YouTube client: canonical HTTPS AppLink preserves `v`, `list`, and `t=<startSec>`

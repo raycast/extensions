@@ -140,13 +140,13 @@ export interface WakeTargetInfo {
   remoteServerCertSha256?: string;
 }
 
-async function trySendDiscreteWakeKey(
+async function tryDiscreteRemoteWake(
   host: string,
   port: number,
   clientCert: ClientCertificate,
   expectedServerCertSha256?: string,
-  timeoutMs = 900
-): Promise<boolean> {
+  timeoutMs = 950
+): Promise<{ connected: boolean; confirmedAwake: boolean }> {
   const remote = new AtvRemoteClient({
     host,
     port,
@@ -157,10 +157,13 @@ async function trySendDiscreteWakeKey(
   try {
     await remote.connect();
     await remote.sendKey(RemoteKeyCode.KEYCODE_WAKEUP);
-    await new Promise((r) => setTimeout(r, 100));
-    return true;
+    const powerState = await remote.waitForPowerState(350);
+    return {
+      connected: true,
+      confirmedAwake: powerState !== false,
+    };
   } catch {
-    return false;
+    return { connected: false, confirmedAwake: false };
   } finally {
     remote.disconnect();
   }
@@ -168,11 +171,10 @@ async function trySendDiscreteWakeKey(
 
 /**
  * Non-destructive Multi-stage TV Wake Engine:
- *  0. First probes Remote v2 (:6466) with idempotent `KEYCODE_WAKEUP (224)` — if the TV is already
- *     awake or in light standby, wakes immediately WITHOUT interrupting active video/music playback!
- *  1. Checks CastV2 (:8009) status: only launches Backdrop (`E8C28D3C`) for HDMI-CEC `<Image View On>`
- *     when the TV is genuinely in standby (`isStandBy || !isActiveInput`) or unreachable.
- *  2. Sends UDP 9/7 Wake-on-LAN Magic Packet bursts + polls Remote v2 (:6466) with DHCP self-healing.
+ *  1. ALWAYS tries discrete Remote v2 (`:6466`) `KEYCODE_WAKEUP (224)` FIRST — if the TV is reachable
+ *     and wakes (or is already awake), returns immediately WITHOUT touching Cast or interrupting playback!
+ *  2. Only when Remote v2 cannot reach the TV (or reports it still in standby) does it inspect CastV2 (`:8009`)
+ *     and launch Backdrop (`E8C28D3C`) + Wake-on-LAN to trigger HDMI-CEC `<Image View On>`.
  */
 export async function orchestrateTvWake(
   target: WakeTargetInfo,
@@ -181,50 +183,53 @@ export async function orchestrateTvWake(
 ): Promise<{ ok: boolean; updatedIp: string; methodUsed: string }> {
   let currentIp = target.ip;
 
-  // Stage 0: Fast non-destructive check via discrete KEYCODE_WAKEUP (224)
-  // Wait first to inspect Cast standby state so we only launch Backdrop if truly asleep/inactive HDMI!
-  let castAlreadyActive = false;
+  // Stage 1: Try non-destructive discrete Remote v2 KEYCODE_WAKEUP (224) FIRST
+  const initialRemote = await tryDiscreteRemoteWake(
+    currentIp,
+    target.remotePort,
+    clientCert,
+    target.remoteServerCertSha256,
+    1000
+  );
+  if (initialRemote.connected && initialRemote.confirmedAwake) {
+    return {
+      ok: true,
+      updatedIp: currentIp,
+      methodUsed: "Remote Wakeup",
+    };
+  }
+
+  // Stage 2: Remote v2 was unreachable or TV remained in standby; check Cast status before launching Backdrop
   let shouldLaunchBackdrop = true;
   {
     const castProbe = new CastV2Client(currentIp, target.castPort);
     try {
       const st = await castProbe.getStatus(900);
       if (!st.isStandBy && st.isActiveInput) {
-        castAlreadyActive = true;
-        shouldLaunchBackdrop = false;
+        // TV is already active on Cast; do NOT launch Backdrop over active playback
+        return {
+          ok: true,
+          updatedIp: currentIp,
+          methodUsed: "Already Awake",
+        };
       }
+      shouldLaunchBackdrop = Boolean(st.isStandBy || !st.isActiveInput);
     } catch {
       // Cast unreachable (deep sleep); Backdrop + WoL needed
+      shouldLaunchBackdrop = true;
     } finally {
       castProbe.disconnect();
     }
   }
 
-  if (!shouldLaunchBackdrop) {
-    const wokeViaRemote = await trySendDiscreteWakeKey(
-      currentIp,
-      target.remotePort,
-      clientCert,
-      target.remoteServerCertSha256,
-      900
-    );
-    if (wokeViaRemote || castAlreadyActive) {
-      return {
-        ok: true,
-        updatedIp: currentIp,
-        methodUsed: "Remote Wakeup (Already Active)",
-      };
-    }
-  }
-
   const startedAt = Date.now();
 
-  // Stage 1: Fire WoL burst immediately if LAN MAC is known
+  // Stage 3: Fire WoL burst if LAN MAC is known
   if (target.lanMac) {
     await sendWakeOnLanBurst(target.lanMac, currentIp);
   }
 
-  // Stage 2: Trigger CastV2 Backdrop HDMI-CEC wake in parallel ONLY when asleep or inactive HDMI input
+  // Stage 4: Launch CastV2 Backdrop ONLY because TV was unreachable or confirmed in standby / inactive HDMI
   let castWoke = false;
   const castWakePromise = shouldLaunchBackdrop
     ? (async () => {
@@ -240,7 +245,7 @@ export async function orchestrateTvWake(
       })()
     : Promise.resolve();
 
-  // Stage 3: Poll Remote v2 port 6466 every 450ms and send discrete KEYCODE_WAKEUP (224)
+  // Stage 5: Poll Remote v2 port 6466 every 450ms and send discrete KEYCODE_WAKEUP (224)
   let refreshedMdns = false;
   while (Date.now() - startedAt < maxWaitMs) {
     if (target.lanMac && Date.now() - startedAt > 1800 && Date.now() - startedAt < 2400) {
@@ -260,14 +265,14 @@ export async function orchestrateTvWake(
       }
     }
 
-    const ok = await trySendDiscreteWakeKey(
+    const res = await tryDiscreteRemoteWake(
       currentIp,
       target.remotePort,
       clientCert,
       target.remoteServerCertSha256,
       900
     );
-    if (ok) {
+    if (res.connected && res.confirmedAwake) {
       return {
         ok: true,
         updatedIp: currentIp,

@@ -46,38 +46,73 @@ type Input = {
   tvName?: string;
 };
 
+const ACTION_TITLES: Record<Input["action"], string> = {
+  play: "Play Media",
+  pause: "Pause Media",
+  play_pause: "Toggle Play / Pause",
+  stop: "Stop Playback",
+  next: "Next Track / Video",
+  previous: "Previous Track / Video",
+  rewind: "Rewind",
+  fast_forward: "Fast-Forward",
+  volume_up: "Increase Volume",
+  volume_down: "Decrease Volume",
+  set_volume_percent: "Set Exact Volume",
+  mute: "Mute Audio",
+  unmute: "Unmute Audio",
+  toggle_mute: "Toggle Mute",
+  up: "Navigate Up",
+  down: "Navigate Down",
+  left: "Navigate Left",
+  right: "Navigate Right",
+  select: "Select / OK",
+  back: "Back",
+  home: "Open Home Screen",
+  captions: "Toggle Captions",
+  tv_input: "Switch TV Input",
+  settings: "Open TV Settings",
+  wakeup: "Wake TV",
+  sleep: "Sleep / Standby",
+};
+
 export const confirmation: Tool.Confirmation<Input> = async (input) => {
-  if (input.action !== "sleep" && input.action !== "stop") {
-    return undefined;
-  }
   const target = await resolveRequestedTv(input.tvName);
-  const { snapshot } = await fetchRichTvStatus(target);
+  const actionLabel = ACTION_TITLES[input.action] ?? input.action;
 
-  if (input.action === "sleep") {
-    return {
-      style: snapshot.playerState === "PLAYING" ? Action.Style.Destructive : Action.Style.Regular,
-      message:
-        snapshot.playerState === "PLAYING"
-          ? `${target.name} is currently playing "${snapshot.mediaTitle ?? snapshot.appName ?? "media"}". Put it to sleep?`
-          : `Put ${target.name} into sleep/standby?`,
-      info: [
-        { name: "TV", value: target.name },
-        { name: "Action", value: "Sleep / Standby" },
-      ],
-    };
-  }
-
-  if (snapshot.playerState === "PLAYING") {
+  if (input.action === "sleep" || input.action === "stop") {
+    const { snapshot } = await fetchRichTvStatus(target);
+    const activeLabel = snapshot.mediaTitle ?? snapshot.appName;
     return {
       style: Action.Style.Destructive,
-      message: `Stop active playback on ${target.name}?`,
+      message:
+        input.action === "sleep"
+          ? snapshot.playerState === "PLAYING" && activeLabel
+            ? `${target.name} is currently playing "${activeLabel}". Put it to sleep?`
+            : `Put ${target.name} into sleep/standby?`
+          : `Stop playback on ${target.name}?`,
       info: [
         { name: "TV", value: target.name },
-        { name: "Action", value: "Stop Playback" },
+        { name: "Action", value: actionLabel },
       ],
     };
   }
-  return undefined;
+
+  const info: Array<{ name: string; value: string }> = [
+    { name: "TV", value: target.name },
+    { name: "Action", value: actionLabel },
+  ];
+  if (input.action === "set_volume_percent") {
+    const pct = Math.max(0, Math.min(100, Math.round(input.value ?? 30)));
+    info.push({ name: "Volume", value: `${pct}%` });
+  } else if (input.value !== undefined && input.value > 1) {
+    info.push({ name: "Steps", value: String(input.value) });
+  }
+
+  return {
+    style: Action.Style.Regular,
+    message: `Run "${actionLabel}" on ${target.name}?`,
+    info,
+  };
 };
 
 export default async function tool(input: Input) {

@@ -69,7 +69,7 @@
       "name": "type-text",
       "title": "Type or Paste Text on TV",
       "subtitle": "Android TV",
-      "description": "Type live into focused TV search/login fields or paste passwords from your Mac clipboard.",
+      "description": "Send text into focused TV search/login fields or paste passwords from your Mac clipboard.",
       "mode": "view"
     },
     {
@@ -170,6 +170,24 @@
   "ai": {
     "evals": [
       {
+        "input": "@android-tv-remote what is currently playing on the Bedroom TV?",
+        "mocks": {
+          "get-tv-status": "{\"activeTv\":{\"id\":\"tv-2\",\"name\":\"Bedroom TV\",\"online\":true,\"poweredOn\":true,\"activeApp\":\"YouTube\"}}"
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-tv-status",
+              "arguments": {
+                "tvName": {
+                  "includes": "Bedroom"
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
         "input": "@android-tv-remote mute the living room TV",
         "mocks": {
           "get-tv-status": "{\"activeTv\":{\"id\":\"tv-1\",\"name\":\"Living Room TV\",\"muted\":false}}",
@@ -189,6 +207,17 @@
         "expected": [
           {
             "callsTool": "launch-media-or-app"
+          }
+        ]
+      },
+      {
+        "input": "@android-tv-remote send the text Interstellar into the Living Room TV",
+        "mocks": {
+          "send-text-to-tv": "{\"ok\":true,\"tvName\":\"Living Room TV\",\"deliveryMethod\":\"TV Keyboard Sync (IME)\"}"
+        },
+        "expected": [
+          {
+            "callsTool": "send-text-to-tv"
           }
         ]
       }

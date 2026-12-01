@@ -103,96 +103,119 @@ export default function RemoteCommand() {
   const flashTimerRef = useRef<NodeJS.Timeout | null>(null);
   const mountedRef = useRef(true);
   const connectAttemptIdRef = useRef(0);
+  const pendingConnectRef = useRef<{ tvId: string; attemptId: number; promise: Promise<AtvRemoteClient> } | null>(null);
 
   /**
-   * Race-safe connection routine: increments `connectAttemptIdRef` on every invocation and
-   * disconnects any stale in-flight client if the user switched TVs or closed the view.
-   * Throws on failure so callers (`sendKey`) never silently proceed with a disconnected client.
+   * Race-safe, deduplicated connection routine:
+   * - Rapid keypresses targeting the SAME `tv.id` while connecting share the single in-flight promise
+   *   so keys are never dropped during startup or reconnect.
+   * - Switching rooms (`tv.id` changes) or passing `forceReconnect = true` advances `connectAttemptIdRef`
+   *   and disconnects any stale in-flight client.
    */
-  const ensureConnectedClient = useCallback(async (tv: UnifiedDeviceRecord): Promise<AtvRemoteClient> => {
-    const attemptId = ++connectAttemptIdRef.current;
-
-    clientRef.current?.disconnect();
-    clientRef.current = null;
-    if (mountedRef.current) {
-      setReconnecting(true);
-      setConnectionError(undefined);
-    }
-
-    getScannedAppsForTv(tv.id)
-      .then((apps) => {
-        if (mountedRef.current && attemptId === connectAttemptIdRef.current) {
-          setScannedApps(apps);
-        }
-      })
-      .catch(() => undefined);
-
-    fetchRichTvStatus(tv)
-      .then(({ snapshot }) => {
-        if (mountedRef.current && attemptId === connectAttemptIdRef.current) {
-          setCastSnap(snapshot);
-        }
-      })
-      .catch(() => undefined);
-
-    try {
-      const { client, updatedTv } = await connectResilientRemote(tv, 1300);
-
-      if (!mountedRef.current || attemptId !== connectAttemptIdRef.current) {
-        client.disconnect();
-        throw new Error("Connection superseded by a newer TV selection.");
+  const ensureConnectedClient = useCallback(
+    (tv: UnifiedDeviceRecord, forceReconnect = false): Promise<AtvRemoteClient> => {
+      if (!forceReconnect && clientRef.current && clientRef.current.isConnected && activeTv?.id === tv.id) {
+        return Promise.resolve(clientRef.current);
       }
 
-      clientRef.current = client;
-      setActiveTvState(updatedTv);
-      setLiveState({ ...client.state });
-      setReconnecting(false);
-
-      client.on("state", (next: LiveTvRemoteState) => {
-        if (!mountedRef.current || clientRef.current !== client) return;
-        setLiveState(next);
-        const volPct =
-          next.volumeMax && next.volumeLevel !== undefined
-            ? Math.round((next.volumeLevel / next.volumeMax) * 100)
-            : undefined;
-        setCastSnap((prev) => {
-          const nextSnap: CachedTvStatusSnapshot = {
-            tvId: updatedTv.id,
-            updatedAt: Date.now(),
-            online: next.connected,
-            poweredOn: next.poweredOn,
-            volumePercent: volPct ?? prev?.volumePercent,
-            volumeMuted: next.volumeMuted ?? prev?.volumeMuted,
-            appName: next.currentAppLabel ?? resolvePackageDisplayName(next.currentAppPackage) ?? prev?.appName,
-            mediaTitle: prev?.mediaTitle,
-            mediaSubtitle: prev?.mediaSubtitle,
-            playerState: prev?.playerState,
-          };
-          setCachedStatusSnapshot(nextSnap);
-          return nextSnap;
-        });
-      });
-
-      client.on("disconnect", () => {
-        if (!mountedRef.current || clientRef.current !== client) return;
-        setLiveState((prev) => (prev ? { ...prev, connected: false } : prev));
-      });
-
-      return client;
-    } catch (err) {
-      if (mountedRef.current && attemptId === connectAttemptIdRef.current) {
-        setReconnecting(false);
-        const msg = err instanceof Error ? err.message : String(err);
-        setConnectionError(msg);
+      if (!forceReconnect && pendingConnectRef.current && pendingConnectRef.current.tvId === tv.id) {
+        return pendingConnectRef.current.promise;
       }
-      throw err;
-    }
-  }, []);
+
+      const attemptId = ++connectAttemptIdRef.current;
+
+      clientRef.current?.disconnect();
+      clientRef.current = null;
+      if (mountedRef.current) {
+        setReconnecting(true);
+        setConnectionError(undefined);
+      }
+
+      getScannedAppsForTv(tv.id)
+        .then((apps) => {
+          if (mountedRef.current && attemptId === connectAttemptIdRef.current) {
+            setScannedApps(apps);
+          }
+        })
+        .catch(() => undefined);
+
+      fetchRichTvStatus(tv)
+        .then(({ snapshot }) => {
+          if (mountedRef.current && attemptId === connectAttemptIdRef.current) {
+            setCastSnap(snapshot);
+          }
+        })
+        .catch(() => undefined);
+
+      const promise = (async () => {
+        try {
+          const { client, updatedTv } = await connectResilientRemote(tv, 1300);
+
+          if (!mountedRef.current || attemptId !== connectAttemptIdRef.current) {
+            client.disconnect();
+            throw new Error("Connection superseded by a newer TV selection.");
+          }
+
+          clientRef.current = client;
+          setActiveTvState(updatedTv);
+          setLiveState({ ...client.state });
+          setReconnecting(false);
+
+          client.on("state", (next: LiveTvRemoteState) => {
+            if (!mountedRef.current || clientRef.current !== client) return;
+            setLiveState(next);
+            const volPct =
+              next.volumeMax && next.volumeLevel !== undefined
+                ? Math.round((next.volumeLevel / next.volumeMax) * 100)
+                : undefined;
+            setCastSnap((prev) => {
+              const nextSnap: CachedTvStatusSnapshot = {
+                tvId: updatedTv.id,
+                updatedAt: Date.now(),
+                online: next.connected,
+                poweredOn: next.poweredOn,
+                volumePercent: volPct ?? prev?.volumePercent,
+                volumeMuted: next.volumeMuted ?? prev?.volumeMuted,
+                appName: next.currentAppLabel ?? resolvePackageDisplayName(next.currentAppPackage) ?? prev?.appName,
+                mediaTitle: prev?.mediaTitle,
+                mediaSubtitle: prev?.mediaSubtitle,
+                playerState: prev?.playerState,
+              };
+              setCachedStatusSnapshot(nextSnap);
+              return nextSnap;
+            });
+          });
+
+          client.on("disconnect", () => {
+            if (!mountedRef.current || clientRef.current !== client) return;
+            setLiveState((prev) => (prev ? { ...prev, connected: false } : prev));
+          });
+
+          return client;
+        } catch (err) {
+          if (mountedRef.current && attemptId === connectAttemptIdRef.current) {
+            setReconnecting(false);
+            const msg = err instanceof Error ? err.message : String(err);
+            setConnectionError(msg);
+          }
+          throw err;
+        } finally {
+          if (pendingConnectRef.current?.attemptId === attemptId) {
+            pendingConnectRef.current = null;
+          }
+        }
+      })();
+
+      pendingConnectRef.current = { tvId: tv.id, attemptId, promise };
+      return promise;
+    },
+    [activeTv?.id]
+  );
 
   const connectToTv = useCallback(
-    async (tv: UnifiedDeviceRecord) => {
+    async (tv: UnifiedDeviceRecord, forceReconnect = false) => {
       try {
-        await ensureConnectedClient(tv);
+        await ensureConnectedClient(tv, forceReconnect);
       } catch (err) {
         if (err instanceof PairingRevokedError) {
           await showFailureToast(err, { title: "TV Pairing Expired" });
@@ -593,7 +616,7 @@ export default function RemoteCommand() {
           title="Reconnect to TV"
           icon={Icon.RotateAntiClockwise}
           shortcut={Keyboard.Shortcut.Common.Refresh}
-          onAction={() => activeTv && connectToTv(activeTv)}
+          onAction={() => activeTv && connectToTv(activeTv, true)}
         />
         {connectionError && isLocalNetworkPermissionError(connectionError) && (
           <Action

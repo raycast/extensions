@@ -136,33 +136,36 @@ export default function MenuBarCommand() {
               title={snapshot?.volumePercent !== undefined ? `Volume (${snapshot.volumePercent}%)` : "Volume Presets"}
               icon={Icon.SpeakerHigh}
             >
-              <MenuBarExtra.Item
-                title="Step Up (+)"
-                icon={Icon.SpeakerUp}
-                onAction={async () => {
-                  try {
-                    await dispatchQuickRemoteAction("volume_up", activeTv);
-                  } catch (err) {
-                    await showFailureToast(err, { title: "Volume Up failed" });
-                  }
-                }}
-              />
-              <MenuBarExtra.Item
-                title="Step Down (-)"
-                icon={Icon.SpeakerDown}
-                onAction={async () => {
-                  try {
-                    await dispatchQuickRemoteAction("volume_down", activeTv);
-                  } catch (err) {
-                    await showFailureToast(err, { title: "Volume Down failed" });
-                  }
-                }}
-              />
-              <MenuBarExtra.Separator />
-              <MenuBarExtra.Item title="12% (Night Mode)" onAction={() => setExactVolume(12)} />
-              <MenuBarExtra.Item title="25% (Low)" onAction={() => setExactVolume(25)} />
-              <MenuBarExtra.Item title="50% (Medium)" onAction={() => setExactVolume(50)} />
-              <MenuBarExtra.Item title="75% (Cinema)" onAction={() => setExactVolume(75)} />
+              <MenuBarExtra.Section>
+                <MenuBarExtra.Item
+                  title="Step Up (+)"
+                  icon={Icon.SpeakerUp}
+                  onAction={async () => {
+                    try {
+                      await dispatchQuickRemoteAction("volume_up", activeTv);
+                    } catch (err) {
+                      await showFailureToast(err, { title: "Volume Up failed" });
+                    }
+                  }}
+                />
+                <MenuBarExtra.Item
+                  title="Step Down (-)"
+                  icon={Icon.SpeakerDown}
+                  onAction={async () => {
+                    try {
+                      await dispatchQuickRemoteAction("volume_down", activeTv);
+                    } catch (err) {
+                      await showFailureToast(err, { title: "Volume Down failed" });
+                    }
+                  }}
+                />
+              </MenuBarExtra.Section>
+              <MenuBarExtra.Section>
+                <MenuBarExtra.Item title="12% (Night Mode)" onAction={() => setExactVolume(12)} />
+                <MenuBarExtra.Item title="25% (Low)" onAction={() => setExactVolume(25)} />
+                <MenuBarExtra.Item title="50% (Medium)" onAction={() => setExactVolume(50)} />
+                <MenuBarExtra.Item title="75% (Cinema)" onAction={() => setExactVolume(75)} />
+              </MenuBarExtra.Section>
             </MenuBarExtra.Submenu>
           </MenuBarExtra.Section>
 

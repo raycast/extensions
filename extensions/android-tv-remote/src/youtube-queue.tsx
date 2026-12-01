@@ -83,7 +83,7 @@ function PlayAtTimestampForm(props: { urlOrQuery: string; tv?: UnifiedDeviceReco
 export default function YouTubeQueueCommand() {
   const [query, setQuery] = useState("");
 
-  const { data, isLoading } = usePromise(async () => {
+  const { data, isLoading, error, revalidate } = usePromise(async () => {
     const [tv, clipRaw, browserTab] = await Promise.all([
       resolveActiveTv(),
       Clipboard.readText().catch(() => undefined),
@@ -115,6 +115,23 @@ export default function YouTubeQueueCommand() {
     },
     [activeTv]
   );
+
+  if (error && !activeTv) {
+    return (
+      <List>
+        <List.EmptyView
+          icon={{ source: Icon.ExclamationMark, tintColor: Color.Red }}
+          title="Could Not Load Active TV"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.RotateAntiClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      </List>
+    );
+  }
 
   if (!isLoading && !activeTv) {
     return (

@@ -134,7 +134,6 @@ function PinPairingForm(props: {
       await showFailureToast(err, { title: "Pairing failed" });
       setPinError(msg);
 
-      // PinChecksumError is caught locally BEFORE touching the socket so the TV's PIN stays valid!
       if (!(err instanceof PinChecksumError)) {
         await triggerTvPinOverlay();
       }
@@ -182,7 +181,13 @@ function PinPairingForm(props: {
           if (pinError) setPinError(undefined);
         }}
       />
-      <Form.TextField id="tvName" title="Display Name" value={tvName} onChange={setTvName} />
+      <Form.TextField
+        id="tvName"
+        title="Display Name"
+        placeholder="e.g. Living Room TV"
+        value={tvName}
+        onChange={setTvName}
+      />
     </Form>
   );
 }
@@ -252,7 +257,13 @@ function ManualIpForm(props: { onPaired: () => void }) {
         value={mac}
         onChange={setMac}
       />
-      <Form.TextField id="remotePort" title="Remote Port" value={remotePort} onChange={setRemotePort} />
+      <Form.TextField
+        id="remotePort"
+        title="Remote Port"
+        placeholder="6466"
+        value={remotePort}
+        onChange={setRemotePort}
+      />
     </Form>
   );
 }
@@ -297,8 +308,8 @@ function EditTvForm(props: { tv: UnifiedDeviceRecord; onSaved: () => void }) {
         </ActionPanel>
       }
     >
-      <Form.TextField id="name" title="Display Name" value={name} onChange={setName} />
-      <Form.TextField id="ip" title="IP Address" value={ip} onChange={setIp} />
+      <Form.TextField id="name" title="Display Name" placeholder="Living Room TV" value={name} onChange={setName} />
+      <Form.TextField id="ip" title="IP Address" placeholder="192.168.1.50" value={ip} onChange={setIp} />
       <Form.TextField
         id="lanMac"
         title="Wake-on-LAN MAC Address"
@@ -311,11 +322,12 @@ function EditTvForm(props: { tv: UnifiedDeviceRecord; onSaved: () => void }) {
 }
 
 export default function ManageTvsCommand() {
-  const [networkPermissionWarning, setNetworkPermissionWarning] = useState(false);
+  const [permissionBlockedOverride, setPermissionBlockedOverride] = useState(false);
 
   const {
     data: savedData,
     isLoading: loadingSaved,
+    error: savedError,
     revalidate: revalidateSaved,
   } = useCachedPromise(
     async () => {
@@ -329,28 +341,26 @@ export default function ManageTvsCommand() {
   const {
     data: discovered = [],
     isLoading: scanning,
+    error: discoveryError,
     revalidate: revalidateDiscovery,
-  } = usePromise(async () => {
-    try {
-      const found = await discoverAndroidTvs(2000);
-      setNetworkPermissionWarning(false);
-      return found;
-    } catch (err) {
-      if (isLocalNetworkPermissionError(err)) {
-        setNetworkPermissionWarning(true);
-        await showFailureToast(err, { title: "macOS Local Network Blocked" });
-      }
-      return [];
-    }
+  } = usePromise(discoverAndroidTvs, [2000], {
+    onError: (err) => {
+      showFailureToast(err, {
+        title: isLocalNetworkPermissionError(err) ? "macOS Local Network Blocked" : "Network scan failed",
+      });
+    },
   });
 
   const pairedTvs = savedData?.pairedTvs ?? [];
   const activeId = savedData?.activeId;
+  const networkPermissionWarning =
+    permissionBlockedOverride || Boolean(discoveryError && isLocalNetworkPermissionError(discoveryError));
 
   const reloadAll = useCallback(
     (includeDiscovery = false) => {
       revalidateSaved();
       if (includeDiscovery) {
+        setPermissionBlockedOverride(false);
         revalidateDiscovery();
       }
     },
@@ -372,11 +382,11 @@ export default function ManageTvsCommand() {
       toast.style = Toast.Style.Success;
       toast.title = `${updatedTv.name} is online`;
       toast.message = `Connected to ${updatedTv.endpoints.ip}:${updatedTv.endpoints.remotePort}`;
-      setNetworkPermissionWarning(false);
+      setPermissionBlockedOverride(false);
       reloadAll(false);
     } catch (err) {
       if (isLocalNetworkPermissionError(err)) {
-        setNetworkPermissionWarning(true);
+        setPermissionBlockedOverride(true);
       }
       await showFailureToast(err, { title: `Could not reach ${tv.name}` });
     }
@@ -410,9 +420,59 @@ export default function ManageTvsCommand() {
     }
   }
 
+  if (savedError && !savedData) {
+    return (
+      <List>
+        <List.EmptyView
+          icon={{ source: Icon.ExclamationMark, tintColor: Color.Red }}
+          title="Could Not Load Paired TVs"
+          description={savedError.message}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.RotateAntiClockwise} onAction={() => reloadAll(true)} />
+            </ActionPanel>
+          }
+        />
+      </List>
+    );
+  }
+
   return (
     <List isLoading={loadingSaved || scanning} searchBarPlaceholder="Search paired or discovered Android TVs…">
-      {networkPermissionWarning && (
+      {discoveryError && (
+        <List.Section title="Network Scan Error">
+          <List.Item
+            title={
+              networkPermissionWarning
+                ? "Enable Local Network Access for Raycast"
+                : "Could Not Scan Local Network for TVs"
+            }
+            subtitle={
+              networkPermissionWarning
+                ? "Toggle Raycast ON in Privacy & Security → Local Network (if already ON, toggle OFF then ON)"
+                : discoveryError.message
+            }
+            icon={{ source: Icon.ExclamationMark, tintColor: Color.Red }}
+            actions={
+              <ActionPanel>
+                <Action title="Retry Network Scan" icon={Icon.RotateAntiClockwise} onAction={() => reloadAll(true)} />
+                <Action
+                  title="Open Local Network Privacy Settings"
+                  icon={Icon.Gear}
+                  onAction={() => open(LOCAL_NETWORK_SETTINGS_URL)}
+                />
+                <Action.Push
+                  title="Add TV by IP Address"
+                  icon={Icon.PlusCircle}
+                  target={<ManualIpForm onPaired={() => reloadAll(false)} />}
+                />
+              </ActionPanel>
+            }
+          />
+        </List.Section>
+      )}
+
+      {!discoveryError && networkPermissionWarning && (
         <List.Section title="macOS Local Network Permission Required">
           <List.Item
             title="Enable Local Network Access for Raycast"
@@ -521,7 +581,7 @@ export default function ManageTvsCommand() {
                     title="Remove Paired TV"
                     icon={Icon.Trash}
                     style={Action.Style.Destructive}
-                    shortcut={{ modifiers: ["ctrl"], key: "x" }}
+                    shortcut={Keyboard.Shortcut.Common.Remove}
                     onAction={async () => {
                       if (
                         await confirmAlert({

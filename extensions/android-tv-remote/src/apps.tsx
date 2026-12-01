@@ -1,6 +1,8 @@
 import {
   Action,
   ActionPanel,
+  Alert,
+  Color,
   Form,
   Grid,
   Icon,
@@ -9,12 +11,13 @@ import {
   LaunchType,
   Toast,
   closeMainWindow,
+  confirmAlert,
   getPreferenceValues,
   showHUD,
   showToast,
   useNavigation,
 } from "@raycast/api";
-import { showFailureToast, useCachedPromise, usePromise } from "@raycast/utils";
+import { createDeeplink, showFailureToast, useCachedPromise, usePromise } from "@raycast/utils";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CURATED_TV_APPS,
@@ -274,7 +277,7 @@ export default function AppsCommand(props: LaunchProps<{ arguments: Arguments.Ap
   const [viewFilter, setViewFilter] = useState<string>("auto");
   const handledDirectArgRef = useRef(false);
 
-  const { data, isLoading, revalidate } = useCachedPromise(
+  const { data, isLoading, error, revalidate } = useCachedPromise(
     async () => {
       const [tv, custom] = await Promise.all([resolveActiveTv(), listCustomApps()]);
       let scanned: ScannedTvApp[] = [];
@@ -299,37 +302,46 @@ export default function AppsCommand(props: LaunchProps<{ arguments: Arguments.Ap
   const scannedApps = data?.scanned ?? [];
   const customApps = data?.custom ?? [];
 
+  // Always resolve fresh `resolveActiveTv()` from LocalStorage before firing a Quicklink (`directAppArg`),
+  // never relying on stale cached room data from a previous render!
   useEffect(() => {
-    if (!directAppArg || !activeTv || handledDirectArgRef.current) return;
+    if (!directAppArg || handledDirectArgRef.current) return;
     handledDirectArgRef.current = true;
 
     (async () => {
-      const hitScanned = scannedApps.find(
-        (s) => s.packageId === directAppArg || s.name.toLowerCase() === directAppArg.toLowerCase()
-      );
-      if (hitScanned) {
-        try {
-          await launchScannedTvApp(hitScanned, activeTv);
-          await showHUD(`Launched ${hitScanned.name} on ${activeTv.name}`);
-          await closeMainWindow();
-        } catch (err) {
-          await showFailureToast(err, { title: `Failed to launch ${hitScanned.name}` });
+      try {
+        const freshTv = await resolveActiveTv();
+        if (!freshTv) {
+          await showToast({
+            style: Toast.Style.Failure,
+            title: "No Android TV Paired",
+            message: "Pair an Android TV first in 'Pair & Manage Android TVs'.",
+          });
+          return;
         }
-        return;
-      }
+        const [freshScanned, freshCustom] = await Promise.all([getScannedAppsForTv(freshTv.id), listCustomApps()]);
 
-      const target = customApps.find((a) => a.id === directAppArg) ?? findAppByNameOrId(directAppArg);
-      if (target) {
-        try {
-          await launchTvApp(target, activeTv);
-          await showHUD(`Launched ${target.name} on ${activeTv.name}`);
+        const hitScanned = freshScanned.find(
+          (s) => s.packageId === directAppArg || s.name.toLowerCase() === directAppArg.toLowerCase()
+        );
+        if (hitScanned) {
+          await launchScannedTvApp(hitScanned, freshTv);
+          await showHUD(`Launched ${hitScanned.name} on ${freshTv.name}`);
           await closeMainWindow();
-        } catch (err) {
-          await showFailureToast(err, { title: `Failed to launch ${target.name}` });
+          return;
         }
+
+        const target = freshCustom.find((a) => a.id === directAppArg) ?? findAppByNameOrId(directAppArg);
+        if (target) {
+          await launchTvApp(target, freshTv);
+          await showHUD(`Launched ${target.name} on ${freshTv.name}`);
+          await closeMainWindow();
+        }
+      } catch (err) {
+        await showFailureToast(err, { title: "Failed to launch TV app" });
       }
     })();
-  }, [activeTv, customApps, directAppArg, scannedApps]);
+  }, [directAppArg]);
 
   const handleQuickRescan = useCallback(async () => {
     if (!activeTv || !adbPath) return;
@@ -352,6 +364,23 @@ export default function AppsCommand(props: LaunchProps<{ arguments: Arguments.Ap
       await showFailureToast(err, { title: "Could not refresh via ADB" });
     }
   }, [activeTv, adbPath, revalidate]);
+
+  if (error && !data) {
+    return (
+      <Grid columns={4} aspectRatio="16/9" fit={Grid.Fit.Fill}>
+        <Grid.EmptyView
+          icon={{ source: Icon.ExclamationMark, tintColor: Color.Red }}
+          title="Could Not Load TV Apps"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.RotateAntiClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      </Grid>
+    );
+  }
 
   const showScanned = viewFilter === "scanned" || (viewFilter === "auto" && scannedApps.length > 0);
   const showCatalog = viewFilter === "catalog" || (viewFilter === "auto" && scannedApps.length === 0);
@@ -385,9 +414,10 @@ export default function AppsCommand(props: LaunchProps<{ arguments: Arguments.Ap
       {showScanned && scannedApps.length > 0 && (
         <Grid.Section title={`Installed on ${activeTv?.name ?? "TV"}`} subtitle={`${scannedApps.length} apps`}>
           {scannedApps.map((app) => {
-            const quicklinkUrl = `raycast://extensions/adventures92/android-tv-remote/apps?arguments=${encodeURIComponent(
-              JSON.stringify({ appId: app.packageId })
-            )}`;
+            const quicklinkUrl = createDeeplink({
+              command: "apps",
+              arguments: { appId: app.packageId },
+            });
             const bannerUri = generateAppBannerDataUri({
               name: app.name,
               bannerColors: paletteForPackage(app.packageId),
@@ -442,7 +472,7 @@ export default function AppsCommand(props: LaunchProps<{ arguments: Arguments.Ap
                       <Action.Push
                         title="Configure TV App Scanner / Ports…"
                         icon={Icon.Gear}
-                        shortcut={Keyboard.Shortcut.Common.Duplicate}
+                        shortcut={{ modifiers: ["opt"], key: "s" }}
                         target={<ScanTvAppsWizard tv={activeTv} adbPath={adbPath} onScanned={revalidate} />}
                       />
                     )}
@@ -498,9 +528,10 @@ export default function AppsCommand(props: LaunchProps<{ arguments: Arguments.Ap
 
           {[...CURATED_TV_APPS, ...customApps].map((app) => {
             const isCustom = app.id.startsWith("custom-");
-            const quicklinkUrl = `raycast://extensions/adventures92/android-tv-remote/apps?arguments=${encodeURIComponent(
-              JSON.stringify({ appId: app.id })
-            )}`;
+            const quicklinkUrl = createDeeplink({
+              command: "apps",
+              arguments: { appId: app.id },
+            });
 
             return (
               <Grid.Item
@@ -561,10 +592,18 @@ export default function AppsCommand(props: LaunchProps<{ arguments: Arguments.Ap
                         title="Delete Custom App"
                         icon={Icon.Trash}
                         style={Action.Style.Destructive}
-                        shortcut={{ modifiers: ["ctrl"], key: "x" }}
+                        shortcut={Keyboard.Shortcut.Common.Remove}
                         onAction={async () => {
-                          await removeCustomApp(app.id);
-                          revalidate();
+                          if (
+                            await confirmAlert({
+                              title: `Delete ${app.name}?`,
+                              message: "This custom TV app link will be permanently removed.",
+                              primaryAction: { title: "Delete", style: Alert.ActionStyle.Destructive },
+                            })
+                          ) {
+                            await removeCustomApp(app.id);
+                            revalidate();
+                          }
                         }}
                       />
                     )}
