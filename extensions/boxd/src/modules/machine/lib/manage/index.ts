@@ -5,6 +5,7 @@ export {
   machineManageActionShortcut,
   machineManageFailureTitle,
   machineManageProgressTitle,
+  machineOrgShareManageAction,
   type MachineManageAction,
 } from "@/modules/machine/lib/manage/actions";
 export {

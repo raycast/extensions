@@ -79,6 +79,14 @@ class BoxdClient {
     return this.invokeSdk(() => this.client.machines.wake(id, opts));
   }
 
+  async shareMachine(id: string, opts?: RegionOption): Promise<void> {
+    return this.invokeSdk(() => this.client.machines.share(id, opts));
+  }
+
+  async unshareMachine(id: string, opts?: RegionOption): Promise<void> {
+    return this.invokeSdk(() => this.client.machines.unshare(id, opts));
+  }
+
   async close(): Promise<void> {
     await this.client.close();
   }

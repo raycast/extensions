@@ -31,6 +31,12 @@ export async function manageMachine(
     case "wake":
       await boxdClient.wakeMachine(id, opts);
       return;
+    case "share":
+      await boxdClient.shareMachine(id, opts);
+      return;
+    case "unshare":
+      await boxdClient.unshareMachine(id, opts);
+      return;
     case "delete":
       await boxdClient.deleteMachine(id, opts);
       return;

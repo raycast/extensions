@@ -24,3 +24,9 @@ export const MACHINE_LIST_ACCESS_SECTION_TITLE = "Access";
 export const MACHINE_LIST_COMMANDS_SECTION_TITLE = "Commands";
 export const MACHINE_LIST_MANAGE_SECTION_TITLE = "Manage Machine";
 export const MACHINE_LIST_REFRESH_ACTION_TITLE = "Refresh";
+
+/** List accessory tooltips for org machine visibility (`machine.shared`). */
+export const MACHINE_LIST_ORG_VISIBILITY_TOOLTIP = {
+  shared: "Shared with org",
+  private: "Private to you",
+} as const;

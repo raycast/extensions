@@ -1,11 +1,7 @@
-import type { MachineStatus } from "@boxd-sh/sdk";
+import type { Machine, MachineStatus } from "@boxd-sh/sdk";
 import { Icon, Keyboard } from "@raycast/api";
 import type { Image } from "@raycast/api";
-import {
-  capitalizeFirstCharacter,
-  platformShortcut,
-  withEllipsis,
-} from "@/modules/shared/lib";
+import { platformShortcut, withEllipsis } from "@/modules/shared/lib";
 
 /** SDK `Machines` methods used from the list (`start`, `stop`, `delete`, …). */
 export type MachineManageAction =
@@ -16,21 +12,43 @@ export type MachineManageAction =
   | "stop"
   | "start"
   | "reboot"
+  | "share"
+  | "unshare"
   | "delete";
 
-function formatManageActionLabel(action: MachineManageAction): string {
-  return capitalizeFirstCharacter(action);
-}
+const MANAGE_ACTION_LABEL: Readonly<Record<MachineManageAction, string>> = {
+  pause: "Pause",
+  resume: "Resume",
+  hibernate: "Hibernate",
+  wake: "Wake",
+  stop: "Stop",
+  start: "Start",
+  reboot: "Reboot",
+  share: "Share with Org",
+  unshare: "Make Private",
+  delete: "Delete",
+};
 
 export function machineManageActionLabel(action: MachineManageAction): string {
-  return formatManageActionLabel(action);
+  return MANAGE_ACTION_LABEL[action];
 }
 
 export function machineManageProgressTitle(label: string): string {
   return withEllipsis(label);
 }
 
+const MANAGE_ACTION_FAILURE: Readonly<
+  Partial<Record<MachineManageAction, string>>
+> = {
+  share: "Could not share with org",
+  unshare: "Could not make private",
+};
+
 export function machineManageFailureTitle(action: MachineManageAction): string {
+  const custom = MANAGE_ACTION_FAILURE[action];
+  if (custom) {
+    return custom;
+  }
   return `Could not ${action}`;
 }
 
@@ -44,6 +62,8 @@ const MANAGE_ACTION_ICON: Readonly<
   stop: Icon.Stop,
   start: Icon.Play,
   reboot: Icon.ArrowClockwise,
+  share: Icon.TwoPeople,
+  unshare: Icon.Person,
   delete: Icon.Trash,
 };
 
@@ -63,6 +83,8 @@ const MANAGE_ACTION_SHORTCUT: Readonly<
   stop: platformShortcut("x", ["cmd", "shift"]),
   start: platformShortcut("s", ["cmd", "shift"]),
   reboot: platformShortcut("r", ["cmd", "shift"]),
+  share: platformShortcut("o", ["cmd", "shift"]),
+  unshare: platformShortcut("o", ["cmd", "shift"]),
   delete: platformShortcut("d", ["cmd", "shift"]),
 };
 
@@ -109,4 +131,14 @@ export function machineManageActionsForStatus(
     default:
       return [];
   }
+}
+
+/** Org visibility toggle (`share` / `unshare`), when the machine belongs to an org. */
+export function machineOrgShareManageAction(
+  machine: Machine,
+): Extract<MachineManageAction, "share" | "unshare"> | null {
+  if (machine.org === null || machine.status === "destroyed") {
+    return null;
+  }
+  return machine.shared ? "unshare" : "share";
 }

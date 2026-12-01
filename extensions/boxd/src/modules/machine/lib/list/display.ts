@@ -1,6 +1,7 @@
 import type { Machine, MachineStatus } from "@boxd-sh/sdk";
 import { Color, Icon, List } from "@raycast/api";
 import type { Image } from "@raycast/api";
+import { MACHINE_LIST_ORG_VISIBILITY_TOOLTIP } from "@/modules/machine/lib/list/constants";
 import { capitalizeFirstCharacter } from "@/modules/shared/lib";
 
 function formatMachineStatus(status: MachineStatus): string {
@@ -81,6 +82,14 @@ export function machineListAccessories(
   ];
   if (machine.region) {
     accessories.push({ text: machine.region });
+  }
+  if (machine.org !== null) {
+    accessories.push({
+      icon: machine.shared ? Icon.TwoPeople : Icon.Person,
+      tooltip: machine.shared
+        ? MACHINE_LIST_ORG_VISIBILITY_TOOLTIP.shared
+        : MACHINE_LIST_ORG_VISIBILITY_TOOLTIP.private,
+    });
   }
   const url = machine.access.url;
   if (url) {
