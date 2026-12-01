@@ -1,4 +1,4 @@
-# OTS
+# Share Secret
 
 Share passwords, API keys and other secrets as end-to-end encrypted, one-time links via [ots.sniptt.com](https://ots.sniptt.com).
 Copy a secret, run a command, and paste a link that works exactly once.
@@ -10,7 +10,7 @@ Copy a secret, run a command, and paste a link that works exactly once.
 
 ## Assign a hotkey
 
-For the fastest flow, give the quick command a hotkey: Raycast Settings → Extensions → OTS → Share Clipboard as One-Time Link → Record Hotkey. We suggest ⌥⌘S.
+For the fastest flow, give the quick command a hotkey: Raycast Settings → Extensions → Share Secret → Share Clipboard as One-Time Link → Record Hotkey. We suggest ⌥⌘S.
 
 ## How the encryption works
 
