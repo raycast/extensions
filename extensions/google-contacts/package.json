@@ -83,19 +83,19 @@
         {
           "name": "firstName",
           "type": "text",
-          "placeholder": "First name",
+          "placeholder": "First Name",
           "required": true
         },
         {
           "name": "lastName",
           "type": "text",
-          "placeholder": "Last name (optional)",
+          "placeholder": "Last Name (Optional)",
           "required": false
         },
         {
           "name": "email",
           "type": "text",
-          "placeholder": "Email (optional)",
+          "placeholder": "Email (Optional)",
           "required": false
         }
       ]

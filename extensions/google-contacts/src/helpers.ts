@@ -139,10 +139,9 @@ export type SortField = "first" | "last";
 const collator = new Intl.Collator(undefined, { numeric: true });
 
 function sortKey(person: Person, sortField: SortField): string {
-  if (sortField === "last") {
-    const name = person.names?.[0];
-    if (name?.familyName) return [name.familyName, name.givenName].filter(Boolean).join(" ");
-  }
+  const name = person.names?.[0];
+  if (sortField === "last" && name?.familyName) return [name.familyName, name.givenName].filter(Boolean).join(" ");
+  if (sortField === "first" && name?.givenName) return [name.givenName, name.familyName].filter(Boolean).join(" ");
   return getDisplayName(person);
 }
 
@@ -223,9 +222,14 @@ function tokenMatches(token: string, fields: SearchFields): "exact" | "name" | "
 
 /**
  * Keeps contacts where every word of the query starts a word in the name, email or company,
- * or appears in a phone number. Ignores case and accents. Best matches come first.
+ * or appears in a phone number. A query made only of phone characters matches phone numbers as a whole. Ignores case and accents. Best matches come first.
  */
 export function filterContacts(contacts: Person[], query: string): Person[] {
+  const queryDigits = query.replace(/\D/g, "");
+  if (/^[\d\s+().-]+$/.test(query.trim()) && queryDigits.length >= 3) {
+    return contacts.filter((person) => getSearchFields(person).phoneDigits.some((d) => d.includes(queryDigits)));
+  }
+
   const tokens = words(query);
   if (tokens.length === 0) return contacts;
   const phrase = tokens.join(" ");
