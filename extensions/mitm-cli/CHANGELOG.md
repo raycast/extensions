@@ -1,6 +1,6 @@
 # MITM Proxy Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-01
 
 - Set up MITM Proxy installs mitmproxy and `jq` with Homebrew and reports which dependency is missing
 - Recent Flows says when nothing has been captured or the proxy is not running
