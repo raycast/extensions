@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add efile.technology Mock MCP Server] - {PR_MERGE_DATE}
+
+- Add the efile.technology mock to the community registry: an offline practice server shaped like IRS Modernized e-File for Forms 941, 941-X, 944 and 7004. Local stdio server `mcp-efile-mock` (MIT) through `npx`; test data only, it never connects to the IRS.
+
 ## [Add Corsair MCP Server] - 2026-12-01
 
 - Add Corsair to the official registry: one URL for Gmail, Slack, GitHub, Notion and 700+ more apps, with search across synced data, actions that follow your approval rules, and routines. Hosted Streamable HTTP server at https://mcp.corsair.dev/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free to start.

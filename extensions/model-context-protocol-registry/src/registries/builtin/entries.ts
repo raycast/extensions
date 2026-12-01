@@ -6447,4 +6447,16 @@ export const COMMUNITY_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://termal.in/mcp",
   },
+  {
+    name: "efile-mcp-mock",
+    title: "efile.technology Mock (IRS e-file practice)",
+    description:
+      "Offline practice server shaped like IRS Modernized e-File for US employment tax and extension returns (Forms 941, 941-X, 944 and 7004): build return XML, check it against illustrative rules, mock-submit and read mock acknowledgements. 5 tools. Local stdio server from npm (MIT); needs Node.js. No network calls, no account and no API key. Test data only: it never connects to the IRS and cannot file anything.",
+    icon: "https://efile.technology/icon/512",
+    homepage: "https://efile.technology/docs",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-efile-mock"],
+    },
+  },
 ];
