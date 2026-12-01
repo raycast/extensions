@@ -30,21 +30,23 @@ export const t = {
     "This only removes the folder from Raycast. Your installed Mac apps won't be affected.",
   delete: "Delete",
   folderDeleted: "Folder Deleted",
+  folderNotFoundTitle: "Folder Not Found",
   loadFoldersErrorTitle: "Failed to Load Folders",
   retry: "Retry",
 
   // Feature 2: Launch All Apps
+  startingObsidianToast: "Starting Obsidian...",
   openAllApps: "Open All Apps in Folder",
-  launchAllSuccessTitle: "All Apps Opened",
+  launchAllSuccessTitle: "Opened Folder",
   launchAllSuccessMessage: (count: number, name: string) =>
-    `Opened ${count} ${count === 1 ? "app" : "apps"} from "${name}".`,
-  launchAllPartialTitle: "Some Apps Couldn't Be Opened",
+    `Opened ${count} ${count === 1 ? "item" : "items"} in "${name}".`,
+  launchAllPartialTitle: "Some Items Couldn't Be Opened",
   launchAllPartialMessage: (opened: number, failedNames: string[]) =>
-    `Opened ${opened} ${opened === 1 ? "app" : "apps"}. Failed: ${failedNames.join(", ")}.`,
-  launchAllFailedTitle: "Couldn't Open Apps",
+    `Opened ${opened} ${opened === 1 ? "item" : "items"}. Couldn't open: ${failedNames.join(", ")}.`,
+  launchAllFailedTitle: "Couldn't Open Items",
   launchAllFailedMessage: (failedNames: string[]) =>
     `Make sure ${failedNames.join(", ")} ${failedNames.length === 1 ? "is" : "are"} still installed on your Mac.`,
-  noAppsToLaunch: "This folder has no apps to open.",
+  noAppsToLaunch: "This folder is empty.",
 
   // Folder Grid View
   emptyFolderTitle: (name: string) => `"${name}" is Empty`,
@@ -60,7 +62,7 @@ export const t = {
   appRemovedTitle: "Removed from Folder",
   appRemovedMessage: (name: string) => `${name} was removed.`,
   back: "Back to Folders",
-  appsCount: (count: number) => `${count} ${count === 1 ? "app" : "apps"}`,
+  appsCount: (count: number) => `${count} ${count === 1 ? "item" : "items"}`,
 
   // Feature 4: Move App to Another Folder
   moveToFolder: "Move to Another Folder...",
@@ -113,6 +115,69 @@ export const t = {
   appAddedTitle: "Added to Folder",
   appAddedMessage: (appName: string, folderName: string) =>
     `Added ${appName} to "${folderName}".`,
+  addCustomAppAction: "Add App or Folder from Finder...",
+  addCustomAppSubmit: "Add Selected Items",
+  addCustomAppPickerTitle: "App or Folder",
+  addCustomAppPickerDesc:
+    "Pick any .app bundle or Finder folder (including external drives), or press ⇧⌘V to paste from Clipboard.",
+  invalidAppBundleTitle: "Invalid Selection",
+  invalidAppBundleMessage: "Please select a valid .app bundle or folder.",
+  pasteAppAction: "Paste App or Folder from Clipboard",
+  refreshAppsAction: "Refresh App List",
+  appsRefreshedToast: "App list updated",
+
+  // Feature 1: Quicklinks
+  createFolderQuicklink: "Create Quicklink to Folder",
+
+  // Feature 2: Quit Running Apps
+  quitApp: (name: string) => `Quit ${name}`,
+  quitAllApps: "Quit All Apps in Folder",
+  quitAppSuccessTitle: (name: string) => `Quit ${name}`,
+  quitAllSuccessTitle: "Quit Running Apps",
+  quitAllSuccessMessage: (count: number, folderName: string) =>
+    `Quit ${count} running ${count === 1 ? "app" : "apps"} in "${folderName}".`,
+  noRunningAppsTitle: "No Running Apps in Folder",
+
+  // Feature 3: Smart Sorting
+  sortItemsBy: "Sort Items By",
+  sortManual: "Manual Order",
+  sortMostUsed: "Most Used",
+  sortRecent: "Recently Launched",
+  sortAlphabetical: "Name (A–Z)",
+  sortUpdatedToast: (label: string) => `Sorted by ${label}`,
+
+  // Feature 4: Running & Missing Detection
+  runningBadgeTooltip: "Currently Running",
+  missingItemTooltip: (p: string) => `Missing on disk: ${p}`,
+  missingCountBadge: (count: number) => `${count} missing`,
+  cleanUpMissingFolder: (count: number) => `Clean Up Missing Items (${count})`,
+  cleanUpMissingAll: (count: number) => `Clean Up All Missing Items (${count})`,
+  cleanUpConfirmTitle: "Remove Missing Items?",
+  cleanUpConfirmMessage: (count: number) =>
+    `This will remove ${count} uninstalled or moved ${count === 1 ? "item" : "items"} from your folder.`,
+  cleanUpSuccessToast: (count: number) =>
+    `Removed ${count} missing ${count === 1 ? "item" : "items"}`,
+
+  // Feature 5: URL & Website Items
+  addUrlAction: "Add URL or Website...",
+  addUrlSubmit: "Add URL to Folder",
+  urlFieldTitle: "URL or Deeplink",
+  urlFieldPlaceholder: "https://github.com or obsidian://open?vault=Notes",
+  urlNameFieldTitle: "Display Name",
+  urlNameFieldPlaceholder: "Optional (auto-filled from domain if blank)",
+  invalidUrlError: "Please enter a valid URL",
+  pasteUrlAction: "Paste URL from Clipboard",
+  copyUrl: "Copy URL",
+  editItemAction: "Edit Item Name & Icon",
+  itemNameFieldTitle: "Display Name",
+  itemNameFieldPlaceholder: "Enter display name",
+  itemLocationLabel: "Location",
+  itemCustomIconTitle: "Custom Icon",
+  itemCustomIconDesc:
+    "Choose a custom image (.png, .ico, .icns), or leave empty to use the default icon.",
+  resetItemIconAction: "Reset to Default Item Icon",
+  pasteIconAction: "Paste Icon from Clipboard",
+  duplicateItemUrlError: "An item with this URL already exists in the folder.",
 
   // Empty Slot
   emptySlotTitle: (slot: number) => `Slot ${slot} is Empty`,
@@ -123,7 +188,7 @@ export const t = {
   exportBackup: "Export Backup to Clipboard",
   exportSuccessTitle: "Backup Copied to Clipboard",
   exportSuccessMessage: (count: number) =>
-    `Exported ${count} ${count === 1 ? "folder" : "folders"} configuration to clipboard.`,
+    `Copied ${count} ${count === 1 ? "folder" : "folders"} to the clipboard.`,
   importBackup: "Import Backup from JSON",
   importBackupDesc:
     "Paste your exported JSON backup data below. You can merge with existing folders or overwrite them completely.",
@@ -141,7 +206,7 @@ export const t = {
   resetFoldersAction: "Reset All Folders to Default",
   resetFoldersConfirmTitle: "Reset All Folders to Default?",
   resetFoldersConfirmMessage:
-    "This will replace all current folders with the default sample folders. Your installed Mac applications will not be affected.",
+    "This replaces your folders with the default examples. None of your installed Mac apps or files will be touched.",
   resetFoldersSuccessToast: "Folders reset to default",
 
   // Seed Data
@@ -151,6 +216,6 @@ export const t = {
   // Shortcut Badges (⌘1–⌘9)
   showShortcutHintsAction: "Show ⌘1–⌘9 Shortcut Badges",
   hideShortcutHintsAction: "Hide ⌘1–⌘9 Shortcut Badges",
-  shortcutHintsEnabledToast: "⌘1–⌘9 shortcut badges enabled",
-  shortcutHintsDisabledToast: "⌘1–⌘9 shortcut badges hidden",
+  shortcutHintsEnabledToast: "Showing ⌘1–⌘9 shortcuts",
+  shortcutHintsDisabledToast: "Hid ⌘1–⌘9 shortcuts",
 };
