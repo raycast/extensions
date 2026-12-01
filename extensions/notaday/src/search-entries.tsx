@@ -11,8 +11,23 @@ import {
   useNavigation,
 } from "@raycast/api";
 import { useFetch } from "@raycast/utils";
-import { API_BASE_URL, ApiError, Entry, MissingApiToken, apiHeaders, getApiToken, parseEntriesResponse } from "./api";
+import { useState } from "react";
+import {
+  API_BASE_URL,
+  ApiError,
+  Entry,
+  MissingApiToken,
+  PERSONAL_SPACE,
+  Space,
+  apiHeaders,
+  getApiToken,
+  inSpace,
+  parseEntriesResponse,
+} from "./api";
 import { EntryForm } from "./entry-form";
+import { useSpaces } from "./hooks";
+
+const ALL_SPACES = "all";
 
 export default function Command() {
   const apiToken = getApiToken();
@@ -26,6 +41,8 @@ export default function Command() {
 
 function EntriesList({ apiToken }: { apiToken: string }) {
   const { push } = useNavigation();
+  const [spaceFilter, setSpaceFilter] = useState(ALL_SPACES);
+  const { data: spaces = [] } = useSpaces(apiToken);
   const {
     data = [],
     error,
@@ -64,12 +81,35 @@ function EntriesList({ apiToken }: { apiToken: string }) {
   }
 
   const editableEntries = data.filter(
-    (entry) => entry.type !== "journal" && !entry.completed && entry.timeClass !== "completed",
+    (entry) =>
+      entry.type !== "journal" &&
+      !entry.completed &&
+      entry.timeClass !== "completed" &&
+      (spaceFilter === ALL_SPACES || inSpace(entry, spaceFilter)),
   );
   const sortedEntries = [...editableEntries].sort((entryA, entryB) => Number(entryA.backlog) - Number(entryB.backlog));
 
   return (
-    <List isLoading={isLoading} searchBarPlaceholder="Search open entries">
+    <List
+      isLoading={isLoading}
+      searchBarPlaceholder="Search open entries"
+      searchBarAccessory={
+        spaces.length > 0 ? (
+          <List.Dropdown tooltip="Filter by Space" value={spaceFilter} onChange={setSpaceFilter}>
+            <List.Dropdown.Item value={ALL_SPACES} title="All Spaces" icon={Icon.AppWindowGrid2x2} />
+            <List.Dropdown.Item value={PERSONAL_SPACE} title="Personal" icon={Icon.Person} />
+            {spaces.map((space) => (
+              <List.Dropdown.Item
+                key={space.id}
+                value={space.id}
+                title={space.name}
+                icon={{ source: Icon.TwoPeople, tintColor: space.color }}
+              />
+            ))}
+          </List.Dropdown>
+        ) : null
+      }
+    >
       <List.EmptyView
         icon={Icon.CheckCircle}
         title={error ? "Could Not Load Entries" : "No Open Entries"}
@@ -88,7 +128,7 @@ function EntriesList({ apiToken }: { apiToken: string }) {
           icon={iconForEntry(entry)}
           title={entry.title}
           subtitle={entry.description}
-          accessories={accessoriesForEntry(entry)}
+          accessories={accessoriesForEntry(entry, spaces)}
           actions={
             <ActionPanel>
               <Action
@@ -127,8 +167,34 @@ function iconForEntry(entry: Entry) {
   }
 }
 
-function accessoriesForEntry(entry: Entry): List.Item.Accessory[] {
+function accessoriesForEntry(entry: Entry, spaces: Space[]): List.Item.Accessory[] {
   const accessories: List.Item.Accessory[] = [{ text: titleCase(entry.type) }];
+  const space = spaces.find((item) => item.id === entry.workspaceId);
+
+  if (space) {
+    accessories.push({ tag: { value: space.name, color: space.color }, tooltip: "Space" });
+
+    const assignee = space.members.find((member) => member.userId === entry.assigneeId);
+    if (assignee) {
+      accessories.push({
+        icon: assignee.picture ? { source: assignee.picture } : Icon.Person,
+        text: assignee.name,
+        tooltip: "Assignee",
+      });
+    }
+  }
+
+  if (entry.estimatedDuration) {
+    accessories.push({ icon: Icon.Stopwatch, text: formatDuration(entry.estimatedDuration), tooltip: "Duration" });
+  }
+
+  if (entry.type === "routine" && entry.intervalDays && entry.intervalDays > 1) {
+    accessories.push({
+      icon: Icon.Repeat,
+      text: `${entry.intervalDays}d`,
+      tooltip: `Every ${entry.intervalDays} days`,
+    });
+  }
 
   if (entry.backlog) {
     accessories.push({ text: "Backlog", tooltip: "Backlog Entry" });
@@ -143,6 +209,16 @@ function accessoriesForEntry(entry: Entry): List.Item.Accessory[] {
   }
 
   return accessories;
+}
+
+function formatDuration(minutes: number) {
+  if (minutes < 60) {
+    return `${minutes} min`;
+  }
+
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest ? `${hours} h ${rest} min` : `${hours} h`;
 }
 
 function titleCase(value: string) {

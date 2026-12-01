@@ -1,5 +1,14 @@
 # Changelog
 
+## [Spaces, Duration, and Repeat Interval] - {PR_MERGE_DATE}
+
+- Added the Manage Spaces command to create, edit, and delete Spaces, invite people by email or link, manage members, and leave a Space.
+- Added Space, assignee, duration, and the repeat interval of routines to creating and editing entries.
+- Channels and tags in the entry form now follow the selected Space.
+- Added a Space filter and Space, assignee, and duration details to Search Entries.
+- Added a Space choice when creating tags and channels, and show each one's Space in the lists.
+- Updated the extension icon to the new Notaday app icon.
+
 ## [Store Review Updates] - 2026-05-27
 
 - Updated metadata screenshots to use a consistent Raycast Window Capture appearance.

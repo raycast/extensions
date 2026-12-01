@@ -23,7 +23,11 @@ import {
   getApiToken,
   parseTagsResponse,
   updateTag,
+  PERSONAL_SPACE,
+  Space,
+  spaceName,
 } from "./api";
+import { useSpaces } from "./hooks";
 
 export default function Command() {
   const apiToken = getApiToken();
@@ -37,6 +41,7 @@ export default function Command() {
 
 function TagsList({ apiToken }: { apiToken: string }) {
   const { push } = useNavigation();
+  const { data: spaces = [] } = useSpaces(apiToken);
   const {
     data = [],
     isLoading,
@@ -65,7 +70,7 @@ function TagsList({ apiToken }: { apiToken: string }) {
             <Action
               title="Create Tag"
               icon={Icon.Plus}
-              onAction={() => push(<TagForm apiToken={apiToken} onSaved={revalidate} />)}
+              onAction={() => push(<TagForm apiToken={apiToken} spaces={spaces} onSaved={revalidate} />)}
             />
           </ActionPanel>
         }
@@ -76,18 +81,18 @@ function TagsList({ apiToken }: { apiToken: string }) {
           key={tag.id}
           icon={{ source: Icon.Tag, tintColor: tag.color || Color.SecondaryText }}
           title={tag.name}
-          accessories={tag.archived ? [{ text: "Archived" }] : []}
+          accessories={accessoriesFor(tag, spaces)}
           actions={
             <ActionPanel>
               <Action
                 title="Create Tag"
                 icon={Icon.Plus}
-                onAction={() => push(<TagForm apiToken={apiToken} onSaved={revalidate} />)}
+                onAction={() => push(<TagForm apiToken={apiToken} spaces={spaces} onSaved={revalidate} />)}
               />
               <Action
                 title="Edit Tag"
                 icon={Icon.Pencil}
-                onAction={() => push(<TagForm apiToken={apiToken} tag={tag} onSaved={revalidate} />)}
+                onAction={() => push(<TagForm apiToken={apiToken} spaces={spaces} tag={tag} onSaved={revalidate} />)}
               />
               <Action
                 title="Delete Tag"
@@ -103,7 +108,17 @@ function TagsList({ apiToken }: { apiToken: string }) {
   );
 }
 
-function TagForm({ apiToken, tag, onSaved }: { apiToken: string; tag?: Tag; onSaved: () => void }) {
+function TagForm({
+  apiToken,
+  tag,
+  spaces,
+  onSaved,
+}: {
+  apiToken: string;
+  tag?: Tag;
+  spaces: Space[];
+  onSaved: () => void;
+}) {
   const { pop } = useNavigation();
 
   async function handleSubmit(values: TagFormValues) {
@@ -142,6 +157,21 @@ function TagForm({ apiToken, tag, onSaved }: { apiToken: string; tag?: Tag; onSa
     >
       <Form.TextField id="name" title="Name" defaultValue={tag?.name ?? ""} autoFocus />
       <Form.TextField id="color" title="Color" defaultValue={tag?.color ?? "#8a8a8a"} placeholder="#8a8a8a" />
+      {spaces.length > 0 && tag ? (
+        <Form.Description title="Space" text={spaceName(spaces, tag.workspaceId)} />
+      ) : spaces.length > 0 ? (
+        <Form.Dropdown id="workspaceId" title="Space" defaultValue={PERSONAL_SPACE}>
+          <Form.Dropdown.Item value={PERSONAL_SPACE} title="Personal" icon={Icon.Person} />
+          {spaces.map((space) => (
+            <Form.Dropdown.Item
+              key={space.id}
+              value={space.id}
+              title={space.name}
+              icon={{ source: Icon.TwoPeople, tintColor: space.color }}
+            />
+          ))}
+        </Form.Dropdown>
+      ) : null}
       <Form.Checkbox id="archived" title="Archive" label="Archived" defaultValue={tag?.archived ?? false} />
     </Form>
   );
@@ -170,4 +200,19 @@ async function handleDeleteTag(apiToken: string, tag: Tag, revalidate: () => voi
     toast.title = "Could not delete tag";
     toast.message = error instanceof Error ? error.message : undefined;
   }
+}
+
+function accessoriesFor(tag: Tag, spaces: Space[]): List.Item.Accessory[] {
+  const accessories: List.Item.Accessory[] = [];
+  const space = spaces.find((item) => item.id === tag.workspaceId);
+
+  if (space) {
+    accessories.push({ tag: { value: space.name, color: space.color }, tooltip: "Space" });
+  }
+
+  if (tag.archived) {
+    accessories.push({ text: "Archived" });
+  }
+
+  return accessories;
 }
