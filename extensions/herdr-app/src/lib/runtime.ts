@@ -1,10 +1,10 @@
 import { getPreferenceValues, showToast, Toast } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useEffect } from "react";
-import { HerdrClient, type Settings } from "./client";
+import { HerdrClient } from "./client";
 
 export function client(): HerdrClient {
-  return new HerdrClient(getPreferenceValues<Settings>());
+  return new HerdrClient(getPreferenceValues<Preferences>());
 }
 
 async function loadSnapshot() {

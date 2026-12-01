@@ -2,7 +2,7 @@
 
 A Raycast extension for the native [Herdr App](https://herdr.dev/), using `herdr-app` for the window and `hc` for its terminals.
 
-The existing [Herdr extension in Raycast's repository](https://github.com/raycast/extensions/tree/dccfc8877dd0e658295cb4b6d29b4a0a1b79baf8/extensions/herdr) targets **Herdr TUI**. Its CLI client invokes `herdr --session … api snapshot` and opens sessions in an external terminal. Herdr App is a separate program with a separate core; changing that extension's binary preference to `herdr-app` cannot adapt its commands or response format. See [Herdr's explanation](https://herdr.dev/#questions).
+For the native Herdr desktop app. If you use Herdr TUI, install the separate [Herdr extension](https://github.com/raycast/extensions/tree/main/extensions/herdr).
 
 ## Features
 
@@ -16,24 +16,14 @@ The existing [Herdr extension in Raycast's repository](https://github.com/raycas
 
 The dashboard refreshes every five seconds while open. Menu bar data refreshes on launch, through its Refresh action and, with Raycast Background Refresh enabled, once per minute. Terminal output refreshes on request.
 
-## Requirements and local installation
+## Setup
 
-- macOS with [Raycast](https://www.raycast.com/). This extension targets Raycast API 1.104.25, the latest 1.x release checked during preparation, to support Raycast v1 on macOS Sequoia. The release was tested with Raycast 1.104.39.
+- macOS with [Raycast](https://www.raycast.com/). Supports Raycast v1 on macOS Sequoia; tested with Raycast 1.104.39.
 - Herdr App and Herdr Core (`herdr-app` and `hc`). Keep the app window running for the dashboard. The Open Herdr App command can launch it.
-- Node.js 22.14+ for development (also compatible with Node.js 24).
 
-Developed against `herdr-app 0.1.18` and `hc 0.1.23`.
+Tested with `herdr-app 0.1.18` and `hc 0.1.23`.
 
 Install [Herdr App](https://herdr.dev/) and finish its setup so that `herdr-app` and `hc` are available. Revive is an optional integration and is installed separately using its linked instructions below.
-
-For development, run these commands from this extension's directory:
-
-```sh
-npm ci
-npm run dev
-```
-
-Raycast loads the extension in development mode. Search for **Herdr App → Dashboard**.
 
 Binary discovery checks `PATH`, `~/.local/bin`, and Homebrew locations. If needed, set **Herdr App Binary** and **Herdr Core Binary** in Raycast's extension preferences. **Herdr App Home** selects an alternate `HERDR_APP_HOME`; **Herdr Core Session** must match that window's `HC_SESSION` (default: `default`). Inherited pane/socket targeting is cleared to avoid controlling an unrelated core.
 
@@ -54,23 +44,9 @@ Open **Herdr App → Revive Sessions**, select **Revive Sessions** from the dash
 
 Discovery searches `<Herdr App Home>/mods/*/mod.json` for `title: "Revive"`, so renamed mod folders work too. If there are multiple copies, choose one using the **Revive Engine** preference (the absolute path to `revive.mjs`). **Node Binary** selects a Node.js 20+ interpreter if Node is absent from Raycast's PATH. Terminal operations use the configured **Herdr Core Binary** and **Herdr Core Session**.
 
-Developed against Revive **0.14.2**. This integration follows Revive's current local-machine scope; remote sessions remain available through the main dashboard. Fork is not included in this first integration. Every mutation reloads the session first and rejects a stale selection if its agent/session changed. Engine errors are shown without retrying the action automatically.
+Tested with Revive **0.14.2**. This integration follows Revive's current local-machine scope; remote sessions remain available through the main dashboard. Fork is not included in this first integration. Every mutation reloads the session first and rejects a stale selection if its agent/session changed. Engine errors are shown without retrying the action automatically.
 
-## Development
-
-```sh
-npm run check
-```
-
-This builds the Raycast bundle, type-checks TypeScript, tests the CLI transport using temporary fake executables/engines, and checks Raycast's ESLint rules and formatting. Tests cover explicit pane targets, remote address scoping, argument boundaries, errors, screen reads, Markdown fencing, environment isolation, Revive discovery, recovery eligibility and stale session handling. They do not alter the user's running terminals.
-
-`npm run lint:store` additionally runs Raycast's online Store validation. The manifest's author is the Raycast account `Devrim`.
-
-## Publishing
-
-Run `npm run check` and `npm run lint:store`, then verify the built extension in Raycast. Store screenshots live in `metadata/`. The changelog uses `{PR_MERGE_DATE}` so the release date follows the review merge date.
-
-`npm run publish` uses the matching 1.x Raycast CLI and opens the GitHub publishing flow for `raycast/extensions`. The new `herdr-app` extension integrates the native Herdr desktop app and its `hc` core; the existing `herdr` extension integrates the separate Herdr TUI. Include that distinction in the pull request.
+## Limitations
 
 The app's `ls` response includes child terminal addresses without their program/status metadata. Those children appear as `unknown` in the dashboard and can be focused, read and messaged; the menu bar counts agents whose metadata is available.
 

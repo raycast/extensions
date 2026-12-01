@@ -11,7 +11,15 @@ interface Values {
   background: boolean;
 }
 
-export function CreateForm({ space, onCreated }: { space?: Space; onCreated?: () => void }) {
+export function CreateForm({
+  space,
+  onCreated,
+  navigationTitle,
+}: {
+  space?: Space;
+  onCreated?: () => void;
+  navigationTitle?: string;
+}) {
   const { pop } = useNavigation();
   const { handleSubmit, itemProps } = useForm<Values>({
     initialValues: { name: "", folder: space?.folder || "", program: "shell", background: false },
@@ -45,7 +53,7 @@ export function CreateForm({ space, onCreated }: { space?: Space; onCreated?: ()
   });
   return (
     <Form
-      navigationTitle={space ? `New Tab · ${space.name}` : "New Space"}
+      navigationTitle={navigationTitle}
       actions={
         <ActionPanel>
           <Action.SubmitForm title={space ? "Create Tab" : "Create Space"} onSubmit={handleSubmit} />

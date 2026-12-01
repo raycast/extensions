@@ -33,11 +33,15 @@ export default function Dashboard() {
   }
   const common = (
     <>
-      <Action.Push title="Revive Sessions" icon={Icon.ArrowClockwise} target={<ReviveSessions />} />
+      <Action.Push
+        title="Revive Sessions"
+        icon={Icon.ArrowClockwise}
+        target={<ReviveSessions navigationTitle="Revive Sessions" />}
+      />
       <Action.Push
         title="Create Space"
         icon={Icon.Plus}
-        target={<CreateForm onCreated={refresh} />}
+        target={<CreateForm navigationTitle="New Space" onCreated={refresh} />}
         shortcut={Keyboard.Shortcut.Common.New}
       />
       <Action
@@ -96,7 +100,9 @@ export default function Dashboard() {
                   <Action.Push
                     title="Create Tab"
                     icon={Icon.Plus}
-                    target={<CreateForm space={space} onCreated={refresh} />}
+                    target={
+                      <CreateForm navigationTitle={`New Tab · ${space.name}`} space={space} onCreated={refresh} />
+                    }
                   />
                   <Action.CopyToClipboard title="Copy Folder" content={space.folder} />
                   {common}
@@ -125,7 +131,7 @@ export default function Dashboard() {
                       <Action.Push
                         title="Revive Session"
                         icon={Icon.ArrowClockwise}
-                        target={<ReviveSessions initialAddress={row.address} />}
+                        target={<ReviveSessions navigationTitle="Revive Sessions" initialAddress={row.address} />}
                       />
                     )}
                     <Action.Push
@@ -143,7 +149,9 @@ export default function Dashboard() {
                     <Action.Push
                       title="Create Tab"
                       icon={Icon.Plus}
-                      target={<CreateForm space={space} onCreated={refresh} />}
+                      target={
+                        <CreateForm navigationTitle={`New Tab · ${space.name}`} space={space} onCreated={refresh} />
+                      }
                     />
                     {row.pane && (
                       <ActionPanel.Section title="Layout">
@@ -194,6 +202,7 @@ export default function Dashboard() {
                   <ActionPanel>
                     <Action
                       title="Show Tab"
+                      icon={Icon.AppWindow}
                       onAction={() =>
                         void perform("Showing tab", async () => {
                           await client().action("tab.select", { id: tab.id });
@@ -201,7 +210,13 @@ export default function Dashboard() {
                         })
                       }
                     />
-                    <Action.Push title="Create Tab" target={<CreateForm space={space} onCreated={refresh} />} />
+                    <Action.Push
+                      title="Create Tab"
+                      icon={Icon.Plus}
+                      target={
+                        <CreateForm navigationTitle={`New Tab · ${space.name}`} space={space} onCreated={refresh} />
+                      }
+                    />
                     {common}
                   </ActionPanel>
                 }

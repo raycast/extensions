@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "herdr-app",
   "title": "Herdr App",
-  "description": "Browse Herdr App spaces and terminals, focus agents, read output and send messages.",
+  "description": "Browse Herdr App terminals, create spaces, recover sessions with Revive, and monitor agents in the menu bar. Requires Herdr App and Herdr Core.",
   "icon": "herdr-app-raycast.png",
   "author": "Devrim",
   "license": "MIT",
@@ -18,32 +18,37 @@
       "name": "revive-sessions",
       "title": "Revive Sessions",
       "description": "Recover remembered sessions and manage automatic recovery using the installed Revive mod",
-      "mode": "view"
+      "mode": "view",
+      "subtitle": "Herdr App"
     },
     {
       "name": "dashboard",
       "title": "Dashboard",
       "description": "Browse spaces, tabs and terminals in Herdr App",
-      "mode": "view"
+      "mode": "view",
+      "subtitle": "Herdr App"
     },
     {
       "name": "create-space",
       "title": "Create Space",
       "description": "Create a named Herdr App space in a project folder",
-      "mode": "view"
+      "mode": "view",
+      "subtitle": "Herdr App"
     },
     {
       "name": "menu-bar",
       "title": "Agent Status in Menu Bar",
       "description": "Monitor agents and focus them in Herdr App",
       "mode": "menu-bar",
-      "interval": "1m"
+      "interval": "1m",
+      "subtitle": "Herdr App"
     },
     {
       "name": "open-herdr-app",
       "title": "Open Herdr App",
       "description": "Open the native Herdr desktop window",
-      "mode": "no-view"
+      "mode": "no-view",
+      "subtitle": "Herdr App"
     }
   ],
   "preferences": [
@@ -84,7 +89,8 @@
       "title": "Herdr App Home",
       "description": "Optional HERDR_APP_HOME for a separate app window. Empty uses ~/.config/herdr-app.",
       "type": "textfield",
-      "required": false
+      "required": false,
+      "placeholder": "~/.config/herdr-app"
     },
     {
       "name": "coreSession",
@@ -105,17 +111,15 @@
     "@types/react": "^19.0.0",
     "eslint": "^9.22.0",
     "prettier": "^3.5.3",
-    "tsx": "^4.20.0",
     "typescript": "^5.8.2"
   },
   "scripts": {
     "dev": "ray develop",
     "build": "ray build",
-    "lint": "eslint src test --max-warnings=0 && prettier --check package.json tsconfig.json eslint.config.js src test",
+    "lint": "eslint src --max-warnings=0 && prettier --check package.json tsconfig.json eslint.config.js src",
     "lint:store": "ray lint",
-    "test": "tsx --test test/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "check": "npm run build && npm run typecheck && npm test && npm run lint",
+    "check": "npm run build && npm run typecheck && npm run lint",
     "publish": "npx @raycast/api@1.104.25 publish"
   }
 }

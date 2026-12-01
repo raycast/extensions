@@ -12,18 +12,20 @@ import {
 import { usePromise } from "@raycast/utils";
 import { useRef, useState } from "react";
 import { ReviveClient, needsRecovery, reviveControls, reviveState, reviveTitle, type ReviveEntry } from "./lib/revive";
-import { type Settings } from "./lib/client";
 import { client, perform } from "./lib/runtime";
 
 async function loadSessions() {
-  return new ReviveClient(getPreferenceValues<Settings>()).list();
+  return new ReviveClient(getPreferenceValues<Preferences>()).list();
 }
 
 function stateColor(entry: ReviveEntry) {
   return needsRecovery(entry) ? Color.Orange : entry.unrecorded ? Color.SecondaryText : Color.Green;
 }
 
-export default function ReviveSessions({ initialAddress }: { initialAddress?: string } = {}) {
+export default function ReviveSessions({
+  initialAddress,
+  navigationTitle,
+}: { initialAddress?: string; navigationTitle?: string } = {}) {
   const { data, isLoading, error, revalidate } = usePromise(loadSessions);
   const [selected, setSelected] = useState<string | null>(initialAddress || null);
   const [busy, setBusy] = useState(false);
@@ -35,7 +37,7 @@ export default function ReviveSessions({ initialAddress }: { initialAddress?: st
     acting.current = true;
     setBusy(true);
     try {
-      const engine = new ReviveClient(getPreferenceValues<Settings>());
+      const engine = new ReviveClient(getPreferenceValues<Preferences>());
       await perform(
         operation === "resume"
           ? "Resuming session"
@@ -175,7 +177,7 @@ export default function ReviveSessions({ initialAddress }: { initialAddress?: st
   const running = entries.filter((entry) => !needsRecovery(entry));
   return (
     <List
-      navigationTitle="Revive Sessions"
+      navigationTitle={navigationTitle}
       searchBarPlaceholder="Search local sessions, folders and terminals…"
       isLoading={isLoading || busy}
       isShowingDetail={entries.length > 0}
