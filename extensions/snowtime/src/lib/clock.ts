@@ -1,5 +1,4 @@
-// Whether times show in 12 or 24 hours (docs/architecture/README.md, "Language and
-// formats"): the Time Format preference, whose System Default takes the hour cycle of the
+// Whether times show in 12 or 24 hours: the Time Format preference, whose System Default takes the hour cycle of the
 // locale the extension runs in, as other Raycast extensions do.
 
 export type HourCycle = "h12" | "h23";

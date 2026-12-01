@@ -1,11 +1,11 @@
-// Every failed request becomes an ApiError (docs/architecture/README.md, "Errors").
+// Every failed request becomes an ApiError.
 
-// The code of a request that got no answer; the API's own codes are in docs/api.md.
+// The code of a request that got no answer; the API's own codes are in its documentation.
 export const NO_ANSWER = "NO_ANSWER";
 
 // The English text of each refusal key the extension's calls can answer, copied from
-// errorMessages in the Snowtime repository's src/server/errors.ts. The API sends the key
-// instead of the text, so the extension words them as the web app does.
+// Snowtime's own error messages. The API sends the key instead of the text, so the
+// extension words them as the web app does.
 const messages: Record<string, string> = {
   sign_in_required: "Sign in first.",
   not_organization_member: "You are not a member of this organization.",

@@ -82,7 +82,7 @@ export function createClient(config: ClientConfig, fetchFn: typeof fetch = fetch
 
     // Starts a timer, stopping the running one first. A start that gets no answer is sent
     // once more with the same id. A 409 on that retry may mean the first one started, so the
-    // running timer decides (docs/architecture/README.md, "Starting a timer").
+    // running timer decides.
     async startTimer(orgId: string, input: StartInput): Promise<Started> {
       const path = `${organizationPath(orgId)}/timer/start`;
       try {

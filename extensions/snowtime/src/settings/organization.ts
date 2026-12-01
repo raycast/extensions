@@ -1,8 +1,7 @@
 import { LocalStorage } from "@raycast/api";
 
 // The organization the extension works in, and the project of the last started timer, kept
-// in LocalStorage so every command and the menu bar agree (docs/architecture/README.md,
-// "Organizations" and "Starting and continuing").
+// in LocalStorage so every command and the menu bar agree.
 
 const ORGANIZATION = "organizationId";
 const PROJECT = "projectId";

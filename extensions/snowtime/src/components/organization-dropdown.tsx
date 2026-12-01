@@ -3,7 +3,7 @@ import type { Organization } from "../api";
 import { rememberOrganization } from "../settings/organization";
 
 // The search bar's organization picker; none for a user in one organization. A pick is
-// remembered for every command (docs/architecture/README.md, "Organizations").
+// remembered for every command.
 export function OrganizationDropdown({
   organizations,
   organization,

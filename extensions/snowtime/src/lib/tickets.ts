@@ -1,6 +1,5 @@
-// Ticket keys in descriptions, ported from Snowtime's src/lib/tickets.ts with its tests, so
-// the extension finds and accepts the same keys as the web app and the API
-// (docs/architecture/README.md, "Tickets from the description"). Keep the two in step.
+// Ticket keys in descriptions, ported from Snowtime's own ticket rules, so the extension
+// finds and accepts the same keys as the web app and the API. Keep the two in step.
 
 // A key as Jira, Linear, and YouTrack write them: a letter, one to nine more letters or
 // digits, a dash, and a number.

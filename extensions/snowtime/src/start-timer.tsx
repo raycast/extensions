@@ -22,7 +22,7 @@ import { entryLabel } from "./lib/names";
 import { groupByDay, matches, newTimerFrom, runningEntryOf, suggestionsFrom, type EntryRow } from "./lib/rows";
 
 // Start Timer: a list whose search bar is the description, with the user's recent entries
-// to start again (docs/architecture/README.md, "Starting and continuing").
+// to start again.
 
 const EMPTY_TITLES: Record<string, string> = {
   "2": "No entries since yesterday",
@@ -68,8 +68,7 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.StartT
   // moment before the form replaces them.
   const deciding = !!launchText && opensForm === undefined;
 
-  // In the list's place, so Esc goes back to root search (docs/architecture/README.md,
-  // "Starting and continuing").
+  // In the list's place, so Esc goes back to root search.
   if (opensForm && organization) {
     const { description, ticket } = newTimerFrom(launchText);
     return <TimerForm description={description} ticket={ticket} organizationId={organization.id} />;

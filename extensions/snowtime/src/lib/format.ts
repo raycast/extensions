@@ -1,6 +1,6 @@
 // Times, days, and durations in en-US, in the Mac's time zone and in 12- or 24-hour time as
-// the Time Format preference chooses (docs/architecture/README.md, "Language and formats"). The API doesn't send the
-// user's Snowtime time zone, so a day is the Mac's day.
+// the Time Format preference chooses. The API doesn't send the user's Snowtime time zone, so
+// a day is the Mac's day.
 
 import { preferredHourCycle } from "../settings/time-format";
 import type { HourCycle } from "./clock";

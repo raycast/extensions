@@ -10,8 +10,8 @@ interface Options {
   organizationSlug?: string;
 }
 
-// Shows a failed request as the failure toast of docs/architecture/README.md, "Errors":
-// the API's message, with the action that fixes it. The menu bar has no window for a toast,
+// Shows a failed request as a failure toast: the API's message, with the action that fixes
+// it. The menu bar has no window for a toast,
 // so there it is a HUD.
 export async function showApiFailure(error: unknown, { title, organizationSlug }: Options): Promise<void> {
   if (environment.entryPointMode === "menu-bar") {

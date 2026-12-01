@@ -1,6 +1,5 @@
 // How the extension puts entries and messages into words: an entry's name, the HUDs after a
-// start or stop, and Continue Timer's note (docs/architecture/README.md, "Language and
-// formats").
+// start or stop, and Continue Timer's note.
 
 import type { Entry } from "../api/types";
 import { formatDay, formatDuration, formatTime } from "./format";
@@ -42,8 +41,7 @@ function sameWork(a: Entry, b: Entry) {
   return a.description === b.description && a.ticket === b.ticket && a.projectId === b.projectId;
 }
 
-// The note above Continue Timer's form: which entry it continues, from the timer-form
-// prototype's Continue states.
+// The note above Continue Timer's form: which entry it continues.
 export function continueNote(entry: Entry | null, now = new Date()) {
   if (!entry) return "Nothing to continue yet, so this starts a new timer.";
   const name = hudName(entry) ?? "an entry";

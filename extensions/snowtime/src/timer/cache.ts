@@ -3,8 +3,7 @@ import { ApiError } from "../api/errors";
 import type { RunningEntry } from "../api/types";
 import { nextRun } from "../lib/menu";
 
-// The running timer as the commands last saw it, for the menu bar's background runs
-// (docs/architecture/README.md, "The menu bar").
+// The running timer as the commands last saw it, for the menu bar's background runs.
 
 const cache = new Cache();
 const TIMER = "running-timer";
@@ -21,8 +20,8 @@ export function cacheTimer(timer: RunningEntry | null) {
 }
 
 // The last failure the menu bar met, kept until the API answers again, so a run that only
-// shows the cache still shows it (docs/architecture/README.md, "The menu bar"). With it, the
-// time of the last answer, which says how old the cached timer is.
+// shows the cache still shows it. With it, the time of the last answer, which says how old
+// the cached timer is.
 const FAILURE = "last-failure";
 const ANSWERED_AT = "last-answer";
 

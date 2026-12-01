@@ -1,4 +1,4 @@
-// The shapes of Snowtime's /api/v1 answers (docs/api.md in the Snowtime repository).
+// The shapes of Snowtime's /api/v1 answers.
 // Timestamps are ISO 8601 strings in UTC.
 
 export type Role = "owner" | "admin" | "member";

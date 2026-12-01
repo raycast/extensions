@@ -2,8 +2,7 @@ import type { Entry, Project, RunningEntry } from "../api/types";
 import { formatClock, formatDay } from "./format";
 import { detectTicket } from "./tickets";
 
-// The rows of Start Timer and Recent Entries (docs/architecture/README.md, "Starting and
-// continuing").
+// The rows of Start Timer and Recent Entries.
 
 export interface EntryRow {
   entry: Entry;
@@ -65,8 +64,7 @@ export function groupByDay<T extends EntryRow>(rows: T[], now = new Date()) {
 
 // A day's rows as groups that each take one row in Recent Entries: every row its own, or,
 // with `merge`, one group per ticket at the place of its newest entry. A row without a ticket
-// always stays its own (docs/architecture/README.md, "Sign-in and
-// preferences").
+// always stays its own.
 export function mergeByTicket<T extends EntryRow>(rows: T[], merge: boolean) {
   if (!merge) return rows.map((row) => [row]);
   const groups: T[][] = [];

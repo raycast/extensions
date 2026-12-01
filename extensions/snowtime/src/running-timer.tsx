@@ -37,13 +37,14 @@ import { startTimer } from "./timer/start";
 import { stopTimer } from "./timer/stop";
 
 // Running Timer: the running timer's elapsed time in the menu bar, and a menu to stop it or
-// start another (docs/architecture/README.md, "The menu bar").
+// start another.
 
 const DAYS = 14;
 // The mark, and with a kept failure the same mark with an exclamation badge, so the failure
 // shows with the menu closed. Both are one-color PNGs named without an extension: Raycast
 // draws an untinted icon whose name has no "." or "/" as a template image, which macOS colors
-// for each screen's menu bar (docs/architecture/README.md, "The menu bar").
+// for each screen's menu bar. Raycast doesn't document this; with ".png" in the name, or a
+// tint, the mark takes one color on every screen.
 const ICON = "menu-bar-mark";
 const ERROR_ICON = "menu-bar-mark-error";
 

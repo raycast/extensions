@@ -7,7 +7,7 @@ import { TimerForm } from "./components/timer-form";
 import { continueNote } from "./lib/names";
 
 // Continue Timer: the timer form, prefilled from the running entry, or from the newest entry
-// of the last 14 days when none runs (docs/architecture/README.md, "Starting and continuing").
+// of the last 14 days when none runs.
 
 const DAYS = 14;
 

@@ -4,7 +4,7 @@ import { formatTime } from "./format";
 import { asTitle } from "./names";
 import { suggestionsFrom } from "./rows";
 
-// What Running Timer shows, apart from Raycast (docs/architecture/README.md, "The menu bar").
+// What Running Timer shows, apart from Raycast.
 
 // Background runs between reads of the API: Raycast runs the menu bar once a minute, and
 // every fifth run reads the API, so a timer started elsewhere shows within 5 minutes.

@@ -31,7 +31,7 @@ export interface TimerFormProps {
 
 // The organization passed in is one the user no longer belongs to, such as the one of a
 // timer Snowtime failed to stop when they left. The form starts nothing rather than move
-// the work to another organization (docs/architecture/README.md, "Organizations").
+// the work to another organization.
 class OrganizationGone extends Error {
   constructor() {
     super("You are not a member of this organization.");
@@ -53,8 +53,8 @@ interface Values {
   projectId: string;
 }
 
-// The timer form (docs/architecture/README.md, "Starting and continuing"). Start Timer
-// pushes it, Continue Timer opens it, and Recent Entries' Edit and Start pushes it.
+// The timer form. Start Timer pushes it, Continue Timer opens it, and Recent Entries' Edit
+// and Start pushes it.
 export function TimerForm(props: TimerFormProps) {
   const [organizationId, setOrganizationId] = useState(props.organizationId);
   // The organization the Project field was last preselected for, and whether the user
@@ -96,8 +96,7 @@ export function TimerForm(props: TimerFormProps) {
       if (!target) return;
       let description = values.description.trim();
       let ticket = values.ticket.trim() || null;
-      // A ticket the user typed is never replaced (docs/architecture/README.md, "Tickets from
-      // the description").
+      // A ticket the user typed is never replaced.
       if (!ticket) ({ description, ticket } = detectTicket(description, new Set(), null));
       const project = projectList?.find((p) => p.id === values.projectId) ?? null;
       await startTimer(target, { description, ticket, project });
