@@ -7,19 +7,44 @@ import fs from "fs/promises";
 import path from "path";
 import { promisify } from "util";
 import { Folder } from "../types";
+import {
+  getItemType,
+  getSortedFolderItems,
+  isItemMissing,
+} from "./itemHelpers";
 
 const execFileAsync = promisify(execFile);
 
 // In-memory icon caches (0ms diskless lookups during the active session)
 const inMemoryIconCache = new Map<string, string>();
 const inMemoryFolderPreviewCache = new Map<string, string>();
+const inMemoryFaviconCache = new Map<string, string>();
+const pendingFaviconPromises = new Map<string, Promise<string | null>>();
+const missingFaviconChecks = new Map<string, number>();
+const NEGATIVE_CHECK_TTL_MS = 2000;
+const missingCachedIconChecks = new Map<string, number>();
+const missingPreviewChecks = new Map<string, number>();
+const CUSTOM_ICON_CACHE_TTL_MS = 5000;
+const resolvedCustomIconCache = new Map<
+  string,
+  { timestamp: number; source: string | null }
+>();
+
+async function pathExistsAsync(targetPath: string): Promise<boolean> {
+  try {
+    await fs.access(targetPath);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 // Deduplication maps for in-flight async icon extraction and preview generation
 const pendingIconPromises = new Map<string, Promise<string | null>>();
 const pendingPreviewPromises = new Map<string, Promise<string | null>>();
 
 // Bounded concurrency queue for app icon extraction
-const MAX_CONCURRENT_TASKS = 2;
+const MAX_CONCURRENT_TASKS = 4;
 let activeTaskCount = 0;
 const taskQueue: Array<() => void> = [];
 
@@ -45,7 +70,7 @@ function runWithConcurrencyLimit<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 // Separate bounded concurrency queue for folder preview compositions
-const MAX_CONCURRENT_PREVIEWS = 2;
+const MAX_CONCURRENT_PREVIEWS = 3;
 let activePreviewCount = 0;
 const previewTaskQueue: Array<() => void> = [];
 
@@ -78,22 +103,37 @@ const BUILTIN_ASSET_ICONS = new Set([
   "icon.png",
 ]);
 
+const IMAGE_EXT_REGEX = /\.(ico|icns|png|jpg|jpeg|webp|svg|gif|tiff|heic)$/i;
+
 /**
- * Checks if a folder icon value is a custom image file or asset.
+ * Checks if a folder or item icon value is a built-in asset or a local image file path.
  */
 export function isCustomIconFile(iconValue?: string): boolean {
   if (!iconValue) return false;
-  return (
-    iconValue.startsWith("/") ||
-    /\.(ico|icns|png|jpg|jpeg|webp|svg)$/i.test(iconValue)
-  );
+  const trimmed = iconValue.trim();
+  if (BUILTIN_ASSET_ICONS.has(trimmed)) return true;
+  return trimmed.startsWith("/") && IMAGE_EXT_REGEX.test(trimmed);
+}
+
+let legacyCachesCleaned = false;
+function cleanupLegacyIconCachesOnce(): void {
+  if (legacyCachesCleaned) return;
+  legacyCachesCleaned = true;
+  for (const dirName of ["cached_app_icons", "folder_previews"]) {
+    void fs
+      .rm(path.join(environment.supportPath, dirName), {
+        recursive: true,
+        force: true,
+      })
+      .catch(() => {});
+  }
 }
 
 /**
  * Computes the cached app icon PNG path in the support directory.
  */
 function getCachedPngPath(appPath: string): string {
-  const cacheDir = path.join(environment.supportPath, "cached_app_icons");
+  const cacheDir = path.join(environment.supportPath, "cached_app_icons_v2");
   const pathHash = crypto.createHash("md5").update(appPath).digest("hex");
   return path.join(cacheDir, `${pathHash}.png`);
 }
@@ -102,12 +142,19 @@ function getCachedPngPath(appPath: string): string {
  * Asynchronously discovers the .icns file inside an .app bundle without shell interpolation.
  */
 async function findAppIcnsAsync(appPath: string): Promise<string | null> {
+  if (!appPath.startsWith("/")) return null;
   const resourcesDir = path.join(appPath, "Contents", "Resources");
-  if (!fsSync.existsSync(resourcesDir)) return null;
+  if (!(await pathExistsAsync(resourcesDir))) return null;
+
+  // Modern macOS apps with Assets.car store their true icon inside Assets.car;
+  // let NSWorkspace.iconForFile render it instead of picking a stale/document .icns.
+  if (await pathExistsAsync(path.join(resourcesDir, "Assets.car"))) {
+    return null;
+  }
 
   const plistPath = path.join(appPath, "Contents", "Info.plist");
   try {
-    if (fsSync.existsSync(plistPath)) {
+    if (plistPath.startsWith("/") && (await pathExistsAsync(plistPath))) {
       const { stdout } = await execFileAsync("plutil", [
         "-extract",
         "CFBundleIconFile",
@@ -120,23 +167,13 @@ async function findAppIcnsAsync(appPath: string): Promise<string | null> {
           ? iconName
           : `${iconName}.icns`;
         const candidate = path.join(resourcesDir, fullIconName);
-        if (fsSync.existsSync(candidate)) {
+        if (await pathExistsAsync(candidate)) {
           return candidate;
         }
       }
     }
   } catch {
-    // Fallback to directory scan if Info.plist parsing fails
-  }
-
-  try {
-    const files = await fs.readdir(resourcesDir);
-    const firstIcns = files.find((f) => f.endsWith(".icns"));
-    if (firstIcns) {
-      return path.join(resourcesDir, firstIcns);
-    }
-  } catch {
-    // Ignore directory read failure
+    // Fall back to NSWorkspace.iconForFile
   }
 
   return null;
@@ -147,27 +184,102 @@ async function findAppIcnsAsync(appPath: string): Promise<string | null> {
  * Never spawns child processes during render to keep UI responsive.
  */
 export function getHighResAppIconSync(appPath: string): string | null {
-  if (inMemoryIconCache.has(appPath)) {
-    const mem = inMemoryIconCache.get(appPath)!;
-    if (fsSync.existsSync(mem)) {
-      return mem;
-    }
+  const mem = inMemoryIconCache.get(appPath);
+  if (mem !== undefined) {
+    return mem;
+  }
+
+  const negativeAt = missingCachedIconChecks.get(appPath);
+  if (
+    negativeAt !== undefined &&
+    Date.now() - negativeAt < NEGATIVE_CHECK_TTL_MS
+  ) {
+    return null;
   }
 
   const cachedPngPath = getCachedPngPath(appPath);
   try {
     if (fsSync.existsSync(cachedPngPath)) {
       inMemoryIconCache.set(appPath, cachedPngPath);
+      missingCachedIconChecks.delete(appPath);
       return cachedPngPath;
     }
   } catch {
     // Ignore read error
   }
+  missingCachedIconChecks.set(appPath, Date.now());
   return null;
 }
 
+async function extractIconViaJXA(
+  targetPath: string,
+  outputPng: string,
+): Promise<void> {
+  const jxaScript = `
+ObjC.import("AppKit");
+function run(argv) {
+  const targetApp = argv[0];
+  const outputPng = argv[1];
+  const size = 256;
+  const ws = $.NSWorkspace.sharedWorkspace;
+  const icon = ws.iconForFile(targetApp);
+  const rep = $.NSBitmapImageRep.alloc.initWithBitmapDataPlanesPixelsWidePixelsHighBitsPerSampleSamplesPerPixelHasAlphaIsPlanarColorSpaceNameBytesPerRowBitsPerPixel(
+    null, size, size, 8, 4, true, false, $.NSCalibratedRGBColorSpace, 0, 0
+  );
+  $.NSGraphicsContext.saveGraphicsState;
+  const ctx = $.NSGraphicsContext.graphicsContextWithBitmapImageRep(rep);
+  $.NSGraphicsContext.setCurrentContext(ctx);
+  ctx.setImageInterpolation($.NSImageInterpolationHigh);
+  icon.drawInRect($.NSMakeRect(0, 0, size, size));
+  $.NSGraphicsContext.restoreGraphicsState;
+  const png = rep.representationUsingTypeProperties($.NSBitmapImageFileTypePNG, $({}));
+  png.writeToFileAtomically(outputPng, true);
+}
+`;
+  await runAppleScript(jxaScript, [targetPath, outputPng], {
+    language: "JavaScript",
+  });
+}
+
 /**
- * Extracts and caches a 512x512 PNG icon from an .app bundle asynchronously.
+ * Re-extracts a cached Finder folder icon if the folder or its custom `Icon\r` file
+ * was modified more recently than the cached PNG.
+ */
+export async function refreshStaleFolderIcon(
+  folderPath: string,
+): Promise<string | null> {
+  if (!folderPath.startsWith("/")) return null;
+  const cachedPngPath = getCachedPngPath(folderPath);
+  const [pngStat, folderStat, iconFileStat] = await Promise.all([
+    fs.stat(cachedPngPath).catch(() => null),
+    fs.stat(folderPath).catch(() => null),
+    fs.stat(path.join(folderPath, "Icon\r")).catch(() => null),
+  ]);
+  if (!folderStat) return null;
+
+  const latestMtime = Math.max(folderStat.mtimeMs, iconFileStat?.mtimeMs ?? 0);
+  if (pngStat && latestMtime <= pngStat.mtimeMs) {
+    return null;
+  }
+
+  return runWithConcurrencyLimit(async () => {
+    try {
+      await fs.mkdir(path.dirname(cachedPngPath), { recursive: true });
+      await extractIconViaJXA(folderPath, cachedPngPath);
+      if (await pathExistsAsync(cachedPngPath)) {
+        inMemoryIconCache.set(folderPath, cachedPngPath);
+        missingCachedIconChecks.delete(folderPath);
+        return cachedPngPath;
+      }
+    } catch {
+      // Keep existing cached icon if refresh fails
+    }
+    return null;
+  });
+}
+
+/**
+ * Extracts and caches a 256x256 PNG icon from an .app bundle or Finder folder asynchronously.
  * Deduplicates concurrent requests for the same appPath and limits process concurrency.
  */
 export async function getHighResAppIcon(
@@ -184,29 +296,36 @@ export async function getHighResAppIcon(
       const recheck = getHighResAppIconSync(appPath);
       if (recheck) return recheck;
 
-      if (!fsSync.existsSync(appPath)) return null;
+      if (!appPath.startsWith("/") || !(await pathExistsAsync(appPath))) {
+        return null;
+      }
 
-      const cacheDir = path.join(environment.supportPath, "cached_app_icons");
+      cleanupLegacyIconCachesOnce();
+      const cacheDir = path.join(
+        environment.supportPath,
+        "cached_app_icons_v2",
+      );
       await fs.mkdir(cacheDir, { recursive: true });
       const cachedPngPath = getCachedPngPath(appPath);
 
       // 1. Fast path: convert .icns directly via sips using argument array
       const icnsPath = await findAppIcnsAsync(appPath);
-      if (icnsPath) {
+      if (icnsPath && icnsPath.startsWith("/")) {
         try {
           await execFileAsync("sips", [
             "-s",
             "format",
             "png",
             "-z",
-            "512",
-            "512",
+            "256",
+            "256",
             icnsPath,
             "--out",
             cachedPngPath,
           ]);
-          if (fsSync.existsSync(cachedPngPath)) {
+          if (await pathExistsAsync(cachedPngPath)) {
             inMemoryIconCache.set(appPath, cachedPngPath);
+            missingCachedIconChecks.delete(appPath);
             return cachedPngPath;
           }
         } catch {
@@ -214,38 +333,12 @@ export async function getHighResAppIcon(
         }
       }
 
-      // 2. Fallback for Assets.car bundles: pass paths as argv to fixed JXA script via runAppleScript
-      const jxaScript = `
-ObjC.import("AppKit");
-function run(argv) {
-  const targetApp = argv[0];
-  const outputPng = argv[1];
-  const ws = $.NSWorkspace.sharedWorkspace;
-  const icon = ws.iconForFile(targetApp);
-  icon.setSize($.NSMakeSize(512, 512));
-  const tiff = icon.TIFFRepresentation;
-  const rep = $.NSBitmapImageRep.imageRepWithData(tiff);
-  const png = rep.representationUsingTypeProperties($.NSBitmapImageFileTypePNG, $({}));
-  png.writeToFileAtomically(outputPng, true);
-}
-`;
-      await runAppleScript(jxaScript, [appPath, cachedPngPath], {
-        language: "JavaScript",
-      });
-      await execFileAsync("sips", [
-        "-s",
-        "format",
-        "png",
-        "-z",
-        "512",
-        "512",
-        cachedPngPath,
-        "--out",
-        cachedPngPath,
-      ]);
+      // 2. Fallback for Assets.car bundles and Finder folders: draw 256x256 8-bit sRGB PNG via NSBitmapImageRep
+      await extractIconViaJXA(appPath, cachedPngPath);
 
-      if (fsSync.existsSync(cachedPngPath)) {
+      if (await pathExistsAsync(cachedPngPath)) {
         inMemoryIconCache.set(appPath, cachedPngPath);
+        missingCachedIconChecks.delete(appPath);
         return cachedPngPath;
       }
     } catch {
@@ -268,7 +361,8 @@ function getCustomFolderIconCachePath(
   mtimeMs?: number,
 ): string {
   const cacheDir = path.join(environment.supportPath, "custom_folder_icons");
-  const hashInput = mtimeMs !== undefined ? `${filePath}_${mtimeMs}` : filePath;
+  const hashInput =
+    mtimeMs !== undefined ? `${filePath}_${mtimeMs}_256` : `${filePath}_256`;
   const fileHash = crypto.createHash("md5").update(hashInput).digest("hex");
   return path.join(cacheDir, `folder_icon_${fileHash}.png`);
 }
@@ -280,8 +374,13 @@ export async function prepareCustomFolderIcon(
   filePath: string,
 ): Promise<string> {
   if (!filePath || BUILTIN_ASSET_ICONS.has(filePath)) {
-    return filePath || "📁";
+    return filePath || "";
   }
+  if (!filePath.startsWith("/")) {
+    return "";
+  }
+
+  resolvedCustomIconCache.delete(filePath);
 
   try {
     await fs.access(filePath);
@@ -291,7 +390,7 @@ export async function prepareCustomFolderIcon(
     const stat = await fs.stat(filePath);
     const destPngPath = getCustomFolderIconCachePath(filePath, stat.mtimeMs);
 
-    if (fsSync.existsSync(destPngPath)) {
+    if (await pathExistsAsync(destPngPath)) {
       return destPngPath;
     }
 
@@ -299,19 +398,18 @@ export async function prepareCustomFolderIcon(
       "-s",
       "format",
       "png",
-      "-z",
-      "512",
-      "512",
+      "-Z",
+      "256",
       filePath,
       "--out",
       destPngPath,
     ]);
 
-    if (fsSync.existsSync(destPngPath)) {
+    if (await pathExistsAsync(destPngPath)) {
       return destPngPath;
     }
   } catch {
-    if (fsSync.existsSync(filePath)) {
+    if (await pathExistsAsync(filePath)) {
       return filePath;
     }
   }
@@ -323,14 +421,14 @@ export async function prepareCustomFolderIcon(
  * Computes the cache path for a folder's 2x2 live preview thumbnail.
  */
 function getFolderPreviewPath(folder: Folder): string {
-  const previewDir = path.join(environment.supportPath, "folder_previews");
-  const firstFourApps = (folder.apps || [])
+  const previewDir = path.join(environment.supportPath, "folder_previews_v2");
+  const topFour = getSortedFolderItems(folder)
     .slice(0, 4)
-    .map((a) => a.path)
+    .map((a) => `${getItemType(a)}:${a.path}:${a.customIcon ?? ""}`)
     .join(",");
   const hash = crypto
     .createHash("md5")
-    .update(`${folder.id}_${firstFourApps}_v2`)
+    .update(`${folder.id}_${folder.sortBy ?? "manual"}_${topFour}_v4`)
     .digest("hex");
   return path.join(previewDir, `preview_box_${hash}.png`);
 }
@@ -342,19 +440,29 @@ function getFolderPreviewPath(folder: Folder): string {
 export function getFolderPreviewIconSync(folder: Folder): string | null {
   const previewPath = getFolderPreviewPath(folder);
 
-  if (inMemoryFolderPreviewCache.has(previewPath)) {
-    const cached = inMemoryFolderPreviewCache.get(previewPath)!;
-    if (fsSync.existsSync(cached)) return cached;
+  const cached = inMemoryFolderPreviewCache.get(previewPath);
+  if (cached !== undefined) {
+    return cached;
+  }
+
+  const negativeAt = missingPreviewChecks.get(previewPath);
+  if (
+    negativeAt !== undefined &&
+    Date.now() - negativeAt < NEGATIVE_CHECK_TTL_MS
+  ) {
+    return null;
   }
 
   try {
     if (fsSync.existsSync(previewPath)) {
       inMemoryFolderPreviewCache.set(previewPath, previewPath);
+      missingPreviewChecks.delete(previewPath);
       return previewPath;
     }
   } catch {
     // Ignore
   }
+  missingPreviewChecks.set(previewPath, Date.now());
   return null;
 }
 
@@ -380,12 +488,27 @@ export async function generateFolderPreviewIcon(
       if (recheck) return recheck;
 
       const resolvedIcons = await Promise.all(
-        folder.apps.slice(0, 4).map(async (app) => {
-          const iconP =
-            getHighResAppIconSync(app.path) ??
-            (await getHighResAppIcon(app.path));
-          return iconP && fsSync.existsSync(iconP) ? iconP : null;
-        }),
+        getSortedFolderItems(folder)
+          .slice(0, 4)
+          .map(async (item) => {
+            if (item.customIcon && (await pathExistsAsync(item.customIcon))) {
+              const prepared = await prepareCustomFolderIcon(item.customIcon);
+              if (prepared && (await pathExistsAsync(prepared))) {
+                return prepared;
+              }
+            }
+            const itemType = getItemType(item);
+            if (itemType === "url") {
+              return "__URL_ITEM__";
+            }
+            if (itemType === "folder") {
+              return (await pathExistsAsync(item.path)) ? item.path : null;
+            }
+            const iconP =
+              getHighResAppIconSync(item.path) ??
+              (await getHighResAppIcon(item.path));
+            return iconP && (await pathExistsAsync(iconP)) ? iconP : null;
+          }),
       );
       const appIconPaths = resolvedIcons.filter((p): p is string => p !== null);
 
@@ -398,7 +521,7 @@ export async function generateFolderPreviewIcon(
 
         const previewDir = path.join(
           environment.supportPath,
-          "folder_previews",
+          "folder_previews_v2",
         );
         await fs.mkdir(previewDir, { recursive: true });
 
@@ -411,45 +534,69 @@ export async function generateFolderPreviewIcon(
 ObjC.import("AppKit");
 function run(argv) {
   const data = JSON.parse(argv[0]);
-  const canvas = $.NSImage.alloc.initWithSize($.NSMakeSize(512, 512));
-  canvas.lockFocus;
-  const ctx = $.NSGraphicsContext.currentContext;
+  const size = 256;
+  const rep = $.NSBitmapImageRep.alloc.initWithBitmapDataPlanesPixelsWidePixelsHighBitsPerSampleSamplesPerPixelHasAlphaIsPlanarColorSpaceNameBytesPerRowBitsPerPixel(
+    null, size, size, 8, 4, true, false, $.NSCalibratedRGBColorSpace, 0, 0
+  );
+  $.NSGraphicsContext.saveGraphicsState;
+  const ctx = $.NSGraphicsContext.graphicsContextWithBitmapImageRep(rep);
+  $.NSGraphicsContext.setCurrentContext(ctx);
   ctx.setImageInterpolation($.NSImageInterpolationHigh);
 
   if (data.glass_path && $.NSFileManager.defaultManager.fileExistsAtPath(data.glass_path)) {
     const bg = $.NSImage.alloc.initWithContentsOfFile(data.glass_path);
-    if (bg) bg.drawInRect($.NSMakeRect(0, 0, 512, 512));
+    if (bg) bg.drawInRect($.NSMakeRect(0, 0, size, size));
   }
 
   const n = data.icon_paths.length;
   let rects = [];
   if (n === 1) {
-    rects = [$.NSMakeRect(126, 126, 260, 260)];
+    rects = [$.NSMakeRect(63, 63, 130, 130)];
   } else if (n === 2) {
-    rects = [$.NSMakeRect(72, 168, 176, 176), $.NSMakeRect(264, 168, 176, 176)];
+    rects = [$.NSMakeRect(36, 84, 88, 88), $.NSMakeRect(132, 84, 88, 88)];
   } else if (n === 3) {
-    rects = [$.NSMakeRect(72, 264, 176, 176), $.NSMakeRect(264, 264, 176, 176), $.NSMakeRect(72, 72, 176, 176)];
+    rects = [$.NSMakeRect(36, 132, 88, 88), $.NSMakeRect(132, 132, 88, 88), $.NSMakeRect(36, 36, 88, 88)];
   } else {
-    rects = [$.NSMakeRect(72, 264, 176, 176), $.NSMakeRect(264, 264, 176, 176), $.NSMakeRect(72, 72, 176, 176), $.NSMakeRect(264, 72, 176, 176)];
+    rects = [$.NSMakeRect(36, 132, 88, 88), $.NSMakeRect(132, 132, 88, 88), $.NSMakeRect(36, 36, 88, 88), $.NSMakeRect(132, 36, 88, 88)];
   }
 
   const ws = $.NSWorkspace.sharedWorkspace;
   for (let i = 0; i < Math.min(n, rects.length); i++) {
     const p = data.icon_paths[i];
     let icon = null;
-    if (p.endsWith(".png") && $.NSFileManager.defaultManager.fileExistsAtPath(p)) {
+    if (p === "__URL_ITEM__") {
+      icon = ws.iconForFile("/Applications/Safari.app");
+      if (!icon) {
+        icon = $.NSImage.imageWithSystemSymbolNameAccessibilityDescription("globe", $());
+      }
+    } else if (/\\.(png|jpg|jpeg|webp|gif|tiff|icns|ico)$/i.test(p) && $.NSFileManager.defaultManager.fileExistsAtPath(p)) {
       icon = $.NSImage.alloc.initWithContentsOfFile(p);
+      if (!icon) {
+        icon = ws.iconForFile(p);
+      }
     } else if ($.NSFileManager.defaultManager.fileExistsAtPath(p)) {
       icon = ws.iconForFile(p);
     }
     if (icon) {
-      icon.drawInRect(rects[i]);
+      const r = rects[i];
+      const sz = icon.size;
+      let drawRect = r;
+      if (sz.width > 0 && sz.height > 0 && Math.abs(sz.width - sz.height) > 1) {
+        const scale = Math.min(r.size.width / sz.width, r.size.height / sz.height);
+        const w = sz.width * scale;
+        const h = sz.height * scale;
+        drawRect = $.NSMakeRect(
+          r.origin.x + (r.size.width - w) / 2,
+          r.origin.y + (r.size.height - h) / 2,
+          w,
+          h
+        );
+      }
+      icon.drawInRect(drawRect);
     }
   }
 
-  canvas.unlockFocus;
-  const tiff = canvas.TIFFRepresentation;
-  const rep = $.NSBitmapImageRep.imageRepWithData(tiff);
+  $.NSGraphicsContext.restoreGraphicsState;
   const png = rep.representationUsingTypeProperties($.NSBitmapImageFileTypePNG, $({}));
   png.writeToFileAtomically(data.out_path, true);
 }
@@ -465,8 +612,9 @@ function run(argv) {
           language: "JavaScript",
         });
 
-        if (fsSync.existsSync(previewPath)) {
+        if (await pathExistsAsync(previewPath)) {
           inMemoryFolderPreviewCache.set(previewPath, previewPath);
+          missingPreviewChecks.delete(previewPath);
           return previewPath;
         }
         return null;
@@ -490,22 +638,26 @@ function run(argv) {
  * Deduplicates app paths and runs through the bounded concurrency queue.
  */
 export async function prewarmFoldersIcons(folders: Folder[]): Promise<boolean> {
+  cleanupLegacyIconCachesOnce();
   let anyUpdated = false;
-  const uniqueAppPaths = new Set<string>();
 
-  for (const folder of folders) {
-    for (const app of folder.apps) {
-      if (!getHighResAppIconSync(app.path)) {
-        uniqueAppPaths.add(app.path);
-      }
-    }
-  }
+  // 1. Prioritize custom folder vector icons & visible 2x2 folder previews first
+  const customVectorIcons = folders.filter(
+    (folder) =>
+      folder.icon &&
+      folder.icon.startsWith("/") &&
+      /\.(ico|icns)$/i.test(folder.icon) &&
+      fsSync.existsSync(folder.icon),
+  );
 
-  if (uniqueAppPaths.size > 0) {
-    const results = await Promise.all(
-      Array.from(uniqueAppPaths).map((appPath) => getHighResAppIcon(appPath)),
+  if (customVectorIcons.length > 0) {
+    const converted = await Promise.all(
+      customVectorIcons.map(async (folder) => {
+        const result = await prepareCustomFolderIcon(folder.icon!);
+        return result !== folder.icon;
+      }),
     );
-    if (results.some(Boolean)) {
+    if (converted.some(Boolean)) {
       anyUpdated = true;
     }
   }
@@ -528,7 +680,129 @@ export async function prewarmFoldersIcons(folders: Folder[]): Promise<boolean> {
     }
   }
 
+  // 2. Defer remaining inner app icons & item-level vector icons so dashboard renders without waiting
+  setTimeout(() => {
+    const uniqueAppPaths = new Set<string>();
+    for (const folder of folders) {
+      for (const app of folder.apps) {
+        const itemType = getItemType(app);
+        if (
+          (itemType === "app" || itemType === "folder") &&
+          !isItemMissing(app) &&
+          !getHighResAppIconSync(app.path)
+        ) {
+          uniqueAppPaths.add(app.path);
+        }
+      }
+    }
+
+    if (uniqueAppPaths.size > 0) {
+      for (const appPath of uniqueAppPaths) {
+        void getHighResAppIcon(appPath);
+      }
+    }
+
+    for (const folder of folders) {
+      for (const app of folder.apps) {
+        if (
+          app.customIcon &&
+          app.customIcon.startsWith("/") &&
+          /\.(ico|icns)$/i.test(app.customIcon) &&
+          fsSync.existsSync(app.customIcon)
+        ) {
+          void prepareCustomFolderIcon(app.customIcon);
+        }
+      }
+    }
+  }, 120);
+
   return anyUpdated;
+}
+
+/**
+ * Resolves a local custom icon path with a short-lived cache to avoid repeated stat/exists calls during render.
+ */
+function resolveCachedLocalCustomIcon(iconPath: string): string | null {
+  const now = Date.now();
+  const cached = resolvedCustomIconCache.get(iconPath);
+  if (cached && now - cached.timestamp < CUSTOM_ICON_CACHE_TTL_MS) {
+    return cached.source;
+  }
+
+  if (!fsSync.existsSync(iconPath)) {
+    resolvedCustomIconCache.set(iconPath, { timestamp: now, source: null });
+    return null;
+  }
+
+  let resolved = iconPath;
+  if (/\.(ico|icns)$/i.test(iconPath)) {
+    let convertedPath = getCustomFolderIconCachePath(iconPath);
+    try {
+      const stat = fsSync.statSync(iconPath);
+      const mtimePath = getCustomFolderIconCachePath(iconPath, stat.mtimeMs);
+      if (fsSync.existsSync(mtimePath)) {
+        resolved = mtimePath;
+        resolvedCustomIconCache.set(iconPath, {
+          timestamp: now,
+          source: resolved,
+        });
+        return resolved;
+      }
+      convertedPath = mtimePath;
+    } catch {
+      // Fallback to unversioned cache path if stat fails
+    }
+
+    if (fsSync.existsSync(convertedPath)) {
+      resolved = convertedPath;
+      resolvedCustomIconCache.set(iconPath, {
+        timestamp: now,
+        source: resolved,
+      });
+      return resolved;
+    }
+
+    try {
+      fsSync.mkdirSync(path.dirname(convertedPath), { recursive: true });
+    } catch {
+      // Ignore directory creation failure
+    }
+    void execFileAsync("sips", [
+      "-s",
+      "format",
+      "png",
+      "-Z",
+      "256",
+      iconPath,
+      "--out",
+      convertedPath,
+    ])
+      .then(() => {
+        resolvedCustomIconCache.delete(iconPath);
+      })
+      .catch(() => {});
+  }
+
+  resolvedCustomIconCache.set(iconPath, { timestamp: now, source: resolved });
+  return resolved;
+}
+
+/**
+ * Resolves an item's custom icon override path (if valid and available on disk).
+ */
+export function resolveItemCustomIconSource(
+  customIcon?: string,
+): string | null {
+  if (!customIcon || !isCustomIconFile(customIcon)) {
+    return null;
+  }
+  if (BUILTIN_ASSET_ICONS.has(customIcon)) {
+    return customIcon;
+  }
+  if (customIcon.startsWith("/")) {
+    return resolveCachedLocalCustomIcon(customIcon);
+  }
+  return null;
 }
 
 /**
@@ -544,30 +818,8 @@ function resolveSingleIconSource(iconValue?: string): { source: string } {
   }
 
   if (iconValue.startsWith("/")) {
-    if (!fsSync.existsSync(iconValue)) {
-      return { source: "glass_folder.png" };
-    }
-
-    if (/\.(ico|icns)$/i.test(iconValue)) {
-      const convertedPath = getCustomFolderIconCachePath(iconValue);
-      if (fsSync.existsSync(convertedPath)) {
-        return { source: convertedPath };
-      }
-      // Convert asynchronously in background without blocking render
-      void execFileAsync("sips", [
-        "-s",
-        "format",
-        "png",
-        "-z",
-        "512",
-        "512",
-        iconValue,
-        "--out",
-        convertedPath,
-      ]).catch(() => {});
-    }
-
-    return { source: iconValue };
+    const resolved = resolveCachedLocalCustomIcon(iconValue);
+    return { source: resolved ?? "glass_folder.png" };
   }
 
   return { source: "glass_folder.png" };
@@ -579,7 +831,114 @@ function resolveSingleIconSource(iconValue?: string): { source: string } {
 function hasUsableCustomIcon(iconValue?: string): boolean {
   if (!iconValue || !isCustomIconFile(iconValue)) return false;
   if (BUILTIN_ASSET_ICONS.has(iconValue)) return true;
-  return iconValue.startsWith("/") && fsSync.existsSync(iconValue);
+  return (
+    iconValue.startsWith("/") &&
+    resolveCachedLocalCustomIcon(iconValue) !== null
+  );
+}
+
+/**
+ * Synchronously checks if a website favicon is already cached on disk.
+ */
+export function getCachedFaviconSync(url: string): string | null {
+  let hostname = "";
+  try {
+    hostname = new URL(url).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+  if (!hostname) return null;
+
+  const mem = inMemoryFaviconCache.get(hostname);
+  if (mem !== undefined) {
+    return mem;
+  }
+
+  const negativeAt = missingFaviconChecks.get(hostname);
+  if (
+    negativeAt !== undefined &&
+    Date.now() - negativeAt < NEGATIVE_CHECK_TTL_MS
+  ) {
+    return null;
+  }
+
+  const hash = crypto.createHash("md5").update(hostname).digest("hex");
+  const cachePath = path.join(
+    environment.supportPath,
+    "cached_favicons",
+    `${hash}.png`,
+  );
+  try {
+    if (fsSync.existsSync(cachePath)) {
+      inMemoryFaviconCache.set(hostname, cachePath);
+      missingFaviconChecks.delete(hostname);
+      return cachePath;
+    }
+  } catch {
+    // Ignore read error
+  }
+  missingFaviconChecks.set(hostname, Date.now());
+  return null;
+}
+
+/**
+ * Downloads and caches a website favicon PNG in the background for instant future renders.
+ */
+export async function cacheFaviconAsync(url: string): Promise<string | null> {
+  let hostname = "";
+  try {
+    hostname = new URL(url).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+  if (!hostname) return null;
+
+  const existingSync = getCachedFaviconSync(url);
+  if (existingSync) return existingSync;
+
+  const pending = pendingFaviconPromises.get(hostname);
+  if (pending) return pending;
+
+  const promise = (async (): Promise<string | null> => {
+    try {
+      const cacheDir = path.join(environment.supportPath, "cached_favicons");
+      await fs.mkdir(cacheDir, { recursive: true });
+      const hash = crypto.createHash("md5").update(hostname).digest("hex");
+      const cachePath = path.join(cacheDir, `${hash}.png`);
+
+      const sources = [
+        `https://www.google.com/s2/favicons?sz=128&domain=${encodeURIComponent(hostname)}`,
+        `https://api.ray.so/favicon?url=${encodeURIComponent(hostname)}&size=64`,
+      ];
+
+      for (const endpoint of sources) {
+        try {
+          const response = await fetch(endpoint, {
+            signal: AbortSignal.timeout(4000),
+          });
+          if (!response.ok) continue;
+          const contentType = response.headers.get("content-type") || "";
+          if (!contentType.startsWith("image/")) continue;
+          const buf = Buffer.from(await response.arrayBuffer());
+          if (buf.length < 32) continue;
+          await fs.writeFile(cachePath, buf);
+          inMemoryFaviconCache.set(hostname, cachePath);
+          missingFaviconChecks.delete(hostname);
+          return cachePath;
+        } catch {
+          // Try next favicon provider
+        }
+      }
+    } catch {
+      // Ignore cache failure
+    }
+    return null;
+  })().finally(() => {
+    pendingFaviconPromises.delete(hostname);
+  });
+
+  pendingFaviconPromises.set(hostname, promise);
+  return promise;
 }
 
 /**

@@ -9,6 +9,7 @@ import {
   confirmAlert,
   Alert,
   useNavigation,
+  Keyboard,
 } from "@raycast/api";
 import { GCloudConfig } from "../types";
 import { activateConfiguration, deleteConfiguration } from "../ConfigurationsService";
@@ -96,7 +97,7 @@ export function ConfigurationDetailView({ config, gcloudPath, onRefresh }: Props
               title="Delete Configuration"
               icon={Icon.Trash}
               style={Action.Style.Destructive}
-              shortcut={{ modifiers: ["cmd", "shift"], key: "x" }}
+              shortcut={Keyboard.Shortcut.Common.Remove}
               onAction={handleDelete}
             />
           )}
