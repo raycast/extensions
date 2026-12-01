@@ -4,7 +4,7 @@ type QueryPage = { tasks: Task[]; item_count: number; total_count: number };
 
 export type ScopeCounts = {
   counts: Record<string, number>;
-  // Earliest Later Today start still ahead; used to refresh Now / Later when it passes.
+  // Earliest Later Today start still ahead; used to refresh when it passes into Today (Now).
   nextStart?: Date;
 };
 
@@ -94,23 +94,17 @@ export async function countScope(scope: string, now = new Date()): Promise<numbe
   return count;
 }
 
-// Now / Later Today share Today's query; totals need hasStarted over the full Today set.
-export async function countNowAndLaterToday(
-  now = new Date(),
-): Promise<{ now: number; later: number; nextStart?: Date }> {
-  let started = 0;
+// Later Today is Today's focus filtered to tasks that have not started; also finds the next start.
+export async function countLaterToday(now = new Date()): Promise<{ later: number; nextStart?: Date }> {
   let later = 0;
   let nextStart: Date | undefined;
   await forEachTask(scopeArgs("focus:today"), (task) => {
-    if (hasStarted(task, now)) {
-      started++;
-      return;
-    }
+    if (hasStarted(task, now)) return;
     later++;
     const start = toDate(task.start_date, task.start_time);
     if (start && (!nextStart || start < nextStart)) nextStart = start;
   });
-  return { now: started, later, nextStart };
+  return { later, nextStart };
 }
 
 // One paused-only walk covers every Paused: {tag} row.
@@ -133,7 +127,6 @@ export function scopeMatch(scope: string, now = new Date()): ((task: Task) => bo
 }
 
 function baseMatch(scope: string, now: Date): ((task: Task) => boolean) | undefined {
-  if (scope === "focus:now") return (t) => hasStarted(t, now);
   if (scope === "focus:later-today") return (t) => !hasStarted(t, now);
   if (scope.startsWith("paused-tag:")) {
     const tagId = scope.slice("paused-tag:".length);
@@ -154,11 +147,11 @@ export async function loadScopeCounts(scopes: string[], now = new Date()): Promi
   const counts: Record<string, number> = {};
   const simple: string[] = [];
   const pausedTagIds: string[] = [];
-  let splitToday = false;
+  let laterToday = false;
   let nextStart: Date | undefined;
 
   for (const scope of scopes) {
-    if (scope === "focus:now" || scope === "focus:later-today") splitToday = true;
+    if (scope === "focus:later-today") laterToday = true;
     else if (scope.startsWith("paused-tag:")) pausedTagIds.push(scope.slice("paused-tag:".length));
     else simple.push(scope);
   }
@@ -172,11 +165,10 @@ export async function loadScopeCounts(scopes: string[], now = new Date()): Promi
       }
     }),
   ];
-  if (splitToday) {
+  if (laterToday) {
     jobs.push(async () => {
       try {
-        const split = await countNowAndLaterToday(now);
-        counts["focus:now"] = split.now;
+        const split = await countLaterToday(now);
         counts["focus:later-today"] = split.later;
         nextStart = split.nextStart;
       } catch {

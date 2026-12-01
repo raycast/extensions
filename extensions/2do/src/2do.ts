@@ -256,7 +256,7 @@ export function startsLater(task: Task, now = new Date()) {
   return task.start_date === ymd(now) && !hasStarted(task, now);
 }
 
-// Splits Today into Now and Later Today: a task has started unless it has a start time still ahead.
+// A task has started unless it has a start time still ahead (Later Today vs Today (Now)).
 export function hasStarted(task: Task, now = new Date()) {
   if (!task.start_time) return true;
   const start = toDate(task.start_date, task.start_time);
@@ -646,7 +646,7 @@ export function scopeArgs(scope: string) {
   // Deadlines (Not Later) is the same query; hiding future starts drops what hasn't started.
   if (kind === "focus" && (id === "deadlines" || id === "deadlines-not-later"))
     return { focus: "all", ...base, due_on_or_before: "9999-12-31" };
-  // Now and Later Today query Today's focus; the UI splits with hasStarted.
-  if (kind === "focus" && (id === "now" || id === "later-today")) return { focus: "today", ...base };
+  // Later Today queries Today's focus; the UI keeps tasks that have not started yet.
+  if (kind === "focus" && id === "later-today") return { focus: "today", ...base };
   return { focus: id, ...base, include_completed: id === "done" };
 }

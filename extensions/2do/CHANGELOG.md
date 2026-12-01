@@ -3,6 +3,7 @@
 ## [View Tasks Scope Filtering] - {PR_MERGE_DATE}
 
 - Most scopes hide paused tasks and tasks that have not started yet; use a Paused: {tag} scope for deferred work
+- Today is labeled Today (Now) and shows only tasks that have started; Later Today keeps the rest of today’s starts
 - Deadlines (Not Later) shows deadlines whose start has arrived or that have none, with Overdue and Upcoming sections
 - View Tasks refreshes at local midnight and when a start time arrives so scopes and counts stay current
 

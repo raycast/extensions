@@ -16,9 +16,8 @@ import { TaskItem } from "./task-item";
 
 const FOCUSES = [
   ["all", "All", Icon.Tray],
-  ["now", "Now", Icon.CircleProgress],
   ["later-today", "Later Today", Icon.Clock],
-  ["today", "Today", Icon.Calendar],
+  ["today", "Today (Now)", Icon.CircleProgress],
   ["tomorrow", "Tomorrow", Icon.Calendar],
   ["starred", "Starred", Icon.Star],
   ["scheduled", "Scheduled", Icon.Clock],
@@ -28,7 +27,7 @@ const FOCUSES = [
 ] as const;
 
 const DEADLINE_SCOPES = new Set(["focus:deadlines", "focus:deadlines-not-later"]);
-const DATED_SCOPES = new Set(["focus:now", "focus:later-today", "focus:today", "focus:tomorrow", "focus:scheduled"]);
+const DATED_SCOPES = new Set(["focus:later-today", "focus:today", "focus:tomorrow", "focus:scheduled"]);
 
 function prepareTasks(scope: string, tasks: Task[]): Task[] {
   if (DATED_SCOPES.has(scope)) return sortByStartThenDue(tasks);
@@ -65,8 +64,9 @@ export default function Command() {
     execute: countScopes.length > 0,
   });
 
-  // When a Later Today start time arrives, the task joins Now and every scope that hides future starts.
-  // Local midnight does the same for tasks starting tomorrow, even with no Later Today start pending.
+  // When a Later Today start time arrives, the task leaves Later Today and joins Today (Now) and other
+  // scopes that hide future starts. Local midnight does the same for tasks starting tomorrow, even
+  // with no Later Today start pending.
   const nextStart = counts.data?.nextStart;
   const revalidateCounts = counts.revalidate;
   const revalidateTasks = tasks.revalidate;
