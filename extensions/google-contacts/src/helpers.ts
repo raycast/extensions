@@ -222,16 +222,14 @@ function tokenMatches(token: string, fields: SearchFields): "exact" | "name" | "
 
 /**
  * Keeps contacts where every word of the query starts a word in the name, email or company,
- * or appears in a phone number. A query made only of phone characters matches phone numbers as a whole. Ignores case and accents. Best matches come first.
+ * or appears in a phone number. A query made only of phone characters also matches phone numbers as a whole.
+ * Ignores case and accents. Best matches come first.
  */
 export function filterContacts(contacts: Person[], query: string): Person[] {
-  const queryDigits = query.replace(/\D/g, "");
-  if (/^[\d\s+().-]+$/.test(query.trim()) && queryDigits.length >= 3) {
-    return contacts.filter((person) => getSearchFields(person).phoneDigits.some((d) => d.includes(queryDigits)));
-  }
-
   const tokens = words(query);
   if (tokens.length === 0) return contacts;
+  const queryDigits = query.replace(/\D/g, "");
+  const phoneQuery = /^[\d\s+().-]+$/.test(query.trim()) && queryDigits.length >= 3 ? queryDigits : undefined;
   const phrase = tokens.join(" ");
 
   const ranked: { person: Person; rank: number }[] = [];
@@ -249,7 +247,11 @@ export function filterContacts(contacts: Person[], query: string): Person[] {
       if (where !== "exact") allExact = false;
       if (where === "other") allInName = false;
     }
-    if (!matched) continue;
+    if (!matched) {
+      if (!phoneQuery || !fields.phoneDigits.some((d) => d.includes(phoneQuery))) continue;
+      ranked.push({ person, rank: 3 });
+      continue;
+    }
     const rank = fields.name.startsWith(phrase) ? 0 : allExact ? 1 : allInName ? 2 : 3;
     ranked.push({ person, rank });
   }
