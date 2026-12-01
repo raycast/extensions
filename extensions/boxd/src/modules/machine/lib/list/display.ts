@@ -71,13 +71,19 @@ export function machineListIcon(machine: Machine): Image.ImageLike {
 }
 
 /**
- * Trailing metadata: size, region, org visibility, then status tag on the far
- * right. URL lives in the subtitle and actions.
+ * Trailing metadata: status tag first, then size, region, org visibility.
+ * URL lives in the subtitle and actions.
  */
 export function machineListAccessories(
   machine: Machine,
 ): List.Item.Accessory[] {
   const accessories: List.Item.Accessory[] = [
+    {
+      tag: {
+        value: formatMachineStatus(machine.status),
+        color: machineStatusTint(machine.status),
+      },
+    },
     { text: machineListSizeLabel(machine) },
   ];
   if (machine.region) {
@@ -91,11 +97,5 @@ export function machineListAccessories(
         : MACHINE_LIST_ORG_VISIBILITY_TOOLTIP.private,
     });
   }
-  accessories.push({
-    tag: {
-      value: formatMachineStatus(machine.status),
-      color: machineStatusTint(machine.status),
-    },
-  });
   return accessories;
 }
