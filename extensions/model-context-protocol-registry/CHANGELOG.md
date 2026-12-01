@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Straitly MCP Server] - 2026-12-01
+
+- Add Straitly to the official registry: search 100+ AI models, inspect model metadata and live catalog pricing, compare models side by side, and run chat completions through Straitly's OpenAI-compatible API gateway. 5 tools. Official local stdio server `straitly-mcp` (MIT) through `npx` (Node.js 18+); catalog, pricing and comparison tools work without an API key, and `chat_completion` uses `STRAITLY_API_KEY`.
+
 ## [Add Spacery and Structure MCP Servers] - 2026-12-01
 
 - Add Spacery: host Matterport tours, E57 laser scans, Gaussian splats and 360 photos as 3D spaces shared by link. Paste the link to a Matterport space you own and it is hosted in minutes. Hosted Streamable HTTP server at https://app.spacery.dev/mcp; the account links through a code approved in the browser.
