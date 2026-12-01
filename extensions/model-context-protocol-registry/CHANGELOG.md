@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add TrackingTime MCP Server] - 2026-12-01
+
+- Add TrackingTime to the official registry to log hours, control timers, and look up project and billing data. Raycast connects to the hosted Streamable HTTP server at https://mcp.trackingtime.co/mcp with OAuth sign-in. A TrackingTime account is required.
+
 ## [Add Straitly MCP Server] - 2026-12-01
 
 - Add Straitly to the official registry: search 100+ AI models, inspect model metadata and live catalog pricing, compare models side by side, and run chat completions through Straitly's OpenAI-compatible API gateway. 5 tools. Official local stdio server `straitly-mcp` (MIT) through `npx` (Node.js 18+); catalog, pricing and comparison tools work without an API key, and `chat_completion` uses `STRAITLY_API_KEY`.
