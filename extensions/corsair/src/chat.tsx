@@ -52,7 +52,7 @@ function turnMarkdown(turn: Turn) {
         "\n\nApprove or deny it from the actions.",
     );
   }
-  if (turn.status === "error" && turn.error) parts.push(`> ⚠️ ${turn.error}`);
+  if (turn.error && (turn.status === "error" || turn.status === "waiting")) parts.push(`> ⚠️ ${turn.error}`);
   if (turn.status === "stopped") parts.push("_Stopped._");
   return parts.join("\n\n");
 }
@@ -103,9 +103,12 @@ function ChatWithCorsair(props: LaunchProps<{ arguments: Arguments.Chat }>) {
 
   const update = (id: string, fn: (t: Turn) => Turn) => setTurns((all) => all.map((t) => (t.id === id ? fn(t) : t)));
 
-  async function run(turnId: string, body: TurnBody) {
+  /** `unsent` holds approvals being answered, put back if the answer never reaches Corsair. */
+  async function run(turnId: string, body: TurnBody, unsent?: Approval[]) {
     const controller = new AbortController();
     abort.current = controller;
+    // Once Corsair answers at all, a decision being sent has landed and can't be sent again.
+    let landed = false;
     try {
       thread.current ??= startChat().catch((err) => {
         thread.current = undefined;
@@ -113,6 +116,7 @@ function ChatWithCorsair(props: LaunchProps<{ arguments: Arguments.Chat }>) {
       });
       const threadId = await thread.current;
       for await (const event of streamTurn(threadId, body, controller.signal)) {
+        landed = true;
         if (event.type === "text") {
           update(turnId, (t) => ({ ...t, status: "streaming", answer: t.answer + event.delta }));
         } else if (event.type === "tool") {
@@ -137,6 +141,11 @@ function ChatWithCorsair(props: LaunchProps<{ arguments: Arguments.Chat }>) {
       }
       update(turnId, (t) => (t.status === "error" ? t : { ...t, status: t.approvals.length ? "waiting" : "done" }));
     } catch (err) {
+      if (unsent?.length && !landed) {
+        // The decision didn't land: the approval is still waiting, so Approve and Deny come back.
+        update(turnId, (t) => ({ ...t, approvals: unsent, status: "waiting", error: errorMessage(err) }));
+        return;
+      }
       if (controller.signal.aborted) {
         update(turnId, (t) => ({ ...t, status: "stopped" }));
         return;
@@ -161,9 +170,18 @@ function ChatWithCorsair(props: LaunchProps<{ arguments: Arguments.Chat }>) {
   }
 
   async function decide(turn: Turn, approved: boolean) {
-    const approvals = turn.approvals.map((a) => ({ id: a.approvalId, approved }));
-    update(turn.id, (t) => ({ ...t, approvals: [], status: "thinking", answer: t.answer ? `${t.answer}\n\n` : "" }));
-    await run(turn.id, { approvals });
+    // One request at a time in a chat: an answer still streaming has to finish or be stopped first.
+    if (busy || turn.approvals.length === 0) return;
+    const pending = turn.approvals;
+    const approvals = pending.map((a) => ({ id: a.approvalId, approved }));
+    update(turn.id, (t) => ({
+      ...t,
+      approvals: [],
+      error: undefined,
+      status: "thinking",
+      answer: t.answer ? `${t.answer}\n\n` : "",
+    }));
+    await run(turn.id, { approvals }, pending);
   }
 
   function newChat() {
@@ -211,7 +229,7 @@ function ChatWithCorsair(props: LaunchProps<{ arguments: Arguments.Chat }>) {
           detail={<List.Item.Detail markdown={turnMarkdown(turn)} />}
           actions={
             <ActionPanel>
-              {turn.status === "waiting" && turn.approvals.length > 0 && !text.trim() ? (
+              {turn.status === "waiting" && turn.approvals.length > 0 && !busy && !text.trim() ? (
                 <>
                   <Action title="Approve" icon={Icon.Check} onAction={() => decide(turn, true)} />
                   <Action
