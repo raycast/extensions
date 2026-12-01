@@ -13,17 +13,18 @@
   "platforms": [
     "macOS"
   ],
-  "version": "1.0.0",
   "commands": [
     {
       "name": "share-clipboard",
       "title": "Share Clipboard as One-Time Link",
+      "subtitle": "Share Secret",
       "description": "Encrypt the clipboard and replace it with a one-time link",
       "mode": "no-view"
     },
     {
       "name": "create-link",
       "title": "Create One-Time Link",
+      "subtitle": "Share Secret",
       "description": "Write or edit a secret and choose expiry and region",
       "mode": "view"
     }
@@ -87,7 +88,8 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.14.1"
+    "@raycast/api": "^2.14.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",

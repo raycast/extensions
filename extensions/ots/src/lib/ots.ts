@@ -1,6 +1,8 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import type { Region } from "./regions";
 
+// Public client keys shipped in the open-source OTS CLI (sniptt-official/ots, cmd/root.go). They identify the
+// client, not a user, and grant no access to stored secrets, which stay encrypted with a key OTS never receives.
 const REGION_ENDPOINTS: Record<Region, { url: string; apiKey: string }> = {
   "us-east-1": {
     url: "https://ots.us-east-1.api.sniptt.com/secrets",
@@ -15,6 +17,7 @@ const REGION_ENDPOINTS: Record<Region, { url: string; apiKey: string }> = {
 const NONCE_LENGTH = 12;
 const TAG_LENGTH = 16;
 const REQUEST_TIMEOUT_MS = 15_000;
+const VIEWER_ORIGIN = "https://ots.sniptt.com";
 
 export class OtsError extends Error {
   status?: number;
@@ -101,6 +104,9 @@ export async function createSecret(input: {
     url = new URL(viewUrl);
   } catch {
     throw new OtsError("OTS returned an invalid X-View-Url header", response.status);
+  }
+  if (url.origin !== VIEWER_ORIGIN) {
+    throw new OtsError("OTS returned an unexpected X-View-Url origin", response.status);
   }
   url.searchParams.set("ref", "ots-raycast");
   url.searchParams.set("region", region);

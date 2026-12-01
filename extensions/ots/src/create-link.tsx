@@ -9,7 +9,8 @@ import {
   showHUD,
   showToast,
 } from "@raycast/api";
-import { useEffect, useRef, useState } from "react";
+import { showFailureToast, useForm, usePromise } from "@raycast/utils";
+import { useRef } from "react";
 import { DEFAULT_EXPIRY, EXPIRY_OPTIONS, findExpiry } from "./lib/expiry";
 import { createSecret } from "./lib/ots";
 import { DEFAULT_REGION, REGION_OPTIONS, isRegion } from "./lib/regions";
@@ -18,40 +19,28 @@ import { VERSION } from "./lib/version";
 
 type FormValues = { secret: string; expiry: string; region: string };
 
+function secretError(secret: string | undefined): string | undefined {
+  const check = validateSecret(secret);
+  if (check.ok) return undefined;
+  return check.reason === "empty" ? "Secret is required" : check.message;
+}
+
 export default function Command() {
   const preferences = getPreferenceValues<Preferences>();
   const defaultExpiry = findExpiry(preferences.defaultExpiry ?? DEFAULT_EXPIRY).value;
   const defaultRegion =
     preferences.defaultRegion && isRegion(preferences.defaultRegion) ? preferences.defaultRegion : DEFAULT_REGION;
 
-  const [secret, setSecret] = useState("");
-  const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
   const isSubmitting = useRef(false);
-
-  useEffect(() => {
-    Clipboard.readText()
-      .then((text) => {
-        if (text) setSecret((current) => (current === "" ? text : current));
-      })
-      .catch(() => {});
-  }, []);
-
-  const tooLong = secret.length > MAX_SECRET_LENGTH;
-  let error: string | undefined;
-  if (hasAttemptedSubmit || tooLong) {
-    const check = validateSecret(secret);
-    if (!check.ok) error = check.reason === "empty" ? "Secret is required" : check.message;
-  }
 
   async function submit(values: FormValues) {
     if (isSubmitting.current) return;
-    setHasAttemptedSubmit(true);
     const check = validateSecret(values.secret);
     if (!check.ok) return;
 
     isSubmitting.current = true;
-    const toast = await showToast({ style: Toast.Style.Animated, title: "Creating link…" });
     try {
+      const toast = await showToast({ style: Toast.Style.Animated, title: "Creating link…" });
       const expiry = findExpiry(values.expiry);
       const region = isRegion(values.region) ? values.region : DEFAULT_REGION;
       let url: string;
@@ -62,23 +51,23 @@ export default function Command() {
           region,
           clientVersion: VERSION,
         }));
-      } catch (failure) {
-        toast.style = Toast.Style.Failure;
-        toast.title = "Couldn't reach OTS";
-        toast.message = failure instanceof Error ? failure.message : String(failure);
-        toast.primaryAction = {
-          title: "Retry",
-          shortcut: { modifiers: ["cmd"], key: "r" },
-          onAction: () => submit(values),
-        };
+      } catch (error) {
+        await toast.hide();
+        await showFailureToast(error, {
+          title: "Couldn't reach OTS",
+          primaryAction: {
+            title: "Retry",
+            shortcut: { modifiers: ["cmd"], key: "r" },
+            onAction: () => submit(values),
+          },
+        });
         return;
       }
       try {
         await Clipboard.copy(url, { concealed: true });
-      } catch (failure) {
-        toast.style = Toast.Style.Failure;
-        toast.title = "Couldn't copy link";
-        toast.message = failure instanceof Error ? failure.message : String(failure);
+      } catch (error) {
+        await toast.hide();
+        await showFailureToast(error, { title: "Couldn't copy link" });
         return;
       }
       await popToRoot();
@@ -88,33 +77,47 @@ export default function Command() {
     }
   }
 
+  const { handleSubmit, itemProps, values, setValue } = useForm<FormValues>({
+    onSubmit: submit,
+    initialValues: { secret: "", expiry: defaultExpiry, region: defaultRegion },
+    validation: { secret: secretError },
+  });
+
+  const { isLoading } = usePromise(Clipboard.readText, [], {
+    onData: (text) => {
+      if (text) setValue("secret", (current) => (current === "" ? text : current));
+    },
+  });
+
+  const length = values.secret.length;
+  const counter = `${length.toLocaleString("en-US")} / ${MAX_SECRET_LENGTH.toLocaleString("en-US")} characters`;
+  const liveError = length > MAX_SECRET_LENGTH ? secretError(values.secret) : undefined;
+
   return (
     <Form
+      isLoading={isLoading}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Create Link" onSubmit={submit} />
+          <Action.SubmitForm title="Create Link" onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
       <Form.Description text="Encrypted on your Mac with AES-256-GCM. The key lives only in the link, and OTS never sees it." />
       <Form.TextArea
-        id="secret"
+        {...itemProps.secret}
         title="Secret"
-        value={secret}
-        onChange={setSecret}
-        error={error}
-        info={`${secret.length.toLocaleString("en-US")} / ${MAX_SECRET_LENGTH.toLocaleString("en-US")} characters`}
+        placeholder="Enter the secret to share"
+        error={itemProps.secret.error ?? liveError}
+        info={counter}
       />
-      <Form.Description
-        text={`${secret.length.toLocaleString("en-US")} / ${MAX_SECRET_LENGTH.toLocaleString("en-US")} characters`}
-      />
+      <Form.Description text={counter} />
       <Form.Separator />
-      <Form.Dropdown id="expiry" title="Expires In" defaultValue={defaultExpiry}>
+      <Form.Dropdown {...itemProps.expiry} title="Expires In">
         {EXPIRY_OPTIONS.map((option) => (
           <Form.Dropdown.Item key={option.value} value={option.value} title={option.label} />
         ))}
       </Form.Dropdown>
-      <Form.Dropdown id="region" title="Region" defaultValue={defaultRegion}>
+      <Form.Dropdown {...itemProps.region} title="Region">
         {REGION_OPTIONS.map((option) => (
           <Form.Dropdown.Item key={option.value} value={option.value} title={option.label} />
         ))}
