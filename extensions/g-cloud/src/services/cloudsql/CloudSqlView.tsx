@@ -1,4 +1,16 @@
-import { ActionPanel, Action, List, showToast, Toast, Icon, Color, Detail, useNavigation, Form } from "@raycast/api";
+import {
+  ActionPanel,
+  Action,
+  List,
+  showToast,
+  Toast,
+  Icon,
+  Color,
+  Detail,
+  useNavigation,
+  Form,
+  Keyboard,
+} from "@raycast/api";
 import { useState, useEffect } from "react";
 import {
   listCloudSqlInstances,
@@ -144,7 +156,7 @@ function InstanceNavigationSection({ instance, projectId, gcloudPath, onViewDeta
       <Action
         title="View Databases"
         icon={Icon.List}
-        shortcut={{ modifiers: ["cmd"], key: "d" }}
+        shortcut={{ macOS: { modifiers: ["cmd"], key: "d" }, Windows: { modifiers: ["ctrl"], key: "d" } }}
         onAction={() => {
           recordRecentCloudSqlInstance(instance, projectId);
           push(<DatabasesView projectId={projectId} gcloudPath={gcloudPath} instance={instance} />);
@@ -153,7 +165,7 @@ function InstanceNavigationSection({ instance, projectId, gcloudPath, onViewDeta
       <Action
         title="View Users"
         icon={Icon.Person}
-        shortcut={{ modifiers: ["cmd"], key: "u" }}
+        shortcut={{ macOS: { modifiers: ["cmd"], key: "u" }, Windows: { modifiers: ["ctrl"], key: "u" } }}
         onAction={() => {
           recordRecentCloudSqlInstance(instance, projectId);
           push(<UsersView projectId={projectId} gcloudPath={gcloudPath} instance={instance} />);
@@ -162,7 +174,7 @@ function InstanceNavigationSection({ instance, projectId, gcloudPath, onViewDeta
       <Action
         title="View Backups"
         icon={Icon.Clock}
-        shortcut={{ modifiers: ["cmd"], key: "b" }}
+        shortcut={{ macOS: { modifiers: ["cmd"], key: "b" }, Windows: { modifiers: ["ctrl"], key: "b" } }}
         onAction={() => {
           recordRecentCloudSqlInstance(instance, projectId);
           push(<BackupsView projectId={projectId} gcloudPath={gcloudPath} instanceName={instance.name} />);
@@ -171,7 +183,7 @@ function InstanceNavigationSection({ instance, projectId, gcloudPath, onViewDeta
       <Action.OpenInBrowser
         title="Open in Console"
         url={`https://console.cloud.google.com/sql/instances/${instance.name}/overview?project=${projectId}`}
-        shortcut={{ modifiers: ["cmd", "shift"], key: "o" }}
+        shortcut={Keyboard.Shortcut.Common.OpenWith}
       />
     </ActionPanel.Section>
   );
@@ -185,13 +197,13 @@ function InstanceCopySection({ instance, projectId }: { instance: CloudSqlInstan
       <Action.CopyToClipboard
         title="Copy Instance Name"
         content={instance.name}
-        shortcut={{ modifiers: ["cmd"], key: "c" }}
+        shortcut={Keyboard.Shortcut.Common.CopyName}
       />
       {instance.connectionName && (
         <Action.CopyToClipboard
           title="Copy Connection Name"
           content={instance.connectionName}
-          shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
+          shortcut={Keyboard.Shortcut.Common.Copy}
         />
       )}
       {primaryIp && <Action.CopyToClipboard title="Copy Public IP" content={primaryIp} />}
@@ -546,7 +558,7 @@ function InstanceNotRunningView({
           <Action.OpenInBrowser
             title="Open in Console"
             url={`https://console.cloud.google.com/sql/instances/${instance.name}/overview?project=${projectId}`}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "o" }}
+            shortcut={Keyboard.Shortcut.Common.OpenWith}
           />
           {/* Only a stopped instance can be brought back with an activation-policy change. */}
           {availability === "stopped" && (
@@ -637,7 +649,7 @@ function DatabasesView({ projectId, gcloudPath, instance }: InstanceSubViewProps
                 <Action.OpenInBrowser
                   title="Open in Console"
                   url={`https://console.cloud.google.com/sql/instances/${instanceName}/databases?project=${projectId}`}
-                  shortcut={{ modifiers: ["cmd", "shift"], key: "o" }}
+                  shortcut={Keyboard.Shortcut.Common.OpenWith}
                 />
                 <Action title="Refresh" icon={Icon.RotateClockwise} onAction={fetchDatabases} />
               </ActionPanel>
@@ -726,7 +738,7 @@ function UsersView({ projectId, gcloudPath, instance }: InstanceSubViewProps) {
                   <Action.OpenInBrowser
                     title="Open in Console"
                     url={`https://console.cloud.google.com/sql/instances/${instanceName}/users?project=${projectId}`}
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "o" }}
+                    shortcut={Keyboard.Shortcut.Common.OpenWith}
                   />
                   <Action title="Refresh" icon={Icon.RotateClockwise} onAction={fetchUsers} />
                 </ActionPanel>
@@ -823,7 +835,7 @@ function BackupsView({ projectId, gcloudPath, instanceName }: SubViewProps) {
           <Action
             title="Create Backup"
             icon={Icon.Plus}
-            shortcut={{ modifiers: ["cmd"], key: "n" }}
+            shortcut={Keyboard.Shortcut.Common.New}
             onAction={handleCreateBackup}
           />
           <Action title="Refresh" icon={Icon.RotateClockwise} onAction={fetchBackups} />
@@ -840,7 +852,7 @@ function BackupsView({ projectId, gcloudPath, instanceName }: SubViewProps) {
               <Action
                 title="Create Backup"
                 icon={Icon.Plus}
-                shortcut={{ modifiers: ["cmd"], key: "n" }}
+                shortcut={Keyboard.Shortcut.Common.New}
                 onAction={handleCreateBackup}
               />
               <Action title="Refresh" icon={Icon.RotateClockwise} onAction={fetchBackups} />
@@ -874,14 +886,14 @@ function BackupsView({ projectId, gcloudPath, instanceName }: SubViewProps) {
                     <Action
                       title="Create Backup"
                       icon={Icon.Plus}
-                      shortcut={{ modifiers: ["cmd"], key: "n" }}
+                      shortcut={Keyboard.Shortcut.Common.New}
                       onAction={handleCreateBackup}
                     />
                     <Action.CopyToClipboard title="Copy Backup ID" content={backup.id} />
                     <Action.OpenInBrowser
                       title="Open in Console"
                       url={`https://console.cloud.google.com/sql/instances/${instanceName}/backups?project=${projectId}`}
-                      shortcut={{ modifiers: ["cmd", "shift"], key: "o" }}
+                      shortcut={Keyboard.Shortcut.Common.OpenWith}
                     />
                     <Action title="Refresh" icon={Icon.RotateClockwise} onAction={fetchBackups} />
                   </ActionPanel>

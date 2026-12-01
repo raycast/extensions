@@ -512,7 +512,10 @@ export default function ComputeInstanceDetailView({
                 title="Copy Connection Command"
                 icon={Icon.Terminal}
                 onAction={copyConnectionCommand}
-                shortcut={{ modifiers: ["cmd", "shift"], key: "t" }}
+                shortcut={{
+                  macOS: { modifiers: ["cmd", "shift"], key: "t" },
+                  Windows: { modifiers: ["ctrl", "shift"], key: "t" },
+                }}
               />
             </ActionPanel.Section>
           )}
@@ -525,10 +528,16 @@ export default function ComputeInstanceDetailView({
                 icon={{ source: action.icon, tintColor: action.tintColor }}
                 shortcut={
                   index === 0
-                    ? { modifiers: ["cmd"], key: "s" }
+                    ? { macOS: { modifiers: ["cmd"], key: "s" }, Windows: { modifiers: ["ctrl"], key: "s" } }
                     : action.kind === "restart"
-                      ? { modifiers: ["cmd", "shift"], key: "r" }
-                      : { modifiers: ["cmd", "shift"], key: "s" }
+                      ? {
+                          macOS: { modifiers: ["cmd", "shift"], key: "r" },
+                          Windows: { modifiers: ["ctrl", "shift"], key: "r" },
+                        }
+                      : {
+                          macOS: { modifiers: ["cmd", "shift"], key: "s" },
+                          Windows: { modifiers: ["ctrl", "shift"], key: "s" },
+                        }
                 }
                 onAction={() => handleLifecycleAction(action.kind)}
               />
