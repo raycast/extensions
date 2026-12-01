@@ -125,9 +125,16 @@ export const createItem = (title: string, records?: string[]) =>
     "add an item from Raycast",
   );
 
-// An item no agent has claimed closes with a report from Raycast itself.
-export const completeItem = (id: string) =>
-  callTool<{ id: string }>("report_result", { id, agent: "raycast", status: "done" }, "complete an item in Raycast");
+// Corsair closes an item on a "done" report only from the agent holding its claim, so Raycast claims it first.
+// An item another agent is working on refuses the claim, and that refusal is what the person sees.
+export async function completeItem(id: string) {
+  await callTool<{ id: string }>("claim_item", { id, agent: "raycast" }, "complete an item in Raycast");
+  return callTool<{ id: string }>(
+    "report_result",
+    { id, agent: "raycast", status: "done" },
+    "complete an item in Raycast",
+  );
+}
 
 // ---- apps ----
 
