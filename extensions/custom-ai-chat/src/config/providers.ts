@@ -118,8 +118,7 @@ export function parseProviders(raw: string, filePath: string = getProvidersPath(
       const matchedAlias = keyAlias && typeof apiKeys[keyAlias] === "string" ? keyAlias : undefined;
       const rawApiKey = matchedAlias ? apiKeys[matchedAlias] : firstApiKeyEntry?.[1];
       const apiKeyAlias = matchedAlias ?? firstApiKeyEntry?.[0];
-      const apiKey =
-        typeof rawApiKey === "string" && rawApiKey.length > 0 ? (process.env[rawApiKey] ?? rawApiKey) : undefined;
+      const apiKey = typeof rawApiKey === "string" && rawApiKey.length > 0 ? rawApiKey : undefined;
 
       const baseKey = `${providerId}::${modelId}`;
       const duplicateCount = seenKeys.get(baseKey) ?? 0;

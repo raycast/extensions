@@ -6,4 +6,3 @@
 - Keep separate conversations, each with its own context
 - Add, edit, and delete models directly from the extension
 - Stream responses with stop and regenerate actions
-- Support environment variables for API keys

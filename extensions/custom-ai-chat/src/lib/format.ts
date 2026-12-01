@@ -4,13 +4,7 @@ function pad(value: number): string {
   return String(value).padStart(2, "0");
 }
 
-// Set to a fixed string (e.g. "11-24 10:30") for stable screenshots; null shows real times.
-const DEMO_TIME_OVERRIDE: string | null = null;
-
 export function formatTime(timestamp: number): string {
-  if (DEMO_TIME_OVERRIDE !== null) {
-    return DEMO_TIME_OVERRIDE;
-  }
   const date = new Date(timestamp);
   return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }

@@ -1,12 +1,7 @@
 import { TextDecoder } from "node:util";
 import { normalizeBaseUrl } from "../config/providers";
-import type { ModelRef } from "../types";
+import type { ChatMessage, ModelRef } from "../types";
 import { isRecord } from "./guards";
-
-export interface ChatMessage {
-  role: "system" | "user" | "assistant";
-  content: string;
-}
 
 interface StreamChatCompletionOptions {
   modelRef: ModelRef;
@@ -62,7 +57,13 @@ export async function streamChatCompletion(options: StreamChatCompletionOptions)
   });
 
   if (!response.ok) {
-    throw new ChatRequestError(await readErrorMessage(response));
+    const message = await readErrorMessage(response);
+    if ((response.status === 401 || response.status === 403) && !modelRef.apiKey) {
+      throw new ChatRequestError(
+        "No API Key configured for this address. Add one via Edit Model, or use a local gateway without a key.",
+      );
+    }
+    throw new ChatRequestError(message);
   }
 
   if (!response.body) {
@@ -121,29 +122,50 @@ export async function streamChatCompletion(options: StreamChatCompletionOptions)
     return false;
   };
 
-  while (!done) {
-    const { value, done: readerDone } = await reader.read();
-    if (readerDone) {
-      break;
-    }
-
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split(/\r?\n/);
-    buffer = lines.pop() ?? "";
-
-    for (const line of lines) {
-      if (await processLine(line)) {
-        done = true;
+  try {
+    while (!done) {
+      const { value, done: readerDone } = await reader.read();
+      if (readerDone) {
         break;
       }
+
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split(/\r?\n/);
+      buffer = lines.pop() ?? "";
+
+      for (const line of lines) {
+        if (await processLine(line)) {
+          done = true;
+          break;
+        }
+      }
     }
-  }
 
-  if (!done && buffer.length > 0) {
-    done = await processLine(buffer);
-  }
+    if (!done && buffer.length > 0) {
+      // Flush any trailing bytes held by the decoder (e.g. a split multi-byte character).
+      buffer += decoder.decode();
+      const lines = buffer.split(/\r?\n/);
+      buffer = lines.pop() ?? "";
+      for (const line of lines) {
+        if (await processLine(line)) {
+          break;
+        }
+      }
+      if (buffer.length > 0) {
+        await processLine(buffer);
+      }
+    }
 
-  return received;
+    return received;
+  } finally {
+    // Release the stream lock and connection even on early [DONE] or error.
+    try {
+      await reader.cancel();
+    } catch {
+      // ignore
+    }
+    reader.releaseLock();
+  }
 }
 
 function extractStreamError(payload: unknown): string | undefined {

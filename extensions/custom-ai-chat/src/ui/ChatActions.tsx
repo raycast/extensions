@@ -29,12 +29,17 @@ export function ChatActions({
   return (
     <ActionPanel>
       {isSending ? (
-        <Action
-          title="Stop Generation"
-          icon={Icon.Stop}
-          shortcut={{ modifiers: ["ctrl"], key: "c" }}
-          onAction={() => void onCancel()}
-        />
+        <>
+          {/* First action is Enter's primary action in List views. Keep it a no-op
+              so a stray second Enter can't cancel an in-flight generation. */}
+          <Action title="Generating…" icon={Icon.ArrowRight} onAction={() => undefined} />
+          <Action
+            title="Stop Generation"
+            icon={Icon.Stop}
+            shortcut={{ modifiers: ["ctrl"], key: "c" }}
+            onAction={() => void onCancel()}
+          />
+        </>
       ) : (
         <Action title="Send Message" icon={Icon.ArrowRight} onAction={() => void onSend(conversation, searchText)} />
       )}

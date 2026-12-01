@@ -1,5 +1,4 @@
-import type { ChatMessage } from "./chat-completions";
-import type { Conversation, Message, MessageStatus } from "../types";
+import type { ChatMessage, Conversation, Message, MessageStatus } from "../types";
 
 let messageCounter = 0;
 let conversationCounter = 0;

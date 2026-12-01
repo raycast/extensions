@@ -31,6 +31,11 @@ export interface ModelRef {
   apiKeyAlias?: string;
 }
 
+export interface ChatMessage {
+  role: "system" | "user" | "assistant";
+  content: string;
+}
+
 export type CatalogStatus = "ready" | "missing" | "io-error" | "parse-error" | "empty";
 
 export type CatalogResult =
