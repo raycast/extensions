@@ -7,6 +7,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "revenue-scout",
+    title: "Revenue Scout",
+    description:
+      "Find sales leads in public social conversations and inspect the source and fit evidence with your AI assistant. Hosted Streamable HTTP server with OAuth 2.1, dynamic client registration and PKCE. A Revenue Scout account is required. Raycast connects directly over HTTP. The local fallback uses mcp-remote and requires Node.js.",
+    icon: "https://revenuescout.ai/icon.png",
+    homepage: "https://revenuescout.ai/product/agents",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://revenuescout.ai/api/mcp"],
+    },
+    remoteUrl: "https://revenuescout.ai/api/mcp",
+  },
+  {
     name: "sandscale",
     title: "Sandscale",
     description:
