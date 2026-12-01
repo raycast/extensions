@@ -1,6 +1,6 @@
 # Beeper Changelog
 
-## [Awaiting Reply] - {PR_MERGE_DATE}
+## [Awaiting Reply] - 2026-12-01
 
 - New **Awaiting Reply** command: lists direct conversations where the other person sent the last message, with a message preview, how long they've waited, and a network filter
 - Mark a conversation as handled (⌘D) to hide it until they write again
