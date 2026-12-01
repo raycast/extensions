@@ -34,6 +34,7 @@ import {
   getItemType,
   getSortedFolderItems,
 } from "./utils/itemHelpers";
+import { IS_WINDOWS } from "./utils/platform";
 import {
   getRunningAppPaths,
   quitAllAppsInFolder,
@@ -296,8 +297,14 @@ export default function ManageFolders() {
                           title={t.openAllApps}
                           icon={Icon.Rocket}
                           shortcut={{
-                            modifiers: ["cmd", "shift"],
-                            key: "return",
+                            macOS: {
+                              modifiers: ["cmd", "shift"],
+                              key: "return",
+                            },
+                            Windows: {
+                              modifiers: ["ctrl", "shift"],
+                              key: "return",
+                            },
                           }}
                           onAction={async () => {
                             await launchAllApps(
@@ -314,7 +321,13 @@ export default function ManageFolders() {
                           title={t.quitAllApps}
                           icon={Icon.XMarkCircleFilled}
                           style={Action.Style.Destructive}
-                          shortcut={{ modifiers: ["opt", "shift"], key: "q" }}
+                          shortcut={{
+                            macOS: { modifiers: ["opt", "shift"], key: "q" },
+                            Windows: {
+                              modifiers: ["alt", "shift"],
+                              key: "q",
+                            },
+                          }}
                           onAction={() =>
                             quitAllAppsInFolder(folder.apps, folder.name)
                           }
@@ -334,14 +347,17 @@ export default function ManageFolders() {
                       <Action.Push
                         title={t.addApp}
                         icon={Icon.PlusCircle}
-                        shortcut={{ modifiers: ["cmd", "shift"], key: "a" }}
+                        shortcut={{
+                          macOS: { modifiers: ["cmd", "shift"], key: "a" },
+                          Windows: { modifiers: ["ctrl", "shift"], key: "a" },
+                        }}
                         target={
                           <AddAppView folder={folder} onAppAdded={revalidate} />
                         }
                       />
                       <Action.Push
                         title={t.addCustomAppAction}
-                        icon={Icon.Finder}
+                        icon={IS_WINDOWS ? Icon.Folder : Icon.Finder}
                         shortcut={Keyboard.Shortcut.Common.Open}
                         target={
                           <AddCustomAppForm
@@ -353,7 +369,10 @@ export default function ManageFolders() {
                       <Action.Push
                         title={t.addUrlAction}
                         icon={Icon.Globe}
-                        shortcut={{ modifiers: ["cmd"], key: "u" }}
+                        shortcut={{
+                          macOS: { modifiers: ["cmd"], key: "u" },
+                          Windows: { modifiers: ["ctrl"], key: "u" },
+                        }}
                         target={
                           <AddUrlForm
                             folder={folder}
@@ -364,7 +383,10 @@ export default function ManageFolders() {
                       <Action.CreateQuicklink
                         title={t.createFolderQuicklink}
                         icon={Icon.Link}
-                        shortcut={{ modifiers: ["cmd", "shift"], key: "l" }}
+                        shortcut={{
+                          macOS: { modifiers: ["cmd", "shift"], key: "l" },
+                          Windows: { modifiers: ["ctrl", "shift"], key: "l" },
+                        }}
                         quicklink={{
                           name: folder.name,
                           link: folderQuicklink,
