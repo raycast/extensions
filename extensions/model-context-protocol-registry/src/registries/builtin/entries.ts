@@ -6449,9 +6449,9 @@ export const COMMUNITY_ENTRIES: RegistryEntry[] = [
   },
   {
     name: "efile-mcp-mock",
-    title: "efile.technology Mock (IRS e-file practice)",
+    title: "efile.technology Mock (e-file practice server)",
     description:
-      "Offline practice server shaped like IRS Modernized e-File for US employment tax and extension returns (Forms 941, 941-X, 944 and 7004): build return XML, check it against illustrative rules, mock-submit and read mock acknowledgements. 5 tools. Local stdio server from npm (MIT); needs Node.js. No network calls, no account and no API key. Test data only: it never connects to the IRS and cannot file anything.",
+      "Practice server modeled on IRS Modernized e-File for Forms 941, 941-X, 944 and 7004: build and check return XML, mock-submit and read mock acknowledgements. 5 tools. Local stdio server from npm (MIT); needs Node.js. No network calls, no account and no API key. Test data only; it never connects to the IRS and cannot file anything. Not affiliated with the IRS.",
     icon: "https://efile.technology/icon/512",
     homepage: "https://efile.technology/docs",
     configuration: {

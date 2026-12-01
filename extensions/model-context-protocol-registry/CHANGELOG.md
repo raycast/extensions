@@ -2,7 +2,7 @@
 
 ## [Add efile.technology Mock MCP Server] - {PR_MERGE_DATE}
 
-- Add the efile.technology mock to the community registry: an offline practice server shaped like IRS Modernized e-File for Forms 941, 941-X, 944 and 7004. Local stdio server `mcp-efile-mock` (MIT) through `npx`; test data only, it never connects to the IRS.
+- Add the efile.technology mock to the community registry: a practice server modeled on IRS Modernized e-File for Forms 941, 941-X, 944 and 7004. Local stdio server `mcp-efile-mock` (MIT) through `npx`. Test data only; it never connects to the IRS. Not affiliated with the IRS.
 
 ## [Add Corsair MCP Server] - 2026-12-01
 
