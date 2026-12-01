@@ -70,7 +70,7 @@ function TagsList({ apiToken }: { apiToken: string }) {
             <Action
               title="Create Tag"
               icon={Icon.Plus}
-              onAction={() => push(<TagForm apiToken={apiToken} spaces={spaces} onSaved={revalidate} />)}
+              onAction={() => push(<TagForm apiToken={apiToken} onSaved={revalidate} />)}
             />
           </ActionPanel>
         }
@@ -87,12 +87,12 @@ function TagsList({ apiToken }: { apiToken: string }) {
               <Action
                 title="Create Tag"
                 icon={Icon.Plus}
-                onAction={() => push(<TagForm apiToken={apiToken} spaces={spaces} onSaved={revalidate} />)}
+                onAction={() => push(<TagForm apiToken={apiToken} onSaved={revalidate} />)}
               />
               <Action
                 title="Edit Tag"
                 icon={Icon.Pencil}
-                onAction={() => push(<TagForm apiToken={apiToken} spaces={spaces} tag={tag} onSaved={revalidate} />)}
+                onAction={() => push(<TagForm apiToken={apiToken} tag={tag} onSaved={revalidate} />)}
               />
               <Action
                 title="Delete Tag"
@@ -108,18 +108,9 @@ function TagsList({ apiToken }: { apiToken: string }) {
   );
 }
 
-function TagForm({
-  apiToken,
-  tag,
-  spaces,
-  onSaved,
-}: {
-  apiToken: string;
-  tag?: Tag;
-  spaces: Space[];
-  onSaved: () => void;
-}) {
+function TagForm({ apiToken, tag, onSaved }: { apiToken: string; tag?: Tag; onSaved: () => void }) {
   const { pop } = useNavigation();
+  const { data: spaces = [], isLoading: isLoadingSpaces } = useSpaces(apiToken);
 
   async function handleSubmit(values: TagFormValues) {
     const toast = await showToast({ style: Toast.Style.Animated, title: tag ? "Updating tag" : "Creating tag" });
@@ -144,6 +135,7 @@ function TagForm({
 
   return (
     <Form
+      isLoading={isLoadingSpaces}
       navigationTitle={tag ? `Edit ${tag.name}` : "Create Tag"}
       actions={
         <ActionPanel>

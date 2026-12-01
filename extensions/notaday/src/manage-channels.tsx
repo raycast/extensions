@@ -70,7 +70,7 @@ function ChannelsList({ apiToken }: { apiToken: string }) {
             <Action
               title="Create Channel"
               icon={Icon.Plus}
-              onAction={() => push(<ChannelForm apiToken={apiToken} spaces={spaces} onSaved={revalidate} />)}
+              onAction={() => push(<ChannelForm apiToken={apiToken} onSaved={revalidate} />)}
             />
           </ActionPanel>
         }
@@ -88,14 +88,12 @@ function ChannelsList({ apiToken }: { apiToken: string }) {
               <Action
                 title="Create Channel"
                 icon={Icon.Plus}
-                onAction={() => push(<ChannelForm apiToken={apiToken} spaces={spaces} onSaved={revalidate} />)}
+                onAction={() => push(<ChannelForm apiToken={apiToken} onSaved={revalidate} />)}
               />
               <Action
                 title="Edit Channel"
                 icon={Icon.Pencil}
-                onAction={() =>
-                  push(<ChannelForm apiToken={apiToken} spaces={spaces} channel={channel} onSaved={revalidate} />)
-                }
+                onAction={() => push(<ChannelForm apiToken={apiToken} channel={channel} onSaved={revalidate} />)}
               />
               <Action
                 title="Delete Channel"
@@ -111,18 +109,9 @@ function ChannelsList({ apiToken }: { apiToken: string }) {
   );
 }
 
-function ChannelForm({
-  apiToken,
-  channel,
-  spaces,
-  onSaved,
-}: {
-  apiToken: string;
-  channel?: Channel;
-  spaces: Space[];
-  onSaved: () => void;
-}) {
+function ChannelForm({ apiToken, channel, onSaved }: { apiToken: string; channel?: Channel; onSaved: () => void }) {
   const { pop } = useNavigation();
+  const { data: spaces = [], isLoading: isLoadingSpaces } = useSpaces(apiToken);
 
   async function handleSubmit(values: ChannelFormValues) {
     const toast = await showToast({
@@ -150,6 +139,7 @@ function ChannelForm({
 
   return (
     <Form
+      isLoading={isLoadingSpaces}
       navigationTitle={channel ? `Edit ${channel.name}` : "Create Channel"}
       actions={
         <ActionPanel>

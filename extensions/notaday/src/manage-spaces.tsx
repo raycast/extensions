@@ -5,13 +5,15 @@ import {
   Clipboard,
   Form,
   Icon,
+  Keyboard,
   List,
   Toast,
   confirmAlert,
+  openExtensionPreferences,
   showToast,
   useNavigation,
 } from "@raycast/api";
-import { useFetch } from "@raycast/utils";
+import { FormValidation, useFetch, useForm } from "@raycast/utils";
 import { useState } from "react";
 import {
   API_BASE_URL,
@@ -32,6 +34,7 @@ import {
   updateSpace,
 } from "./api";
 import { useCurrentUser, useSpaces } from "./hooks";
+import { primaryShortcut } from "./shortcuts";
 
 export default function Command() {
   const apiToken = getApiToken();
@@ -45,26 +48,40 @@ export default function Command() {
 
 function SpacesList({ apiToken }: { apiToken: string }) {
   const { push } = useNavigation();
-  const { data: spaces = [], isLoading, revalidate } = useSpaces(apiToken);
+  const { data: spaces = [], isLoading, error, revalidate } = useSpaces(apiToken);
   const { data: currentUser } = useCurrentUser(apiToken);
 
   const createAction = (
     <Action
       title="Create Space"
       icon={Icon.Plus}
-      shortcut={{ modifiers: ["cmd"], key: "n" }}
+      shortcut={Keyboard.Shortcut.Common.New}
       onAction={() => push(<SpaceForm apiToken={apiToken} onSaved={revalidate} />)}
     />
   );
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search spaces">
-      <List.EmptyView
-        icon={Icon.TwoPeople}
-        title="No Spaces"
-        description="Create a Space to share entries, channels, and tags with up to ten people."
-        actions={<ActionPanel>{createAction}</ActionPanel>}
-      />
+      {error ? (
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Could Not Load Spaces"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <List.EmptyView
+          icon={Icon.TwoPeople}
+          title="No Spaces"
+          description="Create a Space to share entries, channels, and tags with up to ten people."
+          actions={<ActionPanel>{createAction}</ActionPanel>}
+        />
+      )}
 
       {spaces.map((space) => {
         const isOwner = space.role === "owner";
@@ -104,19 +121,19 @@ function SpacesList({ apiToken }: { apiToken: string }) {
                       <Action
                         title="Edit Space"
                         icon={Icon.Pencil}
-                        shortcut={{ modifiers: ["cmd"], key: "e" }}
+                        shortcut={Keyboard.Shortcut.Common.Edit}
                         onAction={() => push(<SpaceForm apiToken={apiToken} space={space} onSaved={revalidate} />)}
                       />
                       <Action
                         title="Invite by Email"
                         icon={Icon.Envelope}
-                        shortcut={{ modifiers: ["cmd"], key: "i" }}
+                        shortcut={primaryShortcut("i")}
                         onAction={() => push(<InviteForm apiToken={apiToken} space={space} />)}
                       />
                       <Action
                         title="Copy Invite Link"
                         icon={Icon.Link}
-                        shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
+                        shortcut={primaryShortcut("c", true)}
                         onAction={() => copyInviteLink(apiToken, space)}
                       />
                     </>
@@ -129,7 +146,7 @@ function SpacesList({ apiToken }: { apiToken: string }) {
                       title="Delete Space"
                       icon={Icon.Trash}
                       style={Action.Style.Destructive}
-                      shortcut={{ modifiers: ["ctrl"], key: "x" }}
+                      shortcut={Keyboard.Shortcut.Common.Remove}
                       onAction={() => handleDeleteSpace(apiToken, space, revalidate)}
                     />
                   ) : currentUser ? (
@@ -152,90 +169,74 @@ function SpacesList({ apiToken }: { apiToken: string }) {
 
 function SpaceForm({ apiToken, space, onSaved }: { apiToken: string; space?: Space; onSaved: () => void }) {
   const { pop } = useNavigation();
-  const [nameError, setNameError] = useState<string | undefined>();
+  const { handleSubmit, itemProps } = useForm<SpaceFormValues>({
+    initialValues: { name: space?.name ?? "", color: space?.color ?? "#8fd3c7" },
+    validation: { name: FormValidation.Required },
+    async onSubmit(values) {
+      const toast = await showToast({
+        style: Toast.Style.Animated,
+        title: space ? "Updating Space" : "Creating Space",
+      });
 
-  async function handleSubmit(values: SpaceFormValues) {
-    if (!values.name.trim()) {
-      setNameError("Name is required");
-      return;
-    }
+      try {
+        if (space) {
+          await updateSpace(apiToken, space.id, values);
+        } else {
+          await createSpace(apiToken, values);
+        }
 
-    const toast = await showToast({
-      style: Toast.Style.Animated,
-      title: space ? "Updating Space" : "Creating Space",
-    });
-
-    try {
-      if (space) {
-        await updateSpace(apiToken, space.id, values);
-      } else {
-        await createSpace(apiToken, values);
+        toast.style = Toast.Style.Success;
+        toast.title = space ? "Space updated" : "Space created";
+        onSaved();
+        pop();
+      } catch (error) {
+        toast.style = Toast.Style.Failure;
+        toast.title = space ? "Could not update Space" : "Could not create Space";
+        toast.message = error instanceof Error ? error.message : undefined;
       }
-
-      toast.style = Toast.Style.Success;
-      toast.title = space ? "Space updated" : "Space created";
-      onSaved();
-      pop();
-    } catch (error) {
-      toast.style = Toast.Style.Failure;
-      toast.title = space ? "Could not update Space" : "Could not create Space";
-      toast.message = error instanceof Error ? error.message : undefined;
-    }
-  }
+    },
+  });
 
   return (
     <Form
       navigationTitle={space ? `Edit ${space.name}` : "Create Space"}
       actions={
         <ActionPanel>
-          <Action.SubmitForm<SpaceFormValues>
-            title={space ? "Save Space" : "Create Space"}
-            icon={Icon.Check}
-            onSubmit={handleSubmit}
-          />
+          <Action.SubmitForm title={space ? "Save Space" : "Create Space"} icon={Icon.Check} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
       {space ? null : (
         <Form.Description text="Creating a Space requires Notaday Pro. People you invite can join with any account." />
       )}
-      <Form.TextField
-        id="name"
-        title="Name"
-        placeholder="Job"
-        defaultValue={space?.name ?? ""}
-        error={nameError}
-        onChange={() => setNameError(undefined)}
-        autoFocus
-      />
-      <Form.TextField id="color" title="Color" defaultValue={space?.color ?? "#8fd3c7"} placeholder="#8fd3c7" />
+      <Form.TextField title="Name" placeholder="Job" autoFocus {...itemProps.name} />
+      <Form.TextField title="Color" placeholder="#8fd3c7" {...itemProps.color} />
     </Form>
   );
 }
 
 function InviteForm({ apiToken, space }: { apiToken: string; space: Space }) {
   const { pop } = useNavigation();
-  const [emailError, setEmailError] = useState<string | undefined>();
+  const { handleSubmit, itemProps } = useForm<{ email: string }>({
+    initialValues: { email: "" },
+    validation: {
+      email: (value) => (/^\S+@\S+\.\S+$/.test(value?.trim() ?? "") ? undefined : "Enter a valid email address"),
+    },
+    async onSubmit({ email }) {
+      const toast = await showToast({ style: Toast.Style.Animated, title: "Sending invite" });
 
-  async function handleSubmit({ email }: { email: string }) {
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
-      setEmailError("Enter a valid email address");
-      return;
-    }
-
-    const toast = await showToast({ style: Toast.Style.Animated, title: "Sending invite" });
-
-    try {
-      const invite = await createSpaceInvite(apiToken, space.id, email);
-      toast.style = Toast.Style.Success;
-      toast.title = invite.emailSent === false ? "Invite created, but the email was not sent" : "Invite sent";
-      pop();
-    } catch (error) {
-      toast.style = Toast.Style.Failure;
-      toast.title = "Could not invite";
-      toast.message = error instanceof Error ? error.message : undefined;
-    }
-  }
+      try {
+        const invite = await createSpaceInvite(apiToken, space.id, email);
+        toast.style = Toast.Style.Success;
+        toast.title = invite.emailSent === false ? "Invite created, but the email was not sent" : "Invite sent";
+        pop();
+      } catch (error) {
+        toast.style = Toast.Style.Failure;
+        toast.title = "Could not invite";
+        toast.message = error instanceof Error ? error.message : undefined;
+      }
+    },
+  });
 
   return (
     <Form
@@ -246,14 +247,7 @@ function InviteForm({ apiToken, space }: { apiToken: string; space: Space }) {
         </ActionPanel>
       }
     >
-      <Form.TextField
-        id="email"
-        title="Email"
-        placeholder="name@example.com"
-        error={emailError}
-        onChange={() => setEmailError(undefined)}
-        autoFocus
-      />
+      <Form.TextField title="Email" placeholder="name@example.com" autoFocus {...itemProps.email} />
       <Form.Description text={`${space.memberCount} of ${space.memberLimit} places are taken.`} />
     </Form>
   );
@@ -311,6 +305,19 @@ function SpaceMembers({
   }
 
   async function handleRevoke(invite: SpaceInvite) {
+    const confirmed = await confirmAlert({
+      title: "Revoke this invite?",
+      message:
+        invite.kind === "link"
+          ? "The link stops working for everyone who has it. A new link has a different address."
+          : `${invite.email} can no longer join with this invitation.`,
+      primaryAction: { title: "Revoke Invite", style: Alert.ActionStyle.Destructive },
+    });
+
+    if (!confirmed) {
+      return;
+    }
+
     const toast = await showToast({ style: Toast.Style.Animated, title: "Revoking invite" });
 
     try {
@@ -326,7 +333,11 @@ function SpaceMembers({
   }
 
   return (
-    <List isLoading={isLoading} navigationTitle={`${space.name} Members`}>
+    <List
+      isLoading={isLoading}
+      navigationTitle={`${space.name} Members`}
+      searchBarPlaceholder="Search members and invites"
+    >
       <List.Section title="Members" subtitle={`${members.length}/${space.memberLimit}`}>
         {members.map((member) => (
           <List.Item
@@ -354,7 +365,15 @@ function SpaceMembers({
                   />
                 ) : null}
                 {isOwner ? (
-                  <Action title="Copy Invite Link" icon={Icon.Link} onAction={() => copyInviteLink(apiToken, space)} />
+                  <Action
+                    title="Copy Invite Link"
+                    icon={Icon.Link}
+                    onAction={async () => {
+                      if (await copyInviteLink(apiToken, space)) {
+                        revalidateInvites();
+                      }
+                    }}
+                  />
                 ) : null}
               </ActionPanel>
             }
@@ -373,7 +392,7 @@ function SpaceMembers({
               actions={
                 <ActionPanel>
                   {invite.token ? (
-                    <Action.CopyToClipboard title="Copy Invite Link" content={spaceInviteUrl(invite.token)} />
+                    <Action.CopyToClipboard title="Copy Invite Link" content={spaceInviteUrl(invite.token)} concealed />
                   ) : null}
                   <Action
                     title="Revoke Invite"
@@ -391,7 +410,7 @@ function SpaceMembers({
   );
 }
 
-async function copyInviteLink(apiToken: string, space: Space) {
+async function copyInviteLink(apiToken: string, space: Space): Promise<boolean> {
   const toast = await showToast({ style: Toast.Style.Animated, title: "Creating invite link" });
 
   try {
@@ -400,14 +419,16 @@ async function copyInviteLink(apiToken: string, space: Space) {
       throw new Error("The Notaday API returned no invite link.");
     }
 
-    await Clipboard.copy(spaceInviteUrl(invite.token));
+    await Clipboard.copy(spaceInviteUrl(invite.token), { concealed: true });
     toast.style = Toast.Style.Success;
     toast.title = "Invite link copied";
     toast.message = `Anyone with the link can join ${space.name}.`;
+    return true;
   } catch (error) {
     toast.style = Toast.Style.Failure;
     toast.title = "Could not create invite link";
     toast.message = error instanceof Error ? error.message : undefined;
+    return false;
   }
 }
 

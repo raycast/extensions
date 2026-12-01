@@ -7,6 +7,7 @@
 - Channels and tags in the entry form now follow the selected Space.
 - Added a Space filter and Space, assignee, and duration details to Search Entries.
 - Added a Space choice when creating tags and channels, and show each one's Space in the lists.
+- Copied invite links stay out of the clipboard history.
 - Updated the extension icon to the new Notaday app icon.
 
 ## [Store Review Updates] - 2026-05-27
