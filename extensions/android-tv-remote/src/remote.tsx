@@ -128,6 +128,9 @@ export default function RemoteCommand() {
       clientRef.current = null;
       connectedTvIdRef.current = null;
       if (mountedRef.current) {
+        setLiveState(undefined);
+        setCastSnap(getCachedStatusSnapshot(tv.id));
+        setScannedApps([]);
         setReconnecting(true);
         setConnectionError(undefined);
       }
@@ -335,6 +338,52 @@ export default function RemoteCommand() {
     [activeTv, connectToTv, ensureConnectedClient, flashHudFeedback]
   );
 
+  /**
+   * Room-safe interactive Power handler (used by `P`, `⌥P`, and the Power list row):
+   * - Wakes ONLY when the currently selected `activeTv` is already confirmed in standby.
+   * - Otherwise connects to `activeTv` first and inspects THAT target client's own `RemoteStart`
+   *   telemetry after connecting: if the new room's TV reports standby (`confirmedOn === false`),
+   *   does nothing instead of sending `power_toggle` from a previous room's stale state.
+   */
+  const handlePowerAction = useCallback(async () => {
+    const targetTv = activeTv;
+    if (!targetTv) return;
+
+    const knownStandbyForTarget =
+      (connectedTvIdRef.current === targetTv.id && Boolean(liveState?.powerStateKnown) && !liveState?.poweredOn) ||
+      (!liveState && castSnap?.tvId === targetTv.id && castSnap.poweredOn === false);
+
+    if (knownStandbyForTarget) {
+      await sendKey("wakeup");
+      return;
+    }
+
+    try {
+      const client = await ensureConnectedClient(targetTv);
+      const confirmedOn = await client.waitForPowerState(450);
+
+      if (confirmedOn === false) {
+        // Target TV reported it is already in standby — never toggle it back on!
+        setLiveState({ ...client.state });
+        setCastSnap((prev) => (prev && prev.tvId === targetTv.id ? { ...prev, poweredOn: false } : prev));
+        return;
+      }
+
+      if (confirmedOn === true) {
+        await client.sendAction("power_toggle");
+        flashHudFeedback("power_toggle");
+      } else {
+        await executeSmartSystemAction("sleep", targetTv, client);
+        flashHudFeedback("sleep");
+      }
+
+      setLiveState((prev) => (prev ? { ...prev, poweredOn: false, powerStateKnown: true } : prev));
+      setCastSnap((prev) => (prev && prev.tvId === targetTv.id ? { ...prev, poweredOn: false } : prev));
+    } catch (err) {
+      await showFailureToast(err, { title: "Power command failed" });
+    }
+  }, [activeTv, castSnap, ensureConnectedClient, flashHudFeedback, liveState, sendKey]);
+
   useEffect(() => {
     if (mode !== "remote" || !searchText) return;
 
@@ -350,6 +399,11 @@ export default function RemoteCommand() {
     // Shift+H or Shift+O triggers Long-Press Home (Google TV Quick Settings & Inputs sidebar)
     if (rawChar === "H" || rawChar === "O") {
       sendKey("long_home");
+      return;
+    }
+
+    if (ch === "p") {
+      handlePowerAction();
       return;
     }
 
@@ -392,7 +446,6 @@ export default function RemoteCommand() {
       "3": "hdmi_3",
       "4": "hdmi_4",
       o: "settings",
-      p: liveState?.powerStateKnown ? (liveState.poweredOn ? "power_toggle" : "wakeup") : "sleep",
     };
 
     const nav = prefs.keyLayout === "hjkl" ? hjklMap : wasdMap;
@@ -400,7 +453,7 @@ export default function RemoteCommand() {
     if (matched) {
       sendKey(matched);
     }
-  }, [liveState?.powerStateKnown, liveState?.poweredOn, mode, prefs.keyLayout, searchText, sendKey]);
+  }, [handlePowerAction, mode, prefs.keyLayout, searchText, sendKey]);
 
   const handleSendTextToTv = useCallback(
     async (textPayload: string, pressEnter = false) => {
@@ -476,15 +529,16 @@ export default function RemoteCommand() {
 
   const displayTvName = activeTv?.name ?? initialCachedTv?.name;
   const displayTvId = activeTv?.id ?? initialCachedTv?.id ?? "";
-  const poweredOn = liveState ? liveState.poweredOn : (castSnap?.poweredOn ?? true);
-  const liveMuted = liveState?.volumeMuted ?? castSnap?.volumeMuted;
+  const matchingSnap = castSnap?.tvId === displayTvId ? castSnap : undefined;
+  const poweredOn = liveState?.powerStateKnown ? liveState.poweredOn : (matchingSnap?.poweredOn ?? true);
+  const liveMuted = liveState?.volumeMuted ?? matchingSnap?.volumeMuted;
   const liveVolPct =
     liveState?.volumeMax && liveState.volumeLevel !== undefined
       ? Math.round((liveState.volumeLevel / liveState.volumeMax) * 100)
-      : castSnap?.volumePercent;
+      : matchingSnap?.volumePercent;
   const appName =
-    liveState?.currentAppLabel ?? resolvePackageDisplayName(liveState?.currentAppPackage) ?? castSnap?.appName;
-  const isPlaying = castSnap?.playerState === "PLAYING";
+    liveState?.currentAppLabel ?? resolvePackageDisplayName(liveState?.currentAppPackage) ?? matchingSnap?.appName;
+  const isPlaying = matchingSnap?.playerState === "PLAYING";
 
   const keys =
     prefs.keyLayout === "hjkl"
@@ -573,9 +627,7 @@ export default function RemoteCommand() {
           title={poweredOn ? "Power Standby" : "Wake TV"}
           icon={Icon.Power}
           shortcut={{ modifiers: ["opt"], key: "p" }}
-          onAction={() =>
-            sendKey(liveState?.powerStateKnown ? (liveState.poweredOn ? "power_toggle" : "wakeup") : "sleep")
-          }
+          onAction={handlePowerAction}
         />
       </ActionPanel.Section>
 
@@ -666,7 +718,12 @@ export default function RemoteCommand() {
               setMode("remote");
               setSearchText("");
             } else if (val.startsWith("tv:")) {
-              const nextTv = await setActiveTv(val.slice(3));
+              const targetId = val.slice(3);
+              if (targetId !== activeTv?.id) {
+                setLiveState(undefined);
+                setCastSnap(getCachedStatusSnapshot(targetId));
+              }
+              const nextTv = await setActiveTv(targetId);
               if (nextTv) {
                 setActiveTvState(nextTv);
                 await connectToTv(nextTv);
@@ -911,9 +968,7 @@ export default function RemoteCommand() {
                 <Action
                   title={poweredOn ? "Power Standby" : "Wake TV"}
                   icon={Icon.Power}
-                  onAction={() =>
-                    sendKey(liveState?.powerStateKnown ? (liveState.poweredOn ? "power_toggle" : "wakeup") : "sleep")
-                  }
+                  onAction={handlePowerAction}
                 />
                 {poweredOn && (
                   <Action title="Send Discrete Sleep Key" icon={Icon.Moon} onAction={() => sendKey("sleep")} />
