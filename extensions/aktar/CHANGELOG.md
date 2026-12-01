@@ -1,6 +1,6 @@
 # Aktar Changelog
 
-## [More Delete After Durations] - {PR_MERGE_DATE}
+## [More Delete After Durations] - 2026-12-01
 
 - Delete After offers 3, 60, 90, 180 and 365 days next to 1, 7, 14 and 30, in the Upload File form and the Delete After preference. The new durations need Aktar for Mac 0.25.0 or Aktar for Windows 0.19.0; an earlier version turns them down with its own message
 
