@@ -4,9 +4,11 @@ Manage boxd machines from Raycast — browse, create, control lifecycle, open de
 
 ## Install
 
-1. Install [Raycast](https://raycast.com) on macOS or Windows.
-2. In the Raycast Store, install **boxd**.
-3. Add your [API key](#setup).
+1. Install **boxd** from the Raycast Store.
+
+<a href="https://www.raycast.com/NabhagMotivaras/boxd"><img src="https://www.raycast.com/NabhagMotivaras/boxd/install_button@2x.png" height="64" alt="Install Boxd on Raycast" style="height: 64px;" /></a>
+
+2. Add your [API key](#setup).
 
 ## Setup
 
