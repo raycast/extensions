@@ -1,0 +1,164 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "reddit",
+  "title": "Reddit",
+  "description": "Browse Reddit feeds, search posts and subreddits, read comment threads, vote, reply, and manage your inbox, saved items, and session.",
+  "icon": "extension-icon.png",
+  "author": "ooodnakov",
+  "platforms": [
+    "Windows",
+    "macOS"
+  ],
+  "categories": [
+    "News",
+    "Communication",
+    "Web"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "browse-feed",
+      "title": "Browse Feed",
+      "subtitle": "Reddit",
+      "description": "Browse Home, Popular, All, or any subreddit feed, read full comment threads, vote, save, and reply",
+      "mode": "view"
+    },
+    {
+      "name": "search-reddit",
+      "title": "Search Reddit",
+      "subtitle": "Reddit",
+      "description": "Search Reddit posts globally or within a subreddit, discover communities via autocomplete, and open threads",
+      "mode": "view"
+    },
+    {
+      "name": "my-inbox",
+      "title": "Inbox & Saved",
+      "subtitle": "Reddit",
+      "description": "View your Reddit inbox notifications, unread replies, saved items, upvoted posts, and subscribed subreddits",
+      "mode": "view"
+    },
+    {
+      "name": "session-status",
+      "title": "Account & Session",
+      "subtitle": "Reddit",
+      "description": "Inspect your Reddit session status and token expiry, save encrypted session cookies, verify login, and clear cache",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "sessionCookies",
+      "type": "password",
+      "required": false,
+      "title": "Session Cookies",
+      "placeholder": "Paste Cookie header, Cookie-Editor JSON, Netscape cookies.txt, or token_v2",
+      "description": "Optional Reddit session cookies or tokens for signed-in features (Home, Inbox, Saved, voting, and replies). Leave empty for anonymous browsing."
+    },
+    {
+      "name": "cookieFilePath",
+      "type": "file",
+      "required": false,
+      "title": "Cookie File Path",
+      "placeholder": "Path to exported cookies.json or cookies.txt",
+      "description": "Optional local JSON or Netscape cookies.txt file exported from your browser. Used when Session Cookies are not set in preferences or Account & Session."
+    },
+    {
+      "name": "userAgent",
+      "type": "textfield",
+      "required": false,
+      "title": "Custom User-Agent",
+      "placeholder": "Leave empty for default browser User-Agent",
+      "description": "Optional User-Agent header to match your desktop browser (Chrome, Edge, Safari, Firefox, Brave, Arc, Zen, etc.) when sending session cookies."
+    },
+    {
+      "name": "defaultFeed",
+      "type": "dropdown",
+      "required": false,
+      "default": "auto",
+      "title": "Default Feed",
+      "description": "Initial feed shown when opening Browse Feed.",
+      "data": [
+        {
+          "title": "Auto (Home When Signed In, Else Popular)",
+          "value": "auto"
+        },
+        {
+          "title": "Home (Requires Sign-In)",
+          "value": "home"
+        },
+        {
+          "title": "Popular",
+          "value": "popular"
+        },
+        {
+          "title": "All",
+          "value": "all"
+        }
+      ]
+    },
+    {
+      "name": "defaultSort",
+      "type": "dropdown",
+      "required": false,
+      "default": "hot",
+      "title": "Default Sort",
+      "description": "Default sort order for Browse Feed.",
+      "data": [
+        {
+          "title": "Hot",
+          "value": "hot"
+        },
+        {
+          "title": "New",
+          "value": "new"
+        },
+        {
+          "title": "Top",
+          "value": "top"
+        },
+        {
+          "title": "Rising",
+          "value": "rising"
+        }
+      ]
+    },
+    {
+      "name": "pinnedSubreddits",
+      "type": "textfield",
+      "required": false,
+      "default": "programming, technology, news, worldnews",
+      "title": "Pinned Subreddits",
+      "placeholder": "programming, technology, news",
+      "description": "Comma-separated subreddit names pinned in the Browse Feed selector for quick switching."
+    },
+    {
+      "name": "showNsfw",
+      "type": "checkbox",
+      "required": false,
+      "default": false,
+      "title": "NSFW Content",
+      "label": "Include 18+ / NSFW posts and subreddits",
+      "description": "Allow 18+ / NSFW posts and subreddit suggestions to appear in feeds and search results."
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.13.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^9.39.0",
+    "prettier": "^3.5.0",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish",
+    "typecheck": "tsc --noEmit"
+  }
+}
