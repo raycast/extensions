@@ -1,7 +1,13 @@
 import { Action, ActionPanel, Color, Grid, Icon } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { useCachedPromise } from "@raycast/utils";
+import { useEffect, useMemo } from "react";
 import { t } from "../utils/i18n";
-import { getFolderBySlot } from "../utils/storage";
+import { prewarmFoldersIcons } from "../utils/iconExtractor";
+import {
+  getFoldersSync,
+  getShowShortcutHintsSync,
+  revalidateStorageSnapshot,
+} from "../utils/storage";
 import { AppGrid } from "./AppGrid";
 import { CreateFolderForm } from "./CreateFolderForm";
 
@@ -11,20 +17,54 @@ interface SlotFolderCommandProps {
 
 /**
  * Component for opening an app folder assigned to a specific shortcut slot.
+ * Seeds useCachedPromise with synchronous Cache mirror for instant Frame-1 rendering.
  */
 export function SlotFolderCommand({ slot }: SlotFolderCommandProps) {
+  const initialSnapshot = useMemo(() => {
+    const syncFolders = getFoldersSync();
+    if (!syncFolders) return undefined;
+    return {
+      folders: syncFolders,
+      showShortcutHints: getShowShortcutHintsSync(),
+    };
+  }, []);
+
   const {
-    data: folder,
+    data: snapshot,
     isLoading,
     error,
     revalidate,
-  } = usePromise((targetSlot: number) => getFolderBySlot(targetSlot), [slot]);
+  } = useCachedPromise(
+    async () => {
+      const { folders, showShortcutHints } = await revalidateStorageSnapshot();
+      return { folders, showShortcutHints };
+    },
+    [],
+    {
+      initialData: initialSnapshot,
+      keepPreviousData: true,
+    },
+  );
 
-  if (isLoading && !folder) {
+  const folders = snapshot?.folders;
+  const showShortcutHints = snapshot?.showShortcutHints ?? true;
+  const folder = folders?.find((f) => f.slot === slot);
+
+  useEffect(() => {
+    if (!folder) return;
+    const prewarmTimer = setTimeout(() => {
+      void prewarmFoldersIcons([folder]);
+    }, 300);
+    return () => {
+      clearTimeout(prewarmTimer);
+    };
+  }, [folder]);
+
+  if (!snapshot && isLoading) {
     return <Grid isLoading={true} />;
   }
 
-  if (error) {
+  if (error && !snapshot) {
     return (
       <Grid searchBarPlaceholder={t.emptySlotTitle(slot)}>
         <Grid.EmptyView
@@ -71,5 +111,13 @@ export function SlotFolderCommand({ slot }: SlotFolderCommandProps) {
     );
   }
 
-  return <AppGrid folder={folder} onUpdateFolder={revalidate} isRoot={true} />;
+  return (
+    <AppGrid
+      folder={folder}
+      initialAllFolders={folders}
+      initialShowShortcutHints={showShortcutHints}
+      onUpdateFolder={revalidate}
+      isRoot={true}
+    />
+  );
 }
