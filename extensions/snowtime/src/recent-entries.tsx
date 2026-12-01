@@ -1,16 +1,4 @@
-import {
-  Action,
-  ActionPanel,
-  Color,
-  getPreferenceValues,
-  Icon,
-  Keyboard,
-  launchCommand,
-  LaunchType,
-  List,
-  showToast,
-  Toast,
-} from "@raycast/api";
+import { Action, ActionPanel, Color, getPreferenceValues, Icon, Keyboard, List, showToast, Toast } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
 import { snowtimeUrl, type Organization } from "./api";
@@ -26,6 +14,7 @@ import {
 } from "./components/entry-actions";
 import { ErrorView } from "./components/error-view";
 import { showApiFailure } from "./components/failure-toast";
+import { openCommand } from "./components/launch";
 import { OrganizationDropdown } from "./components/organization-dropdown";
 import { projectIcon } from "./components/project-icon";
 import { useElapsed } from "./hooks/use-elapsed";
@@ -75,7 +64,6 @@ export default function Command() {
 
   return (
     <List
-      navigationTitle="Recent Entries"
       searchBarPlaceholder="Search entries"
       filtering={false}
       onSearchTextChange={setSearchText}
@@ -114,11 +102,7 @@ export default function Command() {
           description="Start a timer, and it shows here."
           actions={
             <ActionPanel>
-              <Action
-                title="Start Timer"
-                icon={Icon.Play}
-                onAction={() => launchCommand({ name: "start-timer", type: LaunchType.UserInitiated })}
-              />
+              <Action title="Start Timer" icon={Icon.Play} onAction={() => openCommand("start-timer", "Start Timer")} />
             </ActionPanel>
           }
         />

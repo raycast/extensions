@@ -18,7 +18,8 @@ const PROJECT_INFO = "Remembered for the next timer. Changing the organization c
 const NO_PROJECT = "";
 
 export interface TimerFormProps {
-  navigationTitle: string;
+  // Only for a pushed form; on a command's root view, Raycast shows the command's title.
+  navigationTitle?: string;
   // A note above the fields, such as which entry Continue Timer continues.
   intro?: string;
   description?: string;
@@ -28,12 +29,22 @@ export interface TimerFormProps {
   organizationId?: string;
 }
 
+// The organization passed in is one the user no longer belongs to, such as the one of a
+// timer Snowtime failed to stop when they left. The form starts nothing rather than move
+// the work to another organization (docs/architecture/README.md, "Organizations").
+class OrganizationGone extends Error {
+  constructor() {
+    super("You are not a member of this organization.");
+  }
+}
+
 // The organizations, and the one the form starts in: the one passed in, else the remembered
 // one.
-async function loadOrganizations(preferred?: string) {
+async function loadOrganizations(passed?: string) {
   const { organizations } = await api().me();
-  const initial = organizations.find((org) => org.id === preferred) ?? (await rememberedOrganization(organizations));
-  return { organizations, initialId: initial?.id };
+  if (passed && !organizations.some((org) => org.id === passed)) throw new OrganizationGone();
+  const initial = passed ?? (await rememberedOrganization(organizations))?.id;
+  return { organizations, initialId: initial };
 }
 
 interface Values {
@@ -52,7 +63,10 @@ export function TimerForm(props: TimerFormProps) {
   const organizationChanged = useRef(false);
 
   const orgs = useCachedPromise(loadOrganizations, [props.organizationId], {
-    onError: (error) => showApiFailure(error, { title: "Couldn't load organizations" }),
+    onError: (error) =>
+      showApiFailure(error, {
+        title: error instanceof OrganizationGone ? "Can't start in this organization" : "Couldn't load organizations",
+      }),
   });
   const organizations = orgs.data?.organizations ?? [];
   const organization = pickOrganization(organizations, organizationId ?? orgs.data?.initialId);

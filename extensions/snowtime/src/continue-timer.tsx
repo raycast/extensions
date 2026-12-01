@@ -30,11 +30,10 @@ export default function Command() {
     onError: (error) => showApiFailure(error, { title: "Couldn't load the last entry" }),
   });
 
-  if (isLoading) return <Form navigationTitle="Continue Timer" isLoading />;
-  if (error || entry === undefined) return <TimerForm navigationTitle="Continue Timer" />;
+  if (isLoading) return <Form isLoading />;
+  if (error || entry === undefined) return <TimerForm />;
   return (
     <TimerForm
-      navigationTitle="Continue Timer"
       intro={continueNote(entry)}
       description={entry?.description}
       ticket={entry?.ticket}

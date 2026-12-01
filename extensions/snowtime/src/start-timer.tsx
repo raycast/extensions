@@ -72,19 +72,11 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.StartT
   // "Starting and continuing").
   if (opensForm && organization) {
     const { description, ticket } = newTimerFrom(launchText);
-    return (
-      <TimerForm
-        navigationTitle="Start Timer"
-        description={description}
-        ticket={ticket}
-        organizationId={organization.id}
-      />
-    );
+    return <TimerForm description={description} ticket={ticket} organizationId={organization.id} />;
   }
 
   return (
     <List
-      navigationTitle="Start Timer"
       searchBarPlaceholder="What are you working on?"
       filtering={false}
       searchText={searchText}

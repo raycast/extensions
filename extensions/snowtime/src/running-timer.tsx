@@ -4,7 +4,6 @@ import {
   getPreferenceValues,
   Icon,
   Keyboard,
-  launchCommand,
   type LaunchProps,
   LaunchType,
   MenuBarExtra,
@@ -17,6 +16,7 @@ import { api, snowtimeUrl, type RunningEntry } from "./api";
 import { hostOf } from "./api/client";
 import { loadRecent } from "./api/load-recent";
 import { showApiFailure } from "./components/failure-toast";
+import { openCommand } from "./components/launch";
 import { projectIcon } from "./components/project-icon";
 import { formatDuration, formatTime } from "./lib/format";
 import { menuError, startAgainFrom } from "./lib/menu";
@@ -194,19 +194,19 @@ export default function Command(props: LaunchProps<{ launchContext: MenuBarConte
               title="Start Timer…"
               icon={Icon.Play}
               shortcut={Keyboard.Shortcut.Common.New}
-              onAction={() => launch("start-timer")}
+              onAction={() => openCommand("start-timer", "Start Timer")}
             />
             <MenuBarExtra.Item
               title="Continue Timer…"
               icon={Icon.Forward}
               shortcut={{ modifiers: ["cmd", "shift"], key: "n" }}
-              onAction={() => launch("continue-timer")}
+              onAction={() => openCommand("continue-timer", "Continue Timer")}
             />
             <MenuBarExtra.Item
               title="Recent Entries…"
               icon={Icon.List}
               shortcut={Keyboard.Shortcut.Common.Edit}
-              onAction={() => launch("recent-entries")}
+              onAction={() => openCommand("recent-entries", "Recent Entries")}
             />
           </MenuBarExtra.Section>
           {startAgain.length > 0 && recent.data?.organization && (
@@ -278,8 +278,4 @@ function StartAgainItem({
       onAction={onStart}
     />
   );
-}
-
-function launch(name: string) {
-  return launchCommand({ name, type: LaunchType.UserInitiated });
 }

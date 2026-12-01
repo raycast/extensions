@@ -9,18 +9,26 @@ export interface ClientConfig {
 // A request that waits longer than this counts as unanswered.
 const TIMEOUT_MS = 15_000;
 
+// The Instance URL preference's default, which also stands in when the user clears it.
+export const DEFAULT_INSTANCE_URL = "https://snowtime.snowhound.eu";
+
+function instanceOf(instanceUrl: string) {
+  return instanceUrl.trim() || DEFAULT_INSTANCE_URL;
+}
+
 // The host the user typed, for "Can't reach <host>."
 export function hostOf(instanceUrl: string) {
+  const instance = instanceOf(instanceUrl);
   try {
-    return new URL(instanceUrl.trim()).host || instanceUrl.trim();
+    return new URL(instance).host || instance;
   } catch {
-    return instanceUrl.trim();
+    return instance;
   }
 }
 
 // The instance's address without a trailing slash, for its pages.
 export function siteUrl(instanceUrl: string) {
-  return instanceUrl.trim().replace(/\/+$/, "");
+  return instanceOf(instanceUrl).replace(/\/+$/, "");
 }
 
 export function baseUrl(instanceUrl: string) {
@@ -31,6 +39,7 @@ export function createClient(config: ClientConfig, fetchFn: typeof fetch = fetch
   const base = baseUrl(config.instanceUrl);
 
   async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const noAnswer = () => new ApiError(null, NO_ANSWER, `Can't reach ${hostOf(config.instanceUrl)}.`, method);
     let response: Response;
     try {
       response = await fetchFn(`${base}${path}`, {
@@ -44,9 +53,16 @@ export function createClient(config: ClientConfig, fetchFn: typeof fetch = fetch
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
     } catch {
-      throw new ApiError(null, NO_ANSWER, `Can't reach ${hostOf(config.instanceUrl)}.`, method);
+      throw noAnswer();
     }
-    const data: unknown = await response.json().catch(() => null);
+    let data: unknown = null;
+    try {
+      data = await response.json();
+    } catch {
+      // A success whose body broke off is no answer, not an empty one: `null` from
+      // GET /timer means no timer runs, and a start without its answer is retried.
+      if (response.ok) throw noAnswer();
+    }
     if (!response.ok) throw failure(response, data, method);
     return data as T;
   }

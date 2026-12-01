@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./assets/extension-icon@dark.png" />
-    <img src="./assets/extension-icon.png" alt="Snowtime" width="150" height="150" />
+    <source media="(prefers-color-scheme: dark)" srcset="./media/extension-icon@dark.png" />
+    <img src="./media/extension-icon.png" alt="Snowtime" width="150" height="150" />
   </picture>
 </p>
 
