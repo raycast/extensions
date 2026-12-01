@@ -1,4 +1,5 @@
-import { showHUD, showToast, Toast } from "@raycast/api";
+import { showHUD } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 
 /** Run a Motion Cues change and show the confirmed state. */
 export async function report(change: () => Promise<boolean>): Promise<void> {
@@ -6,10 +7,6 @@ export async function report(change: () => Promise<boolean>): Promise<void> {
     const on = await change();
     await showHUD(on ? "Motion Cues On" : "Motion Cues Off");
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Could not change Motion Cues",
-      message: error instanceof Error ? error.message : String(error),
-    });
+    await showFailureToast(error, { title: "Could not change Motion Cues" });
   }
 }

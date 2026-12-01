@@ -5,9 +5,20 @@
   "description": "Turn Vehicle Motion Cues on or off without opening System Settings.",
   "icon": "extension-icon.png",
   "author": "itsdanielsultan",
-  "platforms": ["macOS"],
-  "categories": ["System", "Productivity"],
-  "keywords": ["vehicle", "motion sickness", "accessibility", "car", "dots"],
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "System",
+    "Productivity"
+  ],
+  "keywords": [
+    "vehicle",
+    "motion sickness",
+    "accessibility",
+    "car",
+    "dots"
+  ],
   "license": "MIT",
   "commands": [
     {
@@ -30,7 +41,8 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.7.3"
+    "@raycast/api": "^2.7.3",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
