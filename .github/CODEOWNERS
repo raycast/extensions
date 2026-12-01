@@ -1902,6 +1902,7 @@
 /extensions/mise-workspace                                          @disinfeqt
 /extensions/mistral                                                 @colinlienard
 /extensions/mite                                                    @paoloricciuti @ramsaysewell
+/extensions/mitm-cli                                                @triuzzi
 /extensions/mittwald                                                @danieldeichfuss
 /extensions/mixpanel                                                @smsimone @xmok
 /extensions/mlb-scores                                              @jso8910 @RobErskine
