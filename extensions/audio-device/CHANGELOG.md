@@ -1,8 +1,9 @@
 # Audio Device Changelog
 
-## [Fix Deeplinks With Numeric Device IDs] - {PR_MERGE_DATE}
+## [Fix Switching Devices on macOS] - {PR_MERGE_DATE}
 
-- Set Input Device and Set Output Device no longer crash when a Quicklink or deeplink passes the device ID as a number, for example `context={"deviceId":103}`.
+- Fix "Failed setting … as output device" when choosing a device on macOS, a regression from the previous release.
+- Set Input Device and Set Output Device no longer crash when a Quicklink or deeplink passes the device ID as a number, for example `context={"deviceId":103}`, as Quicklinks created by earlier versions do.
 
 ## [Fix missing input volumes with some USB devices] - 2026-12-02
 
