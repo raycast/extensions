@@ -20,22 +20,18 @@ const { storage, legacy } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@raycast/api", () => ({
-  LocalStorage: {
-    getItem: vi.fn((key: string) => Promise.resolve(storage.get(key))),
-    setItem: vi.fn((key: string, value: string) => {
-      storage.set(key, value);
-      return Promise.resolve();
-    }),
-  },
-}));
+vi.mock("@raycast/api", async () => {
+  const { createLocalStorageMock } = await import("@/test-support/raycastStorage");
+  const localStorage = createLocalStorageMock(storage);
+  return { LocalStorage: { ...localStorage, setItem: vi.fn(localStorage.setItem) } };
+});
 vi.mock("@/consts", () => ({ myPreferences: { servicesOrder: "google,openai" } }));
 vi.mock("./legacyConfiguration", () => ({ getLegacyAIProviderConfiguration: () => legacy }));
 vi.mock("@/shared/logger", () => ({ createTimer: () => ({ done: vi.fn(), fail: vi.fn() }) }));
 
 beforeEach(() => {
   storage.clear();
-  vi.clearAllMocks();
+  vi.mocked(LocalStorage.setItem).mockReset();
   legacy.openai.apiKey = "placeholder";
   legacy.gemini.apiKey = "";
 });
@@ -49,15 +45,18 @@ describe("AI provider configuration loading", () => {
       const first = await loadAIProviderConfiguration();
       if (first.kind !== "ready") throw new Error("Expected migrated Gemini configuration");
       const gemini = first.state.profiles[0];
+      const builtinEnabled = { "builtin:dictionary:Youdao Dictionary": false };
       await saveAIProviderState({
         ...first.state,
         profiles: [{ ...gemini, name: "My Provider", icon: { kind: "initials" }, wordResultMode }],
+        builtinEnabled,
       });
 
       legacy.openai.apiKey = "placeholder";
       const second = await loadAIProviderConfiguration();
       if (second.kind !== "ready") throw new Error("Expected migrated OpenAI configuration");
       expect(second.state.profiles).toHaveLength(2);
+      expect(second.state.builtinEnabled).toEqual(builtinEnabled);
       expect(second.state.profiles[0]).toMatchObject({
         id: gemini.id,
         name: "My Provider",
@@ -139,6 +138,26 @@ describe("AI provider configuration loading", () => {
     [
       "an invalid version 2 configuration shape",
       JSON.stringify({ version: 2, migratedLegacyProviders: [], profiles: [{ id: "incomplete" }] }),
+      "invalid",
+    ],
+    [
+      "an override with an empty provider key",
+      JSON.stringify({
+        version: 2,
+        profiles: [],
+        migratedLegacyProviders: [],
+        builtinEnabled: { "   ": true },
+      }),
+      "invalid",
+    ],
+    [
+      "an override with a non-boolean value",
+      JSON.stringify({
+        version: 2,
+        profiles: [],
+        migratedLegacyProviders: [],
+        builtinEnabled: { "builtin:dictionary:Youdao Dictionary": "yes" },
+      }),
       "invalid",
     ],
     ["an unsupported version", JSON.stringify({ version: 99, profiles: [] }), "unsupported"],

@@ -17,6 +17,7 @@ import { useEffect, useMemo, useState } from "react";
 import PermissionErrorScreen from "./components/PermissionErrorScreen";
 import SelectBrowsers from "./components/SelectBrowsers";
 import useArcBookmarks from "./hooks/useArcBookmarks";
+import useArdiaBookmarks from "./hooks/useArdiaBookmarks";
 import useAvailableBrowsers, { BROWSERS_BUNDLE_ID, BrowserApplication } from "./hooks/useAvailableBrowsers";
 import useBraveBetaBookmarks from "./hooks/useBraveBetaBookmarks";
 import useBraveBookmarks from "./hooks/useBraveBookmarks";
@@ -38,6 +39,7 @@ import useIslandBookmarks from "./hooks/useIslandBookmarks";
 import useLibreWolfBookmarks from "./hooks/useLibreWolfBookmarks";
 import usePrismaAccessBookmarks from "./hooks/usePrismaAccessBookmarks";
 import useSafariBookmarks from "./hooks/useSafariBookmarks";
+import useSearchBookmarks from "./hooks/useSearchBookmarks";
 import useSidekickBookmarks from "./hooks/useSidekickBookmarks";
 import useVivaldiBookmarks from "./hooks/useVivaldiBrowser";
 import useVivaldiSnapshotBookmarks from "./hooks/useVivaldiSnapshotBrowser";
@@ -57,6 +59,7 @@ import { getInitialBrowserSelection } from "./utils/browsers";
 import { createBookmarkSearch } from "./utils/bookmarkSearch";
 import { getBookmarkIcon } from "./utils/icons";
 import { BookmarkFrecency, getBookmarkFrecency } from "./utils/frecency";
+import { hasChromiumPermissionError, isFileAccessPermissionError } from "./utils/chromiumProfiles";
 
 type Bookmark = {
   id: string;
@@ -227,6 +230,7 @@ export default function Command() {
   const [selectedFolderId, setSelectedFolderId] = useState("");
 
   const hasArc = browsers.includes(BROWSERS_BUNDLE_ID.arc) ?? false;
+  const hasArdia = browsers.includes(BROWSERS_BUNDLE_ID.ardia) ?? false;
   const hasBrave = browsers.includes(BROWSERS_BUNDLE_ID.brave) ?? false;
   const hasBraveBeta = browsers.includes(BROWSERS_BUNDLE_ID.braveBeta) ?? false;
   const hasBraveNightly = browsers.includes(BROWSERS_BUNDLE_ID.braveNightly) ?? false;
@@ -248,6 +252,7 @@ export default function Command() {
   const hasLibreWolf = browsers.includes(BROWSERS_BUNDLE_ID.libreWolf) ?? false;
   const hasPrismaAccess = browsers.includes(BROWSERS_BUNDLE_ID.prismaAccess) ?? false;
   const hasSafari = browsers.includes(BROWSERS_BUNDLE_ID.safari) ?? false;
+  const hasSearch = browsers.includes(BROWSERS_BUNDLE_ID.search) ?? false;
   const hasSidekick = browsers.includes(BROWSERS_BUNDLE_ID.sidekick) ?? false;
   const hasVivaldi = browsers.includes(BROWSERS_BUNDLE_ID.vivaldi) ?? false;
   const hasVivaldiSnapshot = browsers.includes(BROWSERS_BUNDLE_ID.vivaldiSnapshot) ?? false;
@@ -255,6 +260,7 @@ export default function Command() {
   const hasZen = browsers.includes(BROWSERS_BUNDLE_ID.zen) ?? false;
 
   const arc = useArcBookmarks(hasArc);
+  const ardia = useArdiaBookmarks(hasArdia);
   const brave = useBraveBookmarks(hasBrave);
   const braveBeta = useBraveBetaBookmarks(hasBraveBeta);
   const braveNightly = useBraveNightlyBookmarks(hasBraveNightly);
@@ -275,6 +281,7 @@ export default function Command() {
   const libreWolf = useLibreWolfBookmarks(hasLibreWolf);
   const prismaAccess = usePrismaAccessBookmarks(hasPrismaAccess);
   const safari = useSafariBookmarks(hasSafari);
+  const searchBrowser = useSearchBookmarks(hasSearch);
   const sidekick = useSidekickBookmarks(hasSidekick);
   const vivaldi = useVivaldiBookmarks(hasVivaldi);
   const vivaldiSnapshot = useVivaldiSnapshotBookmarks(hasVivaldiSnapshot);
@@ -287,6 +294,7 @@ export default function Command() {
   useEffect(() => {
     const bookmarks = [
       ...arc.bookmarks,
+      ...ardia.bookmarks,
       ...brave.bookmarks,
       ...braveBeta.bookmarks,
       ...braveNightly.bookmarks,
@@ -307,6 +315,7 @@ export default function Command() {
       ...libreWolf.bookmarks,
       ...prismaAccess.bookmarks,
       ...safari.bookmarks,
+      ...searchBrowser.bookmarks,
       ...sidekick.bookmarks,
       ...vivaldi.bookmarks,
       ...vivaldiSnapshot.bookmarks,
@@ -347,6 +356,7 @@ export default function Command() {
     setBookmarks(bookmarks);
   }, [
     arc.bookmarks,
+    ardia.bookmarks,
     brave.bookmarks,
     braveBeta.bookmarks,
     braveNightly.bookmarks,
@@ -367,6 +377,7 @@ export default function Command() {
     libreWolf.bookmarks,
     prismaAccess.bookmarks,
     safari.bookmarks,
+    searchBrowser.bookmarks,
     sidekick.bookmarks,
     vivaldi.bookmarks,
     vivaldiSnapshot.bookmarks,
@@ -379,6 +390,7 @@ export default function Command() {
   useEffect(() => {
     const folders = [
       ...arc.folders,
+      ...ardia.folders,
       ...brave.folders,
       ...braveBeta.folders,
       ...braveNightly.folders,
@@ -399,6 +411,7 @@ export default function Command() {
       ...libreWolf.folders,
       ...prismaAccess.folders,
       ...safari.folders,
+      ...searchBrowser.folders,
       ...sidekick.folders,
       ...vivaldi.folders,
       ...vivaldiSnapshot.folders,
@@ -409,6 +422,7 @@ export default function Command() {
     setFolders(folders);
   }, [
     arc.folders,
+    ardia.folders,
     brave.folders,
     braveBeta.folders,
     braveNightly.folders,
@@ -429,6 +443,7 @@ export default function Command() {
     libreWolf.folders,
     prismaAccess.folders,
     safari.folders,
+    searchBrowser.folders,
     sidekick.folders,
     vivaldi.folders,
     vivaldiSnapshot.folders,
@@ -504,6 +519,9 @@ export default function Command() {
     if (hasArc) {
       arc.mutate();
     }
+    if (hasArdia) {
+      ardia.mutate();
+    }
     if (hasBrave) {
       brave.mutate();
     }
@@ -564,6 +582,9 @@ export default function Command() {
     if (hasSafari) {
       safari.mutate();
     }
+    if (hasSearch) {
+      searchBrowser.mutate();
+    }
     if (hasSidekick) {
       sidekick.mutate();
     }
@@ -606,11 +627,36 @@ export default function Command() {
     }
   }
 
+  const chromiumPermissionError = hasChromiumPermissionError({
+    ardia: ardia.error,
+    brave: brave.error,
+    braveBeta: braveBeta.error,
+    braveNightly: braveNightly.error,
+    chatGPTAtlas: chatGPTAtlas.error,
+    chrome: chrome.error,
+    chromeBeta: chromeBeta.error,
+    chromeDev: chromeDev.error,
+    comet: comet.error,
+    dia: dia.error,
+    edge: edge.error,
+    edgeCanary: edgeCanary.error,
+    edgeDev: edgeDev.error,
+    ghostBrowser: ghostBrowser.error,
+    helium: helium.error,
+    island: island.error,
+    prismaAccess: prismaAccess.error,
+    sidekick: sidekick.error,
+    vivaldi: vivaldi.error,
+    vivaldiSnapshot: vivaldiSnapshot.error,
+    whale: whale.error,
+  });
+
   if (
-    safari.error?.message.includes("operation not permitted") ||
-    duckDuckGo.error?.message.includes("operation not permitted")
+    isFileAccessPermissionError(safari.error) ||
+    isFileAccessPermissionError(duckDuckGo.error) ||
+    chromiumPermissionError
   ) {
-    return <PermissionErrorScreen />;
+    return <PermissionErrorScreen browsers={browsers} onSelectBrowsers={setBrowsers} />;
   }
 
   // Get the browser Application from the browser ID to open the bookmark in its associated browser
@@ -626,6 +672,7 @@ export default function Command() {
         isLoadingAvailableBrowsers ||
         isLoadingFrecencies ||
         arc.isLoading ||
+        ardia.isLoading ||
         brave.isLoading ||
         braveBeta.isLoading ||
         braveNightly.isLoading ||
@@ -646,6 +693,7 @@ export default function Command() {
         libreWolf.isLoading ||
         prismaAccess.isLoading ||
         safari.isLoading ||
+        searchBrowser.isLoading ||
         sidekick.isLoading ||
         vivaldi.isLoading ||
         vivaldiSnapshot.isLoading ||
@@ -762,17 +810,36 @@ export default function Command() {
                     bundleId={BROWSERS_BUNDLE_ID.arc}
                     name="Arc"
                     icon="arc.png"
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "a" }}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "a" },
+                      Windows: { modifiers: ["ctrl", "shift"], key: "a" },
+                    }}
                     profiles={arc.profiles}
                     currentProfile={arc.currentProfile}
                     setCurrentProfile={arc.setCurrentProfile}
                   />
                   <SelectProfileSubmenu
                     availableBrowsers={availableBrowsers}
+                    bundleId={BROWSERS_BUNDLE_ID.ardia}
+                    name="Ardia"
+                    icon="ardia.png"
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "r" },
+                      Windows: { modifiers: ["ctrl", "shift"], key: "r" },
+                    }}
+                    profiles={ardia.profiles}
+                    currentProfile={ardia.currentProfile}
+                    setCurrentProfile={ardia.setCurrentProfile}
+                  />
+                  <SelectProfileSubmenu
+                    availableBrowsers={availableBrowsers}
                     bundleId={BROWSERS_BUNDLE_ID.brave}
                     name="Brave"
                     icon="brave.png"
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "b" }}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "b" },
+                      Windows: { modifiers: ["ctrl", "shift"], key: "b" },
+                    }}
                     profiles={brave.profiles}
                     currentProfile={brave.currentProfile}
                     setCurrentProfile={brave.setCurrentProfile}
@@ -782,7 +849,10 @@ export default function Command() {
                     bundleId={BROWSERS_BUNDLE_ID.braveBeta}
                     name="Brave Beta"
                     icon="brave-beta.png"
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "b" }}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "b" },
+                      Windows: { modifiers: ["alt", "shift"], key: "b" },
+                    }}
                     profiles={braveBeta.profiles}
                     currentProfile={braveBeta.currentProfile}
                     setCurrentProfile={braveBeta.setCurrentProfile}
@@ -792,7 +862,10 @@ export default function Command() {
                     bundleId={BROWSERS_BUNDLE_ID.braveNightly}
                     name="Brave Nightly"
                     icon="brave-nightly.png"
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "b" }}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "b" },
+                      Windows: { modifiers: ["ctrl", "alt", "shift"], key: "b" },
+                    }}
                     profiles={braveNightly.profiles}
                     currentProfile={braveNightly.currentProfile}
                     setCurrentProfile={braveNightly.setCurrentProfile}
@@ -802,7 +875,10 @@ export default function Command() {
                     bundleId={BROWSERS_BUNDLE_ID.chatGPTAtlas}
                     name="ChatGPT Atlas"
                     icon="chatgpt-atlas.png"
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "g" }}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "g" },
+                      Windows: { modifiers: ["ctrl", "shift"], key: "g" },
+                    }}
                     profiles={chatGPTAtlas.profiles}
                     currentProfile={chatGPTAtlas.currentProfile}
                     setCurrentProfile={chatGPTAtlas.setCurrentProfile}
@@ -812,7 +888,10 @@ export default function Command() {
                     bundleId={BROWSERS_BUNDLE_ID.chrome}
                     name="Chrome"
                     icon="chrome.png"
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "c" },
+                      Windows: { modifiers: ["ctrl", "shift"], key: "c" },
+                    }}
                     profiles={chrome.profiles}
                     currentProfile={chrome.currentProfile}
                     setCurrentProfile={chrome.setCurrentProfile}
@@ -822,7 +901,10 @@ export default function Command() {
                     bundleId={BROWSERS_BUNDLE_ID.chromeBeta}
                     name="Chrome Beta"
                     icon="chrome-beta.png"
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "c" },
+                      Windows: { modifiers: ["alt", "shift"], key: "c" },
+                    }}
                     profiles={chromeBeta.profiles}
                     currentProfile={chromeBeta.currentProfile}
                     setCurrentProfile={chromeBeta.setCurrentProfile}
@@ -832,7 +914,10 @@ export default function Command() {
                     bundleId={BROWSERS_BUNDLE_ID.chromeDev}
                     name="Chrome Dev"
                     icon="chrome-dev.png"
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "c" },
+                      Windows: { modifiers: ["ctrl", "alt", "shift"], key: "c" },
+                    }}
                     profiles={chromeDev.profiles}
                     currentProfile={chromeDev.currentProfile}
                     setCurrentProfile={chromeDev.setCurrentProfile}
@@ -842,7 +927,10 @@ export default function Command() {
                     bundleId={BROWSERS_BUNDLE_ID.comet}
                     name="Comet"
                     icon="comet.png"
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "o" }}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "o" },
+                      Windows: { modifiers: ["ctrl", "shift"], key: "o" },
+                    }}
                     profiles={comet.profiles}
                     currentProfile={comet.currentProfile}
                     setCurrentProfile={comet.setCurrentProfile}
@@ -852,7 +940,10 @@ export default function Command() {
                     bundleId={BROWSERS_BUNDLE_ID.dia}
                     name="Dia"
                     icon="dia.png"
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "d" }}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "d" },
+                      Windows: { modifiers: ["ctrl", "shift"], key: "d" },
+                    }}
                     profiles={dia.profiles}
                     currentProfile={dia.currentProfile}
                     setCurrentProfile={dia.setCurrentProfile}
@@ -862,7 +953,10 @@ export default function Command() {
                     bundleId={BROWSERS_BUNDLE_ID.edge}
                     name="Edge"
                     icon="edge.png"
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "e" }}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "e" },
+                      Windows: { modifiers: ["ctrl", "shift"], key: "e" },
+                    }}
                     profiles={edge.profiles}
                     currentProfile={edge.currentProfile}
                     setCurrentProfile={edge.setCurrentProfile}
@@ -872,7 +966,10 @@ export default function Command() {
                     bundleId={BROWSERS_BUNDLE_ID.edgeCanary}
                     name="Edge Canary"
                     icon="edgeCanary.png"
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "e" }}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "e" },
+                      Windows: { modifiers: ["alt", "shift"], key: "e" },
+                    }}
                     profiles={edgeCanary.profiles}
                     currentProfile={edgeCanary.currentProfile}
                     setCurrentProfile={edgeCanary.setCurrentProfile}
@@ -882,7 +979,10 @@ export default function Command() {
                     bundleId={BROWSERS_BUNDLE_ID.edgeDev}
                     name="Edge Dev"
                     icon="edgeDev.png"
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "e" }}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "e" },
+                      Windows: { modifiers: ["ctrl", "alt", "shift"], key: "e" },
+                    }}
                     profiles={edgeDev.profiles}
                     currentProfile={edgeDev.currentProfile}
                     setCurrentProfile={edgeDev.setCurrentProfile}
@@ -892,7 +992,10 @@ export default function Command() {
                     bundleId={BROWSERS_BUNDLE_ID.firefox}
                     name="Firefox"
                     icon="firefox.png"
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "f" }}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "f" },
+                      Windows: { modifiers: ["ctrl", "shift"], key: "f" },
+                    }}
                     profiles={firefox.profiles}
                     currentProfile={firefox.currentProfile}
                     setCurrentProfile={firefox.setCurrentProfile}
@@ -902,7 +1005,10 @@ export default function Command() {
                     bundleId={BROWSERS_BUNDLE_ID.firefoxDev}
                     name="Firefox Dev"
                     icon="firefoxDev.png"
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "f" }}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "f" },
+                      Windows: { modifiers: ["alt", "shift"], key: "f" },
+                    }}
                     profiles={firefox.profiles}
                     currentProfile={firefox.currentProfile}
                     setCurrentProfile={firefox.setCurrentProfile}
@@ -913,7 +1019,10 @@ export default function Command() {
                     bundleId={BROWSERS_BUNDLE_ID.helium}
                     name="Helium"
                     icon="helium.png"
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "h" }}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "h" },
+                      Windows: { modifiers: ["ctrl", "shift"], key: "h" },
+                    }}
                     profiles={helium.profiles}
                     currentProfile={helium.currentProfile}
                     setCurrentProfile={helium.setCurrentProfile}
@@ -923,7 +1032,10 @@ export default function Command() {
                     bundleId={BROWSERS_BUNDLE_ID.island}
                     name="Island"
                     icon="island.png"
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "i" }}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "i" },
+                      Windows: { modifiers: ["ctrl", "shift"], key: "i" },
+                    }}
                     profiles={island.profiles}
                     currentProfile={island.currentProfile}
                     setCurrentProfile={island.setCurrentProfile}
@@ -933,7 +1045,10 @@ export default function Command() {
                     bundleId={BROWSERS_BUNDLE_ID.libreWolf}
                     name="LibreWolf"
                     icon="LibreWolf.png"
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "l" }}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "l" },
+                      Windows: { modifiers: ["ctrl", "shift"], key: "l" },
+                    }}
                     profiles={libreWolf.profiles}
                     currentProfile={libreWolf.currentProfile}
                     setCurrentProfile={libreWolf.setCurrentProfile}
@@ -943,17 +1058,36 @@ export default function Command() {
                     bundleId={BROWSERS_BUNDLE_ID.prismaAccess}
                     name="Prisma Access"
                     icon="prisma-access.png"
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "p" },
+                      Windows: { modifiers: ["ctrl", "shift"], key: "p" },
+                    }}
                     profiles={prismaAccess.profiles}
                     currentProfile={prismaAccess.currentProfile}
                     setCurrentProfile={prismaAccess.setCurrentProfile}
                   />
                   <SelectProfileSubmenu
                     availableBrowsers={availableBrowsers}
+                    bundleId={BROWSERS_BUNDLE_ID.search}
+                    name="Search"
+                    icon="search.png"
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "x" },
+                      Windows: { modifiers: ["ctrl", "shift"], key: "x" },
+                    }}
+                    profiles={searchBrowser.profiles}
+                    currentProfile={searchBrowser.currentProfile}
+                    setCurrentProfile={searchBrowser.setCurrentProfile}
+                  />
+                  <SelectProfileSubmenu
+                    availableBrowsers={availableBrowsers}
                     bundleId={BROWSERS_BUNDLE_ID.vivaldi}
                     name="Vivaldi"
                     icon="vivaldi.png"
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "v" }}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "v" },
+                      Windows: { modifiers: ["ctrl", "shift"], key: "v" },
+                    }}
                     profiles={vivaldi.profiles}
                     currentProfile={vivaldi.currentProfile}
                     setCurrentProfile={vivaldi.setCurrentProfile}
@@ -963,7 +1097,10 @@ export default function Command() {
                     bundleId={BROWSERS_BUNDLE_ID.vivaldiSnapshot}
                     name="Vivaldi Snapshot"
                     icon="vivaldi.png"
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "v" }}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "v" },
+                      Windows: { modifiers: ["alt", "shift"], key: "v" },
+                    }}
                     profiles={vivaldiSnapshot.profiles}
                     currentProfile={vivaldiSnapshot.currentProfile}
                     setCurrentProfile={vivaldiSnapshot.setCurrentProfile}
@@ -973,7 +1110,10 @@ export default function Command() {
                     bundleId={BROWSERS_BUNDLE_ID.whale}
                     name="Whale"
                     icon="whale.png"
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "w" }}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "w" },
+                      Windows: { modifiers: ["ctrl", "shift"], key: "w" },
+                    }}
                     profiles={whale.profiles}
                     currentProfile={whale.currentProfile}
                     setCurrentProfile={whale.setCurrentProfile}
@@ -983,7 +1123,10 @@ export default function Command() {
                     bundleId={BROWSERS_BUNDLE_ID.zen}
                     name="Zen"
                     icon="zen.png"
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "z" }}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "z" },
+                      Windows: { modifiers: ["ctrl", "shift"], key: "z" },
+                    }}
                     profiles={zen.profiles}
                     currentProfile={zen.currentProfile}
                     setCurrentProfile={zen.setCurrentProfile}
@@ -998,7 +1141,10 @@ export default function Command() {
                       name: item.title,
                       link: item.url,
                     }}
-                    shortcut={{ modifiers: ["cmd"], key: "s" }}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd"], key: "s" },
+                      Windows: { modifiers: ["ctrl"], key: "s" },
+                    }}
                   />
                 </ActionPanel.Section>
 
@@ -1006,7 +1152,7 @@ export default function Command() {
                   <Action
                     title="Refresh"
                     icon={Icon.ArrowClockwise}
-                    shortcut={{ modifiers: ["cmd"], key: "r" }}
+                    shortcut={Keyboard.Shortcut.Common.Refresh}
                     onAction={mutateBookmarks}
                   />
                 </ActionPanel.Section>
@@ -1041,7 +1187,10 @@ function SelectBrowserAction({ browsers, setBrowsers }: SelectBrowsersAction) {
     <Action.Push
       title="Select Browsers"
       icon={Icon.CheckCircle}
-      shortcut={{ modifiers: ["cmd", "shift"], key: "s" }}
+      shortcut={{
+        macOS: { modifiers: ["cmd", "shift"], key: "s" },
+        Windows: { modifiers: ["ctrl", "shift"], key: "s" },
+      }}
       target={<SelectBrowsers browsers={browsers} onSelect={setBrowsers} />}
     />
   );

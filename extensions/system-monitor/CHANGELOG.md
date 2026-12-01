@@ -1,5 +1,13 @@
 # System Monitor Changelog
 
+## [Fix Unit Rollover] - 2026-11-27
+
+- Show sizes and rates that round up to 1024 in the next unit ("1 MB/s" instead of "1024 KB/s")
+
+## [Copy System Info] - 2026-10-24
+
+- Add a Copy Info submenu (⌘⇧C) on System Info to copy the macOS version, hostname, model, chip, serial number and other values
+
 ## [Compact Layout] - 2026-10-13
 
 - Restructure the main view as a sectioned entity list (Overview / CPU / Memory / Disk / Power / Network) with colored percentage tags on the CPU, Memory, Disk and Power rows

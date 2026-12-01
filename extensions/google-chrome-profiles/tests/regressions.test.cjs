@@ -15,14 +15,20 @@ const localState = {
 function setup({ output = "", error, spawnError, prefs = {} } = {}) {
   const events = [];
   const commands = [];
+  const storage = new Map();
   const mocks = {
     "@raycast/api": {
       getPreferenceValues: () => prefs,
       Toast: { Style: { Failure: "failure" } },
       showToast: async () => events.push("failure"),
+      LocalStorage: {
+        getItem: async (key) => storage.get(key),
+        setItem: async (key, value) => void storage.set(key, value),
+      },
     },
     "fs/promises": { readFile: async () => JSON.stringify(localState) },
     child_process: {
+      execFile: () => assert.fail("Unexpected execFile call"),
       spawn: (file, args, options) => {
         commands.push({ file, args, options });
         const child = new EventEmitter();
@@ -47,8 +53,10 @@ function setup({ output = "", error, spawnError, prefs = {} } = {}) {
   return {
     chrome: loadModule("src/util/chrome.ts", mocks),
     profiles: loadModule("src/util/profiles.ts", mocks),
+    loadMoveTool: () => loadModule("src/tools/move-current-tab.ts", mocks).default,
     events,
     commands,
+    storage,
   };
 }
 
@@ -115,6 +123,20 @@ test("spawn failure is surfaced without showing a success HUD", async () => {
   assert.deepEqual(events, ["unref", "failure"]);
 });
 
+test("current profile resolves the checked account label without reading the tab URL or invoking a shell", async () => {
+  const { chrome, commands } = setup({ output: "Alex (Work)\n" });
+  assert.equal((await chrome.readCurrentProfile(browser)).name, "Work");
+  assert.deepEqual(commands.map(({ file }) => file), ["/usr/bin/osascript"]);
+  assert.equal(commands[0].options.shell, undefined);
+  assert.match(commands[0].args[1], /return my checkedProfileLabel\(my findProfileMenu\(\)\)/);
+  assert.doesNotMatch(commands[0].args[1], /active tab|do shell script/);
+});
+
+test("current profile fails when the checked label cannot be resolved", async () => {
+  const { chrome } = setup({ output: "Unknown" });
+  await assert.rejects(chrome.readCurrentProfile(browser), /Could not identify the active browser profile/);
+});
+
 test("current tab uses an exact account label, not a substring", async () => {
   const { chrome } = setup({ output: "12\u001f34\u001fhttps://example.com\u001fAlex (Work)" });
   const source = await chrome.readCurrentTab(browser, [profile, { ...other, name: "Work admin" }]);
@@ -137,6 +159,28 @@ test("moving to the source profile never starts a process", async () => {
     /Choose another/,
   );
   assert.equal(commands.length, 0);
+});
+
+test("the AI move tool verifies the destination and source before closing the original tab", async () => {
+  const { loadMoveTool, commands } = setup({ output: "12\u001f34\u001fhttps://example.com/\u001fPersonal" });
+  assert.deepEqual(await loadMoveTool()({ directory: profile.directory, expectedUrl: "https://example.com" }), {
+    fromProfile: "Personal",
+    toProfile: "Work",
+  });
+  assert.equal(commands.length, 2);
+  assert.match(
+    commands[1].args[1],
+    /if URL of destinationTab is not "https:\/\/example\.com\/"[\s\S]+if URL of sourceTab is not "https:\/\/example\.com\/"[\s\S]+close sourceTab/,
+  );
+});
+
+test("the AI move tool keeps the active tab when its URL differs from the requested URL", async () => {
+  const { loadMoveTool, commands } = setup({ output: "12\u001f34\u001fhttps://example.com/\u001fPersonal" });
+  await assert.rejects(
+    loadMoveTool()({ directory: profile.directory, expectedUrl: "https://example.org/" }),
+    /Select the tab with the requested URL first/,
+  );
+  assert.equal(commands.length, 1);
 });
 
 test(
@@ -205,4 +249,58 @@ test("Last Used preference orders extracted profiles for every command", () => {
     setup().profiles.extractProfiles(infoCache).map((p) => p.name),
     ["A", "B"],
   );
+});
+
+test("malformed hidden profile storage hides nothing", () => {
+  const { profiles } = setup();
+  assert.deepEqual(profiles.parseHiddenDirectories(undefined), []);
+  assert.deepEqual(profiles.parseHiddenDirectories("not json"), []);
+  assert.deepEqual(profiles.parseHiddenDirectories('{"Profile 1":true}'), []);
+  assert.deepEqual(profiles.parseHiddenDirectories('["Profile 1",2]'), ["Profile 1"]);
+});
+
+test("saved hidden profiles drop duplicates and profiles that no longer exist", async () => {
+  const { profiles, storage } = setup();
+  const saved = await profiles.saveHiddenDirectories(
+    browser,
+    ["Profile 1", "Profile 1", "Profile 9"],
+    [profile, other],
+  );
+  assert.deepEqual(saved, ["Profile 1"]);
+  assert.equal(storage.get("hiddenProfiles:unused"), '["Profile 1"]');
+  assert.deepEqual(await profiles.loadHiddenDirectories(browser), ["Profile 1"]);
+});
+
+test("Chrome and Chrome Canary keep separate hidden profiles", async () => {
+  const { profiles } = setup();
+  const canary = { ...browser, dataPath: "canary" };
+  await profiles.saveHiddenDirectories(browser, ["Default"], [other]);
+  await profiles.saveHiddenDirectories(canary, [], [other]);
+  assert.deepEqual(await profiles.loadHiddenDirectories(browser), ["Default"]);
+  assert.deepEqual(await profiles.loadHiddenDirectories(canary), []);
+});
+
+test("Move Current Tab destinations skip the source and hidden profiles", () => {
+  const { profiles } = setup();
+  const third = { directory: "Profile 2", name: "Side" };
+  assert.deepEqual(
+    profiles.moveDestinations([profile, other, third], "Default", ["Profile 1"]).map((p) => p.directory),
+    ["Profile 2"],
+  );
+  assert.deepEqual(profiles.moveDestinations([profile, other], "Default", ["Profile 1"]), []);
+});
+
+test("Brave and Brave Origin are selectable browsers", () => {
+  const load = (prefs) =>
+    loadModule("src/util/types.ts", {
+      "@raycast/api": { getPreferenceValues: () => prefs, PopToRootType: {}, showHUD: async () => {} },
+      os: { homedir: () => "/Users/dan" },
+    });
+  const origin = load({ browser: "brave-origin" }).getSelectedBrowser();
+  assert.equal(origin.appName, "Brave Origin");
+  assert.equal(origin.appPath, "/Applications/Brave Origin.app");
+  assert.equal(origin.dataPath, "Library/Application Support/BraveSoftware/Brave-Origin");
+
+  assert.equal(load({ browser: "brave" }).getSelectedBrowser().appName, "Brave Browser");
+  assert.equal(load({ browser: "nonsense" }).getSelectedBrowser().appName, "Google Chrome");
 });

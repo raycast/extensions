@@ -115,8 +115,6 @@ npm install
 npm run dev
 ```
 
-Run `npm test`, `npm run lint`, and `npm run build` before submitting changes. The focused tests use temporary files and a simulated Eagle client; they do not modify a real Eagle library. `ai.yaml` contains sanitized eval mocks; `npx ray evals` tests AI tool selection using those mocks without executing the tools.
-
 ## Requirements
 
 - macOS
