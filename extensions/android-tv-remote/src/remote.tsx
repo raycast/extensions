@@ -100,21 +100,21 @@ export default function RemoteCommand() {
   const [lastActionLabel, setLastActionLabel] = useState<string | null>(null);
 
   const clientRef = useRef<AtvRemoteClient | null>(null);
+  const connectedTvIdRef = useRef<string | null>(null);
   const flashTimerRef = useRef<NodeJS.Timeout | null>(null);
   const mountedRef = useRef(true);
   const connectAttemptIdRef = useRef(0);
   const pendingConnectRef = useRef<{ tvId: string; attemptId: number; promise: Promise<AtvRemoteClient> } | null>(null);
 
   /**
-   * Race-safe, deduplicated connection routine:
-   * - Rapid keypresses targeting the SAME `tv.id` while connecting share the single in-flight promise
-   *   so keys are never dropped during startup or reconnect.
+   * Race-safe, deduplicated connection routine with zero reactive state dependencies so startup never self-cancels:
+   * - Rapid keypresses targeting the SAME `tv.id` while connecting share the single in-flight promise.
    * - Switching rooms (`tv.id` changes) or passing `forceReconnect = true` advances `connectAttemptIdRef`
    *   and disconnects any stale in-flight client.
    */
   const ensureConnectedClient = useCallback(
     (tv: UnifiedDeviceRecord, forceReconnect = false): Promise<AtvRemoteClient> => {
-      if (!forceReconnect && clientRef.current && clientRef.current.isConnected && activeTv?.id === tv.id) {
+      if (!forceReconnect && clientRef.current && clientRef.current.isConnected && connectedTvIdRef.current === tv.id) {
         return Promise.resolve(clientRef.current);
       }
 
@@ -126,6 +126,7 @@ export default function RemoteCommand() {
 
       clientRef.current?.disconnect();
       clientRef.current = null;
+      connectedTvIdRef.current = null;
       if (mountedRef.current) {
         setReconnecting(true);
         setConnectionError(undefined);
@@ -157,6 +158,7 @@ export default function RemoteCommand() {
           }
 
           clientRef.current = client;
+          connectedTvIdRef.current = updatedTv.id;
           setActiveTvState(updatedTv);
           setLiveState({ ...client.state });
           setReconnecting(false);
@@ -188,6 +190,7 @@ export default function RemoteCommand() {
 
           client.on("disconnect", () => {
             if (!mountedRef.current || clientRef.current !== client) return;
+            connectedTvIdRef.current = null;
             setLiveState((prev) => (prev ? { ...prev, connected: false } : prev));
           });
 
@@ -209,7 +212,7 @@ export default function RemoteCommand() {
       pendingConnectRef.current = { tvId: tv.id, attemptId, promise };
       return promise;
     },
-    [activeTv?.id]
+    []
   );
 
   const connectToTv = useCallback(
@@ -243,6 +246,8 @@ export default function RemoteCommand() {
     return () => {
       mountedRef.current = false;
       connectAttemptIdRef.current++;
+      pendingConnectRef.current = null;
+      connectedTvIdRef.current = null;
       if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
       clientRef.current?.disconnect();
       clientRef.current = null;

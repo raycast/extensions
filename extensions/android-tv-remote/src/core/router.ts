@@ -186,30 +186,25 @@ export async function executeSmartSystemAction(
       ownClient = true;
     }
     try {
-      let confirmedPoweredOn = await client.waitForPowerState(450);
-      if (confirmedPoweredOn === undefined) {
-        const cast = new CastV2Client(targetTv.endpoints.ip, targetTv.endpoints.castPort);
-        try {
-          const st = await cast.getStatus(800);
-          confirmedPoweredOn = !st.isStandBy;
-        } catch {
-          // Cast status unavailable
-        } finally {
-          cast.disconnect();
-        }
-      }
+      // Wait strictly for an explicit `RemoteStart` boolean from the TV (`true` = awake, `false` = standby)
+      const confirmedPoweredOn = await client.waitForPowerState(650);
 
       if (confirmedPoweredOn === false) {
-        // Already in standby — never toggle power when asleep!
+        // TV explicitly reported it is already in standby — never toggle power!
         return;
       }
 
+      // Always try discrete KEYCODE_SLEEP (223) first (safe no-op if asleep)
+      await client.sendAction("sleep");
+
       if (confirmedPoweredOn === true) {
-        // Power state is confirmed ON: KEYCODE_POWER (26) works reliably on Xiaomi/TCL/Hisense/Google TV
-        await client.sendAction("power_toggle");
-      } else {
-        // Power state is unconfirmed: send ONLY discrete KEYCODE_SLEEP (223) so we can never wake a sleeping TV
-        await client.sendAction("sleep");
+        // TV explicitly confirmed `RemoteStart.started === true` (awake).
+        // Wait briefly to see if `KEYCODE_SLEEP` transitioned `poweredOn` to `false`;
+        // if the OEM firmware ignored `KEYCODE_SLEEP` (e.g. Xiaomi/TCL), send `KEYCODE_POWER (26)`.
+        await new Promise((r) => setTimeout(r, 220));
+        if (client.state.powerStateKnown && client.state.poweredOn === true) {
+          await client.sendAction("power_toggle");
+        }
       }
     } finally {
       if (ownClient) client.disconnect();
