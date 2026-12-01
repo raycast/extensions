@@ -1,35 +1,17 @@
 import { statSync } from "node:fs";
 import { basename } from "node:path";
 
-import {
-  Action,
-  ActionPanel,
-  Clipboard,
-  Form,
-  Icon,
-  Toast,
-  getSelectedFinderItems,
-  open,
-  showToast,
-} from "@raycast/api";
+import { Action, ActionPanel, Clipboard, Form, Icon, Toast, open, showToast } from "@raycast/api";
 import { useForm, usePromise, withAccessToken } from "@raycast/utils";
 import { useEffect } from "react";
 
 import { hubLinks } from "./lib/apps";
 import { uploadFiles } from "./lib/corsair";
+import { finderSelection } from "./lib/finder";
 import { plural, showError } from "./lib/format";
 import { corsairAuth } from "./lib/oauth";
 
 type Values = { files: string[]; folder: string };
-
-// Finder may not be frontmost; an empty picker is the fallback, not an error.
-async function finderSelection(): Promise<string[]> {
-  try {
-    return (await getSelectedFinderItems()).map((i) => i.path).filter((p) => statSync(p).isFile());
-  } catch {
-    return [];
-  }
-}
 
 function UploadFiles() {
   const { data: selected, isLoading } = usePromise(finderSelection);

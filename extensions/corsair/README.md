@@ -7,7 +7,7 @@
 | Command | What it does |
 | --- | --- |
 | Search Corsair | Ask in your own words, like "unread today", "what did Sam send about the launch" or "ENG-25". Corsair reads who, what and when out of the question itself, so this needs no AI plan. Empty, it shows what's new across your apps. Open a record in its app, read it in full, or turn it into an item. |
-| Chat with Corsair | Ask Corsair's own assistant about your work, or ask it to do something in your apps. It answers from your connected apps, shows each step it takes, and asks before anything your approval rules hold back. It runs on your Corsair credits, so it needs no Raycast AI. |
+| Chat with Corsair | Ask Corsair's own assistant about your work, or ask it to do something in your apps. It answers from your connected apps, shows each step it takes, and asks before anything your approval rules hold back. Attach images, PDFs and text files to a question (⌘⇧A, or select them in Finder first). Your recent chats, including ones you started in Corsair, show when the chat is empty; open one to pick it up where it stopped (⌘⇧R for all of them). It runs on your Corsair credits, so it needs no Raycast AI. |
 | My Items | Your open to-dos, with what needs you first and the email, issue or doc each one links. Mark them done. |
 | Add Item | Add a to-do in one line, from anywhere. |
 | Manage Apps | Who you're signed in as, your credits, your connected apps and accounts, and every app you can add. Connect, reconnect or add another account, and browse what each app can do. |

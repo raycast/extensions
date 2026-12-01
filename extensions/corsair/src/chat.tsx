@@ -5,25 +5,37 @@ import { withAccessToken } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 
 import { CorsairSection } from "./components/actions";
-import { AssistantError, startChat, streamTurn, toolLabel, type TurnBody } from "./lib/assistant";
-import { errorMessage } from "./lib/format";
+import { AttachFiles } from "./components/AttachFiles";
+import { chatAccessories, chatIcon, RecentChats, useRecentChats } from "./components/RecentChats";
+import {
+  AssistantError,
+  MAX_ATTACHMENTS,
+  openChat,
+  startChat,
+  streamTurn,
+  toolLabel,
+  type Attachment,
+  type ChatSummary,
+  type PastTurn,
+  type TurnBody,
+} from "./lib/assistant";
+import { errorMessage, plural, showError } from "./lib/format";
 import { corsairAuth } from "./lib/oauth";
 import { shortcut } from "./lib/shortcuts";
 
-type Step = { id: string; name: string; input?: unknown; done: boolean; error?: string };
-type Approval = { approvalId: string; toolCallId: string };
-type Turn = {
-  id: string;
-  question: string;
-  answer: string;
-  steps: Step[];
-  approvals: Approval[];
+type Approval = PastTurn["approvals"][number];
+type Turn = PastTurn & {
   status: "thinking" | "streaming" | "waiting" | "done" | "error" | "stopped";
   error?: string;
   topUpUrl?: string;
+  /** Corsair has the question: a retry asks it to answer again instead of sending it twice. */
+  landed: boolean;
+  /** What a question that never reached Corsair sends again. */
+  sent?: Attachment[];
 };
 
 const MAX_INPUT = 1500;
+const RECENT_ON_START = 8;
 
 function inputText(input: unknown) {
   if (input === undefined) return "";
@@ -31,8 +43,15 @@ function inputText(input: unknown) {
   return text.length > MAX_INPUT ? `${text.slice(0, MAX_INPUT)}\n…` : text;
 }
 
+const fileList = (names: string[]) => names.map((n) => `\`${n.replace(/`/g, "'")}\``).join(", ");
+
 function turnMarkdown(turn: Turn) {
-  const parts = [`**You:** ${turn.question}`, "---"];
+  const parts = [
+    turn.question ? `**You:** ${turn.question}` : "",
+    turn.files.length ? `Attached: ${fileList(turn.files)}` : "",
+  ]
+    .filter(Boolean)
+    .concat("---");
   // The steps happen before the answer, so they read first.
   if (turn.steps.length) {
     parts.push(
@@ -73,17 +92,39 @@ function turnIcon(turn: Turn): Image.ImageLike {
   }
 }
 
+/** A saved chat as this view shows it; the last answer carries the chat's own state. */
+function restored(past: PastTurn[], status: string, error: string | null): Turn[] {
+  return past.map((t, i) => {
+    const last = i === past.length - 1;
+    const turn: Turn = { ...t, status: t.approvals.length ? "waiting" : "done", landed: true };
+    if (last && status === "failed") return { ...turn, status: "error", error: error ?? "This answer didn't finish." };
+    if (last && status === "running") {
+      return {
+        ...turn,
+        status: "error",
+        error: "Corsair was still answering this. Open the chat again in a moment to see the rest.",
+      };
+    }
+    return turn;
+  });
+}
+
 function ChatWithCorsair(props: LaunchProps<{ arguments: Arguments.Chat }>) {
   const initial = props.arguments.question?.trim() || props.fallbackText?.trim() || "";
-  const [text, setText] = useState("");
+  // Starts as the launch question: Raycast puts fallback text in the search bar, and clearing it when the question
+  // is sent only reaches the bar if the text was set here first.
+  const [text, setText] = useState(initial);
   const [turns, setTurns] = useState<Turn[]>([]);
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [selected, setSelected] = useState<string>("");
-  // One chat per session, even when two turns start at once.
+  const [opening, setOpening] = useState(false);
+  // One chat per session, even when two turns start at once; opening a past chat replaces it.
   const thread = useRef<Promise<string> | undefined>(undefined);
   const abort = useRef<AbortController | undefined>(undefined);
   const mounted = useRef(false);
   const askedInitial = useRef(false);
   const busy = turns.some((t) => t.status === "thinking" || t.status === "streaming");
+  const recent = useRecentChats({ quiet: true });
 
   // React's development check unmounts and remounts once; only a real unmount stops the answer.
   useEffect(() => {
@@ -107,7 +148,7 @@ function ChatWithCorsair(props: LaunchProps<{ arguments: Arguments.Chat }>) {
   async function run(turnId: string, body: TurnBody, unsent?: Approval[]) {
     const controller = new AbortController();
     abort.current = controller;
-    // Once Corsair answers at all, a decision being sent has landed and can't be sent again.
+    // Once Corsair answers at all, what was sent has landed and can't be sent again.
     let landed = false;
     try {
       thread.current ??= startChat().catch((err) => {
@@ -116,7 +157,10 @@ function ChatWithCorsair(props: LaunchProps<{ arguments: Arguments.Chat }>) {
       });
       const threadId = await thread.current;
       for await (const event of streamTurn(threadId, body, controller.signal)) {
-        landed = true;
+        if (!landed) {
+          landed = true;
+          update(turnId, (t) => ({ ...t, landed: true }));
+        }
         if (event.type === "text") {
           update(turnId, (t) => ({ ...t, status: "streaming", answer: t.answer + event.delta }));
         } else if (event.type === "tool") {
@@ -161,12 +205,25 @@ function ChatWithCorsair(props: LaunchProps<{ arguments: Arguments.Chat }>) {
 
   async function ask(question: string) {
     const q = question.trim();
-    if (!q || busy) return;
+    const files = attachments;
+    if ((!q && files.length === 0) || busy || opening) return;
     const id = randomUUID();
-    setTurns((all) => [...all, { id, question: q, answer: "", steps: [], approvals: [], status: "thinking" }]);
+    const turn: Turn = {
+      id,
+      question: q,
+      files: files.map((f) => f.filename),
+      sent: files,
+      answer: "",
+      steps: [],
+      approvals: [],
+      status: "thinking",
+      landed: false,
+    };
+    setTurns((all) => [...all, turn]);
     setSelected(id);
     setText("");
-    await run(id, { message: q });
+    setAttachments([]);
+    await run(id, { message: q, files, id });
   }
 
   async function decide(turn: Turn, approved: boolean) {
@@ -184,22 +241,81 @@ function ChatWithCorsair(props: LaunchProps<{ arguments: Arguments.Chat }>) {
     await run(turn.id, { approvals }, pending);
   }
 
+  /** The last question again: Corsair drops what answered it and answers anew. */
+  async function retry(turn: Turn) {
+    if (busy) return;
+    update(turn.id, (t) => ({
+      ...t,
+      answer: "",
+      steps: [],
+      approvals: [],
+      error: undefined,
+      topUpUrl: undefined,
+      status: "thinking",
+    }));
+    await run(turn.id, turn.landed ? { retry: true } : { message: turn.question, files: turn.sent, id: turn.id });
+  }
+
   function newChat() {
     abort.current?.abort();
     thread.current = undefined;
     setTurns([]);
     setSelected("");
+    recent.revalidate();
   }
 
-  const askAction = text.trim() ? (
-    <Action title="Ask Corsair" icon={Icon.ArrowRight} onAction={() => ask(text)} />
+  async function open(chat: ChatSummary) {
+    abort.current?.abort();
+    setOpening(true);
+    try {
+      const saved = await openChat(chat.id);
+      const loaded = restored(saved.turns, saved.status, saved.error);
+      thread.current = Promise.resolve(chat.id);
+      setTurns(loaded);
+      setSelected(loaded[loaded.length - 1]?.id ?? "");
+    } catch (err) {
+      await showError(err, "Couldn't open that chat");
+    } finally {
+      setOpening(false);
+    }
+  }
+
+  const canAsk = Boolean(text.trim()) || attachments.length > 0;
+  const askAction = canAsk ? (
+    <Action
+      title={text.trim() ? "Ask Corsair" : `Send ${plural(attachments.length, "File")}`}
+      icon={Icon.ArrowRight}
+      onAction={() => ask(text)}
+    />
   ) : null;
+  const attachAction =
+    attachments.length < MAX_ATTACHMENTS ? (
+      <Action.Push
+        title={attachments.length ? "Attach More Files" : "Attach Files"}
+        icon={Icon.Paperclip}
+        shortcut={shortcut(["cmd", "shift"], "a")}
+        target={<AttachFiles attached={attachments.length} onAttach={(f) => setAttachments((all) => [...all, ...f])} />}
+      />
+    ) : null;
+  const recentAction = (
+    <Action.Push
+      title="Recent Chats"
+      icon={Icon.Clock}
+      shortcut={shortcut(["cmd", "shift"], "r")}
+      target={<RecentChats onOpen={open} />}
+    />
+  );
+  const newChatAction = (
+    <Action title="New Chat" icon={Icon.PlusCircle} shortcut={Keyboard.Shortcut.Common.New} onAction={newChat} />
+  );
+  const showRecent = turns.length === 0 && attachments.length === 0 && !opening;
+  const lastId = turns[turns.length - 1]?.id;
 
   return (
     <List
-      isLoading={busy}
+      isLoading={busy || opening}
       filtering={false}
-      isShowingDetail={turns.length > 0}
+      isShowingDetail={turns.length > 0 || attachments.length > 0}
       searchText={text}
       onSearchTextChange={setText}
       selectedItemId={selected || undefined}
@@ -213,23 +329,75 @@ function ChatWithCorsair(props: LaunchProps<{ arguments: Arguments.Chat }>) {
         actions={
           <ActionPanel>
             {askAction}
+            {attachAction}
+            {recentAction}
             <CorsairSection />
           </ActionPanel>
         }
       />
-      {turns.map((turn) => (
+      {attachments.length > 0 && (
+        <List.Item
+          id="attachments"
+          icon={Icon.Paperclip}
+          title={`${plural(attachments.length, "file")} for your next question`}
+          detail={
+            <List.Item.Detail
+              markdown={`**Attached:** ${fileList(attachments.map((f) => f.filename))}\n\nType your question and press Enter, or send the files on their own.`}
+            />
+          }
+          actions={
+            <ActionPanel>
+              {askAction}
+              {attachAction}
+              <Action
+                title="Remove Attachments"
+                icon={Icon.Trash}
+                style={Action.Style.Destructive}
+                shortcut={Keyboard.Shortcut.Common.Remove}
+                onAction={() => setAttachments([])}
+              />
+              <CorsairSection />
+            </ActionPanel>
+          }
+        />
+      )}
+      {showRecent && (
+        <List.Section title="Recent Chats">
+          {recent.data?.slice(0, RECENT_ON_START).map((chat) => (
+            <List.Item
+              key={chat.id}
+              id={`chat:${chat.id}`}
+              icon={chatIcon(chat.status)}
+              title={chat.title}
+              accessories={chatAccessories(chat)}
+              actions={
+                <ActionPanel>
+                  {askAction}
+                  <Action title="Open Chat" icon={Icon.ArrowRight} onAction={() => open(chat)} />
+                  {attachAction}
+                  {recentAction}
+                  <CorsairSection />
+                </ActionPanel>
+              }
+            />
+          ))}
+        </List.Section>
+      )}
+      {/* Newest first: Raycast moves the selection to the top when the search bar clears, which lands on the new answer. */}
+      {[...turns].reverse().map((turn) => (
         <List.Item
           key={turn.id}
           id={turn.id}
           icon={turnIcon(turn)}
-          title={turn.question}
-          accessories={
-            turn.steps.length ? [{ icon: Icon.Bolt, text: String(turn.steps.length), tooltip: "Steps" }] : []
-          }
+          title={turn.question || turn.files.join(", ") || "Corsair"}
+          accessories={[
+            ...(turn.files.length ? [{ icon: Icon.Paperclip, text: String(turn.files.length), tooltip: "Files" }] : []),
+            ...(turn.steps.length ? [{ icon: Icon.Bolt, text: String(turn.steps.length), tooltip: "Steps" }] : []),
+          ]}
           detail={<List.Item.Detail markdown={turnMarkdown(turn)} />}
           actions={
             <ActionPanel>
-              {turn.status === "waiting" && turn.approvals.length > 0 && !busy && !text.trim() ? (
+              {turn.status === "waiting" && turn.approvals.length > 0 && !busy && !canAsk ? (
                 <>
                   <Action title="Approve" icon={Icon.Check} onAction={() => decide(turn, true)} />
                   <Action
@@ -243,6 +411,14 @@ function ChatWithCorsair(props: LaunchProps<{ arguments: Arguments.Chat }>) {
               ) : (
                 askAction
               )}
+              {turn.id === lastId && !busy && (turn.status === "error" || turn.status === "stopped") && (
+                <Action
+                  title="Try Again"
+                  icon={Icon.ArrowClockwise}
+                  shortcut={Keyboard.Shortcut.Common.Refresh}
+                  onAction={() => retry(turn)}
+                />
+              )}
               {busy && (
                 <Action
                   title="Stop"
@@ -251,6 +427,7 @@ function ChatWithCorsair(props: LaunchProps<{ arguments: Arguments.Chat }>) {
                   onAction={() => abort.current?.abort()}
                 />
               )}
+              {attachAction}
               {turn.answer && (
                 <Action.CopyToClipboard
                   title="Copy Answer"
@@ -259,12 +436,8 @@ function ChatWithCorsair(props: LaunchProps<{ arguments: Arguments.Chat }>) {
                 />
               )}
               {turn.topUpUrl && <Action.OpenInBrowser title="Top up Credits" url={turn.topUpUrl} icon={Icon.Coins} />}
-              <Action
-                title="New Chat"
-                icon={Icon.PlusCircle}
-                shortcut={Keyboard.Shortcut.Common.New}
-                onAction={newChat}
-              />
+              {newChatAction}
+              {recentAction}
               <CorsairSection />
             </ActionPanel>
           }

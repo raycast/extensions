@@ -3,7 +3,7 @@
 ## [Initial Version] - {PR_MERGE_DATE}
 
 - Search Corsair across every connected app, with full records, app filters and reconnect prompts.
-- Chat with Corsair: Corsair's own assistant, on Corsair credits, with tool steps and approvals.
+- Chat with Corsair: Corsair's own assistant, on Corsair credits, with tool steps, approvals, file attachments, Try Again, and your recent chats from Raycast and Corsair.
 - My Items, Add Item and the Items Needing You menu bar command.
 - Manage Apps with credits, connect links and each app's actions.
 - Search Routines and Create Routine.

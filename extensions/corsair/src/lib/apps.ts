@@ -12,12 +12,7 @@ export const hubLinks = {
 
 // Corsair's own apps, and brands a capital letter alone gets wrong.
 const NAMES: Record<string, string> = {
-  pm: "Issues",
-  crm: "CRM",
   files: "Files",
-  skills: "Skills",
-  loops: "Loops",
-  assistant: "Assistant",
   github: "GitHub",
   gitlab: "GitLab",
   hubspot: "HubSpot",
@@ -60,12 +55,7 @@ export function appName(id: string | undefined, fallback?: string): string {
 }
 
 const FALLBACK_ICONS: Record<string, Icon> = {
-  pm: Icon.CheckList,
-  crm: Icon.TwoPeople,
   files: Icon.Folder,
-  skills: Icon.Stars,
-  loops: Icon.Repeat,
-  assistant: Icon.SpeechBubble,
 };
 
 /** The app's own icon, which Hub serves for every app id. */
