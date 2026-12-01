@@ -123,6 +123,8 @@ function ChatWithCorsair(props: LaunchProps<{ arguments: Arguments.Chat }>) {
   const abort = useRef<AbortController | undefined>(undefined);
   const mounted = useRef(false);
   const askedInitial = useRef(false);
+  // Each chat load gets a number; a load that a newer one or New Chat replaced is ignored when it lands.
+  const load = useRef(0);
   const busy = turns.some((t) => t.status === "thinking" || t.status === "streaming");
   const recent = useRecentChats({ quiet: true });
 
@@ -258,6 +260,8 @@ function ChatWithCorsair(props: LaunchProps<{ arguments: Arguments.Chat }>) {
 
   function newChat() {
     abort.current?.abort();
+    load.current++;
+    setOpening(false);
     thread.current = undefined;
     setTurns([]);
     setSelected("");
@@ -266,17 +270,19 @@ function ChatWithCorsair(props: LaunchProps<{ arguments: Arguments.Chat }>) {
 
   async function open(chat: ChatSummary) {
     abort.current?.abort();
+    const mine = ++load.current;
     setOpening(true);
     try {
       const saved = await openChat(chat.id);
+      if (mine !== load.current) return;
       const loaded = restored(saved.turns, saved.status, saved.error);
       thread.current = Promise.resolve(chat.id);
       setTurns(loaded);
       setSelected(loaded[loaded.length - 1]?.id ?? "");
     } catch (err) {
-      await showError(err, "Couldn't open that chat");
+      if (mine === load.current) await showError(err, "Couldn't open that chat");
     } finally {
-      setOpening(false);
+      if (mine === load.current) setOpening(false);
     }
   }
 

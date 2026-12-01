@@ -33,20 +33,26 @@ export function AttachFiles(props: { attached: number; onAttach: (files: Attachm
         style: Toast.Style.Animated,
         title: `Attaching ${plural(files.length, "file")}`,
       });
+      // Each file joins the question as soon as it uploads and leaves the form, so trying again sends only the rest.
+      let attached = 0;
       try {
-        const uploaded: Attachment[] = [];
         for (const path of files) {
           toast.message = basename(path);
-          uploaded.push(await uploadAttachment(path));
+          props.onAttach([await uploadAttachment(path)]);
+          attached++;
+          setValue("files", files.slice(attached));
         }
-        props.onAttach(uploaded);
         toast.style = Toast.Style.Success;
-        toast.title = `Attached ${plural(uploaded.length, "file")}`;
+        toast.title = `Attached ${plural(attached, "file")}`;
         toast.message = "They go with your next question.";
         pop();
       } catch (err) {
         toast.hide();
-        await showError(err, "Couldn't attach the files");
+        const failed = basename(files[attached]);
+        await showError(
+          err,
+          attached ? `Attached ${plural(attached, "file")}, not ${failed}` : `Couldn't attach ${failed}`,
+        );
       }
     },
   });
