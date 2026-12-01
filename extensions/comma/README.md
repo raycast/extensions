@@ -44,18 +44,3 @@ The extension opens these deep links handled by the Comma desktop app. Links nev
 To connect, the extension generates a random verifier and sends only its SHA-256 hash as the challenge. After you
 confirm, Comma opens `raycast://extensions/afk-inc/comma/connect` with a one-time pairing token. The server issues a
 session only for the verifier matching the challenge, and the extension ignores any unsolicited pairing link.
-
-## Develop
-
-```sh
-npm install
-npm run dev
-```
-
-Validate build, lint, and unit tests:
-
-```sh
-npm run build
-npm run lint
-npm test
-```

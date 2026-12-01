@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "comma",
   "title": "Comma",
-  "description": "Ask Comma, find your Tasks, and open Comma from Raycast.",
+  "description": "Ask Comma, search tasks, switch workspaces, and track active tasks in the menu bar; requires the signed-in Comma desktop app.",
   "icon": "icon.png",
   "author": "zanwei_guo",
   "owner": "afk-inc",
@@ -20,6 +20,7 @@
     {
       "name": "ask-comma",
       "title": "Ask Comma",
+      "subtitle": "Comma",
       "description": "Send a message to Comma. Before you connect, it asks whether to connect.",
       "mode": "no-view",
       "arguments": [
@@ -34,12 +35,14 @@
     {
       "name": "search-tasks",
       "title": "Search Tasks",
+      "subtitle": "Comma",
       "description": "Find a Task and open it in Comma. Its actions open Comma and disconnect the extension.",
       "mode": "view"
     },
     {
       "name": "menu-bar",
       "title": "Comma Menu Bar",
+      "subtitle": "Comma",
       "description": "Show your active Tasks in the menu bar.",
       "mode": "menu-bar",
       "interval": "5m",
@@ -48,18 +51,21 @@
     {
       "name": "switch-workspace",
       "title": "Switch Workspace",
+      "subtitle": "Comma",
       "description": "Choose the Workspace that Ask Comma and Search Tasks use.",
       "mode": "view"
     },
     {
       "name": "connect",
       "title": "Connect Comma",
+      "subtitle": "Comma",
       "description": "Connect this extension to your Comma account. You confirm in the Comma app.",
       "mode": "no-view"
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.12.1"
+    "@raycast/api": "^2.12.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.1.1",
@@ -67,15 +73,13 @@
     "@types/react": "19.3.0",
     "eslint": "^9.39.0",
     "prettier": "^3.6.2",
-    "typescript": "^5.9.3",
-    "vitest": "^4.1.11"
+    "typescript": "^5.9.3"
   },
   "scripts": {
     "build": "ray build",
     "dev": "ray develop",
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
-    "test": "vitest run",
     "publish": "npx @raycast/api@latest publish"
   }
 }

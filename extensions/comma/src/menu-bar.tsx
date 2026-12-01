@@ -6,9 +6,9 @@ import {
   open,
   showHUD,
 } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { usePromise } from "@raycast/utils";
 import { homeLink, taskLink } from "./lib/links";
-import { menuState, type MenuState } from "./lib/menu";
+import { distinctMenuTitles, menuState, type MenuState } from "./lib/menu";
 import { disconnect, runtime } from "./runtime";
 
 /** Opens a Comma link. The menu bar has no toast, so a link nothing takes is said in a HUD. */
@@ -18,23 +18,29 @@ const openInComma = (url: string) =>
   );
 
 const run = (name: string) =>
-  launchCommand({ name, type: LaunchType.UserInitiated });
+  launchCommand({ name, type: LaunchType.UserInitiated }).catch(() =>
+    showHUD(
+      `Could not open ${name}. Make sure the command is enabled in Raycast.`,
+    ),
+  );
 
 // One request for one page each time the menu refreshes (every 5 minutes, and when it is opened).
 export default function MenuBar() {
-  const [state, setState] = useState<MenuState>({ kind: "loading" });
-
-  useEffect(() => {
+  const { data, isLoading, revalidate } = usePromise(async () => {
     const { api, store } = runtime();
-    void menuState(store, api).then(setState);
-  }, []);
+    return menuState(store, api);
+  });
 
+  const state: MenuState = data ?? { kind: "loading" };
   const { scheme } = runtime();
   const tasks = state.kind === "ready" ? state.tasks : [];
+  const visibleTasks = tasks.slice(0, 10);
+  const titles = distinctMenuTitles(visibleTasks);
+
   return (
     <MenuBarExtra
       icon="icon.png"
-      isLoading={state.kind === "loading"}
+      isLoading={isLoading}
       title={tasks.length > 0 ? String(tasks.length) : undefined}
       tooltip="Comma"
     >
@@ -59,10 +65,10 @@ export default function MenuBar() {
         <MenuBarExtra.Section
           title={tasks.length > 0 ? "Active Tasks" : "No active Tasks"}
         >
-          {tasks.slice(0, 10).map((task) => (
+          {visibleTasks.map((task, index) => (
             <MenuBarExtra.Item
               key={task.conversationId}
-              title={task.title}
+              title={titles[index]!}
               onAction={() =>
                 openInComma(
                   taskLink(scheme, {
@@ -78,6 +84,7 @@ export default function MenuBar() {
       ) : null}
       <MenuBarExtra.Section>
         <MenuBarExtra.Item
+          icon={Icon.AppWindow}
           title="Open Comma"
           onAction={() => openInComma(homeLink(scheme))}
         />
@@ -89,7 +96,9 @@ export default function MenuBar() {
             onAction={() =>
               disconnect({
                 toast: false,
-                onDisconnected: () => setState({ kind: "signed_out" }),
+                onDisconnected: () => {
+                  void revalidate();
+                },
               })
             }
           />

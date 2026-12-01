@@ -1,4 +1,5 @@
-import { LaunchProps, Toast, showHUD, showToast } from "@raycast/api";
+import { LaunchProps, showHUD } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { ConnectError, beginConnect, finishConnect } from "./lib/connect";
 import { reportedMissingApp, runtime } from "./runtime";
 
@@ -13,7 +14,11 @@ export default async function Connect(props: LaunchProps) {
     } catch (error) {
       // Nothing waits for a pairing when Comma never got the request.
       await store.clearPending();
-      if (!(await reportedMissingApp(error))) throw error;
+      if (!(await reportedMissingApp(error))) {
+        await showFailureToast(error, {
+          title: "Could not start Connect Comma",
+        });
+      }
     }
     return;
   }
@@ -28,12 +33,10 @@ export default async function Connect(props: LaunchProps) {
   } catch (error) {
     const notStarted =
       error instanceof ConnectError && error.reason === "not_started";
-    await showToast({
-      style: Toast.Style.Failure,
+    await showFailureToast(error, {
       title: notStarted
         ? "No connection is waiting"
         : "Comma refused the connection",
-      message: "Run Connect Comma to start again.",
     });
   }
 }
