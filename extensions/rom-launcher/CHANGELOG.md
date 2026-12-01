@@ -1,6 +1,6 @@
 # ROM Launcher Changelog
 
-## [Update] - {PR_MERGE_DATE}
+## [Update] - 2026-12-01
 
 ### Added
 
