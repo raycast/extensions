@@ -5,7 +5,7 @@ import { Cache } from "@raycast/api";
  * (e.g., public subreddit metadata or popular subreddit directory).
  * NEVER store cookies, tokens, auth headers, modhashes, or private inbox/saved data here.
  */
-const CACHE_VERSION = 1;
+const CACHE_VERSION = 2;
 const DEFAULT_TTL_MS = 5 * 60_000;
 
 interface StoredCachePayload<T> {
@@ -76,6 +76,14 @@ export function writePublicCache<T>(key: string, data: T): void {
     getCache().set(key, JSON.stringify(payload));
   } catch {
     // Ignore disk cache write errors so live UI updates still succeed.
+  }
+}
+
+export function removePublicCache(key: string): void {
+  try {
+    getCache().remove(key);
+  } catch {
+    // Ignore eviction errors.
   }
 }
 

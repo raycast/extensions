@@ -498,6 +498,110 @@ export function flattenCommentTree(comments: RedditComment[]): RedditComment[] {
   return out;
 }
 
+function cloneCommentTree(nodes: RedditComment[], byFullname: Map<string, RedditComment>): RedditComment[] {
+  return nodes.map((node) => {
+    const cloned: RedditComment = {
+      ...node,
+      replies: [],
+    };
+    byFullname.set(cloned.fullname, cloned);
+    if (node.replies.length > 0) {
+      cloned.replies = cloneCommentTree(node.replies, byFullname);
+    }
+    return cloned;
+  });
+}
+
+function registerCommentSubtree(node: RedditComment, byFullname: Map<string, RedditComment>): void {
+  byFullname.set(node.fullname, node);
+  for (const child of node.replies) {
+    registerCommentSubtree(child, byFullname);
+  }
+}
+
+function mergeRepliesIntoExisting(
+  target: RedditComment,
+  incomingReplies: RedditComment[],
+  byFullname: Map<string, RedditComment>,
+): void {
+  for (const child of incomingReplies) {
+    const existing = byFullname.get(child.fullname);
+    if (existing) {
+      if (child.replies.length > 0) {
+        mergeRepliesIntoExisting(existing, child.replies, byFullname);
+      }
+      continue;
+    }
+    const childClone = cloneCommentTree([child], new Map())[0];
+    rebaseCommentDepths([childClone], target.depth + 1);
+    target.replies.push(childClone);
+    registerCommentSubtree(childClone, byFullname);
+  }
+}
+
+/**
+ * Merges expanded comment subtrees into their matching `parentId` positions inside `baseTree`
+ * instead of appending replies to the end of the thread.
+ */
+export function mergeExpandedComments(baseTree: RedditComment[], expanded: RedditComment[]): RedditComment[] {
+  if (expanded.length === 0) return baseTree;
+
+  const byFullname = new Map<string, RedditComment>();
+  const roots = cloneCommentTree(baseTree, byFullname);
+
+  let pending = [...expanded];
+  // Multi-pass attachment handles expanded replies whose parent arrived in the same batch.
+  let madeProgress = true;
+  while (pending.length > 0 && madeProgress) {
+    madeProgress = false;
+    const deferred: RedditComment[] = [];
+
+    for (const node of pending) {
+      const existing = byFullname.get(node.fullname);
+      if (existing) {
+        if (node.replies.length > 0) {
+          mergeRepliesIntoExisting(existing, node.replies, byFullname);
+        }
+        madeProgress = true;
+        continue;
+      }
+
+      const parentId = node.parentId?.trim();
+      if (parentId && parentId.startsWith("t1_")) {
+        const parent = byFullname.get(parentId);
+        if (parent) {
+          const cloned = cloneCommentTree([node], new Map())[0];
+          rebaseCommentDepths([cloned], parent.depth + 1);
+          parent.replies.push(cloned);
+          registerCommentSubtree(cloned, byFullname);
+          madeProgress = true;
+          continue;
+        }
+        deferred.push(node);
+        continue;
+      }
+
+      const cloned = cloneCommentTree([node], new Map())[0];
+      rebaseCommentDepths([cloned], 0);
+      roots.push(cloned);
+      registerCommentSubtree(cloned, byFullname);
+      madeProgress = true;
+    }
+
+    pending = deferred;
+  }
+
+  // Any remaining orphan comment whose ancestor wasn't in the initial tree appends cleanly at its existing depth.
+  for (const orphan of pending) {
+    if (byFullname.has(orphan.fullname)) continue;
+    const cloned = cloneCommentTree([orphan], new Map())[0];
+    roots.push(cloned);
+    registerCommentSubtree(cloned, byFullname);
+  }
+
+  return roots;
+}
+
 /** Parses a Reddit `t5` subreddit listing item. */
 export function parseSubreddit(raw: unknown): RedditSubreddit | null {
   const unwrapped = unwrapThing(raw);
@@ -523,8 +627,8 @@ export function parseSubreddit(raw: unknown): RedditSubreddit | null {
     ...(toIsoUtc(d.created_utc) ? { createdAt: toIsoUtc(d.created_utc) } : {}),
     ...(d.over18 ? { nsfw: true } : {}),
     ...(d.quarantine ? { quarantine: true } : {}),
-    ...(typeof d.subreddit_type === "string" && d.subreddit_type !== "public"
-      ? { subredditType: d.subreddit_type }
+    ...(typeof d.subreddit_type === "string" && d.subreddit_type.trim()
+      ? { subredditType: d.subreddit_type.trim().toLowerCase() }
       : {}),
     ...(d.user_is_subscriber ? { subscribed: true } : {}),
     ...(d.user_is_moderator ? { isModerator: true } : {}),
@@ -818,7 +922,35 @@ function htmlToPlainText(html: string): string {
 function isTruthyAttr(attrs: Record<string, string>, ...keys: string[]): boolean {
   for (const k of keys) {
     const val = attrs[k];
-    if (val !== undefined && val !== "false" && val !== "0") return true;
+    if (val === undefined) continue;
+    const norm = val.trim().toLowerCase();
+    if (norm !== "" && norm !== "false" && norm !== "0") return true;
+  }
+  return false;
+}
+
+function parseShredditVoteState(attrs: Record<string, string>, innerHtml: string): "up" | "down" | undefined {
+  const raw = (attrs["vote-type"] ?? attrs["user-vote-type"] ?? attrs["vote-state"] ?? "").trim().toLowerCase();
+  if (raw === "up" || raw === "upvote" || raw === "1") return "up";
+  if (raw === "down" || raw === "downvote" || raw === "-1") return "down";
+
+  const buttonRe = /<button\b((?:"[^"]*"|'[^']*'|[^>"'])*)>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = buttonRe.exec(innerHtml)) !== null) {
+    const btnAttrs = parseHtmlAttributes(m[1]);
+    if (btnAttrs["aria-pressed"]?.trim().toLowerCase() !== "true") continue;
+    if ("upvote" in btnAttrs || btnAttrs["data-testid"] === "upvote-button") return "up";
+    if ("downvote" in btnAttrs || btnAttrs["data-testid"] === "downvote-button") return "down";
+  }
+  return undefined;
+}
+
+function parseShredditSavedState(attrs: Record<string, string>, innerHtml: string): boolean {
+  if (isTruthyAttr(attrs, "saved", "is-saved")) return true;
+  const menuMatch = innerHtml.match(/<shreddit-post-overflow-menu\b((?:"[^"]*"|'[^']*'|[^>"'])*)>/i);
+  if (menuMatch) {
+    const menuAttrs = parseHtmlAttributes(menuMatch[1]);
+    if (isTruthyAttr(menuAttrs, "is-saved", "saved")) return true;
   }
   return false;
 }
@@ -924,6 +1056,8 @@ export function parseShredditNewFeed(
     const flairMatch = pb.innerHtml.match(/<shreddit-post-flair\b[^>]*>([\s\S]*?)<\/shreddit-post-flair>/i);
     const flair = flairMatch ? htmlToPlainText(flairMatch[1]) || undefined : undefined;
     const imageUrl = contentHref && IMAGE_EXT_RE.test(contentHref) ? normalizeImageUrl(contentHref) : null;
+    const voted = parseShredditVoteState(attrs, pb.innerHtml);
+    const saved = parseShredditSavedState(attrs, pb.innerHtml);
 
     posts.push({
       id,
@@ -946,6 +1080,8 @@ export function parseShredditNewFeed(
       ...(isTruthyAttr(attrs, "stickied", "is-stickied") ? { stickied: true } : {}),
       ...(isTruthyAttr(attrs, "locked", "is-locked") ? { locked: true } : {}),
       ...(isTruthyAttr(attrs, "archived", "is-archived") ? { archived: true } : {}),
+      ...(voted ? { voted } : {}),
+      ...(saved ? { saved: true } : {}),
       ...(selftext ? { selftext } : {}),
       ...(imageUrl ? { images: [imageUrl] } : {}),
     });

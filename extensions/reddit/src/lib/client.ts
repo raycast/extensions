@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { getPreferenceValues } from "@raycast/api";
-import { clearPublicCache, readPublicCache, writePublicCache } from "./cache";
+import { clearPublicCache, readPublicCache, removePublicCache, writePublicCache } from "./cache";
 import { decodeRedditSession, decodeTokenV2, hasUsableAuthCookies, isCookieExpired, redactSecrets } from "./cookies";
 import {
   countCommentsRecursive,
@@ -29,6 +29,7 @@ import type {
   ExtensionPreferences,
   FeedSort,
   InboxTab,
+  MoreCommentsStub,
   PaginatedListing,
   RateLimitBucket,
   RedditActivityItem,
@@ -105,6 +106,23 @@ export function createAbortError(signal?: AbortSignal): Error {
 
 export function isAbortError(err: unknown): boolean {
   return err instanceof Error && (err.name === "AbortError" || err.name === "TimeoutError");
+}
+
+function isStrictlyPublicSubreddit(sub: RedditSubreddit): boolean {
+  return sub.subredditType === "public" && !sub.quarantine;
+}
+
+function isTransientCacheFallbackError(err: unknown): boolean {
+  if (!(err instanceof RedditApiError)) {
+    return true;
+  }
+  if (err.code === "NETWORK_ERROR" || err.code === "TIMEOUT" || err.code === "RETRY_EXHAUSTED") {
+    return true;
+  }
+  if (err.status !== undefined && err.status >= 500) {
+    return true;
+  }
+  return false;
 }
 
 /**
@@ -1304,6 +1322,28 @@ export class RedditClient {
         });
       }
 
+      if (Array.isArray(parsed.errors) && parsed.errors.length > 0) {
+        const errMsg = parsed.errors
+          .map((e) => {
+            if (
+              e &&
+              typeof e === "object" &&
+              "message" in e &&
+              typeof (e as Record<string, unknown>).message === "string"
+            ) {
+              return (e as Record<string, unknown>).message as string;
+            }
+            return JSON.stringify(e);
+          })
+          .join("; ");
+        throw new RedditApiError(`Reddit GraphQL (${operation}) error: ${errMsg}`, {
+          status: res.status,
+          code: "GQL_ERROR",
+          url: "/svc/shreddit/graphql",
+          rateLimit,
+        });
+      }
+
       return ((parsed.data !== undefined ? parsed.data : parsed) ?? {}) as T;
     }
 
@@ -1470,10 +1510,11 @@ export class RedditClient {
         const html = await this.shredditGetHtml(webPath, query, opts.signal);
         const parsed = parseShredditNewFeed(html, { includeNsfw: opts.includeNsfw });
         if (parsed.posts.length > 0 || !opts.after) {
+          const hydratedPosts = await this.hydrateSignedInPostState(parsed.posts, opts.signal);
           return {
-            items: parsed.posts,
+            items: hydratedPosts,
             after: parsed.after,
-            hasMore: Boolean(parsed.after && parsed.posts.length > 0),
+            hasMore: Boolean(parsed.after && hydratedPosts.length > 0),
           };
         }
       } catch (err) {
@@ -1706,19 +1747,24 @@ export class RedditClient {
       const items = children
         .map((c) => parseSubreddit(c))
         .filter((s): s is RedditSubreddit => s !== null && (includeNsfw || !s.nsfw));
-      if (items.length > 0) {
-        writePublicCache(cacheKey, items);
+      const publicItems = items
+        .filter(isStrictlyPublicSubreddit)
+        .map((s) => ({ ...s, subscribed: undefined, isModerator: undefined }));
+      if (publicItems.length > 0) {
+        writePublicCache(cacheKey, publicItems);
       }
       return items;
     } catch (err) {
       if (isAbortError(err)) throw err;
-      const cached = readPublicCache<RedditSubreddit[]>(cacheKey, 60 * 60_000);
-      if (cached) return cached;
+      if (isTransientCacheFallbackError(err)) {
+        const cached = readPublicCache<RedditSubreddit[]>(cacheKey, 60 * 60_000);
+        if (cached) return cached;
+      }
       throw err;
     }
   }
 
-  /** Fetches community metadata for a subreddit (with public cache fallback). */
+  /** Fetches community metadata for a subreddit (caches strictly public communities only). */
   async getSubredditInfo(subreddit: string, signal?: AbortSignal): Promise<RedditSubreddit> {
     await this.syncSession(signal);
     const sub = normalizeSubreddit(subreddit, { allowMulti: false });
@@ -1734,13 +1780,21 @@ export class RedditClient {
       if (!parsed) {
         throw new RedditApiError(`Subreddit r/${sub} not found.`, { status: 404, code: "SUBREDDIT_NOT_FOUND" });
       }
-      // Strip user-specific flags before writing to public Cache.
-      writePublicCache(cacheKey, { ...parsed, subscribed: undefined, isModerator: undefined });
+      // Never write private, restricted, quarantined, or non-public community details to plaintext Cache.
+      if (isStrictlyPublicSubreddit(parsed)) {
+        writePublicCache(cacheKey, { ...parsed, subscribed: undefined, isModerator: undefined });
+      } else {
+        removePublicCache(cacheKey);
+      }
       return parsed;
     } catch (err) {
       if (isAbortError(err)) throw err;
-      const cached = readPublicCache<RedditSubreddit>(cacheKey, 30 * 60_000);
-      if (cached) return cached;
+      if (isTransientCacheFallbackError(err)) {
+        const cached = readPublicCache<RedditSubreddit>(cacheKey, 30 * 60_000);
+        if (cached && isStrictlyPublicSubreddit(cached)) {
+          return cached;
+        }
+      }
       throw err;
     }
   }
@@ -1812,29 +1866,85 @@ export class RedditClient {
     };
   }
 
-  /** Expands collapsed `more` comment branches for a post thread. */
+  /** Best-effort hydrates authoritative `saved` and `voted` state onto signed-in Shreddit posts via OAuth `/by_id`. */
+  private async hydrateSignedInPostState(posts: RedditPost[], signal?: AbortSignal): Promise<RedditPost[]> {
+    if (posts.length === 0 || !this.hasAuthenticatedCredentials()) return posts;
+    const names = posts
+      .map((p) => p.fullname)
+      .filter((fn) => /^t3_[a-z0-9]+$/i.test(fn))
+      .slice(0, 50);
+    if (names.length === 0) return posts;
+
+    try {
+      const raw = await this.oauthRequest<{ data?: { children?: unknown[] } }>("GET", `/by_id/${names.join(",")}`, {
+        signal,
+      });
+      const children = Array.isArray(raw?.data?.children) ? raw.data.children : [];
+      if (children.length === 0) return posts;
+
+      const stateByFullname = new Map<string, { saved?: boolean; voted?: "up" | "down" }>();
+      for (const child of children) {
+        const parsed = parsePost(child);
+        if (!parsed) continue;
+        stateByFullname.set(parsed.fullname.toLowerCase(), {
+          saved: Boolean(parsed.saved),
+          voted: parsed.voted,
+        });
+      }
+
+      return posts.map((post) => {
+        const state = stateByFullname.get(post.fullname.toLowerCase());
+        if (!state) return post;
+        const next: RedditPost = { ...post };
+        if (state.saved) next.saved = true;
+        else delete next.saved;
+        if (state.voted) next.voted = state.voted;
+        else delete next.voted;
+        return next;
+      });
+    } catch (err) {
+      if (isAbortError(err)) throw err;
+      return posts;
+    }
+  }
+
+  /** Expands collapsed `more` comment branches for a post thread, preserving deeper stubs and retryable failures. */
   async expandMoreComments(opts: {
     postId: string;
     commentIds: string[];
     sort?: CommentSort;
     baseDepth?: number;
     signal?: AbortSignal;
-  }): Promise<{ comments: RedditComment[]; count: number }> {
+  }): Promise<{
+    comments: RedditComment[];
+    moreStubs: MoreCommentsStub[];
+    count: number;
+    succeededIds: string[];
+    failedIds: string[];
+  }> {
     await this.syncSession(opts.signal);
     const sort = opts.sort ?? "confidence";
     const targetIds = opts.commentIds.slice(0, 4);
     const collected: RedditComment[] = [];
+    const moreStubs: MoreCommentsStub[] = [];
     const seen = new Set<string>();
+    const succeededIds: string[] = [];
+    const failedIds: string[] = [];
+    let firstError: unknown = null;
 
     const results = await Promise.allSettled(
-      targetIds.map(async (cid) => {
-        const cleanCid = cid.replace(/^t1_/i, "").toLowerCase();
+      targetIds.map(async (origId) => {
+        const cleanCid = origId.replace(/^t1_/i, "").toLowerCase();
         const payload = await this.wwwJsonRequest<unknown[]>(`/comments/${opts.postId}/_/${cleanCid}.json`, {
           query: { depth: 5, limit: 40, sort },
           signal: opts.signal,
         });
         const listing = payload?.[1] as { data?: { children?: unknown[] } } | undefined;
-        return Array.isArray(listing?.data?.children) ? listing.data.children : [];
+        return {
+          origId,
+          cleanCid,
+          children: Array.isArray(listing?.data?.children) ? listing.data.children : [],
+        };
       }),
     );
 
@@ -1842,11 +1952,23 @@ export class RedditClient {
       throw createAbortError(opts.signal);
     }
 
-    for (const res of results) {
-      if (res.status !== "fulfilled") continue;
-      const tree = parseCommentTree(res.value, { maxDepth: 4, maxComments: 40 });
+    for (let i = 0; i < results.length; i += 1) {
+      const res = results[i];
+      const origId = targetIds[i];
+      if (res.status !== "fulfilled") {
+        failedIds.push(origId);
+        if (!firstError) firstError = res.reason;
+        continue;
+      }
+
+      succeededIds.push(origId);
+      const { cleanCid, children } = res.value;
+      const tree = parseCommentTree(children, { maxDepth: 4, maxComments: 40 });
       if (opts.baseDepth !== undefined && opts.baseDepth > 0) {
         rebaseCommentDepths(tree.comments, opts.baseDepth);
+        for (const stub of tree.moreStubs) {
+          stub.depth += opts.baseDepth;
+        }
       }
       for (const c of tree.comments) {
         if (!seen.has(c.fullname)) {
@@ -1854,9 +1976,32 @@ export class RedditClient {
           collected.push(c);
         }
       }
+      for (const stub of tree.moreStubs) {
+        const filteredChildren = stub.childrenIds.filter((cid) => cid.replace(/^t1_/i, "").toLowerCase() !== cleanCid);
+        if (stub.isContinueThread) {
+          const parentClean = stub.parentId.replace(/^t1_/i, "").toLowerCase();
+          if (parentClean && parentClean !== cleanCid) {
+            moreStubs.push(stub);
+          }
+        } else if (filteredChildren.length > 0) {
+          moreStubs.push({ ...stub, childrenIds: filteredChildren });
+        }
+      }
     }
 
-    return { comments: collected, count: countCommentsRecursive(collected) };
+    if (succeededIds.length === 0 && failedIds.length > 0) {
+      throw firstError instanceof Error
+        ? firstError
+        : new RedditApiError("Failed to load more comments.", { code: "EXPAND_COMMENTS_FAILED" });
+    }
+
+    return {
+      comments: collected,
+      moreStubs,
+      count: countCommentsRecursive(collected),
+      succeededIds,
+      failedIds,
+    };
   }
 
   /** Fetches a Reddit user's profile (works authenticated or anonymous). */
@@ -2116,7 +2261,18 @@ export class RedditClient {
           code: "UNSUPPORTED",
         });
       }
-      await this.shredditGraphql("MarkNotificationRead", { input: { notificationId: msg.id } });
+      const data = await this.shredditGraphql<Record<string, unknown>>("MarkNotificationRead", {
+        input: { notificationId: msg.id },
+      });
+      const resultObj =
+        data?.readNotificationLoggedIn && typeof data.readNotificationLoggedIn === "object"
+          ? (data.readNotificationLoggedIn as Record<string, unknown>)
+          : null;
+      if (Array.isArray(resultObj?.errors) && resultObj.errors.length > 0) {
+        throw new RedditApiError(`Reddit rejected marking notification read: ${JSON.stringify(resultObj.errors)}`, {
+          code: "GQL_ERROR",
+        });
+      }
       return;
     }
     await this.oauthRequest("POST", read ? "/api/read_message" : "/api/unread_message", {
@@ -2126,13 +2282,47 @@ export class RedditClient {
   }
 
   async markAllInboxRead(): Promise<void> {
-    const ops: Array<Promise<unknown>> = [this.oauthRequest("POST", "/api/read_all_messages", { form: {}, bucket: 1 })];
+    await this.syncSession();
+    const tasks: Array<{ label: string; promise: Promise<unknown> }> = [
+      {
+        label: "inbox messages",
+        promise: this.oauthRequest("POST", "/api/read_all_messages", { form: {}, bucket: 1 }),
+      },
+    ];
     if (this.getRedditSession()) {
-      ops.push(this.shredditGraphql("MarkInboxAsRead", { input: { types: ["NOTIFICATIONS"] } }).catch(() => null));
+      tasks.push({
+        label: "bell notifications",
+        promise: this.shredditGraphql<Record<string, unknown>>("MarkInboxAsRead", {
+          input: { types: ["NOTIFICATIONS"] },
+        }).then((data) => {
+          const markObj =
+            data?.markInboxAsRead && typeof data.markInboxAsRead === "object"
+              ? (data.markInboxAsRead as Record<string, unknown>)
+              : null;
+          if (markObj?.ok === false) {
+            throw new RedditApiError("Reddit rejected marking bell notifications as read.", { code: "GQL_ERROR" });
+          }
+          return data;
+        }),
+      });
     }
-    const results = await Promise.allSettled(ops);
-    if (results[0].status === "rejected") {
-      throw results[0].reason;
+
+    const results = await Promise.allSettled(tasks.map((t) => t.promise));
+    const failures: string[] = [];
+    for (let i = 0; i < results.length; i += 1) {
+      const r = results[i];
+      if (r.status === "rejected") {
+        const msg = r.reason instanceof Error ? r.reason.message : String(r.reason);
+        failures.push(`${tasks[i].label}: ${msg}`);
+      }
+    }
+    if (failures.length > 0) {
+      throw new RedditApiError(
+        failures.length < tasks.length
+          ? `Partially marked read, but failed for ${failures.join("; ")}`
+          : `Failed to mark inbox as read (${failures.join("; ")})`,
+        { code: "MARK_ALL_FAILED" },
+      );
     }
   }
 

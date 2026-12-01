@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Action, ActionPanel, Color, Icon, Keyboard, List, Toast, showToast } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
-import { getRedditClient } from "../lib/client";
+import { getRedditClient, isAbortError } from "../lib/client";
 import { formatRelativeTime, formatScore, getErrorMessage, modShortcut, truncateLine } from "../lib/format";
-import { flattenCommentTree } from "../lib/parsers";
-import type { CommentSort, RedditComment, RedditPost } from "../lib/types";
+import { flattenCommentTree, mergeExpandedComments } from "../lib/parsers";
+import type { CommentSort, MoreCommentsStub, RedditComment, RedditPost } from "../lib/types";
 import {
   CommentFullDetailView,
   PostFullDetailView,
@@ -40,15 +40,35 @@ export function PostThreadView({ postRef, initialPost }: PostThreadViewProps) {
   const [sort, setSort] = useState<CommentSort>("confidence");
   const [showDetail, setShowDetail] = useState(true);
   const [extraComments, setExtraComments] = useState<RedditComment[]>([]);
+  const [extraMoreStubs, setExtraMoreStubs] = useState<MoreCommentsStub[]>([]);
   const [expandedStubIds, setExpandedStubIds] = useState<Set<string>>(() => new Set());
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [voteOverrides, setVoteOverrides] = useState<Record<string, "up" | "down" | "none">>({});
   const [savedOverrides, setSavedOverrides] = useState<Record<string, boolean>>({});
   const [cachedPost, setCachedPost] = useState<{ ref: string; post: RedditPost } | null>(null);
   const currentKey = `${postRef}:${sort}`;
+  const currentKeyRef = useRef(currentKey);
+  currentKeyRef.current = currentKey;
   const activeThreadKeyRef = useRef(currentKey);
   const [threadErrorState, setThreadErrorState] = useState<{ key: string; error: Error } | null>(null);
   const abortable = useRef<AbortController | undefined>(undefined);
+  const loadMoreAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      loadMoreAbortRef.current?.abort();
+      loadMoreAbortRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    loadMoreAbortRef.current?.abort();
+    loadMoreAbortRef.current = null;
+    setExtraComments([]);
+    setExtraMoreStubs([]);
+    setExpandedStubIds(new Set());
+    setIsLoadingMore(false);
+  }, [currentKey]);
 
   const {
     data,
@@ -103,33 +123,35 @@ export function PostThreadView({ postRef, initialPost }: PostThreadViewProps) {
   const authenticated = Boolean(data?.authenticated);
 
   const flatComments = useMemo(() => {
-    const base = liveThread ? flattenCommentTree(liveThread.comments) : [];
-    const seen = new Set(base.map((c) => c.fullname));
-    const merged = [...base];
-    for (const extra of extraComments) {
-      if (!seen.has(extra.fullname)) {
-        seen.add(extra.fullname);
-        merged.push(extra);
-      }
-    }
-    return merged;
+    if (!liveThread) return [];
+    const mergedTree = mergeExpandedComments(liveThread.comments, extraComments);
+    return flattenCommentTree(mergedTree);
   }, [liveThread, extraComments]);
 
   const remainingMoreIds = useMemo(() => {
     if (!liveThread) return [];
+    const loadedCommentIds = new Set(flatComments.map((c) => c.id.toLowerCase()));
+    const seen = new Set<string>();
     const ids: string[] = [];
-    for (const stub of liveThread.moreStubs) {
+    for (const stub of [...liveThread.moreStubs, ...extraMoreStubs]) {
       if (stub.isContinueThread) {
-        const parentId = stub.parentId.replace(/^t1_/i, "");
-        if (parentId && !expandedStubIds.has(parentId)) ids.push(parentId);
+        const parentId = stub.parentId.replace(/^t1_/i, "").toLowerCase();
+        if (parentId && !expandedStubIds.has(parentId) && !seen.has(parentId)) {
+          seen.add(parentId);
+          ids.push(parentId);
+        }
       } else {
-        for (const cid of stub.childrenIds) {
-          if (!expandedStubIds.has(cid)) ids.push(cid);
+        for (const rawCid of stub.childrenIds) {
+          const cid = rawCid.replace(/^t1_/i, "").toLowerCase();
+          if (cid && !expandedStubIds.has(cid) && !loadedCommentIds.has(cid) && !seen.has(cid)) {
+            seen.add(cid);
+            ids.push(cid);
+          }
         }
       }
     }
     return ids;
-  }, [liveThread, expandedStubIds]);
+  }, [liveThread, extraMoreStubs, expandedStubIds, flatComments]);
 
   function getEffectiveVote(fullname: string, original?: "up" | "down"): "up" | "down" | undefined {
     const override = voteOverrides[fullname];
@@ -178,6 +200,11 @@ export function PostThreadView({ postRef, initialPost }: PostThreadViewProps) {
 
   async function handleLoadMoreComments() {
     if (!post || remainingMoreIds.length === 0 || isLoadingMore) return;
+    const requestKey = currentKey;
+    loadMoreAbortRef.current?.abort();
+    const controller = new AbortController();
+    loadMoreAbortRef.current = controller;
+
     setIsLoadingMore(true);
     const batch = remainingMoreIds.slice(0, 4);
     const toast = await showToast({ style: Toast.Style.Animated, title: "Loading more comments..." });
@@ -186,28 +213,69 @@ export function PostThreadView({ postRef, initialPost }: PostThreadViewProps) {
         postId: post.id,
         commentIds: batch,
         sort,
+        signal: controller.signal,
       });
-      setExpandedStubIds((prev) => {
-        const next = new Set(prev);
-        for (const id of batch) next.add(id);
-        return next;
-      });
-      const flattened = flattenCommentTree(res.comments);
-      setExtraComments((prev) => [...prev, ...flattened]);
-      toast.style = Toast.Style.Success;
-      toast.title =
-        flattened.length > 0 ? `Loaded ${flattened.length} more comments` : "No additional comments returned";
+      if (controller.signal.aborted || currentKeyRef.current !== requestKey) {
+        return;
+      }
+
+      if (res.succeededIds.length > 0) {
+        setExpandedStubIds((prev) => {
+          const next = new Set(prev);
+          for (const id of res.succeededIds) next.add(id.toLowerCase());
+          return next;
+        });
+      }
+      if (res.comments.length > 0) {
+        setExtraComments((prev) => [...prev, ...res.comments]);
+      }
+      if (res.moreStubs.length > 0) {
+        setExtraMoreStubs((prev) => [...prev, ...res.moreStubs]);
+      }
+
+      if (res.failedIds.length > 0) {
+        toast.style = Toast.Style.Failure;
+        toast.title =
+          res.count > 0
+            ? `Loaded ${res.count} comments; ${res.failedIds.length} branch${res.failedIds.length === 1 ? "" : "es"} failed`
+            : "Some comment branches failed to load";
+        toast.message = "Select Load More Comments again to retry failed branches.";
+      } else {
+        toast.style = Toast.Style.Success;
+        toast.title = res.count > 0 ? `Loaded ${res.count} more comments` : "No additional comments returned";
+      }
     } catch (err) {
+      if (controller.signal.aborted || currentKeyRef.current !== requestKey || isAbortError(err)) {
+        toast.hide();
+        return;
+      }
       await showFailureToast(err, { title: "Failed to load more comments" });
     } finally {
-      setIsLoadingMore(false);
+      if (loadMoreAbortRef.current === controller) {
+        loadMoreAbortRef.current = null;
+        setIsLoadingMore(false);
+      }
     }
   }
 
   function handleSortChange(nextSort: string) {
+    loadMoreAbortRef.current?.abort();
+    loadMoreAbortRef.current = null;
     setSort(nextSort as CommentSort);
     setExtraComments([]);
+    setExtraMoreStubs([]);
     setExpandedStubIds(new Set());
+    setIsLoadingMore(false);
+  }
+
+  function handleRefresh() {
+    loadMoreAbortRef.current?.abort();
+    loadMoreAbortRef.current = null;
+    setExtraComments([]);
+    setExtraMoreStubs([]);
+    setExpandedStubIds(new Set());
+    setIsLoadingMore(false);
+    void revalidate();
   }
 
   const navTitle = post ? `r/${post.subreddit}` : "Reddit Thread";
@@ -352,13 +420,13 @@ export function PostThreadView({ postRef, initialPost }: PostThreadViewProps) {
                                   targetFullname={post.fullname}
                                   targetLabel={post.title}
                                   targetPreview={post.selftext}
-                                  onReplied={revalidate}
+                                  onReplied={handleRefresh}
                                 />
                               }
                             />
                           </ActionPanel.Section>
                         ) : null}
-                        <SessionUtilitySection onRefresh={revalidate} />
+                        <SessionUtilitySection onRefresh={handleRefresh} />
                       </ActionPanel>
                     }
                   />
@@ -389,9 +457,9 @@ export function PostThreadView({ postRef, initialPost }: PostThreadViewProps) {
                   }
                   actions={
                     <ActionPanel>
-                      <Action title="Retry Loading Comments" icon={Icon.ArrowClockwise} onAction={revalidate} />
+                      <Action title="Retry Loading Comments" icon={Icon.ArrowClockwise} onAction={handleRefresh} />
                       <Action.OpenInBrowser title="Open Thread in Browser" url={post.permalink} />
-                      <SessionUtilitySection onRefresh={revalidate} />
+                      <SessionUtilitySection onRefresh={handleRefresh} />
                     </ActionPanel>
                   }
                 />
@@ -496,7 +564,7 @@ export function PostThreadView({ postRef, initialPost }: PostThreadViewProps) {
                                   targetFullname={comment.fullname}
                                   targetLabel={`u/${comment.author}`}
                                   targetPreview={comment.body}
-                                  onReplied={revalidate}
+                                  onReplied={handleRefresh}
                                 />
                               }
                             />
@@ -512,7 +580,7 @@ export function PostThreadView({ postRef, initialPost }: PostThreadViewProps) {
                             />
                           </ActionPanel.Section>
                         ) : null}
-                        <SessionUtilitySection onRefresh={revalidate} />
+                        <SessionUtilitySection onRefresh={handleRefresh} />
                       </ActionPanel>
                     }
                   />
@@ -529,7 +597,7 @@ export function PostThreadView({ postRef, initialPost }: PostThreadViewProps) {
                     <ActionPanel>
                       <Action title="Load More Comments" icon={Icon.Plus} onAction={handleLoadMoreComments} />
                       <Action.OpenInBrowser title="Open Thread in Browser" url={post.permalink} />
-                      <SessionUtilitySection onRefresh={revalidate} />
+                      <SessionUtilitySection onRefresh={handleRefresh} />
                     </ActionPanel>
                   }
                 />
