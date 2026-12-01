@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add TrackingTime MCP Server] - {PR_MERGE_DATE}
+## [Add TrackingTime MCP Server] - 2026-12-01
 
 - Add TrackingTime to the official registry to log hours, control timers, and look up project and billing data. Raycast connects to the hosted Streamable HTTP server at https://mcp.trackingtime.co/mcp with OAuth sign-in. A TrackingTime account is required.
 
