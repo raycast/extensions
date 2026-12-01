@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Form, Icon, Toast, getPreferenceValues, showToast, useNavigation } from "@raycast/api";
 import { useLocalStorage } from "@raycast/utils";
 import { useState } from "react";
-import { saveCustomService, useCustomServices } from "./custom-services";
+import { getCustomServices } from "./custom-services";
 import { useSubscriptions } from "./storage";
 import {
   applyServiceSelection,
@@ -9,7 +9,6 @@ import {
   CategoryAndPaymentFields,
   CurrencyDropdown,
   CUSTOM_SERVICE_VALUE,
-  getServiceBySelection,
   ServiceDropdown,
   SubscriptionFormValues,
   validateSubscriptionFormInput,
@@ -18,8 +17,8 @@ import { BillingCycle, Subscription } from "./types";
 import { generateId, PRESET_PAYMENT_METHODS, PRESET_SERVICES } from "./utils";
 
 export function AddSubscriptionForm() {
-  const { addSubscription } = useSubscriptions();
-  const { value: customServices = [] } = useCustomServices();
+  const { subscriptions, addSubscription, isLoading } = useSubscriptions();
+  const customServices = getCustomServices(subscriptions, PRESET_SERVICES);
   const { pop } = useNavigation();
   const [paymentSelection, setPaymentSelection] = useState(PRESET_PAYMENT_METHODS[0].value);
   const [serviceSelection, setServiceSelection] = useState("__none__");
@@ -65,10 +64,6 @@ export function AddSubscriptionForm() {
       status: "active",
     };
 
-    const selectedService = getServiceBySelection(serviceSelection, services);
-    if (isCustomService || selectedService?.custom) {
-      await saveCustomService({ name, iconUrl, category });
-    }
     await setLastCurrency(values.currency);
     await addSubscription(sub);
     await showToast({ style: Toast.Style.Success, title: "Subscription Added", message: sub.name });
@@ -77,6 +72,7 @@ export function AddSubscriptionForm() {
 
   return (
     <Form
+      isLoading={isLoading}
       navigationTitle="Add Subscription"
       actions={
         <ActionPanel>

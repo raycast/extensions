@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Detail, Form, Icon, Toast, popToRoot, showToast, useNavigation } from "@raycast/api";
 import { useState } from "react";
-import { saveCustomService, useCustomServices } from "./custom-services";
+import { getCustomServices } from "./custom-services";
 import { useSubscriptions } from "./storage";
 import { confirmAndDeleteSubscription } from "./subscription-actions";
 import {
@@ -10,7 +10,6 @@ import {
   CurrencyDropdown,
   CUSTOM_SERVICE_VALUE,
   getCategorySelectionValue,
-  getServiceBySelection,
   getServiceSelectionValue,
   ServiceDropdown,
   SubscriptionFormValues,
@@ -29,8 +28,8 @@ import {
 
 function EditForm({ sub, onSave }: { sub: Subscription; onSave: (updates: Partial<Subscription>) => Promise<void> }) {
   const { pop } = useNavigation();
-  const { value: customServices = [] } = useCustomServices();
   const { subscriptions } = useSubscriptions();
+  const customServices = getCustomServices(subscriptions, PRESET_SERVICES);
   const isPresetPayment = PRESET_PAYMENT_METHODS.some((p) => p.value === sub.paymentMethod);
   const [paymentSelection, setPaymentSelection] = useState(
     isPresetPayment ? (sub.paymentMethod ?? PRESET_PAYMENT_METHODS[0].value) : "__custom__",
@@ -63,22 +62,6 @@ function EditForm({ sub, onSave }: { sub: Subscription; onSave: (updates: Partia
     if (!parsed) return;
 
     const { amount, name, iconUrl, paymentMethod, category, list, startDate, billingDay } = parsed;
-
-    const selectedService = getServiceBySelection(serviceSelection, services);
-    if (isCustomService || selectedService?.custom) {
-      const previousName =
-        isCustomService &&
-        matchedService?.custom &&
-        !subscriptions.some((subscription) => subscription.id !== sub.id && subscription.name === matchedService.name)
-          ? matchedService.name
-          : undefined;
-      await saveCustomService({
-        name,
-        iconUrl,
-        category,
-        previousName,
-      });
-    }
 
     await onSave({
       name,

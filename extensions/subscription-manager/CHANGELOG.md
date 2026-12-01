@@ -3,6 +3,7 @@
 ## [Customization Improvements] - {PR_MERGE_DATE}
 
 - Added reusable custom services, custom categories, and custom lists.
+- Custom services disappear from the service dropdown when their last subscription is deleted or changed to another service.
 - Improved billing dates for month-end subscriptions and made missing currency exchange rates visible in totals.
 - Changed the default primary currency to USD and added more payment method presets.
 
