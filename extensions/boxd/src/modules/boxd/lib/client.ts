@@ -1,4 +1,3 @@
-import { getPreferenceValues } from "@raycast/api";
 import { Boxd } from "@boxd-sh/sdk";
 import type {
   Machine,
@@ -7,12 +6,7 @@ import type {
   Region,
   RegionOption,
 } from "@boxd-sh/sdk";
-import { boxdApiBaseUrl } from "@/modules/boxd/lib/config";
-
-function requireApiKey(): string {
-  const key = getPreferenceValues<Preferences>().apiKey?.trim();
-  return key;
-}
+import { boxdApiBaseUrl, boxdApiKey } from "@/modules/boxd/lib/config";
 
 class BoxdClient {
   constructor(private readonly client: Boxd) {}
@@ -78,7 +72,7 @@ class BoxdClient {
 
 function createBoxdClient(): BoxdClient {
   return new BoxdClient(
-    new Boxd({ apiKey: requireApiKey(), baseURL: boxdApiBaseUrl() }),
+    new Boxd({ apiKey: boxdApiKey(), baseURL: boxdApiBaseUrl() }),
   );
 }
 
