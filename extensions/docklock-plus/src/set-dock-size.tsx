@@ -35,7 +35,11 @@ export default function Command() {
                 accessories={value === percent ? [sizeAccessory] : []}
                 actions={
                   <ActionPanel>
-                    <Action title={`Set Dock Size to ${value}%`} onAction={() => changeDockSize(value)} />
+                    <Action
+                      title={`Set Dock Size to ${value}%`}
+                      icon={Icon.Checkmark}
+                      onAction={() => changeDockSize(value)}
+                    />
                     <Action
                       title="Refresh Current Size"
                       icon={Icon.RotateClockwise}
