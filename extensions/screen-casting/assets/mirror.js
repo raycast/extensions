@@ -17,7 +17,11 @@ const { CastClient, NS, MIRRORING_RECEIVER, LAUNCH_TIMEOUT_MS } = require("./cas
 
 const cfg = JSON.parse(process.argv[2]);
 const log = (line) => fs.appendFileSync(cfg.castLog, `${new Date().toISOString()} [mirror] ${line}\n`);
-const setStatus = (obj) => fs.writeFileSync(cfg.statusFile, JSON.stringify(obj));
+// While a receiver relaunch is in flight, every status write says until when at the latest, so Stop Casting waits for
+// it (see shutdown and killOwned in src/lib/stream.ts) whichever update wrote the file last.
+let relaunchUntil = 0;
+const setStatus = (obj) =>
+  fs.writeFileSync(cfg.statusFile, JSON.stringify(relaunchUntil ? { ...obj, relaunchUntil } : obj));
 
 // --- Session state ---------------------------------------------------------------------------
 // Receiver playout buffer ("target delay"): room for a resend or two on Wi-Fi. In auto mode it starts here
@@ -955,17 +959,13 @@ async function restartStreams(why) {
     await new Promise((resolve) => setTimeout(resolve, 1000));
     if (stopping) return;
     // Tell the extension a launch is in flight, so Stop Casting waits for us to stop the session it opens.
-    setStatus({
-      state: "streaming",
-      codec: cfg.codec,
-      castSessionId: session.sessionId,
-      targetDelayMs,
-      relaunchUntil: Date.now() + LAUNCH_TIMEOUT_MS,
-    });
+    relaunchUntil = Date.now() + LAUNCH_TIMEOUT_MS;
+    setStatus({ state: "streaming", codec: cfg.codec, castSessionId: session.sessionId, targetDelayMs });
     launching = client.launch(MIRRORING_RECEIVER);
     const launched = await launching;
     if (stopping) return; // shutdown stops it
     session = launched;
+    relaunchUntil = 0;
     setStatus({ state: "streaming", codec: cfg.codec, castSessionId: session.sessionId, targetDelayMs });
     await negotiate();
     keyFrameRequestedAt = performance.now();
@@ -975,6 +975,7 @@ async function restartStreams(why) {
   } finally {
     restarting = false;
     launching = null;
+    if (!stopping) relaunchUntil = 0; // when stopping, the extension keeps waiting until we exit
   }
 }
 
