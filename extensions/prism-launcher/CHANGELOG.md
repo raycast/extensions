@@ -1,6 +1,6 @@
 # Prism Launcher Changelog
 
-## [Fix] - {PR_MERGE_DATE}
+## [Fix] - 2026-12-01
 
 - Fix the Join Server command crashing with "Something went wrong" by reading servers.dat with `nbtify` instead of `prismarine-nbt`
 
