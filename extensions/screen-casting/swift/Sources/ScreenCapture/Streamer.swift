@@ -46,6 +46,7 @@ final class Streamer: NSObject, SCStreamOutput, SCStreamDelegate {
   private var refreshTimer: DispatchSourceTimer?
   private var volume: VolumeSync?
   private let speakers = SpeakerMute()
+  private var speakersSilenced = false  // audioQueue only
   // Accessed on videoQueue only.
   private var lastImage: CVImageBuffer?
   private var lastEncodedAt = CMTime.zero
@@ -85,8 +86,9 @@ final class Streamer: NSObject, SCStreamOutput, SCStreamDelegate {
       settings.sampleRate = 48_000
       settings.channelCount = 2
       settings.excludesCurrentProcessAudio = true
-      audio = try AudioEncoder(bitrate: config.audioBitrate) { [writer] data, captured in
+      audio = try AudioEncoder(bitrate: config.audioBitrate) { [weak self, writer] data, captured in
         writer.write(.audio, key: true, payload: data, captured: captured)
+        self?.audioFlowing()
       }
     }
 
@@ -110,7 +112,6 @@ final class Streamer: NSObject, SCStreamOutput, SCStreamDelegate {
         writer.write(.volume, key: false, payload: payload, captured: hostTime())
       }
       volume?.start()
-      speakers.start()
     }
     readCommands()
     while true { try await Task.sleep(nanoseconds: 3_600_000_000_000) }
@@ -151,6 +152,14 @@ final class Streamer: NSObject, SCStreamOutput, SCStreamDelegate {
   func stream(_ stream: SCStream, didStopWithError error: Error) {
     logError("capture stopped: \(error.localizedDescription)")
     exit(Self.isPermissionError(error) ? 3 : 1) // 3: permission denied (see Exports.swift)
+  }
+
+  /// Audio (audioQueue): silence the Mac's speakers only once the sound is really being sent, so an encoder that never
+  /// starts leaves the Mac playing.
+  private func audioFlowing() {
+    guard !speakersSilenced else { return }
+    speakersSilenced = true
+    speakers.start()
   }
 
   // MARK: - Video (videoQueue)
