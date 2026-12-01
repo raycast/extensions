@@ -3,34 +3,29 @@ import {
   ActionPanel,
   environment,
   Icon,
+  Keyboard,
   List,
   showToast,
   Toast,
 } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { useEffect } from "react";
 import { inspectWindowEligibility, listDisplays } from "swift:../swift";
+import { parseDisplays } from "./displays";
 
-interface Display {
-  number: number;
-  id: number;
-  uuid: string;
-  name: string;
-  primary: boolean;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  workX: number;
-  workY: number;
-  workWidth: number;
-  workHeight: number;
-  pixelWidth: number;
-  pixelHeight: number;
+async function loadDisplays() {
+  return parseDisplays(await listDisplays());
 }
 
 export default function Command() {
-  const [displays, setDisplays] = useState<Display[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const {
+    data: displays = [],
+    isLoading,
+    error,
+    revalidate,
+  } = usePromise(loadDisplays, [], {
+    failureToastOptions: { title: "Unable to List Displays" },
+  });
   useEffect(() => {
     let cancelled = false;
     if (environment.isDevelopment) {
@@ -44,21 +39,6 @@ export default function Command() {
             console.warn(`Window inspection unavailable: ${String(error)}`);
         });
     }
-    listDisplays()
-      .then((raw) => {
-        if (!cancelled) setDisplays(JSON.parse(raw));
-      })
-      .catch((error) => {
-        if (!cancelled)
-          void showToast({
-            style: Toast.Style.Failure,
-            title: "Unable to list displays",
-            message: String(error),
-          });
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoading(false);
-      });
     return () => {
       cancelled = true;
     };
@@ -66,15 +46,30 @@ export default function Command() {
   return (
     <List
       isLoading={isLoading}
-      isShowingDetail
+      isShowingDetail={!error && displays.length > 0}
       searchBarPlaceholder="Find a display"
     >
       <List.EmptyView
-        title="No Displays Available"
-        description="Run this command inside Raycast in an active macOS desktop session."
-        icon={Icon.Monitor}
+        title={error ? "Unable to Load Displays" : "No Displays Available"}
+        description={
+          error
+            ? "The display list could not be loaded. Try again using Retry."
+            : "Run this command inside Raycast in an active macOS desktop session."
+        }
+        icon={error ? Icon.ExclamationMark : Icon.Monitor}
+        actions={
+          error ? (
+            <ActionPanel>
+              <Action
+                title="Retry"
+                icon={Icon.ArrowClockwise}
+                onAction={revalidate}
+              />
+            </ActionPanel>
+          ) : undefined
+        }
       />
-      {displays.map((display) => (
+      {(error ? [] : displays).map((display) => (
         <List.Item
           key={display.uuid || display.id}
           icon={Icon.Monitor}
@@ -101,6 +96,12 @@ export default function Command() {
                 title="Copy Display UUID"
                 content={display.uuid}
               />
+              <Action
+                title="Refresh Displays"
+                icon={Icon.ArrowClockwise}
+                onAction={revalidate}
+                shortcut={Keyboard.Shortcut.Common.Refresh}
+              />
               {environment.isDevelopment && (
                 <Action
                   title="Inspect Window Eligibility"
@@ -117,10 +118,8 @@ export default function Command() {
                           "Read-only report is available in the extension logs.",
                       });
                     } catch (error) {
-                      await showToast({
-                        style: Toast.Style.Failure,
-                        title: "Window inspection failed",
-                        message: String(error),
+                      await showFailureToast(error, {
+                        title: "Window Inspection Failed",
                       });
                     }
                   }}

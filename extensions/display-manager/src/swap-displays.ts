@@ -3,6 +3,6 @@ import { runMove } from "./shared";
 
 export default async function Command({
   arguments: args,
-}: LaunchProps<{ arguments: { source: string; destination: string } }>) {
+}: LaunchProps<{ arguments: Arguments.SwapDisplays }>) {
   await runMove("swap", args.source, args.destination);
 }

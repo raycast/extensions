@@ -31,19 +31,22 @@
           "type": "text",
           "required": true
         }
-      ]
+      ],
+      "subtitle": "Display Manager"
     },
     {
       "name": "move-to-next-display",
       "title": "Move All Windows to Next Display",
       "description": "Move windows from the focused window’s display to the next numbered display.",
-      "mode": "no-view"
+      "mode": "no-view",
+      "subtitle": "Display Manager"
     },
     {
       "name": "move-to-previous-display",
       "title": "Move All Windows to Previous Display",
       "description": "Move windows from the focused window’s display to the previous numbered display.",
-      "mode": "no-view"
+      "mode": "no-view",
+      "subtitle": "Display Manager"
     },
     {
       "name": "swap-displays",
@@ -63,7 +66,8 @@
           "type": "text",
           "required": true
         }
-      ]
+      ],
+      "subtitle": "Display Manager"
     },
     {
       "name": "gather-windows",
@@ -77,13 +81,15 @@
           "type": "text",
           "required": true
         }
-      ]
+      ],
+      "subtitle": "Display Manager"
     },
     {
       "name": "list-displays",
       "title": "List Displays",
       "description": "Show the numbers of connected displays.",
-      "mode": "view"
+      "mode": "view",
+      "subtitle": "Display Manager"
     }
   ],
   "preferences": [
@@ -125,7 +131,8 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.14.1"
+    "@raycast/api": "^2.14.1",
+    "@raycast/utils": "2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
@@ -141,14 +148,7 @@
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
     "publish": "npx @raycast/api@latest publish",
-    "test:geometry": "sh scripts/test-geometry.sh",
-    "test": "node --test tests/*.test.mjs && npm run test:geometry",
-    "typecheck": "tsc --noEmit",
-    "format": "prettier --write src tests/*.mjs *.json *.md .github/workflows/*.yml",
-    "prepublishOnly": "node -e \"console.error('Use npm run publish for the Raycast Store.'); process.exit(1)\"",
-    "predev": "node scripts/refresh-swift-interface.mjs",
     "prebuild": "node scripts/refresh-swift-interface.mjs",
-    "refresh:swift": "node scripts/refresh-swift-interface.mjs"
-  },
-  "version": "0.2.0"
+    "predev": "node scripts/refresh-swift-interface.mjs"
+  }
 }

@@ -8,12 +8,6 @@ import { moveWindows } from "swift:../swift";
 import { displayNumber } from "./display-number";
 
 export type MoveMode = "move" | "swap" | "gather" | "next" | "previous";
-interface Preferences {
-  relativePosition: boolean;
-  scaleSize: boolean;
-  keepInside: boolean;
-  showNotification: boolean;
-}
 interface MoveResult {
   elapsedMs: number;
   discoveryMs: number;

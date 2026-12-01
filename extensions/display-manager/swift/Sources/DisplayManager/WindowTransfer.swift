@@ -8,7 +8,8 @@ struct WindowObservation: Sendable {
 }
 
 @MainActor protocol WindowTransferAccess: Sendable {
-    func observe(_ id: UInt32) async -> WindowObservation?
+    func refreshObservations()
+    func observe(_ id: UInt32, beforeFirstWrite: Bool) async -> WindowObservation?
     @discardableResult func position(_ id: UInt32, _ point: CGPoint) async -> Bool
     @discardableResult func resize(_ id: UInt32, _ size: CGSize) async -> Bool
     func configurationIsCurrent() -> Bool
@@ -66,6 +67,7 @@ struct WindowTransferResult: Sendable {
             }
             return
         }
+        access.refreshObservations()
         // Serialize each app's AX references while allowing four apps to answer
         // independently. Polling has one shared delay, not one delay per window.
         let pending = states.indices.filter { states[$0].result == nil }
@@ -176,7 +178,19 @@ struct WindowTransferResult: Sendable {
     private static func advance(_ state: inout State, access: any WindowTransferAccess, now: @MainActor () -> TimeInterval) async {
         let request = state.request
         let desired = request.placement.requestedFrame
-        let observation = await access.observe(request.id)
+        // Same-app requests and later app batches may wait behind slow setters.
+        // Their first write must not trust the snapshot from the start of a pass.
+        guard access.configurationIsCurrent() else {
+            finish(&state, .skipped, "displayConfigurationChanged", nil)
+            return
+        }
+        let observation = await access.observe(request.id, beforeFirstWrite: state.stage == .ready)
+        // Observation may suspend or perform blocking AX hit validation. Recheck
+        // topology after it returns, before issuing any queued write.
+        guard access.configurationIsCurrent() else {
+            finish(&state, .skipped, "displayConfigurationChanged", observation)
+            return
+        }
         if observation?.minimized == true {
             finish(&state, .skipped, "windowMinimized", observation)
             return

@@ -342,13 +342,13 @@ private final class NativeWindowAccess: @unchecked Sendable {
     func resize(_ size: CGSize) -> Bool { setSize(element, size) }
 }
 
-// One WindowServer snapshot per polling pass, shared by every window.
+// Settling observations share a snapshot. First writes take a fresh snapshot
+// after waiting their turn behind other setters and app batches.
 @MainActor private final class NativeTransferAccess: WindowTransferAccess {
     private let windows: [CGWindowID: Candidate]
     private let workers: [CGWindowID: NativeWindowAccess]
     private let screens: [Display]
     private var visible: [CGWindowID: VisibleWindow] = [:]
-    private var hitChecked: Set<CGWindowID> = []
     private(set) var appTimingsMs: [String: Int] = [:]
 
     init(windows: [Candidate], screens: [Display]) {
@@ -378,25 +378,33 @@ private final class NativeWindowAccess: @unchecked Sendable {
             }
             guard expected.bounds == converted(screen.frame), expected.workArea == converted(screen.visibleFrame) else { return false }
         }
-        visible = Dictionary(uniqueKeysWithValues: ((try? visibleWindows()) ?? []).map { ($0.id, $0) })
         return true
     }
 
-    func observe(_ id: UInt32) async -> WindowObservation? {
+    func refreshObservations() {
+        visible = Dictionary(uniqueKeysWithValues: ((try? visibleWindows()) ?? []).map { ($0.id, $0) })
+    }
+
+    func observe(_ id: UInt32, beforeFirstWrite: Bool) async -> WindowObservation? {
         guard let window = windows[id] else { return nil }
-        let visual = visible[id].flatMap { $0.pid == window.pid ? $0.frame : nil }
-        if window.needsHitValidation && !hitChecked.contains(id) {
+        guard beforeFirstWrite else {
+            return WindowObservation(visible: visible[id].flatMap { $0.pid == window.pid ? $0.frame : nil })
+        }
+        let current = (try? visibleWindows()) ?? []
+        let visual = current.first(where: { $0.id == id && $0.pid == window.pid })?.frame
+        if window.needsHitValidation {
             // Recompute current z-order immediately before the first write. The
             // hit must still return this exact live AX reference from a point
             // exposed by this specific CG record, with matching process identity.
-            let current = (try? visibleWindows()) ?? []
             guard let record = current.first(where: { $0.id == id && $0.pid == window.pid }),
                   framesMatch(record.frame, window.frame),
                   hitWindow(record, in: current, screens: screens, allowed: [window.element]) != nil else {
                 return WindowObservation(visible: visual, associationVerified: false)
             }
-            hitChecked.insert(id)
-            return WindowObservation(visible: record.frame)
+            // AX hit validation can block. Bounds captured before it are not a
+            // fresh pre-write observation when the user moves a window meanwhile.
+            let latest = (try? visibleWindows()) ?? []
+            return WindowObservation(visible: latest.first(where: { $0.id == id && $0.pid == window.pid })?.frame)
         }
         return WindowObservation(visible: visual)
     }
