@@ -1,12 +1,24 @@
-import { List } from "@raycast/api";
+import { LaunchProps, List } from "@raycast/api";
 import { useCachedState } from "@raycast/utils";
 import { useEffect, useMemo, useState } from "react";
 import { REGISTRIES } from "./registries";
 
-export default function Command() {
-  const [searchText, setSearchText] = useState("");
+type LaunchContext = {
+  query?: string;
+  registry?: string;
+};
+
+export default function Command(props: LaunchProps<{ launchContext: LaunchContext }>) {
+  const [searchText, setSearchText] = useState(props.launchContext?.query ?? props.fallbackText ?? "");
   const [isShowingDetail, setShowingDetail] = useCachedState("isShowingDetail", true);
   const [selectedRegistryId, setSelectedRegistryId] = useCachedState("registry", REGISTRIES[0].id);
+
+  useEffect(() => {
+    const requestedRegistryId = props.launchContext?.registry;
+    if (requestedRegistryId && REGISTRIES.some((registry) => registry.id === requestedRegistryId)) {
+      setSelectedRegistryId(requestedRegistryId);
+    }
+  }, [props.launchContext?.registry]);
   const [pagination, setPagination] = useState<List.Props["pagination"]>(undefined);
   const [isLoading, setIsLoading] = useState<List.Props["isLoading"]>(undefined);
 

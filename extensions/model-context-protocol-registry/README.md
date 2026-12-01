@@ -24,6 +24,20 @@ If the command works in Terminal but still fails in Raycast, use `command -v npx
 
 This error comes from the local npm proxy's dependencies. Update the registry extension and install Linear again in Raycast using its direct HTTP connection. Existing server configurations are not changed automatically. You can also edit the existing server to use HTTP with `https://mcp.linear.app/mcp`, then sign in. The old `/sse` endpoint is no longer available.
 
+## Deeplinks
+
+Open **Search Servers** with a prefilled search, for example from a "Use in Raycast" button on a server's website:
+
+```
+raycast://extensions/raycast/model-context-protocol-registry/search-servers?fallbackText=Linear
+```
+
+To also choose the registry, pass a URL-encoded [launch context](https://developers.raycast.com/information/lifecycle/deeplinks) with `query` and `registry` (`official`, `community` or `smithery`):
+
+```
+raycast://extensions/raycast/model-context-protocol-registry/search-servers?context=%7B%22query%22%3A%22Linear%22%2C%22registry%22%3A%22official%22%7D
+```
+
 ## How to contribute?
 
 There are three ways you can contribute to the registry:
