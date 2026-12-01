@@ -18,20 +18,23 @@ type CitablePaper = Pick<Paper, "title" | "authors" | "year" | "doi" | "url">;
 
 type Name = { family: string; given: string[] };
 
-// PubMed records can arrive as "Doe. Jane" or "Doe. J Q" (family name first,
-// ended by a dot). An initial ("J.") is never taken for a family name.
+// PubMed records arrive family name first, ended by a dot: "Doe. Jane" or
+// "Doe. J Q". Only PubMed names are read this way, so an abbreviated given
+// name from another source ("Md. Abdul Rahman") stays as it is.
 const FAMILY_FIRST = /^([^\s.,]{2,})\. (.+)$/;
 
-// "Doe. Jane Q" becomes "Jane Q Doe"; any other name stays as it is.
-export function normalizeAuthorName(raw: string): string {
-  const name = raw.replace(/\s+/g, " ").trim();
-  const match = name.includes(",") ? null : FAMILY_FIRST.exec(name);
-  return match ? `${match[2]} ${match[1]}` : name;
+export function readableAuthors(authors: string[], provider: string): string[] {
+  if (provider !== "pubmed") return authors;
+  return authors.map((raw) => {
+    const name = raw.replace(/\s+/g, " ").trim();
+    const match = FAMILY_FIRST.exec(name);
+    return match ? `${match[2]} ${match[1]}` : name;
+  });
 }
 
-// "Jane Q. Doe", "Doe, Jane Q.", "Doe. Jane Q." and "Doe JQ" all become { family: "Doe", given: [...] }.
+// "Jane Q. Doe", "Doe, Jane Q." and "Doe JQ" all become { family: "Doe", given: ["Jane", "Q."] }.
 export function parseName(raw: string): Name {
-  const name = normalizeAuthorName(raw);
+  const name = raw.replace(/\s+/g, " ").trim();
   if (name.includes(",")) {
     const [family, given = ""] = name.split(",", 2).map((part) => part.trim());
     return { family, given: given.split(" ").filter(Boolean) };

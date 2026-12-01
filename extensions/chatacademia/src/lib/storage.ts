@@ -1,5 +1,5 @@
 import { LocalStorage } from "@raycast/api";
-import { normalizeAuthorName } from "./citation";
+import { readableAuthors } from "./citation";
 import type { Paper } from "./types";
 
 // Each saved paper is its own LocalStorage item ("saved-paper:<id>"), so two
@@ -81,7 +81,10 @@ async function readSavedPapers(): Promise<Array<{ key: string; paper: SavedPaper
 export async function getSavedPapers(): Promise<SavedPaper[]> {
   // Papers saved before author names were normalized read like new ones.
   return serialized(async () =>
-    (await readSavedPapers()).map(({ paper }) => ({ ...paper, authors: paper.authors.map(normalizeAuthorName) })),
+    (await readSavedPapers()).map(({ paper }) => ({
+      ...paper,
+      authors: readableAuthors(paper.authors, paper.provider),
+    })),
   );
 }
 

@@ -1,5 +1,5 @@
 import { getPreferenceValues } from "@raycast/api";
-import { normalizeAuthorName } from "./citation";
+import { readableAuthors } from "./citation";
 import { callTool } from "./mcp";
 import type {
   CitationCheckResult,
@@ -63,7 +63,7 @@ export type PaperSearchInput = {
 function withReadableAuthors(result: PaperSearchResult): PaperSearchResult {
   return {
     ...result,
-    papers: result.papers.map((paper) => ({ ...paper, authors: paper.authors.map(normalizeAuthorName) })),
+    papers: result.papers.map((paper) => ({ ...paper, authors: readableAuthors(paper.authors, paper.provider) })),
   };
 }
 
