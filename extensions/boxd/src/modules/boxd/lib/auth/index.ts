@@ -1,6 +1,8 @@
-export { ensureCredentials } from "@/modules/boxd/lib/auth/ensure-credentials";
-export { CredentialError } from "@/modules/boxd/lib/auth/credential-error";
 export {
-  credentialErrorOpensPreferences,
-  credentialErrorTitle,
+  CredentialError,
+  credentialFailureFrom,
+} from "@/modules/boxd/lib/auth/credential-error";
+export {
+  credentialFailureOpensPreferencesFromError,
+  credentialFailureTitleFromError,
 } from "@/modules/boxd/lib/auth/credential-display";

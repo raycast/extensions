@@ -7,26 +7,27 @@ import {
 } from "@raycast/api";
 import type { ReactElement } from "react";
 import {
-  credentialErrorOpensPreferences,
-  credentialErrorTitle,
+  credentialFailureOpensPreferencesFromError,
+  credentialFailureTitleFromError,
 } from "@/modules/boxd/lib/auth";
+import type { CredentialError } from "@/modules/boxd/lib/auth/credential-error";
 
-type CredentialErrorViewProps = Readonly<{
-  error: Error;
+type CredentialFailureViewProps = Readonly<{
+  failure: CredentialError;
   onRetry: () => void;
 }>;
 
-export function CredentialErrorView({
-  error,
+export function CredentialFailureView({
+  failure,
   onRetry,
-}: CredentialErrorViewProps): ReactElement {
-  const showPreferences = credentialErrorOpensPreferences(error);
+}: CredentialFailureViewProps): ReactElement {
+  const showPreferences = credentialFailureOpensPreferencesFromError(failure);
 
   return (
     <List>
       <List.EmptyView
-        title={credentialErrorTitle(error)}
-        description={error.message}
+        title={credentialFailureTitleFromError(failure)}
+        description={failure.message}
         icon={Icon.ExclamationMark}
         actions={
           <ActionPanel>

@@ -17,6 +17,7 @@ type MachineListQueryFields = Readonly<{
   mutateMachineList: RegionScopedQueryFields<
     Machine[]
   >["mutateRegionScopedData"];
+  reloadMachineListRegionCatalog: () => void;
 }>;
 
 export type MachineListResult = RegionFilterResult & MachineListQueryFields;

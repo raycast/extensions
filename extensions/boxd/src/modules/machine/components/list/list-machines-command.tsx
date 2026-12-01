@@ -1,5 +1,7 @@
 import { List } from "@raycast/api";
 import type { ReactElement } from "react";
+import { CredentialGuard } from "@/modules/boxd/components/credential-guard";
+import { credentialFailureFrom } from "@/modules/boxd/lib/auth";
 import {
   MachineListEmptySlot,
   MachineListItem,
@@ -15,28 +17,40 @@ export function ListMachinesCommand(): ReactElement {
     isMachineListLoading,
     reloadMachineList,
     mutateMachineList,
+    regionsError,
+    machineListError,
+    reloadMachineListRegionCatalog,
   } = useMachineList();
 
+  const credentialFailure =
+    credentialFailureFrom(regionsError) ??
+    credentialFailureFrom(machineListError);
+
   return (
-    <List
-      isLoading={isMachineListLoading}
-      searchBarPlaceholder={MACHINE_LIST_SEARCH_PLACEHOLDER}
-      searchBarAccessory={searchBarAccessory}
+    <CredentialGuard
+      failure={credentialFailure}
+      onRetry={reloadMachineListRegionCatalog}
     >
-      <MachineListEmptySlot
-        region={region}
-        machines={machines}
-        isMachineListLoading={isMachineListLoading}
-        reloadMachineList={reloadMachineList}
-      />
-      {machines?.map((machine) => (
-        <MachineListItem
-          key={machine.id}
-          machine={machine}
-          mutateMachineList={mutateMachineList}
+      <List
+        isLoading={isMachineListLoading}
+        searchBarPlaceholder={MACHINE_LIST_SEARCH_PLACEHOLDER}
+        searchBarAccessory={searchBarAccessory}
+      >
+        <MachineListEmptySlot
+          region={region}
+          machines={machines}
+          isMachineListLoading={isMachineListLoading}
           reloadMachineList={reloadMachineList}
         />
-      ))}
-    </List>
+        {machines?.map((machine) => (
+          <MachineListItem
+            key={machine.id}
+            machine={machine}
+            mutateMachineList={mutateMachineList}
+            reloadMachineList={reloadMachineList}
+          />
+        ))}
+      </List>
+    </CredentialGuard>
   );
 }

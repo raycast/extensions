@@ -32,5 +32,9 @@ export function useMachineList(): MachineListResult {
     isMachineListLoading: isRegionScopedLoading,
     reloadMachineList: reloadRegionScopedData,
     mutateMachineList: mutateRegionScopedData,
+    reloadMachineListRegionCatalog() {
+      reloadRegions();
+      reloadRegionScopedData();
+    },
   };
 }

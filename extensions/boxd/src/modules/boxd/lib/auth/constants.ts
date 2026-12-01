@@ -1,5 +1,5 @@
-import { CredentialErrorKind } from "@/modules/boxd/types/auth";
-import type { CredentialErrorKind as CredentialErrorKindValue } from "@/modules/boxd/types/auth";
+import { CredentialErrorKind } from "@/modules/boxd/types/credentials";
+import type { CredentialErrorKind as CredentialErrorKindValue } from "@/modules/boxd/types/credentials";
 
 export type CredentialFailureCopy = Readonly<{
   title: string;

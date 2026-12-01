@@ -6,63 +6,77 @@ import type {
   Region,
   RegionOption,
 } from "@boxd-sh/sdk";
+import { CredentialError } from "@/modules/boxd/lib/auth/credential-error";
+import { toCredentialError } from "@/modules/boxd/lib/auth/map-sdk-error";
 import { boxdApiBaseUrl, boxdApiKey } from "@/modules/boxd/lib/config";
+import { CredentialErrorKind } from "@/modules/boxd/types/credentials";
 
 class BoxdClient {
   constructor(private readonly client: Boxd) {}
 
+  private async invokeSdk<T>(operation: () => Promise<T>): Promise<T> {
+    if (boxdApiKey().length === 0) {
+      throw new CredentialError(CredentialErrorKind.MissingApiKey);
+    }
+    try {
+      return await operation();
+    } catch (cause: unknown) {
+      throw toCredentialError(cause);
+    }
+  }
+
   async listRegions(params?: { org?: string }): Promise<Region[]> {
-    return this.client.regions.list(params);
+    return this.invokeSdk(() => this.client.regions.list(params));
   }
 
   async getOrgDefaultRegion(org?: string): Promise<string | null> {
-    return this.client.orgs.getDefaultRegion(org);
+    return this.invokeSdk(() => this.client.orgs.getDefaultRegion(org));
   }
 
   async listMachines(params?: MachineListParams): Promise<Machine[]> {
-    return this.client.machines.list(params);
+    return this.invokeSdk(() => this.client.machines.list(params));
   }
 
   async createMachine(params: MachineCreateParams): Promise<Machine> {
-    return this.client.machines.create(params);
+    return this.invokeSdk(() => this.client.machines.create(params));
   }
 
   async deleteMachine(id: string, opts?: RegionOption): Promise<void> {
-    return this.client.machines.delete(id, opts);
+    return this.invokeSdk(() => this.client.machines.delete(id, opts));
   }
 
   async startMachine(id: string, opts?: RegionOption): Promise<void> {
-    return this.client.machines.start(id, opts);
+    return this.invokeSdk(() => this.client.machines.start(id, opts));
   }
 
   async stopMachine(id: string, opts?: RegionOption): Promise<void> {
-    return this.client.machines.stop(id, opts);
+    return this.invokeSdk(() => this.client.machines.stop(id, opts));
   }
 
   async rebootMachine(id: string, opts?: RegionOption): Promise<void> {
-    return this.client.machines.reboot(id, opts);
+    return this.invokeSdk(() => this.client.machines.reboot(id, opts));
   }
 
   async pauseMachine(
     id: string,
     opts?: RegionOption,
   ): Promise<{ suspendUs: number }> {
-    return this.client.machines.pause(id, opts);
+    return this.invokeSdk(() => this.client.machines.pause(id, opts));
   }
 
   async resumeMachine(
     id: string,
     opts?: RegionOption,
   ): Promise<{ resumeUs: number }> {
-    return this.client.machines.resume(id, opts);
+    return this.invokeSdk(() => this.client.machines.resume(id, opts));
   }
 
   async hibernateMachine(id: string, opts?: RegionOption): Promise<void> {
-    return this.client.machines.hibernate(id, opts);
+    return this.invokeSdk(() => this.client.machines.hibernate(id, opts));
   }
 
   async wakeMachine(id: string, opts?: RegionOption): Promise<void> {
-    return this.client.machines.wake(id, opts);
+    return this.invokeSdk(() => this.client.machines.wake(id, opts));
   }
 
   async close(): Promise<void> {
