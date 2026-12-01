@@ -90,7 +90,7 @@ function SearchPapers(props: LaunchProps<{ arguments: Arguments.SearchPapers; la
         <Action
           title="Previous Results"
           icon={Icon.ArrowUp}
-          shortcut={{ modifiers: ["cmd"], key: "arrowUp" }}
+          shortcut={{ modifiers: ["cmd", "opt"], key: "arrowUp" }}
           onAction={() => setPager(previousPage)}
         />
         <Action title="First Results" icon={Icon.ArrowCounterClockwise} onAction={() => setPager(FIRST_PAGE)} />
@@ -263,7 +263,7 @@ function SearchPapers(props: LaunchProps<{ arguments: Arguments.SearchPapers; la
                       <Action
                         title="Next Results"
                         icon={Icon.ArrowDown}
-                        shortcut={{ modifiers: ["cmd"], key: "arrowDown" }}
+                        shortcut={{ modifiers: ["cmd", "opt"], key: "arrowDown" }}
                         onAction={() => setPager((value) => nextPage(value, papers.length))}
                       />
                       {pagingActions}

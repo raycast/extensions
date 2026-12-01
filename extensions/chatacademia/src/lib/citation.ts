@@ -18,9 +18,20 @@ type CitablePaper = Pick<Paper, "title" | "authors" | "year" | "doi" | "url">;
 
 type Name = { family: string; given: string[] };
 
-// "Jane Q. Doe", "Doe, Jane Q." and "Doe JQ" all become { family: "Doe", given: ["Jane", "Q."] }.
-export function parseName(raw: string): Name {
+// PubMed records can arrive as "Doe. Jane" or "Doe. J Q" (family name first,
+// ended by a dot). An initial ("J.") is never taken for a family name.
+const FAMILY_FIRST = /^([^\s.,]{2,})\. (.+)$/;
+
+// "Doe. Jane Q" becomes "Jane Q Doe"; any other name stays as it is.
+export function normalizeAuthorName(raw: string): string {
   const name = raw.replace(/\s+/g, " ").trim();
+  const match = name.includes(",") ? null : FAMILY_FIRST.exec(name);
+  return match ? `${match[2]} ${match[1]}` : name;
+}
+
+// "Jane Q. Doe", "Doe, Jane Q.", "Doe. Jane Q." and "Doe JQ" all become { family: "Doe", given: [...] }.
+export function parseName(raw: string): Name {
+  const name = normalizeAuthorName(raw);
   if (name.includes(",")) {
     const [family, given = ""] = name.split(",", 2).map((part) => part.trim());
     return { family, given: given.split(" ").filter(Boolean) };

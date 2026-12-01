@@ -1,4 +1,5 @@
 import { getPreferenceValues } from "@raycast/api";
+import { normalizeAuthorName } from "./citation";
 import { callTool } from "./mcp";
 import type {
   CitationCheckResult,
@@ -58,17 +59,26 @@ export type PaperSearchInput = {
   yearTo?: number;
 };
 
-export function searchPapers(input: PaperSearchInput) {
-  return callTool<PaperSearchResult>("search_papers", {
+// Author names as people read them ("Doe. Jane" from PubMed becomes "Jane Doe").
+function withReadableAuthors(result: PaperSearchResult): PaperSearchResult {
+  return {
+    ...result,
+    papers: result.papers.map((paper) => ({ ...paper, authors: paper.authors.map(normalizeAuthorName) })),
+  };
+}
+
+export async function searchPapers(input: PaperSearchInput) {
+  const result = await callTool<PaperSearchResult>("search_papers", {
     ...input,
     query: input.query.slice(0, 150),
     providers: input.providers ?? defaultPaperProviders(),
     limit: input.limit ?? defaultResultLimit(),
   });
+  return withReadableAuthors(result);
 }
 
-export function getPaperEvidence(id: string) {
-  return callTool<PaperSearchResult>("get_paper_evidence", { id });
+export async function getPaperEvidence(id: string) {
+  return withReadableAuthors(await callTool<PaperSearchResult>("get_paper_evidence", { id }));
 }
 
 export type GrantSearchInput = {
