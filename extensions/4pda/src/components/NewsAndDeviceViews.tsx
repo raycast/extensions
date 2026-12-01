@@ -5,6 +5,7 @@ import { fourPda } from "../lib/client";
 import { getErrorDescription } from "../lib/errors";
 import {
   buildKeyValueTable,
+  escapeMarkdownLinkLabel,
   escapeMarkdownText,
   formatCount,
   formatDisplayDate,
@@ -57,7 +58,7 @@ export function NewsArticleView({ articleUrl, initialTitle }: NewsArticleViewPro
   } else {
     const blocks: string[] = [`# ${escapeMarkdownText(article.title)}`];
     if (article.cover_image) {
-      blocks.push(`![${escapeMarkdownText(article.title)}](${article.cover_image})`);
+      blocks.push(`![${escapeMarkdownLinkLabel(article.title)}](${article.cover_image})`);
     }
     if (article.lead) {
       blocks.push(`> ${sanitizeMarkdownForRaycast(article.lead)}`);
@@ -178,7 +179,7 @@ export function DevDbDeviceView({ slug, initialTitle }: DevDbDeviceViewProps) {
   } else {
     const blocks: string[] = [`# ${escapeMarkdownText(device.title)}`];
     if (device.photo) {
-      blocks.push(`![${escapeMarkdownText(device.title)}](${device.photo})`);
+      blocks.push(`![${escapeMarkdownLinkLabel(device.title)}](${device.photo})`);
     }
 
     const grouped = new Map<string, Array<[string, string]>>();

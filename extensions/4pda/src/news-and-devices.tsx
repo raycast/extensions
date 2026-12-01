@@ -9,6 +9,7 @@ import { getErrorDescription } from "./lib/errors";
 import { useScopedRequestState } from "./lib/hooks";
 import {
   buildKeyValueTable,
+  escapeMarkdownLinkLabel,
   escapeMarkdownText,
   formatCount,
   formatDisplayDate,
@@ -205,7 +206,7 @@ export default function NewsAndDevicesCommand(props: LaunchProps) {
           {devices.map((device) => {
             const detailMd = [
               `## ${escapeMarkdownText(device.title)}`,
-              ...(device.thumbnail ? ["", `![${escapeMarkdownText(device.title)}](${device.thumbnail})`] : []),
+              ...(device.thumbnail ? ["", `![${escapeMarkdownLinkLabel(device.title)}](${device.thumbnail})`] : []),
               "",
               buildKeyValueTable([
                 ["DevDB Slug", escapeMarkdownText(device.slug)],
@@ -266,7 +267,7 @@ export default function NewsAndDevicesCommand(props: LaunchProps) {
 
             const detailMd = [
               `## ${escapeMarkdownText(article.title)}`,
-              ...(article.thumbnail ? ["", `![${escapeMarkdownText(article.title)}](${article.thumbnail})`] : []),
+              ...(article.thumbnail ? ["", `![${escapeMarkdownLinkLabel(article.title)}](${article.thumbnail})`] : []),
               ...(metaRows.length > 0 ? ["", buildKeyValueTable(metaRows, "Article Info", "Value")] : []),
               ...(article.excerpt ? ["", sanitizeMarkdownForRaycast(article.excerpt)] : []),
             ].join("\n");

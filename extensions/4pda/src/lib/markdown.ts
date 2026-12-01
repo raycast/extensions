@@ -35,9 +35,23 @@ export function truncateText(
   };
 }
 
-/** Escapes inline Markdown formatting characters in plain text. */
+/**
+ * Escapes inline Markdown formatting characters in plain text without escaping
+ * `(`, `)`, `]`, or `-`, which would form `\(...\)` or `\[...\]` and trigger
+ * KaTeX math rendering in Raycast for Windows.
+ */
 export function escapeMarkdownText(text: string): string {
-  return text.replace(/[\\*_[\]]/g, "\\$&");
+  return text.replace(/[\\`*_~[]/g, "\\$&");
+}
+
+/** Escapes text used inside `[label](url)` or `![alt](url)` brackets safely. */
+export function escapeMarkdownLinkLabel(text: string): string {
+  return escapeMarkdownText(
+    text
+      .replace(/[\r\n]+/g, " ")
+      .replace(/\[/g, "(")
+      .replace(/\]/g, ")"),
+  ).trim();
 }
 
 /** Collapses newlines and escapes only unescaped pipe characters for a single GFM table cell. */

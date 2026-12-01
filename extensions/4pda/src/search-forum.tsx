@@ -11,6 +11,7 @@ import { getErrorDescription } from "./lib/errors";
 import { useScopedRequestState } from "./lib/hooks";
 import {
   buildKeyValueTable,
+  escapeMarkdownLinkLabel,
   escapeMarkdownText,
   formatCount,
   formatDisplayDate,
@@ -629,7 +630,7 @@ export default function SearchForumCommand(props: LaunchProps) {
               {news.map((item) => {
                 const detailMd = [
                   `## ${escapeMarkdownText(item.title)}`,
-                  ...(item.thumbnail ? ["", `![${escapeMarkdownText(item.title)}](${item.thumbnail})`] : []),
+                  ...(item.thumbnail ? ["", `![${escapeMarkdownLinkLabel(item.title)}](${item.thumbnail})`] : []),
                   "",
                   buildKeyValueTable([
                     ...(item.author ? [["Author", escapeMarkdownText(item.author)] as [string, string]] : []),

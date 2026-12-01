@@ -20,6 +20,7 @@ import { useScopedRequestState } from "../lib/hooks";
 import {
   buildKeyValueTable,
   buildMarkdownTable,
+  escapeMarkdownLinkLabel,
   escapeMarkdownText,
   formatCount,
   formatDisplayDate,
@@ -77,7 +78,7 @@ function buildPostMarkdown(post: ForumPost, includeHeading = true): string {
         post.attachments
           .slice(0, 15)
           .map((att) => [
-            `[${escapeMarkdownText(att.filename)}](${att.url})`,
+            `[${escapeMarkdownLinkLabel(att.filename)}](${att.url})`,
             att.size || "—",
             att.downloads !== undefined ? formatCount(att.downloads) : "—",
           ]),
@@ -93,7 +94,7 @@ function buildPostMarkdown(post: ForumPost, includeHeading = true): string {
         post.images
           .slice(0, 10)
           .map((img, i) => [
-            `[${escapeMarkdownText(img.alt || `Image ${i + 1}`)}](${img.url})`,
+            `[${escapeMarkdownLinkLabel(img.alt || `Image ${i + 1}`)}](${img.url})`,
             img.width && img.height ? `${img.width}×${img.height}` : img.size_label || "—",
           ]),
       ),

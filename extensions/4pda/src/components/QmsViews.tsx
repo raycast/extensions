@@ -17,6 +17,7 @@ import { fourPda } from "../lib/client";
 import { getErrorDescription } from "../lib/errors";
 import {
   buildMarkdownTable,
+  escapeMarkdownLinkLabel,
   escapeMarkdownText,
   formatDisplayDate,
   modShortcut,
@@ -222,7 +223,7 @@ function QmsMessageDetailView({ message, senderLabel, threadTitle, threadUrl }: 
       "## Attachments",
       buildMarkdownTable(
         ["File", "Size"],
-        message.attachments.map((att) => [`[${escapeMarkdownText(att.filename)}](${att.url})`, att.size || "—"]),
+        message.attachments.map((att) => [`[${escapeMarkdownLinkLabel(att.filename)}](${att.url})`, att.size || "—"]),
       ),
     );
   }
@@ -374,7 +375,7 @@ export function QmsThreadView({ threadId, memberId, initialTitle, initialUsernam
                     buildMarkdownTable(
                       ["Attachment", "Size"],
                       msg.attachments.map((att) => [
-                        `[${escapeMarkdownText(att.filename)}](${att.url})`,
+                        `[${escapeMarkdownLinkLabel(att.filename)}](${att.url})`,
                         att.size || "—",
                       ]),
                     ),
