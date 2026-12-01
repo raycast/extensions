@@ -141,7 +141,8 @@ export function AnalysisForm(props: {
     if (!selectionField || props.initialValues?.[selectionField.id]) return;
     (async () => {
       const selected = await getSelectedText().catch(() => "");
-      if (selected.trim() && !values[selectionField.id]) setValue(selectionField.id, selected.trim());
+      // Functional update: never overwrite what the user typed meanwhile.
+      if (selected.trim()) setValue(selectionField.id, (current) => current || selected.trim());
     })();
   }, []);
 
