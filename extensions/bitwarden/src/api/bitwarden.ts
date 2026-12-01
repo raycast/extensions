@@ -129,11 +129,11 @@ const BinDownloadLogger = (() => {
 })();
 
 export const cliInfo = {
-  version: "2026.4.2",
+  version: "2026.11.1",
   get sha256() {
-    if (platform === "windows") return "db30a5b7dfb8ab1c657e14c566a77649b1ef66864c1c09c5e5437b5667f9e014";
-    if (process.arch === "arm64") return "885b4b15074452f175ddf03d1315ec1fa8a83912ee3ac9267750a5a038292599";
-    return "1dc091b65494612a2c371e27a4267a6e29f9ebabc7f854f6323fa8f1ac344cb2";
+    if (platform === "windows") return "23a3e34fdd11ec30ad0f5c9f3f89275f26567c64b2cbf7bb9b3d059805afedd4";
+    if (process.arch === "arm64") return "0447a5c94b5893deb3fbe4f4ac02e8d811e2f9815c27d567d08b4fc70486cff1";
+    return "3a6960251682d428ca35bb74ebb43f80ae061a5df21651141aa23a8e0b90d0c5";
   },
   downloadPage: "https://github.com/bitwarden/clients/releases",
   path: {
@@ -162,7 +162,9 @@ export const cliInfo = {
       archSuffix = process.arch === "arm64" ? "-arm64" : "";
     }
 
-    return `${this.downloadPage}/download/cli-v${this.version}/bw-${platform}${archSuffix}-${this.version}.zip`;
+    // Starting with 2026.11.1 the official release artifacts are prefixed with "bit-"
+    // (the OSS-only builds get an "oss-" prefix instead).
+    return `${this.downloadPage}/download/cli-v${this.version}/bw-bit-${platform}${archSuffix}-${this.version}.zip`;
   },
 } as const;
 
