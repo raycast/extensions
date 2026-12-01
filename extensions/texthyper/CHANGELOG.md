@@ -1,6 +1,6 @@
 # Texthyper Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-01
 
 - Save to Texthyper: a typed URL, the current browser tab (as rendered, paywalls included), or a selected or copied link
 - Search Library: lists, folders, tags and full-text search, with actions on each article
