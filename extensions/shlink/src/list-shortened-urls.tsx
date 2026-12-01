@@ -12,7 +12,7 @@ import {
     showHUD,
     showToast,
 } from "@raycast/api";
-import { showFailureToast, useCachedState } from "@raycast/utils";
+import { showFailureToast, useCachedState, usePromise } from "@raycast/utils";
 import { tmpdir } from "os";
 import path from "path";
 import QRCode from "qrcode";
@@ -58,30 +58,14 @@ export default function Command() {
     const [error, setError] = useState<Error | null>(null);
     const cancelRef = useRef<AbortController | null>(null);
     const [showQR, setShowQR] = useCachedState<boolean>("showQR", false);
-    const [qrCodes, setQrCodes] = useState<Record<string, string>>({});
-
-    useEffect(() => {
-        if (!showQR) {
-            return;
-        }
-        const missing = state.data.filter((item) => !qrCodes[item.shortUrl]);
-        if (missing.length === 0) {
-            return;
-        }
-        let cancelled = false;
-        Promise.all(
-            missing.map(async (item) => [item.shortUrl, await QRCode.toDataURL(item.shortUrl, qrOptions)] as const),
-        )
-            .then((entries) => {
-                if (!cancelled) {
-                    setQrCodes((previous) => ({ ...previous, ...Object.fromEntries(entries) }));
-                }
-            })
-            .catch((error) => showFailureToast(error, { title: "Failed to generate QR codes" }));
-        return () => {
-            cancelled = true;
-        };
-    }, [showQR, state.data, qrCodes]);
+    const { data: qrCodes = {} } = usePromise(
+        async (shortUrls: string[]) =>
+            Object.fromEntries(
+                await Promise.all(shortUrls.map(async (url) => [url, await QRCode.toDataURL(url, qrOptions)] as const)),
+            ),
+        [state.data.map((item) => item.shortUrl)],
+        { execute: showQR, failureToastOptions: { title: "Failed to generate QR codes" } },
+    );
 
     const loadNextPage = useCallback(async (searchText: string, nextPage: number, signal?: AbortSignal) => {
         setState((previous) => ({ ...previous, isLoading: true }));
