@@ -84,8 +84,30 @@ export type NewStudy = {
   researchType?: string;
 };
 
-/** Creates the study as a draft, then sets language and interview length. Never publishes. */
-export async function createDraftStudy(input: NewStudy): Promise<Study> {
+export type DraftResult = {
+  study: Study;
+  /** False when the draft was created but its language and interview length could not be saved. */
+  settingsSaved: boolean;
+  settingsError?: string;
+};
+
+function message(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** Sets language and interview length on an existing draft. Never publishes. */
+export async function saveDraftSettings(study: Study, language: string, duration: number): Promise<Study> {
+  const edited = await callTool("edit_research", { researchId: study.id, language, duration });
+  return toStudy(edited) ?? study;
+}
+
+/**
+ * Creates the study as a draft, then sets language and interview length. Never publishes.
+ * If the draft is created but the settings step fails, the created study is still returned
+ * (settingsSaved: false) so the caller can retry the settings on the same draft instead of
+ * creating a second one.
+ */
+export async function createDraftStudy(input: NewStudy): Promise<DraftResult> {
   const created = await callTool("create_research", {
     name: input.name,
     description: `Audience: ${input.audience}`,
@@ -98,12 +120,11 @@ export async function createDraftStudy(input: NewStudy): Promise<Study> {
   if (!study) {
     throw new Error("Frank created the study but did not return its ID. Open Frank to check it.");
   }
-  const edited = await callTool("edit_research", {
-    researchId: study.id,
-    language: input.language,
-    duration: input.duration,
-  });
-  return toStudy(edited) ?? study;
+  try {
+    return { study: await saveDraftSettings(study, input.language, input.duration), settingsSaved: true };
+  } catch (error) {
+    return { study, settingsSaved: false, settingsError: message(error) };
+  }
 }
 
 export async function listStudies(): Promise<Study[]> {

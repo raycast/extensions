@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "frank-ai-researcher",
   "title": "Frank AI Researcher",
-  "description": "Start AI-moderated voice interview studies in Frank AI Researcher and open your recent studies and their interview links.",
+  "description": "Draft voice interview studies in Frank AI Researcher and open recent studies and interview links. Requires a Frank account.",
   "icon": "frank-icon.png",
   "author": "nar-vardanyan",
   "platforms": ["macOS", "Windows"],

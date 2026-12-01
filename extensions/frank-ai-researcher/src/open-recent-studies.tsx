@@ -29,17 +29,30 @@ function statusColor(status?: string): Color {
 }
 
 export default function Command() {
-  const { data, isLoading, revalidate } = usePromise(listStudies, [], {
+  const { data, error, isLoading, revalidate } = usePromise(listStudies, [], {
     failureToastOptions: { title: "Could not load your Frank studies" },
   });
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search your studies">
-      <List.EmptyView
-        icon={Icon.Microphone}
-        title="No studies yet"
-        description="Use Start Customer Study to draft your first voice interview study."
-      />
+      {error ? (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Could not load your Frank studies"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <List.EmptyView
+          icon={Icon.Microphone}
+          title="No studies yet"
+          description="Use Start Customer Study to draft your first voice interview study."
+        />
+      )}
       {(data ?? []).map((study) => (
         <List.Item
           key={study.id}

@@ -28,17 +28,25 @@ async function readJsonRpc(response: Response): Promise<JsonRpcResponse | undefi
     return undefined;
   }
   if (type.includes("text/event-stream")) {
-    // Take the last JSON-RPC response carried in the SSE stream.
+    // SSE: events are separated by a blank line, and one event's JSON can span several
+    // data: lines. Join each event's data lines with "\n" before parsing, and keep the
+    // last JSON-RPC response (result or error) in the stream.
     let last: JsonRpcResponse | undefined;
-    for (const line of body.split(/\r?\n/)) {
-      if (line.startsWith("data:")) {
-        const data = line.slice(5).trim();
-        if (data) {
-          const parsed = JSON.parse(data) as JsonRpcResponse;
-          if ("result" in parsed || "error" in parsed) {
-            last = parsed;
-          }
-        }
+    for (const event of body.split(/\r?\n\r?\n/)) {
+      const data = event
+        .split(/\r?\n/)
+        .filter((line) => line.startsWith("data:"))
+        .map((line) => {
+          const value = line.slice(5);
+          return value.startsWith(" ") ? value.slice(1) : value;
+        })
+        .join("\n");
+      if (!data.trim()) {
+        continue;
+      }
+      const parsed = JSON.parse(data) as JsonRpcResponse;
+      if ("result" in parsed || "error" in parsed) {
+        last = parsed;
       }
     }
     return last;
