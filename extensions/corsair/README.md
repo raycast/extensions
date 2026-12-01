@@ -33,4 +33,4 @@ You need a Corsair account. It's free to start at [hub.corsair.dev](https://hub.
 
 The first command you open asks you to sign in to Corsair in your browser and pick which of your links Raycast uses. Raycast AI asks once more the first time you use @corsair, because Raycast keeps AI sign-ins separate from extension commands. To sign out, use **Sign Out of Corsair** in any command's actions.
 
-The extension talks only to Corsair (`mcp.corsair.dev` and `hub.corsair.dev`). It sends nothing anywhere else and has no analytics.
+The extension talks only to Corsair (`mcp.corsair.dev`, `hub.corsair.dev` and `auth.corsair.dev`). It sends nothing anywhere else and has no analytics.
