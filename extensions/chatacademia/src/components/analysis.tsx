@@ -12,7 +12,7 @@ import {
   Keyboard,
 } from "@raycast/api";
 import { useForm, usePromise } from "@raycast/utils";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import {
   buildAnalysisArguments,
   estimateCredits,
@@ -136,13 +136,16 @@ export function AnalysisForm(props: {
     },
   });
 
+  const latestValues = useRef(values);
+  latestValues.current = values;
+
   // Prefill the main text field from the selected text in the frontmost app.
   useEffect(() => {
     if (!selectionField || props.initialValues?.[selectionField.id]) return;
     (async () => {
       const selected = await getSelectedText().catch(() => "");
-      // Functional update: never overwrite what the user typed meanwhile.
-      if (selected.trim()) setValue(selectionField.id, (current) => current || selected.trim());
+      // Check the latest value: never overwrite what the user typed meanwhile.
+      if (selected.trim() && !latestValues.current[selectionField.id]) setValue(selectionField.id, selected.trim());
     })();
   }, []);
 
