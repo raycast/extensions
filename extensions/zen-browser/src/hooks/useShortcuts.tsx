@@ -3,6 +3,7 @@ import { getShorcutsJsonPath } from "../util";
 import fs, { existsSync } from "fs";
 import path from "path";
 import { ReactNode } from "react";
+import { UnknownError } from "../components";
 
 type AppleScriptModifier = Shortcut["modifiers"][number];
 
@@ -26,13 +27,11 @@ const ZEN_DEFAULT_WORKSPACE_SHORTCUTS = Array.from({ length: 10 }, (_, i) => ({
 }));
 
 function readCustomKeys(profilePath: string): Record<string, CustomKey> {
-  try {
-    const parsed = JSON.parse(fs.readFileSync(path.join(profilePath, "customKeys.json"), "utf8"));
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    // Missing or unreadable file means nothing was customized.
-    return {};
-  }
+  const customKeysPath = path.join(profilePath, "customKeys.json");
+  // No file means nothing was customized. Any other read or parse error is surfaced to the user.
+  if (!existsSync(customKeysPath)) return {};
+  const parsed = JSON.parse(fs.readFileSync(customKeysPath, "utf8"));
+  return parsed && typeof parsed === "object" ? parsed : {};
 }
 
 export function shortcutsFromCustomKeys(overrides: Record<string, CustomKey>): Shortcut[] {
@@ -59,7 +58,12 @@ export function useShortcuts(): { shortcuts: Shortcut[]; errorView: ReactNode } 
 
   if (!existsSync(shortcutsPath)) {
     // A missing Zen install is reported by useListWorkspaces, which looks for the session file.
-    return { shortcuts: shortcutsFromCustomKeys(readCustomKeys(path.dirname(shortcutsPath))), errorView: undefined };
+    try {
+      return { shortcuts: shortcutsFromCustomKeys(readCustomKeys(path.dirname(shortcutsPath))), errorView: undefined };
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      return { shortcuts: [], errorView: <UnknownError message={`Could not read customKeys.json: ${reason}`} /> };
+    }
   }
   const file = fs.readFileSync(shortcutsPath, "utf8");
   const { shortcuts: shortcutModels } = JSON.parse(file) as { shortcuts: ShortcutModel[] };
