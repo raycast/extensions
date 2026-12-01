@@ -155,15 +155,18 @@ export async function queryDatabase(
   }
 }
 
+export const RELATION_PAGE_LIMIT = 100;
+
 // Relation pickers only need a title and an icon. Querying every page of every
-// related database with all of its properties exhausts the extension's memory.
-export async function queryRelationPages(databaseId: string) {
+// related database with all of its properties exhausts the extension's memory,
+// so only the most recently edited pages are loaded.
+export async function queryRelationPages(databaseId: string): Promise<{ pages: Page[]; hasMore: boolean }> {
   try {
     const notion = getNotionClient();
     const dataSourceId = await resolveDataSourceId(notion, databaseId);
-    const { results } = await notion.dataSources.query({
+    const { results, has_more } = await notion.dataSources.query({
       data_source_id: dataSourceId,
-      page_size: 100,
+      page_size: RELATION_PAGE_LIMIT,
       filter_properties: ["title"],
       sorts: [
         {
@@ -173,9 +176,9 @@ export async function queryRelationPages(databaseId: string) {
       ],
     });
 
-    return results.map(pageMapper);
+    return { pages: results.map(pageMapper), hasMore: has_more };
   } catch (err) {
-    return handleError(err, "Failed to query database", []);
+    return handleError(err, "Failed to query database", { pages: [], hasMore: false });
   }
 }
 

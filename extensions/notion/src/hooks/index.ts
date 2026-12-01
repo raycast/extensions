@@ -26,16 +26,14 @@ export function useUsers() {
 export function useRelations(properties: DatabaseProperty[]) {
   return useCachedPromise(
     async (properties: DatabaseProperty[]) => {
-      const relationPages: Record<string, Page[]> = {};
+      const relationPages: Record<string, { pages: Page[]; hasMore: boolean }> = {};
 
       await Promise.all(
         properties.map(async (property) => {
           if (!isType(property, "relation")) return null;
           const relationId = property.config.data_source_id || property.config.database_id;
           if (!relationId) return null;
-          const pages = await queryRelationPages(relationId);
-          relationPages[relationId] = pages;
-          return pages;
+          relationPages[relationId] = await queryRelationPages(relationId);
         }),
       );
 
