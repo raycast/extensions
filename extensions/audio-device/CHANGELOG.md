@@ -1,5 +1,9 @@
 # Audio Device Changelog
 
+## [Fix Deeplinks With Numeric Device IDs] - {PR_MERGE_DATE}
+
+- Set Input Device and Set Output Device no longer crash when a Quicklink or deeplink passes the device ID as a number, for example `context={"deviceId":103}`.
+
 ## [Fix missing input volumes with some USB devices] - 2026-12-02
 
 - Fix a crash that hid the volume of every input device, and stopped pinned input volumes, when a connected device (such as the Insta360 Link 2C) reports an infinite volume.

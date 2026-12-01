@@ -49,11 +49,13 @@ import { createDeepLink, deviceUidKey, findDeviceByUid } from "./utils";
 
 type DeviceListProps = {
   ioType: IOType;
-  deviceId?: string;
+  // Comes from a deeplink's `context` JSON, so it can be a number when the link was written by hand.
+  deviceId?: string | number;
   deviceName?: string;
 };
 
-export function DeviceList({ ioType, deviceId, deviceName }: DeviceListProps) {
+export function DeviceList({ ioType, deviceId: rawDeviceId, deviceName }: DeviceListProps) {
+  const deviceId = rawDeviceId == null || rawDeviceId === "" ? undefined : String(rawDeviceId);
   const { isLoading, data, revalidateDevices } = useAudioDevices(ioType);
   const [currentOverride, setCurrentOverride] = useState<string | null>(null);
   const [volumeOverrides, setVolumeOverrides] = useState<Record<string, Partial<VolumeInfo>>>({});
