@@ -43,18 +43,25 @@ export default function SearchTasks() {
   const {
     data: scope,
     isLoading: scopeLoading,
+    error: scopeError,
     revalidate: revalidateScope,
-  } = usePromise(async (): Promise<Scope> => {
-    const { store } = runtime();
-    const session = await store.session();
-    if (!session) return { kind: "signed_out" };
-    const workspace = await store.workspace();
-    return {
-      kind: "ready",
-      email: session.email,
-      workspaceId: workspace?.id ?? "",
-    };
-  });
+  } = usePromise(
+    async (): Promise<Scope> => {
+      const { store } = runtime();
+      const session = await store.session();
+      if (!session) return { kind: "signed_out" };
+      const workspace = await store.workspace();
+      return {
+        kind: "ready",
+        email: session.email,
+        workspaceId: workspace?.id ?? "",
+      };
+    },
+    [],
+    {
+      failureToastOptions: { title: "Could not read saved Comma session" },
+    },
+  );
 
   const accountEmail = scope?.kind === "ready" ? scope.email : "";
   const workspaceId = scope?.kind === "ready" ? scope.workspaceId : "";
@@ -156,8 +163,8 @@ export default function SearchTasks() {
     );
 
   const loading = scopeLoading || isLoading;
-  const hasError = Boolean(error) && !loading;
-  const rows = !canLoad || error ? [] : (data ?? []);
+  const hasError = Boolean(scopeError || error) && !loading;
+  const rows = !canLoad || scopeError || error ? [] : (data ?? []);
   const { scheme } = runtime();
 
   return (
@@ -176,16 +183,31 @@ export default function SearchTasks() {
       {hasError && (
         <List.EmptyView
           icon={Icon.Warning}
-          title={query ? "Could not search Tasks" : "Could not load Tasks"}
+          title={
+            scopeError
+              ? "Could not read saved Comma session"
+              : query
+                ? "Could not search Tasks"
+                : "Could not load Tasks"
+          }
           description="Press Return to try again."
           actions={
             <ActionPanel>
               <Action
                 title="Try Again"
                 icon={Icon.ArrowClockwise}
-                onAction={revalidate}
+                onAction={() => {
+                  if (scopeError) {
+                    void revalidateScope();
+                  } else {
+                    revalidate();
+                  }
+                }}
               />
-              <CommaActions onDisconnected={onDisconnected} />
+              <CommaActions
+                connected={canLoad}
+                onDisconnected={onDisconnected}
+              />
             </ActionPanel>
           }
         />
