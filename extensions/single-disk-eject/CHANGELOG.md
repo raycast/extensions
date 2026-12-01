@@ -1,6 +1,6 @@
 # Single Disk Eject Changelog
 
-## [Trim Ignored Volumes] - {PR_MERGE_DATE}
+## [Trim Ignored Volumes] - 2026-12-01
 
 - Trim each Ignored Volumes entry so "Macintosh HD, Recovery" hides every listed volume on macOS
 
