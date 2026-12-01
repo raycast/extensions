@@ -288,7 +288,13 @@ function readCached<T>(key: string): T | undefined {
 function useAudioDevices(type: IOType) {
   type DeviceInfo = { devices: AudioDevice[]; current: AudioDevice };
 
-  const [cachedDevices] = useState(() => readCached<DeviceInfo>(`devices_${type}`));
+  const [cachedDevices] = useState(() => {
+    const cached = readCached<DeviceInfo>(`devices_${type}`);
+    if (!cached) return undefined;
+    // Device lists cached by earlier versions store IDs as numbers.
+    const toDevice = (device: AudioDevice): AudioDevice => ({ ...device, id: String(device.id) });
+    return { devices: cached.devices.map(toDevice), current: cached.current && toDevice(cached.current) };
+  });
   const [cachedVolumes] = useState(
     () => readCached<Record<string, { volume?: number; muted?: boolean }>>(`volumes_${type}`) ?? {},
   );
