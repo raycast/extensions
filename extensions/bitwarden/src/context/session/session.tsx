@@ -2,7 +2,7 @@ import { LocalStorage, getPreferenceValues } from "@raycast/api";
 import { createContext, PropsWithChildren, ReactNode, useContext, useMemo, useRef } from "react";
 import UnlockForm from "~/components/UnlockForm";
 import { VaultLoadingFallback } from "~/components/searchVault/VaultLoadingFallback";
-import { LOCAL_STORAGE_KEY, VAULT_LOCK_MESSAGES } from "~/constants/general";
+import { BIOMETRIC_REPROMPT_HASH, LOCAL_STORAGE_KEY, VAULT_LOCK_MESSAGES } from "~/constants/general";
 import { VAULT_TIMEOUT } from "~/constants/preferences";
 import { useBitwarden } from "~/context/bitwarden";
 import { useSessionReducer } from "~/context/session/reducer";
@@ -94,8 +94,8 @@ export function SessionProvider(props: SessionProviderProps) {
     }
   }
 
-  async function handleUnlock(password: string, token: string) {
-    const passwordHash = await hashMasterPasswordForReprompting(password);
+  async function handleUnlock(password: string | null, token: string) {
+    const passwordHash = password ? await hashMasterPasswordForReprompting(password) : BIOMETRIC_REPROMPT_HASH;
     await SessionStorage.saveSession(token, passwordHash);
     await LocalStorage.removeItem(LOCAL_STORAGE_KEY.VAULT_LOCK_REASON);
     dispatch({ type: "unlock", token, passwordHash });
@@ -114,6 +114,9 @@ export function SessionProvider(props: SessionProviderProps) {
   }
 
   async function confirmMasterPassword(password: string): Promise<boolean> {
+    // Biometric unlock stores a sentinel instead of a master password hash;
+    // there is no master password to re-verify, so reprompt checks pass.
+    if (state.passwordHash === BIOMETRIC_REPROMPT_HASH) return true;
     const enteredPasswordHash = await hashMasterPasswordForReprompting(password);
     return enteredPasswordHash === state.passwordHash;
   }

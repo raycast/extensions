@@ -222,6 +222,13 @@
       "mode": "view"
     },
     {
+      "name": "open-vault",
+      "title": "Reopen Vault",
+      "description": "Reopen the vault search window (used after Touch ID unlock).",
+      "icon": "search.png",
+      "mode": "no-view"
+    },
+    {
       "name": "lock-vault",
       "title": "Lock Vault",
       "subtitle": "Bitwarden",
@@ -394,6 +401,15 @@
           "value": "-1"
         }
       ]
+    },
+    {
+      "name": "biometricUnlock",
+      "type": "checkbox",
+      "required": false,
+      "default": true,
+      "title": "Biometric Unlock",
+      "label": "Unlock with Touch ID",
+      "description": "Unlock the vault with Touch ID via the Bitwarden desktop app instead of the master password. Requires the desktop app running with biometric unlock enabled, and Bitwarden CLI 2026.11.1 or newer set as the CLI Path (the server must enable the biometrics-sdk-ipc flag)."
     },
     {
       "name": "windowActionOnCopy",

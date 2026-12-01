@@ -8,6 +8,8 @@ import { Folder, Item, ItemType, Login } from "~/types/vault";
 import { getPasswordGeneratingArgs } from "~/utils/passwords";
 import { getServerUrlPreference } from "~/utils/preferences";
 import {
+  BiometricTimeoutError,
+  BiometricUnlockError,
   EnsureCliBinError,
   InstalledCLINotFoundError,
   InvalidSessionTokenError,
@@ -42,7 +44,8 @@ type ActionListeners = {
   login?: () => MaybePromise<void>;
   logout?: (reason?: string) => MaybePromise<void>;
   lock?: (reason?: string) => MaybePromise<void>;
-  unlock?: (password: string, sessionToken: string) => MaybePromise<void>;
+  /** `password` is `null` when the vault was unlocked with biometrics */
+  unlock?: (password: string | null, sessionToken: string) => MaybePromise<void>;
 };
 
 type ActionListenersMap<T extends keyof ActionListeners = keyof ActionListeners> = Map<T, Set<ActionListeners[T]>>;
@@ -55,6 +58,8 @@ type ExecProps = {
   abortController?: AbortController;
   input?: string;
   env?: Record<string, string>;
+  /** Kill the CLI process after this many milliseconds, used for commands that may wait on user interaction */
+  timeout?: number;
 };
 
 type LockOptions = {
@@ -86,6 +91,28 @@ type CreateLoginItemOptions = {
 };
 
 const { supportPath } = environment;
+
+/** First CLI version with the desktop biometric unlock wired into `bw unlock` */
+const MIN_BIOMETRIC_CLI_VERSION = "2026.11.1";
+/** How long to wait for the Touch ID interaction before giving up (and reporting a timeout without restoring the window) */
+const BIOMETRIC_UNLOCK_TIMEOUT_MS = 15_000;
+
+/** Numeric comparison of dotted versions, e.g. compareVersions("2026.11.1", "2026.4.2") > 0 */
+export function compareVersions(a: string, b: string): number {
+  const parse = (version: string) =>
+    version
+      .trim()
+      .replace(/^v/, "")
+      .split(".")
+      .map((part) => parseInt(part, 10) || 0);
+  const aParts = parse(a);
+  const bParts = parse(b);
+  for (let i = 0; i < Math.max(aParts.length, bParts.length); i++) {
+    const diff = (aParts[i] ?? 0) - (bParts[i] ?? 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+}
 
 const Δ = "5"; // changing this forces a new bin download for people that had a failed one
 const BinDownloadLogger = (() => {
@@ -323,7 +350,7 @@ export class Bitwarden {
   }
 
   private async exec(args: string[], options: ExecProps): Promise<ExecaChildProcess> {
-    const { abortController, input = "", resetVaultTimeout, env: envOverrides } = options ?? {};
+    const { abortController, input = "", resetVaultTimeout, env: envOverrides, timeout } = options ?? {};
 
     let env = this.env;
     if (this.tempSessionToken) {
@@ -332,7 +359,12 @@ export class Bitwarden {
     }
     if (envOverrides) env = { ...env, ...envOverrides };
 
-    const result = await execa(this.cliPath, args, { input, env, signal: abortController?.signal });
+    const result = await execa(this.cliPath, args, {
+      input,
+      env,
+      signal: abortController?.signal,
+      timeout,
+    });
 
     if (this.isPromptWaitingForMasterPassword(result)) {
       /* since we have the session token in the env, the password 
@@ -435,6 +467,103 @@ export class Bitwarden {
       const { error } = await this.handleCommonErrors(execError);
       if (!error) throw execError;
       return { error };
+    }
+  }
+
+  /**
+   * Unlocks the vault using the CLI's desktop biometric integration (Touch ID on macOS).
+   * Requires a CLI that wires biometrics into `bw unlock` (2026.11.1+) and the Bitwarden
+   * desktop app running with biometric unlock enabled; the server must deliver the
+   * `biometrics-sdk-ipc` feature flag to the CLI. The CLI itself falls back to an
+   * interactive master password prompt when biometrics are unavailable, which cannot be
+   * answered here — that outcome is surfaced as a {@link BiometricUnlockError}.
+   */
+  async unlockWithBiometrics(): Promise<MaybeError<string>> {
+    try {
+      await this.assertBiometricsAvailable();
+
+      this.clearSessionToken();
+      let execResult: ExecaReturnValue;
+      try {
+        // `input: "\n"`: when biometrics are dismissed/canceled the CLI falls back to an
+        // interactive inquirer master-password prompt. With a closed empty stdin that
+        // prompt never settles and the CLI hangs until our timeout; a newline makes the
+        // prompt resolve instantly with an empty password, the CLI errors out
+        // ("Invalid master password" on stderr) and we classify it as a cancellation.
+        execResult = await this.exec(["unlock", "--raw"], {
+          resetVaultTimeout: true,
+          timeout: BIOMETRIC_UNLOCK_TIMEOUT_MS,
+          input: "\n",
+        });
+      } catch (execError) {
+        // The CLI fell back to the interactive master-password prompt (biometrics
+        // unavailable, dismissed or timed out) — the prompt cannot be answered here.
+        const execaError = execError as ExecaError;
+        const stderr = execaError.stderr ?? "";
+        const timedOut = execaError.timedOut === true || /timed out/i.test((execError as Error).message);
+        if (timedOut) {
+          throw new BiometricTimeoutError("Touch ID timed out. Reopen Raycast to try again.");
+        }
+        if (execError instanceof VaultIsLockedError || /master password/i.test(stderr)) {
+          throw new BiometricUnlockError("Touch ID did not complete. Unlock with your master password instead.");
+        }
+        throw execError;
+      }
+
+      const sessionToken = execResult.stdout;
+      if (!sessionToken.trim()) throw new InvalidSessionTokenError();
+
+      this.setSessionToken(sessionToken);
+      await this.saveLastVaultStatus("unlock", "unlocked");
+      await this.callActionListeners("unlock", null, sessionToken);
+
+      return { result: sessionToken };
+    } catch (execError) {
+      // Pre-check failures are already displayable; surface them through the result contract.
+      if (execError instanceof BiometricUnlockError) return { error: execError };
+      captureException("Failed to unlock vault with biometrics", execError);
+      const { error } = await this.handleCommonErrors(execError);
+      if (!error) throw execError;
+      return { error };
+    }
+  }
+
+  /**
+   * Pre-flight check for {@link unlockWithBiometrics}: verifies the CLI supports the
+   * desktop biometric integration and the desktop app is running. Call this before
+   * hiding the Raycast window so detectable problems can be shown in the UI.
+   */
+  async ensureBiometricsAvailable(): Promise<MaybeError> {
+    try {
+      await this.assertBiometricsAvailable();
+      return { result: undefined };
+    } catch (error) {
+      if (error instanceof BiometricUnlockError) return { error };
+      captureException("Failed to check biometrics availability", error);
+      return { error: new BiometricUnlockError() };
+    }
+  }
+
+  private async assertBiometricsAvailable(): Promise<void> {
+    const cachedVersion = Cache.get(CACHE_KEYS.CLI_VERSION) as string | undefined;
+    const version = cachedVersion || (await this.getVersion()).result;
+    if (version && compareVersions(version, MIN_BIOMETRIC_CLI_VERSION) < 0) {
+      throw new BiometricUnlockError(
+        `Biometric unlock requires Bitwarden CLI ${MIN_BIOMETRIC_CLI_VERSION} or newer (found ${version}). Set the "Bitwarden CLI Path" preference to your local CLI installation.`
+      );
+    }
+    if (!(await this.isDesktopAppRunning())) {
+      throw new BiometricUnlockError("The Bitwarden desktop app must be running to unlock with Touch ID.");
+    }
+  }
+
+  private async isDesktopAppRunning(): Promise<boolean> {
+    if (platform !== "macos") return true;
+    try {
+      await execa("pgrep", ["-x", "Bitwarden"]);
+      return true;
+    } catch {
+      return false;
     }
   }
 
