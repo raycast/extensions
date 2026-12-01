@@ -4,115 +4,79 @@ import {
   Icon,
   LaunchType,
   List,
-  Toast,
   launchCommand,
-  showToast,
 } from "@raycast/api";
-import { useEffect, useRef, useState } from "react";
-import { Unauthorized, type ApiTask } from "./lib/api";
-import { inWorkspace } from "./lib/ask";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
+import { useState } from "react";
+import { searchQuery } from "./lib/api";
 import { taskLink } from "./lib/links";
-import {
-  createTaskSearch,
-  type SearchView,
-  type TaskSearch,
-} from "./lib/search";
-import type { Workspace } from "./lib/store";
+import { loadTaskPage, type TaskCursor, type TaskRow } from "./lib/search";
 import { CommaActions } from "./actions";
 import { runtime } from "./runtime";
 
-type State =
-  | { kind: "loading" }
-  | { kind: "signed_out" }
-  | { kind: "choose_workspace" }
-  | { kind: "unavailable" }
-  | {
-      kind: "ready";
-      workspace: Workspace;
-      tasks: ApiTask[];
-      next: string | undefined;
-    };
+type Gate = "ready" | "signed_out" | "choose_workspace";
 
-export default function SearchTasks() {
-  const [state, setState] = useState<State>({ kind: "loading" });
-  const [loadingMore, setLoadingMore] = useState(false);
-  /** The Workspace whose Tasks the list shows. */
-  const listed = useRef<string | undefined>(undefined);
-  /** What the person searches for, and the Tasks the server found. No query shows the list. */
-  const [found, setFound] = useState<SearchView | undefined>(undefined);
-  // One request for each query that Raycast passes on (`throttle`), for at most 20 Tasks.
-  const searchRef = useRef<TaskSearch | undefined>(undefined);
-  if (!searchRef.current) {
-    const { store, api } = runtime();
-    searchRef.current = createTaskSearch({
-      store,
-      api,
-      onChange: setFound,
-      onSignedOut: () => setState({ kind: "signed_out" }),
-      onChooseWorkspace: () => setState({ kind: "choose_workspace" }),
-      onError: () =>
-        showToast({
-          style: Toast.Style.Failure,
-          title: "Could not search Tasks",
-        }),
+const SEARCH_PLACEHOLDER = "Search your Tasks";
+
+async function openCommand(name: string, label: string) {
+  try {
+    await launchCommand({ name, type: LaunchType.UserInitiated });
+  } catch (error) {
+    await showFailureToast(error, {
+      title: `Could not open ${label}`,
+      message: `Make sure ${label} is enabled in Raycast.`,
     });
   }
-  const search = searchRef.current;
+}
 
-  // One page when the list opens; the next page only when the person reaches the end.
-  const load = async (cursor?: string) => {
-    const { api, store } = runtime();
-    const session = await store.session();
-    if (!session) return setState({ kind: "signed_out" });
-    const client = api(session.token);
-    // A cursor belongs to the Workspace it came from: the list starts over when the Workspace is another one.
-    const shown = listed.current;
-    try {
-      const read = await inWorkspace(store, client, (workspace) =>
-        client.tasks(
-          workspace.groupId,
-          workspace.id === shown ? cursor : undefined,
-        ),
-      );
-      if (!read) return setState({ kind: "choose_workspace" });
-      const { workspace, value: page } = read;
-      listed.current = workspace.id;
-      setState((before) => ({
-        kind: "ready",
-        workspace,
-        tasks:
-          before.kind === "ready" && cursor && shown === workspace.id
-            ? [...before.tasks, ...page.tasks]
-            : page.tasks,
-        next: page.next,
-      }));
-    } catch (error) {
-      if (error instanceof Unauthorized) {
-        await store.clearSession();
-        return setState({ kind: "signed_out" });
-      }
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could not load Tasks",
-      });
-      // A later page that fails keeps the Tasks already shown; a first page that fails stops the loading state.
-      if (!cursor) setState({ kind: "unavailable" });
-    }
-  };
+export default function SearchTasks() {
+  const [searchText, setSearchText] = useState("");
+  const [gate, setGate] = useState<Gate>("ready");
+  const query = searchQuery(searchText);
 
-  useEffect(() => {
-    void load();
-  }, []);
+  const { data, isLoading, error, pagination, revalidate } = useCachedPromise(
+    (activeQuery: string) =>
+      async (options: { page: number; cursor?: TaskCursor }) => {
+        const { api, store } = runtime();
+        const outcome = await loadTaskPage(
+          { store, api },
+          activeQuery,
+          options.cursor,
+        );
+        if (outcome.kind === "signed_out") {
+          setGate("signed_out");
+          return { data: [] as TaskRow[], hasMore: false };
+        }
+        if (outcome.kind === "choose_workspace") {
+          setGate("choose_workspace");
+          return { data: [] as TaskRow[], hasMore: false };
+        }
+        setGate("ready");
+        return {
+          data: outcome.rows,
+          hasMore: outcome.hasMore,
+          cursor: outcome.cursor,
+        };
+      },
+    [query],
+    {
+      keepPreviousData: true,
+      onError: (err) => {
+        void showFailureToast(err, {
+          title: query ? "Could not search Tasks" : "Could not load Tasks",
+        });
+      },
+    },
+  );
 
   const onDisconnected = () => {
-    listed.current = undefined;
-    setFound(undefined);
-    setState({ kind: "signed_out" });
+    setGate("signed_out");
+    void revalidate();
   };
 
-  if (state.kind === "signed_out")
+  if (gate === "signed_out")
     return (
-      <List>
+      <List searchBarPlaceholder={SEARCH_PLACEHOLDER}>
         <List.EmptyView
           icon={Icon.Link}
           title="Connect Comma to see your Tasks"
@@ -122,12 +86,7 @@ export default function SearchTasks() {
               <Action
                 title="Connect Comma"
                 icon={Icon.Link}
-                onAction={() =>
-                  launchCommand({
-                    name: "connect",
-                    type: LaunchType.UserInitiated,
-                  })
-                }
+                onAction={() => void openCommand("connect", "Connect Comma")}
               />
               <CommaActions connected={false} />
             </ActionPanel>
@@ -135,9 +94,10 @@ export default function SearchTasks() {
         />
       </List>
     );
-  if (state.kind === "choose_workspace")
+
+  if (gate === "choose_workspace")
     return (
-      <List>
+      <List searchBarPlaceholder={SEARCH_PLACEHOLDER}>
         <List.EmptyView
           icon={Icon.Building}
           title="Choose a Workspace"
@@ -148,10 +108,7 @@ export default function SearchTasks() {
                 title="Switch Workspace"
                 icon={Icon.Building}
                 onAction={() =>
-                  launchCommand({
-                    name: "switch-workspace",
-                    type: LaunchType.UserInitiated,
-                  })
+                  void openCommand("switch-workspace", "Switch Workspace")
                 }
               />
               <CommaActions onDisconnected={onDisconnected} />
@@ -160,81 +117,45 @@ export default function SearchTasks() {
         />
       </List>
     );
-  // Search results already shown stay when the first page fails; an empty search bar shows the failure.
-  if (state.kind === "unavailable" && !found)
-    return (
-      <List>
-        <List.EmptyView
-          icon={Icon.Warning}
-          title="Could not load Tasks"
-          description="Press Return to try again."
-          actions={
-            <ActionPanel>
-              <Action
-                title="Try Again"
-                icon={Icon.ArrowClockwise}
-                onAction={() => {
-                  setState({ kind: "loading" });
-                  void load();
-                }}
-              />
-              <CommaActions onDisconnected={onDisconnected} />
-            </ActionPanel>
-          }
-        />
-      </List>
-    );
 
-  const ready = state.kind === "ready" ? state : undefined;
+  const hasError = Boolean(error) && !isLoading;
+  const rows = error ? [] : (data ?? []);
   const { scheme } = runtime();
+
   return (
     <List
-      isLoading={
-        state.kind === "loading" || loadingMore || found?.loading === true
-      }
-      searchBarPlaceholder="Search your Tasks"
-      onSearchTextChange={(typed) => void search.run(typed)}
+      isLoading={isLoading}
+      searchBarPlaceholder={SEARCH_PLACEHOLDER}
+      onSearchTextChange={setSearchText}
       throttle
+      pagination={query ? undefined : pagination}
       actions={
         <ActionPanel>
           <CommaActions
-            connected={state.kind !== "loading"}
+            connected={!isLoading || rows.length > 0}
             onDisconnected={onDisconnected}
           />
         </ActionPanel>
       }
-      pagination={
-        ready && !found
-          ? {
-              pageSize: 50,
-              hasMore: ready.next !== undefined,
-              onLoadMore: () => {
-                if (!ready.next || loadingMore) return;
-                setLoadingMore(true);
-                void load(ready.next).finally(() => setLoadingMore(false));
-              },
-            }
-          : undefined
-      }
     >
-      {found?.failed && (
+      {hasError && (
         <List.EmptyView
           icon={Icon.Warning}
-          title="Could not search Tasks"
+          title={query ? "Could not search Tasks" : "Could not load Tasks"}
           description="Press Return to try again."
           actions={
             <ActionPanel>
               <Action
                 title="Try Again"
                 icon={Icon.ArrowClockwise}
-                onAction={() => void search.run(found.query, { force: true })}
+                onAction={revalidate}
               />
               <CommaActions onDisconnected={onDisconnected} />
             </ActionPanel>
           }
         />
       )}
-      {found && !found.loading && !found.failed && found.hits?.length === 0 && (
+      {!hasError && !isLoading && query && rows.length === 0 && (
         <List.EmptyView
           icon={Icon.MagnifyingGlass}
           title="No Tasks found"
@@ -245,7 +166,7 @@ export default function SearchTasks() {
           }
         />
       )}
-      {ready && !found && ready.tasks.length === 0 && (
+      {!hasError && !isLoading && !query && rows.length === 0 && (
         <List.EmptyView
           icon={Icon.Tray}
           title="No Tasks yet"
@@ -257,54 +178,57 @@ export default function SearchTasks() {
           }
         />
       )}
-      {(found?.failed ? [] : (found?.hits ?? [])).map((hit) => (
-        <List.Item
-          key={hit.conversationId}
-          title={hit.title}
-          subtitle={
-            hit.matchedField === "content" && hit.snippet
-              ? hit.snippet
-              : undefined
-          }
-          actions={
-            <ActionPanel>
-              {found?.workspace && (
+      {rows.map((row) =>
+        row.kind === "hit" ? (
+          <List.Item
+            key={row.hit.conversationId}
+            title={row.hit.title}
+            subtitle={
+              row.hit.matchedField === "content" && row.hit.snippet
+                ? row.hit.snippet
+                : undefined
+            }
+            actions={
+              <ActionPanel>
                 <Action.Open
                   title="Open in Comma"
+                  icon={Icon.AppWindow}
                   target={taskLink(scheme, {
-                    workspaceId: found.workspace.id,
-                    groupId: hit.groupId,
-                    conversationId: hit.conversationId,
+                    workspaceId: row.workspace.id,
+                    groupId: row.hit.groupId,
+                    conversationId: row.hit.conversationId,
                   })}
                 />
-              )}
-              <CommaActions onDisconnected={onDisconnected} />
-            </ActionPanel>
-          }
-        />
-      ))}
-      {(found ? [] : (ready?.tasks ?? [])).map((task) => (
-        <List.Item
-          key={task.conversationId}
-          title={task.title}
-          accessories={
-            task.status ? [{ tag: task.status.replaceAll("_", " ") }] : []
-          }
-          actions={
-            <ActionPanel>
-              <Action.Open
-                title="Open in Comma"
-                target={taskLink(scheme, {
-                  workspaceId: ready!.workspace.id,
-                  groupId: task.groupId,
-                  conversationId: task.conversationId,
-                })}
-              />
-              <CommaActions onDisconnected={onDisconnected} />
-            </ActionPanel>
-          }
-        />
-      ))}
+                <CommaActions onDisconnected={onDisconnected} />
+              </ActionPanel>
+            }
+          />
+        ) : (
+          <List.Item
+            key={row.task.conversationId}
+            title={row.task.title}
+            accessories={
+              row.task.status
+                ? [{ tag: row.task.status.replaceAll("_", " ") }]
+                : []
+            }
+            actions={
+              <ActionPanel>
+                <Action.Open
+                  title="Open in Comma"
+                  icon={Icon.AppWindow}
+                  target={taskLink(scheme, {
+                    workspaceId: row.workspace.id,
+                    groupId: row.task.groupId,
+                    conversationId: row.task.conversationId,
+                  })}
+                />
+                <CommaActions onDisconnected={onDisconnected} />
+              </ActionPanel>
+            }
+          />
+        ),
+      )}
     </List>
   );
 }

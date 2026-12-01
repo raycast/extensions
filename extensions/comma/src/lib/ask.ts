@@ -106,8 +106,8 @@ export async function ask(text: string, deps: AskDeps): Promise<AskOutcome> {
     return { kind: "sent", workspace: sent.workspace };
   } catch (error) {
     if (!(error instanceof Unauthorized)) throw error;
-    // Fail closed: the ended session is forgotten, and the words are not lost.
-    await deps.store.clearSession();
+    // Fail closed: forget the ended session if it has not been replaced, and keep the words.
+    await deps.store.clearSessionIfTokenMatches(session.token);
     return draft(true);
   }
 }

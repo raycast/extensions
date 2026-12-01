@@ -4,60 +4,57 @@ import {
   Icon,
   LaunchType,
   List,
-  Toast,
   launchCommand,
   popToRoot,
   showHUD,
-  showToast,
 } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { Unauthorized, type ApiWorkspace } from "./lib/api";
 import { CommaActions } from "./actions";
 import { runtime } from "./runtime";
 
+type WorkspaceLoad =
+  | { kind: "signed_out" }
+  | { kind: "ready"; workspaces: ApiWorkspace[]; chosen: string | undefined };
+
+const SEARCH_PLACEHOLDER = "Search Workspaces";
+
 export default function SwitchWorkspace() {
-  const [workspaces, setWorkspaces] = useState<ApiWorkspace[]>();
-  const [chosen, setChosen] = useState<string>();
-  const [signedOut, setSignedOut] = useState(false);
-  const [loadFailed, setLoadFailed] = useState(false);
-
-  const load = async () => {
-    setWorkspaces(undefined);
-    setLoadFailed(false);
-    const { api, store } = runtime();
-    const session = await store.session();
-    if (!session) return setSignedOut(true);
-    setChosen((await store.workspace())?.id);
-    try {
-      setWorkspaces(await api(session.token).workspaces());
-    } catch (error) {
-      if (error instanceof Unauthorized) {
-        await store.clearSession();
-        return setSignedOut(true);
+  const { data, isLoading, error, revalidate } = usePromise(
+    async (): Promise<WorkspaceLoad> => {
+      const { api, store } = runtime();
+      const session = await store.session();
+      if (!session) return { kind: "signed_out" };
+      const chosen = (await store.workspace())?.id;
+      try {
+        const workspaces = await api(session.token).workspaces();
+        return { kind: "ready", workspaces, chosen };
+      } catch (err) {
+        if (err instanceof Unauthorized) {
+          if (await store.clearSessionIfTokenMatches(session.token)) {
+            return { kind: "signed_out" };
+          }
+          const replacement = await store.session();
+          if (!replacement) return { kind: "signed_out" };
+        }
+        throw err;
       }
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could not load Workspaces",
-      });
-      setLoadFailed(true);
-      setWorkspaces([]);
-    }
-  };
-
-  useEffect(() => {
-    void load();
-  }, []);
+    },
+    [],
+    {
+      onError: (err) => {
+        void showFailureToast(err, { title: "Could not load Workspaces" });
+      },
+    },
+  );
 
   const onDisconnected = () => {
-    setWorkspaces(undefined);
-    setChosen(undefined);
-    setLoadFailed(false);
-    setSignedOut(true);
+    void revalidate();
   };
 
-  if (signedOut)
+  if (data?.kind === "signed_out")
     return (
-      <List>
+      <List searchBarPlaceholder={SEARCH_PLACEHOLDER}>
         <List.EmptyView
           icon={Icon.Link}
           title="Connect Comma first"
@@ -67,12 +64,19 @@ export default function SwitchWorkspace() {
               <Action
                 title="Connect Comma"
                 icon={Icon.Link}
-                onAction={() =>
-                  launchCommand({
-                    name: "connect",
-                    type: LaunchType.UserInitiated,
-                  })
-                }
+                onAction={async () => {
+                  try {
+                    await launchCommand({
+                      name: "connect",
+                      type: LaunchType.UserInitiated,
+                    });
+                  } catch (err) {
+                    await showFailureToast(err, {
+                      title: "Could not open Connect Comma",
+                      message: "Make sure Connect Comma is enabled in Raycast.",
+                    });
+                  }
+                }}
               />
               <CommaActions connected={false} />
             </ActionPanel>
@@ -81,19 +85,23 @@ export default function SwitchWorkspace() {
       </List>
     );
 
+  const workspaces = data?.kind === "ready" ? data.workspaces : [];
+  const chosen = data?.kind === "ready" ? data.chosen : undefined;
+
   return (
     <List
-      isLoading={workspaces === undefined}
+      isLoading={isLoading}
+      searchBarPlaceholder={SEARCH_PLACEHOLDER}
       actions={
         <ActionPanel>
           <CommaActions
-            connected={workspaces !== undefined}
+            connected={data?.kind === "ready"}
             onDisconnected={onDisconnected}
           />
         </ActionPanel>
       }
     >
-      {workspaces?.length === 0 && loadFailed && (
+      {error && !isLoading && (
         <List.EmptyView
           icon={Icon.Warning}
           title="Could not load Workspaces"
@@ -103,14 +111,14 @@ export default function SwitchWorkspace() {
               <Action
                 title="Try Again"
                 icon={Icon.ArrowClockwise}
-                onAction={() => void load()}
+                onAction={() => void revalidate()}
               />
               <CommaActions onDisconnected={onDisconnected} />
             </ActionPanel>
           }
         />
       )}
-      {workspaces?.length === 0 && !loadFailed && (
+      {!error && !isLoading && workspaces.length === 0 && (
         <List.EmptyView
           icon={Icon.Building}
           title="No Workspaces found"
@@ -121,7 +129,7 @@ export default function SwitchWorkspace() {
           }
         />
       )}
-      {workspaces?.map((workspace) => (
+      {workspaces.map((workspace) => (
         <List.Item
           key={workspace.id}
           title={workspace.name}
@@ -130,6 +138,7 @@ export default function SwitchWorkspace() {
             <ActionPanel>
               <Action
                 title="Use This Workspace"
+                icon={Icon.Building}
                 onAction={async () => {
                   await runtime().store.setWorkspace(workspace);
                   await showHUD(`Comma uses ${workspace.name}`);

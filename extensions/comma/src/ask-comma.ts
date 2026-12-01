@@ -9,11 +9,12 @@ import {
   showHUD,
   showToast,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { ask } from "./lib/ask";
 import { reportedMissingApp, runtime } from "./runtime";
 
 export default async function AskComma(
-  props: LaunchProps<{ arguments: { text: string } }>,
+  props: LaunchProps<{ arguments: Arguments.AskComma }>,
 ) {
   const text = props.arguments.text;
   if (!text.trim()) {
@@ -37,11 +38,10 @@ export default async function AskComma(
     try {
       await Clipboard.copy(text);
       await launchCommand({ name: "connect", type: LaunchType.UserInitiated });
-    } catch {
-      await showToast({
-        style: Toast.Style.Failure,
+    } catch (error) {
+      await showFailureToast(error, {
         title: "Could not start Connect Comma",
-        message: "Run Connect Comma from Raycast to connect.",
+        message: "Enable Connect Comma in Raycast and run it to connect.",
       });
     }
     return;
@@ -63,10 +63,17 @@ export default async function AskComma(
     } else if (outcome.kind === "choose_workspace") {
       toast.style = Toast.Style.Failure;
       toast.title = "Choose a Workspace first";
-      await launchCommand({
-        name: "switch-workspace",
-        type: LaunchType.UserInitiated,
-      });
+      try {
+        await launchCommand({
+          name: "switch-workspace",
+          type: LaunchType.UserInitiated,
+        });
+      } catch (error) {
+        await showFailureToast(error, {
+          title: "Could not open Switch Workspace",
+          message: "Enable Switch Workspace in Raycast and choose a Workspace.",
+        });
+      }
     } else if (outcome.kind === "too_long") {
       toast.style = Toast.Style.Failure;
       toast.title = "That is too long to hand to Comma";
@@ -78,7 +85,7 @@ export default async function AskComma(
   } catch (error) {
     if (await reportedMissingApp(error)) return;
     toast.style = Toast.Style.Failure;
-    toast.title = "Comma did not take the message";
-    toast.message = "Nothing was sent. Try again.";
+    toast.title = "Could not confirm message delivery";
+    toast.message = "Check Comma before retrying to avoid duplicate messages.";
   }
 }

@@ -14,6 +14,26 @@ export type MenuState =
   | { kind: "unavailable"; email: string }
   | { kind: "ready"; email: string; workspace: Workspace; tasks: ApiTask[] };
 
+/**
+ * Returns distinct titles for sibling MenuBarExtra items so Raycast dispatches each item's
+ * onAction handler reliably even when multiple tasks share the same title.
+ */
+export function distinctMenuTitles(tasks: Pick<ApiTask, "title">[]): string[] {
+  const seen = new Set<string>();
+  return tasks.map((task) => {
+    const base = task.title;
+    if (!seen.has(base)) {
+      seen.add(base);
+      return base;
+    }
+    let suffix = 2;
+    while (seen.has(`${base} (${suffix})`)) suffix++;
+    const unique = `${base} (${suffix})`;
+    seen.add(unique);
+    return unique;
+  });
+}
+
 export async function menuState(
   store: CommaStore,
   api: (token: string) => CommaApi,
@@ -35,8 +55,12 @@ export async function menuState(
     };
   } catch (error) {
     if (error instanceof Unauthorized) {
-      await store.clearSession();
-      return { kind: "signed_out" };
+      if (await store.clearSessionIfTokenMatches(session.token)) {
+        return { kind: "signed_out" };
+      }
+      const replacement = await store.session();
+      if (!replacement) return { kind: "signed_out" };
+      return { kind: "unavailable", email: replacement.email };
     }
     // Offline, a timeout, or a server fault says nothing about the session: it stays.
     return { kind: "unavailable", email };

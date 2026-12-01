@@ -52,6 +52,17 @@ export class CommaStore {
     await this.#store.remove(this.#key("home"));
   }
 
+  /**
+   * Clears the saved session only if it still matches `token`. Prevents a stale 401 response
+   * from an older request from erasing a newer session saved by Connect Comma.
+   */
+  async clearSessionIfTokenMatches(token: string): Promise<boolean> {
+    const current = await this.session();
+    if (!current || current.token !== token) return false;
+    await this.clearSession();
+    return true;
+  }
+
   pending = () => this.#read<PendingConnect>("pending");
   setPending = (pending: PendingConnect) => this.#write("pending", pending);
   clearPending = () => this.#store.remove(this.#key("pending"));
