@@ -178,6 +178,20 @@ export async function executeSmartSystemAction(
       if (ok) return;
     }
 
+    if (adbPath && targetTv.endpoints.adbPort) {
+      try {
+        await sendKeyEventViaAdb(
+          adbPath,
+          targetTv.endpoints.ip,
+          targetTv.endpoints.adbPort,
+          RemoteKeyCode.KEYCODE_SLEEP
+        );
+        return;
+      } catch {
+        // Fall back to Remote v2 discrete sleep
+      }
+    }
+
     let ownClient = false;
     let client = existingClient ?? null;
     if (!client || !client.isConnected) {
@@ -186,26 +200,12 @@ export async function executeSmartSystemAction(
       ownClient = true;
     }
     try {
-      // Wait strictly for an explicit `RemoteStart` boolean from the TV (`true` = awake, `false` = standby)
-      const confirmedPoweredOn = await client.waitForPowerState(650);
-
+      const confirmedPoweredOn = await client.waitForPowerState(450);
       if (confirmedPoweredOn === false) {
-        // TV explicitly reported it is already in standby — never toggle power!
         return;
       }
-
-      // Always try discrete KEYCODE_SLEEP (223) first (safe no-op if asleep)
+      // Strictly send discrete KEYCODE_SLEEP (223) so `sleep` can never toggle a sleeping TV back on
       await client.sendAction("sleep");
-
-      if (confirmedPoweredOn === true) {
-        // TV explicitly confirmed `RemoteStart.started === true` (awake).
-        // Wait briefly to see if `KEYCODE_SLEEP` transitioned `poweredOn` to `false`;
-        // if the OEM firmware ignored `KEYCODE_SLEEP` (e.g. Xiaomi/TCL), send `KEYCODE_POWER (26)`.
-        await new Promise((r) => setTimeout(r, 220));
-        if (client.state.powerStateKnown && client.state.poweredOn === true) {
-          await client.sendAction("power_toggle");
-        }
-      }
     } finally {
       if (ownClient) client.disconnect();
     }

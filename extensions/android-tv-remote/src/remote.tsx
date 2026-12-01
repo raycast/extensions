@@ -392,7 +392,7 @@ export default function RemoteCommand() {
       "3": "hdmi_3",
       "4": "hdmi_4",
       o: "settings",
-      p: liveState?.poweredOn === false ? "wakeup" : "sleep",
+      p: liveState?.powerStateKnown ? (liveState.poweredOn ? "power_toggle" : "wakeup") : "sleep",
     };
 
     const nav = prefs.keyLayout === "hjkl" ? hjklMap : wasdMap;
@@ -400,7 +400,7 @@ export default function RemoteCommand() {
     if (matched) {
       sendKey(matched);
     }
-  }, [liveState?.poweredOn, mode, prefs.keyLayout, searchText, sendKey]);
+  }, [liveState?.powerStateKnown, liveState?.poweredOn, mode, prefs.keyLayout, searchText, sendKey]);
 
   const handleSendTextToTv = useCallback(
     async (textPayload: string, pressEnter = false) => {
@@ -570,10 +570,12 @@ export default function RemoteCommand() {
           onAction={() => sendKey("tv_input")}
         />
         <Action
-          title={poweredOn ? "Put TV to Sleep" : "Wake TV"}
+          title={poweredOn ? "Power Standby" : "Wake TV"}
           icon={Icon.Power}
           shortcut={{ modifiers: ["opt"], key: "p" }}
-          onAction={() => sendKey(poweredOn ? "sleep" : "wakeup")}
+          onAction={() =>
+            sendKey(liveState?.powerStateKnown ? (liveState.poweredOn ? "power_toggle" : "wakeup") : "sleep")
+          }
         />
       </ActionPanel.Section>
 
@@ -907,10 +909,15 @@ export default function RemoteCommand() {
             actions={
               <ActionPanel>
                 <Action
-                  title={poweredOn ? "Sleep TV" : "Wake TV"}
+                  title={poweredOn ? "Power Standby" : "Wake TV"}
                   icon={Icon.Power}
-                  onAction={() => sendKey(poweredOn ? "sleep" : "wakeup")}
+                  onAction={() =>
+                    sendKey(liveState?.powerStateKnown ? (liveState.poweredOn ? "power_toggle" : "wakeup") : "sleep")
+                  }
                 />
+                {poweredOn && (
+                  <Action title="Send Discrete Sleep Key" icon={Icon.Moon} onAction={() => sendKey("sleep")} />
+                )}
                 {renderGlobalShortcuts()}
               </ActionPanel>
             }
