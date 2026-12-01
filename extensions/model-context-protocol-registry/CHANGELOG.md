@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add 234 Native MCP Server] - 2026-12-01
+
+- Add 234 Native to the official registry: design guidance for native iOS apps beyond Apple's Human Interface Guidelines, with screenshots from real apps and notes for SwiftUI and UIKit. Hosted Streamable HTTP server at https://234native.com/api/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Sandscale MCP Server] - 2026-12-01
 
 - Add Sandscale to the official registry: create a Firecracker microVM sandbox, run commands in it, move files in and out and throw it away, with every tool call in the Sandscale audit log. Hosted Streamable HTTP server at https://mcp.sandscale.dev/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
