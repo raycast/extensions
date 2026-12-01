@@ -11,6 +11,7 @@ import {
   machineManageActionLabel,
   machineManageActionsForStatus,
   machineManageActionShortcut,
+  machineOrgShareManageAction,
 } from "@/modules/machine/lib/manage/actions";
 import {
   MACHINE_LIST_COPY_NAME_ACTION_TITLE,
@@ -54,7 +55,9 @@ export function MachineListActions({
 }: MachineListActionsProps): ReactElement {
   const manageActions = machineManageActionsForStatus(machine.status);
   const canDelete = machine.status !== "destroyed";
-  const showManageSection = manageActions.length > 0 || canDelete;
+  const orgShareAction = machineOrgShareManageAction(machine);
+  const showManageSection =
+    manageActions.length > 0 || canDelete || orgShareAction !== null;
 
   return (
     <ActionPanel>
@@ -106,6 +109,18 @@ export function MachineListActions({
               }
             />
           ))}
+          {orgShareAction && (
+            <Action
+              title={machineManageActionLabel(orgShareAction)}
+              icon={machineManageActionIcon(orgShareAction)}
+              shortcut={machineManageActionShortcut(orgShareAction)}
+              onAction={() =>
+                manageMachineWithFeedback(machine, orgShareAction, {
+                  mutateMachineList,
+                })
+              }
+            />
+          )}
           {canDelete && (
             <Action
               title={machineManageActionLabel("delete")}
