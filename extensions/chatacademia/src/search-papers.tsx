@@ -14,6 +14,7 @@ import { useState } from "react";
 import { PROVIDER_NAMES, PaperActions, paperMarkdown } from "./components/paper-actions";
 import { SOURCE_PRESETS, searchPapers } from "./lib/api";
 import { authorize, oauthClient } from "./lib/auth";
+import { confirmDelete } from "./lib/confirm";
 import { ErrorEmptyView, showError } from "./lib/feedback";
 import { truncate } from "./lib/markdown";
 import {
@@ -21,9 +22,10 @@ import {
   clearRecentSearches,
   getRecentSearches,
   getSavedPapers,
-  paperKey,
   removeRecentSearch,
+  samePaper,
 } from "./lib/storage";
+import { FIRST_PAGE, nextPage, previousPage } from "./lib/paging";
 import type { Paper } from "./lib/types";
 import { launchText } from "./lib/launch";
 
@@ -40,11 +42,12 @@ function SearchPapers(props: LaunchProps<{ arguments: Arguments.SearchPapers; la
   const [submitted, setSubmitted] = useState(initialQuery);
   const [sources, setSources] = useState(props.launchContext?.sources ?? getPreferenceValues<Preferences>().sources);
   const [showingDetail, setShowingDetail] = useState(true);
-  const [offset, setOffset] = useState(0);
+  const [pager, setPager] = useState(FIRST_PAGE);
+  const offset = pager.offset;
 
   const recent = usePromise(() => getRecentSearches("papers"));
   const saved = usePromise(getSavedPapers);
-  const savedKeys = new Set((saved.data ?? []).map(paperKey));
+  const isSaved = (paper: Paper) => (saved.data ?? []).some((item) => samePaper(item, paper));
 
   const search = usePromise(
     async (query: string, preset: string, start: number) => {
@@ -71,13 +74,28 @@ function SearchPapers(props: LaunchProps<{ arguments: Arguments.SearchPapers; la
     setSearchText(trimmed);
     // A new query starts from the first page (batched with the query change,
     // so only one search runs).
-    setOffset(0);
+    setPager(FIRST_PAGE);
     if (trimmed === submitted && offset === 0) search.revalidate();
     else setSubmitted(trimmed);
   };
 
   const pending = searchText.trim() && searchText.trim() !== submitted;
   const papers = search.data?.papers ?? [];
+
+  // Back to the page the user came from; also offered on empty and failed
+  // pages, where there are no result rows to hold it.
+  const pagingActions =
+    offset > 0 ? (
+      <>
+        <Action
+          title="Previous Results"
+          icon={Icon.ArrowUp}
+          shortcut={{ modifiers: ["cmd"], key: "arrowUp" }}
+          onAction={() => setPager(previousPage)}
+        />
+        <Action title="First Results" icon={Icon.ArrowCounterClockwise} onAction={() => setPager(FIRST_PAGE)} />
+      </>
+    ) : null;
 
   return (
     <List
@@ -93,7 +111,7 @@ function SearchPapers(props: LaunchProps<{ arguments: Arguments.SearchPapers; la
           value={sources}
           onChange={(value) => {
             setSources(value);
-            setOffset(0);
+            setPager(FIRST_PAGE);
           }}
         >
           {Object.entries(SOURCE_PRESETS).map(([key, preset]) => (
@@ -137,6 +155,7 @@ function SearchPapers(props: LaunchProps<{ arguments: Arguments.SearchPapers; la
                       style={Action.Style.Destructive}
                       shortcut={{ modifiers: ["ctrl"], key: "x" }}
                       onAction={async () => {
+                        if (!(await confirmDelete("Remove this recent search?", `“${item.query}” is removed.`))) return;
                         await removeRecentSearch(item);
                         recent.revalidate();
                       }}
@@ -147,6 +166,14 @@ function SearchPapers(props: LaunchProps<{ arguments: Arguments.SearchPapers; la
                       style={Action.Style.Destructive}
                       shortcut={{ modifiers: ["ctrl", "shift"], key: "x" }}
                       onAction={async () => {
+                        if (
+                          !(await confirmDelete(
+                            "Clear recent paper searches?",
+                            "All recent paper searches are removed.",
+                            "Clear",
+                          ))
+                        )
+                          return;
                         await clearRecentSearches("papers");
                         recent.revalidate();
                       }}
@@ -159,12 +186,13 @@ function SearchPapers(props: LaunchProps<{ arguments: Arguments.SearchPapers; la
       ) : null}
 
       {!pending && search.error && !search.isLoading ? (
-        <ErrorEmptyView error={search.error} onRetry={search.revalidate} />
+        <ErrorEmptyView error={search.error} onRetry={search.revalidate} actions={pagingActions} />
       ) : !pending && submitted && !search.isLoading && papers.length === 0 ? (
         <List.EmptyView
           icon={Icon.MagnifyingGlass}
-          title="No papers found"
-          description="Try other keywords or databases."
+          title={offset > 0 ? "No more papers" : "No papers found"}
+          description={offset > 0 ? "Go back to the previous results." : "Try other keywords or databases."}
+          actions={offset > 0 ? <ActionPanel>{pagingActions}</ActionPanel> : undefined}
         />
       ) : !submitted && !searchText ? (
         <List.EmptyView
@@ -186,7 +214,7 @@ function SearchPapers(props: LaunchProps<{ arguments: Arguments.SearchPapers; la
               title={paper.title}
               subtitle={showingDetail ? undefined : paper.authors.slice(0, 3).join(", ")}
               accessories={[
-                ...(savedKeys.has(paperKey(paper))
+                ...(isSaved(paper)
                   ? [{ icon: { source: Icon.Bookmark, tintColor: Color.Blue }, tooltip: "Saved" }]
                   : []),
                 ...(showingDetail ? [] : [{ tag: PROVIDER_NAMES[paper.provider] ?? paper.provider }]),
@@ -227,7 +255,7 @@ function SearchPapers(props: LaunchProps<{ arguments: Arguments.SearchPapers; la
               actions={
                 <PaperActions
                   paper={paper}
-                  saved={savedKeys.has(paperKey(paper))}
+                  saved={isSaved(paper)}
                   onSavedChange={saved.revalidate}
                   onToggleDetail={() => setShowingDetail((value) => !value)}
                   extra={
@@ -236,16 +264,9 @@ function SearchPapers(props: LaunchProps<{ arguments: Arguments.SearchPapers; la
                         title="Next Results"
                         icon={Icon.ArrowDown}
                         shortcut={{ modifiers: ["cmd"], key: "arrowDown" }}
-                        onAction={() => setOffset((value) => Math.min(value + papers.length, 100))}
+                        onAction={() => setPager((value) => nextPage(value, papers.length))}
                       />
-                      {offset > 0 ? (
-                        <Action
-                          title="Previous Results"
-                          icon={Icon.ArrowUp}
-                          shortcut={{ modifiers: ["cmd"], key: "arrowUp" }}
-                          onAction={() => setOffset((value) => Math.max(value - papers.length, 0))}
-                        />
-                      ) : null}
+                      {pagingActions}
                     </>
                   }
                 />

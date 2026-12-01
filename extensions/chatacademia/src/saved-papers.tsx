@@ -2,16 +2,16 @@ import { Action, Alert, Icon, List, Toast, confirmAlert, showToast } from "@rayc
 import { usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { PROVIDER_NAMES, PaperActions, paperMarkdown, preferredStyle } from "./components/paper-actions";
-import { CITATION_STYLES, CITATION_STYLE_NAMES, formatCitation } from "./lib/citation";
+import { CITATION_STYLES, CITATION_STYLE_NAMES, formatBibliography } from "./lib/citation";
+import { ErrorEmptyView } from "./lib/feedback";
 import { clearSavedPapers, getSavedPapers } from "./lib/storage";
 
 export default function SavedPapers() {
-  const { data, isLoading, revalidate } = usePromise(getSavedPapers);
+  const { data, error, isLoading, revalidate } = usePromise(getSavedPapers);
   const [showingDetail, setShowingDetail] = useState(true);
   const papers = data ?? [];
   const style = preferredStyle();
-  const bibliography = (format: (typeof CITATION_STYLES)[number]) =>
-    papers.map((paper) => formatCitation(paper, format)).join(format === "bibtex" || format === "ris" ? "\n\n" : "\n");
+  const bibliography = (format: (typeof CITATION_STYLES)[number]) => formatBibliography(papers, format);
 
   return (
     <List
@@ -19,11 +19,15 @@ export default function SavedPapers() {
       isShowingDetail={showingDetail && papers.length > 0}
       searchBarPlaceholder="Filter saved papers"
     >
-      <List.EmptyView
-        icon={Icon.Bookmark}
-        title="No saved papers"
-        description="Press ⌘S on a result in Search Papers or Verify Citations to save it here."
-      />
+      {error && !isLoading ? (
+        <ErrorEmptyView error={error} onRetry={revalidate} title="Could not read saved papers" />
+      ) : (
+        <List.EmptyView
+          icon={Icon.Bookmark}
+          title="No saved papers"
+          description="Press ⌘S on a result in Search Papers or Verify Citations to save it here."
+        />
+      )}
       {papers.map((paper) => (
         <List.Item
           key={paper.id}

@@ -1,3 +1,5 @@
+import { ChatAcademiaError } from "./mcp-protocol";
+
 // The ChatAcademia analysis tools (AI drafts on text or topics the user
 // supplies). One definition drives the form, the result view and the AI tool.
 
@@ -388,6 +390,40 @@ export function splitList(value: string): string[] {
     .filter(Boolean);
 }
 
+// Parses one trimmed, non-empty form value. Returns the MCP value, the field
+// error, or `empty` for a list of only separators (",;").
+function parseField(field: AnalysisField, raw: string): { value: unknown } | { error: string } | { empty: true } {
+  if (field.kind === "number") {
+    const number = Number(raw);
+    if (
+      !Number.isInteger(number) ||
+      (field.min !== undefined && number < field.min) ||
+      (field.max !== undefined && number > field.max)
+    )
+      return { error: `Enter a whole number from ${field.min} to ${field.max}` };
+    return { value: number };
+  }
+  if (field.kind === "list") {
+    const items = splitList(raw);
+    if (items.length === 0) return { empty: true };
+    if (field.max !== undefined && items.length > field.max) return { error: `At most ${field.max} items` };
+    return { value: items };
+  }
+  if (field.max !== undefined && raw.length > field.max)
+    return { error: `At most ${field.max.toLocaleString("en-US")} characters` };
+  return { value: raw };
+}
+
+// Form validation of one field on its own (fields that fall back to another
+// field are checked on submit by buildAnalysisArguments).
+export function validateAnalysisField(field: AnalysisField, value: string | undefined): string | undefined {
+  const raw = (value ?? "").trim();
+  if (!raw) return field.required && !field.defaultsTo ? "Required" : undefined;
+  const parsed = parseField(field, raw);
+  if ("empty" in parsed) return field.required && !field.defaultsTo ? "Enter at least one item" : undefined;
+  return "error" in parsed ? parsed.error : undefined;
+}
+
 // Validates form values and turns them into MCP arguments. Returns the errors
 // per field id when invalid.
 export function buildAnalysisArguments(
@@ -404,33 +440,60 @@ export function buildAnalysisArguments(
       if (field.required) errors[field.id] = "Required";
       continue;
     }
-    if (field.kind === "number") {
-      const number = Number(raw);
-      if (
-        !Number.isInteger(number) ||
-        (field.min !== undefined && number < field.min) ||
-        (field.max !== undefined && number > field.max)
-      ) {
-        errors[field.id] = `Enter a whole number from ${field.min} to ${field.max}`;
-        continue;
-      }
-      args[field.id] = number;
-    } else if (field.kind === "list") {
-      const items = splitList(raw);
-      if (field.max !== undefined && items.length > field.max) {
-        errors[field.id] = `At most ${field.max} items`;
-        continue;
-      }
-      args[field.id] = items;
-    } else {
-      if (field.max !== undefined && raw.length > field.max) {
-        errors[field.id] = `At most ${field.max.toLocaleString("en-US")} characters`;
-        continue;
-      }
-      args[field.id] = raw;
+    const parsed = parseField(field, raw);
+    if ("empty" in parsed) {
+      // A required list needs a real item; an optional one is left out.
+      if (field.required) errors[field.id] = "Enter at least one item";
+      continue;
     }
+    if ("error" in parsed) {
+      errors[field.id] = parsed.error;
+      continue;
+    }
+    args[field.id] = parsed.value;
   }
   return { args, errors };
+}
+
+// Checks the list inputs of an AI tool call: items are trimmed, empty items
+// dropped, and a required list with no item left (or too many items) is
+// rejected with a clear message before any credits are spent.
+export function cleanAnalysisInput<T extends Record<string, unknown>>(name: string, input: T): T {
+  const tool = getAnalysisTool(name);
+  const cleaned: Record<string, unknown> = { ...input };
+  for (const field of tool.fields) {
+    if (field.kind !== "list") continue;
+    const value = input[field.id];
+    if (value === undefined || value === null) {
+      if (field.required) throw new ChatAcademiaError(`${field.title}: give at least one item.`, "input");
+      continue;
+    }
+    const items = cleanList(Array.isArray(value) ? value : [value], field.title, {
+      required: Boolean(field.required),
+      max: field.max,
+    });
+    if (items.length) cleaned[field.id] = items;
+    else delete cleaned[field.id];
+  }
+  return cleaned as T;
+}
+
+// Trims list items and drops empty ones; throws when a required list ends up
+// empty or has more than `max` items.
+export function cleanList(
+  value: unknown[],
+  label: string,
+  options: { required?: boolean; max?: number } = {},
+): string[] {
+  const items = value
+    .filter((item) => typeof item === "string" || typeof item === "number")
+    .map((item) => String(item).trim())
+    .filter(Boolean);
+  if (options.required && items.length === 0)
+    throw new ChatAcademiaError(`${label}: give at least one non-empty item.`, "input");
+  if (options.max !== undefined && items.length > options.max)
+    throw new ChatAcademiaError(`${label}: at most ${options.max} items.`, "input");
+  return items;
 }
 
 export function estimateCredits(tool: AnalysisTool, args: Record<string, unknown>): string {

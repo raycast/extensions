@@ -12,6 +12,7 @@ import {
 } from "@raycast/api";
 import type { ReactNode } from "react";
 import { APP_ORIGIN } from "../lib/config";
+import { confirmDelete } from "../lib/confirm";
 import {
   CITATION_STYLES,
   CITATION_STYLE_NAMES,
@@ -159,6 +160,13 @@ export function PaperActions(props: {
             style={Action.Style.Destructive}
             shortcut={Keyboard.Shortcut.Common.Remove}
             onAction={async () => {
+              if (
+                !(await confirmDelete(
+                  "Remove from saved papers?",
+                  `“${paper.title}” is removed from Raycast on this Mac.`,
+                ))
+              )
+                return;
               await removeSavedPaper(paper);
               await showToast({ style: Toast.Style.Success, title: "Removed from saved papers" });
               props.onSavedChange?.();

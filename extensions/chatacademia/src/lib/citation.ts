@@ -119,11 +119,54 @@ export function citationKey(paper: CitablePaper): string {
   return `${clean(family).toLowerCase()}${paper.year ?? ""}${clean(word).toLowerCase()}`;
 }
 
+// Citation keys for a list of papers, unique across the list: papers that
+// would share a key get a deterministic letter suffix in list order
+// (doe2020effectsa, doe2020effectsb), like BibTeX managers do.
+export function uniqueCitationKeys(papers: CitablePaper[]): string[] {
+  const keys = papers.map(citationKey);
+  const counts = new Map<string, number>();
+  for (const key of keys) counts.set(key, (counts.get(key) ?? 0) + 1);
+  const taken = new Set(keys.filter((key) => counts.get(key) === 1));
+  const next = new Map<string, number>();
+  return keys.map((key) => {
+    if (counts.get(key) === 1) return key;
+    let index = next.get(key) ?? 0;
+    let candidate: string;
+    do {
+      candidate = `${key}${letterSuffix(index)}`;
+      index += 1;
+    } while (taken.has(candidate));
+    next.set(key, index);
+    taken.add(candidate);
+    return candidate;
+  });
+}
+
+// 0 -> a, 25 -> z, 26 -> aa, ...
+function letterSuffix(index: number): string {
+  let suffix = "";
+  let value = index + 1;
+  while (value > 0) {
+    value -= 1;
+    suffix = String.fromCharCode(97 + (value % 26)) + suffix;
+    value = Math.floor(value / 26);
+  }
+  return suffix;
+}
+
+// A bibliography of several papers; BibTeX entries get unique keys.
+export function formatBibliography(papers: CitablePaper[], style: CitationStyle): string {
+  const keys = style === "bibtex" ? uniqueCitationKeys(papers) : [];
+  return papers
+    .map((paper, index) => formatCitation(paper, style, keys[index]))
+    .join(style === "bibtex" || style === "ris" ? "\n\n" : "\n");
+}
+
 function bibtexEscape(text: string): string {
   return text.replace(/([{}&%$#_])/g, "\\$1");
 }
 
-export function formatCitation(paper: CitablePaper, style: CitationStyle): string {
+export function formatCitation(paper: CitablePaper, style: CitationStyle, key?: string): string {
   const names = paper.authors.map(parseName);
   const year = paper.year ? String(paper.year) : "n.d.";
   const title = paper.title.trim();
@@ -161,7 +204,7 @@ export function formatCitation(paper: CitablePaper, style: CitationStyle): strin
         paper.doi ? `  doi = {${paper.doi}}` : undefined,
         `  url = {${url}}`,
       ].filter(Boolean);
-      return `@article{${citationKey(paper)},\n${fields.join(",\n")}\n}`;
+      return `@article{${key ?? citationKey(paper)},\n${fields.join(",\n")}\n}`;
     }
     case "ris": {
       const lines = [

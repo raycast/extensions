@@ -11,9 +11,14 @@ import {
   useNavigation,
   Keyboard,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
-import { useEffect, useState } from "react";
-import { buildAnalysisArguments, estimateCredits, type AnalysisTool } from "../lib/analysis-tools";
+import { useForm, usePromise } from "@raycast/utils";
+import { useEffect } from "react";
+import {
+  buildAnalysisArguments,
+  estimateCredits,
+  validateAnalysisField,
+  type AnalysisTool,
+} from "../lib/analysis-tools";
 import { defaultModel, runAnalysisTool } from "../lib/api";
 import { errorMessage, needsAccountAction, showError } from "../lib/feedback";
 import { APP_ORIGIN } from "../lib/config";
@@ -98,55 +103,62 @@ export function AnalysisResult(props: { tool: AnalysisTool; args: Record<string,
   );
 }
 
-export function AnalysisForm(props: { tool: AnalysisTool; initialValues?: Record<string, string> }) {
+// `navigationTitle` only for pushed forms: as a command's root view Raycast
+// already shows the command title.
+export function AnalysisForm(props: {
+  tool: AnalysisTool;
+  initialValues?: Record<string, string>;
+  navigationTitle?: string;
+}) {
   const { tool } = props;
   const { push } = useNavigation();
-  const [values, setValues] = useState<Record<string, string>>(() => ({
-    ...(tool.name === "brainstorm_research_questions" ? { count: "5" } : {}),
-    ...(tool.name === "create_review_protocol" ? { reviewType: "systematic" } : {}),
-    ...props.initialValues,
-  }));
-  const [errors, setErrors] = useState<Record<string, string>>({});
   const selectionField = tool.fields.find((field) => field.fromSelection);
+  const { handleSubmit, itemProps, values, setValue, setValidationError } = useForm<Record<string, string>>({
+    initialValues: {
+      ...Object.fromEntries(tool.fields.map((field) => [field.id, ""])),
+      ...(tool.name === "brainstorm_research_questions" ? { count: "5" } : {}),
+      ...(tool.name === "create_review_protocol" ? { reviewType: "systematic" } : {}),
+      ...props.initialValues,
+    },
+    validation: Object.fromEntries(
+      tool.fields.map((field) => [field.id, (value: string | undefined) => validateAnalysisField(field, value)]),
+    ),
+    onSubmit: (submitted) => {
+      // Cross-field rules (a field that falls back to another) on top of the
+      // per-field validation.
+      const built = buildAnalysisArguments(tool, submitted);
+      const failed = Object.entries(built.errors);
+      if (failed.length > 0) {
+        for (const [id, message] of failed) setValidationError(id, message);
+        return false;
+      }
+      push(<AnalysisResult tool={tool} args={{ model: defaultModel(), ...built.args }} />);
+    },
+  });
 
   // Prefill the main text field from the selected text in the frontmost app.
   useEffect(() => {
     if (!selectionField || props.initialValues?.[selectionField.id]) return;
     (async () => {
       const selected = await getSelectedText().catch(() => "");
-      if (selected.trim())
-        setValues((current) =>
-          current[selectionField.id] ? current : { ...current, [selectionField.id]: selected.trim() },
-        );
+      if (selected.trim() && !values[selectionField.id]) setValue(selectionField.id, selected.trim());
     })();
   }, []);
 
-  const update = (id: string) => (value: string) => {
-    setValues((current) => ({ ...current, [id]: value }));
-    setErrors((current) => ({ ...current, [id]: "" }));
-  };
   const { args } = buildAnalysisArguments(tool, values);
 
   return (
     <Form
-      navigationTitle={tool.title}
+      navigationTitle={props.navigationTitle}
       actions={
         <ActionPanel>
-          <Action.SubmitForm
-            title={`Run ${tool.title}`}
-            icon={Icon.Wand}
-            onSubmit={() => {
-              const built = buildAnalysisArguments(tool, values);
-              if (Object.keys(built.errors).length > 0) return setErrors(built.errors);
-              push(<AnalysisResult tool={tool} args={{ model: defaultModel(), ...built.args }} />);
-            }}
-          />
+          <Action.SubmitForm title={`Run ${tool.title}`} icon={Icon.Wand} onSubmit={handleSubmit} />
           {selectionField ? (
             <Action
               title="Paste from Clipboard"
               icon={Icon.Clipboard}
               shortcut={{ modifiers: ["cmd", "shift"], key: "v" }}
-              onAction={async () => update(selectionField.id)((await Clipboard.readText()) ?? "")}
+              onAction={async () => setValue(selectionField.id, (await Clipboard.readText()) ?? "")}
             />
           ) : null}
         </ActionPanel>
@@ -155,23 +167,14 @@ export function AnalysisForm(props: { tool: AnalysisTool; initialValues?: Record
       <Form.Description text={`${tool.subtitle}. Uses about ${estimateCredits(tool, args)}.`} />
       {tool.fields.map((field) => {
         const common = {
-          id: field.id,
+          ...itemProps[field.id],
           title: field.title + (field.required ? "" : " (Optional)"),
           placeholder: field.placeholder,
           info: field.info,
-          value: values[field.id] ?? "",
-          error: errors[field.id] || undefined,
-          onChange: update(field.id),
         };
         if (field.kind === "review-type")
           return (
-            <Form.Dropdown
-              key={field.id}
-              id={field.id}
-              title={field.title}
-              value={values[field.id] ?? "systematic"}
-              onChange={update(field.id)}
-            >
+            <Form.Dropdown key={field.id} {...itemProps[field.id]} title={field.title}>
               <Form.Dropdown.Item value="systematic" title="Systematic Review" />
               <Form.Dropdown.Item value="scoping" title="Scoping Review" />
               <Form.Dropdown.Item value="narrative" title="Narrative Review" />

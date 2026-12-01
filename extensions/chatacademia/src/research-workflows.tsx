@@ -77,6 +77,7 @@ function WorkflowForm(props: { workflow: ResearchWorkflow }) {
           key={arg.name}
           id={arg.name}
           title={humanize(arg.name) + (arg.required ? "" : " (Optional)")}
+          placeholder={arg.schema.description || humanize(arg.name)}
           info={arg.schema.description}
           error={errors[arg.name]}
           onChange={() => setErrors((current) => ({ ...current, [arg.name]: "" }))}

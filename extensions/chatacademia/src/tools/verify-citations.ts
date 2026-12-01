@@ -1,5 +1,5 @@
 import { verifyCitations } from "../lib/api";
-import { extractTitle } from "../lib/references";
+import { cleanTitles } from "../lib/references";
 import { creditConfirmation } from "../lib/tool-helpers";
 
 type Input = {
@@ -7,17 +7,18 @@ type Input = {
   titles: string[];
 };
 
-export const confirmation = async (input: Input) =>
-  creditConfirmation(
-    `Verify ${input.titles.length} reference${input.titles.length === 1 ? "" : "s"}`,
-    `${3 * input.titles.length} ChatAcademia credits`,
-    input.titles.slice(0, 5).map((title, index) => ({ name: `Reference ${index + 1}`, value: title })),
+export const confirmation = async (input: Input) => {
+  const titles = cleanTitles(input.titles);
+  return creditConfirmation(
+    `Verify ${titles.length} reference${titles.length === 1 ? "" : "s"}`,
+    `${3 * titles.length} ChatAcademia credits`,
+    titles.map((title, index) => ({ name: `Reference ${index + 1}`, value: title })),
   );
+};
 
 /**
  * Check that references exist: looks up each title in Crossref, then OpenAlex, Semantic Scholar and arXiv. Returns "matched", "possible-match" or "not-found" per title with the matching database and candidate papers. A match does not prove the source supports a claim; "not-found" does not prove fabrication (books, reports and very new work can be missing).
  */
 export default async function tool(input: Input) {
-  const titles = input.titles.map(extractTitle).filter(Boolean).slice(0, 5);
-  return verifyCitations(titles);
+  return verifyCitations(cleanTitles(input.titles));
 }

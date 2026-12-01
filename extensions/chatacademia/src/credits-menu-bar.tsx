@@ -1,5 +1,5 @@
 import { Clipboard, Icon, LaunchType, MenuBarExtra, launchCommand, open, openExtensionPreferences } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { getCreditBalance } from "./lib/api";
 import { isSignedIn } from "./lib/auth";
 import { formatCitation } from "./lib/citation";
@@ -7,6 +7,27 @@ import { APP_ORIGIN } from "./lib/config";
 import { getRecentSearches, getSavedPapers } from "./lib/storage";
 import { preferredStyle } from "./components/paper-actions";
 import { truncate } from "./lib/markdown";
+
+// A disabled or missing target command rejects launchCommand: say which
+// command could not open and how to fix it.
+async function launch(name: string, title: string, context?: Record<string, string>) {
+  try {
+    await launchCommand({ name, type: LaunchType.UserInitiated, context });
+  } catch (error) {
+    await showFailureToast(error, {
+      title: `Could not open ${title}`,
+      message: `Check that "${title}" is enabled in Raycast Settings → Extensions → ChatAcademia.`,
+    });
+  }
+}
+
+async function run(title: string, action: () => Promise<unknown>) {
+  try {
+    await action();
+  } catch (error) {
+    await showFailureToast(error, { title });
+  }
+}
 
 export default function CreditsMenuBar() {
   const { data, isLoading } = useCachedPromise(
@@ -36,7 +57,7 @@ export default function CreditsMenuBar() {
         <MenuBarExtra.Item
           title="Sign In to ChatAcademia…"
           icon={Icon.Person}
-          onAction={() => launchCommand({ name: "account", type: LaunchType.UserInitiated })}
+          onAction={() => launch("account", "Account")}
         />
       ) : (
         <MenuBarExtra.Section title="Credits">
@@ -45,7 +66,7 @@ export default function CreditsMenuBar() {
               available !== undefined ? `${available.toLocaleString("en-US")} credits available` : "Credits unavailable"
             }
             icon={Icon.Coins}
-            onAction={() => launchCommand({ name: "account", type: LaunchType.UserInitiated })}
+            onAction={() => launch("account", "Account")}
           />
         </MenuBarExtra.Section>
       )}
@@ -53,14 +74,18 @@ export default function CreditsMenuBar() {
         <MenuBarExtra.Item
           title="Search Papers"
           icon={Icon.MagnifyingGlass}
-          onAction={() => launchCommand({ name: "search-papers", type: LaunchType.UserInitiated })}
+          onAction={() => launch("search-papers", "Search Papers")}
         />
         <MenuBarExtra.Item
           title="Verify Citations"
           icon={Icon.CheckCircle}
-          onAction={() => launchCommand({ name: "verify-citations", type: LaunchType.UserInitiated })}
+          onAction={() => launch("verify-citations", "Verify Citations")}
         />
-        <MenuBarExtra.Item title="Open ChatAcademia" icon={Icon.Globe} onAction={() => open(APP_ORIGIN)} />
+        <MenuBarExtra.Item
+          title="Open ChatAcademia"
+          icon={Icon.Globe}
+          onAction={() => run("Could not open ChatAcademia", () => open(APP_ORIGIN))}
+        />
       </MenuBarExtra.Section>
       {data?.recent.length ? (
         <MenuBarExtra.Section title="Recent Searches">
@@ -70,11 +95,9 @@ export default function CreditsMenuBar() {
               title={truncate(item.query, 50)}
               icon={item.kind === "papers" ? Icon.Document : Icon.Coins}
               onAction={() =>
-                launchCommand({
-                  name: item.kind === "papers" ? "search-papers" : "search-grants",
-                  type: LaunchType.UserInitiated,
-                  context: { query: item.query },
-                })
+                item.kind === "papers"
+                  ? launch("search-papers", "Search Papers", { query: item.query })
+                  : launch("search-grants", "Search Grants", { query: item.query })
               }
             />
           ))}
@@ -88,15 +111,18 @@ export default function CreditsMenuBar() {
               title={truncate(paper.title, 50)}
               icon={Icon.Bookmark}
               tooltip="Click to open, ⌥-click to copy citation"
-              onAction={async (event) => {
-                if (event.type === "left-click") await open(paper.url);
-                else await Clipboard.copy(formatCitation(paper, style));
-              }}
+              onAction={(event) =>
+                event.type === "left-click"
+                  ? run("Could not open the paper", () => open(paper.url))
+                  : run("Could not copy the citation", () => Clipboard.copy(formatCitation(paper, style)))
+              }
               alternate={
                 <MenuBarExtra.Item
                   title={`Copy Citation: ${truncate(paper.title, 40)}`}
                   icon={Icon.QuoteBlock}
-                  onAction={() => Clipboard.copy(formatCitation(paper, style))}
+                  onAction={() =>
+                    run("Could not copy the citation", () => Clipboard.copy(formatCitation(paper, style)))
+                  }
                 />
               }
             />
@@ -104,7 +130,11 @@ export default function CreditsMenuBar() {
         </MenuBarExtra.Section>
       ) : null}
       <MenuBarExtra.Section>
-        <MenuBarExtra.Item title="Preferences…" icon={Icon.Gear} onAction={openExtensionPreferences} />
+        <MenuBarExtra.Item
+          title="Preferences…"
+          icon={Icon.Gear}
+          onAction={() => run("Could not open preferences", openExtensionPreferences)}
+        />
       </MenuBarExtra.Section>
     </MenuBarExtra>
   );

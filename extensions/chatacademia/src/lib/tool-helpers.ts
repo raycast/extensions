@@ -1,5 +1,5 @@
 import { getPreferenceValues } from "@raycast/api";
-import { getAnalysisTool } from "./analysis-tools";
+import { cleanAnalysisInput, getAnalysisTool } from "./analysis-tools";
 import { runAnalysisTool } from "./api";
 import { truncate } from "./markdown";
 
@@ -25,8 +25,10 @@ export function creditConfirmation(
   };
 }
 
-export function analysisConfirmation(name: string, input: Record<string, unknown>): ConfirmationResult | undefined {
+export function analysisConfirmation(name: string, raw: Record<string, unknown>): ConfirmationResult | undefined {
   const tool = getAnalysisTool(name);
+  // Rejects empty required lists before the user is asked to spend credits.
+  const input = cleanAnalysisInput(name, raw);
   const count = typeof input.count === "number" ? input.count : 10;
   const base = tool.perQuestion ? tool.baseCredits * count : tool.baseCredits;
   return creditConfirmation(`Run ${tool.title}`, `about ${base} ChatAcademia credits plus model usage`, [
@@ -38,5 +40,5 @@ export function analysisConfirmation(name: string, input: Record<string, unknown
 }
 
 export async function runAnalysis(name: string, input: Record<string, unknown>) {
-  return runAnalysisTool(name, input);
+  return runAnalysisTool(name, cleanAnalysisInput(name, input));
 }

@@ -31,7 +31,11 @@ function ResearchTools(props: LaunchProps<{ launchContext?: LaunchContext }>) {
               ]}
               actions={
                 <ActionPanel>
-                  <Action.Push title="Open Tool" icon={Icon.Wand} target={<AnalysisForm tool={tool} />} />
+                  <Action.Push
+                    title="Open Tool"
+                    icon={Icon.Wand}
+                    target={<AnalysisForm tool={tool} navigationTitle={tool.title} />}
+                  />
                   <Action.CreateQuicklink
                     title="Create Quicklink"
                     quicklink={{

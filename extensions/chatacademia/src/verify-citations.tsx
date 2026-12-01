@@ -46,7 +46,9 @@ function reportText(checks: CitationCheck[]): string {
     .join("\n");
 }
 
-export function CitationResults(props: { titles: string[] }) {
+// `navigationTitle` only when pushed; as the root view Raycast shows the
+// command title.
+export function CitationResults(props: { titles: string[]; navigationTitle?: string }) {
   const { data, isLoading, error, revalidate } = usePromise(
     async (titles: string[]) => {
       const toast = await showToast({
@@ -66,7 +68,7 @@ export function CitationResults(props: { titles: string[] }) {
   const checks = data?.citations ?? [];
 
   return (
-    <List isLoading={isLoading} isShowingDetail={checks.length > 0} navigationTitle="Citation Check">
+    <List isLoading={isLoading} isShowingDetail={checks.length > 0} navigationTitle={props.navigationTitle}>
       {error && !isLoading ? <ErrorEmptyView error={error} onRetry={revalidate} /> : null}
       {checks.map((check, index) => {
         const status = STATUS[check.status];
@@ -167,7 +169,6 @@ function VerifyCitations(
 
   return (
     <Form
-      navigationTitle="Verify Citations"
       actions={
         <ActionPanel>
           <Action.SubmitForm
@@ -175,7 +176,7 @@ function VerifyCitations(
             icon={Icon.CheckCircle}
             onSubmit={() => {
               if (titles.length === 0) return setError("Paste at least one reference");
-              push(<CitationResults titles={titles.slice(0, MAX_TITLES)} />);
+              push(<CitationResults titles={titles.slice(0, MAX_TITLES)} navigationTitle="Citation Check" />);
             }}
           />
           <Action

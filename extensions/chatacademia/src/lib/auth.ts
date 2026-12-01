@@ -12,6 +12,20 @@ export const oauthClient = new OAuth.PKCEClient({
 
 type TokenResponse = OAuth.TokenResponse & { error?: string; error_description?: string };
 
+// The token endpoint rejected the grant (RFC 6749 §5.2 answers 400/401, e.g.
+// invalid_grant): only then is the stored sign-in useless. Network errors,
+// 5xx and rate limits are temporary and keep it.
+export class TokenRejectedError extends ChatAcademiaError {
+  constructor(message: string) {
+    super(message, "auth");
+    this.name = "TokenRejectedError";
+  }
+}
+
+export function isRefreshTokenRejected(status: number): boolean {
+  return status === 400 || status === 401;
+}
+
 async function postToken(params: Record<string, string>): Promise<TokenResponse> {
   const response = await fetch(TOKEN_URL, {
     method: "POST",
@@ -19,13 +33,19 @@ async function postToken(params: Record<string, string>): Promise<TokenResponse>
     // resource = the MCP route, so the token's audience is ChatAcademia's
     // Raycast endpoint (RFC 8707).
     body: new URLSearchParams({ ...params, client_id: OAUTH_CLIENT_ID, resource: MCP_URL }),
+  }).catch(() => {
+    throw new ChatAcademiaError("Could not reach ChatAcademia. Check your connection and try again.", "unavailable");
   });
   const json = (await response.json().catch(() => ({}))) as TokenResponse;
   if (!response.ok || !json.access_token) {
-    throw new ChatAcademiaError(
-      json.error_description || json.error || `Sign-in failed (${response.status}). Try again.`,
-      "auth",
-    );
+    const message = json.error_description || json.error || `Sign-in failed (${response.status}). Try again.`;
+    if (isRefreshTokenRejected(response.status)) throw new TokenRejectedError(message);
+    if (response.status >= 500 || response.status === 429)
+      throw new ChatAcademiaError(
+        `ChatAcademia sign-in is unavailable (${response.status}). Try again.`,
+        "unavailable",
+      );
+    throw new ChatAcademiaError(message, "auth");
   }
   return json;
 }
@@ -42,7 +62,10 @@ async function authorizeOnce(): Promise<string> {
         // ChatAcademia rotates refresh tokens: keep the new one.
         await oauthClient.setTokens({ ...refreshed, refresh_token: refreshed.refresh_token ?? tokens.refreshToken });
         return refreshed.access_token;
-      } catch {
+      } catch (error) {
+        // Keep the sign-in through outages: a dropped connection or a server
+        // error does not mean the refresh token is invalid.
+        if (!(error instanceof TokenRejectedError)) throw error;
         await oauthClient.removeTokens();
       }
     }

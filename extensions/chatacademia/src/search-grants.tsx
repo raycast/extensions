@@ -6,6 +6,7 @@ import { searchGrants } from "./lib/api";
 import { authorize, oauthClient } from "./lib/auth";
 import { ErrorEmptyView, showError } from "./lib/feedback";
 import { truncate } from "./lib/markdown";
+import { confirmDelete } from "./lib/confirm";
 import { addRecentSearch, getRecentSearches, removeRecentSearch } from "./lib/storage";
 import type { Grant, GrantProvider } from "./lib/types";
 import { launchText } from "./lib/launch";
@@ -119,6 +120,7 @@ function SearchGrants(props: LaunchProps<{ arguments: Arguments.SearchGrants; la
                     style={Action.Style.Destructive}
                     shortcut={{ modifiers: ["ctrl"], key: "x" }}
                     onAction={async () => {
+                      if (!(await confirmDelete("Remove this recent search?", `“${item.query}” is removed.`))) return;
                       await removeRecentSearch(item);
                       recent.revalidate();
                     }}

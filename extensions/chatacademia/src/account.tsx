@@ -33,8 +33,10 @@ import { humanize } from "./lib/markdown";
 function RememberForm(props: { onSaved: () => void }) {
   const { pop } = useNavigation();
   const [error, setError] = useState<string | undefined>();
+  const [saving, setSaving] = useState(false);
   return (
     <Form
+      isLoading={saving}
       navigationTitle="Add to ChatAcademia Memory"
       actions={
         <ActionPanel>
@@ -43,13 +45,20 @@ function RememberForm(props: { onSaved: () => void }) {
             icon={Icon.Plus}
             onSubmit={async ({ fact }: { fact: string }) => {
               if (!fact.trim()) return setError("Required");
+              if (saving) return;
+              setSaving(true);
+              const toast = await showToast({ style: Toast.Style.Animated, title: "Saving to memory…" });
               try {
                 await rememberAboutMe(fact.trim());
-                await showToast({ style: Toast.Style.Success, title: "Saved to your ChatAcademia profile" });
+                toast.style = Toast.Style.Success;
+                toast.title = "Saved to your ChatAcademia profile";
                 props.onSaved();
                 pop();
               } catch (failure) {
+                await toast.hide();
                 await showError(failure, "Could not save");
+              } finally {
+                setSaving(false);
               }
             }}
           />
@@ -87,6 +96,7 @@ function Account() {
     usage.revalidate();
     calls.revalidate();
     memory.revalidate();
+    costs.revalidate();
   };
 
   const common = (
@@ -142,7 +152,7 @@ function Account() {
           : "Active";
 
   return (
-    <List isLoading={account.isLoading || usage.isLoading || calls.isLoading}>
+    <List isLoading={account.isLoading || usage.isLoading || calls.isLoading || memory.isLoading || costs.isLoading}>
       {data ? (
         <List.Section title="Account">
           <List.Item

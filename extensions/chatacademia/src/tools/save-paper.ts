@@ -22,6 +22,12 @@ type Input = {
   abstract?: string;
 };
 
+// Writes to the user's saved papers: always ask first, naming the paper.
+export const confirmation = async (input: Input) => ({
+  message: `Save "${input.title}" to your saved papers?`,
+  info: [{ name: "Title", value: input.title }, ...(input.doi ? [{ name: "DOI", value: input.doi }] : [])],
+});
+
 /**
  * Save a paper from search results to the user's saved papers in Raycast (on this Mac), to cite later. Only call it when the user asks to save or bookmark a paper. Free, no ChatAcademia request.
  */
