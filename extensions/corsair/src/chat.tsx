@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { Action, ActionPanel, Color, Icon, Image, Keyboard, LaunchProps, List } from "@raycast/api";
 import { withAccessToken } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
@@ -31,8 +33,7 @@ function inputText(input: unknown) {
 
 function turnMarkdown(turn: Turn) {
   const parts = [`**You:** ${turn.question}`, "---"];
-  if (turn.answer) parts.push(turn.answer);
-  else if (turn.status === "thinking" || turn.status === "streaming") parts.push("_Thinking…_");
+  // The steps happen before the answer, so they read first.
   if (turn.steps.length) {
     parts.push(
       turn.steps
@@ -40,6 +41,8 @@ function turnMarkdown(turn: Turn) {
         .join("  \n"),
     );
   }
+  if (turn.answer) parts.push(turn.answer);
+  else if (turn.status === "thinking" || turn.status === "streaming") parts.push("_Thinking…_");
   for (const a of turn.approvals) {
     const step = turn.steps.find((s) => s.id === a.toolCallId);
     const input = inputText(step?.input);
@@ -75,13 +78,27 @@ function ChatWithCorsair(props: LaunchProps<{ arguments: Arguments.Chat }>) {
   const [text, setText] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [selected, setSelected] = useState<string>("");
-  const thread = useRef<string | undefined>(undefined);
+  // One chat per session, even when two turns start at once.
+  const thread = useRef<Promise<string> | undefined>(undefined);
   const abort = useRef<AbortController | undefined>(undefined);
+  const mounted = useRef(false);
+  const askedInitial = useRef(false);
   const busy = turns.some((t) => t.status === "thinking" || t.status === "streaming");
 
-  useEffect(() => () => abort.current?.abort(), []);
+  // React's development check unmounts and remounts once; only a real unmount stops the answer.
   useEffect(() => {
-    if (initial) void ask(initial);
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      setTimeout(() => {
+        if (!mounted.current) abort.current?.abort();
+      }, 0);
+    };
+  }, []);
+  useEffect(() => {
+    if (!initial || askedInitial.current) return;
+    askedInitial.current = true;
+    void ask(initial);
   }, []);
 
   const update = (id: string, fn: (t: Turn) => Turn) => setTurns((all) => all.map((t) => (t.id === id ? fn(t) : t)));
@@ -90,8 +107,11 @@ function ChatWithCorsair(props: LaunchProps<{ arguments: Arguments.Chat }>) {
     const controller = new AbortController();
     abort.current = controller;
     try {
-      thread.current ??= await startChat();
-      const threadId = thread.current;
+      thread.current ??= startChat().catch((err) => {
+        thread.current = undefined;
+        throw err;
+      });
+      const threadId = await thread.current;
       for await (const event of streamTurn(threadId, body, controller.signal)) {
         if (event.type === "text") {
           update(turnId, (t) => ({ ...t, status: "streaming", answer: t.answer + event.delta }));
@@ -133,7 +153,7 @@ function ChatWithCorsair(props: LaunchProps<{ arguments: Arguments.Chat }>) {
   async function ask(question: string) {
     const q = question.trim();
     if (!q || busy) return;
-    const id = `turn-${Date.now()}`;
+    const id = randomUUID();
     setTurns((all) => [...all, { id, question: q, answer: "", steps: [], approvals: [], status: "thinking" }]);
     setSelected(id);
     setText("");
