@@ -115,10 +115,10 @@ Set an optional name (boxd picks one if blank), region or organization default, 
 
 ## Preferences
 
-| Preference   | Required | Default                | Purpose                                                                  |
-| ------------ | -------- | ---------------------- | ------------------------------------------------------------------------ |
-| API Key      | Yes      | —                      | Authenticates with boxd.                                                 |
-| API Base URL | No       | `https://boxd.sh:9443` | API endpoint. Console links use the matching `app.` host (port omitted). |
+| Preference   | Required      | Default                | Purpose                                                                  |
+| ------------ | ------------- | ---------------------- | ------------------------------------------------------------------------ |
+| API Key      | Yes           | —                      | Authenticates with boxd.                                                 |
+| API Base URL | Yes (default) | `https://boxd.sh:9443` | API endpoint. Console links use the matching `app.` host (port omitted). |
 
 ## License
 
