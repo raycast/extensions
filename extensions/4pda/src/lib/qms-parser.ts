@@ -269,9 +269,9 @@ function renderNode($: cheerio.CheerioAPI, node: AnyNode, ctx: QmsRenderContext)
     if (classes.has("quote")) {
       const snapHref = titleEl.find('a[href*="findpost"], a[href*="p="]').first().attr("href") || "";
       const snapPid = extractQueryInt(snapHref, "pid") ?? extractQueryInt(snapHref, "p");
-      const label = titleText || "Цитата";
+      const label = titleText || "Quote";
       if (!ctx.includeQuotes) {
-        return `\n[Цитата: ${label}${snapPid ? ` #${snapPid}` : ""}]\n`;
+        return `\n[Quote: ${label}${snapPid ? ` #${snapPid}` : ""}]\n`;
       }
       const inner = bodyEl ? normalizeMarkdown(renderChildren($, bodyEl, ctx)) : cleanWs($el.text());
       const quoted = inner
@@ -282,13 +282,13 @@ function renderNode($: cheerio.CheerioAPI, node: AnyNode, ctx: QmsRenderContext)
     }
 
     if (classes.has("spoil")) {
-      const spTitle = titleText || "Спойлер";
+      const spTitle = titleText || "Spoiler";
       const inner = bodyEl ? normalizeMarkdown(renderChildren($, bodyEl, ctx)) : "";
       const quoted = inner
         .split("\n")
         .map((line) => (line ? `> ${line}` : ">"))
         .join("\n");
-      return `\n\n> 📂 **[Спойлер: ${spTitle}]**\n${quoted}\n\n`;
+      return `\n\n> 📂 **[Spoiler: ${spTitle}]**\n${quoted}\n\n`;
     }
 
     if (classes.has("code")) {
@@ -300,13 +300,15 @@ function renderNode($: cheerio.CheerioAPI, node: AnyNode, ctx: QmsRenderContext)
 
     if (classes.has("hide") || classes.has("cur") || classes.has("mod") || classes.has("ex")) {
       const badge = classes.has("cur")
-        ? "Куратор"
+        ? "Curator"
         : classes.has("mod")
-          ? "Модератор"
+          ? "Moderator"
           : classes.has("ex")
-            ? "Админ"
-            : "Скрыто";
-      const header = titleText ? `[${badge}: ${titleText}]` : `[${badge}]`;
+            ? "Admin"
+            : "Hidden";
+      const isDefaultRoleTitle =
+        titleText.toLowerCase() === badge.toLowerCase() || /^(?:скрыто|куратор|модератор|админ)$/i.test(titleText);
+      const header = titleText && !isDefaultRoleTitle ? `[${badge}: ${titleText}]` : `[${badge}]`;
       const inner = bodyEl ? normalizeMarkdown(renderChildren($, bodyEl, ctx)) : cleanWs($el.text());
       const quoted = inner
         .split("\n")
@@ -317,7 +319,7 @@ function renderNode($: cheerio.CheerioAPI, node: AnyNode, ctx: QmsRenderContext)
   }
 
   if (tag === "blockquote") {
-    if (!ctx.includeQuotes) return "\n[Цитата]\n";
+    if (!ctx.includeQuotes) return "\n[Quote]\n";
     const inner = normalizeMarkdown(renderChildren($, el, ctx));
     if (!inner) return "";
     const quoted = inner
@@ -565,7 +567,7 @@ function extractContactName($item: cheerio.Cheerio<AnyNode>, memberId: number): 
   const titleAttr = cleanWs($item.attr("title") || "");
   if (titleAttr) return titleAttr;
 
-  return memberId === 0 ? "Сообщения 4PDA" : `User #${memberId}`;
+  return memberId === 0 ? "4PDA System" : `User #${memberId}`;
 }
 
 /**

@@ -1141,10 +1141,9 @@ export class FourPdaHttp {
     }
   }
 
-  async getHtml(urlOrPath: string, opts?: Omit<HttpRequestOptions, "method">): Promise<HttpResponse> {
-    const res = await this.request(urlOrPath, { ...opts, method: "GET" });
+  private assertSuccessStatus(res: HttpResponse, actionLabel: string): HttpResponse {
     if (res.status < 200 || res.status >= 400) {
-      throw new FourPdaError(`HTTP ${res.status} fetching ${res.finalUrl}`, {
+      throw new FourPdaError(`HTTP ${res.status} ${actionLabel} ${res.finalUrl}`, {
         status: res.status,
         code: "HTTP_ERROR",
         url: res.finalUrl,
@@ -1153,12 +1152,18 @@ export class FourPdaHttp {
     return res;
   }
 
+  async getHtml(urlOrPath: string, opts?: Omit<HttpRequestOptions, "method">): Promise<HttpResponse> {
+    const res = await this.request(urlOrPath, { ...opts, method: "GET" });
+    return this.assertSuccessStatus(res, "fetching");
+  }
+
   async postForm(
     urlOrPath: string,
     form: QueryParamsInput,
     opts?: Omit<HttpRequestOptions, "method" | "form">,
   ): Promise<HttpResponse> {
-    return this.request(urlOrPath, { ...opts, method: "POST", form, retries: 1 });
+    const res = await this.request(urlOrPath, { ...opts, method: "POST", form, retries: 1, idempotent: false });
+    return this.assertSuccessStatus(res, "posting to");
   }
 
   async postMultipart(
@@ -1166,6 +1171,7 @@ export class FourPdaHttp {
     multipart: MultipartField[],
     opts?: Omit<HttpRequestOptions, "method" | "multipart">,
   ): Promise<HttpResponse> {
-    return this.request(urlOrPath, { ...opts, method: "POST", multipart, retries: 1 });
+    const res = await this.request(urlOrPath, { ...opts, method: "POST", multipart, retries: 1, idempotent: false });
+    return this.assertSuccessStatus(res, "posting to");
   }
 }

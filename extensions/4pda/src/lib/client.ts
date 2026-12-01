@@ -670,8 +670,7 @@ export class FourPdaService {
     await this.prepareSession();
     this.requireAuth("Add to Favorites");
     const track = opts.trackType ?? "delayed";
-    const res = await this.http.request(FORUM_BASE, {
-      method: "GET",
+    const res = await this.http.getHtml(FORUM_BASE, {
       retries: 1,
       idempotent: false,
       query: {
@@ -687,8 +686,7 @@ export class FourPdaService {
   async removeFavorite(favId: number): Promise<ActionFeedback> {
     await this.prepareSession();
     this.requireAuth("Remove from Favorites");
-    const res = await this.http.request(FORUM_BASE, {
-      method: "GET",
+    const res = await this.http.getHtml(FORUM_BASE, {
       retries: 1,
       idempotent: false,
       query: {
@@ -934,8 +932,7 @@ export class FourPdaService {
     await this.prepareSession();
     this.requireAuth("Vote Post Karma");
     const pid = extractPostId(postId);
-    const res = await this.http.request(`${SITE_ORIGIN}/forum/zka.php`, {
-      method: "GET",
+    const res = await this.http.getHtml(`${SITE_ORIGIN}/forum/zka.php`, {
       retries: 1,
       idempotent: false,
       query: { i: pid, v: vote === "up" ? 1 : -1 },

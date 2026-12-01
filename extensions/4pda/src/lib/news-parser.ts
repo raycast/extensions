@@ -709,7 +709,7 @@ function renderNode($: cheerio.CheerioAPI, node: AnyNode, ctx: NewsRenderContext
     const src = ($el.attr("data-src") || $el.attr("src") || "").trim();
     if (src && (/^https?:\/\//i.test(src) || src.startsWith("//"))) {
       const abs = absolutizeUrl(src, SITE_ORIGIN + "/");
-      return `\n\n[Видео](${abs})\n\n`;
+      return `\n\n[Video](${abs})\n\n`;
     }
     return "";
   }
@@ -734,7 +734,7 @@ function renderNode($: cheerio.CheerioAPI, node: AnyNode, ctx: NewsRenderContext
   }
 
   if (tag === "details") {
-    const summaryText = cleanWs($el.children("summary").first().text()) || "Спойлер";
+    const summaryText = cleanWs($el.children("summary").first().text()) || "Spoiler";
     const bodyParts: string[] = [];
     for (const child of el.children || []) {
       if (child.type === "tag" && (child as Element).tagName.toLowerCase() === "summary") continue;
@@ -745,7 +745,7 @@ function renderNode($: cheerio.CheerioAPI, node: AnyNode, ctx: NewsRenderContext
       .split("\n")
       .map((line) => (line ? `> ${line}` : ">"))
       .join("\n");
-    return `\n\n> 📂 **[Спойлер: ${summaryText}]**\n${quoted}\n\n`;
+    return `\n\n> 📂 **[Spoiler: ${summaryText}]**\n${quoted}\n\n`;
   }
 
   // IPB-style post-block inside articles/comments
@@ -759,7 +759,7 @@ function renderNode($: cheerio.CheerioAPI, node: AnyNode, ctx: NewsRenderContext
         .split("\n")
         .map((line) => (line ? `> ${line}` : ">"))
         .join("\n");
-      return `\n\n> 📂 **[Спойлер: ${titleText || "Спойлер"}]**\n${quoted}\n\n`;
+      return `\n\n> 📂 **[Spoiler: ${titleText || "Spoiler"}]**\n${quoted}\n\n`;
     }
     if (classes.has("code")) {
       const rawCode = bodyEl ? extractCodeText($, bodyEl) : extractCodeText($, el);
@@ -966,7 +966,7 @@ export function parseNewsComments(
         const author =
           cleanWs($heading.find("a.nickname, .nickname").first().text()) ||
           cleanWs($heading.find('a[href*="showuser="]').not(".comment-avatar").first().text()) ||
-          (deleted ? "[Удалено]" : "Гость");
+          (deleted ? "[Deleted]" : "Guest");
 
         const rawDate = cleanWs($heading.find("a.date, .date, time").first().text()) || undefined;
         const date = normalizeNewsDate(rawDate, "msk");
@@ -984,7 +984,7 @@ export function parseNewsComments(
           });
           text = parts.join("\n\n");
         } else if (deleted) {
-          text = cleanWs($box.children("p, .deleted-text, span.deleted").first().text()) || "[Комментарий удалён]";
+          text = cleanWs($box.children("p, .deleted-text, span.deleted").first().text()) || "[Comment deleted]";
         }
 
         const karma = karmaByCommentId.get(commentId);

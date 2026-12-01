@@ -117,12 +117,13 @@ function ForumFilterPicker({ currentFilter, onSelect }: ForumFilterPickerProps) 
   );
 }
 
-function parseDirectTopicUrl(query: string): { topicId: number; postId?: number } | null {
+function parseDirectTopicUrl(query: string): { topicId: number; postId?: number; page?: number } | null {
   const trimmed = query.trim();
   if (!/4pda\.(?:to|ru)/i.test(trimmed)) return null;
   try {
     const parsed = fourPda.parseTopicInput(trimmed);
-    return { topicId: parsed.topic_id, postId: parsed.post_id };
+    const page = parsed.st !== undefined ? Math.floor(parsed.st / 20) + 1 : undefined;
+    return { topicId: parsed.topic_id, postId: parsed.post_id, page };
   } catch {
     return null;
   }
@@ -340,7 +341,13 @@ export default function SearchForumCommand(props: LaunchProps) {
         <List.Section title="Direct 4PDA Link">
           <List.Item
             title={`Open Topic #${directTopic.topicId}`}
-            subtitle={directTopic.postId ? `Jump to Post #${directTopic.postId}` : trimmedQuery}
+            subtitle={
+              directTopic.postId
+                ? `Jump to Post #${directTopic.postId}`
+                : directTopic.page && directTopic.page > 1
+                  ? `Page ${directTopic.page}`
+                  : trimmedQuery
+            }
             icon={{ source: Icon.Book, tintColor: Color.Blue }}
             detail={
               <List.Item.Detail
@@ -350,6 +357,9 @@ export default function SearchForumCommand(props: LaunchProps) {
                   buildKeyValueTable([
                     ["Topic ID", String(directTopic.topicId)],
                     ...(directTopic.postId ? [["Post ID", String(directTopic.postId)] as [string, string]] : []),
+                    ...(!directTopic.postId && directTopic.page
+                      ? [["Page", String(directTopic.page)] as [string, string]]
+                      : []),
                     ["URL", `[Open on 4pda.to](${trimmedQuery})`],
                   ]),
                 ].join("\n")}
@@ -360,7 +370,13 @@ export default function SearchForumCommand(props: LaunchProps) {
                 <Action.Push
                   title="Open Topic"
                   icon={Icon.Book}
-                  target={<TopicReaderView topicId={directTopic.topicId} initialPostId={directTopic.postId} />}
+                  target={
+                    <TopicReaderView
+                      topicId={directTopic.topicId}
+                      initialPostId={directTopic.postId}
+                      initialPage={!directTopic.postId ? directTopic.page : undefined}
+                    />
+                  }
                 />
                 <Action.OpenInBrowser title="Open in Browser" url={trimmedQuery} />
                 <Action.CopyToClipboard

@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Action, ActionPanel, Alert, Form, Icon, Toast, confirmAlert, showToast, useNavigation } from "@raycast/api";
 import { FormValidation, showFailureToast, useForm } from "@raycast/utils";
 import { fourPda } from "../lib/client";
@@ -22,6 +22,7 @@ interface ReplyFormValues {
 export function ReplyPostForm({ topicId, topicTitle, quotePost, onReplied }: ReplyPostFormProps) {
   const { pop } = useNavigation();
   const submittingRef = useRef(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const { handleSubmit, itemProps } = useForm<ReplyFormValues>({
     initialValues: {
@@ -34,6 +35,7 @@ export function ReplyPostForm({ topicId, topicTitle, quotePost, onReplied }: Rep
     async onSubmit(values) {
       if (submittingRef.current) return;
       submittingRef.current = true;
+      setIsSubmitting(true);
 
       try {
         const toast = await showToast({
@@ -61,12 +63,14 @@ export function ReplyPostForm({ topicId, topicTitle, quotePost, onReplied }: Rep
         await showFailureToast(err, { title: desc.title });
       } finally {
         submittingRef.current = false;
+        setIsSubmitting(false);
       }
     },
   });
 
   return (
     <Form
+      isLoading={isSubmitting}
       navigationTitle="Reply to Topic"
       actions={
         <ActionPanel>
@@ -120,6 +124,7 @@ interface ReputationFormValues {
 export function ReputationForm({ userId, username, postId, onSubmitted }: ReputationFormProps) {
   const { pop } = useNavigation();
   const submittingRef = useRef(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const { handleSubmit, itemProps } = useForm<ReputationFormValues>({
     initialValues: {
@@ -146,6 +151,7 @@ export function ReputationForm({ userId, username, postId, onSubmitted }: Reputa
       }
 
       submittingRef.current = true;
+      setIsSubmitting(true);
       try {
         const toast = await showToast({
           style: Toast.Style.Animated,
@@ -173,12 +179,14 @@ export function ReputationForm({ userId, username, postId, onSubmitted }: Reputa
         await showFailureToast(err, { title: desc.title });
       } finally {
         submittingRef.current = false;
+        setIsSubmitting(false);
       }
     },
   });
 
   return (
     <Form
+      isLoading={isSubmitting}
       navigationTitle={`Reputation · ${username}`}
       actions={
         <ActionPanel>

@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import {
   Action,
   ActionPanel,
@@ -40,6 +40,7 @@ interface SessionCookieFormProps {
 export function SessionCookieForm({ onSaved }: SessionCookieFormProps) {
   const { pop } = useNavigation();
   const submittingRef = useRef(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const { handleSubmit, itemProps } = useForm<SessionCookieFormValues>({
     initialValues: {
@@ -76,6 +77,7 @@ export function SessionCookieForm({ onSaved }: SessionCookieFormProps) {
     async onSubmit(values) {
       if (submittingRef.current) return;
       submittingRef.current = true;
+      setIsSubmitting(true);
 
       try {
         const rawPayload = values.cookiePayload.trim();
@@ -139,11 +141,13 @@ export function SessionCookieForm({ onSaved }: SessionCookieFormProps) {
         await showFailureToast(err, { title: desc.title });
       } finally {
         submittingRef.current = false;
+        setIsSubmitting(false);
       }
     },
   });
 
   async function handleClearSavedCookies() {
+    if (submittingRef.current) return;
     const confirmed = await confirmAlert({
       title: "Clear Saved Session Cookies?",
       message:
@@ -155,6 +159,8 @@ export function SessionCookieForm({ onSaved }: SessionCookieFormProps) {
     });
     if (!confirmed) return;
 
+    submittingRef.current = true;
+    setIsSubmitting(true);
     try {
       await clearLocalStorageCookies();
       await showToast({
@@ -166,11 +172,15 @@ export function SessionCookieForm({ onSaved }: SessionCookieFormProps) {
       pop();
     } catch (err) {
       await showFailureToast(err, { title: "Failed to Clear Cookies" });
+    } finally {
+      submittingRef.current = false;
+      setIsSubmitting(false);
     }
   }
 
   return (
     <Form
+      isLoading={isSubmitting}
       navigationTitle="Configure Session Cookies"
       actions={
         <ActionPanel>

@@ -567,7 +567,7 @@ export function parseInspectorQms(text: string): InspectorQmsItem[] {
 
     if (!Number.isFinite(dialogId) || dialogId <= 0) continue;
     const isSystem = userId === 0;
-    const username = usernameRaw || (isSystem ? "Сообщения 4PDA" : "");
+    const username = usernameRaw || (isSystem ? "4PDA System" : "");
 
     items.push({
       dialog_id: dialogId,
@@ -1298,7 +1298,7 @@ function getSpoilerTitleAndBody(
 ): { title: string; bodyEl?: Element; fallbackChildren: AnyNode[] } {
   const $el = $(spoilEl);
   const titleEl = $el.children("div.block-title, .block-title").first();
-  const title = cleanWs(titleEl.text()) || "Спойлер";
+  const title = cleanWs(titleEl.text()) || "Spoiler";
   const bodyEl = $el.children("div.block-body, .block-body").first()[0] as Element | undefined;
   const fallbackChildren = bodyEl ? [] : (spoilEl.children || []).filter((c) => c !== titleEl[0]);
   return { title, bodyEl, fallbackChildren };
@@ -1318,7 +1318,7 @@ function formatSpoilerStub(node: SpoilerNode): string {
   if (parts.length === 0) {
     parts.push("0 chars");
   }
-  return `\n[Спойлер: ${node.title} (${parts.join(", ")})]\n`;
+  return `\n[Spoiler: ${node.title} (${parts.join(", ")})]\n`;
 }
 
 /**
@@ -1603,11 +1603,11 @@ function renderNode($: cheerio.CheerioAPI, node: AnyNode, ctx: RenderContext): s
         const innerRaw = bodyEl ? renderChildren($, bodyEl, ctx) : renderNodeList($, fallbackChildren, ctx);
         if (ctx.outputFormat === "bbcode") {
           const inner = normalizeBbcode(innerRaw);
-          const openTag = title && title !== "Спойлер" ? `[spoiler=${title}]` : "[spoiler]";
+          const openTag = title && title !== "Spoiler" && title !== "Спойлер" ? `[spoiler=${title}]` : "[spoiler]";
           return `\n${openTag}\n${inner}\n[/spoiler]\n`;
         }
         const inner = normalizeMarkdown(innerRaw);
-        return `\n\n> 📂 **[Спойлер: ${title}]**\n${prefixQuoteLines(inner)}\n> [/Спойлер]\n\n`;
+        return `\n\n> 📂 **[Spoiler: ${title}]**\n${prefixQuoteLines(inner)}\n> [/Spoiler]\n\n`;
       };
 
       if (ctx.spoilerFilter) {
@@ -1645,8 +1645,8 @@ function renderNode($: cheerio.CheerioAPI, node: AnyNode, ctx: RenderContext): s
 
       if (!ctx.includeQuotes) {
         if (ctx.outputFormat === "bbcode") return "";
-        const label = authorOnly || "Цитата";
-        return `\n[Цитата: ${label}${pid ? ` #${pid}` : ""}]\n`;
+        const label = authorOnly || "Quote";
+        return `\n[Quote: ${label}${pid ? ` #${pid}` : ""}]\n`;
       }
 
       const quoteCtx: RenderContext = {
@@ -1669,7 +1669,7 @@ function renderNode($: cheerio.CheerioAPI, node: AnyNode, ctx: RenderContext): s
         return `\n${openTag}\n${inner}\n[/quote]\n`;
       }
       const inner = normalizeMarkdown(innerRaw);
-      const header = (rawTitle ? `**${rawTitle}**` : "**Цитата**") + (pid ? ` (#${pid})` : "");
+      const header = (rawTitle ? `**${rawTitle}**` : "**Quote**") + (pid ? ` (#${pid})` : "");
       return `\n\n> 💬 ${header}:\n${prefixQuoteLines(inner)}\n\n`;
     }
 
@@ -1694,24 +1694,25 @@ function renderNode($: cheerio.CheerioAPI, node: AnyNode, ctx: RenderContext): s
 
     // 4. Hidden / Staff Blocks (.hide / .cur / .mod / .ex)
     if (classes.has("hide") || classes.has("cur") || classes.has("mod") || classes.has("ex")) {
-      let badge = "Скрыто";
+      let badge = "Hidden";
       let bbTag = "hide";
       if (classes.has("cur")) {
-        badge = "Куратор";
+        badge = "Curator";
         bbTag = "cur";
       } else if (classes.has("mod")) {
-        badge = "Модератор";
+        badge = "Moderator";
         bbTag = "mod";
       } else if (classes.has("ex")) {
-        badge = "Админ";
+        badge = "Admin";
         bbTag = "ex";
       }
 
       const titleEl = $el.children("div.block-title, .block-title").first();
       const bodyEl = $el.children("div.block-body, .block-body").first()[0] as Element | undefined;
       const customTitle = cleanWs(titleEl.text());
-      const header =
-        customTitle && customTitle.toLowerCase() !== badge.toLowerCase() ? `[${badge}: ${customTitle}]` : `[${badge}]`;
+      const isDefaultRoleTitle =
+        customTitle.toLowerCase() === badge.toLowerCase() || /^(?:скрыто|куратор|модератор|админ)$/i.test(customTitle);
+      const header = customTitle && !isDefaultRoleTitle ? `[${badge}: ${customTitle}]` : `[${badge}]`;
       const innerRaw = bodyEl
         ? renderChildren($, bodyEl, ctx)
         : renderNodeList(
@@ -2167,7 +2168,7 @@ export function parsePostTable(
 
   const $authorLink = $h0.find('.normalname a[href*="showuser="], a[href*="showuser="]').first();
   const author =
-    cleanWs($authorLink.length ? $authorLink.text() : $h0.find(".normalname").first().text() || $h0.text()) || "Гость";
+    cleanWs($authorLink.length ? $authorLink.text() : $h0.find(".normalname").first().text() || $h0.text()) || "Guest";
   const authorId = extractIdParam($authorLink.attr("href"), "showuser");
 
   const $numLink =

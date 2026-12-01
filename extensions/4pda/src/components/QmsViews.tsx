@@ -50,6 +50,7 @@ export function SendQmsMessageForm({
 }: SendQmsMessageFormProps) {
   const { pop } = useNavigation();
   const submittingRef = useRef(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const { handleSubmit, itemProps } = useForm<SendQmsValues>({
     initialValues: { message: "" },
@@ -57,6 +58,7 @@ export function SendQmsMessageForm({
     async onSubmit(values) {
       if (submittingRef.current) return;
       submittingRef.current = true;
+      setIsSubmitting(true);
       try {
         const toast = await showToast({
           style: Toast.Style.Animated,
@@ -81,12 +83,14 @@ export function SendQmsMessageForm({
         await showFailureToast(err, { title: info.title });
       } finally {
         submittingRef.current = false;
+        setIsSubmitting(false);
       }
     },
   });
 
   return (
     <Form
+      isLoading={isSubmitting}
       navigationTitle="Send QMS Message"
       actions={
         <ActionPanel>
@@ -124,6 +128,7 @@ interface CreateQmsValues {
 export function CreateQmsThreadForm({ initialUsername, onCreated }: CreateQmsThreadFormProps) {
   const { pop } = useNavigation();
   const submittingRef = useRef(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const { handleSubmit, itemProps } = useForm<CreateQmsValues>({
     initialValues: {
@@ -139,6 +144,7 @@ export function CreateQmsThreadForm({ initialUsername, onCreated }: CreateQmsThr
     async onSubmit(values) {
       if (submittingRef.current) return;
       submittingRef.current = true;
+      setIsSubmitting(true);
       try {
         const toast = await showToast({
           style: Toast.Style.Animated,
@@ -162,12 +168,14 @@ export function CreateQmsThreadForm({ initialUsername, onCreated }: CreateQmsThr
         await showFailureToast(err, { title: info.title });
       } finally {
         submittingRef.current = false;
+        setIsSubmitting(false);
       }
     },
   });
 
   return (
     <Form
+      isLoading={isSubmitting}
       navigationTitle="New QMS Conversation"
       actions={
         <ActionPanel>
