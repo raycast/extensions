@@ -272,6 +272,8 @@ function DeviceActions({
 }
 
 const deviceCache = new Cache();
+// v2: device IDs are strings. Lists cached by earlier versions stored them as numbers.
+const devicesCacheKey = (type: IOType) => `devices_v2_${type}`;
 
 type DeviceData = { devices: AudioDevice[]; current: AudioDevice; volumes: Record<string, VolumeInfo> };
 
@@ -288,13 +290,7 @@ function readCached<T>(key: string): T | undefined {
 function useAudioDevices(type: IOType) {
   type DeviceInfo = { devices: AudioDevice[]; current: AudioDevice };
 
-  const [cachedDevices] = useState(() => {
-    const cached = readCached<DeviceInfo>(`devices_${type}`);
-    if (!cached) return undefined;
-    // Device lists cached by earlier versions store IDs as numbers.
-    const toDevice = (device: AudioDevice): AudioDevice => ({ ...device, id: String(device.id) });
-    return { devices: cached.devices.map(toDevice), current: cached.current && toDevice(cached.current) };
-  });
+  const [cachedDevices] = useState(() => readCached<DeviceInfo>(devicesCacheKey(type)));
   const [cachedVolumes] = useState(
     () => readCached<Record<string, { volume?: number; muted?: boolean }>>(`volumes_${type}`) ?? {},
   );
@@ -305,7 +301,7 @@ function useAudioDevices(type: IOType) {
         ioType === "input" ? getInputDevices() : getOutputDevices(),
         ioType === "input" ? getDefaultInputDevice() : getDefaultOutputDevice(),
       ]);
-      deviceCache.set(`devices_${ioType}`, JSON.stringify({ devices, current }));
+      deviceCache.set(devicesCacheKey(ioType), JSON.stringify({ devices, current }));
       return { devices, current };
     },
     [type],
