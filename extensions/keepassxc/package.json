@@ -1,0 +1,124 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "keepassxc",
+  "title": "KeePassXC",
+  "description": "Search your KeePass database through KeePassXC, copy or paste usernames, passwords and other fields, and generate TOTP codes.",
+  "icon": "keepassxc.png",
+  "author": "pabroux",
+  "contributors": [
+    "zkytech",
+    "CT-7567",
+    "Ygnas"
+  ],
+  "categories": [
+    "Security"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "search",
+      "title": "Search",
+      "subtitle": "KeePassXC",
+      "description": "Search in KeePassXC",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "database",
+      "type": "file",
+      "required": true,
+      "title": "KeePass Database",
+      "description": "KeePass database to access"
+    },
+    {
+      "name": "lockAfterInactivity",
+      "type": "dropdown",
+      "required": false,
+      "title": "Database Locking after Inactivity",
+      "description": "Time after which the database will be locked",
+      "data": [
+        {
+          "title": "Never",
+          "value": "-1"
+        },
+        {
+          "title": "2 minutes",
+          "value": "2"
+        },
+        {
+          "title": "5 minutes",
+          "value": "5"
+        },
+        {
+          "title": "10 minutes",
+          "value": "10"
+        },
+        {
+          "title": "15 minutes",
+          "value": "15"
+        },
+        {
+          "title": "20 minutes",
+          "value": "20"
+        },
+        {
+          "title": "25 minutes",
+          "value": "25"
+        },
+        {
+          "title": "30 minutes",
+          "value": "30"
+        },
+        {
+          "title": "45 minutes",
+          "value": "45"
+        },
+        {
+          "title": "60 minutes",
+          "value": "60"
+        }
+      ],
+      "default": "-1"
+    },
+    {
+      "name": "userInterfaceFavicon",
+      "type": "checkbox",
+      "required": false,
+      "title": "User Interface",
+      "description": "Whether to display favicons in the user interface",
+      "label": "Favicon",
+      "default": true
+    }
+  ],
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.10.1",
+    "@raycast/utils": "^2.3.3",
+    "@types/crypto-js": "^4.2.2",
+    "crypto-js": "^4.2.0",
+    "csv-parse": "^7.0.3",
+    "fuse.js": "^7.5.0",
+    "fzf": "^0.5.2",
+    "otpauth": "^9.5.2",
+    "run-applescript": "^7.1.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "eslint": "^10.13.0",
+    "prettier": "^3.9.10",
+    "typescript": "~6.0.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

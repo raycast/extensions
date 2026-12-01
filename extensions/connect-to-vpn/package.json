@@ -1,0 +1,104 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "connect-to-vpn",
+  "title": "Connect to VPN",
+  "description": "Connect and disconnect macOS VPN connections from Raycast or the menu bar, save favorites, and toggle your last-used VPN with a hotkey.",
+  "icon": "command-icon.png",
+  "author": "rasmusbe",
+  "contributors": [
+    "sato11",
+    "stonerl",
+    "vyacheslav",
+    "yshmeel",
+    "borzov",
+    "andrei_hudalla",
+    "0xdhrv"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "toggle",
+      "title": "Toggle Last Used",
+      "subtitle": "Connect to VPN",
+      "description": "Connect to or disconnect from the VPN most recently selected or used in this extension. Assign a hotkey for quick access.",
+      "mode": "no-view"
+    },
+    {
+      "name": "index",
+      "title": "Show Network Services",
+      "subtitle": "Connect to VPN",
+      "description": "View VPN connection status, connect or disconnect, organize favorites, and choose the VPN used by Toggle Last Used.",
+      "mode": "view"
+    },
+    {
+      "name": "menu-bar",
+      "title": "Network Services",
+      "subtitle": "Connect to VPN",
+      "description": "View VPN connection status and connect or disconnect from the menu bar. Status refreshes automatically every 30 seconds.",
+      "mode": "menu-bar",
+      "interval": "30s"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "hideInvalidDevices",
+      "title": "Filter Services",
+      "description": "Show only available VPN services. Turn off to include disabled VPNs and other network services.",
+      "label": "Hide unavailable and non-VPN services",
+      "type": "checkbox",
+      "required": false,
+      "default": true
+    },
+    {
+      "name": "sortBy",
+      "title": "Sort By",
+      "description": "Sort services by name or type. Active services appear first; favorites keep their manual order.",
+      "type": "dropdown",
+      "required": false,
+      "default": "ascService",
+      "data": [
+        {
+          "title": "Name (A–Z)",
+          "value": "ascService"
+        },
+        {
+          "title": "Name (Z–A)",
+          "value": "descService"
+        },
+        {
+          "title": "Type (A–Z)",
+          "value": "ascType"
+        },
+        {
+          "title": "Type (Z–A)",
+          "value": "descType"
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.4.0",
+    "proper-lockfile": "^4.1.2"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "22.19.17",
+    "@types/proper-lockfile": "^4.1.4",
+    "@types/react": "19.0.10",
+    "eslint": "^10.10.0",
+    "prettier": "^3.9.6",
+    "react-test-renderer": "19.0.0",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish",
+    "test": "node --test tests/*.test.cjs"
+  },
+  "platforms": [
+    "macOS"
+  ]
+}

@@ -1,0 +1,80 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "coze",
+  "title": "Coze",
+  "description": "Chat with your Coze AI bots, browse workspaces and bots, and view your chat history.",
+  "icon": "coze.png",
+  "author": "chyroc",
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "preferences": [
+    {
+      "name": "api_base",
+      "title": "API Base",
+      "description": "The base URL of the Coze API",
+      "type": "textfield",
+      "required": true,
+      "default": "https://api.coze.com",
+      "placeholder": "https://api.coze.com"
+    },
+    {
+      "name": "debug",
+      "title": "Debug",
+      "description": "Enable debug mode",
+      "type": "checkbox",
+      "label": "Debug",
+      "required": false,
+      "default": false
+    }
+  ],
+  "commands": [
+    {
+      "name": "bot-chat",
+      "title": "Chat with Bot",
+      "description": "Chat with Bot",
+      "mode": "view"
+    },
+    {
+      "name": "chat-history",
+      "title": "Chat History",
+      "description": "Chat History",
+      "mode": "view"
+    },
+    {
+      "name": "bot-list",
+      "title": "Bot List",
+      "description": "List all bots",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@coze/api": "^1.0.10",
+    "@raycast/api": "^1.84.12",
+    "@raycast/utils": "^1.17.0",
+    "react": "^18.3.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^1.0.11",
+    "@types/node": "20.8.10",
+    "@types/react": "18.3.3",
+    "eslint": "^8.57.0",
+    "prettier": "^3.3.3",
+    "typescript": "^5.4.5"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "overrides": {
+    "axios": "^1.18.0",
+    "brace-expansion@1": "1.1.21",
+    "brace-expansion@2": "2.1.7",
+    "brace-expansion@5": "5.0.12"
+  }
+}

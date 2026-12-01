@@ -1,0 +1,340 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "safari",
+  "title": "Safari",
+  "description": "Search Safari tabs, bookmarks, history and Reading List, switch to open tabs, copy tab URLs and add pages to your Reading List.",
+  "categories": [
+    "Applications",
+    "Web"
+  ],
+  "icon": "safari-icon.png",
+  "author": "loris",
+  "contributors": [
+    "thomas",
+    "HelloImSteven",
+    "iwex",
+    "xilopaint",
+    "ChangeHow",
+    "ridemountainpig",
+    "1weiho",
+    "xmok",
+    "niksite",
+    "ojowwalker77",
+    "gumadeiras",
+    "adrenalin",
+    "jsonMartin",
+    "Berenger"
+  ],
+  "pastContributors": [
+    "axsuul",
+    "marcjulian"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "cloud-tabs",
+      "title": "Search Tabs",
+      "subtitle": "Safari",
+      "description": "Browse your open tabs",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "areRemoteTabsUsed",
+          "type": "checkbox",
+          "required": false,
+          "title": "Devices",
+          "description": "Include iCloud tabs across all your devices",
+          "default": true,
+          "label": "iCloud"
+        },
+        {
+          "name": "fallbackSearchType",
+          "type": "dropdown",
+          "required": false,
+          "title": "Fallback Search",
+          "description": "Switch between Safari search and Safari search history.",
+          "label": "iCloud",
+          "default": "Search",
+          "data": [
+            {
+              "value": "search",
+              "title": "Search"
+            },
+            {
+              "value": "searchHistory",
+              "title": "Search History"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "search-all",
+      "title": "Search Tabs, Bookmarks and History",
+      "subtitle": "Safari",
+      "description": "Search your open tabs, bookmarks and history in one place",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "areRemoteTabsUsed",
+          "type": "checkbox",
+          "required": false,
+          "title": "Devices",
+          "description": "Include iCloud tabs across all your devices",
+          "default": true,
+          "label": "iCloud"
+        },
+        {
+          "name": "fallbackSearchType",
+          "type": "dropdown",
+          "required": false,
+          "title": "Fallback Search",
+          "description": "Switch between Safari search and Safari search history.",
+          "default": "search",
+          "data": [
+            {
+              "value": "search",
+              "title": "Search"
+            },
+            {
+              "value": "searchHistory",
+              "title": "Search History"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "reading-list",
+      "title": "Search Reading List",
+      "subtitle": "Safari",
+      "description": "Browse your reading list",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "groupByStatus",
+          "type": "checkbox",
+          "required": false,
+          "label": "Group by status",
+          "default": true,
+          "description": "Group items by Read/Unread status"
+        },
+        {
+          "name": "hideReadItems",
+          "type": "checkbox",
+          "required": false,
+          "label": "Hide read items",
+          "default": false,
+          "description": "Hide read items"
+        }
+      ]
+    },
+    {
+      "name": "add-to-reading-list",
+      "title": "Add to Reading List",
+      "subtitle": "Safari",
+      "description": "Add the current Safari tab to your Reading List",
+      "mode": "no-view"
+    },
+    {
+      "name": "search-history",
+      "title": "Search History",
+      "subtitle": "Safari",
+      "description": "Browse your history",
+      "mode": "view"
+    },
+    {
+      "name": "search-bookmarks",
+      "title": "Search Bookmarks",
+      "subtitle": "Safari",
+      "description": "Browse your bookmarks",
+      "mode": "view"
+    },
+    {
+      "name": "copy-to-clipboard",
+      "title": "Copy URL to Clipboard",
+      "subtitle": "Safari",
+      "description": "Copy the current Safari tab URL to your clipboard",
+      "mode": "no-view"
+    },
+    {
+      "name": "copy-title-as-link-to-clipboard",
+      "title": "Copy Title as Link to Clipboard",
+      "subtitle": "Safari",
+      "description": "Copy the current Safari tab title as Markdown link ([title](url)) to your clipboard",
+      "mode": "no-view",
+      "preferences": [
+        {
+          "name": "cleanUpTitleWithAI",
+          "type": "checkbox",
+          "title": "Advanced Settings",
+          "required": false,
+          "label": "Clean up title with AI",
+          "default": true,
+          "description": "Cleans up the title with AI to make it more readable (Pro only)"
+        }
+      ]
+    },
+    {
+      "name": "close-other-tabs",
+      "title": "Close Other Tabs",
+      "subtitle": "Safari",
+      "description": "Close all Safari tabs except the current one",
+      "mode": "no-view"
+    },
+    {
+      "name": "reopen-last-session",
+      "title": "Reopen Last Session",
+      "subtitle": "Safari",
+      "description": "Launch Safari and reopen all windows from the last session",
+      "mode": "no-view"
+    },
+    {
+      "name": "new-window",
+      "title": "New Window",
+      "subtitle": "Safari",
+      "description": "Open a new Safari window",
+      "mode": "no-view"
+    },
+    {
+      "name": "new-private-window",
+      "title": "New Private Window",
+      "subtitle": "Safari",
+      "description": "Open a new Safari private window",
+      "mode": "no-view"
+    },
+    {
+      "name": "duplicate-tab",
+      "title": "Duplicate Tab",
+      "subtitle": "Safari",
+      "description": "Duplicate the current Safari tab",
+      "mode": "no-view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "safariAppIdentifier",
+      "type": "dropdown",
+      "required": false,
+      "title": "Local Safari Browser",
+      "description": "Switch between Safari or Safari Technology Preview",
+      "default": "Safari",
+      "data": [
+        {
+          "value": "Safari",
+          "title": "Safari"
+        },
+        {
+          "value": "Safari Technology Preview",
+          "title": "Safari Technology Preview"
+        }
+      ]
+    },
+    {
+      "name": "enablePinyin",
+      "type": "checkbox",
+      "required": false,
+      "title": "Pinyin Support",
+      "label": "Enable Pinyin search for Chinese characters",
+      "description": "When enabled, allows searching Chinese characters using pinyin romanization",
+      "default": false
+    },
+    {
+      "name": "enableFuzzySearch",
+      "type": "checkbox",
+      "required": false,
+      "title": "Fuzzy Search",
+      "label": "Enable fuzzy search",
+      "description": "When enabled, allows searching items using fuzzy search",
+      "default": true
+    }
+  ],
+  "tools": [
+    {
+      "name": "search-bookmarks",
+      "title": "Search Bookmarks",
+      "description": "Search through Safari Bookmarks and return matching entries"
+    },
+    {
+      "name": "search-history",
+      "title": "Search History",
+      "description": "Search through Safari browsing history and return matching entries"
+    },
+    {
+      "name": "search-reading-list",
+      "title": "Search Reading List",
+      "description": "Search through Safari Reading List and return matching items"
+    },
+    {
+      "name": "add-to-reading-list",
+      "title": "Add to Reading List",
+      "description": "Add a specified URL to the Safari Reading List for later reading"
+    },
+    {
+      "name": "open-url",
+      "title": "Open URL",
+      "description": "Open a specified URL in Safari"
+    },
+    {
+      "name": "get-all-tabs",
+      "title": "Get All Tabs",
+      "description": "Return information about all open Safari tabs across all windows"
+    },
+    {
+      "name": "get-tab-contents",
+      "title": "Get Tab Contents",
+      "description": "Retrieve the text or HTML source code of a specific Safari tab"
+    },
+    {
+      "name": "close-tab",
+      "title": "Close Tab",
+      "description": "Close either a specific Safari tab or the currently active tab"
+    },
+    {
+      "name": "select-tab",
+      "title": "Select Tab",
+      "description": "Switch to a specific Safari tab and bring its window to the front"
+    },
+    {
+      "name": "get-focused-tab",
+      "title": "Get Focused Tab",
+      "description": "Return information about the currently focused Safari tab"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.103.10",
+    "@raycast/utils": "^2.2.2",
+    "ahooks": "^3.8.1",
+    "bplist-creator": "^0.1.1",
+    "fuse.js": "^7.0.0",
+    "lodash": "^4.17.21",
+    "lru-cache": "^11.0.2",
+    "osascript-tag": "^0.1.2",
+    "pinyin-pro": "^3.28.2",
+    "simple-plist": "^1.4.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.1.1",
+    "@types/lodash": "^4.17.7",
+    "@types/node": "22.13.10",
+    "@types/react": "19.0.10",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "platforms": [
+    "macOS"
+  ],
+  "overrides": {
+    "brace-expansion": "5.0.9",
+    "js-yaml@4": "4.3.2"
+  }
+}

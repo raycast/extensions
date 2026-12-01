@@ -1,0 +1,99 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "firecrawl",
+  "title": "Firecrawl",
+  "description": "Scrape web pages to Markdown, search the web and run deep research with Firecrawl AI tools, and generate LLMs.txt for any site.",
+  "icon": "firecrawl-extension-icon.png",
+  "author": "nickscamara",
+  "owner": "firecrawl",
+  "access": "public",
+  "categories": [
+    "Applications"
+  ],
+  "contributors": [
+    "thomas",
+    "pernielsentikaer",
+    "xilopaint",
+    "ftonato"
+  ],
+  "pastContributors": [
+    "andreaselia"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "open-firecrawl",
+      "title": "Open Firecrawl",
+      "description": "Open Firecrawl",
+      "mode": "no-view"
+    },
+    {
+      "name": "generate-llms-txt",
+      "title": "Generate LLMs.txt",
+      "description": "Generate LLMs.txt from a webpage",
+      "mode": "view"
+    }
+  ],
+  "tools": [
+    {
+      "name": "deep-research",
+      "title": "Deep Research",
+      "description": "Research the web deeply for information - used for more complex search queries that require more context and deeper research."
+    },
+    {
+      "name": "search-web",
+      "title": "Search Web",
+      "description": "Search the web for information - best for simple queries that require immediate results."
+    },
+    {
+      "name": "scrape",
+      "title": "Scrape",
+      "description": "Get contents for a particular webpage by scraping and returning markdown."
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiKey",
+      "title": "API Key",
+      "type": "password",
+      "required": false,
+      "description": "Your custom Firecrawl API key."
+    },
+    {
+      "name": "maxCredits",
+      "title": "Max Credits",
+      "type": "textfield",
+      "description": "Maximum Firecrawl agent credits per Deep Research run. The run stops with an error if it reaches this cap.",
+      "default": "100",
+      "placeholder": "100",
+      "required": false
+    }
+  ],
+  "dependencies": {
+    "@mendable/firecrawl-js": "^4.54.0",
+    "@raycast/api": "^2.10.0",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "platforms": [
+    "macOS"
+  ]
+}

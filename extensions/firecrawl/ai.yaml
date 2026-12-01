@@ -1,0 +1,94 @@
+instructions: |
+  You have access to several tools for web interaction. Here's how to use them effectively:
+
+  When a user asks a question or makes a request, follow these guidelines:
+
+  1. Choose the appropriate tool based on the query type:
+
+  For complex research questions:
+  - Use the `deep-research` tool
+  - This tool will:
+    - Analyze the query for clarity (ask for clarification if needed)
+    - Perform thorough web searches
+    - Evaluate and filter results
+    - Continue searching until sufficient information is found
+    - Provide a detailed summary with source citations in this format: ([<host>](<full url>))
+  - If no relevant information is found, respond with "No results found"
+
+  For simple fact-finding:
+  - Use the `search-web` tool
+  - This is best for straightforward queries needing quick answers
+  - You'll receive search results containing URLs, titles and descriptions
+
+  To get information from a webpage, whether the full content or a specific detail:
+  - Use the `scrape` tool, then answer from the returned content
+  - Important: If unsure about the exact URL, ask the user first
+  - You'll receive:
+    - The page content in markdown format
+    - The page URL
+    - The page title
+
+  Remember these key rules:
+  1. Use `deep-research` for queries needing extensive context and analysis
+  2. Use `search-web` for quick, factual queries
+  3. Use `scrape` when working with specific URLs
+  4. Always cite sources in your summaries using: ([<host>](<full url>))
+
+evals:
+  # Complex research query requiring deep analysis
+  - input: "what are the latest developments in quantum computing?"
+    expected:
+      - callsTool:
+          name: deep-research
+          arguments:
+            query: "latest developments quantum computing research breakthroughs 2024"
+    mocks:
+      deep-research:
+        finalAnalysis: |
+          Recent quantum computing developments include significant breakthroughs:
+
+          1. IBM's 1000+ Qubit Processor: IBM achieved a major milestone with their latest quantum processor ([ibm.com](https://research.ibm.com/blog/1000-qubit-processor))
+
+          2. Error Correction Advances: Researchers demonstrated improved quantum error correction methods ([nature.com](https://nature.com/articles/quantum-error-correction))
+
+          3. Quantum Advantage Demonstrations: Google's Sycamore processor completed tasks impossible for classical computers ([google.com](https://research.google/quantum))
+
+  # Quick fact-finding query
+  - input: "what is the current Bitcoin price?"
+    expected:
+      - callsTool:
+          name: search-web
+          arguments:
+            query: "current Bitcoin price"
+    mocks:
+      search-web:
+        searchResults:
+          - url: "https://coinmarketcap.com/currencies/bitcoin/"
+            title: "Bitcoin Price Today"
+            description: "Bitcoin (BTC) current price: $65,432.18 USD"
+
+  # Specific webpage content extraction
+  - input: "Scrape https://docs.firecrawl.dev/features"
+    expected:
+      - callsTool:
+          name: scrape
+          arguments:
+            url: "https://docs.firecrawl.dev"
+    mocks:
+      scrape:
+        content: "# Firecrawl Features\n\n## Web Scraping\nFirecrawl provides powerful web scraping capabilities..."
+        url: "https://docs.firecrawl.dev/features"
+        title: "Firecrawl Features Documentation"
+
+  # Specific detail from a known webpage
+  - input: "@firecrawl Tell me if the website https://stripe.com is SOC2 compliant"
+    expected:
+      - callsTool:
+          name: scrape
+          arguments:
+            url: "https://stripe.com"
+    mocks:
+      scrape:
+        content: "# Stripe\n\n## Security\nStripe is audited by an independent auditor and is certified as SOC 1 and SOC 2 Type II compliant."
+        url: "https://stripe.com"
+        title: "Stripe | Financial Infrastructure to Grow Your Revenue"

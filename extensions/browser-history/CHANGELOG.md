@@ -1,0 +1,56 @@
+# Browser History Changelog
+
+## [Fix Search With Special Characters] - 2026-11-11
+
+- Fix: searching history for text with an apostrophe failed with an SQL error
+- Fix: `%` and `_` in a search now match literally instead of acting as wildcards
+
+## [Fix Helium history path] - 2026-11-09
+
+- Fixed Helium browser not being detected: the default profile path used the product name (`Helium`) but the browser stores its data under the bundle ID (`net.imput.helium`).
+
+## [Add Helium browser support] - 2026-05-27
+
+- Added Helium history search support.
+
+## [Add Dia, Comet and ChatGPT Atlas browser support] - 2025-11-08
+
+- Added Dia history search support.
+- Added Comet history search support.
+- Added ChatGPT Atlas history search support.
+- Update new tab action to use native `open` command instead of AppleScript.
+
+## [Enhancement] - 2025-03-31
+
+- Add a `search in browser` action when no search history is available.
+- Update dependencies.
+
+## [Fix for Safari] - 2024-12-05
+
+- Fixed Safari history search.
+
+## [Add Searching by URL and Title] - 2024-10-18
+
+- Added support for searching history by URL, alongside the existing title.
+
+## [Add Sidekick browser] - 2024-02-10
+
+- Added Sidekick history search support.
+
+## [Enhancement] - 2023-04-19
+
+- Make it possible to force historic links to open in the originating browser as opposed to forcing either the default or a specific one.
+
+## [Add Arc, Opera, Iridium and Orion browser, custom profile support & custom default open in browser] - 2022-12-16
+
+- Added Arc history search support.
+- Added Opera history search support.
+- Added Iridium history search support.
+- Added Orion history search support.
+- Added ability to specify custom path to browser history database file to use custom profile's history files.
+- Added ability to specify default open in action for browser history items without having to change default browser.
+- Added keyboard shortcut for each 'Open in' action.
+
+## [Initial Version] - 2022-12-13
+
+- Added Chrome, Firefox, Safari, Edge, Brave and Vivaldi history search support.

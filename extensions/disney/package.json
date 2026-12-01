@@ -1,0 +1,55 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "disney",
+  "title": "Disney",
+  "description": "Search Disney characters by name, film or TV show, save favorites for offline use, and open their Disney Wiki pages.",
+  "icon": "command-icon.png",
+  "author": "andreaselia",
+  "contributors": [
+    "pernielsentikaer"
+  ],
+  "categories": [
+    "Fun",
+    "Data"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "index",
+      "title": "Search Disney Characters",
+      "description": "Search through a list of all Disney characters.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "showImages",
+      "label": "Show Images",
+      "description": "Show images for each character when browsing through characters.",
+      "type": "checkbox",
+      "default": true,
+      "required": false
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.7.3",
+    "@raycast/utils": "^2.3.2"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "eslint": "^9.39.4",
+    "prettier": "^3.8.1",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "test": "node --experimental-strip-types --test tests/*.test.cjs",
+    "publish": "ray publish"
+  },
+  "platforms": [
+    "macOS"
+  ]
+}

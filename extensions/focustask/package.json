@@ -1,0 +1,87 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "focustask",
+  "title": "FocusTask",
+  "description": "Search and create FocusTask tasks and see your current tasks in the Mac menu bar.",
+  "icon": "focustask.png",
+  "author": "vojto",
+  "contributors": [
+    "pernielsentikaer",
+    "xmok"
+  ],
+  "license": "MIT",
+  "categories": [
+    "Productivity"
+  ],
+  "commands": [
+    {
+      "name": "current-menubar",
+      "title": "Show in Menubar",
+      "subtitle": "FocusTask",
+      "description": "Show current tasks in the menubar",
+      "mode": "menu-bar",
+      "interval": "1m"
+    },
+    {
+      "name": "search",
+      "title": "Search Tasks",
+      "subtitle": "FocusTask",
+      "description": "Find anything in FocusTask",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "show-detail-view",
+          "label": "Show Detail View",
+          "required": false,
+          "default": false,
+          "type": "checkbox",
+          "description": "Show Detail View"
+        }
+      ]
+    },
+    {
+      "name": "create",
+      "title": "Create",
+      "subtitle": "FocusTask",
+      "description": "Create a task in FocusTask",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "key",
+      "type": "password",
+      "required": true,
+      "title": "API Key",
+      "description": "Your API Key. Find it in Settings.",
+      "placeholder": "Enter your API Key"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.5.0",
+    "@raycast/utils": "^2.2.0",
+    "date-fns": "^2.28.0",
+    "lodash": "^4.17.21",
+    "tailwindcss": "^3.1.8"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/lodash": "^4.14.182",
+    "@types/node": "^22.13.10",
+    "@types/react": "^19.0.10",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "platforms": [
+    "macOS"
+  ]
+}

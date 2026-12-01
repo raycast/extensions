@@ -1,0 +1,106 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "capture-raycast-metadata",
+  "title": "Capture Raycast Metadata",
+  "description": "Easily capture screenshots for your extension ready for the Raycast Store.",
+  "icon": "capture-icon.png",
+  "author": "koinzhang",
+  "categories": [
+    "Media",
+    "System"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "capture-raycast-metadata",
+      "title": "Capture Raycast Metadata",
+      "description": "Capture a screenshot for Raycast extension's metadata.",
+      "mode": "no-view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "fileNameFormat",
+      "title": "Screenshot Name",
+      "description": "%e extension, %i next number, %y %m %d date, %H %M %S time.",
+      "type": "textfield",
+      "required": false,
+      "default": "%e-%i"
+    },
+    {
+      "name": "screenshotFormat",
+      "title": "Screenshot Format",
+      "description": "For the Default Save Location. Extension metadata is always PNG.",
+      "type": "dropdown",
+      "data": [
+        {
+          "title": "PNG",
+          "value": "png"
+        },
+        {
+          "title": "JPEG",
+          "value": "jpg"
+        },
+        {
+          "title": "PDF",
+          "value": "pdf"
+        },
+        {
+          "title": "TIFF",
+          "value": "tiff"
+        }
+      ],
+      "required": false,
+      "default": "png"
+    },
+    {
+      "name": "saveToDevelopedExtension",
+      "title": "Extension in Development",
+      "label": "Save into its metadata folder",
+      "description": "Applies while one extension is running with npm run dev.",
+      "type": "checkbox",
+      "required": false,
+      "default": true
+    },
+    {
+      "name": "screenshotsDirectory",
+      "title": "Default Save Location",
+      "description": "Where screenshots go when no single development extension is running.",
+      "type": "directory",
+      "required": false,
+      "default": "~/Downloads"
+    },
+    {
+      "name": "customWallpaper",
+      "title": "Custom Wallpaper",
+      "description": "An image to place behind the Raycast window instead of your desktop.",
+      "type": "file",
+      "required": false
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.104.25",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "22.19.17",
+    "@types/react": "19.0.10",
+    "eslint": "^9.39.0",
+    "prettier": "^3.6.2",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "contributors": [
+    "chrismessina"
+  ]
+}

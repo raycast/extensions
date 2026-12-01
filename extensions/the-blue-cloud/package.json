@@ -1,0 +1,64 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "the-blue-cloud",
+  "title": "The Blue Cloud",
+  "description": "List, search and download your Dropbox files and browse folders.",
+  "icon": "the-blue-cloud.png",
+  "author": "chyroc",
+  "contributors": [
+    "xmok"
+  ],
+  "license": "MIT",
+  "preferences": [
+    {
+      "name": "dropbox_access_token",
+      "title": "Dropbox Access Token",
+      "description": "Dropbox Access Token",
+      "type": "password",
+      "placeholder": "xx.xxx...xxx",
+      "required": false
+    },
+    {
+      "name": "download_directory",
+      "title": "Download Directory",
+      "type": "directory",
+      "required": false,
+      "description": "Files will be downloaded here"
+    }
+  ],
+  "commands": [
+    {
+      "name": "search-dropbox-files",
+      "title": "Dropbox Files Search",
+      "description": "Search Files directly in Dropbox",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.12.1",
+    "@raycast/utils": "^2.3.3",
+    "dropbox": "^10.66.0",
+    "filesize": "^11.0.35",
+    "node-fetch": "^3.3.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "@types/showdown": "^1.9.4",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "platforms": [
+    "macOS"
+  ]
+}

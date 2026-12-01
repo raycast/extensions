@@ -1,0 +1,51 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "remove-background",
+  "title": "Remove Background",
+  "description": "Remove the background from an image file selected in Finder with the Leonardo.Ai background removal API (formerly remove.bg).",
+  "icon": "command-icon.png",
+  "author": "maantje",
+  "contributors": [
+    "FezVrasta"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "index",
+      "title": "Remove Background From Image",
+      "subtitle": "Leonardo.Ai",
+      "description": "Remove the background from an image",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "leonardoApiKey",
+          "required": true,
+          "title": "Leonardo.Ai API Key",
+          "type": "password",
+          "description": "remove.bg moved its API to Leonardo.Ai, so remove.bg keys no longer work. Create a key on the API Access page at app.leonardo.ai."
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.30.3",
+    "raycast-toolkit": "^1.0.2"
+  },
+  "devDependencies": {
+    "@types/node": "~16.10.0",
+    "@types/react": "^17.0.28",
+    "@typescript-eslint/eslint-plugin": "^5.0.0",
+    "@typescript-eslint/parser": "^5.0.0",
+    "eslint": "^7.32.0",
+    "eslint-config-prettier": "^8.3.0",
+    "typescript": "^4.4.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint"
+  },
+  "platforms": [
+    "macOS"
+  ]
+}

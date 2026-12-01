@@ -1,0 +1,145 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "shape-calendar",
+  "title": "Shape Calendar",
+  "description": "Search and plan training activities in Shape Calendar, see today's workout and this week's plan, and check readiness and training load.",
+  "icon": "logo.png",
+  "license": "MIT",
+  "author": "samuelkraft",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "tags": [
+    "shape",
+    "calendar",
+    "training",
+    "workouts",
+    "activities",
+    "fitness",
+    "endurance"
+  ],
+  "commands": [
+    {
+      "name": "search-workouts",
+      "title": "Search Activities",
+      "description": "Search and browse your planned and completed activities",
+      "mode": "view",
+      "keywords": [
+        "shape",
+        "activities",
+        "workouts",
+        "training"
+      ]
+    },
+    {
+      "name": "today",
+      "title": "Today's Workout",
+      "description": "Shows today's planned or completed workout",
+      "mode": "no-view",
+      "interval": "1h",
+      "keywords": [
+        "shape",
+        "today",
+        "workout"
+      ]
+    },
+    {
+      "name": "this-week",
+      "title": "This Week",
+      "description": "See your training plan for the current week",
+      "mode": "view",
+      "keywords": [
+        "shape",
+        "week",
+        "plan",
+        "training"
+      ]
+    },
+    {
+      "name": "training-status",
+      "title": "Training Status",
+      "description": "See your readiness, training load, and health metrics",
+      "mode": "view",
+      "keywords": [
+        "shape",
+        "readiness",
+        "fitness",
+        "fatigue",
+        "form",
+        "load",
+        "health"
+      ]
+    }
+  ],
+  "ai": {
+    "mcp": {
+      "type": "http",
+      "url": "https://shapecalendar.com/mcp",
+      "oauth": {
+        "type": "dynamic"
+      }
+    }
+  },
+  "preferences": [
+    {
+      "name": "distanceUnit",
+      "title": "Distance Unit",
+      "description": "Choose unit for displaying distance",
+      "type": "dropdown",
+      "default": "km",
+      "required": true,
+      "data": [
+        {
+          "value": "km",
+          "title": "Kilometers"
+        },
+        {
+          "value": "mi",
+          "title": "Miles"
+        }
+      ]
+    },
+    {
+      "name": "weekStartDay",
+      "title": "Week Starts On",
+      "description": "First day of the week",
+      "type": "dropdown",
+      "default": "monday",
+      "required": true,
+      "data": [
+        {
+          "value": "monday",
+          "title": "Monday"
+        },
+        {
+          "value": "sunday",
+          "title": "Sunday"
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.103.0",
+    "@raycast/utils": "^2.2.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/node": "22.13.10",
+    "@types/react": "19.0.10",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "build": "ray build",
+    "publish": "npx @raycast/api@latest publish",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1"
+  }
+}

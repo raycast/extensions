@@ -1,0 +1,46 @@
+type QueueItem<T> = {
+  request: () => Promise<T>;
+  resolve: (value: T) => void;
+  reject: (error: unknown) => void;
+};
+
+export default class RateLimitedQueue {
+  private queue: QueueItem<unknown>[] = [];
+  private isProcessing = false;
+  private lastRequestTimestamp = 0;
+
+  constructor(private readonly requestsPerSecond: number) {}
+
+  enqueueRequest<T>(request: () => Promise<T>): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      this.queue.push({ request, resolve: resolve as (value: unknown) => void, reject });
+
+      if (!this.isProcessing) {
+        this.processNext();
+      }
+    });
+  }
+
+  private processNext(): void {
+    const item = this.queue.shift();
+    if (!item) {
+      this.isProcessing = false;
+      return;
+    }
+
+    this.isProcessing = true;
+    const timeSinceLastRequest = Date.now() - this.lastRequestTimestamp;
+    const delay = Math.max(0, 1000 / this.requestsPerSecond - timeSinceLastRequest);
+
+    setTimeout(async () => {
+      this.lastRequestTimestamp = Date.now();
+      try {
+        const result = await item.request();
+        item.resolve(result);
+      } catch (error) {
+        item.reject(error);
+      }
+      this.processNext();
+    }, delay);
+  }
+}

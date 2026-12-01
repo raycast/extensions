@@ -1,0 +1,13 @@
+# GitHub Users Changelog
+
+## [Consistent GitHub Icon Size] - 2026-11-21
+
+- The extension icon now matches GitHub Gist in light and dark appearances.
+
+## [Initial Version] - 2023-07-25
+
+- Add search user command
+- Add Open in Browser Command [GitHub]
+- Add Open in Browser Command [Website]
+- Add Open in Browser Command [Twitter]
+- Add Toast feedback to Warn users in case of failed requests

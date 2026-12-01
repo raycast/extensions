@@ -1,0 +1,101 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "shortcuts-search",
+  "title": "Shortcuts Search",
+  "description": "Search keyboard shortcuts for any app or the current app or website, and run a shortcut from the list.",
+  "icon": "extension_icon.png",
+  "author": "solomkinmv",
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "all-shortcuts",
+      "title": "List All Shortcuts",
+      "description": "Show shortcuts for all available applications",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "delay",
+          "title": "Delay",
+          "description": "Seconds (0–5) to wait before running a shortcut in the application",
+          "default": "0",
+          "required": false,
+          "type": "textfield"
+        }
+      ]
+    },
+    {
+      "name": "app-shortcuts",
+      "title": "List Current Shortcuts",
+      "description": "Show shortcuts for the frontmost application",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "delay",
+          "title": "Delay",
+          "description": "Seconds (0–5) to wait before running a shortcut in the app",
+          "required": false,
+          "default": "0",
+          "type": "textfield"
+        }
+      ]
+    },
+    {
+      "name": "web-shortcuts",
+      "title": "List Current Web Shortcuts",
+      "description": "Show shortcuts for the frontmost web page",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "delay",
+          "title": "Delay",
+          "description": "Seconds (0–5) to wait before running a shortcut on the web page",
+          "required": false,
+          "default": "0",
+          "type": "textfield"
+        }
+      ]
+    },
+    {
+      "name": "current-app",
+      "title": "Copy Current App's ID",
+      "description": "Copy the current application identifier for this platform",
+      "mode": "no-view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.7.3",
+    "@raycast/utils": "^2.3.2",
+    "@supabase/supabase-js": "^2.117.3",
+    "ws": "^8.22.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/jest": "^30.0.0",
+    "@types/node": "22.19.17",
+    "@types/react": "19.0.10",
+    "@types/ws": "^8.18.2",
+    "eslint": "^9.39.5",
+    "jest": "^30.5.2",
+    "prettier": "^3.9.10",
+    "ts-jest": "^29.4.14",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "node scripts/check-release-config.mjs && ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "node scripts/check-release-config.mjs && npx @raycast/api@latest publish",
+    "test": "jest",
+    "test:types": "tsc --noEmit",
+    "dev:catalog": "node scripts/dev-catalog.mjs"
+  },
+  "platforms": [
+    "macOS",
+    "Windows"
+  ]
+}

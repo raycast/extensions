@@ -1,0 +1,163 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "fip",
+  "title": "FIP",
+  "description": "Listen to FIP radio and its webradios from Radio France in QuickTime or VLC, and see the current, previous and next track.",
+  "icon": "favicon.png",
+  "author": "louison",
+  "categories": [
+    "Media"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "now",
+      "title": "Currently Playing Track",
+      "subtitle": "FIP",
+      "description": "Show the track currently playing on the last FIP radio you started",
+      "mode": "view"
+    },
+    {
+      "name": "prev",
+      "title": "Previous Track",
+      "subtitle": "FIP",
+      "description": "Show the track played before the current one on the last FIP radio you started",
+      "mode": "view"
+    },
+    {
+      "name": "next",
+      "title": "Next Track",
+      "subtitle": "FIP",
+      "description": "Show the next track announced on the last FIP radio you started",
+      "mode": "view"
+    },
+    {
+      "name": "start",
+      "title": "Start Playing",
+      "subtitle": "FIP",
+      "description": "Play your default FIP radio in your default player",
+      "mode": "no-view"
+    },
+    {
+      "name": "stop",
+      "title": "Stop Playing",
+      "subtitle": "FIP",
+      "description": "Stop the FIP radio stream in your default player",
+      "mode": "no-view"
+    },
+    {
+      "name": "choose_radio",
+      "title": "Choose Radio",
+      "subtitle": "FIP",
+      "description": "Pick FIP or one of its webradios and start playing it",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "defaultRadio",
+      "description": "The radio Start Playing plays",
+      "type": "dropdown",
+      "required": false,
+      "default": "FIP",
+      "title": "Default Radio",
+      "data": [
+        {
+          "title": "FIP",
+          "value": "FIP"
+        },
+        {
+          "title": "Hip-Hop",
+          "value": "Hip-Hop"
+        },
+        {
+          "title": "Rock",
+          "value": "Rock"
+        },
+        {
+          "title": "Jazz",
+          "value": "Jazz"
+        },
+        {
+          "title": "Groove",
+          "value": "Groove"
+        },
+        {
+          "title": "Electro",
+          "value": "Electro"
+        },
+        {
+          "title": "Reggae",
+          "value": "Reggae"
+        },
+        {
+          "title": "Sacré français !",
+          "value": "Sacré français !"
+        },
+        {
+          "title": "Pop",
+          "value": "Pop"
+        },
+        {
+          "title": "Monde",
+          "value": "Monde"
+        },
+        {
+          "title": "Nouveautés",
+          "value": "Nouveautés"
+        },
+        {
+          "title": "Metal",
+          "value": "Metal"
+        },
+        {
+          "title": "Cultes",
+          "value": "Cultes"
+        }
+      ]
+    },
+    {
+      "name": "defaultApp",
+      "description": "The app that plays the radio stream",
+      "type": "dropdown",
+      "required": false,
+      "default": "QuickTime Player",
+      "title": "Default Player",
+      "data": [
+        {
+          "title": "QuickTime Player",
+          "value": "QuickTime Player"
+        },
+        {
+          "title": "VLC",
+          "value": "VLC"
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.9.0",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "22.19.17",
+    "@types/react": "19.0.10",
+    "eslint": "^10.13.0",
+    "prettier": "^3.9.10",
+    "typescript": "~6.0.3",
+    "vitest": "^4.1.12"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "test": "vitest run",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

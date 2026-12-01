@@ -1,0 +1,78 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "minecraft-color-codes",
+  "title": "Minecraft Color Codes",
+  "description": "View and copy Minecraft chat color and formatting codes.",
+  "icon": "extension_icon.png",
+  "author": "luisafk",
+  "contributors": [
+    "pernielsentikaer",
+    "muhammadrizo"
+  ],
+  "categories": [
+    "Productivity",
+    "Fun",
+    "Developer Tools"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "index",
+      "title": "Search Color Codes",
+      "description": "View and copy Minecraft chat color codes.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "hexUpperCase",
+      "label": "Uppercase hex code",
+      "description": "When copying a color's hex code, use uppercase letters.",
+      "type": "checkbox",
+      "default": true,
+      "required": false
+    },
+    {
+      "name": "prefix1",
+      "title": "Primary prefix",
+      "description": "The prefix for color codes to use when Cmd+1 is pressed.",
+      "type": "textfield",
+      "default": "§",
+      "required": false
+    },
+    {
+      "name": "prefix2",
+      "title": "Secondary prefix",
+      "description": "The prefix for color codes to use when Cmd+2 is pressed.",
+      "type": "textfield",
+      "default": "&",
+      "required": false
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.7.3",
+    "@raycast/utils": "^2.3.2"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.12.0",
+    "prettier": "^3.9.10",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "trustedDependencies": [
+    "@raycast/api"
+  ],
+  "platforms": [
+    "macOS",
+    "Windows"
+  ]
+}

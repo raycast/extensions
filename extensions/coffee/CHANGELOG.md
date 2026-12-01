@@ -1,0 +1,220 @@
+# Coffee Changelog
+
+## [Allow the screen saver while the display stays awake] - 2026-11-30
+
+- Add the **Allow screen saver** preference. On macOS, **Prevent display sleep** also kept the screen saver from starting. With this option, Coffee keeps the display awake and starts the screen saver after the Lock Screen delay, following macOS's default rules, for example waiting while another app keeps the display awake during video playback or a call. Your Mac still locks if it requires a password after the screen saver begins.
+- Coffee no longer loses track of its own session when macOS briefly can't list running processes.
+- If Coffee can't check its state right after you start or stop it, the start or stop now stands, and a paused schedule stays paused.
+
+## [Keep preventing disk sleep in sessions without a time limit] - 2026-11-30
+
+- On macOS, **Prevent disk sleep** stopped working 5 seconds into sessions without a time limit, such as Caffeinate, Toggle Caffeinate, Caffeinate While, the menu bar's Indefinitely, and caffeination when Raycast starts. It now lasts for the whole session. If one was already running when you updated, start it again to apply the fix.
+- With any of the sleep options on, these sessions no longer turn on a display that's already off when they start, for example when Raycast starts while you're away. **Prevent display sleep** still keeps the display awake once it's on.
+
+## [Menu bar error messages no longer break the menu] - 2026-11-17
+
+- When the menu bar command was loaded in the background, a failed or blocked Decaffeinate tried to show a toast, which Raycast refuses there, and the menu turned into an error icon. It now shows the message as a HUD instead ([#33190](https://github.com/raycast/extensions/issues/33190)).
+
+## [Recover the session lock after Raycast unloads a command] - 2026-11-10
+
+- Recover the session lock within seconds when Raycast unloads a command that holds it, instead of failing every Coffee command until Raycast restarts ([#33234](https://github.com/raycast/extensions/issues/33234)).
+
+## [Preserve sessions during validation and schedule expiry] - 2026-11-03
+
+- Reject invalid durations before replacing an active Coffee session, including requests from AI tools.
+- Stop the observed scheduled session without affecting a newer manual session on macOS or Windows.
+- Reduce blocking process inspection and consolidate menu visibility and schedule-stop handling.
+- Offer a confirmed "Stop Likely Coffee Session…" menu item for a session that appears to predate the update, without adopting terminal `caffeinate` processes; it follows the Decaffeinate schedule rules when no Coffee session is running.
+- Keep the menu bar populated while it refreshes instead of briefly showing an empty menu.
+
+## [Avoid blank window in Caffeinate For] - 2026-11-03
+
+- Run Caffeinate For without opening a view and close the launcher before process tracking starts.
+- Clear root search for fresh duration arguments on the next run, while preserving startup and background-refresh ordering.
+
+## [Recognize Coffee-owned caffeination] - 2026-11-03
+
+- Track macOS sessions by persisted process ID and creation time, including across Raycast relaunches.
+- Label external caffeination separately and preserve it when starting, replacing, or stopping Coffee.
+- Keep the menu bar icon visible while external caffeination is active and clarify status messages.
+
+## [Enhancement] - 2026-10-15
+
+- Add "Prevent system sleep on AC power" preference (`caffeinate -s`), which stops the system from sleeping while it runs on AC power ([#31139](https://github.com/raycast/extensions/issues/31139)).
+
+## [Fix] - 2026-09-29
+
+- Use cache API to prevent menu bar icon flicker on background update cycles.
+- Keep menu bar item visible until caffeination cache is initialized on startup to avoid flicker.
+
+## [Fix, Enhancement] - 2026-09-26
+
+- Keep the empty pot icon visible in the menu bar for 5 seconds after decaffeinating before hiding, preserving the decaffeinated state across Raycast restarts.
+- Fix 1-frame blanking flicker when transitioning to decaffeinated state in the menu bar.
+- Fix menu bar command not displaying the item when launched from Raycast root search while decaffeinated.
+- Prevent a transient empty pot icon glitch in the menu bar when calling `decaffeinate` while already decaffeinated.
+
+## [Fix] - 2026-09-21
+
+- Close the `Caffeinate for ...` / `Caffeinate Until` window as soon as `caffeinate` is spawned, instead of holding an empty view open while the menu bar and status commands refresh.
+
+## [Fix] - 2026-09-17
+
+- Fix `Caffeinate for ...` and `Caffeinate Until` showing the HUD without actually starting `caffeinate` — the work now runs before the HUD closes the view command.
+
+## [Fix] - 2026-09-15
+
+- Restore inline hours, minutes, and seconds arguments for `Caffeinate for ...` and use an invisible view to reset command state after submission.
+
+## [Fix] - 2026-09-14
+
+- Converted the `Caffeinate for ...` command from inline arguments back to a Form so its state isn't persisted between invocations.
+
+## [Enhancement] - 2026-08-30
+
+- Add reason to `Caffeinate Status`, showing 4 types, examples:
+  - `Caffeinate Until`: until 2:00 PM
+  - `Caffeinate For ...`: 42m left
+  - `Caffeinate While`: while Slack is running
+  - `Schedule Caffeination`: schedule: Mondays from 11:00 to 15:00
+- Add `Decaffeinate pauses running schedules` preference
+- Add app icons to `Caffeinate While` command
+
+## [Windows support] - 2026-08-25
+
+- Add support for Windows platform
+- Add app picker support to the "Caffeinate While" command on Windows
+- Stop caffeination when the selected app window closes
+- Filter out utility and system windows from the app picker
+- Use platform-neutral wording in tools, AI instructions, README, preferences, and HUDs
+
+## [Fix] - 2026-08-21
+
+- Reduced background status refreshes to once per minute.
+
+## [Fix] - 2026-08-20
+
+- Fixed future caffeination schedules not activating automatically and ensured they stop at the configured end time.
+
+## [Enhancement] - 2026-08-14
+
+- Added an "instant on" feature: when the new _Start caffeination when Raycast starts_ preference is enabled, Coffee automatically keeps your Mac awake (indefinitely) shortly after Raycast launches. Manual decaffeination persists until the next Raycast restart.
+
+## [AI Extension] - 2026-07-22
+
+- Added AI tools to caffeinate until a specific date and time.
+- Added AI tools to list, pause, resume, and delete recurring caffeination schedules.
+- Expanded AI instructions and evaluations for the new workflows.
+
+## [Enhancement] - 2026-06-28
+
+- Redesigned the menu bar dropdown: quick-pick durations (10m, 30m, 1h, 2h, 4h, 8h, 12h) and `Indefinitely`, each with a checkmark and live countdown when active.
+- Added `Until…` to the menu bar dropdown, which opens a date/time picker form.
+- Merged the picker form into the existing `Caffeinate Until` command; the typed time argument is now optional (leave empty to use the picker).
+- Clicking an active menu item now deactivates caffeination.
+
+## [Fix] - 2026-06-05
+
+- Fixed a typo in the "Caffeinate While" command description ("an certain app" → "a certain app").
+
+## [Fix] - 2026-06-02
+
+- Fixed the menu bar icon not updating immediately after caffeinating or decaffeinating.
+
+## [Add Keyboard Shortcuts] - 2026-05-16
+
+- Added a Toggle shortcut for pausing and resuming caffeination schedules.
+
+## [Fix] - 2026-03-24
+
+- Fixed zombie process accumulation by properly detaching the caffeinate process with spawn/unref
+- Folded the `-u` flag into the main caffeinate process, eliminating periodic `caffeinate -u -t 1` spawning
+- Removed stale process filter in menu bar status
+
+## [Fix] - 2026-03-22
+
+- Prevent zombie caffeinate child processes by keeping the spawned process referenced until exit.
+
+## [Fix] - 2026-03-19
+
+- Fixed zombie process accumulation caused by unreaped `caffeinate -u` child processes in the status command.
+
+## [Fix] - 2026-03-17
+
+- Fixed caffeination not preventing display sleep on macOS 26+ when running on battery power.
+
+## [Fix] - 2026-01-27
+
+- Fixed memory leak caused by zombie processes when starting caffeination.
+- Fixed argument parsing bug in `generateArgs()`.
+- Consolidated duplicate shell commands in menu bar to reduce process spawning.
+- Added proper cleanup to prevent state updates on unmounted components.
+
+## [✨ AI Enhancements] - 2025-02-21
+
+## [Enhancement] - 2025-03-01
+
+- Show caffeinate duration in menu bar item.
+
+## [Enhancement] - 2025-01-31
+
+- Added `Caffeinate Until` command.
+
+## [Enhancement] - 2024-10-18
+
+- Implemented schedule-based caffeination, allowing different schedules for different days
+- Integrated NLP using regex to support natural language input for setting schedules
+- Added pause, resume, and delete functionality for schedules
+- Created README documentation
+
+## [Update] - 2024-07-18
+
+- Updated HUD show time to improve user experience.
+
+## [Update] - 2024-05-24
+
+- Fixed an issue that caused the extension to crash when the `Caffeinate Status` command was disabled.
+
+## [Update] - 2024-05-19
+
+- Replaced the form in the `Caffeinate For` command with arguments in the root search.
+- Replaced the emojis in the `Caffeinate Status` command with Unicode characters for enhanced design consistency.
+- Updated some menu bar icons.
+- Fixed an issue where it was not possible to decaffeinate the Mac via the `Caffeinate Status Menu Bar`.
+- Fixed an issue where the menu bar icon was not immediately updated when the Mac was caffeinated.
+- Fixed the `Caffeinate While` command not working.
+
+## [Update] - 2024-03-14
+
+- Added the possibility to hide the icon when decaffeinated.
+
+## [Update] - 2024-02-21
+
+- Fixed bug that created zombie processes.
+
+## [Update] - 2024-02-14
+
+- Added support for alternative icon Menu Bar icon.
+
+## [Update] - 2024-02-06
+
+- Replace old taskbar icons with new SVG ones.
+
+## [Fix] - 2023-11-26
+
+- Squashed a few bugs.
+
+## [Status command] - 2023-11-12
+
+- Create separate status command.
+- Optimized code.
+
+## [Fix] - 2023-01-19
+
+Fixed a bug that caused the extension to crash if the menubar command was not enabled.
+
+## [Update] - 2022-12-09
+
+- Added menubar icon to toggle and show subtitle status.
+- Update to latest version of API.
+- Rewrote the extension to be faster.

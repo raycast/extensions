@@ -1,0 +1,119 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "lark",
+  "title": "Lark Documents",
+  "version": "0.0.10",
+  "description": "Search and open Feishu/Lark documents and Minutes meeting recordings in your browser.",
+  "keywords": [
+    "feishu",
+    "lark"
+  ],
+  "icon": "logo.png",
+  "author": "tmk",
+  "contributors": [
+    "tofrankie"
+  ],
+  "platforms": [
+    "macOS"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "search-docs",
+      "title": "Search Documents",
+      "subtitle": "Lark",
+      "description": "Search and open documents in browser",
+      "keywords": [
+        "lark",
+        "feishu",
+        "docs",
+        "document"
+      ],
+      "mode": "view"
+    },
+    {
+      "name": "search-minutes",
+      "title": "Search Minutes",
+      "subtitle": "Lark",
+      "description": "Search and open minutes in browser",
+      "icon": "minutes/logo.png",
+      "keywords": [
+        "lark",
+        "feishu",
+        "minutes",
+        "miaoji"
+      ],
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "type",
+      "type": "dropdown",
+      "required": true,
+      "title": "Type",
+      "description": "Your app type",
+      "data": [
+        {
+          "title": "Feishu",
+          "value": "feishu"
+        },
+        {
+          "title": "Lark",
+          "value": "lark"
+        },
+        {
+          "title": "Self-hosted",
+          "value": "self-hosted"
+        }
+      ]
+    },
+    {
+      "name": "selfHostedDomain",
+      "type": "textfield",
+      "required": false,
+      "title": "Self-hosted domain",
+      "description": "The self-hosted domain of your enterprise. For example: mycompany.com",
+      "placeholder": "Only needed if you opt for self-hosted"
+    },
+    {
+      "name": "recentListCount",
+      "type": "textfield",
+      "required": false,
+      "title": "Recent List Count",
+      "description": "Items count when fetching recent list",
+      "placeholder": "Enter recent list count",
+      "default": "15"
+    }
+  ],
+  "scripts": {
+    "dev": "ray develop",
+    "build": "ray build",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.7.3",
+    "@raycast/utils": "^1.19.1",
+    "@tanstack/react-query": "^5.90.12",
+    "dayjs": "^1.11.19",
+    "got": "^12.6.0",
+    "qrcode": "^1.5.3",
+    "tough-cookie": "^6.0.2"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/node": "22.19.17",
+    "@types/qrcode": "^1.5.5",
+    "@types/react": "19.0.10",
+    "eslint": "^9.39.2",
+    "prettier": "^3.7.4",
+    "typescript": "^5.9.3"
+  },
+  "overrides": {
+    "brace-expansion@1": "1.1.21",
+    "brace-expansion@2": "2.1.7",
+    "brace-expansion@5": "5.0.12",
+    "js-yaml@4": "4.3.2"
+  }
+}
