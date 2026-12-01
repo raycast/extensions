@@ -1,13 +1,13 @@
 import { Action, Tool } from "@raycast/api";
-import { listPairedTvs, resolveActiveTv } from "../core/device-registry";
-import { dispatchQuickRemoteAction, fetchRichTvStatus } from "../core/router";
+import { resolveRequestedTv } from "../core/device-registry";
+import { dispatchQuickRemoteAction, fetchRichTvStatus, setTvMutedState } from "../core/router";
 import { CastV2Client } from "../protocols/cast-v2/cast-client";
 import { RemoteActionName } from "../protocols/remote-v2/keycodes";
 
 type Input = {
   /**
    * Remote action to perform on the Android TV.
-   * Prefer discrete `play`, `pause`, `wakeup`, or `sleep` instead of toggles when intent is explicit.
+   * Prefer discrete `play`, `pause`, `mute`, `unmute`, `wakeup`, or `sleep` instead of toggles when intent is explicit.
    */
   action:
     | "play"
@@ -23,6 +23,7 @@ type Input = {
     | "set_volume_percent"
     | "mute"
     | "unmute"
+    | "toggle_mute"
     | "up"
     | "down"
     | "left"
@@ -32,10 +33,11 @@ type Input = {
     | "home"
     | "captions"
     | "tv_input"
+    | "settings"
     | "wakeup"
     | "sleep";
   /**
-   * Exact volume percentage (0–100) when action is `set_volume_percent`, or step count (1–10) for repeated D-pad/volume steps.
+   * Exact volume percentage (0–100) when action is `set_volume_percent`, or whole-number step count (1–10) for repeated D-pad/volume steps.
    */
   value?: number;
   /**
@@ -45,23 +47,33 @@ type Input = {
 };
 
 export const confirmation: Tool.Confirmation<Input> = async (input) => {
-  if (input.action !== "sleep") {
+  if (input.action !== "sleep" && input.action !== "stop") {
     return undefined;
   }
-  const all = await listPairedTvs();
-  const active = await resolveActiveTv();
-  const target =
-    (input.tvName ? all.find((t) => t.name.toLowerCase().includes(input.tvName!.toLowerCase())) : undefined) ?? active;
-  if (!target) return undefined;
-
+  const target = await resolveRequestedTv(input.tvName);
   const { snapshot } = await fetchRichTvStatus(target);
-  if (snapshot.playerState === "PLAYING") {
+
+  if (input.action === "sleep") {
     return {
-      style: Action.Style.Destructive,
-      message: `${target.name} is currently playing "${snapshot.mediaTitle ?? snapshot.appName ?? "media"}". Put it to sleep?`,
+      style: snapshot.playerState === "PLAYING" ? Action.Style.Destructive : Action.Style.Regular,
+      message:
+        snapshot.playerState === "PLAYING"
+          ? `${target.name} is currently playing "${snapshot.mediaTitle ?? snapshot.appName ?? "media"}". Put it to sleep?`
+          : `Put ${target.name} into sleep/standby?`,
       info: [
         { name: "TV", value: target.name },
         { name: "Action", value: "Sleep / Standby" },
+      ],
+    };
+  }
+
+  if (snapshot.playerState === "PLAYING") {
+    return {
+      style: Action.Style.Destructive,
+      message: `Stop active playback on ${target.name}?`,
+      info: [
+        { name: "TV", value: target.name },
+        { name: "Action", value: "Stop Playback" },
       ],
     };
   }
@@ -69,16 +81,14 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
 };
 
 export default async function tool(input: Input) {
-  const [all, active] = await Promise.all([listPairedTvs(), resolveActiveTv()]);
-  const target =
-    (input.tvName ? all.find((t) => t.name.toLowerCase().includes(input.tvName!.toLowerCase())) : undefined) ?? active;
-
-  if (!target) {
-    throw new Error("No Android TV is paired yet.");
-  }
+  const target = await resolveRequestedTv(input.tvName);
 
   if (input.action === "set_volume_percent") {
-    const pct = Math.max(0, Math.min(100, input.value ?? 30));
+    const rawVal = input.value ?? 30;
+    if (!Number.isFinite(rawVal)) {
+      throw new Error("Volume percentage 'value' must be a finite number between 0 and 100.");
+    }
+    const pct = Math.max(0, Math.min(100, Math.round(rawVal)));
     const cast = new CastV2Client(target.endpoints.ip, target.endpoints.castPort);
     try {
       await cast.setVolume(pct / 100);
@@ -88,20 +98,31 @@ export default async function tool(input: Input) {
     }
   }
 
-  if (input.action === "unmute") {
-    const cast = new CastV2Client(target.endpoints.ip, target.endpoints.castPort);
-    try {
-      await cast.setMuted(false);
-      return JSON.stringify({ ok: true, tvName: target.name, muted: false });
-    } catch {
-      await dispatchQuickRemoteAction("mute", target);
-      return JSON.stringify({ ok: true, tvName: target.name, action: "mute_toggled" });
-    } finally {
-      cast.disconnect();
-    }
+  if (input.action === "mute" || input.action === "unmute") {
+    const desiredMuted = input.action === "mute";
+    const res = await setTvMutedState(target, desiredMuted);
+    return JSON.stringify({
+      ok: true,
+      tvName: res.tv.name,
+      muted: desiredMuted,
+      method: res.method,
+    });
   }
 
-  const repeat = Math.min(Math.max(input.value ?? 1, 1), 10);
+  if (input.action === "toggle_mute") {
+    const res = await dispatchQuickRemoteAction("mute", target);
+    return JSON.stringify({
+      ok: true,
+      tvName: res.tv.name,
+      action: "toggle_mute",
+    });
+  }
+
+  if (input.value !== undefined && (!Number.isInteger(input.value) || input.value < 1 || input.value > 10)) {
+    throw new Error("Step count 'value' must be a whole number between 1 and 10.");
+  }
+
+  const repeat = input.value ?? 1;
   const mappedAction = input.action as RemoteActionName;
   for (let i = 0; i < repeat; i++) {
     await dispatchQuickRemoteAction(mappedAction, target);

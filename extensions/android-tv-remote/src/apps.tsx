@@ -4,18 +4,18 @@ import {
   Form,
   Grid,
   Icon,
+  Keyboard,
   LaunchProps,
   LaunchType,
   Toast,
   closeMainWindow,
   getPreferenceValues,
-  launchCommand,
   showHUD,
   showToast,
   useNavigation,
-  Keyboard,
 } from "@raycast/api";
-import { useCallback, useEffect, useState } from "react";
+import { showFailureToast, useCachedPromise, usePromise } from "@raycast/utils";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CURATED_TV_APPS,
   TvAppDefinition,
@@ -26,14 +26,17 @@ import {
 import {
   UnifiedDeviceRecord,
   getScannedAppsForTv,
+  getSonyPsk,
   listCustomApps,
+  patchPairedTv,
   removeCustomApp,
   resolveActiveTv,
   saveCustomApp,
   saveScannedAppsForTv,
-  upsertPairedTv,
+  setSonyPsk,
 } from "./core/device-registry";
-import { ExtensionPreferences, launchScannedTvApp, launchTvApp, openUrlOrMediaOnTv } from "./core/router";
+import { launchScannedTvApp, launchTvApp, openUrlOrMediaOnTv } from "./core/router";
+import { safeLaunchCommand } from "./core/safe-launch";
 import {
   ScannedTvApp,
   discoverAdbPortsForTv,
@@ -43,36 +46,24 @@ import {
   tryScanSonyBraviaApps,
 } from "./protocols/adb/adb-scanner";
 
-function ScanTvAppsWizard(props: {
-  tv: UnifiedDeviceRecord;
-  adbPath?: string;
-  onScanned: (apps: ScannedTvApp[], updatedTv: UnifiedDeviceRecord) => void;
-}) {
+function ScanTvAppsWizard(props: { tv: UnifiedDeviceRecord; adbPath?: string; onScanned: () => void }) {
   const { pop } = useNavigation();
   const [connectPort, setConnectPort] = useState(String(props.tv.endpoints.adbPort ?? "5555"));
   const [pairingPort, setPairingPort] = useState("");
   const [pairingCode, setPairingCode] = useState("");
-  const [sonyPsk, setSonyPsk] = useState(props.tv.sonyPsk ?? "");
-  const [probingPorts, setProbingPorts] = useState(true);
+  const [sonyPskInput, setSonyPskInput] = useState("");
   const [scanning, setScanning] = useState(false);
 
-  useEffect(() => {
-    let mounted = true;
-    (async () => {
-      try {
-        const ports = await discoverAdbPortsForTv(props.tv.endpoints.ip);
-        if (!mounted) return;
-        if (ports.connectPort) setConnectPort(String(ports.connectPort));
-        else if (ports.hasPort5555) setConnectPort("5555");
-        if (ports.pairingPort) setPairingPort(String(ports.pairingPort));
-      } finally {
-        if (mounted) setProbingPorts(false);
-      }
-    })();
-    return () => {
-      mounted = false;
-    };
-  }, [props.tv.endpoints.ip]);
+  const { isLoading: probingPorts } = usePromise(
+    async (tvId: string, tvIp: string) => {
+      const [ports, savedPsk] = await Promise.all([discoverAdbPortsForTv(tvIp), getSonyPsk(tvId)]);
+      if (ports.connectPort) setConnectPort(String(ports.connectPort));
+      else if (ports.hasPort5555) setConnectPort("5555");
+      if (ports.pairingPort) setPairingPort(String(ports.pairingPort));
+      if (savedPsk) setSonyPskInput(savedPsk);
+    },
+    [props.tv.id, props.tv.endpoints.ip]
+  );
 
   async function handleScan() {
     setScanning(true);
@@ -82,18 +73,16 @@ function ScanTvAppsWizard(props: {
     });
 
     try {
-      const sonyApps = await tryScanSonyBraviaApps(props.tv.endpoints.ip, sonyPsk);
+      const sonyApps = await tryScanSonyBraviaApps(props.tv.endpoints.ip, sonyPskInput);
       if (sonyApps.length > 0) {
-        const updatedTv: UnifiedDeviceRecord = {
-          ...props.tv,
-          sonyPsk: sonyPsk.trim() || props.tv.sonyPsk,
-        };
-        await upsertPairedTv(updatedTv, false);
-        await saveScannedAppsForTv(updatedTv.id, sonyApps);
+        if (sonyPskInput.trim()) {
+          await setSonyPsk(props.tv.id, sonyPskInput.trim());
+        }
+        await saveScannedAppsForTv(props.tv.id, sonyApps);
         toast.style = Toast.Style.Success;
         toast.title = `Found ${sonyApps.length} installed apps`;
         toast.message = "Scanned via Sony Bravia IP Control";
-        props.onScanned(sonyApps, updatedTv);
+        props.onScanned();
         pop();
         return;
       }
@@ -109,7 +98,7 @@ function ScanTvAppsWizard(props: {
         await pairWirelessAdb(props.adbPath, props.tv.endpoints.ip, parseInt(pairingPort.trim(), 10), pairingCode);
       }
 
-      toast.title = "Fetching installed TV apps & artwork…";
+      toast.title = "Fetching installed TV apps…";
       const preferredPort = parseInt(connectPort.trim(), 10) || undefined;
       const { apps, connectedPort } = await scanInstalledAppsViaAdb(
         props.adbPath,
@@ -121,25 +110,22 @@ function ScanTvAppsWizard(props: {
         throw new Error("Connected to TV, but no launchable apps were returned.");
       }
 
-      const updatedTv: UnifiedDeviceRecord = {
-        ...props.tv,
+      await patchPairedTv(props.tv.id, (latest) => ({
+        ...latest,
         endpoints: {
-          ...props.tv.endpoints,
+          ...latest.endpoints,
           adbPort: connectedPort,
         },
-      };
-      await upsertPairedTv(updatedTv, false);
-      await saveScannedAppsForTv(updatedTv.id, apps);
+      }));
+      await saveScannedAppsForTv(props.tv.id, apps);
 
       toast.style = Toast.Style.Success;
       toast.title = `Scanned ${apps.length} installed apps!`;
       toast.message = props.tv.name;
-      props.onScanned(apps, updatedTv);
+      props.onScanned();
       pop();
     } catch (err) {
-      toast.style = Toast.Style.Failure;
-      toast.title = "App scan failed";
-      toast.message = err instanceof Error ? err.message : String(err);
+      await showFailureToast(err, { title: "App scan failed" });
     } finally {
       setScanning(false);
     }
@@ -200,8 +186,8 @@ function ScanTvAppsWizard(props: {
         id="sonyPsk"
         title="Sony Bravia PSK (Optional)"
         placeholder="Zero-ADB scan on Sony Bravia TVs"
-        value={sonyPsk}
-        onChange={setSonyPsk}
+        value={sonyPskInput}
+        onChange={setSonyPskInput}
       />
     </Form>
   );
@@ -281,79 +267,69 @@ function generateScanActionBanner(): string {
 }
 
 export default function AppsCommand(props: LaunchProps<{ arguments: Arguments.Apps }>) {
-  const prefs = getPreferenceValues<ExtensionPreferences>();
+  const prefs = getPreferenceValues<Preferences>();
   const adbPath = resolveAdbBinaryPath(prefs.adbPath);
   const directAppArg = props.arguments?.appId?.trim();
 
-  const [activeTv, setActiveTv] = useState<UnifiedDeviceRecord | undefined>();
-  const [scannedApps, setScannedApps] = useState<ScannedTvApp[]>([]);
-  const [customApps, setCustomApps] = useState<TvAppDefinition[]>([]);
   const [viewFilter, setViewFilter] = useState<string>("auto");
-  const [loading, setLoading] = useState(true);
+  const handledDirectArgRef = useRef(false);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    const [tv, custom] = await Promise.all([resolveActiveTv(), listCustomApps()]);
-    setActiveTv(tv);
-    setCustomApps(custom);
-
-    let scanned: ScannedTvApp[] = [];
-    if (tv) {
-      scanned = await getScannedAppsForTv(tv.id);
-      if (scanned.length === 0) {
-        const sony = await tryScanSonyBraviaApps(tv.endpoints.ip, tv.sonyPsk);
-        if (sony.length > 0) {
-          scanned = sony;
-          await saveScannedAppsForTv(tv.id, sony);
+  const { data, isLoading, revalidate } = useCachedPromise(
+    async () => {
+      const [tv, custom] = await Promise.all([resolveActiveTv(), listCustomApps()]);
+      let scanned: ScannedTvApp[] = [];
+      if (tv) {
+        scanned = await getScannedAppsForTv(tv.id);
+        if (scanned.length === 0) {
+          const sonyPsk = await getSonyPsk(tv.id);
+          const sony = await tryScanSonyBraviaApps(tv.endpoints.ip, sonyPsk);
+          if (sony.length > 0) {
+            scanned = sony;
+            await saveScannedAppsForTv(tv.id, sony);
+          }
         }
       }
-      setScannedApps(scanned);
-    }
+      return { tv, scanned, custom };
+    },
+    [],
+    { keepPreviousData: true }
+  );
 
-    setLoading(false);
-    return { tv, scanned, custom };
-  }, []);
+  const activeTv = data?.tv;
+  const scannedApps = data?.scanned ?? [];
+  const customApps = data?.custom ?? [];
 
   useEffect(() => {
-    (async () => {
-      const { tv, scanned, custom } = await loadData();
-      if (directAppArg && tv) {
-        const hitScanned = scanned.find(
-          (s) => s.packageId === directAppArg || s.name.toLowerCase() === directAppArg.toLowerCase()
-        );
-        if (hitScanned) {
-          try {
-            await launchScannedTvApp(hitScanned, tv);
-            await showHUD(`Launched ${hitScanned.name} on ${tv.name}`);
-            await closeMainWindow();
-            return;
-          } catch (err) {
-            await showToast({
-              style: Toast.Style.Failure,
-              title: `Failed to launch ${hitScanned.name}`,
-              message: err instanceof Error ? err.message : String(err),
-            });
-            return;
-          }
-        }
+    if (!directAppArg || !activeTv || handledDirectArgRef.current) return;
+    handledDirectArgRef.current = true;
 
-        const target = custom.find((a) => a.id === directAppArg) ?? findAppByNameOrId(directAppArg);
-        if (target) {
-          try {
-            await launchTvApp(target, tv);
-            await showHUD(`Launched ${target.name} on ${tv.name}`);
-            await closeMainWindow();
-          } catch (err) {
-            await showToast({
-              style: Toast.Style.Failure,
-              title: `Failed to launch ${target.name}`,
-              message: err instanceof Error ? err.message : String(err),
-            });
-          }
+    (async () => {
+      const hitScanned = scannedApps.find(
+        (s) => s.packageId === directAppArg || s.name.toLowerCase() === directAppArg.toLowerCase()
+      );
+      if (hitScanned) {
+        try {
+          await launchScannedTvApp(hitScanned, activeTv);
+          await showHUD(`Launched ${hitScanned.name} on ${activeTv.name}`);
+          await closeMainWindow();
+        } catch (err) {
+          await showFailureToast(err, { title: `Failed to launch ${hitScanned.name}` });
+        }
+        return;
+      }
+
+      const target = customApps.find((a) => a.id === directAppArg) ?? findAppByNameOrId(directAppArg);
+      if (target) {
+        try {
+          await launchTvApp(target, activeTv);
+          await showHUD(`Launched ${target.name} on ${activeTv.name}`);
+          await closeMainWindow();
+        } catch (err) {
+          await showFailureToast(err, { title: `Failed to launch ${target.name}` });
         }
       }
     })();
-  }, [directAppArg, loadData]);
+  }, [activeTv, customApps, directAppArg, scannedApps]);
 
   const handleQuickRescan = useCallback(async () => {
     if (!activeTv || !adbPath) return;
@@ -364,22 +340,18 @@ export default function AppsCommand(props: LaunchProps<{ arguments: Arguments.Ap
         activeTv.endpoints.ip,
         activeTv.endpoints.adbPort
       );
-      const updated: UnifiedDeviceRecord = {
-        ...activeTv,
-        endpoints: { ...activeTv.endpoints, adbPort: connectedPort },
-      };
-      await upsertPairedTv(updated, false);
-      await saveScannedAppsForTv(updated.id, apps);
-      setActiveTv(updated);
-      setScannedApps(apps);
+      await patchPairedTv(activeTv.id, (latest) => ({
+        ...latest,
+        endpoints: { ...latest.endpoints, adbPort: connectedPort },
+      }));
+      await saveScannedAppsForTv(activeTv.id, apps);
+      revalidate();
       toast.style = Toast.Style.Success;
       toast.title = `Refreshed ${apps.length} installed apps`;
     } catch (err) {
-      toast.style = Toast.Style.Failure;
-      toast.title = "Could not refresh via ADB";
-      toast.message = err instanceof Error ? err.message : String(err);
+      await showFailureToast(err, { title: "Could not refresh via ADB" });
     }
-  }, [activeTv, adbPath]);
+  }, [activeTv, adbPath, revalidate]);
 
   const showScanned = viewFilter === "scanned" || (viewFilter === "auto" && scannedApps.length > 0);
   const showCatalog = viewFilter === "catalog" || (viewFilter === "auto" && scannedApps.length === 0);
@@ -389,7 +361,7 @@ export default function AppsCommand(props: LaunchProps<{ arguments: Arguments.Ap
       columns={4}
       aspectRatio="16/9"
       fit={Grid.Fit.Fill}
-      isLoading={loading}
+      isLoading={isLoading}
       searchBarPlaceholder={
         activeTv
           ? scannedApps.length > 0
@@ -446,9 +418,7 @@ export default function AppsCommand(props: LaunchProps<{ arguments: Arguments.Ap
                           toast.message = res.method;
                           await closeMainWindow();
                         } catch (err) {
-                          toast.style = Toast.Style.Failure;
-                          toast.title = `Could not launch ${app.name}`;
-                          toast.message = err instanceof Error ? err.message : String(err);
+                          await showFailureToast(err, { title: `Could not launch ${app.name}` });
                         }
                       }}
                     />
@@ -473,25 +443,21 @@ export default function AppsCommand(props: LaunchProps<{ arguments: Arguments.Ap
                         title="Configure TV App Scanner / Ports…"
                         icon={Icon.Gear}
                         shortcut={Keyboard.Shortcut.Common.Duplicate}
-                        target={
-                          <ScanTvAppsWizard
-                            tv={activeTv}
-                            adbPath={adbPath}
-                            onScanned={(apps, updated) => {
-                              setScannedApps(apps);
-                              setActiveTv(updated);
-                            }}
-                          />
-                        }
+                        target={<ScanTvAppsWizard tv={activeTv} adbPath={adbPath} onScanned={revalidate} />}
                       />
                     )}
                     <Action
                       title="Open in Play Store on TV"
                       icon={Icon.Download}
                       shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
-                      onAction={() =>
-                        openUrlOrMediaOnTv(`market://details?id=${app.packageId}`, { targetTv: activeTv })
-                      }
+                      onAction={async () => {
+                        try {
+                          await openUrlOrMediaOnTv(`market://details?id=${app.packageId}`, { targetTv: activeTv });
+                          await closeMainWindow();
+                        } catch (err) {
+                          await showFailureToast(err, { title: "Could not open Play Store on TV" });
+                        }
+                      }}
                     />
                   </ActionPanel>
                 }
@@ -510,29 +476,20 @@ export default function AppsCommand(props: LaunchProps<{ arguments: Arguments.Ap
             <Grid.Item
               id="scan-installed-tv-apps"
               title="Scan Installed TV Apps"
-              subtitle="Load Exact Apps & Icons"
+              subtitle="Load Exact Apps"
               content={{ source: generateScanActionBanner() }}
               actions={
                 <ActionPanel>
                   <Action.Push
                     title="Scan Installed Apps from TV…"
                     icon={Icon.MagnifyingGlass}
-                    target={
-                      <ScanTvAppsWizard
-                        tv={activeTv}
-                        adbPath={adbPath}
-                        onScanned={(apps, updated) => {
-                          setScannedApps(apps);
-                          setActiveTv(updated);
-                        }}
-                      />
-                    }
+                    target={<ScanTvAppsWizard tv={activeTv} adbPath={adbPath} onScanned={revalidate} />}
                   />
                   <Action.Push
                     title="Add Custom App Deep Link…"
                     icon={Icon.Plus}
                     shortcut={Keyboard.Shortcut.Common.New}
-                    target={<AddCustomAppForm onSaved={loadData} />}
+                    target={<AddCustomAppForm onSaved={revalidate} />}
                   />
                 </ActionPanel>
               }
@@ -559,7 +516,7 @@ export default function AppsCommand(props: LaunchProps<{ arguments: Arguments.Ap
                       icon={Icon.Play}
                       onAction={async () => {
                         if (!activeTv) {
-                          await launchCommand({ name: "manage-tvs", type: LaunchType.UserInitiated });
+                          await safeLaunchCommand({ name: "manage-tvs", type: LaunchType.UserInitiated });
                           return;
                         }
                         const toast = await showToast({
@@ -573,9 +530,7 @@ export default function AppsCommand(props: LaunchProps<{ arguments: Arguments.Ap
                           toast.message = res.method;
                           await closeMainWindow();
                         } catch (err) {
-                          toast.style = Toast.Style.Failure;
-                          toast.title = `Could not launch ${app.name}`;
-                          toast.message = err instanceof Error ? err.message : String(err);
+                          await showFailureToast(err, { title: `Could not launch ${app.name}` });
                         }
                       }}
                     />
@@ -584,16 +539,7 @@ export default function AppsCommand(props: LaunchProps<{ arguments: Arguments.Ap
                         title="Scan Installed Apps from TV…"
                         icon={Icon.MagnifyingGlass}
                         shortcut={Keyboard.Shortcut.Common.Refresh}
-                        target={
-                          <ScanTvAppsWizard
-                            tv={activeTv}
-                            adbPath={adbPath}
-                            onScanned={(apps, updated) => {
-                              setScannedApps(apps);
-                              setActiveTv(updated);
-                            }}
-                          />
-                        }
+                        target={<ScanTvAppsWizard tv={activeTv} adbPath={adbPath} onScanned={revalidate} />}
                       />
                     )}
                     <Action.CreateQuicklink
@@ -608,7 +554,7 @@ export default function AppsCommand(props: LaunchProps<{ arguments: Arguments.Ap
                       title="Add Custom App Deep Link…"
                       icon={Icon.Plus}
                       shortcut={Keyboard.Shortcut.Common.New}
-                      target={<AddCustomAppForm onSaved={loadData} />}
+                      target={<AddCustomAppForm onSaved={revalidate} />}
                     />
                     {isCustom && (
                       <Action
@@ -618,7 +564,7 @@ export default function AppsCommand(props: LaunchProps<{ arguments: Arguments.Ap
                         shortcut={{ modifiers: ["ctrl"], key: "x" }}
                         onAction={async () => {
                           await removeCustomApp(app.id);
-                          await loadData();
+                          revalidate();
                         }}
                       />
                     )}

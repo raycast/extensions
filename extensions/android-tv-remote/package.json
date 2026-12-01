@@ -2,12 +2,17 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "android-tv-remote",
   "title": "Android TV Remote",
-  "description": "Control your Android TV or Google TV with a low-latency visual remote, deep-link app launcher, YouTube & browser beaming, live text input, menu bar player, global hotkeys, and AI tools.",
+  "description": "Control Android TV and Google TV, launch apps, beam videos and browser tabs, type text, and use global hotkeys or AI tools.",
   "icon": "extension-icon.png",
   "author": "adventures92",
-  "categories": ["Media", "Productivity"],
+  "categories": [
+    "Media",
+    "Productivity"
+  ],
   "license": "MIT",
-  "platforms": ["macOS"],
+  "platforms": [
+    "macOS"
+  ],
   "commands": [
     {
       "name": "remote",
@@ -48,9 +53,9 @@
     },
     {
       "name": "youtube-queue",
-      "title": "YouTube TV Remote & Queue",
+      "title": "Play or Search YouTube on TV",
       "subtitle": "Android TV",
-      "description": "Play videos at timestamps, add to queue, play next, or search YouTube on your TV via YouTube Lounge.",
+      "description": "Open YouTube videos at timestamps, playlists, clipboard links, or search queries directly on your Android TV or SmartTube.",
       "mode": "view"
     },
     {
@@ -154,7 +159,7 @@
     {
       "name": "launch-media-or-app",
       "title": "Launch App or Media on Android TV",
-      "description": "Launch a streaming app by name, open a deep-link URL, or play/queue a YouTube video or search query on an Android TV."
+      "description": "Launch a streaming app by name, open a deep-link URL, or play/search YouTube on an Android TV."
     },
     {
       "name": "send-text-to-tv",
@@ -199,7 +204,7 @@
       "description": "Primary single-key directional layout inside the Remote view (Option + Arrow keys always work).",
       "data": [
         {
-          "title": "WASD + Space / B / G / M (Standard)",
+          "title": "WASD + Space / B / H / M (Standard)",
           "value": "wasd"
         },
         {

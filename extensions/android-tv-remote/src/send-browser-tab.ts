@@ -1,6 +1,7 @@
 import { Toast, showHUD, showToast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { openUrlOrMediaOnTv } from "./core/router";
-import { getActiveBrowserMediaTab } from "./macos/browser-bridge";
+import { getActiveBrowserMediaTab, pauseBrowserTab } from "./macos/browser-bridge";
 
 export default async function SendBrowserTabCommand() {
   const toast = await showToast({ style: Toast.Style.Animated, title: "Reading active browser tab…" });
@@ -12,10 +13,10 @@ export default async function SendBrowserTabCommand() {
       directMediaSrc: tab.directMediaSrc,
       mediaTitle: tab.title,
     });
+    // Pause the browser video ONLY on the selected tab AFTER TV handoff succeeds
+    await pauseBrowserTab(tab).catch(() => undefined);
     await showHUD(res.summary);
   } catch (err) {
-    toast.style = Toast.Style.Failure;
-    toast.title = "Browser handoff failed";
-    toast.message = err instanceof Error ? err.message : String(err);
+    await showFailureToast(err, { title: "Browser handoff failed" });
   }
 }

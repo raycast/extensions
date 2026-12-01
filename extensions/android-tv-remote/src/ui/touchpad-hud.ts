@@ -26,8 +26,8 @@ export function renderTouchpadHudMarkdown(props: TouchpadHudProps): string {
 
   const keys =
     props.keyLayout === "hjkl"
-      ? { up: "K", down: "J", left: "H", right: "L" }
-      : { up: "W", down: "S", left: "A", right: "D" };
+      ? { up: "K", down: "J", left: "H", right: "L", home: "G" }
+      : { up: "W", down: "S", left: "A", right: "D", home: "H" };
 
   const baseInk = isLight ? "#0F172A" : "#FFFFFF";
   const textPrimary = isLight ? "#0F172A" : "#F8FAFC";
@@ -137,10 +137,10 @@ export function renderTouchpadHudMarkdown(props: TouchpadHudProps): string {
     <text x="42" y="19" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11.5" font-weight="700" fill="${pillText(isBack)}">↩ Back</text>
     <text x="42" y="32" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="9.5" font-weight="600" fill="${pillSubText(isBack)}">Q / B</text>
 
-    <!-- Home (G) -->
+    <!-- Home (H in WASD / G in HJKL) -->
     <rect x="94" y="0" width="84" height="40" rx="13" fill="${pillFill(isHome)}" fill-opacity="${pillFillOp(isHome)}" stroke="${pillStroke(isHome)}" stroke-opacity="${pillStrokeOp(isHome)}" stroke-width="1.2"/>
     <text x="136" y="19" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11.5" font-weight="700" fill="${pillText(isHome)}">⌂ Home</text>
-    <text x="136" y="32" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="9.5" font-weight="600" fill="${pillSubText(isHome)}">G</text>
+    <text x="136" y="32" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="9.5" font-weight="600" fill="${pillSubText(isHome)}">${keys.home}</text>
 
     <!-- Play/Pause (Space) -->
     <rect x="188" y="0" width="88" height="40" rx="13" fill="${pillFill(isPlay)}" fill-opacity="${pillFillOp(isPlay)}" stroke="${pillStroke(isPlay)}" stroke-opacity="${pillStrokeOp(isPlay)}" stroke-width="1.2"/>
@@ -172,7 +172,7 @@ export function renderTouchpadHudMarkdown(props: TouchpadHudProps): string {
   </g>
 
   <!-- Subtle Micro Legend -->
-  <text x="170" y="320" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="9.5" font-weight="500" fill="${textMuted}" fill-opacity="0.8">⌥Arrows Move  •  , . Seek  •  C Captions  •  / Type &amp; Search</text>
+  <text x="170" y="320" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="9.5" font-weight="500" fill="${textMuted}" fill-opacity="0.8">O Settings  •  P Power  •  , . Seek  •  C Captions  •  / Search</text>
 </svg>`;
 
   const uri = `data:image/svg+xml;utf8,${encodeURIComponent(svg)}?raycast-width=326&raycast-height=320`;

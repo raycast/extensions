@@ -1,32 +1,28 @@
-import { Action, ActionPanel, Clipboard, Form, Icon, Toast, closeMainWindow, showToast, Keyboard } from "@raycast/api";
+import { Action, ActionPanel, Clipboard, Form, Icon, Toast, closeMainWindow, showToast } from "@raycast/api";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
-import { UnifiedDeviceRecord, resolveActiveTv } from "./core/device-registry";
+import { resolveActiveTv } from "./core/device-registry";
 import { connectResilientRemote, deliverSmartTextToTv, openUrlOrMediaOnTv } from "./core/router";
 import { RemoteKeyCode } from "./protocols/remote-v2/keycodes";
 import { AtvRemoteClient, LiveTvRemoteState } from "./protocols/remote-v2/remote-client";
 
 export default function TypeTextCommand() {
-  const [activeTv, setActiveTv] = useState<UnifiedDeviceRecord | undefined>();
+  const { data: activeTv, isLoading: loadingTv } = usePromise(resolveActiveTv);
   const [text, setText] = useState("");
   const [submitEnterAfter, setSubmitEnterAfter] = useState(false);
   const [maskInput, setMaskInput] = useState(false);
-  const [connecting, setConnecting] = useState(true);
+  const [connecting, setConnecting] = useState(false);
   const [imeState, setImeState] = useState<LiveTvRemoteState | undefined>();
   const clientRef = useRef<AtvRemoteClient | null>(null);
 
   useEffect(() => {
+    if (!activeTv) return;
     let mounted = true;
-    (async () => {
-      const tv = await resolveActiveTv();
-      if (!mounted) return;
-      setActiveTv(tv);
-      if (!tv) {
-        setConnecting(false);
-        return;
-      }
+    setConnecting(true);
 
+    (async () => {
       try {
-        const { client } = await connectResilientRemote(tv, 1400);
+        const { client } = await connectResilientRemote(activeTv, 1400);
         if (!mounted) {
           client.disconnect();
           return;
@@ -37,14 +33,12 @@ export default function TypeTextCommand() {
           setText(client.state.fieldValue);
         }
         client.on("state", (next: LiveTvRemoteState) => {
-          setImeState(next);
+          if (mounted) setImeState(next);
         });
       } catch (err) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Could not connect to TV",
-          message: err instanceof Error ? err.message : String(err),
-        });
+        if (mounted) {
+          await showFailureToast(err, { title: "Could not connect to TV" });
+        }
       } finally {
         if (mounted) setConnecting(false);
       }
@@ -55,10 +49,10 @@ export default function TypeTextCommand() {
       clientRef.current?.disconnect();
       clientRef.current = null;
     };
-  }, []);
+  }, [activeTv]);
 
   async function sendPayload(payload: string, closeAfter = false) {
-    if (!payload && payload !== "") return;
+    if (!payload) return;
     const toast = await showToast({ style: Toast.Style.Animated, title: "Sending text to TV…" });
     try {
       const res = await deliverSmartTextToTv(payload, {
@@ -73,9 +67,7 @@ export default function TypeTextCommand() {
         await closeMainWindow();
       }
     } catch (err) {
-      toast.style = Toast.Style.Failure;
-      toast.title = "Failed to send text";
-      toast.message = err instanceof Error ? err.message : String(err);
+      await showFailureToast(err, { title: "Failed to send text" });
     }
   }
 
@@ -97,7 +89,7 @@ export default function TypeTextCommand() {
 
   return (
     <Form
-      isLoading={connecting}
+      isLoading={loadingTv || connecting}
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Send Text to TV" icon={Icon.CheckCircle} onSubmit={() => sendPayload(text, true)} />
@@ -110,11 +102,15 @@ export default function TypeTextCommand() {
           <Action
             title="Search YouTube Directly on TV"
             icon={Icon.Video}
-            shortcut={Keyboard.Shortcut.Common.ToggleQuickLook}
+            shortcut={{ modifiers: ["cmd", "shift"], key: "y" }}
             onAction={async () => {
               if (!text.trim()) return;
-              await openUrlOrMediaOnTv(text.trim(), { targetTv: activeTv });
-              await closeMainWindow();
+              try {
+                await openUrlOrMediaOnTv(text.trim(), { targetTv: activeTv });
+                await closeMainWindow();
+              } catch (err) {
+                await showFailureToast(err, { title: "Could not search YouTube on TV" });
+              }
             }}
           />
           <Action
@@ -122,7 +118,14 @@ export default function TypeTextCommand() {
             icon={Icon.Undo}
             shortcut={{ modifiers: ["cmd"], key: "backspace" }}
             onAction={async () => {
-              await clientRef.current?.sendKey(RemoteKeyCode.KEYCODE_DEL);
+              try {
+                if (!clientRef.current?.isConnected) {
+                  throw new Error("TV Remote is not connected.");
+                }
+                await clientRef.current.sendKey(RemoteKeyCode.KEYCODE_DEL);
+              } catch (err) {
+                await showFailureToast(err, { title: "Failed to send Backspace" });
+              }
             }}
           />
         </ActionPanel>

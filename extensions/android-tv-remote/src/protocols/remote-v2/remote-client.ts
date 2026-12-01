@@ -1,7 +1,14 @@
 import { EventEmitter } from "node:events";
 import tls from "node:tls";
 import { ClientCertificate, computeCertSha256Hex } from "./cert-gen";
-import { ACTION_TO_KEYCODE, RemoteActionName, RemoteDirection, RemoteKeyCode, charToKeyCode } from "./keycodes";
+import {
+  ACTION_TO_KEYCODE,
+  RemoteActionName,
+  RemoteDirection,
+  RemoteKeyCode,
+  canSendLosslessKeycodes,
+  charToKeyCode,
+} from "./keycodes";
 import {
   ATV_FEATURE_MASK,
   DecodedRemoteMessage,
@@ -270,6 +277,10 @@ export class AtvRemoteClient extends EventEmitter {
       await this.longPressKey(RemoteKeyCode.KEYCODE_DPAD_CENTER, 550);
       return;
     }
+    if (action === "long_home") {
+      await this.longPressKey(RemoteKeyCode.KEYCODE_HOME, 650);
+      return;
+    }
     const keyCode = ACTION_TO_KEYCODE[action];
     await this.sendKey(keyCode, RemoteDirection.SHORT);
   }
@@ -324,7 +335,13 @@ export class AtvRemoteClient extends EventEmitter {
       return "ime";
     }
 
-    // Fallback: emit ASCII keycodes at 40ms pacing so custom search views don't drop rapid characters
+    if (!canSendLosslessKeycodes(text)) {
+      throw new Error(
+        "Focus a text field on your TV first (so Gboard opens), or pair Wireless ADB in Discover & Manage TVs to send uppercase letters, passwords, or symbols without loss."
+      );
+    }
+
+    // Fallback: emit lossless lowercase/digit/punctuation keycodes at 40ms pacing for custom search grids
     for (const ch of text) {
       const kc = charToKeyCode(ch);
       if (kc !== undefined) {

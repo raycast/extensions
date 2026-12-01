@@ -5,7 +5,7 @@
 - Interactive low-latency visual Android TV & Google TV Remote HUD (`WASD`, `HJKL`, and `Option + Arrow` controls)
 - Zero-ADB 6-digit PIN pairing over Android TV Remote Protocol v2 (`_androidtvremote2._tcp`) with SHA-256 certificate pinning
 - Curated 16:9 TV App Launcher with zero-ADB deep-link routing, CastV2 fallback, and Raycast Quicklink creation
-- Direct YouTube URL, playlist, timestamp, and search launching plus YouTube Lounge queue controls (`Play Now`, `Play Next`, `Add to Queue`)
+- Direct YouTube URL, playlist, timestamp, clipboard, and search launching across Official YouTube and SmartTube
 - Active browser tab handoff (Chrome, Arc, Brave, Edge, Safari, Firefox) at exact video playback timestamp
 - Live text input and secure Mac clipboard paste to TV text fields
 - Multi-stage TV Wake Engine (Wake-on-LAN, Google Cast HDMI-CEC wake, and discrete Remote wakeup)

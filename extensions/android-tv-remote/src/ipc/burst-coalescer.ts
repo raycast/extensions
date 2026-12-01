@@ -6,6 +6,7 @@ import { RemoteActionName } from "../protocols/remote-v2/keycodes";
 
 const IDLE_LINGER_MS = 1000;
 const MAX_LEASE_CEILING_MS = 4000;
+const OWNER_REPLY_TIMEOUT_MS = 3200;
 
 interface BurstIpcRequest {
   action: RemoteActionName;
@@ -18,7 +19,6 @@ interface BurstIpcResponse {
 
 function getSecureSocketDir(): string {
   const uid = typeof process.getuid === "function" ? process.getuid() : 0;
-  // Must stay well under Darwin's 104-byte sockaddr_un.sun_path limit!
   const dir = `/tmp/ratv-${uid}`;
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { mode: 0o700 });
@@ -36,23 +36,50 @@ function getBurstSocketPath(tvId: string): string {
   return path.join(getSecureSocketDir(), `b-${shortHash}.sock`);
 }
 
+/**
+ * Distinguishes an absent owner (`"no_owner"` — before request was accepted over UDS)
+ * from an accepted request whose TV connection is still completing (`requestDispatched === true`),
+ * ensuring a single toggle hotkey (Mute / Play-Pause) NEVER executes twice!
+ */
 function tryForwardToExistingOwner(sockPath: string, action: RemoteActionName): Promise<"sent" | "no_owner"> {
   return new Promise((resolve, reject) => {
     const client = net.createConnection(sockPath);
     let settled = false;
+    let requestDispatched = false;
     let buf = "";
 
-    const timer = setTimeout(() => {
-      if (!settled) {
+    const connectTimer = setTimeout(() => {
+      if (!settled && !requestDispatched) {
         settled = true;
         client.destroy();
         resolve("no_owner");
       }
-    }, 350);
+    }, 250);
+
+    let replyTimer: NodeJS.Timeout | null = null;
 
     client.once("connect", () => {
+      clearTimeout(connectTimer);
       const req: BurstIpcRequest = { action };
-      client.write(`${JSON.stringify(req)}\n`);
+      client.write(`${JSON.stringify(req)}\n`, (writeErr) => {
+        if (writeErr) {
+          if (!settled) {
+            settled = true;
+            client.destroy();
+            resolve("no_owner");
+          }
+          return;
+        }
+        requestDispatched = true;
+        replyTimer = setTimeout(() => {
+          if (!settled) {
+            settled = true;
+            client.destroy();
+            // Do NOT return "no_owner" once accepted — replaying would double-toggle Mute/Play!
+            reject(new Error("Timed out waiting for TV response on active hotkey burst."));
+          }
+        }, OWNER_REPLY_TIMEOUT_MS);
+      });
     });
 
     client.on("data", (chunk: Buffer) => {
@@ -60,12 +87,13 @@ function tryForwardToExistingOwner(sockPath: string, action: RemoteActionName): 
       const nl = buf.indexOf("\n");
       if (nl >= 0 && !settled) {
         settled = true;
-        clearTimeout(timer);
+        clearTimeout(connectTimer);
+        if (replyTimer) clearTimeout(replyTimer);
         client.end();
         try {
           const parsed = JSON.parse(buf.slice(0, nl)) as BurstIpcResponse;
           if (parsed.ok) resolve("sent");
-          else reject(new Error(parsed.error ?? "Burst forward failed"));
+          else reject(new Error(parsed.error ?? "Remote hotkey command failed"));
         } catch {
           resolve("sent");
         }
@@ -75,8 +103,10 @@ function tryForwardToExistingOwner(sockPath: string, action: RemoteActionName): 
     client.on("error", (err: NodeJS.ErrnoException) => {
       if (settled) return;
       settled = true;
-      clearTimeout(timer);
-      if (err.code === "ENOENT" || err.code === "ECONNREFUSED") {
+      clearTimeout(connectTimer);
+      if (replyTimer) clearTimeout(replyTimer);
+
+      if (!requestDispatched) {
         if (err.code === "ECONNREFUSED") {
           try {
             fs.unlinkSync(sockPath);
@@ -86,18 +116,24 @@ function tryForwardToExistingOwner(sockPath: string, action: RemoteActionName): 
         }
         resolve("no_owner");
       } else {
+        reject(err);
+      }
+    });
+
+    client.on("close", () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(connectTimer);
+      if (replyTimer) clearTimeout(replyTimer);
+      if (!requestDispatched) {
         resolve("no_owner");
+      } else {
+        reject(new Error("Hotkey owner closed before confirming TV delivery."));
       }
     });
   });
 }
 
-/**
- * Ephemeral 1000ms Micro-Lease Burst Coalescer (100% Raycast Store Compliant):
- * - If a burst owner already holds a warm TLS socket for `tvId`, forwards `action` in <4ms and exits immediately!
- * - Otherwise becomes the temporary Burst Owner, connects TLS once, dispatches `action`,
- *   services any rapid follow-up hotkey taps for 1000ms (capped at 4000ms), then unlinks and exits cleanly.
- */
 export async function executeWithBurstCoalescer(
   tvId: string,
   action: RemoteActionName,
@@ -107,13 +143,11 @@ export async function executeWithBurstCoalescer(
 ): Promise<{ coalescedIntoExisting: boolean }> {
   const sockPath = getBurstSocketPath(tvId);
 
-  // Fast check: forward into active 1s micro-lease if another hotkey tap is already open
   const forwarded = await tryForwardToExistingOwner(sockPath, action);
   if (forwarded === "sent") {
     return { coalescedIntoExisting: true };
   }
 
-  // Become temporary Burst Owner
   let dispatchReadyResolve!: (fn: (a: RemoteActionName) => Promise<void>) => void;
   let dispatchReadyReject!: (err: Error) => void;
   const dispatchReadyPromise = new Promise<(a: RemoteActionName) => Promise<void>>((res, rej) => {
@@ -167,7 +201,6 @@ export async function executeWithBurstCoalescer(
   let boundServer = false;
   await new Promise<void>((resolve) => {
     server.once("error", () => {
-      // Another worker won the bind race simultaneously; proceed without UDS server
       resolve();
     });
     server.listen(sockPath, () => {
@@ -184,7 +217,6 @@ export async function executeWithBurstCoalescer(
   try {
     await openSessionAndDispatch(async (dispatchFn) => {
       dispatchReadyResolve(dispatchFn);
-      // Dispatch our own initial action first!
       await dispatchFn(action);
       if (boundServer) {
         resetIdleTimer();
@@ -202,7 +234,7 @@ export async function executeWithBurstCoalescer(
       try {
         fs.unlinkSync(sockPath);
       } catch {
-        // Ignore already-removed socket
+        // Ignore
       }
     }
   }

@@ -1,4 +1,5 @@
 import { Clipboard, LaunchProps, Toast, showHUD, showToast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { openUrlOrMediaOnTv } from "./core/router";
 
 export default async function PlayUrlCommand(props: LaunchProps<{ arguments: Arguments.PlayUrl }>) {
@@ -16,13 +17,11 @@ export default async function PlayUrlCommand(props: LaunchProps<{ arguments: Arg
     return;
   }
 
-  const toast = await showToast({ style: Toast.Style.Animated, title: "Opening on Android TV…" });
+  await showToast({ style: Toast.Style.Animated, title: "Opening on Android TV…" });
   try {
     const res = await openUrlOrMediaOnTv(target);
     await showHUD(res.summary);
   } catch (err) {
-    toast.style = Toast.Style.Failure;
-    toast.title = "Could not open on TV";
-    toast.message = err instanceof Error ? err.message : String(err);
+    await showFailureToast(err, { title: "Could not open on TV" });
   }
 }

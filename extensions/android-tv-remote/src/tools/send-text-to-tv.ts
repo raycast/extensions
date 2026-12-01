@@ -1,4 +1,5 @@
-import { listPairedTvs, resolveActiveTv } from "../core/device-registry";
+import { Tool } from "@raycast/api";
+import { resolveRequestedTv } from "../core/device-registry";
 import { deliverSmartTextToTv } from "../core/router";
 
 type Input = {
@@ -16,15 +17,21 @@ type Input = {
   tvName?: string;
 };
 
-export default async function tool(input: Input) {
-  const [allTvs, activeTv] = await Promise.all([listPairedTvs(), resolveActiveTv()]);
-  const tv =
-    (input.tvName ? allTvs.find((t) => t.name.toLowerCase().includes(input.tvName!.toLowerCase())) : undefined) ??
-    activeTv;
+export const confirmation: Tool.Confirmation<Input> = async (input) => {
+  const tv = await resolveRequestedTv(input.tvName);
+  const preview = input.text.length > 60 ? `${input.text.slice(0, 57)}…` : input.text;
+  return {
+    message: `Send text to ${tv.name}?`,
+    info: [
+      { name: "TV", value: tv.name },
+      { name: "Text", value: preview },
+      { name: "Submit Enter", value: input.pressEnter ? "Yes" : "No" },
+    ],
+  };
+};
 
-  if (!tv) {
-    throw new Error("No Android TV is paired yet.");
-  }
+export default async function tool(input: Input) {
+  const tv = await resolveRequestedTv(input.tvName);
 
   const res = await deliverSmartTextToTv(input.text, {
     pressEnter: input.pressEnter,

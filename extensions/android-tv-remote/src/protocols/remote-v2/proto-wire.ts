@@ -133,35 +133,63 @@ export function encodeVarintFrame(payload: Buffer): Buffer {
   return Buffer.concat([encodeVarint(payload.length), payload]);
 }
 
+const MAX_REMOTE_FRAME_BYTES = 1_048_576; // 1 MB hard ceiling
+
 export class VarintFrameDecoder {
   private buf = Buffer.alloc(0);
 
   push(chunk: Buffer): Buffer[] {
     this.buf = Buffer.concat([this.buf, chunk]);
+    if (this.buf.length > MAX_REMOTE_FRAME_BYTES * 2) {
+      this.reset();
+      throw new Error("Remote protocol buffer exceeded maximum allowed size");
+    }
+
     const frames: Buffer[] = [];
 
     while (this.buf.length > 0) {
-      let msgLen = 0;
-      let shift = 0;
+      let msgLen = 0n;
+      let shift = 0n;
       let varintBytes = 0;
       let complete = false;
 
-      for (let i = 0; i < this.buf.length && i < 5; i++) {
+      for (let i = 0; i < this.buf.length; i++) {
+        if (i >= 5) {
+          this.reset();
+          throw new Error("Malformed Remote protocol frame: varint length header exceeds 5 bytes");
+        }
         const b = this.buf[i];
-        msgLen |= (b & 0x7f) << shift;
+        // On the 5th byte, any bit above 0x0f overflows uint32
+        if (i === 4 && (b & 0xf0) !== 0) {
+          this.reset();
+          throw new Error("Malformed Remote protocol frame: overflowing frame length");
+        }
+        msgLen |= BigInt(b & 0x7f) << shift;
         varintBytes++;
         if ((b & 0x80) === 0) {
+          // Reject overlong / non-canonical varints where trailing byte is 0x00 for multi-byte header
+          if (varintBytes > 1 && b === 0) {
+            this.reset();
+            throw new Error("Malformed Remote protocol frame: overlong varint length encoding");
+          }
           complete = true;
           break;
         }
-        shift += 7;
+        shift += 7n;
       }
 
       if (!complete) break;
-      if (this.buf.length < varintBytes + msgLen) break;
 
-      frames.push(this.buf.subarray(varintBytes, varintBytes + msgLen));
-      this.buf = this.buf.subarray(varintBytes + msgLen);
+      const payloadLen = Number(msgLen);
+      if (!Number.isSafeInteger(payloadLen) || payloadLen < 0 || payloadLen > MAX_REMOTE_FRAME_BYTES) {
+        this.reset();
+        throw new Error(`Invalid Remote protocol frame size: ${payloadLen}`);
+      }
+
+      if (this.buf.length < varintBytes + payloadLen) break;
+
+      frames.push(this.buf.subarray(varintBytes, varintBytes + payloadLen));
+      this.buf = this.buf.subarray(varintBytes + payloadLen);
     }
 
     return frames;

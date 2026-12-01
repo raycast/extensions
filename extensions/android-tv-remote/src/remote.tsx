@@ -5,18 +5,18 @@ import {
   Color,
   Icon,
   Image,
+  Keyboard,
   LaunchType,
   List,
   Toast,
   closeMainWindow,
   getPreferenceValues,
-  launchCommand,
   open,
   openCommandPreferences,
   showHUD,
   showToast,
-  Keyboard,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CURATED_TV_APPS, resolvePackageDisplayName } from "./core/app-catalog";
 import {
@@ -32,16 +32,17 @@ import {
 } from "./core/device-registry";
 import { isLocalNetworkPermissionError } from "./core/discovery";
 import {
-  ExtensionPreferences,
   connectResilientRemote,
   deliverSmartTextToTv,
   dispatchQuickRemoteAction,
+  executeSmartSystemAction,
   fetchRichTvStatus,
   launchScannedTvApp,
   launchTvApp,
   openUrlOrMediaOnTv,
 } from "./core/router";
-import { getActiveBrowserMediaTab } from "./macos/browser-bridge";
+import { safeLaunchCommand } from "./core/safe-launch";
+import { getActiveBrowserMediaTab, pauseBrowserTab } from "./macos/browser-bridge";
 import { ScannedTvApp } from "./protocols/adb/adb-scanner";
 import { RemoteActionName } from "./protocols/remote-v2/keycodes";
 import { AtvRemoteClient, LiveTvRemoteState, PairingRevokedError } from "./protocols/remote-v2/remote-client";
@@ -58,6 +59,8 @@ const ACTION_LABELS: Partial<Record<RemoteActionName, string>> = {
   long_select: "● Hold OK",
   back: "↩ Back",
   home: "⌂ Home",
+  long_home: "⚙ Quick Panel",
+  menu: "☰ TV Menu",
   play_pause: "⏯ Play / Pause",
   volume_up: "🔊 Vol +",
   volume_down: "🔉 Vol −",
@@ -66,21 +69,27 @@ const ACTION_LABELS: Partial<Record<RemoteActionName, string>> = {
   rewind: "⏪ Rewind",
   fast_forward: "⏩ Fast-Fwd",
   tv_input: "HDMI Input",
+  hdmi_1: "HDMI 1",
+  hdmi_2: "HDMI 2",
+  hdmi_3: "HDMI 3",
+  hdmi_4: "HDMI 4",
+  settings: "⚙ Settings",
   wakeup: "⚡ Wake",
   sleep: "☾ Sleep",
+  power_toggle: "⏻ Power",
 };
 
 export default function RemoteCommand() {
-  const prefs = getPreferenceValues<ExtensionPreferences>();
+  const prefs = getPreferenceValues<Preferences>();
 
-  const initialTv = getActiveTvSync();
-  const initialSnap = initialTv ? getCachedStatusSnapshot(initialTv.id) : undefined;
+  const initialCachedTv = getActiveTvSync();
+  const initialSnap = initialCachedTv ? getCachedStatusSnapshot(initialCachedTv.id) : undefined;
 
-  const [activeTv, setActiveTvState] = useState<UnifiedDeviceRecord | undefined>(initialTv);
-  const [allTvs, setAllTvs] = useState<UnifiedDeviceRecord[]>(initialTv ? [initialTv] : []);
+  const [activeTv, setActiveTvState] = useState<UnifiedDeviceRecord | undefined>();
+  const [allTvs, setAllTvs] = useState<UnifiedDeviceRecord[]>([]);
   const [scannedApps, setScannedApps] = useState<ScannedTvApp[]>([]);
-  const [loadingInit, setLoadingInit] = useState(!initialTv);
-  const [reconnecting, setReconnecting] = useState(Boolean(initialTv));
+  const [loadingInit, setLoadingInit] = useState(true);
+  const [reconnecting, setReconnecting] = useState(Boolean(initialCachedTv));
   const [connectionError, setConnectionError] = useState<string | undefined>();
   const [liveState, setLiveState] = useState<LiveTvRemoteState | undefined>();
   const [castSnap, setCastSnap] = useState<CachedTvStatusSnapshot | undefined>(initialSnap);
@@ -92,29 +101,55 @@ export default function RemoteCommand() {
 
   const clientRef = useRef<AtvRemoteClient | null>(null);
   const flashTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const mountedRef = useRef(true);
+  const connectAttemptIdRef = useRef(0);
 
-  const connectToTv = useCallback(async (tv: UnifiedDeviceRecord) => {
+  /**
+   * Race-safe connection routine: increments `connectAttemptIdRef` on every invocation and
+   * disconnects any stale in-flight client if the user switched TVs or closed the view.
+   * Throws on failure so callers (`sendKey`) never silently proceed with a disconnected client.
+   */
+  const ensureConnectedClient = useCallback(async (tv: UnifiedDeviceRecord): Promise<AtvRemoteClient> => {
+    const attemptId = ++connectAttemptIdRef.current;
+
     clientRef.current?.disconnect();
     clientRef.current = null;
-    setReconnecting(true);
-    setConnectionError(undefined);
+    if (mountedRef.current) {
+      setReconnecting(true);
+      setConnectionError(undefined);
+    }
 
     getScannedAppsForTv(tv.id)
-      .then(setScannedApps)
+      .then((apps) => {
+        if (mountedRef.current && attemptId === connectAttemptIdRef.current) {
+          setScannedApps(apps);
+        }
+      })
       .catch(() => undefined);
 
     fetchRichTvStatus(tv)
-      .then(({ snapshot }) => setCastSnap(snapshot))
+      .then(({ snapshot }) => {
+        if (mountedRef.current && attemptId === connectAttemptIdRef.current) {
+          setCastSnap(snapshot);
+        }
+      })
       .catch(() => undefined);
 
     try {
       const { client, updatedTv } = await connectResilientRemote(tv, 1300);
+
+      if (!mountedRef.current || attemptId !== connectAttemptIdRef.current) {
+        client.disconnect();
+        throw new Error("Connection superseded by a newer TV selection.");
+      }
+
       clientRef.current = client;
       setActiveTvState(updatedTv);
       setLiveState({ ...client.state });
       setReconnecting(false);
 
       client.on("state", (next: LiveTvRemoteState) => {
+        if (!mountedRef.current || clientRef.current !== client) return;
         setLiveState(next);
         const volPct =
           next.volumeMax && next.volumeLevel !== undefined
@@ -139,116 +174,154 @@ export default function RemoteCommand() {
       });
 
       client.on("disconnect", () => {
+        if (!mountedRef.current || clientRef.current !== client) return;
         setLiveState((prev) => (prev ? { ...prev, connected: false } : prev));
       });
+
+      return client;
     } catch (err) {
-      setReconnecting(false);
-      const msg = err instanceof Error ? err.message : String(err);
-      setConnectionError(msg);
-      if (err instanceof PairingRevokedError) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "TV Pairing Expired",
-          message: "Re-pair this TV in Pair & Manage Android TVs",
-        });
+      if (mountedRef.current && attemptId === connectAttemptIdRef.current) {
+        setReconnecting(false);
+        const msg = err instanceof Error ? err.message : String(err);
+        setConnectionError(msg);
       }
+      throw err;
     }
   }, []);
 
+  const connectToTv = useCallback(
+    async (tv: UnifiedDeviceRecord) => {
+      try {
+        await ensureConnectedClient(tv);
+      } catch (err) {
+        if (err instanceof PairingRevokedError) {
+          await showFailureToast(err, { title: "TV Pairing Expired" });
+        }
+      }
+    },
+    [ensureConnectedClient]
+  );
+
   useEffect(() => {
-    let mounted = true;
+    mountedRef.current = true;
     (async () => {
       const [tv, list] = await Promise.all([resolveActiveTv(), listPairedTvs()]);
-      if (!mounted) return;
+      if (!mountedRef.current) return;
       setAllTvs(list);
       setActiveTvState(tv);
       setLoadingInit(false);
       if (tv) {
         await connectToTv(tv);
+      } else {
+        setReconnecting(false);
       }
     })();
 
     return () => {
-      mounted = false;
+      mountedRef.current = false;
+      connectAttemptIdRef.current++;
       if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
       clientRef.current?.disconnect();
       clientRef.current = null;
     };
   }, [connectToTv]);
 
+  const flashHudFeedback = useCallback((action: RemoteActionName) => {
+    setLastAction(action);
+    setLastActionLabel(ACTION_LABELS[action] ?? action);
+    if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
+    flashTimerRef.current = setTimeout(() => {
+      setLastAction(null);
+      setLastActionLabel(null);
+    }, 240);
+  }, []);
+
   const sendKey = useCallback(
     async (action: RemoteActionName) => {
       if (!activeTv) return;
-
-      // 0ms Optimistic UI updates so fingertips feel hardware-instant!
-      setLastAction(action);
-      setLastActionLabel(ACTION_LABELS[action] ?? action);
-      if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
-      flashTimerRef.current = setTimeout(() => {
-        setLastAction(null);
-        setLastActionLabel(null);
-      }, 240);
-
-      if (action === "mute") {
-        setCastSnap((prev) => (prev ? { ...prev, volumeMuted: !prev.volumeMuted } : prev));
-        setLiveState((prev) => (prev ? { ...prev, volumeMuted: !prev.volumeMuted } : prev));
-      } else if (action === "volume_up") {
-        setCastSnap((prev) =>
-          prev && prev.volumePercent !== undefined
-            ? { ...prev, volumeMuted: false, volumePercent: Math.min(100, prev.volumePercent + 3) }
-            : prev
-        );
-      } else if (action === "volume_down") {
-        setCastSnap((prev) =>
-          prev && prev.volumePercent !== undefined
-            ? { ...prev, volumePercent: Math.max(0, prev.volumePercent - 3) }
-            : prev
-        );
-      } else if (action === "play_pause") {
-        setCastSnap((prev) =>
-          prev ? { ...prev, playerState: prev.playerState === "PLAYING" ? "PAUSED" : "PLAYING" } : prev
-        );
-      }
 
       if (action === "wakeup") {
         const toast = await showToast({ style: Toast.Style.Animated, title: `Waking ${activeTv.name}…` });
         try {
           await dispatchQuickRemoteAction("wakeup", activeTv);
+          flashHudFeedback("wakeup");
           toast.style = Toast.Style.Success;
           toast.title = `${activeTv.name} is awake`;
           await connectToTv(activeTv);
         } catch (err) {
-          toast.style = Toast.Style.Failure;
-          toast.title = "Wake failed";
-          toast.message = err instanceof Error ? err.message : String(err);
+          await showFailureToast(err, { title: "Wake failed" });
         }
         return;
       }
 
       try {
-        if (!clientRef.current || !clientRef.current.isConnected) {
-          await connectToTv(activeTv);
+        const client =
+          clientRef.current && clientRef.current.isConnected
+            ? clientRef.current
+            : await ensureConnectedClient(activeTv);
+
+        if (
+          action === "sleep" ||
+          action === "settings" ||
+          action === "tv_input" ||
+          action === "hdmi_1" ||
+          action === "hdmi_2" ||
+          action === "hdmi_3" ||
+          action === "hdmi_4"
+        ) {
+          await executeSmartSystemAction(action, activeTv, client);
+        } else {
+          await client.sendAction(action);
         }
-        await clientRef.current?.sendAction(action);
+
+        // Update visual HUD & local telemetry ONLY after the socket frame write succeeded!
+        flashHudFeedback(action);
+
+        if (action === "sleep" || action === "power_toggle") {
+          setLiveState((prev) => (prev ? { ...prev, poweredOn: false } : prev));
+          setCastSnap((prev) => (prev ? { ...prev, poweredOn: false } : prev));
+        } else if (action === "mute") {
+          setCastSnap((prev) => (prev ? { ...prev, volumeMuted: !prev.volumeMuted } : prev));
+          setLiveState((prev) => (prev ? { ...prev, volumeMuted: !prev.volumeMuted } : prev));
+        } else if (action === "volume_up") {
+          setCastSnap((prev) =>
+            prev && prev.volumePercent !== undefined
+              ? { ...prev, volumeMuted: false, volumePercent: Math.min(100, prev.volumePercent + 3) }
+              : prev
+          );
+        } else if (action === "volume_down") {
+          setCastSnap((prev) =>
+            prev && prev.volumePercent !== undefined
+              ? { ...prev, volumePercent: Math.max(0, prev.volumePercent - 3) }
+              : prev
+          );
+        } else if (action === "play_pause") {
+          setCastSnap((prev) =>
+            prev ? { ...prev, playerState: prev.playerState === "PLAYING" ? "PAUSED" : "PLAYING" } : prev
+          );
+        }
       } catch (err) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Remote command failed",
-          message: err instanceof Error ? err.message : String(err),
-        });
+        await showFailureToast(err, { title: "Remote command failed" });
       }
     },
-    [activeTv, connectToTv]
+    [activeTv, connectToTv, ensureConnectedClient, flashHudFeedback]
   );
 
   useEffect(() => {
     if (mode !== "remote" || !searchText) return;
 
-    const ch = searchText.slice(-1).toLowerCase();
+    const rawChar = searchText.slice(-1);
+    const ch = rawChar.toLowerCase();
     setSearchText("");
 
     if (ch === "/") {
       setMode("search");
+      return;
+    }
+
+    // Shift+H or Shift+O triggers Long-Press Home (Google TV Quick Settings & Inputs sidebar)
+    if (rawChar === "H" || rawChar === "O") {
+      sendKey("long_home");
       return;
     }
 
@@ -260,6 +333,8 @@ export default function RemoteCommand() {
       e: "select",
       f: "select",
       q: "back",
+      h: "home",
+      g: "home",
     };
     const hjklMap: Record<string, RemoteActionName> = {
       k: "up",
@@ -269,11 +344,11 @@ export default function RemoteCommand() {
       e: "select",
       f: "select",
       q: "back",
+      g: "home",
     };
     const sharedMap: Record<string, RemoteActionName> = {
       " ": "play_pause",
       b: "back",
-      g: "home",
       m: "mute",
       "=": "volume_up",
       "+": "volume_up",
@@ -284,6 +359,11 @@ export default function RemoteCommand() {
       ".": "fast_forward",
       c: "captions",
       i: "tv_input",
+      "1": "hdmi_1",
+      "2": "hdmi_2",
+      "3": "hdmi_3",
+      "4": "hdmi_4",
+      o: "settings",
       p: liveState?.poweredOn === false ? "wakeup" : "sleep",
     };
 
@@ -310,9 +390,7 @@ export default function RemoteCommand() {
         toast.title = "Sent text to TV";
         toast.message = res.method;
       } catch (err) {
-        toast.style = Toast.Style.Failure;
-        toast.title = "Failed to send text";
-        toast.message = err instanceof Error ? err.message : String(err);
+        await showFailureToast(err, { title: "Failed to send text" });
       }
     },
     [activeTv]
@@ -339,12 +417,11 @@ export default function RemoteCommand() {
         mediaTitle: tab.title,
         targetTv: activeTv,
       });
+      await pauseBrowserTab(tab).catch(() => undefined);
       await showHUD(res.summary);
       await closeMainWindow();
     } catch (err) {
-      toast.style = Toast.Style.Failure;
-      toast.title = "Browser handoff failed";
-      toast.message = err instanceof Error ? err.message : String(err);
+      await showFailureToast(err, { title: "Browser handoff failed" });
     }
   }, [activeTv]);
 
@@ -360,7 +437,7 @@ export default function RemoteCommand() {
               <Action
                 title="Pair & Manage Android TVs"
                 icon={Icon.Key}
-                onAction={() => launchCommand({ name: "manage-tvs", type: LaunchType.UserInitiated })}
+                onAction={() => safeLaunchCommand({ name: "manage-tvs", type: LaunchType.UserInitiated })}
               />
             </ActionPanel>
           }
@@ -369,6 +446,8 @@ export default function RemoteCommand() {
     );
   }
 
+  const displayTvName = activeTv?.name ?? initialCachedTv?.name;
+  const displayTvId = activeTv?.id ?? initialCachedTv?.id ?? "";
   const poweredOn = liveState ? liveState.poweredOn : (castSnap?.poweredOn ?? true);
   const liveMuted = liveState?.volumeMuted ?? castSnap?.volumeMuted;
   const liveVolPct =
@@ -381,8 +460,8 @@ export default function RemoteCommand() {
 
   const keys =
     prefs.keyLayout === "hjkl"
-      ? { up: "K", down: "J", left: "H", right: "L" }
-      : { up: "W", down: "S", left: "A", right: "D" };
+      ? { up: "K", down: "J", left: "H", right: "L", home: "G" }
+      : { up: "W", down: "S", left: "A", right: "D", home: "H" };
 
   const sharedDetailPane = (
     <List.Item.Detail
@@ -444,6 +523,30 @@ export default function RemoteCommand() {
           shortcut={{ modifiers: ["cmd", "shift"], key: "h" }}
           onAction={() => sendKey("home")}
         />
+        <Action
+          title="Quick Settings & Inputs Sidebar (Hold Home)"
+          icon={Icon.Sidebar}
+          shortcut={{ modifiers: ["opt"], key: "h" }}
+          onAction={() => sendKey("long_home")}
+        />
+        <Action
+          title="TV Settings"
+          icon={Icon.Gear}
+          shortcut={{ modifiers: ["opt"], key: "s" }}
+          onAction={() => sendKey("settings")}
+        />
+        <Action
+          title="HDMI Input Switcher"
+          icon={Icon.Plug}
+          shortcut={{ modifiers: ["opt"], key: "i" }}
+          onAction={() => sendKey("tv_input")}
+        />
+        <Action
+          title={poweredOn ? "Put TV to Sleep" : "Wake TV"}
+          icon={Icon.Power}
+          shortcut={{ modifiers: ["opt"], key: "p" }}
+          onAction={() => sendKey(poweredOn ? "sleep" : "wakeup")}
+        />
       </ActionPanel.Section>
 
       <ActionPanel.Section title="Quick Workflows & Global Hotkey">
@@ -469,16 +572,16 @@ export default function RemoteCommand() {
           onAction={handleBeamBrowserTab}
         />
         <Action
-          title="Open YouTube TV Queue…"
+          title="Play or Search YouTube on TV…"
           icon={Icon.Video}
-          shortcut={Keyboard.Shortcut.Common.ToggleQuickLook}
-          onAction={() => launchCommand({ name: "youtube-queue", type: LaunchType.UserInitiated })}
+          shortcut={{ modifiers: ["cmd", "shift"], key: "y" }}
+          onAction={() => safeLaunchCommand({ name: "youtube-queue", type: LaunchType.UserInitiated })}
         />
         <Action
           title="Open Full TV App Launcher…"
           icon={Icon.AppWindowGrid3x3}
           shortcut={Keyboard.Shortcut.Common.Open}
-          onAction={() => launchCommand({ name: "apps", type: LaunchType.UserInitiated })}
+          onAction={() => safeLaunchCommand({ name: "apps", type: LaunchType.UserInitiated })}
         />
         <Action
           title="Bind Global macOS Hotkey for Remote…"
@@ -518,13 +621,13 @@ export default function RemoteCommand() {
       onSearchTextChange={setSearchText}
       searchBarPlaceholder={
         mode === "search"
-          ? `Filter TV apps or type text for ${activeTv?.name ?? "TV"} (⌘T back to Remote Keys)…`
-          : `${keys.up}${keys.left}${keys.down}${keys.right} Move • E/↵ OK • Q Back • G Home • Space Play • / Search & Type`
+          ? `Filter TV apps or type text for ${displayTvName ?? "TV"} (⌘T back to Remote Keys)…`
+          : `${keys.up}${keys.left}${keys.down}${keys.right} Move • E/↵ OK • Q Back • ${keys.home} Home • O Settings • P Power • / Search`
       }
       searchBarAccessory={
         <List.Dropdown
           tooltip="Input Mode & Room Switcher"
-          value={`${mode}:${activeTv?.id ?? ""}`}
+          value={`${mode}:${displayTvId}`}
           onChange={async (val) => {
             if (val === "mode:search") {
               setMode("search");
@@ -534,14 +637,17 @@ export default function RemoteCommand() {
               setSearchText("");
             } else if (val.startsWith("tv:")) {
               const nextTv = await setActiveTv(val.slice(3));
-              if (nextTv) await connectToTv(nextTv);
+              if (nextTv) {
+                setActiveTvState(nextTv);
+                await connectToTv(nextTv);
+              }
             }
           }}
         >
           <List.Dropdown.Section title="Keyboard Mode">
             <List.Dropdown.Item
               title="Instant Remote Keys"
-              value={`remote:${activeTv?.id ?? ""}`}
+              value={`remote:${displayTvId}`}
               icon={Icon.GameController}
             />
             <List.Dropdown.Item title="Search Apps / Type Text (/)" value="mode:search" icon={Icon.MagnifyingGlass} />
@@ -553,7 +659,7 @@ export default function RemoteCommand() {
                   key={tv.id}
                   title={tv.name}
                   value={`tv:${tv.id}`}
-                  icon={tv.id === activeTv?.id ? Icon.CheckCircle : Icon.Monitor}
+                  icon={tv.id === displayTvId ? Icon.CheckCircle : Icon.Monitor}
                 />
               ))}
             </List.Dropdown.Section>
@@ -585,8 +691,12 @@ export default function RemoteCommand() {
                   title="Search YouTube on TV"
                   icon={Icon.Video}
                   onAction={async () => {
-                    await openUrlOrMediaOnTv(searchText, { targetTv: activeTv });
-                    await closeMainWindow();
+                    try {
+                      await openUrlOrMediaOnTv(searchText, { targetTv: activeTv });
+                      await closeMainWindow();
+                    } catch (err) {
+                      await showFailureToast(err, { title: "YouTube search failed" });
+                    }
                   }}
                 />
                 {renderGlobalShortcuts()}
@@ -598,7 +708,7 @@ export default function RemoteCommand() {
 
       <List.Section
         title="Controls"
-        subtitle={activeTv ? `${activeTv.name}${appName ? ` • ${appName}` : ""}` : undefined}
+        subtitle={displayTvName ? `${displayTvName}${appName ? ` • ${appName}` : ""}` : undefined}
       >
         {matchesFilter("Select OK Click Enter") && (
           <List.Item
@@ -653,7 +763,7 @@ export default function RemoteCommand() {
             id="cmd-home"
             title="Home Screen"
             icon={{ source: Icon.House, tintColor: Color.SecondaryText }}
-            accessories={[{ tag: "G" }]}
+            accessories={[{ tag: keys.home }]}
             detail={sharedDetailPane}
             actions={
               <ActionPanel>
@@ -717,12 +827,54 @@ export default function RemoteCommand() {
           />
         )}
 
+        {matchesFilter("Settings Options Preferences Wi-Fi Display Audio") && (
+          <List.Item
+            id="cmd-settings"
+            title="TV Settings"
+            icon={{ source: Icon.Gear, tintColor: Color.SecondaryText }}
+            accessories={[{ tag: "O  /  ⌥S" }]}
+            detail={sharedDetailPane}
+            actions={
+              <ActionPanel>
+                <Action title="Open Quick Settings & Inputs" icon={Icon.Gear} onAction={() => sendKey("settings")} />
+                <Action title="Open OEM Menu Overlay" icon={Icon.List} onAction={() => sendKey("menu")} />
+                {renderGlobalShortcuts()}
+              </ActionPanel>
+            }
+          />
+        )}
+
+        {matchesFilter("HDMI Input Source Port 1 2 3 4") && (
+          <List.Item
+            id="cmd-input"
+            title="HDMI / TV Input"
+            icon={{ source: Icon.Plug, tintColor: Color.SecondaryText }}
+            accessories={[{ tag: "I  •  1–4" }]}
+            detail={sharedDetailPane}
+            actions={
+              <ActionPanel>
+                <Action title="Open TV Input Switcher" icon={Icon.Plug} onAction={() => sendKey("tv_input")} />
+                <Action
+                  title="Open Quick Settings & Inputs Sidebar (Hold Home)"
+                  icon={Icon.Sidebar}
+                  onAction={() => sendKey("long_home")}
+                />
+                <Action title="Switch to HDMI 1" icon={Icon.Plug} onAction={() => sendKey("hdmi_1")} />
+                <Action title="Switch to HDMI 2" icon={Icon.Plug} onAction={() => sendKey("hdmi_2")} />
+                <Action title="Switch to HDMI 3" icon={Icon.Plug} onAction={() => sendKey("hdmi_3")} />
+                <Action title="Switch to HDMI 4" icon={Icon.Plug} onAction={() => sendKey("hdmi_4")} />
+                {renderGlobalShortcuts()}
+              </ActionPanel>
+            }
+          />
+        )}
+
         {matchesFilter("Power Sleep Wake Standby Off On") && (
           <List.Item
             id="cmd-power"
             title={poweredOn ? "Put TV to Sleep" : "Wake TV"}
             icon={{ source: Icon.Power, tintColor: poweredOn ? Color.Orange : Color.Green }}
-            accessories={[{ tag: "P" }]}
+            accessories={[{ tag: "P  /  ⌥P" }]}
             detail={sharedDetailPane}
             actions={
               <ActionPanel>
@@ -738,7 +890,7 @@ export default function RemoteCommand() {
         )}
       </List.Section>
 
-      <List.Section title={scannedApps.length > 0 ? `Installed on ${activeTv?.name ?? "TV"}` : "Quick Apps"}>
+      <List.Section title={scannedApps.length > 0 ? `Installed on ${displayTvName ?? "TV"}` : "Quick Apps"}>
         {scannedApps.length > 0 ? (
           scannedApps
             .filter((a) => matchesFilter(a.name, a.packageId))
@@ -759,8 +911,12 @@ export default function RemoteCommand() {
                       title={`Launch ${app.name}`}
                       icon={Icon.Play}
                       onAction={async () => {
-                        await launchScannedTvApp(app, activeTv);
-                        await closeMainWindow();
+                        try {
+                          await launchScannedTvApp(app, activeTv);
+                          await closeMainWindow();
+                        } catch (err) {
+                          await showFailureToast(err, { title: `Could not launch ${app.name}` });
+                        }
                       }}
                     />
                     {renderGlobalShortcuts()}
@@ -782,7 +938,7 @@ export default function RemoteCommand() {
                     <Action
                       title="Open TV App Scanner"
                       icon={Icon.MagnifyingGlass}
-                      onAction={() => launchCommand({ name: "apps", type: LaunchType.UserInitiated })}
+                      onAction={() => safeLaunchCommand({ name: "apps", type: LaunchType.UserInitiated })}
                     />
                     {renderGlobalShortcuts()}
                   </ActionPanel>
@@ -804,8 +960,12 @@ export default function RemoteCommand() {
                         title={`Launch ${app.name}`}
                         icon={Icon.Play}
                         onAction={async () => {
-                          await launchTvApp(app, activeTv);
-                          await closeMainWindow();
+                          try {
+                            await launchTvApp(app, activeTv);
+                            await closeMainWindow();
+                          } catch (err) {
+                            await showFailureToast(err, { title: `Could not launch ${app.name}` });
+                          }
                         }}
                       />
                       {renderGlobalShortcuts()}

@@ -1,4 +1,4 @@
-import { listPairedTvs, resolveActiveTv } from "../core/device-registry";
+import { listPairedTvs, resolveRequestedTv } from "../core/device-registry";
 import { fetchRichTvStatus } from "../core/router";
 
 type Input = {
@@ -9,7 +9,7 @@ type Input = {
 };
 
 export default async function tool(input: Input) {
-  const [allTvs, activeTv] = await Promise.all([listPairedTvs(), resolveActiveTv()]);
+  const allTvs = await listPairedTvs();
   if (allTvs.length === 0) {
     return JSON.stringify({
       pairedTvsCount: 0,
@@ -17,11 +17,7 @@ export default async function tool(input: Input) {
     });
   }
 
-  const target =
-    (input.tvName ? allTvs.find((t) => t.name.toLowerCase().includes(input.tvName!.toLowerCase())) : undefined) ??
-    activeTv ??
-    allTvs[0];
-
+  const target = await resolveRequestedTv(input.tvName);
   const { snapshot, castStatus } = await fetchRichTvStatus(target);
 
   return JSON.stringify({

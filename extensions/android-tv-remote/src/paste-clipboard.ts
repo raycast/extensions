@@ -1,4 +1,5 @@
 import { Clipboard, Toast, showHUD, showToast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { deliverSmartTextToTv } from "./core/router";
 
 export default async function PasteClipboardCommand() {
@@ -12,10 +13,6 @@ export default async function PasteClipboardCommand() {
     const res = await deliverSmartTextToTv(clip);
     await showHUD(`Pasted to ${res.tv.name} (${res.method})`);
   } catch (err) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Failed to paste to TV",
-      message: err instanceof Error ? err.message : String(err),
-    });
+    await showFailureToast(err, { title: "Failed to paste to TV" });
   }
 }

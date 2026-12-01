@@ -122,6 +122,7 @@ export type RemoteActionName =
   | "long_select"
   | "back"
   | "home"
+  | "long_home"
   | "menu"
   | "app_switch"
   | "play_pause"
@@ -153,7 +154,7 @@ export type RemoteActionName =
   | "channel_down"
   | "backspace";
 
-export const ACTION_TO_KEYCODE: Record<Exclude<RemoteActionName, "long_select">, RemoteKeyCode> = {
+export const ACTION_TO_KEYCODE: Record<Exclude<RemoteActionName, "long_select" | "long_home">, RemoteKeyCode> = {
   up: RemoteKeyCode.KEYCODE_DPAD_UP,
   down: RemoteKeyCode.KEYCODE_DPAD_DOWN,
   left: RemoteKeyCode.KEYCODE_DPAD_LEFT,
@@ -233,4 +234,17 @@ export function charToKeyCode(ch: string): RemoteKeyCode | undefined {
     return RemoteKeyCode.KEYCODE_A + (lower.charCodeAt(0) - "a".charCodeAt(0));
   }
   return CHAR_KEYCODE_MAP[ch];
+}
+
+/**
+ * Returns true only when every character in `text` can be injected via `RemoteKeyInject`
+ * without case folding (`A-Z` -> `a-z`) or dropping unsupported symbols/Unicode.
+ */
+export function canSendLosslessKeycodes(text: string): boolean {
+  for (const ch of text) {
+    if (ch >= "a" && ch <= "z") continue;
+    if (Object.prototype.hasOwnProperty.call(CHAR_KEYCODE_MAP, ch)) continue;
+    return false;
+  }
+  return true;
 }

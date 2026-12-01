@@ -1,11 +1,18 @@
 import tls from "node:tls";
-import { encodeVarint, parseProtoFields, pbStringField, pbVarintField } from "../remote-v2/proto-wire";
+import { parseProtoFields, pbStringField, pbVarintField } from "../remote-v2/proto-wire";
 
 const NS_CONNECTION = "urn:x-cast:com.google.cast.tp.connection";
 const NS_HEARTBEAT = "urn:x-cast:com.google.cast.tp.heartbeat";
 const NS_RECEIVER = "urn:x-cast:com.google.cast.receiver";
 const NS_MEDIA = "urn:x-cast:com.google.cast.media";
-const NS_YOUTUBE_MDX = "urn:x-cast:com.google.youtube.mdx";
+
+const CAST_ERROR_MESSAGE_TYPES = new Set([
+  "INVALID_REQUEST",
+  "LAUNCH_ERROR",
+  "LOAD_FAILED",
+  "LOAD_CANCELLED",
+  "INVALID_PLAYER_STATE",
+]);
 
 export const CAST_APP_IDS = {
   BACKDROP_AMBIENT: "E8C28D3C", // Wakes Google TV & triggers HDMI-CEC without opening a paid app
@@ -91,13 +98,10 @@ class UInt32FrameDecoder {
   }
 }
 
-// Keep unused import warning clean while re-using proto-wire primitives
-void encodeVarint;
-
 /**
  * Lightweight zero-dependency Google CastV2 client (TCP/TLS port 8009).
  * Provides zero-PIN Now Playing telemetry, exact 0–100% volume/mute control,
- * Cast Receiver app launching, YouTube MDX screenId lookup, and HDMI-CEC TV wake.
+ * Cast Receiver app launching, direct media loading, and HDMI-CEC TV wake.
  */
 export class CastV2Client {
   private socket: tls.TLSSocket | null = null;
@@ -105,7 +109,6 @@ export class CastV2Client {
   private heartbeatTimer: NodeJS.Timeout | null = null;
   private reqSeq = 1;
   private pending = new Map<number, (json: Record<string, unknown>) => void>();
-  private customListeners: Array<(msg: CastWireMessage, json: Record<string, unknown>) => void> = [];
   private connectedDestinations = new Set<string>();
   private readonly senderId = `sender-raycast-${Math.floor(Math.random() * 10000)}`;
 
@@ -198,10 +201,6 @@ export class CastV2Client {
       this.pending.delete(reqId);
       cb(json);
     }
-
-    for (const listener of this.customListeners) {
-      listener(msg, json);
-    }
   }
 
   private ensureVirtualConnect(destinationId: string): void {
@@ -241,6 +240,12 @@ export class CastV2Client {
 
       this.pending.set(requestId, (res) => {
         clearTimeout(timer);
+        const replyType = typeof res.type === "string" ? res.type : "";
+        if (CAST_ERROR_MESSAGE_TYPES.has(replyType)) {
+          const reason = typeof res.reason === "string" ? ` (${res.reason})` : "";
+          reject(new Error(`CastV2 ${String(payload.type)} rejected: ${replyType}${reason}`));
+          return;
+        }
         resolve(res);
       });
 
@@ -309,7 +314,11 @@ export class CastV2Client {
   async launchApp(appId: string, timeoutMs = 4000): Promise<CastNowPlayingStatus> {
     await this.connect(1500);
     await this.request("receiver-0", NS_RECEIVER, { type: "LAUNCH", appId }, timeoutMs);
-    return this.getStatus(1500);
+    const status = await this.getStatus(1500);
+    if (status.appId !== appId && appId !== CAST_APP_IDS.BACKDROP_AMBIENT) {
+      throw new Error(`CastV2 receiver did not start app ${appId} (active: ${status.appId ?? "none"})`);
+    }
+    return status;
   }
 
   /**
@@ -388,49 +397,12 @@ export class CastV2Client {
     return true;
   }
 
-  /**
-   * Resolves YouTube's Lounge `screenId` over CastV2 (`urn:x-cast:com.google.youtube.mdx`) without ADB or PINs.
-   */
-  async discoverYouTubeScreenId(launchIfStopped = true): Promise<string | undefined> {
-    let status = await this.getStatus(1500);
-    if (status.appId !== CAST_APP_IDS.YOUTUBE && launchIfStopped) {
-      status = await this.launchApp(CAST_APP_IDS.YOUTUBE, 5000);
-    }
-    if (!status.transportId) return undefined;
-
-    this.ensureVirtualConnect(status.transportId);
-    return new Promise((resolve) => {
-      const timer = setTimeout(() => {
-        this.customListeners = this.customListeners.filter((l) => l !== onMsg);
-        resolve(undefined);
-      }, 2000);
-
-      const onMsg = (msg: CastWireMessage, json: Record<string, unknown>) => {
-        if (msg.namespace === NS_YOUTUBE_MDX && json.type === "mdxSessionStatus") {
-          const data = (json.data ?? {}) as Record<string, unknown>;
-          if (typeof data.screenId === "string" && data.screenId.length > 0) {
-            clearTimeout(timer);
-            this.customListeners = this.customListeners.filter((l) => l !== onMsg);
-            resolve(data.screenId);
-          }
-        }
-      };
-
-      this.customListeners.push(onMsg);
-      this.sendJson(status.transportId!, NS_YOUTUBE_MDX, {
-        type: "getMdxSessionStatus",
-        requestId: this.reqSeq++,
-      });
-    });
-  }
-
   disconnect(): void {
     if (this.heartbeatTimer) {
       clearInterval(this.heartbeatTimer);
       this.heartbeatTimer = null;
     }
     this.pending.clear();
-    this.customListeners = [];
     this.connectedDestinations.clear();
     if (this.socket && !this.socket.destroyed) {
       this.socket.destroy();

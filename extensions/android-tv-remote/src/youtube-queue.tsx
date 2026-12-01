@@ -5,189 +5,163 @@ import {
   Color,
   Form,
   Icon,
+  LaunchType,
   List,
   Toast,
   closeMainWindow,
   showToast,
   useNavigation,
 } from "@raycast/api";
-import { useCallback, useEffect, useState } from "react";
-import { UnifiedDeviceRecord, resolveActiveTv, upsertPairedTv } from "./core/device-registry";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { useCallback, useState } from "react";
+import { UnifiedDeviceRecord, resolveActiveTv } from "./core/device-registry";
 import { formatDuration, openUrlOrMediaOnTv } from "./core/router";
+import { safeLaunchCommand } from "./core/safe-launch";
+import { getActiveBrowserMediaTab, pauseBrowserTab } from "./macos/browser-bridge";
 import {
-  LoungeQueueAction,
-  YouTubeSearchResult,
-  autoDiscoverYouTubeScreenId,
   isLikelyYouTubeUrl,
   normalizeYouTubeInput,
-  pairYouTubeTvCode,
-  searchYouTubeVideos,
+  parseYouTubeTimestamp,
 } from "./protocols/youtube-lounge/lounge-client";
 
-function LinkYouTubeCodeForm(props: { tv: UnifiedDeviceRecord; onLinked: (updated: UnifiedDeviceRecord) => void }) {
+function PlayAtTimestampForm(props: { urlOrQuery: string; tv?: UnifiedDeviceRecord; defaultTimestamp?: string }) {
   const { pop } = useNavigation();
-  const [code, setCode] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [timestampInput, setTimestampInput] = useState(props.defaultTimestamp ?? "");
+  const [submitting, setSubmitting] = useState(false);
 
-  async function handleLink() {
-    setLoading(true);
-    const toast = await showToast({ style: Toast.Style.Animated, title: "Linking YouTube TV Code…" });
+  async function handleSubmit() {
+    const startSec = parseYouTubeTimestamp(timestampInput);
+    if (timestampInput.trim() && !startSec) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Invalid timestamp",
+        message: "Enter seconds (e.g. 95) or h/m/s format (e.g. 12m30s or 1h05m).",
+      });
+      return;
+    }
+
+    setSubmitting(true);
+    const toast = await showToast({ style: Toast.Style.Animated, title: "Opening YouTube on TV…" });
     try {
-      const res = await pairYouTubeTvCode(code);
-      const updated: UnifiedDeviceRecord = {
-        ...props.tv,
-        loungeScreenId: res.screenId,
-      };
-      await upsertPairedTv(updated, false);
+      const res = await openUrlOrMediaOnTv(props.urlOrQuery, {
+        forceStartSeconds: startSec,
+        targetTv: props.tv,
+      });
       toast.style = Toast.Style.Success;
-      toast.title = "Linked YouTube Queue";
-      toast.message = res.screenName ?? props.tv.name;
-      props.onLinked(updated);
+      toast.title = res.summary;
       pop();
+      await closeMainWindow();
     } catch (err) {
-      toast.style = Toast.Style.Failure;
-      toast.title = "Could not link TV Code";
-      toast.message = err instanceof Error ? err.message : String(err);
+      await showFailureToast(err, { title: "YouTube playback failed" });
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   }
 
   return (
     <Form
-      isLoading={loading}
-      navigationTitle="Link YouTube or SmartTube TV Code"
+      isLoading={submitting}
+      navigationTitle="Play YouTube Video at Timestamp"
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Link TV Queue" icon={Icon.Link} onSubmit={handleLink} />
+          <Action.SubmitForm title="Play on TV" icon={Icon.Play} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
-      <Form.Description
-        title="Zero-ADB Queue & Timestamp Control"
-        text="Open YouTube (or SmartTube) on your TV → Settings → Link with TV code, then type the 12-digit numeric code below. Once linked, you can Add to Queue and Play Next without interrupting videos."
-      />
+      <Form.Description title="YouTube URL" text={props.urlOrQuery} />
       <Form.TextField
-        id="code"
-        title="12-Digit TV Code"
-        placeholder="e.g. 123 456 789 012"
-        value={code}
-        onChange={setCode}
+        id="timestamp"
+        title="Start Timestamp"
+        placeholder="e.g. 1m30s, 2h10m05s, or 90"
+        value={timestampInput}
+        onChange={setTimestampInput}
       />
     </Form>
   );
 }
 
 export default function YouTubeQueueCommand() {
-  const [activeTv, setActiveTv] = useState<UnifiedDeviceRecord | undefined>();
   const [query, setQuery] = useState("");
-  const [clipboardUrl, setClipboardUrl] = useState<string | undefined>();
-  const [results, setResults] = useState<YouTubeSearchResult[]>([]);
-  const [searching, setSearching] = useState(false);
 
-  useEffect(() => {
-    (async () => {
-      const [tv, clip] = await Promise.all([resolveActiveTv(), Clipboard.readText()]);
-      setActiveTv(tv);
-      if (clip && isLikelyYouTubeUrl(clip)) {
-        setClipboardUrl(clip.trim());
-      }
-    })();
-  }, []);
+  const { data, isLoading } = usePromise(async () => {
+    const [tv, clipRaw, browserTab] = await Promise.all([
+      resolveActiveTv(),
+      Clipboard.readText().catch(() => undefined),
+      getActiveBrowserMediaTab().catch(() => undefined),
+    ]);
+    const clipboardUrl = clipRaw && isLikelyYouTubeUrl(clipRaw) ? clipRaw.trim() : undefined;
+    const browserYouTubeTab = browserTab && isLikelyYouTubeUrl(browserTab.url) ? browserTab : undefined;
+    return { tv, clipboardUrl, browserYouTubeTab };
+  });
 
-  useEffect(() => {
-    const trimmed = query.trim();
-    if (!trimmed || isLikelyYouTubeUrl(trimmed) || trimmed.length < 2) {
-      setResults([]);
-      setSearching(false);
-      return;
-    }
+  const activeTv = data?.tv;
+  const clipboardUrl = data?.clipboardUrl;
+  const browserYouTubeTab = data?.browserYouTubeTab;
 
-    let cancelled = false;
-    setSearching(true);
-    const timer = setTimeout(async () => {
-      const items = await searchYouTubeVideos(trimmed, 14);
-      if (!cancelled) {
-        setResults(items);
-        setSearching(false);
-      }
-    }, 280);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [query]);
-
-  const handleDispatch = useCallback(
-    async (urlOrInput: string, queueAction: LoungeQueueAction, closeOnSuccess = true) => {
-      const toast = await showToast({
-        style: Toast.Style.Animated,
-        title:
-          queueAction === "add_to_queue"
-            ? "Adding to TV Queue…"
-            : queueAction === "play_next"
-              ? "Queueing Play Next…"
-              : "Playing on TV…",
-      });
+  const handleOpenOnTv = useCallback(
+    async (urlOrInput: string, startSeconds?: number) => {
+      const toast = await showToast({ style: Toast.Style.Animated, title: "Opening YouTube on TV…" });
       try {
         const res = await openUrlOrMediaOnTv(urlOrInput, {
-          queueAction,
+          forceStartSeconds: startSeconds,
           targetTv: activeTv,
         });
-        setActiveTv(res.tv);
         toast.style = Toast.Style.Success;
         toast.title = res.summary;
-        if (closeOnSuccess && queueAction === "play_now") {
-          await closeMainWindow();
-        }
+        await closeMainWindow();
       } catch (err) {
-        toast.style = Toast.Style.Failure;
-        toast.title = "YouTube action failed";
-        toast.message = err instanceof Error ? err.message : String(err);
+        await showFailureToast(err, { title: "YouTube action failed" });
       }
     },
     [activeTv]
   );
 
-  const handleAutoDiscoverLounge = useCallback(async () => {
-    if (!activeTv) return;
-    const toast = await showToast({ style: Toast.Style.Animated, title: "Auto-linking YouTube on TV…" });
-    const screenId = await autoDiscoverYouTubeScreenId(activeTv.endpoints.ip, activeTv.endpoints.castPort, true);
-    if (screenId) {
-      const updated = { ...activeTv, loungeScreenId: screenId };
-      await upsertPairedTv(updated, false);
-      setActiveTv(updated);
-      toast.style = Toast.Style.Success;
-      toast.title = "Linked YouTube Lounge Queue";
-    } else {
-      toast.style = Toast.Style.Failure;
-      toast.title = "Auto-link unavailable";
-      toast.message = "Use 'Link with 12-Digit TV Code' (also works with SmartTube)";
-    }
-  }, [activeTv]);
+  if (!isLoading && !activeTv) {
+    return (
+      <List>
+        <List.EmptyView
+          icon={Icon.Monitor}
+          title="No Android TV Paired Yet"
+          description="Pair your Android TV or Google TV first to send YouTube videos, timestamps, and searches."
+          actions={
+            <ActionPanel>
+              <Action
+                title="Pair & Manage Android TVs"
+                icon={Icon.Key}
+                onAction={() => safeLaunchCommand({ name: "manage-tvs", type: LaunchType.UserInitiated })}
+              />
+            </ActionPanel>
+          }
+        />
+      </List>
+    );
+  }
 
-  const parsedDirectUrl = isLikelyYouTubeUrl(query) ? normalizeYouTubeInput(query) : undefined;
+  const trimmed = query.trim();
+  const parsedDirectUrl = trimmed && isLikelyYouTubeUrl(trimmed) ? normalizeYouTubeInput(trimmed) : undefined;
 
   return (
     <List
-      isLoading={searching}
+      isLoading={isLoading}
       searchText={query}
       onSearchTextChange={setQuery}
-      throttle
       searchBarPlaceholder={
-        activeTv ? `Search YouTube or paste a video/playlist URL for ${activeTv.name}…` : "Search YouTube or paste URL…"
+        activeTv
+          ? `Paste a YouTube video/playlist URL or type a search query for ${activeTv.name}…`
+          : "Paste YouTube URL or type search query…"
       }
     >
       {parsedDirectUrl && (
-        <List.Section title="Direct YouTube URL">
+        <List.Section title="Direct YouTube Target">
           <List.Item
             title={
               parsedDirectUrl.videoId
-                ? `Video ${parsedDirectUrl.videoId}${
+                ? `Play Video ${parsedDirectUrl.videoId}${
                     parsedDirectUrl.startSeconds ? ` (at ${formatDuration(parsedDirectUrl.startSeconds)})` : ""
                   }`
-                : parsedDirectUrl.canonicalHttpsUrl
+                : parsedDirectUrl.kind === "playlist"
+                  ? `Open Playlist ${parsedDirectUrl.listId ?? ""}`
+                  : "Open YouTube Link on TV"
             }
             subtitle={parsedDirectUrl.canonicalHttpsUrl}
             icon={{ source: Icon.PlayFilled, tintColor: Color.Red }}
@@ -196,23 +170,20 @@ export default function YouTubeQueueCommand() {
                 <Action
                   title="Play Now on TV"
                   icon={Icon.Play}
-                  onAction={() => handleDispatch(query, "play_now", true)}
+                  onAction={() => handleOpenOnTv(trimmed, parsedDirectUrl.startSeconds)}
                 />
                 {parsedDirectUrl.videoId && (
-                  <>
-                    <Action
-                      title="Add to TV Queue"
-                      icon={Icon.Plus}
-                      shortcut={{ modifiers: ["cmd"], key: "return" }}
-                      onAction={() => handleDispatch(query, "add_to_queue", false)}
-                    />
-                    <Action
-                      title="Play Next on TV"
-                      icon={Icon.Forward}
-                      shortcut={{ modifiers: ["opt"], key: "return" }}
-                      onAction={() => handleDispatch(query, "play_next", false)}
-                    />
-                  </>
+                  <Action.Push
+                    title="Play from Custom Timestamp…"
+                    icon={Icon.Clock}
+                    target={
+                      <PlayAtTimestampForm
+                        urlOrQuery={trimmed}
+                        tv={activeTv}
+                        defaultTimestamp={parsedDirectUrl.startSeconds ? String(parsedDirectUrl.startSeconds) : ""}
+                      />
+                    }
+                  />
                 )}
               </ActionPanel>
             }
@@ -220,7 +191,85 @@ export default function YouTubeQueueCommand() {
         </List.Section>
       )}
 
-      {!query.trim() && clipboardUrl && (
+      {trimmed.length > 0 && !parsedDirectUrl && (
+        <List.Section title="Search YouTube on TV">
+          <List.Item
+            title={`Search "${trimmed}" on ${activeTv?.name ?? "TV"}`}
+            subtitle="Opens the native YouTube / SmartTube search results view directly on your TV"
+            icon={{ source: Icon.MagnifyingGlass, tintColor: Color.Red }}
+            actions={
+              <ActionPanel>
+                <Action
+                  title="Search on TV Screen"
+                  icon={Icon.MagnifyingGlass}
+                  onAction={() => handleOpenOnTv(trimmed)}
+                />
+              </ActionPanel>
+            }
+          />
+        </List.Section>
+      )}
+
+      {browserYouTubeTab && (
+        <List.Section title={`Active YouTube Tab in ${browserYouTubeTab.browserName}`}>
+          <List.Item
+            title={browserYouTubeTab.title || "Hand Off Browser YouTube Video"}
+            subtitle={
+              browserYouTubeTab.currentTimeSeconds
+                ? `Resume at ${formatDuration(browserYouTubeTab.currentTimeSeconds)} • ${browserYouTubeTab.url}`
+                : browserYouTubeTab.url
+            }
+            icon={{ source: Icon.Globe, tintColor: Color.Red }}
+            accessories={[
+              ...(browserYouTubeTab.currentTimeSeconds
+                ? [{ tag: { value: formatDuration(browserYouTubeTab.currentTimeSeconds), color: Color.Green } }]
+                : []),
+              { tag: { value: browserYouTubeTab.browserName, color: Color.Blue } },
+            ]}
+            actions={
+              <ActionPanel>
+                <Action
+                  title="Hand off Tab to TV"
+                  icon={Icon.Play}
+                  onAction={async () => {
+                    const toast = await showToast({
+                      style: Toast.Style.Animated,
+                      title: `Beaming from ${browserYouTubeTab.browserName}…`,
+                    });
+                    try {
+                      const res = await openUrlOrMediaOnTv(browserYouTubeTab.url, {
+                        forceStartSeconds: browserYouTubeTab.currentTimeSeconds,
+                        targetTv: activeTv,
+                      });
+                      await pauseBrowserTab(browserYouTubeTab).catch(() => undefined);
+                      toast.style = Toast.Style.Success;
+                      toast.title = res.summary;
+                      await closeMainWindow();
+                    } catch (err) {
+                      await showFailureToast(err, { title: "Browser handoff failed" });
+                    }
+                  }}
+                />
+                <Action.Push
+                  title="Play from Custom Timestamp…"
+                  icon={Icon.Clock}
+                  target={
+                    <PlayAtTimestampForm
+                      urlOrQuery={browserYouTubeTab.url}
+                      tv={activeTv}
+                      defaultTimestamp={
+                        browserYouTubeTab.currentTimeSeconds ? String(browserYouTubeTab.currentTimeSeconds) : ""
+                      }
+                    />
+                  }
+                />
+              </ActionPanel>
+            }
+          />
+        </List.Section>
+      )}
+
+      {clipboardUrl && clipboardUrl !== browserYouTubeTab?.url && (
         <List.Section title="Detected in Mac Clipboard">
           <List.Item
             title="Play YouTube URL from Clipboard"
@@ -232,19 +281,12 @@ export default function YouTubeQueueCommand() {
                 <Action
                   title="Play Clipboard Video Now"
                   icon={Icon.Play}
-                  onAction={() => handleDispatch(clipboardUrl, "play_now", true)}
+                  onAction={() => handleOpenOnTv(clipboardUrl)}
                 />
-                <Action
-                  title="Add Clipboard Video to TV Queue"
-                  icon={Icon.Plus}
-                  shortcut={{ modifiers: ["cmd"], key: "return" }}
-                  onAction={() => handleDispatch(clipboardUrl, "add_to_queue", false)}
-                />
-                <Action
-                  title="Play Next on TV"
-                  icon={Icon.Forward}
-                  shortcut={{ modifiers: ["opt"], key: "return" }}
-                  onAction={() => handleDispatch(clipboardUrl, "play_next", false)}
+                <Action.Push
+                  title="Play from Custom Timestamp…"
+                  icon={Icon.Clock}
+                  target={<PlayAtTimestampForm urlOrQuery={clipboardUrl} tv={activeTv} />}
                 />
               </ActionPanel>
             }
@@ -252,114 +294,13 @@ export default function YouTubeQueueCommand() {
         </List.Section>
       )}
 
-      {results.length > 0 && (
-        <List.Section title="YouTube Search Results" subtitle={`${results.length} videos`}>
-          {results.map((item) => {
-            const watchUrl = `https://www.youtube.com/watch?v=${item.videoId}`;
-            return (
-              <List.Item
-                key={item.videoId}
-                title={item.title}
-                subtitle={item.channelTitle}
-                icon={item.thumbnailUrl ? { source: item.thumbnailUrl } : Icon.Video}
-                accessories={[
-                  ...(item.viewCountText ? [{ text: item.viewCountText }] : []),
-                  ...(item.durationText ? [{ tag: item.durationText }] : []),
-                ]}
-                actions={
-                  <ActionPanel>
-                    <Action
-                      title="Play Now on TV"
-                      icon={Icon.Play}
-                      onAction={() => handleDispatch(watchUrl, "play_now", true)}
-                    />
-                    <Action
-                      title="Add to TV Queue"
-                      icon={Icon.Plus}
-                      shortcut={{ modifiers: ["cmd"], key: "return" }}
-                      onAction={() => handleDispatch(watchUrl, "add_to_queue", false)}
-                    />
-                    <Action
-                      title="Play Next on TV"
-                      icon={Icon.Forward}
-                      shortcut={{ modifiers: ["opt"], key: "return" }}
-                      onAction={() => handleDispatch(watchUrl, "play_next", false)}
-                    />
-                    <Action
-                      title="Open Search Results Grid on TV"
-                      icon={Icon.MagnifyingGlass}
-                      shortcut={{ modifiers: ["cmd", "shift"], key: "return" }}
-                      onAction={() => handleDispatch(query, "play_now", true)}
-                    />
-                    {activeTv && (
-                      <Action.Push
-                        title="Link with 12-Digit TV Code (YouTube / SmartTube)"
-                        icon={Icon.Link}
-                        shortcut={{ modifiers: ["cmd"], key: "l" }}
-                        target={<LinkYouTubeCodeForm tv={activeTv} onLinked={setActiveTv} />}
-                      />
-                    )}
-                  </ActionPanel>
-                }
-              />
-            );
-          })}
-        </List.Section>
+      {!trimmed && !browserYouTubeTab && !clipboardUrl && (
+        <List.EmptyView
+          icon={{ source: Icon.Video, tintColor: Color.Red }}
+          title="Play or Search YouTube on Your TV"
+          description="Type any search query above, paste a YouTube video/Shorts/playlist URL (including ?t= timestamps), or open a YouTube tab in your browser for 1-key handoff."
+        />
       )}
-
-      <List.Section title="YouTube TV Queue Connection">
-        {query.trim() && !parsedDirectUrl && (
-          <List.Item
-            title={`Search "${query.trim()}" Directly on TV Screen`}
-            subtitle="Opens the native YouTube TV search results view"
-            icon={Icon.MagnifyingGlass}
-            actions={
-              <ActionPanel>
-                <Action
-                  title="Search on TV Screen"
-                  icon={Icon.MagnifyingGlass}
-                  onAction={() => handleDispatch(query.trim(), "play_now", true)}
-                />
-              </ActionPanel>
-            }
-          />
-        )}
-
-        {activeTv && (
-          <>
-            <List.Item
-              title={
-                activeTv.loungeScreenId
-                  ? `YouTube Queue Linked (${activeTv.name})`
-                  : `Link ${activeTv.name} for Queue & Play Next`
-              }
-              subtitle={
-                activeTv.loungeScreenId
-                  ? "Add to Queue, Play Next, and exact timestamps enabled"
-                  : "Auto-link Official YouTube or enter a 12-digit SmartTube / YouTube TV Code"
-              }
-              icon={{
-                source: activeTv.loungeScreenId ? Icon.CheckCircle : Icon.Link,
-                tintColor: activeTv.loungeScreenId ? Color.Green : Color.Yellow,
-              }}
-              actions={
-                <ActionPanel>
-                  <Action
-                    title="Auto-Link Official YouTube Via Cast"
-                    icon={Icon.Wifi}
-                    onAction={handleAutoDiscoverLounge}
-                  />
-                  <Action.Push
-                    title="Link with 12-Digit TV Code (YouTube / SmartTube)"
-                    icon={Icon.Key}
-                    target={<LinkYouTubeCodeForm tv={activeTv} onLinked={setActiveTv} />}
-                  />
-                </ActionPanel>
-              }
-            />
-          </>
-        )}
-      </List.Section>
     </List>
   );
 }

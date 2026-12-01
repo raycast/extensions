@@ -5,6 +5,7 @@ import {
   Color,
   Form,
   Icon,
+  Keyboard,
   List,
   Toast,
   confirmAlert,
@@ -12,13 +13,14 @@ import {
   open,
   showToast,
   useNavigation,
-  Keyboard,
 } from "@raycast/api";
+import { showFailureToast, useCachedPromise, usePromise } from "@raycast/utils";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   UnifiedDeviceRecord,
   getActiveTvId,
   listPairedTvs,
+  patchPairedTv,
   removePairedTv,
   setActiveTv,
   upsertPairedTv,
@@ -66,8 +68,8 @@ function PinPairingForm(props: {
 
     try {
       const info = await session.startPinPrompt(8000);
-      if (!props.customName && info.serverName && tvName.startsWith("Android TV (")) {
-        setTvName(info.serverName);
+      if (!props.customName && info.serverName) {
+        setTvName((prev) => (prev.startsWith("Android TV (") ? info.serverName! : prev));
       }
       await showToast({
         style: Toast.Style.Animated,
@@ -77,18 +79,18 @@ function PinPairingForm(props: {
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       setPromptError(msg);
-      await showToast({ style: Toast.Style.Failure, title: "Could not start pairing", message: msg });
+      await showFailureToast(err, { title: "Could not start pairing" });
     } finally {
       setStartingPrompt(false);
     }
-  }, [props.candidate.ip, props.candidate.name, props.candidate.pairingPort, props.customName, tvName]);
+  }, [props.candidate.ip, props.candidate.name, props.candidate.pairingPort, props.customName]);
 
   useEffect(() => {
     triggerTvPinOverlay();
     return () => {
       sessionRef.current?.close();
     };
-  }, []);
+  }, [triggerTvPinOverlay]);
 
   async function handleSubmit() {
     if (!sessionRef.current) {
@@ -129,9 +131,7 @@ function PinPairingForm(props: {
       pop();
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      toast.style = Toast.Style.Failure;
-      toast.title = "Pairing failed";
-      toast.message = msg;
+      await showFailureToast(err, { title: "Pairing failed" });
       setPinError(msg);
 
       // PinChecksumError is caught locally BEFORE touching the socket so the TV's PIN stays valid!
@@ -212,9 +212,7 @@ function ManualIpForm(props: { onPaired: () => void }) {
         />
       );
     } catch (err) {
-      toast.style = Toast.Style.Failure;
-      toast.title = "TV Unreachable";
-      toast.message = err instanceof Error ? err.message : String(err);
+      await showFailureToast(err, { title: "TV Unreachable" });
     } finally {
       setLoading(false);
     }
@@ -276,18 +274,15 @@ function EditTvForm(props: { tv: UnifiedDeviceRecord; onSaved: () => void }) {
       return;
     }
 
-    await upsertPairedTv(
-      {
-        ...props.tv,
-        name: name.trim() || props.tv.name,
-        lanMac: normalizedMac,
-        endpoints: {
-          ...props.tv.endpoints,
-          ip: ip.trim() || props.tv.endpoints.ip,
-        },
+    await patchPairedTv(props.tv.id, (latest) => ({
+      ...latest,
+      name: name.trim() || latest.name,
+      lanMac: normalizedMac,
+      endpoints: {
+        ...latest.endpoints,
+        ip: ip.trim() || latest.endpoints.ip,
       },
-      false
-    );
+    }));
     await showToast({ style: Toast.Style.Success, title: "Updated TV settings" });
     props.onSaved();
     pop();
@@ -316,41 +311,51 @@ function EditTvForm(props: { tv: UnifiedDeviceRecord; onSaved: () => void }) {
 }
 
 export default function ManageTvsCommand() {
-  const [pairedTvs, setPairedTvs] = useState<UnifiedDeviceRecord[]>([]);
-  const [activeId, setActiveId] = useState<string | undefined>();
-  const [discovered, setDiscovered] = useState<DiscoveredTvCandidate[]>([]);
-  const [scanning, setScanning] = useState(true);
   const [networkPermissionWarning, setNetworkPermissionWarning] = useState(false);
 
-  const reloadState = useCallback(async (runDiscovery = true) => {
-    const [saved, actId] = await Promise.all([listPairedTvs(), getActiveTvId()]);
-    setPairedTvs(saved);
-    setActiveId(actId ?? saved[0]?.id);
+  const {
+    data: savedData,
+    isLoading: loadingSaved,
+    revalidate: revalidateSaved,
+  } = useCachedPromise(
+    async () => {
+      const [saved, actId] = await Promise.all([listPairedTvs(), getActiveTvId()]);
+      return { pairedTvs: saved, activeId: actId ?? saved[0]?.id };
+    },
+    [],
+    { keepPreviousData: true }
+  );
 
-    if (runDiscovery) {
-      setScanning(true);
-      try {
-        const found = await discoverAndroidTvs(2000);
-        setDiscovered(found);
-        setNetworkPermissionWarning(false);
-      } catch (err) {
-        if (isLocalNetworkPermissionError(err)) {
-          setNetworkPermissionWarning(true);
-          await showToast({
-            style: Toast.Style.Failure,
-            title: "macOS Local Network Blocked",
-            message: "Enable Raycast in Privacy & Security → Local Network",
-          });
-        }
-      } finally {
-        setScanning(false);
+  const {
+    data: discovered = [],
+    isLoading: scanning,
+    revalidate: revalidateDiscovery,
+  } = usePromise(async () => {
+    try {
+      const found = await discoverAndroidTvs(2000);
+      setNetworkPermissionWarning(false);
+      return found;
+    } catch (err) {
+      if (isLocalNetworkPermissionError(err)) {
+        setNetworkPermissionWarning(true);
+        await showFailureToast(err, { title: "macOS Local Network Blocked" });
       }
+      return [];
     }
-  }, []);
+  });
 
-  useEffect(() => {
-    reloadState(true);
-  }, [reloadState]);
+  const pairedTvs = savedData?.pairedTvs ?? [];
+  const activeId = savedData?.activeId;
+
+  const reloadAll = useCallback(
+    (includeDiscovery = false) => {
+      revalidateSaved();
+      if (includeDiscovery) {
+        revalidateDiscovery();
+      }
+    },
+    [revalidateDiscovery, revalidateSaved]
+  );
 
   const unpairedCandidates = discovered.filter(
     (c) =>
@@ -368,46 +373,45 @@ export default function ManageTvsCommand() {
       toast.title = `${updatedTv.name} is online`;
       toast.message = `Connected to ${updatedTv.endpoints.ip}:${updatedTv.endpoints.remotePort}`;
       setNetworkPermissionWarning(false);
-      await reloadState(false);
+      reloadAll(false);
     } catch (err) {
       if (isLocalNetworkPermissionError(err)) {
         setNetworkPermissionWarning(true);
       }
-      toast.style = Toast.Style.Failure;
-      toast.title = `Could not reach ${tv.name}`;
-      toast.message = err instanceof Error ? err.message : String(err);
+      await showFailureToast(err, { title: `Could not reach ${tv.name}` });
     }
   }
 
   async function handleWakeTv(tv: UnifiedDeviceRecord) {
     const toast = await showToast({ style: Toast.Style.Animated, title: `Waking ${tv.name}…` });
-    const clientCert = getOrCreateClientCertificate(environment.supportPath);
-    const res = await orchestrateTvWake(
-      {
-        ip: tv.endpoints.ip,
-        remotePort: tv.endpoints.remotePort,
-        castPort: tv.endpoints.castPort,
-        lanMac: tv.lanMac,
-        btMac: tv.btMac,
-        castUuid: tv.castUuid,
-        remoteServerCertSha256: tv.remoteServerCertSha256,
-      },
-      clientCert
-    );
-    if (res.ok) {
+    try {
+      const clientCert = getOrCreateClientCertificate(environment.supportPath);
+      const res = await orchestrateTvWake(
+        {
+          ip: tv.endpoints.ip,
+          remotePort: tv.endpoints.remotePort,
+          castPort: tv.endpoints.castPort,
+          lanMac: tv.lanMac,
+          btMac: tv.btMac,
+          castUuid: tv.castUuid,
+          remoteServerCertSha256: tv.remoteServerCertSha256,
+        },
+        clientCert
+      );
+      if (!res.ok) {
+        throw new Error("Enable Networked Standby / Remote Start in TV settings.");
+      }
       toast.style = Toast.Style.Success;
       toast.title = `${tv.name} is awake`;
       toast.message = res.methodUsed;
-      await reloadState(false);
-    } else {
-      toast.style = Toast.Style.Failure;
-      toast.title = `Wake timed out for ${tv.name}`;
-      toast.message = "Enable Networked Standby / Remote Start in TV settings";
+      reloadAll(false);
+    } catch (err) {
+      await showFailureToast(err, { title: `Wake timed out for ${tv.name}` });
     }
   }
 
   return (
-    <List isLoading={scanning} searchBarPlaceholder="Search paired or discovered Android TVs…">
+    <List isLoading={loadingSaved || scanning} searchBarPlaceholder="Search paired or discovered Android TVs…">
       {networkPermissionWarning && (
         <List.Section title="macOS Local Network Permission Required">
           <List.Item
@@ -425,7 +429,7 @@ export default function ManageTvsCommand() {
                   title="Rescan Network"
                   icon={Icon.RotateAntiClockwise}
                   shortcut={Keyboard.Shortcut.Common.Refresh}
-                  onAction={() => reloadState(true)}
+                  onAction={() => reloadAll(true)}
                 />
               </ActionPanel>
             }
@@ -466,7 +470,7 @@ export default function ManageTvsCommand() {
                       onAction={async () => {
                         await setActiveTv(tv.id);
                         await showToast({ style: Toast.Style.Success, title: `Switched to ${tv.name}` });
-                        await reloadState(false);
+                        reloadAll(false);
                       }}
                     />
                   )}
@@ -497,7 +501,7 @@ export default function ManageTvsCommand() {
                         }}
                         customName={tv.name}
                         manualMac={tv.lanMac}
-                        onPaired={() => reloadState(false)}
+                        onPaired={() => reloadAll(false)}
                       />
                     }
                   />
@@ -505,13 +509,13 @@ export default function ManageTvsCommand() {
                     title="Edit Name / IP / MAC"
                     icon={Icon.Pencil}
                     shortcut={Keyboard.Shortcut.Common.Edit}
-                    target={<EditTvForm tv={tv} onSaved={() => reloadState(false)} />}
+                    target={<EditTvForm tv={tv} onSaved={() => reloadAll(false)} />}
                   />
                   <Action
                     title="Rescan Network"
                     icon={Icon.RotateAntiClockwise}
                     shortcut={Keyboard.Shortcut.Common.Refresh}
-                    onAction={() => reloadState(true)}
+                    onAction={() => reloadAll(true)}
                   />
                   <Action
                     title="Remove Paired TV"
@@ -527,7 +531,7 @@ export default function ManageTvsCommand() {
                         })
                       ) {
                         await removePairedTv(tv.id);
-                        await reloadState(false);
+                        reloadAll(false);
                       }
                     }}
                   />
@@ -555,13 +559,13 @@ export default function ManageTvsCommand() {
                 <Action.Push
                   title="Pair TV with 6-Digit PIN"
                   icon={Icon.Key}
-                  target={<PinPairingForm candidate={cand} onPaired={() => reloadState(false)} />}
+                  target={<PinPairingForm candidate={cand} onPaired={() => reloadAll(false)} />}
                 />
                 <Action
                   title="Rescan Network"
                   icon={Icon.RotateAntiClockwise}
                   shortcut={Keyboard.Shortcut.Common.Refresh}
-                  onAction={() => reloadState(true)}
+                  onAction={() => reloadAll(true)}
                 />
               </ActionPanel>
             }
@@ -577,13 +581,13 @@ export default function ManageTvsCommand() {
               <Action.Push
                 title="Add TV by IP Address"
                 icon={Icon.PlusCircle}
-                target={<ManualIpForm onPaired={() => reloadState(false)} />}
+                target={<ManualIpForm onPaired={() => reloadAll(false)} />}
               />
               <Action
                 title="Rescan Network"
                 icon={Icon.RotateAntiClockwise}
                 shortcut={Keyboard.Shortcut.Common.Refresh}
-                onAction={() => reloadState(true)}
+                onAction={() => reloadAll(true)}
               />
               <Action
                 title="Open macOS Local Network Settings"

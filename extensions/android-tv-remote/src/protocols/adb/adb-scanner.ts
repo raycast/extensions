@@ -230,17 +230,6 @@ function humanizePackageId(packageId: string): string {
     .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-function decodeHtmlEntities(str: string): string {
-  return str
-    .replace(/&amp;/g, "&")
-    .replace(/&#39;/g, "'")
-    .replace(/&quot;/g, '"')
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/\s*-\s*Apps on Google Play.*$/i, "")
-    .trim();
-}
-
 async function fetchImageAsDataUri(url: string): Promise<string | undefined> {
   try {
     const ctrl = new AbortController();
@@ -254,43 +243,6 @@ async function fetchImageAsDataUri(url: string): Promise<string | undefined> {
     return `data:${mime};base64,${buf.toString("base64")}`;
   } catch {
     return undefined;
-  }
-}
-
-async function fetchPlayStoreAppMeta(
-  packageId: string
-): Promise<{ title?: string; iconUrl?: string; iconDataUri?: string }> {
-  try {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 2200);
-    const res = await fetch(`https://play.google.com/store/apps/details?id=${encodeURIComponent(packageId)}&hl=en`, {
-      signal: ctrl.signal,
-      headers: {
-        "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
-        "Accept-Language": "en-US,en;q=0.9",
-      },
-    });
-    clearTimeout(timer);
-    if (!res.ok) return {};
-
-    const html = await res.text();
-    const titleMatch =
-      html.match(/<meta\s+property="og:title"\s+content="([^"]+)"/i) ??
-      html.match(/<meta\s+content="([^"]+)"\s+property="og:title"/i);
-    const imgMatch =
-      html.match(/<meta\s+property="og:image"\s+content="([^"]+)"/i) ??
-      html.match(/<meta\s+content="([^"]+)"\s+property="og:image"/i);
-
-    const title = titleMatch?.[1] ? decodeHtmlEntities(titleMatch[1]) : undefined;
-    let iconUrl = imgMatch?.[1]?.trim();
-    if (iconUrl && iconUrl.includes("play-lh.googleusercontent.com")) {
-      // Request crisp 128px PNG/JPEG (omit -rw WebP flag so SVG data-URI embedding works universally!)
-      iconUrl = `${iconUrl.split("=")[0]}=s128`;
-    }
-    const iconDataUri = iconUrl ? await fetchImageAsDataUri(iconUrl) : undefined;
-    return { title, iconUrl, iconDataUri };
-  } catch {
-    return {};
   }
 }
 
@@ -372,6 +324,54 @@ export async function launchSonyBraviaApp(tvIp: string, sonyUri: string, psk?: s
   }
 }
 
+export async function setSonyBraviaPower(tvIp: string, status: boolean, psk?: string): Promise<boolean> {
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 1200);
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (psk?.trim()) headers["X-Auth-PSK"] = psk.trim();
+    const res = await fetch(`http://${tvIp}/sony/system`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        method: "setPowerStatus",
+        id: 55,
+        params: [{ status }],
+        version: "1.0",
+      }),
+      signal: ctrl.signal,
+    });
+    clearTimeout(timer);
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function switchSonyBraviaHdmi(tvIp: string, hdmiPort1To4: number, psk?: string): Promise<boolean> {
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 1200);
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (psk?.trim()) headers["X-Auth-PSK"] = psk.trim();
+    const res = await fetch(`http://${tvIp}/sony/avContent`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        method: "setPlayContent",
+        id: 101,
+        params: [{ uri: `extInput:hdmi?port=${hdmiPort1To4}` }],
+        version: "1.0",
+      }),
+      signal: ctrl.signal,
+    });
+    clearTimeout(timer);
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 export async function scanInstalledAppsViaAdb(
   adbPath: string,
   tvIp: string,
@@ -437,30 +437,18 @@ export async function scanInstalledAppsViaAdb(
   });
 
   const now = Date.now();
-  const apps: ScannedTvApp[] = [];
-  const BATCH = 10;
-
-  for (let i = 0; i < keptEntries.length; i += BATCH) {
-    const batch = keptEntries.slice(i, i + BATCH);
-    const resolved = await Promise.all(
-      batch.map(async ([pkg, component]): Promise<ScannedTvApp> => {
-        const curated = CURATED_TV_APPS.find((a) => a.packageId === pkg || a.legacyPackageIds?.includes(pkg));
-        const meta = await fetchPlayStoreAppMeta(pkg);
-        return {
-          packageId: pkg,
-          activityName: component,
-          name: meta.title || curated?.name || humanizePackageId(pkg),
-          iconUrl: meta.iconUrl,
-          iconDataUri: meta.iconDataUri,
-          appLinkUri: curated?.appLinkUri,
-          castAppId: curated?.castAppId,
-          source: "adb",
-          scannedAt: now,
-        };
-      })
-    );
-    apps.push(...resolved);
-  }
+  const apps: ScannedTvApp[] = keptEntries.map(([pkg, component]) => {
+    const curated = CURATED_TV_APPS.find((a) => a.packageId === pkg || a.legacyPackageIds?.includes(pkg));
+    return {
+      packageId: pkg,
+      activityName: component,
+      name: curated?.name || humanizePackageId(pkg),
+      appLinkUri: curated?.appLinkUri,
+      castAppId: curated?.castAppId,
+      source: "adb",
+      scannedAt: now,
+    };
+  });
 
   apps.sort((a, b) => a.name.localeCompare(b.name));
   return { apps, connectedPort: port };
@@ -498,27 +486,54 @@ export async function sendTextViaAdb(
 ): Promise<void> {
   const serial = `${tvIp}:${adbPort}`;
   await runAdb(adbPath, ["connect", serial], 2200);
-  // Escape shell characters for Android `sh` + `input text` (spaces become %s)
-  const escaped = text
-    .replace(/\\/g, "\\\\")
-    .replace(/"/g, '\\"')
-    .replace(/\$/g, "\\$")
-    .replace(/`/g, "\\`")
-    .replace(/'/g, "'\\''")
-    .replace(/ /g, "%s");
 
-  await runAdb(adbPath, ["-s", serial, "shell", `input text '${escaped}'`], 5000);
+  const lines = text.replace(/\r\n/g, "\n").split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.length > 0) {
+      // Inside single quotes for Android `sh`, every character is literal except `'` (`'\''`);
+      // spaces are encoded as `%s` for Android's `input text` parser.
+      const escaped = line.replace(/'/g, "'\\''").replace(/ /g, "%s");
+      await runAdb(adbPath, ["-s", serial, "shell", `input text '${escaped}'`], 5000);
+    }
+    if (i < lines.length - 1) {
+      await runAdb(adbPath, ["-s", serial, "shell", "input", "keyevent", "66"], 2500);
+    }
+  }
   if (pressEnter) {
     await runAdb(adbPath, ["-s", serial, "shell", "input", "keyevent", "66"], 2500);
   }
 }
 
-export async function openUrlViaAdb(adbPath: string, tvIp: string, url: string, adbPort: number): Promise<void> {
+export async function openUrlViaAdb(
+  adbPath: string,
+  tvIp: string,
+  url: string,
+  adbPort: number,
+  packageName?: string
+): Promise<void> {
   const serial = `${tvIp}:${adbPort}`;
   await runAdb(adbPath, ["connect", serial], 2200);
-  await runAdb(
-    adbPath,
-    ["-s", serial, "shell", "am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", url],
-    5000
-  );
+  const args = ["-s", serial, "shell", "am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", url];
+  if (packageName) {
+    args.push(packageName);
+  }
+  await runAdb(adbPath, args, 5000);
+}
+
+export async function openSettingsViaAdb(adbPath: string, tvIp: string, adbPort: number): Promise<void> {
+  const serial = `${tvIp}:${adbPort}`;
+  await runAdb(adbPath, ["connect", serial], 2200);
+  await runAdb(adbPath, ["-s", serial, "shell", "am", "start", "-W", "-a", "android.settings.SETTINGS"], 4000);
+}
+
+export async function sendKeyEventViaAdb(
+  adbPath: string,
+  tvIp: string,
+  adbPort: number,
+  keyCode: number
+): Promise<void> {
+  const serial = `${tvIp}:${adbPort}`;
+  await runAdb(adbPath, ["connect", serial], 2200);
+  await runAdb(adbPath, ["-s", serial, "shell", "input", "keyevent", String(keyCode)], 3000);
 }

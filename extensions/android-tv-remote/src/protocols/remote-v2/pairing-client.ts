@@ -27,7 +27,10 @@ export class AtvPairingSession {
   private serverCertDer: Buffer | null = null;
   private serverCertSha256 = "";
   private serverName = "";
-  private waiter: ((msg: DecodedPairingMessage) => void) | null = null;
+  private waiter: {
+    resolve: (msg: DecodedPairingMessage) => void;
+    reject: (err: Error) => void;
+  } | null = null;
   private messageQueue: DecodedPairingMessage[] = [];
   private lastSocketError: Error | null = null;
 
@@ -149,15 +152,22 @@ export class AtvPairingSession {
           for (const frame of this.decoder.push(chunk)) {
             const decoded = decodePairingMessage(frame);
             if (this.waiter) {
-              const fn = this.waiter;
+              const w = this.waiter;
               this.waiter = null;
-              fn(decoded);
+              w.resolve(decoded);
             } else {
               this.messageQueue.push(decoded);
             }
           }
         } catch (err) {
-          this.lastSocketError = err instanceof Error ? err : new Error(String(err));
+          const decodeErr = err instanceof Error ? err : new Error(String(err));
+          this.lastSocketError = decodeErr;
+          if (this.waiter) {
+            const w = this.waiter;
+            this.waiter = null;
+            w.reject(decodeErr);
+          }
+          this.close();
         }
       });
 
@@ -200,9 +210,15 @@ export class AtvPairingSession {
         reject(new Error("Timed out waiting for pairing response from TV."));
       }, timeoutMs);
 
-      this.waiter = (msg) => {
-        clearTimeout(timer);
-        resolve(msg);
+      this.waiter = {
+        resolve: (msg) => {
+          clearTimeout(timer);
+          resolve(msg);
+        },
+        reject: (err) => {
+          clearTimeout(timer);
+          reject(err);
+        },
       };
     });
   }

@@ -270,11 +270,23 @@ export function paletteForPackage(packageId: string): [string, string, string] {
   return VIVID_JEWEL_PALETTES[hash % VIVID_JEWEL_PALETTES.length];
 }
 
+export function findExactApp(query: string): TvAppDefinition | undefined {
+  const q = query.trim().toLowerCase();
+  if (!q) return undefined;
+  return CURATED_TV_APPS.find(
+    (a) =>
+      a.id === q ||
+      a.name.toLowerCase() === q ||
+      a.packageId.toLowerCase() === q ||
+      Boolean(a.legacyPackageIds?.some((p) => p.toLowerCase() === q))
+  );
+}
+
 export function findAppByNameOrId(query: string): TvAppDefinition | undefined {
   const q = query.trim().toLowerCase();
   if (!q) return undefined;
   return (
-    CURATED_TV_APPS.find((a) => a.id === q || a.name.toLowerCase() === q || a.packageId.toLowerCase() === q) ??
+    findExactApp(q) ??
     CURATED_TV_APPS.find(
       (a) => a.name.toLowerCase().includes(q) || q.includes(a.name.toLowerCase()) || a.keywords.some((k) => k === q)
     )
