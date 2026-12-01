@@ -9,6 +9,7 @@ import {
   deleteMachineConfirmationTitle,
 } from "@/modules/machine/lib/manage/constants";
 import { manageMachine } from "@/modules/machine/lib/manage/machine";
+import { machineDisplayName } from "@/modules/machine/lib/shared";
 import type { MutateMachineList } from "@/modules/machine/types/hooks";
 import { runWithToastFeedback } from "@/modules/shared/lib";
 
@@ -21,7 +22,7 @@ export async function confirmDeleteMachine(
   { mutateMachineList }: ConfirmDeleteMachineOptions = {},
 ): Promise<void> {
   const confirmed = await confirmAlert({
-    title: deleteMachineConfirmationTitle(machine.name),
+    title: deleteMachineConfirmationTitle(machineDisplayName(machine)),
     message: DELETE_MACHINE_CONFIRMATION_MESSAGE,
     primaryAction: {
       title: DELETE_MACHINE_CONFIRMATION_ACTION_TITLE,
@@ -35,7 +36,7 @@ export async function confirmDeleteMachine(
 
   await runWithToastFeedback({
     failureTitle: DELETE_MACHINE_FAILURE_TITLE,
-    getSuccessMessage: () => machine.name,
+    getSuccessMessage: () => machineDisplayName(machine),
     progressTitle: DELETE_MACHINE_PROGRESS_TITLE,
     successTitle: DELETE_MACHINE_SUCCESS_TITLE,
     task: async () => {

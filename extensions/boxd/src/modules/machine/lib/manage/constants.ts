@@ -6,5 +6,5 @@ export const DELETE_MACHINE_SUCCESS_TITLE = "Machine deleted";
 export const DELETE_MACHINE_FAILURE_TITLE = "Could not delete machine";
 
 export function deleteMachineConfirmationTitle(machineName: string): string {
-  return `Delete “${machineName}”?`;
+  return `Delete ${machineName} ?`;
 }

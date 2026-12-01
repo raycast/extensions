@@ -33,6 +33,7 @@ import {
   MACHINE_LIST_REFRESH_SHORTCUT,
 } from "@/modules/machine/lib/list/shortcuts";
 import { boxdConsoleMachineUrl } from "@/modules/machine/lib/list/urls";
+import { machineDisplayName } from "@/modules/machine/lib/shared";
 import { canOpenTerminal } from "@/modules/machine/lib/terminal";
 import type {
   MutateMachineList,
@@ -86,7 +87,7 @@ export function MachineListActions({
         )}
         <Action.CopyToClipboard
           title={MACHINE_LIST_COPY_NAME_ACTION_TITLE}
-          content={machine.name}
+          content={machineDisplayName(machine)}
           shortcut={MACHINE_LIST_COPY_NAME_SHORTCUT}
         />
       </ActionPanel.Section>
