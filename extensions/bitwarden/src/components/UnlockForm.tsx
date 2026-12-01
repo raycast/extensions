@@ -113,10 +113,18 @@ const UnlockForm = ({ pendingAction = Promise.resolve() }: UnlockFormProps) => {
     try {
       // Raycast forbids a command from launching itself, so bounce through the no-view
       // "open-vault" command, which re-launches this command and summons the window.
+      // Commands with manifest arguments (e.g. receive-send) snapshot them on launch so
+      // an in-progress Send isn't lost across the unlock.
+      const snapshotRaw = await LocalStorage.getItem<string>(LOCAL_STORAGE_KEY.LAST_LAUNCH_ARGS);
+      const snapshot = snapshotRaw ? JSON.parse<{ commandName: string; url?: string }>(snapshotRaw) : undefined;
+      const sendUrl = snapshot?.commandName === environment.commandName ? snapshot.url : undefined;
+
       await launchCommand({
         name: "open-vault",
         type: LaunchType.UserInitiated,
-        context: { target: environment.commandName },
+        context: sendUrl
+          ? { target: environment.commandName, arguments: { url: sendUrl } }
+          : { target: environment.commandName },
       });
     } catch (error) {
       captureException("Failed to reopen the window via open-vault", error);
@@ -160,6 +168,9 @@ const UnlockForm = ({ pendingAction = Promise.resolve() }: UnlockFormProps) => {
       if (biometricError) throw biometricError;
 
       await clearLockReason();
+      // One-use continuation so the relaunched command doesn't immediately re-lock the
+      // fresh session (see bootstrapSession).
+      await LocalStorage.setItem(LOCAL_STORAGE_KEY.BIOMETRIC_FRESH_UNLOCK, String(Date.now()));
       await showHUD("Vault unlocked");
       await relaunchCommand();
     } catch (error) {

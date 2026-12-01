@@ -1,9 +1,12 @@
-import { LaunchProps, launchCommand, LaunchType, showToast, Toast } from "@raycast/api";
+import { LaunchProps, launchCommand, LaunchType } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { captureException } from "~/utils/development";
 
 type OpenVaultLaunchContext = {
   /** Command to summon after the biometric unlock hid its window. Defaults to `search`. */
   target?: string;
+  /** Manifest arguments forwarded to the relaunched command (e.g. receive-send's url) */
+  arguments?: Record<string, string>;
 };
 
 /**
@@ -12,11 +15,15 @@ type OpenVaultLaunchContext = {
  * to re-summon the original command's window.
  */
 export default async function openVaultCommand(props: LaunchProps<{ launchContext?: OpenVaultLaunchContext }>) {
-  const target = props.launchContext?.target ?? "search";
+  const { target = "search", arguments: launchArguments } = props.launchContext ?? {};
   try {
-    await launchCommand({ name: target, type: LaunchType.UserInitiated });
+    await launchCommand({
+      name: target,
+      type: LaunchType.UserInitiated,
+      arguments: launchArguments ?? null,
+    });
   } catch (error) {
     captureException(`Failed to relaunch ${target} from open-vault`, error);
-    await showToast(Toast.Style.Failure, "Failed to reopen the vault window", "Please reopen Raycast");
+    await showFailureToast(error, { title: "Failed to reopen the vault window" });
   }
 }

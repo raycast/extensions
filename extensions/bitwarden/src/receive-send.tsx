@@ -1,9 +1,11 @@
 import {
   Action,
   ActionPanel,
+  environment,
   Form,
   Icon,
   LaunchProps,
+  LocalStorage,
   Toast,
   closeMainWindow,
   showInFinder,
@@ -15,6 +17,7 @@ import { join } from "path";
 import { useReducer, useRef } from "react";
 import { DebuggingBugReportingActionSection } from "~/components/actions";
 import RootErrorBoundary from "~/components/RootErrorBoundary";
+import { LOCAL_STORAGE_KEY } from "~/constants/general";
 import { BitwardenProvider, useBitwarden } from "~/context/bitwarden";
 import { SessionProvider } from "~/context/session";
 import { ReceivedFileSend, ReceivedSend, SendType } from "~/types/send";
@@ -116,6 +119,16 @@ function ReceiveSendCommandContent({ arguments: args }: LaunchProps<{ arguments:
   useOnceEffect(() => {
     void handleSubmit(getInitialValues(args));
   }, args.url);
+
+  // Snapshot the launch for the biometric-unlock relaunch, which restarts the command:
+  // this way an in-progress Send isn't lost across the unlock. Only the URL is
+  // snapshotted — the Send password is never persisted.
+  useOnceEffect(() => {
+    void LocalStorage.setItem(
+      LOCAL_STORAGE_KEY.LAST_LAUNCH_ARGS,
+      JSON.stringify({ commandName: environment.commandName, url: args.url || undefined })
+    );
+  }, true);
 
   const receiveSend = async (url: string, password?: string) => {
     const toast = await showToast({ title: "Receiving Send...", style: Toast.Style.Animated });

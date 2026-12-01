@@ -1,6 +1,6 @@
 # Bitwarden Changelog
 
-## [Unlock with Touch ID] - 2026-12-01
+## [Unlock with Touch ID] - {PR_MERGE_DATE}
 
 - Unlock the vault with Touch ID: press Enter on an empty password field (or ⌘↵) to show the system fingerprint prompt via the Bitwarden desktop app — the master password and key material never pass through the extension
 - Requires Bitwarden CLI 2026.11.1+ set as the "Bitwarden CLI Path", the Bitwarden desktop app running with biometric unlock enabled, and a server that delivers the `biometrics-sdk-ipc` feature flag

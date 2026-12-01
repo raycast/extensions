@@ -23,6 +23,10 @@ export const LOCAL_STORAGE_KEY = {
   VAULT_LOCK_REASON: "vaultLockReason",
   VAULT_FAVORITE_ORDER: "vaultFavoriteOrder",
   VAULT_LAST_STATUS: "lastVaultStatus",
+  /** One-use timestamp that lets the relaunched command keep a just-completed biometric unlock */
+  BIOMETRIC_FRESH_UNLOCK: "biometricFreshUnlock",
+  /** Launch snapshot (commandName + url) written by commands with manifest arguments, consumed by the biometric relaunch */
+  LAST_LAUNCH_ARGS: "lastLaunchArgs",
 } as const;
 
 export const VAULT_LOCK_MESSAGES = {
