@@ -1,0 +1,154 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "display-manager",
+  "title": "Display Manager",
+  "description": "Move groups of windows between connected displays.",
+  "icon": "icon.png",
+  "author": "emaba",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "commands": [
+    {
+      "name": "move-all-windows",
+      "title": "Move All Windows",
+      "description": "Move eligible windows from one display to another.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "source",
+          "placeholder": "From Display",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "destination",
+          "placeholder": "To Display",
+          "type": "text",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "move-to-next-display",
+      "title": "Move All Windows to Next Display",
+      "description": "Move windows from the focused window’s display to the next numbered display.",
+      "mode": "no-view"
+    },
+    {
+      "name": "move-to-previous-display",
+      "title": "Move All Windows to Previous Display",
+      "description": "Move windows from the focused window’s display to the previous numbered display.",
+      "mode": "no-view"
+    },
+    {
+      "name": "swap-displays",
+      "title": "Swap Displays",
+      "description": "Exchange eligible windows on two displays.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "source",
+          "placeholder": "First Display",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "destination",
+          "placeholder": "Second Display",
+          "type": "text",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "gather-windows",
+      "title": "Gather All Windows",
+      "description": "Gather eligible windows onto one display.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "destination",
+          "placeholder": "To Display",
+          "type": "text",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "list-displays",
+      "title": "List Displays",
+      "description": "Show the numbers of connected displays.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "relativePosition",
+      "title": "Window Position",
+      "label": "Preserve relative window position",
+      "description": "Disable to center each window on the destination display.",
+      "type": "checkbox",
+      "default": true,
+      "required": false
+    },
+    {
+      "name": "scaleSize",
+      "title": "Window Size",
+      "label": "Scale window size proportionally to the destination display",
+      "description": "Preserve relative size rather than absolute size.",
+      "type": "checkbox",
+      "default": true,
+      "required": false
+    },
+    {
+      "name": "keepInside",
+      "title": "Display Bounds",
+      "label": "Keep windows within the destination work area",
+      "description": "Clamp geometry when the application allows it.",
+      "type": "checkbox",
+      "default": true,
+      "required": false
+    },
+    {
+      "name": "showNotification",
+      "title": "Notifications",
+      "label": "Show successful operation summaries",
+      "description": "Errors, skips and warnings are always shown.",
+      "type": "checkbox",
+      "default": true,
+      "required": false
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.14.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.13.10",
+    "@types/react": "^19.0.10",
+    "eslint": "^9.0.0",
+    "prettier": "^3.0.3",
+    "typescript": "^5.2.2"
+  },
+  "scripts": {
+    "build": "ray build -e dist -o dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish",
+    "test:geometry": "sh scripts/test-geometry.sh",
+    "test": "node --test tests/*.test.mjs && npm run test:geometry",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write src tests/*.mjs *.json *.md .github/workflows/*.yml",
+    "prepublishOnly": "node -e \"console.error('Use npm run publish for the Raycast Store.'); process.exit(1)\"",
+    "predev": "node scripts/refresh-swift-interface.mjs",
+    "prebuild": "node scripts/refresh-swift-interface.mjs",
+    "refresh:swift": "node scripts/refresh-swift-interface.mjs"
+  },
+  "version": "0.2.0"
+}
