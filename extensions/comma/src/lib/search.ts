@@ -20,6 +20,7 @@ export interface TaskCursor {
 export type TaskPageOutcome =
   | { kind: "signed_out" }
   | { kind: "choose_workspace" }
+  | { kind: "workspace_changed"; workspace: Workspace }
   | { kind: "ready"; rows: TaskRow[]; hasMore: boolean; cursor?: TaskCursor };
 
 export interface LoadTaskPageDeps {
@@ -59,6 +60,10 @@ export async function loadTaskPage(
       ),
     );
     if (!read) return { kind: "choose_workspace" };
+    // Never append a replacement workspace's first page onto the previous workspace's paginated list.
+    if (cursor && read.workspace.id !== cursor.workspaceId) {
+      return { kind: "workspace_changed", workspace: read.workspace };
+    }
     return {
       kind: "ready",
       rows: read.value.tasks.map((task) => ({

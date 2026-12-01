@@ -45,6 +45,14 @@ export class CommaStore {
 
   session = () => this.#read<Session>("session");
   setSession = (session: Session) => this.#write("session", session);
+
+  /** Replaces the saved session and clears Workspace/Home chosen for any previous account. */
+  async replaceSession(session: Session): Promise<void> {
+    await this.#write("session", session);
+    await this.#store.remove(this.#key("workspace"));
+    await this.#store.remove(this.#key("home"));
+  }
+
   /** Signing out forgets the Workspace and its Home too: the next account may not have them. */
   async clearSession(): Promise<void> {
     await this.#store.remove(this.#key("session"));
@@ -59,7 +67,11 @@ export class CommaStore {
   async clearSessionIfTokenMatches(token: string): Promise<boolean> {
     const current = await this.session();
     if (!current || current.token !== token) return false;
-    await this.clearSession();
+    await this.#store.remove(this.#key("workspace"));
+    await this.#store.remove(this.#key("home"));
+    const stillCurrent = await this.session();
+    if (!stillCurrent || stillCurrent.token !== token) return false;
+    await this.#store.remove(this.#key("session"));
     return true;
   }
 
