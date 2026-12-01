@@ -67,11 +67,11 @@ export class CommaStore {
   async clearSessionIfTokenMatches(token: string): Promise<boolean> {
     const current = await this.session();
     if (!current || current.token !== token) return false;
-    await this.#store.remove(this.#key("workspace"));
-    await this.#store.remove(this.#key("home"));
-    const stillCurrent = await this.session();
-    if (!stillCurrent || stillCurrent.token !== token) return false;
     await this.#store.remove(this.#key("session"));
+    if (!(await this.session())) {
+      await this.#store.remove(this.#key("workspace"));
+      await this.#store.remove(this.#key("home"));
+    }
     return true;
   }
 
