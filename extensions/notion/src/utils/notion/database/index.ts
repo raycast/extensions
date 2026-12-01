@@ -155,6 +155,30 @@ export async function queryDatabase(
   }
 }
 
+// Relation pickers only need a title and an icon. Querying every page of every
+// related database with all of its properties exhausts the extension's memory.
+export async function queryRelationPages(databaseId: string) {
+  try {
+    const notion = getNotionClient();
+    const dataSourceId = await resolveDataSourceId(notion, databaseId);
+    const { results } = await notion.dataSources.query({
+      data_source_id: dataSourceId,
+      page_size: 100,
+      filter_properties: ["title"],
+      sorts: [
+        {
+          direction: "descending",
+          timestamp: "last_edited_time",
+        },
+      ],
+    });
+
+    return results.map(pageMapper);
+  } catch (err) {
+    return handleError(err, "Failed to query database", []);
+  }
+}
+
 type CreateRequest = Parameters<Client["pages"]["create"]>[0];
 
 export async function createDatabasePage(values: Form.Values) {
