@@ -28,6 +28,7 @@ import {
   restrictToSelection,
   selectedKeys,
   selectedPackages,
+  shownPackages,
   selectionKey,
   setAllSelection,
   toggleSelection,
@@ -343,6 +344,47 @@ describe("selectedPackages", () => {
     let state = defaultSelectionState(packages);
     state = toggleSelection(state, selectionKey("cask", "zen"));
     expect(selectedPackages(packages, state)).toEqual([{ kind: "formula", name: "zen", pinned: false }]);
+  });
+});
+
+/// What the list shows, and so what a run may include
+
+describe("shownPackages", () => {
+  const packages: SelectablePackage[] = [
+    { kind: "formula", name: "git", pinned: false },
+    { kind: "formula", name: "lazygit", pinned: false },
+    { kind: "formula", name: "node", pinned: false },
+    { kind: "cask", name: "github", pinned: false },
+    { kind: "cask", name: "firefox", pinned: false },
+  ];
+  const names = (shown: SelectablePackage[]) => shown.map((p) => `${p.kind}:${p.name}`);
+
+  it("shows every package with no filter and no search", () => {
+    expect(shownPackages(packages, undefined, "")).toEqual(packages);
+  });
+
+  it("keeps only the filtered kind", () => {
+    expect(names(shownPackages(packages, "formula", ""))).toEqual(["formula:git", "formula:lazygit", "formula:node"]);
+    expect(names(shownPackages(packages, "cask", ""))).toEqual(["cask:github", "cask:firefox"]);
+  });
+
+  it("matches the search anywhere in the name, ignoring case and surrounding spaces", () => {
+    expect(names(shownPackages(packages, undefined, " GIT "))).toEqual([
+      "formula:git",
+      "formula:lazygit",
+      "cask:github",
+    ]);
+  });
+
+  it("applies the kind filter and the search together", () => {
+    expect(names(shownPackages(packages, "cask", "git"))).toEqual(["cask:github"]);
+    expect(shownPackages(packages, "cask", "node")).toEqual([]);
+  });
+
+  it("keeps a package the filter hides out of the run, though it is still selected", () => {
+    const state = defaultSelectionState(packages);
+    const run = selectedPackages(shownPackages(packages, "formula", "git"), state);
+    expect(names(run)).toEqual(["formula:git", "formula:lazygit"]);
   });
 });
 

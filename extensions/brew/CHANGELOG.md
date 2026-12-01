@@ -1,5 +1,9 @@
 # Brew Changelog
 
+## [Upgrade only what Show Upgrades shows] - {PR_MERGE_DATE}
+
+- Fixed: in Show Upgrades, Upgrade All and Upgrade Selected now upgrade only the packages the list shows. Packages hidden by the Formulae or Casks filter, or by the search text, are left alone, and the action's title counts only the shown ones
+
 ## [One action at a time per package] - 2026-11-26
 
 - Fixed: pressing Install, Upgrade or Uninstall again while it runs no longer starts a second Homebrew and fails with "Brew is Busy". The package's icon spins, Install and Upgrade read "Installing…" or "Upgrading…", and Uninstall is hidden until the list shows the result

@@ -219,6 +219,27 @@ export function selectedPackages(packages: readonly SelectablePackage[], state: 
 }
 
 /**
+ * Whether a package name matches the review's search text: case-insensitive,
+ * anywhere in the name.
+ */
+export function matchesSearchText(name: string, searchText: string): boolean {
+  return name.toLowerCase().includes(searchText.trim().toLowerCase());
+}
+
+/**
+ * The packages the review lists under its kind filter (`undefined` for both
+ * kinds) and search text. A run takes its packages from these only, so a
+ * package the filter hides is never upgraded behind it.
+ */
+export function shownPackages<T extends SelectablePackage>(
+  packages: readonly T[],
+  kind: PackageKind | undefined,
+  searchText: string,
+): T[] {
+  return packages.filter((pkg) => (kind === undefined || pkg.kind === kind) && matchesSearchText(pkg.name, searchText));
+}
+
+/**
  * Restrict a run's package list to the reviewed selection — the enforcement
  * point that keeps a deselected package out of the run. The run resolves its
  * own outdated list after its own `brew update` and keeps the intersection:

@@ -33,6 +33,7 @@ import {
   selectedPackages,
   selectionKey,
   setAllSelection,
+  shownPackages,
   toggleSelection,
   type SelectablePackage,
   type SelectionState,
@@ -63,6 +64,7 @@ const PINNED_ICON = EXCLUDED_ICON;
 
 function ShowUpgradesContent() {
   const [filter, setFilter] = useState(InstallableFilterType.all);
+  const [searchText, setSearchText] = useState("");
   const { isLoading, isRefreshing, data, error, revalidate, cancelRefresh } = useBrewOutdated();
   const upgrade = useBrewUpgrade();
 
@@ -144,7 +146,26 @@ function ShowUpgradesContent() {
   const selectedCount = selectedKeys(reviewSelection).size;
   const upgradableCount = reviewPackages.length - lockedKeys.size;
   const allSelected = selectedCount === upgradableCount && upgradableCount > 0;
-  const runTitle = selectedCount === upgradableCount ? "Upgrade All" : `Upgrade ${selectedCount} Selected`;
+  // The run covers the selected rows the list shows: a package the kind filter
+  // or the search hides stays out of it, so Upgrade All never upgrades a
+  // package the user filtered away.
+  const runPackages = useMemo(
+    () =>
+      selectedPackages(
+        shownPackages(
+          reviewPackages,
+          filter === InstallableFilterType.all
+            ? undefined
+            : filter === InstallableFilterType.casks
+              ? "cask"
+              : "formula",
+          searchText,
+        ),
+        reviewSelection,
+      ),
+    [reviewPackages, reviewSelection, filter, searchText],
+  );
+  const runTitle = runPackages.length === upgradableCount ? "Upgrade All" : `Upgrade ${runPackages.length} Selected`;
 
   const handleAction = useCallback(() => {
     // Show the refreshed results, rather than those fetched by the upgrade
@@ -157,7 +178,7 @@ function ShowUpgradesContent() {
     // A package the last run already upgraded stays visible with its status,
     // but launching another run for it would only no-op after a pointless
     // brew update — the engine's own reconciliation would drop it anyway.
-    const packages: UpgradePackage[] = selectedPackages(reviewPackages, reviewSelection)
+    const packages: UpgradePackage[] = runPackages
       .map((p) => ({ name: p.name, isCask: p.kind === "cask" }))
       .filter((pkg) => upgrade.states.get(upgradeKey(pkg))?.status !== "upgraded");
     if (packages.length === 0) {
@@ -174,7 +195,7 @@ function ShowUpgradesContent() {
     await cancelRefresh();
     if (upgrade.states.size > 0) upgrade.reset();
     upgrade.upgradeAll(packages);
-  }, [upgrade, cancelRefresh, reviewPackages, reviewSelection]);
+  }, [upgrade, cancelRefresh, runPackages]);
 
   const toggle = useCallback((key: string) => setSelection(toggleSelection(reviewSelection, key)), [reviewSelection]);
 
@@ -243,7 +264,7 @@ function ShowUpgradesContent() {
           isCask={isCask}
           pinned={(pinOverrides.get(key) ?? item.pinned) === true}
           included={reviewSelection.get(key) === true}
-          runTitle={selectedCount > 0 ? runTitle : undefined}
+          runTitle={runPackages.length > 0 ? runTitle : undefined}
           allSelected={allSelected}
           onToggle={() => toggle(key)}
           onToggleAll={toggleAll}
@@ -260,7 +281,7 @@ function ShowUpgradesContent() {
       pinOverrides,
       reviewSelection,
       runTitle,
-      selectedCount,
+      runPackages.length,
       allSelected,
       toggle,
       toggleAll,
@@ -277,6 +298,8 @@ function ShowUpgradesContent() {
       filterType={filter}
       searchBarPlaceholder={upgrade.isUpgrading ? "Upgrading…" : undefined}
       searchBarAccessory={<InstallableFilterDropdown onSelect={setFilter} />}
+      searchText={searchText}
+      onSearchTextChange={setSearchText}
       icon={icon}
       actions={actions}
       onAction={handleAction}

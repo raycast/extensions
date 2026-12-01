@@ -12,6 +12,7 @@ import type { PackageState } from "../hooks/useBrewUpgrade";
 import { OutdatedActionPanel } from "./actionPanels";
 import { OutdatedErrorView } from "./outdatedErrorView";
 import { InstallableFilterType, placeholder } from "./filter";
+import { matchesSearchText } from "../utils/upgrade-selection";
 import { ERROR_ICON, IN_PROGRESS_ICON, STATUS_COLOR, UPDATE_AVAILABLE_ICON, UP_TO_DATE_ICON } from "./palette";
 
 /** Icon for a list item, e.g. an upgrade status indicator. Defaults to `PENDING_ICON`. */
@@ -50,6 +51,12 @@ export interface OutdatedListProps {
   /** Failed outdated fetch: shown as a failure view with a Retry action */
   error?: Error;
   onRetry?: () => void;
+  /**
+   * With this, the list filters its rows by name itself (`matchesSearchText`)
+   * instead of Raycast doing it, so its owner knows which rows are shown.
+   */
+  onSearchTextChange?: (searchText: string) => void;
+  searchText?: string;
   /** Actions for the "all up to date" empty state, e.g. a route to Show Installed */
   emptyActions?: React.ComponentProps<typeof List.EmptyView>["actions"];
 }
@@ -92,11 +99,13 @@ export function OutdatedList(props: OutdatedListProps) {
   // Here it also carries meaning: a pinned formula is one `brew upgrade` will
   // refuse and Upgrade All skips, so keeping it out of the actionable list says
   // that without needing the row to explain itself.
-  const formulae = allFormulae.filter((formula) => !formula.pinned);
-  const pinnedFormulae = allFormulae.filter((formula) => formula.pinned);
-  const unpinnedCasks = allCasks.filter((cask) => !cask.pinned);
-  const pinnedCasks = allCasks.filter((cask) => cask.pinned);
   const hasResults = allFormulae.length > 0 || allCasks.length > 0;
+  const searched = <T extends { name: string }>(items: T[]) =>
+    props.onSearchTextChange ? items.filter((item) => matchesSearchText(item.name, props.searchText ?? "")) : items;
+  const formulae = searched(allFormulae.filter((formula) => !formula.pinned));
+  const pinnedFormulae = searched(allFormulae.filter((formula) => formula.pinned));
+  const unpinnedCasks = searched(allCasks.filter((cask) => !cask.pinned));
+  const pinnedCasks = searched(allCasks.filter((cask) => cask.pinned));
 
   // Determine search bar placeholder based on loading state
   const searchBarPlaceholder =
@@ -143,6 +152,8 @@ export function OutdatedList(props: OutdatedListProps) {
       searchBarPlaceholder={searchBarPlaceholder}
       searchBarAccessory={props.searchBarAccessory}
       isLoading={props.isLoading}
+      onSearchTextChange={props.onSearchTextChange}
+      filtering={!props.onSearchTextChange}
     >
       {/* Failed fetch, with nothing cached to show instead */}
       {props.error && props.onRetry && !props.isLoading && !hasResults && (
