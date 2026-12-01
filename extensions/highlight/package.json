@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "highlight",
   "title": "Highlight AI",
-  "description": "Open Highlight's native search and start new chats or task capture using its documented Mac controls. Requires Highlight AI's Highlight.app to be installed and signed in.",
+  "description": "Open Highlight AI's search, new chat, task capture and app pages; requires Highlight.app installed and signed in.",
   "icon": "icon.png",
   "author": "itsdanielsultan",
   "license": "MIT",

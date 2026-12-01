@@ -2,10 +2,6 @@
 
 Open Highlight's native search, start a new chat, or open its task composer through Highlight's documented macOS hotkeys. Task creation and message sending remain in Highlight for review.
 
-## What's new
-
-- New **Go To** section that opens Highlight's chat, memories, summaries, plugins and settings directly via its `highlight://` deep links — no Accessibility permission required. Each one can be saved as a Quicklink.
-
 Requires Highlight AI's **Highlight.app**, an already signed-in account, its visible assistant panel, default hotkeys, and Raycast's macOS Automation/Accessibility permissions. Configure the app path if necessary. Highlights (the PDF reader) and Black Highlighter are different apps.
 
 The identity guard requires the confirmed bundle ID `tv.medal.highlight`, bundle name `Highlight`, and executable `Highlight`.
@@ -14,7 +10,7 @@ This integration controls Highlight's native UI; it does not expose a remote API
 
 ## Commands
 
-**Control Highlight AI** provides Open Highlight Search (⌘K), Start New Chat (⌘N), and Open Task Capture (⌘⇧Space). Use the native Highlight screen to finish each action. If you customized these hotkeys, restore the documented defaults before using the integration.
+**Control Highlight AI** provides Open Highlight Search (⌘K), Start New Chat (⌘N), and Open Task Capture (⌘⇧Space). Use the native Highlight screen to finish each action. If you customized these hotkeys, restore the documented defaults before using the integration. The **Go To** section opens Highlight's chat, memories, summaries, plugins and settings directly through its `highlight://` deep links, with no Accessibility permission needed; each one can be saved as a Quicklink.
 
 ## Sources
 
