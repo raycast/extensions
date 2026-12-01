@@ -16,6 +16,22 @@ import { getPreferenceValues } from "@raycast/api";
 
 vi.mock("@raycast/api");
 
+// Lets a test point the home folder at a directory it owns, so a "~" vault path never depends on
+// where the real home folder and the temp directory live (e.g. on different Windows drives).
+const mockHome = vi.hoisted(() => ({ dir: undefined as string | undefined }));
+vi.mock("os", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("os")>();
+  const homedir = () => mockHome.dir ?? actual.homedir();
+  return { ...actual, default: { ...actual, homedir }, homedir };
+});
+
+function useTempHome(tempDir: string): string {
+  const home = path.join(tempDir, "home");
+  fs.mkdirSync(home, { recursive: true });
+  mockHome.dir = home;
+  return home;
+}
+
 describe("obsidian", () => {
   let tempDir: string;
 
@@ -25,6 +41,7 @@ describe("obsidian", () => {
   });
 
   afterEach(() => {
+    mockHome.dir = undefined;
     if (tempDir && fs.existsSync(tempDir)) {
       fs.rmSync(tempDir, { recursive: true, force: true });
     }
@@ -148,12 +165,11 @@ describe("obsidian", () => {
     });
 
     it("should expand a vault path that starts with ~", () => {
-      const vault = path.join(tempDir, "Personal");
+      const home = useTempHome(tempDir);
+      const vault = path.join(home, "obsidian", "Personal");
       fs.mkdirSync(vault, { recursive: true });
-      // Reach the temp vault through the home folder so the test never writes inside it
-      const tildePath = `~/${path.relative(os.homedir(), vault)}`;
 
-      vi.mocked(getPreferenceValues).mockReturnValue({ vaultPath: tildePath });
+      vi.mocked(getPreferenceValues).mockReturnValue({ vaultPath: "~/obsidian/Personal" });
 
       const vaults = getVaultsFromPreferences();
 
@@ -164,13 +180,14 @@ describe("obsidian", () => {
     });
 
     it("should mix ~ and absolute vault paths", () => {
-      const vault1 = path.join(tempDir, "vault1");
+      const home = useTempHome(tempDir);
+      const vault1 = path.join(home, "vault1");
       const vault2 = path.join(tempDir, "vault2");
       fs.mkdirSync(vault1, { recursive: true });
       fs.mkdirSync(vault2, { recursive: true });
 
       vi.mocked(getPreferenceValues).mockReturnValue({
-        vaultPath: `~/${path.relative(os.homedir(), vault1)} , ${vault2}`,
+        vaultPath: `~/vault1 , ${vault2}`,
       });
 
       const vaults = getVaultsFromPreferences();
@@ -179,9 +196,8 @@ describe("obsidian", () => {
     });
 
     it("should filter out a ~ vault path that does not exist", () => {
-      vi.mocked(getPreferenceValues).mockReturnValue({
-        vaultPath: `~/${path.relative(os.homedir(), path.join(tempDir, "missing"))}`,
-      });
+      useTempHome(tempDir);
+      vi.mocked(getPreferenceValues).mockReturnValue({ vaultPath: "~/missing" });
 
       expect(getVaultsFromPreferences()).toEqual([]);
     });
