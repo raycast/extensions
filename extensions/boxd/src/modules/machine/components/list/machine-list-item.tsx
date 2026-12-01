@@ -7,6 +7,7 @@ import {
   machineListSubtitle,
 } from "@/modules/machine/lib/list/display";
 import { machineListItemKeywords } from "@/modules/machine/lib/list/query";
+import { machineDisplayName } from "@/modules/machine/lib/shared";
 import type {
   MutateMachineList,
   ReloadMachineList,
@@ -26,7 +27,7 @@ export function MachineListItem({
 }: MachineListItemProps): ReactElement {
   return (
     <List.Item
-      title={machine.name}
+      title={machineDisplayName(machine)}
       subtitle={machineListSubtitle(machine)}
       keywords={machineListItemKeywords(machine)}
       icon={machineListIcon(machine)}

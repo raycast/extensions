@@ -1,8 +1,10 @@
 import { Action, ActionPanel, Form } from "@raycast/api";
 import type { ReactElement } from "react";
 import { useForm } from "@raycast/utils";
+import { CredentialGuard } from "@/modules/boxd/components/credential-guard";
+import { credentialFailureFrom } from "@/modules/boxd/lib/auth";
 import { createMachineWithFeedback } from "@/modules/machine/actions";
-import { useCreateMachineSuccess } from "@/modules/machine/hooks/use-create-machine-success";
+import { useMachineCreateCompletion } from "@/modules/machine/hooks/use-machine-create-completion";
 import { useMachineCreateRegionPlacement } from "@/modules/machine/hooks/use-machine-create-region-placement";
 import {
   IsolatedFormField,
@@ -23,20 +25,28 @@ import type { CreateMachineCommandProps } from "@/modules/machine/types/create-c
 export function CreateMachineCommand({
   reloadMachineList,
 }: CreateMachineCommandProps): ReactElement {
-  const onCreateSuccess = useCreateMachineSuccess(reloadMachineList);
+  const completeMachineCreate = useMachineCreateCompletion(reloadMachineList);
   const {
     sortedRegions,
     placementContext,
     isMachineCreateRegionPlacementLoading,
+    machineCreateRegionPlacementError,
+    reloadMachineCreateRegionPlacement,
   } = useMachineCreateRegionPlacement();
+
+  const credentialFailure = credentialFailureFrom(
+    machineCreateRegionPlacementError,
+  );
 
   const { handleSubmit, itemProps } = useForm<CreateMachineFormInput>({
     async onSubmit(values) {
       await createMachineWithFeedback({
         values,
         placementContext,
+        onSuccess: async () => {
+          await completeMachineCreate();
+        },
       });
-      await onCreateSuccess();
     },
     initialValues: {
       name: undefined,
@@ -51,31 +61,36 @@ export function CreateMachineCommand({
     !isMachineCreateRegionPlacementLoading && sortedRegions.length > 0;
 
   return (
-    <Form
-      isLoading={isMachineCreateRegionPlacementLoading}
-      actions={
-        regionsCatalogReady && (
-          <ActionPanel>
-            <Action.SubmitForm
-              title={CREATE_MACHINE_SUBMIT_ACTION_TITLE}
-              onSubmit={handleSubmit}
-            />
-          </ActionPanel>
-        )
-      }
+    <CredentialGuard
+      failure={credentialFailure}
+      onRetry={reloadMachineCreateRegionPlacement}
     >
-      {regionsCatalogReady && (
-        <>
-          <MachineNameFormField {...itemProps.name} />
-          <MachineRegionFormField
-            regions={sortedRegions}
-            {...itemProps.region}
-          />
-          <MachineOsFormField {...itemProps.os} />
-          <SpecSizeFormField {...itemProps.size} />
-          <IsolatedFormField {...itemProps.isolated} />
-        </>
-      )}
-    </Form>
+      <Form
+        isLoading={isMachineCreateRegionPlacementLoading}
+        actions={
+          regionsCatalogReady && (
+            <ActionPanel>
+              <Action.SubmitForm
+                title={CREATE_MACHINE_SUBMIT_ACTION_TITLE}
+                onSubmit={handleSubmit}
+              />
+            </ActionPanel>
+          )
+        }
+      >
+        {regionsCatalogReady && (
+          <>
+            <MachineNameFormField {...itemProps.name} />
+            <MachineRegionFormField
+              regions={sortedRegions}
+              {...itemProps.region}
+            />
+            <MachineOsFormField {...itemProps.os} />
+            <SpecSizeFormField {...itemProps.size} />
+            <IsolatedFormField {...itemProps.isolated} />
+          </>
+        )}
+      </Form>
+    </CredentialGuard>
   );
 }

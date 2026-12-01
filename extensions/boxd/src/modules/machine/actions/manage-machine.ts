@@ -6,6 +6,7 @@ import {
   type MachineManageAction,
 } from "@/modules/machine/lib/manage/actions";
 import { manageMachine } from "@/modules/machine/lib/manage/machine";
+import { machineDisplayName } from "@/modules/machine/lib/shared";
 import type { MutateMachineList } from "@/modules/machine/types/hooks";
 import { runWithToastFeedback } from "@/modules/shared/lib";
 
@@ -21,8 +22,8 @@ export async function manageMachineWithFeedback(
   const label = machineManageActionLabel(action);
   await runWithToastFeedback({
     failureTitle: machineManageFailureTitle(action),
-    getSuccessMessage: () => machine.name,
-    progressMessage: machine.name,
+    getSuccessMessage: () => machineDisplayName(machine),
+    progressMessage: machineDisplayName(machine),
     progressTitle: machineManageProgressTitle(label),
     successTitle: label,
     task: async () => {

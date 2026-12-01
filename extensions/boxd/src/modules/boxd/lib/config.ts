@@ -9,6 +9,10 @@ type BoxdPreferences = Readonly<{
   apiBaseUrl?: string;
 }>;
 
+export function boxdApiKey(): string {
+  return getPreferenceValues<Preferences>().apiKey.trim();
+}
+
 export function boxdApiBaseUrl(): string {
   return (
     getPreferenceValues<BoxdPreferences>().apiBaseUrl?.trim() ||

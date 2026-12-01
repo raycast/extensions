@@ -2,7 +2,8 @@ import { LaunchType, launchCommand, useNavigation } from "@raycast/api";
 import { boxdClient } from "@/modules/boxd";
 import type { ReloadMachineList } from "@/modules/machine/types/hooks";
 
-export function useCreateMachineSuccess(
+/** After a successful create: pop back to list-machines or open that command. */
+export function useMachineCreateCompletion(
   reloadMachineList?: ReloadMachineList,
 ): () => Promise<void> {
   const { pop } = useNavigation();
