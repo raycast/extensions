@@ -1,6 +1,6 @@
 # Sunflower Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-01
 
 - **Control Sunflower**: Switch disk analysis views, rescan, and navigate the current Sunflower scan using its native menus
 - **Show Largest Files**: Show Sunflower's Largest view for the folder currently selected in its disk scan
