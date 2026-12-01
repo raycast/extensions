@@ -11,6 +11,7 @@ export type Task = {
   list_id: string;
   list_title: string;
   completed: boolean;
+  completion_date?: string;
   starred: boolean;
   priority: "none" | "low" | "medium" | "high";
   start_date?: string;
@@ -18,9 +19,14 @@ export type Task = {
   due_date?: string;
   due_time?: string;
   tags: Tag[];
+  task_type: "normal" | "project" | "checklist";
   recurrence?: RawRecurrence | null;
   action: { type: string; value?: string };
-  presentation: { due_date_formatted?: string; is_overdue: boolean };
+  presentation: {
+    start_date_formatted?: string;
+    due_date_formatted?: string;
+    is_overdue: boolean;
+  };
 };
 
 export type Recurrence = {
@@ -57,6 +63,11 @@ export type TaskValues = {
   // Undefined when the form leaves the task's action alone (a type missing from ACTIONS).
   action_type?: string;
   action_value?: string;
+  // A project or checklist in the list to put the task in, or "" for the list itself.
+  parent_id?: string;
+  // New tasks only: "normal", "project", or "checklist". A project or checklist goes in the list,
+  // never in another one.
+  task_type?: string;
   // The Repeat checkbox. When it's off, saving clears the repeat.
   is_repeating?: boolean;
   // A REPEATS frequency. Undefined when the form leaves the repeat alone (one it can't show).
@@ -231,6 +242,67 @@ export function toDate(date?: string, time?: string) {
   return new Date(`${date}T00:00:00.001`);
 }
 
+// Local "yyyy-MM-dd" for the day after `now`.
+export function ymdTomorrow(now = new Date()) {
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  return ymd(d);
+}
+
+// Splits Today into Now and Later Today: a task has started unless it has a start time still ahead.
+export function hasStarted(task: Task, now = new Date()) {
+  if (!task.start_time) return true;
+  const start = toDate(task.start_date, task.start_time);
+  return !start || start <= now;
+}
+
+// Sort key: start date/time if present, else due. Timed before full-day on the same day (`~` after times).
+function datedSortKey(task: Task) {
+  if (task.start_date) return `${task.start_date} ${task.start_time ?? "~"}`;
+  if (task.due_date) return `${task.due_date} ${task.due_time ?? "~"}`;
+  return null;
+}
+
+// Dated scopes: start ascending, falling back to due per task; undated last; ties by task_id.
+export function sortByStartThenDue(tasks: Task[]): Task[] {
+  return [...tasks].sort((a, b) => compareKeys(datedSortKey(a), datedSortKey(b), a, b));
+}
+
+// Deadlines: Overdue then Upcoming, each by due date ascending (timed before full-day).
+export function deadlineSections(tasks: Task[]): [string, Task[]][] {
+  const sorted = sortByDueDate(tasks);
+  return [
+    ["Overdue", sorted.filter((t) => t.presentation.is_overdue)],
+    ["Upcoming", sorted.filter((t) => !t.presentation.is_overdue)],
+  ];
+}
+
+function compareKeys(ka: string | null, kb: string | null, a: Task, b: Task, descending = false) {
+  if (ka === null && kb === null) return a.task_id < b.task_id ? -1 : a.task_id > b.task_id ? 1 : 0;
+  if (ka === null) return 1;
+  if (kb === null) return -1;
+  if (ka < kb) return descending ? 1 : -1;
+  if (ka > kb) return descending ? -1 : 1;
+  return a.task_id < b.task_id ? -1 : a.task_id > b.task_id ? 1 : 0;
+}
+
+// Due date ascending; timed before full-day; undated last.
+export function sortByDueDate(tasks: Task[]): Task[] {
+  return [...tasks].sort((a, b) => {
+    const ka = a.due_date ? `${a.due_date} ${a.due_time ?? "~"}` : null;
+    const kb = b.due_date ? `${b.due_date} ${b.due_time ?? "~"}` : null;
+    return compareKeys(ka, kb, a, b);
+  });
+}
+
+// Done: newest completions first; missing completion_date last.
+export function sortByCompletionDateDesc(tasks: Task[]): Task[] {
+  return [...tasks].sort((a, b) => {
+    const ka = a.completion_date ?? null;
+    const kb = b.completion_date ?? null;
+    return compareKeys(ka, kb, a, b, true);
+  });
+}
+
 // Tag picker choices: all tags plus the task's own. 2Do can leave a task's tag out of list_tags,
 // and a picker value with no matching item is dropped on save, which would remove the tag.
 export function tagOptions(tags: Tag[] = [], task?: Task): Tag[] {
@@ -250,7 +322,29 @@ export function taskToValues(task: Task): TaskValues {
     tag_ids: task.tags.map((t) => t.tag_id),
     action_type: task.action.type === "none" || task.action.type in ACTIONS ? task.action.type : undefined,
     action_value: task.action.value ?? "",
+    parent_id: "",
     ...repeatValues(task),
+  };
+}
+
+// Default values for a new task. `listId` is omitted on initial render so the List dropdown's
+// `storeValue` restores the last-used list; resetting after saving passes the chosen list to keep it.
+export function newTaskValues(listId?: string): Partial<TaskValues> {
+  return {
+    title: "",
+    notes: "",
+    ...(listId && { list_id: listId }),
+    start: null,
+    due: null,
+    priority: "none",
+    starred: false,
+    tag_ids: [],
+    new_tags: "",
+    action_type: "none",
+    action_value: "",
+    parent_id: "",
+    task_type: "normal",
+    ...repeatValues(),
   };
 }
 
@@ -264,8 +358,10 @@ export function taskLinks(task: Task): string[] {
   return [...new Set([link, ...inNotes].filter((u): u is string => !!u))];
 }
 
-// Creates a task, or updates `task` (moving it if the list changed).
-export async function saveTask(v: TaskValues, task?: Task) {
+// Creates a task, or updates `task` (moving it if the list changed). With `parent_id`, the task goes
+// into that project or checklist instead: 2Do takes exactly one destination, list or parent.
+// `parentId` is the project or checklist an edited task is already in, if any.
+export async function saveTask(v: TaskValues, task?: Task, parentId?: string) {
   // 2Do can't repeat a task without dates, so a repeating task with neither date starts today.
   const repeats = !!v.is_repeating && !!v.repeat;
   const start = repeats && !v.start && !v.due ? toDate(ymd(new Date())) : v.start;
@@ -283,9 +379,11 @@ export async function saveTask(v: TaskValues, task?: Task) {
       ? { type: "none" }
       : { type: v.action_type, value: v.action_value?.trim() };
   if (!task) {
+    const nests = v.parent_id && (!v.task_type || v.task_type === "normal");
     await twoDo("create_task", {
       ...fields,
-      list_id: v.list_id,
+      ...(nests ? { parent_task_id: v.parent_id } : { list_id: v.list_id }),
+      ...(v.task_type && v.task_type !== "normal" && { task_type: v.task_type }),
       notes: v.notes || undefined,
       ...((tagUpdate.tag_ids.length > 0 || tagUpdate.tag_names) && { tag_update: tagUpdate }),
       ...(action.type !== "none" && { action }),
@@ -306,7 +404,17 @@ export async function saveTask(v: TaskValues, task?: Task) {
       (action.type !== task.action.type || action.value !== task.action.value) && { action }),
     ...(repeatChanged && { recurrence }),
   });
-  if (v.list_id !== task.list_id) await twoDo("move_task", { task_id: task.task_id, list_id: v.list_id });
+  if (v.parent_id) {
+    if (v.parent_id !== parentId) await twoDo("move_task", { task_id: task.task_id, parent_task_id: v.parent_id });
+  } else if (parentId || v.list_id !== task.list_id)
+    await twoDo("move_task", { task_id: task.task_id, list_id: v.list_id });
+}
+
+// Projects and checklists in a list, which a task can be put in. 2Do turns a project or checklist
+// put inside another into a normal task, so only normal tasks are offered this.
+export async function listParents(listId: string) {
+  const { tasks } = await twoDo<{ tasks: Task[] }>("query_tasks", { list_id: listId, include_completed: false });
+  return tasks.filter((t) => t.task_type !== "normal");
 }
 
 const sameTitle = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -372,10 +480,167 @@ export function repeatRule(task: Task) {
   return rule;
 }
 
-// Scope values are 2Do collection ids ("list:<id>", "smart-list:<id>") or "focus:<name>".
+// Generated from package.json's preferences, so a manifest change can't leave this shape behind.
+export type CancelPrefs = Pick<Preferences, "cancelBehavior" | "cancelTag" | "cancelList">;
+
+export async function findTag(title: string) {
+  const { tags } = await twoDo<{ tags: Tag[] }>("list_tags");
+  return tags.find((t) => sameTitle(t.title, title));
+}
+
+// Tags named in preferences are never created, so a missing one is an error saying how to fix it.
+export async function requireTag(title: string, fix: string): Promise<Tag> {
+  const tag = await findTag(title);
+  if (!tag) throw new Error(`No 2Do tag named "${title.trim()}". ${fix}`);
+  return tag;
+}
+
+// Completes `task` and returns the ID of the completed occurrence. For a repeating task, 2Do keeps the
+// open task (moved to its next date) and adds a completed copy, which only a search by title finds.
+// 2Do's search finds nothing without a list to search in, so it searches the task's list. The copy is
+// the one completed same-title task that wasn't there before; anything else is ambiguous and rejected
+// before the caller changes it.
+async function completeOccurrence(task: Task) {
+  if (!isRepeating(task)) {
+    await twoDo("complete_task", { task_id: task.task_id });
+    return task.task_id;
+  }
+  const completedCopies = async () => {
+    const { tasks } = await twoDo<{ tasks: Task[] }>("query_tasks", {
+      list_id: task.list_id,
+      search: task.title,
+      include_completed: true,
+      paused_filter: "include",
+    });
+    return tasks.filter((t) => t.completed && t.title === task.title && t.task_id !== task.task_id);
+  };
+  const before = new Set((await completedCopies()).map((t) => t.task_id));
+  await twoDo("complete_task", { task_id: task.task_id });
+  const added = (await completedCopies()).filter((t) => !before.has(t.task_id));
+  if (added.length !== 1)
+    throw new Error(
+      `Completed this occurrence, but couldn't ${added.length ? "tell which completed task it is" : "find it"} to finish cancelling. Check 2Do's Done view.`,
+    );
+  return added[0].task_id;
+}
+
+// 2Do's own convention is a completed task carrying a "Cancelled" tag. The task is completed first,
+// then only the completed occurrence is tagged, moved, or deleted, so a repeating task's next
+// occurrence stays untouched. The tag or list isn't created, so a missing one is an error naming
+// the preference, raised before anything changes.
+export async function cancelTask(task: Task, p: CancelPrefs) {
+  const needsTag = p.cancelBehavior === "complete-and-tag" || p.cancelBehavior === "tag";
+  const tag = needsTag
+    ? await requireTag(
+        p.cancelTag,
+        "Add it in 2Do, or set Cancel Tag in the extension's settings to the tag you use for cancelled tasks.",
+      )
+    : undefined;
+  let target: List | undefined;
+  if (p.cancelBehavior === "move") {
+    if (!p.cancelList.trim()) throw new Error("Set the Cancel List preference to the list cancelled tasks move to.");
+    const { list } = await twoDo<{ list: List[] }>("list_lists");
+    target = list.find((l) => sameTitle(l.title, p.cancelList));
+    if (!target) throw new Error(`No 2Do list named "${p.cancelList}". Check the Cancel List preference.`);
+  }
+  if (p.cancelBehavior === "delete" && !isRepeating(task)) {
+    await twoDo("delete_task", { task_id: task.task_id });
+    return;
+  }
+  const taskId = p.cancelBehavior === "tag" ? task.task_id : await completeOccurrence(task);
+  try {
+    if (tag)
+      await twoDo("update_task", { task_id: taskId, tag_update: { operation: "append", tag_ids: [tag.tag_id] } });
+    if (target) await twoDo("move_task", { task_id: taskId, list_id: target.list_id });
+    if (p.cancelBehavior === "delete") await twoDo("delete_task", { task_id: taskId });
+  } catch (error) {
+    // The task is already completed, so cancelling again would complete the next occurrence. Point at
+    // the completed task instead, where the unfinished step can be redone without completing again.
+    if (p.cancelBehavior === "tag") throw error;
+    const finish =
+      p.cancelBehavior === "delete" ? "delete it from 2Do's Done view" : "use Mark as Cancelled Instead on it in Done";
+    throw new Error(`Completed this task, but couldn't finish cancelling it. To finish, ${finish}.`, { cause: error });
+  }
+}
+
+// Completes a project or checklist. 2Do completes its open items along with it; with `cancelItems`,
+// they're cancelled first, each per the Cancel Task preferences.
+export async function completeParent(parent: Task, cancelItems: boolean, p: CancelPrefs) {
+  if (cancelItems) {
+    const { tasks } = await twoDo<{ tasks: Task[] }>("list_subtasks", { task_id: parent.task_id });
+    for (const item of tasks.filter((t) => !t.completed)) await cancelTask(item, p);
+  }
+  await twoDo("complete_task", { task_id: parent.task_id });
+}
+
+export function isCancelled(task: Task, p: CancelPrefs) {
+  return task.completed && (task.tags.some((t) => sameTitle(t.title, p.cancelTag)) || inCancelList(task, p));
+}
+
+// A completed task in the Cancel List was cancelled by moving it there.
+export function inCancelList(task: Task, p: CancelPrefs) {
+  return (
+    task.completed && p.cancelBehavior === "move" && !!p.cancelList.trim() && sameTitle(task.list_title, p.cancelList)
+  );
+}
+
+// Marks a completed task not done, undoing a cancel: the cancel tag comes off, and with `listId`, the
+// task moves there (out of the Cancel List, since where it came from isn't recorded).
+export async function reopenTask(task: Task, p: CancelPrefs, listId?: string) {
+  await twoDo("uncomplete_task", { task_id: task.task_id });
+  await clearCancelMark(task, p, listId);
+}
+
+// On an already-completed task, apply the cancel mark (tag or Cancel List) without completing again.
+// Delete has no mark to apply — callers hide Mark as Cancelled Instead for that preference.
+export async function applyCancelMark(task: Task, p: CancelPrefs) {
+  if (p.cancelBehavior === "delete") {
+    throw new Error(
+      "Cancel Task is set to Delete, which has no cancelled mark. Change the preference, or delete the task from 2Do.",
+    );
+  }
+  if (p.cancelBehavior === "complete-and-tag" || p.cancelBehavior === "tag") {
+    const tag = await requireTag(
+      p.cancelTag,
+      "Add it in 2Do, or set Cancel Tag in the extension's settings to the tag you use for cancelled tasks.",
+    );
+    await twoDo("update_task", { task_id: task.task_id, tag_update: { operation: "append", tag_ids: [tag.tag_id] } });
+    return;
+  }
+  if (!p.cancelList.trim()) throw new Error("Set the Cancel List preference to the list cancelled tasks move to.");
+  const { list } = await twoDo<{ list: List[] }>("list_lists");
+  const target = list.find((l) => sameTitle(l.title, p.cancelList));
+  if (!target) throw new Error(`No 2Do list named "${p.cancelList}". Check the Cancel List preference.`);
+  if (target.list_id !== task.list_id) await twoDo("move_task", { task_id: task.task_id, list_id: target.list_id });
+}
+
+// Strip the cancel mark from a completed task, leaving it completed. With `listId`, move it there
+// (out of the Cancel List).
+export async function clearCancelMark(task: Task, p: CancelPrefs, listId?: string) {
+  const tag = task.tags.find((t) => sameTitle(t.title, p.cancelTag));
+  if (tag)
+    await twoDo("update_task", { task_id: task.task_id, tag_update: { operation: "remove", tag_ids: [tag.tag_id] } });
+  if (listId && listId !== task.list_id) await twoDo("move_task", { task_id: task.task_id, list_id: listId });
+}
+
+// Scope values are 2Do collection ids ("list:<id>", "smart-list:<id>"), "paused-tag:<id>", or "focus:<name>".
 export function scopeArgs(scope: string) {
   const [kind, id] = scope.split(":");
   if (kind === "list") return { list_id: id, include_completed: false };
   if (kind === "smart-list") return { smart_list_id: id, include_completed: false };
+  if (kind === "paused-tag") return { focus: "all", include_completed: false, paused_filter: "only" as const };
+  if (kind === "focus" && id === "tomorrow") {
+    const day = ymdTomorrow();
+    return {
+      focus: "all",
+      include_completed: false,
+      start_on_or_after: day,
+      start_on_or_before: day,
+    };
+  }
+  if (kind === "focus" && id === "deadlines")
+    return { focus: "all", include_completed: false, due_on_or_before: "9999-12-31" };
+  // Now and Later Today query Today's focus; the UI splits with hasStarted.
+  if (kind === "focus" && (id === "now" || id === "later-today")) return { focus: "today", include_completed: false };
   return { focus: id, include_completed: id === "done" };
 }

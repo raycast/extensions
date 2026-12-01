@@ -1,174 +1,185 @@
-import { Action, ActionPanel, Color, Icon, Keyboard, List, showToast, Toast } from "@raycast/api";
-import { showFailureToast, useCachedPromise } from "@raycast/utils";
-import { useState } from "react";
-import { actionURL, List as TwoDoList, repeatRule, scopeArgs, SmartList, Task, taskLinks, twoDo } from "./2do";
-import { TaskForm } from "./task-form";
+import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
+import { useCachedPromise } from "@raycast/utils";
+import { useEffect, useMemo, useState } from "react";
+import {
+  deadlineSections,
+  List as TwoDoList,
+  sortByCompletionDateDesc,
+  sortByStartThenDue,
+  Tag,
+  Task,
+  twoDo,
+} from "./2do";
+import { loadScopeCounts, loadScopeTasks, titleWithCount } from "./scope-counts";
+import { invalidateSmartLists, loadSmartLists } from "./smart-lists";
+import { TaskItem } from "./task-item";
 
 const FOCUSES = [
   ["all", "All", Icon.Tray],
+  ["now", "Now", Icon.CircleProgress],
+  ["later-today", "Later Today", Icon.Clock],
   ["today", "Today", Icon.Calendar],
+  ["tomorrow", "Tomorrow", Icon.Calendar],
   ["starred", "Starred", Icon.Star],
   ["scheduled", "Scheduled", Icon.Clock],
+  ["deadlines", "Deadlines", Icon.ExclamationMark],
   ["done", "Done", Icon.CheckCircle],
 ] as const;
 
-const PRIORITY_TAGS = {
-  high: { value: "High", color: Color.Red },
-  medium: { value: "Medium", color: Color.Orange },
-  low: { value: "Low", color: Color.Blue },
-};
+const DATED_SCOPES = new Set(["focus:now", "focus:later-today", "focus:today", "focus:tomorrow", "focus:scheduled"]);
+const CLOCK_SCOPES = new Set(["focus:now", "focus:later-today"]);
 
-// The ⌘L action for each 2Do action type.
-const RUN_ACTION: Record<string, { title: string; icon: Icon }> = {
-  url: { title: "Open Link", icon: Icon.Link },
-  call: { title: "Call", icon: Icon.Phone },
-  message: { title: "Send Message", icon: Icon.Message },
-  mail: { title: "Send Email", icon: Icon.Envelope },
-  visit: { title: "Open in Maps", icon: Icon.Map },
-  google: { title: "Search Google", icon: Icon.MagnifyingGlass },
-};
-
-// A task's links, and what ⌘L runs: its 2Do action, otherwise its first link.
-function withLinks(t: Task) {
-  const links = taskLinks(t);
-  const actionTarget = actionURL(t.action);
-  const primary = actionTarget
-    ? { ...RUN_ACTION[t.action.type], target: actionTarget, value: t.action.value }
-    : links[0] && { ...RUN_ACTION.url, target: links[0], value: links[0] };
-  return { t, links, primary };
+function prepareTasks(scope: string, tasks: Task[]): Task[] {
+  if (DATED_SCOPES.has(scope)) return sortByStartThenDue(tasks);
+  if (scope === "focus:done") return sortByCompletionDateDesc(tasks);
+  return tasks;
 }
 
 export default function Command() {
   const [scope, setScope] = useState<string>();
   const lists = useCachedPromise(() => twoDo<{ list: TwoDoList[] }>("list_lists").then((r) => r.list));
-  const smartLists = useCachedPromise(() =>
-    twoDo<{ smart_lists: SmartList[] }>("list_smart_lists").then((r) => r.smart_lists),
+  const smartLists = useCachedPromise(loadSmartLists);
+  const pausedTags = useCachedPromise(() =>
+    twoDo<{ tags: (Tag & { paused: boolean })[] }>("list_tags").then((r) => r.tags.filter((t) => t.paused)),
   );
   const tasks = useCachedPromise(
-    // ponytail: capped at 200 (matters for Done); paginate with offset/total_count if that gets hit
-    (scope: string) =>
-      twoDo<{ tasks: Task[] }>("query_tasks", { ...scopeArgs(scope), limit: 200 }).then((r) => r.tasks),
+    // Client-filtered scopes paginate the source until 200 matches; others use one capped query.
+    (scope: string) => loadScopeTasks(scope),
     [scope ?? ""],
     { execute: !!scope },
   );
 
-  async function run(title: string, command: string, args: object) {
-    try {
-      await twoDo(command, args);
-      await showToast({ style: Toast.Style.Success, title });
-      tasks.revalidate();
-    } catch (error) {
-      await showFailureToast(error, { title: "2Do command failed" });
+  const countScopes = useMemo(() => {
+    if (!lists.data || !smartLists.data || !pausedTags.data) return [];
+    return [
+      ...FOCUSES.map(([id]) => `focus:${id}`),
+      ...pausedTags.data.map((tag) => `paused-tag:${tag.tag_id}`),
+      ...lists.data.map((l) => l.collection_id),
+      ...smartLists.data.map((l) => l.collection_id),
+    ];
+  }, [lists.data, smartLists.data, pausedTags.data]);
+
+  // Counts load after catalogs are ready and never block the task list spinner.
+  const counts = useCachedPromise((scopes: string[]) => loadScopeCounts(scopes), [countScopes], {
+    execute: countScopes.length > 0,
+  });
+
+  // When a Later Today start time arrives, refresh the Now / Later split and its counts together.
+  const nextStart = counts.data?.nextStart;
+  const revalidateCounts = counts.revalidate;
+  const revalidateTasks = tasks.revalidate;
+  useEffect(() => {
+    if (!nextStart) return;
+    const ms = nextStart.getTime() - Date.now();
+    const refresh = () => {
+      void revalidateCounts();
+      if (scope && CLOCK_SCOPES.has(scope)) void revalidateTasks();
+    };
+    if (ms <= 0) {
+      refresh();
+      return;
     }
+    const id = setTimeout(refresh, ms);
+    return () => clearTimeout(id);
+  }, [nextStart, scope, revalidateCounts, revalidateTasks]);
+
+  const [refreshEpoch, setRefreshEpoch] = useState(0);
+
+  function reload() {
+    void tasks.revalidate();
+    void lists.revalidate();
+    invalidateSmartLists();
+    void smartLists.revalidate();
+    void pausedTags.revalidate();
+    void counts.revalidate();
   }
+
+  // Bump so every visible project/checklist revalidates its child counts, not only the focused row.
+  function refresh() {
+    reload();
+    setRefreshEpoch((n) => n + 1);
+  }
+
+  const shown = scope && tasks.data ? prepareTasks(scope, tasks.data) : undefined;
+  const sections: [string, Task[]][] =
+    scope === "focus:deadlines" && shown ? deadlineSections(shown) : [["", shown ?? []]];
+  const n = (value: string) => counts.data?.counts?.[value];
 
   return (
     <List
-      isLoading={tasks.isLoading || lists.isLoading}
+      isLoading={tasks.isLoading || lists.isLoading || pausedTags.isLoading}
       searchBarPlaceholder="Filter tasks"
       searchBarAccessory={
         <List.Dropdown tooltip="Scope" storeValue onChange={setScope}>
           <List.Dropdown.Section>
             {FOCUSES.map(([id, title, icon]) => (
-              <List.Dropdown.Item key={id} value={`focus:${id}`} title={title} icon={icon} />
+              <List.Dropdown.Item
+                key={id}
+                value={`focus:${id}`}
+                title={titleWithCount(title, n(`focus:${id}`))}
+                icon={icon}
+              />
             ))}
           </List.Dropdown.Section>
+          {pausedTags.data && pausedTags.data.length > 0 && (
+            <List.Dropdown.Section title="Paused">
+              {pausedTags.data.map((tag) => (
+                <List.Dropdown.Item
+                  key={tag.tag_id}
+                  value={`paused-tag:${tag.tag_id}`}
+                  title={titleWithCount(`Paused: ${tag.title}`, n(`paused-tag:${tag.tag_id}`))}
+                  icon={Icon.Pause}
+                />
+              ))}
+            </List.Dropdown.Section>
+          )}
           <List.Dropdown.Section title="Lists">
             {lists.data?.map((l) => (
-              <List.Dropdown.Item key={l.collection_id} value={l.collection_id} title={l.title} />
+              <List.Dropdown.Item
+                key={l.collection_id}
+                value={l.collection_id}
+                title={titleWithCount(l.title, n(l.collection_id))}
+              />
             ))}
           </List.Dropdown.Section>
           <List.Dropdown.Section title="Smart Lists">
             {smartLists.data?.map((l) => (
-              <List.Dropdown.Item key={l.collection_id} value={l.collection_id} title={l.title} />
+              <List.Dropdown.Item
+                key={l.collection_id}
+                value={l.collection_id}
+                title={titleWithCount(l.title, n(l.collection_id))}
+              />
             ))}
           </List.Dropdown.Section>
         </List.Dropdown>
       }
     >
-      {!tasks.isLoading && <List.EmptyView icon={Icon.CheckCircle} title="No Tasks" />}
-      {tasks.data?.map(withLinks).map(({ t, links, primary }) => (
-        <List.Item
-          key={t.task_id}
-          title={t.title}
-          subtitle={t.list_title}
-          keywords={[t.notes, ...t.tags.map((tag) => tag.title), ...links, ...(t.action.value ? [t.action.value] : [])]}
-          icon={t.completed ? { source: Icon.CheckCircle, tintColor: Color.Green } : Icon.Circle}
-          accessories={[
-            ...t.tags.map((tag) => ({ tag: tag.title })),
-            ...(t.priority !== "none" ? [{ tag: PRIORITY_TAGS[t.priority] }] : []),
-            ...(t.presentation.due_date_formatted
-              ? [
-                  {
-                    text: {
-                      value: t.presentation.due_date_formatted,
-                      color: t.presentation.is_overdue ? Color.Red : undefined,
-                    },
-                  },
-                ]
-              : []),
-            ...(primary ? [{ icon: primary.icon, tooltip: `${primary.title}: ${primary.value}` }] : []),
-            ...(repeatRule(t) ? [{ icon: Icon.Repeat, tooltip: `Repeats: ${repeatRule(t)}` }] : []),
-            ...(t.starred ? [{ icon: { source: Icon.Star, tintColor: Color.Yellow } }] : []),
-          ]}
+      {!tasks.isLoading && (
+        <List.EmptyView
+          icon={Icon.CheckCircle}
+          title="No Tasks"
           actions={
             <ActionPanel>
-              <Action.Push
-                title="Edit Task"
-                icon={Icon.Pencil}
-                target={<TaskForm task={t} onSaved={tasks.revalidate} />}
-              />
               <Action
-                title={t.completed ? "Mark as Not Done" : "Complete Task"}
-                icon={t.completed ? Icon.Circle : Icon.CheckCircle}
-                shortcut={{ modifiers: ["cmd"], key: "d" }}
-                onAction={() =>
-                  run(
-                    t.completed ? "Marked not done" : "Completed",
-                    t.completed ? "uncomplete_task" : "complete_task",
-                    {
-                      task_id: t.task_id,
-                    },
-                  )
-                }
-              />
-              {primary && (
-                <Action.Open
-                  title={primary.title}
-                  icon={primary.icon}
-                  target={primary.target}
-                  shortcut={{ modifiers: ["cmd"], key: "l" }}
-                />
-              )}
-              {links.length > 1 && (
-                <ActionPanel.Submenu
-                  title="Choose Link"
-                  icon={Icon.Link}
-                  shortcut={{ modifiers: ["cmd", "shift"], key: "l" }}
-                >
-                  {links.map((url) => (
-                    <Action.OpenInBrowser key={url} title={url} url={url} />
-                  ))}
-                </ActionPanel.Submenu>
-              )}
-              <Action
-                title={t.starred ? "Unstar" : "Star"}
-                icon={Icon.Star}
-                shortcut={Keyboard.Shortcut.Common.Pin}
-                onAction={() =>
-                  run(t.starred ? "Unstarred" : "Starred", "update_task", { task_id: t.task_id, starred: !t.starred })
-                }
-              />
-              <Action
-                title="Open in 2Do"
-                icon={Icon.AppWindow}
-                shortcut={Keyboard.Shortcut.Common.Open}
-                onAction={() => twoDo("open_task", { task_id: t.task_id }).catch((e) => showFailureToast(e))}
+                title="Refresh"
+                icon={Icon.ArrowClockwise}
+                shortcut={Keyboard.Shortcut.Common.Refresh}
+                onAction={refresh}
               />
             </ActionPanel>
           }
         />
-      ))}
+      )}
+      {sections.map(
+        ([title, sectionTasks]) =>
+          sectionTasks.length > 0 && (
+            <List.Section key={title || "tasks"} title={title || undefined}>
+              {sectionTasks.map((t) => (
+                <TaskItem key={t.task_id} task={t} onChange={reload} onRefresh={refresh} refreshEpoch={refreshEpoch} />
+              ))}
+            </List.Section>
+          ),
+      )}
     </List>
   );
 }

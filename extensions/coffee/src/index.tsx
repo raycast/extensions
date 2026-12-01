@@ -9,7 +9,6 @@ import {
   environment,
   getPreferenceValues,
   launchCommand,
-  showToast,
   Toast,
 } from "@raycast/api";
 import { useCachedPromise, useCachedState } from "@raycast/utils";
@@ -20,6 +19,7 @@ import {
   stopCaffeinate,
   deviceName,
   prepareUserStop,
+  showFailure,
   getCaffeinationState,
   stopLegacyCaffeinate,
   CaffeinationState,
@@ -57,6 +57,12 @@ const EMPTY_STATE: CaffeinationState = {
   totalSeconds: null,
   startTime: null,
 };
+
+// A stop whose follow-up read failed reports no count, but the processes it didn't stop still run.
+function withUntouched(stopped: CaffeinationState, untouched: number | null): CaffeinationState {
+  if (stopped.externalCount !== null || untouched === null) return stopped;
+  return { ...stopped, externalCount: untouched, isRunning: stopped.isManaged || untouched > 0 };
+}
 
 export default function Command(props: LaunchProps) {
   const [cachedCaffeinated, setCachedCaffeinated] = useCachedState<boolean>("caffeinateStatus");
@@ -145,7 +151,7 @@ export default function Command(props: LaunchProps) {
       });
     } catch (error) {
       setCachedCaffeinated(data.isRunning);
-      await showToast({ style: Toast.Style.Failure, title: "Failed to caffeinate", message: String(error) });
+      await showFailure({ style: Toast.Style.Failure, title: "Failed to caffeinate", message: String(error) });
     }
   };
 
@@ -167,15 +173,17 @@ export default function Command(props: LaunchProps) {
         primaryAction: { title: "Stop Process", style: Alert.ActionStyle.Destructive },
       });
       if (!confirmed) return;
+      // The previous session was one of the counted processes.
+      const untouched = data.externalCount === null ? null : data.externalCount - 1;
       const operation = stopLegacyCaffeinate({ menubar: true, status: true }, legacy, {
         pauseRunningSchedule: decision.pauseRunningSchedule,
-      });
+      }).then((stopped) => withUntouched(stopped, untouched));
       await mutate(operation);
       const stopped = await operation;
       setCachedCaffeinated(stopped.isRunning);
       if (isHideEnabled && !stopped.isRunning) keepVisibleAfterStop();
     } catch (error) {
-      await showToast({
+      await showFailure({
         style: Toast.Style.Failure,
         title: "Failed to stop caffeinate process",
         message: error instanceof Error ? error.message : String(error),
@@ -198,7 +206,7 @@ export default function Command(props: LaunchProps) {
       if (!decision.allowed) return;
       const operation = stopCaffeinate({ menubar: true, status: true }, isHideEnabled, {
         pauseRunningSchedule: decision.pauseRunningSchedule,
-      });
+      }).then((stopped) => withUntouched(stopped, data.externalCount));
       await mutate(operation, {
         optimisticUpdate: () => ({
           ...data,
@@ -215,7 +223,7 @@ export default function Command(props: LaunchProps) {
       if (isHideEnabled && !stopped.isRunning) keepVisibleAfterStop();
     } catch {
       setCachedCaffeinated(data.isRunning);
-      await showToast({
+      await showFailure({
         style: Toast.Style.Failure,
         title: "Failed to decaffeinate",
         message: "Caffeination may still be running",

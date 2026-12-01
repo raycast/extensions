@@ -11,11 +11,13 @@ import { getUserStopDecision } from "./userStopPolicy";
 import {
   CaffeinationReason,
   CaffeinationState,
+  conditionalStopResult,
   ConditionalStopResult,
   getMacCaffeinationState,
   LegacySession,
   parseReason,
   startMacCaffeinate,
+  stateAfter,
   stopMacCaffeinate,
   stopMacCaffeinateIfMatches,
   stopMacLegacyCaffeinate,
@@ -53,6 +55,28 @@ export async function getCaffeinationState(): Promise<CaffeinationState> {
   return { ...state, reason: state.isManaged ? await getWindowsCaffeinationReason(state.sessionId) : undefined };
 }
 
+/**
+ * Show a failure toast, or a HUD when Raycast refuses toasts. The menu bar command is
+ * often loaded in the background (its interval, or the relaunch after every start/stop),
+ * and its item actions then run in that background launch, where showToast throws
+ * "Toast API is not available when command is launched in background".
+ * `hud` replaces the default "title: message" text when the toast's action would be lost.
+ * Never throws: it runs last in catch blocks, where an escaping error breaks the menu.
+ */
+export async function showFailure(options: Toast.Options, hud?: string) {
+  try {
+    await showToast(options);
+    return;
+  } catch (error) {
+    console.error(error);
+  }
+  try {
+    await showHUD(hud ?? (options.message ? `${options.title}: ${options.message}` : options.title));
+  } catch (error) {
+    console.error(error);
+  }
+}
+
 /** Apply the same schedule policy before any user-requested stop or optimistic update. */
 export async function prepareUserStop() {
   const decision = getUserStopDecision(
@@ -60,15 +84,18 @@ export async function prepareUserStop() {
     getPreferenceValues<Preferences>().decaffeinatePausesSchedules,
   );
   if (!decision.allowed) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Caffeination schedule running",
-      message: "Pause to decaffeinate",
-      primaryAction: {
-        title: "Open Schedules",
-        onAction: () => launchCommand({ name: "addSchedule", type: LaunchType.UserInitiated }),
+    await showFailure(
+      {
+        style: Toast.Style.Failure,
+        title: "Caffeination schedule running",
+        message: "Pause to decaffeinate",
+        primaryAction: {
+          title: "Open Schedules",
+          onAction: () => launchCommand({ name: "addSchedule", type: LaunchType.UserInitiated }),
+        },
       },
-    });
+      "Caffeination schedule running: pause it in Schedule Caffeination to decaffeinate",
+    );
   }
   return decision;
 }
@@ -84,13 +111,16 @@ export async function startCaffeinate(
   additionalArgs?: string,
   reason?: CaffeinationReason,
 ) {
-  parseCaffeinateTimeout(additionalArgs?.split(/\s+/).filter(Boolean) ?? []);
+  const extraArgs = additionalArgs?.split(/\s+/).filter(Boolean) ?? [];
+  const timeout = parseCaffeinateTimeout(extraArgs);
   if (process.platform === "win32") {
     const sessionId = await windowsStartCaffeinate(additionalArgs);
     await setWindowsCaffeinationReason(sessionId, reason);
   } else {
-    const args = ["-u", ...generateArgs(additionalArgs).split(/\s+/).filter(Boolean)];
-    await startMacCaffeinate(args, reason);
+    const { preventDisplay, allowScreenSaver } = getPreferenceValues<Preferences>();
+    await startMacCaffeinate(generateArgs(timeout !== null, extraArgs), reason, {
+      allowScreenSaver: preventDisplay && allowScreenSaver,
+    });
   }
 
   // showHUD closes the window and Raycast 2 unloads view commands, so spawn
@@ -109,11 +139,10 @@ export async function stopCaffeinate(
   options?: { pauseRunningSchedule?: boolean },
 ) {
   const pausedSchedule = options?.pauseRunningSchedule ? await pauseRunningSchedule() : undefined;
-  let state: CaffeinationState;
+  let state: CaffeinationState | undefined;
   try {
     if (process.platform === "win32") {
       await windowsStopCaffeinate();
-      state = await getCaffeinationState();
     } else {
       state = await stopMacCaffeinate();
     }
@@ -121,6 +150,7 @@ export async function stopCaffeinate(
     if (pausedSchedule) await restorePausedSchedule(pausedSchedule);
     throw e;
   }
+  state ??= await stateAfter(getCaffeinationState);
   // Windows reasons are tied to worker identity. Leave them in place so a
   // concurrent replacement cannot lose its metadata during this stop's cleanup.
   if (process.platform !== "win32") await LocalStorage.removeItem(CAFFEINATION_REASON_KEY);
@@ -174,7 +204,7 @@ export async function stopCaffeinateIfMatches(
     const state = await getCaffeinationState();
     if (state.sessionId !== expectedSessionId || state.reason?.kind !== "schedule") return { stopped: false, state };
     const stopped = await windowsStopCaffeinateIfMatches(expectedSessionId);
-    result = { stopped, state: await getCaffeinationState() };
+    result = await conditionalStopResult(stopped, getCaffeinationState);
   } else {
     result = await stopMacCaffeinateIfMatches(expectedSessionId);
   }
@@ -203,7 +233,7 @@ async function tryLaunchCommand(commandName: string, context: { skipScheduleMoni
   }
 }
 
-function generateArgs(additionalArgs?: string) {
+function generateArgs(timed: boolean, extraArgs: string[]) {
   const preferences = getPreferenceValues<Preferences>();
   const flags = [];
 
@@ -212,11 +242,13 @@ function generateArgs(additionalArgs?: string) {
   if (preferences.preventSystem) flags.push("i");
   if (preferences.preventSleepOnAC) flags.push("s");
 
-  const parts = [];
-  if (flags.length > 0) parts.push(`-${flags.join("")}`);
-  if (additionalArgs) parts.push(additionalArgs);
+  const args = [];
+  // Without -t, caffeinate drops -u after 5 s and -m with it, but given no flag at all it asserts -i.
+  if (timed || flags.length === 0) args.push("-u");
+  if (flags.length > 0) args.push(`-${flags.join("")}`);
+  args.push(...extraArgs);
 
-  return parts.join(" ");
+  return args;
 }
 
 export function deviceName(): "PC" | "Mac" {
