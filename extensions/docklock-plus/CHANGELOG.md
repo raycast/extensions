@@ -1,5 +1,16 @@
 # DockLock Plus Changelog
 
+## [More Reliable Dock Size Controls] - 2026-12-01
+
+- Fixed Set Dock Size sometimes showing an error on the first attempt when DockLock was busy.
+- You can now choose any percentage while DockLock is busy. The picker labels a cached size as Last Known and lets you refresh the current size with Command-R.
+- Commands now report when DockLock Plus stops responding and can find the app again after it moves.
+
+## [Dock Orientation and Display Moves] - 2026-11-19
+
+- Added separate commands to place the Dock on the left, bottom, or right edge.
+- Moving the Dock to a neighboring or selected display now returns a side Dock to the bottom first.
+
 ## [Dock Visibility and Size Controls] - 2026-11-18
 
 - The extension now requires DockLock Plus 2.2.0 or later and uses its current CLI.

@@ -9,6 +9,7 @@ import {
   confirmAlert,
   Alert,
   useNavigation,
+  Keyboard,
 } from "@raycast/api";
 import { useState, useEffect, useCallback } from "react";
 import { GCloudConfig } from "./types";
@@ -52,7 +53,7 @@ export function ConfigurationsView({ gcloudPath, onSwitchAccount, onClearCache, 
     if (config.is_active) return;
     const toast = await showToast({ style: Toast.Style.Animated, title: `Activating ${config.name}...` });
     try {
-      await activateConfiguration(gcloudPath, config.name);
+      await activateConfiguration(gcloudPath, config.name, config.properties?.core?.project);
       toast.style = Toast.Style.Success;
       toast.title = `Activated ${config.name}`;
       await loadConfigs();
@@ -128,26 +129,29 @@ export function ConfigurationsView({ gcloudPath, onSwitchAccount, onClearCache, 
                   <Action
                     title="Activate Configuration"
                     icon={Icon.CheckCircle}
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "a" }}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "a" },
+                      Windows: { modifiers: ["ctrl", "shift"], key: "a" },
+                    }}
                     onAction={() => handleActivate(config)}
                   />
                 )}
                 <Action
                   title="Create Configuration"
                   icon={Icon.Plus}
-                  shortcut={{ modifiers: ["cmd"], key: "n" }}
+                  shortcut={Keyboard.Shortcut.Common.New}
                   onAction={openCreate}
                 />
                 <Action
                   title="Duplicate Configuration"
                   icon={Icon.CopyClipboard}
-                  shortcut={{ modifiers: ["cmd"], key: "d" }}
+                  shortcut={Keyboard.Shortcut.Common.Duplicate}
                   onAction={openDuplicate}
                 />
                 <Action
                   title="Refresh"
                   icon={Icon.RotateClockwise}
-                  shortcut={{ modifiers: ["cmd"], key: "r" }}
+                  shortcut={Keyboard.Shortcut.Common.Refresh}
                   onAction={loadConfigs}
                 />
                 {!config.is_active && (
@@ -155,7 +159,7 @@ export function ConfigurationsView({ gcloudPath, onSwitchAccount, onClearCache, 
                     title="Delete Configuration"
                     icon={Icon.Trash}
                     style={Action.Style.Destructive}
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "x" }}
+                    shortcut={Keyboard.Shortcut.Common.Remove}
                     onAction={() => handleDelete(config)}
                   />
                 )}
