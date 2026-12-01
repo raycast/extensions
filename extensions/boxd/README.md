@@ -42,7 +42,11 @@ If the key or endpoint is wrong, commands show an error with a shortcut to open 
 
 ## List Machines
 
-Search by name. Pick a region from the search bar to filter, or show all regions. Rows show domain, status, and region; hover the globe accessory for the public URL.
+Search by name, id, domain, URL, status, size, or region. Pick a region from the search bar to filter, or show all regions — your choice is remembered across commands until you change it.
+
+Each row shows the machine name, **domain** as the subtitle, and accessories for **status**, **size** (vCPU and RAM), **region** (when set), and org visibility when the machine belongs to an organization — two people when **shared with org**, one person when **private to you**. Use **Copy URL** for the public URL.
+
+Machines in `destroyed` status stay in the list for reference; they have **Access** and **Commands** only (no **Manage** section).
 
 The action panel has **Access**, **Manage** (when actions apply), and **Commands**.
 
@@ -72,6 +76,15 @@ Available actions depend on status:
 
 **Delete** is available for any machine except one in `destroyed` status.
 
+For machines in an organization (not `destroyed`), **Share with Org** or **Make Private** toggles who else in the org can see the machine.
+
+| Action         | When                       | macOS | Windows        |
+| -------------- | -------------------------- | ----- | -------------- |
+| Share with Org | Private, in an org         | `⌘⇧O` | `Ctrl+Shift+O` |
+| Make Private   | Shared with org, in an org | `⌘⇧O` | `Ctrl+Shift+O` |
+
+Share with Org and Make Private share a shortcut; only one is shown per machine.
+
 | Action    | When                                                | macOS | Windows        |
 | --------- | --------------------------------------------------- | ----- | -------------- |
 | Pause     | Running                                             | `⌘⇧P` | `Ctrl+Shift+P` |
@@ -83,6 +96,8 @@ Available actions depend on status:
 | Reboot    | Running                                             | `⌘⇧R` | `Ctrl+Shift+R` |
 | Delete    | Not destroyed                                       | `⌘⇧D` | `Ctrl+Shift+D` |
 
+**Delete** asks you to confirm first — it permanently destroys the machine and its disk.
+
 Resume and Reboot share a shortcut; they are never offered on the same machine.
 
 ### Commands
@@ -91,6 +106,8 @@ Resume and Reboot share a shortcut; they are never offered on the same machine.
 | -------------- | ----- | -------------- |
 | Create Machine | `⌘⇧N` | `Ctrl+Shift+N` |
 | Refresh list   | `⌘R`  | `Ctrl+R`       |
+
+**Create Machine** from the list opens the create form in place; after a successful create you return to the list with an updated machine list.
 
 ## Open in Terminal
 
@@ -111,7 +128,24 @@ If the CLI is missing or not authenticated, the terminal opens and shows the CLI
 
 ## Create Machine
 
-Set an optional name (boxd picks one if blank), region or organization default, Linux or Windows, size or organization default, and whether the machine is isolated.
+| Field        | Notes                                                                                   |
+| ------------ | --------------------------------------------------------------------------------------- |
+| **Name**     | Optional — boxd generates one if blank.                                                 |
+| **Region**   | **Org default region** (from your org in the boxd console) or a specific region.        |
+| **OS**       | Linux (default) or Windows.                                                             |
+| **Size**     | **Org default size** or a preset: 1×4, 2×8, 4×16, or 8×32 GiB RAM (with matching vCPU). |
+| **Isolated** | When enabled, the machine is only reachable on networks you assign.                     |
+
+From the standalone **Create Machine** command, a successful create opens **List Machines** with the new machine.
+
+## Development
+
+```sh
+npm install
+npm run dev
+```
+
+Run lint with `npm run lint` or `npm run fix-lint`.
 
 ## Preferences
 

@@ -7,7 +7,6 @@ dist/
 # Local env (use Raycast extension preferences for API keys in normal use)
 .env
 .env.*
-!.env.example
 
 # OS / editor
 .DS_Store
