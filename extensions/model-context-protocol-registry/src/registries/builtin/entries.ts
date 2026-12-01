@@ -7,6 +7,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "trilly",
+    title: "Trilly",
+    description:
+      "Map your work with your AI, then find, add and use AI skills checked by Trilly. Start from your role: your AI maps one job step by step, and Trilly marks the steps a checked skill does, the ones a free prompt helps with, and the ones one of Trilly's automations can do (automations are set up on trilly.io and ask you before anything goes). Find skills with their maker, price, what they can touch and numbers from real use; add a free skill, or one you bought on trilly.io, and your AI loads the version Trilly checked when a task fits. Save your settings and brand once for every skill, and tell Trilly how a skill went. Nothing is bought through your AI app. Official server run by Trilly AI. Hosted Streamable HTTP server at https://trilly.io/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration and client ID metadata documents), where you choose what the app can do. A free Trilly account is required.",
+    icon: "https://trilly.io/brand/trilly-logo-512.png",
+    homepage: "https://trilly.io/help/linking-your-ai",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://trilly.io/api/mcp"],
+    },
+    remoteUrl: "https://trilly.io/api/mcp",
+  },
+  {
     name: "databuddy",
     title: "Databuddy",
     description:
