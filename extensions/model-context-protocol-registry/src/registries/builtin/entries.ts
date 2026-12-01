@@ -20,6 +20,60 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.corsair.dev/mcp",
   },
   {
+    name: "trackingtime",
+    title: "TrackingTime",
+    description:
+      "Time tracking software for agencies and professional services, built as an operational back office. Log hours, start and stop timers, and query projects, retainers, invoices, time off and payroll data from your AI assistant. Hosted Streamable HTTP server with OAuth 2.1 sign-in; a TrackingTime account is required (available on all plans, including Free). Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://trackingtime.co/wp-content/uploads/2024/09/Tracking-Time-Icon_512x512px-2.png",
+    homepage: "https://trackingtime.co/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.trackingtime.co/mcp"],
+    },
+    remoteUrl: "https://mcp.trackingtime.co/mcp",
+  },
+  {
+    name: "straitly",
+    title: "Straitly",
+    description:
+      "One OpenAI-compatible API gateway for 100+ AI models including Claude, GPT, Gemini, Grok and DeepSeek. Search models, inspect model metadata and live catalog pricing, compare models side by side, and run chat completions across providers. 5 tools. Official local stdio server `straitly-mcp` (MIT) through `npx`, requiring Node.js 18 or later. Catalog, pricing and comparison tools work without an API key; `chat_completion` requires a Straitly API key set as `STRAITLY_API_KEY` from straitly.ai (pay per token from prepaid credits).",
+    icon: "straitly.svg",
+    homepage: "https://github.com/Straitly-ai/straitly-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "straitly-mcp"],
+      env: {
+        STRAITLY_API_KEY: "YOUR_API_KEY_HERE",
+      },
+    },
+  },
+  {
+    name: "spacery",
+    title: "Spacery",
+    description:
+      "Host Matterport tours, E57 laser scans, Gaussian splats and 360 photos as 3D spaces shared by link. Paste the link to a Matterport space you own and it is hosted in minutes. Each space costs $5 a month, whatever its size, and the first space is a free private preview. Agents can also build guided tours and scavenger hunts in a space. Hosted Streamable HTTP server at https://app.spacery.dev/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. There is no API key to paste: the account links through a short code you approve in the browser, and payment goes through Stripe Checkout in the browser.",
+    icon: "https://raw.githubusercontent.com/lukehollis/spacery/main/assets/icon.png",
+    homepage: "https://spacery.dev/agents?utm_source=raycast&utm_medium=mcp-directory",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.spacery.dev/mcp"],
+    },
+    remoteUrl: "https://app.spacery.dev/mcp",
+  },
+  {
+    name: "structure",
+    title: "Structure",
+    description:
+      "Catastrophe simulator for reinsurers. It simulates each real catastrophe thousands of times, building by building, so cat modeling, pricing and exposure teams can validate their models against what one history hides. Each observed event, such as the 2025 Eaton fire, the 2016 Ellicott City flood or the 1994 Northridge earthquake, has a catalog of physically solved alternative histories with ground-up and gross losses, return periods, AAL and OEP. Structure also traces cascading effects and cleans and standardizes international exposure data so every region joins before a model runs. Agents can query catalogs, compare sisters, quote and run custom scenarios, and score wildfire runs against satellite radar. Hosted Streamable HTTP server at https://app.structure.ml/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.0 sign-in with dynamic client registration and PKCE, no API key to paste. A Structure account is required, and GPU runs spend prepaid tokens and are quoted before they start.",
+    icon: "https://www.structure.ml/icon.svg",
+    homepage: "https://app.structure.ml/agents.md",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.structure.ml/mcp"],
+    },
+    remoteUrl: "https://app.structure.ml/mcp",
+  },
+  {
     name: "databuddy",
     title: "Databuddy",
     description:
