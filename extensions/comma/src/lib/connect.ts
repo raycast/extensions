@@ -83,7 +83,6 @@ export async function finishConnect(
     expiresAt: issued.expiresAt,
   };
   // The new session can be another account's: nothing chosen for the session before it carries over.
-  await deps.store.clearSession();
-  await deps.store.setSession(session);
+  await deps.store.replaceSession(session);
   return session;
 }

@@ -42,9 +42,7 @@ export default function SwitchWorkspace() {
     },
     [],
     {
-      onError: (err) => {
-        void showFailureToast(err, { title: "Could not load Workspaces" });
-      },
+      failureToastOptions: { title: "Could not load Workspaces" },
     },
   );
 

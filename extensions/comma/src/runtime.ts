@@ -93,8 +93,10 @@ export async function disconnect(options?: {
       await api(session.token)
         .logout()
         .catch(() => undefined);
+      await store.clearSessionIfTokenMatches(session.token);
+    } else {
+      await store.clearSession();
     }
-    await store.clearSession();
     await store.clearPending();
     options?.onDisconnected?.();
     await showHUD("Disconnected from Comma", {

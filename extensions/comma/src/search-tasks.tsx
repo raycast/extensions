@@ -6,7 +6,7 @@ import {
   List,
   launchCommand,
 } from "@raycast/api";
-import { showFailureToast, useCachedPromise } from "@raycast/utils";
+import { showFailureToast, useCachedPromise, usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { searchQuery } from "./lib/api";
 import { taskLink } from "./lib/links";
@@ -15,6 +15,10 @@ import { CommaActions } from "./actions";
 import { runtime } from "./runtime";
 
 type Gate = "ready" | "signed_out" | "choose_workspace";
+
+type Scope =
+  | { kind: "signed_out" }
+  | { kind: "ready"; email: string; workspaceId: string };
 
 const SEARCH_PLACEHOLDER = "Search your Tasks";
 
@@ -34,9 +38,32 @@ export default function SearchTasks() {
   const [gate, setGate] = useState<Gate>("ready");
   const query = searchQuery(searchText);
 
+  // Read current account & workspace from LocalStorage before using cached task rows,
+  // so switching accounts or workspaces never flashes another account's cached tasks.
+  const {
+    data: scope,
+    isLoading: scopeLoading,
+    revalidate: revalidateScope,
+  } = usePromise(async (): Promise<Scope> => {
+    const { store } = runtime();
+    const session = await store.session();
+    if (!session) return { kind: "signed_out" };
+    const workspace = await store.workspace();
+    return {
+      kind: "ready",
+      email: session.email,
+      workspaceId: workspace?.id ?? "",
+    };
+  });
+
+  const accountEmail = scope?.kind === "ready" ? scope.email : "";
+  const workspaceId = scope?.kind === "ready" ? scope.workspaceId : "";
+  const canLoad = !scopeLoading && scope?.kind === "ready";
+
   const { data, isLoading, error, pagination, revalidate } = useCachedPromise(
-    (activeQuery: string) =>
+    (activeQuery: string, email: string, activeWorkspaceId: string) =>
       async (options: { page: number; cursor?: TaskCursor }) => {
+        if (!email) return { data: [] as TaskRow[], hasMore: false };
         const { api, store } = runtime();
         const outcome = await loadTaskPage(
           { store, api },
@@ -45,11 +72,22 @@ export default function SearchTasks() {
         );
         if (outcome.kind === "signed_out") {
           setGate("signed_out");
+          void revalidateScope();
           return { data: [] as TaskRow[], hasMore: false };
         }
         if (outcome.kind === "choose_workspace") {
           setGate("choose_workspace");
           return { data: [] as TaskRow[], hasMore: false };
+        }
+        if (outcome.kind === "workspace_changed") {
+          // Reload scope so the cache key updates to the new workspace and pagination resets cleanly.
+          setGate("ready");
+          void revalidateScope();
+          return { data: [] as TaskRow[], hasMore: false };
+        }
+        const resolvedWorkspaceId = outcome.rows[0]?.workspace.id;
+        if (resolvedWorkspaceId && resolvedWorkspaceId !== activeWorkspaceId) {
+          void revalidateScope();
         }
         setGate("ready");
         return {
@@ -58,23 +96,22 @@ export default function SearchTasks() {
           cursor: outcome.cursor,
         };
       },
-    [query],
+    [query, accountEmail, workspaceId],
     {
+      execute: canLoad,
       keepPreviousData: true,
-      onError: (err) => {
-        void showFailureToast(err, {
-          title: query ? "Could not search Tasks" : "Could not load Tasks",
-        });
+      failureToastOptions: {
+        title: query ? "Could not search Tasks" : "Could not load Tasks",
       },
     },
   );
 
   const onDisconnected = () => {
     setGate("signed_out");
-    void revalidate();
+    void revalidateScope();
   };
 
-  if (gate === "signed_out")
+  if (scope?.kind === "signed_out" || gate === "signed_out")
     return (
       <List searchBarPlaceholder={SEARCH_PLACEHOLDER}>
         <List.EmptyView
@@ -118,23 +155,21 @@ export default function SearchTasks() {
       </List>
     );
 
-  const hasError = Boolean(error) && !isLoading;
-  const rows = error ? [] : (data ?? []);
+  const loading = scopeLoading || isLoading;
+  const hasError = Boolean(error) && !loading;
+  const rows = !canLoad || error ? [] : (data ?? []);
   const { scheme } = runtime();
 
   return (
     <List
-      isLoading={isLoading}
+      isLoading={loading}
       searchBarPlaceholder={SEARCH_PLACEHOLDER}
       onSearchTextChange={setSearchText}
       throttle
-      pagination={query ? undefined : pagination}
+      pagination={query || !canLoad ? undefined : pagination}
       actions={
         <ActionPanel>
-          <CommaActions
-            connected={!isLoading || rows.length > 0}
-            onDisconnected={onDisconnected}
-          />
+          <CommaActions connected={canLoad} onDisconnected={onDisconnected} />
         </ActionPanel>
       }
     >
@@ -155,7 +190,7 @@ export default function SearchTasks() {
           }
         />
       )}
-      {!hasError && !isLoading && query && rows.length === 0 && (
+      {!hasError && !loading && query && rows.length === 0 && (
         <List.EmptyView
           icon={Icon.MagnifyingGlass}
           title="No Tasks found"
@@ -166,7 +201,7 @@ export default function SearchTasks() {
           }
         />
       )}
-      {!hasError && !isLoading && !query && rows.length === 0 && (
+      {!hasError && !loading && !query && rows.length === 0 && (
         <List.EmptyView
           icon={Icon.Tray}
           title="No Tasks yet"
