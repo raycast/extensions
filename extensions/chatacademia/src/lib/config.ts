@@ -8,10 +8,9 @@ export const MCP_URL = `${API_ORIGIN}/mcp/raycast`;
 export const AUTHORIZE_URL = `${API_ORIGIN}/v1/auth/oauth2/authorize`;
 export const TOKEN_URL = `${API_ORIGIN}/v1/auth/oauth2/token`;
 
-// Public OAuth client (PKCE, no secret) registered for this extension.
-// Next: `${WEBSITE_ORIGIN}/oauth/raycast-client.json` (Client ID Metadata
-// Document, so the consent page names the publisher) once the website serves it.
-export const OAUTH_CLIENT_ID = "ZWyqBoRfQiTjBbMlPlgLwJNpDrFpwtZF";
+// Public OAuth client (PKCE, no secret): a Client ID Metadata Document served
+// by the ChatAcademia website, so the consent page names the publisher.
+export const OAUTH_CLIENT_ID = `${WEBSITE_ORIGIN}/oauth/raycast-client.json`;
 
 export const OAUTH_SCOPES = [
   "offline_access",
