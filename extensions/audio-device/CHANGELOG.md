@@ -2,7 +2,8 @@
 
 ## [Fix Bluetooth device visibility] - {PR_MERGE_DATE}
 
-- Show paired Bluetooth audio devices (AirPods, speakers, headsets) in Set Output/Input Device even when their audio profile is not yet connected, matching the macOS Sound menu. Selecting one connects it and switches output automatically.
+- Show Bluetooth headphones and speakers connected to the Mac in Set Input Device and Set Output Device before CoreAudio registers them. Selecting one connects its audio profile and switches to it.
+- Keep saved defaults, hidden devices, and pinned volumes tied to the same Bluetooth address when a device reconnects.
 
 ## [Adjust Volume in Output Device List] - 2026-11-21
 

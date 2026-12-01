@@ -1,6 +1,6 @@
 import { LocalStorage } from "@raycast/api";
 import type { IOType } from "./audio-device";
-import { btAddressFromUid } from "./utils";
+import { deviceUidKey, findDeviceByUid } from "./utils";
 
 const LEGACY_DISABLED_DEVICES_KEY = "disabledDevices";
 const LEGACY_HIDDEN_DEVICES_KEY = "hiddenDevices";
@@ -67,15 +67,9 @@ export async function setHiddenDevices(type: IOType, list: string[]) {
 
 export async function toggleDeviceVisibility(type: IOType, deviceId: string) {
   const hidden = await getHiddenDevices(type);
-  // Bluetooth devices change uid between their synthetic "bt:" form and the
-  // registered "<addr>:<dir>" form; treat every entry with the same MAC as
-  // one identity so an old stored form cannot keep the device hidden.
-  const addr = btAddressFromUid(deviceId);
-  const isHidden = hidden.includes(deviceId) || (addr != null && hidden.some((id) => btAddressFromUid(id) === addr));
-  const list = isHidden
-    ? hidden.filter((id) => id !== deviceId && (addr == null || btAddressFromUid(id) !== addr))
-    : [...hidden, deviceId];
-  await setHiddenDevices(type, list);
+  const key = deviceUidKey(deviceId);
+  const otherDevices = hidden.filter((uid) => deviceUidKey(uid) !== key);
+  await setHiddenDevices(type, otherDevices.length < hidden.length ? otherDevices : [...hidden, deviceId]);
 }
 
 export async function isShowingHiddenDevices(type: IOType) {
@@ -117,30 +111,37 @@ function pinnedVolumeKey(type: IOType, deviceUid: string): string {
 }
 
 export async function getPinnedVolume(type: IOType, deviceUid: string): Promise<number | undefined> {
-  const raw = await LocalStorage.getItem<string>(pinnedVolumeKey(type, deviceUid));
-  if (raw == null) return undefined;
-  const val = Number(raw);
-  return Number.isFinite(val) ? val : undefined;
+  return (await getAllPinnedVolumes(type)).get(deviceUidKey(deviceUid));
 }
 
 export async function setPinnedVolume(type: IOType, deviceUid: string, level: number) {
-  await LocalStorage.setItem(pinnedVolumeKey(type, deviceUid), String(Math.round(Math.max(0, Math.min(100, level)))));
+  await LocalStorage.setItem(
+    pinnedVolumeKey(type, deviceUidKey(deviceUid)),
+    String(Math.round(Math.max(0, Math.min(100, level)))),
+  );
 }
 
 export async function clearPinnedVolume(type: IOType, deviceUid: string) {
-  await LocalStorage.removeItem(pinnedVolumeKey(type, deviceUid));
+  const prefix = pinnedVolumeKey(type, "");
+  const target = deviceUidKey(deviceUid);
+  const keys = Object.keys(await LocalStorage.allItems()).filter(
+    (key) => key.startsWith(prefix) && deviceUidKey(key.slice(prefix.length)) === target,
+  );
+  await Promise.all(keys.map((key) => LocalStorage.removeItem(key)));
 }
 
 export async function getAllPinnedVolumes(type: IOType): Promise<Map<string, number>> {
   const allItems = await LocalStorage.allItems();
-  const prefix = `pinnedVolume_${type}_`;
+  const prefix = pinnedVolumeKey(type, "");
   const map = new Map<string, number>();
   for (const [key, value] of Object.entries(allItems)) {
     if (key.startsWith(prefix)) {
       const uid = key.slice(prefix.length);
+      const identity = deviceUidKey(uid);
       const val = Number(value);
-      if (Number.isFinite(val)) {
-        map.set(uid, val);
+      // A new pin takes precedence over any older per-UID settings for this radio.
+      if (Number.isFinite(val) && (uid === identity || !map.has(identity))) {
+        map.set(identity, val);
       }
     }
   }
@@ -200,7 +201,7 @@ export async function migrateFromPriorityOrder(
     const firstUid = order[0];
     const getDevices = ioType === "input" ? getInputDevicesFn : getOutputDevicesFn;
     const devices = await getDevices();
-    const device = devices.find((d) => d.uid === firstUid);
+    const device = findDeviceByUid(devices, firstUid);
     await setDefaultDevicePreference(ioType, firstUid, device?.name ?? firstUid);
   }
 

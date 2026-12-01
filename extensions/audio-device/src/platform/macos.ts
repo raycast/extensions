@@ -63,19 +63,11 @@ async function getBtAudioDevices(): Promise<BtDevice[]> {
   }
 }
 
-function isBtDevicePresent(hal: AudioDevice, bt: BtDevice): boolean {
-  const halAddr = btAddressFromUid(hal.uid);
-  if (halAddr != null && halAddr === normalizeAddress(bt.address)) return true;
-  if (hal.name !== bt.name) return false;
-  // Same display name only dedupes when the HAL device carries no different
-  // Bluetooth MAC — otherwise it is an unrelated device sharing the name.
-  return halAddr == null;
-}
-
 async function mergeBtAudioDevices(devices: AudioDevice[]): Promise<AudioDevice[]> {
   const bt = await getBtAudioDevices();
+  const registeredAddresses = new Set(devices.map((device) => btAddressFromUid(device.uid)));
   const phantoms = bt
-    .filter((b) => b.connected && !devices.some((d) => isBtDevicePresent(d, b)))
+    .filter((b) => b.connected && !registeredAddresses.has(normalizeAddress(b.address)))
     .map(
       (b): AudioDevice => ({
         name: b.name,

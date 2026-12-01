@@ -124,12 +124,9 @@ func hasMicrophone(_ device: IOBluetoothDevice) -> Bool {
     && device.deviceClassMinor != 0x05 && device.deviceClassMinor != 0x07
 }
 
-func findBtDevice(_ query: String) -> IOBluetoothDevice? {
+func findBtDevice(_ address: String) -> IOBluetoothDevice? {
   let paired = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice]) ?? []
-  let q = normalizeAddress(query)
-  return paired.first {
-    ($0.addressString.map { normalizeAddress($0) == q } ?? false) || $0.name == query
-  }
+  return paired.first { $0.addressString.map(normalizeAddress) == address }
 }
 
 func macFromUid(_ uid: String) -> String? {
@@ -138,14 +135,10 @@ func macFromUid(_ uid: String) -> String? {
   return normalizeAddress(String(uid[range]))
 }
 
-func halMatch(_ hal: HalAudioDevice, btAddress: String, btName: String?, direction: String) -> Bool {
+func halMatch(_ hal: HalAudioDevice, btAddress: String, direction: String) -> Bool {
   // Bluetooth devices register as separate ":input" and ":output" HAL objects
   guard direction == "input" ? hal.isInput : hal.isOutput else { return false }
-  // A HAL uid carrying a Bluetooth MAC belongs to that specific radio — a
-  // different MAC means a different physical device, even with the same name.
-  if let mac = macFromUid(hal.uid) { return mac == btAddress }
-  guard let name = btName else { return false }
-  return hal.name.caseInsensitiveCompare(name) == .orderedSame
+  return macFromUid(hal.uid) == btAddress
 }
 
 // MARK: - Raycast bridge
@@ -154,30 +147,31 @@ func halMatch(_ hal: HalAudioDevice, btAddress: String, btName: String?, directi
 func listBluetoothAudioDevices() -> [BtAudioDevice] {
   let paired = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice]) ?? []
   var seen = Set<String>()
-  return paired.filter(isAudioCapable).filter {
-    seen.insert($0.addressString ?? $0.name ?? "").inserted
-  }.map {
-    BtAudioDevice(
-      name: $0.name ?? $0.addressString ?? "Unknown",
-      address: $0.addressString ?? "",
-      connected: $0.isConnected(),
-      hasMic: hasMicrophone($0)
+  return paired.filter(isAudioCapable).compactMap { device in
+    guard let address = device.addressString, !address.isEmpty, seen.insert(normalizeAddress(address)).inserted else {
+      return nil
+    }
+    return BtAudioDevice(
+      name: device.name ?? address,
+      address: address,
+      connected: device.isConnected(),
+      hasMic: hasMicrophone(device)
     )
   }
 }
 
 @raycast
 func connectBluetoothAudioDevice(address: String, direction: String) throws -> HalAudioDevice {
-  guard let device = findBtDevice(address) else {
+  let btAddress = normalizeAddress(address)
+  guard let device = findBtDevice(btAddress) else {
     throw BtAudioError.deviceNotFound(address)
   }
-  let btAddress = normalizeAddress(device.addressString ?? address)
   var openTried = false
   var bounced = false
 
   for i in 0..<40 {
     if let hal = getHalDevices().first(where: {
-      halMatch($0, btAddress: btAddress, btName: device.name, direction: direction)
+      halMatch($0, btAddress: btAddress, direction: direction)
     }) {
       return hal
     }

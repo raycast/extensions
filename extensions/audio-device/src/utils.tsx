@@ -29,3 +29,14 @@ export const btAddressFromUid = (uid: string) =>
     .match(/(?:[0-9a-f]{2}[-:]){5}[0-9a-f]{2}/i)?.[0]
     .replace(/[^0-9a-f]/gi, "")
     .toLowerCase();
+
+export function deviceUidKey(uid: string): string {
+  const address = btAddressFromUid(uid);
+  return address ? `bt:${address}` : uid;
+}
+
+export function findDeviceByUid<T extends { uid: string }>(devices: T[], uid?: string): T | undefined {
+  if (!uid) return undefined;
+  const key = deviceUidKey(uid);
+  return devices.find((device) => device.uid === uid) ?? devices.find((device) => deviceUidKey(device.uid) === key);
+}
