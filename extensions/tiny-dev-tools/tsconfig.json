@@ -5,7 +5,11 @@
     "esModuleInterop": true,
     "inlineSourceMap": true,
     "jsx": "react-jsx",
-    "lib": ["DOM", "DOM.Iterable", "ES2022"],
+    "lib": [
+      "DOM",
+      "DOM.Iterable",
+      "ES2022"
+    ],
     "module": "ES2022",
     "moduleResolution": "Bundler",
     "noEmit": true,
@@ -14,8 +18,12 @@
     "strict": true,
     "target": "ES2022",
     "paths": {
-      "@/*": ["src/*"]
+      "@/*": [
+        "src/*"
+      ]
     }
   },
-  "include": ["src", "scripts"]
+  "include": [
+    "src"
+  ]
 }

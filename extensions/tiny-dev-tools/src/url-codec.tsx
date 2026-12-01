@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Form, Action, ActionPanel, Icon, showToast, Toast } from "@raycast/api";
-import { smartDecode, detectUrlEncoded, detectAnyText } from "./lib/pure";
+import { smartDecode, detectUrlEncoded } from "./lib/pure";
 import { usePrefill } from "./lib/prefill";
 import { RadioGroup, type RadioOption } from "./lib/radio";
 
@@ -14,29 +14,33 @@ const MODES = [
 ] satisfies RadioOption<Mode>[];
 
 export default function Command() {
-  const prefill = usePrefill(detectUrlEncoded);
-  const anyPrefill = usePrefill(detectAnyText); // plain-text fallback prefill (keep encode mode)
+  // 单次读取（此前各调两次 usePrefill 并行读取，剪贴板的 %XX 匹配可盖过选中的 URL）。
+  // detector 不放宽：纯文本不预填（与 base64 不同——url-codec 对任意文本都「有结果」，
+  // 放宽会让预填过于激进）。返回同一段原文，再按文本本身定模式
+  const { text: prefill, loaded: prefillLoaded } = usePrefill(detectUrlEncoded);
   const [mode, setMode] = useState<Mode>("encodeComponent");
   const [input, setInput] = useState("");
+  const [edited, setEdited] = useState(false); // 用户输入过即锁存：晚到的预填不得覆盖用户输入
+  const injected = useRef(false); // 预填只注入一次
   const [result, setResult] = useState("");
 
   // 预填注入：一次性写入Input state（与 json-format/timestamp 同款，已验证可靠）。
-  // 智能Mode：解码有变化（含 %XX）→ 单次解码；解码无效果（纯 URL/普通文本）→ 保持默认编码。
+  // 智能 Mode：解码有变化（含 %XX）→ 单次解码；解码无效果（纯 URL）→ 保持默认编码。
   useEffect(() => {
-    const p = prefill ?? anyPrefill;
-    if (p && !input) {
-      setInput(p);
+    if (prefill && !edited && !injected.current) {
+      setInput(prefill);
       let m: Mode = mode;
       try {
-        if (decodeURIComponent(p) !== p) m = "decode";
+        if (decodeURIComponent(prefill) !== prefill) m = "decode";
       } catch {
         /* 非法序列：保持编码 */
       }
       if (m !== mode) setMode(m);
-      apply(m, p);
+      apply(m, prefill);
+      injected.current = true;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prefill, anyPrefill]);
+  }, [prefill]);
 
   const apply = (m: Mode, text: string) => {
     if (!text) {
@@ -61,6 +65,7 @@ export default function Command() {
 
   return (
     <Form
+      isLoading={!prefillLoaded}
       actions={
         <ActionPanel>
           <Action.CopyToClipboard
@@ -103,6 +108,7 @@ export default function Command() {
         placeholder="Text to encode / decode"
         value={input}
         onChange={(t) => {
+          setEdited(true);
           setInput(t);
           apply(mode, t);
         }}

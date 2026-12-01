@@ -12,13 +12,14 @@ const LANGS: Array<{ id: TargetLang; label: string }> = [
 ];
 
 export default function Command() {
-  const prefill = usePrefill(detectJson);
+  const { text: prefill, loaded: prefillLoaded } = usePrefill(detectJson);
   const [query, setQuery] = useState("");
+  const [edited, setEdited] = useState(false); // 用户输入过即锁存：晚到的预填不得覆盖用户输入
   const [lang, setLang] = useState<TargetLang>("typescript");
 
   // 预填注入：一次性写入 query state（List 型同款）
   useEffect(() => {
-    if (prefill && !query) setQuery(prefill);
+    if (prefill && !edited) setQuery(prefill);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prefill]);
 
@@ -26,7 +27,8 @@ export default function Command() {
   const parseError = (() => {
     if (!query.trim() || tree) return null;
     const r = formatJson(query, 0, false);
-    return r.ok ? "Cannot infer types (object or array root required)" : `✗ ${r.error!.message}${r.error!.line ? ` (line ${r.error!.line}, col ${r.error!.column})` : ""}`;
+    if (r.ok) return "Cannot infer types (object or array root required)";
+    return `✗ ${r.error.message}${r.error.line ? ` (line ${r.error.line}, col ${r.error.column})` : ""}`;
   })();
 
   const fullCode = tree ? renderTypes(tree, lang) : "";
@@ -39,8 +41,12 @@ export default function Command() {
 
   return (
     <List
+      isLoading={!prefillLoaded}
       searchText={query}
-      onSearchTextChange={setQuery}
+      onSearchTextChange={(t) => {
+        setEdited(true);
+        setQuery(t);
+      }}
       filtering={false}
       searchBarPlaceholder="Paste JSON to generate TypeScript / Java / Go / Python types"
       isShowingDetail={false}

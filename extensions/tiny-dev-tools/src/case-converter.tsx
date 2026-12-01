@@ -13,12 +13,13 @@ const FORMAT_ROWS: Array<{ key: keyof CaseResult; label: string }> = [
 ];
 
 export default function Command() {
-  const prefill = usePrefill(detectCaseLike);
+  const { text: prefill, loaded: prefillLoaded } = usePrefill(detectCaseLike);
   const [query, setQuery] = useState("");
+  const [edited, setEdited] = useState(false); // 用户输入过即锁存：晚到的预填不得覆盖用户输入
 
   // 预填注入：一次性写入 query state（与 timestamp/hash/jwt 同款）
   useEffect(() => {
-    if (prefill && !query) setQuery(prefill);
+    if (prefill && !edited) setQuery(prefill);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prefill]);
 
@@ -26,8 +27,12 @@ export default function Command() {
 
   return (
     <List
+      isLoading={!prefillLoaded}
       searchText={query}
-      onSearchTextChange={setQuery}
+      onSearchTextChange={(t) => {
+        setEdited(true);
+        setQuery(t);
+      }}
       filtering={false}
       searchBarPlaceholder="Type an identifier (any casing); 6 naming styles side by side"
       isShowingDetail={false}

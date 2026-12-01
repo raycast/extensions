@@ -1,16 +1,10 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { List, Action, ActionPanel, Icon, Keyboard, Toast, showToast, Clipboard } from "@raycast/api";
-import { generatePassword, generatePassphrase, estimateBits, parseLengthInput, type PasswordPreset } from "./lib/pure";
+import { generatePassword, generatePassphrase, estimateBits, paramsFor, whichToRegenerate, type PasswordParams, type PasswordPreset } from "./lib/pure";
 import { WORDLIST } from "./lib/wordlist";
 
-const PWD_MIN = 8;
-const PWD_MAX = 64;
 const PWD_DEFAULT = 16;
-const WORD_MIN = 3;
-const WORD_MAX = 8;
 const WORD_DEFAULT = 6;
-
-const clamp = (n: number, min: number, max: number) => Math.min(Math.max(n, min), max);
 
 const PRESETS: Array<{ id: PasswordPreset; label: string; hint: string }> = [
   { id: "say", label: "Easy to say", hint: "letters only" },
@@ -30,14 +24,23 @@ function bitLabel(bits: number): string {
 export default function Command() {
   const [query, setQuery] = useState("");
   const [preset, setPreset] = useState<PasswordPreset>("all");
-  const [seed, setSeed] = useState(0); // ⌘R 重生成触发器
+  // 结果存 state、只在有效参数变化或显式重新生成时更新（spec「结果在参数不变时保持稳定」）。
+  // 惰性初始化：首次渲染各生成一次；此后重渲染（Toast、焦点移动）不再触碰生成器
+  const [password, setPassword] = useState(() => generatePassword({ length: PWD_DEFAULT, preset: "all" }));
+  const [passphrase, setPassphrase] = useState(() => generatePassphrase(WORD_DEFAULT, WORDLIST));
 
-  const parsed = parseLengthInput(query);
-  const pwdLen = parsed !== null ? clamp(parsed, PWD_MIN, PWD_MAX) : PWD_DEFAULT;
-  const wordCount = parsed !== null ? clamp(parsed, WORD_MIN, WORD_MAX) : WORD_DEFAULT;
+  // 参数变化的入口只有三个（搜索栏、选预设、重新生成），在入口处按「哪些有效参数变了」决定重生成哪一行。
+  // 上一组有效参数用 ref 记住；重渲染本身不触碰生成器
+  const prev = useRef<PasswordParams>(paramsFor("", "all"));
+  // force = 显式「重新生成」动作：参数不变也两行都换
+  const applyParams = (next: PasswordParams, force = false) => {
+    const rows = force ? { password: true, passphrase: true } : whichToRegenerate(prev.current, next);
+    if (rows.password) setPassword(generatePassword({ length: next.pwdLen, preset: next.preset }));
+    if (rows.passphrase) setPassphrase(generatePassphrase(next.wordCount, WORDLIST));
+    prev.current = next;
+  };
 
-  const password = generatePassword({ length: pwdLen, preset });
-  const passphrase = generatePassphrase(wordCount, WORDLIST);
+  const { pwdLen, wordCount } = paramsFor(query, preset);
   const pwdBits = estimateBits(pwdLen, POOL_SIZE[preset]);
   const ppBits = estimateBits(wordCount, WORDLIST.length);
 
@@ -47,7 +50,10 @@ export default function Command() {
   return (
     <List
       searchText={query}
-      onSearchTextChange={setQuery}
+      onSearchTextChange={(t) => {
+        setQuery(t);
+        applyParams(paramsFor(t, preset));
+      }}
       filtering={false}
       searchBarPlaceholder="Number to adjust length: password 8–64 / words 3–8 (empty = 16 chars / 6 words)"
       isShowingDetail={false}
@@ -65,8 +71,9 @@ export default function Command() {
                 title="Use This Preset"
                 icon={Icon.Check}
                 onAction={() => {
+                  if (p.id === preset) return; // 重复选用当前预设：参数没变，不重生成
                   setPreset(p.id);
-                  setSeed((s) => s + 1); // 立即重生成Password行
+                  applyParams(paramsFor(query, p.id)); // 预设只影响密码行
                 }}
               />
             </ActionPanel>
@@ -75,7 +82,7 @@ export default function Command() {
       ))}
 
       <List.Item
-        key={`pwd-${seed}-${pwdLen}-${preset}`}
+        key="password"
         id="password"
         icon={Icon.Key}
         title={password}
@@ -85,8 +92,9 @@ export default function Command() {
             <Action.CopyToClipboard
               title="Copy"
               content={password}
+              concealed
               onCopy={async () => {
-                await showToast(Toast.Style.Success, "CopiedPassword", `${pwdLen} chars · ${bitLabel(pwdBits)}`);
+                await showToast(Toast.Style.Success, "Password copied", `${pwdLen} chars · ${bitLabel(pwdBits)}`);
               }}
             />
             <Action
@@ -101,14 +109,14 @@ export default function Command() {
               title="Regenerate"
               icon={Icon.ArrowClockwise}
               shortcut={{ modifiers: ["cmd"], key: "r" }}
-              onAction={() => setSeed((s) => s + 1)}
+              onAction={() => applyParams(paramsFor(query, preset), true)}
             />
           </ActionPanel>
         }
       />
 
       <List.Item
-        key={`pp-${seed}-${wordCount}`}
+        key="passphrase"
         id="passphrase"
         icon={Icon.Text}
         title={passphrase}
@@ -118,8 +126,9 @@ export default function Command() {
             <Action.CopyToClipboard
               title="Copy"
               content={passphrase}
+              concealed
               onCopy={async () => {
-                await showToast(Toast.Style.Success, "Copied Passphrase", `${wordCount} words · ${bitLabel(ppBits)}`);
+                await showToast(Toast.Style.Success, "Passphrase copied", `${wordCount} words · ${bitLabel(ppBits)}`);
               }}
             />
             <Action
@@ -134,7 +143,7 @@ export default function Command() {
               title="Regenerate"
               icon={Icon.ArrowClockwise}
               shortcut={{ modifiers: ["cmd"], key: "r" }}
-              onAction={() => setSeed((s) => s + 1)}
+              onAction={() => applyParams(paramsFor(query, preset), true)}
             />
           </ActionPanel>
         }

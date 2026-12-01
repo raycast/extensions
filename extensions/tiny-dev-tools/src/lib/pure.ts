@@ -29,7 +29,9 @@ export function parseTimestamp(input: string): TsInput | null {
   else unit = "s";
 
   const ms = unit === "s" ? n * 1000 : unit === "ms" ? n : Math.round(n / 1000);
-  return { unit, value: n, date: new Date(ms) };
+  const date = new Date(ms);
+  if (!Number.isFinite(date.getTime())) return null; // 超出 Date 范围：按无法解析处理，不让无效 Date 流向格式化
+  return { unit, value: n, date };
 }
 
 /** 支持 "1699999999" / "1699999999123" / "2026-11-03 12:30:30" / ISO / 相对表达式("-1h" "+3d") */
@@ -134,21 +136,24 @@ export function smartDecode(input: string): DecodeResult {
 export function sortKeysDeep<T>(v: T): T {
   if (Array.isArray(v)) return v.map(sortKeysDeep) as unknown as T;
   if (v && typeof v === "object") {
-    const o: Record<string, unknown> = {};
+    const o: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
     for (const k of Object.keys(v as Record<string, unknown>).sort()) {
-      o[k] = sortKeysDeep((v as Record<string, unknown>)[k]);
+      Object.defineProperty(o, k, {
+        value: sortKeysDeep((v as Record<string, unknown>)[k]),
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
     }
     return o as T;
   }
   return v;
 }
 
-export interface JsonOutcome {
-  ok: boolean;
-  /** 成功时为格式化结果；失败时为错误信息 */
-  text: string;
-  error?: { message: string; position?: number; line?: number; column?: number };
-}
+/** 判别联合：失败时一定带 error，成功时一定没有——由类型系统保证，调用方无需非空断言 */
+export type JsonOutcome =
+  | { ok: true; text: string }
+  | { ok: false; text: string; error: { message: string; position?: number; line?: number; column?: number } };
 
 /** JSON 格式化：indent 为 0 表示压缩；sort 为 true 时递归排序 Key */
 export function formatJson(raw: string, indent: number, sort: boolean): JsonOutcome {
@@ -221,7 +226,7 @@ export function b64Decode(input: string): string {
 
 // ---------- 哈希 ----------
 
-export type HashAlgo = "md5" | "sha1" | "sha256";
+export type HashAlgo = "md5" | "sha1" | "sha256" | "sha512";
 
 /** 文本哈希（UTF-8），hex 小写输出。算法正确性由 Node 标准库保证 */
 export function hashText(text: string, algo: HashAlgo): string {
@@ -289,6 +294,34 @@ export function parseLengthInput(query: string): number | null {
   return parseInt(query, 10);
 }
 
+/** 密码生成器的有效参数（均为钳制后的值） */
+export interface PasswordParams {
+  pwdLen: number;
+  wordCount: number;
+  preset: PasswordPreset;
+}
+
+/** 由搜索栏文本与预设算出有效参数：纯数字 → 钳制到各自区间（密码 8–64、词数 3–8）；其余 → 默认（16 / 6） */
+export function paramsFor(query: string, preset: PasswordPreset): PasswordParams {
+  const parsed = parseLengthInput(query);
+  return {
+    pwdLen: parsed !== null ? Math.min(Math.max(parsed, 8), 64) : 16,
+    wordCount: parsed !== null ? Math.min(Math.max(parsed, 3), 8) : 6,
+    preset,
+  };
+}
+
+/** 有效参数由 prev 变为 next 时，应重新生成哪些行。
+ *  密码行依赖 (密码长度, 预设)；passphrase 行依赖词数。各自的参数没变就不动——
+ *  `8 → 9` 词数钳在上限 8 不变、只换密码行；`6 → 7` 密码长度钳在下限 8 不变、只换 passphrase 行；
+ *  无效输入（解析为 null）回落默认值，有效参数不变则两行都不动 */
+export function whichToRegenerate(prev: PasswordParams, next: PasswordParams): { password: boolean; passphrase: boolean } {
+  return {
+    password: prev.pwdLen !== next.pwdLen || prev.preset !== next.preset,
+    passphrase: prev.wordCount !== next.wordCount,
+  };
+}
+
 /** 随机密码：必含每启用类 ≥1（注入 + Fisher-Yates 洗牌，洗牌亦用 randInt） */
 export function generatePassword(opts: { length: number; preset: PasswordPreset }): string {
   const classes = classesFor(opts.preset);
@@ -341,11 +374,14 @@ function b64urlBytes(seg: string): Uint8Array {
   return bytes;
 }
 
-/** 解码 JWT：三段拆分 + Base64URL 解码 + JSON.parse；任何一步失败整体返回 null */
+/** 解码 JWT：三段拆分 + Base64URL 解码 + JSON.parse；任何一步失败整体返回 null。
+ *  签名段可为空当且仅当 header 的 alg 为 "none"（未签名 JWT 的标准形态 header.payload.）——
+ *  因此空签名段的判定须在解析 header 之后进行；header 与 payload 段永不可空 */
 export function decodeJwt(token: string): JwtParts | null {
   const parts = token.trim().split(".");
-  if (parts.length !== 3 || parts.some((p) => !p)) return null;
+  if (parts.length !== 3) return null;
   const [h, p, s] = parts;
+  if (!h || !p) return null;
   const headerText = b64urlText(h);
   const payloadText = b64urlText(p);
   if (headerText === null || payloadText === null) return null;
@@ -359,6 +395,7 @@ export function decodeJwt(token: string): JwtParts | null {
   }
   if (typeof header !== "object" || header === null || Array.isArray(header)) return null;
   if (typeof payload !== "object" || payload === null || Array.isArray(payload)) return null;
+  if (!s && (header as Record<string, unknown>).alg !== "none") return null;
   return {
     header: header as Record<string, unknown>,
     payload: payload as Record<string, unknown>,
@@ -370,8 +407,13 @@ export function decodeJwt(token: string): JwtParts | null {
 export function verifyHs256(token: string, secret: string): boolean {
   const jwt = decodeJwt(token);
   if (!jwt) return false;
+  let sig: Buffer;
+  try {
+    sig = Buffer.from(b64urlBytes(jwt.raw.signature));
+  } catch {
+    return false; // 签名段不是合法 Base64URL：按验签失败处理，不让异常打断界面
+  }
   const mac = Buffer.from(hmacSha256(secret, `${jwt.raw.header}.${jwt.raw.payload}`), "hex");
-  const sig = Buffer.from(b64urlBytes(jwt.raw.signature));
   return mac.length === sig.length && mac.equals(sig);
 }
 
@@ -380,10 +422,10 @@ export function verifyWithKey(token: string, key: KeyObject): boolean {
   const jwt = decodeJwt(token);
   if (!jwt || typeof jwt.header.alg !== "string") return false;
   const data = Buffer.from(`${jwt.raw.header}.${jwt.raw.payload}`);
-  const sig = b64urlBytes(jwt.raw.signature);
   try {
-    if (jwt.header.alg === "RS256") return crypto.verify("RSA-SHA256", data, key, Buffer.from(sig));
-    if (jwt.header.alg === "ES256") return crypto.verify(null, data, { key, dsaEncoding: "ieee-p1363" }, Buffer.from(sig));
+    const sig = Buffer.from(b64urlBytes(jwt.raw.signature));
+    if (jwt.header.alg === "RS256") return crypto.verify("RSA-SHA256", data, key, sig);
+    if (jwt.header.alg === "ES256") return crypto.verify(null, data, { key, dsaEncoding: "ieee-p1363" }, sig);
     return false;
   } catch {
     return false; // 异常兜底：非法签名长度/损坏密钥材料归「签名不符」（design 决策 7）
@@ -437,10 +479,16 @@ export function resolveKeyMaterial(
   return null; // 非三格式文本（内联场景由调用方决定回退语义）
 }
 
-export type VerifyResult = { ok: true } | { ok: false; error: "mismatch" | "unparseable" };
+/** 验签失败的三种原因（与 spec「错误三分」对应，各归其类、不互相混淆）：
+ *  unparseable   公钥无法解析（非 PEM / JWK / 可读路径，或 alg 非 RS256 / ES256）
+ *  mismatch      密钥类型与 alg 不匹配（RS256 配了 EC 密钥，或反之）
+ *  bad-signature 公钥可解析、类型正确，但签名比对不通过（含签名段非法 Base64URL、签名长度不对） */
+export type VerifyResult = { ok: true } | { ok: false; error: "mismatch" | "unparseable" | "bad-signature" };
 
 /** 非对称验签组合层：alg 先分流（HS256 不入内——调用方走 verifyHs256）；
- *  RS/ES256 密钥过 resolveKeyMaterial：类型不匹配 → mismatch；无法解析 → unparseable；否则真实验签 */
+ *  RS/ES256 密钥过 resolveKeyMaterial：类型不匹配 → mismatch；无法解析 → unparseable；
+ *  否则真实验签，比对不通过 → bad-signature（走到这一步公钥已解析且类型已对，
+ *  verifyWithKey 返回 false 的任何原因——签名被改、密钥不匹配、签名段非法——都只能是签名问题） */
 export function verifyAsymmetric(token: string, raw: string, readFile?: (p: string) => string): VerifyResult {
   const jwt = decodeJwt(token);
   if (!jwt || typeof jwt.header.alg !== "string") return { ok: false, error: "unparseable" };
@@ -455,12 +503,22 @@ export function verifyAsymmetric(token: string, raw: string, readFile?: (p: stri
   if (alg === "RS256" && keyType !== "rsa") return { ok: false, error: "mismatch" };
   if (alg === "ES256" && keyType !== "ec") return { ok: false, error: "mismatch" };
 
-  return verifyWithKey(token, resolved.key) ? { ok: true } : { ok: false, error: "unparseable" };
+  return verifyWithKey(token, resolved.key) ? { ok: true } : { ok: false, error: "bad-signature" };
+}
+
+/** 非对称验签结果 → 状态行文案（内联与 Form 两条路径共用，错误三分各归其类） */
+export function formatVerifyResult(r: VerifyResult, alg: string): string {
+  if (r.ok) return "✅ Signature valid";
+  if (r.error === "bad-signature") return "❌ Signature mismatch";
+  if (r.error === "mismatch") return `⚠ Key type mismatch (${alg} needs an ${alg === "RS256" ? "RSA" : "EC"} key)`;
+  return "⚠ Unparseable public key";
 }
 
 export type JwtStatusLevel = "expired" | "not-yet-valid" | "valid" | "unknown";
 
-/** 状态判定（顺序优先）：① exp 已过 → expired；② nbf 未到 → not-yet-valid；③ 有 exp → valid；④ 无 exp → unknown */
+/** 状态判定（顺序优先）：① exp 已过 → expired；② nbf 未到 → not-yet-valid；③ 有 exp → valid；④ 无 exp → unknown。
+ *  按秒严格比较：exp 等于当前秒仍为 valid。相对时间直接用 fmtRelative 的返回值——它本身已含方向
+ *  （"1 day ago" / "in 1 hour" / "just now"），不再拼接 ago / in / left。调用方须传入时钟 now 以随时间刷新 */
 export function jwtStatus(payload: Record<string, unknown>, now: Date = new Date()): {
   level: JwtStatusLevel;
   label: string;
@@ -470,13 +528,13 @@ export function jwtStatus(payload: Record<string, unknown>, now: Date = new Date
   const nbf = typeof payload.nbf === "number" ? payload.nbf : undefined;
 
   if (exp !== undefined && exp < nowSec) {
-    return { level: "expired", label: `Expired · ${fmtRelative(new Date(exp * 1000), now)} ago` };
+    return { level: "expired", label: `Expired · ${fmtRelative(new Date(exp * 1000), now)}` };
   }
   if (nbf !== undefined && nbf > nowSec) {
-    return { level: "not-yet-valid", label: `Not yet valid · ${fmtRelative(new Date(nbf * 1000), now)} left` };
+    return { level: "not-yet-valid", label: `Not yet valid · ${fmtRelative(new Date(nbf * 1000), now)}` };
   }
   if (exp !== undefined) {
-    return { level: "valid", label: `Valid · ${fmtRelative(new Date(exp * 1000), now)} left` };
+    return { level: "valid", label: `Valid · ${fmtRelative(new Date(exp * 1000), now)}` };
   }
   return { level: "unknown", label: "No expiry claim" };
 }
@@ -523,6 +581,55 @@ export function detectTimestampLike(sel: string): boolean {
   if (!preflight(sel)) return false;
   const t = sel.trim();
   return /^-?\d+$/.test(t) && t.length <= 30;
+}
+
+/**
+ * 预填注入内容的取舍（input-prefill 契约）：
+ * keepWhitespace=true 时返回原文（hash：首尾空白参与哈希计算）；
+ * 否则返回 trim 后的文本（其余命令中首尾空白无语义）。
+ */
+export function pickPrefillText(raw: string, keepWhitespace: boolean): string {
+  return keepWhitespace ? raw : raw.trim();
+}
+
+/** 一段来源文本是否命中（任一 detector；null 表示该来源读取失败）。
+ *  与 pickPrefillCandidate 共用同一判定，避免两处实现不一致 */
+export function prefillHits(text: string | null, detectors: Array<(text: string) => boolean>): boolean {
+  if (text === null) return false;
+  const t = text.trim();
+  return !!t && detectors.some((d) => d(t));
+}
+
+/** 预填来源的读取结果（单次读取的决策在此，Hook 只负责 IO）。
+ *  顺序与主 spec「选中优先、剪贴板回退」一致：选区命中即采用、不读剪贴板；选区读取失败（null）、
+ *  为空白、或被 detector 拒绝 → 读剪贴板再过同一组 detector。
+ *  多形态命令传 detector 数组：任一命中即采用，再由 classifyPrefill 对同一段原文定形态。
+ *  此前 base64 / url-codec 各调两次 Hook 并行读取，两个实例可能读到**不同来源**，注入的文本由到达顺序决定 */
+export function pickPrefillCandidate(
+  selection: string | null,
+  clipboard: string | null,
+  detectors: Array<(text: string) => boolean>,
+): { raw: string; source: "selection" | "clipboard" } | null {
+  if (prefillHits(selection, detectors)) return { raw: selection as string, source: "selection" };
+  if (prefillHits(clipboard, detectors)) return { raw: clipboard as string, source: "clipboard" };
+  return null;
+}
+
+/** 多形态命令的分类：对同一段已选定的文本按固定优先序判定，返回第一个命中的形态；都不命中则 null。
+ *  调用方据此选模式，不再以多次读取的到达顺序决定 */
+export function classifyPrefill<T>(text: string, rules: Array<{ detect: (t: string) => boolean; kind: T }>): T | null {
+  const t = text.trim();
+  for (const r of rules) if (r.detect(t)) return r.kind;
+  return null;
+}
+
+/**
+ * 「复制」动作要写入剪贴板的文本；不可写时返回 null。
+ * 空串不得写入剪贴板——那会清空用户现有的内容（如 Hash 的 HMAC 行在未提供密钥时为空）。
+ * 调用方须先判断再调用 Clipboard.copy，不能依赖 CopyToClipboard 的 onCopy 事后拦截。
+ */
+export function copyableText(value: string | null | undefined): string | null {
+  return value ? value : null;
 }
 
 /** hash：任意通过共同前置的文本（hash 语义上任意文本可哈希，无形态规则；用户验收确认要预填） */
@@ -635,28 +742,98 @@ function objectFields(obj: Record<string, unknown>): Array<{ name: string; type:
   return Object.entries(obj).map(([name, v]) => ({ name, type: nodeFromValue(v), optional: false }));
 }
 
-/** 数组元素合并：null 与非 null 混合 → union 含 null；多类型 → union（首现序）；全 null → null 节点；空 → null element */
-function mergeElements(items: unknown[]): TypeNode | null {
-  if (items.length === 0) return null;
-  const members: TypeNode[] = [];
-  let hasNull = false;
-  let hasNonNull = false;
-  for (const item of items) {
-    if (item === null) { hasNull = true; continue; }
-    hasNonNull = true;
-    const node = nodeFromValue(item);
-    if (node.kind === "null") { hasNull = true; continue; }
-    if (!members.some((m) => sameNode(m, node))) members.push(node); // 首现序去重（档位粒度）
-  }
-  if (members.length === 0) return { kind: "null" }; // [null] 或全 null
-  if (members.length === 1) return hasNull ? { kind: "union", members: [members[0], { kind: "null" }] } : members[0];
-  return hasNull ? { kind: "union", members: [...members, { kind: "null" }] } : { kind: "union", members };
-}
+/** 两个类型节点是否等价：基元按 kind（number 还比档位）；数组比元素；对象不在此判定——
+ *  对象样本一律走「合并」，不互判相同（旧实现把任意两个对象判为相同，导致异构元素的字段被丢弃） */
+type Obj = Extract<TypeNode, { kind: "object" }>;
 
 function sameNode(a: TypeNode, b: TypeNode): boolean {
   if (a.kind !== b.kind) return false;
   if (a.kind === "number" && b.kind === "number") return a.sub === b.sub;
-  return true; // 同 kind 基元视为同（object 在数组元素合并中走异构并集路径，不进 sameNode）
+  if (a.kind === "array" && b.kind === "array") {
+    if (!a.element || !b.element) return a.element === b.element;
+    return sameNode(a.element, b.element);
+  }
+  return a.kind !== "object" && a.kind !== "union";
+}
+
+/** number 档位取较宽者：int ⊂ long ⊂ double */
+function widerSub(a: NumSub, b: NumSub): NumSub {
+  const rank: Record<NumSub, number> = { int: 0, long: 1, double: 2 };
+  return rank[a] >= rank[b] ? a : b;
+}
+
+/** 把两个「同类型」的节点合并为一个（调用方已确认 kind 相同或均为 number） */
+function mergeSame(a: TypeNode, b: TypeNode): TypeNode {
+  if (a.kind === "number" && b.kind === "number") return { kind: "number", sub: widerSub(a.sub, b.sub) };
+  if (a.kind === "array" && b.kind === "array") {
+    if (!a.element) return b; // [] 与 [T] 合并 → [T]
+    if (!b.element) return a;
+    return { kind: "array", element: mergeNodes(a.element, b.element) };
+  }
+  return a; // 等价基元，取其一
+}
+
+/** 数组元素合并（根数组与字段内数组同一条路径）：
+ *  - 全部为对象且不含 null → 字段并集（缺席字段 optional；同名字段类型不同 → 递归合并）
+ *  - 否则 → union：对象样本先合并为一个对象，再与其他类型联合；null 作为 union 成员
+ *  - 空数组 → null（元素未知） */
+function mergeElements(items: unknown[]): TypeNode | null {
+  if (items.length === 0) return null;
+  return mergeNodes(...items.map(nodeFromValue));
+}
+
+/** 任意个节点的合并。两个等价基元 → 其一；两个对象 → 字段并集；其余 → union */
+function mergeNodes(...nodes: TypeNode[]): TypeNode | null {
+  const present = nodes.filter((n): n is TypeNode => n !== null);
+  if (present.length === 0) return null;
+  if (present.length === 1) return present[0];
+
+  const objects = present.filter((n) => n.kind === "object");
+  const rest = present.filter((n) => n.kind !== "object");
+
+  // 全部为对象（且不含 null）→ 字段并集
+  if (rest.length === 0) return mergeObjects(objects as Obj[]);
+  // 没有对象、其余全是 null（如 [null, null]）→ null
+  if (objects.length === 0 && rest.every((n) => n.kind === "null")) return { kind: "null" };
+
+  // union 成员：对象样本先合并为一个，放回首个对象样本出现的位置（保持首现序），再与其他成员联合；null 记为成员
+  const mergedObject = mergeObjects(objects as Obj[]);
+  const candidates: TypeNode[] = [];
+  let placed = false;
+  for (const n of present) {
+    if (n.kind === "object") {
+      if (!placed) {
+        candidates.push(mergedObject);
+        placed = true;
+      }
+    } else candidates.push(n);
+  }
+  const members: TypeNode[] = [];
+  for (const cur of candidates) {
+    const idx = members.findIndex((m) => sameNode(m, cur));
+    if (idx >= 0) members[idx] = mergeSame(members[idx], cur); // 等价成员合并为较宽者（int + long → long）
+    else members.push(cur);
+  }
+  // 等价成员合并后只剩一个（如 [1, 2, 3] 或 [null, null]）→ 不包 union
+  return members.length === 1 ? members[0] : { kind: "union", members };
+}
+
+/** 字段并集：同名字段的多个样本类型合并；未出现在全部对象中的字段为 optional */
+function mergeObjects(objs: Extract<TypeNode, { kind: "object" }>[]): Extract<TypeNode, { kind: "object" }> {
+  const samples = new Map<string, TypeNode[]>();
+  const presence = new Map<string, number>();
+  for (const o of objs) {
+    for (const f of o.fields) {
+      samples.set(f.name, [...(samples.get(f.name) ?? []), f.type]);
+      presence.set(f.name, (presence.get(f.name) ?? 0) + 1);
+    }
+  }
+  const fields = [...samples.entries()].map(([name, types]) => ({
+    name,
+    type: mergeNodes(...types) as TypeNode,
+    optional: presence.get(name)! < objs.length,
+  }));
+  return { kind: "object", name: "", fields };
 }
 
 /** PascalCase 派生：user-profile → UserProfile；非法字符切词后拼装 */
@@ -667,14 +844,25 @@ function pascalOf(key: string): string {
 
 export interface TypeTree {
   root: TypeNode;
-  /** 全部命名类型（含根），按树中首次出现顺序（父先子后） */
+  /** 全部命名类型（含根）。顺序：根在最前，其后为同级字段的逆序、深度优先——
+   *  占名按字段出现顺序进行，此处的逆序只描述声明输出顺序（界面行序与之一致） */
   named: Array<{ name: string; node: Extract<TypeNode, { kind: "object" }> }>;
 }
 
-/** JSON → 类型树。命名规则：根=Root；嵌套 object/数组对象元素按【全路径】PascalCase 派生
- *  （user.profile → UserProfile；数组元素路径为字段名，如 items[].user → ItemsUser）；
- *  冲突按首次出现顺序占名，后到者追加递增序号（User2）。
- *  根数组三态：原始数组→array 别名形态；对象数组（同构/异构）→字段并集提升为 Root（异构独有字段 optional）。 */
+/** 与 Java 常用类型同名的嵌套类型名会遮蔽 java.lang / java.util 中的类（如 List、String），
+ *  致渲染出的 List<T> 等无法解析。名单写死 15 个，四语言统一处理（类型树与语言无关） */
+const JAVA_COMMON_TYPES = new Set([
+  "List", "Map", "Set",
+  "String", "Object", "Number", "Date",
+  "Boolean", "Byte", "Short", "Integer", "Long", "Float", "Double", "Character",
+]);
+
+/** JSON → 类型树。
+ *  推断：数组元素合并对根数组与字段内数组走同一条路径（mergeElements）；根数组的元素为对象与 null
+ *  时忽略 null、提升为根。
+ *  命名：根最先占 Root；嵌套对象按全路径 PascalCase 派生（user.profile → UserProfile），数组元素加
+ *  Element 后缀（只对元素本身加一次，其子路径不带）；后到者追加序号，派生名也登记占位；与 Java
+ *  常用类型同名时加所属类型名前缀。 */
 export function buildTypeTree(json: string): TypeTree | null {
   let value: unknown;
   try {
@@ -684,72 +872,84 @@ export function buildTypeTree(json: string): TypeTree | null {
   }
   if (value === null || typeof value !== "object") return null;
 
-  const used = new Map<string, number>();
+  const used = new Set<string>();
   const named: TypeTree["named"] = [];
 
+  /** 占名：基名未被占则直接用；否则追加序号（从 2 起），派生名本身也登记为已占 */
   const claimName = (base: string): string => {
-    const n = (used.get(base) ?? 0) + 1;
-    used.set(base, n);
-    return n === 1 ? base : `${base}${n}`;
+    if (!used.has(base)) {
+      used.add(base);
+      return base;
+    }
+    let n = 2;
+    while (used.has(`${base}${n}`)) n++;
+    const name = `${base}${n}`;
+    used.add(name);
+    return name;
   };
 
-  /** 递归：为 node 及其全部嵌套 object 命名。path = 从根到该节点的键路径（数组不增段） */
-  const decorateAll = (node: TypeNode, path: string[], isRootObject: boolean): void => {
+  /** 为对象及其全部嵌套对象命名。
+   *  pathBase  子字段的路径基名（不含 Element 后缀，但保留派生序号）
+   *  asElement 当前对象是否为数组元素
+   *  isRoot    当前对象是否为根（Root）
+   *  ownerBase 所属类型的最终名。只在根对象的直接子字段命中 Java 名单时真正生效——那时子字段的基名是裸的
+   *            （如 "List"），须由它补出 "Root"；更深的层级基名已自带父路径（"AList"），不会命中名单 */
+  const decorate = (node: TypeNode, pathBase: string, asElement: boolean, isRoot: boolean, ownerBase: string): void => {
     if (node.kind === "object") {
-      // 先命名子对象（深度优先，父引用子名）
-      for (const f of node.fields) {
-        if (f.type.kind === "object") decorateAll(f.type, [...path, f.name], false);
-        else if (f.type.kind === "array" && f.type.element && f.type.element.kind === "object") {
-          decorateAll(f.type.element, [...path, f.name], false); // 数组元素类型名取字段路径
-        } else if (f.type.kind === "union") {
-          for (const m of f.type.members) if (m.kind === "object") decorateAll(m, [...path, f.name], false);
-        }
+      // 先给自己占名（拿到最终名），再传给子字段作「所属类型名」
+      if (isRoot) {
+        node.name = "Root"; // 根在入口已 claimName，此处直接使用
+      } else {
+        let base = pathBase === "" ? "RootElement" : pathBase + (asElement ? "Element" : "");
+        if (JAVA_COMMON_TYPES.has(base)) base = pascalOf(ownerBase || "Root") + base;
+        node.name = claimName(base);
       }
-      node.name = claimName(isRootObject ? "Root" : pascalOf(path.join(".")));
-      named.unshift({ name: node.name, node }); // unshift：父在列表前（先声明被引用的顺序按需渲染调整）
+      // 子字段的路径基名：数组元素的 Element 不带入子路径；根数组别名下的 RootElement 是例外
+      // （Root 在此不存在，子路径须保留 RootElement，如 RootElementList）
+      const childBase = isRoot ? "" : pathBase === "" ? node.name : asElement ? node.name.replace(/Element(\d+)?$/, "$1") : node.name;
+      for (const f of node.fields) {
+        const next = childBase + pascalOf(f.name);
+        if (f.type.kind === "object") decorate(f.type, next, false, false, node.name);
+        else if (f.type.kind === "array") decorate(f.type, next, true, false, node.name);
+        else if (f.type.kind === "union") decorate(f.type, next, false, false, node.name);
+      }
+      named.unshift({ name: node.name, node }); // unshift 放在遍历之后：同级字段逆序、根排最前
       return;
     }
-    if (node.kind === "array" && node.element) decorateAll(node.element, path, false);
-    if (node.kind === "union") for (const m of node.members) decorateAll(m, path, false);
+    if (node.kind === "array") {
+      if (node.element) decorate(node.element, pathBase, true, false, ownerBase);
+      return;
+    }
+    if (node.kind === "union") for (const m of node.members) decorate(m, pathBase, asElement, false, ownerBase);
   };
 
   let root: TypeNode;
 
-  if (Array.isArray(value)) {
-    const nullCount = value.filter((v) => v === null).length;
-    const objectItems = value.filter((v) => v !== null && typeof v === "object" && !Array.isArray(v));
-    const primitiveOrArrayItems = value.filter((v) => v !== null && !(typeof v === "object" && !Array.isArray(v)));
+  // 根最先占名：任何子对象命名之前先占 Root，字段 root 的对象不会再抢走它
+  used.add("Root");
 
-    if (objectItems.length > 0 && primitiveOrArrayItems.length === 0) {
-      // 对象数组（同构/异构统一）：字段并集；某字段未出现在全部对象中 → optional
-      const fieldTypes = new Map<string, TypeNode[]>();
-      const fieldPresence = new Map<string, number>();
-      for (const item of objectItems as Record<string, unknown>[]) {
-        for (const [k, v] of Object.entries(item)) {
-          const node = nodeFromValue(v);
-          const arr = fieldTypes.get(k) ?? [];
-          if (!arr.some((t) => sameNode(t, node))) arr.push(node);
-          fieldTypes.set(k, arr);
-          fieldPresence.set(k, (fieldPresence.get(k) ?? 0) + 1);
-        }
+  if (Array.isArray(value)) {
+    const element = mergeElements(value);
+    root = { kind: "array", element };
+    if (element?.kind === "object") {
+      // 对象数组 → 提升为根
+      root = element;
+      decorate(element, "", false, true, "");
+    } else if (element?.kind === "union") {
+      const nonNull = element.members.filter((m) => m.kind !== "null");
+      if (nonNull.length === 1 && nonNull[0].kind === "object") {
+        // 根数组例外：对象 + null → 忽略 null，提升为根
+        root = nonNull[0];
+        decorate(nonNull[0], "", false, true, "");
+      } else {
+        decorate(element, "", true, false, ""); // 别名：其中的对象命名为 RootElement
       }
-      const total = objectItems.length;
-      const fields = [...fieldTypes.entries()].map(([name, types]) => ({
-        name,
-        type: types.length === 1 ? types[0] : ({ kind: "union", members: types } as TypeNode),
-        optional: fieldPresence.get(name)! < total, // 未出现在全部对象 → optional
-      }));
-      const obj: Extract<TypeNode, { kind: "object" }> = { kind: "object", name: "", fields };
-      root = obj;
-      decorateAll(obj, [], true);
-    } else {
-      // 原始类型数组 / 混合 / 空数组：array 形态（元素可能 union，null 元素并入 union）
-      root = { kind: "array", element: mergeElements(value) };
-      if (root.element) decorateAll(root.element, [], false); // 对象元素命名（防御路径，正常已被上分支拦截）
+    } else if (element) {
+      decorate(element, "", true, false, "");
     }
   } else {
     root = nodeFromValue(value);
-    decorateAll(root, [], true);
+    decorate(root, "", false, true, "");
   }
 
   return { root, named };
@@ -759,16 +959,85 @@ export function buildTypeTree(json: string): TypeTree | null {
 
 export type TargetLang = "typescript" | "java" | "go" | "python";
 
-/** 键清洗 */
+type ObjNode = Extract<TypeNode, { kind: "object" }>;
+
+/** 键清洗：TS / Java。键已是合法标识符（不含分隔符）时保留原样——用户键的大小写不被改写 */
 function camelKey(key: string): string {
+  if (/^[A-Za-z$][A-Za-z0-9$]*$/.test(key)) return key;
   const words = key.split(/[^A-Za-z0-9]+/).filter(Boolean);
   if (!words.length) return "field";
   return words.map((w, i) => (i === 0 ? w[0].toLowerCase() + w.slice(1) : w[0].toUpperCase() + w.slice(1))).join("");
 }
-function pascalKey(key: string): string { return pascalOf(key); }
+function pascalKey(key: string): string {
+  return pascalOf(key);
+}
+/** 键清洗：Python（snake_case）。不改大小写——关键字判定大小写敏感（Class 不是关键字，True 是） */
 function snakeKey(key: string): string {
   const s = key.replace(/[^A-Za-z0-9]+/g, "_");
   return s || "field";
+}
+
+/** 保留字表。Python：keyword.kwlist（3.13）；Java：硬关键字（JLS §3.9，含 true / false / null 与 _，
+ *  不含 var / record / yield 等上下文关键字）。Go 关键字全小写、字段名 PascalCase 化后不命中；TS 接口成员名不受限——二者为空操作 */
+const PY_KEYWORDS = new Set([
+  "False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue", "def", "del",
+  "elif", "else", "except", "finally", "for", "from", "global", "if", "import", "in", "is", "lambda", "nonlocal",
+  "not", "or", "pass", "raise", "return", "try", "while", "with", "yield",
+]);
+const JAVA_KEYWORDS = new Set([
+  "abstract", "assert", "boolean", "break", "byte", "case", "catch", "char", "class", "const", "continue",
+  "default", "do", "double", "else", "enum", "extends", "final", "finally", "float", "for", "goto", "if",
+  "implements", "import", "instanceof", "int", "interface", "long", "native", "new", "package", "private",
+  "protected", "public", "return", "short", "static", "strictfp", "super", "switch", "synchronized", "this",
+  "throw", "throws", "transient", "try", "void", "volatile", "while", "_", "true", "false", "null",
+]);
+
+/** 数字开头加 the：123-name → the_123_name / the123Name */
+function fixDigitStart(name: string, lang: TargetLang): string {
+  if (!/^[0-9]/.test(name)) return name;
+  if (lang === "python") return `the_${name}`;
+  if (lang === "go") return `The${name}`;
+  return `the${name}`;
+}
+
+/** 由类型名得到字段名前缀的形态：Python snake_case（全小写）、Go PascalCase、TS / Java camelCase */
+function ownerPrefix(typeName: string, lang: TargetLang): string {
+  const words = typeName.split(/(?=[A-Z])/).filter(Boolean);
+  if (lang === "python") return words.map((w) => w.toLowerCase()).join("_");
+  if (lang === "go") return typeName;
+  return words.map((w, i) => (i === 0 ? w[0].toLowerCase() + w.slice(1) : w)).join("");
+}
+
+/** 对象的字段名（按语言清洗 + the 前缀 + 保留字前缀 + 撞名前缀），同一对象内唯一。
+ *  保留字或撞名时后到者加所属类型名前缀；保留字改名时原键先按该语言惯例清洗再拼前缀；仍撞名则反复追加 */
+function fieldNames(node: ObjNode, lang: TargetLang, typeName: string): string[] {
+  const prefix = ownerPrefix(typeName, lang);
+  const join = (n: string): string => (lang === "python" ? `${prefix}_${n}` : lang === "go" ? `${prefix}${n}` : `${prefix}${n[0].toUpperCase()}${n.slice(1)}`);
+  const keywords = lang === "python" ? PY_KEYWORDS : lang === "java" ? JAVA_KEYWORDS : null;
+  const base = node.fields.map((f) => {
+    let n = lang === "go" ? pascalKey(f.name) : lang === "python" ? snakeKey(f.name) : camelKey(f.name);
+    n = fixDigitStart(n, lang);
+    // 保留字：按清洗后的名字判定（大小写敏感）；命中后原键先按该语言惯例清洗再拼前缀（True → root_true）
+    if (keywords?.has(n)) n = join(lang === "python" ? n.toLowerCase() : n);
+    return n;
+  });
+  const seen = new Set<string>();
+  return base.map((n) => {
+    let cand = n;
+    for (let k = 0; seen.has(cand) && k < 50; k++) cand = join(cand);
+    seen.add(cand);
+    return cand;
+  });
+}
+
+/** Go：encoding/json 无法用 tag 映射的键。依据标准库 isValidTag / parseTag：
+ *  为空（tag 无效）；含逗号（parseTag 先按逗号切分，tag 名被截断）；
+ *  含引号、反斜杠等不在白名单内的字符（isValidTag 拒绝）。
+ *  "-" 不在其列——tag 写 "-," 即可映射，由 goTag 单独处理 */
+function goUnmappableKey(key: string): boolean {
+  if (key === "" || key === "-") return key === "";
+  // isValidTag 白名单：字母、数字，及 !#$%&()*+-./:;<=>?@[]^_{|}~ 与空格
+  return /[^\p{L}\p{N}!#$%&()*+\-./:;<=>?@\[\]^_{|}~ ]/u.test(key);
 }
 
 const INT_LIMIT = 2147483648; // 2^31（绝对值上限，精确区间 [-2^31, 2^31-1]）
@@ -776,7 +1045,7 @@ const LONG_LIMIT = 9223372036854775808; // 2^63
 
 interface RenderCtx {
   lang: TargetLang;
-  typeName: (node: Extract<TypeNode, { kind: "object" }>) => string;
+  typeName: (node: ObjNode) => string;
   pendingOverflow: boolean; // 渲染中出现过超 long 数值 → 该字段渲染 string（数值在树外信息，用字段级判断）
 }
 
@@ -800,35 +1069,47 @@ function primType(node: TypeNode, ctx: RenderCtx): string {
   return "UNKNOWN";
 }
 
-/** union：null 成员 → T | null（TS/Python）/ T（Java 包装类型天然可空）/ *T 指针（Go 在字段层处理，此处返回基类型联合） */
+/** union 成员 → 类型字符串（成员可能是数组，故不直接用 primType） */
+function memberType(node: TypeNode, ctx: RenderCtx): string {
+  if (node.kind === "array") return arrayType(node.element, ctx);
+  return primType(node, ctx);
+}
+
+/** union：null 成员 → T | null（TS/Python）/ 引用类型天然可空（Java）/ Go 按分级规则。
+ *  等价成员合并后只剩一个 → 直接返回该成员（不再包成 union） */
 function unionType(node: Extract<TypeNode, { kind: "union" }>, ctx: RenderCtx): string {
   const L = ctx.lang;
   const nonNull = node.members.filter((m) => m.kind !== "null");
   const hasNull = node.members.length > nonNull.length;
-  const parts = nonNull.map((m) => primType(m, ctx));
-  if (L === "java") return parts.length === 1 ? parts[0] : "Object"; // Java 多类型并 Object（List 惯例）
-  if (L === "go") return parts.length === 1 ? parts[0] : "interface{}";
+  // 语言内等价合并（如 TS 的 int / long / double 均为 number）
+  const parts = nonNull.map((m) => memberType(m, ctx)).filter((p, i, arr) => arr.indexOf(p) === i);
+  if (L === "java") return parts.length === 1 ? parts[0] : "Object"; // 引用类型天然可空，含 null 不加标记
+  if (L === "go") return parts.length === 1 ? parts[0] : "interface{}"; // 含 null 时由 Go 字段层取指针
   if (L === "python") {
     const py = parts.length === 1 ? parts[0] : `Union[${parts.join(", ")}]`;
     return hasNull ? `Optional[${py}]` : py;
   }
-  // TS：语言内等价合并（number 家族去重）
-  const merged = parts.filter((p, i) => p === "number" ? parts.indexOf("number") === i : true);
-  return hasNull ? [...merged, "null"].join(" | ") : merged.join(" | ");
+  return hasNull ? [...parts, "null"].join(" | ") : parts.join(" | ");
 }
 
-/** 数组节点 → 类型字符串 */
+/** 数组节点 → 类型字符串。TS 中元素为 union 时加括号（(string | number)[]）；元素为数组时递归（[[1,2]] → number[][]） */
 function arrayType(element: TypeNode | null, ctx: RenderCtx, itemWrap?: (t: string) => string): string {
-  if (!element) {
-    // 空数组/纯 null → unknown[]
-    const u = ctx.lang === "java" ? "Object" : ctx.lang === "go" ? "interface{}" : ctx.lang === "python" ? "Any" : "unknown";
-    const inner = itemWrap ? itemWrap(u) : u;
-    return wrapArray(inner, ctx);
-  }
   let inner: string;
-  if (element.kind === "object") inner = ctx.typeName(element);
-  else if (element.kind === "union") inner = unionType(element, ctx);
-  else inner = primType(element, ctx);
+  if (!element) {
+    inner = ctx.lang === "java" ? "Object" : ctx.lang === "go" ? "interface{}" : ctx.lang === "python" ? "Any" : "unknown";
+  } else if (element.kind === "object") inner = ctx.typeName(element);
+  else if (element.kind === "array") inner = arrayType(element.element, ctx);
+  else if (element.kind === "union") {
+    const nonNull = element.members.filter((m) => m.kind !== "null");
+    const hasNull = element.members.length > nonNull.length;
+    // Go：元素为「对象 + null」→ 指针切片 []*T（切片 nil 即 null，数组本身不取指针）
+    if (ctx.lang === "go" && hasNull && nonNull.length === 1 && nonNull[0].kind !== "array") {
+      inner = `*${memberType(nonNull[0], ctx)}`;
+    } else {
+      inner = unionType(element, ctx);
+      if (ctx.lang === "typescript") inner = `(${inner})`;
+    }
+  } else inner = primType(element, ctx);
   if (itemWrap) inner = itemWrap(inner);
   return wrapArray(inner, ctx);
 }
@@ -844,28 +1125,18 @@ function wrapArray(inner: string, ctx: RenderCtx): string {
 /** 字段值节点 → 类型字符串（完整，含数组） */
 function valueType(node: TypeNode, ctx: RenderCtx): string {
   if (node.kind === "array") return arrayType(node.element, ctx);
-  if (node.kind === "number") {
-    // 超 long 降级 string（渲染层判断需要数值——树层不携带值，超 long 数在 JSON.parse 后仍为 number，
-    // sub 记 long；此处通过 ctx.pendingOverflow 由构建侧标注（buildTypeTree 后处理：超大值字段替换为 string 节点）
-    return primType(node, ctx);
-  }
   return primType(node, ctx);
 }
 
 // ---------- TypeScript 渲染 ----------
 
 function renderTs(tree: TypeTree): string {
+  const ctx: RenderCtx = { lang: "typescript", typeName: (n) => n.name, pendingOverflow: false };
   const blocks: string[] = [];
-  if (tree.root.kind === "array") {
-    blocks.push(`type Root = ${arrayType(tree.root.element, { lang: "typescript", typeName: (n) => n.name, pendingOverflow: false })};`);
-  }
+  if (tree.root.kind === "array") blocks.push(`type Root = ${arrayType(tree.root.element, ctx)};`);
   for (const { name, node } of tree.named) {
-    const lines = node.fields.map((f) => {
-      const t = f.type.kind === "array" ? arrayType(f.type.element, { lang: "typescript", typeName: (n) => n.name, pendingOverflow: false }) : valueType(f.type, { lang: "typescript", typeName: (n) => n.name, pendingOverflow: false });
-      const opt = f.optional ? "?" : "";
-      const nullSuffix = f.type.kind === "null" ? "" : "";
-      return `  ${camelKey(f.name)}${opt}: ${t}${nullSuffix};`;
-    });
+    const names = fieldNames(node, "typescript", name);
+    const lines = node.fields.map((f, i) => `  ${names[i]}${f.optional ? "?" : ""}: ${valueType(f.type, ctx)};`);
     blocks.push(`interface ${name} {\n${lines.join("\n")}\n}`);
   }
   return blocks.join("\n\n");
@@ -880,56 +1151,71 @@ function renderJava(tree: TypeTree): string {
     return arrayType(tree.root.element, ctx);
   }
   // 嵌套对象渲染为 static class，内联在父类体内（先字段后嵌套声明）
-  const emit = (name: string, node: Extract<TypeNode, { kind: "object" }>, indent: string): string => {
-    const fieldLines = node.fields.map((f) => {
-      const t = f.type.kind === "array" ? arrayType(f.type.element, ctx) : primType(f.type, ctx);
-      return `${indent}    private ${t} ${camelKey(f.name)};`;
-    });
-    const nestedParts: string[] = [];
-    const pushNested = (child: Extract<TypeNode, { kind: "object" }>): void => {
-      nestedParts.push(emit(child.name, child, `${indent}    `));
+  const emit = (entry: { name: string; node: ObjNode }, indent: string): string => {
+    const names = fieldNames(entry.node, "java", entry.name);
+    const fieldLines = entry.node.fields.map((f, i) => `${indent}    private ${valueType(f.type, ctx)} ${names[i]};`);
+    const nested: string[] = [];
+    // 收集字段值里引用的全部对象类型——沿任意深度的数组与 union 一路向下（二维数组的元素也是数组）
+    const collected = new Map<string, ObjNode>();
+    const collect = (node: TypeNode): void => {
+      if (node.kind === "object") collected.set(node.name, node);
+      else if (node.kind === "array") { if (node.element) collect(node.element); }
+      else if (node.kind === "union") node.members.forEach(collect);
     };
-    for (const f of node.fields) {
-      if (f.type.kind === "object") pushNested(f.type);
-      else if (f.type.kind === "array" && f.type.element?.kind === "object") pushNested(f.type.element);
-      else if (f.type.kind === "union") for (const m of f.type.members) if (m.kind === "object") pushNested(m);
+    entry.node.fields.forEach((f) => collect(f.type));
+    for (const child of collected.values()) {
+      nested.push(emit({ name: child.name, node: child }, `${indent}    `));
     }
-    const parts = [`${indent}public ${indent ? "static " : ""}class ${name} {`, ...fieldLines, ...nestedParts, `${indent}}`];
+    const parts = [`${indent}public ${indent ? "static " : ""}class ${entry.name} {`, ...fieldLines, ...nested, `${indent}}`];
     return parts.join("\n");
   };
-  return emit("Root", tree.named[0].node, "");
+  return emit(tree.named[0], "");
 }
 
 // ---------- Go 渲染 ----------
 
-function goFieldName(key: string, optional: boolean): string {
-  const p = pascalKey(key);
-  return p;
+/** Go 字段类型：union 含 null 且非 null 成员唯一 → 指针 *T（数组成员不取指针，切片 nil 即 null）；
+ *  optional 字段 → 指针；其余按 primType */
+function goValueType(node: TypeNode, optional: boolean, ctx: RenderCtx): string {
+  if (node.kind === "array") return arrayType(node.element, ctx);
+  if (node.kind === "union") {
+    const nonNull = node.members.filter((m) => m.kind !== "null");
+    const hasNull = node.members.length > nonNull.length;
+    if (hasNull && nonNull.length === 1) {
+      const m = nonNull[0];
+      return m.kind === "array" ? arrayType(m.element, ctx) : `*${primType(m, ctx)}`;
+    }
+    return unionType(node, ctx);
+  }
+  return optional ? `*${primType(node, ctx)}` : primType(node, ctx);
+}
+
+/** Go struct tag：可空字段（union 含 null）不带 omitempty——显式 null 优先，否则 {"a":null} 序列化会丢字段；
+ *  "-" 键的 tag 须写成 "-,"（裸 "-" 是 encoding/json 的「跳过此字段」标记） */
+function goTag(key: string, optional: boolean, nullable: boolean): string {
+  if (key === "-") return `json:"-,"`;
+  return `json:"${key}${optional && !nullable ? ",omitempty" : ""}"`;
 }
 
 function renderGo(tree: TypeTree): string {
   const ctx: RenderCtx = { lang: "go", typeName: (n) => n.name, pendingOverflow: false };
-  if (tree.root.kind === "array") {
-    return `type Root = ${arrayType(tree.root.element, ctx)}`;
-  }
   const blocks: string[] = [];
+  if (tree.root.kind === "array") blocks.push(`type Root = ${arrayType(tree.root.element, ctx)}`);
+  // 告警：汇总当前树内全部类型的坏键（按 JSON 出现顺序，不去重）
+  const badKeys: string[] = [];
+  for (const { node } of [...tree.named].reverse()) {
+    for (const f of node.fields) if (goUnmappableKey(f.name)) badKeys.push(f.name);
+  }
   for (const { name, node } of tree.named) {
-    const lines = node.fields.map((f) => {
-      let t: string;
-      if (f.type.kind === "array") t = arrayType(f.type.element, ctx);
-      else if (f.type.kind === "union") {
-        // union with null + optional → 指针基类型；否则 interface{}
-        const nonNull = f.type.members.filter((m) => m.kind !== "null");
-        t = f.optional && nonNull.length === 1 ? `*${primType(nonNull[0], ctx)}` : unionType(f.type, ctx);
-      }
-      else if (f.optional) t = `*${primType(f.type, ctx)}`; // optional 字段 → 指针
-      else t = primType(f.type, ctx);
-      const tag = `json:"${f.name}${f.optional ? ",omitempty" : ""}"`;
-      return `	${goFieldName(f.name, f.optional)} ${t} \`${tag}\``;
+    const names = fieldNames(node, "go", name);
+    const lines = node.fields.map((f, i) => {
+      const nullable = f.type.kind === "union" && f.type.members.some((m) => m.kind === "null");
+      return `	${names[i]} ${goValueType(f.type, f.optional, ctx)} \`${goTag(f.name, f.optional, nullable)}\``;
     });
-    blocks.push(`type ${name} struct {
-${lines.join("\n")}
-}`);
+    blocks.push(`type ${name} struct {\n${lines.join("\n")}\n}`);
+  }
+  if (badKeys.length) {
+    blocks.unshift(`// warning: key(s) [${badKeys.map((k) => JSON.stringify(k)).join(", ")}] cannot be mapped by encoding/json; consider a map`);
   }
   return blocks.join("\n\n");
 }
@@ -938,50 +1224,70 @@ ${lines.join("\n")}
 
 function renderPython(tree: TypeTree): string {
   const ctx: RenderCtx = { lang: "python", typeName: (n) => n.name, pendingOverflow: false };
-  const imports = new Set<string>(["dataclass"]);
-  // 收集 typing imports
-  const scan = (node: TypeNode): void => {
-    if (node.kind === "array") { imports.add("List"); if (node.element) scan(node.element); }
-    else if (node.kind === "union") { imports.add("Union"); node.members.forEach(scan); }
-    else if (node.kind === "null") imports.add("Any");
-    else if (node.kind === "object") node.fields.forEach((f) => scan(f.type));
+  // 收集代码体中实际用到的 typing 名字（而非按节点种类预判）
+  const used = new Set<string>();
+  const body = (node: TypeNode): string => {
+    if (node.kind === "array") {
+      used.add("List");
+      if (!node.element) {
+        used.add("Any");
+        return "List[Any]";
+      }
+      return `List[${body(node.element)}]`;
+    }
+    if (node.kind === "union") {
+      const nonNull = node.members.filter((m) => m.kind !== "null");
+      const hasNull = node.members.length > nonNull.length;
+      const parts = nonNull.map(body);
+      let py: string;
+      if (parts.length === 1) py = parts[0];
+      else {
+        used.add("Union");
+        py = `Union[${parts.join(", ")}]`;
+      }
+      if (!hasNull) return py;
+      used.add("Optional");
+      return `Optional[${py}]`;
+    }
+    if (node.kind === "null") {
+      used.add("Any");
+      return "Any";
+    }
+    return primType(node, ctx);
   };
-  scan(tree.root);
-  // null → Any 单独出现时 Optional 不需要；union 含 null → Optional
-  const needOptional = (node: TypeNode): boolean => {
-    if (node.kind === "union" && node.members.some((m) => m.kind === "null")) return true;
-    if (node.kind === "array" && node.element) return needOptional(node.element);
-    return false;
-  };
-  const optScan = (node: TypeNode): void => {
-    if (node.kind === "object") {
-      for (const f of node.fields) if (needOptional(f.type)) { imports.add("Optional"); break; }
-      node.fields.forEach((f) => optScan(f.type));
-    } else if (node.kind === "array" && node.element) optScan(node.element);
-  };
-  optScan(tree.root);
 
-  const blocks: string[] = [`from ${[...imports].sort().map((i) => (i === "dataclass" ? "dataclasses import dataclass" : i)).join(", ").replace("dataclasses import dataclass", "dataclasses")}`];
-  // 简化：直接生成标准 import 头
-  blocks[0] = `from dataclasses import dataclass`;
-  const typingImports = [...imports].filter((i) => i !== "dataclass").sort();
-  if (typingImports.length) blocks[0] += `
-from typing import ${typingImports.join(", ")}`;
+  // 类按依赖顺序定义：被引用的类先于引用者（Python 3.13 及更早版本不支持裸注解的前向引用）
+  const byName = new Map(tree.named.map((n) => [n.name, n]));
+  const visiting = new Set<string>();
+  const ordered: TypeTree["named"] = [];
+  const visit = (name: string): void => {
+    if (visiting.has(name)) return;
+    visiting.add(name);
+    const entry = byName.get(name);
+    if (!entry) return;
+    const deps = new Set<string>();
+    const collect = (node: TypeNode): void => {
+      if (node.kind === "object") deps.add(node.name);
+      else if (node.kind === "array") { if (node.element) collect(node.element); }
+      else if (node.kind === "union") node.members.forEach(collect);
+    };
+    entry.node.fields.forEach((f) => collect(f.type));
+    for (const d of deps) visit(d); // 先输出被引用的类
+    ordered.push(entry);
+  };
+  visit(tree.named[0].name);
 
-  if (tree.root.kind === "array") {
-    blocks.push(`Root = ${arrayType(tree.root.element, ctx)}`);
-    return blocks.join("\n\n");
+  // 先算出别名的类型（这一步会收集它用到的 typing 名字），但输出时放在类之后——别名引用的类须先定义
+  const alias = tree.root.kind === "array" ? `Root = ${body(tree.root)}` : null;
+  const blocks: string[] = [];
+  for (const { name, node } of ordered) {
+    const names = fieldNames(node, "python", name);
+    const lines = node.fields.map((f, i) => `    ${names[i]}: ${body(f.type)}`);
+    blocks.push(`@dataclass\nclass ${name}:\n${lines.length ? lines.join("\n") : "    pass"}`);
   }
-  for (const { name, node } of tree.named) {
-    const lines = node.fields.map((f) => {
-      let t: string;
-      if (f.type.kind === "array") t = arrayType(f.type.element, ctx);
-      else t = primType(f.type, ctx);
-      return `    ${snakeKey(f.name)}: ${t}`;
-    });
-    blocks.push(`@dataclass\nclass ${name}:\n${lines.join("\n")}`);
-  }
-  return blocks.join("\n\n");
+  if (alias) blocks.push(alias);
+  const typingImports = [...used].sort();
+  return [`from dataclasses import dataclass${typingImports.length ? `\nfrom typing import ${typingImports.join(", ")}` : ""}`, ...blocks].join("\n\n");
 }
 
 /** 渲染入口：语言分发 */

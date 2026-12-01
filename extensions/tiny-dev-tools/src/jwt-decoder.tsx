@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { readFileSync } from "node:fs";
 import { List, Action, ActionPanel, Icon, Keyboard, Toast, showToast, Clipboard, Form, useNavigation, showHUD } from "@raycast/api";
 import { decodeJwt, verifyHs256, verifyAsymmetric, jwtStatus, JWT_TIME_CLAIMS, detectJwt, type JwtStatusLevel } from "./lib/pure";
-import { parseHashInput, fmtLocal, fmtRelative, formatJson } from "./lib/pure";
+import { parseHashInput, fmtLocal, fmtRelative, formatJson, formatVerifyResult } from "./lib/pure";
 import { usePrefill } from "./lib/prefill";
 
 const STATUS_ICON: Record<JwtStatusLevel, string> = {
@@ -45,8 +45,7 @@ function VerifyForm({ token, onResult }: { token: string; onResult: (r: string) 
     if (alg === "none") result = "Unsigned · verification skipped";
     else if (alg === "HS256") result = verifyHs256(token, raw) ? "✅ Signature valid" : "❌ Signature mismatch";
     else {
-      const r = verifyAsymmetric(token, raw, (path) => readFileSync(path.replace(/^~/, process.env.HOME ?? "~"), "utf8"));
-      result = r.ok ? "✅ Signature valid" : r.error === "mismatch" ? `⚠ Key type mismatch (${alg} needs an ${alg === "RS256" ? "RSA" : "EC"} key)` : "⚠ Unparseable public key";
+      result = formatVerifyResult(verifyAsymmetric(token, raw, (path) => readFileSync(path.replace(/^~/, process.env.HOME ?? "~"), "utf8")), alg);
     }
     onResult(result);
     pop();
@@ -74,13 +73,19 @@ function VerifyForm({ token, onResult }: { token: string; onResult: (r: string) 
 }
 
 export default function Command() {
-  const prefill = usePrefill(detectJwt);
+  const { text: prefill, loaded: prefillLoaded } = usePrefill(detectJwt);
   const [query, setQuery] = useState("");
   const [edited, setEdited] = useState(false); // 用户输入过即锁存：预填永久失效（含清空后）
+  // 命令时钟：过期状态与相对时间须随时间推移更新（与 timestamp 同款，1 秒周期）；关闭时清理
+  const [now, setNow] = useState<Date>(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   // 预填注入：一次性写入 query state（timestamp 同款）；edited 后不再注入
   useEffect(() => {
-    if (prefill && !edited && !query) setQuery(prefill);
+    if (prefill && !edited) setQuery(prefill);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prefill]);
 
@@ -92,17 +97,17 @@ export default function Command() {
   const { text, key } = parseHashInput(effectiveQuery);
   const jwt = text ? decodeJwt(text) : null;
 
-  // token 变化时清除 Form Verify结果（旧结果对应旧 token）
+  // token 或内联密钥变化时清除 Form 验签结果（旧结果只对应产生它的那组 token + 密钥）
   useEffect(() => {
     setFormResult(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [text]);
+  }, [text, key]);
 
   // 状态行组装：时间态 + Verify结果（存在时拼接）
   let statusText = "—";
   let verifyText = "";
   if (jwt) {
-    const st = jwtStatus(jwt.payload);
+    const st = jwtStatus(jwt.payload, now);
     statusText = `${STATUS_ICON[st.level]} ${st.label}`;
     const alg = typeof jwt.header.alg === "string" ? jwt.header.alg : "";
     if (formResult) verifyText = formResult; // Form Verify结果优先展示（token 变化时清除）
@@ -111,12 +116,7 @@ export default function Command() {
       if (alg === "none") verifyText = "Unsigned · verification skipped";
       else if (alg === "HS256") verifyText = verifyHs256(text, key) ? "✅ Signature valid" : "❌ Signature mismatch";
       else if (alg === "RS256" || alg === "ES256") {
-        const r = verifyAsymmetric(text, key, (path) => readFileSync(path.replace(/^~/, process.env.HOME ?? "~"), "utf8"));
-        verifyText = r.ok
-          ? "✅ Signature valid"
-          : r.error === "mismatch"
-            ? `⚠ Key type mismatch (${alg} needs an ${alg === "RS256" ? "RSA" : "EC"} key)`
-            : "⚠ Unparseable public key";
+        verifyText = formatVerifyResult(verifyAsymmetric(text, key, (path) => readFileSync(path.replace(/^~/, process.env.HOME ?? "~"), "utf8")), alg);
       }
     }
   }
@@ -127,7 +127,8 @@ export default function Command() {
         let subtitle = k;
         if ((JWT_TIME_CLAIMS as readonly string[]).includes(k) && typeof v === "number") {
           const d = new Date(v * 1000);
-          subtitle = `${k} · ${v} · ${fmtLocal(d)} · ${fmtRelative(d)}(relative to now)`;
+          // 相对时间基于命令时钟（now），随时间更新；后缀只作说明、不与方向词重复
+          subtitle = `${k} · ${v} · ${fmtLocal(d)} · ${fmtRelative(d, now)} (relative to now)`;
         }
         return { key: k, value: valueStr, subtitle };
       })
@@ -135,6 +136,7 @@ export default function Command() {
 
   return (
     <List
+      isLoading={!prefillLoaded}
       searchText={effectiveQuery}
       onSearchTextChange={(t) => {
         setEdited(true);
@@ -170,7 +172,7 @@ export default function Command() {
                 <Action.Push
                   title="Verify Signature…"
                   icon={Icon.Key}
-                  shortcut={Keyboard.Shortcut.Common.Refresh ?? { modifiers: ["cmd"], key: "v" }}
+                  shortcut={{ modifiers: ["cmd"], key: "v" }}
                   target={<VerifyForm token={text} onResult={setFormResult} />}
                 />
               </ActionPanel>

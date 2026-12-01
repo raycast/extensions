@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Form, Action, ActionPanel, Icon, showToast, Toast } from "@raycast/api";
-import { b64Encode, b64Decode, detectBase64, detectAnyText } from "./lib/pure";
+import { b64Encode, b64Decode, detectBase64, detectAnyText, classifyPrefill } from "./lib/pure";
 import { usePrefill } from "./lib/prefill";
 import { RadioGroup, type RadioOption } from "./lib/radio";
 
@@ -12,24 +12,30 @@ const MODES = [
 ] satisfies RadioOption<Mode>[];
 
 export default function Command() {
-  const prefill = usePrefill(detectBase64);
-  const anyPrefill = usePrefill(detectAnyText); // plain-text fallback prefill (keep encode mode)
+  // 单次读取：detector 数组任一命中即采用、返回同一段原文，再按固定优先序分类——
+  // 此前各调两次 usePrefill 并行读取，注入的文本与模式由到达顺序决定（Greptile「Prefill races choose the mode」）
+  const { text: prefill, loaded: prefillLoaded } = usePrefill([detectBase64, detectAnyText]);
   const [mode, setMode] = useState<Mode>("encode");
   const [input, setInput] = useState("");
+  const [edited, setEdited] = useState(false); // 用户输入过即锁存：晚到的预填不得覆盖用户输入
+  const injected = useRef(false); // 预填只注入一次
   const [result, setResult] = useState("");
 
-  // 预填注入：一次性写入Input state（与 json-format/timestamp 同款，已验证可靠）。
-  // 智能Mode：是合法 Base64（detectBase64 采纳）→ 解码Mode；普通文本（anyPrefill 回退）→ 保持编码Mode。
+  // 预填注入：一次性写入 Input state（与 json-format/timestamp 同款，已验证可靠）。
+  // 智能 Mode：是合法 Base64 → 解码 Mode；普通文本 → 编码 Mode。分类只看文本本身，与到达顺序无关
   useEffect(() => {
-    const p = prefill ?? anyPrefill;
-    if (p && !input) {
-      setInput(p);
-      const m: Mode = prefill ? "decode" : "encode";
+    if (prefill && !edited && !injected.current) {
+      setInput(prefill);
+      const m: Mode = classifyPrefill(prefill, [
+        { detect: detectBase64, kind: "decode" },
+        { detect: detectAnyText, kind: "encode" },
+      ]) ?? "encode";
       setMode(m);
-      apply(m, p);
+      apply(m, prefill);
+      injected.current = true;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prefill, anyPrefill]);
+  }, [prefill]);
 
   const effective = input;
   const effectiveMode: Mode = mode;
@@ -49,6 +55,7 @@ export default function Command() {
 
   return (
     <Form
+      isLoading={!prefillLoaded}
       actions={
         <ActionPanel>
           <Action.CopyToClipboard
@@ -97,6 +104,7 @@ export default function Command() {
         placeholder={effectiveMode === "encode" ? "Text (Unicode / Emoji supported)" : "Base64 (URL-safe & missing padding tolerated)"}
         value={input}
         onChange={(t) => {
+          setEdited(true);
           setInput(t);
           apply(mode, t);
         }}

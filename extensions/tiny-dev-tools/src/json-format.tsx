@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
-import { Form, Action, ActionPanel, Icon, showToast, Toast } from "@raycast/api";
-import { formatJson, detectJson } from "./lib/pure";
+import { Form, Action, ActionPanel, Icon, showToast, Toast, Clipboard } from "@raycast/api";
+import { formatJson, detectJson, copyableText } from "./lib/pure";
 import { usePrefill } from "./lib/prefill";
 import { RadioGroup, type RadioOption } from "./lib/radio";
 
@@ -13,15 +13,16 @@ const INDENTS = [
 ] satisfies RadioOption<Indent>[];
 
 export default function Command() {
-  const prefill = usePrefill(detectJson);
+  const { text: prefill, loaded: prefillLoaded } = usePrefill(detectJson);
   const [raw, setRaw] = useState("");
   const [indent, setIndent] = useState<Indent>("2");
   const [sort, setSort] = useState(false);
   const [originText, setOriginText] = useState<string | null>(null);
+  const [edited, setEdited] = useState(false); // 用户输入过即锁存：晚到的预填不得覆盖用户输入
 
   // 预填到达时注入输入并维持载入提示（与迁移前行为一致）
   useMemo(() => {
-    if (prefill && !raw) {
+    if (prefill && !edited) {
       setRaw(prefill);
       setOriginText(prefill);
     }
@@ -36,38 +37,50 @@ export default function Command() {
     const bytes = outcome.text.length;
     info = `✓ Valid JSON · ${bytes} chars · ${indent === "0" ? "minified" : indent + "-space indent"}${sort ? " · keys sorted" : ""}`;
   } else {
-    const { line, column, message } = outcome.error!;
+    const { line, column, message } = outcome.error;
     info = `✗ ${message}${line ? ` (line ${line}, col ${column})` : ""}`;
   }
 
   return (
     <Form
-      isLoading={false}
+      isLoading={!prefillLoaded}
       actions={
         <ActionPanel>
-          <Action.CopyToClipboard
+          {/* 先判断再复制 / 粘贴：结果无效时不得把空串写入剪贴板或前台应用 */}
+          <Action
             title="Copy Result"
-            content={outcome?.ok ? outcome.text : ""}
-            onCopy={async () => {
-              if (!outcome?.ok) {
+            icon={Icon.Clipboard}
+            onAction={async () => {
+              const text = outcome?.ok ? copyableText(outcome.text) : null;
+              if (text === null) {
                 await showToast(Toast.Style.Failure, "Invalid JSON, nothing to copy");
                 return;
               }
+              await Clipboard.copy(text);
               await showToast(Toast.Style.Success, "Formatted result copied");
             }}
           />
-          <Action.Paste
+          <Action
             title="Paste to Frontmost App"
-            content={outcome?.ok ? outcome.text : ""}
+            icon={Icon.Clipboard}
             shortcut={{ modifiers: ["cmd"], key: "return" }}
+            onAction={async () => {
+              const text = outcome?.ok ? copyableText(outcome.text) : null;
+              if (text === null) {
+                await showToast(Toast.Style.Failure, "Invalid JSON, nothing to paste");
+                return;
+              }
+              await Clipboard.paste(text);
+            }}
           />
           <Action
             title="Copy Error Message"
             icon={Icon.ExclamationMark}
             onAction={async () => {
-              if (outcome && !outcome.ok) {
-                await showToast(Toast.Style.Success, "Error message copied", outcome.error?.message);
-              }
+              const message = outcome && !outcome.ok ? copyableText(outcome.error.message) : null;
+              if (message === null) return;
+              await Clipboard.copy(message);
+              await showToast(Toast.Style.Success, "Error message copied", message);
             }}
           />
         </ActionPanel>
@@ -84,7 +97,10 @@ export default function Command() {
         title="JSON Input"
         placeholder='Paste JSON, e.g. {"a":1}'
         value={raw}
-        onChange={setRaw}
+        onChange={(t) => {
+          setEdited(true);
+          setRaw(t);
+        }}
         enableMarkdown={false}
       />
 
@@ -100,7 +116,8 @@ export default function Command() {
         }}
         enableMarkdown={false}
       />
-      {originText ? <Form.Description text={`Auto-loaded from selection (${originText.length} chars)`} /> : null}
+      {/* 来源中性：预填可能来自选区或剪贴板，Hook 不暴露来源 */}
+      {originText ? <Form.Description text={`Auto-loaded (${originText.length} chars)`} /> : null}
     </Form>
   );
 }

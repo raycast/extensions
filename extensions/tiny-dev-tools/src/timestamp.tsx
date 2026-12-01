@@ -15,15 +15,21 @@ import { usePrefill } from "./lib/prefill";
 const SEC = 1000;
 
 export default function Command() {
-  const prefill = usePrefill(detectTimestampLike);
+  const { text: prefill, loaded: prefillLoaded } = usePrefill(detectTimestampLike);
   const [now, setNow] = useState<Date>(() => new Date());
   const [query, setQuery] = useState<string>("");
+  const [edited, setEdited] = useState(false); // 用户输入过即锁存：晚到的预填不得覆盖用户输入
 
-  // 实时时钟 + 选中文本注入式预填（与迁移前行为一致：一次性 setQuery）
+  // 实时时钟
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 1000);
-    if (prefill) setQuery(prefill);
     return () => clearInterval(timer);
+  }, []);
+
+  // 预填注入：仅在用户尚未输入时写入（选区/剪贴板读取是异步的，期间用户可能已经开始输入）
+  useEffect(() => {
+    if (prefill && !edited) setQuery(prefill);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prefill]);
 
   const q = query.trim();
@@ -99,8 +105,12 @@ export default function Command() {
 
   return (
     <List
+      isLoading={!prefillLoaded}
       searchText={query}
-      onSearchTextChange={setQuery}
+      onSearchTextChange={(t) => {
+        setEdited(true);
+        setQuery(t);
+      }}
       searchBarPlaceholder="timestamp / date / relative (-1d, +2h30m) | empty shows current time"
       isShowingDetail={false}
     >

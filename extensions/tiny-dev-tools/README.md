@@ -1,7 +1,5 @@
 # Tiny Dev Tools
 
-[English](README.md) · [简体中文](README-zh.md)
-
 A tiny developer toolbox for Raycast — 9 commands covering the everyday conversions, hashing, decoding and code generation you do between editor, browser and terminal. Zero external runtime dependencies, fully offline, everything stays on your machine.
 
 | Command | What it does |
@@ -16,7 +14,7 @@ A tiny developer toolbox for Raycast — 9 commands covering the everyday conver
 | Case Converter | camelCase / snake_case / kebab-case / PascalCase / CONSTANT_CASE / dot.case |
 | JSON to Types | Generate TypeScript / Java / Go / Python types from JSON |
 
-**Clipboard prefill**: every command auto-fills from your selection or clipboard — copy a token, open the command, results are already there.
+**Clipboard prefill**: eight of the nine commands auto-fill from your selection or clipboard — copy a token, open the command, results are already there. (Password Generator takes no input, so it has no prefill.)
 
 ## Commands
 
@@ -77,7 +75,11 @@ A tiny developer toolbox for Raycast — 9 commands covering the everyday conver
 ### 🧬 JSON to Types
 - Paste JSON to generate type declarations: TypeScript interface / Java class (nested static classes) / Go struct (json tags) / Python dataclass
 - Switch languages with ↑↓ + Enter; copy the full code block or a single type
-- Inference rules: numbers are tiered by value (Integer/Long/Double, int/int64/float64), a lone `null` field → unknown, `null` mixed into an array field → `T | null`, mixed arrays → union (merged to `number` in TypeScript), root arrays in three forms (alias / homogeneous promotion / heterogeneous union with optional fields), invalid keys are sanitized per language
+- Numbers are tiered by value (Integer/Long/Double, int/int64/float64); a lone `null` field → unknown, `null` mixed into an array field → nullable
+- Objects in an array are merged: fields missing from some elements become optional, and a field whose type differs between elements becomes a union — nothing is dropped
+- Type names follow the key path (`user.profile` → `UserProfile`); array elements get an `Element` suffix (`items` → `ItemsElement`); names that collide get a number (`User`, `User2`)
+- Keys that are not valid identifiers are sanitized per language; reserved words and collisions get the parent type as a prefix (`root_class`)
+- Go: keys that `encoding/json` cannot map (quotes, commas, backslashes) produce a warning comment instead of a broken tag; Python: classes are ordered so that referenced classes come first (no forward-reference errors)
 - Prefill: copy an API response
 
 ## Clipboard prefill
@@ -87,5 +89,3 @@ Selection first, clipboard as fallback: copy something and open the command — 
 ## Installation
 
 Install from the [Raycast Store](https://raycast.com/store): search "Tiny Dev Tools".
-
-> The Store listing will be available once the extension passes review. Until then the extension is not publicly installable.
