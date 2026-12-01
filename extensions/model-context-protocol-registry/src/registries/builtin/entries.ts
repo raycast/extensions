@@ -3051,6 +3051,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://api.insertchat.com/v2/mcp",
   },
   {
+    name: "iquota-hotels",
+    title: "iQuota Hotels",
+    description:
+      "Official MCP server for iQuota: live availability, official rates and direct booking at independent hotels, apartments and villas that contract directly with their owners. Search a destination, read each property's own photos, rooms and cancellation policy, re-check the price and book on the traveller's explicit confirmation; payment is made at the property, with no card details in tool calls. Viewing or cancelling a booking returns a link where the traveller identifies themselves on iquota.io. 6 tools. Search destination \"demo\" for a test property where bookings are test bookings. Remote Streamable HTTP server at https://iquota.io/mcp; no sign-in, no API key.",
+    icon: "https://iquota.io/static/icon-512.png",
+    homepage: "https://iquota.io/ai",
+    remoteUrl: "https://iquota.io/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://iquota.io/mcp"],
+    },
+  },
+  {
     name: "quantral",
     title: "Quantral",
     description:
