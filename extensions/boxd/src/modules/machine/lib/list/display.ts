@@ -2,6 +2,7 @@ import type { Machine, MachineStatus } from "@boxd-sh/sdk";
 import { Color, Icon, List } from "@raycast/api";
 import type { Image } from "@raycast/api";
 import { MACHINE_LIST_ORG_VISIBILITY_TOOLTIP } from "@/modules/machine/lib/list/constants";
+import { machineListSizeLabel } from "@/modules/machine/lib/list/size";
 import { capitalizeFirstCharacter } from "@/modules/shared/lib";
 
 function formatMachineStatus(status: MachineStatus): string {
@@ -69,16 +70,15 @@ export function machineListIcon(machine: Machine): Image.ImageLike {
   };
 }
 
+/**
+ * Trailing metadata: size, region, org visibility, then status tag on the far
+ * right. URL lives in the subtitle and actions.
+ */
 export function machineListAccessories(
   machine: Machine,
 ): List.Item.Accessory[] {
   const accessories: List.Item.Accessory[] = [
-    {
-      tag: {
-        value: formatMachineStatus(machine.status),
-        color: machineStatusTint(machine.status),
-      },
-    },
+    { text: machineListSizeLabel(machine) },
   ];
   if (machine.region) {
     accessories.push({ text: machine.region });
@@ -91,12 +91,11 @@ export function machineListAccessories(
         : MACHINE_LIST_ORG_VISIBILITY_TOOLTIP.private,
     });
   }
-  const url = machine.access.url;
-  if (url) {
-    accessories.push({
-      icon: Icon.Globe,
-      tooltip: url,
-    });
-  }
+  accessories.push({
+    tag: {
+      value: formatMachineStatus(machine.status),
+      color: machineStatusTint(machine.status),
+    },
+  });
   return accessories;
 }

@@ -33,8 +33,8 @@ export function isOrgDefaultMachineSize(
 
 /** Standard cluster sizes: `<vcpu>x<memory GiB>`. */
 export const MACHINE_SIZE_OPTIONS: readonly MachineSizeOption[] = [
-  { value: "1x4", title: "1 vCPU · 4 GB RAM" },
-  { value: "2x8", title: "2 vCPU · 8 GB RAM" },
-  { value: "4x16", title: "4 vCPU · 16 GB RAM" },
-  { value: "8x32", title: "8 vCPU · 32 GB RAM" },
+  { value: "1x4", title: "1 vCPU · 4 GiB RAM" },
+  { value: "2x8", title: "2 vCPU · 8 GiB RAM" },
+  { value: "4x16", title: "4 vCPU · 16 GiB RAM" },
+  { value: "8x32", title: "8 vCPU · 32 GiB RAM" },
 ] as const;
