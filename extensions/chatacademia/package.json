@@ -1,0 +1,545 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "chatacademia",
+  "title": "ChatAcademia",
+  "description": "Search academic papers and grants, verify citations and run research tools from your ChatAcademia account.",
+  "icon": "icon.png",
+  "author": "orchestero",
+  "categories": [
+    "Productivity",
+    "Documentation",
+    "Web"
+  ],
+  "keywords": [
+    "research",
+    "academic",
+    "papers",
+    "citations",
+    "literature review",
+    "grants",
+    "scholar",
+    "doi",
+    "bibliography",
+    "phd"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "search-papers",
+      "title": "Search Papers",
+      "subtitle": "ChatAcademia",
+      "description": "Search academic papers across PubMed, OpenAlex, Crossref, arXiv and more, then open, save or cite them.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "query",
+          "placeholder": "Topic or keywords",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "verify-citations",
+      "title": "Verify Citations",
+      "subtitle": "ChatAcademia",
+      "description": "Check that up to five references exist in Crossref, OpenAlex, Semantic Scholar and arXiv.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "reference",
+          "placeholder": "Reference or title",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "search-grants",
+      "title": "Search Grants",
+      "subtitle": "ChatAcademia",
+      "description": "Find funding opportunities on Grants.gov and funded projects in NIH RePORTER, CORDIS and UKRI.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "query",
+          "placeholder": "Research area",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "saved-papers",
+      "title": "Saved Papers",
+      "subtitle": "ChatAcademia",
+      "description": "Browse the papers you saved, copy citations or export them as BibTeX or RIS.",
+      "mode": "view"
+    },
+    {
+      "name": "research-tools",
+      "title": "Research Tools",
+      "subtitle": "ChatAcademia",
+      "description": "Run ChatAcademia research tools: question design, search strategies, study design, synthesis, writing and grant fit.",
+      "mode": "view"
+    },
+    {
+      "name": "brainstorm-research-questions",
+      "title": "Brainstorm Research Questions",
+      "subtitle": "ChatAcademia",
+      "description": "Generate candidate research questions for a topic with rationale and feasibility.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "topic",
+          "placeholder": "Topic",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "refine-research-question",
+      "title": "Refine Research Question",
+      "subtitle": "ChatAcademia",
+      "description": "Sharpen a research question's scope, constructs and feasibility.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "question",
+          "placeholder": "Research question",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "summarize-academic-text",
+      "title": "Summarize Academic Text",
+      "subtitle": "ChatAcademia",
+      "description": "Summarize the selected paper text or abstract into findings, methods and open questions.",
+      "mode": "view"
+    },
+    {
+      "name": "improve-academic-writing",
+      "title": "Improve Academic Writing",
+      "subtitle": "ChatAcademia",
+      "description": "Revise the selected text for clarity and academic style while keeping facts and citations.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "goal",
+          "placeholder": "Goal, e.g. more concise",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "evaluate-research-claim",
+      "title": "Evaluate Research Claim",
+      "subtitle": "ChatAcademia",
+      "description": "Assess whether supplied evidence supports, refutes or is insufficient for a claim.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "claim",
+          "placeholder": "Claim",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "review-manuscript",
+      "title": "Review Manuscript",
+      "subtitle": "ChatAcademia",
+      "description": "Get draft peer-review feedback on a manuscript: strengths and major and minor issues.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "discipline",
+          "placeholder": "Discipline",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "research-workflows",
+      "title": "Research Workflows",
+      "subtitle": "ChatAcademia",
+      "description": "Get step-by-step guidance for literature overviews, hallucination checks, mock peer review and more.",
+      "mode": "view"
+    },
+    {
+      "name": "ask-chatacademia",
+      "title": "Ask ChatAcademia",
+      "subtitle": "ChatAcademia",
+      "description": "Open a new academic chat in ChatAcademia with your question on the clipboard.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "question",
+          "placeholder": "Question",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "account",
+      "title": "Manage Account",
+      "subtitle": "ChatAcademia",
+      "description": "See your ChatAcademia plan, credits, recent requests and memory, or sign out.",
+      "mode": "view"
+    },
+    {
+      "name": "credits-menu-bar",
+      "title": "Credits in Menu Bar",
+      "subtitle": "ChatAcademia",
+      "description": "Show your ChatAcademia credits, recent searches and saved papers in the menu bar.",
+      "mode": "menu-bar",
+      "interval": "30m"
+    },
+    {
+      "name": "send-feedback",
+      "title": "Send Feedback",
+      "subtitle": "ChatAcademia",
+      "description": "Send a bug report, idea or question to the ChatAcademia team.",
+      "mode": "view"
+    }
+  ],
+  "tools": [
+    {
+      "name": "assess-grant-fit",
+      "title": "Assess Grant Fit",
+      "description": "Compare a proposal with supplied grant requirements and return aligned and missing requirements with suggested improvements. Call it when the user has both a proposal and a specific call; it does not check current deadlines."
+    },
+    {
+      "name": "brainstorm-research-questions",
+      "title": "Brainstorm Research Questions",
+      "description": "Generate candidate research questions for a topic, each with rationale and feasibility. Call it when the user has a topic but no question yet. It does not establish novelty."
+    },
+    {
+      "name": "create-poster-outline",
+      "title": "Create Poster Outline",
+      "description": "Create a research poster content outline with sections and visual suggestions from supplied study material. Call it to plan a poster; no image is generated."
+    },
+    {
+      "name": "create-review-protocol",
+      "title": "Create Review Protocol",
+      "description": "Draft a systematic, scoping or narrative review protocol with screening criteria, extraction fields and bias assessment. Call it before a literature review; it does not conduct or register the review."
+    },
+    {
+      "name": "create-search-strategy",
+      "title": "Create Search Strategy",
+      "description": "Draft database-specific Boolean search strategies, synonyms and screening criteria for a research question. Call it to plan a literature search; the queries are proposals and are not run."
+    },
+    {
+      "name": "design-research-study",
+      "title": "Design Research Study",
+      "description": "Propose a study design, measurements, analysis plan, confounders and ethics considerations for a question, population and available resources. Call it for early study planning."
+    },
+    {
+      "name": "evaluate-research-claim",
+      "title": "Evaluate Research Claim",
+      "description": "Assess one claim against supplied evidence and return supports, refutes, mixed or insufficient with reasoning and caveats. Call it to check a specific claim; the sources are not independently verified."
+    },
+    {
+      "name": "extract-study-data",
+      "title": "Extract Study Data",
+      "description": "Extract one to twenty named fields from supplied study text, each with its exact supporting passage, or null when the text does not contain it. Call it for structured data extraction from a paper."
+    },
+    {
+      "name": "format-citation",
+      "title": "Format Citation",
+      "description": "Format a reference for a paper from search-papers in a citation style (APA 7, MLA, Chicago, Harvard, IEEE, Vancouver, BibTeX or RIS) plus an in-text citation. Free and local. Journal, volume and pages are not available, so tell the user to complete them if their style requires it."
+    },
+    {
+      "name": "generate-research-subquestions",
+      "title": "Generate Research Subquestions",
+      "description": "Break a research question into supporting subquestions with rationale, feasibility and dependencies. Call it to decompose a question the user already has."
+    },
+    {
+      "name": "get-credit-balance",
+      "title": "Get Credit Balance",
+      "description": "Read the user's ChatAcademia credits: allocated, used (including pending reservations) and available. Free. Use it when the user asks about credits or after a not-enough-credits error."
+    },
+    {
+      "name": "get-current-plan",
+      "title": "Get Current Plan",
+      "description": "Read the user's ChatAcademia plan and access status (plan or null, active, trial, lifetime). Free. Use it when the user asks about their plan or why a request was refused. Never quote prices; point to the ChatAcademia app for plan changes."
+    },
+    {
+      "name": "get-my-memory",
+      "title": "Get My Memory",
+      "description": "Read what ChatAcademia has saved about the signed-in user: profile summary (role, field, institution, preferences), active research and whether learning from chats is on. Free. Use it to tailor research help or when the user asks what ChatAcademia knows about them."
+    },
+    {
+      "name": "get-paper-evidence",
+      "title": "Get Paper Evidence",
+      "description": "Fetch the metadata and the available abstract of one paper by the id that search-papers returned. Use it to re-check a source or when the abstract was missing. It never returns paywalled full text."
+    },
+    {
+      "name": "get-research-workflow",
+      "title": "Get Research Workflow",
+      "description": "Get the step-by-step guidance of one ChatAcademia research workflow. Free and runs no research: follow the returned steps with the other ChatAcademia tools (search-papers, verify-citations, analysis tools)."
+    },
+    {
+      "name": "get-tool-credit-costs",
+      "title": "Get Tool Credit Costs",
+      "description": "List how many credits each ChatAcademia tool uses: base credits per call, question or citation, and whether model usage is added. Free."
+    },
+    {
+      "name": "get-usage-summary",
+      "title": "Get Usage Summary",
+      "description": "Summarize the user's ChatAcademia tool calls made through Raycast and other connected apps over a period (default 30 days, at most 366): counts by status, credits charged and a per-tool breakdown. Free."
+    },
+    {
+      "name": "get-user-info",
+      "title": "Get User Info",
+      "description": "Read the connected ChatAcademia account: id, name, email and whether the email is verified. Free. Use it to confirm which account is signed in."
+    },
+    {
+      "name": "identify-research-gaps",
+      "title": "Identify Research Gaps",
+      "description": "Identify candidate research gaps within the literature evidence supplied in the request, with the evidence basis and the validation each gap needs. Call it after sources have been collected; it runs no search and makes no novelty claim."
+    },
+    {
+      "name": "improve-academic-writing",
+      "title": "Improve Academic Writing",
+      "description": "Revise supplied text for clarity and academic style while preserving facts, citations and uncertainty, and list the changes made. Call it to edit prose rather than critique a manuscript."
+    },
+    {
+      "name": "list-research-workflows",
+      "title": "List Research Workflows",
+      "description": "List ChatAcademia's guided research workflows (for example literature overview, hallucination checker, mock peer review, find grants) with their arguments. Free. Use it when the user wants a structured, multi-step research process, then call get-research-workflow."
+    },
+    {
+      "name": "list-saved-papers",
+      "title": "List Saved Papers",
+      "description": "List the papers the user saved in the ChatAcademia Raycast extension (stored on this Mac), newest first, with title, authors, year, DOI and link. Free, no ChatAcademia request."
+    },
+    {
+      "name": "list-tool-calls",
+      "title": "List Tool Calls",
+      "description": "List the user's recent ChatAcademia tool calls, newest first, with tool, time, status, duration and credits charged. Free. Use it when the user wants to inspect individual past requests or charges."
+    },
+    {
+      "name": "prepare-academic-seminar",
+      "title": "Prepare Academic Seminar",
+      "description": "Prepare a timed seminar outline with discussion and anticipated questions from supplied evidence, for a given audience and duration. Call it to plan a presentation."
+    },
+    {
+      "name": "refine-research-question",
+      "title": "Refine Research Question",
+      "description": "Refine an existing research question for clarity, scope, measurable constructs and feasibility, and return alternatives and operational definitions. Call it when the user already has a question to improve."
+    },
+    {
+      "name": "remember-about-me",
+      "title": "Remember About Me",
+      "description": "Save one fact about the user (role, field, preference) to their ChatAcademia profile. Only call it when the user explicitly asks ChatAcademia to remember something. Free."
+    },
+    {
+      "name": "review-manuscript",
+      "title": "Review Manuscript",
+      "description": "Give draft peer-review feedback on supplied manuscript text: summary, strengths, and major and minor issues with recommendations. Call it for a critique of a draft; it is not a journal decision."
+    },
+    {
+      "name": "save-paper",
+      "title": "Save Paper",
+      "description": "Save a paper from search results to the user's saved papers in Raycast (on this Mac), to cite later. Only call it when the user asks to save or bookmark a paper. Free, no ChatAcademia request."
+    },
+    {
+      "name": "search-grants",
+      "title": "Search Grants",
+      "description": "Search grant opportunities (Grants.gov) and funded research projects (NIH RePORTER, CORDIS, UKRI). Each result has a kind: \"opportunity\" (a call that can be applied to) or \"funded-project\" (already awarded, useful to see what gets funded). Closing dates may be missing or outdated: tell the user to confirm on the funder's page."
+    },
+    {
+      "name": "search-papers",
+      "title": "Search Papers",
+      "description": "Search academic papers in scholarly databases through ChatAcademia. Returns title, authors, year, DOI, link, PDF link when available, abstract when available and an opaque id per paper (abstracts and metadata, never full text). Cite papers with their DOI or link; do not invent papers that are not in the results."
+    },
+    {
+      "name": "submit-feedback",
+      "title": "Submit Feedback",
+      "description": "Send feedback (bug, feature request, improvement, question or other) from the signed-in user to the ChatAcademia team. Only call it when the user asks to send feedback to ChatAcademia. Free."
+    },
+    {
+      "name": "summarize-academic-text",
+      "title": "Summarize Academic Text",
+      "description": "Summarize supplied paper text or abstracts into a summary, findings, methods and open questions. Call it to condense academic material the user provides."
+    },
+    {
+      "name": "synthesize-literature",
+      "title": "Synthesize Literature",
+      "description": "Synthesize supplied abstracts or literature notes into agreements, contradictions and evidence gaps. Call it to compare sources already collected; it retrieves no new ones."
+    },
+    {
+      "name": "verify-citations",
+      "title": "Verify Citations",
+      "description": "Check that references exist: looks up each title in Crossref, then OpenAlex, Semantic Scholar and arXiv. Returns \"matched\", \"possible-match\" or \"not-found\" per title with the matching database and candidate papers. A match does not prove the source supports a claim; \"not-found\" does not prove fabrication (books, reports and very new work can be missing)."
+    }
+  ],
+  "preferences": [
+    {
+      "name": "sources",
+      "title": "Default Databases",
+      "description": "Databases Search Papers uses unless you pick others in the search bar.",
+      "type": "dropdown",
+      "required": false,
+      "default": "balanced",
+      "data": [
+        {
+          "title": "Balanced (PubMed, OpenAlex, Crossref)",
+          "value": "balanced"
+        },
+        {
+          "title": "Biomedical (PubMed, Europe PMC)",
+          "value": "biomedical"
+        },
+        {
+          "title": "Computing and Physics (arXiv, Semantic Scholar)",
+          "value": "computing"
+        },
+        {
+          "title": "Social Sciences (OpenAlex, Semantic Scholar, Crossref)",
+          "value": "social"
+        },
+        {
+          "title": "Education (ERIC, OpenAlex)",
+          "value": "education"
+        },
+        {
+          "title": "Google Scholar",
+          "value": "scholar"
+        },
+        {
+          "title": "All Databases",
+          "value": "all"
+        }
+      ]
+    },
+    {
+      "name": "resultLimit",
+      "title": "Results per Search",
+      "description": "How many papers or grants a search returns.",
+      "type": "dropdown",
+      "required": false,
+      "default": "10",
+      "data": [
+        {
+          "title": "5",
+          "value": "5"
+        },
+        {
+          "title": "10",
+          "value": "10"
+        },
+        {
+          "title": "20",
+          "value": "20"
+        }
+      ]
+    },
+    {
+      "name": "citationStyle",
+      "title": "Citation Style",
+      "description": "Style used by Copy Citation and Paste Citation.",
+      "type": "dropdown",
+      "required": false,
+      "default": "apa",
+      "data": [
+        {
+          "title": "APA 7",
+          "value": "apa"
+        },
+        {
+          "title": "MLA 9",
+          "value": "mla"
+        },
+        {
+          "title": "Chicago",
+          "value": "chicago"
+        },
+        {
+          "title": "Harvard",
+          "value": "harvard"
+        },
+        {
+          "title": "IEEE",
+          "value": "ieee"
+        },
+        {
+          "title": "Vancouver",
+          "value": "vancouver"
+        },
+        {
+          "title": "BibTeX",
+          "value": "bibtex"
+        },
+        {
+          "title": "RIS",
+          "value": "ris"
+        }
+      ]
+    },
+    {
+      "name": "model",
+      "title": "Research Tool Model",
+      "description": "ChatAcademia model tier for research tools. Pro is the default; Max is the most thorough.",
+      "type": "dropdown",
+      "required": false,
+      "default": "pro",
+      "data": [
+        {
+          "title": "Pro",
+          "value": "pro"
+        },
+        {
+          "title": "Fast",
+          "value": "fast"
+        },
+        {
+          "title": "Max",
+          "value": "max"
+        }
+      ]
+    },
+    {
+      "name": "confirmCredits",
+      "title": "AI Confirmation",
+      "label": "Ask before Raycast AI uses credits",
+      "description": "Raycast AI asks before it runs a ChatAcademia tool that uses credits.",
+      "type": "checkbox",
+      "required": false,
+      "default": true
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.14.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2",
+    "vitest": "^3.2.4"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish",
+    "test": "vitest run"
+  }
+}
