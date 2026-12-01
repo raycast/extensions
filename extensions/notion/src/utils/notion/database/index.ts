@@ -7,6 +7,7 @@ import { isMarkdownPageContent, isReadableProperty } from "..";
 import { prependDateDivider } from "../block";
 import { handleError, isNotNullOrUndefined, pageMapper } from "../global";
 import { getNotionClient } from "../oauth";
+import type { Page } from "../page";
 import { formValueToPropertyValue } from "../page/property";
 import { standardize } from "../standardize";
 
