@@ -1,6 +1,6 @@
 # Microsoft Word Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-01
 
 - **Recent Word Documents**: Search Word documents you've used in the last 90 days and open, preview or reveal them.
 - **Active Document**: Inspect Word document status, copy text, and control Track Changes.
