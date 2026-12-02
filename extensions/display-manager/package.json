@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "display-manager",
   "title": "Display Manager",
-  "description": "Move groups of windows between connected displays.",
+  "description": "Move, swap and gather groups of windows across connected displays, and list display numbers and details.",
   "icon": "icon.png",
   "author": "emaba",
   "license": "MIT",
