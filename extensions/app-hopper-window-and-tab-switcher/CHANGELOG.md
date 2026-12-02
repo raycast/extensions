@@ -1,6 +1,6 @@
 # App Hopper Changelog
 
-## [Firefox and Zen companion updates] - {PR_MERGE_DATE}
+## [Firefox and Zen companion updates] - 2026-12-02
 
 - Firefox and Zen setup can install or update to the latest compatible signed companion, including version 1.0.4.
 
