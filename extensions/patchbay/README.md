@@ -39,8 +39,8 @@ Results are ranked: exact env match, then env prefix, then id prefix, then the r
 | --- | --- |
 | Copy Value | ⏎ |
 | Paste Value | ⌘⏎ |
-| Copy Variable Name | ⌘E |
-| Copy `pb key run` Snippet | ⌘R |
+| Copy Variable Name | ⌘⇧. |
+| Copy `pb key run` Snippet | ⌘⇧K |
 | Copy Key ID | ⌘I |
 | Toggle Details | ⌘D |
 | Refresh | ⌘⇧R |
@@ -49,13 +49,3 @@ Results are ranked: exact env match, then env prefix, then id prefix, then the r
 
 - **pb Path**: absolute path to `pb`. Empty means auto-detect `~/.local/bin/pb`, `/opt/homebrew/bin/pb`, `/usr/local/bin/pb`.
 - **Clear Clipboard After**: Never, 30s, 45s (default) or 90s. The clipboard is only cleared if it still holds the secret.
-
-## Development
-
-```bash
-npm install
-npm run dev      # ray develop
-npm run build
-npm run lint
-npm test         # unit tests for src/search.ts
-```

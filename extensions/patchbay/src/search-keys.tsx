@@ -15,7 +15,7 @@ import {
   Toast,
   Keyboard,
 } from "@raycast/api";
-import { runAppleScript, useCachedPromise } from "@raycast/utils";
+import { runAppleScript, showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useMemo, useState } from "react";
 import {
   assertPbVersion,
@@ -29,11 +29,6 @@ import {
   resolvePbPath,
 } from "./pb";
 import { duplicateEnvs, expiryState, filterAndRank, KeyMeta, subtitleFor } from "./search";
-
-interface Preferences {
-  pbPath?: string;
-  clearAfter?: string;
-}
 
 function readPreferences(): { pbPathPref: string | undefined; clearAfter: number } {
   const prefs = getPreferenceValues<Preferences>();
@@ -96,11 +91,7 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Search
       }
       await showHUD(message);
     } catch (e) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: paste ? "Could not paste value" : "Could not copy value",
-        message: errorText(e),
-      });
+      await showFailureToast(e, { title: paste ? "Could not paste value" : "Could not copy value" });
     }
   }
 
@@ -250,19 +241,14 @@ function KeyItem(
         <ActionPanel>
           <ActionPanel.Section>
             <Action title="Copy Value" icon={Icon.Clipboard} onAction={props.onCopy} />
-            <Action
-              title="Paste Value"
-              icon={Icon.Document}
-              shortcut={{ modifiers: ["cmd"], key: "return" }}
-              onAction={props.onPaste}
-            />
+            <Action title="Paste Value" icon={Icon.Document} onAction={props.onPaste} />
           </ActionPanel.Section>
           <ActionPanel.Section>
             {key.env && (
               <Action
                 title="Copy Variable Name"
                 icon={Icon.Text}
-                shortcut={Keyboard.Shortcut.Common.Edit}
+                shortcut={Keyboard.Shortcut.Common.CopyName}
                 onAction={async () => {
                   await Clipboard.copy(key.env ?? "");
                   await showHUD(`Copied ${key.env}`);
@@ -272,7 +258,7 @@ function KeyItem(
             <Action.CopyToClipboard
               title="Copy Pb Key Run Snippet"
               content={`pb key run ${key.id} -- `}
-              shortcut={Keyboard.Shortcut.Common.Refresh}
+              shortcut={{ modifiers: ["cmd", "shift"], key: "k" }}
             />
             <Action.CopyToClipboard title="Copy Key ID" content={key.id} shortcut={{ modifiers: ["cmd"], key: "i" }} />
           </ActionPanel.Section>
