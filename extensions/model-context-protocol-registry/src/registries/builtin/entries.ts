@@ -1803,6 +1803,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://app.aggregate.finance/mcp",
   },
   {
+    name: "cerulean-jobs",
+    title: "Cerulean Jobs",
+    description:
+      "The job board for luxury professionals. Search open roles by house, title or city, read a listing in full, and find similar roles. No account or API key required.",
+    icon: "https://ceruleanjobs.com/.well-known/mcp/icon-512.png",
+    homepage: "https://ceruleanjobs.com/about/developers/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://ceruleanjobs.com/api/mcp"],
+    },
+    remoteUrl: "https://ceruleanjobs.com/api/mcp",
+  },
+  {
     name: "getmattered",
     title: "GetMattered",
     description:

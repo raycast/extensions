@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Cerulean Jobs] - {PR_MERGE_DATE}
+
+- Search open roles at luxury houses, read a listing in full and find similar roles with Cerulean. Raycast connects directly to the hosted MCP server without an account or API key.
+
 ## [Add StableDomains MCP Server] - 2026-12-01
 
 - Add StableDomains to the official registry: search domain availability, live price quotes, name suggestions, drop radar, valuation, WHOIS/RDAP, DNS and email checks, and domain history. 11 public domain tools, no purchases. Authless hosted Streamable HTTP server at https://stabledomains.net/api/mcp/discover, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
