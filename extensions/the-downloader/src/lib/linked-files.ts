@@ -2,10 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { parseHTML } from "linkedom";
 import { decodeHtml } from "./charset.js";
-import { replaceOutsideCode } from "./markdown-text.js";
+import { markdownLinks, rewriteLinkTargets } from "./markdown-text.js";
 import { ASSETS_FOLDER, assetLink, replaceFile, reserveAssetsDir } from "./page-markdown.js";
 import { AbortError } from "./run.js";
 import { safeDownload, safeFetch } from "./safe-fetch.js";
+import { TEXT_TYPES, isMarkdownFile, slimHtml } from "./sources/page.js";
 
 // The files a web page links to — a paper's PDF, its slides, a data archive —
 // saved beside the page. monolith and the Markdown mode keep what a page
@@ -83,36 +84,19 @@ export function linkedFileName(address: URL): string {
 }
 
 /**
- * The files `html` links to, in the page's order, each once: links on the
- * page's own site (`pageUrl`'s host, with or without `www.`) whose address
- * ends in a file extension. Another site's files are left out: a page links to
- * many places, and saving a page shouldn't fetch from all of them.
+ * The files among `links`, in their order, each once: links on the page's own
+ * site (`page`'s host, with or without `www.`) whose address ends in a file
+ * extension. Another site's files are left out: a page links to many places,
+ * and saving a page shouldn't fetch from all of them.
  */
-export function findLinkedFiles(html: string, pageUrl: string): LinkedFile[] {
-  const page = new URL(pageUrl);
-  const { document } = parseHTML(html);
-  // A page may set where its relative links start from.
-  let base = page;
-  try {
-    const declared = document.querySelector("base[href]")?.getAttribute("href");
-    if (declared) base = new URL(declared, page);
-  } catch {
-    /* an unusable <base>: the page's own address stands */
-  }
+function filesAmong(links: Iterable<{ target: URL; label: string }>, page: URL): LinkedFile[] {
   const found = new Map<string, LinkedFile>();
-  for (const anchor of document.querySelectorAll("a[href]")) {
-    let target: URL;
-    try {
-      target = new URL(anchor.getAttribute("href") ?? "", base);
-    } catch {
-      continue;
-    }
+  for (const { target, label } of links) {
     if (target.protocol !== "http:" && target.protocol !== "https:") continue;
     if (!sameSite(target.hostname, page.hostname)) continue;
     const ext = path.posix.extname(target.pathname).slice(1).toLowerCase();
     if (!FILE_EXTENSIONS.has(ext)) continue;
     target.hash = "";
-    const label = (anchor.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
     const known = found.get(target.href);
     if (known) {
       // An icon often links to the same file as the words beside it: keep the words.
@@ -125,10 +109,53 @@ export function findLinkedFiles(html: string, pageUrl: string): LinkedFile[] {
   return [...found.values()];
 }
 
-/** Read `url` and list the files it links to (see `findLinkedFiles`). Rejects when the link isn't a web page. */
+/** The files `html` links to (see `filesAmong`), relative links read from `pageUrl` or the page's `<base>`. */
+export function findLinkedFiles(html: string, pageUrl: string): LinkedFile[] {
+  const page = new URL(pageUrl);
+  // Only the links are read: without the scripts, styles and inline pictures
+  // that are most of a heavy page, and whose parsing would hold up the form.
+  const { document } = parseHTML(slimHtml(html));
+  // A page may set where its relative links start from.
+  let base = page;
+  try {
+    const declared = document.querySelector("base[href]")?.getAttribute("href");
+    if (declared) base = new URL(declared, page);
+  } catch {
+    /* an unusable <base>: the page's own address stands */
+  }
+  const links: { target: URL; label: string }[] = [];
+  for (const anchor of document.querySelectorAll("a[href]")) {
+    try {
+      const target = new URL(anchor.getAttribute("href") ?? "", base);
+      links.push({ target, label: (anchor.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 80) });
+    } catch {
+      /* not an address */
+    }
+  }
+  return filesAmong(links, page);
+}
+
+/** The files a Markdown file links to (see `filesAmong`), relative links read from `fileUrl`, the file's own address. */
+export function findLinkedFilesInMarkdown(markdown: string, fileUrl: string): LinkedFile[] {
+  const links = markdownLinks(markdown, fileUrl).map((address) => ({ target: new URL(address), label: "" }));
+  return filesAmong(links, new URL(fileUrl));
+}
+
+/**
+ * Read `url` and list the files it links to: a web page's (see
+ * `findLinkedFiles`) or a Markdown file's. A plain text file has no links to
+ * read. Rejects when the link is neither.
+ */
 export async function loadLinkedFiles(url: string, options: { signal?: AbortSignal } = {}): Promise<LinkedFile[]> {
-  const response = await safeFetch(url, { signal: options.signal, accept: ["text/html", "application/xhtml+xml"] });
-  return findLinkedFiles(decodeHtml(response.body, response.contentType), response.url);
+  const response = await safeFetch(url, {
+    signal: options.signal,
+    accept: ["text/html", "application/xhtml+xml"],
+    acceptAlso: TEXT_TYPES,
+  });
+  const text = decodeHtml(response.body, response.contentType);
+  const type = response.contentType.split(";")[0].trim().toLowerCase();
+  if (!TEXT_TYPES.includes(type)) return findLinkedFiles(text, response.url);
+  return isMarkdownFile(type, response.url) ? findLinkedFilesInMarkdown(text, response.url) : [];
 }
 
 /** How a file is named in a list to pick from: its link's text when that says more than the name. */
@@ -220,9 +247,6 @@ export type LinkedFilesResult = {
   unlisted?: string;
 };
 
-/** The address part of a Markdown link, `](https://…)`. */
-const LINK_ADDRESS = /\]\((https?:[^\s)]*)\)/g;
-
 /** An address as a Markdown link carries it, to match a link in a note against a saved file. */
 function linkKey(address: string): string {
   try {
@@ -291,13 +315,15 @@ export async function attachLinkedFiles(
         [...saved].map(([url, name]) => [linkKey(url), assetLink([ASSETS_FOLDER, assets.name, name])]),
       );
       const note = fs.readFileSync(page.filePath, "utf8");
-      // By the address alone, whatever the link's text is: a picture that links to the paper has brackets of its own.
+      // By the address alone, whatever the link's text is (a picture that links to the paper has brackets
+      // of its own) and however it is written: with a title, or apart from the text as `[paper]: …`.
       // Not inside code: an example that shows such a link is part of the article and stays as it was written.
-      const pointed = replaceOutsideCode(note, LINK_ADDRESS, (whole, address) => {
-        const copy = local.get(linkKey(address));
+      // Not in raw HTML either: notes apps (Obsidian) don't read a relative path there.
+      const pointed = rewriteLinkTargets(note, ({ address, html }) => {
+        const copy = html ? undefined : local.get(linkKey(address));
         // A link to a place in the file (`paper.pdf#page=7`) keeps pointing there.
         const place = address.includes("#") ? address.slice(address.indexOf("#")) : "";
-        return copy ? `](${copy}${place})` : whole;
+        return copy ? `${copy}${place}` : undefined;
       });
       // Whole or not at all: after gigabytes of files the disk may be full, and the note is already saved.
       if (pointed !== note) replaceFile(page.filePath, pointed);

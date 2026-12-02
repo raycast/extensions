@@ -256,12 +256,15 @@ export function parsePage(html: string, url: string, now = Date.now()): LinkCont
  */
 export function slimHtml(html: string): string {
   // Scripts before comments: a script can hold `<!--` as text.
+  // The tag's name must end there: `<svg-icon>` and `<style-guide>` are a page's
+  // own elements, and reading them as `<svg>` would take out everything up to
+  // the next `</svg>`, the article with it.
   return html
-    .replace(/<script\b([^>]*)>[\s\S]*?<\/script\s*>/gi, (whole, attrs: string) =>
+    .replace(/<script(?=[\s/>])([^>]*)>[\s\S]*?<\/script\s*>/gi, (whole, attrs: string) =>
       /application\/ld\+json/i.test(attrs) ? whole : "",
     )
     .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<(style|svg|template)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, "");
+    .replace(/<(style|svg|template)(?=[\s/>])[^>]*>[\s\S]*?<\/\1\s*>/gi, "");
 }
 
 /** Most elements Readability walks; a page past it (an endless feed) is read from its first part. */
@@ -393,7 +396,12 @@ export function readArticle(html: string, url: string, now = Date.now()): PageAr
 }
 
 /** Content types read as they are: a text or Markdown file is its own article. */
-const TEXT_TYPES = ["text/plain", "text/markdown", "text/x-markdown"];
+export const TEXT_TYPES = ["text/plain", "text/markdown", "text/x-markdown"];
+
+/** True when a file of one of `TEXT_TYPES` is Markdown: by its type, or as plain text by its name. */
+export function isMarkdownFile(type: string, url: string): boolean {
+  return type !== "text/plain" || /\.(md|markdown|mdx)$/i.test(new URL(url).pathname);
+}
 
 /** Blank-line-separated blocks of a text file; a fenced code block stays in one piece. */
 function textBlocks(text: string): string[] {
@@ -502,7 +510,7 @@ export async function loadPageArticle(url: string, options: { signal?: AbortSign
   }
   const type = response.contentType.split(";")[0].trim().toLowerCase();
   if (TEXT_TYPES.includes(type)) {
-    const markdown = type !== "text/plain" || /\.(md|markdown|mdx)$/i.test(new URL(response.url).pathname);
+    const markdown = isMarkdownFile(type, response.url);
     return readTextFile(decodeHtml(response.body, response.contentType), response.url, markdown);
   }
   return readArticle(decodeHtml(response.body, response.contentType), response.url);

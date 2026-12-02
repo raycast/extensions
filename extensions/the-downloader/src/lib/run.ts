@@ -45,14 +45,24 @@ function failureLine(text: string): string {
  * extractor for the site, or a page without a video) rather than a network,
  * sign-in or tool failure. Only the failure line counts: the same words in an
  * earlier warning don't. The form probes links with yt-dlp, so it knows this
- * before a download starts.
+ * before a download starts. `videoSite`: the link is on a site of the video
+ * list (`detectSource`), where less counts as proof.
  */
-export function isNoMediaError(text: string): boolean {
-  return /Unsupported URL|No video formats found|There's no video in this|No media found/i.test(failureLine(text));
+export function isNoMediaError(text: string, videoSite = false): boolean {
+  const line = failureLine(text);
+  // On a site known for its videos, "No video formats found" is this video
+  // failing to load (a region block, a site change yt-dlp hasn't caught up
+  // with), not a page without one: the download is still worth trying.
+  if (videoSite && /No video formats found/i.test(line)) return false;
+  return /Unsupported URL|No video formats found|There's no video in this|No media found/i.test(line);
 }
 
 /** What a failure says when the tool finds nothing to download at the link (the form, the download view, the chat). */
 export const NO_MEDIA_MESSAGE = "No video, audio or images at this link that can be downloaded.";
+
+/** What a failure says when a video site's video has no formats to offer (see `isNoMediaError`'s `videoSite`). */
+export const NO_FORMATS_MESSAGE =
+  "yt-dlp found no formats for this video. It may be blocked where you are, or the site changed and yt-dlp needs an update (Update Libraries).";
 
 /** What a failure says when the site's streams are encrypted (yt-dlp's "This format is DRM protected"). */
 export const DRM_MESSAGE = "This video is DRM-protected by the site, so it can't be downloaded.";
@@ -80,9 +90,15 @@ export function needsLogin(text: string): boolean {
  * can come before them. The full text stays available to Copy Error.
  * `loginHint` is what a failure for want of a login is told to do about it:
  * the preference by default, which only helps where the caller passes cookies.
+ * `videoSite`: the link is on a site known for its videos (see `isNoMediaError`).
  */
-export function errorSummary(text: string, max = 500, loginHint = LOGIN_HINT): string {
-  if (isNoMediaError(text)) return NO_MEDIA_MESSAGE;
+export function errorSummary(
+  text: string,
+  max = 500,
+  { loginHint = LOGIN_HINT, videoSite = false }: { loginHint?: string; videoSite?: boolean } = {},
+): string {
+  if (isNoMediaError(text, videoSite)) return NO_MEDIA_MESSAGE;
+  if (isNoMediaError(text)) return NO_FORMATS_MESSAGE;
   // optparse (yt-dlp) and argparse (gallery-dl, spotDL) on an option they don't know yet.
   const unknown = /(?:no such option|unrecognized arguments?):\s*(--?[\w-]+)/i.exec(text);
   if (unknown) {

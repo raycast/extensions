@@ -83,7 +83,9 @@ async function readVideo(
     // The video is read without the browser's cookies here, so a site that wants a login
     // isn't answered with the preference (it changes nothing for the chat) but with Download, which uses it.
     if (needsLogin(error.message)) {
-      throw new LinkLoadError(errorSummary(error.message, 500, CHAT_LOGIN_HINT), "login", { cause: error });
+      throw new LinkLoadError(errorSummary(error.message, 500, { loginHint: CHAT_LOGIN_HINT }), "login", {
+        cause: error,
+      });
     }
     const summary = errorSummary(error.message);
     if (summary === error.message) throw error;

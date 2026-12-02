@@ -53,6 +53,10 @@
   - Transcript downloads use Video: Browser Cookies too, so a members-only video's captions can be saved.
   - The links in this extension's Store page lead to its guides on GitHub instead of a missing page.
   - Stopping a Markdown save shows Cancelled instead of a failure.
+  - Filetype Image on a playlist or channel link saves the first video's thumbnail, not one for every video.
+  - Asking Raycast AI to download a playlist or channel link no longer downloads every video of it: it says to use Download, which lists them.
+  - A page that uses its own elements with names such as `<svg-icon>` is read whole; its text used to go missing.
+  - A video site's video that yt-dlp finds no formats for (a region block, a site change) keeps its Video and Audio options and says what may be wrong, instead of offering only Website.
 - gallery-dl's links point to Codeberg, where its development moved.
 - Updated to Raycast API 2.14 (the Node.js 26 runtime), execa 10 and TypeScript 6.
 

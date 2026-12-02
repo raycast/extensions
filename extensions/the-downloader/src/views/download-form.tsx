@@ -408,7 +408,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   const probe = shouldFetchMeta && !metaLoading && probed?.url === url ? probed : undefined;
   const video = probe?.video;
   const probeFailure = probe?.error;
-  const noMedia = !!probeFailure && isNoMediaError(probeFailure.message);
+  const noMedia = !!probeFailure && isNoMediaError(probeFailure.message, source === "video");
   const linkProbe: LinkProbe | undefined = video
     ? { kind: "media", video }
     : noMedia
@@ -627,7 +627,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     } else if (noMedia) {
       statusText = "No video or audio on this page, so it can only be saved as a webpage.";
     } else if (probeFailure && ytdlpBound) {
-      statusText = `Couldn't read this link's details: ${errorSummary(probeFailure.message, 200)} The download may still work.`;
+      statusText = `Couldn't read this link's details: ${errorSummary(probeFailure.message, 200, { videoSite: source === "video" })} The download may still work.`;
     } else if (video && !ytdlpBound && filetypeOptions.some((ft) => resolveTool(source, ft) === "yt-dlp")) {
       statusText = `This page has a video${video.title ? ` (“${video.title}”)` : ""}. Choose it under Filetype to download it.`;
     } else if (ytdlpBound) {

@@ -13,7 +13,14 @@ import {
 import fs from "node:fs";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import { LiveStreamError, fetchVideoInfo, isLiveStream, outputTemplateIn, runVideoDownload } from "../lib/ytdlp.js";
+import {
+  LiveStreamError,
+  fetchVideoInfo,
+  isLiveStream,
+  isPlaylistProbe,
+  outputTemplateIn,
+  runVideoDownload,
+} from "../lib/ytdlp.js";
 import { getConfig } from "../lib/config.js";
 import { composeVideoFormat } from "../lib/video-format.js";
 import { detectSource } from "../lib/detect.js";
@@ -105,6 +112,15 @@ export default async function tool(input: Input) {
   // Check if it's a live stream
   if (isLiveStream(video)) {
     throw new LiveStreamError();
+  }
+
+  // The question asked before this was about one video. A playlist or channel
+  // link reads as its first video above, but the download would take every
+  // video of it: hundreds of files nobody agreed to.
+  if (isPlaylistProbe(video)) {
+    throw new Error(
+      "This link is a playlist or channel, and this tool downloads one video at a time. Ask for one video's own link, or use the Download command, which lists the playlist's videos to choose from.",
+    );
   }
 
   // The best video stream (best-first), plus the best audio when it has none,

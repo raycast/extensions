@@ -152,7 +152,7 @@ type Resolved = { href: string; relative: boolean };
  * of link (`mailto:`, `data:`, `obsidian:`).
  */
 function resolve(address: string, base: string): Resolved | undefined {
-  const value = (address.startsWith("<") && address.endsWith(">") ? address.slice(1, -1) : address).trim();
+  const value = address.trim();
   if (!value || value.startsWith("#")) return undefined;
   const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(value)?.[1]?.toLowerCase();
   if (scheme && scheme !== "http" && scheme !== "https") return undefined;
@@ -163,6 +163,44 @@ function resolve(address: string, base: string): Resolved | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** One place where a Markdown text says where a link or an image leads. */
+export type LinkTarget = {
+  /** The address as written, without the `<…>` Markdown allows around it. */
+  address: string;
+  /** An image's address: `![…](…)`, or a definition an image names by its label. */
+  image: boolean;
+  /** It stands in raw HTML (`<img src>`, `<a href>`), not in Markdown's own syntax. */
+  html: boolean;
+};
+
+/** An address without the `<…>` around it. */
+const bare = (address: string) => (address.startsWith("<") && address.endsWith(">") ? address.slice(1, -1) : address);
+
+/**
+ * `markdown` with the addresses of its links and images rewritten: inline ones
+ * (`[text](address "title")`), definitions (`[label]: address`) and the HTML
+ * tags READMEs use. `write` returns what an address becomes — text that is safe
+ * inside Markdown's `(...)` — or undefined to leave it as written. Titles,
+ * link texts and everything inside code stay as they are.
+ */
+export function rewriteLinkTargets(markdown: string, write: (target: LinkTarget) => string | undefined): string {
+  const imageLabels = new Set(
+    Array.from(maskCode(markdown).matchAll(LABELLED_IMAGE), (match) => labelKey(match[2] || match[1])),
+  );
+  let out = replaceOutsideCode(markdown, INLINE_TARGET, (whole, picture, address, title) => {
+    const written = write({ address: bare(address), image: !!picture, html: false });
+    return written === undefined ? whole : `${picture}](${written}${title})`;
+  });
+  out = replaceOutsideCode(out, DEFINITION, (whole, start, label, address, title) => {
+    const written = write({ address: bare(address), image: imageLabels.has(labelKey(label)), html: false });
+    return written === undefined ? whole : `${start}${written}${title}`;
+  });
+  return replaceOutsideCode(out, HTML_TARGET, (whole, start, quote, address) => {
+    const written = write({ address, image: /^<img/i.test(start), html: true });
+    return written === undefined ? whole : `${start}${quote}${written}${quote}`;
+  });
 }
 
 /**
@@ -179,25 +217,25 @@ function resolve(address: string, base: string): Resolved | undefined {
  * note wouldn't show there.
  */
 export function resolveMarkdownLinks(markdown: string, baseUrl: string, image?: (url: string) => string): string {
-  const imageLabels = new Set(
-    Array.from(maskCode(markdown).matchAll(LABELLED_IMAGE), (match) => labelKey(match[2] || match[1])),
-  );
-  const target = (address: string, isImage: boolean): string | undefined => {
-    const resolved = resolve(address, baseUrl);
+  return rewriteLinkTargets(markdown, (target) => {
+    const resolved = resolve(target.address, baseUrl);
     if (!resolved) return undefined;
-    if (isImage && image) return image(resolved.href);
+    if (target.image && !target.html && image) return image(resolved.href);
     return resolved.relative ? resolved.href : undefined;
-  };
-  let out = replaceOutsideCode(markdown, INLINE_TARGET, (whole, picture, address, title) => {
-    const written = target(address, !!picture);
-    return written === undefined ? whole : `${picture}](${written}${title})`;
   });
-  out = replaceOutsideCode(out, DEFINITION, (whole, start, label, address, title) => {
-    const written = target(address, imageLabels.has(labelKey(label)));
-    return written === undefined ? whole : `${start}${written}${title}`;
+}
+
+/**
+ * The web addresses a Markdown text links to, in its order and in full
+ * (relative ones read from `baseUrl`): what its links lead to, not the images
+ * it shows.
+ */
+export function markdownLinks(markdown: string, baseUrl: string): string[] {
+  const found: string[] = [];
+  rewriteLinkTargets(markdown, (target) => {
+    const resolved = target.image ? undefined : resolve(target.address, baseUrl);
+    if (resolved) found.push(resolved.href);
+    return undefined;
   });
-  return replaceOutsideCode(out, HTML_TARGET, (whole, start, quote, address) => {
-    const resolved = resolve(address, baseUrl);
-    return resolved?.relative ? `${start}${quote}${resolved.href}${quote}` : whole;
-  });
+  return found;
 }

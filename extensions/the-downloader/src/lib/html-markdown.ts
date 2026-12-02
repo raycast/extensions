@@ -106,6 +106,40 @@ function wrap(inner: string, marker: string): string {
 }
 
 /**
+ * The text of a code element with its lines as the page shows them. A `<br>`
+ * is a line break there, and so is the edge of a block (sites wrap each line
+ * of a listing in a `<div>`); `textContent` keeps neither and runs the lines
+ * together. A copy button's label and the like are not part of the code.
+ */
+function codeText(el: Element): string {
+  let out = "";
+  // A line break owed at a block's edge, unless the text brings its own.
+  let owed = false;
+  const walk = (node: Node) => {
+    if (node.nodeType === TEXT) {
+      const text = node.textContent ?? "";
+      if (!text) return;
+      if (owed && out && !out.endsWith("\n") && !/^\r?\n/.test(text)) out += "\n";
+      owed = false;
+      out += text;
+      return;
+    }
+    if (!isElement(node) || SKIPPED.has(node.localName)) return;
+    if (node.localName === "br") {
+      out += "\n";
+      owed = false;
+      return;
+    }
+    const block = BLOCK.has(node.localName) || node.localName === "tr";
+    if (block) owed = true;
+    for (const child of Array.from(node.childNodes)) walk(child);
+    if (block) owed = true;
+  };
+  for (const child of Array.from(el.childNodes)) walk(child);
+  return out;
+}
+
+/**
  * Inline code, with a fence longer than any backtick run inside it. Its spaces
  * stay as they are (`"a  b"` is a different value from `"a b"`); only line
  * breaks become spaces, as Markdown reads them in a code span anyway.
@@ -168,7 +202,7 @@ function inline(node: Node, base: string | undefined): string {
     case "kbd":
     case "samp":
     case "tt":
-      return codeSpan(node.textContent ?? "");
+      return codeSpan(codeText(node));
     case "strong":
     case "b":
       return wrap(inlineChildren(node, base), "**");
@@ -201,9 +235,24 @@ function inline(node: Node, base: string | undefined): string {
   }
 }
 
+/**
+ * The inline Markdown of an element's children. A block among them (a link
+ * around a card's heading and its summary, paragraphs inside a `<span>`) is
+ * set off from what stands before and after it with a line break: side by
+ * side, "Title" and "Summary" would read as "TitleSummary".
+ */
 function inlineChildren(el: Element, base: string | undefined): string {
   let out = "";
-  for (const child of Array.from(el.childNodes)) out += inline(child, base);
+  // The last piece was a block: what follows starts on a line of its own.
+  let owed = false;
+  for (const child of Array.from(el.childNodes)) {
+    const piece = inline(child, base);
+    if (!piece) continue;
+    const block = isElement(child) && (BLOCK.has(child.localName) || child.localName === "table");
+    if (piece.trim() && out.trim() && (owed || block)) out += BREAK;
+    out += piece;
+    if (piece.trim()) owed = block;
+  }
   return out;
 }
 
@@ -251,7 +300,7 @@ function fenced(el: Element): string {
   const language = /(?:^|\s)(?:language|lang)-([\w#+.-]+)/.exec(
     `${el.getAttribute("class") ?? ""} ${code?.getAttribute("class") ?? ""}`,
   )?.[1];
-  const text = (el.textContent ?? "")
+  const text = codeText(el)
     .replace(STAND_INS, "")
     .replace(/\r\n?/g, "\n")
     .replace(/^\n+|\s+$/g, "");

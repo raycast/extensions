@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { execa } from "execa";
@@ -459,23 +460,75 @@ const THUMBNAIL_CONVERT_RE = /^\[ThumbnailsConvertor\] Converting thumbnail "(.+
 /** A stream yt-dlp downloaded to merge or convert: `Title (id).f137.mp4`. Never the name of a finished file. */
 const INTERMEDIATE_RE = /\.f[0-9A-Za-z_-]+\.[0-9A-Za-z]+$/;
 
+/** A picture saved the way the Image filetype names it: `Title (id).webp`. */
+const SAVED_IMAGE_RE = / \([^()]+\)\.(?:webp|jpe?g|png)$/i;
+/** Most pictures of a folder that are kept safe during one download. */
+const MAX_SHIELDED_IMAGES = 200;
+
+/**
+ * Keep the pictures already saved in `folder` safe from a download that
+ * embeds a cover: yt-dlp writes the cover it fetches beside the video as
+ * `Title (id).webp` — the name a thumbnail saved with the Image filetype has —
+ * deleting a file of that name first and its own when it is embedded. Each
+ * picture gets a second, hidden name (a hard link, or a copy where the disk has
+ * no links), so deleting the first doesn't lose it. The returned function puts
+ * back what went missing or was written over, and removes the second names.
+ */
+export function shieldSavedImages(folder: string): () => void {
+  const kept: { file: string; keep: string; size: number; mtimeMs: number }[] = [];
+  let names: string[] = [];
+  try {
+    names = fs.readdirSync(folder).filter((name) => SAVED_IMAGE_RE.test(name) && !name.startsWith("."));
+  } catch {
+    /* not a folder that exists yet (a playlist's own): nothing saved in it */
+  }
+  for (const [n, name] of names.slice(0, MAX_SHIELDED_IMAGES).entries()) {
+    const file = path.join(folder, name);
+    const keep = path.join(folder, `.${randomUUID()}-${n}.keep`);
+    try {
+      const { size, mtimeMs } = fs.statSync(file);
+      try {
+        fs.linkSync(file, keep);
+      } catch {
+        fs.copyFileSync(file, keep, fs.constants.COPYFILE_EXCL);
+      }
+      kept.push({ file, keep, size, mtimeMs });
+    } catch {
+      /* unreadable, or gone since it was listed: left as it is */
+    }
+  }
+  return () => {
+    for (const { file, keep, size, mtimeMs } of kept) {
+      try {
+        const now = fs.statSync(file, { throwIfNoEntry: false });
+        // Gone, or another file under its name: the saved one takes the name back.
+        if (!now || now.size !== size || now.mtimeMs !== mtimeMs) fs.renameSync(keep, file);
+        else fs.rmSync(keep, { force: true });
+      } catch {
+        /* the hidden name stays, and with it the picture */
+      }
+    }
+  };
+}
+
 /**
  * After Stop, remove what yt-dlp leaves of the streams it was writing: the
  * `.part` file, its `.ytdl` resume note and any `.part-Frag…` pieces — and,
  * when Stop came during the merge, the downloaded streams themselves
  * (`….f137.mp4`, which only exist to be merged) and the half-written
- * `….temp.mp4` of each `mergeTargets` file. `thumbnails` are the cover images
- * this run wrote to embed, which yt-dlp removes itself once they are in the
- * file. Never a finished file.
+ * `….temp.mp4` of each `mergeTargets` file. `extras` are files this run wrote
+ * for the video it didn't finish — the cover image to embed, the caption track
+ * to embed or convert — which yt-dlp would have removed or replaced itself.
+ * Never a finished file.
  */
 export function removePartialDownloads(
   destinations: string[],
   mergeTargets: string[] = [],
-  thumbnails: string[] = [],
+  extras: string[] = [],
 ): void {
-  for (const thumbnail of thumbnails) {
+  for (const extra of extras) {
     try {
-      fs.rmSync(thumbnail, { force: true });
+      fs.rmSync(extra, { force: true });
     } catch {
       /* still locked or already gone */
     }
@@ -538,6 +591,9 @@ export async function runVideoDownload(
   const mergeTargets: string[] = [];
   // Cover images written to embed (only with `embedMetadata`): left behind when the run is stopped.
   const thumbnails: string[] = [];
+  // Caption tracks written for the video being downloaded, to embed in it or convert to `.srt`
+  // once it is there: left behind when the run is stopped before that.
+  let captions: string[] = [];
   // ffmpeg prints nothing while it merges, converts or cuts, which on a long
   // video takes longer than the idle window allows a download to be silent.
   let postProcessing = false;
@@ -550,7 +606,10 @@ export async function runVideoDownload(
       destinations.push(destination[1].trim());
       writingSubtitles = isSubtitleFile(destination[1].trim());
       // Not a stream of the video: the view would count it as one.
-      if (writingSubtitles) return;
+      if (writingSubtitles) {
+        captions.push(destination[1].trim());
+        return;
+      }
     }
     const mergeTarget = MERGE_TARGET_RE.exec(line.trim());
     if (mergeTarget) mergeTargets.push(mergeTarget[1]);
@@ -581,11 +640,18 @@ export async function runVideoDownload(
     if (tagged) {
       filePath = tagged[1].trim();
       files.push(filePath);
+      // This video is finished, and so are its captions: a playlist's next video starts its own.
+      captions = [];
     }
   };
   let result: RunResult;
+  const args = buildVideoDownloadArgs(options);
+  // The cover yt-dlp fetches to embed takes the name of a thumbnail saved earlier (see `shieldSavedImages`).
+  const restoreImages = args.includes("--embed-thumbnail")
+    ? shieldSavedImages(path.dirname(options.outputTemplate).replace(/%%/g, "%"))
+    : undefined;
   try {
-    result = await runWithWatchdog(binaryPath, buildVideoDownloadArgs(options), {
+    result = await runWithWatchdog(binaryPath, args, {
       idleMs: options.idleMs ?? DEFAULT_IDLE_MS,
       // A clip is fetched and cut by ffmpeg in one go, without yt-dlp's progress
       // lines: the whole run gets the window a silent post-processing step has.
@@ -596,8 +662,10 @@ export async function runVideoDownload(
     });
   } catch (error) {
     // The whole process tree has exited by now, so nothing holds the files open.
-    if (error instanceof AbortError) removePartialDownloads(destinations, mergeTargets, thumbnails);
+    if (error instanceof AbortError) removePartialDownloads(destinations, mergeTargets, [...thumbnails, ...captions]);
     throw error;
+  } finally {
+    restoreImages?.();
   }
   const { code, stderr } = result;
   if (code === 0 && skippedLive && !filePath) throw new LiveStreamError();
@@ -628,6 +696,12 @@ export function buildThumbnailArgs(a: ThumbnailDownloadArgs): string[] {
     "--write-thumbnail",
     "--skip-download",
     "--no-playlist",
+    // A playlist or channel link: the first video's image, as the form says, not one for
+    // every video — and not the playlist's own picture beside it (an empty template writes none).
+    "--playlist-items",
+    "1",
+    "-o",
+    "pl_thumbnail:",
     ...cookieArgs(a.cookiesFromBrowser),
     ...(a.forceIpv4 ? ["--force-ipv4"] : []),
     ...(a.denoPath ? ["--js-runtimes", `deno:${a.denoPath}`] : []),
