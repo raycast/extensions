@@ -1141,14 +1141,14 @@
         <span class="search-icon" aria-hidden="true">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         </span>
-        <input id="searchInput" class="search-input" type="text" placeholder="Search command or key…  (/)" />
+        <input id="searchInput" class="search-input" type="text" placeholder="Search name or combo…  (/)" />
       </div>
 
       <div class="header-controls">
         <div class="segmented" role="group" aria-label="View mode">
-          <button id="mapModeBtn" class="btn active" title="Standard color-coded hotkey map">Map</button>
-          <button id="freeKeyBtn" class="btn" title="Highlight unused keys for the selected modifier (f)">Free Keys</button>
-          <button id="heatmapBtn" class="btn" title="Color keys by number of assigned shortcuts (h)">Heatmap</button>
+          <button id="mapModeBtn" class="btn active" aria-keyshortcuts="Alt+1" title="Keyboard Map (⌥1)">Map</button>
+          <button id="freeKeyBtn" class="btn" aria-keyshortcuts="Alt+2" title="Free Keys (⌥2) · Toggle with F">Free Keys</button>
+          <button id="heatmapBtn" class="btn" aria-keyshortcuts="Alt+3" title="Heatmap (⌥3) · Toggle with H">Heatmap</button>
         </div>
 
         <div class="menu-wrap">
@@ -1383,7 +1383,10 @@
     <div style="display:flex;flex-direction:column;gap:8px;font-size:13px">
       <div class="tt-row"><span>Command Palette</span><span class="kbd-combo">⌘K</span></div>
       <div class="tt-row"><span>Focus Search</span><span class="kbd-combo">/</span></div>
-      <div class="tt-row"><span>Toggle Groups 1–6</span><span class="kbd-combo">1 – 6</span></div>
+      <div class="tt-row"><span>Toggle Groups 1–9</span><span class="kbd-combo">1 – 9</span></div>
+      <div class="tt-row"><span>Map / Free Keys / Heatmap</span><span class="kbd-combo">⌥1 / ⌥2 / ⌥3</span></div>
+      <div class="tt-row"><span>Focus Modifier Filter</span><span class="kbd-combo">⌥M</span></div>
+      <div class="tt-row"><span>Clear Modifier Filter</span><span class="kbd-combo">⌥0</span></div>
       <div class="tt-row"><span>Toggle Free Keys Mode</span><span class="kbd-combo">f</span></div>
       <div class="tt-row"><span>Toggle Heatmap Mode</span><span class="kbd-combo">h</span></div>
       <div class="tt-row"><span>Open Practice Trainer</span><span class="kbd-combo">p</span></div>
@@ -1470,7 +1473,11 @@
 </div>
 
 <script src="hotkeys-data.js"></script>
+<script src="keyboard-map.js"></script>
 <script>
+const { NUMPAD_KEYS, FN_ROW, ROWS_ANSI, ROWS_ISO, ARROW_KEYS, NON_BINDABLE, getCanonicalCombo,
+  MACOS_CONFLICT_BY_CANON, getExactModKey, matchesModFilter } = keyboardMap;
+
 // Safe HTML escaping & color validation
 function escHtml(v) {
   return String(v ?? "")
@@ -1483,13 +1490,6 @@ function escHtml(v) {
 
 function safeColor(c, fallback = "#888888") {
   return typeof c === "string" && /^#[0-9a-fA-F]{3,8}$/.test(c.trim()) ? c.trim() : fallback;
-}
-
-function getCanonicalCombo(item) {
-  if (!item || !item.key || item.key === "?" || item.cleared) return "";
-  const mods = Array.isArray(item.mods) ? item.mods : [];
-  const norm = ["ctrl", "opt", "shift", "cmd", "double"].filter(m => mods.includes(m));
-  return `${norm.join("+")}+${String(item.key).toUpperCase()}`;
 }
 
 // Hydrate durable native user-state across rebuilds (stored in ~/Library/Application Support/RaycastHotkeysMap/user-state.json)
@@ -1575,6 +1575,8 @@ function persistUserState() {
         aliases: ALIASES,
         groups: GROUPS,
         ignoredConflicts: [...ignoredConflicts],
+        hyperIncludeShift: state.hyperIncludeShift,
+        hyperKeyPhysical: state.hyperKeyPhysical,
         customTitles: CUSTOM_TITLES,
         customHkGroups: CUSTOM_HK_GROUPS,
         customApps: JSON.parse(localStorage.getItem(CUSTOM_APPS_KEY) || "{}"),
@@ -1617,102 +1619,16 @@ const ALIASES = (() => {
   return structuredClone(window.HOTKEYS_DATA.aliases);
 })();
 
-const MACOS_CONFLICT_ENTRIES = [
-  { key: "Space", mods: ["cmd"], label: "macOS: Spotlight" },
-  { key: "T", mods: ["cmd"], label: "Browsers: New Tab" },
-  { key: "I", mods: ["cmd"], label: "Apps: Italic / Get Info" },
-  { key: "3", mods: ["shift", "cmd"], label: "macOS: Screenshot Full" },
-  { key: "4", mods: ["shift", "cmd"], label: "macOS: Screenshot Area" },
-  { key: "5", mods: ["shift", "cmd"], label: "macOS: Screenshot UI" }
-];
-const MACOS_CONFLICT_BY_CANON = Object.fromEntries(MACOS_CONFLICT_ENTRIES.map(e => [getCanonicalCombo(e), e.label]));
-
-function getOverlapLabel(h) {
-  const canon = typeof h === "string" ? "" : getCanonicalCombo(h);
-  if (!canon) return null;
-  for (const [layerId, layer] of Object.entries(APP_LAYERS)) {
-    if (layerId === "macos" || state.activeAppLayers.has(layerId)) {
-      const hit = layer.hotkeys.find(oh => getCanonicalCombo(oh) === canon);
-      if (hit) return `${layer.name}: ${hit.title}`;
-    }
-  }
-  return MACOS_CONFLICT_BY_CANON[canon] || null;
-}
-
 const IGNORED_CONFLICTS_KEY = "raycast_ignored_conflicts_v1";
 let ignoredConflicts = new Set((() => {
   try { return JSON.parse(localStorage.getItem(IGNORED_CONFLICTS_KEY) || "[]"); } catch { return []; }
 })());
 
-function getConflictId(h, reason) {
-  return `${h.title}::${h.combo}::${reason}`;
-}
-
 function findConflicts() {
-  const results = [];
-  const comboMap = {};
-  HOTKEYS.forEach((h, idx) => {
-    const canon = getCanonicalCombo(h);
-    if (!canon) return;
-    (comboMap[canon] ||= []).push({ h, idx });
-  });
-
-  // 1. Exact Raycast duplicates
-  Object.entries(comboMap).forEach(([, list]) => {
-    if (list.length > 1) {
-      list.forEach(({ h, idx }) => {
-        const reason = `Duplicate Raycast combo (${list.map(x => x.h.title).filter(t => t !== h.title).join(", ")})`;
-        const cid = getConflictId(h, "dup");
-        if (!ignoredConflicts.has(cid)) results.push({ h, idx, reason, cid, severity: "high" });
-      });
-    }
-  });
-
-  // 1b. Raycast Coexistence Conflicts (single-tap vs double-tap / both-sides)
-  HOTKEYS.forEach((h, idx) => {
-    if (h.cleared || !h.key) return;
-    if (h.mods.includes("double")) {
-      const baseMod = h.mods.find(m => ["cmd","opt","ctrl","shift"].includes(m));
-      const clash = HOTKEYS.find((other, oIdx) => oIdx !== idx && !other.cleared && other.mods.includes("single-tap") && other.mods.includes(baseMod));
-      if (clash) {
-        const cid = getConflictId(h, "coexist");
-        if (!ignoredConflicts.has(cid)) results.push({ h, idx, reason: `Cannot coexist with single-tap ${clash.title}`, cid, severity: "high" });
-      }
-    }
-    if (h.mods.includes("both-sides")) {
-      const baseMod = h.mods.find(m => ["cmd","opt","ctrl","shift"].includes(m));
-      const clash = HOTKEYS.find((other, oIdx) => oIdx !== idx && !other.cleared && other.mods.includes("single-tap") && other.mods.includes(baseMod));
-      if (clash) {
-        const cid = getConflictId(h, "coexist-both");
-        if (!ignoredConflicts.has(cid)) results.push({ h, idx, reason: `Both-sided modifier clashes with ${clash.title}`, cid, severity: "high" });
-      }
-    }
-  });
-
-  // 2. macOS / App Layer overlaps (using actual APP_LAYERS keys & canonical combo comparison)
-  const activeOverlays = [];
-  Object.entries(APP_LAYERS).forEach(([layerId, layer]) => {
-    if (layerId === "macos" || state.activeAppLayers.has(layerId)) {
-      layer.hotkeys.forEach(oh => activeOverlays.push({ ...oh, _canon: getCanonicalCombo(oh), appName: layer.name }));
-    }
-  });
-
-  HOTKEYS.forEach((h, idx) => {
-    const canon = getCanonicalCombo(h);
-    if (!canon) return;
-    const hit = activeOverlays.find(oh => oh._canon === canon);
-    if (hit) {
-      const reason = `Overlaps with ${hit.appName}: ${hit.title}`;
-      const cid = getConflictId(h, hit.appName);
-      if (!ignoredConflicts.has(cid)) results.push({ h, idx, reason, cid, severity: "med" });
-    } else if (MACOS_CONFLICT_BY_CANON[canon]) {
-      const reason = `Overlaps with ${MACOS_CONFLICT_BY_CANON[canon]}`;
-      const cid = getConflictId(h, "macos");
-      if (!ignoredConflicts.has(cid)) results.push({ h, idx, reason, cid, severity: "med" });
-    }
-  });
-
-  return results;
+  const layers = Object.entries(APP_LAYERS)
+    .filter(([id]) => id === "macos" || state.activeAppLayers.has(id))
+    .map(([, layer]) => layer);
+  return keyboardMap.findConflicts(HOTKEYS, layers, ignoredConflicts);
 }
 
 function suggestFreeCombo(h) {
@@ -1855,19 +1771,7 @@ function suggestBetterBindings(h, limit = 3) {
 }
 
 const APP_LAYERS = {
-  macos: {
-    name: "macOS",
-    color: "#94a3b8",
-    hotkeys: [
-      { title: "Spotlight", sub: "macOS", combo: "⌘Space", key: "Space", mods: ["cmd"] },
-      { title: "App Switcher", sub: "macOS", combo: "⌘⇥", key: "Tab", mods: ["cmd"] },
-      { title: "Screenshot Full", sub: "macOS", combo: "⇧⌘3", key: "3", mods: ["shift","cmd"] },
-      { title: "Screenshot Area", sub: "macOS", combo: "⇧⌘4", key: "4", mods: ["shift","cmd"] },
-      { title: "Screenshot UI", sub: "macOS", combo: "⇧⌘5", key: "5", mods: ["shift","cmd"] },
-      { title: "Lock Screen", sub: "macOS", combo: "⌃⌘Q", key: "Q", mods: ["ctrl","cmd"] },
-      { title: "Force Quit", sub: "macOS", combo: "⌥⌘Esc", key: "Escape", mods: ["opt","cmd"] }
-    ]
-  },
+  macos: keyboardMap.macosLayer,
   vscode: {
     name: "VS Code",
     color: "#38bdf8",
@@ -1919,61 +1823,8 @@ function getComfort(h) {
   return { label: "Medium", cls: "badge-med" };
 }
 
-function getModFilters() {
-  if (state.hyperIncludeShift) {
-    return [
-      { id: "all",       label: "All Combos" },
-      { id: "hyper",     label: "✦ Hyper (⌃⌥⇧⌘)" },
-      { id: "ctrloptcmd",label: "⌃⌥⌘" },
-      { id: "ctrlopt",   label: "⌃⌥" },
-      { id: "shiftcmd",  label: "⇧⌘" },
-      { id: "optcmd",    label: "⌥⌘" },
-      { id: "optshift",  label: "⇧⌥" },
-      { id: "cmd",       label: "⌘ only" },
-      { id: "opt",       label: "⌥ only" },
-      { id: "ctrl",      label: "⌃ only" },
-      { id: "double",    label: "Double-Tap (×2)" }
-    ];
-  }
-  return [
-    { id: "all",       label: "All Combos" },
-    { id: "ctrloptcmd",label: "✦ Hyper (⌃⌥⌘)" },
-    { id: "hyper",     label: "✦⇧ Hyper+Shift" },
-    { id: "ctrlopt",   label: "⌃⌥" },
-    { id: "shiftcmd",  label: "⇧⌘" },
-    { id: "optcmd",    label: "⌥⌘" },
-    { id: "optshift",  label: "⇧⌥" },
-    { id: "cmd",       label: "⌘ only" },
-    { id: "opt",       label: "⌥ only" },
-    { id: "ctrl",      label: "⌃ only" },
-    { id: "double",    label: "Double-Tap (×2)" }
-  ];
-}
-
-function getModFilterKeys(filterId) {
-  const side = state.modSide; // "any" | "left" | "right"
-  const pick = (l, r) => side === "left" ? [l] : side === "right" ? [r] : [l, r];
-  const hkKey = state.hyperKeyPhysical || "Caps";
-  const baseHyper = ["Ctrl", ...pick("OptL","OptR"), ...pick("CmdL","CmdR")];
-  const baseHyperShift = [...baseHyper, ...pick("ShiftL","ShiftR")];
-  const map = {
-    hyper: state.hyperIncludeShift
-      ? { primary: [hkKey], base: baseHyperShift }
-      : { primary: [hkKey, ...pick("ShiftL","ShiftR")], base: baseHyper },
-    ctrloptcmd: state.hyperIncludeShift
-      ? { primary: baseHyper, base: [] }
-      : { primary: [hkKey], base: baseHyper },
-    ctrlopt:    { primary: ["Ctrl", ...pick("OptL","OptR")], base: [] },
-    shiftcmd:   { primary: [...pick("ShiftL","ShiftR"), ...pick("CmdL","CmdR")], base: [] },
-    optcmd:     { primary: [...pick("OptL","OptR"), ...pick("CmdL","CmdR")], base: [] },
-    optshift:   { primary: [...pick("OptL","OptR"), ...pick("ShiftL","ShiftR")], base: [] },
-    cmd:        { primary: pick("CmdL","CmdR"), base: [] },
-    opt:        { primary: pick("OptL","OptR"), base: [] },
-    ctrl:       { primary: ["Ctrl"], base: [] },
-    double:     { primary: ["Ctrl", ...pick("OptL","OptR"), ...pick("CmdL","CmdR")], base: [] }
-  };
-  return map[filterId] || { primary: [], base: [] };
-}
+function getModFilters() { return keyboardMap.modFilters(state.hyperIncludeShift); }
+function getModFilterKeys(id) { return keyboardMap.heldKeys(id, state); }
 
 function formatCombo(h) {
   const exact = getExactModKey(h);
@@ -1998,115 +1849,6 @@ let HOTKEYS = (() => {
   return structuredClone(DEFAULT_HOTKEYS);
 })();
 
-const NUMPAD_KEYS = [
-  { id: "NumClear", label: "⌧", small: true }, { id: "NumEqual", label: "=" }, { id: "NumDivide", label: "/" }, { id: "NumMultiply", label: "*" },
-  { id: "Num7", label: "7" }, { id: "Num8", label: "8" }, { id: "Num9", label: "9" }, { id: "NumAdd", label: "+", cls: "num-plus" },
-  { id: "Num4", label: "4" }, { id: "Num5", label: "5" }, { id: "Num6", label: "6" },
-  { id: "Num1", label: "1" }, { id: "Num2", label: "2" }, { id: "Num3", label: "3" }, { id: "NumEnter", label: "⌤", small: true, cls: "num-enter" },
-  { id: "Num0", label: "0", cls: "num-zero" }, { id: "NumDecimal", label: "." }
-];
-
-const FN_ROW = [
-  { id: "Escape", label: "esc", w: 1.3, small: true },
-  { id: "F1", label: "F1", small: true }, { id: "F2", label: "F2", small: true },
-  { id: "F3", label: "F3", small: true }, { id: "F4", label: "F4", small: true },
-  { id: "F5", label: "F5", small: true }, { id: "F6", label: "F6", small: true },
-  { id: "F7", label: "F7", small: true }, { id: "F8", label: "F8", small: true },
-  { id: "F9", label: "F9", small: true }, { id: "F10", label: "F10", small: true },
-  { id: "F11", label: "F11", small: true }, { id: "F12", label: "F12", small: true }
-];
-
-const ROWS_ANSI = [
-  [
-    { id: "`", label: "`", w: 1 }, { id: "1", label: "1" }, { id: "2", label: "2" },
-    { id: "3", label: "3" }, { id: "4", label: "4" }, { id: "5", label: "5" },
-    { id: "6", label: "6" }, { id: "7", label: "7" }, { id: "8", label: "8" },
-    { id: "9", label: "9" }, { id: "0", label: "0" }, { id: "-", label: "-" },
-    { id: "=", label: "=" }, { id: "Backspace", label: "⌫", w: 1.8, small: true }
-  ],
-  [
-    { id: "Tab", label: "⇥", w: 1.5, small: true },
-    { id: "Q", label: "Q" }, { id: "W", label: "W" }, { id: "E", label: "E" },
-    { id: "R", label: "R" }, { id: "T", label: "T" }, { id: "Y", label: "Y" },
-    { id: "U", label: "U" }, { id: "I", label: "I" }, { id: "O", label: "O" },
-    { id: "P", label: "P" }, { id: "[", label: "[" }, { id: "]", label: "]" },
-    { id: "\\", label: "\\", w: 1.3 }
-  ],
-  [
-    { id: "Caps", label: "⇪ Hyper", w: 1.8, small: true },
-    { id: "A", label: "A" }, { id: "S", label: "S" }, { id: "D", label: "D" },
-    { id: "F", label: "F" }, { id: "G", label: "G" }, { id: "H", label: "H" },
-    { id: "J", label: "J" }, { id: "K", label: "K" }, { id: "L", label: "L" },
-    { id: ";", label: ";" }, { id: "'", label: "'" },
-    { id: "Enter", label: "↵", w: 2.0, small: true }
-  ],
-  [
-    { id: "ShiftL", label: "⇧", w: 2.3, small: true },
-    { id: "Z", label: "Z" }, { id: "X", label: "X" }, { id: "C", label: "C" },
-    { id: "V", label: "V" }, { id: "B", label: "B" }, { id: "N", label: "N" },
-    { id: "M", label: "M" }, { id: ",", label: "," }, { id: ".", label: "." },
-    { id: "/", label: "/" },
-    { id: "ShiftR", label: "⇧", w: 2.5, small: true }
-  ],
-  [
-    { id: "fn", label: "fn", w: 1.1, small: true },
-    { id: "Ctrl", label: "⌃", w: 1.15, small: true },
-    { id: "OptL", label: "⌥", w: 1.15, small: true },
-    { id: "CmdL", label: "⌘", w: 1.4, small: true },
-    { id: "Space", label: "Space", w: 5.0, small: true },
-    { id: "CmdR", label: "⌘", w: 1.4, small: true },
-    { id: "OptR", label: "⌥", w: 1.15, small: true },
-    { id: "ARROWS", type: "arrows" }
-  ]
-];
-
-const ROWS_ISO = [
-  [
-    { id: "§", label: "§", w: 1 }, { id: "1", label: "1" }, { id: "2", label: "2" },
-    { id: "3", label: "3" }, { id: "4", label: "4" }, { id: "5", label: "5" },
-    { id: "6", label: "6" }, { id: "7", label: "7" }, { id: "8", label: "8" },
-    { id: "9", label: "9" }, { id: "0", label: "0" }, { id: "-", label: "-" },
-    { id: "=", label: "=" }, { id: "Backspace", label: "⌫", w: 1.8, small: true }
-  ],
-  [
-    { id: "Tab", label: "⇥", w: 1.5, small: true },
-    { id: "Q", label: "Q" }, { id: "W", label: "W" }, { id: "E", label: "E" },
-    { id: "R", label: "R" }, { id: "T", label: "T" }, { id: "Y", label: "Y" },
-    { id: "U", label: "U" }, { id: "I", label: "I" }, { id: "O", label: "O" },
-    { id: "P", label: "P" }, { id: "[", label: "[" }, { id: "]", label: "]" },
-    { id: "Enter", label: "↵", w: 1.3, small: true }
-  ],
-  [
-    { id: "Caps", label: "⇪ Hyper", w: 1.8, small: true },
-    { id: "A", label: "A" }, { id: "S", label: "S" }, { id: "D", label: "D" },
-    { id: "F", label: "F" }, { id: "G", label: "G" }, { id: "H", label: "H" },
-    { id: "J", label: "J" }, { id: "K", label: "K" }, { id: "L", label: "L" },
-    { id: ";", label: ";" }, { id: "'", label: "'" }, { id: "\\", label: "\\" },
-    { id: "Enter2", label: "↵", w: 1.0, small: true }
-  ],
-  [
-    { id: "ShiftL", label: "⇧", w: 1.3, small: true },
-    { id: "`", label: "`", w: 1.0 },
-    { id: "Z", label: "Z" }, { id: "X", label: "X" }, { id: "C", label: "C" },
-    { id: "V", label: "V" }, { id: "B", label: "B" }, { id: "N", label: "N" },
-    { id: "M", label: "M" }, { id: ",", label: "," }, { id: ".", label: "." },
-    { id: "/", label: "/" },
-    { id: "ShiftR", label: "⇧", w: 2.5, small: true }
-  ],
-  [
-    { id: "fn", label: "fn", w: 1.1, small: true },
-    { id: "Ctrl", label: "⌃", w: 1.15, small: true },
-    { id: "OptL", label: "⌥", w: 1.15, small: true },
-    { id: "CmdL", label: "⌘", w: 1.4, small: true },
-    { id: "Space", label: "Space", w: 5.0, small: true },
-    { id: "CmdR", label: "⌘", w: 1.4, small: true },
-    { id: "OptR", label: "⌥", w: 1.15, small: true },
-    { id: "ARROWS", type: "arrows" }
-  ]
-];
-
-const NON_BINDABLE = new Set(["fn", "Caps", "ShiftL", "ShiftR", "CmdR", "OptR", "Enter2"]);
-
 const state = {
   activeGroups: new Set(Object.keys(GROUPS)),
   modFilter: "all",
@@ -2114,8 +1856,8 @@ const state = {
   selectedKey: null,
   heatmap: false,
   freeKeyMode: false,
-  hyperIncludeShift: false,
-  hyperKeyPhysical: "Caps",
+  hyperIncludeShift: window.__PERSISTED_STATE?.hyperIncludeShift === true,
+  hyperKeyPhysical: window.__PERSISTED_STATE?.hyperKeyPhysical || "Caps",
   layout: "ANSI",
   profile: "macbook", // "macbook" | "tkl" | "full"
   modSide: "any",     // "any" | "left" | "right"
@@ -2169,23 +1911,13 @@ function getAppOverlayHotkeys() {
   return out;
 }
 
-function getExactModKey(h) {
-  if (h.mods.includes("double")) return "double";
-  if (h.mods.includes("hyper")) return "hyper";
-  const base = ["ctrl", "opt", "shift", "cmd"].filter(m => h.mods.includes(m));
-  return base.join("");
-}
-
-function matchesModFilter(h, modFilter) {
-  if (modFilter === "all") return true;
-  return getExactModKey(h) === modFilter;
-}
-
 function getFilteredHotkeys() {
   const q = state.search.trim().toLowerCase();
+  const combo = keyboardMap.parseComboQuery(q, state.hyperIncludeShift);
   return HOTKEYS.filter(h => {
     if (!state.activeGroups.has(h.group)) return false;
     if (!matchesModFilter(h, state.modFilter)) return false;
+    if (combo) return getCanonicalCombo(h) === combo;
     if (q) {
       const hay = `${h.title} ${h.sub} ${h.combo} ${GROUPS[h.group].name}`.toLowerCase();
       if (!hay.includes(q)) return false;
@@ -2252,22 +1984,25 @@ function renderAppLayers() {
 
 function renderMods() {
   const el = document.getElementById("modPills");
+  const restoreFocus = el.contains(document.activeElement);
   el.innerHTML = "";
   getModFilters().forEach(m => {
     const btn = document.createElement("button");
     btn.className = `mod-pill ${state.modFilter === m.id ? "active" : ""}`;
     btn.textContent = m.label;
+    btn.setAttribute("aria-pressed", String(state.modFilter === m.id));
     btn.onclick = () => {
       state.modFilter = m.id;
       render();
     };
     el.appendChild(btn);
   });
+  if (restoreFocus) el.querySelector(".active")?.focus();
 }
 
 function makeKeyEl(k, byKey, maxCount) {
-  const matches = byKey[k.id] || [];
-  const occupied = (byKey._occupied && byKey._occupied[k.id]) || [];
+  const matches = byKey.bindings[k.id] || [];
+  const occupied = byKey.occupied[k.id] || [];
   const el = document.createElement("div");
   el.className = "key";
   el.dataset.keyId = k.id;
@@ -2306,17 +2041,17 @@ function makeKeyEl(k, byKey, maxCount) {
     }
   }
 
-  const appOverlays = (byKey._overlays && byKey._overlays[k.id]) || [];
+  const appOverlays = byKey.overlays[k.id] || [];
   if (appOverlays.length > 0 && matches.length === 0 && !state.freeKeyMode) {
     el.classList.add("app-overlay");
     el.style.borderColor = safeColor(appOverlays[0]._appLayer.color);
   }
 
-  const hasConflict = matches.some(m => !!getOverlapLabel(m)) || matches.length >= 3 || (matches.length > 0 && appOverlays.length > 0);
+  const hasConflict = matches.some(h => byKey.conflicts.has(h));
   const uniqueColors = [...new Set(matches.map(m => safeColor((GROUPS[m.group] || {}).color)))];
   const dotsHtml = state.freeKeyMode ? "" : uniqueColors.map(c => `<span class="key-dot" style="background:${c}; color:${c}"></span>`).join("");
   const badgeHtml = (matches.length > 0 || appOverlays.length > 0)
-    ? `<span class="key-badge">${matches.length || ""}${appOverlays.length ? `<span class="app-tag">${escHtml(appOverlays[0]._appLayer.name)}</span>` : ""}${hasConflict ? '<span class="conflict-dot" title="Conflict or 3+ bindings">⚠</span>' : ''}</span>`
+    ? `<span class="key-badge">${matches.length || ""}${appOverlays.length ? `<span class="app-tag">${escHtml(appOverlays[0]._appLayer.name)}</span>` : ""}${hasConflict ? '<span class="conflict-dot" title="Shortcut conflict">⚠</span>' : ''}</span>`
     : "";
   const subHtml = isHyperBase && matches.length === 0
     ? `<div class="key-sub" style="color:rgba(251,191,36,0.72)">✦ base</div>`
@@ -2384,24 +2119,33 @@ function makeKeyEl(k, byKey, maxCount) {
   return el;
 }
 
-function renderKeyboard(filtered) {
-  const byKey = { _overlays: {}, _occupied: {} };
+function renderKeyboard(filtered, conflicts) {
+  const byKey = {
+    bindings: Object.create(null),
+    overlays: Object.create(null),
+    occupied: Object.create(null),
+    conflicts: new Map(),
+  };
+  for (const { h, reason } of conflicts) {
+    const previous = byKey.conflicts.get(h);
+    byKey.conflicts.set(h, previous ? previous + "\n" + reason : reason);
+  }
   filtered.forEach(h => {
     if (h.cleared || !h.key) return;
-    if (!byKey[h.key]) byKey[h.key] = [];
-    byKey[h.key].push(h);
+    if (!byKey.bindings[h.key]) byKey.bindings[h.key] = [];
+    byKey.bindings[h.key].push(h);
   });
   HOTKEYS.forEach(h => {
     if (h.cleared || !h.key) return;
     if (!matchesModFilter(h, state.modFilter)) return;
-    if (!byKey._occupied[h.key]) byKey._occupied[h.key] = [];
-    byKey._occupied[h.key].push(h);
+    if (!byKey.occupied[h.key]) byKey.occupied[h.key] = [];
+    byKey.occupied[h.key].push(h);
   });
   getAppOverlayHotkeys().forEach(oh => {
-    if (!byKey._overlays[oh.key]) byKey._overlays[oh.key] = [];
-    byKey._overlays[oh.key].push(oh);
+    if (!byKey.overlays[oh.key]) byKey.overlays[oh.key] = [];
+    byKey.overlays[oh.key].push(oh);
   });
-  const maxCount = Math.max(1, ...Object.entries(byKey).filter(([k]) => !k.startsWith("_")).map(([,a]) => a.length));
+  const maxCount = Math.max(1, ...Object.values(byKey.bindings).map(entries => entries.length));
 
   const kb = document.getElementById("keyboard");
   kb.innerHTML = "";
@@ -2415,12 +2159,7 @@ function renderKeyboard(filtered) {
       if (k.type === "arrows") {
         const cluster = document.createElement("div");
         cluster.className = "arrow-cluster";
-        [
-          { id: "ArrowUp", label: "↑", cls: "arrow-up" },
-          { id: "ArrowLeft", label: "←", cls: "arrow-left" },
-          { id: "ArrowDown", label: "↓", cls: "arrow-down" },
-          { id: "ArrowRight", label: "→", cls: "arrow-right" }
-        ].forEach(ak => {
+        ARROW_KEYS.forEach(ak => {
           const aEl = makeKeyEl(ak, byKey, maxCount);
           aEl.classList.add(ak.cls);
           cluster.appendChild(aEl);
@@ -2525,11 +2264,10 @@ function undoRebind(idx) {
   render();
 }
 
-function renderHotkeyItem(h, { inInspector = false } = {}) {
+function renderHotkeyItem(h, { inInspector = false, conflict } = {}) {
   const g = GROUPS[h.group] || { name: h.group, color: "#888888" };
   const col = safeColor(g.color);
   const comfort = h.cleared ? null : getComfort(h);
-  const overlapLabel = h.cleared ? null : getOverlapLabel(h);
   const idx = HOTKEYS.indexOf(h);
   const isRebinding = state.rebindingIndex === idx;
   const div = document.createElement("div");
@@ -2552,7 +2290,7 @@ function renderHotkeyItem(h, { inInspector = false } = {}) {
       ${h.cleared
         ? `<span class="badge-mini badge-hard" title="Pending clear (was: ${escHtml(h.originalCombo || "?")})">Cleared</span>${h.originalCombo ? `<button class="link-btn undo-rebind-btn" title="Restore ${escHtml(h.originalCombo)}" style="font-size:11px;padding:2px 4px">↩</button>` : ""}`
         : (h.rebound ? `<span class="badge-mini badge-rebound" title="Pending rebind (original: ${escHtml(h.originalCombo || "?")})">Rebound</span>${h.originalCombo ? `<button class="link-btn undo-rebind-btn" title="Undo rebind (${escHtml(h.originalCombo)})" style="font-size:11px;padding:2px 4px">↩</button>` : ""}` : "")}
-      ${overlapLabel ? `<span class="badge-mini badge-warn" title="Overlaps with ${escHtml(overlapLabel)}">⚠ ${escHtml(overlapLabel)}</span>` : ""}
+      ${conflict ? `<span class="badge-mini badge-warn" title="${escHtml(conflict)}">⚠ Conflict</span>` : ""}
       ${comfort ? `<span class="badge-mini ${comfort.cls}">${comfort.label}</span>` : ""}
       ${h.key === "?" ? `<button class="btn pin-btn" style="padding:3px 7px;font-size:11px">${state.pinningIndex === idx ? "Press key…" : "Pin Key"}</button>` : `<button class="btn rebind-hk-btn ${isRebinding ? "active" : ""}" title="Rebind shortcut">${isRebinding ? "Press combo…" : "Rebind"}</button>`}
       ${!h.cleared && !h.draft ? `<button class="link-btn clear-hk-btn" title="Clear hotkey binding" style="color:#f87171;font-size:11px;padding:2px 5px">Clear</button>` : ""}
@@ -2678,21 +2416,21 @@ function renderPanels(filtered, byKey) {
   insList.innerHTML = "";
 
   if (state.selectedKey) {
-    const items = byKey[state.selectedKey] || [];
+    const items = byKey.bindings[state.selectedKey] || [];
     const clearedHere = HOTKEYS.filter(h => h.cleared && h.originalKey === state.selectedKey);
-    const overlays = (byKey._overlays && byKey._overlays[state.selectedKey]) || [];
+    const overlays = byKey.overlays[state.selectedKey] || [];
     insTitle.textContent = `Key: ${state.selectedKey}`;
     insMeta.textContent = `${items.length} Raycast${clearedHere.length ? ` · ${clearedHere.length} Cleared` : ""}${overlays.length ? ` + ${overlays.length} App` : ""}`;
     if (items.length === 0 && clearedHere.length === 0 && overlays.length === 0) {
       insList.innerHTML = `<div class="empty-state">No active shortcuts bound to <strong>${escHtml(state.selectedKey)}</strong> under current filters.</div>`;
     } else {
       items.forEach(h => {
-        const itemEl = renderHotkeyItem(h, { inInspector: true });
+        const conflict = byKey.conflicts.get(h);
+        const itemEl = renderHotkeyItem(h, { inInspector: true, conflict });
         insList.appendChild(itemEl);
 
         const comfort = getComfort(h);
-        const hasOverlap = !!getOverlapLabel(h);
-        if (h.key !== "?" && (comfort.cls !== "badge-easy" || hasOverlap)) {
+        if (h.key !== "?" && (comfort.cls !== "badge-easy" || conflict)) {
           const suggestions = suggestBetterBindings(h, 3);
           if (suggestions.length > 0) {
             const idx = HOTKEYS.indexOf(h);
@@ -2701,7 +2439,7 @@ function renderPanels(filtered, byKey) {
             box.className = "suggest-box";
             box.innerHTML = `
               <div class="suggest-title">
-                <span>✦ Suggested Easy ${hasOverlap ? "Conflict-Free" : "Ergonomic"} Upgrades</span>
+                <span>✦ Suggested Easy ${conflict ? "Conflict-Free" : "Ergonomic"} Upgrades</span>
                 <span style="color:var(--text-muted);font-weight:400">(${escHtml(gName)})</span>
               </div>
               <div class="suggest-pills"></div>
@@ -2755,7 +2493,7 @@ function renderPanels(filtered, byKey) {
   }
 
   // Stats
-  const uniqueKeys = Object.keys(byKey).filter(k => k !== "?" && !k.startsWith("_")).length;
+  const uniqueKeys = Object.keys(byKey.bindings).filter(k => k !== "?").length;
   const hyperCount = filtered.filter(h => {
     const exact = getExactModKey(h);
     return state.hyperIncludeShift ? exact === "hyper" : (exact === "ctrloptcmd" || exact === "hyper");
@@ -2805,13 +2543,12 @@ function renderPanels(filtered, byKey) {
     if (filtered.length === 0) {
       allList.innerHTML = `<div class="empty-state">No hotkeys match your current filters.</div>`;
     } else {
-      filtered.forEach(h => allList.appendChild(renderHotkeyItem(h)));
+      filtered.forEach(h => allList.appendChild(renderHotkeyItem(h, { conflict: byKey.conflicts.get(h) })));
     }
   }
 }
 
-function renderConflictsModal() {
-  const conflicts = findConflicts();
+function renderConflictsModal(conflicts = findConflicts()) {
   const btn = document.getElementById("conflictsBtn");
   btn.textContent = conflicts.length ? `Conflicts (${conflicts.length})` : "Conflicts ✓";
   btn.classList.toggle("active", conflicts.length > 0 && document.getElementById("conflictsModal").classList.contains("open"));
@@ -2930,9 +2667,10 @@ function render() {
   renderMods();
   renderAppLayers();
   const filtered = getFilteredHotkeys();
-  const byKey = renderKeyboard(filtered);
+  const conflicts = findConflicts();
+  const byKey = renderKeyboard(filtered, conflicts);
   renderPanels(filtered, byKey);
-  renderConflictsModal();
+  renderConflictsModal(conflicts);
 }
 
 // Event listeners
@@ -2951,28 +2689,19 @@ document.getElementById("noneGroupsBtn").onclick = () => {
   render();
 };
 
-document.getElementById("heatmapBtn").onclick = e => {
-  state.heatmap = !state.heatmap;
-  if (state.heatmap) {
-    state.freeKeyMode = false;
-    document.getElementById("freeKeyBtn").classList.remove("active");
-  }
-  e.target.classList.toggle("active", state.heatmap);
+function setViewMode(mode) {
+  state.heatmap = mode === "heatmap";
+  state.freeKeyMode = mode === "free";
   render();
-};
+}
 
-document.getElementById("freeKeyBtn").onclick = e => {
-  state.freeKeyMode = !state.freeKeyMode;
-  if (state.freeKeyMode) {
-    state.heatmap = false;
-    document.getElementById("heatmapBtn").classList.remove("active");
-  }
-  e.target.classList.toggle("active", state.freeKeyMode);
-  render();
-};
+document.getElementById("mapModeBtn").onclick = () => setViewMode("map");
+document.getElementById("heatmapBtn").onclick = () => setViewMode(state.heatmap ? "map" : "heatmap");
+document.getElementById("freeKeyBtn").onclick = () => setViewMode(state.freeKeyMode ? "map" : "free");
 
 document.getElementById("hyperModeBtn").onclick = e => {
   state.hyperIncludeShift = !state.hyperIncludeShift;
+  persistUserState();
   e.target.textContent = state.hyperIncludeShift ? "Hyper: ⌃⌥⇧⌘" : "Hyper: ⌃⌥⌘";
   render();
 };
@@ -3275,35 +3004,18 @@ document.getElementById("revealPracticeBtn").onclick = () => {
 };
 document.getElementById("skipPracticeBtn").onclick = () => nextPracticeCard();
 
-// Export SVG
+// The editor export and Raycast preview use the same keyboard geometry and colors.
 document.getElementById("svgBtn").onclick = () => {
-  const filtered = getFilteredHotkeys();
-  const byKey = {};
-  filtered.forEach(h => { (byKey[h.key] ||= []).push(h); });
-  const rows = state.layout === "ISO" ? ROWS_ISO : ROWS_ANSI;
-  const W = 1040, H = 410, pad = 20, gap = 6, rowH = 58;
-  let rects = "";
-  rows.forEach((row, rIdx) => {
-    const totalW = row.reduce((s, k) => s + (k.type === "arrows" ? 3 : (k.w || 1)), 0);
-    const unit = (W - pad * 2 - gap * (row.length - 1)) / totalW;
-    let x = pad, y = pad + 42 + rIdx * (rowH + gap);
-    row.forEach(k => {
-      if (k.type === "arrows") { x += unit * 3 + gap; return; }
-      const kw = unit * (k.w || 1);
-      const matches = byKey[k.id] || [];
-      const col = matches.length ? (GROUPS[matches[0].group]?.color || "#3b82f6") : "#232734";
-      const fill = matches.length ? col + "33" : "#1b1e27";
-      const stroke = matches.length ? col : "#33384a";
-      rects += `<rect x="${x.toFixed(1)}" y="${y}" width="${kw.toFixed(1)}" height="${rowH}" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="1.2"/>`;
-      rects += `<text x="${(x+8).toFixed(1)}" y="${y+19}" fill="#eef0f6" font-family="-apple-system,sans-serif" font-size="12" font-weight="600">${k.label.replace(/&/g,"&amp;").replace(/</g,"&lt;")}</text>`;
-      if (matches.length) {
-        const sub = matches.length === 1 ? getDisplayTitle(matches[0]).slice(0, 12) : `${matches.length} keys`;
-        rects += `<text x="${(x+8).toFixed(1)}" y="${y+46}" fill="#cbd5e1" font-family="-apple-system,sans-serif" font-size="9">${escHtml(sub)}</text>`;
-      }
-      x += kw + gap;
-    });
+  const visible = getFilteredHotkeys().filter(h => !h.cleared && h.key);
+  const svg = keyboardMap.renderKeyboardSvg({
+    layout: state.layout, profile: state.profile, selectedKey: state.selectedKey, theme: state.theme,
+    mode: state.freeKeyMode ? "free" : state.heatmap ? "heatmap" : "map",
+    hotkeys: visible.map(h => ({ ...h, title: getDisplayTitle(h) })),
+    groups: GROUPS, held: getModFilterKeys(state.modFilter),
+    occupied: HOTKEYS.filter(h => !h.cleared && matchesModFilter(h, state.modFilter)).map(h => h.key),
+    conflictKeys: findConflicts().filter(c => visible.includes(c.h)).map(c => c.h.key),
+    overlays: getAppOverlayHotkeys().map(h => ({ key: h.key, color: h._appLayer.color })),
   });
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="100%" height="100%" rx="16" fill="#0c0d10"/><text x="20" y="38" fill="#eef0f6" font-family="-apple-system,sans-serif" font-size="18" font-weight="700">Raycast Hotkeys Map (${filtered.length} shortcuts)</text>${rects}</svg>`;
   saveExportContent("raycast-hotkeys-map.svg", svg, "image/svg+xml");
 };
 
@@ -3932,12 +3644,6 @@ document.querySelectorAll(".modal-backdrop").forEach(backdrop => {
   });
 });
 
-document.getElementById("mapModeBtn").onclick = () => {
-  state.freeKeyMode = false;
-  state.heatmap = false;
-  render();
-};
-
 document.getElementById("clearFiltersBtn").onclick = () => {
   state.search = "";
   document.getElementById("searchInput").value = "";
@@ -4235,8 +3941,23 @@ window.addEventListener("keydown", e => {
     render();
     return;
   }
-  if (state.liveTest || practiceState.active || state.pinningIndex !== null) return;
-  if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
+  if (state.liveTest || practiceState.active || state.pinningIndex !== null || state.rebindingIndex !== null) return;
+  if (e.defaultPrevented || e.isComposing) return;
+  if (document.activeElement.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
+  if (document.querySelector(".modal-backdrop.open")) {
+    if (e.key === "?" && !e.metaKey && !e.ctrlKey && !e.altKey) helpModal.classList.remove("open");
+    return;
+  }
+  if (e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
+    // Option changes event.key on macOS (e.g. Option+2 produces ™).
+    const mode = { Digit1: "map", Digit2: "free", Digit3: "heatmap" }[e.code];
+    if (mode) setViewMode(mode);
+    else if (e.code === "KeyM") document.querySelector("#modPills .active")?.focus();
+    else if (e.code === "Digit0") { state.modFilter = "all"; render(); }
+    else return;
+    e.preventDefault();
+    return;
+  }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
 
   if (e.key === "/") { e.preventDefault(); document.getElementById("searchInput").focus(); }

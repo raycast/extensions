@@ -1,5 +1,5 @@
 // Default starter shortcuts data for the interactive keyboard viewer
-window.HOTKEYS_DATA = {
+const starterHotkeys = {
   "groups": {
     "core": {
       "name": "Core Raycast",
@@ -229,3 +229,6 @@ window.HOTKEYS_DATA = {
     }
   ]
 };
+
+if (typeof module !== "undefined") module.exports = starterHotkeys;
+else window.HOTKEYS_DATA = starterHotkeys;

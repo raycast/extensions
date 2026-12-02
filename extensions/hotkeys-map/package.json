@@ -5,6 +5,9 @@
   "description": "Map your Raycast hotkeys, find conflicts, practice shortcuts, and view a menu bar cheat sheet.",
   "icon": "app-icon.png",
   "author": "radamms",
+  "contributors": [
+    "0xdhrv"
+  ],
   "platforms": [
     "macOS"
   ],
@@ -13,6 +16,12 @@
   ],
   "license": "MIT",
   "commands": [
+    {
+      "name": "view-hotkeys-map",
+      "title": "View Hotkeys Map",
+      "description": "Explore the keyboard map, free keys, heatmap, shortcuts, and aliases inside Raycast",
+      "mode": "view"
+    },
     {
       "name": "open-hotkeys-map",
       "title": "Open Hotkeys Map",
@@ -28,7 +37,7 @@
   ],
   "dependencies": {
     "@raycast/api": "^1.93.0",
-    "@raycast/utils": "^1.19.1"
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
@@ -39,6 +48,7 @@
     "typescript": "^5.7.2"
   },
   "scripts": {
+    "test": "node --test tests/*.test.cjs",
     "build": "ray build -e dist -o dist",
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",

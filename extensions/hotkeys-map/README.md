@@ -2,6 +2,14 @@
 
 An interactive macOS keyboard visualizer, conflict resolver, ergonomic advisor, and practice trainer for your Raycast hotkeys and aliases—paired with a quick-glance Menu Bar cheat sheet.
 
+## View the map in Raycast
+
+Run **View Hotkeys Map** to see the keyboard inside Raycast. Press `⌥1` for Keyboard Map, `⌥2` for Free Keys, or `⌥3` for Heatmap. Use `⌥M` to choose a modifier and `⌥0` to clear it. The editor supports the same keys. In Raycast, open the action panel (`⌘K`) to see the shortcuts or change your keyboard layout and profile. A number on a key counts its bindings. An exclamation mark identifies a conflict.
+
+Press Return for **Find Shortcut**. Search by name, key, group, or alias. To find an exact binding, type its symbols (`⇧⌘V`) or its modifier names in any order (`cmd+shift+v`). Use the arrow keys to browse matches and Return to copy the selected shortcut or alias. Selecting a shortcut or alias from **Hotkeys Menu Bar** opens its details directly.
+
+On first use, the view shows a labeled starter map. Choose **Open in Editor** to import or sync your own shortcuts, then **Refresh Map** (`⌘R`) to reload saved changes.
+
 ## Features
 
 - **Interactive Keyboard Map:** ANSI & ISO layouts across MacBook, TKL (F-Row), and Full (Numpad) profiles with color-coded, toggleable groups.
@@ -9,7 +17,7 @@ An interactive macOS keyboard visualizer, conflict resolver, ergonomic advisor, 
 - **Rebind, Clear & Ergonomic Suggestions:** Rebind or clear any shortcut directly from the Key Inspector, get one-click ergonomic & group-consistent free-key suggestions for Medium/Stretch bindings, rename shortcuts inline, and reassign groups.
 - **Conflict Resolver & Multi-App Layers:** Detect duplicate Raycast bindings, coexistence clashes, and overlaps with macOS or other apps. Scan enabled macOS system shortcuts (`com.apple.symbolichotkeys.plist`), scan any running macOS app's menu bar, or import VS Code / Cursor / Obsidian keybindings JSON.
 - **Practice & Productivity Tools:** Flashcard Practice Trainer (streak, accuracy, reaction time), Ergonomics & Hand-Balance Dashboard, Free Keys drafting mode, Heatmap, Live Keyboard Test, Aliases prefix-overlap audit, `⌘K` Command Palette, SVG Export, JSON Import/Export, and Print / PDF Cheat Sheet.
-- **Hotkeys Menu Bar:** Quick-glance menu bar cheat sheet grouped by category with one-click launch into the full map.
+- **Hotkeys Menu Bar:** Quick-glance menu bar cheat sheet grouped by category with direct access to each shortcut or alias in Raycast.
 
 ## Free vs. Raycast Pro (Optional MCP Sync)
 

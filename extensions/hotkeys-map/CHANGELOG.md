@@ -8,4 +8,7 @@
 - Conflict Resolver with duplicate detection, macOS & multi-app layer overlaps (native macOS system & running app menu bar scanning, plus VS Code / Cursor / Obsidian JSON import)
 - Shortcut Practice Flashcard Trainer, Ergonomics & Hand-Balance Dashboard, Free Keys drafting mode, Heatmap, Aliases audit, Command Palette (`⌘K`), SVG Export, JSON Import/Export, and Print / PDF cheat sheet
 - Optional Raycast MCP Server live sync & direct rebind application (Raycast Pro)
-- Quick-glance Hotkeys Menu Bar command
+- Native Keyboard Map, Free Keys, and Heatmap views with direct keyboard shortcuts for switching views and filtering modifiers
+- Search shortcuts by command name, alias, or exact key combination using symbols or modifier names
+- SVG exports respect the current view, layout, and keyboard profile, including arrow keys, function keys, and the numpad
+- Quick-glance Hotkeys Menu Bar opens the selected shortcut or alias directly in Raycast

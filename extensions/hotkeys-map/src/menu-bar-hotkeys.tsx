@@ -1,139 +1,74 @@
-import {
-  Icon,
-  MenuBarExtra,
-  environment,
-  launchCommand,
-  LaunchType,
-  showHUD,
-} from "@raycast/api";
-import fs from "fs";
-import os from "os";
-import path from "path";
+import { Icon, LaunchType, MenuBarExtra, launchCommand } from "@raycast/api";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { loadHotkeys, shortcutRows } from "./hotkeys";
 
-interface HotkeyEntry {
-  title: string;
-  sub: string;
-  group: string;
-  combo: string;
-  key: string;
-  mods: string[];
-  cleared?: boolean;
-}
-
-interface HotkeysData {
-  groups: Record<string, { name: string; color: string }>;
-  hotkeys: HotkeyEntry[];
-  aliases: { alias: string; title: string; group: string }[];
-}
-
-function loadSavedHotkeysData(): HotkeysData | null {
-  const userJsonPath = path.join(
-    os.homedir(),
-    "Library",
-    "Application Support",
-    "RaycastHotkeysMap",
-    "hotkeys.json",
-  );
-  if (!fs.existsSync(userJsonPath)) {
-    return null;
-  }
+async function openMap(shortcutId?: string) {
   try {
-    const raw = fs.readFileSync(userJsonPath, "utf8");
-    const parsed = JSON.parse(raw) as Partial<HotkeysData>;
-    if (
-      !parsed ||
-      typeof parsed !== "object" ||
-      !parsed.groups ||
-      !Array.isArray(parsed.hotkeys)
-    ) {
-      return null;
-    }
-    return {
-      groups: parsed.groups,
-      hotkeys: parsed.hotkeys,
-      aliases: Array.isArray(parsed.aliases) ? parsed.aliases : [],
-    };
-  } catch {
-    return null;
+    await launchCommand({
+      name: "view-hotkeys-map",
+      type: LaunchType.UserInitiated,
+      context: shortcutId ? { shortcutId } : undefined,
+    });
+  } catch (error) {
+    await showFailureToast(error, { title: "Could not open hotkeys map" });
   }
 }
 
 export default function Command() {
-  const iconPath = path.join(environment.assetsPath, "app-icon.png");
-  const data = loadSavedHotkeysData();
-  const activeHotkeys = data
-    ? data.hotkeys.filter((h) => !h.cleared && h.key)
-    : [];
-
-  async function openMap() {
-    try {
-      await launchCommand({
-        name: "open-hotkeys-map",
-        type: LaunchType.UserInitiated,
-      });
-    } catch {
-      await showHUD("Failed to open Hotkeys Map");
-    }
-  }
-
+  const { data, isLoading } = usePromise(loadHotkeys, []);
+  const rows = data && !data.starter ? shortcutRows(data) : [];
+  const aliases = rows.filter((row) => !row.hotkey);
   return (
-    <MenuBarExtra icon={{ source: iconPath }} tooltip="Raycast Hotkeys Map">
-      {!data ? (
-        <MenuBarExtra.Section>
-          <MenuBarExtra.Item
-            title="Open Hotkeys Map to sync your hotkeys"
-            icon={Icon.AppWindow}
-            onAction={openMap}
-          />
-        </MenuBarExtra.Section>
-      ) : (
-        <>
-          <MenuBarExtra.Section>
-            <MenuBarExtra.Item
-              title={`Open Hotkeys Map (${activeHotkeys.length})`}
-              icon={Icon.AppWindow}
-              onAction={openMap}
-            />
-          </MenuBarExtra.Section>
-          <MenuBarExtra.Section>
-            {Object.entries(data.groups).map(([groupId, group]) => {
-              const items = activeHotkeys.filter((h) => h.group === groupId);
-              if (items.length === 0) return null;
-              return (
-                <MenuBarExtra.Submenu
-                  key={groupId}
-                  title={`${group.name} (${items.length})`}
-                  icon={Icon.Keyboard}
-                >
-                  {items.map((item) => (
-                    <MenuBarExtra.Item
-                      key={`${item.title}-${item.combo}`}
-                      title={`${item.title}  —  ${item.combo}`}
-                      onAction={openMap}
-                    />
-                  ))}
-                </MenuBarExtra.Submenu>
-              );
-            })}
-          </MenuBarExtra.Section>
-          {data.aliases.length > 0 && (
-            <MenuBarExtra.Section>
-              <MenuBarExtra.Submenu
-                title={`Aliases (${data.aliases.length})`}
-                icon={Icon.Terminal}
-              >
-                {data.aliases.map((a) => (
-                  <MenuBarExtra.Item
-                    key={a.alias}
-                    title={`${a.alias}  →  ${a.title}`}
-                    onAction={openMap}
-                  />
-                ))}
-              </MenuBarExtra.Submenu>
-            </MenuBarExtra.Section>
-          )}
-        </>
-      )}
+    <MenuBarExtra
+      icon="app-icon.png"
+      tooltip="Raycast Hotkeys Map"
+      isLoading={isLoading}
+    >
+      <MenuBarExtra.Section>
+        <MenuBarExtra.Item
+          title={
+            data && !data.starter
+              ? `View Hotkeys Map (${data.hotkeys.length})`
+              : "View Hotkeys Map"
+          }
+          icon={Icon.Keyboard}
+          onAction={() => openMap()}
+        />
+      </MenuBarExtra.Section>
+      <MenuBarExtra.Section>
+        {Object.entries(data?.groups || {}).map(([id, group]) => {
+          const items = rows.filter((row) => row.hotkey?.group === id);
+          return items.length ? (
+            <MenuBarExtra.Submenu
+              key={id}
+              title={`${group.name} (${items.length})`}
+              icon={Icon.Keyboard}
+            >
+              {items.map((item) => (
+                <MenuBarExtra.Item
+                  key={item.id}
+                  title={`${item.title}  —  ${item.value}`}
+                  onAction={() => openMap(item.id)}
+                />
+              ))}
+            </MenuBarExtra.Submenu>
+          ) : null;
+        })}
+        {aliases.length > 0 && (
+          <MenuBarExtra.Submenu
+            title={`Aliases (${aliases.length})`}
+            icon={Icon.Terminal}
+          >
+            {aliases.map((item) => (
+              <MenuBarExtra.Item
+                key={item.id}
+                title={`${item.value}  →  ${item.title}`}
+                onAction={() => openMap(item.id)}
+              />
+            ))}
+          </MenuBarExtra.Submenu>
+        )}
+      </MenuBarExtra.Section>
     </MenuBarExtra>
   );
 }
