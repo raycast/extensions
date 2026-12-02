@@ -7,6 +7,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "copantry",
+    title: "CoPantry",
+    description:
+      "Your household's recipes, pantry, meal plan and shopping lists, from your AI assistant. Ask what you can cook with what you have, save a recipe from a link or PDF, see what expires soon, plan the week's meals on the shared household calendar, turn the plan into a shopping list for what is missing, and mark meals as cooked. 64 tools, each with read-only and destructive annotations. Official server run by CoPantry. Hosted Streamable HTTP server at https://api.copantry.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE); a free CoPantry account is required. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://www.copantry.com/icon-512.png",
+    homepage: "https://www.copantry.com/mcp?utm_source=raycast&utm_medium=mcp-directory",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.copantry.com/mcp"],
+    },
+    remoteUrl: "https://api.copantry.com/mcp",
+  },
+  {
     name: "diffci",
     title: "DiffCI",
     description:
