@@ -48,7 +48,7 @@ export function loadPrivateKey(): string | undefined {
 }
 
 export function loadRelayURLs(): string[] {
-  const defaultRelays = ['wss://relay.nostr.band'];
+  const defaultRelays = ['wss://relay.damus.io', 'wss://nos.lol', 'wss://relay.primal.net', 'wss://nostr.mom'];
 
   try {
     const relays = preferences.relays;
