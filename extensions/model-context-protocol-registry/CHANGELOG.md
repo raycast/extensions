@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Transformer.gg] - {PR_MERGE_DATE}
+## [Add Transformer.gg] - 2026-12-02
 
 - Add Transformer.gg to the official registry: book sponsored posts from X creators. Hosted Streamable HTTP server at https://transformer.gg/mcp with OAuth sign-in or an optional Bearer workspace key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free to join. Creators keep 80%.
 
