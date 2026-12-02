@@ -1,5 +1,11 @@
 # proton-pass Changelog
 
+## [Lock Delay] - {PR_MERGE_DATE}
+
+- The Login command can change how long your pass-cli session may stay unused before it locks: Change Lock Delay, from 30 seconds to 15 minutes. Your lock code stays the same. pass-cli has no command for it, so the extension removes the lock and creates it again with the code you type. If it can't create it again, it says so, and Create Lock Again restores it
+- For a session without a lock, Create Lock adds one
+- On Windows, both give the commands to run in PowerShell
+
 ## [Actions in the Order of the Details] - 2026-11-30
 
 - An item's Copy actions follow the order of its details: Copy Username, Copy Email, Copy Password and Copy TOTP Code, then Copy Title. Copy Password used to come first
