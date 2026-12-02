@@ -488,7 +488,10 @@ function fSqrt(a: F): F {
 function fSqrtEigen(a: F): F | null {
   const n = a.length;
   const scale = Math.max(1, fNorm1(a));
-  const root = (l: number) => (l < -1e-12 * scale ? NaN : Math.sqrt(Math.max(0, l)));
+  // Eigenvalues are only off by rounding (a few ε·‖A‖): anything more negative is a real negative eigenvalue, not
+  // noise around zero, even when a large entry elsewhere makes ‖A‖ huge.
+  const noise = 64 * Number.EPSILON * scale;
+  const root = (l: number) => (l < -noise ? NaN : Math.sqrt(Math.max(0, l)));
   let y: F;
   try {
     if (isSymmetric(a)) {
@@ -500,19 +503,24 @@ function fSqrtEigen(a: F): F | null {
       );
     } else {
       const ls = eigenvalues(a);
-      if (ls.some((l) => Math.abs(l[1]) > 1e-12 * scale)) return null;
-      const cols = ls.map((l) => eigenvector(a, [l[0], 0]).map((c) => c[0]));
-      const v: F = Array.from({ length: n }, (_, i) => cols.map((c) => c[i]));
-      const d = ls.map((l) => root(l[0]));
-      y = fMul(
-        v.map((r) => r.map((x, j) => x * d[j])),
-        fInv(v),
-      );
+      if (ls.some((l) => Math.abs(l[1]) > noise)) return null;
+      // Sylvester: √A = Σ √λᵢ·Π (A − λⱼI)/(λᵢ − λⱼ) over the distinct eigenvalues. Exact for a diagonalizable A, with
+      // no eigenvectors needed, so a repeated eigenvalue (rank-deficient A) is fine; the check below rejects the rest.
+      const distinct: number[] = [];
+      for (const l of ls.map((c) => c[0]).sort((p, q) => p - q))
+        if (!distinct.length || l - distinct[distinct.length - 1] > 1e-6 * scale) distinct.push(l);
+      const I = fIdentity(n);
+      y = a.map((r) => r.map(() => 0));
+      for (const li of distinct) {
+        let term = fScale(I, root(li));
+        for (const lj of distinct) if (lj !== li) term = fScale(fMul(term, fAdd(a, fScale(I, lj), -1)), 1 / (li - lj));
+        y = fAdd(y, term);
+      }
     }
   } catch {
     return null;
   }
-  if (y.some((r) => r.some((x) => !Number.isFinite(x))) || fNorm1(fAdd(fMul(y, y), a, -1)) > 1e-8 * scale) return null;
+  if (y.some((r) => r.some((x) => !Number.isFinite(x))) || fNorm1(fAdd(fMul(y, y), a, -1)) > 1e-12 * scale) return null;
   return y;
 }
 
