@@ -244,12 +244,13 @@ async function runWithPowerShellUac(
 }
 
 /**
- * Opens an elevated terminal window running the Chocolatey command.
+ * Opens a terminal window running the Chocolatey command.
  * Returns `launchedInTerminal: true` because terminal execution runs interactively.
  */
 async function runInTerminal(
   chocoExe: string,
   args: string[],
+  elevate = true,
 ): Promise<CliResult> {
   const tempDir = await mkdtemp(path.join(os.tmpdir(), "raycast-choco-term-"));
   const id = randomUUID();
@@ -268,9 +269,10 @@ async function runInTerminal(
   await writePowerShellScript(scriptPath, scriptLines);
   const quotedScriptArg = escapePowerShellLiteral(`"${scriptPath}"`);
   const hasWt = await hasExecutable("wt.exe");
+  const verbFlag = elevate ? " -Verb RunAs" : "";
   const launch = hasWt
-    ? `Start-Process -FilePath 'wt.exe' -ArgumentList @('powershell.exe','-NoProfile','-ExecutionPolicy','Bypass','-File',${quotedScriptArg}) -Verb RunAs`
-    : `Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',${quotedScriptArg}) -Verb RunAs`;
+    ? `Start-Process -FilePath 'wt.exe' -ArgumentList @('powershell.exe','-NoProfile','-ExecutionPolicy','Bypass','-File',${quotedScriptArg})${verbFlag}`
+    : `Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',${quotedScriptArg})${verbFlag}`;
 
   try {
     await runPowerShellScript(launch, { timeout: 15_000 });
@@ -308,7 +310,7 @@ export async function runChocoRead(args: string[]): Promise<CliResult> {
  */
 export async function runChocoWrite(
   args: string[],
-  options: { overrideMethod?: ElevationMethod } = {},
+  options: { overrideMethod?: ElevationMethod; elevateTerminal?: boolean } = {},
 ): Promise<CliResult> {
   const chocoExe = await resolveChocoExecutable();
   const prefs = getChocoPreferences();
@@ -324,7 +326,11 @@ export async function runChocoWrite(
       result = await runWithPowerShellUac(chocoExe, args);
     }
   } else if (method === "terminal") {
-    result = await runInTerminal(chocoExe, args);
+    result = await runInTerminal(
+      chocoExe,
+      args,
+      options.elevateTerminal ?? true,
+    );
   } else {
     result = await runWithPowerShellUac(chocoExe, args);
   }
@@ -422,6 +428,35 @@ export async function getPackageInfoText(id: string): Promise<string> {
   return res.stdout.trim();
 }
 
+/**
+ * Executes a package mutation (install, upgrade, uninstall).
+ * Routes commands through an interactive terminal whenever auto-confirm (-y) is off,
+ * since hidden/non-interactive runners cannot answer Chocolatey's [Y/N] prompt.
+ */
+async function runPackageMutation(
+  baseArgs: string[],
+  options: { forceTerminal?: boolean } = {},
+): Promise<CliResult> {
+  const prefs = getChocoPreferences();
+  const args = [...baseArgs];
+  if (prefs.confirmAutomatically) {
+    args.push("-y");
+  }
+  const useTerminal = Boolean(
+    options.forceTerminal || !prefs.confirmAutomatically,
+  );
+  const result = await runChocoWrite(args, {
+    overrideMethod: useTerminal ? "terminal" : undefined,
+    elevateTerminal: options.forceTerminal
+      ? true
+      : prefs.elevationMethod !== "none",
+  });
+  if (!result.launchedInTerminal) {
+    invalidatePackageCaches();
+  }
+  return result;
+}
+
 export async function installPackage(
   id: string,
   options: { version?: string; forceTerminal?: boolean } = {},
@@ -434,69 +469,27 @@ export async function installPackage(
   if (prefs.includePrerelease) {
     args.push("--pre");
   }
-  if (prefs.confirmAutomatically) {
-    args.push("-y");
-  }
-  const result = await runChocoWrite(args, {
-    overrideMethod: options.forceTerminal ? "terminal" : undefined,
-  });
-  if (!result.launchedInTerminal) {
-    invalidatePackageCaches();
-  }
-  return result;
+  return runPackageMutation(args, options);
 }
 
 export async function upgradePackage(
   id: string,
   options: { forceTerminal?: boolean } = {},
 ): Promise<CliResult> {
-  const prefs = getChocoPreferences();
-  const args = ["upgrade", id];
-  if (prefs.confirmAutomatically) {
-    args.push("-y");
-  }
-  const result = await runChocoWrite(args, {
-    overrideMethod: options.forceTerminal ? "terminal" : undefined,
-  });
-  if (!result.launchedInTerminal) {
-    invalidatePackageCaches();
-  }
-  return result;
+  return runPackageMutation(["upgrade", id], options);
 }
 
 export async function upgradeAllPackages(
   options: { forceTerminal?: boolean } = {},
 ): Promise<CliResult> {
-  const prefs = getChocoPreferences();
-  const args = ["upgrade", "all"];
-  if (prefs.confirmAutomatically) {
-    args.push("-y");
-  }
-  const result = await runChocoWrite(args, {
-    overrideMethod: options.forceTerminal ? "terminal" : undefined,
-  });
-  if (!result.launchedInTerminal) {
-    invalidatePackageCaches();
-  }
-  return result;
+  return runPackageMutation(["upgrade", "all"], options);
 }
 
 export async function uninstallPackage(
   id: string,
   options: { forceTerminal?: boolean } = {},
 ): Promise<CliResult> {
-  const prefs = getChocoPreferences();
-  const args = ["uninstall", id];
-  if (prefs.confirmAutomatically) {
-    args.push("-y");
-  }
-  const result = await runChocoWrite(args, {
-    overrideMethod: options.forceTerminal ? "terminal" : undefined,
-  });
-  if (!result.launchedInTerminal) {
-    invalidatePackageCaches();
-  }
-  return result;
+  return runPackageMutation(["uninstall", id], options);
 }
 
 export async function pinPackage(id: string): Promise<CliResult> {

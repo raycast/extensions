@@ -53,7 +53,7 @@
       "required": false,
       "default": true,
       "label": "Confirm prompts automatically (-y)",
-      "description": "Pass -y to install, upgrade, and uninstall commands so they run without interactive prompts."
+      "description": "Pass -y to install, upgrade, and uninstall commands. When disabled, commands open in an interactive terminal window so you can answer prompts."
     },
     {
       "name": "useCommunityApi",
