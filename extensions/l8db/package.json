@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "l8db",
   "title": "l8db",
-  "description": "Search your saved l8db database connections and open them in the app, test them, or start a new query or window. Requires l8db to be installed.",
+  "description": "Search, open and test your saved l8db database connections, or start a new query or window (requires l8db to be installed).",
   "icon": "icon.png",
   "author": "goldenrage",
   "platforms": [
