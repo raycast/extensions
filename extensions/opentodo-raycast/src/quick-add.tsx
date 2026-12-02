@@ -3,10 +3,11 @@ import {
   ActionPanel,
   Form,
   Toast,
-  showToast,
   closeMainWindow,
   popToRoot,
+  showToast,
 } from "@raycast/api";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import { request } from "./api";
 
@@ -23,7 +24,9 @@ type FormValues = {
   notes: string;
   project: string;
   labels: string[];
+  labelMode: string;
 };
+const USE_PARSED = "__use_parsed_values__";
 
 function formatEstimate(minutes: number): string {
   if (minutes < 60) return `${minutes}m`;
@@ -40,26 +43,22 @@ export default function QuickAdd() {
     undefined,
   );
   const [loading, setLoading] = useState(false);
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [labels, setLabels] = useState<Label[]>([]);
-
-  useEffect(() => {
-    void Promise.all([
-      request<{ projects: Project[] }>("/projects"),
-      request<{ labels: Label[] }>("/labels"),
-    ])
-      .then(([p, l]) => {
-        setProjects(p.projects.filter((x) => !x.deleted_at));
-        setLabels(l.labels.filter((x) => !x.deleted_at));
-      })
-      .catch((error) =>
-        showToast({
-          style: Toast.Style.Failure,
-          title: "Could Not Load Projects and Labels",
-          message: String(error),
-        }),
-      );
-  }, []);
+  const { data: choices, isLoading: choicesLoading } = usePromise(
+    async () => {
+      const [projectResponse, labelResponse] = await Promise.all([
+        request<{ projects: Project[] }>("/projects"),
+        request<{ labels: Label[] }>("/labels"),
+      ]);
+      return {
+        projects: projectResponse.projects.filter((x) => !x.deleted_at),
+        labels: labelResponse.labels.filter((x) => !x.deleted_at),
+      };
+    },
+    [],
+    { failureToastOptions: { title: "Could Not Load Projects and Labels" } },
+  );
+  const projects = choices?.projects ?? [];
+  const labels = choices?.labels ?? [];
 
   useEffect(
     () => () => {
@@ -107,18 +106,20 @@ export default function QuickAdd() {
       });
       setParsed(p);
       const selectedProject =
-        values.project || (p.fields.project_id as string | undefined);
+        values.project === USE_PARSED
+          ? (p.fields.project_id as string | undefined)
+          : values.project || undefined;
       const parsedLabels = Array.isArray(p.fields.labels)
         ? (p.fields.labels as Array<{ id?: string; name?: string }>)
         : [];
       const parsedLabelIds = parsedLabels.flatMap((item) =>
         item.id ? [item.id] : [],
       );
-      const selectedLabels = values.labels.length
-        ? values.labels
-        : parsedLabelIds;
+      const selectedLabels =
+        values.labelMode === USE_PARSED ? parsedLabelIds : values.labels;
       const taskFields = { ...p.fields };
       delete taskFields.labels;
+      delete taskFields.project_id;
       const estimateMinutes =
         typeof taskFields.estimate_minutes === "number"
           ? taskFields.estimate_minutes
@@ -144,11 +145,7 @@ export default function QuickAdd() {
       await closeMainWindow();
       await popToRoot();
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could Not Add Task",
-        message: String(error),
-      });
+      await showFailureToast(error, { title: "Could Not Add Task" });
     } finally {
       setLoading(false);
     }
@@ -156,7 +153,7 @@ export default function QuickAdd() {
 
   return (
     <Form
-      isLoading={loading}
+      isLoading={loading || choicesLoading}
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Add Task" onSubmit={submit} />
@@ -179,7 +176,13 @@ export default function QuickAdd() {
             : "Type a task. Choose a project and labels below; dates, priority, and estimates are interpreted by OpenTodo."
         }
       />
-      <Form.Dropdown id="project" title="Project" storeValue>
+      <Form.Dropdown
+        id="project"
+        title="Project"
+        storeValue
+        defaultValue={USE_PARSED}
+      >
+        <Form.Dropdown.Item value={USE_PARSED} title="Use Parsed Project" />
         <Form.Dropdown.Item value="" title="Inbox" />
         {projects.map((project) => (
           <Form.Dropdown.Item
@@ -189,7 +192,16 @@ export default function QuickAdd() {
           />
         ))}
       </Form.Dropdown>
-      <Form.TagPicker id="labels" title="Labels" storeValue>
+      <Form.Dropdown
+        id="labelMode"
+        title="Labels"
+        storeValue
+        defaultValue={USE_PARSED}
+      >
+        <Form.Dropdown.Item value={USE_PARSED} title="Use Parsed Labels" />
+        <Form.Dropdown.Item value="custom" title="Choose Labels" />
+      </Form.Dropdown>
+      <Form.TagPicker id="labels" title="Choose Labels" storeValue>
         {labels.map((label) => (
           <Form.TagPicker.Item
             key={label.id}

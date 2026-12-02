@@ -11,58 +11,132 @@ import {
   showToast,
   useNavigation,
 } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { useState } from "react";
 import { request, type Task } from "./api";
 
 type Project = { id: string; name: string };
-function EditTask({ task }: { task: Task }) {
+function dueParts(value: unknown): { date: string; time: string } {
+  if (typeof value === "string") {
+    const [date = "", time = ""] = value.split(/[T ]/, 2);
+    return { date, time };
+  }
+  if (value && typeof value === "object") {
+    const due = value as { date?: unknown; time?: unknown; datetime?: unknown };
+    if (typeof due.date === "string")
+      return {
+        date: due.date,
+        time: typeof due.time === "string" ? due.time : "",
+      };
+    if (typeof due.datetime === "string") return dueParts(due.datetime);
+  }
+  return { date: "", time: "" };
+}
+
+function EditTask({
+  task,
+  onSaved,
+}: {
+  task: Task;
+  onSaved: (task: Task) => void;
+}) {
   const { pop } = useNavigation();
-  const [projects, setProjects] = useState<Project[]>([]);
-  useEffect(() => {
-    void request<{ projects: Project[] }>("/projects").then((r) =>
-      setProjects(r.projects),
-    );
-  }, []);
+  const {
+    data: projectsResponse,
+    isLoading: projectsLoading,
+    error: projectsError,
+  } = usePromise(
+    async (key: string) => {
+      void key;
+      return request<{ projects: Project[] }>("/projects");
+    },
+    ["edit-task-projects"],
+    {
+      onError: async (error) => {
+        await showFailureToast(error, { title: "Could Not Load Projects" });
+      },
+    },
+  );
+  const projects = projectsResponse?.projects ?? [];
+  const existingDue = dueParts(task.due);
   async function save(v: {
     title: string;
     description: string;
     project: string;
     priority: string;
-    due: string;
+    dueDate: string;
+    dueTime: string;
   }) {
     try {
-      await request(`/tasks/${encodeURIComponent(task.id)}`, {
-        method: "PATCH",
-        body: JSON.stringify({
-          title: v.title,
-          description: v.description || "",
-          project_id: v.project || null,
-          priority: Number(v.priority) || 0,
-          ...(v.due ? { due: { date: v.due } } : { due: null }),
-        }),
-      });
+      let due: unknown = null;
+      if (v.dueDate) {
+        const dueChanged =
+          v.dueDate !== existingDue.date || v.dueTime !== existingDue.time;
+        if (!dueChanged) {
+          due = task.due;
+        } else if (task.due && typeof task.due === "object") {
+          due = { ...task.due, date: v.dueDate };
+          const dueObject = due as Record<string, unknown>;
+          delete dueObject.datetime;
+          if (v.dueTime) dueObject.time = v.dueTime;
+          else delete dueObject.time;
+        } else {
+          due = { date: v.dueDate, ...(v.dueTime ? { time: v.dueTime } : {}) };
+        }
+      }
+      const updated: Task = {
+        ...task,
+        title: v.title,
+        description: v.description || "",
+        project_id: v.project || undefined,
+        priority: Number(v.priority) || 0,
+        due,
+      };
+      const saved = await request<Task>(
+        `/tasks/${encodeURIComponent(task.id)}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            title: updated.title,
+            description: updated.description,
+            project_id: updated.project_id ?? null,
+            priority: updated.priority,
+            due,
+          }),
+        },
+      );
+      onSaved(saved ?? updated);
       await showToast({ style: Toast.Style.Success, title: "Task Updated" });
       pop();
     } catch (e) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could Not Update Task",
-        message: String(e),
-      });
+      await showFailureToast(e, { title: "Could Not Update Task" });
     }
   }
   return (
     <Form
+      isLoading={projectsLoading}
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Save Changes" onSubmit={save} />
         </ActionPanel>
       }
     >
-      <Form.TextField id="title" title="Task" defaultValue={task.title} />
+      {projectsError && (
+        <Form.Description
+          title="Projects Unavailable"
+          text="Could not load projects. The project list may be incomplete."
+        />
+      )}
+      <Form.TextField
+        id="title"
+        title="Task"
+        placeholder="Task title"
+        defaultValue={task.title}
+      />
       <Form.TextArea
         id="description"
         title="Markdown Notes"
+        placeholder="Add details or notes (optional)"
         defaultValue={task.description}
       />
       <Form.Dropdown
@@ -89,9 +163,16 @@ function EditTask({ task }: { task: Task }) {
         ))}
       </Form.Dropdown>
       <Form.TextField
-        id="due"
-        title="Due Date (YYYY-MM-DD)"
-        defaultValue={typeof task.due === "string" ? task.due : ""}
+        id="dueDate"
+        title="Due Date"
+        placeholder="YYYY-MM-DD (optional)"
+        defaultValue={existingDue.date}
+      />
+      <Form.TextField
+        id="dueTime"
+        title="Due Time"
+        placeholder="HH:mm (optional)"
+        defaultValue={existingDue.time}
       />
     </Form>
   );
@@ -117,17 +198,29 @@ function formatEstimate(minutes: number): string {
 }
 
 function TaskDetail({
-  task,
+  initialTask,
   onComplete,
   onDelete,
   onRefresh,
 }: {
-  task: Task;
+  initialTask: Task;
   onComplete: (task: Task) => Promise<boolean>;
   onDelete: (task: Task) => Promise<boolean>;
   onRefresh: () => Promise<void>;
 }) {
+  const [task, setTask] = useState(initialTask);
   const { pop } = useNavigation();
+  async function refreshTask() {
+    try {
+      const current = await request<Task>(
+        `/tasks/${encodeURIComponent(task.id)}`,
+      );
+      setTask(current);
+    } catch (error) {
+      await showFailureToast(error, { title: "Could Not Refresh Task" });
+    }
+    await onRefresh();
+  }
   const due = formatDue(task.due);
   const markdown = `# ${task.title}\n\n${task.description?.trim() || "_No notes for this task._"}`;
 
@@ -161,17 +254,22 @@ function TaskDetail({
           <Action.Push
             title="Edit Task"
             icon={Icon.Pencil}
-            target={<EditTask task={task} />}
-            onPop={onRefresh}
+            target={<EditTask task={task} onSaved={setTask} />}
+            onPop={() => void refreshTask()}
           />
           <Action
             title="Move Task to Trash"
+            icon={Icon.Trash}
             style={Action.Style.Destructive}
             onAction={async () => {
               if (await onDelete(task)) pop();
             }}
           />
-          <Action title="Refresh Task" onAction={onRefresh} />
+          <Action
+            title="Refresh Task"
+            icon={Icon.ArrowClockwise}
+            onAction={refreshTask}
+          />
         </ActionPanel>
       }
     />
@@ -179,45 +277,48 @@ function TaskDetail({
 }
 
 export default function Tasks() {
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [loading, setLoading] = useState(true);
-  async function refresh() {
-    setLoading(true);
-    try {
-      const r = await request<{ tasks: Task[] }>("/tasks");
-      setTasks(r.tasks.filter((t) => !t.completed_at && !t.deleted_at));
-    } catch (e) {
-      await showToast({
-        style: Toast.Style.Failure,
+  const {
+    data: response,
+    isLoading,
+    error,
+    revalidate: refresh,
+  } = usePromise(
+    async (key: string) => {
+      void key;
+      return request<{ tasks: Task[] }>("/tasks");
+    },
+    ["tasks"],
+    {
+      failureToastOptions: {
         title: "Could Not Load Tasks",
-        message: String(e),
-      });
-    } finally {
-      setLoading(false);
-    }
-  }
-  useEffect(() => {
-    void refresh();
-  }, []);
+        primaryAction: {
+          title: "Open Preferences",
+          onAction: async () => {
+            const { openExtensionPreferences } = await import("@raycast/api");
+            await openExtensionPreferences();
+          },
+        },
+      },
+    },
+  );
+  const tasks = (response?.tasks ?? []).filter(
+    (t) => !t.completed_at && !t.deleted_at,
+  );
   async function complete(t: Task): Promise<boolean> {
     try {
       await request(`/tasks/${encodeURIComponent(t.id)}`, {
         method: "PATCH",
         body: JSON.stringify({ completed_at: Date.now() }),
       });
-      setTasks((a) => a.filter((x) => x.id !== t.id));
       await showToast({
         style: Toast.Style.Success,
         title: "Task Completed",
         message: t.title,
       });
+      await refresh();
       return true;
     } catch (e) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could Not Complete Task",
-        message: String(e),
-      });
+      await showFailureToast(e, { title: "Could Not Complete Task" });
       return false;
     }
   }
@@ -245,17 +346,41 @@ export default function Tasks() {
       await refresh();
       return true;
     } catch (e) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could Not Delete Task",
-        message: String(e),
-      });
+      await showFailureToast(e, { title: "Could Not Delete Task" });
       return false;
     }
   }
+  if (error) {
+    return (
+      <List isLoading={isLoading} searchBarPlaceholder="Filter Tasks">
+        <List.EmptyView
+          title="Could Not Load Tasks"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Retry"
+                icon={Icon.ArrowClockwise}
+                onAction={() => void refresh()}
+              />
+              <Action
+                title="Open Preferences"
+                icon={Icon.Gear}
+                onAction={async () => {
+                  const { openExtensionPreferences } =
+                    await import("@raycast/api");
+                  await openExtensionPreferences();
+                }}
+              />
+            </ActionPanel>
+          }
+        />
+      </List>
+    );
+  }
   return (
-    <List isLoading={loading} searchBarPlaceholder="Filter Tasks">
-      <List.EmptyView title="No Open Tasks" />
+    <List isLoading={isLoading} searchBarPlaceholder="Filter Tasks">
+      {tasks.length === 0 ? <List.EmptyView title="No Open Tasks" /> : null}
       <List.Section title={`Open Tasks · ${tasks.length}`}>
         {tasks.map((t) => (
           <List.Item
@@ -283,10 +408,12 @@ export default function Tasks() {
                   icon={Icon.Document}
                   target={
                     <TaskDetail
-                      task={t}
+                      initialTask={t}
                       onComplete={complete}
                       onDelete={deleteTask}
-                      onRefresh={refresh}
+                      onRefresh={async () => {
+                        await refresh();
+                      }}
                     />
                   }
                   onPop={() => void refresh()}
@@ -298,10 +425,15 @@ export default function Tasks() {
                 />
                 <Action
                   title="Move Task to Trash"
+                  icon={Icon.Trash}
                   style={Action.Style.Destructive}
                   onAction={() => void deleteTask(t)}
                 />
-                <Action title="Refresh Tasks" onAction={refresh} />
+                <Action
+                  title="Refresh Tasks"
+                  icon={Icon.ArrowClockwise}
+                  onAction={() => void refresh()}
+                />
               </ActionPanel>
             }
           />

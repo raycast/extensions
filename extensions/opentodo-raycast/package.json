@@ -1,8 +1,8 @@
 {
+  "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "opentodo-raycast",
   "title": "OpenTodo Tasks",
-  "description": "Capture, organize, and manage tasks and notes in your OpenTodo server.",
-  "version": "0.1.0",
+  "description": "Capture and manage tasks, projects, and notes in OpenTodo, and track time spent on tasks.",
   "license": "MIT",
   "author": "giba0",
   "platforms": [
@@ -14,30 +14,35 @@
     {
       "name": "quick-add",
       "title": "Quick Add Task",
+      "subtitle": "OpenTodo",
       "description": "Capture tasks with OpenTodo natural-language parsing, projects, labels, and Markdown notes.",
       "mode": "view"
     },
     {
       "name": "tasks",
       "title": "Tasks",
+      "subtitle": "OpenTodo",
       "description": "Search, edit, complete, and delete open tasks in OpenTodo.",
       "mode": "view"
     },
     {
       "name": "projects",
       "title": "Projects",
+      "subtitle": "OpenTodo",
       "description": "Browse, create, archive, and delete OpenTodo projects.",
       "mode": "view"
     },
     {
       "name": "notes",
       "title": "Notes",
+      "subtitle": "OpenTodo",
       "description": "Create Markdown notes, append selected text, and move notes to Trash.",
       "mode": "view"
     },
     {
       "name": "time-tracking",
       "title": "Time Tracking",
+      "subtitle": "OpenTodo",
       "description": "Start and stop OpenTodo task timers and see the currently tracked task.",
       "mode": "view"
     }
@@ -66,7 +71,8 @@
       "title": "OpenTodo Server URL",
       "description": "Your OpenTodo server origin",
       "type": "textfield",
-      "required": true,
+      "required": false,
+      "placeholder": "https://open-todo.app",
       "default": "https://open-todo.app"
     },
     {
@@ -74,6 +80,7 @@
       "title": "API Token",
       "description": "OpenTodo API token (stored securely by Raycast)",
       "type": "password",
+      "placeholder": "Paste your OpenTodo API token",
       "required": true
     }
   ],

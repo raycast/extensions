@@ -5,10 +5,10 @@ import {
   List,
   Toast,
   confirmAlert,
-  openExtensionPreferences,
   showToast,
 } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { useEffect, useRef, useState } from "react";
 import { request, type Task } from "./api";
 
 type TimeEntry = {
@@ -34,44 +34,50 @@ function elapsed(minutes: number): string {
 export default function TimeTracking() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [entry, setEntry] = useState<TimeEntry | null>(null);
-  const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(Date.now());
   const [serverOffset, setServerOffset] = useState(0);
-
-  async function refresh() {
-    setLoading(true);
-    try {
+  const requestVersion = useRef(0);
+  const {
+    isLoading: loading,
+    error,
+    revalidate: refresh,
+  } = usePromise(
+    async (key: string) => {
+      void key;
+      const version = ++requestVersion.current;
       const taskResponse = await request<{ tasks: Task[] }>("/tasks", {});
       const timerResponse = await request<RunningEntryResponse>(
         "/time-entries/running",
         {},
       );
-      setTasks(
-        taskResponse.tasks.filter(
-          (task) => !task.completed_at && !task.deleted_at,
-        ),
-      );
-      setEntry(timerResponse.entry);
-      setServerOffset(timerResponse.serverTime - Date.now());
-    } catch (error) {
-      setTasks([]);
-      setEntry(null);
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could Not Load Time Tracking",
-        message: String(error),
-        primaryAction: {
-          title: "Open Preferences",
-          onAction: () => void openExtensionPreferences(),
-        },
-      });
-    } finally {
-      setLoading(false);
-    }
-  }
+      return { version, tasks: taskResponse.tasks, timer: timerResponse };
+    },
+    ["time-tracking"],
+    {
+      onData: ({ version, tasks: loadedTasks, timer }) => {
+        if (version !== requestVersion.current) return;
+        setTasks(
+          loadedTasks.filter((task) => !task.completed_at && !task.deleted_at),
+        );
+        setEntry(timer.entry);
+        setServerOffset(timer.serverTime - Date.now());
+      },
+      onError: async (loadError) => {
+        await showFailureToast(loadError, {
+          title: "Could Not Load Time Tracking",
+          primaryAction: {
+            title: "Open Preferences",
+            onAction: async () => {
+              const { openExtensionPreferences } = await import("@raycast/api");
+              await openExtensionPreferences();
+            },
+          },
+        });
+      },
+    },
+  );
 
   useEffect(() => {
-    void refresh();
     const tick = setInterval(() => setNow(Date.now()), 15_000);
     const sync = setInterval(() => void refresh(), 30_000);
     return () => {
@@ -93,6 +99,7 @@ export default function TimeTracking() {
       return;
     }
     try {
+      requestVersion.current += 1;
       await request<TimeEntry>("/time-entries", {
         method: "POST",
         body: JSON.stringify({
@@ -107,16 +114,13 @@ export default function TimeTracking() {
       });
       await refresh();
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could Not Start Time Tracking",
-        message: String(error),
-      });
+      await showFailureToast(error, { title: "Could Not Start Time Tracking" });
     }
   }
 
   async function stop() {
     try {
+      requestVersion.current += 1;
       await request<TimeEntry>("/time-entries/stop", { method: "POST" });
       await showToast({
         style: Toast.Style.Success,
@@ -124,19 +128,44 @@ export default function TimeTracking() {
       });
       await refresh();
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could Not Stop Time Tracking",
-        message: String(error),
-      });
+      await showFailureToast(error, { title: "Could Not Stop Time Tracking" });
     }
   }
 
   const currentTime = now + serverOffset;
 
+  if (error) {
+    return (
+      <List isLoading={loading} searchBarPlaceholder="Find a Task to Track">
+        <List.EmptyView
+          title="Could Not Load Time Tracking"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Retry"
+                icon={Icon.ArrowClockwise}
+                onAction={() => void refresh()}
+              />
+              <Action
+                title="Open Preferences"
+                icon={Icon.Gear}
+                onAction={async () => {
+                  const { openExtensionPreferences } =
+                    await import("@raycast/api");
+                  await openExtensionPreferences();
+                }}
+              />
+            </ActionPanel>
+          }
+        />
+      </List>
+    );
+  }
+
   return (
     <List isLoading={loading} searchBarPlaceholder="Find a Task to Track">
-      <List.EmptyView title="No Open Tasks" />
+      {tasks.length === 0 ? <List.EmptyView title="No Open Tasks" /> : null}
       {entry && (
         <List.Section title="Currently Tracking">
           <List.Item

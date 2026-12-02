@@ -2,6 +2,7 @@ import {
   Action,
   ActionPanel,
   Form,
+  Icon,
   List,
   Toast,
   confirmAlert,
@@ -9,7 +10,7 @@ import {
   showToast,
   useNavigation,
 } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { request } from "./api";
 
 type Note = {
@@ -24,12 +25,16 @@ type Project = { id: string; name: string };
 
 function CreateNote() {
   const { pop } = useNavigation();
-  const [projects, setProjects] = useState<Project[]>([]);
-  useEffect(() => {
-    void request<{ projects: Project[] }>("/projects").then((r) =>
-      setProjects(r.projects),
-    );
-  }, []);
+  const {
+    data: projectResponse,
+    isLoading: projectsLoading,
+    error: projectsError,
+  } = usePromise(
+    async () => request<{ projects: Project[] }>("/projects"),
+    [],
+    { failureToastOptions: { title: "Could Not Load Projects" } },
+  );
+  const projects = projectResponse?.projects ?? [];
   async function submit(v: {
     title: string;
     description: string;
@@ -47,23 +52,35 @@ function CreateNote() {
       await showToast({ style: Toast.Style.Success, title: "Note Created" });
       pop();
     } catch (e) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could Not Create Note",
-        message: String(e),
-      });
+      await showFailureToast(e, { title: "Could Not Create Note" });
     }
   }
   return (
     <Form
+      isLoading={projectsLoading}
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Create Note" onSubmit={submit} />
         </ActionPanel>
       }
     >
-      <Form.TextField id="title" title="Title" autoFocus />
-      <Form.TextArea id="description" title="Markdown Content" />
+      <Form.TextField
+        id="title"
+        title="Title"
+        placeholder="Note title"
+        autoFocus
+      />
+      <Form.TextArea
+        id="description"
+        title="Markdown Content"
+        placeholder="Write your note in Markdown (optional)"
+      />
+      {projectsError && (
+        <Form.Description
+          title="Projects Unavailable"
+          text="Project choices could not be loaded. You can still create a personal note."
+        />
+      )}
       <Form.Dropdown id="project" title="Project">
         <Form.Dropdown.Item value="" title="Personal Note" />
         {projects.map((p) => (
@@ -75,28 +92,61 @@ function CreateNote() {
 }
 
 export default function Notes() {
-  const [notes, setNotes] = useState<Note[]>([]);
-  const [loading, setLoading] = useState(true);
-  async function refresh() {
-    setLoading(true);
-    try {
-      const r = await request<{ notes: Note[] }>("/notes");
-      setNotes(r.notes.filter((n) => !n.deleted_at));
-    } catch (e) {
-      await showToast({
-        style: Toast.Style.Failure,
+  const {
+    data: response,
+    isLoading,
+    error,
+    revalidate: refresh,
+  } = usePromise(
+    async (key: string) => {
+      void key;
+      return request<{ notes: Note[] }>("/notes");
+    },
+    ["notes"],
+    {
+      failureToastOptions: {
         title: "Could Not Load Notes",
-        message: String(e),
-      });
-    } finally {
-      setLoading(false);
-    }
+        primaryAction: {
+          title: "Open Preferences",
+          onAction: async () => {
+            const { openExtensionPreferences } = await import("@raycast/api");
+            await openExtensionPreferences();
+          },
+        },
+      },
+    },
+  );
+  const notes = (response?.notes ?? []).filter((n) => !n.deleted_at);
+  if (error) {
+    return (
+      <List isLoading={isLoading} searchBarPlaceholder="Search Notes">
+        <List.EmptyView
+          title="Could Not Load Notes"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Retry"
+                icon={Icon.ArrowClockwise}
+                onAction={() => void refresh()}
+              />
+              <Action
+                title="Open Preferences"
+                icon={Icon.Gear}
+                onAction={async () => {
+                  const { openExtensionPreferences } =
+                    await import("@raycast/api");
+                  await openExtensionPreferences();
+                }}
+              />
+            </ActionPanel>
+          }
+        />
+      </List>
+    );
   }
-  useEffect(() => {
-    void refresh();
-  }, []);
   return (
-    <List isLoading={loading} searchBarPlaceholder="Search Notes">
+    <List isLoading={isLoading} searchBarPlaceholder="Search Notes">
       <List.EmptyView
         title="No Notes"
         actions={
@@ -141,16 +191,15 @@ export default function Notes() {
                         message: n.title,
                       });
                     } catch (e) {
-                      await showToast({
-                        style: Toast.Style.Failure,
+                      await showFailureToast(e, {
                         title: "Could Not Append to Note",
-                        message: String(e),
                       });
                     }
                   }}
                 />
                 <Action
                   title="Delete Note"
+                  icon={Icon.Trash}
                   style={Action.Style.Destructive}
                   onAction={async () => {
                     if (
@@ -159,20 +208,29 @@ export default function Notes() {
                         message: n.title,
                       })
                     ) {
-                      await request(`/notes/${encodeURIComponent(n.id)}`, {
-                        method: "DELETE",
-                      });
-                      await refresh();
+                      try {
+                        await request(`/notes/${encodeURIComponent(n.id)}`, {
+                          method: "DELETE",
+                        });
+                        await refresh();
+                      } catch (error) {
+                        await showFailureToast(error, {
+                          title: "Could Not Delete Note",
+                        });
+                      }
                     }
                   }}
                 />
-                <Action title="Refresh" onAction={refresh} />
+                <Action
+                  title="Refresh"
+                  icon={Icon.ArrowClockwise}
+                  onAction={() => void refresh()}
+                />
               </ActionPanel>
             }
           />
         ))}
       </List.Section>
-      <List.EmptyView title="" />
       <List.Item
         title="Create Note"
         actions={

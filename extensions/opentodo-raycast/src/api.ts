@@ -1,9 +1,5 @@
 import { getPreferenceValues } from "@raycast/api";
 
-export type Preferences = {
-  serverUrl: string;
-  apiToken: string;
-};
 export type Task = {
   id: string;
   title: string;
