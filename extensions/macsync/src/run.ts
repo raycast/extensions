@@ -30,11 +30,11 @@ const BUNDLE_ID = "com.onlymehdi.macsync";
 
 // macOS often accepts a macsync:// link even when no app handles it, so check for the app first.
 export async function openInApp(path: string, minimumVersion: string): Promise<string | undefined> {
-  const apps = await getApplications();
-  if (!apps.some((app) => app.bundleId === BUNDLE_ID)) {
-    return "MacSync isn't installed. Get it from github.com/onlymoein/macsync.";
-  }
   try {
+    const apps = await getApplications();
+    if (!apps.some((app) => app.bundleId === BUNDLE_ID)) {
+      return "MacSync isn't installed. Get it from github.com/onlymoein/macsync.";
+    }
     await open(`macsync://${path}`);
     return undefined;
   } catch {
