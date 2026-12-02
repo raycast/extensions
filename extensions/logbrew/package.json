@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "logbrew",
   "title": "LogBrew",
-  "description": "Search LogBrew issues, see recent errors, and count new unresolved issues in your menu bar. Requires a LogBrew account.",
+  "description": "Search issues, see recent errors, and count new unresolved issues in your menu bar with a LogBrew account.",
   "icon": "icon.png",
   "author": "furkan_erday",
   "categories": [
