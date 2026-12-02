@@ -2,6 +2,7 @@ import { setNetworkSalt } from "../network";
 import { LocalStorage } from "@raycast/api";
 import { randomBytes } from "node:crypto";
 import type { LocationAuthorization, SpeedResult } from "../types";
+import { isIpv4, isIpv6 } from "../parse/ifconfig";
 
 const KEYS = {
   speed: "speed-results-v1",
@@ -12,6 +13,7 @@ const KEYS = {
   salt: "fingerprint-salt",
   target: "ping-target-override",
   paused: "background-checks-paused",
+  previousDns: "previous-dns-v1",
 } as const;
 
 /** The ping target set in the Internet pane (overrides the preference), or null. */
@@ -33,6 +35,30 @@ export async function loadPaused(): Promise<number | null> {
 export async function savePaused(paused: boolean): Promise<void> {
   if (paused) await LocalStorage.setItem(KEYS.paused, String(Date.now()));
   else await LocalStorage.removeItem(KEYS.paused);
+}
+
+/** DNS servers you had set by hand before a switch replaced them, per network service ("Wi-Fi"). */
+export interface PreviousDns {
+  service: string;
+  servers: string[];
+  at: number;
+}
+
+/** The servers a switch replaced on `service`, for Restore Previous DNS; only IP addresses are ever returned. */
+export async function loadPreviousDns(service: string): Promise<PreviousDns | null> {
+  const all = await readJson<Record<string, PreviousDns>>(KEYS.previousDns, {});
+  const p = all[service];
+  if (!p || !Array.isArray(p.servers) || p.servers.length === 0) return null;
+  return p.servers.every((ip) => typeof ip === "string" && (isIpv4(ip) || isIpv6(ip))) ? p : null;
+}
+
+export function savePreviousDns(service: string, servers: string[] | null): Promise<void> {
+  return serial(async () => {
+    const all = await readJson<Record<string, PreviousDns>>(KEYS.previousDns, {});
+    if (servers?.length) all[service] = { service, servers, at: Date.now() };
+    else delete all[service];
+    await writeJson(KEYS.previousDns, all);
+  });
 }
 
 const SPEED_MAX = 50;

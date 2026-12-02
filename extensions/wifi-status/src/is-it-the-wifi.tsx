@@ -1,14 +1,12 @@
 import {
   Action,
   ActionPanel,
-  Clipboard,
   Icon,
   Keyboard,
   launchCommand,
   type LaunchProps,
   LaunchType,
   List,
-  showHUD,
   showToast,
   Toast,
 } from "@raycast/api";
@@ -41,17 +39,20 @@ import { accent, verdictTint } from "./lib/raycast/tone";
 import { activityHold, useMonitor } from "./lib/raycast/use-monitor";
 import { useSpeedTest, type SpeedState } from "./lib/raycast/use-speed-test";
 import { mainReport } from "./lib/report";
+import { networkKey } from "./lib/network";
 import { domainFromSearch } from "./lib/site";
 import {
   copyResultText,
   isGoodGrade,
   resultMarkdown,
   runningMarkdown,
+  currentSpeedResult,
   speedActivities,
   speedAiCheck,
 } from "./lib/speed-model";
 import type { AddressReading, Readings, SpeedResult } from "./lib/types";
 import { AddressList, CopyAllAction } from "./views/addresses";
+import { CopyAction } from "./components/copy-action";
 import Radar from "./views/radar";
 import PingTargetForm from "./views/ping-target";
 import SwitchDns from "./components/switch-dns";
@@ -95,7 +96,9 @@ const matches = (title: string, search: string) =>
 export default function Command(props: LaunchProps<{ launchContext?: LaunchContext }>) {
   const launch = props.launchContext;
   const { readings, raw, history, scales, refreshing, refreshAll } = useMonitor();
-  const speed = useSpeedTest();
+  // The network the readings are from: a finished speed test shows only while you are still on it.
+  const key = raw ? networkKey(raw) : null;
+  const speed = useSpeedTest(key);
   const [search, setSearch] = useState("");
   const [selection, setSelection] = useState<string | undefined>(launch?.select);
   const [nearby, setNearby] = useState<NearbyScan | null>(null);
@@ -242,7 +245,7 @@ export default function Command(props: LaunchProps<{ launchContext?: LaunchConte
           actions={
             <ActionPanel>
               <Action.Push title="Check Website" icon={Icon.MagnifyingGlass} target={<SiteResult host={domain} />} />
-              <Action.OpenInBrowser title="Open Website" url={`https://${domain}`} />
+              <Action.OpenInBrowser title="Open Website" icon={Icon.Globe} url={`https://${domain}`} />
             </ActionPanel>
           }
         />
@@ -311,14 +314,12 @@ function CommonActions(
   return (
     <>
       <ActionPanel.Section>
-        <Action
+        <CopyAction
           title="Copy Full Report"
           icon={Icon.Document}
+          content={p.report}
+          copied="Copied report"
           shortcut={p.noReportShortcut ? undefined : Keyboard.Shortcut.Common.Copy}
-          onAction={async () => {
-            await Clipboard.copy(p.report);
-            await showHUD("Copied report");
-          }}
         />
         {p.aiCheck && (
           <Action.CopyToClipboard
@@ -381,7 +382,7 @@ function Fixes(p: Shared & { item: Item }) {
           />
         ))}
       {p.item.links.map((link) => (
-        <Action.OpenInBrowser key={link.url} title={link.title} url={link.url} />
+        <Action.OpenInBrowser key={link.url} title={link.title} icon={Icon.Link} url={link.url} />
       ))}
     </>
   );
@@ -480,10 +481,9 @@ const NOT_RUN = `## Not run yet
 
 Press Enter to measure download, upload and bufferbloat (how much delay a busy line adds) with macOS's own networkQuality. A test takes about 20 seconds and can move about 1 to 2 GB of data; the live measurements pause meanwhile.`;
 
-function speedMarkdown(state: SpeedState, last: SpeedResult | null, history: SpeedResult[], readings: Readings) {
+function speedMarkdown(state: SpeedState, result: SpeedResult | null, history: SpeedResult[], readings: Readings) {
   if (state.kind === "starting") return "## Starting speed test…";
   if (state.kind === "running") return runningMarkdown(state.progress, writeChart);
-  const result = state.kind === "done" ? state.result : last;
   const note =
     state.kind === "canceled"
       ? state.early
@@ -501,9 +501,12 @@ function speedMarkdown(state: SpeedState, last: SpeedResult | null, history: Spe
 
 function SpeedItem(p: Shared & { speed: ReturnType<typeof useSpeedTest> }) {
   const { state, history, busy } = p.speed;
-  // This network's last test (from the monitor), never another network's.
-  const last = p.raw.lastSpeedTest ?? null;
-  const result = state.kind === "done" ? state.result : last;
+  // A test just finished on this network, else this network's last test (from the monitor), never another network's.
+  const result = currentSpeedResult(
+    state.kind === "done" ? state.result : null,
+    p.raw.lastSpeedTest ?? null,
+    networkKey(p.raw),
+  );
   const subtitle = busy
     ? "Testing…"
     : result
@@ -516,7 +519,7 @@ function SpeedItem(p: Shared & { speed: ReturnType<typeof useSpeedTest> }) {
       subtitle={subtitle}
       icon={Icon.Gauge}
       // Short enough for the narrow column; when it was measured is in the pane.
-      detail={<List.Item.Detail markdown={speedMarkdown(state, last, history, p.readings)} />}
+      detail={<List.Item.Detail markdown={speedMarkdown(state, result, history, p.readings)} />}
       actions={
         <ActionPanel title="Speed">
           <ActionPanel.Section>
@@ -530,7 +533,9 @@ function SpeedItem(p: Shared & { speed: ReturnType<typeof useSpeedTest> }) {
                 onAction={() => void p.speed.run()}
               />
             )}
-            {result && <Action.CopyToClipboard title="Copy Result" content={copyResultText(result)} />}
+            {result && (
+              <Action.CopyToClipboard title="Copy Result" icon={Icon.Clipboard} content={copyResultText(result)} />
+            )}
           </ActionPanel.Section>
           <CommonActions
             {...p}
@@ -615,10 +620,10 @@ function NearbyItem(p: Shared & { scan: NearbyScan | null; scanning: boolean; re
   );
 }
 
-/** Copies one value with a HUD that names it ("Copied local IP"). */
+/** Copies one value with a toast that names it ("Copied local IP"). */
 function CopyOne({ title, hud, value }: { title: string; hud: string; value: string | null }) {
   if (!value) return null;
-  return <Action.CopyToClipboard title={title} content={value} onCopy={() => void showHUD(hud)} />;
+  return <CopyAction title={title} content={value} copied={hud} />;
 }
 
 function AddressesItem(p: Shared & { addresses: AddressReading | null; reading: boolean; refresh: () => void }) {

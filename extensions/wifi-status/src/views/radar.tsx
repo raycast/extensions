@@ -15,6 +15,8 @@ import { validNoise } from "../lib/thresholds";
 import type { NearbyNetwork } from "../lib/types";
 
 const PER_SECOND = 4;
+/** Each nearby scan pauses the live measurements under its own owner. */
+let radarScans = 0;
 
 export default function Radar() {
   const { speak } = getPreferenceValues<Preferences.IsItTheWifi>();
@@ -60,7 +62,8 @@ export default function Radar() {
     let alive = true;
     const load = async () => {
       // A scan takes the radio for a moment: the main command's monitor waits meanwhile.
-      pauseMonitor(true);
+      const owner = `radar-scan-${++radarScans}`;
+      await pauseMonitor(owner, true);
       try {
         const auth = await loadAuthorization();
         const names = auth === "authorized" ? await readNames(true).catch(() => null) : null;
@@ -72,7 +75,7 @@ export default function Radar() {
           (await scanNetworks({ exec, swiftBinary: SWIFT_BINARY, internetTarget: "1.1.1.1" }).catch(() => null));
         if (alive && list) setNearby(list);
       } finally {
-        pauseMonitor(false);
+        void pauseMonitor(owner, false);
       }
     };
     void load();

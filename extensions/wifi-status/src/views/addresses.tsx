@@ -1,4 +1,5 @@
-import { Action, ActionPanel, Icon, Keyboard, List, showHUD } from "@raycast/api";
+import { ActionPanel, Icon, Keyboard, List } from "@raycast/api";
+import { CopyAction } from "../components/copy-action";
 import { FixAction, SettingsActions } from "../components/fix-actions";
 import type { AddressesModel, AddressRow } from "../lib/addresses";
 import type { Readings } from "../lib/types";
@@ -7,12 +8,12 @@ import type { Readings } from "../lib/types";
 export function CopyAllAction({ model }: { model: AddressesModel }) {
   if (!model.copyAll) return null;
   return (
-    <Action.CopyToClipboard
+    <CopyAction
       title="Copy All"
       icon={Icon.CopyClipboard}
       content={model.copyAll}
+      copied="Copied all addresses"
       shortcut={Keyboard.Shortcut.Common.Copy}
-      onCopy={() => void showHUD("Copied all addresses")}
     />
   );
 }
@@ -52,12 +53,12 @@ function AddressListItem(p: Props & { row: AddressRow }) {
         <ActionPanel title={row.label}>
           <ActionPanel.Section>
             {row.copy !== null && (
-              <Action.CopyToClipboard
+              <CopyAction
                 // A dynamic title: "Copy" plus the label as shown ("Copy Local IPv4").
                 title={`Copy ${row.label}`}
                 content={row.copy}
+                copied={`Copied ${row.label}`}
                 shortcut={{ modifiers: ["cmd"], key: "c" }}
-                onCopy={() => void showHUD(`Copied ${row.label}`)}
               />
             )}
             {row.hidden && p.model.nameFix && (

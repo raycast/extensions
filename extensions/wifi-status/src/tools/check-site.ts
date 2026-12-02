@@ -1,5 +1,5 @@
 import { exec } from "../lib/exec";
-import { checkSite, isPrivateTarget, normalizeHost, siteVerdict } from "../lib/site";
+import { checkSite, isPrivateTarget, normalizeHost, PrivateAddressError, siteVerdict } from "../lib/site";
 import { buildSiteModel } from "../lib/site-model";
 import { aiColor } from "../lib/ai-check";
 
@@ -14,7 +14,16 @@ export default async function tool(input: Input) {
   const host = typeof input?.site === "string" ? normalizeHost(input.site) : null;
   if (host && isPrivateTarget(host)) return { error: `"${host}" is a local address; check public websites only.` };
   if (!host) return { error: `"${input.site}" is not a website name.` };
-  const report = await checkSite(exec, host);
+  // Every DNS answer must be public too (a public name can point into the local network), and the request goes
+  // only to the address that was checked, without following redirects.
+  let report;
+  try {
+    report = await checkSite(exec, host, undefined, { publicOnly: true });
+  } catch (error) {
+    if (error instanceof PrivateAddressError)
+      return { error: `"${host}" points to a local address; check public websites only.` };
+    throw error;
+  }
   const v = siteVerdict(report);
   const model = buildSiteModel(report);
   return {

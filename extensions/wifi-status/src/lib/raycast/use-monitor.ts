@@ -17,6 +17,7 @@ import { exec } from "../exec";
 import type { Ipv6Reading, MtuReading, PublicIpReading } from "../types";
 import { collectOnce } from "./context";
 import { sameNetwork } from "../network";
+import { PauseGate } from "../pause";
 
 async function slowChecks() {
   const [mtu, publicIp, ipv6] = await Promise.all([
@@ -102,20 +103,23 @@ const shared = {
   running: false,
   forceFull: false,
   forceSlow: false,
-  paused: false,
   slowGeneration: 0,
   nudge: () => undefined as void,
   /** The last measurement error shown, so a lasting one isn't toasted every refresh. */
   lastError: null as string | null,
 };
 
+/** Who keeps the live measurements paused; the last one to let go wakes the loop. */
+const gate = new PauseGate(() => shared.nudge());
+
 /**
- * Pauses the live measurements while a speed test runs: the pings, connection counts and the Wi-Fi scan would
- * add traffic to the test, and loaded latency would land in the history and could flip the verdict.
+ * Pauses the live measurements for `owner` ("speed-test", "nearby-scan", "radar-scan"): the pings, connection counts
+ * and the Wi-Fi scan would add traffic to a speed test, take the radio during a scan, and loaded latency would land
+ * in the history. Each owner pauses and resumes on its own; the measurements resume once no owner is left. Pausing
+ * resolves when the measurement cycle under way has ended, so `await pauseMonitor(owner, true)` before starting.
  */
-export function pauseMonitor(paused: boolean) {
-  shared.paused = paused;
-  if (!paused) shared.nudge();
+export function pauseMonitor(owner: string, on: boolean): Promise<void> {
+  return gate.set(owner, on);
 }
 
 function publish(patch: Partial<Snapshot>) {
@@ -127,7 +131,7 @@ async function loop() {
   shared.running = true;
   let n = 0;
   while (shared.listeners.size > 0) {
-    if (shared.paused) {
+    if (gate.paused) {
       await new Promise<void>((resolve) => {
         const timer = setTimeout(resolve, 500);
         shared.nudge = () => {
@@ -138,6 +142,7 @@ async function loop() {
       continue;
     }
     publish({ refreshing: true });
+    const ended = gate.begin();
     try {
       const plan = shared.forceFull ? { ...planFor(1), connections: true, medium: true, names: true } : planFor(n);
       shared.forceFull = false;
@@ -210,6 +215,8 @@ async function loop() {
         shared.lastError = message;
         await showFailureToast(error, { title: "Couldn't measure the connection" });
       }
+    } finally {
+      ended();
     }
     n++;
     await new Promise<void>((resolve) => {

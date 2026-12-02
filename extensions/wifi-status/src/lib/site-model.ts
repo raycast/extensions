@@ -10,7 +10,7 @@ import {
   type PathHighlight,
   type PathNode,
 } from "./visual";
-import { siteVerdict, type SiteReport } from "./site";
+import { isRedirect, siteVerdict, type SiteReport } from "./site";
 import { rateAppConnections, rateMtu } from "./thresholds";
 
 const noChart: ChartWriter = () => "";
@@ -52,7 +52,7 @@ export function buildSiteModel(r: SiteReport, chart: ChartWriter = noChart): Sit
   }[r.dns.finding];
   const http = r.http;
   const httpValue = http.status
-    ? `HTTP ${http.status}${http.redirects ? " after redirect" : ""}`
+    ? `HTTP ${http.status}${isRedirect(http.status) ? ", redirect" : ""}`
     : http.timedOut
       ? "Timeout"
       : http.error === "tls"
@@ -129,7 +129,9 @@ export function buildSiteModel(r: SiteReport, chart: ChartWriter = noChart): Sit
                   : noAddress
                     ? "There was no address to connect to (the name wasn't found)."
                     : "The connection failed (refused, or a security (TLS) error)."
-                : `HTTP ${http.status}.`,
+                : isRedirect(http.status)
+                  ? `HTTP ${http.status}: the site answers with a redirect${http.redirectHost ? ` to ${http.redirectHost}` : ""}. This check doesn't follow redirects.`
+                  : `HTTP ${http.status}.`,
         cause:
           http.status === 403 || http.status === 429
             ? "The website's firewall, rate limiting or bot protection, or the reputation of your public IP. Not your router."

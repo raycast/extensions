@@ -1,4 +1,4 @@
-import { onWifi, recentSpeedTest, wifiUnavailable } from "./diagnose";
+import { onWifi, recentSpeedTest, wifiUnavailable, type Metered } from "./diagnose";
 import { rateGrade } from "./thresholds";
 import { buildMainModel, lowerFirst, type MetaRow, mbps } from "./model";
 import { networkKey } from "./network";
@@ -92,18 +92,19 @@ export function buildMenuModel(r: Readings, lastSpeed: SpeedResult | null, now =
 export type AutoSpeedSetting = "off" | "new" | "always";
 
 /**
- * Whether joining this network should start a background speed test: the setting allows it, it isn't a
- * metered connection, and this network had no automatic test in the last hour.
+ * Whether joining this network should start a background speed test: the setting allows it, the connection is
+ * known to be unmetered (a metered or unknown one never starts a test unasked), and this network had no automatic
+ * test in the last hour.
  */
 export function shouldAutoTest(args: {
   setting: AutoSpeedSetting;
   changed: boolean;
   known: boolean;
-  metered: boolean;
+  metered: Metered;
   lastAutoRun: number | undefined;
   now: number;
 }): boolean {
-  if (args.setting === "off" || !args.changed || args.metered) return false;
+  if (args.setting === "off" || !args.changed || args.metered !== "unmetered") return false;
   if (args.setting === "new" && args.known) return false;
   return args.lastAutoRun === undefined || args.now - args.lastAutoRun >= 60 * 60 * 1000;
 }

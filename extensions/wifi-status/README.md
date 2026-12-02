@@ -46,10 +46,10 @@ No servers, no analytics. Wi-Fi Status only contacts what it measures:
 - **DNS**: a random name (`wfs-….example.com`) at your DNS, Cloudflare and Google to time them; `example.com` at your DNS; `one.one.one.one` at your DNS and Google to compare answers; your public IP's provider via Team Cymru's DNS service (this sends your public IP to Team Cymru).
 - **Web**: `captive.apple.com` to detect login pages, `https://1.1.1.1/cdn-cgi/trace` for your public IP.
 - **Speed test**: Apple's networkQuality servers, about 1 to 2 GB per test. The automatic test is off unless you turn it on.
-- **Website check**: the site's name at your DNS, Google and Cloudflare, one request to the site (up to 5 redirects) and one to apple.com, a ping to 8.8.8.8, and your public IP.
+- **Website check**: the site's name at your DNS, Google and Cloudflare, one request to the address your DNS gave for the site (redirects are not followed) and one to apple.com, a ping to 8.8.8.8, and your public IP.
 - **Raycast AI** (only when you ask): the verdict and readings, never your network name, access point, public IP or this Mac's addresses.
 
-Stored on your Mac only: chart images in the extension's folder (removed after 5 minutes), speed results keyed by a hash of your router's address, and the menu bar's last readings without network name, access point or public IP.
+Stored on your Mac only: chart images in the extension's folder (removed after 5 minutes), speed results keyed by a hash of your router's address, the menu bar's last readings without network name, access point or public IP, and the DNS servers you had set by hand when Switch DNS replaced them (for Restore Previous DNS).
 
 ## Requirements
 

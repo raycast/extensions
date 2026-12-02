@@ -25,7 +25,7 @@ import { buildMenuModel, shouldAutoTest, speedTone, type MenuModel } from "./lib
 import { buildMainModel } from "./lib/model";
 import { fingerprintChanged, networkFingerprint, networkKey } from "./lib/network";
 import { collectOnce } from "./lib/raycast/context";
-import { isMetered } from "./lib/raycast/speed";
+import { metered } from "./lib/raycast/speed";
 import {
   lastSpeedResult,
   loadAuthorization,
@@ -313,7 +313,7 @@ async function maybeAutoTest(r: Readings) {
     setting: (autoSpeedTest ?? "off") as "off" | "new" | "always",
     changed: fingerprintChanged(previous, fingerprint),
     known,
-    metered: isMetered(r),
+    metered: metered(r),
     lastAutoRun: runs[key],
     now: Date.now(),
   });

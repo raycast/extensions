@@ -93,6 +93,18 @@ export function isHotspot(r: Readings): boolean {
   return r.route.gateway === HOTSPOT_GATEWAY || Boolean(r.wifi?.expensive);
 }
 
+/** Whether a speed test would use metered data: a phone hotspot or Low Data Mode, or unknown. */
+export type Metered = "metered" | "unmetered" | "unknown";
+
+/**
+ * Metered when the router is a phone hotspot or macOS reports the connection as expensive or in Low Data Mode;
+ * unknown when the Wi-Fi helper gave no reading (it failed), so nothing says the connection is unmetered.
+ */
+export function meteredState(r: Pick<Readings, "wifi" | "route">): Metered {
+  if (isHotspot(r as Readings) || r.wifi?.constrained) return "metered";
+  return r.wifi ? "unmetered" : "unknown";
+}
+
 export function namesHidden(r: Readings): boolean {
   if (!onWifi(r)) return false;
   // Names not read yet (the first refresh): unknown, no banner. The names read says whether Location is needed.

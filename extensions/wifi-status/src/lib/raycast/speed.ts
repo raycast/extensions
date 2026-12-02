@@ -1,5 +1,5 @@
 import { getGatewayMac, getRoute, getWifi } from "../collect";
-import { isHotspot } from "../diagnose";
+import { meteredState, type Metered } from "../diagnose";
 import { exec } from "../exec";
 import { trafficPort } from "../fixes";
 import { networkKey } from "../network";
@@ -18,8 +18,9 @@ export async function quickReadings(): Promise<Pick<Readings, "wifi" | "route" |
   return { wifi, route, gatewayMac, names };
 }
 
-export function isMetered(r: Pick<Readings, "wifi" | "route">): boolean {
-  return isHotspot(r as Readings) || Boolean(r.wifi?.constrained);
+/** Metered, unmetered or unknown (the Wi-Fi helper failed): only "unmetered" lets a test start unasked. */
+export function metered(r: Pick<Readings, "wifi" | "route">): Metered {
+  return meteredState(r);
 }
 
 export async function runSpeedTest(

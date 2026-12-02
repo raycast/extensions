@@ -7,13 +7,15 @@ import {
   checkCaptive,
   httpStatus,
   measureMtu,
+  resolvePins,
   systemAnswer,
 } from "./collect";
 import type { Exec } from "./exec";
 import { wifiInterface } from "./fixes";
 import { appDisplayName, isBrowser } from "./parse/lsof";
 import { DEVTOOLS_STEP, RESTART_ROUTER } from "./copy";
-import { countConnectionsTo } from "./parse/netstat";
+import { countConnectionsTo, isLocalOnly, staysInside } from "./parse/netstat";
+import { isIpv4, isIpv6 } from "./parse/ifconfig";
 import type { CurlResult } from "./parse/curl";
 import { rateAppConnections, rateHalfClosed, rateOpenConnections } from "./thresholds";
 import type { CaptiveReading, ConnectionsReading, MtuReading, PublicIpReading, Tone } from "./types";
@@ -35,6 +37,8 @@ export interface SiteReport {
   host: string;
   at: number;
   dns: SiteDns;
+  /** The address the request went to (curl pinned to it with --resolve): your DNS's answer. Null: not asked. */
+  address?: string | null;
   http: CurlResult & { tone: Tone };
   /** A site that should always load, to tell "this site" from "everything". */
   control: CurlResult;
@@ -95,10 +99,71 @@ export function isSafeTarget(s: string): boolean {
 
 /** This Mac, the local network, link-local or a local-only name: the AI tool never probes these. */
 export function isPrivateTarget(host: string): boolean {
-  return (
-    /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|0\.)/.test(host) ||
-    /(^|\.)(local|lan|internal|home\.arpa|localhost)$/i.test(host)
-  );
+  return (isIpv4(host) && !isPublicAddress(host)) || /(^|\.)(local|lan|internal|home\.arpa|localhost)$/i.test(host);
+}
+
+/** An IPv6 address as eight 16-bit groups (an embedded IPv4 tail counts as two), or null. */
+function ipv6Groups(ip: string): number[] | null {
+  if (!isIpv6(ip)) return null;
+  let s = ip.toLowerCase();
+  const v4 = s.match(/(\d{1,3}(?:\.\d{1,3}){3})$/)?.[1];
+  if (v4) {
+    const [a, b, c, d] = v4.split(".").map(Number);
+    s = s.slice(0, -v4.length) + `${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
+  }
+  const [head, tail] = s.includes("::") ? s.split("::") : [s, null];
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const fill = tail === null ? 0 : 8 - left.length - right.length;
+  if (fill < 0 || (tail === null && left.length !== 8)) return null;
+  return [...left, ...Array(fill).fill("0"), ...right].map((g) => parseInt(g, 16));
+}
+
+/**
+ * A public internet address: never this Mac (loopback), the local network (RFC 1918, ULA), link-local, carrier-grade
+ * NAT (100.64/10), multicast, unspecified or reserved, in IPv4 or IPv6 (IPv4-mapped and NAT64 addresses are read
+ * as the IPv4 inside). Anything that isn't an IP address is not public either.
+ */
+export function isPublicAddress(ip: string): boolean {
+  const a = ip.trim().toLowerCase();
+  if (isIpv4(a)) {
+    const [first] = a.split(".").map(Number);
+    // 0/8 (unspecified, "this network"), 224/4 multicast, 240/4 reserved and broadcast.
+    return !(isLocalOnly(a) || staysInside(a) || first === 0 || first >= 224);
+  }
+  const g = ipv6Groups(a);
+  if (!g) return false;
+  const embedded = () => [g[6] >> 8, g[6] & 255, g[7] >> 8, g[7] & 255].join(".");
+  // ::ffff:a.b.c.d (mapped), ::a.b.c.d (compatible) and 64:ff9b::a.b.c.d (NAT64) carry an IPv4 address.
+  if (g.slice(0, 5).every((x) => x === 0) && (g[5] === 0xffff || g[5] === 0)) {
+    // :: and ::1 are the unspecified and loopback addresses.
+    if (g[5] === 0 && g[6] === 0 && g[7] <= 1) return false;
+    return isPublicAddress(embedded());
+  }
+  if (g[0] === 0x64 && g[1] === 0xff9b && g.slice(2, 6).every((x) => x === 0)) return isPublicAddress(embedded());
+  // fe80::/10 link-local, fec0::/10 site-local, fc00::/7 unique local, ff00::/8 multicast.
+  return !((g[0] & 0xffc0) === 0xfe80 || (g[0] & 0xffc0) === 0xfec0 || (g[0] & 0xfe00) === 0xfc00 || g[0] >= 0xff00);
+}
+
+/** Refused by a check that may only reach public websites (the AI tool): the name points at a local address. */
+export class PrivateAddressError extends Error {
+  constructor(
+    readonly host: string,
+    readonly address: string,
+  ) {
+    super(`${host} points to a local address (${address}).`);
+    this.name = "PrivateAddressError";
+  }
+}
+
+export interface CheckSiteOptions {
+  /**
+   * Refuse when any DNS answer is not a public address (the AI tool). The main view lets you check a host on
+   * your own network that you typed yourself; nothing ever follows a redirect there.
+   */
+  publicOnly?: boolean;
+  /** Your system resolver's lookup (tests replace it). */
+  lookup?: (host: string) => Promise<string[]>;
 }
 
 /** Answers that only a blocking DNS gives (a sinkhole), never a real host, not even an intranet one. */
@@ -140,9 +205,12 @@ export function rateHttp(r: CurlResult): Tone {
   if (r.status === 403 || r.status === 429) return "red";
   if (r.status >= 500) return "orange";
   if (r.status >= 400 && r.status !== 404) return "orange";
-  if (r.status >= 300) return "orange";
+  // The check doesn't follow redirects: a 3xx answer means the site answers.
   return "green";
 }
+
+/** A redirect answer (3xx): the site answers, and sends the request on elsewhere. */
+export const isRedirect = (status: number | null): status is number => status !== null && status >= 300 && status < 400;
 
 const IPV4_LITERAL = /^\d{1,3}(\.\d{1,3}){3}$/;
 
@@ -150,22 +218,34 @@ export async function checkSite(
   exec: Exec,
   host: string,
   onStep: (step: string) => void = () => undefined,
+  options: CheckSiteOptions = {},
 ): Promise<SiteReport> {
   onStep("Looking up the address (your DNS, Google, Cloudflare)…");
   // An IP address needs no lookup: nothing to compare.
   const literal = IPV4_LITERAL.test(host);
+  const lookup = options.lookup ?? ((name: string) => systemAnswer(name));
   const [system, google, cloudflare] = literal
     ? [[host], [host], [host]]
     : await Promise.all([
-        systemAnswer(host).catch(() => [] as string[]),
+        lookup(host).catch(() => [] as string[]),
         digAnswer(exec, host, "8.8.8.8"),
         digAnswer(exec, host, "1.1.1.1"),
       ]);
+  // The AI tool reaches public websites only: no answer may point into this Mac or the local network.
+  if (options.publicOnly) {
+    const local = [...system, ...google, ...cloudflare].find((ip) => !isPublicAddress(ip));
+    if (local) throw new PrivateAddressError(host, local);
+  }
   let dns: SiteDns = { system, google, cloudflare, ...compareDns(system, google, cloudflare) };
 
+  // The request goes to the address your DNS gave (what the browser uses), pinned with --resolve so curl can't
+  // look the name up again and land elsewhere. No answer from your DNS: the browser couldn't connect either.
+  const address = literal ? host : (system.find((ip) => isIpv4(ip) || isIpv6(ip)) ?? null);
   onStep(`Loading https://${host}…`);
   const [http, control, captive] = await Promise.all([
-    httpStatus(exec, `https://${host}/`),
+    address
+      ? httpStatus(exec, `https://${host}/`, literal ? undefined : { host, address })
+      : Promise.resolve<CurlResult>({ status: null, timeMs: null, remoteIp: null, timedOut: false, error: "dns" }),
     httpStatus(exec, "https://www.apple.com/library/test/success.html"),
     checkCaptive(exec).catch(() => null),
   ]);
@@ -193,6 +273,7 @@ export async function checkSite(
     host,
     at: Date.now(),
     dns,
+    address,
     http: { ...http, tone: rateHttp(http) },
     control,
     siteConnections,
@@ -218,7 +299,8 @@ export function siteVerdict(r: SiteReport): SiteVerdict {
   const bothTimedOut = r.http.timedOut && r.control.timedOut;
   // apple.com loaded (any answer below 400): only then may the copy say "your connection works".
   const controlWorks = r.control.status !== null && r.control.status < 400;
-  const where = r.http.finalHost && r.http.finalHost !== r.host ? ` (via ${r.http.finalHost})` : "";
+  const redirect = isRedirect(r.http.status);
+  const target = r.http.redirectHost && r.http.redirectHost !== r.host ? ` to ${r.http.redirectHost}` : "";
 
   // A login page answers for everything: name it first, before any DNS or site wording.
   if (r.captive?.portal) {
@@ -258,8 +340,9 @@ export function siteVerdict(r: SiteReport): SiteVerdict {
       ],
     };
   }
-  // apple.com failed too: it isn't this website. Before any DNS wording (a portal or dead DNS answers oddly).
-  if (r.control.status === null) {
+  // Neither the site nor apple.com answered: it isn't this website. Before any DNS wording (a portal or dead DNS
+  // answers oddly). A site that answers (any HTTP status) never gets this verdict, whatever apple.com did.
+  if (r.control.status === null && r.http.status === null) {
     return {
       state: "site-unreachable",
       tone: "orange",
@@ -313,7 +396,7 @@ export function siteVerdict(r: SiteReport): SiteVerdict {
         r.http.status === 403
           ? "The website refused this check (HTTP 403)."
           : "The website refused this check: too many requests (HTTP 429).",
-      meaning: `${r.host}${where} answered "${r.http.status === 403 ? "403 Forbidden" : "429 Too Many Requests"}" to this check's request. That comes from the website itself: its firewall, rate limiting or bot protection, or the reputation of your public IP (which a provider may share between many customers). Confirm in your browser.${controlWorks ? " Other sites load, so your connection works." : ""}`,
+      meaning: `${r.host} answered "${r.http.status === 403 ? "403 Forbidden" : "429 Too Many Requests"}" to this check's request. That comes from the website itself: its firewall, rate limiting or bot protection, or the reputation of your public IP (which a provider may share between many customers). Confirm in your browser.${controlWorks ? " Other sites load, so your connection works." : ""}`,
       steps: [
         "Try the site on mobile data (phone hotspot), or with a VPN or iCloud Private Relay: if it loads there, the site refuses this network's public IP.",
         "Check your public IP's reputation (Check IP Reputation, ⌘K): shared or carrier addresses often carry other people's history.",
@@ -324,7 +407,7 @@ export function siteVerdict(r: SiteReport): SiteVerdict {
   if (r.http.tone !== "green") {
     const status = r.http.status;
     const err = r.http.error;
-    // Worded from what happened: no answer, a certificate failure, a refusal, a server error, a redirect loop.
+    // Worded from what happened: no answer, a certificate failure, a refusal, a server error.
     const headline =
       status === null
         ? err === "tls"
@@ -348,14 +431,12 @@ export function siteVerdict(r: SiteReport): SiteVerdict {
             : "The site may be down, or something on the way drops connections to it."
         : status >= 500
           ? "The site's server reports an error: it is likely down or overloaded right now."
-          : status >= 300 && status < 400
-            ? "It sent this check through more than 5 redirects without reaching a page."
-            : "The site answered but won't show the page to this request.";
+          : "The site answered but won't show the page to this request.";
     return {
       state: "site-unreachable",
       tone: "orange",
       headline,
-      meaning: `apple.com loads, so your connection works, but ${r.host}${where} ${r.http.timedOut ? "didn't answer within 10 seconds" : status === null ? "didn't give a page" : `answered HTTP ${status}`}. ${why}`,
+      meaning: `${controlWorks ? "apple.com loads, so your connection works, but " : ""}${r.host} ${r.http.timedOut ? "didn't answer within 10 seconds" : status === null ? "didn't give a page" : `answered HTTP ${status}`}. ${why}`,
       steps:
         status !== null
           ? // The site itself answered: nothing on this network to restart.
@@ -398,14 +479,22 @@ export function siteVerdict(r: SiteReport): SiteVerdict {
     state: "clean",
     // The site loads: green, unless your DNS gives addresses nobody else does (an MTU note stays on its row).
     tone: ["green", "grey"].includes(r.dns.tone) ? "green" : "orange",
-    headline: `${r.host} loads from this Mac.`,
-    meaning: `${r.host}${where} answered normally (HTTP ${r.http.status}${r.http.redirects ? ` after ${r.http.redirects} redirect${r.http.redirects === 1 ? "" : "s"}` : ""}). If it still fails in your browser, the problem is in the browser (extensions, cache) or in the page itself.`,
+    headline: redirect ? `${r.host} answers from this Mac with a redirect.` : `${r.host} loads from this Mac.`,
+    meaning: redirect
+      ? `${r.host} answers with a redirect (HTTP ${r.http.status}${target}), so it is reachable from this Mac. This check doesn't follow redirects. If the page still fails in your browser, the problem is in the browser (extensions, cache), in the page itself or at the address it redirects to.`
+      : `${r.host} answered normally (HTTP ${r.http.status}). If it still fails in your browser, the problem is in the browser (extensions, cache) or in the page itself.`,
     steps: [
       "Reload with the cache bypassed (⌘⇧R in Chrome and Firefox, ⌥⌘R in Safari).",
       "Try a private window to rule out extensions.",
       `Still slow or broken? ${DEVTOOLS_STEP}`,
     ],
   };
+}
+
+/** The curl command the check runs for the site, to paste into Terminal: no redirects followed, pinned address. */
+export function siteCurlCommand(r: Pick<SiteReport, "host" | "address">): string {
+  const pin = r.address && r.address !== r.host ? resolvePins(r.host, r.address).join(" ") + " " : "";
+  return `curl -s -o /dev/null -w '%{http_code}\\n' -A Mozilla/5.0 --max-time 10 ${pin}https://${r.host}/`;
 }
 
 /** The same content as the old script's output file, for pasting into an AI chat or a support ticket. */
@@ -424,7 +513,7 @@ export function siteReportMarkdown(r: SiteReport): string {
     `- Cloudflare 1.1.1.1: ${r.dns.cloudflare.join(", ") || "no answer"}`,
     `- Finding: ${r.dns.finding}`,
     "## 2. HTTP",
-    `- https://${r.host}/: ${r.http.status ?? (r.http.timedOut ? "timeout" : "no answer")}${r.http.timeMs ? ` in ${r.http.timeMs} ms` : ""}`,
+    `- https://${r.host}/: ${r.http.status ?? (r.http.timedOut ? "timeout" : "no answer")}${r.http.timeMs ? ` in ${r.http.timeMs} ms` : ""}${isRedirect(r.http.status) ? `, a redirect${r.http.redirectHost ? ` to ${r.http.redirectHost}` : ""} (not followed)` : ""}`,
     `- Control (apple.com): ${r.control.status ?? "no answer"}`,
     "## 3. Connections to this site",
     `- ${r.siteConnections}`,
@@ -452,7 +541,7 @@ export function siteReportMarkdown(r: SiteReport): string {
     `- ${r.publicIp?.provider ?? "–"} (public IP left out on purpose; Check a Website shows it in row 6)`,
     "## Commands you can run yourself in Terminal (paste the output)",
     `- DNS, yours and Google's: dig +short ${r.host}  and  dig +short @8.8.8.8 ${r.host}`,
-    `- The site's answer: curl -sL --max-redirs 5 -o /dev/null -w '%{http_code}\\n' -A Mozilla/5.0 --max-time 10 https://${r.host}/`,
+    `- The site's answer: ${siteCurlCommand(r)}`,
     "- Connections on this Mac: netstat -an -p tcp | grep -c ESTABLISHED  and  netstat -an -p tcp | grep -cE 'TIME_WAIT|CLOSE_WAIT'",
     "- Apps with the most connections: lsof -i -n -P | awk 'NR>1 {print $1}' | sort | uniq -c | sort -rn | head -5",
     "- Full-size packets: ping -D -s 1472 -c 1 8.8.8.8",

@@ -486,32 +486,39 @@ export async function checkCaptive(exec: Exec): Promise<CaptiveReading> {
   };
 }
 
-export async function httpStatus(exec: Exec, url: string) {
+/**
+ * One HTTPS request, its status, time and address. Redirects are never followed (a 3xx answer means the site
+ * answers; following one could lead anywhere, the local network included). `pin` sends the request to the address
+ * the check already looked up (curl --resolve), so curl never resolves the name again on its own.
+ */
+export async function httpStatus(exec: Exec, url: string, pin?: { host: string; address: string }) {
+  if (pin && !(isIpv4(pin.address) || isIpv6(pin.address))) throw new Error(`Not an IP address: ${pin.address}`);
   const r = await exec(
     BIN.curl,
     [
-      // -q first: the user's ~/.curlrc never changes the check. -L: a redirect is followed (up to 5, http(s) only),
-      // so "301 to a page that refuses you" is never read as "loads".
+      // -q first: the user's ~/.curlrc never changes the check (it could turn on -L).
       "-q",
       "-s",
       "-o",
       "/dev/null",
-      "-L",
-      "--max-redirs",
-      "5",
-      "--proto-redir",
-      "=https,http",
       "-w",
       CURL_WRITE_OUT,
       "--max-time",
       "10",
       "-A",
       "Mozilla/5.0",
+      ...(pin ? resolvePins(pin.host, pin.address) : []),
       url,
     ],
     { timeoutMs: 12_000 },
   );
   return parseCurl(r.stdout, r.code);
+}
+
+/** curl's --resolve for both ports: host:port:address (an IPv6 address in brackets). */
+export function resolvePins(host: string, address: string): string[] {
+  const a = isIpv6(address) ? `[${address}]` : address;
+  return ["--resolve", `${host}:443:${a}`, "--resolve", `${host}:80:${a}`];
 }
 
 /** Networks overlapping our channel at our width, without our own: the same measure as Channel Scan. */

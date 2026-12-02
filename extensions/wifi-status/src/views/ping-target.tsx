@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Form, getPreferenceValues, Icon, showToast, Toast, useNavigation } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
-import { useEffect, useState } from "react";
+import { showFailureToast, useForm } from "@raycast/utils";
+import { useEffect } from "react";
 import { loadTargetOverride, saveTargetOverride } from "../lib/raycast/storage";
 import { chooseTarget, validTarget } from "../lib/settings";
 
@@ -10,15 +10,7 @@ import { chooseTarget, validTarget } from "../lib/settings";
  */
 export default function PingTargetForm({ onSaved }: { onSaved?: () => void }) {
   const { pop } = useNavigation();
-  const [error, setError] = useState<string | undefined>();
   const preference = chooseTarget(null, getPreferenceValues<Preferences>().internetTarget);
-  // The target in use: the one saved here, else the preference.
-  const [value, setValue] = useState(preference);
-  useEffect(() => {
-    void loadTargetOverride()
-      .then((o) => setValue(chooseTarget(o, preference)))
-      .catch(() => undefined);
-  }, []);
   const done = async (target: string | null) => {
     try {
       await saveTargetOverride(target);
@@ -29,37 +21,37 @@ export default function PingTargetForm({ onSaved }: { onSaved?: () => void }) {
       await showFailureToast(e, { title: "Couldn't save the ping target" });
     }
   };
+  const { handleSubmit, itemProps, setValue } = useForm<{ target: string }>({
+    // The target in use: the one saved here, else the preference.
+    initialValues: { target: preference },
+    onSubmit: (values) => {
+      const target = validTarget(values.target);
+      if (target) void done(target);
+    },
+    validation: {
+      target: (value) =>
+        validTarget(value ?? "") ? undefined : "Enter an IP address or host name, like 1.1.1.1 or one.one.one.one",
+    },
+  });
+  useEffect(() => {
+    void loadTargetOverride()
+      .then((o) => setValue("target", chooseTarget(o, preference)))
+      .catch(() => undefined);
+  }, []);
   return (
     <Form
       navigationTitle="Change Ping Target"
       actions={
         <ActionPanel>
-          <Action.SubmitForm
-            title="Save Ping Target"
-            icon={Icon.Check}
-            onSubmit={(values: { target: string }) => {
-              const target = validTarget(values.target);
-              if (!target) {
-                setError("Enter an IP address or host name, like 1.1.1.1 or one.one.one.one");
-                return;
-              }
-              void done(target);
-            }}
-          />
+          <Action.SubmitForm title="Save Ping Target" icon={Icon.Check} onSubmit={handleSubmit} />
           <Action title="Reset to Default" icon={Icon.ArrowCounterClockwise} onAction={() => void done(null)} />
         </ActionPanel>
       }
     >
       <Form.TextField
-        id="target"
+        {...itemProps.target}
         title="Ping Target"
-        value={value}
         placeholder="1.1.1.1"
-        error={error}
-        onChange={(v) => {
-          setValue(v);
-          setError(undefined);
-        }}
         info="The address pinged to measure the internet: an IP address or host name. A second target (8.8.8.8, or 1.1.1.1) is always pinged too, so one blocked target never decides alone."
       />
       <Form.Description text={`Default from the extension's preferences: ${preference}.`} />

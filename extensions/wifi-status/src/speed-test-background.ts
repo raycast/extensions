@@ -1,7 +1,7 @@
 import { mbps } from "./lib/model";
 import { environment, getPreferenceValues, launchCommand, LaunchType, showHUD } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
-import { isMetered, quickReadings, runSpeedTest } from "./lib/raycast/speed";
+import { metered, quickReadings, runSpeedTest } from "./lib/raycast/speed";
 import { loadPaused } from "./lib/raycast/storage";
 import { backgroundTestRuns } from "./lib/settings";
 
@@ -18,10 +18,14 @@ export default async function Command() {
   if (!backgroundTestRuns({ background, setting, paused: (await loadPaused()) !== null })) return;
   try {
     const r = await quickReadings();
-    if (isMetered(r)) {
+    // Only a connection known to be unmetered runs without asking; the Speed item in Wi-Fi Status asks first.
+    const m = metered(r);
+    if (m !== "unmetered") {
       if (!background)
         await showHUD(
-          "Metered connection (hotspot or Low Data Mode): run the test from Wi-Fi Status (Speed) to confirm",
+          m === "metered"
+            ? "Metered connection (hotspot or Low Data Mode): run the test from Wi-Fi Status (Speed) to confirm"
+            : "Couldn't tell whether this connection is metered: run the test from Wi-Fi Status (Speed) to confirm",
         );
       return;
     }

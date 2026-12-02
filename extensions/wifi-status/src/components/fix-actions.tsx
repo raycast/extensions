@@ -1,9 +1,23 @@
-import { Action, Clipboard, Icon, launchCommand, LaunchType, open, showHUD, showToast, Toast } from "@raycast/api";
+import {
+  Action,
+  Alert,
+  Clipboard,
+  confirmAlert,
+  Icon,
+  launchCommand,
+  LaunchType,
+  open,
+  showToast,
+  Toast,
+} from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { fastestDns, FIX_TITLES, onWifi, wifiUnavailable, type FixId } from "../lib/diagnose";
 import {
+  currentDns,
   DNS_PRESETS,
   flushDns,
+  isCustomDns,
+  sameServers,
   renewDhcp,
   serviceForInterface,
   setDns,
@@ -14,7 +28,7 @@ import {
 import { buildMainModel } from "../lib/model";
 import { mainReport } from "../lib/report";
 import { readNames } from "../lib/raycast/helper-app";
-import { saveAuthorization } from "../lib/raycast/storage";
+import { savePreviousDns, saveAuthorization, type PreviousDns } from "../lib/raycast/storage";
 import type { Readings } from "../lib/types";
 import Radar from "../views/radar";
 import { SiteForm } from "../views/site-check";
@@ -62,6 +76,7 @@ function failureTitle(progress: string): string {
     "Reconnecting Wi-Fi…": "Couldn't reconnect Wi-Fi",
     "Flushing DNS cache…": "Couldn't flush the DNS cache",
     "Asking the router for a new address…": "Couldn't renew the address",
+    "Restoring previous DNS…": "Couldn't restore the DNS servers",
   };
   return titles[progress] ?? (progress.startsWith("Switching DNS") ? "Couldn't switch DNS" : "That didn't work");
 }
@@ -97,15 +112,51 @@ function trafficInterface(readings: Readings | null): string | null {
   return readings ? trafficPort(readings.route, readings.wifi?.interfaceName ?? null) : null;
 }
 
+/**
+ * Switches the DNS servers of the service that carries traffic. Servers you set by hand are never overwritten
+ * silently: Wi-Fi Status asks first and keeps them for Restore Previous DNS (Compare and Switch DNS).
+ */
 export async function switchDns(preset: keyof typeof DNS_PRESETS, iface: string | null, onDone?: () => void) {
+  const title = DNS_PRESETS[preset].title;
+  let service: string | null = null;
+  try {
+    const port = iface ?? (await wifiInterface());
+    service = port ? await serviceForInterface(port) : null;
+    if (!service) throw new Error("Couldn't find the network service for this connection");
+    const current = await currentDns(service);
+    if (isCustomDns(current) && !sameServers(current, DNS_PRESETS[preset].servers)) {
+      const go = await confirmAlert({
+        title: "Replace your DNS servers?",
+        message: `${service} uses DNS servers set by hand: ${current.join(", ")}. ${
+          preset === "router" ? "Router (Automatic) removes them" : `${title} replaces them`
+        }. Restore Previous DNS in Compare and Switch DNS puts them back.`,
+        primaryAction: { title: preset === "router" ? "Remove" : "Replace", style: Alert.ActionStyle.Destructive },
+        dismissAction: { title: "Cancel" },
+      });
+      if (!go) return;
+      await savePreviousDns(service, current);
+    }
+  } catch (error) {
+    await showFailureToast(error, { title: "Couldn't switch DNS" });
+    return;
+  }
+  const target = service;
   await withToast(
-    `Switching DNS to ${DNS_PRESETS[preset].title}…`,
-    `DNS: ${DNS_PRESETS[preset].title}`,
+    `Switching DNS to ${title}…`,
+    `DNS: ${title}`,
+    () => setDns(target, DNS_PRESETS[preset].servers),
+    onDone,
+  );
+}
+
+/** Puts back the DNS servers a switch replaced (saved when you confirmed the switch). */
+export async function restoreDns(previous: PreviousDns, onDone?: () => void) {
+  await withToast(
+    "Restoring previous DNS…",
+    `DNS: ${previous.servers.join(", ")}`,
     async () => {
-      const wifi = iface ?? (await wifiInterface());
-      const service = wifi ? await serviceForInterface(wifi) : null;
-      if (!service) throw new Error("Couldn't find the network service for this connection");
-      await setDns(service, DNS_PRESETS[preset].servers);
+      await setDns(previous.service, previous.servers);
+      await savePreviousDns(previous.service, null);
     },
     onDone,
   );
@@ -201,7 +252,7 @@ export function FixAction({ fix, readings, onChange, select, runSpeedTest }: Fix
           onAction={async () => {
             const model = buildMainModel(readings, [], () => "");
             await Clipboard.copy(mainReport(model, readings, { forSupport: true }));
-            await showHUD("Copied report for your provider");
+            await showToast({ style: Toast.Style.Success, title: "Copied report for your provider" });
           }}
         />
       ) : null;
@@ -241,6 +292,7 @@ export function FixAction({ fix, readings, onChange, select, runSpeedTest }: Fix
       return readings?.publicIp?.ip ? (
         <Action.OpenInBrowser
           title={FIX_TITLES["check-ip-reputation"]}
+          icon={Icon.Shield}
           url={`https://www.abuseipdb.com/check/${readings.publicIp.ip}`}
         />
       ) : null;

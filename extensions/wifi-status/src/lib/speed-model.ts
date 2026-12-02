@@ -20,6 +20,7 @@ import {
 } from "./visual";
 import { factsImages, lowerFirst, type ChartWriter, mbps } from "./model";
 import type { SpeedResult, Tone } from "./types";
+import type { Metered } from "./diagnose";
 import { SQM_STEPS } from "./copy";
 
 /** A delay rounded to whole milliseconds, as on the speed card; no unit after a dash. */
@@ -33,6 +34,33 @@ const STEPS: { ids: SpeedPhase[]; label: string }[] = [
 ];
 
 /** The phases in plain words: "idle delay done, download running, upload waiting". */
+/** The question before a manual speed test on a metered or unknown connection; null when it may just run. */
+export function meteredPrompt(m: Metered): { title: string; message: string } | null {
+  if (m === "unmetered") return null;
+  return m === "metered"
+    ? {
+        title: "Run a speed test on a metered connection?",
+        message: "You are on a phone hotspot or in Low Data Mode. A speed test can move about 1 to 2 GB of data.",
+      }
+    : {
+        title: "Run a speed test on this connection?",
+        message:
+          "Couldn't tell whether this connection is metered (phone hotspot or Low Data Mode). A test can use about 1 to 2 GB.",
+      };
+}
+
+/**
+ * The speed result to show for the current network: a test just finished on it, else its own last test. A test
+ * finished on another network (you switched since) never stands in for this one.
+ */
+export function currentSpeedResult(
+  done: SpeedResult | null,
+  last: SpeedResult | null,
+  key: string | null,
+): SpeedResult | null {
+  return done && done.networkKey === key ? done : last;
+}
+
 export function phaseLine(phase: SpeedPhase): string {
   const at = phase === "done" ? STEPS.length : STEPS.findIndex((s) => s.ids.includes(phase));
   return STEPS.map((s, i) => `${s.label} ${i < at ? "done" : i === at ? "running" : "waiting"}`).join(", ");

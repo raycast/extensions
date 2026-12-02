@@ -3,15 +3,14 @@ export interface CurlResult {
   timeMs: number | null;
   remoteIp: string | null;
   timedOut: boolean;
-  /** Redirects followed (curl -L), and the host the last one landed on. */
-  redirects?: number;
-  finalHost?: string | null;
+  /** A redirect answer's target host (curl doesn't follow it). */
+  redirectHost?: string | null;
   /** Why no answer came, from curl's exit code: name lookup, refused, timeout, a TLS/certificate failure. */
   error?: "dns" | "refused" | "timeout" | "tls" | null;
 }
 
-/** The write-out format httpStatus asks curl for: fields separated by "|" (the IP can be empty). */
-export const CURL_WRITE_OUT = "%{http_code}|%{time_total}|%{remote_ip}|%{num_redirects}|%{url_effective}";
+/** The write-out format httpStatus asks curl for: fields separated by "|" (the IP and redirect URL can be empty). */
+export const CURL_WRITE_OUT = "%{http_code}|%{time_total}|%{remote_ip}|%{redirect_url}";
 
 /** curl's exit codes that say why there was no answer. */
 export function curlError(exitCode: number | null): CurlResult["error"] {
@@ -23,27 +22,27 @@ export function curlError(exitCode: number | null): CurlResult["error"] {
 }
 
 /**
- * Parses the `-w '%{http_code} %{time_total} %{remote_ip}'` line of `curl -s -o /dev/null`. A status of
- * 000 means no answer: with exit code 28 that is a timeout.
+ * Parses the `-w '%{http_code}|%{time_total}|%{remote_ip}|%{redirect_url}'` line of `curl -s -o /dev/null`. A
+ * status of 000 means no answer: with exit code 28 that is a timeout.
  */
 export function parseCurl(output: string, exitCode: number | null): CurlResult {
   const line = output.trim();
-  const [code, time, ip, redirects, url] = line.includes("|") ? line.split("|") : line.split(/\s+/);
+  const [code, time, ip, ...rest] = line.includes("|") ? line.split("|") : line.split(/\s+/);
+  const url = rest.join("|");
   const status = code && /^\d{3}$/.test(code) && code !== "000" ? Number(code) : null;
   const seconds = Number(time);
-  let finalHost: string | null = null;
+  let redirectHost: string | null = null;
   try {
-    finalHost = url ? new URL(url).hostname || null : null;
+    redirectHost = url ? new URL(url).hostname || null : null;
   } catch {
-    finalHost = null;
+    redirectHost = null;
   }
   return {
     status,
     timeMs: Number.isFinite(seconds) && seconds > 0 ? Math.round(seconds * 1000) : null,
     remoteIp: ip || null,
     timedOut: exitCode === 28,
-    redirects: Number(redirects) || 0,
-    finalHost,
+    redirectHost,
     error: status === null ? curlError(exitCode) : null,
   };
 }

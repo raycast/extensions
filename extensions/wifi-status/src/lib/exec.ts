@@ -23,7 +23,6 @@ export const BIN = {
   arp: "/usr/sbin/arp",
   networksetup: "/usr/sbin/networksetup",
   open: "/usr/bin/open",
-  osascript: "/usr/bin/osascript",
   codesign: "/usr/bin/codesign",
   say: "/usr/bin/say",
   ps: "/bin/ps",
