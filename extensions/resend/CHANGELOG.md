@@ -1,6 +1,6 @@
 # Resend Changelog
 
-## [Inboxes, Usage, Suppressions, and Automations] - {PR_MERGE_DATE}
+## [Inboxes, Usage, Suppressions, and Automations] - 2026-12-02
 
 - Add an Inboxes command to browse inboxes, filter threads by folder, search, mark threads read or unread, archive or trash them, and reply or reply all
 - Add AI tools for inboxes: list-inboxes, list-inbox-threads, search-inbox-threads, retrieve-inbox-thread, and reply-to-inbox-email
