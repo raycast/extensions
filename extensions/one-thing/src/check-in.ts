@@ -1,7 +1,8 @@
 // Day logic for the optional daily check-in. No Raycast imports, so it can be tested with plain Node.
 
 export type Outcome = "done" | "some" | "not";
-export type Day = { thing: string; outcome?: Outcome; auto?: boolean; prev?: Outcome };
+// `counted` remembers that a day was once answered Done or Did Some of It, so a later answer cannot lower the count.
+export type Day = { thing: string; outcome?: Outcome; auto?: boolean; prev?: Outcome; counted?: boolean };
 export type History = { days: Record<string, Day> };
 
 export const DAY_STARTS_AT = 4; // 1 a.m. still belongs to yesterday
@@ -12,6 +13,9 @@ export const CLOSED_MESSAGE: Record<Outcome, string> = {
   some: "Some counts too.",
   not: "Not today. That's okay.",
 };
+
+const counts = (o?: Outcome) => o === "done" || o === "some";
+const everCounted = (d?: Day) => !!d && (!!d.counted || counts(d.outcome) || counts(d.prev));
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const fmt = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -61,46 +65,55 @@ export function setThing(history: History, today: string, text: string): History
   const d = history.days[today];
   const prev = d?.outcome ?? d?.prev;
   const next: Day = prev ? { thing: t, prev } : { thing: t };
+  if (d?.counted) next.counted = true;
   return { days: { ...history.days, [today]: next } };
 }
 
 export function clearToday(history: History, today: string): History {
   const days = { ...history.days };
   const d = days[today];
-  if (d?.prev) days[today] = { thing: "", prev: d.prev };
-  else delete days[today];
+  if (d?.prev || d?.counted) {
+    const kept: Day = { thing: "" };
+    if (d.prev) kept.prev = d.prev;
+    if (d.counted) kept.counted = true;
+    days[today] = kept;
+  } else delete days[today];
   return { days };
 }
 
 export function answer(history: History, key: string, outcome: Outcome): History {
   const d = history.days[key];
   if (!d?.thing) return history;
-  return { days: { ...history.days, [key]: { thing: d.thing, outcome } } };
+  const next: Day = { thing: d.thing, outcome };
+  if (!counts(outcome) && everCounted(d)) next.counted = true;
+  return { days: { ...history.days, [key]: next } };
 }
 
 export function reopen(history: History, today: string): History {
   const d = history.days[today];
   if (!d?.outcome) return history;
-  return { days: { ...history.days, [today]: { thing: d.thing, prev: d.outcome } } };
+  const next: Day = { thing: d.thing, prev: d.outcome };
+  if (d.counted) next.counted = true;
+  return { days: { ...history.days, [today]: next } };
 }
 
-// Counts days answered "done" or "some". A reopened day keeps counting, so the number never goes down.
+// Counts days ever answered "done" or "some". Reopening, changing the thing or a later answer
+// never removes a day, so the number never goes down.
 export function showedUp(history: History): number {
-  return Object.values(history.days).filter((v) => {
-    const o = v.outcome ?? v.prev;
-    return o === "done" || o === "some";
-  }).length;
+  return Object.values(history.days).filter(everCounted).length;
 }
 
-// The most recent earlier day that closed itself without an answer, if it is recent enough to correct.
+// The most recent earlier day that closed itself without an answer and is still recent enough to correct.
 export function correctionDay(history: History, today: string): string | null {
-  const last = Object.keys(history.days)
-    .filter((k) => k < today && history.days[k].thing)
-    .sort()
-    .pop();
-  if (!last) return null;
-  const d = history.days[last];
-  return d.outcome === "not" && d.auto && daysBetween(last, today) <= CORRECTION_WINDOW ? last : null;
+  return (
+    Object.keys(history.days)
+      .filter((k) => {
+        const d = history.days[k];
+        return k < today && d.thing && d.outcome === "not" && d.auto && daysBetween(k, today) <= CORRECTION_WINDOW;
+      })
+      .sort()
+      .pop() ?? null
+  );
 }
 
 // "Make It Smaller" is a ladder: minutes are halved down to 2, then two fixed steps. The last step stays put.
@@ -110,8 +123,8 @@ const OPEN = "Open it, nothing else: ";
 export function smaller(text: string): string {
   if (text.startsWith(OPEN)) return text;
   if (text.startsWith(SPEND)) return OPEN + text.slice(SPEND.length);
-  // A range like "10-15 minutes" is left alone: halving only one end would be wrong.
-  const m = text.match(/(?<![\d-])(\d+)\s*(min|mins|minutes|minute)\b(?!\s*-)/i);
+  // A range like "10-15 minutes", "10 - 15 min" or "10 to 15 minutes" is left alone: halving only one end would be wrong.
+  const m = text.match(/(?<!\d\s*(?:-|–|to)\s*)(?<![\d.])(\d+)\s*(min|mins|minutes|minute)\b(?!\s*(?:-|–|to\b))/i);
   if (m && Number(m[1]) > 2) return text.replace(m[0], `${Math.max(2, Math.floor(Number(m[1]) / 2))} minutes`);
   if (m) return OPEN + text;
   return SPEND + text;
@@ -134,6 +147,7 @@ export function parseHistory(raw: string): History | null {
       if (OUTCOMES.includes(v.outcome as Outcome)) day.outcome = v.outcome as Outcome;
       if (OUTCOMES.includes(v.prev as Outcome)) day.prev = v.prev as Outcome;
       if (v.auto === true) day.auto = true;
+      if (v.counted === true) day.counted = true;
       days[k] = day;
     }
     return { days };

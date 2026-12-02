@@ -7,6 +7,8 @@ import {
   LaunchType,
   environment,
   getPreferenceValues,
+  showToast,
+  Toast,
 } from "@raycast/api";
 import { useEffect, useState } from "react";
 import {
@@ -50,7 +52,7 @@ function PlainMenu() {
 
 function MenuItem() {
   if (environment.launchType === LaunchType.UserInitiated) {
-    launchCommand({ name: "set-one-thing", type: LaunchType.UserInitiated });
+    changeTheThing();
   }
 
   return null;
@@ -64,7 +66,18 @@ const OUTCOME_ICON: Record<Outcome, Icon> = {
   not: Icon.Moon,
 };
 
-const changeTheThing = () => launchCommand({ name: "set-one-thing", type: LaunchType.UserInitiated });
+// launchCommand throws if Set One Thing is disabled, so the failure is shown instead of lost.
+async function changeTheThing() {
+  try {
+    await launchCommand({ name: "set-one-thing", type: LaunchType.UserInitiated });
+  } catch (error) {
+    await showToast({
+      style: Toast.Style.Failure,
+      title: "Could not open Set One Thing",
+      message: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
 
 // Daily check-in on: the menu bar opens a menu to answer how today went.
 function CheckInMenu() {
@@ -100,6 +113,19 @@ function CheckInMenu() {
   const count = <MenuBarExtra.Item title={`Days you showed up: ${showedUp(history)}`} />;
   const change = <MenuBarExtra.Item title="Change the Thing…" icon={Icon.Pencil} onAction={changeTheThing} />;
 
+  // A recent day that closed unanswered can be corrected whether or not today is answered.
+  const fixDay = correctionDay(history, today);
+  const correction = fixDay ? (
+    <MenuBarExtra.Section title={`Unanswered on ${fixDay}: ${history.days[fixDay].thing}`}>
+      <MenuBarExtra.Item title="Done" icon={Icon.CheckCircle} onAction={() => run((h) => answer(h, fixDay, "done"))} />
+      <MenuBarExtra.Item
+        title="Did Some of It"
+        icon={Icon.CircleProgress50}
+        onAction={() => run((h) => answer(h, fixDay, "some"))}
+      />
+    </MenuBarExtra.Section>
+  ) : null;
+
   if (day?.outcome) {
     const outcome = day.outcome;
     return (
@@ -114,13 +140,13 @@ function CheckInMenu() {
           />
           {change}
         </MenuBarExtra.Section>
+        {correction}
       </MenuBarExtra>
     );
   }
 
   // After 6 p.m. an unanswered day gets a different icon shape and tooltip. No sound, no notification.
   const nudge = eveningNudge && new Date().getHours() >= EVENING_FROM;
-  const fixDay = correctionDay(history, today);
 
   return (
     <MenuBarExtra
@@ -137,20 +163,7 @@ function CheckInMenu() {
         />
         <MenuBarExtra.Item title="Not Today" icon={Icon.Moon} onAction={() => run((h, t) => answer(h, t, "not"))} />
       </MenuBarExtra.Section>
-      {fixDay ? (
-        <MenuBarExtra.Section title={`Unanswered on ${fixDay}: ${history.days[fixDay].thing}`}>
-          <MenuBarExtra.Item
-            title="Done"
-            icon={Icon.CheckCircle}
-            onAction={() => run((h) => answer(h, fixDay, "done"))}
-          />
-          <MenuBarExtra.Item
-            title="Did Some of It"
-            icon={Icon.CircleProgress50}
-            onAction={() => run((h) => answer(h, fixDay, "some"))}
-          />
-        </MenuBarExtra.Section>
-      ) : null}
+      {correction}
       <MenuBarExtra.Section>
         {!atFloor(oneThing) ? (
           <MenuBarExtra.Item
