@@ -1,8 +1,21 @@
-import { Action, ActionPanel, Color, getPreferenceValues, Icon, Keyboard, List } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Color,
+  getPreferenceValues,
+  Icon,
+  Keyboard,
+  List,
+  closeMainWindow,
+  open,
+  openExtensionPreferences,
+  showToast,
+  Toast,
+} from "@raycast/api";
 import { getAccessToken, OAuthService, useCachedPromise, withAccessToken } from "@raycast/utils";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 
 const github = OAuthService.github({
   scope: "repo read:org",
@@ -17,6 +30,11 @@ const DEFAULT_VERSION_PATH = "/build-info.json";
 const MAX_VERSION_FOLDERS = 4;
 const COMMIT = /^[0-9a-f]{7,40}$/i;
 const COMMIT_KEYS = ["commit", "sha", "gitCommit", "revision", "version"];
+const JIRA_KEY = /\b([A-Z][A-Z0-9]+-\d+)\b/;
+
+type ReviewDecision = "APPROVED" | "CHANGES_REQUESTED" | "REVIEW_REQUIRED";
+type Mergeable = "MERGEABLE" | "CONFLICTING" | "UNKNOWN";
+type CheckState = "SUCCESS" | "FAILURE" | "ERROR" | "PENDING" | "EXPECTED";
 
 interface Matchers {
   urlPrefix: string;
@@ -31,8 +49,32 @@ interface PullRequest {
   headRefName: string;
   updatedAt: string;
   headRefOid: string;
+  jiraKey?: string;
   canaryUrl?: string;
   extraUrl?: string;
+}
+
+interface PrStatus {
+  reviewDecision: ReviewDecision | null;
+  mergeable: Mergeable;
+  checkState: CheckState | null;
+}
+
+interface PrStatuses {
+  statuses: Record<number, PrStatus>;
+  // Set when the token couldn't read some of the review, merge or CI state; the list still works without it.
+  error?: string;
+}
+
+interface GqlError {
+  message: string;
+  path?: (string | number)[];
+}
+
+interface GqlStatus {
+  reviewDecision: ReviewDecision | null;
+  mergeable: Mergeable;
+  commits: { nodes: { commit: { statusCheckRollup: { state: CheckState } | null } }[] };
 }
 
 interface CanaryTarget {
@@ -70,6 +112,22 @@ query($q: String!, $after: String) {
   }
 }`;
 
+// Asked separately from PRS_QUERY so a token that can't read some of these (e.g. a fine-grained token without access to
+// checks) still gets the list. PRs are looked up by repository and number: fine-grained tokens are refused `nodes(ids:)`.
+function statusQuery(numbers: number[]): string {
+  const prs = numbers.map((n) => `pr${n}: pullRequest(number: ${n}) { ...StatusFields }`).join("\n    ");
+  return `
+query($owner: String!, $name: String!) {
+  repository(owner: $owner, name: $name) {
+    ${prs}
+  }
+}
+fragment StatusFields on PullRequest {
+  reviewDecision mergeable
+  commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
+}`;
+}
+
 export default withAccessToken(github)(Command);
 
 function Command() {
@@ -79,8 +137,10 @@ function Command() {
     extraUrlPrefix = "",
     checkCanaryCommit = true,
     versionPath = "",
+    jiraUrl = "",
   } = getPreferenceValues<Preferences.Canaries>();
-  const { data, isLoading, error, revalidate } = useCachedPromise(fetchPrs, [repo, { urlPrefix, extraUrlPrefix }]);
+  const jiraBase = useMemo(() => toJiraBase(jiraUrl), [jiraUrl]);
+  const { data, isLoading, error } = useCachedPromise(fetchPrs, [repo, { urlPrefix, extraUrlPrefix }]);
   // The list cached by an older version of the extension may lack newer fields; skip those entries until the fetch
   // that is already running replaces them.
   const prs = useMemo(() => (data ?? []).filter((pr) => typeof pr.headRefOid === "string"), [data]);
@@ -94,21 +154,29 @@ function Command() {
     [prs],
   );
   const commitPath = checkCanaryCommit ? versionPath.trim() || DEFAULT_VERSION_PATH : "";
-  const {
-    data: commits,
-    isLoading: commitsLoading,
-    revalidate: revalidateCommits,
-  } = useCachedPromise(fetchCanaryCommits, [targets, commitPath], {
+  const { data: commits, isLoading: commitsLoading } = useCachedPromise(fetchCanaryCommits, [targets, commitPath], {
     execute: Boolean(commitPath) && targets.length > 0,
     keepPreviousData: true,
   });
-  const refresh = () => {
-    revalidate();
-    if (commitPath) revalidateCommits();
-  };
+
+  const numbers = useMemo(() => prs.map((pr) => pr.number), [prs]);
+  const { data: statusData, isLoading: statusesLoading } = useCachedPromise(fetchStatuses, [repo, numbers], {
+    execute: numbers.length > 0,
+    keepPreviousData: true,
+  });
+  const statusError = statusesLoading ? undefined : statusData?.error;
+  useEffect(() => {
+    if (!statusError) return;
+    showToast({
+      style: Toast.Style.Failure,
+      title: "Couldn't load PR status",
+      message: statusError,
+      primaryAction: { title: "Open Extension Preferences", onAction: () => openExtensionPreferences() },
+    });
+  }, [statusError]);
 
   return (
-    <List isLoading={isLoading || commitsLoading} searchBarPlaceholder="Filter my PRs…">
+    <List isLoading={isLoading || commitsLoading || statusesLoading} searchBarPlaceholder="Filter my PRs…">
       {error ? (
         <List.EmptyView icon={Icon.ExclamationMark} title="Couldn't load pull requests" description={error.message} />
       ) : (
@@ -122,12 +190,14 @@ function Command() {
         <List.Item
           key={pr.number}
           title={pr.title}
-          subtitle={pr.headRefOid.slice(0, 7)}
-          keywords={[pr.headRefName, String(pr.number), `#${pr.number}`]}
+          keywords={[pr.headRefName, String(pr.number), `#${pr.number}`, ...(pr.jiraKey ? [pr.jiraKey] : [])]}
           icon={pr.isDraft ? { source: Icon.Circle, tintColor: Color.SecondaryText } : Icon.CircleProgress100}
+          // Raycast right-aligns accessories, so the canary tag goes last to stay in one column; the date and the
+          // status tags vary in width.
           accessories={[
-            canaryAccessory(pr, commitPath ? commits?.[pr.number] : undefined),
             { date: new Date(pr.updatedAt) },
+            ...statusAccessories(statusData?.statuses[pr.number]),
+            canaryAccessory(pr, commitPath ? commits?.[pr.number] : undefined),
           ]}
           actions={
             <ActionPanel>
@@ -146,6 +216,15 @@ function Command() {
                   shortcut={{ modifiers: ["cmd", "shift"], key: "a" }}
                 />
               )}
+              {pr.jiraKey && (
+                // Shown without a Jira URL too, so the action is discoverable; it then points to the preference.
+                <Action
+                  title={`Open ${pr.jiraKey} in Jira`}
+                  icon={Icon.Ticket}
+                  shortcut={{ modifiers: ["cmd", "shift"], key: "j" }}
+                  onAction={() => openJiraTicket(pr.jiraKey!, jiraBase)}
+                />
+              )}
               {pr.canaryUrl && (
                 <Action.CopyToClipboard
                   title="Copy Canary URL"
@@ -154,11 +233,11 @@ function Command() {
                   shortcut={{ modifiers: ["cmd"], key: "c" }}
                 />
               )}
-              <Action
-                title="Refresh"
-                icon={Icon.ArrowClockwise}
-                shortcut={Keyboard.Shortcut.Common.Refresh}
-                onAction={refresh}
+              <Action.CopyToClipboard
+                title="Copy Pull Request URL"
+                icon={Icon.Clipboard}
+                content={pr.url}
+                shortcut={Keyboard.Shortcut.Common.Copy}
               />
             </ActionPanel>
           }
@@ -183,6 +262,65 @@ async function fetchPrs(repo: string, matchers: Matchers): Promise<PullRequest[]
   }
 
   return prs.map((pr) => toPullRequest(pr, matchers));
+}
+
+// Never throws: the PRs and canaries are still useful when the token can't read review, merge or CI state.
+async function fetchStatuses(repo: string, numbers: number[]): Promise<PrStatuses> {
+  const [owner, name] = repo.split("/");
+  const statuses: Record<number, PrStatus> = {};
+  const errors: GqlError[] = [];
+  for (let i = 0; i < numbers.length; i += PR_PAGE_SIZE) {
+    const batch = numbers.slice(i, i + PR_PAGE_SIZE);
+    try {
+      const { data, errors: batchErrors } = await graphqlRaw<{
+        repository: Record<string, GqlStatus | null> | null;
+      }>(statusQuery(batch), { owner, name });
+      errors.push(...batchErrors);
+      for (const number of batch) {
+        const pr = data.repository?.[`pr${number}`];
+        if (!pr) continue;
+        statuses[number] = {
+          reviewDecision: pr.reviewDecision,
+          mergeable: pr.mergeable,
+          checkState: pr.commits?.nodes[0]?.commit.statusCheckRollup?.state ?? null,
+        };
+      }
+    } catch (e) {
+      errors.push({ message: e instanceof Error ? e.message : String(e) });
+    }
+  }
+  return { statuses, error: errors.length ? describeErrors(errors) : undefined };
+}
+
+function statusAccessories(status?: PrStatus): List.Item.Accessory[] {
+  const accessories: List.Item.Accessory[] = [];
+  if (!status) return accessories;
+  if (status.mergeable === "CONFLICTING") {
+    accessories.push({
+      tag: { value: "conflicts", color: Color.Red },
+      tooltip: "Merge conflicts with the base branch",
+    });
+  }
+  switch (status.checkState) {
+    case "FAILURE":
+    case "ERROR":
+      accessories.push({ icon: { source: Icon.XMarkCircle, tintColor: Color.Red }, tooltip: "CI failed" });
+      break;
+    case "PENDING":
+    case "EXPECTED":
+      accessories.push({ icon: { source: Icon.Clock, tintColor: Color.Yellow }, tooltip: "CI running" });
+      break;
+    case "SUCCESS":
+      accessories.push({ icon: { source: Icon.CheckCircle, tintColor: Color.Green }, tooltip: "CI passed" });
+      break;
+  }
+  // Last, so the review tag sits right next to the canary tag that follows.
+  if (status.reviewDecision === "APPROVED") {
+    accessories.push({ tag: { value: "approved", color: Color.Green }, tooltip: "Approved" });
+  } else if (status.reviewDecision === "CHANGES_REQUESTED") {
+    accessories.push({ tag: { value: "changes requested", color: Color.Orange }, tooltip: "Changes requested" });
+  }
+  return accessories;
 }
 
 async function fetchCanaryCommits(targets: CanaryTarget[], versionPath: string): Promise<Record<number, CanaryCommit>> {
@@ -324,7 +462,7 @@ async function checkRepositoryAccess(repo: string): Promise<string> {
   if (!data.repository) {
     const tokenType = getAccessToken().type === "personal" ? "personal access token" : "OAuth";
     throw new Error(
-      `Signed in as ${data.viewer.login} (${tokenType}), but ${repo} is not visible. Check the repository name, and that the organization approved Raycast's GitHub OAuth app (or set a Personal Access Token in preferences).${errors.length ? ` GitHub said: ${errors.join("; ")}` : ""}`,
+      `Signed in as ${data.viewer.login} (${tokenType}), but ${repo} is not visible. Check the repository name, and that the organization approved Raycast's GitHub OAuth app (or set a Personal Access Token in preferences).${errors.length ? ` GitHub said: ${describeErrors(errors)}` : ""}`,
     );
   }
   return data.viewer.login;
@@ -333,23 +471,41 @@ async function checkRepositoryAccess(repo: string): Promise<string> {
 async function graphqlRaw<T>(
   query: string,
   variables: Record<string, string | null> = {},
-): Promise<{ data: T; errors: string[] }> {
+): Promise<{ data: T; errors: GqlError[] }> {
   const response = await fetch("https://api.github.com/graphql", {
     method: "POST",
     headers: { Authorization: `Bearer ${getAccessToken().token}`, "Content-Type": "application/json" },
     body: JSON.stringify({ query, variables }),
   });
   if (!response.ok) throw new Error(`GitHub API responded ${response.status}`);
-  const json = (await response.json()) as { data?: T; errors?: { message: string }[] };
-  // GitHub repeats the same error once per affected node, e.g. per pull request.
-  const errors = [...new Set(json.errors?.map((e) => e.message))];
-  if (!json.data) throw new Error(errors.join("; ") || "GitHub API returned no data");
+  const json = (await response.json()) as { data?: T; errors?: GqlError[] };
+  const errors = json.errors ?? [];
+  if (!json.data) throw new Error(describeErrors(errors) || "GitHub API returned no data");
   return { data: json.data, errors };
+}
+
+// GitHub repeats the same error once per affected node, e.g. per pull request. Collapses them and names the fields it
+// refused, e.g. "repository.pullRequest.commits.nodes.commit.statusCheckRollup".
+function describeErrors(errors: GqlError[]): string {
+  const messages = [...new Set(errors.map((e) => e.message))].join("; ");
+  const fields = [
+    ...new Set(
+      errors
+        .map((e) =>
+          (e.path ?? [])
+            .filter((p): p is string => typeof p === "string")
+            .map((p) => (/^pr\d+$/.test(p) ? "pullRequest" : p))
+            .join("."),
+        )
+        .filter(Boolean),
+    ),
+  ];
+  return fields.length ? `${messages} (field: ${fields.join(", ")})` : messages;
 }
 
 async function graphql<T>(query: string, variables: Record<string, string | null> = {}): Promise<T> {
   const { data, errors } = await graphqlRaw<T>(query, variables);
-  if (errors.length) throw new Error(errors.join("; "));
+  if (errors.length) throw new Error(describeErrors(errors));
   return data;
 }
 
@@ -365,6 +521,7 @@ function toPullRequest(pr: GqlPr, matchers: Matchers): PullRequest {
     headRefName: pr.headRefName,
     updatedAt: pr.updatedAt,
     headRefOid: pr.headRefOid,
+    jiraKey: findJiraKey(pr.title, pr.headRefName),
     canaryUrl: matchers.urlPrefix ? findPrefixedUrl(body, matchers.urlPrefix) : findCanaryUrl(body, pr.number),
     extraUrl: matchers.extraUrlPrefix ? findPrefixedUrl(body, matchers.extraUrlPrefix) : undefined,
   };
@@ -387,4 +544,46 @@ function findCanaryUrl(body: string, number: number): string | undefined {
 
 function findPrefixedUrl(body: string, prefix: string): string | undefined {
   return body.match(URL_PATTERN)?.find((url) => url.startsWith(prefix));
+}
+
+// Accepts the site with or without https://, and a pasted ticket link: "coralogix.atlassian.net/browse/CX-1/" →
+// "https://coralogix.atlassian.net". Keeps a path before /browse, for Jira servers hosted under one.
+function toJiraBase(jiraUrl: string): { base?: string; error?: string } {
+  const text = jiraUrl.trim();
+  if (!text) return { error: "Set the Jira URL preference first" };
+  try {
+    const url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `https://${text}`);
+    if (!/^https?:$/.test(url.protocol)) throw new Error("not a web address");
+    const path = url.pathname.replace(/\/browse(\/.*)?$/i, "").replace(/\/+$/, "");
+    return { base: url.origin + path };
+  } catch {
+    return { error: `The Jira URL preference isn't a web address: ${text}` };
+  }
+}
+
+async function openJiraTicket(key: string, jira: { base?: string; error?: string }) {
+  if (!jira.base) {
+    await showToast({
+      style: Toast.Style.Failure,
+      title: jira.error ?? "Set the Jira URL preference first",
+      primaryAction: { title: "Open Extension Preferences", onAction: () => openExtensionPreferences() },
+    });
+    return;
+  }
+  const url = `${jira.base}/browse/${encodeURIComponent(key)}`;
+  try {
+    await open(url);
+    await closeMainWindow();
+  } catch (e) {
+    await showToast({
+      style: Toast.Style.Failure,
+      title: `Couldn't open ${url}`,
+      message: e instanceof Error ? e.message : String(e),
+    });
+  }
+}
+
+// The title is checked as written ("[CX-123] …"); the branch case-insensitively, since branches are often lowercase.
+function findJiraKey(title: string, branch: string): string | undefined {
+  return title.match(JIRA_KEY)?.[1] ?? branch.toUpperCase().match(JIRA_KEY)?.[1];
 }
