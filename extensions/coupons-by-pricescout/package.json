@@ -158,15 +158,6 @@
       "label": "Show detail pane by default",
       "required": false,
       "default": true
-    },
-    {
-      "name": "apiBaseUrl",
-      "title": "API Base URL",
-      "description": "Defaults to https://pricescout.edan.io/api",
-      "type": "textfield",
-      "required": false,
-      "default": "https://pricescout.edan.io/api",
-      "placeholder": "https://pricescout.edan.io/api"
     }
   ],
   "dependencies": {

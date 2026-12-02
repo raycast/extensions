@@ -1,16 +1,10 @@
 import { getPreferenceValues } from "@raycast/api";
 import { FeedbackResponse, ReportResponse, SearchCouponsResponse, SearchStoresResponse } from "./types";
 
-export const DEFAULT_API_BASE = "https://pricescout.edan.io/api";
+export const API_BASE = "https://pricescout.edan.io/api";
 export const RAYCAST_CLIENT_ID = "raycast";
 export const RAYCAST_CLIENT_VERSION = "1.0.0";
 export const RAYCAST_USER_AGENT = `Pricescout-Raycast/${RAYCAST_CLIENT_VERSION} (Raycast)`;
-
-function getApiBase(): string {
-  const prefs = getPreferenceValues<Preferences>();
-  const raw = (prefs.apiBaseUrl || DEFAULT_API_BASE).trim().replace(/\/+$/, "");
-  return raw || DEFAULT_API_BASE;
-}
 
 export function getPreferredLanguage(): string {
   const prefs = getPreferenceValues<Preferences>();
@@ -78,7 +72,7 @@ export async function searchCoupons(
   if (options?.fresh) {
     params.set("fresh", "1");
   }
-  const url = `${getApiBase()}/search.php?${params.toString()}`;
+  const url = `${API_BASE}/search.php?${params.toString()}`;
   return fetchJson<SearchCouponsResponse>(url, {
     method: "GET",
     headers: buildRaycastHeaders(false),
@@ -98,7 +92,7 @@ export async function searchStores(query: string, signal?: AbortSignal): Promise
     coupon: trimmed,
     client: RAYCAST_CLIENT_ID,
   });
-  const url = `${getApiBase()}/stores.php?${params.toString()}`;
+  const url = `${API_BASE}/stores.php?${params.toString()}`;
   return fetchJson<SearchStoresResponse>(url, {
     method: "GET",
     headers: buildRaycastHeaders(false),
@@ -115,7 +109,7 @@ export async function sendCouponFeedback(params: {
   worked: boolean;
   lang?: string;
 }): Promise<FeedbackResponse> {
-  const url = `${getApiBase()}/feedback.php`;
+  const url = `${API_BASE}/feedback.php`;
   return fetchJson<FeedbackResponse>(url, {
     method: "POST",
     headers: buildRaycastHeaders(true),
@@ -140,7 +134,7 @@ export async function reportCoupon(params: {
   title?: string;
   lang?: string;
 }): Promise<ReportResponse> {
-  const url = `${getApiBase()}/report.php`;
+  const url = `${API_BASE}/report.php`;
   return fetchJson<ReportResponse>(url, {
     method: "POST",
     headers: buildRaycastHeaders(true),
