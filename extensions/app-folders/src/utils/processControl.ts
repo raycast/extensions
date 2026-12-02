@@ -1,4 +1,4 @@
-import { showToast, Toast } from "@raycast/api";
+import { Alert, confirmAlert, showToast, Toast } from "@raycast/api";
 import { runAppleScript, showFailureToast } from "@raycast/utils";
 import { execFile } from "child_process";
 import path from "path";
@@ -340,14 +340,17 @@ $out
 
 /**
  * Windows에서 `.exe` 경로 목록 및 UWP/기본 앱 별칭 정규식에 해당하는 실행 중 프로세스를 종료합니다.
- * 메인 윈도우가 있는 프로세스는 정상 종료(CloseMainWindow)를 우선 시도하고,
- * 콘솔/트레이/창이 없는 프로세스(예: Windows Terminal 내 cmd.exe, UWP 앱)는 Stop-Process로 종료합니다.
+ * - 일반 종료(`force = false`): `CloseMainWindow()` 및 UWP 호스트 창 `WM_CLOSE` 전송만 수행해 저장되지 않은 작업 손실을 방지합니다.
+ * - 강제 종료(`force = true`): 사용자가 확인 대화상자에서 승인한 경우에만 `Stop-Process -Force`를 실행합니다.
  */
 async function quitWindowsTargets(
   targetPaths: string[],
   regexPatterns: string[],
-): Promise<number> {
-  if (targetPaths.length === 0 && regexPatterns.length === 0) return 0;
+  force = false,
+): Promise<{ closedCount: number; remainingCount: number }> {
+  if (targetPaths.length === 0 && regexPatterns.length === 0) {
+    return { closedCount: 0, remainingCount: 0 };
+  }
 
   const psScript = `
 $targets = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
@@ -388,36 +391,133 @@ foreach ($proc in (Get-Process | Where-Object {
 }
 
 $closedApps = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+$forceQuit = ($env:FORCE_QUIT -eq '1')
 
-# 1차: 메인 윈도우가 있는 프로세스는 정상 종료(CloseMainWindow) 우선 시도
-foreach ($proc in $matchedProcs) {
-  if ($proc.MainWindowHandle -ne [IntPtr]::Zero) {
-    try {
-      if ($proc.CloseMainWindow()) {
-        [void]$closedApps.Add($proc.Path)
-      }
-    } catch {}
-  }
-}
-
-# 2차: CloseMainWindow로 닫히지 않았거나 메인 윈도우가 없는 프로세스(콘솔/백그라운드/UWP 등) 종료
-foreach ($proc in $matchedProcs) {
-  if (-not $closedApps.Contains($proc.Path)) {
+if ($forceQuit) {
+  foreach ($proc in $matchedProcs) {
     try {
       Stop-Process -Id $proc.Id -Force -ErrorAction Stop
       [void]$closedApps.Add($proc.Path)
     } catch {}
   }
+} else {
+  # 1차: 메인 윈도우가 있는 프로세스는 정상 종료(CloseMainWindow) 시도
+  foreach ($proc in $matchedProcs) {
+    if ($proc.MainWindowHandle -ne [IntPtr]::Zero) {
+      try {
+        if ($proc.CloseMainWindow()) {
+          [void]$closedApps.Add($proc.Path)
+        }
+      } catch {}
+    }
+  }
+
+  # 2차: ApplicationFrameWindow 호스트를 쓰는 UWP 앱은 호스트 창에 WM_CLOSE(0x0010)만 전송해 정상 종료 시도
+  $uwpCandidates = @($matchedProcs | Where-Object {
+    -not $closedApps.Contains($_.Path) -and $_.MainWindowHandle -eq [IntPtr]::Zero
+  })
+  if ($uwpCandidates.Count -gt 0) {
+    $hasFrameWindow = @(Get-Process -Name ApplicationFrameHost -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero }).Count -gt 0
+    if ($hasFrameWindow) {
+      try {
+        Add-Type @'
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Text;
+
+public static class RaycastWinCloseHelper {
+  private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+  [DllImport("user32.dll")]
+  private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+
+  [DllImport("user32.dll")]
+  private static extern bool EnumChildWindows(IntPtr hWndParent, EnumWindowsProc lpEnumFunc, IntPtr lParam);
+
+  [DllImport("user32.dll")]
+  private static extern bool IsWindowVisible(IntPtr hWnd);
+
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+  private static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+
+  [DllImport("user32.dll")]
+  private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+  [DllImport("user32.dll")]
+  private static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
+
+  private const uint WM_CLOSE = 0x0010;
+
+  public static bool CloseHostedAppWindow(int targetPid) {
+    uint pidFilter = (uint)targetPid;
+    bool posted = false;
+    EnumWindows((hwnd, _) => {
+      if (!IsWindowVisible(hwnd)) return true;
+      StringBuilder sb = new StringBuilder(64);
+      GetClassName(hwnd, sb, sb.Capacity);
+      if (sb.ToString() != "ApplicationFrameWindow") return true;
+      bool ownsChild = false;
+      EnumChildWindows(hwnd, (child, __) => {
+        uint pid;
+        GetWindowThreadProcessId(child, out pid);
+        if (pid == pidFilter) {
+          ownsChild = true;
+          return false;
+        }
+        return true;
+      }, IntPtr.Zero);
+      if (ownsChild && PostMessage(hwnd, WM_CLOSE, IntPtr.Zero, IntPtr.Zero)) {
+        posted = true;
+      }
+      return true;
+    }, IntPtr.Zero);
+    return posted;
+  }
+}
+'@
+        foreach ($proc in $uwpCandidates) {
+          try {
+            if ([RaycastWinCloseHelper]::CloseHostedAppWindow([int]$proc.Id)) {
+              [void]$closedApps.Add($proc.Path)
+            }
+          } catch {}
+        }
+      } catch {}
+    }
+  }
 }
 
-Write-Output $closedApps.Count
+$remainingApps = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+foreach ($proc in $matchedProcs) {
+  if (-not $closedApps.Contains($proc.Path)) {
+    [void]$remainingApps.Add($proc.Path)
+  }
+}
+
+[PSCustomObject]@{
+  closed = $closedApps.Count
+  remaining = $remainingApps.Count
+} | ConvertTo-Json -Compress
 `;
 
   const rawOut = await runWinPowerShell(psScript, {
     TARGET_PATHS_JSON: JSON.stringify(targetPaths),
     TARGET_REGEXES_JSON: JSON.stringify(regexPatterns),
+    FORCE_QUIT: force ? "1" : "0",
   });
-  return parseInt(rawOut.trim(), 10) || 0;
+  try {
+    const parsed = JSON.parse(rawOut.trim()) as {
+      closed?: number;
+      remaining?: number;
+    };
+    return {
+      closedCount: Number(parsed?.closed) || 0,
+      remainingCount: Number(parsed?.remaining) || 0,
+    };
+  } catch {
+    return { closedCount: 0, remainingCount: 0 };
+  }
 }
 
 /**
@@ -472,14 +572,26 @@ export async function quitSingleApp(app: AppItem): Promise<boolean> {
       const { exePaths, regexPatterns } = await resolveWindowsQuitTargets([
         app,
       ]);
-      const count = await quitWindowsTargets(exePaths, regexPatterns);
-      if (count > 0) {
+      const { closedCount, remainingCount } = await quitWindowsTargets(
+        exePaths,
+        regexPatterns,
+        false,
+      );
+      if (closedCount > 0) {
         invalidateRunningAppsCache();
         await showToast({
           style: Toast.Style.Success,
           title: t.quitAppSuccessTitle(app.name),
         });
         return true;
+      }
+      if (remainingCount > 0) {
+        await showToast({
+          style: Toast.Style.Failure,
+          title: t.quitGracefulFailedTitle(app.name),
+          message: t.quitGracefulFailedMessage,
+        });
+        return false;
       }
       await showToast({
         style: Toast.Style.Failure,
@@ -565,8 +677,20 @@ export async function quitAllAppsInFolder(
     try {
       const { exePaths, regexPatterns } =
         await resolveWindowsQuitTargets(appTargets);
-      const quitCount = await quitWindowsTargets(exePaths, regexPatterns);
-      if (quitCount === 0) {
+      const { closedCount, remainingCount } = await quitWindowsTargets(
+        exePaths,
+        regexPatterns,
+        false,
+      );
+      if (closedCount === 0) {
+        if (remainingCount > 0) {
+          await showToast({
+            style: Toast.Style.Failure,
+            title: t.quitGracefulFailedAllTitle,
+            message: t.quitGracefulFailedMessage,
+          });
+          return 0;
+        }
         await showToast({
           style: Toast.Style.Failure,
           title: t.noRunningAppsTitle,
@@ -577,9 +701,9 @@ export async function quitAllAppsInFolder(
       await showToast({
         style: Toast.Style.Success,
         title: t.quitAllSuccessTitle,
-        message: t.quitAllSuccessMessage(quitCount, folderName),
+        message: t.quitAllSuccessMessage(closedCount, folderName),
       });
-      return quitCount;
+      return closedCount;
     } catch (err) {
       await showFailureToast(err, { title: t.errorTitle });
       return 0;
@@ -608,6 +732,221 @@ function run(argv) {
     const resolved = ObjC.unwrap($(p).stringByResolvingSymlinksInPath);
     if (targets.has(p) || (resolved && targets.has(resolved))) {
       if (app.terminate) {
+        quitCount += 1;
+      }
+    }
+  }
+  return String(quitCount);
+}
+`;
+
+  try {
+    const rawCount = await runAppleScript(
+      jxaScript,
+      [JSON.stringify(targetPaths)],
+      { language: "JavaScript" },
+    );
+    const quitCount = parseInt(rawCount, 10) || 0;
+
+    if (quitCount === 0) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: t.noRunningAppsTitle,
+      });
+      return 0;
+    }
+
+    invalidateRunningAppsCache();
+    await showToast({
+      style: Toast.Style.Success,
+      title: t.quitAllSuccessTitle,
+      message: t.quitAllSuccessMessage(quitCount, folderName),
+    });
+    return quitCount;
+  } catch (err) {
+    await showFailureToast(err, { title: t.errorTitle });
+    return 0;
+  }
+}
+
+/**
+ * Force-terminates a single running application after explicit user confirmation.
+ * Saves/unsaved work may be discarded, so normal Quit never calls this without confirmation.
+ */
+export async function forceQuitSingleApp(app: AppItem): Promise<boolean> {
+  if (getItemType(app) !== "app" || isProtectedApp(app.path)) {
+    return false;
+  }
+
+  const confirmed = await confirmAlert({
+    title: t.forceQuitConfirmTitle(app.name),
+    message: t.forceQuitConfirmMessage,
+    primaryAction: {
+      title: t.forceQuitApp(app.name),
+      style: Alert.ActionStyle.Destructive,
+    },
+  });
+  if (!confirmed) return false;
+
+  if (IS_WINDOWS) {
+    try {
+      const { exePaths, regexPatterns } = await resolveWindowsQuitTargets([
+        app,
+      ]);
+      const { closedCount } = await quitWindowsTargets(
+        exePaths,
+        regexPatterns,
+        true,
+      );
+      if (closedCount > 0) {
+        invalidateRunningAppsCache();
+        await showToast({
+          style: Toast.Style.Success,
+          title: t.quitAppSuccessTitle(app.name),
+        });
+        return true;
+      }
+      await showToast({
+        style: Toast.Style.Failure,
+        title: t.noRunningAppsTitle,
+      });
+      return false;
+    } catch (err) {
+      await showFailureToast(err, { title: t.errorTitle });
+      return false;
+    }
+  }
+
+  const jxaScript = `
+ObjC.import("AppKit");
+function run(argv) {
+  const targets = new Set(argv);
+  const running = $.NSWorkspace.sharedWorkspace.runningApplications;
+  let quitCount = 0;
+  for (let i = 0; i < running.count; i++) {
+    const app = running.objectAtIndex(i);
+    if (app.terminated) continue;
+    const url = app.bundleURL;
+    if (!url || url.isNil()) continue;
+    const p = ObjC.unwrap(url.path);
+    if (!p) continue;
+    const resolved = ObjC.unwrap($(p).stringByResolvingSymlinksInPath);
+    if (targets.has(p) || (resolved && targets.has(resolved))) {
+      if (app.forceTerminate) {
+        quitCount += 1;
+      }
+    }
+  }
+  return String(quitCount);
+}
+`;
+
+  try {
+    const result = await runAppleScript(
+      jxaScript,
+      [getCanonicalPath(app.path), app.path],
+      { language: "JavaScript" },
+    );
+    const count = parseInt(result, 10) || 0;
+    if (count > 0) {
+      invalidateRunningAppsCache();
+      await showToast({
+        style: Toast.Style.Success,
+        title: t.quitAppSuccessTitle(app.name),
+      });
+      return true;
+    }
+    await showToast({
+      style: Toast.Style.Failure,
+      title: t.noRunningAppsTitle,
+    });
+    return false;
+  } catch (err) {
+    await showFailureToast(err, { title: t.errorTitle });
+    return false;
+  }
+}
+
+/**
+ * Force-terminates all running `.app` / executable items in a folder after explicit user confirmation.
+ */
+export async function forceQuitAllAppsInFolder(
+  items: AppItem[],
+  folderName: string,
+): Promise<number> {
+  const appTargets = items.filter(
+    (item) => getItemType(item) === "app" && !isProtectedApp(item.path),
+  );
+
+  if (appTargets.length === 0) {
+    await showToast({
+      style: Toast.Style.Failure,
+      title: t.noRunningAppsTitle,
+    });
+    return 0;
+  }
+
+  const confirmed = await confirmAlert({
+    title: t.forceQuitAllConfirmTitle(folderName),
+    message: t.forceQuitAllConfirmMessage,
+    primaryAction: {
+      title: t.forceQuitAllApps,
+      style: Alert.ActionStyle.Destructive,
+    },
+  });
+  if (!confirmed) return 0;
+
+  if (IS_WINDOWS) {
+    try {
+      const { exePaths, regexPatterns } =
+        await resolveWindowsQuitTargets(appTargets);
+      const { closedCount } = await quitWindowsTargets(
+        exePaths,
+        regexPatterns,
+        true,
+      );
+      if (closedCount === 0) {
+        await showToast({
+          style: Toast.Style.Failure,
+          title: t.noRunningAppsTitle,
+        });
+        return 0;
+      }
+      invalidateRunningAppsCache();
+      await showToast({
+        style: Toast.Style.Success,
+        title: t.quitAllSuccessTitle,
+        message: t.quitAllSuccessMessage(closedCount, folderName),
+      });
+      return closedCount;
+    } catch (err) {
+      await showFailureToast(err, { title: t.errorTitle });
+      return 0;
+    }
+  }
+
+  const targetPaths = Array.from(
+    new Set(
+      appTargets.flatMap((item) => [item.path, getCanonicalPath(item.path)]),
+    ),
+  );
+
+  const jxaScript = `
+ObjC.import("AppKit");
+function run(argv) {
+  const targets = new Set(JSON.parse(argv[0]));
+  const running = $.NSWorkspace.sharedWorkspace.runningApplications;
+  let quitCount = 0;
+  for (let i = 0; i < running.count; i++) {
+    const app = running.objectAtIndex(i);
+    if (app.terminated) continue;
+    const url = app.bundleURL;
+    if (!url || url.isNil()) continue;
+    const p = ObjC.unwrap(url.path);
+    if (!p) continue;
+    const resolved = ObjC.unwrap($(p).stringByResolvingSymlinksInPath);
+    if (targets.has(p) || (resolved && targets.has(resolved))) {
+      if (app.forceTerminate) {
         quitCount += 1;
       }
     }

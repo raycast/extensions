@@ -194,12 +194,13 @@ async function findAppIcnsAsync(appPath: string): Promise<string | null> {
  * Never spawns child processes during render to keep UI responsive.
  */
 export function getHighResAppIconSync(appPath: string): string | null {
-  const mem = inMemoryIconCache.get(appPath);
+  const cacheKey = normalizePathKey(appPath);
+  const mem = inMemoryIconCache.get(cacheKey);
   if (mem !== undefined) {
     return mem;
   }
 
-  const negativeAt = missingCachedIconChecks.get(appPath);
+  const negativeAt = missingCachedIconChecks.get(cacheKey);
   if (
     negativeAt !== undefined &&
     Date.now() - negativeAt < NEGATIVE_CHECK_TTL_MS
@@ -210,14 +211,14 @@ export function getHighResAppIconSync(appPath: string): string | null {
   const cachedPngPath = getCachedPngPath(appPath);
   try {
     if (fsSync.existsSync(cachedPngPath)) {
-      inMemoryIconCache.set(appPath, cachedPngPath);
-      missingCachedIconChecks.delete(appPath);
+      inMemoryIconCache.set(cacheKey, cachedPngPath);
+      missingCachedIconChecks.delete(cacheKey);
       return cachedPngPath;
     }
   } catch {
     // Ignore read error
   }
-  missingCachedIconChecks.set(appPath, Date.now());
+  missingCachedIconChecks.set(cacheKey, Date.now());
   return null;
 }
 
@@ -389,7 +390,7 @@ foreach ($entry in @($entries)) {
   $target = [string]$entry.targetPath
   $outPng = [string]$entry.outputPng
   if (-not $target -or -not $outPng) { continue }
-  $tmpPng = "$outPng.tmp.png"
+  $tmpPng = "$outPng.$PID.$([Guid]::NewGuid().ToString('N')).tmp.png"
   $candidate = $target
 
   # .lnk 바로가기는 아이콘 화살표 오버레이 없이 깨끗한 원본 아이콘을 얻기 위해 IconLocation/TargetPath를 우선 확인
@@ -451,7 +452,7 @@ async function convertCustomIconViaPowerShell(
 Add-Type -AssemblyName System.Drawing
 $inPath = $env:IN_PATH
 $outPng = $env:OUT_PNG
-$tmpPng = "$outPng.tmp.png"
+$tmpPng = "$outPng.$PID.$([Guid]::NewGuid().ToString('N')).tmp.png"
 $maxSize = 256
 
 if ($inPath -match '\\.ico$') {
@@ -487,6 +488,7 @@ try {
   }
   Move-Item -LiteralPath $tmpPng -Destination $outPng -Force
 } finally {
+  Remove-Item -LiteralPath $tmpPng -ErrorAction SilentlyContinue
   $img.Dispose()
 }
 `;
@@ -505,7 +507,7 @@ async function composeFolderPreviewViaPowerShell(
 Add-Type -AssemblyName System.Drawing
 $data = $env:PREVIEW_DATA_JSON | ConvertFrom-Json
 $size = 256
-$tmpOut = "$($data.out_path).tmp.png"
+$tmpOut = "$($data.out_path).$PID.$([Guid]::NewGuid().ToString('N')).tmp.png"
 
 $canvas = New-Object System.Drawing.Bitmap($size, $size, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
 try {
@@ -603,6 +605,8 @@ try {
 }
 if (Test-Path -LiteralPath $tmpOut) {
   Move-Item -LiteralPath $tmpOut -Destination $data.out_path -Force
+} else {
+  Remove-Item -LiteralPath $tmpOut -ErrorAction SilentlyContinue
 }
 `;
   await runWinPowerShell(psScript, {
@@ -652,6 +656,10 @@ export async function refreshStaleFolderIcon(
   folderPath: string,
 ): Promise<string | null> {
   if (!isLocalAbsolutePath(folderPath)) return null;
+  const cacheKey = normalizePathKey(folderPath);
+  const existingPromise = pendingIconPromises.get(cacheKey);
+  if (existingPromise) return existingPromise;
+
   const cachedPngPath = getCachedPngPath(folderPath);
   const metaFileName = IS_WINDOWS ? "desktop.ini" : "Icon\r";
   const [pngStat, folderStat, iconFileStat] = await Promise.all([
@@ -666,7 +674,7 @@ export async function refreshStaleFolderIcon(
     return null;
   }
 
-  return runWithConcurrencyLimit(async () => {
+  const refreshPromise = runWithConcurrencyLimit(async () => {
     try {
       await fs.mkdir(path.dirname(cachedPngPath), { recursive: true });
       if (IS_WINDOWS) {
@@ -675,15 +683,22 @@ export async function refreshStaleFolderIcon(
         await extractIconViaJXA(folderPath, cachedPngPath);
       }
       if (await pathExistsAsync(cachedPngPath)) {
-        inMemoryIconCache.set(folderPath, cachedPngPath);
-        missingCachedIconChecks.delete(folderPath);
+        inMemoryIconCache.set(cacheKey, cachedPngPath);
+        missingCachedIconChecks.delete(cacheKey);
         return cachedPngPath;
       }
     } catch {
       // Keep existing cached icon if refresh fails
     }
     return null;
+  }).finally(() => {
+    if (pendingIconPromises.get(cacheKey) === refreshPromise) {
+      pendingIconPromises.delete(cacheKey);
+    }
   });
+
+  pendingIconPromises.set(cacheKey, refreshPromise);
+  return refreshPromise;
 }
 
 /**
@@ -696,7 +711,8 @@ export async function getHighResAppIcon(
   const syncCached = getHighResAppIconSync(appPath);
   if (syncCached) return syncCached;
 
-  const existingPromise = pendingIconPromises.get(appPath);
+  const cacheKey = normalizePathKey(appPath);
+  const existingPromise = pendingIconPromises.get(cacheKey);
   if (existingPromise) return existingPromise;
 
   const promise = runWithConcurrencyLimit(async () => {
@@ -723,8 +739,8 @@ export async function getHighResAppIcon(
       if (IS_WINDOWS) {
         await extractIconViaPowerShell(appPath, cachedPngPath);
         if (await pathExistsAsync(cachedPngPath)) {
-          inMemoryIconCache.set(appPath, cachedPngPath);
-          missingCachedIconChecks.delete(appPath);
+          inMemoryIconCache.set(cacheKey, cachedPngPath);
+          missingCachedIconChecks.delete(cacheKey);
           return cachedPngPath;
         }
         return null;
@@ -746,8 +762,8 @@ export async function getHighResAppIcon(
             cachedPngPath,
           ]);
           if (await pathExistsAsync(cachedPngPath)) {
-            inMemoryIconCache.set(appPath, cachedPngPath);
-            missingCachedIconChecks.delete(appPath);
+            inMemoryIconCache.set(cacheKey, cachedPngPath);
+            missingCachedIconChecks.delete(cacheKey);
             return cachedPngPath;
           }
         } catch {
@@ -759,8 +775,8 @@ export async function getHighResAppIcon(
       await extractIconViaJXA(appPath, cachedPngPath);
 
       if (await pathExistsAsync(cachedPngPath)) {
-        inMemoryIconCache.set(appPath, cachedPngPath);
-        missingCachedIconChecks.delete(appPath);
+        inMemoryIconCache.set(cacheKey, cachedPngPath);
+        missingCachedIconChecks.delete(cacheKey);
         return cachedPngPath;
       }
     } catch {
@@ -768,10 +784,12 @@ export async function getHighResAppIcon(
     }
     return null;
   }).finally(() => {
-    pendingIconPromises.delete(appPath);
+    if (pendingIconPromises.get(cacheKey) === promise) {
+      pendingIconPromises.delete(cacheKey);
+    }
   });
 
-  pendingIconPromises.set(appPath, promise);
+  pendingIconPromises.set(cacheKey, promise);
   return promise;
 }
 
@@ -1161,9 +1179,22 @@ export async function prewarmFoldersIcons(folders: Folder[]): Promise<boolean> {
 
     if (uniqueAppPaths.size > 0) {
       if (IS_WINDOWS) {
-        const batchItems: Array<{ targetPath: string; outputPng: string }> = [];
+        const batchItems: Array<{
+          targetPath: string;
+          cacheKey: string;
+          outputPng: string;
+        }> = [];
+        const seenKeys = new Set<string>();
         for (const appPath of uniqueAppPaths) {
-          if (pendingIconPromises.has(appPath)) continue;
+          const cacheKey = normalizePathKey(appPath);
+          if (seenKeys.has(cacheKey)) continue;
+          seenKeys.add(cacheKey);
+          if (
+            pendingIconPromises.has(cacheKey) ||
+            getHighResAppIconSync(appPath)
+          ) {
+            continue;
+          }
           const isShellTarget = isWindowsShellAppTarget(appPath);
           if (
             (isLocalAbsolutePath(appPath) || isShellTarget) &&
@@ -1171,6 +1202,7 @@ export async function prewarmFoldersIcons(folders: Folder[]): Promise<boolean> {
           ) {
             batchItems.push({
               targetPath: appPath,
+              cacheKey,
               outputPng: getCachedPngPath(appPath),
             });
           }
@@ -1180,18 +1212,36 @@ export async function prewarmFoldersIcons(folders: Folder[]): Promise<boolean> {
             environment.supportPath,
             "cached_app_icons_v2",
           );
-          void fs
-            .mkdir(cacheDir, { recursive: true })
-            .then(() => extractIconsBatchViaPowerShell(batchItems))
-            .then(() => {
-              for (const entry of batchItems) {
-                if (fsSync.existsSync(entry.outputPng)) {
-                  inMemoryIconCache.set(entry.targetPath, entry.outputPng);
-                  missingCachedIconChecks.delete(entry.targetPath);
+          // 동시 개별 추출과 충돌하지 않도록 공용 동시성 큐에서 배치 작업을 실행하고,
+          // 각 항목의 Promise를 즉시 pendingIconPromises에 등록합니다.
+          const batchPromise = runWithConcurrencyLimit(async () => {
+            await fs.mkdir(cacheDir, { recursive: true });
+            await extractIconsBatchViaPowerShell(
+              batchItems.map(({ targetPath, outputPng }) => ({
+                targetPath,
+                outputPng,
+              })),
+            );
+          }).catch(() => {});
+
+          for (const entry of batchItems) {
+            const itemPromise: Promise<string | null> = batchPromise
+              .then(async () => {
+                if (await pathExistsAsync(entry.outputPng)) {
+                  inMemoryIconCache.set(entry.cacheKey, entry.outputPng);
+                  missingCachedIconChecks.delete(entry.cacheKey);
+                  return entry.outputPng;
                 }
-              }
-            })
-            .catch(() => {});
+                return null;
+              })
+              .catch(() => null)
+              .finally(() => {
+                if (pendingIconPromises.get(entry.cacheKey) === itemPromise) {
+                  pendingIconPromises.delete(entry.cacheKey);
+                }
+              });
+            pendingIconPromises.set(entry.cacheKey, itemPromise);
+          }
         }
       } else {
         for (const appPath of uniqueAppPaths) {

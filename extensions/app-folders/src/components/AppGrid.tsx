@@ -48,6 +48,8 @@ import {
   resolveWindowsLnkTargets,
 } from "../utils/platform";
 import {
+  forceQuitAllAppsInFolder,
+  forceQuitSingleApp,
   getCachedRunningAppPathsSync,
   getRunningAppPaths,
   isAppItemRunning,
@@ -438,6 +440,18 @@ export function AppGrid({
     await revalidateRunning();
   }
 
+  async function handleForceQuitAllApps() {
+    await forceQuitAllAppsInFolder(currentFolder.apps, currentFolder.name);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await revalidateRunning();
+  }
+
+  async function handleForceQuitSingleApp(app: AppItem) {
+    await forceQuitSingleApp(app);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await revalidateRunning();
+  }
+
   async function handleCleanUpMissing() {
     const confirmed = await confirmAlert({
       title: t.cleanUpConfirmTitle,
@@ -712,28 +726,47 @@ export function AppGrid({
                         />
                       )}
                       {itemType === "app" && !missing && !protectedApp && (
-                        <Action
-                          title={t.quitApp(app.name)}
-                          icon={Icon.XMarkCircle}
-                          style={Action.Style.Destructive}
-                          shortcut={{
-                            macOS: { modifiers: ["opt"], key: "q" },
-                            Windows: { modifiers: ["alt"], key: "q" },
-                          }}
-                          onAction={() => handleQuitSingleApp(app)}
-                        />
+                        <>
+                          <Action
+                            title={t.quitApp(app.name)}
+                            icon={Icon.XMarkCircle}
+                            style={Action.Style.Destructive}
+                            shortcut={{
+                              macOS: { modifiers: ["opt"], key: "q" },
+                              Windows: { modifiers: ["alt"], key: "q" },
+                            }}
+                            onAction={() => handleQuitSingleApp(app)}
+                          />
+                          <Action
+                            title={t.forceQuitApp(app.name)}
+                            icon={Icon.ExclamationMark}
+                            style={Action.Style.Destructive}
+                            onAction={() => handleForceQuitSingleApp(app)}
+                          />
+                        </>
                       )}
                       {hasAppItems && (
-                        <Action
-                          title={t.quitAllApps}
-                          icon={Icon.XMarkCircleFilled}
-                          style={Action.Style.Destructive}
-                          shortcut={{
-                            macOS: { modifiers: ["opt", "shift"], key: "q" },
-                            Windows: { modifiers: ["alt", "shift"], key: "q" },
-                          }}
-                          onAction={handleQuitAllApps}
-                        />
+                        <>
+                          <Action
+                            title={t.quitAllApps}
+                            icon={Icon.XMarkCircleFilled}
+                            style={Action.Style.Destructive}
+                            shortcut={{
+                              macOS: { modifiers: ["opt", "shift"], key: "q" },
+                              Windows: {
+                                modifiers: ["alt", "shift"],
+                                key: "q",
+                              },
+                            }}
+                            onAction={handleQuitAllApps}
+                          />
+                          <Action
+                            title={t.forceQuitAllApps}
+                            icon={Icon.ExclamationMark}
+                            style={Action.Style.Destructive}
+                            onAction={handleForceQuitAllApps}
+                          />
+                        </>
                       )}
                     </ActionPanel.Section>
 

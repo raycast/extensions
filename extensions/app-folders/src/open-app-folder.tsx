@@ -38,6 +38,7 @@ import {
 } from "./utils/itemHelpers";
 import { IS_WINDOWS } from "./utils/platform";
 import {
+  forceQuitAllAppsInFolder,
   getRunningAppPaths,
   quitAllAppsInFolder,
 } from "./utils/processControl";
@@ -394,21 +395,37 @@ export default function Command(
                           />
                         )}
                         {hasAppItems && (
-                          <Action
-                            title={t.quitAllApps}
-                            icon={Icon.XMarkCircleFilled}
-                            style={Action.Style.Destructive}
-                            shortcut={{
-                              macOS: { modifiers: ["opt", "shift"], key: "q" },
-                              Windows: {
-                                modifiers: ["alt", "shift"],
-                                key: "q",
-                              },
-                            }}
-                            onAction={() =>
-                              quitAllAppsInFolder(folder.apps, folder.name)
-                            }
-                          />
+                          <>
+                            <Action
+                              title={t.quitAllApps}
+                              icon={Icon.XMarkCircleFilled}
+                              style={Action.Style.Destructive}
+                              shortcut={{
+                                macOS: {
+                                  modifiers: ["opt", "shift"],
+                                  key: "q",
+                                },
+                                Windows: {
+                                  modifiers: ["alt", "shift"],
+                                  key: "q",
+                                },
+                              }}
+                              onAction={() =>
+                                quitAllAppsInFolder(folder.apps, folder.name)
+                              }
+                            />
+                            <Action
+                              title={t.forceQuitAllApps}
+                              icon={Icon.ExclamationMark}
+                              style={Action.Style.Destructive}
+                              onAction={() =>
+                                forceQuitAllAppsInFolder(
+                                  folder.apps,
+                                  folder.name,
+                                )
+                              }
+                            />
+                          </>
                         )}
                       </ActionPanel.Section>
 

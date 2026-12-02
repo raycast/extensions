@@ -146,6 +146,16 @@ export const t = {
   // Feature 2: Quit Running Apps
   quitApp: (name: string) => `Quit ${name}`,
   quitAllApps: "Quit All Apps in Folder",
+  forceQuitApp: (name: string) => `Force Quit ${name}`,
+  forceQuitAllApps: "Force Quit All Running Apps",
+  forceQuitConfirmTitle: (name: string) => `Force Quit "${name}"?`,
+  forceQuitConfirmMessage: "Unsaved changes in this app may be lost.",
+  forceQuitAllConfirmTitle: (folderName: string) =>
+    `Force Quit All Running Apps in "${folderName}"?`,
+  forceQuitAllConfirmMessage: "Unsaved changes in running apps may be lost.",
+  quitGracefulFailedTitle: (name: string) => `Couldn't Quit ${name} Gracefully`,
+  quitGracefulFailedAllTitle: "Couldn't Quit Running Apps Gracefully",
+  quitGracefulFailedMessage: "Close the window directly or use Force Quit.",
   quitAppSuccessTitle: (name: string) => `Quit ${name}`,
   quitAllSuccessTitle: "Quit Running Apps",
   quitAllSuccessMessage: (count: number, folderName: string) =>

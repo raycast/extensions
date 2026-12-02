@@ -182,12 +182,15 @@ export async function scanInstalledApps(
     if (cached?.isFresh) {
       return cached.items;
     }
-  }
-  if (pendingAppScanPromise) {
-    return pendingAppScanPromise;
+    if (pendingAppScanPromise) {
+      return pendingAppScanPromise;
+    }
+  } else if (pendingAppScanPromise) {
+    // 강제 새로고침 시 이전 비강제 스캔이 끝난 뒤 최신 상태로 다시 스캔합니다.
+    await pendingAppScanPromise.catch(() => {});
   }
 
-  pendingAppScanPromise = performScanInstalledApps()
+  pendingAppScanPromise = performScanInstalledApps(forceRefresh)
     .then((items) => {
       const timestamp = Date.now();
       cachedAppScan = { timestamp, items };
@@ -244,7 +247,9 @@ $apps | ConvertTo-Json -Compress
 /**
  * Windows 환경에서 설치된 앱(`.exe`, `.lnk`, `.appref-ms`, Microsoft Store/UWP)을 스캔합니다.
  */
-async function performScanInstalledAppsWindows(): Promise<AppItem[]> {
+async function performScanInstalledAppsWindows(
+  forceRefresh = false,
+): Promise<AppItem[]> {
   const startMenuDirs = [
     path.win32.join(
       process.env.ProgramData || "C:\\ProgramData",
@@ -321,10 +326,18 @@ async function performScanInstalledAppsWindows(): Promise<AppItem[]> {
   const coveredFamilies = new Set<string>();
 
   // .lnk 바로가기의 실제 대상(.exe)을 일괄 해석하여 중복 제거 및 제거 프로그램 필터링에 활용
-  const lnkPaths = startMenuFiles
-    .filter((f) => /\.lnk$/i.test(f.fullPath))
-    .map((f) => f.fullPath);
-  const lnkMap = await resolveWindowsLnkTargets(lnkPaths);
+  // (Refresh App List 시 indexedApps에 포함된 .lnk도 함께 최신화)
+  const lnkPaths = Array.from(
+    new Set([
+      ...startMenuFiles
+        .filter((f) => /\.lnk$/i.test(f.fullPath))
+        .map((f) => f.fullPath),
+      ...indexedApps
+        .map((app) => app.path?.trim() || "")
+        .filter((p) => /\.lnk$/i.test(p)),
+    ]),
+  );
+  const lnkMap = await resolveWindowsLnkTargets(lnkPaths, forceRefresh);
 
   const candidates: Array<{ item: AppItem; dedupeKey: string }> = [];
 
@@ -483,9 +496,11 @@ async function performScanInstalledAppsWindows(): Promise<AppItem[]> {
   );
 }
 
-async function performScanInstalledApps(): Promise<AppItem[]> {
+async function performScanInstalledApps(
+  forceRefresh = false,
+): Promise<AppItem[]> {
   if (IS_WINDOWS) {
-    return performScanInstalledAppsWindows();
+    return performScanInstalledAppsWindows(forceRefresh);
   }
   const discoveredByCanonicalPath = new Map<string, AppItem>();
   const visitedRealDirs = new Set<string>();

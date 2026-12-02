@@ -1,8 +1,7 @@
 import { Cache, environment } from "@raycast/api";
-import { spawn } from "child_process";
-import crypto from "crypto";
+import { runPowerShellScript } from "@raycast/utils";
 import fsSync from "fs";
-import os from "os";
+import fs from "fs/promises";
 import path from "path";
 import { fileURLToPath } from "url";
 
@@ -13,10 +12,12 @@ export interface LnkTargetInfo {
   targetPath: string;
   arguments: string;
   iconLocation: string;
+  mtimeMs?: number;
+  size?: number;
 }
 
 const LNK_CACHE_NAMESPACE = "win_lnk_targets_v1";
-const LNK_CACHE_KEY = "targets_map_v1";
+const LNK_CACHE_KEY = "targets_map_v2";
 let lnkCacheInstance: Cache | null | undefined;
 let memoryLnkTargets: Record<string, LnkTargetInfo> | null = null;
 
@@ -171,126 +172,75 @@ export function decodeClipboardFilePath(rawCandidate: string): string {
 }
 
 /**
- * Windows 환경에서 PowerShell 스크립트를 UTF-8 출력 및 환경변수 전달 방식으로 안전하게 실행합니다.
- * 인자를 문자열 보간 대신 `envVars`로 전달하므로 경로 특수문자/인젝션 위험이 없습니다.
+ * Windows 환경에서 `@raycast/utils`의 `runPowerShellScript`를 통해 PowerShell 스크립트를 실행합니다.
+ * PowerShell 5.1의 `-Command -` 다중 줄/here-string/인코딩 문제를 피하기 위해
+ * 환경변수 값과 스크립트를 순수 ASCII Base64로 인코딩한 단일 행 부트스트래퍼로 전달합니다.
  */
-export function runWinPowerShell(
+export async function runWinPowerShell(
   script: string,
   envVars?: Record<string, string>,
   timeoutMs = 15000,
 ): Promise<string> {
   if (!IS_WINDOWS) {
-    return Promise.reject(
-      new Error("PowerShell execution is only supported on Windows."),
-    );
+    throw new Error("PowerShell execution is only supported on Windows.");
   }
 
-  return new Promise((resolve, reject) => {
-    // 한국어 등 비ASCII 경로/앱 이름이 깨지지 않도록 UTF-8 입출력 인코딩을 강제하고,
-    // 모듈 로드 진행률 CLIXML 노이즈를 억제합니다.
-    const fullScript = `$ProgressPreference = 'SilentlyContinue'\n[Console]::OutputEncoding = [System.Text.Encoding]::UTF8\n${script}`;
-    const encoded = Buffer.from(fullScript, "utf16le").toString("base64");
-
-    // Windows PowerShell 5.1의 `-Command -` stdin 파싱 버그(here-string/Add-Type 이후 조기 종료)를 피하기 위해
-    // -EncodedCommand를 우선 사용하고, 명령행 길이 제한을 넘는 경우에만 임시 .ps1 파일로 실행합니다.
-    let psArgs: string[];
-    let tempScriptPath: string | null = null;
-    if (encoded.length <= 28000) {
-      psArgs = [
-        "-NoLogo",
-        "-NoProfile",
-        "-NonInteractive",
-        "-EncodedCommand",
-        encoded,
-      ];
-    } else {
-      tempScriptPath = path.join(
-        os.tmpdir(),
-        `raycast-ps-${crypto.randomUUID()}.ps1`,
-      );
-      fsSync.writeFileSync(tempScriptPath, `\ufeff${fullScript}`, "utf8");
-      psArgs = [
-        "-NoLogo",
-        "-NoProfile",
-        "-NonInteractive",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-File",
-        tempScriptPath,
-      ];
+  let envSetup = "";
+  for (const [key, value] of Object.entries(envVars ?? {})) {
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) {
+      throw new Error(`Invalid PowerShell environment variable name: ${key}`);
     }
+    const valB64 = Buffer.from(String(value), "utf8").toString("base64");
+    envSetup += `[System.Environment]::SetEnvironmentVariable('${key}', [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('${valB64}')), 'Process'); `;
+  }
 
-    const cleanupTempScript = () => {
-      if (!tempScriptPath) return;
-      const target = tempScriptPath;
-      tempScriptPath = null;
-      try {
-        fsSync.unlinkSync(target);
-      } catch {
-        // Ignore temp file cleanup errors
-      }
-    };
+  const scriptB64 = Buffer.from(script, "utf8").toString("base64");
+  const bootstrapScript = `$ProgressPreference = 'SilentlyContinue'; [Console]::OutputEncoding = [System.Text.Encoding]::UTF8; try { ${envSetup}& ([scriptblock]::Create([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('${scriptB64}')))) } catch { [Console]::Error.WriteLine($_.ToString()); exit 1 }\n`;
 
-    const child = spawn("powershell.exe", psArgs, {
-      env: envVars ? { ...process.env, ...envVars } : process.env,
-      windowsHide: true,
-    });
-
-    let stdout = "";
-    let stderr = "";
-    let finished = false;
-
-    const timer = setTimeout(() => {
-      if (finished) return;
-      finished = true;
-      child.kill();
-      cleanupTempScript();
-      reject(new Error(`PowerShell timed out after ${timeoutMs}ms`));
-    }, timeoutMs);
-
-    child.stdout.setEncoding("utf8");
-    child.stderr.setEncoding("utf8");
-    child.stdout.on("data", (chunk: string) => {
-      stdout += chunk;
-    });
-    child.stderr.on("data", (chunk: string) => {
-      stderr += chunk;
-    });
-    child.on("error", (err) => {
-      if (finished) return;
-      finished = true;
-      clearTimeout(timer);
-      cleanupTempScript();
-      reject(err);
-    });
-    child.on("close", (code) => {
-      if (finished) return;
-      finished = true;
-      clearTimeout(timer);
-      cleanupTempScript();
-      if (code === 0) {
-        resolve(stdout.replace(/\r?\n$/, ""));
-      } else {
-        reject(
-          new Error(
-            stderr.trim() || `PowerShell exited with status code ${code}`,
-          ),
-        );
-      }
-    });
+  const output = await runPowerShellScript(bootstrapScript, {
+    timeout: timeoutMs,
   });
+  return output.replace(/\r?\n$/, "");
+}
+
+function isCachedLnkStatFresh(
+  stat: { mtimeMs: number; size: number },
+  cached: LnkTargetInfo,
+): boolean {
+  return (
+    cached.mtimeMs !== undefined &&
+    cached.size !== undefined &&
+    Math.abs(stat.mtimeMs - cached.mtimeMs) <= 1 &&
+    stat.size === cached.size
+  );
 }
 
 /**
  * 캐시된 Windows `.lnk` 바로가기 대상(`.exe`) 정보를 동기적으로 조회합니다.
+ * 파일 수정 시각 또는 크기가 달라졌다면 오래된 캐시를 무효화하고 `null`을 반환합니다.
  */
 export function getCachedLnkTargetSync(lnkPath: string): LnkTargetInfo | null {
   const map = loadLnkTargetMap();
-  return map[normalizePathKey(lnkPath)] ?? null;
+  const key = normalizePathKey(lnkPath);
+  const cached = map[key];
+  if (!cached) return null;
+
+  try {
+    const stat = fsSync.statSync(lnkPath);
+    if (!isCachedLnkStatFresh(stat, cached)) {
+      delete map[key];
+      return null;
+    }
+    return cached;
+  } catch {
+    delete map[key];
+    return null;
+  }
 }
 
 /**
  * 여러 Windows `.lnk` 바로가기의 실제 대상 경로, 인자, 아이콘 위치를 한 번의 PowerShell 호출로 해석해 캐시합니다.
+ * 파일 mtime/size가 변경되었거나 `forceRefresh`가 true이면 캐시를 무시하고 다시 해석합니다.
  */
 export async function resolveWindowsLnkTargets(
   lnkPaths: string[],
@@ -300,20 +250,69 @@ export async function resolveWindowsLnkTargets(
   if (!IS_WINDOWS || lnkPaths.length === 0) return result;
 
   const map = loadLnkTargetMap();
-  const toResolve: string[] = [];
-
+  let mapDirty = false;
+  const dedupedByKey = new Map<string, string>();
   for (const rawPath of lnkPaths) {
     if (!/\.lnk$/i.test(rawPath)) continue;
     const key = normalizePathKey(rawPath);
-    const cached = map[key];
-    if (!forceRefresh && cached) {
-      result.set(key, cached);
-    } else {
-      toResolve.push(rawPath);
+    if (!dedupedByKey.has(key)) {
+      dedupedByKey.set(key, rawPath);
     }
   }
 
-  if (toResolve.length === 0) return result;
+  const statEntries = await Promise.all(
+    Array.from(dedupedByKey.entries()).map(async ([key, rawPath]) => ({
+      key,
+      rawPath,
+      stat: await fs.stat(rawPath).catch(() => null),
+    })),
+  );
+
+  const toResolve: Array<{
+    rawPath: string;
+    key: string;
+    mtimeMs: number;
+    size: number;
+  }> = [];
+
+  for (const { key, rawPath, stat } of statEntries) {
+    if (!stat) {
+      if (key in map) {
+        delete map[key];
+        mapDirty = true;
+      }
+      continue;
+    }
+    const cached = map[key];
+    if (!forceRefresh && cached && isCachedLnkStatFresh(stat, cached)) {
+      result.set(key, cached);
+    } else {
+      toResolve.push({
+        rawPath,
+        key,
+        mtimeMs: stat.mtimeMs,
+        size: stat.size,
+      });
+    }
+  }
+
+  if (toResolve.length === 0) {
+    if (mapDirty) {
+      try {
+        getLnkCache()?.set(LNK_CACHE_KEY, JSON.stringify(map));
+      } catch {
+        // 디스크 캐시 저장 실패는 무시
+      }
+    }
+    return result;
+  }
+
+  const statByKey = new Map(
+    toResolve.map((item) => [
+      item.key,
+      { mtimeMs: item.mtimeMs, size: item.size },
+    ]),
+  );
 
   const psScript = `
 $paths = $env:LNK_LIST_JSON | ConvertFrom-Json
@@ -338,47 +337,59 @@ $items | ConvertTo-Json -Compress
   try {
     const rawOut = await runWinPowerShell(
       psScript,
-      { LNK_LIST_JSON: JSON.stringify(toResolve) },
+      { LNK_LIST_JSON: JSON.stringify(toResolve.map((item) => item.rawPath)) },
       20000,
     );
     const trimmed = rawOut.trim();
-    if (!trimmed) return result;
-    const parsed = JSON.parse(trimmed) as
-      | Array<{
-          path?: string;
-          targetPath?: string;
-          arguments?: string;
-          iconLocation?: string;
-        }>
-      | {
-          path?: string;
-          targetPath?: string;
-          arguments?: string;
-          iconLocation?: string;
+    const resolvedKeys = new Set<string>();
+    if (trimmed) {
+      const parsed = JSON.parse(trimmed) as
+        | Array<{
+            path?: string;
+            targetPath?: string;
+            arguments?: string;
+            iconLocation?: string;
+          }>
+        | {
+            path?: string;
+            targetPath?: string;
+            arguments?: string;
+            iconLocation?: string;
+          };
+      const list = Array.isArray(parsed) ? parsed : [parsed];
+      for (const entry of list) {
+        if (!entry?.path) continue;
+        const key = normalizePathKey(entry.path);
+        const statMeta = statByKey.get(key);
+        const info: LnkTargetInfo = {
+          targetPath: (entry.targetPath || "").trim(),
+          arguments: (entry.arguments || "").trim(),
+          iconLocation: (entry.iconLocation || "").trim(),
+          mtimeMs: statMeta?.mtimeMs,
+          size: statMeta?.size,
         };
-    const list = Array.isArray(parsed) ? parsed : [parsed];
-    let updated = false;
-    for (const entry of list) {
-      if (!entry?.path) continue;
-      const key = normalizePathKey(entry.path);
-      const info: LnkTargetInfo = {
-        targetPath: (entry.targetPath || "").trim(),
-        arguments: (entry.arguments || "").trim(),
-        iconLocation: (entry.iconLocation || "").trim(),
-      };
-      map[key] = info;
-      result.set(key, info);
-      updated = true;
+        map[key] = info;
+        result.set(key, info);
+        resolvedKeys.add(key);
+        mapDirty = true;
+      }
     }
-    if (updated) {
-      try {
-        getLnkCache()?.set(LNK_CACHE_KEY, JSON.stringify(map));
-      } catch {
-        // 디스크 캐시 저장 실패는 무시
+    for (const item of toResolve) {
+      if (!resolvedKeys.has(item.key) && item.key in map) {
+        delete map[item.key];
+        mapDirty = true;
       }
     }
   } catch {
-    // 바로가기 해석 실패 시 빈 맵으로 안전하게 폴백
+    // 바로가기 해석 실패 시 기존 반환 맵으로 안전하게 폴백
+  }
+
+  if (mapDirty) {
+    try {
+      getLnkCache()?.set(LNK_CACHE_KEY, JSON.stringify(map));
+    } catch {
+      // 디스크 캐시 저장 실패는 무시
+    }
   }
 
   return result;
