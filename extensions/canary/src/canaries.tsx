@@ -12,7 +12,7 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { getAccessToken, OAuthService, useCachedPromise, withAccessToken } from "@raycast/utils";
+import { getAccessToken, OAuthService, showFailureToast, useCachedPromise, withAccessToken } from "@raycast/utils";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { useEffect, useMemo } from "react";
@@ -30,7 +30,8 @@ const DEFAULT_VERSION_PATH = "/build-info.json";
 const MAX_VERSION_FOLDERS = 4;
 const COMMIT = /^[0-9a-f]{7,40}$/i;
 const COMMIT_KEYS = ["commit", "sha", "gitCommit", "revision", "version"];
-const JIRA_KEY = /\b([A-Z][A-Z0-9]+-\d+)\b/;
+// Lookarounds instead of \b, so a key beside an underscore still matches, e.g. "feature/ABC-123_fix".
+const JIRA_KEY = /(?<![A-Za-z0-9])([A-Z][A-Z0-9]+-\d+)(?!\d)/;
 
 type ReviewDecision = "APPROVED" | "CHANGES_REQUESTED" | "REVIEW_REQUIRED";
 type Mergeable = "MERGEABLE" | "CONFLICTING" | "UNKNOWN";
@@ -575,11 +576,7 @@ async function openJiraTicket(key: string, jira: { base?: string; error?: string
     await open(url);
     await closeMainWindow();
   } catch (e) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: `Couldn't open ${url}`,
-      message: e instanceof Error ? e.message : String(e),
-    });
+    await showFailureToast(e, { title: `Couldn't open ${url}` });
   }
 }
 
