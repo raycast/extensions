@@ -1,6 +1,6 @@
 # SomaFM for Raycast Changelog
 
-## [Playback Controls] - {PR_MERGE_DATE}
+## [Playback Controls] - 2026-12-02
 
 ### Added
 
