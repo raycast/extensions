@@ -1,6 +1,6 @@
 # PR Canary Changelog
 
-## [PR Status and Jira Ticket] - {PR_MERGE_DATE}
+## [PR Status and Jira Ticket] - 2026-12-02
 
 - Show each pull request's review decision, merge conflicts and CI status; a token that can't read them still gets the list
 - Open the pull request's Jira ticket, found in its title or branch name (set the Jira URL preference)
