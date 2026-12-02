@@ -66,6 +66,8 @@ const FORCED_EXIT_TIMEOUT_MS = 2000;
 
 /** Windows error code for "The operation was canceled by the user", used for a declined prompt. */
 export const ELEVATION_DECLINED_EXIT_CODE = 1223;
+/** Reported by the elevation wrapper when the elevated script outlived the time it was given. */
+export const ELEVATED_TIMEOUT_EXIT_CODE = 258;
 
 /** The name reaches the script through the environment, as data that PowerShell never parses. */
 const NAME_VARIABLE = "KILL_PROCESS_NAME";
@@ -282,12 +284,30 @@ function encodePowerShellCommand(script: string): string {
  * anything else that goes wrong is reported as a plain failure, not as a cancellation.
  */
 export function buildElevationScript(targets: KillTarget[]): string {
-  const encoded = encodePowerShellCommand(buildElevatedKillScript(targets));
+  return wrapInElevation(buildElevatedKillScript(targets));
+}
+
+/**
+ * Runs `script` in a PowerShell with administrator rights; see buildElevationScript.
+ *
+ * With `helperTimeoutMs` the wrapper hands back the exit code of the elevated script, and
+ * `ELEVATED_TIMEOUT_EXIT_CODE` when it has not finished in that time. The elevated script
+ * cannot return anything else: it has no output and no environment of ours.
+ */
+export function wrapInElevation(script: string, helperTimeoutMs?: number): string {
+  const encoded = encodePowerShellCommand(script);
+  const start = `Start-Process -FilePath $powershell -ArgumentList '-NoLogo','-NoProfile','-NonInteractive','-EncodedCommand','${encoded}' -Verb RunAs -WindowStyle Hidden`;
+  const run =
+    helperTimeoutMs === undefined
+      ? `${start} -Wait -ErrorAction Stop
+  exit 0`
+      : `$helper = ${start} -PassThru -ErrorAction Stop
+  if (-not $helper.WaitForExit(${Math.max(1000, Math.round(helperTimeoutMs))})) { exit ${ELEVATED_TIMEOUT_EXIT_CODE} }
+  exit $helper.ExitCode`;
   return `
 try {
   $powershell = Join-Path $PSHOME 'powershell.exe'
-  Start-Process -FilePath $powershell -ArgumentList '-NoLogo','-NoProfile','-NonInteractive','-EncodedCommand','${encoded}' -Verb RunAs -WindowStyle Hidden -Wait -ErrorAction Stop
-  exit 0
+  ${run}
 } catch {
   $code = 1
   $exception = $_.Exception
@@ -344,7 +364,7 @@ export function parseKillReport(stdout: string): KillResult {
   return { outcome: declined ? "still-running" : "access-denied", survivors, forced };
 }
 
-const runPowerShell: ScriptRunner = (script, environment) =>
+export const runPowerShell: ScriptRunner = (script, environment) =>
   new Promise((resolve) => {
     execFile(
       "powershell",

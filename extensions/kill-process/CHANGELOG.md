@@ -24,6 +24,10 @@
 - **Restart** and **Force Restart** have keyboard shortcuts on Windows
 - The process list also loads when PowerShell runs in Constrained Language Mode (without the "Not Responding" section)
 - AI: memory values are described in the right unit (KiB); killing a process on Windows reports whether it really ended and refuses when the process id now belongs to a different program; a process id must be a positive number on both platforms; the confirmation shows the name the id belongs to and warns about system processes
+- Windows: a process that a service keeps starting again can now be dealt with at the source. **Stop Service** asks Windows to stop the service, which stays off until something starts it again or Windows restarts; **Disable Service** also keeps Windows from starting it
+- After killing a process that a running service started, the message names the service and offers **Stop Service**; the window stays open for that message, whatever the **After Killing** preferences say
+- Services disabled from here are listed under "Disabled Services" with **Enable Service**, which restores their previous start mode and starts them. The entry is stored before anything is changed, and entries for services that were removed or enabled by other means are dropped
+- Only services that run in a process of their own, from outside the Windows folder, and that no running service depends on can be changed; all others are named but never touched. Every change is confirmed first and goes through the Windows administrator prompt, and the elevated step checks again that it is the same service before it acts. A stop is never forced, so services that depend on it are not taken down with it
 
 ## [System Uptime] - 2026-11-24
 

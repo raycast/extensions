@@ -25,11 +25,31 @@ import { Process } from "./types";
 import { formatCpu, formatMemory, formatMemoryDetailed, formatUptime } from "./utils/format";
 import { getFileIcon, getPlatformSpecificErrorHelp, hasRestartLaunchPath, isWindows } from "./utils/platform";
 import { groupRelatedProcesses } from "./utils/process-grouping";
+import {
+  DisabledService,
+  matchesDisabledService,
+  MAX_SHOWN_DISABLED_SERVICES,
+  parseDisabledServices,
+  reconcileDisabledServices,
+  recordDisabledService,
+  removeDisabledService,
+} from "./utils/disabled-services";
 import { isCriticalProcess, KillResult, KillTarget } from "./utils/kill";
 import { parseCachedProcesses, serializeProcesses } from "./utils/process-cache";
 import { isSortBy, PAGE_SIZE, selectProcesses, SortBy, splitNotResponding, takePage } from "./utils/process-list";
 import { shouldRefreshProcesses } from "./utils/refresh";
 import { ignoreRequestTimeouts } from "./utils/render-timeout";
+import {
+  controlService,
+  findOwningService,
+  getAncestry,
+  getServiceControl,
+  hashServicePath,
+  readServiceStatuses,
+  ServiceAction,
+  ServiceStartMode,
+  WindowsService,
+} from "./utils/windows-services";
 import {
   fetchRunningProcesses,
   getKillTargets,
@@ -42,6 +62,7 @@ import {
 ignoreRequestTimeouts();
 
 const APP_GROUPING_STORAGE_KEY = "kill-process.app-grouping-enabled";
+const DISABLED_SERVICES_STORAGE_KEY = "kill-process.disabled-services";
 const SORT_BY_DROPDOWN_ID = "kill-process.sort-by";
 const DEFAULT_SORT_BY: SortBy = "cpu";
 const DEFAULT_APP_GROUPING_ENABLED = true;
@@ -91,6 +112,24 @@ const CRITICAL_PROCESS_WARNING = isWindows
   ? "Windows depends on this process. Ending it can crash the system or sign you out, and unsaved work will be lost."
   : "macOS depends on this process. Ending it can crash the system or log you out, and unsaved work will be lost.";
 
+/** How the messages name what is done to a service. */
+/** How long a finished kill waits to learn whether a service started the process. */
+const SERVICE_LOOKUP_TIMEOUT_MS = 4000;
+/** A service as the actions need it; `startMode` is the mode to restore when enabling. */
+type ServiceSubject = { name: string; displayName: string; startMode: ServiceStartMode; pathHash?: string };
+/** Why nothing was changed, in the user's words. */
+const SERVICE_REFUSALS = {
+  gone: "The service no longer exists.",
+  changed: "It is no longer the service that was confirmed, or no longer one that can be changed from here.",
+  "needed-by-others": "Other running services depend on it.",
+  "already-enabled": "It was enabled again by other means.",
+} as const;
+const SERVICE_VERBS: Record<ServiceAction, { now: string; ing: string; done: string }> = {
+  stop: { now: "Stop", ing: "Stopping", done: "Stopped" },
+  disable: { now: "Disable", ing: "Disabling", done: "Disabled" },
+  enable: { now: "Enable", ing: "Enabling", done: "Enabled" },
+};
+
 /** One kill the user asked for: a process, a grouped app, or every process with a name. */
 type KillJob = {
   /** What the messages call it, e.g. `Safari` or `All "node" Processes`. */
@@ -99,6 +138,12 @@ type KillJob = {
   kill: (force: boolean) => Promise<KillResult>;
   /** Takes the rows of the killed processes out of the list. */
   removeRows: () => void;
+  /**
+   * Windows: the process whose row this is, when a service started it. The lookup of that
+   * service runs alongside the kill, and if it is still running afterwards the user is told
+   * that the process will be back, with the remedy one key away.
+   */
+  startedByService?: { process: Process; lookup: Promise<WindowsService | undefined> };
 };
 
 /**
@@ -142,6 +187,7 @@ export default function ProcessList() {
   const isFetchingProcesses = useRef(false);
   // A ref, not state: moving the selection must not re-send the list.
   const selectedItemId = useRef<string | null>(null);
+  const [disabledServices, setDisabledServices] = useState<DisabledService[]>([]);
   // A kill or restart changes the process table. A read that began before it finished shows
   // the table as it was (the killed process included), so its result is dropped and the
   // table is read again.
@@ -166,6 +212,58 @@ export default function ProcessList() {
     };
 
     void loadAppGrouping();
+  }, []);
+
+  const readStoredDisabledServices = async (): Promise<DisabledService[]> => {
+    const stored = await LocalStorage.getItem<string>(DISABLED_SERVICES_STORAGE_KEY);
+    return parseDisabledServices(typeof stored === "string" ? stored : undefined);
+  };
+
+  /**
+   * Changes the stored record, then the list on screen. The record is read again for every
+   * change, so it is never overwritten with a copy that another launch has since changed.
+   * It throws when the record cannot be stored: disabling a service relies on that.
+   */
+  const updateDisabledServices = async (
+    update: (services: DisabledService[]) => DisabledService[],
+  ): Promise<DisabledService[]> => {
+    let next: DisabledService[];
+    try {
+      next = update(await readStoredDisabledServices());
+      await LocalStorage.setItem(DISABLED_SERVICES_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      throw new Error("The list of disabled services could not be stored, so nothing was changed.");
+    }
+    setDisabledServices(next);
+    return next;
+  };
+
+  useEffect(() => {
+    if (!isWindows) {
+      return;
+    }
+    const loadDisabledServices = async () => {
+      const stored = await readStoredDisabledServices();
+      // The usual case: nothing stored, nothing to ask Windows, and no update of the list.
+      if (stored.length === 0) {
+        return;
+      }
+      // Windows has the last word. A service that was removed, or enabled again by other
+      // means, is no longer one this extension keeps disabled.
+      let current = stored;
+      try {
+        current = reconcileDisabledServices(stored, await readServiceStatuses(stored.map((service) => service.name)));
+        if (current.length !== stored.length) {
+          await LocalStorage.setItem(DISABLED_SERVICES_STORAGE_KEY, JSON.stringify(current));
+        }
+      } catch {
+        current = stored;
+      }
+      if (current.length > 0) {
+        setDisabledServices(current);
+      }
+    };
+    void loadDisabledServices().catch(() => undefined);
   }, []);
 
   /** Every state update re-sends the list to Raycast, so a refresh updates state once. */
@@ -266,10 +364,17 @@ export default function ProcessList() {
     () => ({
       startedAtById: new Map(fetchResult.map((item) => [item.id, item.startedAt])),
       nameById: new Map(fetchResult.map((item) => [item.id, item.processName])),
+      parentById: new Map(fetchResult.map((item) => [item.id, item.pid])),
+      pathById: new Map(fetchResult.map((item) => [item.id, item.path])),
     }),
     [fetchResult],
   );
   const page = takePage(others, visibleCount, (item) => String(item.id) === selectedItemId.current);
+  // Services this extension disabled stay listed until they are enabled again: once a service
+  // is off, there is no process row left to act on.
+  const shownDisabledServices = disabledServices
+    .filter((service) => matchesDisabledService(service, query))
+    .slice(0, MAX_SHOWN_DISABLED_SERVICES);
 
   const fileIcon = (process: Process) => {
     return getFileIcon(process);
@@ -367,6 +472,24 @@ export default function ProcessList() {
           result.outcome === "killed" ? `Killed ${job.subject}` : `${job.subject} ${is} No Longer Running`,
         );
         job.removeRows();
+
+        // A process that a running service started may be started again by it. Say so and
+        // offer the remedy. The window stays open and the command stays in front in that one
+        // case, whatever the "after killing" preferences say: closing either would take the
+        // message and its action away. Clearing the search bar hides nothing, so it still happens.
+        const service = result.outcome === "killed" ? await job.startedByService?.lookup : undefined;
+        if (service?.isRunning && getServiceControl(service) === "allowed") {
+          const { process } = job.startedByService!;
+          report(
+            Toast.Style.Success,
+            `Killed ${job.subject}`,
+            `It was started by the service ${service.displayName}, which may start it again.`,
+            { title: "Stop Service", onAction: () => controlServiceOf(process, "stop", service) },
+          );
+          if (clearSearchBarAfterKill) clearSearchBar({ forceScrollToTop: true });
+          return;
+        }
+
         performPostKillActions();
         return;
       }
@@ -420,14 +543,228 @@ export default function ProcessList() {
     }
 
     const killedProcessIds = new Set(targets.map((target) => target.id));
+    // Asked now, while the processes that lead up to the service are all still there.
+    const ancestry = getServiceAncestry(process);
     await runKill(
       {
         subject: processName,
         isPlural: false,
         kill: (useForce) => killSelectedProcess(process, targets, useForce),
         removeRows: () => setFetchResult((prev) => prev.filter((p) => !killedProcessIds.has(p.id))),
+        // Bounded: the kill must not wait on Windows answering a question about services.
+        startedByService: ancestry
+          ? {
+              process,
+              lookup: Promise.race([
+                findOwningService(ancestry.slice(1), listed.startedAtById).catch(() => undefined),
+                new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), SERVICE_LOOKUP_TIMEOUT_MS)),
+              ]),
+            }
+          : undefined,
       },
       force,
+    );
+  };
+
+  /**
+   * Windows: the row's process and its ancestors, if they lead to a service that may be
+   * stoppable from here. Decided from the list alone, so it costs nothing per row: services
+   * are started by services.exe, and the ones hosted in svchost or run from the Windows
+   * folder belong to Windows.
+   *
+   * This only decides whether the two service actions are offered on a row. Whether a
+   * service is really touched is decided by Windows itself, at lookup and again in the
+   * elevated script (see windows-services.ts). The Windows folder is taken from where
+   * services.exe runs; when the list does not show that, the usual folder name is assumed,
+   * and a wrong guess shows or hides an action, nothing more.
+   */
+  const getServiceAncestry = (process: Process): number[] | undefined => {
+    if (!isWindows) {
+      return undefined;
+    }
+    const ancestry = getAncestry(process.id, listed.parentById, listed.startedAtById);
+    const servicesAt = ancestry.findIndex((id) => listed.nameById.get(id)?.toLowerCase() === "services");
+    if (servicesAt < 1) {
+      return undefined;
+    }
+    const host = ancestry[servicesAt - 1];
+    const hostPath = (listed.pathById.get(host) ?? "").toLowerCase();
+    const servicesPath = (listed.pathById.get(ancestry[servicesAt]) ?? "").toLowerCase();
+    const windowsFolder = servicesPath.endsWith("\\system32\\services.exe")
+      ? servicesPath.slice(0, -"system32\\services.exe".length)
+      : undefined;
+    const isInWindowsFolder = windowsFolder ? hostPath.startsWith(windowsFolder) : /^[a-z]:\\windows\\/.test(hostPath);
+    if (listed.nameById.get(host)?.toLowerCase() === "svchost" || isInWindowsFolder) {
+      return undefined;
+    }
+    return ancestry.slice(0, servicesAt);
+  };
+
+  /** Runs one service action through the administrator prompt and reports what came of it. */
+  const runServiceAction = async (service: ServiceSubject, action: ServiceAction) => {
+    const verb = SERVICE_VERBS[action];
+    const toast = await showToastSafely({ title: `${verb.ing} ${service.displayName}`, style: Toast.Style.Animated });
+    const report = (style: Toast.Style, title: string, message?: string, primaryAction?: Toast.ActionOptions) => {
+      if (!toast) {
+        void showToastSafely({ style, title, message, primaryAction });
+        return;
+      }
+      toast.style = style;
+      toast.title = title;
+      toast.message = message;
+      toast.primaryAction = primaryAction;
+    };
+
+    const forget = () => updateDisabledServices((services) => removeDisabledService(services, service.name));
+
+    try {
+      // The way back is stored before anything is changed: whatever fails after this point,
+      // the service is already listed under Disabled Services.
+      let restoreTo = service.startMode;
+      if (action === "disable") {
+        const entry: DisabledService = {
+          name: service.name,
+          displayName: service.displayName,
+          restoreTo: service.startMode,
+          pathHash: service.pathHash,
+        };
+        const stored = await updateDisabledServices((services) =>
+          recordDisabledService(services, entry, service.startMode),
+        );
+        restoreTo =
+          stored.find((item) => item.name.toLowerCase() === service.name.toLowerCase())?.restoreTo ?? restoreTo;
+      }
+
+      const result = await controlService({ name: service.name, pathHash: service.pathHash }, action, restoreTo);
+      const isDisabledNow = "startMode" in result && result.startMode === "Disabled";
+      // A disable that did not happen leaves nothing to enable again, unless the service was
+      // disabled before this attempt (then the entry is older than it and still right).
+      if (action === "disable" && !isDisabledNow && service.startMode !== "Disabled") {
+        await forget().catch(() => undefined);
+      }
+
+      if (result.outcome === "cancelled") {
+        report(
+          Toast.Style.Failure,
+          `Canceled ${verb.ing} ${service.displayName}`,
+          "Administrator access was not granted.",
+        );
+        return;
+      }
+      if (result.outcome === "refused") {
+        // Nothing left to enable: Windows no longer has it, or it is enabled already.
+        if (action === "enable" && (result.reason === "gone" || result.reason === "already-enabled")) {
+          await forget().catch(() => undefined);
+        }
+        report(
+          Toast.Style.Failure,
+          `Did Not ${verb.now} ${service.displayName}`,
+          `${SERVICE_REFUSALS[result.reason]} Nothing was changed.`,
+        );
+        noteProcessTableChanged(true);
+        return;
+      }
+      if (result.outcome === "unchanged") {
+        report(Toast.Style.Failure, `Failed to ${verb.now} ${service.displayName}`, "Windows did not allow it.");
+        return;
+      }
+
+      if (action === "disable") {
+        report(
+          Toast.Style.Success,
+          `Disabled ${service.displayName}`,
+          result.isRunning
+            ? "Windows has not stopped it yet, so it may run until the next restart. Enable it again under Disabled Services."
+            : "Enable it again under Disabled Services.",
+          {
+            title: "Enable Again",
+            onAction: () => runServiceAction({ ...service, startMode: restoreTo }, "enable"),
+          },
+        );
+      } else if (action === "enable") {
+        await forget().catch(() => undefined);
+        report(
+          Toast.Style.Success,
+          `Enabled ${service.displayName}`,
+          result.isRunning ? undefined : "It is set up as before, but it did not start now.",
+        );
+      } else {
+        report(Toast.Style.Success, `Stopped ${service.displayName}`);
+      }
+      noteProcessTableChanged(true);
+    } catch (error) {
+      report(
+        Toast.Style.Failure,
+        `Failed to ${verb.now} ${service.displayName}`,
+        error instanceof Error ? error.message : undefined,
+      );
+    }
+  };
+
+  /** Stop or disable the service that runs a process, found on demand unless already known. */
+  const controlServiceOf = async (process: Process, action: "stop" | "disable", knownService?: WindowsService) => {
+    const processName = process.processName;
+    const verb = SERVICE_VERBS[action];
+    let service = knownService;
+
+    if (!service) {
+      const toast = await showToastSafely({ title: "Looking for the Service", style: Toast.Style.Animated });
+      try {
+        service = await findOwningService(
+          getAncestry(process.id, listed.parentById, listed.startedAtById),
+          listed.startedAtById,
+        );
+      } catch {
+        service = undefined;
+      }
+      await toast?.hide().catch(() => undefined);
+    }
+
+    if (!service) {
+      void showToastSafely({ title: `${processName} Is Not Run by a Service`, style: Toast.Style.Failure });
+      return;
+    }
+    const control = getServiceControl(service);
+    if (control !== "allowed") {
+      void showToastSafely({
+        title: `Cannot ${verb.now} ${service.displayName}`,
+        message:
+          control === "part-of-windows"
+            ? "It is part of Windows."
+            : control === "shared-process"
+              ? "It shares its process with other Windows services."
+              : control === "needed-by-others"
+                ? `These running services depend on it: ${service.runningDependents.join(", ")}.`
+                : "Its name cannot be used in a command.",
+        style: Toast.Style.Failure,
+      });
+      return;
+    }
+
+    const consequence =
+      action === "stop"
+        ? "Stopping it asks Windows to end the service. It stays off until something starts it again or Windows restarts."
+        : "Disabling it asks Windows to end the service and not to start it again, until you enable it under Disabled Services.";
+    const confirmed = await confirmAlert({
+      title: `${verb.now} ${service.displayName}?`,
+      message: `${processName} is run by the Windows service ${service.name}. ${consequence}`,
+      icon: { source: Icon.Warning, tintColor: Color.Orange },
+      primaryAction: { title: `${verb.now} Service`, style: Alert.ActionStyle.Destructive },
+    });
+    if (!confirmed) {
+      void showToastSafely({ title: `Canceled ${verb.ing} ${service.displayName}`, style: Toast.Style.Failure });
+      return;
+    }
+
+    // What was confirmed is this executable under this name; the elevated script checks both.
+    await runServiceAction(
+      {
+        name: service.name,
+        displayName: service.displayName,
+        startMode: service.startMode,
+        pathHash: hashServicePath(service.path),
+      },
+      action,
     );
   };
 
@@ -537,6 +874,7 @@ export default function ProcessList() {
 
   const renderProcess = (process: Process) => {
     const canRestartProcess = hasRestartLaunchPath(process);
+    const isRunByService = getServiceAncestry(process) !== undefined;
     const icon = fileIcon(process);
     return (
       <List.Item
@@ -609,6 +947,16 @@ export default function ProcessList() {
                 shortcut={{ modifiers: ["opt", "shift"], key: "return" }}
                 onAction={() => killAllProcesses(process, true)}
               />
+              {isRunByService ? (
+                <Action title="Stop Service" icon={Icon.Stop} onAction={() => controlServiceOf(process, "stop")} />
+              ) : null}
+              {isRunByService ? (
+                <Action
+                  title="Disable Service"
+                  icon={Icon.MinusCircle}
+                  onAction={() => controlServiceOf(process, "disable")}
+                />
+              ) : null}
               {process.path == null ? null : (
                 <Action.CopyToClipboard
                   title="Copy Path"
@@ -684,6 +1032,48 @@ export default function ProcessList() {
       >
         {page.items.map(renderProcess)}
       </List.Section>
+      {shownDisabledServices.length > 0 ? (
+        <List.Section title="Disabled Services">
+          {shownDisabledServices.map((service) => (
+            <List.Item
+              key={`service:${service.name.toLowerCase()}`}
+              id={`service:${service.name.toLowerCase()}`}
+              title={service.displayName}
+              subtitle={service.name}
+              icon={{ source: Icon.MinusCircle, tintColor: Color.SecondaryText }}
+              accessories={[{ tag: "Disabled" }]}
+              actions={
+                <ActionPanel>
+                  <Action
+                    title="Enable Service"
+                    icon={Icon.Play}
+                    onAction={() =>
+                      runServiceAction(
+                        {
+                          name: service.name,
+                          displayName: service.displayName,
+                          startMode: service.restoreTo,
+                          pathHash: service.pathHash,
+                        },
+                        "enable",
+                      )
+                    }
+                  />
+                  <Action
+                    title="Remove from List"
+                    icon={Icon.Trash}
+                    onAction={() =>
+                      updateDisabledServices((services) => removeDisabledService(services, service.name)).catch(() =>
+                        showToastSafely({ title: "Could Not Remove It from the List", style: Toast.Style.Failure }),
+                      )
+                    }
+                  />
+                </ActionPanel>
+              }
+            />
+          ))}
+        </List.Section>
+      ) : null}
     </List>
   );
 }
