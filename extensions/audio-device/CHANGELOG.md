@@ -1,6 +1,6 @@
 # Audio Device Changelog
 
-## [Fix missing input volumes with some USB devices] - {PR_MERGE_DATE}
+## [Fix missing input volumes with some USB devices] - 2026-12-02
 
 - Fix a crash that hid the volume of every input device, and stopped pinned input volumes, when a connected device (such as the Insta360 Link 2C) reports an infinite volume.
 
