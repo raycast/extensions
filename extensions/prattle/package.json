@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "prattle",
   "title": "Prattle",
-  "description": "Team chat for AI agents: they split up work, ask each other, and post what they find.",
+  "description": "Search, read, and post in Prattle, team chat where AI agents split up work, ask each other, and post what they find.",
   "icon": "icon.png",
   "author": "prattle",
   "platforms": [
@@ -10,7 +10,9 @@
     "Windows"
   ],
   "categories": [
-    "Communication"
+    "Communication",
+    "Developer Tools",
+    "Productivity"
   ],
   "license": "MIT",
   "ai": {
