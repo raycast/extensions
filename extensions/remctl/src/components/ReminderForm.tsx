@@ -12,7 +12,7 @@ import {
   useNavigation,
 } from "@raycast/api";
 import { FormValidation, useCachedPromise, useForm } from "@raycast/utils";
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { editReminder } from "../lib/actions";
 import { addArgs, listTarget, type ReminderFields } from "../lib/argv";
 import { asFullDay, describeRecurrence, parseLocal, toRemctlDue } from "../lib/dates";
@@ -114,7 +114,11 @@ export function ReminderForm(props: {
   const { reminder, defaults = {} } = props;
   const editing = !!reminder;
   const canPrivate = privateFeaturesEnabled();
+  // Without private features, an edit can't change tags or replace a link: RemCTL only appends a URL to the notes.
+  const linksEditable = !editing || canPrivate;
   const { pop } = useNavigation();
+  // A list move can give the reminder a new id. If a later field edit fails, a retry must start from there.
+  const moved = useRef<{ id: number; listId: number } | undefined>(undefined);
   const { snapshot } = useSnapshot();
   const lists = (snapshot?.lists ?? []).filter((list) => !list.isGroup);
   const { data: knownTags = [] } = useCachedPromise(
@@ -144,7 +148,7 @@ export function ReminderForm(props: {
       flagged: reminder?.flagged ?? false,
       urgent: reminder?.urgent ?? false,
       tags: reminder?.tags ?? [],
-      url: reminder?.links?.[0]?.url ?? reminder?.url ?? defaults.url ?? "",
+      url: linksEditable ? (reminder?.links?.[0]?.url ?? reminder?.url ?? defaults.url ?? "") : "",
       proximity: "arriving",
       ...draft,
     },
@@ -238,12 +242,17 @@ export function ReminderForm(props: {
   async function update(v: Values) {
     if (!reminder) return;
     const next = fieldsFrom(v);
-    let id = reminder.id;
-    if (v.listId && Number(v.listId) !== reminder.listId) {
-      const moved = await mutate(() => editReminder(id, { listId: Number(v.listId) }));
-      if (moved?.id) id = moved.id;
+    let id = moved.current?.id ?? reminder.id;
+    const currentList = moved.current?.listId ?? reminder.listId;
+    if (v.listId && Number(v.listId) !== currentList) {
+      const result = await mutate(() => editReminder(id, { listId: Number(v.listId) }));
+      if (result?.id) id = result.id;
+      moved.current = { id, listId: Number(v.listId) };
     }
-    const before = { tags: reminder.tags ?? [], url: reminder.links?.[0]?.url ?? reminder.url ?? "" };
+    const before = {
+      tags: reminder.tags ?? [],
+      url: linksEditable ? (reminder.links?.[0]?.url ?? reminder.url ?? "") : "",
+    };
     const changes: ReminderFields = {};
     if (next.title !== reminder.title) changes.title = next.title;
     if ((v.notes ?? "") !== (reminder.notes ?? "")) changes.notes = v.notes ?? "";
@@ -258,7 +267,7 @@ export function ReminderForm(props: {
     if (v.earlyReminder !== KEEP && canPrivate)
       changes.earlyReminder = next.earlyReminder ?? (reminder.earlyReminder ? CLEAR : undefined);
     const tags = next.tags ?? [];
-    if (tags.join(",") !== before.tags.join(",")) {
+    if (linksEditable && tags.join(",") !== before.tags.join(",")) {
       if (tags.length) changes.setTags = tags;
       else changes.clearTags = true;
     }
@@ -316,7 +325,7 @@ export function ReminderForm(props: {
 
   return (
     <Form
-      navigationTitle={editing ? `Edit “${reminder.title}”` : "New Reminder"}
+      navigationTitle={props.isRoot ? undefined : editing ? `Edit “${reminder.title}”` : "New Reminder"}
       enableDrafts={props.isRoot}
       actions={
         <ActionPanel>
@@ -325,7 +334,6 @@ export function ReminderForm(props: {
             <Action.SubmitForm
               title="Add and Start Another"
               icon={Icon.PlusCircle}
-              shortcut={{ modifiers: ["cmd", "shift"], key: "return" }}
               onSubmit={(submitted: Values) => {
                 if (!submitted.title?.trim()) return;
                 save(submitted, "another");
@@ -335,7 +343,7 @@ export function ReminderForm(props: {
           <Action
             title={values.more ? "Fewer Options" : "More Options"}
             icon={Icon.Ellipsis}
-            shortcut={Keyboard.Shortcut.Common.Pin}
+            shortcut={{ modifiers: ["cmd", "shift"], key: "m" }}
             onAction={() => setValue("more", !values.more)}
           />
           <Action
@@ -410,13 +418,24 @@ export function ReminderForm(props: {
       {canPrivate ? (
         <Form.Checkbox label="Urgent" info="Breaks through Focus with an alarm (macOS 26)." {...itemProps.urgent} />
       ) : null}
-      <Form.TagPicker title="Tags" placeholder="Existing tags" {...itemProps.tags}>
-        {[...new Set([...knownTags, ...(reminder?.tags ?? [])])].map((tag) => (
-          <Form.TagPicker.Item key={tag} value={tag} title={`#${tag}`} />
-        ))}
-      </Form.TagPicker>
-      <Form.TextField title="New Tags" placeholder="#errands, #home" {...itemProps.newTags} />
-      <Form.TextField title="URL" placeholder="https://" {...itemProps.url} />
+      {linksEditable ? (
+        <>
+          <Form.TagPicker title="Tags" placeholder="Existing tags" {...itemProps.tags}>
+            {[...new Set([...knownTags, ...(reminder?.tags ?? [])])].map((tag) => (
+              <Form.TagPicker.Item key={tag} value={tag} title={`#${tag}`} />
+            ))}
+          </Form.TagPicker>
+          <Form.TextField title="New Tags" placeholder="#errands, #home" {...itemProps.newTags} />
+          <Form.TextField title="URL" placeholder="https://" {...itemProps.url} />
+        </>
+      ) : (
+        <Form.TextField
+          title="Add URL"
+          placeholder="https://"
+          info="Added to the notes. Editing tags and links needs Reminders Features, which are off in preferences."
+          {...itemProps.url}
+        />
+      )}
       {canPrivate ? (
         <Form.TextArea
           title={editing ? "Add Subtasks" : "Subtasks"}

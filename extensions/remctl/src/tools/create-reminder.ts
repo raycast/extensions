@@ -60,5 +60,6 @@ export const confirmation: Tool.Confirmation<Input> = async (input) =>
 
 /** Create one reminder. Returns its numeric id (`numericId`) and any warnings. */
 export default async function tool(input: Input) {
-  return write(addArgs(input));
+  // The Reminders Features preference limits the extension's forms, not the AI (see README).
+  return write(addArgs(input, { allowPrivate: true }));
 }

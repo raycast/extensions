@@ -3,7 +3,11 @@ import { withRemctl } from "./components/SetupScreen";
 
 function Command() {
   return (
-    <RemindersView initialView="all" searchBarPlaceholder="Search titles, notes, lists, sections, tags, and links" />
+    <RemindersView
+      isRoot
+      initialView="all"
+      searchBarPlaceholder="Search titles, notes, lists, sections, tags, and links"
+    />
   );
 }
 

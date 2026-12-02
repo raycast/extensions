@@ -1,6 +1,6 @@
 import type { Tool } from "@raycast/api";
 import { opt } from "../lib/argv";
-import { confirmWrite, write } from "../lib/tools";
+import { confirmWrite, read, write } from "../lib/tools";
 
 type Input = {
   /** restoreId from get-recently-deleted. */
@@ -10,8 +10,18 @@ type Input = {
   listId?: number;
 };
 
-export const confirmation: Tool.Confirmation<Input> = async (input) =>
-  confirmWrite("Restore this reminder?", [{ name: "Into", value: input.list ?? String(input.listId ?? "") }]);
+type Deleted = { items?: { restoreId: number; title: string; subtasks?: unknown[] }[] };
+
+/** Name the reminder being restored: look its restoreId up in Recently Deleted. */
+export const confirmation: Tool.Confirmation<Input> = async (input) => {
+  const found = await read(["deleted", "--limit", "500"])
+    .then((page) => (page as Deleted).items?.find((item) => item.restoreId === input.restoreId))
+    .catch(() => undefined);
+  return confirmWrite(found ? `Restore “${found.title}”?` : `Restore deleted reminder #${input.restoreId}?`, [
+    { name: "Into", value: input.list ?? String(input.listId ?? "") },
+    { name: "Subtasks", value: found?.subtasks?.length ? String(found.subtasks.length) : undefined },
+  ]);
+};
 
 /** Recover a deleted reminder and its subtasks into a list, keeping their ids. */
 export default async function tool(input: Input) {

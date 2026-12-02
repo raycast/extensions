@@ -15,6 +15,7 @@ import { useCompletedItems, useListItems, useSmartListItems, useSnapshot } from 
 import type { Reminder, ReminderList, Snapshot } from "../lib/types";
 import { ReminderActions, type Neighbors } from "./ReminderActions";
 import { ReminderDetail } from "./ReminderDetail";
+import { FailureEmptyView, useFailureToast } from "./LoadFailure";
 import { ReminderForm } from "./ReminderForm";
 import { useBadges } from "./useBadges";
 
@@ -155,26 +156,30 @@ const EMPTY: Partial<Record<string, { title: string; description: string; icon: 
 /**
  * The reminder list behind Today, Upcoming, Flagged, Search, and every list.
  * Date views come straight from the shared snapshot; list and smart-list views
- * add one ordered query each.
+ * add one ordered query each. `isRoot` is set when a command returns this view
+ * directly: Raycast then shows the command's own title.
  */
 export function RemindersView({
   initialView,
   searchBarPlaceholder,
+  isRoot = false,
 }: {
   initialView: ViewId;
   searchBarPlaceholder?: string;
+  isRoot?: boolean;
 }) {
   const [view, setView] = useState<ViewId>(initialView);
   const [showDetail, setShowDetail] = useCachedState("show-detail", false);
   const [showCompleted, setShowCompleted] = useState(false);
-  const { snapshot, isLoading, revalidate } = useSnapshot();
+  const { snapshot, isLoading, revalidate, error: snapshotError } = useSnapshot();
   useBadges(snapshot?.lists);
 
   const listId = view.startsWith("list:") ? Number(view.slice(5)) : undefined;
   const smartId = view.startsWith("smart:") ? Number(view.slice(6)) : undefined;
   const listQuery = useListItems(listId, showCompleted);
   const smartQuery = useSmartListItems(smartId);
-  const completedQuery = useCompletedItems(view === "completed" || (view === "all" && showCompleted));
+  const completedShown = view === "completed" || (view === "all" && showCompleted);
+  const completedQuery = useCompletedItems(completedShown);
 
   const items = useMemo(() => {
     if (listId !== undefined) {
@@ -200,6 +205,10 @@ export function RemindersView({
   const ordered = listId !== undefined && !listsById.get(listId)?.isGroup;
   const title = viewTitle(view, snapshot);
   const total = groups.reduce((sum, group) => sum + group.items.length, 0);
+  // Only the queries this view shows can report a failure.
+  const viewError = listId !== undefined ? listQuery.error : smartId !== undefined ? smartQuery.error : undefined;
+  const error = viewError ?? (completedShown ? completedQuery.error : undefined) ?? snapshotError;
+  useFailureToast(error, total > 0, "Couldn't refresh reminders");
 
   function neighbors(group: Group, item: Reminder): Neighbors | undefined {
     if (!ordered) return undefined;
@@ -268,39 +277,45 @@ export function RemindersView({
     <List
       isLoading={loading}
       isShowingDetail={showDetail && total > 0}
-      navigationTitle={`${title}${total ? ` · ${total}` : ""}`}
+      navigationTitle={isRoot ? undefined : `${title}${total ? ` · ${total}` : ""}`}
       searchBarPlaceholder={searchBarPlaceholder ?? `Search ${title}`}
       filtering={{ keepSectionOrder: true }}
       searchBarAccessory={<ViewDropdown view={view} onChange={setView} snapshot={snapshot} />}
     >
-      <List.EmptyView
-        title={loading && !snapshot ? "Loading reminders…" : empty.title}
-        description={loading && !snapshot ? undefined : empty.description}
-        icon={empty.icon}
-        actions={
-          <ActionPanel>
-            <Action.Push
-              title="New Reminder"
-              icon={Icon.Plus}
-              shortcut={Keyboard.Shortcut.Common.New}
-              target={<ReminderForm defaults={{ listId, due: view === "today" ? asFullDay(new Date()) : undefined }} />}
-            />
-            <Action
-              title="Refresh"
-              icon={Icon.ArrowClockwise}
-              shortcut={Keyboard.Shortcut.Common.Refresh}
-              onAction={refresh}
-            />
-            {listId !== undefined ? (
-              <Action
-                title={showCompleted ? "Hide Completed" : "Show Completed"}
-                icon={Icon.Eye}
-                onAction={() => setShowCompleted(!showCompleted)}
+      {error && !loading ? (
+        <FailureEmptyView error={error} title="Couldn't load reminders" onRetry={refresh} />
+      ) : (
+        <List.EmptyView
+          title={loading && !snapshot ? "Loading reminders…" : empty.title}
+          description={loading && !snapshot ? undefined : empty.description}
+          icon={empty.icon}
+          actions={
+            <ActionPanel>
+              <Action.Push
+                title="New Reminder"
+                icon={Icon.Plus}
+                shortcut={Keyboard.Shortcut.Common.New}
+                target={
+                  <ReminderForm defaults={{ listId, due: view === "today" ? asFullDay(new Date()) : undefined }} />
+                }
               />
-            ) : null}
-          </ActionPanel>
-        }
-      />
+              <Action
+                title="Refresh"
+                icon={Icon.ArrowClockwise}
+                shortcut={Keyboard.Shortcut.Common.Refresh}
+                onAction={refresh}
+              />
+              {listId !== undefined ? (
+                <Action
+                  title={showCompleted ? "Hide Completed" : "Show Completed"}
+                  icon={Icon.Eye}
+                  onAction={() => setShowCompleted(!showCompleted)}
+                />
+              ) : null}
+            </ActionPanel>
+          }
+        />
+      )}
       {groups
         .filter((group) => group.items.length > 0)
         .map((group) => (

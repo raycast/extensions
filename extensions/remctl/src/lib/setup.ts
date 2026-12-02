@@ -1,4 +1,5 @@
-import { Clipboard, launchCommand, LaunchType, open, showToast, Toast } from "@raycast/api";
+import { Clipboard, launchCommand, LaunchType, open } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { INSTALL_URL, RemctlError, resolveRemctl } from "./remctl";
 
 export { INSTALL_URL };
@@ -42,6 +43,18 @@ export function setupProblemFrom(error: unknown): SetupProblem | undefined {
   return SETUP_CODES.has(error.code ?? "") ? { kind: "setup", message: error.message } : undefined;
 }
 
+/** Open another command of this extension, explaining the failure if it's turned off in Raycast. */
+export async function openCommand(name: string, title: string) {
+  try {
+    await launchCommand({ name, type: LaunchType.UserInitiated });
+  } catch (error) {
+    await showFailureToast(error, {
+      title: `Couldn't open ${title}`,
+      message: `Turn on “${title}” in Raycast Settings → Extensions → RemCTL.`,
+    });
+  }
+}
+
 /** For commands without a view: open the install screen if RemCTL is missing. Returns true if it did. */
 export async function openSetupIfMissing() {
   const problem = installProblem();
@@ -59,15 +72,13 @@ export async function openSetupIfMissing() {
 export async function showFailure(title: string, error: unknown) {
   const problem = setupProblemFrom(error);
   if (problem?.kind === "install") {
-    await showToast({
-      style: Toast.Style.Failure,
+    await showFailureToast(error, {
       title: "RemCTL isn't installed",
       message: "This extension needs the free RemCTL app.",
       primaryAction: { title: "Install RemCTL", onAction: () => open(INSTALL_URL) },
     });
   } else if (problem) {
-    await showToast({
-      style: Toast.Style.Failure,
+    await showFailureToast(error, {
       title: "Finish setting up RemCTL",
       message: problem.message,
       primaryAction: {
@@ -76,10 +87,6 @@ export async function showFailure(title: string, error: unknown) {
       },
     });
   } else {
-    await showToast({
-      style: Toast.Style.Failure,
-      title,
-      message: error instanceof Error ? error.message : String(error),
-    });
+    await showFailureToast(error, { title });
   }
 }

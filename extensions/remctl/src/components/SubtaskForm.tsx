@@ -6,6 +6,7 @@ export function SubtaskForm({
   onSubmit,
 }: {
   parent: Reminder;
+  /** Must reject when the write fails; the form then stays open. */
   onSubmit: (titles: string[]) => Promise<unknown>;
 }) {
   const { pop } = useNavigation();
@@ -23,8 +24,12 @@ export function SubtaskForm({
                 .map((line) => line.replace(/^[-*•]\s*/, "").trim())
                 .filter(Boolean);
               if (!titles.length) return;
-              pop();
-              await onSubmit(titles);
+              try {
+                await onSubmit(titles);
+                pop();
+              } catch {
+                // The failure toast says why; keep the form so nothing typed is lost.
+              }
             }}
           />
         </ActionPanel>

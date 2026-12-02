@@ -15,7 +15,7 @@ function Command(props: LaunchProps<{ arguments: Arguments.ShowList }>) {
   if (!list) {
     return <Detail isLoading={!snapshot} markdown={snapshot ? `## No list matches “${props.arguments.list}”` : ""} />;
   }
-  return <RemindersView initialView={`list:${list.id}`} />;
+  return <RemindersView initialView={`list:${list.id}`} isRoot />;
 }
 
 export default withRemctl(Command);

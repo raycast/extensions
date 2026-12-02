@@ -92,7 +92,8 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
  * combined with other changes when RemCTL has to copy the reminder; then move first, and edit the new id.
  */
 export default async function tool(input: Input) {
-  const { args, flagCommand } = editArgs(input.reminderId, fields(input));
+  // The Reminders Features preference limits the extension's forms, not the AI (see README).
+  const { args, flagCommand } = editArgs(input.reminderId, fields(input), { allowPrivate: true });
   const results = [];
   if (args) results.push(await write(args));
   if (flagCommand) results.push(await write(flagCommand));

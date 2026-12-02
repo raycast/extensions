@@ -53,7 +53,3 @@ A bundled **Daily Review** skill walks through overdue, today, and flagged remin
 ## Privacy
 
 The extension talks only to RemCTL on your Mac, and RemCTL talks only to Reminders. The one exception is addresses: when you add a location reminder, or ask Raycast AI to check an address, RemCTL sends that address to Apple's geocoding service to find its coordinates. When you use Raycast AI, your prompt and the reminders the AI reads go to the model you picked in Raycast, as with any AI extension.
-
-## Build it yourself
-
-The extension is open source and lives in the [RemCTL repository](https://github.com/viticci/remctl/tree/main/raycast). [Install the Raycast extension from source](https://github.com/viticci/remctl/blob/main/docs/raycast.md) explains how to build and install it by hand.

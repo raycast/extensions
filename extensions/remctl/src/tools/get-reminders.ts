@@ -3,6 +3,9 @@ import { compact, findList, freshSnapshot } from "../lib/tools";
 import { workspace } from "../lib/remctl";
 import type { Reminder, WorkspacePage } from "../lib/types";
 
+/** The most reminders one answer carries; larger results say they were shortened. */
+const LIMIT = 200;
+
 type Input = {
   /**
    * Which reminders to read:
@@ -29,8 +32,13 @@ export default async function tool(input: Input) {
   const list = input.list ? findList(snapshot.lists, { list: input.list }) : undefined;
   if (input.list && !list) return { error: `No list named “${input.list}”. Call get-lists for names.` };
   let items: Reminder[];
+  // How many match in all; the completed view reads one page, so it can be more than it returns.
+  let matching: number | undefined;
   if (input.view === "completed") {
-    items = (await workspace<WorkspacePage>({ view: "completed", limit: 100, listId: list?.id })).items;
+    const page = await workspace<WorkspacePage>({ view: "completed", limit: 100, listId: list?.id });
+    items = page.items;
+    matching =
+      page.nextOffset !== null && page.nextOffset !== undefined ? Math.max(page.total, items.length + 1) : page.total;
   } else {
     const now = new Date();
     const horizon = input.days ?? 7;
@@ -54,10 +62,19 @@ export default async function tool(input: Input) {
       )
       .sort((a, b) => (shownDate(a)?.getTime() ?? Infinity) - (shownDate(b)?.getTime() ?? Infinity));
   }
+  const returned = items.slice(0, LIMIT);
+  const count = Math.max(matching ?? items.length, items.length);
   return {
     view: input.view,
     today: new Date().toDateString(),
-    count: items.length,
-    reminders: items.slice(0, 200).map(compact),
+    count,
+    returned: returned.length,
+    ...(count > returned.length
+      ? {
+          truncated: true,
+          note: `Only ${returned.length} of ${count} reminders${input.view === "completed" ? ", most recently completed first" : ", soonest first"}. Narrow the request (a list, or a shorter "upcoming" range) before acting on all of them.`,
+        }
+      : {}),
+    reminders: returned.map(compact),
   };
 }

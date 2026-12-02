@@ -15,7 +15,7 @@ function Command() {
     const parts = [`${items.length - overdue} today`, overdue ? `${overdue} overdue` : undefined].filter(Boolean);
     updateCommandMetadata({ subtitle: parts.join(" · ") }).catch(() => undefined);
   });
-  return <RemindersView initialView="today" />;
+  return <RemindersView initialView="today" isRoot />;
 }
 
 export default withRemctl(Command);

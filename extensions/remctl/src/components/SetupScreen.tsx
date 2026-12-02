@@ -1,19 +1,11 @@
-import {
-  Action,
-  ActionPanel,
-  Detail,
-  Icon,
-  Keyboard,
-  launchCommand,
-  LaunchType,
-  openExtensionPreferences,
-} from "@raycast/api";
+import { Action, ActionPanel, Detail, Icon, Keyboard, openExtensionPreferences } from "@raycast/api";
 import { ComponentType, useCallback, useEffect, useState } from "react";
 import { cachedSnapshot, fetchSnapshot } from "../lib/store";
 import {
   DOWNLOAD_URL,
   INSTALL_URL,
   installProblem,
+  openCommand,
   SETUP_COMMAND,
   setupProblemFrom,
   type SetupProblem,
@@ -54,7 +46,6 @@ export function SetupScreen({ problem, onRetry }: { problem: SetupProblem; onRet
   const install = problem.kind === "install";
   return (
     <Detail
-      navigationTitle={install ? "Install RemCTL" : "Finish Setting Up RemCTL"}
       markdown={install ? INSTALL_MARKDOWN : setupMarkdown(problem.message)}
       actions={
         <ActionPanel>
@@ -69,7 +60,7 @@ export function SetupScreen({ problem, onRetry }: { problem: SetupProblem; onRet
               <Action
                 title="Open RemCTL Status"
                 icon={Icon.Heartbeat}
-                onAction={() => launchCommand({ name: "remctl-status", type: LaunchType.UserInitiated })}
+                onAction={() => openCommand("remctl-status", "RemCTL Status")}
               />
               <Action.OpenInBrowser title="Open Install Guide" icon={Icon.Book} url={INSTALL_URL} />
             </>

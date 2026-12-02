@@ -1,19 +1,9 @@
-import {
-  Color,
-  getPreferenceValues,
-  Icon,
-  launchCommand,
-  LaunchType,
-  MenuBarExtra,
-  open,
-  showHUD,
-  Keyboard,
-} from "@raycast/api";
+import { Color, getPreferenceValues, Icon, MenuBarExtra, open, showHUD, Keyboard } from "@raycast/api";
 import { dayDiff, dueLabel, isDueByToday, shownDate } from "./lib/dates";
 import { reminderIcon } from "./lib/format";
 import { remctl } from "./lib/remctl";
 import { mutate, useSnapshot } from "./lib/store";
-import { INSTALL_URL, setupProblemFrom } from "./lib/setup";
+import { INSTALL_URL, openCommand, setupProblemFrom } from "./lib/setup";
 import type { Reminder } from "./lib/types";
 
 const shorten = (text: string, max = 28) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
@@ -71,9 +61,7 @@ export default function Command() {
         <MenuBarExtra.Item
           title={install ? "Install RemCTL…" : "Finish Setting Up RemCTL…"}
           icon={install ? Icon.Download : Icon.Heartbeat}
-          onAction={() =>
-            install ? open(INSTALL_URL) : launchCommand({ name: "remctl-status", type: LaunchType.UserInitiated })
-          }
+          onAction={() => (install ? open(INSTALL_URL) : openCommand("remctl-status", "RemCTL Status"))}
         />
       </MenuBarExtra>
     );
@@ -100,13 +88,13 @@ export default function Command() {
           title="New Reminder…"
           icon={Icon.Plus}
           shortcut={Keyboard.Shortcut.Common.New}
-          onAction={() => launchCommand({ name: "add-reminder", type: LaunchType.UserInitiated })}
+          onAction={() => openCommand("add-reminder", "Add Reminder")}
         />
         <MenuBarExtra.Item
           title="Show Today in Raycast"
           icon={Icon.Calendar}
           shortcut={{ modifiers: ["cmd"], key: "t" }}
-          onAction={() => launchCommand({ name: "today", type: LaunchType.UserInitiated })}
+          onAction={() => openCommand("today", "Today")}
         />
         <MenuBarExtra.Item
           title="Open Reminders"

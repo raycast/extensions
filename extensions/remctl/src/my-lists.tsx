@@ -1,9 +1,9 @@
 import { Action, ActionPanel, Alert, Color, confirmAlert, Icon, Keyboard, List, showInFinder } from "@raycast/api";
 import { createDeeplink } from "@raycast/utils";
-import { writeFile } from "node:fs/promises";
+import { access, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { withToast } from "./lib/actions";
+import { runWithToast, withToast } from "./lib/actions";
 import { listTarget, opt } from "./lib/argv";
 import { listIcon, pluralize, smartListIcon } from "./lib/format";
 import { privateFeaturesEnabled, remctl, runRemctl } from "./lib/remctl";
@@ -12,6 +12,7 @@ import type { ReminderList, Section, SmartList, Snapshot } from "./lib/types";
 import { ListForm, NameForm, SmartListForm } from "./components/ListForms";
 import { ReminderForm } from "./components/ReminderForm";
 import { RemindersView, type ViewId } from "./components/RemindersView";
+import { FailureEmptyView, useFailureToast } from "./components/LoadFailure";
 import { useBadges } from "./components/useBadges";
 import { withRemctl } from "./components/SetupScreen";
 
@@ -26,8 +27,9 @@ const BUILT_IN_VIEWS: Record<string, ViewId> = {
 };
 
 function Command() {
-  const { snapshot, isLoading, revalidate } = useSnapshot();
+  const { snapshot, isLoading, revalidate, error } = useSnapshot();
   useBadges(snapshot?.lists);
+  useFailureToast(error, !!snapshot, "Couldn't refresh your lists");
   const lists = snapshot?.lists ?? [];
   const smartLists = snapshot?.smartLists ?? [];
   const topLevel = lists.filter((list) => !list.isGroup && list.parentListId === undefined && !list.group);
@@ -57,6 +59,14 @@ function Command() {
     flagged: counts?.flagged,
     urgent: snapshot ? snapshot.items.filter((item) => item.urgent && !item.completed).length : undefined,
   };
+
+  if (error && !snapshot) {
+    return (
+      <List isLoading={isLoading}>
+        <FailureEmptyView error={error} title="Couldn't load your lists" onRetry={revalidate} />
+      </List>
+    );
+  }
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search lists">
@@ -190,9 +200,10 @@ function ListActions({
               <NameForm
                 title={`New Section in ${list.title}`}
                 label="Section"
+                placeholder="Errands"
                 submitTitle="Create Section"
                 onSubmit={(name) =>
-                  withToast({ progress: "Creating section…", success: `Created “${name}”` }, () =>
+                  runWithToast({ progress: "Creating section…", success: `Created “${name}”` }, () =>
                     mutate(() => remctl(sectionArgs("section-create", list, name, ["--private"]))),
                   )
                 }
@@ -209,10 +220,11 @@ function ListActions({
                     <NameForm
                       title={`Rename “${section.title}”`}
                       label="Name"
+                      placeholder="Section name"
                       initial={section.title}
                       submitTitle="Rename Section"
                       onSubmit={(name) =>
-                        withToast({ progress: "Renaming…", success: `Renamed to “${name}”` }, () =>
+                        runWithToast({ progress: "Renaming…", success: `Renamed to “${name}”` }, () =>
                           mutate(() =>
                             remctl(
                               sectionArgs("section-rename", list, section.title, [
@@ -266,10 +278,11 @@ function ListActions({
               <NameForm
                 title={`Save “${list.title}” as Template`}
                 label="Template"
+                placeholder="Weekly Review"
                 initial={`${list.title} Template`}
                 submitTitle="Save Template"
                 onSubmit={(name) =>
-                  withToast({ progress: "Saving template…", success: `Saved template “${name}”` }, () =>
+                  runWithToast({ progress: "Saving template…", success: `Saved template “${name}”` }, () =>
                     remctl(["template-create", "--from-list-id", String(list.id), "--private", "--json", "--", name]),
                   )
                 }
@@ -287,10 +300,11 @@ function ListActions({
               <NameForm
                 title={`Rename “${list.title}”`}
                 label="Name"
+                placeholder="Group name"
                 initial={list.title}
                 submitTitle="Rename Group"
                 onSubmit={(name) =>
-                  withToast({ progress: "Renaming group…", success: `Renamed to “${name}”` }, () =>
+                  runWithToast({ progress: "Renaming group…", success: `Renamed to “${name}”` }, () =>
                     mutate(() =>
                       remctl(["group-edit", ...groupTarget, "--private", ...opt("--new-name", name), "--json"]),
                     ),
@@ -317,10 +331,11 @@ function ListActions({
               <NameForm
                 title="New Group"
                 label="Group"
+                placeholder="Work"
                 submitTitle="Create Group"
                 info="Add lists to it from My Lists afterwards."
                 onSubmit={(name) =>
-                  withToast({ progress: "Creating group…", success: `Created “${name}”` }, () =>
+                  runWithToast({ progress: "Creating group…", success: `Created “${name}”` }, () =>
                     mutate(() => remctl(["group-create", "--private", "--json", "--", name])),
                   )
                 }
@@ -373,13 +388,27 @@ function sectionArgs(command: string, list: ReminderList, section: string, optio
   return [command, "--list-id", String(list.id), ...options, "--json", "--", section];
 }
 
+/** A Downloads path that keeps earlier exports, the way Finder does: "Groceries.csv", then "Groceries 2.csv". */
+async function freeExportPath(name: string, format: string) {
+  const base = name.replace(/[/:]/g, "-");
+  for (let n = 1; ; n++) {
+    const path = join(homedir(), "Downloads", `${base}${n > 1 ? ` ${n}` : ""}.${format}`);
+    try {
+      await access(path);
+    } catch {
+      return path;
+    }
+  }
+}
+
 function ExportActions({ list }: { list: ReminderList }) {
   const save = (format: "json" | "csv") => async () => {
     const result = await withToast({ progress: "Exporting…", success: `Exported ${list.title}` }, async () => {
       const output = await runRemctl(["export", "--list-id", String(list.id), "--format", format]);
       if (output.exitCode !== 0) throw new Error(output.stderr.trim() || "Export failed");
-      const path = join(homedir(), "Downloads", `${list.title.replace(/[/:]/g, "-")}.${format}`);
-      await writeFile(path, output.stdout);
+      const path = await freeExportPath(list.title, format);
+      // "wx" refuses to replace a file that appeared since the check.
+      await writeFile(path, output.stdout, { flag: "wx" });
       return path;
     });
     if (result) await showInFinder(result);

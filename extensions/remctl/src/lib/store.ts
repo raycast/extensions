@@ -38,7 +38,17 @@ async function readAll(request: Record<string, unknown>): Promise<WorkspacePage>
   return { ...page, items };
 }
 
+// Stores mounted in this process, so a write can patch and refresh all of them.
+type Registration = { key: string; set: (value: Stored) => void; revalidate: () => void };
+const mounted = new Set<Registration>();
+let epoch = 0;
+let inFlight = 0;
+
+/** True if no write started since `started`: rows read before a write would undo it. */
+const stillCurrent = (started: number) => started === epoch && inFlight === 0;
+
 export async function fetchSnapshot(): Promise<Snapshot> {
+  const started = epoch;
   const page = await readAll({ view: "all" });
   const snapshot: Snapshot = {
     items: page.items,
@@ -48,7 +58,7 @@ export async function fetchSnapshot(): Promise<Snapshot> {
     counts: page.counts,
     generatedAt: page.generatedAt,
   };
-  writeCache(SNAPSHOT_KEY, snapshot);
+  if (stillCurrent(started)) writeCache(SNAPSHOT_KEY, snapshot);
   return snapshot;
 }
 
@@ -56,43 +66,45 @@ export function cachedSnapshot() {
   return readCache<Snapshot>(SNAPSHOT_KEY);
 }
 
-// Stores mounted in this process, so a write can patch and refresh all of them.
-type Registration = { key: string; set: (value: Stored) => void; revalidate: () => void };
-const mounted = new Set<Registration>();
-let epoch = 0;
-let inFlight = 0;
-
 function useStored<T extends Stored>(key: string, fetcher: () => Promise<T>, enabled = true) {
   const [data, setData] = useState<T | undefined>(() => (enabled ? readCache<T>(key) : undefined));
   const [isLoading, setIsLoading] = useState(enabled);
   const [error, setError] = useState<Error>();
   const fetcherRef = useRef(fetcher);
   fetcherRef.current = fetcher;
+  // What this hook shows now. A read for an earlier key or a disabled query must not land.
+  const current = useRef({ key, enabled });
+  current.current = { key, enabled };
 
   const revalidate = useCallback(async () => {
+    // A read lands only while this hook still shows the same key, enabled.
+    const live = () => current.current.key === key && current.current.enabled;
+    if (!live()) return;
     const started = epoch;
     setIsLoading(true);
     try {
       const fresh = await fetcherRef.current();
-      // A write that started after this read would be undone by stale rows.
-      if (started === epoch && inFlight === 0) {
+      if (!live()) return;
+      if (stillCurrent(started)) {
         writeCache(key, fresh);
         setData(fresh);
       }
       setError(undefined);
     } catch (caught) {
-      setError(caught as Error);
+      if (live()) setError(caught as Error);
     } finally {
-      setIsLoading(false);
+      if (live()) setIsLoading(false);
     }
   }, [key]);
 
   useEffect(() => {
     if (!enabled) {
       setData(undefined);
+      setError(undefined);
       setIsLoading(false);
       return;
     }
+    setError(undefined);
     setData(readCache<T>(key));
     revalidate();
     const registration: Registration = {

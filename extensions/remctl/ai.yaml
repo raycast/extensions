@@ -126,3 +126,52 @@ evals:
           arguments:
             reminderId: 77
             due: "2026-12-02"
+
+  - input: "@remctl delete the dentist reminder"
+    mocks:
+      find-reminders:
+        query: dentist
+        total: 1
+        reminders:
+          - { id: 42, title: Call the dentist, list: Personal, link: "x-apple-reminderkit://REMCDReminder/D" }
+      delete-reminders: { status: deleted, deleted: [42] }
+    expected:
+      - callsTool: find-reminders
+      - callsTool:
+          name: delete-reminders
+          arguments:
+            reminderIds: { eq: [42] }
+      - not:
+          callsTool: delete-list
+
+  - input: "@remctl delete my Old Projects list"
+    mocks:
+      get-lists:
+        lists:
+          - { id: 12, title: Old Projects, count: 4 }
+          - { id: 13, title: Projects, count: 9 }
+      delete-list: { status: deleted, id: 12, title: Old Projects }
+    expected:
+      - callsTool:
+          name: delete-list
+          arguments:
+            list: Old Projects
+      - not:
+          callsTool: delete-reminders
+
+  - input: "@remctl bring back the passport reminder I deleted, into my Errands list"
+    mocks:
+      get-recently-deleted:
+        items:
+          - { restoreId: 5, title: Renew passport, deletedDate: "2026-11-30" }
+          - { restoreId: 6, title: Pay rent, deletedDate: "2026-11-29" }
+        total: 2
+        hasMore: false
+      restore-reminder: { status: restored, id: 88, title: Renew passport, list: Errands }
+    expected:
+      - callsTool: get-recently-deleted
+      - callsTool:
+          name: restore-reminder
+          arguments:
+            restoreId: 5
+            list: { includes: Errands }

@@ -11,12 +11,27 @@ const patchOne =
   (item) =>
     item.id === id ? (change === null ? null : { ...item, ...change }) : item;
 
-/** Show progress, then success or RemCTL's own error message. */
+type ToastTitles = { progress: string; success: string; failure?: string };
+
+/** Show progress, then success or RemCTL's own error message. Resolves to undefined on failure. */
 export async function withToast<T>(
-  titles: { progress: string; success: string; failure?: string },
+  titles: ToastTitles,
   work: () => Promise<T>,
   undo?: () => Promise<unknown>,
 ): Promise<T | undefined> {
+  try {
+    return await runWithToast(titles, work, undo);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Like withToast, but rethrows after showing the failure, so a form can stay open with its input. */
+export async function runWithToast<T>(
+  titles: ToastTitles,
+  work: () => Promise<T>,
+  undo?: () => Promise<unknown>,
+): Promise<T> {
   const toast = await showToast({ style: Toast.Style.Animated, title: titles.progress });
   try {
     const result = await work();
@@ -37,7 +52,7 @@ export async function withToast<T>(
     toast.style = Toast.Style.Failure;
     toast.title = titles.failure ?? "RemCTL couldn't do that";
     toast.message = error instanceof Error ? error.message : String(error);
-    return undefined;
+    throw error;
   }
 }
 
@@ -168,12 +183,15 @@ export function reorder(
   return withToast({ progress: "Moving…", success }, () => mutate(() => remctl(args)));
 }
 
+/** Rejects on failure (after its toast), so the subtask form keeps what was typed. */
 export function addSubtasks(parent: Reminder, titles: string[]) {
-  return withToast({ progress: `Adding ${titles.length} subtasks…`, success: `Added ${titles.length} subtasks` }, () =>
-    mutate(
-      () => editReminder(parent.id, { subtasks: titles }),
-      patchOne(parent.id, { subtaskCount: parent.subtaskCount + titles.length }),
-    ),
+  return runWithToast(
+    { progress: `Adding ${titles.length} subtasks…`, success: `Added ${titles.length} subtasks` },
+    () =>
+      mutate(
+        () => editReminder(parent.id, { subtasks: titles }),
+        patchOne(parent.id, { subtaskCount: parent.subtaskCount + titles.length }),
+      ),
   );
 }
 

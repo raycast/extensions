@@ -1,6 +1,6 @@
 import type { Tool } from "@raycast/api";
 import { listTarget, opt } from "../lib/argv";
-import { confirmWrite, write } from "../lib/tools";
+import { confirmWrite, findList, freshSnapshot, write } from "../lib/tools";
 
 type Input = {
   /** The list's current name. Use this or listId. */
@@ -29,6 +29,13 @@ export const confirmation: Tool.Confirmation<Input> = async (input) =>
 
 /** Rename a list, change its appearance or Groceries mode, or pin it. */
 export default async function tool(input: Input) {
+  // A rename changes the name the pin step would look for, so address the list by id first.
+  let target: { list?: string; listId?: number } = input;
+  if (input.newName && input.pinned !== undefined && input.listId === undefined) {
+    const found = findList((await freshSnapshot()).lists, input);
+    if (!found) return { error: `No list named “${input.list}”. Call get-lists for names.` };
+    target = { listId: found.id };
+  }
   const results: unknown[] = [];
   const appearance = [
     ...opt("--new-name", input.newName),
@@ -37,9 +44,9 @@ export default async function tool(input: Input) {
     ...opt("--symbol", input.symbol),
     ...(input.groceries === true ? ["--groceries"] : input.groceries === false ? ["--standard"] : []),
   ];
-  if (appearance.length) results.push(await write(listTarget("list-edit", input, [...appearance, "--private"])));
+  if (appearance.length) results.push(await write(listTarget("list-edit", target, [...appearance, "--private"])));
   if (input.pinned !== undefined)
-    results.push(await write(listTarget(input.pinned ? "list-pin" : "list-unpin", input, ["--private"])));
+    results.push(await write(listTarget(input.pinned ? "list-pin" : "list-unpin", target, ["--private"])));
   if (!results.length) return { error: "Nothing to change." };
   return results.length === 1 ? results[0] : { results };
 }

@@ -165,10 +165,14 @@ export function ListForm({ list }: { list?: ReminderList }) {
   );
 }
 
-/** A one-field form for names: new or renamed sections, groups, and templates. */
+/**
+ * A one-field form for names: new or renamed sections, groups, and templates.
+ * `onSubmit` must reject when the write fails; the form then stays open with the name.
+ */
 export function NameForm(props: {
   title: string;
   label: string;
+  placeholder: string;
   initial?: string;
   submitTitle: string;
   info?: string;
@@ -179,8 +183,12 @@ export function NameForm(props: {
     initialValues: { name: props.initial ?? "" },
     validation: { name: FormValidation.Required },
     onSubmit: async ({ name }) => {
-      pop();
-      await props.onSubmit(name.trim());
+      try {
+        await props.onSubmit(name.trim());
+        pop();
+      } catch {
+        // The failure toast says why; keep the form so nothing typed is lost.
+      }
     },
   });
   return (
@@ -192,7 +200,13 @@ export function NameForm(props: {
         </ActionPanel>
       }
     >
-      <Form.TextField title={props.label} autoFocus info={props.info} {...itemProps.name} />
+      <Form.TextField
+        title={props.label}
+        placeholder={props.placeholder}
+        autoFocus
+        info={props.info}
+        {...itemProps.name}
+      />
     </Form>
   );
 }
@@ -263,14 +277,13 @@ export function SmartListForm({ smart }: { smart?: SmartList }) {
         await showToast({ style: Toast.Style.Failure, title: "Choose at least one filter" });
         return;
       }
-      pop();
-      await withToast(
+      const saved = await withToast(
         {
           progress: smart ? "Saving smart list…" : "Creating smart list…",
           success: smart ? `Updated “${smart.name}”` : `Created “${v.name.trim()}”`,
         },
-        () =>
-          mutate(() =>
+        async () => {
+          await mutate(() =>
             remctl(
               smart
                 ? [
@@ -294,8 +307,12 @@ export function SmartListForm({ smart }: { smart?: SmartList }) {
                     v.name.trim(),
                   ],
             ),
-          ),
+          );
+          return true;
+        },
       );
+      // On failure the toast says why, and the form keeps its filters.
+      if (saved) pop();
     },
   });
   return (

@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "remctl",
   "title": "RemCTL",
-  "description": "Apple Reminders at full power: sections, tags, subtasks, smart lists, templates, and an AI that can do all of it.",
+  "description": "Create, complete, and organize Apple Reminders with sections, tags, subtasks, smart lists, and AI. Requires the free RemCTL app.",
   "icon": "icon.png",
   "author": "viticci",
   "platforms": [
