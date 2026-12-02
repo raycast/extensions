@@ -1,6 +1,6 @@
 # TextArray Changelog
 
-## [Options, Chains and Hotkeys] - {PR_MERGE_DATE}
+## [Options, Chains and Hotkeys] - 2026-12-02
 
 - The catalog grows from 860+ to 930+ tools: every tool published on textarray.com up to 2026-11-30.
 - Set Options (`⌘E`): choose a tool's options, such as password length or the target case, in a form. They are saved per tool and used everywhere.
