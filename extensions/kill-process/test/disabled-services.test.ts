@@ -88,3 +88,12 @@ test("finds a disabled service by either of its names", () => {
   assert.equal(matchesDisabledService(ovr, "ovrs"), true);
   assert.equal(matchesDisabledService(ovr, "steam"), false);
 });
+
+test("leaves alone what was changed after Windows was asked", () => {
+  // The answer below is older than the entry: the service was disabled from here while the
+  // question was still pending, so "Automatic" describes it before that, not now.
+  const statuses = [{ name: "OVRService", exists: true, startMode: "Automatic" as const, isRunning: true }];
+
+  assert.deepEqual(reconcileDisabledServices([ovr], statuses), []);
+  assert.deepEqual(reconcileDisabledServices([ovr], statuses, new Set(["ovrservice"])), [ovr]);
+});

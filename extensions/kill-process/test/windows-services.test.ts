@@ -99,7 +99,7 @@ test("does not loop when process ids point at each other", () => {
 });
 
 test("asks Windows only about the given process ids", () => {
-  assert.match(buildServiceLookupScript([300, 200]), /-Filter "ProcessId = 300 OR ProcessId = 200"/);
+  assert.match(buildServiceLookupScript([300, 200]), /-Filter 'ProcessId = 300 OR ProcessId = 200'/);
   assert.throws(() => buildServiceLookupScript([]));
   assert.throws(() => buildServiceLookupScript([0]));
   assert.throws(() => buildServiceLookupScript([1.5]));
@@ -237,10 +237,28 @@ test("offers only services with a process of their own, outside Windows, that no
   assert.equal(getServiceControl(service({ runningDependents: ["Other Service"] })), "needed-by-others");
 });
 
-test("writes a service name into the elevated script only when it cannot change the script", () => {
-  for (const name of ["OVRService", "Adobe Update (x86)", "svc_1.2-beta", "MSSQL$SQLEXPRESS"]) {
-    assert.ok(buildServiceControlScript({ name }, "stop").includes(`Stop-Service -Name '${name}' -NoWait`), name);
+/** Every double-quoted PowerShell string in a script; inside those, `$` is expanded. */
+function expandableStrings(script: string): string[] {
+  return script.match(/"[^"\n]*"/g) ?? [];
+}
+
+test("puts the service name into the elevated script once, as a literal that PowerShell never expands", () => {
+  // `$` and parentheses are legal in service names (SQL Server instances), and inside a
+  // double-quoted string they would be expanded, or run, with administrator rights.
+  for (const name of ["OVRService", "Adobe Update (x86)", "svc_1.2-beta", "MSSQL$SQLEXPRESS", "$(Stop-Computer)"]) {
+    for (const action of ["stop", "disable", "enable"] as const) {
+      const script = buildServiceControlScript({ name, pathHash: target.pathHash }, action);
+
+      assert.equal(script.split(name).length - 1, 1, `${name}: written exactly once (${action})`);
+      assert.ok(script.includes(`$name = '${name}'`), `${name}: as a single-quoted literal (${action})`);
+      for (const text of expandableStrings(script)) {
+        assert.ok(!text.includes(name), `${name}: not inside the expandable string ${text} (${action})`);
+      }
+    }
   }
+});
+
+test("writes a service name into the elevated script only when it cannot change the script", () => {
   for (const name of ["a'b", "a`b", 'a"b', "a;b", "a*b", "a[b]", "a\\b", "a\nb", "", "x".repeat(257)]) {
     assert.throws(() => buildServiceControlScript({ name }, "stop"), JSON.stringify(name));
   }
@@ -255,7 +273,7 @@ test("the elevated script checks the service again before it changes anything", 
       ...["sc.exe", "Stop-Service", "Start-Service"].map((word) => script.indexOf(word)).filter((at) => at >= 0),
     );
 
-    assert.ok(script.includes(`Get-CimInstance Win32_Service -Filter "Name = 'OVRService'"`));
+    assert.ok(script.includes(`Get-CimInstance Win32_Service -Filter ('Name = ''' + $name + '''')`));
     assert.ok(script.includes(`if ($hash -ne '${target.pathHash}') { exit 32 }`), "same executable as confirmed");
     assert.ok(script.includes("ServiceType -ne 'Own Process' -or (Test-PartOfWindows"));
     assert.ok(lastCheck >= 0 && lastCheck < firstChange, `${action}: identity is checked before the first change`);
@@ -278,18 +296,18 @@ test("never forces a stop, and refuses when a running service depends on this on
 
 test("stops at the first step that fails and says which one", () => {
   const disable = buildServiceControlScript(target, "disable");
-  assert.match(disable, /config 'OVRService' start= disabled \| Out-Null\s+if \(\$LASTEXITCODE -ne 0\) \{ exit 34 \}/);
+  assert.match(disable, /config \$name start= disabled \| Out-Null\s+if \(\$LASTEXITCODE -ne 0\) \{ exit 34 \}/);
   assert.ok(
     disable.indexOf("exit 34") < disable.indexOf("Stop-Service"),
     "a failed config does not go on to stop the service",
   );
-  assert.ok(disable.includes("try { Stop-Service -Name 'OVRService' -NoWait } catch { exit 35 }"));
+  assert.ok(disable.includes("try { Stop-Service -Name $name -NoWait } catch { exit 35 }"));
 
   const enable = buildServiceControlScript(target, "enable", "Delayed");
   assert.ok(enable.includes("StartMode -ne 'Disabled') { exit 36 }"));
   assert.match(enable, /start= delayed-auto/);
   assert.ok(enable.indexOf("exit 34") < enable.indexOf("Start-Service"));
-  assert.ok(enable.includes("try { Start-Service -Name 'OVRService' } catch { exit 37 }"));
+  assert.ok(enable.includes("try { Start-Service -Name $name } catch { exit 37 }"));
 });
 
 test("restores a start mode sc cannot express as manual", () => {
@@ -351,7 +369,8 @@ test("stops a service through the administrator prompt and verifies it", async (
   assert.match(calls[0].script, /-Verb RunAs/);
   assert.match(calls[0].script, /WaitForExit\(45000\)/, "the elevated script gets a time limit");
   assert.match(calls[0].script, /exit \$helper\.ExitCode/, "and its exit code comes back");
-  assert.ok(elevatedScript(calls[0].script).includes("Stop-Service -Name 'OVRService' -NoWait"));
+  assert.ok(elevatedScript(calls[0].script).includes("$name = 'OVRService'"));
+  assert.ok(elevatedScript(calls[0].script).includes("Stop-Service -Name $name -NoWait"));
   assert.match(calls[1].script, /AddMilliseconds\(15000\)/);
   assert.equal(calls[1].environment?.KILL_PROCESS_SERVICE, "OVRService");
 });

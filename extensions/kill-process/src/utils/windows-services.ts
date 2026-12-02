@@ -188,7 +188,7 @@ export function buildServiceLookupScript(processIds: number[]): string {
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch { }
 ${TEST_PART_OF_WINDOWS}
-$services = @(Get-CimInstance Win32_Service -Filter "${filter}" -Property Name,DisplayName,ProcessId,StartMode,State,ServiceType,PathName,DelayedAutoStart |
+$services = @(Get-CimInstance Win32_Service -Filter '${filter}' -Property Name,DisplayName,ProcessId,StartMode,State,ServiceType,PathName,DelayedAutoStart |
   ForEach-Object {
     $start = ''
     try {
@@ -352,12 +352,15 @@ export function buildServiceControlScript(
   if (target.pathHash !== undefined && !PATH_HASH.test(target.pathHash)) {
     throw new Error("This service cannot be identified.");
   }
-  const name = `'${target.name}'`;
+  // The name is written into the script exactly once, as a single-quoted literal, and used
+  // through $name from there on. Service names may contain `$` and parentheses, which
+  // PowerShell expands, and runs, inside a double-quoted string; in single quotes it does
+  // not, and the allowed characters cannot end the literal.
   const configure = (mode: ServiceStartMode) =>
-    `& (Join-Path $env:SystemRoot 'System32\\sc.exe') config ${name} start= ${SC_START_VALUES[mode] ?? "demand"} | Out-Null
+    `& (Join-Path $env:SystemRoot 'System32\\sc.exe') config $name start= ${SC_START_VALUES[mode] ?? "demand"} | Out-Null
   if ($LASTEXITCODE -ne 0) { exit ${EXIT.configFailed} }`;
-  const stop = `try { Stop-Service -Name ${name} -NoWait } catch { exit ${EXIT.stopRefused} }`;
-  const refuseWhenNeeded = `if (@((Get-Service -Name ${name}).DependentServices | Where-Object { [string]$_.Status -ne 'Stopped' }).Count -gt 0) { exit ${EXIT.neededByOthers} }`;
+  const stop = `try { Stop-Service -Name $name -NoWait } catch { exit ${EXIT.stopRefused} }`;
+  const refuseWhenNeeded = `if (@((Get-Service -Name $name).DependentServices | Where-Object { [string]$_.Status -ne 'Stopped' }).Count -gt 0) { exit ${EXIT.neededByOthers} }`;
 
   const steps =
     action === "stop"
@@ -367,7 +370,7 @@ export function buildServiceControlScript(
         : [
             `if ([string]$service.StartMode -ne 'Disabled') { exit ${EXIT.alreadyEnabled} }`,
             configure(getRestoreMode(restoreTo)),
-            `try { Start-Service -Name ${name} } catch { exit ${EXIT.startFailed} }`,
+            `try { Start-Service -Name $name } catch { exit ${EXIT.startFailed} }`,
           ];
   const sameExecutable = target.pathHash
     ? `
@@ -379,7 +382,8 @@ export function buildServiceControlScript(
   return `$ErrorActionPreference = 'Stop'
 ${TEST_PART_OF_WINDOWS}
 try {
-  $service = Get-CimInstance Win32_Service -Filter "Name = ${name}" -Property Name,ServiceType,PathName,StartMode
+  $name = '${target.name}'
+  $service = Get-CimInstance Win32_Service -Filter ('Name = ''' + $name + '''') -Property Name,ServiceType,PathName,StartMode
   if (-not $service) { exit ${EXIT.gone} }${sameExecutable}
   if ([string]$service.ServiceType -ne 'Own Process' -or (Test-PartOfWindows ([string]$service.PathName))) { exit ${EXIT.changed} }
   ${steps.join("\n  ")}

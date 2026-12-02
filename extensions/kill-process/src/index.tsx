@@ -185,6 +185,10 @@ export default function ProcessList() {
   const [sortBy, setSortBy] = useState<SortBy>(DEFAULT_SORT_BY);
   const [isAppGroupingEnabled, setIsAppGroupingEnabled] = useState<boolean>(DEFAULT_APP_GROUPING_ENABLED);
   const isFetchingProcesses = useRef(false);
+  // Changes to the stored list of disabled services, one after another.
+  const disabledServicesQueue = useRef<Promise<unknown>>(Promise.resolve());
+  // Lower-case names of the services acted on since this command opened.
+  const servicesChangedHere = useRef(new Set<string>());
   // A ref, not state: moving the selection must not re-send the list.
   const selectedItemId = useRef<string | null>(null);
   const [disabledServices, setDisabledServices] = useState<DisabledService[]>([]);
@@ -220,22 +224,33 @@ export default function ProcessList() {
   };
 
   /**
-   * Changes the stored record, then the list on screen. The record is read again for every
-   * change, so it is never overwritten with a copy that another launch has since changed.
-   * It throws when the record cannot be stored: disabling a service relies on that.
+   * Changes the stored record, then the list on screen. It throws when the record cannot be
+   * stored: disabling a service relies on that.
+   *
+   * Changes run one after another, and each reads the record again before it applies its
+   * change. So a change is always made to the latest record, never to a copy from before
+   * another change, whether that came from a service action or from the cleanup on open.
    */
-  const updateDisabledServices = async (
+  const updateDisabledServices = (
     update: (services: DisabledService[]) => DisabledService[],
   ): Promise<DisabledService[]> => {
-    let next: DisabledService[];
-    try {
-      next = update(await readStoredDisabledServices());
-      await LocalStorage.setItem(DISABLED_SERVICES_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      throw new Error("The list of disabled services could not be stored, so nothing was changed.");
-    }
-    setDisabledServices(next);
-    return next;
+    const change = disabledServicesQueue.current.then(async () => {
+      let next: DisabledService[];
+      try {
+        const stored = await readStoredDisabledServices();
+        next = update(stored);
+        if (JSON.stringify(next) !== JSON.stringify(stored)) {
+          await LocalStorage.setItem(DISABLED_SERVICES_STORAGE_KEY, JSON.stringify(next));
+        }
+      } catch {
+        throw new Error("The list of disabled services could not be stored, so nothing was changed.");
+      }
+      // The same list again is not a change, and must not re-send the list to Raycast.
+      setDisabledServices((shown) => (JSON.stringify(shown) === JSON.stringify(next) ? shown : next));
+      return next;
+    });
+    disabledServicesQueue.current = change.catch(() => undefined);
+    return change;
   };
 
   useEffect(() => {
@@ -249,19 +264,12 @@ export default function ProcessList() {
         return;
       }
       // Windows has the last word. A service that was removed, or enabled again by other
-      // means, is no longer one this extension keeps disabled.
-      let current = stored;
-      try {
-        current = reconcileDisabledServices(stored, await readServiceStatuses(stored.map((service) => service.name)));
-        if (current.length !== stored.length) {
-          await LocalStorage.setItem(DISABLED_SERVICES_STORAGE_KEY, JSON.stringify(current));
-        }
-      } catch {
-        current = stored;
-      }
-      if (current.length > 0) {
-        setDisabledServices(current);
-      }
+      // means, is no longer one this extension keeps disabled. Its answer takes a moment, so
+      // it is applied to the record as it is then, and not to services acted on meanwhile.
+      const statuses = await readServiceStatuses(stored.map((service) => service.name)).catch(() => []);
+      await updateDisabledServices((services) =>
+        reconcileDisabledServices(services, statuses, servicesChangedHere.current),
+      );
     };
     void loadDisabledServices().catch(() => undefined);
   }, []);
@@ -616,6 +624,8 @@ export default function ProcessList() {
     };
 
     const forget = () => updateDisabledServices((services) => removeDisabledService(services, service.name));
+    // From here on, what Windows said about this service earlier is out of date.
+    servicesChangedHere.current.add(service.name.toLowerCase());
 
     try {
       // The way back is stored before anything is changed: whatever fails after this point,

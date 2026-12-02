@@ -91,9 +91,20 @@ export function removeDisabledService(services: DisabledService[], name: string)
 /**
  * Drops the entries Windows no longer agrees with: services that were removed, or enabled
  * again by other means. Entries Windows was not asked about, or did not answer for, stay.
+ *
+ * `changedSince` holds the lower-case names of services this extension acted on after
+ * Windows was asked. For those the answer describes the service before the change, so their
+ * entries are left alone.
  */
-export function reconcileDisabledServices(services: DisabledService[], statuses: ServiceStatus[]): DisabledService[] {
+export function reconcileDisabledServices(
+  services: DisabledService[],
+  statuses: ServiceStatus[],
+  changedSince: ReadonlySet<string> = new Set(),
+): DisabledService[] {
   return services.filter((service) => {
+    if (changedSince.has(service.name.toLowerCase())) {
+      return true;
+    }
     const status = statuses.find((item) => isSameService(item.name, service.name));
     return !status || (status.exists && status.startMode === "Disabled");
   });
