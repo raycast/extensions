@@ -126,9 +126,14 @@ export async function fetchTrendingNotes(): Promise<TrendingNote[]> {
     // ---- assemble ----
     const notes: TrendingNote[] = [];
     const statsById = new Map(entries.map((e) => [String(e.event_id ?? ''), e]));
+    // hide authors with no kind-0 profile anywhere: in practice these are bot accounts gaming the trending
+    // list (live check: 3 profile-less accounts posted 26 of 49 trending notes, two with identical text).
+    // Only when the profile lookup worked at all, so a relay outage never empties the feed.
+    const hideProfileless = profiles.size > 0;
     for (const id of ids) {
       const ev = byId.get(id);
       if (!ev) continue; // not found on any read relay
+      if (hideProfileless && !profiles.has(ev.pubkey)) continue;
       const stats = statsById.get(id) ?? {};
       try {
         const { images, videos } = extractMedia(ev);

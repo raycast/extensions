@@ -34,6 +34,8 @@ signed events sent to public relays.
 - Data sources are third-party services. **Nostr is permissionless**; events on public relays can contain anything.
 - Trending: [nostr.wine](https://docs.nostr.wine/api/trending) (no key, rate-limited ~1 req/s) +
   public read relays; profile names from public kind-0 events (purplepag.es and others). Check their terms.
+- Trending notes from accounts with no profile (kind-0) on the profile relays are hidden; in practice these are
+  bots gaming the trending list.
 - Relays can be slow or unavailable; names/media are best-effort and degrade gracefully.
 
 ## Develop

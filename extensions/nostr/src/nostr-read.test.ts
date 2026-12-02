@@ -299,3 +299,28 @@ test('hint relays are asked only for quoted notes the known relays lacked', asyn
   assert.deepEqual(hintNoteCalls[0].filter.ids, [missingId]);
   assert.ok(!usesHint(calls[0]) && !usesHint(calls[1]), 'trending + first quoted query use known relays only');
 });
+
+test('notes from authors without a kind-0 profile are hidden when profiles resolved', async () => {
+  const known = generateSecretKey();
+  const bot = generateSecretKey();
+  const good = finalizeEvent({ kind: 1, created_at: 1_700_000_000, tags: [], content: 'real' }, known) as Event;
+  const spam = finalizeEvent({ kind: 1, created_at: 1_700_000_001, tags: [], content: 'spam' }, bot) as Event;
+  const profile = makeProfile(known, JSON.stringify({ name: 'alice' }));
+  fetchImpl = async () => trendingJson([{ event_id: spam.id }, { event_id: good.id }]);
+  querySyncImpl = async (_r, filter) =>
+    filter.kinds?.[0] === 1 ? [spam, good] : filter.kinds?.[0] === 0 ? [profile] : [];
+  const notes = await fetchTrendingNotes();
+  assert.deepEqual(
+    notes.map((n) => n.content),
+    ['real'],
+  );
+});
+
+test('no profiles resolved at all (relays down) -> nothing hidden', async () => {
+  const a = makeNote('one');
+  const b = makeNote('two', { created_at: 1_700_000_002 });
+  fetchImpl = async () => trendingJson([{ event_id: a.id }, { event_id: b.id }]);
+  querySyncImpl = async (_r, filter) => (filter.kinds?.[0] === 1 ? [a, b] : []);
+  const notes = await fetchTrendingNotes();
+  assert.equal(notes.length, 2);
+});
