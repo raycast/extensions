@@ -1,3 +1,4 @@
+import { getApplications, open } from "@raycast/api";
 import { execFile } from "child_process";
 import { existsSync } from "fs";
 import { homedir } from "os";
@@ -23,4 +24,20 @@ export function macsync(...args: string[]): Promise<string> {
 
 export function failure(e: unknown): string {
   return "MacSync: " + (e as Error).message;
+}
+
+const BUNDLE_ID = "com.onlymehdi.macsync";
+
+// macOS often accepts a macsync:// link even when no app handles it, so check for the app first.
+export async function openInApp(path: string, minimumVersion: string): Promise<string | undefined> {
+  const apps = await getApplications();
+  if (!apps.some((app) => app.bundleId === BUNDLE_ID)) {
+    return "MacSync isn't installed. Get it from github.com/onlymoein/macsync.";
+  }
+  try {
+    await open(`macsync://${path}`);
+    return undefined;
+  } catch {
+    return `MacSync couldn't open. It needs version ${minimumVersion} or later.`;
+  }
 }

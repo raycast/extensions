@@ -1,9 +1,7 @@
-import { open, showHUD } from "@raycast/api";
+import { showHUD } from "@raycast/api";
+import { openInApp } from "./run";
 
 export default async function Command() {
-  try {
-    await open("macsync://share");
-  } catch {
-    await showHUD("MacSync isn't installed, or is older than 0.8.0.");
-  }
+  const problem = await openInApp("share", "0.8.0");
+  if (problem) await showHUD(problem);
 }

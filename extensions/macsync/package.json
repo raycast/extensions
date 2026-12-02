@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "macsync",
   "title": "MacSync",
-  "description": "Sync your Dock, apps and settings across your Macs with MacSync",
+  "description": "Sync your Dock, apps and settings across your Macs. Requires the MacSync app.",
   "icon": "command-icon.png",
   "author": "mehdi_saharkhiz",
   "license": "MIT",
@@ -10,54 +10,63 @@
     {
       "name": "open-window",
       "title": "Open Sync Window",
+      "subtitle": "MacSync",
       "description": "Open MacSync's window to review and apply changes from your other Macs",
       "mode": "no-view"
     },
     {
       "name": "sync",
       "title": "Sync Now",
+      "subtitle": "MacSync",
       "description": "Save this Mac's setup and check your other Macs. Changes nothing here.",
       "mode": "no-view"
     },
     {
       "name": "pull",
       "title": "Apply Dock Layout",
+      "subtitle": "MacSync",
       "description": "Preview the latest Dock layout, then apply it to this Mac",
       "mode": "no-view"
     },
     {
       "name": "undo",
       "title": "Undo Last Apply",
+      "subtitle": "MacSync",
       "description": "Put the Dock back as it was before the last apply",
       "mode": "no-view"
     },
     {
       "name": "status",
       "title": "Show Status",
+      "subtitle": "MacSync",
       "description": "Show each Mac and whether it's in sync",
       "mode": "no-view"
     },
     {
       "name": "history",
       "title": "Show History",
+      "subtitle": "MacSync",
       "description": "Open MacSync's history to go back to before any saved apply",
       "mode": "no-view"
     },
     {
       "name": "homebrew-updates",
       "title": "Check Homebrew Updates",
+      "subtitle": "MacSync",
       "description": "See which Homebrew apps and tools, npm packages and uv tools have newer versions",
       "mode": "no-view"
     },
     {
       "name": "homebrew-upgrade",
       "title": "Update Homebrew Apps",
+      "subtitle": "MacSync",
       "description": "Update every Homebrew app and tool, npm package and uv tool. Apps you have open wait.",
       "mode": "no-view"
     },
     {
       "name": "share",
       "title": "Share My Setup",
+      "subtitle": "MacSync",
       "description": "Make a file a friend opens in MacSync to get your apps, tools, settings and config",
       "mode": "no-view"
     }
