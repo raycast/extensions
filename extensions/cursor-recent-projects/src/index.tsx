@@ -184,7 +184,7 @@ function LocalItem(props: { entry: EntryLike; uri: string; pinned?: boolean } & 
 
   return (
     <ListOrGridItem
-      id={props.pinned ? path : undefined}
+      id={path}
       title={name}
       subtitle={displaySubtitle}
       icon={{ fileIcon: path }}
@@ -269,7 +269,7 @@ function RemoteItem(
 
   return (
     <ListOrGridItem
-      id={props.pinned ? remotePath : undefined}
+      id={props.uri}
       title={remotePath}
       subtitle={props.subtitle || "/"}
       icon="remote.svg"

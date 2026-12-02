@@ -1,5 +1,9 @@
 # Cursor Changelog
 
+## [Fix Recent Projects Crash] - 2026-12-02
+
+- Fix Search Recent Projects crashing with React error #185 by giving every list item a stable `id` (file path for local entries, full URI for remote entries)
+
 ## [Windows Support] - 2026-11-21
 
 - Add Windows support for all commands
