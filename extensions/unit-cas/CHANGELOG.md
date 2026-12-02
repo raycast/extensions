@@ -1,6 +1,6 @@
 # Unit CAS Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-02
 
 - Calculate: evaluate expressions with units, conversions and `solve()`, typed or pasted as LaTeX or TI-Nspire text
 - Copy results and inputs as LaTeX or TI-Nspire, with a MathJax-rendered preview
