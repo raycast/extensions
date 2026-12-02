@@ -18,6 +18,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://cloudalterego.cafeboon.com/mcp"],
     },
     remoteUrl: "https://cloudalterego.cafeboon.com/mcp",
+  },
+  {
     name: "sandscale",
     title: "Sandscale",
     description:
