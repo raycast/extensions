@@ -81,7 +81,7 @@
     {
       "name": "check-site",
       "title": "Check Website",
-      "description": "Check why one website does not load on this network: DNS answers from three resolvers, the website's answer (after redirects), connections to the site, the packet size (MTU) and the internet provider. The public IP is left out."
+      "description": "Check why one website does not load on this network: DNS answers from three resolvers, the website's answer (without following redirects), connections to the site, the packet size (MTU) and the internet provider. The public IP is left out."
     }
   ],
   "ai": {

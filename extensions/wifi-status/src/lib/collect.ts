@@ -491,8 +491,9 @@ export async function checkCaptive(exec: Exec): Promise<CaptiveReading> {
  * answers; following one could lead anywhere, the local network included). `pin` sends the request to the address
  * the check already looked up (curl --resolve), so curl never resolves the name again on its own.
  */
-export async function httpStatus(exec: Exec, url: string, pin?: { host: string; address: string }) {
-  if (pin && !(isIpv4(pin.address) || isIpv6(pin.address))) throw new Error(`Not an IP address: ${pin.address}`);
+export async function httpStatus(exec: Exec, url: string, pin?: { host: string; addresses: readonly string[] }) {
+  if (pin && (!pin.addresses.length || !pin.addresses.every((a) => isIpv4(a) || isIpv6(a))))
+    throw new Error(`Not an IP address: ${pin.addresses.join(", ")}`);
   const r = await exec(
     BIN.curl,
     [
@@ -507,7 +508,7 @@ export async function httpStatus(exec: Exec, url: string, pin?: { host: string; 
       "10",
       "-A",
       "Mozilla/5.0",
-      ...(pin ? resolvePins(pin.host, pin.address) : []),
+      ...(pin ? resolvePins(pin.host, pin.addresses) : []),
       url,
     ],
     { timeoutMs: 12_000 },
@@ -515,10 +516,13 @@ export async function httpStatus(exec: Exec, url: string, pin?: { host: string; 
   return parseCurl(r.stdout, r.code);
 }
 
-/** curl's --resolve for both ports: host:port:address (an IPv6 address in brackets). */
-export function resolvePins(host: string, address: string): string[] {
-  const a = isIpv6(address) ? `[${address}]` : address;
-  return ["--resolve", `${host}:443:${a}`, "--resolve", `${host}:80:${a}`];
+/**
+ * curl's --resolve for both ports: host:port:addresses, every address the lookup gave (IPv6 in brackets), so curl
+ * falls back to the next one when a server doesn't answer, without looking the name up again.
+ */
+export function resolvePins(host: string, addresses: string | readonly string[]): string[] {
+  const list = (typeof addresses === "string" ? [addresses] : addresses).map((a) => (isIpv6(a) ? `[${a}]` : a));
+  return ["--resolve", `${host}:443:${list.join(",")}`, "--resolve", `${host}:80:${list.join(",")}`];
 }
 
 /** Networks overlapping our channel at our width, without our own: the same measure as Channel Scan. */

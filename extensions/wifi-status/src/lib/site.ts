@@ -37,8 +37,8 @@ export interface SiteReport {
   host: string;
   at: number;
   dns: SiteDns;
-  /** The address the request went to (curl pinned to it with --resolve): your DNS's answer. Null: not asked. */
-  address?: string | null;
+  /** The addresses the request may go to (curl pinned to them with --resolve): your DNS's answers. Null: not asked. */
+  address?: string[] | null;
   http: CurlResult & { tone: Tone };
   /** A site that should always load, to tell "this site" from "everything". */
   control: CurlResult;
@@ -162,8 +162,10 @@ export interface CheckSiteOptions {
    * your own network that you typed yourself; nothing ever follows a redirect there.
    */
   publicOnly?: boolean;
-  /** Your system resolver's lookup (tests replace it). */
+  /** Your system resolver's lookup, IPv4 (tests replace it). */
   lookup?: (host: string) => Promise<string[]>;
+  /** Your system resolver's lookup, IPv4 and IPv6, for the request itself. Defaults to `lookup` when that is set. */
+  lookupAll?: (host: string) => Promise<string[]>;
 }
 
 /** Answers that only a blocking DNS gives (a sinkhole), never a real host, not even an intranet one. */
@@ -238,13 +240,26 @@ export async function checkSite(
   }
   let dns: SiteDns = { system, google, cloudflare, ...compareDns(system, google, cloudflare) };
 
-  // The request goes to the address your DNS gave (what the browser uses), pinned with --resolve so curl can't
-  // look the name up again and land elsewhere. No answer from your DNS: the browser couldn't connect either.
-  const address = literal ? host : (system.find((ip) => isIpv4(ip) || isIpv6(ip)) ?? null);
+  // The request goes to the addresses your DNS gives (what the browser uses), IPv4 and IPv6, pinned with --resolve
+  // so curl can't look the name up again and land elsewhere, and still falls back between them. No answer from
+  // your DNS: the browser couldn't connect either. `system` stays IPv4 only: it is compared with dig's A answers.
+  const both = literal
+    ? [host]
+    : await (options.lookupAll ?? options.lookup ?? ((name: string) => systemAnswer(name, 0)))(host).catch(
+        () => system,
+      );
+  const usable = [...new Set([...both, ...system])].filter((ip) => isIpv4(ip) || isIpv6(ip));
+  if (options.publicOnly) {
+    const local = usable.find((ip) => !isPublicAddress(ip));
+    if (local) throw new PrivateAddressError(host, local);
+  }
+  // IPv4 first (most reliable), then IPv6.
+  const pinned = [...usable.filter(isIpv4), ...usable.filter((ip) => !isIpv4(ip))];
+  const address = pinned.length ? pinned : null;
   onStep(`Loading https://${host}…`);
   const [http, control, captive] = await Promise.all([
     address
-      ? httpStatus(exec, `https://${host}/`, literal ? undefined : { host, address })
+      ? httpStatus(exec, `https://${host}/`, literal ? undefined : { host, addresses: address })
       : Promise.resolve<CurlResult>({ status: null, timeMs: null, remoteIp: null, timedOut: false, error: "dns" }),
     httpStatus(exec, "https://www.apple.com/library/test/success.html"),
     checkCaptive(exec).catch(() => null),
@@ -493,7 +508,10 @@ export function siteVerdict(r: SiteReport): SiteVerdict {
 
 /** The curl command the check runs for the site, to paste into Terminal: no redirects followed, pinned address. */
 export function siteCurlCommand(r: Pick<SiteReport, "host" | "address">): string {
-  const pin = r.address && r.address !== r.host ? resolvePins(r.host, r.address).join(" ") + " " : "";
+  const pin =
+    r.address?.length && !(r.address.length === 1 && r.address[0] === r.host)
+      ? resolvePins(r.host, r.address).join(" ") + " "
+      : "";
   return `curl -s -o /dev/null -w '%{http_code}\\n' -A Mozilla/5.0 --max-time 10 ${pin}https://${r.host}/`;
 }
 
