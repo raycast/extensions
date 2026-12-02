@@ -72,7 +72,8 @@ function forgetPendingSearch(search?: string) {
 
 function SearchCommand({ initialSearchText }: { initialSearchText?: string }) {
   let { topView } = getPreferenceValues<Preferences.Search>();
-  const { musicOnly } = getPreferenceValues<Preferences.Search>();
+  const { musicOnly, continueWithRecommendations } = getPreferenceValues<Preferences.Search>();
+  const searchPlayback = continueWithRecommendations ? "recommendations" : "single";
 
   if (musicOnly && musicOnlyIgnoredFilters.includes(topView)) {
     topView = "artists";
@@ -175,7 +176,10 @@ function SearchCommand({ initialSearchText }: { initialSearchText?: string }) {
 
   const sections: { key: FilterValue; component: React.JSX.Element }[] = [
     { key: "artists", component: <ArtistsSection type="list" limit={3} artists={searchData?.artists?.items} /> },
-    { key: "tracks", component: <TracksSection limit={4} tracks={searchData?.tracks?.items} /> },
+    {
+      key: "tracks",
+      component: <TracksSection limit={4} tracks={searchData?.tracks?.items} searchPlayback={searchPlayback} />,
+    },
     { key: "albums", component: <AlbumsSection type="list" limit={6} albums={searchData?.albums?.items} /> },
     {
       key: "playlists",
@@ -222,7 +226,9 @@ function SearchCommand({ initialSearchText }: { initialSearchText?: string }) {
               ),
           )}
 
-        {searchFilter === "tracks" && <TracksSection tracks={searchData?.tracks?.items} />}
+        {searchFilter === "tracks" && (
+          <TracksSection tracks={searchData?.tracks?.items} searchPlayback={searchPlayback} />
+        )}
         {searchFilter === "episodes" && <EpisodesSection episodes={searchData?.episodes?.items} />}
 
         {searchFilter === "playlists" && <PlaylistsSection type="list" playlists={searchData?.playlists?.items} />}

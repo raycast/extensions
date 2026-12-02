@@ -14,6 +14,10 @@ Spotify's most common features, now at your fingertips. Search for music and pod
 
 A single unified search command. Use this to search for artists, albums, songs, playlists, podcasts, and episodes. Use the dropdown menu to filter your search to a specific category. Each category offers contextual actions, so you can dive deeper into the search.
 
+Enable **Continue with Recommendations** in the Search command's preferences to play the selected song followed by a finite set of Spotify recommendations. This requires Spotify Premium and access to Spotify's Recommendations endpoint, which is [unavailable to some applications](https://developer.spotify.com/blog/2024-11-27-changes-to-the-web-api). If recommendations fail or return no playable songs, the selected song still plays and a message explains that recommendations are unavailable. The default is to play only the selected song. Album, playlist, artist, and podcast playback keep their existing behavior.
+
+This setting does not control Spotify's native Autoplay setting or create an endless radio station. Spotify's shuffle and repeat settings still apply to playback.
+
 ### Your Library
 
 Use this to see your saved artists, albums, songs, playlists, and podcasts. Similar to the "Search" command, it includes a category dropdown and contextual actions.
@@ -143,6 +147,8 @@ Use this to replay the current song/episode from the beginning.
 ### Queue (💸)
 
 Use this to see your queue.
+
+Queue reordering is available in the Spotify app. The extension cannot drag songs to reorder them: [Raycast's List API](https://developers.raycast.com/api-reference/user-interface/list) has no drag-and-drop callbacks, and [Spotify's Web API](https://developer.spotify.com/documentation/web-api/reference) exposes queue read/add operations but no queue reorder operation.
 
 ---
 

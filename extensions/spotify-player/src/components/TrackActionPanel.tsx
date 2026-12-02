@@ -8,6 +8,7 @@ import { StartRadioAction } from "./StartRadioAction";
 import { PlayAction } from "./PlayAction";
 import { AddToSavedTracksAction } from "./AddToSavedTracksAction";
 import { ShowContent } from "../shortcuts/shortcuts";
+import { SearchPlayback } from "../api/playSearchTrack";
 
 type TrackActionPanelProps = {
   title: string;
@@ -17,6 +18,7 @@ type TrackActionPanelProps = {
   showGoToAlbum?: boolean;
   playingContext?: string;
   tracksToQueue?: SimplifiedTrackObject[];
+  searchPlayback?: SearchPlayback;
 };
 
 export function TrackActionPanel({
@@ -27,10 +29,17 @@ export function TrackActionPanel({
   showGoToAlbum,
   playingContext,
   tracksToQueue,
+  searchPlayback,
 }: TrackActionPanelProps) {
   return (
     <ActionPanel>
-      <PlayAction id={track.id as string} type="track" playingContext={playingContext} tracksToQueue={tracksToQueue} />
+      <PlayAction
+        id={track.id as string}
+        type="track"
+        playingContext={playingContext}
+        tracksToQueue={tracksToQueue}
+        searchPlayback={searchPlayback}
+      />
       {album && showGoToAlbum && (
         <Action.Push
           icon={Icon.AppWindowList}

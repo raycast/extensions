@@ -1,5 +1,10 @@
 # Spotify Player Changelog
 
+## [Continue Search Playback with Recommendations] - {PR_MERGE_DATE}
+
+- Added an optional **Continue with Recommendations** Search preference to play the selected song followed by Spotify recommendations, with single-song playback and a message when recommendations are unavailable.
+- Keep multi-song playback errors visible instead of falling back to desktop playback that would lose the requested songs.
+
 ## [Synced Lyrics in Find Lyrics] - 2026-12-01
 
 - Added real-time synced lyrics support to **Find Lyrics** using LRCLIB timestamps with local playback progress extrapolation and automatic track-change updates.

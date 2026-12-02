@@ -15,6 +15,7 @@ type PlayProps = {
   type?: ContextTypes | undefined;
   contextUri?: string;
   uris?: string[];
+  shouldPlay?: () => boolean;
 };
 
 const uriForType: Record<ContextTypes, string> = {
@@ -26,9 +27,10 @@ const uriForType: Record<ContextTypes, string> = {
   episode: "spotify:episode:",
 };
 
-export async function play({ id, type, contextUri, uris }: PlayProps = {}) {
+export async function play({ id, type, contextUri, uris, shouldPlay = () => true }: PlayProps = {}) {
   // After the moves to another device asked for so far, so it plays where they leave playback.
   await transfersSettled();
+  if (!shouldPlay()) return;
   const { spotifyClient } = getSpotifyClient();
   let isSpotifyInstalled = false;
 
@@ -36,7 +38,7 @@ export async function play({ id, type, contextUri, uris }: PlayProps = {}) {
     // Usually a device is already active, and Spotify plays on it when the request names no device. Try that first, so
     // Play doesn't wait for the device and app lookups below. They're only needed when no device can play.
     try {
-      await startPlayback({ id, type, contextUri, uris });
+      await startPlayback({ id, type, contextUri, uris, shouldPlay });
       return;
     } catch (err) {
       if (!needsAnotherDevice(getErrorMessage(err))) throw err;
@@ -45,7 +47,9 @@ export async function play({ id, type, contextUri, uris }: PlayProps = {}) {
     // Spotify couldn't play on the active device, so a cached list showing which device is active may be out of date.
     invalidateCache("api:devices");
     const { devices } = await getMyDevices();
+    if (!shouldPlay()) return;
     isSpotifyInstalled = await checkSpotifyApp();
+    if (!shouldPlay()) return;
 
     // If there is an active device, we can just play the track.
     // If there is no active device, we need to open Spotify and play the track.
@@ -57,15 +61,18 @@ export async function play({ id, type, contextUri, uris }: PlayProps = {}) {
       if (uris && uris.length > 0) {
         // We can start spotify by starting script pause
         await runSpotifyScript(SpotifyScriptType.Pause, false);
+        if (!shouldPlay()) return;
 
         // Retry logic to handle cases where Spotify is not open yet.
         // Use bail to immediately fail on permanent errors (auth, premium, etc.)
         await retry(
           async (bail) => {
             try {
+              if (!shouldPlay()) return;
               console.warn("Trying to play via Web API.");
               // Check for devices - Spotify may not be fully launched yet
               const { devices } = await getMyDevices();
+              if (!shouldPlay()) return;
               const activeDevice = devices?.find((device) => device.is_active);
               const deviceId = activeDevice?.id ?? devices?.[0]?.id ?? undefined;
 
@@ -104,11 +111,13 @@ export async function play({ id, type, contextUri, uris }: PlayProps = {}) {
 
     const deviceId = activeDevice?.id ?? devices?.[0]?.id ?? undefined;
 
-    await startPlayback({ id, type, contextUri, uris }, deviceId);
+    await startPlayback({ id, type, contextUri, uris, shouldPlay }, deviceId);
   } catch (err) {
+    if (!shouldPlay()) return;
     const error = getErrorMessage(err);
 
-    if (isSpotifyInstalled && needsAnotherDevice(error)) {
+    // The desktop fallback can play one URI, but cannot preserve a multi-song playback request.
+    if (!uris?.length && isSpotifyInstalled && needsAnotherDevice(error)) {
       // Open the Spotify app and play the track there instead.
       await launchSpotifyAndPlay({ id, type });
       return;
@@ -121,7 +130,8 @@ export async function play({ id, type, contextUri, uris }: PlayProps = {}) {
 }
 
 // Without a device ID, Spotify plays on the active device.
-async function startPlayback({ id, type, contextUri, uris }: PlayProps, deviceId?: string) {
+async function startPlayback({ id, type, contextUri, uris, shouldPlay }: PlayProps, deviceId?: string) {
+  if (shouldPlay && !shouldPlay()) return;
   const { spotifyClient } = getSpotifyClient();
 
   // If uris array is provided, play those tracks directly (replaces current playback/queue)

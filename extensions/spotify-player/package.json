@@ -85,6 +85,14 @@
       "mode": "view",
       "preferences": [
         {
+          "name": "continueWithRecommendations",
+          "type": "checkbox",
+          "label": "Continue with Recommendations",
+          "description": "Play songs from Search followed by Spotify recommendations. Requires Premium. If Spotify cannot provide recommendations, only the selected song plays.",
+          "default": false,
+          "required": false
+        },
+        {
           "title": "Filters",
           "label": "Music Only",
           "default": false,
@@ -579,7 +587,7 @@
   },
   "scripts": {
     "build": "ray build",
-    "test": "node --test src/__tests__/library.test.mjs src/__tests__/lyrics.test.mjs",
+    "test": "node --test src/__tests__/library.test.mjs src/__tests__/lyrics.test.mjs src/__tests__/searchPlayback.test.mjs",
     "test:memory": "node --expose-gc --max-old-space-size=100 src/__tests__/memory.mjs",
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",

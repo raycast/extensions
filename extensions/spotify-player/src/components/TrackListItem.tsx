@@ -2,6 +2,7 @@ import { Image, List } from "@raycast/api";
 import { formatMs } from "../helpers/formatMs";
 import { SimplifiedAlbumObject, SimplifiedTrackObject } from "../helpers/spotify.api";
 import { TrackActionPanel } from "./TrackActionPanel";
+import { SearchPlayback } from "../api/playSearchTrack";
 
 type TrackListItemProps = {
   track: SimplifiedTrackObject;
@@ -10,6 +11,7 @@ type TrackListItemProps = {
   showGoToAlbum?: boolean;
   playingContext?: string;
   tracksToQueue?: SimplifiedTrackObject[];
+  searchPlayback?: SearchPlayback;
 };
 
 export default function TrackListItem({
@@ -19,6 +21,7 @@ export default function TrackListItem({
   showGoToAlbum,
   playingContext,
   tracksToQueue,
+  searchPlayback,
 }: TrackListItemProps) {
   const title = track.name || "";
   const subtitle = track?.artists?.map((a) => a.name).join(", ");
@@ -45,6 +48,7 @@ export default function TrackListItem({
           showGoToAlbum={showGoToAlbum}
           playingContext={playingContext}
           tracksToQueue={tracksToQueue}
+          searchPlayback={searchPlayback}
         />
       }
     />
