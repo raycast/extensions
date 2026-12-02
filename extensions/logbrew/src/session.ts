@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { Outcome, Reply } from "./api";
 import { failureFor, isFields, text } from "./api";
 
@@ -10,6 +11,8 @@ type Request = Readonly<{
 }>;
 
 type Session = Readonly<{ accessToken: string; expiresAt: number; refreshToken: string }>;
+
+type ActiveSession = Session & Readonly<{ generation: string }>;
 
 type Client = Readonly<{ id: string; name: string }>;
 
@@ -26,7 +29,6 @@ type Platform = Readonly<{
 
 type Lock = Readonly<{ owner: string; until: number }>;
 
-const lockKey = "refresh-lock";
 const requestTimeout = 15_000;
 const lockOutlivesRequestBy = 5000;
 const timing = {
@@ -51,18 +53,34 @@ function parseJson(value: string | undefined): unknown {
   }
 }
 
-function sessionKey(platform: Platform): string {
-  return `session:${platform.origin}`;
+function activeKey(platform: Platform): string {
+  return `active-session:${platform.origin}`;
 }
 
-async function loadSession(platform: Platform): Promise<Session | undefined> {
-  const stored = parseJson(await platform.read(sessionKey(platform)));
+function sessionKey(platform: Platform, generation: string): string {
+  return `session:${platform.origin}:${generation}`;
+}
+
+function lockKey(platform: Platform): string {
+  return `refresh-lock:${platform.origin}`;
+}
+
+async function loadSession(platform: Platform): Promise<ActiveSession | undefined> {
+  const generation = await platform.read(activeKey(platform));
+  if (generation === undefined) {
+    return undefined;
+  }
+  const stored = parseJson(await platform.read(sessionKey(platform, generation)));
+  if ((await platform.read(activeKey(platform))) !== generation) {
+    return undefined;
+  }
   if (!isFields(stored) || typeof stored["expiresAt"] !== "number") {
     return undefined;
   }
   const session = {
     accessToken: text(stored, "accessToken"),
     expiresAt: stored["expiresAt"],
+    generation,
     refreshToken: text(stored, "refreshToken"),
   };
   return session.accessToken === "" || session.refreshToken === "" ? undefined : session;
@@ -83,11 +101,18 @@ function sessionFrom(body: unknown, now: number): Session | undefined {
 }
 
 async function saveSession(platform: Platform, session: Session): Promise<void> {
-  await platform.write(sessionKey(platform), JSON.stringify(session));
+  const previous = await platform.read(activeKey(platform));
+  const generation = randomUUID();
+  await platform.write(sessionKey(platform, generation), JSON.stringify(session));
+  // Only explicit sign-in changes which generation is active.
+  await platform.write(activeKey(platform), generation);
+  if (previous !== undefined) {
+    await platform.remove(sessionKey(platform, previous));
+  }
 }
 
-async function forget(platform: Platform): Promise<void> {
-  await platform.remove(sessionKey(platform));
+async function forget(platform: Platform, session: ActiveSession): Promise<void> {
+  await platform.remove(sessionKey(platform, session.generation));
 }
 
 async function revoke(platform: Platform, session: Session): Promise<boolean> {
@@ -106,12 +131,17 @@ async function revoke(platform: Platform, session: Session): Promise<boolean> {
 
 async function signOut(platform: Platform): Promise<boolean> {
   const session = await loadSession(platform);
-  await forget(platform);
-  return session === undefined ? true : revoke(platform, session);
+  // Invalidate the active pointer before touching the record or calling the server.
+  await platform.remove(activeKey(platform));
+  if (session === undefined) {
+    return true;
+  }
+  await forget(platform, session);
+  return revoke(platform, session);
 }
 
 async function readLock(platform: Platform): Promise<Lock | undefined> {
-  const stored = parseJson(await platform.read(lockKey));
+  const stored = parseJson(await platform.read(lockKey(platform)));
   if (!isFields(stored) || typeof stored["until"] !== "number") {
     return undefined;
   }
@@ -123,7 +153,7 @@ async function claimLock(platform: Platform, owner: string): Promise<boolean> {
   if (held !== undefined && held.until > platform.now()) {
     return false;
   }
-  await platform.write(lockKey, JSON.stringify({ owner, until: platform.now() + timing.lockLifetime }));
+  await platform.write(lockKey(platform), JSON.stringify({ owner, until: platform.now() + timing.lockLifetime }));
   await platform.sleep(timing.lockSettle);
   const current = await readLock(platform);
   return current?.owner === owner;
@@ -143,19 +173,19 @@ async function acquireLock(platform: Platform, owner: string, deadline: number):
 async function releaseLock(platform: Platform, owner: string): Promise<void> {
   const held = await readLock(platform);
   if (held?.owner === owner) {
-    await platform.remove(lockKey);
+    await platform.remove(lockKey(platform));
   }
 }
 
-async function changedSince(platform: Platform, stale: Session): Promise<Outcome<Session> | undefined> {
+async function changedSince(platform: Platform, stale: ActiveSession): Promise<Outcome<ActiveSession> | undefined> {
   const current = await loadSession(platform);
-  if (current?.refreshToken === stale.refreshToken) {
+  if (current?.generation === stale.generation && current.refreshToken === stale.refreshToken) {
     return undefined;
   }
   return current === undefined ? { kind: "signedOut" } : { kind: "ok", value: current };
 }
 
-async function accept(platform: Platform, stale: Session, body: unknown): Promise<Outcome<Session>> {
+async function accept(platform: Platform, stale: ActiveSession, body: unknown): Promise<Outcome<ActiveSession>> {
   const session = sessionFrom(body, platform.now());
   if (session === undefined) {
     return { failure: "invalid", kind: "failed" };
@@ -165,11 +195,20 @@ async function accept(platform: Platform, stale: Session, body: unknown): Promis
     await revoke(platform, session);
     return changed;
   }
-  await saveSession(platform, session);
-  return { kind: "ok", value: session };
+  // Refresh updates only the generation it started with. A sign-out or newer
+  // sign-in between the read above and this write cannot reactivate this record.
+  await platform.write(sessionKey(platform, stale.generation), JSON.stringify(session));
+  const renewed = { ...session, generation: stale.generation };
+  const current = await loadSession(platform);
+  if (current?.generation !== stale.generation) {
+    await forget(platform, stale);
+    await revoke(platform, session);
+    return current === undefined ? { kind: "signedOut" } : { kind: "ok", value: current };
+  }
+  return { kind: "ok", value: renewed };
 }
 
-async function exchange(platform: Platform, stale: Session): Promise<Outcome<Session>> {
+async function exchange(platform: Platform, stale: ActiveSession): Promise<Outcome<ActiveSession>> {
   const reply = await platform.send({
     body: JSON.stringify({ refresh_token: stale.refreshToken }),
     contentType: "application/json",
@@ -182,18 +221,18 @@ async function exchange(platform: Platform, stale: Session): Promise<Outcome<Ses
   if (reply.status === unauthorized) {
     const changed = await changedSince(platform, stale);
     if (changed === undefined) {
-      await forget(platform);
+      await forget(platform, stale);
     }
     return changed ?? { kind: "signedOut" };
   }
   return { failure: failureFor(reply.status), kind: "failed" };
 }
 
-async function refreshHeld(platform: Platform, stale: Session): Promise<Outcome<Session>> {
+async function refreshHeld(platform: Platform, stale: ActiveSession): Promise<Outcome<ActiveSession>> {
   return (await changedSince(platform, stale)) ?? exchange(platform, stale);
 }
 
-async function refreshSession(platform: Platform, stale: Session): Promise<Outcome<Session>> {
+async function refreshSession(platform: Platform, stale: ActiveSession): Promise<Outcome<ActiveSession>> {
   const owner = `${platform.now()}-${Math.random()}`;
   if (!(await acquireLock(platform, owner, platform.now() + timing.lockLifetime))) {
     return { failure: "unavailable", kind: "failed" };
@@ -207,7 +246,7 @@ async function refreshSession(platform: Platform, stale: Session): Promise<Outco
   }
 }
 
-async function freshSession(platform: Platform): Promise<Outcome<Session>> {
+async function freshSession(platform: Platform): Promise<Outcome<ActiveSession>> {
   const session = await loadSession(platform);
   if (session === undefined) {
     return { kind: "signedOut" };
@@ -227,14 +266,25 @@ async function sendAuthorized(platform: Platform, url: string, session: Session)
   }
 }
 
-async function retryRenewed(platform: Platform, url: string, stale: Session): Promise<Outcome<Reply>> {
+async function retryRenewed(platform: Platform, url: string, stale: ActiveSession): Promise<Outcome<Reply>> {
   const renewed = await refreshSession(platform, stale);
   if (renewed.kind !== "ok") {
     return renewed;
   }
   const second = await sendAuthorized(platform, url, renewed.value);
   if (second.kind === "ok" && second.value.status === unauthorized) {
-    await signOut(platform);
+    // A late 401 must not sign out a newer sign-in or delete rotated credentials.
+    const owner = randomUUID();
+    if (!(await acquireLock(platform, owner, platform.now() + timing.lockLifetime))) {
+      return { failure: "unavailable", kind: "failed" };
+    }
+    try {
+      if ((await changedSince(platform, renewed.value)) === undefined) {
+        await forget(platform, renewed.value);
+      }
+    } finally {
+      await releaseLock(platform, owner);
+    }
     return { kind: "signedOut" };
   }
   return second;
