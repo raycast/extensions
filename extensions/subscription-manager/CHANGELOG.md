@@ -1,6 +1,6 @@
 # Subscription Manager Changelog
 
-## [Customization Improvements] - {PR_MERGE_DATE}
+## [Customization Improvements] - 2026-12-02
 
 - Added reusable custom services, custom categories, and custom lists.
 - Custom services disappear from the service dropdown when their last subscription is deleted or changed to another service.
