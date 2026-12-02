@@ -7,7 +7,8 @@
   "author": "pernielsentikaer",
   "contributors": [
     "Ek217",
-    "mathieudutour"
+    "mathieudutour",
+    "carlomakes"
   ],
   "pastContributors": [
     "thomaslombart"
@@ -19,13 +20,35 @@
     "menu bar"
   ],
   "license": "MIT",
+  "preferences": [
+    {
+      "name": "dailyCheckIn",
+      "type": "checkbox",
+      "title": "Daily Check-In",
+      "label": "Answer how the thing went each day",
+      "description": "Off by default. When on, clicking the menu bar opens a menu: Done, Did Some of It or Not Today, Make It Smaller, and a count of the days you showed up. Days left unanswered close on their own and can be corrected for two days. Everything stays on this Mac.",
+      "default": false,
+      "required": false
+    }
+  ],
   "commands": [
     {
       "name": "show-one-thing",
       "title": "One Thing",
       "description": "Put a thing in your Menu Bar.",
       "mode": "menu-bar",
-      "interval": "1m"
+      "interval": "1m",
+      "preferences": [
+        {
+          "name": "eveningNudge",
+          "type": "checkbox",
+          "title": "Evening Nudge",
+          "label": "Change the icon in the evening if today is still open",
+          "description": "Only with the daily check-in on. After 6 p.m. the icon changes shape and the tooltip says today is still open. No sound, no notification.",
+          "default": true,
+          "required": false
+        }
+      ]
     },
     {
       "name": "set-one-thing",
