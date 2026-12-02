@@ -17,7 +17,7 @@ import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { ERROR_IN_VIEW, LancettaMissingView, OpenLancettaAction, RefreshAction } from "./lib/actions";
 import { chartMarkdownImage, chartSVG, svgImage } from "./lib/chart";
 import { DIAL_SIZE, dialSVG } from "./lib/dial";
-import { HistoryWindow, loadHistory, previousSeries, WindowKey, windowSeries } from "./lib/history";
+import { HistoryWindow, loadHistory, Point, previousSeries, WindowKey, windowSeries } from "./lib/history";
 import { lancettaShowsRemaining, statusLine, tintOf, TROUBLESHOOTING_URL } from "./lib/lancetta";
 import { DetailNumberRow, NumberRow } from "./lib/metadata";
 import {
@@ -59,8 +59,12 @@ const WINDOWS = {
 /** The side pane is open: rows keep only what fits beside it. */
 const Compact = createContext(false);
 
+/** The agent's history, as far as the export has got: a week's chart is drawn only once it is ready. */
+type History =
+  { state: "loading" } | { state: "failed"; message: string } | { state: "ready"; windows: HistoryWindow[] };
+
 /** What a window's side pane is drawn from: the agent's history and the advice still current. */
-type Charts = { windows: HistoryWindow[]; advice: Advice[]; now: number; showLeft: boolean };
+type Charts = { history: History; advice: Advice[]; now: number; showLeft: boolean };
 
 export default function Command() {
   const { display } = getPreferenceValues<Preferences.ShowQuota>();
@@ -69,11 +73,24 @@ export default function Command() {
   const showLeft = display === "left" || (display === "lancetta" && lancettaLeft === true);
   // the side pane stays the way it was left, from one opening of the command to the next
   const [showingCharts, setShowingCharts] = useCachedState("showing-charts", false);
-  // rerun with each new snapshot: the series is the app's, as fresh as its last poll
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { data: histories } = usePromise((_snapshot?: Snapshot) => loadHistory(), [data], {
+  // rerun with each new snapshot: the series is the app's, as fresh as its last poll; a failure
+  // is drawn in the pane, not raised as a toast
+  const {
+    data: histories,
+    isLoading: historyLoading,
+    error: historyError,
+    revalidate: revalidateHistory,
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  } = usePromise((_snapshot?: Snapshot) => loadHistory(), [data], {
     execute: !!data && showingCharts,
+    ...ERROR_IN_VIEW,
   });
+  // the snapshot can come back unchanged, and then the history would not rerun: a failed export
+  // is retried here, as the toast's Retry did
+  const refresh = () => {
+    revalidate();
+    if (showingCharts && historyError) revalidateHistory();
+  };
   // one clock per load: the rows and the charts agree, and the charts are not redrawn on every render
   const now = useMemo(nowSeconds, [data, histories]);
   const advice = useMemo(() => (data ? currentAdvice(data, now) : []), [data, now]);
@@ -81,16 +98,29 @@ export default function Command() {
     () =>
       showingCharts
         ? Object.fromEntries(
-            (data?.agents ?? []).map((a) => [a.agent, { windows: histories?.[a.agent] ?? [], advice, now, showLeft }]),
+            (data?.agents ?? []).map((a): [string, Charts] => [
+              a.agent,
+              {
+                // a failed export keeps its error through the retry: loading wins over it
+                history: histories
+                  ? { state: "ready", windows: histories[a.agent] ?? [] }
+                  : historyError && !historyLoading
+                    ? { state: "failed", message: historyError.message }
+                    : { state: "loading" },
+                advice,
+                now,
+                showLeft,
+              },
+            ]),
           )
         : null,
-    [showingCharts, data, histories, advice, now, showLeft],
+    [showingCharts, data, histories, historyLoading, historyError, advice, now, showLeft],
   );
 
   const common = (
     <>
       <OpenLancettaAction />
-      <RefreshAction onRefresh={revalidate} />
+      <RefreshAction onRefresh={refresh} />
       <Action
         title="Copy Status Line"
         icon={Icon.Terminal}
@@ -329,33 +359,42 @@ function windowDetail(agent: Agent, key: WindowKey, window: Window, label: strin
   // the clock draws no readings, so only a week reads the history
   // with Lancetta closed past the reset the snapshot still holds the old window: draw it up to its end
   const drawnTo = Math.min(now, window.resetsAt);
-  const points = key.kind === "fiveHour" ? [] : windowSeries(charts.windows, key, opensAt, drawnTo);
+  const { history } = charts;
+  // the readings drawn, for a week whose history is in
+  let points: Point[] | null = null;
   // the pace's reasoning (`basis`) stays in its suggestion: a label cuts it, and under the image
   // it falls behind the metadata
-  const markdown =
-    key.kind === "fiveHour"
-      ? svgImage(
-          dialSVG({ opensAt, resetsAt: window.resetsAt, now: drawnTo, stopAt, tint, dark }),
-          190,
-          DIAL_SIZE,
-          DIAL_SIZE,
-        )
-      : chartMarkdownImage(
-          chartSVG({
-            opensAt,
-            resetsAt: window.resetsAt,
-            now: drawnTo,
-            points,
-            lastWeek: previousSeries(charts.windows, key),
-            stopAt,
-            tint,
-            dark,
-          }),
-        );
+  let markdown = "";
+  if (key.kind === "fiveHour") {
+    markdown = svgImage(
+      dialSVG({ opensAt, resetsAt: window.resetsAt, now: drawnTo, stopAt, tint, dark }),
+      190,
+      DIAL_SIZE,
+      DIAL_SIZE,
+    );
+  } else if (history.state === "ready") {
+    points = windowSeries(history.windows, key, opensAt, drawnTo);
+    markdown = chartMarkdownImage(
+      chartSVG({
+        opensAt,
+        resetsAt: window.resetsAt,
+        now: drawnTo,
+        points,
+        lastWeek: previousSeries(history.windows, key),
+        stopAt,
+        tint,
+        dark,
+      }),
+    );
+  } else if (history.state === "failed") {
+    markdown = `**No chart:** Lancetta's history could not be read. Refresh to try again.\n\n${history.message}`;
+  }
   const used = window.usedPercent;
 
   return (
     <List.Item.Detail
+      // a week waits for its readings: drawn before them, the chart would show an empty window
+      isLoading={key.kind !== "fiveHour" && history.state === "loading"}
       markdown={markdown}
       metadata={
         <List.Item.Detail.Metadata>
@@ -378,7 +417,7 @@ function windowDetail(agent: Agent, key: WindowKey, window: Window, label: strin
               icon={{ source: Icon.Warning, tintColor: Color.Orange }}
             />
           )}
-          {key.kind !== "fiveHour" && <NumberRow title="Readings" value={String(points.length)} />}
+          {points && <NumberRow title="Readings" value={String(points.length)} />}
         </List.Item.Detail.Metadata>
       }
     />
