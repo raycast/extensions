@@ -54,7 +54,7 @@ A tiny developer toolbox for Raycast — 9 commands covering the everyday conver
 - Random password + passphrase side by side, Enter to copy; ⌘R regenerates both
 - Three presets (Enter to select): Easy to say (letters only) / Easy to read (no ambiguous characters) / All characters (91-char set)
 - Type a number to adjust length: password 8–64 (default 16), words 3–8 (default 6 = 60 bits)
-- Entropy strength indicator (bits + Weak/Fair/Strong/Very strong); at least one character from each class
+- Entropy strength indicator (bits + Weak/Fair/Strong); at least one character from each class
 - Randomness from `crypto.randomBytes` (CSPRNG, rejection sampling with no modulo bias); nothing is ever persisted
 
 ### 🔓 JWT Decoder
