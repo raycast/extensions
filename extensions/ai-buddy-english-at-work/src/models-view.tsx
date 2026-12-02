@@ -13,7 +13,7 @@ const BUILT_IN: { slot: ModelSlot; title: string; icon: string }[] = [
 ];
 
 /**
- * Connection row at the top of AI Buddy: the provider (with its logo) and whether it answers. Checked
+ * Connection row at the top of Buddy Home: the provider (with its logo) and whether it answers. Checked
  * once per key (by loading the model list); ↵ opens AI Setup to change provider, key or model.
  */
 export function KeyStatusSection({ onChanged }: { onChanged?: () => void }) {
@@ -91,7 +91,7 @@ export function KeyStatusSection({ onChanged }: { onChanged?: () => void }) {
   );
 }
 
-/** AI Buddy → Connection → Choose Models: the model of each command, for the current provider. */
+/** Buddy Home → Connection → Choose Models: the model of each command, for the current provider. */
 export function ModelsList({ onChanged }: { onChanged?: () => void }) {
   const [, setVersion] = useState(0);
   const refresh = () => {

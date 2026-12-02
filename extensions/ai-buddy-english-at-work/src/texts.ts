@@ -29,9 +29,9 @@ Or type / paste text in the search bar above and press **↵**.
 - Sentence: **⌘B** Continue with… Draft Reply to the message, or Polish English on an English translation
 
 ### Model and prompt
-In AI Buddy, on this buddy: **⌘M** Choose Model · **⌘E** Edit Prompt`,
+In Buddy Home, on this buddy: **⌘M** Choose Model · **⌘E** Edit Prompt`,
     reply: `## ↩️ Buddy Draft Reply
-Suggests a reply to a message, in the language of that message. To always reply in English: Settings → expand **AI Buddy** → **Buddy Draft Reply** → **Reply Language**.
+Suggests a reply to a message, in the language of that message. To always reply in English: Settings → expand **AI Buddy - English at Work** → **Buddy Draft Reply** → **Reply Language**.
 
 ### How to use
 1. Select the message (or the last few, for context)
@@ -44,7 +44,7 @@ Suggests a reply to a message, in the language of that message. To always reply 
 - **⌘R** Start over
 
 ### Model and prompt
-In AI Buddy, on this buddy: **⌘M** Choose Model · **⌘E** Edit Prompt`,
+In Buddy Home, on this buddy: **⌘M** Choose Model · **⌘E** Edit Prompt`,
     rewrite: `## ✏️ Buddy Polish English
 Rewrites an English draft into correct, natural English. Plus **📘 Lessons**: the mistakes fixed and the grammar rules behind them.
 
@@ -55,7 +55,7 @@ Rewrites an English draft into correct, natural English. Plus **📘 Lessons**: 
 4. **⌘↵** replaces the selected draft with the new version
 
 ### ⚡ Quick Replace
-Turn it on in Settings: expand **AI Buddy**, select **Buddy Polish English**, tick **Quick Replace** (**⌘⇧R** here opens Settings). When on, the hotkey replaces the selected draft right away: no result view, no lessons. **⌘Z** in the app undoes it.
+Turn it on in Settings: expand **AI Buddy - English at Work**, select **Buddy Polish English**, tick **Quick Replace** (**⌘⇧R** here opens Settings). When on, the hotkey replaces the selected draft right away: no result view, no lessons. **⌘Z** in the app undoes it.
 
 ### In the result
 - **⌘↵** Replace draft (or apply the idea, once one is typed)
@@ -64,12 +64,12 @@ Turn it on in Settings: expand **AI Buddy**, select **Buddy Polish English**, ti
 - **⌘R** Start over
 
 ### Model and prompt
-In AI Buddy, on this buddy: **⌘M** Choose Model · **⌘E** Edit Prompt`,
+In Buddy Home, on this buddy: **⌘M** Choose Model · **⌘E** Edit Prompt`,
   },
   settingsGuide: `## ⚙️ Settings
 **The AI** (provider, API key, model): the **Connection** row at the top → **AI Setup**. It checks the key while you type.
 
-Press **↵** here for AI Buddy's settings in Raycast:
+Press **↵** here for this extension's settings in Raycast:
 
 - **Native Language** - ${lang} now: Translate goes English ⇄ it; meanings and lessons use it
 - **Speed** - skip model thinking for faster answers

@@ -6,7 +6,7 @@ import { Language, yourLanguage } from "./language";
 
 /**
  * Every system prompt = editable instructions (role, tone, rules, examples) + a fixed contract.
- * The instructions default to the text below and can be changed in AI Buddy (⌘E on a buddy).
+ * The instructions default to the text below and can be changed in Buddy Home (⌘E on a buddy).
  * The contract stays in code because the app depends on it: the input tags, the injection guard,
  * the idea/previous revision flow and the exact output format the parsers read.
  */

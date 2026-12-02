@@ -1,4 +1,4 @@
-# AI Buddy
+# AI Buddy - English at Work
 
 Read, reply and write English at work, and learn as you go, in your own language.
 
@@ -19,7 +19,7 @@ Select a message in any app, press a hotkey, and AI Buddy walks the whole chat l
 
 Every buddy works on the **selected text** in any app (Slack, Teams, Mail, a browser…). You can also type the text as the command's argument in Raycast. With nothing selected, a form opens with the clipboard text ready.
 
-Assign hotkeys in Raycast Settings → Extensions → AI Buddy. Suggested: **⌃⌘T** Translate, **⌃⌘R** Draft Reply, **⌃⌘E** Polish English.
+Assign hotkeys in Raycast Settings → Extensions → AI Buddy - English at Work. Suggested: **⌃⌘T** Translate, **⌃⌘R** Draft Reply, **⌃⌘E** Polish English.
 
 ### 🌐 Buddy Translate
 
@@ -47,7 +47,7 @@ Translates between English and your Native Language, in whichever direction the 
 Drafts a reply to the selected message. Select the last few messages for more context. The reply is in an editable field, so you can touch it up before sending.
 
 - **Idea:** type the point you want to make, in any language, for example *"not yet, will send at 9am"*, and press ⌘↵. The reply is rewritten around it. Each idea revises the current version, your edits included.
-- **Command setting: Reply Language.** *Match their language* (default) replies in the language of the message; *Always English* replies in English whatever the message is in. Find it in Raycast Settings → Extensions → AI Buddy → Buddy Draft Reply.
+- **Command setting: Reply Language.** *Match their language* (default) replies in the language of the message; *Always English* replies in English whatever the message is in. Find it in Raycast Settings → Extensions → AI Buddy - English at Work → Buddy Draft Reply.
 
 ![Buddy Draft Reply: a reply rewritten from an idea typed in Vietnamese](media/draft-reply.png)
 
@@ -63,7 +63,7 @@ Rewrites your English draft into correct, natural English, and lists **Lessons**
 
 - Select the draft in the chat box and press the hotkey. **Replace Draft** pastes the polished version over the draft, which is still selected.
 - **Idea:** ask for a change, for example *"add a point"* or *"more polite"*, and press ⌘↵.
-- **Command setting: Quick Replace** (off by default). The hotkey replaces the selected draft right away, with no window and no lessons; a small HUD says *Polished* or *Already good*. ⌘Z in the app undoes it. If you switch apps or change the selection while it works, the result is copied instead of pasted. Find it in Raycast Settings → Extensions → AI Buddy → Buddy Polish English, or press ⌘⇧R on this buddy in AI Buddy.
+- **Command setting: Quick Replace** (off by default). The hotkey replaces the selected draft right away, with no window and no lessons; a small HUD says *Polished* or *Already good*. ⌘Z in the app undoes it. If you switch apps or change the selection while it works, the result is copied instead of pasted. Find it in Raycast Settings → Extensions → AI Buddy - English at Work → Buddy Polish English, or press ⌘⇧R on this buddy in Buddy Home.
 
 ![Buddy Polish English: the polished draft and its lesson (Native Language: Vietnamese)](media/polish-lessons.png)
 
@@ -86,7 +86,7 @@ Hands the result to the next buddy, so you never reselect the text:
 
 ![Continue with: from a translated message to Buddy Draft Reply](media/continue-with.png)
 
-### 🤖 AI Buddy
+### 🤖 Buddy Home
 
 The home of the extension:
 
@@ -101,11 +101,11 @@ The home of the extension:
 
 ## Setup
 
-1. Open **AI Buddy** (any buddy opens it the first time). **AI Setup** asks for:
+1. Open **Buddy Home** (any buddy opens it the first time). **AI Setup** asks for:
    - **Provider**: **Raycast AI** if you have Raycast Pro (no key to paste, chosen for you when available), or Google Gemini, OpenAI, Claude, Groq, OpenRouter, or **Custom** for any OpenAI-compatible server (your own proxy, Ollama, LM Studio). Custom also asks for its **API Host**, for example `http://localhost:11434/v1`.
    - **API Key** (not for Raycast AI): checked while you type; the status line says right away whether it works. A local server may need no key.
    - **Model**: picked from the provider's list, a fast, low-cost one by default.
-2. In Raycast Settings → Extensions → AI Buddy, choose your **Native Language**. Translate goes between English and it; meanings and lessons are written in it.
+2. In Raycast Settings → Extensions → AI Buddy - English at Work, choose your **Native Language**. Translate goes between English and it; meanings and lessons are written in it.
 
 ![AI Setup: pick the provider, the key is checked as you type](media/ai-setup.png)
 
@@ -121,7 +121,7 @@ Not needed for Raycast AI. For the other providers:
 | Groq | [GroqCloud → API keys](https://console.groq.com/keys) |
 | OpenRouter | [OpenRouter → Keys](https://openrouter.ai/keys) |
 
-To change the AI later, press ↵ on the **Connection** row at the top of AI Buddy. Each provider keeps its own key, so switching back needs no retyping.
+To change the AI later, press ↵ on the **Connection** row at the top of Buddy Home. Each provider keeps its own key, so switching back needs no retyping.
 
 ## All settings
 
@@ -131,9 +131,9 @@ To change the AI later, press ↵ on the **Connection** row at the top of AI Bud
 | **Speed** | Extension | On | Asks the model to skip its thinking step for faster answers. Turn it off if your model gives poor results |
 | **Reply Language** | Buddy Draft Reply | Match their language | Or *Always English* |
 | **Quick Replace** | Buddy Polish English | Off | The hotkey replaces the selected draft in place |
-| Provider, API key, model | AI Buddy → AI Setup | Raycast AI with Pro, else Gemini | The AI every buddy uses |
-| Model per buddy | AI Buddy → ⌘M | Same as AI Setup | A different model for one buddy |
-| Prompt per buddy | AI Buddy → ⌘E | Built in | Tone, style and extra rules |
+| Provider, API key, model | Buddy Home → AI Setup | Raycast AI with Pro, else Gemini | The AI every buddy uses |
+| Model per buddy | Buddy Home → ⌘M | Same as AI Setup | A different model for one buddy |
+| Prompt per buddy | Buddy Home → ⌘E | Built in | Tone, style and extra rules |
 
 ## Privacy
 

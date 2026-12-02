@@ -7,7 +7,7 @@ export type ModelSlot = "default" | "translate" | "reply" | "rewrite";
 
 type Store = Record<string, Partial<Record<string, string>>>;
 
-// Chosen in AI Buddy (Connection row, ⌘M on a buddy) (Raycast Settings can't list models), kept per provider.
+// Chosen in Buddy Home (Connection row, ⌘M on a buddy) (Raycast Settings can't list models), kept per provider.
 const file = () => join(environment.supportPath, "models.json");
 
 function read(): Store {

@@ -2,7 +2,7 @@ import { LocalStorage } from "@raycast/api";
 import type { ProviderId } from "./providers";
 
 /**
- * The AI connection, set in AI Buddy → AI Setup (not Raycast Settings, which can't check a key
+ * The AI connection, set in Buddy Home → AI Setup (not Raycast Settings, which can't check a key
  * while you type or show the API Host only for Custom). Kept in Raycast's LocalStorage, which
  * Raycast stores in its encrypted local database. Each provider keeps its own key, so switching
  * back and forth doesn't ask for it again.

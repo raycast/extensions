@@ -1,7 +1,7 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
-  "name": "ai-buddy",
-  "title": "AI Buddy",
+  "name": "ai-buddy-english-at-work",
+  "title": "AI Buddy - English at Work",
   "description": "Read, reply and polish English at work with AI, and learn as you go: dictionary cards and grammar lessons in your language.",
   "icon": "buddy.png",
   "author": "hoangtran2",
@@ -109,7 +109,7 @@
     },
     {
       "name": "home",
-      "title": "AI Buddy",
+      "title": "Buddy Home",
       "subtitle": "Setup, Models & Prompts",
       "description": "Run any buddy on typed text, check your API key, choose models and edit prompts",
       "mode": "view",

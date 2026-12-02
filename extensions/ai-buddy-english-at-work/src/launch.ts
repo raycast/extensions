@@ -13,17 +13,17 @@ export async function launchWithSelection(mode: Mode, typed?: string, extra: Par
   try {
     await launchCommand({ name: "home", type: LaunchType.UserInitiated, context });
   } catch (error) {
-    // The AI Buddy command is disabled in Raycast Settings, so there is nowhere to show the result.
+    // The Buddy Home command is disabled in Raycast Settings, so there is nowhere to show the result.
     await showFailureToast(error, {
-      title: "Could not open AI Buddy",
-      message: "Enable the AI Buddy command in Raycast Settings.",
+      title: "Could not open Buddy Home",
+      message: "Enable the Buddy Home command in Raycast Settings.",
     });
   }
 }
 
 /**
  * Runs Buddy Draft Reply on this text through its own command (as its hotkey does), so its command
- * settings such as Reply Language apply. Used from AI Buddy and Continue with.
+ * settings such as Reply Language apply. Used from Buddy Home and Continue with.
  */
 export async function runDraftReply(text: string) {
   try {

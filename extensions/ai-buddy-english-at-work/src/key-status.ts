@@ -25,7 +25,7 @@ export function keyStatus(): KeyStatus | undefined {
 }
 
 /**
- * Checks the current key once (AI Buddy calls it on open); `force` checks again.
+ * Checks the current key once (Buddy Home calls it on open); `force` checks again.
  * A working key and a rejected key are remembered; a missing key or a network error is not, so it is
  * checked again next time.
  */

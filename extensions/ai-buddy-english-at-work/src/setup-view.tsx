@@ -11,9 +11,9 @@ import { hasRaycastAI } from "./raycast-ai";
 const CHECK_DELAY_MS = 700; // after the last keystroke
 
 /**
- * AI Buddy → AI Setup: provider, API Host (Custom only) and API key, checked while you type by
+ * Buddy Home → AI Setup: provider, API Host (Custom only) and API key, checked while you type by
  * loading the provider's models, then the model for all commands. Saving makes it the connection
- * every command uses. `onSaved` runs after saving (AI Buddy refreshes, or a first run continues).
+ * every command uses. `onSaved` runs after saving (Buddy Home refreshes, or a first run continues).
  * A first setup starts on Raycast AI when the plan includes it (nothing to paste), else on Gemini.
  */
 export function AISetup({ onSaved, isRoot = false }: { onSaved?: () => void; isRoot?: boolean }) {
@@ -85,7 +85,7 @@ export function AISetup({ onSaved, isRoot = false }: { onSaved?: () => void; isR
         ? { style: Toast.Style.Success, title: `Connected to ${provider.name}` }
         : failed
           ? { style: Toast.Style.Failure, title: `Saved, but ${provider.name} did not answer`, message: failed }
-          : { style: Toast.Style.Success, title: "Saved", message: "AI Buddy checks the connection when it opens." },
+          : { style: Toast.Style.Success, title: "Saved", message: "Buddy Home checks the connection when it opens." },
     );
     onSaved?.();
     if (!isRoot) pop();
@@ -150,7 +150,7 @@ export function AISetup({ onSaved, isRoot = false }: { onSaved?: () => void; isR
         <Form.Dropdown
           id="model"
           title="Model"
-          info="Used by every buddy, unless you choose one for a buddy (⌘M in AI Buddy)."
+          info="Used by every buddy, unless you choose one for a buddy (⌘M in Buddy Home)."
           value={selected}
           onChange={setModelName}
         >

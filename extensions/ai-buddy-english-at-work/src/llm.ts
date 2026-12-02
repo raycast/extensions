@@ -14,7 +14,7 @@ export type Prefs = {
 
 /**
  * The endpoint to call for a connection (AI Setup). A preset provider brings its own host and default
- * model; Custom takes the API Host. `model` is the All Commands model: the one chosen in AI Buddy,
+ * model; Custom takes the API Host. `model` is the All Commands model: the one chosen in Buddy Home,
  * else the provider's default (none for Custom).
  */
 export function configFor(conn: Connection | undefined): Prefs {
@@ -81,23 +81,26 @@ export class SetupError extends Error {
   }
 }
 
-/** What stops AI Buddy from calling the model with the current Settings, if anything. */
+/** What stops the buddies from calling the model with the current Settings, if anything. */
 export function setupProblem(model = getConfig().model, cfg = getConfig()): SetupError | undefined {
   const { provider, apiKey, baseUrl } = cfg;
   if (provider.id === "raycast")
     return hasRaycastAI()
       ? undefined
-      : new SetupError("missing-key", "Raycast AI needs Raycast Pro: choose another provider in AI Buddy → AI Setup.");
+      : new SetupError(
+          "missing-key",
+          "Raycast AI needs Raycast Pro: choose another provider in Buddy Home → AI Setup.",
+        );
   if (provider.id === "custom") {
-    if (!baseUrl) return new SetupError("missing-model", "Fill in API Host in AI Buddy → AI Setup.");
+    if (!baseUrl) return new SetupError("missing-model", "Fill in API Host in Buddy Home → AI Setup.");
     if (!model)
       return new SetupError(
         "missing-model",
-        "No model chosen for your server: open AI Buddy → Connection → Choose Models, or ⌘M on a buddy.",
+        "No model chosen for your server: open Buddy Home → Connection → Choose Models, or ⌘M on a buddy.",
       );
     return undefined; // a local server such as Ollama needs no key
   }
-  if (!apiKey) return new SetupError("missing-key", `Add your ${provider.name} API key in AI Buddy → AI Setup.`);
+  if (!apiKey) return new SetupError("missing-key", `Add your ${provider.name} API key in Buddy Home → AI Setup.`);
   return undefined;
 }
 
@@ -124,7 +127,7 @@ export function isRecommendedModel(id: string): boolean {
 }
 
 /**
- * The provider's models, for AI Buddy's model picker. It also checks the API key: a wrong key throws the
+ * The provider's models, for Buddy Home's model picker. It also checks the API key: a wrong key throws the
  * same hint as a chat request. OpenRouter lists models without a key, so its key is checked first.
  */
 export async function listModels(signal: AbortSignal, cfg = getConfig()): Promise<string[]> {
@@ -165,13 +168,13 @@ function effectiveStatus(status: number, body: string): number {
 function httpHint(status: number, provider: Provider): string | undefined {
   switch (status) {
     case 401:
-      return `The API key is wrong or expired: check it in AI Buddy → AI Setup.`;
+      return `The API key is wrong or expired: check it in Buddy Home → AI Setup.`;
     case 403:
-      return `The API key is not allowed to use this model: check AI Buddy → AI Setup.`;
+      return `The API key is not allowed to use this model: check Buddy Home → AI Setup.`;
     case 404:
       return provider.id === "custom"
-        ? "API Host or model not found: check API Host in AI Setup and the model in AI Buddy (Choose Models)."
-        : `Model not found at ${provider.name}: choose another in AI Buddy (⌘M on a buddy, or Connection → Choose Models), or Use Default.`;
+        ? "API Host or model not found: check API Host in AI Setup and the model in Buddy Home (Choose Models)."
+        : `Model not found at ${provider.name}: choose another in Buddy Home (⌘M on a buddy, or Connection → Choose Models), or Use Default.`;
     case 429:
       return "Rate limit or quota reached: try again in a moment.";
   }
