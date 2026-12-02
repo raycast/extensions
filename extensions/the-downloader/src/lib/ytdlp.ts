@@ -455,6 +455,8 @@ const DESTINATION_RE = /^\[download\] Destination:\s*(.+)$/;
 const MERGE_TARGET_RE = /^\[Merger\] Merging formats into "(.+)"$/;
 /** `[info] Writing video thumbnail 37 to: …` — the cover image yt-dlp fetched to embed in the file. */
 const THUMBNAIL_RE = /^\[info\] Writing video thumbnail .*? to:\s*(.+)$/;
+/** `Deleting existing file …` — a file yt-dlp removed to write its own under that name (the cover, before it is fetched). */
+const DELETED_RE = /^Deleting existing file\s+(.+)$/;
 /** `[ThumbnailsConvertor] Converting thumbnail "…webp" to png` — the same image in a format the file can hold. */
 const THUMBNAIL_CONVERT_RE = /^\[ThumbnailsConvertor\] Converting thumbnail "(.+)" to (\w+)$/;
 /** A stream yt-dlp downloaded to merge or convert: `Title (id).f137.mp4`. Never the name of a finished file. */
@@ -464,19 +466,32 @@ const INTERMEDIATE_RE = /\.f[0-9A-Za-z_-]+\.[0-9A-Za-z]+$/;
 const SAVED_IMAGE_RE = / \([^()]+\)\.(?:webp|jpe?g|png)$/i;
 /** Most pictures of a folder that are kept safe during one download. */
 const MAX_SHIELDED_IMAGES = 200;
+/** A picture up to this size is kept as a copy of its own (a thumbnail is far smaller), and so many bytes of them in all. */
+const MAX_COPIED_IMAGE_BYTES = 3 * 1024 * 1024;
+const MAX_COPIED_IMAGES_BYTES = 100 * 1024 * 1024;
+
+/** A path as yt-dlp prints it and as the folder lists it, to tell that they are one file. */
+const samePath = (file: string) => path.normalize(file).normalize("NFC");
 
 /**
  * Keep the pictures already saved in `folder` safe from a download that
  * embeds a cover: yt-dlp writes the cover it fetches beside the video as
  * `Title (id).webp` — the name a thumbnail saved with the Image filetype has —
- * deleting a file of that name first and its own when it is embedded. Each
- * picture gets a second, hidden name (a hard link, or a copy where the disk has
- * no links), so deleting the first doesn't lose it. The returned function puts
- * back what went missing or was written over, and removes the second names.
+ * deleting a file of that name first and its own when it is embedded. Which
+ * name that will be isn't known before yt-dlp has read the video, so each
+ * picture is kept under a second, hidden name, and deleting the first doesn't
+ * lose it: a copy (a clone that takes no room, where the disk has them), or
+ * for a file too large to be a thumbnail a hard link.
+ *
+ * The returned function ends that. Given the files yt-dlp said it deleted or
+ * wrote in this run, it puts back those of them that are gone or are another
+ * file now. Every other picture is left exactly as it is by then — edited,
+ * replaced or deleted by someone else meanwhile — and only loses its second name.
  */
-export function shieldSavedImages(folder: string): () => void {
+export function shieldSavedImages(folder: string): (touched: Iterable<string>) => void {
   const kept: { file: string; keep: string; size: number; mtimeMs: number }[] = [];
   let names: string[] = [];
+  let copied = 0;
   try {
     names = fs.readdirSync(folder).filter((name) => SAVED_IMAGE_RE.test(name) && !name.startsWith("."));
   } catch {
@@ -487,22 +502,26 @@ export function shieldSavedImages(folder: string): () => void {
     const keep = path.join(folder, `.${randomUUID()}-${n}.keep`);
     try {
       const { size, mtimeMs } = fs.statSync(file);
-      try {
+      // A copy has its own content, which a hard link hasn't: ffmpeg converts a cover by writing over the file.
+      if (size <= MAX_COPIED_IMAGE_BYTES && copied + size <= MAX_COPIED_IMAGES_BYTES) {
+        fs.copyFileSync(file, keep, fs.constants.COPYFILE_EXCL | fs.constants.COPYFILE_FICLONE);
+        copied += size;
+      } else {
         fs.linkSync(file, keep);
-      } catch {
-        fs.copyFileSync(file, keep, fs.constants.COPYFILE_EXCL);
       }
       kept.push({ file, keep, size, mtimeMs });
     } catch {
       /* unreadable, or gone since it was listed: left as it is */
     }
   }
-  return () => {
+  return (touched) => {
+    const byThisRun = new Set(Array.from(touched, samePath));
     for (const { file, keep, size, mtimeMs } of kept) {
       try {
-        const now = fs.statSync(file, { throwIfNoEntry: false });
-        // Gone, or another file under its name: the saved one takes the name back.
-        if (!now || now.size !== size || now.mtimeMs !== mtimeMs) fs.renameSync(keep, file);
+        const now = byThisRun.has(samePath(file)) ? fs.statSync(file, { throwIfNoEntry: false }) : undefined;
+        // yt-dlp took this name, and the file is gone or another one now: the saved picture takes it back.
+        const taken = byThisRun.has(samePath(file)) && (!now || now.size !== size || now.mtimeMs !== mtimeMs);
+        if (taken) fs.renameSync(keep, file);
         else fs.rmSync(keep, { force: true });
       } catch {
         /* the hidden name stays, and with it the picture */
@@ -591,6 +610,8 @@ export async function runVideoDownload(
   const mergeTargets: string[] = [];
   // Cover images written to embed (only with `embedMetadata`): left behind when the run is stopped.
   const thumbnails: string[] = [];
+  // Files yt-dlp deleted to write a cover under their name: with `thumbnails`, what this run took from the folder.
+  const deleted: string[] = [];
   // Caption tracks written for the video being downloaded, to embed in it or convert to `.srt`
   // once it is there: left behind when the run is stopped before that.
   let captions: string[] = [];
@@ -616,6 +637,8 @@ export async function runVideoDownload(
     if (options.embedMetadata) {
       const thumbnail = THUMBNAIL_RE.exec(line.trim());
       if (thumbnail) thumbnails.push(thumbnail[1].trim());
+      const gone = DELETED_RE.exec(line.trim());
+      if (gone) deleted.push(gone[1].trim());
       const converted = THUMBNAIL_CONVERT_RE.exec(line.trim());
       if (converted) {
         const ext = path.extname(converted[1]);
@@ -665,7 +688,8 @@ export async function runVideoDownload(
     if (error instanceof AbortError) removePartialDownloads(destinations, mergeTargets, [...thumbnails, ...captions]);
     throw error;
   } finally {
-    restoreImages?.();
+    // Only what yt-dlp itself took: a picture someone else changed meanwhile is theirs.
+    restoreImages?.([...deleted, ...thumbnails]);
   }
   const { code, stderr } = result;
   if (code === 0 && skippedLive && !filePath) throw new LiveStreamError();
