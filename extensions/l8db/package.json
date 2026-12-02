@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "l8db",
   "title": "l8db",
-  "description": "Search your saved l8db database connections and open them in the app, test them, or start a new query or window.",
+  "description": "Search your saved l8db database connections and open them in the app, test them, or start a new query or window. Requires l8db to be installed.",
   "icon": "icon.png",
   "author": "goldenrage",
   "platforms": [
@@ -54,10 +54,9 @@
     {
       "name": "binaryPath",
       "title": "l8db Binary",
-      "description": "Path to the l8db executable. Leave empty to use the installed app.",
-      "type": "textfield",
-      "required": false,
-      "placeholder": "Found automatically"
+      "description": "The l8db executable or, on macOS, l8db.app. Leave empty to use the installed app.",
+      "type": "file",
+      "required": false
     }
   ],
   "dependencies": {

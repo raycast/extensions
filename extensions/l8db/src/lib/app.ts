@@ -1,12 +1,6 @@
 import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
-import {
-  closeMainWindow,
-  getPreferenceValues,
-  openExtensionPreferences,
-  showToast,
-  Toast,
-} from "@raycast/api";
+import { closeMainWindow, getPreferenceValues, openExtensionPreferences, showToast, Toast } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { errorMessage, findBinary } from "./binary";
 

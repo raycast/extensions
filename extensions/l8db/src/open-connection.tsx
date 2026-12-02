@@ -24,7 +24,7 @@ const ENVIRONMENT_COLORS: Record<string, Color> = {
 
 export default function Command() {
   const file = binary();
-  const { data, isLoading, revalidate } = useExec(file ?? "", ["conn", "list", "-o", "json"], {
+  const { data, error, isLoading, revalidate } = useExec(file ?? "", ["conn", "list", "-o", "json"], {
     execute: file !== null,
     keepPreviousData: true,
     parseOutput: ({ stdout }) => parseConnections(stdout),
@@ -41,11 +41,7 @@ export default function Command() {
           description="Install l8db or set the binary path in the extension preferences."
           actions={
             <ActionPanel>
-              <Action
-                title="Open Extension Preferences"
-                icon={Icon.Gear}
-                onAction={openExtensionPreferences}
-              />
+              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
             </ActionPanel>
           }
         />
@@ -82,7 +78,19 @@ export default function Command() {
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search connections by name, host, or type">
-      {!isLoading && (
+      {!isLoading && error && (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Could Not Load Connections"
+          description={errorMessage(error)}
+          actions={
+            <ActionPanel>
+              <Action title="Reload Connections" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      )}
+      {!isLoading && !error && (
         <List.EmptyView
           icon={Icon.HardDrive}
           title="No Connections Found"
@@ -109,20 +117,14 @@ export default function Command() {
             keywords={keywords(connection)}
             accessories={[
               ...connection.tags.map((tag) => ({ tag })),
-              ...(connection.environment
-                ? [{ tag: { value: connection.environment, color } }]
-                : []),
+              ...(connection.environment ? [{ tag: { value: connection.environment, color } }] : []),
               ...(connection.default ? [{ icon: Icon.Star, tooltip: "Default Connection" }] : []),
               ...(connection.readOnly ? [{ icon: Icon.Lock, tooltip: "Read-Only" }] : []),
               { text: connection.kind },
             ]}
             actions={
               <ActionPanel>
-                <Action
-                  title="Open Connection"
-                  icon={Icon.AppWindow}
-                  onAction={() => open(connection)}
-                />
+                <Action title="Open Connection" icon={Icon.AppWindow} onAction={() => open(connection)} />
                 <Action
                   title="Test Connection"
                   icon={Icon.Plug}

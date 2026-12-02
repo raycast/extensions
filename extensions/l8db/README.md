@@ -16,9 +16,3 @@ l8db has to be installed. The extension talks to the l8db binary and stores noth
 On macOS it looks for `/Applications/l8db.app`, `~/Applications/l8db.app` and `/usr/local/bin/l8db`, on Windows for `%LOCALAPPDATA%\l8db\l8db.exe` and `%ProgramFiles%\l8db\l8db.exe`. Any other location goes into the **l8db Binary** preference; a path set there is used as is, without a fallback.
 
 On Windows the shortcuts use `Ctrl` instead of `⌘`.
-
-## Development
-
-The source lives in the `raycast` folder of the l8db repository. `bun install && bun run build` puts the extension into Raycast, `bun run dev` does the same with hot reloading, `bun run lint` runs the Raycast checks. On Windows install with `npm install` instead: `ray` cannot start the launchers Bun writes there. Tests run from the repository root: `bun test tests/raycast-extension.test.ts tests/raycast-commands.test.ts tests/perf-raycast-extension.test.ts`.
-
-The Raycast Store builds with npm, so the copy submitted to `raycast/extensions` carries a `package-lock.json` instead of `bun.lock`.

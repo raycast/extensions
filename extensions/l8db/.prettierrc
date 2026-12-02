@@ -1,5 +1,4 @@
 {
-  "endOfLine": "auto",
-  "printWidth": 100,
+  "printWidth": 120,
   "singleQuote": false
 }
