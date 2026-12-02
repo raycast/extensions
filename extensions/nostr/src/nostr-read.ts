@@ -3,7 +3,6 @@ import { verifyEvent, type Event } from 'nostr-tools/pure';
 import WebSocket from 'ws';
 import {
   extractMedia,
-  nostrRefRelayHints,
   parseProfile,
   referencedEventIds,
   referencedPubkeysInContent,
@@ -34,10 +33,10 @@ export const PROFILE_RELAYS = [
 
 const FETCH_TIMEOUT_MS = 8000;
 const MAX_WAIT_MS = 6000;
-// relay hints come from note content/tags (author-chosen, often slow or dead): only asked for quoted notes
-// the known relays didn't have, few of them, briefly; a stalled relay otherwise holds a query for MAX_WAIT_MS
-const HINT_MAX_WAIT_MS = 2500;
-const MAX_HINT_RELAYS = 6;
+// Only the fixed relays above are ever contacted. Relay hints inside notes (nevent/nprofile, e/q/p tags) are chosen
+// by note authors and are ignored: a hostname can resolve to a private address, so following them would let a
+// public note make the reader's machine contact local or LAN services. In live testing they never found a quoted
+// note the fixed relays lacked.
 
 type TrendingEntry = {
   event_id?: unknown;
@@ -50,7 +49,6 @@ type TrendingEntry = {
 
 export async function fetchTrendingNotes(): Promise<TrendingNote[]> {
   const pool = new SimplePool();
-  let hintRelays: string[] = []; // hoisted so `finally` can close them
   try {
     const entries = await fetchTrendingEntries();
 
@@ -76,22 +74,14 @@ export async function fetchTrendingNotes(): Promise<TrendingNote[]> {
     }
 
     const noteEvents = ids.map((id) => byId.get(id)).filter((ev): ev is Event => !!ev);
-    const relayHints = new Set<string>();
-    for (const ev of noteEvents) for (const r of nostrRefRelayHints(ev.content ?? '', ev.tags)) relayHints.add(r);
 
     // ---- quoted / embedded kind-1 notes (NIP-18 + nostr:note/nevent) ----
     const quotedIds = new Set<string>();
     for (const ev of noteEvents)
       for (const qid of referencedEventIds(ev.tags, ev.content ?? '')) if (!byId.has(qid)) quotedIds.add(qid); // trending ones are loaded
     const quotedById = new Map<string, Event>();
-    hintRelays = extraHintRelays(relayHints, [...READ_RELAYS, ...PROFILE_RELAYS]);
     if (quotedIds.size > 0) {
       const qEvents = await queryEvents(pool, { kinds: [1], ids: [...quotedIds] }, READ_RELAYS);
-      const found = new Set(qEvents.map((e) => e.id));
-      const missing = [...quotedIds].filter((id) => !found.has(id));
-      if (missing.length > 0 && hintRelays.length > 0) {
-        qEvents.push(...(await queryEvents(pool, { kinds: [1], ids: missing }, hintRelays, HINT_MAX_WAIT_MS)));
-      }
       for (const ev of qEvents) {
         try {
           if (ev.kind !== 1 || !safeVerify(ev) || quotedById.has(ev.id)) continue;
@@ -164,7 +154,7 @@ export async function fetchTrendingNotes(): Promise<TrendingNote[]> {
     return notes; // order = trending order
   } finally {
     try {
-      pool.close([...new Set([...READ_RELAYS, ...PROFILE_RELAYS, ...hintRelays])]);
+      pool.close([...new Set([...READ_RELAYS, ...PROFILE_RELAYS])]);
     } catch {
       // ignore close errors
     }
@@ -236,45 +226,6 @@ function buildQuoted(
   return out;
 }
 
-function normRelay(url: string): string {
-  return url.trim().toLowerCase().replace(/\/+$/, '');
-}
-
-const PRIVATE_HOST_RE = /(^|\.)(localhost|local|internal|lan|home\.arpa|intranet|corp)$/;
-
-/**
- * Hint relays are chosen by note authors, so only connect to public TLS relays: `wss://` with a dotted hostname,
- * never an IP literal or a local/intranet name. Otherwise a note could make the reader's machine contact private
- * services (localhost, LAN, cloud metadata endpoints).
- */
-export function isPublicRelayUrl(url: string): boolean {
-  let u: URL;
-  try {
-    u = new URL(url);
-  } catch {
-    return false;
-  }
-  if (u.protocol !== 'wss:' || u.username || u.password) return false;
-  const host = u.hostname.toLowerCase().replace(/\.$/, '');
-  if (!host.includes('.') || host.includes(':') || host.startsWith('[')) return false; // single-label or IPv6
-  if (/^[\d.]+$/.test(host) || /^0x/i.test(host)) return false; // IPv4 literal (incl. odd encodings)
-  return !PRIVATE_HOST_RE.test(host);
-}
-
-/** public hint relays not already among `known`, deduped, capped at MAX_HINT_RELAYS */
-export function extraHintRelays(hints: Iterable<string>, known: string[]): string[] {
-  const seen = new Set(known.map(normRelay));
-  const out: string[] = [];
-  for (const h of hints) {
-    const n = normRelay(h);
-    if (!isPublicRelayUrl(n) || seen.has(n)) continue;
-    seen.add(n);
-    out.push(n);
-    if (out.length >= MAX_HINT_RELAYS) break;
-  }
-  return out;
-}
-
 function safeVerify(ev: Event): boolean {
   try {
     return verifyEvent(ev);
@@ -316,8 +267,6 @@ async function queryEvents(
   }
 }
 
-// profiles come from the known profile relays only: in live testing, hint relays never added a name
-// that purplepag.es & co. lacked, but cost seconds of waiting on relays that don't answer
 async function queryProfiles(pool: SimplePool, pubkeys: string[]): Promise<Map<string, Profile>> {
   const map = new Map<string, Profile>();
   if (pubkeys.length === 0) return map;

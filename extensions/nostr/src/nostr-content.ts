@@ -296,19 +296,6 @@ export function referencedPubkeysInContent(content: string): string[] {
   return [...pks];
 }
 
-/** relay hints carried inside nostr:nprofile/nostr:nevent refs */
-export function nostrRefRelayHints(content: string, tags: string[][]): string[] {
-  const relays = new Set<string>();
-  for (const ref of extractNostrRefs(content ?? '')) for (const r of ref.relays) relays.add(r);
-  for (const tag of tags ?? []) {
-    if (!Array.isArray(tag)) continue;
-    if (tag[0] === 'q' && typeof tag[2] === 'string' && isHttpishWs(tag[2])) relays.add(tag[2]);
-    if (tag[0] === 'e' && typeof tag[2] === 'string' && isHttpishWs(tag[2])) relays.add(tag[2]);
-    if (tag[0] === 'p' && typeof tag[2] === 'string' && isHttpishWs(tag[2])) relays.add(tag[2]);
-  }
-  return [...relays];
-}
-
 export function stripMediaUrls(content: string): string {
   return (content ?? '').replace(URL_RE, (m) => {
     const url = m.replace(TRAILING_PUNCT_RE, '');
