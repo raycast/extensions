@@ -12,6 +12,9 @@ export function sortPremiereFiles(files: PremiereFile[], sortBy: SortOption): Pr
       return list.sort((a, b) => b.title.localeCompare(a.title, undefined, { numeric: true, sensitivity: "base" }));
     case "recent":
       return list.sort((a, b) => {
+        if (a.mruRank !== undefined && b.mruRank !== undefined) {
+          return a.mruRank - b.mruRank;
+        }
         const timeA = (a.lastOpenedDate || a.lastModifiedDate).getTime();
         const timeB = (b.lastOpenedDate || b.lastModifiedDate).getTime();
         return timeB - timeA;

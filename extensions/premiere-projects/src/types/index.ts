@@ -22,6 +22,7 @@ export interface PremiereFile {
   formattedSize: string;
   lastModifiedDate: Date;
   lastOpenedDate?: Date;
+  mruRank?: number;
   version?: string;
   sequences?: string[];
   sequenceCount?: number;

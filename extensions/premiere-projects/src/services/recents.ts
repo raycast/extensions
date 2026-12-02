@@ -56,12 +56,11 @@ export async function getRecentPremiereProjects(
 ): Promise<PremiereFile[]> {
   const rawPaths = await adapter.getRecentProjectPaths(limit);
   const hydrated = await Promise.all(rawPaths.map((p) => createPremiereFile(p)));
-  const now = Date.now();
   return hydrated
     .filter((f): f is PremiereFile => f !== null)
     .map((file, index) => ({
       ...file,
-      // Assign synthetic recency from merged MRU position so stats.atime updates from Search never reshuffle Recent Projects
-      lastOpenedDate: new Date(now - index * 1000),
+      // Store merged MRU rank separately so sorting preserves MRU order without altering displayed dates
+      mruRank: index,
     }));
 }

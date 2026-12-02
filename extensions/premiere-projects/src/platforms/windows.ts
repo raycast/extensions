@@ -82,7 +82,7 @@ export class WindowsPlatformAdapter implements IPlatformAdapter {
     const systemDrive = `${systemDriveLetter}:\\`;
 
     let searchRoots: string[] = [];
-    const systemRoot = fs.existsSync(userProfile) ? userProfile : systemDrive;
+    const systemRoot = systemDrive;
 
     if (scope === "home") {
       searchRoots = [userProfile];
