@@ -1,6 +1,6 @@
 # Changelog
 
-## [Spaces, Duration, and Repeat Interval] - {PR_MERGE_DATE}
+## [Spaces, Duration, and Repeat Interval] - 2026-12-02
 
 - Added the Manage Spaces command to create, edit, and delete Spaces, invite people by email or link, manage members, and leave a Space.
 - Added Space, assignee, duration, and the repeat interval of routines to creating and editing entries.
