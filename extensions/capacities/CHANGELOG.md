@@ -1,5 +1,9 @@
 # Capacities Changelog
 
+## [Open Space respects "Where I left off"] - 2026-12-02
+
+- Open Space on macOS now uses Capacities' native space switcher instead of the `capacities://{spaceId}` deep link, so Settings → Editor → "When this space opens" (including "Where I left off") is honored instead of always landing on Today.
+
 ## [Fix README links] - 2026-11-27
 
 - Fix the task-management and FAQ links and the tip block, and link the Capacities docs guide.
