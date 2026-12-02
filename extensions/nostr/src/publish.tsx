@@ -23,7 +23,7 @@ type Values = {
 };
 
 export default function Command() {
-  const hasKey = !!getPreferenceValues<{ privateKey?: string }>().privateKey;
+  const hasKey = !!getPreferenceValues<Preferences>().privateKey;
 
   async function handleSubmit(values: Values) {
     const pool = new SimplePool();

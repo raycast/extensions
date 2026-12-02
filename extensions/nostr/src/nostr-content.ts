@@ -397,5 +397,9 @@ function renderQuoted(q: QuotedNote): string {
   if (q.body.trim()) inner.push('', q.body.trim());
   for (const img of q.images) inner.push('', `![](${img})`);
   for (const vid of q.videos) inner.push('', `[▶ Video](${vid})`);
-  return inner.map((l) => `> ${l}`.trimEnd()).join('\n');
+  return inner
+    .join('\n')
+    .split('\n')
+    .map((l) => `> ${l}`.trimEnd())
+    .join('\n');
 }

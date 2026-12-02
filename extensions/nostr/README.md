@@ -38,16 +38,6 @@ signed events sent to public relays.
   bots gaming the trending list.
 - Relays can be slow or unavailable; names/media are best-effort and degrade gracefully.
 
-## Develop
-
-```bash
-npm install
-npm run dev        # ray develop → run in Raycast
-npm test           # node --test
-npm run lint       # ray lint
-npm run build      # ray build (distribution) — run before submitting
-```
-
 ## License
 
 MIT. © saadel.

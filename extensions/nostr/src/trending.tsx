@@ -1,15 +1,13 @@
 import { Action, ActionPanel, Icon, List } from '@raycast/api';
 import { useState } from 'react';
-import { showFailureToast, useCachedPromise } from '@raycast/utils';
+import { useCachedPromise } from '@raycast/utils';
 import { buildNoteMarkdown, fullNpub, noteTitle, noteWebUrl, statsLine, type TrendingNote } from './nostr-content';
 import { fetchTrendingNotes } from './nostr-read';
 
 export default function Command() {
-  const { data, isLoading, error } = useCachedPromise(fetchTrendingNotes, [], {
+  const { data, isLoading, error, revalidate } = useCachedPromise(fetchTrendingNotes, [], {
     keepPreviousData: true,
-    onError: async (e) => {
-      await showFailureToast(e, { title: 'Failed to load trending notes' });
-    },
+    failureToastOptions: { title: 'Failed to load trending notes' },
   });
 
   const notes = data ?? [];
@@ -22,6 +20,11 @@ export default function Command() {
           icon={error ? Icon.ExclamationMark : Icon.Stars}
           title={error ? 'Could not load trending notes' : 'No trending notes'}
           description={error ? String(error) : 'Nothing trending right now. Try again later.'}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
         />
       ) : (
         notes.map((n) => (

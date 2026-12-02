@@ -81,7 +81,8 @@ export async function fetchTrendingNotes(): Promise<TrendingNote[]> {
 
     // ---- quoted / embedded kind-1 notes (NIP-18 + nostr:note/nevent) ----
     const quotedIds = new Set<string>();
-    for (const ev of noteEvents) for (const qid of referencedEventIds(ev.tags, ev.content ?? '')) quotedIds.add(qid);
+    for (const ev of noteEvents)
+      for (const qid of referencedEventIds(ev.tags, ev.content ?? '')) if (!byId.has(qid)) quotedIds.add(qid); // trending ones are loaded
     const quotedById = new Map<string, Event>();
     hintRelays = extraHintRelays(relayHints, [...READ_RELAYS, ...PROFILE_RELAYS]);
     if (quotedIds.size > 0) {
@@ -93,7 +94,7 @@ export async function fetchTrendingNotes(): Promise<TrendingNote[]> {
       }
       for (const ev of qEvents) {
         try {
-          if (ev.kind !== 1 || !safeVerify(ev) || quotedById.has(ev.id) || byId.has(ev.id)) continue;
+          if (ev.kind !== 1 || !safeVerify(ev) || quotedById.has(ev.id)) continue;
           quotedById.set(ev.id, ev);
         } catch {
           continue;
@@ -153,7 +154,7 @@ export async function fetchTrendingNotes(): Promise<TrendingNote[]> {
           author: profiles.get(ev.pubkey) ?? { name: '', displayName: '' },
           npub: shortNpub(ev.pubkey),
           body: renderBody(ev.content ?? '', profileNames),
-          quoted: buildQuoted(ev, quotedById, profileNames),
+          quoted: buildQuoted(ev, byId, quotedById, profileNames),
           replyTo: buildReplyTo(ev, byId, quotedById, authorName),
         });
       } catch {
@@ -190,9 +191,13 @@ function buildReplyTo(
   const id = replyTargetId(ev.tags);
   if (!id) return null;
   const target = byId.get(id) ?? quotedById.get(id);
-  // NIP-10 p tag carries replied-to author; fall back to fetched target event author
-  const pTagPubkey = (ev.tags ?? []).find((t) => Array.isArray(t) && t[0] === 'p' && typeof t[1] === 'string')?.[1];
-  const pubkey = (target?.pubkey ?? pTagPubkey ?? null)?.toLowerCase() ?? null;
+  // the fetched target is authoritative; else the selected NIP-10 e tag's author field. Not the first p tag:
+  // threaded replies mention several people, so it can name an unrelated participant.
+  const eTag = (ev.tags ?? []).find(
+    (t) => Array.isArray(t) && t[0] === 'e' && typeof t[1] === 'string' && t[1].toLowerCase() === id,
+  );
+  const eTagAuthor = typeof eTag?.[4] === 'string' && /^[0-9a-f]{64}$/i.test(eTag[4]) ? eTag[4] : null;
+  const pubkey = (target?.pubkey ?? eTagAuthor)?.toLowerCase() ?? null;
   return {
     id,
     pubkey,
@@ -201,11 +206,16 @@ function buildReplyTo(
   };
 }
 
-function buildQuoted(ev: Event, quotedById: Map<string, Event>, profileNames: Map<string, string>): QuotedNote[] {
+function buildQuoted(
+  ev: Event,
+  byId: Map<string, Event>,
+  quotedById: Map<string, Event>,
+  profileNames: Map<string, string>,
+): QuotedNote[] {
   const ids = referencedEventIds(ev.tags, ev.content ?? '');
   const out: QuotedNote[] = [];
   for (const qid of ids) {
-    const q = quotedById.get(qid);
+    const q = quotedById.get(qid) ?? byId.get(qid); // a quoted note can itself be trending
     if (!q) continue;
     try {
       const { images, videos } = extractMedia(q);
@@ -230,13 +240,34 @@ function normRelay(url: string): string {
   return url.trim().toLowerCase().replace(/\/+$/, '');
 }
 
-/** hint relays not already among `known`, deduped, capped at MAX_HINT_RELAYS */
+const PRIVATE_HOST_RE = /(^|\.)(localhost|local|internal|lan|home\.arpa|intranet|corp)$/;
+
+/**
+ * Hint relays are chosen by note authors, so only connect to public TLS relays: `wss://` with a dotted hostname,
+ * never an IP literal or a local/intranet name. Otherwise a note could make the reader's machine contact private
+ * services (localhost, LAN, cloud metadata endpoints).
+ */
+export function isPublicRelayUrl(url: string): boolean {
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return false;
+  }
+  if (u.protocol !== 'wss:' || u.username || u.password) return false;
+  const host = u.hostname.toLowerCase().replace(/\.$/, '');
+  if (!host.includes('.') || host.includes(':') || host.startsWith('[')) return false; // single-label or IPv6
+  if (/^[\d.]+$/.test(host) || /^0x/i.test(host)) return false; // IPv4 literal (incl. odd encodings)
+  return !PRIVATE_HOST_RE.test(host);
+}
+
+/** public hint relays not already among `known`, deduped, capped at MAX_HINT_RELAYS */
 export function extraHintRelays(hints: Iterable<string>, known: string[]): string[] {
   const seen = new Set(known.map(normRelay));
   const out: string[] = [];
   for (const h of hints) {
     const n = normRelay(h);
-    if (!/^wss?:\/\//.test(n) || seen.has(n)) continue;
+    if (!isPublicRelayUrl(n) || seen.has(n)) continue;
     seen.add(n);
     out.push(n);
     if (out.length >= MAX_HINT_RELAYS) break;

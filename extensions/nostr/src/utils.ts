@@ -3,12 +3,6 @@ import { showFailureToast } from '@raycast/utils';
 import { nip19 } from 'nostr-tools';
 import { bytesToHex } from '@noble/hashes/utils';
 
-type Preferences = {
-  privateKey: string;
-  relays?: string;
-  includeClient: boolean;
-};
-
 const preferences = getPreferenceValues<Preferences>();
 
 export const includeClient: boolean = preferences.includeClient;
