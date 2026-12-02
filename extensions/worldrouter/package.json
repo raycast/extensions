@@ -1,0 +1,52 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "worldrouter",
+  "title": "WorldRouter",
+  "description": "Use WorldRouter models such as Claude, GPT, Gemini, and DeepSeek in Raycast AI Chat, Quick AI, and AI Commands with your WorldRouter API key.",
+  "icon": "extension-icon.png",
+  "author": "opgeek-1",
+  "license": "MIT",
+  "categories": [
+    "Productivity",
+    "Developer Tools"
+  ],
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "commands": [],
+  "ai": {
+    "modelProvider": "models"
+  },
+  "preferences": [
+    {
+      "name": "apiKey",
+      "type": "password",
+      "required": true,
+      "title": "WorldRouter API Key",
+      "placeholder": "Enter your WorldRouter API key",
+      "description": "Create an API key at https://router.worldclaw.ai. Requests use your WorldRouter balance."
+    }
+  ],
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ai-sdk/openai-compatible": "3.0.87",
+    "@raycast/api": "2.11.1",
+    "ai": "7.0.166",
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/node": "^22.13.10",
+    "@types/react": "^19.0.10",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  }
+}
