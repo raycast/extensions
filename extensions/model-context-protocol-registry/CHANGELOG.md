@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Transformer.gg] - 2026-12-02
+
+- Add Transformer.gg to the official registry: book sponsored posts from X creators. Hosted Streamable HTTP server at https://transformer.gg/mcp with OAuth sign-in or an optional Bearer workspace key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free to join. Creators keep 80%.
+
 ## [Add Ace Data Cloud servers and update image-only setup] - 2026-12-02
 
 - Add hosted servers for video, music, images, chat, 3D models, short links and web extraction, plus local Image to Text and Digital Human servers.
