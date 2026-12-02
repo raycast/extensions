@@ -21,7 +21,7 @@ single rule it needs:
   validated with `visudo` before it is written
 
 The helper is built by `ray build` from `swift/MacFanControl`, which depends on
-[`triuzzi/macos-fan-control`](https://github.com/triuzzi/macos-fan-control) `2.0.0` and pins it
+[`triuzzi/macos-fan-control`](https://github.com/triuzzi/macos-fan-control) `2.0.1` and pins it
 in `Package.resolved`, so the code that runs as root is that package's source at that tag.
 
 That rule lets the extension change fan speed **without a password prompt**. It is scoped to
