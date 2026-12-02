@@ -36,14 +36,24 @@ import {
 } from "../utils/iconExtractor";
 import {
   countMissingItems,
-  getCanonicalPath,
   getItemType,
   getSortedFolderItems,
   isItemMissing,
 } from "../utils/itemHelpers";
 import {
+  getCachedLnkTargetSync,
+  IS_WINDOWS,
+  isLocalAbsolutePath,
+  normalizePathKey,
+  resolveWindowsLnkTargets,
+} from "../utils/platform";
+import {
+  forceQuitAllAppsInFolder,
+  forceQuitSingleApp,
   getCachedRunningAppPathsSync,
   getRunningAppPaths,
+  isAppItemRunning,
+  isProtectedApp,
   quitAllAppsInFolder,
   quitSingleApp,
 } from "../utils/processControl";
@@ -67,10 +77,10 @@ import { EditFolderForm } from "./EditFolderForm";
 import { EditItemForm } from "./EditItemForm";
 
 // @raycast/eslint-plugin's prefer-common-shortcut misidentifies ⇧⌘S as Common.Duplicate (⌘D on macOS),
-// so define the shortcut via a constant reference to preserve true ⇧⌘S at runtime.
+// so define the shortcut via a constant reference to preserve true ⇧⌘S / Ctrl+Shift+S at runtime.
 const SORT_ITEMS_SHORTCUT: Keyboard.Shortcut = {
-  modifiers: ["cmd", "shift"],
-  key: "s",
+  macOS: { modifiers: ["cmd", "shift"], key: "s" },
+  Windows: { modifiers: ["ctrl", "shift"], key: "s" },
 };
 
 function computeRunningInFolder(
@@ -79,11 +89,7 @@ function computeRunningInFolder(
 ): Set<string> {
   const result = new Set<string>();
   for (const item of items) {
-    if (getItemType(item) !== "app") continue;
-    if (
-      runningAll.has(item.path) ||
-      runningAll.has(getCanonicalPath(item.path))
-    ) {
+    if (isAppItemRunning(item, runningAll)) {
       result.add(item.path);
     }
   }
@@ -152,8 +158,17 @@ export function AppGrid({
     data: runningAppPaths = initialRunningPaths,
     revalidate: revalidateRunning,
   } = usePromise(
-    async (items: AppItem[]) =>
-      computeRunningInFolder(items, await getRunningAppPaths()),
+    async (items: AppItem[]) => {
+      if (IS_WINDOWS) {
+        const uncachedLnks = items
+          .map((i) => i.path)
+          .filter((p) => /\.lnk$/i.test(p) && !getCachedLnkTargetSync(p));
+        if (uncachedLnks.length > 0) {
+          await resolveWindowsLnkTargets(uncachedLnks);
+        }
+      }
+      return computeRunningInFolder(items, await getRunningAppPaths());
+    },
     [currentFolder.apps],
   );
 
@@ -212,7 +227,7 @@ export function AppGrid({
       const missingApps = currentFolder.apps.filter((a) => {
         const type = getItemType(a);
         return (
-          (type === "app" || type === "folder") &&
+          (type === "app" || type === "folder" || type === "file") &&
           !isItemMissing(a) &&
           !getHighResAppIconSync(a.path) &&
           !asyncFallbackIcons[a.path]
@@ -312,9 +327,10 @@ export function AppGrid({
   async function handleRemoveApp(app: AppItem) {
     try {
       await removeAppFromFolder(currentFolder.id, app.path);
+      const targetKey = normalizePathKey(app.path);
       setCurrentFolder((prev) => ({
         ...prev,
-        apps: prev.apps.filter((a) => a.path !== app.path),
+        apps: prev.apps.filter((a) => normalizePathKey(a.path) !== targetKey),
       }));
       await showToast({
         style: Toast.Style.Success,
@@ -424,6 +440,18 @@ export function AppGrid({
     await revalidateRunning();
   }
 
+  async function handleForceQuitAllApps() {
+    await forceQuitAllAppsInFolder(currentFolder.apps, currentFolder.name);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await revalidateRunning();
+  }
+
+  async function handleForceQuitSingleApp(app: AppItem) {
+    await forceQuitSingleApp(app);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await revalidateRunning();
+  }
+
   async function handleCleanUpMissing() {
     const confirmed = await confirmAlert({
       title: t.cleanUpConfirmTitle,
@@ -478,7 +506,7 @@ export function AppGrid({
       }
       return { source: Icon.Globe, tintColor: Color.Blue };
     }
-    if (itemType === "folder") {
+    if (itemType === "folder" || itemType === "file") {
       const resolvedFolderIcon =
         getHighResAppIconSync(app.path) || asyncFallbackIcons[app.path];
       return resolvedFolderIcon
@@ -487,9 +515,12 @@ export function AppGrid({
     }
     const resolvedIconPath =
       getHighResAppIconSync(app.path) || asyncFallbackIcons[app.path];
-    return resolvedIconPath
-      ? { source: resolvedIconPath }
-      : { fileIcon: app.path };
+    if (resolvedIconPath) {
+      return { source: resolvedIconPath };
+    }
+    return isLocalAbsolutePath(app.path)
+      ? { fileIcon: app.path }
+      : { source: Icon.AppWindow };
   }
 
   function resolveItemAccessory(app: AppItem): Grid.Item.Props["accessory"] {
@@ -509,6 +540,12 @@ export function AppGrid({
     if (itemType === "folder") {
       return {
         icon: { source: Icon.Folder, tintColor: Color.SecondaryText },
+        tooltip: app.path,
+      };
+    }
+    if (itemType === "file") {
+      return {
+        icon: { source: Icon.Document, tintColor: Color.SecondaryText },
         tooltip: app.path,
       };
     }
@@ -550,7 +587,7 @@ export function AppGrid({
               />
               <Action.Push
                 title={t.addCustomAppAction}
-                icon={Icon.Finder}
+                icon={IS_WINDOWS ? Icon.Folder : Icon.Finder}
                 shortcut={Keyboard.Shortcut.Common.Open}
                 target={
                   <AddCustomAppForm
@@ -562,7 +599,10 @@ export function AppGrid({
               <Action.Push
                 title={t.addUrlAction}
                 icon={Icon.Globe}
-                shortcut={{ modifiers: ["cmd"], key: "u" }}
+                shortcut={{
+                  macOS: { modifiers: ["cmd"], key: "u" },
+                  Windows: { modifiers: ["ctrl"], key: "u" },
+                }}
                 target={
                   <AddUrlForm
                     folder={currentFolder}
@@ -573,7 +613,10 @@ export function AppGrid({
               <Action.CreateQuicklink
                 title={t.createFolderQuicklink}
                 icon={Icon.Link}
-                shortcut={{ modifiers: ["cmd", "shift"], key: "l" }}
+                shortcut={{
+                  macOS: { modifiers: ["cmd", "shift"], key: "l" },
+                  Windows: { modifiers: ["ctrl", "shift"], key: "l" },
+                }}
                 quicklink={{
                   name: currentFolder.name,
                   link: folderQuicklink,
@@ -593,7 +636,10 @@ export function AppGrid({
               <Action.Push
                 title={t.createFolder}
                 icon={Icon.Folder}
-                shortcut={{ modifiers: ["cmd", "shift"], key: "n" }}
+                shortcut={{
+                  macOS: { modifiers: ["cmd", "shift"], key: "n" },
+                  Windows: { modifiers: ["ctrl", "shift"], key: "n" },
+                }}
                 target={
                   <CreateFolderForm onFolderCreated={handleDataChanged} />
                 }
@@ -618,9 +664,7 @@ export function AppGrid({
           {sortedItems.map((app, index) => {
             const itemType = getItemType(app);
             const missing = isItemMissing(app);
-            const isProtectedApp = ["Finder.app", "Raycast.app"].includes(
-              app.path.split("/").pop() || "",
-            );
+            const protectedApp = isProtectedApp(app.path);
             const activeSort = currentFolder.sortBy ?? "manual";
 
             return (
@@ -628,7 +672,9 @@ export function AppGrid({
                 key={app.id}
                 title={app.name}
                 subtitle={
-                  showShortcutHints && index < 9 ? `⌘${index + 1}` : undefined
+                  showShortcutHints && index < 9
+                    ? t.quickSlotBadge(index + 1)
+                    : undefined
                 }
                 keywords={app.keywords}
                 content={resolveItemGridContent(app)}
@@ -650,15 +696,24 @@ export function AppGrid({
                           content={app.path}
                         />
                       ) : (
-                        !missing && <Action.ShowInFinder path={app.path} />
+                        !missing &&
+                        isLocalAbsolutePath(app.path) && (
+                          <Action.ShowInFinder path={app.path} />
+                        )
                       )}
                       {currentFolder.apps.length > 1 && (
                         <Action
                           title={t.openAllApps}
                           icon={Icon.Rocket}
                           shortcut={{
-                            modifiers: ["cmd", "shift"],
-                            key: "return",
+                            macOS: {
+                              modifiers: ["cmd", "shift"],
+                              key: "return",
+                            },
+                            Windows: {
+                              modifiers: ["ctrl", "shift"],
+                              key: "return",
+                            },
                           }}
                           onAction={async () => {
                             await launchAllApps(
@@ -670,23 +725,48 @@ export function AppGrid({
                           }}
                         />
                       )}
-                      {itemType === "app" && !missing && !isProtectedApp && (
-                        <Action
-                          title={t.quitApp(app.name)}
-                          icon={Icon.XMarkCircle}
-                          style={Action.Style.Destructive}
-                          shortcut={{ modifiers: ["opt"], key: "q" }}
-                          onAction={() => handleQuitSingleApp(app)}
-                        />
+                      {itemType === "app" && !missing && !protectedApp && (
+                        <>
+                          <Action
+                            title={t.quitApp(app.name)}
+                            icon={Icon.XMarkCircle}
+                            style={Action.Style.Destructive}
+                            shortcut={{
+                              macOS: { modifiers: ["opt"], key: "q" },
+                              Windows: { modifiers: ["alt"], key: "q" },
+                            }}
+                            onAction={() => handleQuitSingleApp(app)}
+                          />
+                          <Action
+                            title={t.forceQuitApp(app.name)}
+                            icon={Icon.ExclamationMark}
+                            style={Action.Style.Destructive}
+                            onAction={() => handleForceQuitSingleApp(app)}
+                          />
+                        </>
                       )}
                       {hasAppItems && (
-                        <Action
-                          title={t.quitAllApps}
-                          icon={Icon.XMarkCircleFilled}
-                          style={Action.Style.Destructive}
-                          shortcut={{ modifiers: ["opt", "shift"], key: "q" }}
-                          onAction={handleQuitAllApps}
-                        />
+                        <>
+                          <Action
+                            title={t.quitAllApps}
+                            icon={Icon.XMarkCircleFilled}
+                            style={Action.Style.Destructive}
+                            shortcut={{
+                              macOS: { modifiers: ["opt", "shift"], key: "q" },
+                              Windows: {
+                                modifiers: ["alt", "shift"],
+                                key: "q",
+                              },
+                            }}
+                            onAction={handleQuitAllApps}
+                          />
+                          <Action
+                            title={t.forceQuitAllApps}
+                            icon={Icon.ExclamationMark}
+                            style={Action.Style.Destructive}
+                            onAction={handleForceQuitAllApps}
+                          />
+                        </>
                       )}
                     </ActionPanel.Section>
 
@@ -697,8 +777,14 @@ export function AppGrid({
                           title={t.launchApp(targetApp.name)}
                           icon={Icon.Play}
                           shortcut={{
-                            modifiers: ["cmd"],
-                            key: `${idx + 1}` as Keyboard.KeyEquivalent,
+                            macOS: {
+                              modifiers: ["cmd"],
+                              key: `${idx + 1}` as Keyboard.KeyEquivalent,
+                            },
+                            Windows: {
+                              modifiers: ["ctrl"],
+                              key: `${idx + 1}` as Keyboard.KeyEquivalent,
+                            },
                           }}
                           onAction={async () => {
                             await launchApp(targetApp, currentFolder.id);
@@ -722,7 +808,7 @@ export function AppGrid({
                       />
                       <Action.Push
                         title={t.addCustomAppAction}
-                        icon={Icon.Finder}
+                        icon={IS_WINDOWS ? Icon.Folder : Icon.Finder}
                         shortcut={Keyboard.Shortcut.Common.Open}
                         target={
                           <AddCustomAppForm
@@ -734,7 +820,10 @@ export function AppGrid({
                       <Action.Push
                         title={t.addUrlAction}
                         icon={Icon.Globe}
-                        shortcut={{ modifiers: ["cmd"], key: "u" }}
+                        shortcut={{
+                          macOS: { modifiers: ["cmd"], key: "u" },
+                          Windows: { modifiers: ["ctrl"], key: "u" },
+                        }}
                         target={
                           <AddUrlForm
                             folder={currentFolder}
@@ -745,7 +834,10 @@ export function AppGrid({
                       <Action.Push
                         title={t.editItemAction}
                         icon={Icon.Pencil}
-                        shortcut={{ modifiers: ["cmd", "shift"], key: "e" }}
+                        shortcut={{
+                          macOS: { modifiers: ["cmd", "shift"], key: "e" },
+                          Windows: { modifiers: ["ctrl", "shift"], key: "e" },
+                        }}
                         target={
                           <EditItemForm
                             folder={currentFolder}
@@ -758,7 +850,13 @@ export function AppGrid({
                         <ActionPanel.Submenu
                           title={t.moveToFolder}
                           icon={Icon.Folder}
-                          shortcut={{ modifiers: ["cmd", "shift"], key: "m" }}
+                          shortcut={{
+                            macOS: { modifiers: ["cmd", "shift"], key: "m" },
+                            Windows: {
+                              modifiers: ["ctrl", "shift"],
+                              key: "m",
+                            },
+                          }}
                         >
                           {moveTargetFolders.map((target) => (
                             <Action
@@ -822,8 +920,14 @@ export function AppGrid({
                         title={t.moveLeft}
                         icon={Icon.ArrowLeft}
                         shortcut={{
-                          modifiers: ["cmd", "opt"],
-                          key: "arrowLeft",
+                          macOS: {
+                            modifiers: ["cmd", "opt"],
+                            key: "arrowLeft",
+                          },
+                          Windows: {
+                            modifiers: ["ctrl", "alt"],
+                            key: "arrowLeft",
+                          },
                         }}
                         onAction={() => handleMoveApp(app, "left")}
                       />
@@ -831,8 +935,14 @@ export function AppGrid({
                         title={t.moveRight}
                         icon={Icon.ArrowRight}
                         shortcut={{
-                          modifiers: ["cmd", "opt"],
-                          key: "arrowRight",
+                          macOS: {
+                            modifiers: ["cmd", "opt"],
+                            key: "arrowRight",
+                          },
+                          Windows: {
+                            modifiers: ["ctrl", "alt"],
+                            key: "arrowRight",
+                          },
                         }}
                         onAction={() => handleMoveApp(app, "right")}
                       />
@@ -857,7 +967,10 @@ export function AppGrid({
                       <Action.CreateQuicklink
                         title={t.createFolderQuicklink}
                         icon={Icon.Link}
-                        shortcut={{ modifiers: ["cmd", "shift"], key: "l" }}
+                        shortcut={{
+                          macOS: { modifiers: ["cmd", "shift"], key: "l" },
+                          Windows: { modifiers: ["ctrl", "shift"], key: "l" },
+                        }}
                         quicklink={{
                           name: currentFolder.name,
                           link: folderQuicklink,
@@ -866,7 +979,10 @@ export function AppGrid({
                       <Action.Push
                         title={t.createFolder}
                         icon={Icon.Folder}
-                        shortcut={{ modifiers: ["cmd", "shift"], key: "n" }}
+                        shortcut={{
+                          macOS: { modifiers: ["cmd", "shift"], key: "n" },
+                          Windows: { modifiers: ["ctrl", "shift"], key: "n" },
+                        }}
                         target={
                           <CreateFolderForm
                             onFolderCreated={handleDataChanged}
@@ -899,7 +1015,10 @@ export function AppGrid({
                             : t.showShortcutHintsAction
                         }
                         icon={showShortcutHints ? Icon.EyeDisabled : Icon.Eye}
-                        shortcut={{ modifiers: ["cmd", "shift"], key: "h" }}
+                        shortcut={{
+                          macOS: { modifiers: ["cmd", "shift"], key: "h" },
+                          Windows: { modifiers: ["ctrl", "shift"], key: "h" },
+                        }}
                         onAction={handleToggleShortcutHints}
                       />
                     </ActionPanel.Section>
