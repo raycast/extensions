@@ -117,6 +117,25 @@ test("natural expiry or watched-app exit clears ownership and never reuses its r
   assert.equal(h.storage.has(key), false);
 });
 
+const nothingSelected = { preventDisplay: false, preventSystem: false, preventDisk: false };
+for (const [label, preferences, args, expected] of [
+  ["default options", {}, undefined, ["-dmi"]],
+  ["while an app runs", {}, "-w 400", ["-dmi", "-w", "400"]],
+  ["disk only", { preventDisplay: false, preventSystem: false }, undefined, ["-m"]],
+  ["display only", { preventDisk: false, preventSystem: false }, undefined, ["-d"]],
+  ["system only", { preventDisplay: false, preventDisk: false }, undefined, ["-i"]],
+  ["AC power only", { ...nothingSelected, preventSleepOnAC: true }, undefined, ["-s"]],
+  // Keeping -u when nothing else is asserted stops caffeinate from defaulting to -i.
+  ["nothing selected", nothingSelected, undefined, ["-u"]],
+  ["nothing selected while an app runs", nothingSelected, "-w 400", ["-u", "-w", "400"]],
+]) {
+  test(`untimed sessions pass -u only when no option is on, as caffeinate ends -u and -m after 5 s: ${label}`, async () => {
+    const h = createHarness({ preferences });
+    await h.load("utils.ts").startCaffeinate(quiet, undefined, args);
+    assert.deepEqual(Array.from(h.processes.spawn.mock.calls[0].arguments[1]), expected);
+  });
+}
+
 for (const failure of ["denied", "malformed"]) {
   test(`a ${failure} process inspection preserves tracking and never signals any PID`, async () => {
     const h = createHarness();
@@ -164,6 +183,65 @@ test("failed termination preserves the session and rolls back a requested schedu
   assert.equal(session(h).pid, 200);
   assert.equal(JSON.parse(h.storage.get(day)).IsRunning, true);
   assert.equal(JSON.parse(h.storage.get(day)).IsManuallyDecafed, false);
+});
+
+// A row that ps would print but Coffee can't parse fails every full process scan.
+const unreadable = { createdAt: "unreadable" };
+
+test("a state read that fails after a start or stop doesn't undo it", async (t) => {
+  const logged = t.mock.method(console, "error", () => {});
+  const h = createHarness();
+  const utils = h.load("utils.ts");
+  const day = schedule(h, true, "00:00", "23:59");
+  h.addProcess(950, unreadable);
+  const started = await h.load("caffeination.ts").startMacCaffeinate(["-u", "-d"]);
+  assert.equal(session(h).pid, 200);
+  assert.deepEqual([started.isManaged, started.externalCount], [true, null]);
+  const stopped = await utils.stopCaffeinate(quiet, false, { pauseRunningSchedule: true });
+  assert.equal(h.table.has(200), false);
+  assert.deepEqual([stopped.isManaged, stopped.externalCount], [false, null]);
+  assert.equal(JSON.parse(h.storage.get(day)).IsManuallyDecafed, true);
+  assert.equal(logged.mock.callCount(), 2);
+});
+
+test("a state read that fails after a schedule's session stops still reports the stop", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const h = createHarness();
+  const day = schedule(h, true, "00:00", "00:00");
+  const utils = h.load("utils.ts");
+  await utils.startCaffeinate(quiet, undefined, "-t 300", { kind: "schedule", day, from: "00:00", to: "00:00" });
+  const { sessionId } = await utils.getCaffeinationState();
+  h.addProcess(950, unreadable);
+  await assert.rejects(utils.stopCaffeinateIfMatches(quiet, "another session"), /Cannot read the macOS process table/);
+  const { stopped, state } = await utils.stopCaffeinateIfMatches(quiet, sessionId);
+  assert.deepEqual([stopped, state.isManaged, h.table.has(200)], [true, false, false]);
+});
+
+test("a Windows state read that fails after a stop doesn't undo it", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const h = createHarness({ platform: "win32" });
+  const day = schedule(h, true, "00:00", "23:59");
+  const utils = h.load("utils.ts");
+  const sessionId = "200:123456789012345678";
+  const reason = { kind: "schedule", day, from: "00:00", to: "00:00" };
+  h.storage.set("caffeinationReason", JSON.stringify({ sessionId, reason }));
+  const running = {
+    isRunning: true,
+    sessionId,
+    isManaged: true,
+    externalCount: null,
+    totalSeconds: null,
+    startTime: null,
+  };
+  h.windows.windowsGetCaffeinationState.mock.mockImplementation(async () => {
+    throw new Error("Native state unavailable");
+  });
+  h.windows.windowsGetCaffeinationState.mock.mockImplementationOnce(async () => running);
+  h.windows.windowsStopCaffeinateIfMatches.mock.mockImplementation(async () => true);
+  const { stopped, state } = await utils.stopCaffeinateIfMatches(quiet, sessionId);
+  assert.deepEqual([stopped, state.isManaged], [true, false]);
+  const paused = await utils.stopCaffeinate(quiet, false, { pauseRunningSchedule: true });
+  assert.deepEqual([paused.isRunning, JSON.parse(h.storage.get(day)).IsManuallyDecafed], [false, true]);
 });
 
 test("an already-exited process makes stop succeed", async () => {
@@ -467,6 +545,22 @@ for (const [name, setup] of [
   });
 }
 
+test("an unreadable command line withholds every previous Coffee session without failing the state read", async () => {
+  const h = createHarness();
+  h.addProcess(900, legacyRow);
+  h.addProcess(901, { ...legacyRow, args: "" });
+  const state = await h.load("utils.ts").getCaffeinationState();
+  assert.deepEqual([state.legacySession, state.externalCount], [undefined, 2]);
+});
+
+test("a previous Coffee session is still offered when another candidate exits before its command line is read", async () => {
+  const h = createHarness();
+  h.addProcess(900, legacyRow);
+  h.addProcess(901, { ...legacyRow, exitedAfterScan: true });
+  const state = await h.load("utils.ts").getCaffeinationState();
+  assert.equal(state.legacySession?.pid, 900);
+});
+
 test("the first run fixes the legacy cutoff so later sessions never qualify", async () => {
   const h = createHarness();
   const utils = h.load("utils.ts");
@@ -486,4 +580,33 @@ test("stopping a previous Coffee session rechecks its identity and never signals
   await assert.rejects(utils.stopLegacyCaffeinate(quiet, legacySession), /no longer running/);
   assert.equal(h.fakeProcess.kill.mock.callCount(), 0);
   assert.ok(h.table.has(900));
+});
+
+test("stopping a previous Coffee session reports an unreadable command line instead of saying it ended", async () => {
+  const h = createHarness();
+  h.addProcess(900, legacyRow);
+  const utils = h.load("utils.ts");
+  const { legacySession } = await utils.getCaffeinationState();
+  h.table.get(900).args = "";
+  await assert.rejects(utils.stopLegacyCaffeinate(quiet, legacySession), /Cannot read the macOS process table/);
+  assert.equal(h.fakeProcess.kill.mock.callCount(), 0);
+});
+
+test("a state read that fails after stopping a previous Coffee session doesn't undo the stop", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const h = createHarness();
+  h.addProcess(900, legacyRow);
+  const day = schedule(h, true, "00:00", "23:59");
+  const utils = h.load("utils.ts");
+  await utils.startCaffeinate(quiet);
+  const { legacySession } = await utils.getCaffeinationState();
+  h.fakeProcess.kill.mock.mockImplementation((pid) => {
+    h.table.delete(pid);
+    h.addProcess(950, unreadable);
+  });
+  const state = await utils.stopLegacyCaffeinate(quiet, legacySession, { pauseRunningSchedule: true });
+  assert.equal(h.table.has(900), false);
+  assert.equal(state.legacySession, undefined);
+  assert.equal(state.isManaged, true);
+  assert.equal(JSON.parse(h.storage.get(day)).IsManuallyDecafed, true);
 });

@@ -25,6 +25,7 @@ export const browsers: BrowserConfig[] = [
   { id: "firefox", appName: "Firefox", engine: "firefox" },
   { id: "zen", appName: "Zen", engine: "firefox" },
   { id: "safari", appName: "Safari", engine: "webkit" },
+  { id: "search", appName: "Search", engine: "search" },
   { id: "orion", appName: "Orion", engine: "webkit" },
 ];
 
