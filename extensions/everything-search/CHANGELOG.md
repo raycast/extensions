@@ -1,5 +1,8 @@
 # Everything Search Changelog
 
+## [Fix] - {PR_MERGE_DATE}
+- Fixed first search returning no results after Raycast has been idle overnight (stale Everything IPC) ([#33637](https://github.com/raycast/extensions/issues/33637))
+
 ## [Fix] - 2026-11-03
 - Fixed searches failing with "Error Searching Files" after Raycast has been running for a few hours
 
