@@ -1,11 +1,26 @@
-import { Node, conjuncts, walk } from "./ast";
-import { Algebra } from "./symbolic";
+import { Node, conjuncts, containsVar, walk } from "./ast";
+import { Algebra, SYMBOLIC_FUNCTIONS } from "./symbolic";
 import { Env, EvalError, Settings, TEMP_ABS, UserFunc, Value, applyWith, evaluate, tempReading } from "./evaluate";
 import * as N from "./num";
-import { FormatOptions, approxNode, isExactNonInteger, numericValue, toLatex, toNspire, valueToNode } from "./format";
+import {
+  FormatOptions,
+  approxNode,
+  complexNode,
+  isExactNonInteger,
+  numericValue,
+  texVar,
+  toLatex,
+  toNspire,
+  valueToNode,
+} from "./format";
 import { ParseError, parse } from "./parser";
 import { freeVars, hasFloat, recognize } from "./solve";
 import "./functions";
+import "./cas";
+import "./calculus";
+import "./cassolve";
+import { DIST_FUNCS } from "./distributions";
+import { containsMatrix, luDecompose, matrixEquations, qrDecompose, simplifyMatrixExpr } from "./matrix";
 import { Dim, UnitDef, dimEq, isDimless, lookupNspire, unitsWithDim } from "./units";
 
 export type { Settings, Value, UserFunc, AngleMode } from "./evaluate";
@@ -30,6 +45,8 @@ export interface CalcResult {
   equation: Formatted;
   value?: Value;
   assignment?: { name: string; params?: string[]; body?: Node; source: string; value?: Value };
+  /** Several variables stored at once (LU m,l,u,p and QR m,q,r). */
+  assignments?: { name: string; source: string; value: Value; display: Formatted }[];
   solvedFor?: string[];
   notes: string[];
 }
@@ -59,7 +76,16 @@ function isEquationLike(n: Node): boolean {
   return false;
 }
 
+/** Never throws: an unexpected engine failure is reported as an error result. */
 export function calculate(input: string, ctx: Context): CalcResult | CalcError {
+  try {
+    return calculateUnchecked(input, ctx);
+  } catch (e) {
+    return { ok: false, error: `Error: ${e instanceof Error ? e.message : String(e)}` };
+  }
+}
+
+function calculateUnchecked(input: string, ctx: Context): CalcResult | CalcError {
   const o: FormatOptions = { digits: ctx.settings.digits, ascii: ctx.settings.nspireAscii };
   let parsed;
   try {
@@ -71,7 +97,11 @@ export function calculate(input: string, ctx: Context): CalcResult | CalcError {
   let node = parsed.node;
   const inputFmt = fmt(node, { ...o, digits: 0 });
   const notes: string[] = [];
-  const env: Env = { settings: ctx.settings, vars: ctx.vars, funcs: ctx.funcs, notes };
+  const complex = !ctx.vars.has("i") && containsVar(node, new Set(["i"]));
+  const env: Env = { settings: ctx.settings, vars: ctx.vars, funcs: ctx.funcs, notes, complex };
+  if (!ctx.vars.has("Ans") && containsVar(node, new Set(["Ans"]))) {
+    return { ok: false, error: "There is no previous answer for Ans yet", sourceFormat, input: inputFmt };
+  }
   try {
     let assignment: CalcResult["assignment"];
     let solvedFor: string[] | undefined;
@@ -93,6 +123,39 @@ export function calculate(input: string, ctx: Context): CalcResult | CalcError {
       }
       node = a.body;
       assignment = { name: a.name, source: "" };
+    }
+
+    // LU m,l,u,p and QR m,q,r store their results in variables.
+    if (node.type === "call" && (node.name === "#lu" || node.name === "#qr")) {
+      const m = evaluate(node.args[0], env);
+      if (m.k !== "mat") throw new EvalError(`${node.name === "#lu" ? "LU" : "QR"} needs a matrix`);
+      const parts = node.name === "#lu" ? Object.values(luDecompose(m, env)) : Object.values(qrDecompose(m));
+      const names = node.args.slice(1).map((a) => (a as { name: string }).name);
+      const assignments = parts.map((value, i) => {
+        const full = valueToNode(value, { ...ctx.settings, mode: "exact" });
+        const display = fmt(valueToNode(value, ctx.settings), o);
+        return { name: names[i], value, source: `${toNspire(full, { digits: 17 })}→${names[i]}`, display };
+      });
+      return {
+        ok: true,
+        sourceFormat,
+        input: inputFmt,
+        result: {
+          latex: assignments.map((a) => `${texVar(a.name)}=${a.display.latex}`).join(",\\quad "),
+          nspire: assignments.map((a) => `${a.name}=${a.display.nspire}`).join(", "),
+        },
+        equation: inputFmt,
+        value: { k: "bool", v: true },
+        assignments,
+        notes: [`Stored ${assignments.map((a) => a.name).join(", ")}`],
+      };
+    }
+
+    // A matrix equation with unknowns is the system of equations between its entries.
+    const eqs = freeVars(node, env).length ? matrixEquations(node.type === "with" ? node.l : node, env) : null;
+    if (eqs) {
+      const system: Node = { type: "list", items: eqs };
+      node = node.type === "with" ? { ...node, l: system } : system;
     }
 
     // An equation with unknowns is solved automatically, like typing solve(...) around it.
@@ -126,15 +189,46 @@ export function calculate(input: string, ctx: Context): CalcResult | CalcError {
       const inner = node.type === "with" ? applyWith(node.r, env) : env;
       const expr = node.type === "with" ? node.l : node;
       const alg = new Algebra(inner);
-      const simplified = alg.toNode(alg.from(expr));
+      // CAS functions at the top (factor, taylor, …) show their result as built, not re-simplified.
+      const sf = expr.type === "call" ? SYMBOLIC_FUNCTIONS.get(expr.name) : undefined;
+      const simplified = containsMatrix(expr, inner)
+        ? simplifyMatrixExpr(expr, inner)
+        : sf && expr.type === "call"
+          ? sf.fn(expr.args, inner)
+          : alg.toNode(alg.from(expr));
       const result = fmt(simplified, o);
+      // A CAS result with no unknowns left (limit, arcLen, …) also gets its decimal value.
+      let approx: Formatted | undefined;
+      let value: Value = { k: "expr", node: simplified };
+      if (!freeVars(simplified, env).length && ctx.settings.mode !== "approx") {
+        try {
+          const v = evaluate(simplified, env);
+          if (v.k === "q" || v.k === "c") {
+            const af = fmt(valueToNode(v, { ...ctx.settings, mode: "approx" }), o);
+            if (af.nspire !== result.nspire && isExactNonInteger(simplified)) approx = af;
+            if (v.k === "q" && v.num.e) value = v;
+          } else if (v.k === "mat") {
+            value = v;
+          }
+        } catch {
+          // keep the symbolic result
+        }
+      }
+      // a:=x+1, M:=[[a,b][c,d]]: the expression is stored, and later inputs use it.
+      if (assignment) {
+        if (containsVar(simplified, new Set([assignment.name])))
+          throw new EvalError(`Circular definition: ${assignment.name} is defined in terms of itself`);
+        assignment = { ...assignment, value, source: `${toNspire(simplified, { digits: 17 })}→${assignment.name}` };
+      }
       return {
         ok: true,
         sourceFormat,
         input: inputFmt,
         result,
+        approx,
         equation: fmt(equationNode(parsed.node, simplified), o),
-        value: { k: "expr", node: simplified },
+        value,
+        assignment,
         notes,
       };
     }
@@ -145,6 +239,12 @@ export function calculate(input: string, ctx: Context): CalcResult | CalcError {
     }
     let resNode = valueToNode(value, ctx.settings);
     // Recognize simple exact forms of decimal results (√8 → 2√2, π/2, ln(2)) when the input was exact.
+    // Complex results: each part in its exact form when the input was exact (√(-2) → √(2)*i).
+    if (value.k === "c" && ctx.settings.mode !== "approx" && !hasFloat(node, env)) {
+      const part = (x: N.Num): Node =>
+        x.e ? { type: "num", value: x } : (recognize(x.v) ?? { type: "num", value: x });
+      resNode = complexNode(part(value.re), part(value.im));
+    }
     if (
       value.k === "q" &&
       !value.num.e &&
@@ -152,15 +252,14 @@ export function calculate(input: string, ctx: Context): CalcResult | CalcError {
       isDimless(value.dim) &&
       ctx.settings.mode !== "approx" &&
       !hasFloat(node, env) &&
-      !containsCall(node, "nsolve") &&
-      !containsCall(node, "nderiv")
+      !NUMERIC_ONLY.some((f) => containsCall(node, f))
     ) {
       const ex = recognize(value.num.v);
       if (ex) resNode = ex;
     }
     const result = fmt(resNode, o);
     let approx: Formatted | undefined;
-    if (ctx.settings.mode !== "approx" && isExactNonInteger(resNode)) {
+    if (ctx.settings.mode !== "approx" && isExactNonInteger(resNode) && !freeVars(resNode, env).length) {
       const a = approxNode(resNode);
       const af = fmt(a, o);
       if (af.nspire !== result.nspire) approx = af;
@@ -193,6 +292,21 @@ export function calculate(input: string, ctx: Context): CalcResult | CalcError {
     return { ok: false, error: msg, sourceFormat, input: inputFmt };
   }
 }
+
+/** Functions whose results are decimals even for exact input: never turned back into exact forms. */
+const NUMERIC_ONLY = [
+  "nsolve",
+  "nderiv",
+  "nint",
+  "nfmin",
+  "nfmax",
+  "eigvl",
+  "eigvc",
+  "corrmat",
+  "euler",
+  "rk23",
+  ...Object.keys(DIST_FUNCS),
+];
 
 function containsCall(n: Node, name: string): boolean {
   let found = false;
@@ -281,7 +395,7 @@ export function decodeValue(s: string): Value {
     if (x && typeof x === "object" && typeof x.$num === "string") return Number(x.$num);
     return x;
   });
-  if (!v || typeof v !== "object" || !["q", "list", "bool", "expr"].includes(v.k))
+  if (!v || typeof v !== "object" || !["q", "list", "bool", "expr", "c", "mat"].includes(v.k))
     throw new Error("Invalid stored value");
   return v as Value;
 }

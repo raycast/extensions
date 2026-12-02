@@ -111,7 +111,32 @@ export function valueToNode(v: Value, s: Settings): Node {
       return { type: "bool", value: v.v };
     case "expr":
       return s.mode === "approx" ? approxNode(v.node) : v.node;
+    case "c":
+      return complexNode(numNode(fix(v.re)), numNode(fix(v.im)));
+    case "mat":
+      return { type: "matrix", rows: v.rows.map((r) => r.map((x) => valueToNode(x, s))) };
   }
+}
+
+const isZeroNode = (n: Node) => n.type === "num" && N.isZero(n.value);
+const isNegNode = (n: Node): boolean =>
+  (n.type === "num" && N.sign(n.value) < 0) || n.type === "neg" || (n.type === "div" && isNegNode(n.l));
+function negNode(n: Node): Node {
+  if (n.type === "num") return numNode(N.neg(n.value));
+  if (n.type === "neg") return n.arg;
+  if (n.type === "div") return { type: "div", l: negNode(n.l), r: n.r };
+  return { type: "neg", arg: n };
+}
+
+/** re + im·i as a node: 2+3*i, -i, 1-√(2)*i. */
+export function complexNode(re: Node, im: Node): Node {
+  const I: Node = { type: "var", name: "i" };
+  if (isZeroNode(im)) return re;
+  const neg = isNegNode(im);
+  const mag = neg ? negNode(im) : im;
+  const imPart: Node = mag.type === "num" && N.cmp(mag.value, N.ONE) === 0 ? I : { type: "mul", l: mag, r: I };
+  if (isZeroNode(re)) return neg ? { type: "neg", arg: imPart } : imPart;
+  return neg ? { type: "sub", l: re, r: imPart } : { type: "add", l: re, r: imPart };
 }
 
 /** Replaces exact subexpressions (fractions, surds, π multiples) by decimals. */
@@ -134,6 +159,8 @@ export function approxNode(n: Node): Node {
       return { type: "neg", arg: approxNode(n.arg) };
     case "list":
       return { type: "list", items: n.items.map(approxNode) };
+    case "matrix":
+      return { type: "matrix", rows: n.rows.map((r) => r.map(approxNode)) };
     case "call":
       return { ...n, args: n.args.map(approxNode) };
     default:
@@ -194,6 +221,7 @@ export function isExactNonInteger(n: Node): boolean {
       if (c && typeof c === "object") walkAll(c as Node);
     }
     if (x.type === "list") x.items.forEach(walkAll);
+    if (x.type === "matrix") x.rows.forEach((r) => r.forEach(walkAll));
     if (x.type === "call") x.args.forEach(walkAll);
   };
   walkAll(n);
@@ -231,8 +259,23 @@ function numPrec(v: Num, latex: boolean, digits: number): number {
   return p.exp !== null ? 8 : 12;
 }
 
+/** Elementwise ("dot") operators, written as calls named after the operator. */
+export const DOT_OPS: Record<string, { prec: number; tex: string }> = {
+  ".+": { prec: 7, tex: "\\mathbin{.+}" },
+  ".-": { prec: 7, tex: "\\mathbin{.-}" },
+  ".*": { prec: 8, tex: "\\mathbin{.*}" },
+  "./": { prec: 8, tex: "\\mathbin{./}" },
+  ".^": { prec: 10, tex: "\\mathbin{.\\hat{}}" },
+};
+
+/** The Nspire statement commands that store several results (LU m,l,u,p and QR m,q,r). */
+export const STORE_COMMANDS: Record<string, string> = { "#lu": "LU", "#qr": "QR" };
+
 function prec(n: Node, latex: boolean, digits: number): number {
   if (n.type === "num") return numPrec(n.value, latex, digits);
+  if (n.type === "call" && n.name in DOT_OPS) return DOT_OPS[n.name].prec;
+  if (n.type === "call" && n.name === "transpose" && n.args.length === 1) return PREC.fact;
+  if (n.type === "call" && n.name in STORE_COMMANDS) return 0;
   if (n.type === "div" && latex) return isNegLeading(n.l) ? 9 : 12;
   if (n.type === "and" && isChain(n)) return PREC.rel;
   return PREC[n.type] ?? 12;
@@ -362,6 +405,17 @@ export function toNspire(n: Node, o: FormatOptions): string {
     case "pct":
       return `${p(n.arg, 11)}%`;
     case "call": {
+      if (n.name in DOT_OPS && n.args.length === 2) {
+        const k = DOT_OPS[n.name].prec;
+        return `${p(n.args[0], k)}${n.name}${p(n.args[1], k === 10 ? 11 : k + 1)}`;
+      }
+      if (n.name === "transpose" && n.args.length === 1) return `${p(n.args[0], 12)}${o.ascii ? "@t" : "ᵀ"}`;
+      if (n.name === "#index")
+        return `${p(n.args[0], 12)}[${n.args
+          .slice(1)
+          .map((a) => toNspire(a, o))
+          .join(",")}]`;
+      if (n.name in STORE_COMMANDS) return `${STORE_COMMANDS[n.name]} ${n.args.map((a) => toNspire(a, o)).join(",")}`;
       const args = n.args.map((a) => toNspire(a, o)).join(",");
       if (n.name === "sqrt") return `${o.ascii ? "sqrt" : "√"}(${args})`;
       const f = FUNCS[n.name];
@@ -376,11 +430,13 @@ export function toNspire(n: Node, o: FormatOptions): string {
         return `${p(n.l.l, 7)}${NSPIRE_REL[n.l.op][o.ascii ? 1 : 0]}${n.l.r.type === "var" ? n.l.r.name : ""}${NSPIRE_REL[n.r.op][o.ascii ? 1 : 0]}${p(n.r.r, 7)}`;
       return `${p(n.l, 4)} and ${p(n.r, 5)}`;
     case "or":
-      return `${p(n.l, 3)} or ${p(n.r, 4)}`;
+      return `${p(n.l, 3)} ${n.xor ? "xor" : "or"} ${p(n.r, 4)}`;
     case "not":
       return `not ${p(n.arg, 5)}`;
     case "list":
       return `{${n.items.map((x) => toNspire(x, o)).join(",")}}`;
+    case "matrix":
+      return `[${n.rows.map((r) => `[${r.map((x) => toNspire(x, o)).join(",")}]`).join("")}]`;
     case "convert":
       return `${p(n.l, 2)}${o.ascii ? "@>" : "►"}${p(n.r, 3)}`;
     case "with":
@@ -440,6 +496,9 @@ function texSymbol(s: string): string | null {
 }
 
 export function texVar(name: string): string {
+  if (name === "undef") return "\\text{undef}";
+  const primes = /'+$/.exec(name);
+  if (primes && primes.index > 0) return texVar(name.slice(0, primes.index)) + "'".repeat(primes[0].length);
   const param = /^([nc])([0-9]+)$/.exec(name);
   if (param) return `${param[1]}_{${param[2]}}`;
   const [base, ...subs] = name.split("_");
@@ -561,7 +620,9 @@ export function toLatex(n: Node, o: FormatOptions): string {
       return `\\frac{${toLatex(n.l, o)}}{${toLatex(n.r, o)}}`;
     case "pow": {
       const base =
-        n.l.type === "div" || (n.l.type === "num" && !n.l.value.e && floatParts(n.l.value.v, o.digits).exp !== null)
+        n.l.type === "div" ||
+        (n.l.type === "call" && n.l.name === "transpose") ||
+        (n.l.type === "num" && !n.l.value.e && floatParts(n.l.value.v, o.digits).exp !== null)
           ? `\\left(${toLatex(n.l, o)}\\right)`
           : p(n.l, 11);
       return `${base}^{${toLatex(n.r, o)}}`;
@@ -573,6 +634,18 @@ export function toLatex(n: Node, o: FormatOptions): string {
     case "pct":
       return `${p(n.arg, 11)}\\%`;
     case "call": {
+      if (n.name in DOT_OPS && n.args.length === 2) {
+        const k = DOT_OPS[n.name].prec;
+        return `${p(n.args[0], k)}${DOT_OPS[n.name].tex}${p(n.args[1], k === 10 ? 11 : k + 1)}`;
+      }
+      if (n.name === "transpose" && n.args.length === 1) return `${p(n.args[0], 12)}^{\\mathsf{T}}`;
+      if (n.name === "#index")
+        return `${p(n.args[0], 12)}\\left[${n.args
+          .slice(1)
+          .map((a) => toLatex(a, o))
+          .join(",")}\\right]`;
+      if (n.name in STORE_COMMANDS)
+        return `\\operatorname{${STORE_COMMANDS[n.name]}}\\ ${n.args.map((a) => toLatex(a, o)).join(",")}`;
       const args = n.args.map((a) => toLatex(a, o));
       if (n.name === "sqrt") return `\\sqrt{${args[0]}}`;
       if (n.name === "root" && n.args.length === 2) return `\\sqrt[${args[1]}]{${args[0]}}`;
@@ -586,6 +659,12 @@ export function toLatex(n: Node, o: FormatOptions): string {
       if (n.name === "d" && args.length === 2) return `\\frac{d}{d${args[1]}}\\left(${args[0]}\\right)`;
       if ((n.name === "nint" || n.name === "integral") && args.length === 4)
         return `\\int_{${args[2]}}^{${args[3]}}${args[0]}\\,d${args[1]}`;
+      if (n.name === "integral" && args.length === 2) return `\\int ${args[0]}\\,d${args[1]}`;
+      if (n.name === "limit" && (args.length === 3 || args.length === 4)) {
+        const side = n.args[3] ? numericValue(n.args[3]) : 0;
+        const dir = side && side > 0 ? "^{+}" : side && side < 0 ? "^{-}" : "";
+        return `\\lim_{${args[1]}\\to ${args[2]}${dir}}${p(n.args[0], 8)}`;
+      }
       if ((n.name === "sum" || n.name === "product") && args.length === 4)
         return `\\${n.name === "sum" ? "sum" : "prod"}_{${args[1]}=${args[2]}}^{${args[3]}}\\left(${args[0]}\\right)`;
       const f = FUNCS[n.name];
@@ -598,11 +677,13 @@ export function toLatex(n: Node, o: FormatOptions): string {
       if (isChain(n)) return `${p(n.l.l, 7)}${TEX_REL[n.l.op]}${toLatex(n.l.r, o)}${TEX_REL[n.r.op]}${p(n.r.r, 7)}`;
       return `${p(n.l, 4)}\\text{ and }${p(n.r, 5)}`;
     case "or":
-      return `${p(n.l, 3)}\\text{ or }${p(n.r, 4)}`;
+      return `${p(n.l, 3)}\\text{ ${n.xor ? "xor" : "or"} }${p(n.r, 4)}`;
     case "not":
       return `\\neg ${p(n.arg, 5)}`;
     case "list":
       return `\\left\\{${n.items.map((x) => toLatex(x, o)).join(", ")}\\right\\}`;
+    case "matrix":
+      return `\\begin{bmatrix}${n.rows.map((r) => r.map((x) => toLatex(x, o)).join(" & ")).join("\\\\")}\\end{bmatrix}`;
     case "convert":
       return `${p(n.l, 2)}\\blacktriangleright ${p(n.r, 3)}`;
     case "with":
