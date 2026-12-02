@@ -21,7 +21,7 @@ const POLL_INTERVAL_MS = 500;
 const IDLE_POLL_INTERVAL_MS = 2_000;
 // Launching Tunnelblick can take a while, longer than a regular refresh is allowed to.
 const STARTUP_TIMEOUT_MS = 30_000;
-// Failed refreshes are retried quietly until this many fail in a row. Then polling stops until the next refresh.
+// Failed polls are retried quietly until this many fail in a row. Then polling stops until the next refresh.
 const MAX_QUIET_FAILURES = 3;
 // `connect` normally returns once the attempt has started (~2 s, already in "AUTH"). This is a safety net in
 // case Tunnelblick still reports "EXITING" afterwards.
@@ -88,6 +88,19 @@ function withoutOperations(operations: Record<string, Operation>, finished: Set<
   return Object.fromEntries(Object.entries(operations).filter(([, operation]) => !finished.has(operation)));
 }
 
+/** Whether the list would look the same. Traffic only counts while it is shown. */
+function isSameList(current: Connection[], next: Connection[], showTraffic: boolean): boolean {
+  return (
+    current.length === next.length &&
+    current.every(
+      (connection, i) =>
+        connection.name === next[i].name &&
+        connection.status === next[i].status &&
+        (!showTraffic || (connection.bytesIn === next[i].bytesIn && connection.bytesOut === next[i].bytesOut)),
+    )
+  );
+}
+
 export default function Command() {
   // Kept outside usePromise, whose data is cleared whenever a single refresh fails.
   const [connections, setConnections] = useState<Connection[]>([]);
@@ -95,7 +108,9 @@ export default function Command() {
   const [isStarting, setIsStarting] = useState(false);
   const [isRunning, setIsRunning] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
-  const [failedRefreshes, setFailedRefreshes] = useState(0);
+  // Polling stopped after repeated failures, until the next successful refresh.
+  const [hasFailed, setHasFailed] = useState(false);
+  const failedPolls = useRef(0);
   // Configuration names from the previous run, in Tunnelblick's order. Shown until the first load, see below.
   const [cachedNames, setCachedNames] = useCachedState<string[]>("configuration-names", []);
   const [wasRunningAtOpen] = useState(isTunnelblickProcessRunning);
@@ -109,7 +124,7 @@ export default function Command() {
   // Drives the loading indicator: something is being connected or disconnected.
   const isChanging = hasOperations || connections.some((connection) => isTransitional(connection.status));
   // After the first load, the list keeps itself up to date without the loading indicator.
-  const isPolling = hasLoaded && failedRefreshes < MAX_QUIET_FAILURES;
+  const isPolling = hasLoaded && !hasFailed;
 
   /** Returns `undefined` when Tunnelblick isn't running and may not be launched. */
   async function loadConnections(): Promise<Connection[] | undefined> {
@@ -133,48 +148,40 @@ export default function Command() {
     }
   }
 
-  const { isLoading, error, revalidate } = usePromise(loadConnections, [], {
-    onData: (data) => {
-      canLaunch.current = false;
-      setHasLoaded(true);
-      const names = data?.map(({ name }) => name);
-      if (names && names.join("\n") !== cachedNames.join("\n")) {
-        setCachedNames(names);
-      }
-      setFailedRefreshes(0);
-      setIsRunning(data !== undefined);
-      setConnections(data ?? []);
-    },
-    onError: async (error) => {
-      const failures = failedRefreshes + 1;
-      setFailedRefreshes(failures);
-      if (isPolling && failures < MAX_QUIET_FAILURES) {
-        return;
-      }
-      // Without fresh states, pending operations can't finish.
-      setOperations({});
-      await showFailureToast(error, { title: "Couldn't get VPN connections" });
-    },
-  });
-
-  // A single poller keeps the list fresh, no matter who started a change.
-  useEffect(() => {
-    if (!isPolling || isLoading) {
-      return;
+  /** Takes in states read from Tunnelblick, by the first load, a refresh or the poller. */
+  function handleData(data: Connection[] | undefined) {
+    canLaunch.current = false;
+    failedPolls.current = 0;
+    setHasLoaded(true);
+    setHasFailed(false);
+    const names = data?.map(({ name }) => name);
+    if (names && names.join("\n") !== cachedNames.join("\n")) {
+      setCachedNames(names);
     }
-    const timer = setTimeout(revalidate, hasOperations ? POLL_INTERVAL_MS : IDLE_POLL_INTERVAL_MS);
-    return () => clearTimeout(timer);
-  }, [connections, hasOperations, isPolling, isLoading, revalidate]);
+    setIsRunning(data !== undefined);
+    const next = data ?? [];
+    // Keeping the current list when nothing visible changed spares a render.
+    setConnections((current) => (isSameList(current, next, showTraffic) ? current : next));
+    settleOperations(next);
+  }
 
-  // Check running operations against every freshly loaded list.
-  useEffect(() => {
+  async function handleFailure(error: Error) {
+    setHasFailed(true);
+    // Without fresh states, pending operations can't finish.
+    setOperations({});
+    await showFailureToast(error, { title: "Couldn't get VPN connections" });
+  }
+
+  /** Checks running operations against freshly read states, also when nothing changed, so timeouts still apply. */
+  function settleOperations(current: Connection[]) {
     const finished = new Set<Operation>();
 
     for (const operation of new Set(Object.values(operations))) {
-      const statuses = Object.keys(operations)
-        .filter((name) => operations[name] === operation)
-        // A configuration that disappeared can't be connected anymore.
-        .map((name) => connections.find((connection) => connection.name === name)?.status ?? DISCONNECTED);
+      const names = Object.keys(operations).filter((name) => operations[name] === operation);
+      // A configuration that disappeared can't be connected anymore.
+      const statuses = names.map(
+        (name) => current.find((connection) => connection.name === name)?.status ?? DISCONNECTED,
+      );
       const result = checkOperation(operation, statuses);
       const { toast } = operation;
 
@@ -198,9 +205,51 @@ export default function Command() {
     }
 
     if (finished.size > 0) {
-      setOperations((current) => withoutOperations(current, finished));
+      setOperations((latest) => withoutOperations(latest, finished));
     }
-  }, [connections]);
+  }
+
+  const { isLoading, error, revalidate } = usePromise(loadConnections, [], {
+    onData: handleData,
+    onError: handleFailure,
+  });
+
+  // The poller outlives renders, so it reads the latest handlers from here.
+  const latest = useRef({ handleData, handleFailure, interval: IDLE_POLL_INTERVAL_MS });
+  latest.current = { handleData, handleFailure, interval: hasOperations ? POLL_INTERVAL_MS : IDLE_POLL_INTERVAL_MS };
+
+  // A single poller keeps the list fresh, no matter who started a change. It reads Tunnelblick directly rather
+  // than through usePromise, whose loading state would render the list on every read: Raycast warns about
+  // renders that change nothing.
+  useEffect(() => {
+    if (!isPolling) {
+      return;
+    }
+    let timer: NodeJS.Timeout | undefined;
+    let isStopped = false;
+    async function poll() {
+      try {
+        const data = await getConnections();
+        if (!isStopped) {
+          latest.current.handleData(data);
+        }
+      } catch (error) {
+        failedPolls.current += 1;
+        // Failed reads are retried quietly a few times in a row.
+        if (!isStopped && failedPolls.current >= MAX_QUIET_FAILURES) {
+          await latest.current.handleFailure(error as Error);
+        }
+      }
+      if (!isStopped) {
+        timer = setTimeout(poll, latest.current.interval);
+      }
+    }
+    timer = setTimeout(poll, latest.current.interval);
+    return () => {
+      isStopped = true;
+      clearTimeout(timer);
+    };
+  }, [isPolling]);
 
   // Until the first load, list the configurations from the previous run, without states or actions, so the list
   // doesn't start out empty. Only if Tunnelblick was running already: while it starts, the startup screen shows.
