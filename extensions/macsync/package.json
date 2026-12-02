@@ -69,6 +69,20 @@
       "subtitle": "MacSync",
       "description": "Make a file a friend opens in MacSync to get your apps, tools, settings and config",
       "mode": "no-view"
+    },
+    {
+      "name": "free-up-space",
+      "title": "Free Up Space",
+      "subtitle": "MacSync",
+      "description": "Open MacSync at Free Up Space to pick caches, leftovers, big files and duplicates to move to the Trash",
+      "mode": "no-view"
+    },
+    {
+      "name": "disk-space",
+      "title": "Check Disk Space",
+      "subtitle": "MacSync",
+      "description": "See how much space you can free: caches, developer files, leftovers of deleted apps, big files and duplicates",
+      "mode": "no-view"
     }
   ],
   "dependencies": {

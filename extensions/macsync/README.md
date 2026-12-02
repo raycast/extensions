@@ -12,3 +12,5 @@ Control [MacSync](https://github.com/onlymoein/macsync) from Raycast. It needs t
 - **Check Homebrew Updates**: see which Homebrew apps and tools, npm packages and uv tools have newer versions.
 - **Update Homebrew Apps**: update every Homebrew app and tool, npm package and uv tool. Apps you have open wait.
 - **Share My Setup**: make a file a friend opens in MacSync to get your apps, tools, settings and config.
+- **Check Disk Space**: see how much space you can free. Changes nothing.
+- **Free Up Space**: open MacSync at Free Up Space to pick what goes to the Trash.
