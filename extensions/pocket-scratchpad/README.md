@@ -1,4 +1,4 @@
-# Fleeting Notes
+# Pocket Scratchpad
 
 A single editable scratchpad inside Raycast. Open it, type, close it, and resume the same text later. No title, account, save form, or note list is required.
 
@@ -10,7 +10,7 @@ A single editable scratchpad inside Raycast. Open it, type, close it, and resume
 
 ## Commands
 
-- **Open Scratchpad**: Opens the editor with the current local pad focused. Assign a hotkey in Raycast Settings → Extensions → Fleeting Notes → Open Scratchpad. Press the hotkey to reopen; use Escape or Save and Close to dismiss Raycast.
+- **Open Scratchpad**: Opens the editor with the current local pad focused. Assign a hotkey in Raycast Settings → Extensions → Pocket Scratchpad → Open Scratchpad. Press the hotkey to reopen; use Escape or Save and Close to dismiss Raycast.
 - **Scratchpad Menu Bar**: Optional and disabled by default. Enable it in Raycast Settings to add a pencil menu with Open Scratchpad and Copy Scratchpad.
 
 The editor is Raycast's standard TextArea, not a separate floating window. It supports plain text; optional Markdown highlighting can be enabled in the extension preferences. The public extension API does not offer a supported arbitrary persistent floating editor or a global hotkey-registration API. Hotkeys are assigned by the user in Raycast Settings. The menu-bar command opens the editor; it does not implement a system-wide show/hide toggle.
@@ -40,7 +40,7 @@ The current pad is limited to 1 MB of UTF-8 text to keep per-keystroke writes re
 
 Raycast already offers [Raycast Notes](https://manual.raycast.com/notes), including a floating window, multiple notes, and a menu-bar toggle. The Store's [Quick Notes source](https://github.com/raycast/extensions/tree/main/extensions/quick-notes) implements a fuller note manager with titles, tags, import/export, and folder synchronization.
 
-Fleeting Notes is narrower: a title-free, instantly focused, single local pad inside the command window with per-change persistence and one recoverable previous pad. It is an original implementation, not a clone or integration with the separate Fleeting Notes app.
+Pocket Scratchpad is narrower: a title-free, instantly focused, single local pad inside the command window with per-change persistence and one recoverable previous pad.
 
 ## Official API references
 

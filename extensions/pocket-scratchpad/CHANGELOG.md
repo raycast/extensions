@@ -1,4 +1,4 @@
-# Fleeting Notes Changelog
+# Pocket Scratchpad Changelog
 
 ## [Initial Version] - {PR_MERGE_DATE}
 

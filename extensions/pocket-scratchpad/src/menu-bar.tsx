@@ -12,7 +12,7 @@ export default function ScratchpadMenuBar() {
     }
   });
   return (
-    <MenuBarExtra icon={Icon.Pencil} tooltip="Fleeting Notes">
+    <MenuBarExtra icon={Icon.Pencil} tooltip="Pocket Scratchpad">
       <MenuBarExtra.Item
         title="Open Scratchpad"
         icon={Icon.Pencil}

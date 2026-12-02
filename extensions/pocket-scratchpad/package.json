@@ -1,7 +1,7 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
-  "name": "fleeting-notes",
-  "title": "Fleeting Notes",
+  "name": "pocket-scratchpad",
+  "title": "Pocket Scratchpad",
   "description": "An instantly editable scratchpad that saves as you type and resumes where you left off.",
   "icon": "icon.png",
   "author": "itsdanielsultan",
@@ -16,7 +16,7 @@
     {
       "name": "scratchpad",
       "title": "Open Scratchpad",
-      "subtitle": "Fleeting Notes",
+      "subtitle": "Pocket Scratchpad",
       "description": "Type freely in a local scratchpad, close it, and resume the same note later.",
       "keywords": [
         "temporary",
@@ -29,7 +29,7 @@
     {
       "name": "menu-bar",
       "title": "Scratchpad Menu Bar",
-      "subtitle": "Fleeting Notes",
+      "subtitle": "Pocket Scratchpad",
       "description": "Keep a menu-bar shortcut to open or copy your scratchpad.",
       "mode": "menu-bar",
       "disabledByDefault": true
@@ -47,14 +47,14 @@
           "required": true
         }
       ],
-      "subtitle": "Fleeting Notes"
+      "subtitle": "Pocket Scratchpad"
     },
     {
       "name": "append-selection",
       "title": "Append Selected Text to Scratchpad",
       "description": "Append the text selected in the frontmost app to your scratchpad.",
       "mode": "no-view",
-      "subtitle": "Fleeting Notes"
+      "subtitle": "Pocket Scratchpad"
     }
   ],
   "preferences": [
