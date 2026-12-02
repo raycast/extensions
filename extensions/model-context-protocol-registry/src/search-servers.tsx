@@ -9,13 +9,17 @@ type LaunchContext = {
 };
 
 export default function Command(props: LaunchProps<{ launchContext: LaunchContext }>) {
-  const [searchText, setSearchText] = useState(props.launchContext?.query ?? props.fallbackText ?? "");
+  const [searchText, setSearchText] = useState(() => {
+    const query = props.launchContext?.query;
+    if (typeof query === "string") return query;
+    return typeof props.fallbackText === "string" ? props.fallbackText : "";
+  });
   const [isShowingDetail, setShowingDetail] = useCachedState("isShowingDetail", true);
   const [selectedRegistryId, setSelectedRegistryId] = useCachedState("registry", REGISTRIES[0].id);
 
   useEffect(() => {
     const requestedRegistryId = props.launchContext?.registry;
-    if (requestedRegistryId && REGISTRIES.some((registry) => registry.id === requestedRegistryId)) {
+    if (typeof requestedRegistryId === "string" && REGISTRIES.some((registry) => registry.id === requestedRegistryId)) {
       setSelectedRegistryId(requestedRegistryId);
     }
   }, [props.launchContext?.registry]);
