@@ -7,7 +7,7 @@ let package = Package(
     platforms: [.macOS(.v13)],
     dependencies: [
         .package(url: "https://github.com/raycast/extensions-swift-tools", from: "1.0.4"),
-        .package(url: "https://github.com/triuzzi/macos-fan-control", from: "2.0.0"),
+        .package(url: "https://github.com/triuzzi/macos-fan-control", from: "2.0.1"),
     ],
     targets: [
         .executableTarget(
