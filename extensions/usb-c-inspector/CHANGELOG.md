@@ -1,6 +1,6 @@
 # USB-C Inspector Changelog
 
-## [Fix Slow Reopen After Interrupted Install] - {PR_MERGE_DATE}
+## [Fix Slow Reopen After Interrupted Install] - 2026-12-02
 
 - Closing a command while the WhatCable CLI was still installing no longer makes the next open wait two minutes; it now recovers within about ten seconds
 - Download folders left behind by an interrupted install are cleaned up on the next install
