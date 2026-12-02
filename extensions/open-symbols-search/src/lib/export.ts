@@ -78,22 +78,40 @@ function fileName(symbol: OpenSymbol, format: ExportFormat, s: ExportSettings) {
   return `${parts.filter(Boolean).join("-")}.${format}`;
 }
 
-export async function exportSymbols(symbols: OpenSymbol[], s: ExportSettings): Promise<string[]> {
+export type ExportResult = { files: string[]; formats: ExportFormat[]; pngError?: unknown };
+
+/**
+ * Writes every requested format. PNG is the only format that needs the
+ * WebAssembly renderer, so if it fails the other formats are still written
+ * and the PNG error is returned for the caller to report.
+ */
+export async function exportSymbols(symbols: OpenSymbol[], s: ExportSettings): Promise<ExportResult> {
   const files: string[] = [];
+  const written = new Set<ExportFormat>();
+  let pngError: unknown;
   const opts = renderOptions(s);
   await mkdir(s.folder, { recursive: true });
   for (const symbol of symbols) {
     const template = await loadTemplate(symbol);
     for (const format of s.formats) {
       const target = join(s.folder, fileName(symbol, format, s));
+      if (format === "png") {
+        if (pngError) continue;
+        try {
+          await writeFile(target, await buildPng(symbol, template, opts));
+        } catch (e) {
+          pngError = e;
+          continue;
+        }
+      }
       if (format === "template") await copyFile(await ensureTemplate(symbol), target);
       if (format === "svg") await writeFile(target, buildSvg(symbol, template, opts), "utf8");
       if (format === "pdf") await writeFile(target, buildPdf(symbol, template, opts));
-      if (format === "png") await writeFile(target, await buildPng(symbol, template, opts));
       files.push(target);
+      written.add(format);
     }
   }
-  return files;
+  return { files, formats: s.formats.filter((f) => written.has(f)), pngError };
 }
 
 export async function exportWithToast(
@@ -104,14 +122,23 @@ export async function exportWithToast(
   const label = symbols.length === 1 ? symbols[0].xcodeName : `${symbols.length} symbols`;
   const toast = await showToast({ style: Toast.Style.Animated, title: `Exporting ${label}…` });
   try {
-    const files = await exportSymbols(symbols, s);
+    const { files, formats, pngError } = await exportSymbols(symbols, s);
+    // Only PNG was asked for and it failed: report it as a failure.
+    if (files.length === 0 && pngError) throw pngError;
     const shown = files.length === 1 ? files[0] : s.folder;
-    toast.style = Toast.Style.Success;
     // Name every format written, so it's clear at a glance what landed in the folder.
-    const names = s.formats.map((f) => (f === "template" ? "Custom Symbol Template" : f.toUpperCase()));
+    const names = formats.map((f) => (f === "template" ? "Custom Symbol Template" : f.toUpperCase()));
     const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
-    toast.title = `Exported ${label} as ${list}`;
-    toast.message = s.folder;
+    if (pngError) {
+      // The other formats were saved; say so, and why PNG wasn't.
+      toast.style = Toast.Style.Failure;
+      toast.title = `Couldn't export ${label} as PNG`;
+      toast.message = `${list} saved to ${s.folder}. ${pngError instanceof Error ? pngError.message : String(pngError)}`;
+    } else {
+      toast.style = Toast.Style.Success;
+      toast.title = `Exported ${label} as ${list}`;
+      toast.message = s.folder;
+    }
     toast.primaryAction = {
       title: "Show in Finder",
       shortcut: { modifiers: ["cmd"], key: "o" },
