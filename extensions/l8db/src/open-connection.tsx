@@ -126,7 +126,10 @@ export default function Command() {
                 <Action
                   title="Test Connection"
                   icon={Icon.Plug}
-                  shortcut={{ modifiers: ["cmd"], key: "t" }}
+                  shortcut={{
+                    macOS: { modifiers: ["cmd"], key: "t" },
+                    Windows: { modifiers: ["ctrl"], key: "t" },
+                  }}
                   onAction={() => test(connection)}
                 />
                 <Action.CopyToClipboard

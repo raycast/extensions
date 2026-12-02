@@ -13,12 +13,12 @@ Search the connections saved in [l8db](https://github.com/Leon-Achteresch/l8db),
 
 l8db has to be installed. The extension talks to the l8db binary and stores nothing itself: the list comes from `l8db conn list -o json`, opening uses `l8db open <id>`. Passwords never reach the extension.
 
-It looks for `/Applications/l8db.app`, `~/Applications/l8db.app` and `/usr/local/bin/l8db`. Any other location goes into the **l8db Binary** preference; a path set there is used as is, without a fallback.
+On macOS it looks for `/Applications/l8db.app`, `~/Applications/l8db.app` and `/usr/local/bin/l8db`, on Windows for `%LOCALAPPDATA%\l8db\l8db.exe` and `%ProgramFiles%\l8db\l8db.exe`. Any other location goes into the **l8db Binary** preference; a path set there is used as is, without a fallback.
 
-macOS only.
+On Windows the shortcuts use `Ctrl` instead of `⌘`.
 
 ## Development
 
-The source lives in the `raycast` folder of the l8db repository. `bun install && bun run build` puts the extension into Raycast, `bun run dev` does the same with hot reloading, `bun run lint` runs the Raycast checks. Tests run from the repository root: `bun test tests/raycast-extension.test.ts tests/raycast-commands.test.ts tests/perf-raycast-extension.test.ts`.
+The source lives in the `raycast` folder of the l8db repository. `bun install && bun run build` puts the extension into Raycast, `bun run dev` does the same with hot reloading, `bun run lint` runs the Raycast checks. On Windows install with `npm install` instead: `ray` cannot start the launchers Bun writes there. Tests run from the repository root: `bun test tests/raycast-extension.test.ts tests/raycast-commands.test.ts tests/perf-raycast-extension.test.ts`.
 
 The Raycast Store builds with npm, so the copy submitted to `raycast/extensions` carries a `package-lock.json` instead of `bun.lock`.

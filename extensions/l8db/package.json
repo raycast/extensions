@@ -6,7 +6,8 @@
   "icon": "icon.png",
   "author": "goldenrage",
   "platforms": [
-    "macOS"
+    "macOS",
+    "Windows"
   ],
   "categories": [
     "Developer Tools",
@@ -56,7 +57,7 @@
       "description": "Path to the l8db executable. Leave empty to use the installed app.",
       "type": "textfield",
       "required": false,
-      "placeholder": "/Applications/l8db.app/Contents/MacOS/l8db"
+      "placeholder": "Found automatically"
     }
   ],
   "dependencies": {
