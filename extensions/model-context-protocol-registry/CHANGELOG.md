@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Rivalead] - 2026-12-02
+## [Add Rivalead] - {PR_MERGE_DATE}
 
 - Add the hosted Rivalead server for competitor pricing changes, market comparisons and sales battlecards with a workspace bearer token.
 
