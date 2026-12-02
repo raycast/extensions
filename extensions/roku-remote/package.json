@@ -1,8 +1,8 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "roku-remote",
-  "title": "Roku Remote",
-  "description": "Control Roku TVs and players over your local network with keyboard controls, now playing, app launching, search, routines, and a menu bar.",
+  "title": "Remo for Roku",
+  "description": "Control Roku TVs and players. Connect the Remo Mac app for smart playback, scenes, sleep timers, and private listening.",
   "icon": "icon.png",
   "author": "itsdanielsultan",
   "license": "MIT",
@@ -22,19 +22,54 @@
       "subtitle": "Roku"
     },
     {
-      "name": "search-roku",
-      "title": "Search Movies & Shows on Roku",
-      "subtitle": "Roku",
-      "description": "Search every installed streaming channel on your Roku for a movie, show, or person.",
-      "mode": "view",
+      "name": "remo-companion",
+      "title": "Remo Companion",
+      "subtitle": "Remo for Roku",
+      "description": "Open smart playback, scenes, sleep timers, and private listening in the Remo Mac app.",
+      "mode": "view"
+    },
+    {
+      "name": "play-on-tv",
+      "title": "Play on TV",
+      "subtitle": "Remo for Roku",
+      "description": "Send a movie, show, or video to the Remo Mac app.",
+      "mode": "no-view",
       "arguments": [
         {
-          "name": "query",
-          "placeholder": "Title or person",
+          "name": "title",
+          "placeholder": "Movie, show, or video",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "channel",
+          "placeholder": "Streaming app (optional)",
           "type": "text",
           "required": false
         }
       ]
+    },
+    {
+      "name": "tell-remo",
+      "title": "Tell Remo",
+      "subtitle": "Remo for Roku",
+      "description": "Send a TV, playback, or scene request to the Remo Mac app.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "request",
+          "placeholder": "Request",
+          "type": "text",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "paste-link-to-tv",
+      "title": "Paste Link to TV",
+      "subtitle": "Remo for Roku",
+      "description": "Send the web link on your clipboard to the Remo Mac app.",
+      "mode": "no-view"
     },
     {
       "name": "menu-bar",

@@ -177,11 +177,6 @@ export function typeOnDevice(device: RokuDevice, edit: { backspaces?: number; te
   );
 }
 
-/** Open Roku universal search for a title, actor or show. */
-export function searchOnDevice(device: RokuDevice, keyword: string, options: { launch?: boolean } = {}) {
-  return inOrder(device, () => withClient(device, (client) => client.search(keyword, options)));
-}
-
 /** Wake is verified through device-info; sending a packet alone is not success. */
 export function turnOn(device: RokuDevice, options: { signal?: AbortSignal } = {}): Promise<boolean> {
   return inOrder(device, async () => {

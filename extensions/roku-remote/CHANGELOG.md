@@ -1,9 +1,9 @@
-# Roku Remote Changelog
+# Remo for Roku Changelog
 
 ## [Initial Version] - {PR_MERGE_DATE}
 
 - **Roku Remote**: Keyboard-driven Roku remote: type W A S D to navigate, Space for OK, see what's playing, and launch apps in one keystroke.
-- **Search Movies & Shows on Roku**: Search every installed streaming channel on your Roku for a movie, show, or person.
+- **Remo Companion**: Play titles, hand off requests and web links, run Remo scenes, switch TVs, set a sleep timer, and control private listening through the Remo Mac app.
 - **Roku Menu Bar**: See what's on your TV and control it from the menu bar.
 - **Roku Routines**: Create and run configurable TV routines with ordered steps, progress, and cancellation.
 - **Roku TV Dashboard**: See the state and current app or input of your saved Roku devices.

@@ -1,16 +1,16 @@
-# Roku Remote for Raycast
+# Remo for Roku
 
-Control Roku TVs and streaming players directly on your local network. The remote, dashboard, configurable routines, and supported English instructions are free local features. They need no Roam installation, Roku account, companion app, API key, or AI subscription.
+Control Roku TVs and streaming players from Raycast. The keyboard remote, TV dashboard, app launcher, and routines work directly over your local network. Connect the [Remo Mac app](https://itsdanielsultan.github.io/remo/) for smart playback, scenes, sleep timers, and private listening.
 
 This extension uses Roku's ECP interface for local-network control. Roku's documentation contains a restriction concerning third-party platforms; no Roku endorsement, permission, or exception is represented.
 
 ## Highlights
 
-- **Keyboard remote** — open *Roku Remote* and just type: `W A S D` / `H J K L` move, `Space` is OK, `Q` is Back, `G` is Home, `P` plays/pauses, `+ −  M` handle volume. Keys go straight to the TV and the search bar clears itself.
+- **Keyboard remote** — open _Roku Remote_ and just type: `W A S D` / `H J K L` move, `Space` is OK, `Q` is Back, `G` is Home, `P` plays/pauses, `+ −  M` handle volume. Keys go straight to the TV and the search bar clears itself.
 - **Live text mode** (`⌘T`) — whatever you type in Raycast appears in the TV's search box as you type. Delete removes characters; `↵` presses Enter.
 - **Now playing panel** — the current app (with its real icon), play state and a progress bar refresh every few seconds.
 - **One-key app launching** — your home-screen apps and TV inputs show up with their icons right in the remote. The full grid is one `⌘O` away.
-- **Search Movies & Shows** — uses Roku's universal search across every installed channel, with an option to open the best match directly.
+- **Remo Companion** — find something to watch, run a saved Remo scene, or listen to the TV through your Mac.
 - **Menu bar** — see what's on and play/pause, change the volume, switch apps or TVs without opening Raycast.
 - **Faster** — the TV's identity check is cached for two minutes, so rapid presses cost one request instead of two, and key presses no longer show a toast every time.
 
@@ -27,7 +27,10 @@ Your Mac and Roku must be on the same reachable local network. If discovery retu
 | Raycast command                 | What it does                                                                                   |
 | ------------------------------- | ---------------------------------------------------------------------------------------------- |
 | Roku Remote                     | Keyboard-driven remote with now playing, quick launch, live text mode, volume and power        |
-| Search Movies & Shows on Roku   | Roku universal search across all installed channels; optional argument for instant search      |
+| Remo Companion                  | Open playback, scene, TV selection, timer, and private listening controls in one place         |
+| Play on TV                      | Hand a title and optional streaming app to Remo                                                |
+| Tell Remo                       | Send the Remo Mac app a request                                                                |
+| Paste Link to TV                | Send the web URL you copied to Remo                                                            |
 | Roku Menu Bar                   | Now playing, playback, volume, app launching and TV switching from the menu bar                |
 | Manage Roku TVs                 | Discover, add, rename, remove, refresh and choose the default TV                               |
 | Roku TV Dashboard               | Read saved TVs' reachability, power information, network-control mode, and active app or input |
@@ -49,6 +52,17 @@ Text entry depends on the active Roku app accepting keyboard input. Sending text
 For reliable wake from standby, enable **Fast TV Start** on compatible Roku TVs. A disconnected or deeply sleeping TV may not respond. A sent wake request is shown separately from a confirmed TV power state. Turning off a TV can also affect connected HDMI devices through CEC.
 
 The dashboard checks status when opened or refreshed; it does not continuously monitor TVs. Opening it sends no controls. Its actions let you open a TV's remote or apps, choose a default, run one of that TV's routines, or restore previous activity. Opening a TV's remote or apps from the dashboard also makes that TV the default.
+
+## Connect the Remo Mac app
+
+Open **Remo Companion** from Raycast, the remote's action panel, or the menu bar. Install Remo and add your TVs and scenes in the Mac app first. Companion requests go to the TV selected in Remo. Use **Switch Remo TV** when you want to target a different one. Raycast's standalone remote remembers its own default TV.
+
+- **Play on TV** sends a title and optional streaming app. Remo handles the lookup and playback on the selected TV.
+- **Tell Remo** passes your request to Remo. **Paste Link to TV** reads the copied web URL only when you run the command.
+- **Run a Scene** uses the scene name saved in Remo. **Set a Sleep Timer** starts a timer in minutes and its action menu can cancel it.
+- **Private Listening** starts or stops Headphones mode in Remo on compatible devices. Monitor connection and playback progress in the Mac app.
+
+Remo handles these requests and their results. For older app builds, update Remo if a Companion feature is unavailable. Roku retired its former built-in ECP search endpoint, so title playback uses the Remo app.
 
 ## Make your own routines
 
@@ -132,6 +146,6 @@ The implementation is independently written and does not copy Roam's code.
 - **Text has no effect:** Open a text field on the TV first. Some apps do not accept ECP text events.
 - **Power request sent but unconfirmed:** Check the TV physically. An awake streaming player cannot confirm the power state of a separate connected TV.
 
-Private listening, voice-remote audio, and pairing a physical Roku remote are not implemented. An accepted keypress is a Roku acknowledgement, not proof of its physical effect.
+Private listening is available through Remo Companion. A keypress accepted by the Roku does not confirm a physical change, such as volume on a separately connected receiver.
 
 Raycast's [developer setup documentation](https://developers.raycast.com/basics/getting-started) covers the local extension workflow.

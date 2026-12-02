@@ -24,7 +24,7 @@ import { formatTime, playerLabel, useNowPlaying } from "./hooks/useNowPlaying";
 import ManageDevices from "./manage-devices";
 import { AppsForDevice } from "./launch-app";
 import { TypeTextForDevice } from "./type-text";
-import { SearchRokuForm } from "./search-roku";
+import RemoCompanion from "./remo-companion";
 import RokuRoutines from "./roku-routines";
 import TVDashboard from "./tv-dashboard";
 import InstructionsSettings from "./roku-instructions";
@@ -462,12 +462,7 @@ function RemoteForDevice({
         shortcut={Keyboard.Shortcut.Common.Open}
         target={<AppsForDevice device={target} navigationTitle={`${target.name} · Apps & Inputs`} />}
       />
-      <Action.Push
-        title="Search Movies & Shows"
-        icon={Icon.MagnifyingGlass}
-        shortcut={{ modifiers: ["cmd"], key: "f" }}
-        target={<SearchRokuForm device={target} navigationTitle={`${target.name} · Search`} />}
-      />
+      <Action.Push title="Remo Companion" icon="icon.png" target={<RemoCompanion navigationTitle="Remo Companion" />} />
       <Action.Push
         title="Send a Block of Text"
         icon={Icon.Text}
@@ -690,15 +685,16 @@ function RemoteForDevice({
           />
         ))}
         <List.Item
-          title="Search Movies & Shows"
-          icon={Icon.MagnifyingGlass}
+          title="Remo Companion"
+          subtitle="Playback, scenes, sleep timer, and private listening"
+          icon="icon.png"
           detail={detail}
           actions={
             <ActionPanel>
               <Action.Push
-                title="Search Movies & Shows"
-                icon={Icon.MagnifyingGlass}
-                target={<SearchRokuForm device={target} navigationTitle={`${target.name} · Search`} />}
+                title="Open Remo Companion"
+                icon="icon.png"
+                target={<RemoCompanion navigationTitle="Remo Companion" />}
               />
               {tools}
             </ActionPanel>

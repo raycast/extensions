@@ -299,18 +299,6 @@ export class RokuClient {
     }
   }
 
-  /** Open Roku's universal search for a title or person; optionally auto-launch the best match. */
-  search(keyword: string, options: { launch?: boolean } = {}): Promise<void> {
-    const query = keyword.trim();
-    if (!query || query.length > 200)
-      return Promise.reject(new RokuError("Enter a search of 1–200 characters.", "invalid-command"));
-    const params = new URLSearchParams({ keyword: query });
-    if (options.launch) params.set("launch", "true");
-    return enqueue(this.baseUrl, async () => {
-      await this.request(`/search/browse?${params.toString()}`, "POST");
-    });
-  }
-
   sendText(text: string): Promise<void> {
     if ([...text].length > 1000)
       return Promise.reject(new RokuError("Send up to 1,000 characters at a time.", "invalid-command"));

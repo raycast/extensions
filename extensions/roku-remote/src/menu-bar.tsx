@@ -76,7 +76,7 @@ export default function RokuMenuBar() {
 
   if (!device) {
     return (
-      <MenuBarExtra icon={icon} isLoading={isLoading} tooltip="Roku Remote">
+      <MenuBarExtra icon={icon} isLoading={isLoading} tooltip="Remo for Roku">
         <MenuBarExtra.Item title="Add a Roku TV…" icon={Icon.Plus} onAction={() => openCommand("manage-devices")} />
       </MenuBarExtra>
     );
@@ -90,7 +90,7 @@ export default function RokuMenuBar() {
       : [app?.name, playerLabel(player?.state), formatTime(player?.positionMs)].filter(Boolean).join(" · ");
 
   return (
-    <MenuBarExtra icon={icon} title={title} isLoading={isLoading} tooltip={`Roku · ${device.name}`}>
+    <MenuBarExtra icon={icon} title={title} isLoading={isLoading} tooltip={`Remo · ${device.name}`}>
       <MenuBarExtra.Section title={device.name}>
         <MenuBarExtra.Item
           title={status || "Connected"}
@@ -183,11 +183,7 @@ export default function RokuMenuBar() {
       </MenuBarExtra.Section>
       <MenuBarExtra.Section>
         <MenuBarExtra.Item title="Open Remote…" icon={Icon.Mouse} onAction={() => openCommand("roku-remote")} />
-        <MenuBarExtra.Item
-          title="Search Movies & Shows…"
-          icon={Icon.MagnifyingGlass}
-          onAction={() => openCommand("search-roku")}
-        />
+        <MenuBarExtra.Item title="Remo Companion…" icon="icon.png" onAction={() => openCommand("remo-companion")} />
       </MenuBarExtra.Section>
     </MenuBarExtra>
   );
