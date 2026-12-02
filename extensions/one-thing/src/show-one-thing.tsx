@@ -7,9 +7,8 @@ import {
   LaunchType,
   environment,
   getPreferenceValues,
-  showToast,
-  Toast,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import {
   CLOSED_MESSAGE,
@@ -71,11 +70,7 @@ async function changeTheThing() {
   try {
     await launchCommand({ name: "set-one-thing", type: LaunchType.UserInitiated });
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Could not open Set One Thing",
-      message: error instanceof Error ? error.message : String(error),
-    });
+    await showFailureToast(error, { title: "Could not open Set One Thing" });
   }
 }
 
@@ -83,10 +78,22 @@ async function changeTheThing() {
 function CheckInMenu() {
   const { eveningNudge } = getPreferenceValues<Preferences.ShowOneThing>();
   const [history, setHistory] = useState<History | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const oneThing = cache.get("onething");
 
+  // A failed read is shown as an error with a retry, never as an empty history.
+  async function load() {
+    try {
+      setHistory(await loadHistory());
+      setLoadFailed(false);
+    } catch (error) {
+      setLoadFailed(true);
+      await showFailureToast(error, { title: "Could not load your check-in history" });
+    }
+  }
+
   useEffect(() => {
-    loadHistory().then(setHistory, () => setHistory({ days: {} }));
+    load();
   }, []);
 
   if (!oneThing) {
@@ -96,16 +103,31 @@ function CheckInMenu() {
 
   updateCommandMetadata({ subtitle: oneThing });
 
+  if (loadFailed) {
+    return (
+      <MenuBarExtra title={oneThing} icon={Icon.ExclamationMark} tooltip="Could not load your check-in history">
+        <MenuBarExtra.Item title="Could not load your check-in history" />
+        <MenuBarExtra.Item title="Try Again" icon={Icon.ArrowClockwise} onAction={load} />
+      </MenuBarExtra>
+    );
+  }
+
   if (!history) return <MenuBarExtra isLoading title={oneThing} />;
 
-  async function run(change: (h: History, today: string) => History) {
-    setHistory(await updateHistory(change));
+  async function run(change: (h: History, today: string) => History): Promise<boolean> {
+    try {
+      setHistory(await updateHistory(change));
+      return true;
+    } catch (error) {
+      await showFailureToast(error, { title: "Could not save your answer" });
+      return false;
+    }
   }
 
   async function makeSmaller() {
     const next = smaller(cache.get("onething") ?? oneThing ?? "");
-    cache.set("onething", next);
-    await run((h, t) => setThing(h, t, next));
+    // The menu bar text changes only after the history was saved.
+    if (await run((h, t) => setThing(h, t, next))) cache.set("onething", next);
   }
 
   const today = todayKey();
