@@ -14,7 +14,8 @@ import {
   showInFinder,
   showToast,
 } from "@raycast/api";
-import { detectSource } from "./lib/detect.js";
+import { detectSource, isSpotify, SPOTIFY_REFUSAL } from "./lib/detect.js";
+import { removeSpotdlLeftovers } from "./lib/removed-spotdl.js";
 import { getConfig, getVideoExtras } from "./lib/config.js";
 import { composeVideoFormat } from "./lib/video-format.js";
 import { LiveStreamError, outputTemplateIn, runVideoDownload } from "./lib/ytdlp.js";
@@ -22,9 +23,6 @@ import { ensureFreshTools, hintOutdatedTool } from "./lib/tool-updates.js";
 import { GalleryDownloadError, isLoginRequiredError, runGalleryDownload } from "./lib/gallerydl.js";
 import { resolveBrowser } from "./lib/browsers.js";
 import { AbortError, errorSummary } from "./lib/run.js";
-import { needsRosetta, RosettaRequiredError } from "./lib/managed-binary.js";
-import { runSpotdlDownload, SpotdlDownloadError } from "./lib/spotdl.js";
-import { SPOTDL_SETUP_GUIDE_URL } from "./lib/docs.js";
 import { reserveWebpagePath, runMonolithSave } from "./lib/monolith.js";
 import { MarkdownSaveResult, archiveNote, imagesNote, savePageAsMarkdown } from "./lib/page-markdown.js";
 import { attachLinkedFiles, linkedFilesNote } from "./lib/linked-files.js";
@@ -40,7 +38,6 @@ import {
   getGalleryDlPath,
   getIdleTimeoutMs,
   getMonolithPath,
-  getSpotdlPath,
   getffmpegPath,
   getffprobePath,
   getytdlPath,
@@ -166,6 +163,8 @@ async function linkAtHand(): Promise<string | undefined> {
 
 /** Run the download; resolves with the toast left on screen, whose actions may still be used. */
 async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }>): Promise<Toast | undefined> {
+  // Spotify downloads are gone: what they kept in the support folder goes too.
+  void removeSpotdlLeftovers(environment.supportPath);
   // Trimmed: a pasted link often ends with a space or a newline.
   const typed = (props.arguments.url ?? "").trim();
   const rawUrl = typed || (await linkAtHand()) || "";
@@ -184,20 +183,15 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
   }
   // Prefix https:// for scheme-less input before any runner sees it.
   const url = normalizeUrl(rawUrl);
+  if (isSpotify(url)) {
+    await showToast({ style: Toast.Style.Failure, title: SPOTIFY_REFUSAL.title, message: SPOTIFY_REFUSAL.reason });
+    return undefined;
+  }
   // A link that wasn't typed is named in the toast, so it's clear what is being downloaded.
   const from = typed ? "" : ` from ${hostOf(url)}`;
 
-  const {
-    cookiesFromBrowser,
-    cookiesFromBrowserCustom,
-    spotifyAudioFormat,
-    spotifyClientId,
-    spotifyClientSecret,
-    spotifyUserAuth,
-    webpageSaveMode,
-    markdownImages,
-    webpageLinkedFiles,
-  } = getPreferenceValues<ExtensionPreferences>();
+  const { cookiesFromBrowser, cookiesFromBrowserCustom, webpageSaveMode, markdownImages, webpageLinkedFiles } =
+    getPreferenceValues<ExtensionPreferences>();
   const type = detectSource(url);
 
   if (type === "gallery") {
@@ -270,113 +264,6 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
         toast.primaryAction = { title: "Copy Error", onAction: () => Clipboard.copy(errorMessage(error)) };
         toast.secondaryAction = undefined;
         await hintOutdatedTool(toast, "gallery-dl");
-      }
-    }
-    await settle(session, toast, outcome);
-    return toast;
-  }
-
-  if (type === "spotify") {
-    const spotdlPath = getSpotdlPath();
-    const ffmpegPath = getffmpegPath();
-    if (!fs.existsSync(spotdlPath)) return handOff("spotdl", url);
-    if (!fs.existsSync(ffmpegPath)) return handOff("ffmpeg", url);
-    await ensureFreshTools(["spotdl", "ffmpeg"]);
-
-    const toast = await showToast({
-      style: Toast.Style.Animated,
-      title: "Downloading from Spotify",
-      message: "0 tracks",
-    });
-
-    const clientId = spotifyClientId?.trim();
-    const clientSecret = spotifyClientSecret?.trim();
-    if (!clientId || !clientSecret) {
-      toast.style = Toast.Style.Failure;
-      toast.title = "Spotify credentials missing";
-      toast.message =
-        "Open extension preferences and set Spotify: Client ID and Client Secret. The setup guide explains how to get them.";
-      toast.primaryAction = { title: "Open Extension Preferences", onAction: () => openExtensionPreferences() };
-      toast.secondaryAction = {
-        title: "Open Setup Guide",
-        onAction: () => open(SPOTDL_SETUP_GUIDE_URL),
-      };
-      return toast;
-    }
-
-    const { signal } = attachStop(toast);
-    const session = track("spotify", url, spotifyAudioFormat.toUpperCase());
-    let outcome: { error?: unknown } = {};
-    try {
-      // Surface the friendly Rosetta hint for an already-present x86_64 binary
-      // on an Apple Silicon Mac without Rosetta, instead of a raw "Bad CPU type".
-      if (needsRosetta(spotdlPath)) throw new RosettaRequiredError();
-      const { tracks } = await runSpotdlDownload(
-        spotdlPath,
-        {
-          url,
-          destination: downloadPath,
-          format: spotifyAudioFormat,
-          ffmpegPath,
-          clientId,
-          clientSecret,
-          userAuth: spotifyUserAuth,
-          supportDir: environment.supportPath,
-          idleMs: getIdleTimeoutMs(),
-          abortSignal: signal,
-        },
-        (p) => {
-          toast.message = `${p.tracks} tracks`;
-          session.count(p.tracks);
-        },
-      );
-      if (tracks === 0) {
-        toast.style = Toast.Style.Failure;
-        toast.title = "Nothing downloaded";
-        toast.message =
-          "spotDL saved no tracks. The playlist may be private or empty; for private playlists, turn on Spotify: User Authentication.";
-        toast.primaryAction = { title: "Open Extension Preferences", onAction: () => openExtensionPreferences() };
-      } else {
-        toast.style = Toast.Style.Success;
-        toast.title = "Downloaded";
-        toast.message = `${tracks} tracks`;
-        toast.primaryAction = { title: "Open Folder", onAction: () => open(downloadPath) };
-      }
-      toast.secondaryAction = undefined;
-    } catch (error) {
-      outcome = { error };
-      if (isAbort(error)) {
-        paintCancelled(toast);
-      } else if (error instanceof RosettaRequiredError) {
-        toast.style = Toast.Style.Failure;
-        toast.title = "spotDL needs Rosetta 2";
-        toast.message = error.message;
-        toast.primaryAction = { title: "Copy Error", onAction: () => Clipboard.copy(error.message) };
-        toast.secondaryAction = undefined;
-      } else if (error instanceof SpotdlDownloadError) {
-        const partial =
-          error.tracks > 0 ? `Downloaded ${error.tracks} track${error.tracks === 1 ? "" : "s"} before failure. ` : "";
-        toast.style = Toast.Style.Failure;
-        toast.title = error.summary.title;
-        toast.message = partial + error.summary.message;
-        toast.primaryAction = { title: "Copy Full Error", onAction: () => Clipboard.copy(error.rawOutput) };
-        if (error.summary.action === "open-preferences") {
-          toast.secondaryAction = { title: "Open Extension Preferences", onAction: () => openExtensionPreferences() };
-        } else if (error.summary.action === "open-setup-guide") {
-          toast.secondaryAction = {
-            title: "Open Setup Guide",
-            onAction: () => open(SPOTDL_SETUP_GUIDE_URL),
-          };
-        } else {
-          toast.secondaryAction = undefined;
-        }
-      } else {
-        toast.style = Toast.Style.Failure;
-        toast.title = "Download Failed";
-        toast.message = toastError(error);
-        toast.primaryAction = { title: "Copy Error", onAction: () => Clipboard.copy(errorMessage(error)) };
-        toast.secondaryAction = undefined;
-        await hintOutdatedTool(toast, "spotdl");
       }
     }
     await settle(session, toast, outcome);

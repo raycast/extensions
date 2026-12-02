@@ -9,7 +9,6 @@ import {
   Icon,
   Keyboard,
   Toast,
-  environment,
   getPreferenceValues,
   open,
   openExtensionPreferences,
@@ -20,7 +19,7 @@ import {
 } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { Video } from "../types.js";
-import { detectSource, isYouTube } from "../lib/detect.js";
+import { detectSource, isSpotify, isYouTube, SPOTIFY_REFUSAL } from "../lib/detect.js";
 import {
   Filetype,
   LinkProbe,
@@ -60,9 +59,7 @@ import { uniqueFilePath } from "../lib/unique-path.js";
 import { GalleryDownloadError, isLoginRequiredError, runGalleryDownload } from "../lib/gallerydl.js";
 import { resolveBrowser } from "../lib/browsers.js";
 import { AbortError, errorSummary, isNoMediaError } from "../lib/run.js";
-import { needsRosetta, RosettaRequiredError } from "../lib/managed-binary.js";
-import { runSpotdlDownload, SpotdlDownloadError } from "../lib/spotdl.js";
-import { ABOUT_URL, SPOTDL_SETUP_GUIDE_URL, SUPPORTED_SITES_URL } from "../lib/docs.js";
+import { ABOUT_URL, SUPPORTED_SITES_URL } from "../lib/docs.js";
 import { reserveWebpagePath, runMonolithSave } from "../lib/monolith.js";
 import {
   MarkdownSaveResult,
@@ -94,7 +91,6 @@ import {
   getGalleryDlPath,
   getIdleTimeoutMs,
   getMonolithPath,
-  getSpotdlPath,
   getVideoFormats,
   getffmpegPath,
   getffprobePath,
@@ -122,7 +118,6 @@ const TOOL_PATH: Record<string, () => string> = {
   ffprobe: getffprobePath,
   deno: getDenoPath,
   "gallery-dl": getGalleryDlPath,
-  spotdl: getSpotdlPath,
   monolith: getMonolithPath,
 };
 
@@ -206,26 +201,6 @@ function failToast(toast: Toast, error: unknown): boolean {
     toast.style = Toast.Style.Failure;
     toast.title = error.message;
     toast.message = "Try again once the stream has ended.";
-    return false;
-  }
-  if (error instanceof RosettaRequiredError) {
-    toast.style = Toast.Style.Failure;
-    toast.title = "spotDL needs Rosetta 2";
-    toast.message = error.message;
-    return false;
-  }
-  if (error instanceof SpotdlDownloadError) {
-    const partial =
-      error.tracks > 0 ? `Downloaded ${error.tracks} track${error.tracks === 1 ? "" : "s"} before failure. ` : "";
-    toast.style = Toast.Style.Failure;
-    toast.title = error.summary.title;
-    toast.message = partial + error.summary.message;
-    toast.primaryAction = { title: "Copy Full Error", onAction: () => Clipboard.copy(error.rawOutput) };
-    if (error.summary.action === "open-preferences") {
-      toast.secondaryAction = { title: "Open Extension Preferences", onAction: () => openExtensionPreferences() };
-    } else if (error.summary.action === "open-setup-guide") {
-      toast.secondaryAction = { title: "Open Setup Guide", onAction: () => open(SPOTDL_SETUP_GUIDE_URL) };
-    }
     return false;
   }
   const message = error instanceof Error ? error.message : "Unknown error";
@@ -315,7 +290,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   const submitInFlight = useRef(false);
   // Controller for the in-flight runner. Set on submit, used by the Stop
   // toast action AND by the component-unmount cleanup so a dismissed form
-  // does not leave zombie yt-dlp / gallery-dl / monolith / spotdl children
+  // does not leave zombie yt-dlp / gallery-dl / monolith children
   // attached to the user's Raycast process.
   const activeAbort = useRef<AbortController | null>(null);
   // The running download's live view, so a second submit can bring it back
@@ -359,7 +334,9 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     };
   }
 
-  const validUrl = isValidUrl(url);
+  // A Spotify link is refused: the form shows no fields for it, as for a link it can't use, and says why.
+  const spotifyLink = isValidUrl(url) && isSpotify(url);
+  const validUrl = isValidUrl(url) && !spotifyLink;
   const source = useMemo(() => detectSource(url), [url]);
 
   // Probe every link whose source has yt-dlp filetypes — whatever is picked —
@@ -633,7 +610,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     } else if (ytdlpBound) {
       statusText = "Ready to download.";
     } else {
-      // gallery / spotify / webpage — explain what this source supports and why.
+      // gallery / webpage — explain what this source supports and why.
       statusText = filetypeGuidance(source);
     }
   }
@@ -667,8 +644,9 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
 
   const toMarkdownFolder = filetype === "website" && isMarkdownMode(saveMode) && markdownPath !== downloadPath;
 
-  const urlError =
-    url && !validUrl
+  const urlError = spotifyLink
+    ? SPOTIFY_REFUSAL.title
+    : url && !validUrl
       ? "Enter a valid URL"
       : liveStream && (filetype === "video" || filetype === "audio" || filetype === "transcript")
         ? "Live streams are not supported"
@@ -686,6 +664,10 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       return;
     }
     const rawUrl = String(values.url ?? "").trim();
+    if (isValidUrl(rawUrl) && isSpotify(rawUrl)) {
+      await showToast({ style: Toast.Style.Failure, title: SPOTIFY_REFUSAL.title, message: SPOTIFY_REFUSAL.reason });
+      return;
+    }
     // No Filetype means the form judged the link invalid and hid its fields.
     if (!isValidUrl(rawUrl) || !values.filetype) {
       await showToast({ style: Toast.Style.Failure, title: "Enter a valid URL" });
@@ -940,93 +922,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       return;
     }
 
-    if (ft === "audio" && src === "spotify") {
-      const toast = await showToast({
-        style: Toast.Style.Animated,
-        title: "Downloading from Spotify",
-        message: "0 tracks",
-      });
-
-      // Read credentials fresh on submit so prefs edited while the form is open
-      // are picked up without re-launching the command.
-      const livePrefs = getPreferenceValues<ExtensionPreferences>();
-      const clientId = livePrefs.spotifyClientId?.trim();
-      const clientSecret = livePrefs.spotifyClientSecret?.trim();
-      const userAuth = livePrefs.spotifyUserAuth;
-      if (!clientId || !clientSecret) {
-        toast.style = Toast.Style.Failure;
-        toast.title = "Spotify credentials missing";
-        toast.message =
-          "Open extension preferences and set Spotify: Client ID and Client Secret. The setup guide explains how to get them.";
-        toast.primaryAction = { title: "Open Extension Preferences", onAction: () => openExtensionPreferences() };
-        toast.secondaryAction = {
-          title: "Open Setup Guide",
-          onAction: () => open(SPOTDL_SETUP_GUIDE_URL),
-        };
-        return;
-      }
-
-      const spotifyFormat = String(values.audioFmt ?? livePrefs.spotifyAudioFormat);
-      const session = openSession(
-        { kind: "spotify", url: submitUrl, folder, format: formatTitle(spotifyFormat) },
-        false,
-      );
-      const { signal, done } = startAbortable(toast, session);
-      try {
-        // An Intel-only spotDL (the prebuilt download) on an Apple Silicon Mac
-        // without Rosetta would otherwise fail with a cryptic "Bad CPU type".
-        // Surface the friendly hint instead.
-        if (needsRosetta(getSpotdlPath())) throw new RosettaRequiredError();
-        const { tracks } = await runSpotdlDownload(
-          getSpotdlPath(),
-          {
-            url: submitUrl,
-            destination: folder,
-            // Honor the live audioFmt dropdown (the only place FLAC is offered);
-            // fall back to the freshly-read preference. Previously this used the
-            // stale module-level pref and silently ignored the dropdown.
-            format: spotifyFormat,
-            ffmpegPath: getffmpegPath(),
-            clientId,
-            clientSecret,
-            userAuth,
-            supportDir: environment.supportPath,
-            idleMs: getIdleTimeoutMs(),
-            abortSignal: signal,
-          },
-          (p) => {
-            toast.message = `${p.tracks} tracks`;
-            session.count(p.tracks);
-          },
-        );
-        if (tracks === 0) {
-          // A private or empty playlist can exit cleanly with nothing saved —
-          // say so instead of a green "0 tracks".
-          toast.style = Toast.Style.Failure;
-          toast.title = "Nothing downloaded";
-          toast.message =
-            "spotDL saved no tracks. The playlist may be private or empty; for private playlists, turn on Spotify: User Authentication.";
-          toast.primaryAction = { title: "Open Extension Preferences", onAction: () => openExtensionPreferences() };
-          toast.secondaryAction = undefined;
-          failSession(session, toast);
-          return;
-        }
-        toast.style = Toast.Style.Success;
-        toast.title = "Download Complete";
-        toast.message = `${tracks} tracks`;
-        toast.primaryAction = { title: "Open Folder", onAction: () => open(folder) };
-        toast.secondaryAction = undefined;
-        succeedSession(session, toast);
-      } catch (error) {
-        if (failToast(toast, error)) await hintOutdatedTool(toast, "spotdl");
-        failSession(session, toast, error);
-      } finally {
-        done();
-      }
-      return;
-    }
-
-    // video, or audio on a non-Spotify site → yt-dlp.
+    // video or audio → yt-dlp.
     const format =
       ft === "audio"
         ? composeVideoFormat({
@@ -1211,7 +1107,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
                 onAction={() => copyPageAsMarkdown(normalizeUrl(url))}
               />
             )}
-            {validUrl && source !== "spotify" && <ChatAboutLinkAction url={normalizeUrl(url)} />}
+            {validUrl && <ChatAboutLinkAction url={normalizeUrl(url)} />}
             <Action.Push
               icon={Icon.Clock}
               title="Show Download History"
@@ -1365,18 +1261,14 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
               id="audioFmt"
               key={`audioFmt-${source}`}
               title="Format"
-              defaultValue={source === "spotify" ? prefs.spotifyAudioFormat : prefs.audioFormat}
-              info={
-                source === "spotify"
-                  ? undefined
-                  : "MP3 plays everywhere but is re-encoded. M4A and Opus keep the site's original audio when it already comes in that format. FLAC and WAV are for editing: bigger files, never better sound than the site's own audio."
-              }
+              defaultValue={prefs.audioFormat}
+              info="MP3 plays everywhere but is re-encoded. M4A and Opus keep the site's original audio when it already comes in that format. FLAC and WAV are for editing: bigger files, never better sound than the site's own audio."
             >
               <Form.Dropdown.Item value="mp3" title="MP3" />
               <Form.Dropdown.Item value="m4a" title="M4A" />
               <Form.Dropdown.Item value="opus" title="Opus" />
               <Form.Dropdown.Item value="flac" title="FLAC" />
-              {source !== "spotify" && <Form.Dropdown.Item value="wav" title="WAV" />}
+              <Form.Dropdown.Item value="wav" title="WAV" />
             </Form.Dropdown>
           )}
 

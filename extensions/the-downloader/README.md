@@ -42,7 +42,6 @@ The Downloader drives a few command-line tools:
 - **Deno** — JavaScript runtime yt-dlp uses for YouTube extraction
 - **ffmpeg** (with **ffprobe**) — audio extraction and format conversion
 - **gallery-dl** — image galleries
-- **spotDL** — finds the songs of a Spotify link on YouTube Music
 - **monolith** — complete webpages saved as a single HTML file
 
 The extension installs any that are missing for you on first use. yt-dlp, ffmpeg, gallery-dl, Deno, and monolith install via Homebrew on macOS:
@@ -50,8 +49,6 @@ The extension installs any that are missing for you on first use. yt-dlp, ffmpeg
 ```bash
 brew install yt-dlp ffmpeg gallery-dl deno monolith
 ```
-
-spotDL isn't installed with the others: the first time you use the Spotify feature, the extension downloads its prebuilt binary from [spotDL's official GitHub Releases](https://github.com/spotDL/spotify-downloader/releases) over HTTPS, checks it against the SHA-256 published with the release, and ad-hoc codesigns it on macOS. The prebuilt binary is x86_64-only, so Apple Silicon Macs need Rosetta 2 (`softwareupdate --install-rosetta --agree-to-license`); alternatively, install spotDL via `brew install spotdl` for a native Apple-Silicon Python build.
 
 ## Video options
 
@@ -70,12 +67,8 @@ See [SUPPORTED_SITES.md](https://github.com/raycast/extensions/blob/main/extensi
 
 To download from sites that require a login, point the extension at a browser you're already signed into. See [BROWSER_COOKIES.md](https://github.com/raycast/extensions/blob/main/extensions/the-downloader/BROWSER_COOKIES.md).
 
-## Spotify links
-
-Nothing is downloaded from Spotify. For a Spotify link, spotDL reads the track list from Spotify and fetches the same songs from YouTube Music. That needs a one-time Developer app setup, so spotDL can read the track list. See [SPOTIFY.md](https://github.com/raycast/extensions/blob/main/extensions/the-downloader/SPOTIFY.md).
-
 ## Responsible use
 
 The Downloader is for content you have the right to save: your own uploads, public-domain and openly licensed work, and anything its owner lets you download. Whether a download is allowed by the site's terms and by the copyright law where you live is yours to check.
 
-The Downloader does not remove DRM. A protected video says it can't be downloaded.
+The Downloader does not remove DRM; a protected video says it can't be downloaded. It does not download from Spotify either: a Spotify link is refused.

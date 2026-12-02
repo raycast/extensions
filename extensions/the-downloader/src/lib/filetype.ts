@@ -16,8 +16,6 @@ export function defaultFiletype(source: SourceType, audioPreferred: boolean): Fi
   switch (source) {
     case "gallery":
       return "image";
-    case "spotify":
-      return "audio";
     case "webpage":
       return "website";
     case "video":
@@ -42,9 +40,8 @@ export function saveModeLabel(mode: string | undefined): string {
 /** The tool a (source, filetype) selection runs. */
 export function resolveTool(source: SourceType, filetype: Filetype): ToolId {
   if (filetype === "website") return "monolith";
-  if (filetype === "audio") return source === "spotify" ? "spotdl" : "yt-dlp";
   if (filetype === "image") return source === "gallery" ? "gallery-dl" : "yt-dlp";
-  // filetype === "video" || filetype === "transcript"
+  // filetype === "video" || filetype === "audio" || filetype === "transcript"
   return "yt-dlp";
 }
 
@@ -60,7 +57,6 @@ export function resolveTool(source: SourceType, filetype: Filetype): ToolId {
 const SUPPORTED: Record<SourceType, Filetype[]> = {
   video: ["video", "audio", "image", "transcript"],
   gallery: ["image"],
-  spotify: ["audio"],
   webpage: ["video", "audio", "website"],
 };
 
@@ -155,8 +151,6 @@ export function filetypeGuidance(source: SourceType): string {
   switch (source) {
     case "gallery":
       return "Image gallery — only Image is available; gallery-dl downloads every image. Video, audio, and transcript aren't offered for this site.";
-    case "spotify":
-      return "Spotify link — only Audio is available; spotDL fetches the tracks.";
     case "webpage":
       return "Not a known media site — it will be saved as a webpage with monolith. If it hosts a video, choose Video or Audio to try yt-dlp.";
     case "video":
@@ -175,7 +169,6 @@ export function requiredTools(source: SourceType, filetype: Filetype, url = "", 
   const tool = resolveTool(source, filetype);
   // The Markdown save mode reads the page itself; only the HTML modes run monolith.
   if (tool === "monolith") return isMarkdownMode(webpageMode) ? [] : ["monolith"];
-  if (tool === "spotdl") return ["spotdl", "ffmpeg"];
   if (tool === "gallery-dl") return ["gallery-dl"];
   // tool === "yt-dlp". Transcripts skip ffprobe but still need YouTube's
   // extractor to work, so Deno too; a thumbnail is found without it (and uses

@@ -18,19 +18,28 @@ export type HistoryEntry = {
   folder: string;
   filePath?: string;
   bytes?: number;
-  /** Files or tracks saved (galleries, Spotify). */
+  /** Files saved (galleries), or the videos a playlist saved. */
   items?: number;
   error?: string;
   startedAt: number;
   finishedAt: number;
 };
 
-export type HistoryFilter = "all" | "video" | "audio" | "images" | "spotify" | "website" | "transcript" | "failed";
+export type HistoryFilter = "all" | "video" | "audio" | "images" | "website" | "transcript" | "failed";
 
 const STORAGE_KEY = "download-history-v1";
 export const HISTORY_LIMIT = 300;
 
-const KINDS: DownloadKind[] = ["video", "audio", "gallery", "spotify", "website", "transcript", "thumbnail"];
+const KINDS: DownloadKind[] = ["video", "audio", "gallery", "website", "transcript", "thumbnail"];
+
+/**
+ * Spotify downloads were removed in December 2026. What an earlier version
+ * saved are audio files, and their entries stay in the list as Audio.
+ */
+function withoutRemovedKind(value: unknown): unknown {
+  if (!value || typeof value !== "object") return value;
+  return (value as { kind?: unknown }).kind === "spotify" ? { ...value, kind: "audio" } : value;
+}
 
 function isEntry(value: unknown): value is HistoryEntry {
   if (!value || typeof value !== "object") return false;
@@ -51,7 +60,7 @@ export function parseHistory(raw: string | undefined): HistoryEntry[] {
   if (!raw) return [];
   try {
     const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter(isEntry) : [];
+    return Array.isArray(parsed) ? parsed.map(withoutRemovedKind).filter(isEntry) : [];
   } catch {
     return [];
   }

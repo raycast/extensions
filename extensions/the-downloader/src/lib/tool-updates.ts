@@ -1,17 +1,8 @@
 import fs from "node:fs";
-import {
-  Clipboard,
-  LocalStorage,
-  Toast,
-  confirmAlert,
-  environment,
-  getPreferenceValues,
-  showToast,
-} from "@raycast/api";
-import { getDenoPath, getGalleryDlPath, getMonolithPath, getSpotdlPath, getffmpegPath, getytdlPath } from "../utils.js";
+import { Clipboard, LocalStorage, Toast, confirmAlert, getPreferenceValues, showToast } from "@raycast/api";
+import { getDenoPath, getGalleryDlPath, getMonolithPath, getffmpegPath, getytdlPath } from "../utils.js";
 import { TOOL_INFO, ToolId, toolInfoFor } from "./tools.js";
 import { checkOutdated, errorMessageOf, upgrade } from "./package-manager.js";
-import { isManagedBinary } from "./managed-binary.js";
 import {
   CHECK_TTL_MS,
   CHECK_BUDGET_MS,
@@ -41,7 +32,6 @@ const TOOL_PATH: Record<ToolId, () => string> = {
   deno: getDenoPath,
   "gallery-dl": getGalleryDlPath,
   monolith: getMonolithPath,
-  spotdl: getSpotdlPath,
 };
 
 export type ToolUpdateOutcome = "current" | "updated" | "declined" | "unmanaged" | "failed";
@@ -61,11 +51,9 @@ function realPathOf(binaryPath: string): string {
   }
 }
 
-/** True when the extension can upgrade the binary it runs: a Homebrew/winget install, or its own spotDL download. */
+/** True when the extension can upgrade the binary it runs: a Homebrew or winget install. */
 function isUpgradable(tool: ToolId): boolean {
-  const binary = TOOL_PATH[tool]();
-  if (tool === "spotdl") return isManagedBinary(binary, environment.supportPath);
-  return isPackageManagerInstall(realPathOf(binary), process.platform);
+  return isPackageManagerInstall(realPathOf(TOOL_PATH[tool]()), process.platform);
 }
 
 const checksEnabled = () => getPreferenceValues<ExtensionPreferences>().checkToolUpdates !== false;
@@ -115,7 +103,7 @@ export async function findPendingUpdates(executables: string[]): Promise<Pending
   return pendingUpdates(tools, installed, latest, Date.now());
 }
 
-/** Upgrade tools through Homebrew/winget (spotDL: re-download), reporting progress and the result in a toast. */
+/** Upgrade tools through Homebrew/winget, reporting progress and the result in a toast. */
 export async function updateTools(updates: PendingUpdate[]): Promise<"updated" | "failed"> {
   const label = listNames(updates);
   const toast = await showToast({

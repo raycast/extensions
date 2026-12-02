@@ -99,7 +99,7 @@ export function errorSummary(
 ): string {
   if (isNoMediaError(text, videoSite)) return NO_MEDIA_MESSAGE;
   if (isNoMediaError(text)) return NO_FORMATS_MESSAGE;
-  // optparse (yt-dlp) and argparse (gallery-dl, spotDL) on an option they don't know yet.
+  // optparse (yt-dlp) and argparse (gallery-dl) on an option they don't know yet.
   const unknown = /(?:no such option|unrecognized arguments?):\s*(--?[\w-]+)/i.exec(text);
   if (unknown) {
     const tool = /^([\w.-]+):\s*error:/m.exec(text)?.[1] ?? "The tool";
@@ -215,7 +215,7 @@ export function runWithWatchdog(binary: string, args: string[], options: RunOpti
     const isPosix = process.platform !== "win32";
     const child = spawn(binary, args, {
       stdio: ["ignore", "pipe", "pipe"],
-      // The Python tools (yt-dlp, gallery-dl, spotDL) write a pipe in Windows'
+      // The Python tools (yt-dlp, gallery-dl) write a pipe in Windows'
       // ANSI code page unless told otherwise, dropping the characters it lacks
       // from titles and saved paths; this side reads UTF-8.
       env: { PYTHONUTF8: "1", PYTHONIOENCODING: "utf-8", ...(options.env ?? process.env) },
