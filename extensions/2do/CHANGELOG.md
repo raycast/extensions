@@ -1,5 +1,13 @@
 # 2Do Changelog
 
+## [Project and Checklist Pace] - {PR_MERGE_DATE}
+
+- With a due date, a project or checklist's progress ring is colored by pace and shows how many items to check off today when behind
+- The ring tooltip and Show Items header give the average rate per day and projected finish date
+- A green "ahead by N days" tag shows how many days you could skip and still finish on time
+- View Tasks shows an item's project or checklist after its list, such as {list} > {project}
+- Editing an item from View Tasks keeps its project or checklist instead of moving it out
+
 ## [View Tasks Scope Filtering] - 2026-12-02
 
 - Most scopes hide paused tasks and tasks that have not started yet; use a Paused: {tag} scope for deferred work
