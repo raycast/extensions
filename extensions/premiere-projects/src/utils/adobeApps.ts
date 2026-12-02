@@ -69,3 +69,71 @@ export async function openInMediaEncoder(filePath: string): Promise<void> {
   }
   await open(filePath, appPath);
 }
+
+/**
+ * Reads Adobe Premiere Pro Prefs XML files across installed versions and profiles,
+ * merging MRU entries by preferences file modification time and MRU index descending.
+ */
+export async function readPremierePrefsRecentsFromDir(
+  premiereDocsDir: string,
+  normalizePath: (p: string) => string = (p) => p,
+): Promise<string[]> {
+  if (!fs.existsSync(premiereDocsDir)) return [];
+
+  const bestScoreByPath = new Map<string, { path: string; score: number }>();
+  let readError: unknown = null;
+
+  try {
+    const versionDirs = await fs.promises.readdir(premiereDocsDir);
+    for (const vDir of versionDirs) {
+      const fullVDir = path.join(premiereDocsDir, vDir);
+      const vStat = await fs.promises.stat(fullVDir).catch(() => null);
+      if (!vStat || !vStat.isDirectory()) continue;
+
+      const subEntries = await fs.promises.readdir(fullVDir).catch((err) => {
+        readError = err;
+        return [] as string[];
+      });
+      const profileDirs = subEntries.filter((s) => s.startsWith("Profile-"));
+      const candidateDirs = profileDirs.length > 0 ? profileDirs.map((p) => path.join(fullVDir, p)) : [fullVDir];
+
+      for (const targetDir of candidateDirs) {
+        const prefsFile = path.join(targetDir, "Adobe Premiere Pro Prefs");
+        try {
+          if (!fs.existsSync(prefsFile)) continue;
+          const [prefsStat, content] = await Promise.all([
+            fs.promises.stat(prefsFile),
+            fs.promises.readFile(prefsFile, "utf8"),
+          ]);
+          const mruRegex = /<BE\.Prefs\.MRU\.Document\.(\d+)>([^<]+)<\/BE\.Prefs\.MRU\.Document\.\d+>/gi;
+          let match: RegExpExecArray | null;
+          while ((match = mruRegex.exec(content)) !== null) {
+            const mruIndex = Number.parseInt(match[1], 10);
+            const rawPath = match[2].trim();
+            if (!rawPath || !fs.existsSync(rawPath)) continue;
+
+            const normalized = normalizePath(rawPath);
+            const dedupeKey = process.platform === "win32" ? normalized.toLowerCase() : normalized;
+            const score = prefsStat.mtimeMs - mruIndex * 1000;
+            const existing = bestScoreByPath.get(dedupeKey);
+            if (!existing || score > existing.score) {
+              bestScoreByPath.set(dedupeKey, { path: normalized, score });
+            }
+          }
+        } catch (err) {
+          readError = err;
+        }
+      }
+    }
+  } catch (err) {
+    readError = err;
+  }
+
+  if (bestScoreByPath.size === 0 && readError) {
+    throw readError;
+  }
+
+  return Array.from(bestScoreByPath.values())
+    .sort((a, b) => b.score - a.score)
+    .map((entry) => entry.path);
+}

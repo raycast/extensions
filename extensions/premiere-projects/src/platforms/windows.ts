@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import { compareAdobeVersionFolders } from "../utils/adobeApps";
+import { compareAdobeVersionFolders, readPremierePrefsRecentsFromDir } from "../utils/adobeApps";
 import { IPlatformAdapter } from "./types";
 
 const execFileAsync = promisify(execFile);
@@ -186,54 +186,9 @@ export class WindowsPlatformAdapter implements IPlatformAdapter {
   }
 
   public async readPremierePrefsRecents(): Promise<string[]> {
-    const results: string[] = [];
     const userProfile = process.env.USERPROFILE || os.homedir();
     const premiereDocsDir = path.join(userProfile, "Documents/Adobe/Premiere Pro");
-    if (!fs.existsSync(premiereDocsDir)) return results;
-
-    let readError: unknown = null;
-    try {
-      const versionDirs = await fs.promises.readdir(premiereDocsDir);
-      for (const vDir of versionDirs) {
-        const fullVDir = path.join(premiereDocsDir, vDir);
-        const vStat = await fs.promises.stat(fullVDir).catch(() => null);
-        if (!vStat || !vStat.isDirectory()) continue;
-
-        const subEntries = await fs.promises.readdir(fullVDir).catch((err) => {
-          readError = err;
-          return [];
-        });
-        const profileDirs = subEntries.filter((s) => s.startsWith("Profile-"));
-        const candidateDirs = profileDirs.length > 0 ? profileDirs.map((p) => path.join(fullVDir, p)) : [fullVDir];
-
-        for (const targetDir of candidateDirs) {
-          const prefsFile = path.join(targetDir, "Adobe Premiere Pro Prefs");
-          try {
-            if (fs.existsSync(prefsFile)) {
-              const content = await fs.promises.readFile(prefsFile, "utf8");
-              const mruRegex = /<BE\.Prefs\.MRU\.Document\.\d+>([^<]+)<\/BE\.Prefs\.MRU\.Document\.\d+>/gi;
-              let match: RegExpExecArray | null;
-              while ((match = mruRegex.exec(content)) !== null) {
-                const p = match[1].trim();
-                if (p && fs.existsSync(p)) {
-                  results.push(this.normalizePath(p));
-                }
-              }
-            }
-          } catch (err) {
-            readError = err;
-          }
-        }
-      }
-    } catch (err) {
-      readError = err;
-    }
-
-    if (results.length === 0 && readError) {
-      throw readError;
-    }
-
-    return results;
+    return readPremierePrefsRecentsFromDir(premiereDocsDir, (p) => this.normalizePath(p));
   }
 
   public async readWindowsRecentFolder(): Promise<string[]> {
