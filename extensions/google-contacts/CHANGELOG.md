@@ -1,6 +1,6 @@
 # Google Contacts Changelog
 
-## [Better Search and Sorting] - {PR_MERGE_DATE}
+## [Better Search and Sorting] - 2026-12-02
 
 - Search ignores accents and shows the best matches first
 - Names starting with letters such as Ł, Ś or Ż get their own section
