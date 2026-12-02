@@ -7,6 +7,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "noderings",
+    title: "NodeRings",
+    description:
+      "Official MCP server for NodeRings, a marketplace for VPS providers, founded in 2025. Sign in with your NodeRings account to search live VPS plans by region, create and manage virtual machines, manage DNS zones and records, and open support tickets. Hosted Streamable HTTP server at https://mcp.noderings.com/mcp with OAuth 2.0 sign-in (PKCE). Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js. Creating a VM spends prepaid credit; deleting a VM is permanent. Docs: https://docs.noderings.com/docs/client-guides/mcp",
+    icon: "https://raw.githubusercontent.com/noderings/mcp/main/assets/logo.png",
+    homepage: "https://noderings.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.noderings.com/mcp"],
+    },
+    remoteUrl: "https://mcp.noderings.com/mcp",
+  },
+  {
     name: "sandscale",
     title: "Sandscale",
     description:
