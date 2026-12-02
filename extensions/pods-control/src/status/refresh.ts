@@ -5,13 +5,13 @@ import { CYCLE_LISTENING_MODE_COMMAND_NAME, TOGGLE_CONVERSATION_AWARENESS_COMMAN
 import { formatStatusSubtitle } from "../features/presentation";
 import { publishCommandSubtitle, resetCommandSubtitle, withSubtitleSnapshotOperation } from "../subtitles/coordination";
 import { finishToast } from "./feedback";
-import { totalReadFailureIncludes, type StatusRefreshResult } from "./result";
-import type { SubtitleDispatchResult } from "./result";
+import { hasTotalReadFailure, type StatusRefreshResult } from "./result";
 import type {
   ConversationAwarenessSubtitleRefreshContext,
   ListeningModeSubtitleRefreshContext,
 } from "../commands/launch-context";
 import type { StatusSnapshot, ConversationAwarenessState, ListeningModes } from "../features/types";
+import type { SubtitleDispatchResult } from "./result";
 
 // Pods Status cannot set another command's subtitle, so it launches Cycle Listening Mode and
 // Toggle Conversation Awareness in the background with the states it read. The revision lets
@@ -92,9 +92,9 @@ async function publishStatusSubtitle(
   const subtitle = formatStatusSubtitle(statusSnapshot(result));
   if (subtitle) {
     await publishCommandSubtitle(subtitle, { channel: "status", revision });
-  } else if (totalReadFailureIncludes(result, "no-device")) {
+  } else if (hasTotalReadFailure(result, "no-device")) {
     await publishCommandSubtitle("Not connected", { channel: "status", revision });
-  } else if (totalReadFailureIncludes(result, "unavailable")) {
+  } else if (hasTotalReadFailure(result, "unavailable")) {
     await resetCommandSubtitle({ channel: "status", revision });
   }
   // Preserve the last confirmed subtitle on transient or malformed reads.

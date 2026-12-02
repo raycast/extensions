@@ -13,19 +13,34 @@
  * and falls back to any (merged into mkv by `buildVideoDownloadArgs`). mkv takes
  * any codec, so `--merge-output-format` alone sets the box.
  */
+/**
+ * The audio streams of the soundtrack the site plays by default. `bestaudio`
+ * takes it anyway, since yt-dlp ranks it highest; `worstaudio` takes the
+ * lowest-ranked stream, which on a video with dubbed soundtracks is a dub: the
+ * smallest file came out in German. Only a video with several soundtracks
+ * marks one this way, so for any other the alternative without the filter is
+ * the one that matches.
+ */
+const SITE_DEFAULT_AUDIO = "[language_preference>0]";
+
 export function videoFormatSelector(quality: string, container: string): string {
   const cap = quality === "1080" || quality === "720" || quality === "480" ? `[height<=${quality}]` : "";
   const stem = quality === "smallest" ? "worst" : "best";
   const v = `${stem}video${cap}`;
-  const a = `${stem}audio`;
+  // The video stream with the audio stream, each narrowed by a filter. For the
+  // smallest file the site's own soundtrack is asked for first (see `SITE_DEFAULT_AUDIO`).
+  const merged = (videoFilter: string, audioFilter: string) =>
+    (stem === "worst" ? [`${SITE_DEFAULT_AUDIO}${audioFilter}`, audioFilter] : [audioFilter])
+      .map((filter) => `${v}${videoFilter}+${stem}audio${filter}`)
+      .join("/");
   if (container === "mp4") {
     // H.264+AAC first, then a progressive H.264 file, then any best streams.
-    return `${v}[vcodec^=avc1]+${a}[ext=m4a]/${stem}${cap}[vcodec^=avc1]/${v}+${a}/${stem}${cap}`;
+    return `${merged("[vcodec^=avc1]", "[ext=m4a]")}/${stem}${cap}[vcodec^=avc1]/${merged("", "")}/${stem}${cap}`;
   }
   if (container === "webm") {
-    return `${v}[ext=webm]+${a}[ext=webm]/${stem}${cap}[ext=webm]/${v}+${a}/${stem}${cap}`;
+    return `${merged("[ext=webm]", "[ext=webm]")}/${stem}${cap}[ext=webm]/${merged("", "")}/${stem}${cap}`;
   }
-  return `${v}+${a}/${stem}${cap}`;
+  return `${merged("", "")}/${stem}${cap}`;
 }
 
 /**

@@ -1,5 +1,36 @@
 # 2Do Changelog
 
+## [View Tasks Scope Filtering] - 2026-12-02
+
+- Most scopes hide paused tasks and tasks that have not started yet; use a Paused: {tag} scope for deferred work
+- Today is labeled Today (Now) and shows only tasks that have started; Later Today keeps the rest of today’s starts
+- Deadlines (Not Later) shows deadlines whose start has arrived or that have none, with Overdue and Upcoming sections
+- View Tasks refreshes at local midnight and when a start time arrives so scopes and counts stay current
+
+## [Cancel Task] - 2026-11-30
+
+- Cancel Task action (⇧⌘D), with preferences for Complete and Tag, Tag Only, Move to List and Complete, or Delete
+- Mark as Not Done on a cancelled task removes the cancel tag, or asks which list to restore after Move to List and Complete
+- On a done task, Mark as Cancelled Instead or Mark as Complete Instead (⇧⌘D) switches the cancel mark without reopening
+- Completing a project or checklist with open items can complete them or cancel them using Cancel Task settings
+- Cancelled tasks show a gray ✕ in Done; repeating tasks cancel only this occurrence, except with Tag Only, which tags the task without completing it
+
+## [Refresh View Tasks] - 2026-11-27
+
+- Refresh action (⌘R) in View Tasks to reload tasks, lists, and smart lists from 2Do
+
+## [New View Tasks Scopes] - 2026-11-26
+
+- New scopes in View Tasks: Now, Later Today, Tomorrow, and Deadlines (Overdue and Upcoming)
+- Paused tags appear as their own scopes, labeled Paused: {tag}
+- Scope options show how many tasks they contain, such as Today (2)
+- Task rows show start and due dates when set; overdue dues stay red
+
+## [Smart List Performance] - 2026-11-25
+
+- Reuse the smart-list dropdown catalog for ten minutes to reduce 2Do calls when reopening View Tasks
+- Refresh the catalog after task changes; selected smart-list tasks still load fresh
+
 ## [Tags Under List] - 2026-11-25
 
 - Tags and New Tags now appear below List and Project or Checklist (when shown) in Add Task, Edit Task, and Add Link

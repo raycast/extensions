@@ -6,6 +6,7 @@ import { queryWindows, Window } from "../windows";
 
 const engines = {
   chromium: { helper: "chromium-ax", label: "Chromium", subroles: ["AXStandardWindow"] },
+  search: { helper: "search-browser", label: "Search", subroles: ["AXStandardWindow"] },
   webkit: { helper: "webkit-ax", label: "WebKit", subroles: ["AXStandardWindow", "AXDialog", "AXSystemDialog"] },
 };
 
@@ -29,12 +30,23 @@ function parseAXWindows(raw: string, label: string): BrowserWindow[] {
       id: window.id,
       title: typeof window.title === "string" ? window.title : "",
       space,
-      tabs: window.tabs.map((tab: { id: string; title: string; url: string }) => {
-        if (!tab || typeof tab.id !== "string" || typeof tab.title !== "string" || typeof tab.url !== "string") {
-          throw new Error(`Invalid ${label} tab`);
-        }
-        return { id: tab.id, title: tab.title, url: tab.url };
-      }),
+      ...(label === "Search" && Number.isSafeInteger(window.windowOnlyPID) && window.windowOnlyPID > 0
+        ? { windowOnlyPID: window.windowOnlyPID, tabListUnavailable: true, noPublicTabs: window.noPublicTabs === true }
+        : {}),
+      tabs: window.tabs.map(
+        (tab: { id: string; title: string; url: string; workspace?: string; workspaceId?: string }) => {
+          if (!tab || typeof tab.id !== "string" || typeof tab.title !== "string" || typeof tab.url !== "string") {
+            throw new Error(`Invalid ${label} tab`);
+          }
+          return {
+            id: tab.id,
+            title: tab.title,
+            url: tab.url,
+            ...(typeof tab.workspace === "string" && tab.workspace ? { workspace: tab.workspace } : {}),
+            ...(typeof tab.workspaceId === "string" && tab.workspaceId ? { workspaceId: tab.workspaceId } : {}),
+          };
+        },
+      ),
     };
   });
 }
@@ -99,7 +111,14 @@ export async function focusNativeBrowserTab(
   tabId: string,
   expectedTitle = "",
 ): Promise<void> {
-  assertNativeTabTarget(windowId, tabId, nativeEngine(browser).label);
+  if (browser.engine === "search") {
+    if (/^[a-f0-9]{64}$/.test(tabId)) throw new Error("Search tab list expired. Refresh the list.");
+    if (!/^\d+$/.test(windowId) || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(tabId)) {
+      throw new Error("Invalid Search tab or window ID");
+    }
+  } else {
+    assertNativeTabTarget(windowId, tabId, nativeEngine(browser).label);
+  }
 
   const appName = browser.appName;
   const engine = nativeEngine(browser);
@@ -128,6 +147,6 @@ export async function getNativeBrowserSummary(
   const windows = await getNativeBrowserWindows(browser, preloadedNativeWindows, signal);
   return {
     windows: windows.length,
-    tabs: windows.length === 1 ? windows[0].tabs.length : undefined,
+    tabs: windows.length === 1 && !windows[0].tabListUnavailable ? windows[0].tabs.length : undefined,
   };
 }
