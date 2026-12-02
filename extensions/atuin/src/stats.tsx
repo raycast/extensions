@@ -83,6 +83,7 @@ export default function Command(props: LaunchProps<{ launchContext?: { period?: 
           icon={Icon.BarChart}
           title={`No Commands in the ${periodTitle}`}
           description="Pick a longer period from the dropdown."
+          actions={<ActionPanel>{common}</ActionPanel>}
         />
       )}
       {!pathError && !error && stats.total > 0 && (

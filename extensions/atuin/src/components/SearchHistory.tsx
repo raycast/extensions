@@ -133,6 +133,7 @@ export function SearchHistory(props: { launch?: SearchLaunch }) {
               {hostFilter && (
                 <Action title="Include Other Machines" icon={Icon.Monitor} onAction={context.toggleThisHost} />
               )}
+              {atuinPath && syncs && <SyncAction atuinPath={atuinPath} onSynced={context.onSynced} />}
             </ActionPanel>
           }
         />

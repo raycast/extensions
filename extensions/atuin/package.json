@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "atuin",
   "title": "Atuin",
-  "description": "Search your Atuin shell history and see stats: paste or copy past commands, filter by exit status, folder or machine, and sync.",
+  "description": "Search and paste past commands from your Atuin shell history, filter by exit status or folder, and see stats (requires the Atuin CLI).",
   "icon": "atuin.png",
   "author": "saadel",
   "categories": [
@@ -38,9 +38,8 @@
   "preferences": [
     {
       "name": "atuinPath",
-      "type": "textfield",
+      "type": "file",
       "title": "Atuin Path",
-      "default": "",
       "required": false,
       "description": "Path to the atuin binary. Leave empty to look in Homebrew, Cargo and ~/.atuin/bin."
     },
