@@ -1,0 +1,90 @@
+{
+  "name": "opentodo-raycast",
+  "title": "OpenTodo Tasks",
+  "description": "Capture, organize, and manage tasks and notes in your OpenTodo server.",
+  "version": "0.1.0",
+  "license": "MIT",
+  "author": "giba0",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "icon": "extension-icon.png",
+  "commands": [
+    {
+      "name": "quick-add",
+      "title": "Quick Add Task",
+      "description": "Capture tasks with OpenTodo natural-language parsing, projects, labels, and Markdown notes.",
+      "mode": "view"
+    },
+    {
+      "name": "tasks",
+      "title": "Tasks",
+      "description": "Search, edit, complete, and delete open tasks in OpenTodo.",
+      "mode": "view"
+    },
+    {
+      "name": "projects",
+      "title": "Projects",
+      "description": "Browse, create, archive, and delete OpenTodo projects.",
+      "mode": "view"
+    },
+    {
+      "name": "notes",
+      "title": "Notes",
+      "description": "Create Markdown notes, append selected text, and move notes to Trash.",
+      "mode": "view"
+    },
+    {
+      "name": "time-tracking",
+      "title": "Time Tracking",
+      "description": "Start and stop OpenTodo task timers and see the currently tracked task.",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.14.1",
+    "@raycast/utils": "^2.2.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/node": "^22.13.10",
+    "@types/react": "^19.0.10",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build -e dist -o ./dist",
+    "dev": "ray develop",
+    "lint": "ray lint && eslint .",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "preferences": [
+    {
+      "name": "serverUrl",
+      "title": "OpenTodo Server URL",
+      "description": "Your OpenTodo server origin",
+      "type": "textfield",
+      "required": true,
+      "default": "https://open-todo.app"
+    },
+    {
+      "name": "apiToken",
+      "title": "API Token",
+      "description": "OpenTodo API token (stored securely by Raycast)",
+      "type": "password",
+      "required": true
+    }
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "keywords": [
+    "tasks",
+    "todo",
+    "quick add",
+    "notes",
+    "projects"
+  ]
+}
