@@ -24,18 +24,21 @@
     {
       "name": "toggle-motion-cues",
       "title": "Toggle Motion Cues",
+      "subtitle": "Motion Cues",
       "description": "Turn Vehicle Motion Cues on or off.",
       "mode": "no-view"
     },
     {
       "name": "motion-cues-on",
       "title": "Turn Motion Cues On",
+      "subtitle": "Motion Cues",
       "description": "Show Vehicle Motion Cues all the time.",
       "mode": "no-view"
     },
     {
       "name": "motion-cues-off",
       "title": "Turn Motion Cues Off",
+      "subtitle": "Motion Cues",
       "description": "Hide Vehicle Motion Cues.",
       "mode": "no-view"
     }
