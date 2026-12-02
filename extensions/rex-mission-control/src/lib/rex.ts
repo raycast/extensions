@@ -132,7 +132,10 @@ function describeError(error: unknown): string {
 // sessions and windows, and activity loading reads status and process info for
 // every block, so cap how many child processes run at once. Waiters are queued
 // FIFO instead of fanning out all at once.
-const MAX_CONCURRENT_CLI_PROCESSES = 4;
+const MAX_CONCURRENT_CLI_PROCESSES = 8;
+// A stalled call (for example an unreachable remote host) must not hold a slot
+// forever, or local actions queue behind it.
+const CLI_TIMEOUT_MS = 30_000;
 
 let activeCliProcesses = 0;
 const pendingCliStarts: Array<() => void> = [];
@@ -166,9 +169,12 @@ async function runRex(args: string[]): Promise<string> {
   await acquireCliSlot();
 
   try {
-    const { stdout } = await execFileAsync(cli, args, { maxBuffer: 10 * 1024 * 1024 });
+    const { stdout } = await execFileAsync(cli, args, { maxBuffer: 10 * 1024 * 1024, timeout: CLI_TIMEOUT_MS });
     return stdout;
   } catch (error) {
+    if ((error as { killed?: boolean } | undefined)?.killed) {
+      throw new Error(`Rex did not respond within ${CLI_TIMEOUT_MS / 1000} seconds.`);
+    }
     throw new Error(describeError(error));
   } finally {
     releaseCliSlot();
@@ -299,7 +305,19 @@ function localHostname(endpoints: string[]): string | undefined {
   return hostname().replace(/\.local$/i, "") || undefined;
 }
 
-async function loadHostData(): Promise<LoadedHosts> {
+let hostDataInFlight: Promise<LoadedHosts> | undefined;
+
+// Hosts, online checks, and remote sessions each need host data, often at the same time.
+// Concurrent callers share one read instead of each spawning the same two CLI calls.
+function loadHostData(): Promise<LoadedHosts> {
+  hostDataInFlight ??= fetchHostData().finally(() => {
+    hostDataInFlight = undefined;
+  });
+
+  return hostDataInFlight;
+}
+
+async function fetchHostData(): Promise<LoadedHosts> {
   const [hostsResult, statusResult] = await Promise.allSettled([
     runRex(["hosts", "--json", "--autostart=false"]),
     runRex(["api", "call", "server.status", "--autostart=false"]),
@@ -1663,6 +1681,8 @@ export interface RexActivityEventStreamOptions {
   onResync: () => void;
   /** Called after a replacement stream spawns so the caller can reload changes from the reconnect gap. */
   onReconnect?: () => void;
+  /** Called with true when a stream process starts and false when it stops unexpectedly. */
+  onConnectionChange?: (connected: boolean) => void;
   /** Called when the stream cannot start, such as when the Rex CLI is missing. */
   onError?: (error: Error) => void;
 }
@@ -1996,6 +2016,7 @@ export function subscribeActivityEvents(options: RexActivityEventStreamOptions):
       return;
     }
 
+    options.onConnectionChange?.(false);
     options.onResync();
 
     const delay = retryDelay;
@@ -2100,7 +2121,13 @@ export function subscribeActivityEvents(options: RexActivityEventStreamOptions):
     next.on("error", finish);
     next.on("exit", finish);
     next.once("spawn", () => {
-      if (!stopped && isReconnect) {
+      if (stopped) {
+        return;
+      }
+
+      options.onConnectionChange?.(true);
+
+      if (isReconnect) {
         options.onReconnect?.();
       }
     });
@@ -2243,6 +2270,17 @@ function patchStatusChanged(result: RexActivityLoadResult, event: StatusChangedE
   const template = result.activities[indices[0]];
   const suffix = statusRowSuffix(event.status);
   const existingIndex = indices.find((index) => statusRowSuffix(result.activities[index].status) === suffix);
+
+  // A replayed or delayed event must not replace a newer status already loaded.
+  if (existingIndex !== undefined) {
+    const loadedTime = Date.parse(result.activities[existingIndex].status?.updated_at ?? "");
+    const eventTime = Date.parse(event.status.updated_at);
+
+    if (eventTime < loadedTime) {
+      return { result, resync: false };
+    }
+  }
+
   const process = existingIndex === undefined ? template.process : result.activities[existingIndex].process;
   const row: RexActivity = {
     ...template,

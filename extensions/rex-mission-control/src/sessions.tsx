@@ -49,6 +49,7 @@ export default function Sessions() {
   // Remote hosts load separately so a slow or offline host never delays the local list.
   const {
     data: remoteData,
+    error: remoteError,
     isLoading: isRemoteLoading,
     revalidate: revalidateRemote,
   } = useCachedPromise(loadRemoteSessions, [], {
@@ -238,6 +239,13 @@ export default function Sessions() {
     </ActionPanel>
   );
 
+  // With no rows to show, any failed source means the list is unknown, not empty.
+  const loadFailures = [
+    error && `Local: ${error.message}`,
+    remoteError && `Remote: ${remoteError.message}`,
+    ...(remoteData?.unavailableHosts ?? []).map((host) => `Could not list sessions on ${host}.`),
+  ].filter((line): line is string => Boolean(line));
+
   const isInitialLoad =
     isLoading || (isRemoteLoading && sessions.length === 0) || (showTabs && areSessionWindowsLoading);
 
@@ -246,11 +254,11 @@ export default function Sessions() {
       isLoading={isInitialLoad}
       searchBarPlaceholder={showTabs ? "Filter Rex Sessions and Tabs..." : "Filter Rex sessions"}
     >
-      {error && !hasSessions && !isRemoteLoading ? (
+      {loadFailures.length > 0 && !hasSessions && !isLoading && !isRemoteLoading ? (
         <List.EmptyView
           icon={Icon.Warning}
           title="Could Not Load Rex Sessions"
-          description={error.message}
+          description={loadFailures.join("\n")}
           actions={
             <ActionPanel>
               <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={refresh} />
@@ -274,6 +282,7 @@ export default function Sessions() {
             <List.Item
               key={key}
               title={session.label}
+              keywords={session.host?.label ? [session.host.label] : []}
               accessories={
                 session.host?.label ? [{ text: { value: session.host.label, color: Color.SecondaryText } }] : undefined
               }

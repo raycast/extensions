@@ -31,7 +31,7 @@ Copy a session name, tab display name, full working-directory path, or process n
 
 ### Rex Activity (See activity across panes)
 
-Rex Activity takes an initial snapshot, applies live `rex events` updates while the view is open, and refreshes from a snapshot every 10 seconds as a fallback. If the event connection is interrupted, it resyncs when it reconnects.
+Rex Activity takes an initial snapshot, applies live `rex events` updates while the view is open, and refreshes from a snapshot as a fallback: every 60 seconds while live updates are connected, or every 10 seconds while they are not. If the event connection is interrupted, it resyncs when it reconnects.
 
 Run Rex Activity to browse pane statuses and foreground processes, with details for the selected pane. Press Enter on an activity to go to that pane in Rex. Before opening the pane, the extension checks for a connected Rex app: on macOS it launches Rex if needed, then opens and focuses the pane; on Windows it shows an error if no Rex app is connected.
 
@@ -92,12 +92,11 @@ _Rex Activity list with expanded pane's details and filter menu showing Active/I
 
 Rex by Superlogical is currently in public beta(Mac), alpha(Windows), server-only(Linux). This independent extension is not affiliated with or endorsed by Superlogical. Installing it does not grant access to Rex or private beta rights. You must already have Rex installed. [Sign up by joining the Superlogical mailing list](https://www.superlogical.com/updates/public-testing-beginning).
 
-Windows support (experimental): While everything has initially been done for Windows compatiblity, I don't have access to the Windows alpha. If you do please test and log any issues you encounter.
-
 ## Roadmap
 
 > As Rex itself is in beta, it's own roadmap is subject to change. This extension will continue to evolve as the app does but maintaining a discrete goal of not replicating what could be done quicker and richer by necessity within Rex itself.
 
+- Windows support (experimental due to alpha state)
 - Add an Activity Status menubar command (unless Rex adds one itself beforehand)
 - Add more quick routes to Rex’s built-in and community actions and information.
 - Interact more directly with running agents.

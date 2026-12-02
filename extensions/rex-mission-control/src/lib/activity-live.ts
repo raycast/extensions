@@ -9,10 +9,19 @@ export interface ActivityLiveReconcilerOptions {
 
 const DEFAULT_MAX_PENDING_EVENTS = 200;
 
+interface JournalEntry {
+  seq: number;
+  event: RexActivityEvent;
+}
+
 /** Keeps streamed events authoritative across snapshot loads. */
 export class ActivityLiveReconciler {
   private current: RexActivityLoadResult | undefined;
-  private readonly journal: RexActivityEvent[] = [];
+  private readonly journal: JournalEntry[] = [];
+  private nextSeq = 0;
+  // Sequence number at which the latest snapshot load started. Events before it
+  // are already in that snapshot, so only later events are replayed onto it.
+  private snapshotStartSeq: number | undefined;
   private overflowed = false;
   private readonly context: ActivityPatchContext = { revisions: new Map() };
   private readonly maxPendingEvents: number;
@@ -21,13 +30,24 @@ export class ActivityLiveReconciler {
     this.maxPendingEvents = options.maxPendingEvents ?? DEFAULT_MAX_PENDING_EVENTS;
   }
 
+  /** Call when a snapshot load starts, before the Rex CLI is read. */
+  beginSnapshot(): void {
+    this.snapshotStartSeq = this.nextSeq;
+    // Every later snapshot starts at or after this point, so older events are never replayed again.
+    // An overflow before this point is covered by the new snapshot too.
+    this.journal.splice(0, this.journal.length);
+    this.overflowed = false;
+  }
+
   onEvent(event: RexActivityEvent): void {
+    const seq = this.nextSeq;
+    this.nextSeq += 1;
     this.apply(event);
 
-    // A later snapshot may have been read before this event, so keep it until
-    // the next snapshot can be reconciled against the full event order.
+    // A snapshot that is still loading may have been read before this event,
+    // so keep it until that snapshot can be reconciled against the event order.
     if (this.journal.length < this.maxPendingEvents) {
-      this.journal.push(event);
+      this.journal.push({ seq, event });
     } else {
       this.overflowed = true;
     }
@@ -38,12 +58,14 @@ export class ActivityLiveReconciler {
       return;
     }
 
+    const startSeq = this.snapshotStartSeq ?? 0;
     this.current = data;
-    const events = this.journal.splice(0, this.journal.length);
     this.options.onChange(data);
 
-    for (const event of events) {
-      this.apply(event);
+    for (const { seq, event } of this.journal) {
+      if (seq >= startSeq) {
+        this.apply(event);
+      }
     }
 
     if (this.overflowed) {

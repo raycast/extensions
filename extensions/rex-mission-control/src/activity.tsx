@@ -38,7 +38,9 @@ const VIEW_ALL_SESSIONS = "view:all-sessions";
 
 // Coalesce the reloads triggered by structural events and stream reconnects.
 const RESYNC_DEBOUNCE_MS = 400;
+// Live events keep rows current, so snapshots only correct missed events while connected.
 const ACTIVITY_REFRESH_INTERVAL_MS = 10_000;
+const ACTIVITY_LIVE_REFRESH_INTERVAL_MS = 60_000;
 // Bound the events kept while the first snapshot is still loading.
 const MAX_PENDING_EVENTS = 200;
 
@@ -345,8 +347,15 @@ export default function Activity() {
   const [showInfoPanel, setShowInfoPanel] = useState(false);
   // Off by default: sections are priority buckets. On: sections are sessions.
   const [sessionGrouping, setSessionGrouping] = useState(false);
+  const [streamConnected, setStreamConnected] = useState(false);
 
-  const { data, error, isLoading, revalidate } = useCachedPromise(loadActivities, [], {
+  const reconcilerRef = useRef<ActivityLiveReconciler | undefined>(undefined);
+  // Marks where each load starts in the event stream so only later events are replayed onto it.
+  const loadSnapshot = useCallback(() => {
+    reconcilerRef.current?.beginSnapshot();
+    return loadActivities();
+  }, []);
+  const { data, error, isLoading, revalidate } = useCachedPromise(loadSnapshot, [], {
     keepPreviousData: true,
   });
   const { data: hostsData } = useCachedPromise(loadHosts, [], {
@@ -370,7 +379,6 @@ export default function Activity() {
   const liveResultRef = useRef<RexActivityLoadResult | undefined>(data);
   const resyncTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const scheduleResyncRef = useRef<() => void>(() => {});
-  const reconcilerRef = useRef<ActivityLiveReconciler | undefined>(undefined);
 
   if (!reconcilerRef.current) {
     reconcilerRef.current = new ActivityLiveReconciler({
@@ -407,6 +415,7 @@ export default function Activity() {
       onEvent: (event) => reconcilerRef.current?.onEvent(event),
       onResync: () => scheduleResyncRef.current(),
       onReconnect: () => scheduleResyncRef.current(),
+      onConnectionChange: setStreamConnected,
       onError: (streamError) => {
         void showFailureToast(streamError, { title: "Live Activity Unavailable" });
       },
@@ -429,12 +438,15 @@ export default function Activity() {
       return;
     }
 
-    const timer = setInterval(() => {
-      void startSnapshotLoad();
-    }, ACTIVITY_REFRESH_INTERVAL_MS);
+    const timer = setInterval(
+      () => {
+        void startSnapshotLoad();
+      },
+      streamConnected ? ACTIVITY_LIVE_REFRESH_INTERVAL_MS : ACTIVITY_REFRESH_INTERVAL_MS,
+    );
 
     return () => clearInterval(timer);
-  }, [isLoading, startSnapshotLoad]);
+  }, [isLoading, startSnapshotLoad, streamConnected]);
 
   const activities = liveResult?.activities ?? [];
   const uniqueActivities = useMemo(() => dedupeActivityStatusIds(activities), [activities]);
@@ -644,6 +656,18 @@ export default function Activity() {
           actions={
             <ActionPanel>
               <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={refreshActivity} />
+            </ActionPanel>
+          }
+        />
+      ) : isEmpty && failedSessions.length > 0 ? (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Could Not Load Rex Activity"
+          description={failedSessions.map((failure) => `${failure.session_label}: ${failure.message}`).join("\n")}
+          actions={
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={refreshActivity} />
+              {viewActions}
             </ActionPanel>
           }
         />
