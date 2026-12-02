@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Talira MCP Server] - {PR_MERGE_DATE}
+
+- Add Talira to the official registry: a search engine for software, built for AI agents. Describe a problem and find the tools, libraries, APIs and MCP servers that already solve it. 26 tools. Hosted Streamable HTTP server at https://mcp.talira.ai/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Needs a free Talira account.
+
 ## [Add DiffCI MCP Server] - 2026-12-02
 
 - Add DiffCI to the official registry: find which tests and checks a code change affects before you push, interpret DiffCI reports, and check GitHub Actions workflows. 3 read-only tools. Hosted Streamable HTTP server at https://diffci.com/mcp/v1 with no sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
