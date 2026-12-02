@@ -1,5 +1,10 @@
 # Browser Tabs Changelog
 
+## [Fix Opening Dia Tabs] - {PR_MERGE_DATE}
+
+- Fix switching to a tab in Dia doing nothing: Dia focuses tabs with `focus`, not Arc's `select` ([#34236](https://github.com/raycast/extensions/issues/34236))
+- Find Arc and Dia tabs in every window, not only the front one, when switching to or closing a tab
+
 ## [Fix Safari Tabs Loading] - 2026-10-13
 
 - Fix all tabs of a browser disappearing when one tab has no URL (such as an empty Safari tab) ([#30675](https://github.com/raycast/extensions/issues/30675))

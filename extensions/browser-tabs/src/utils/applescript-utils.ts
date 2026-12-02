@@ -75,7 +75,9 @@ const jumpToChromeTab = async (browser: string, tab: Tab) => {
 
 export const jumpToBrowserTab = async (browser: Application, tab: Tab) => {
   if (browser.bundleId === ARC_BUNDLE_ID || browser.bundleId === DIA_BUNDLE_ID) {
-    return await runAppleScriptOnArcAndDiaTab(browser, tab, "select", true);
+    // Arc selects a tab with `select`; Dia's scripting dictionary uses `focus` instead.
+    const action = browser.bundleId === DIA_BUNDLE_ID ? "focus" : "select";
+    return await runAppleScriptOnArcAndDiaTab(browser, tab, action, true);
   } else {
     const webKitRet = await jumpToWebkitTab(browser.name, tab);
     if (isEmpty(webKitRet)) {
@@ -98,13 +100,16 @@ tell application "${browser.name}"
         make new window
     end if
     set foundTab to false
-    repeat with aTab in every tab of first window
-        set currentURL to URL of aTab
-        if currentURL is equal to "${tab.url}" then
-            set foundTab to true
-            tell aTab to ${action}
-            exit repeat 
-        end if
+    repeat with aWindow in every window
+        repeat with aTab in every tab of aWindow
+            set currentURL to URL of aTab
+            if currentURL is equal to "${tab.url}" then
+                set foundTab to true
+                tell aTab to ${action}
+                exit repeat
+            end if
+        end repeat
+        if foundTab then exit repeat
     end repeat
     if foundTab is false then
         error "Tab not found"
