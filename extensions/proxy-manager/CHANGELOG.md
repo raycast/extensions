@@ -1,6 +1,6 @@
 # Proxy Manager Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-02
 
 - Add `Proxy Manager`: routing state, the site in the active browser tab, the app
   you came from, and the target list in one place
