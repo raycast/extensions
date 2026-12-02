@@ -1,9 +1,19 @@
-import { execFile } from "node:child_process";
+import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { accessSync, constants } from "node:fs";
-import { homedir } from "node:os";
-import { delimiter, join } from "node:path";
+import { isIP } from "node:net";
+import { homedir, hostname } from "node:os";
+import { basename, delimiter, join } from "node:path";
 import { promisify } from "node:util";
-import type { RexActivity, RexClient, RexHost, RexProcessInfo, RexSession, RexStatusRecord } from "../types";
+import type {
+  RexActivity,
+  RexClient,
+  RexHost,
+  RexProcessEntry,
+  RexProcessInfo,
+  RexSession,
+  RexSessionHost,
+  RexStatusRecord,
+} from "../types";
 
 const execFileAsync = promisify(execFile);
 
@@ -265,6 +275,23 @@ function readListenerEndpoints(status: JsonRecord): string[] {
   });
 }
 
+function localHostname(endpoints: string[]): string | undefined {
+  for (const endpoint of endpoints) {
+    try {
+      const name = new URL(endpoint).hostname;
+      const unwrappedName = name.replace(/^\[|\]$/g, "");
+
+      if (name && name !== "localhost" && isIP(unwrappedName) === 0) {
+        return name.replace(/\.local$/i, "");
+      }
+    } catch {
+      // Some listeners use Unix socket URLs, which do not have a hostname.
+    }
+  }
+
+  return hostname().replace(/\.local$/i, "") || undefined;
+}
+
 async function loadHostData(): Promise<LoadedHosts> {
   const [hostsResult, statusResult] = await Promise.allSettled([
     runRex(["hosts", "--json", "--autostart=false"]),
@@ -338,9 +365,11 @@ async function loadHostData(): Promise<LoadedHosts> {
       continue;
     }
 
-    const rawId = readString(rawHost, "id");
-    const hostId = readString(rawHost, "host_id");
-    const label = readString(rawHost, "label") ?? hostId ?? rawId;
+    // `rex hosts` wraps each registry entry as { host, from, held }; older output listed hosts directly.
+    const record = isJsonRecord(rawHost.host) ? rawHost.host : rawHost;
+    const rawId = readString(record, "id");
+    const hostId = readString(record, "host_id");
+    const label = readString(record, "label") ?? hostId ?? rawId;
     const id = rawId ?? hostId ?? label;
 
     if (!id || !label) {
@@ -359,15 +388,15 @@ async function loadHostData(): Promise<LoadedHosts> {
       seenHostIds.add(normalizeId(hostId));
     }
 
-    const endpoints = readStringArray(rawHost, "endpoints");
-    const endpoint = readString(rawHost, "endpoint");
+    const endpoints = readStringArray(record, "endpoints");
+    const endpoint = readString(record, "endpoint");
 
     if (endpoint && !endpoints.includes(endpoint)) {
       endpoints.push(endpoint);
     }
 
     configured.push({
-      host: { id, label, host_id: hostId, is_local: false },
+      host: { id, label, host_id: hostId, is_local: false, endpoints: [...endpoints] },
       endpoints,
       aliases: [rawId, hostId].filter((value): value is string => Boolean(value)),
     });
@@ -390,12 +419,18 @@ async function loadHostData(): Promise<LoadedHosts> {
     localConfigured.host.is_local = true;
   }
 
+  const localHostName = localHostname(localEndpoints);
+  if (localConfigured && localHostName) {
+    localConfigured.host.label = localHostName;
+  }
+
   const details: HostDetails[] = [];
   const localKeys: string[] = [];
 
   if (serverStatus) {
     const id = localConfigured?.host.id ?? localHostId ?? "local";
-    const label = localConfigured?.host.label ?? (homeIsThisMachine ? homeLabel : undefined) ?? "This Mac";
+    const label =
+      localHostName ?? localConfigured?.host.label ?? (homeIsThisMachine ? homeLabel : undefined) ?? "This Mac";
     const endpoints = localConfigured?.endpoints ?? localEndpoints;
     const aliases = [
       ...(localConfigured?.aliases ?? []),
@@ -410,6 +445,7 @@ async function loadHostData(): Promise<LoadedHosts> {
         label,
         host_id: localHostId ?? localConfigured?.host.host_id,
         is_local: true,
+        endpoints: [...endpoints],
       },
       endpoints,
       aliases: [...new Set(aliases)],
@@ -430,12 +466,20 @@ async function loadHostData(): Promise<LoadedHosts> {
   const finalDetails: HostDetails[] = [];
   const finalIds = new Set<string>();
   const finalHostIds = new Set<string>();
+  const finalEndpoints = new Set<string>();
 
   for (const entry of details) {
     const id = normalizeId(entry.host.id);
     const hostId = entry.host.host_id ? normalizeId(entry.host.host_id) : undefined;
+    const endpoints = entry.endpoints.map(normalizeEndpoint).filter(Boolean);
 
     if (finalIds.has(id) || (hostId && finalHostIds.has(hostId))) {
+      continue;
+    }
+
+    // The live registry can list the same server twice under different labels,
+    // so collapse entries that share an endpoint and keep the first one.
+    if (endpoints.some((endpoint) => finalEndpoints.has(endpoint))) {
       continue;
     }
 
@@ -443,6 +487,10 @@ async function loadHostData(): Promise<LoadedHosts> {
 
     if (hostId) {
       finalHostIds.add(hostId);
+    }
+
+    for (const endpoint of endpoints) {
+      finalEndpoints.add(endpoint);
     }
 
     finalDetails.push(entry);
@@ -777,23 +825,150 @@ export async function checkOnlineHosts(): Promise<string[]> {
   return [...new Set([...localKeys, ...parsed.keys])];
 }
 
-export async function getAppClient(): Promise<RexClient> {
-  const response = parseJson<{ clients?: RexClient[] }>(await runRex(["client", "ls", "--json", "--autostart=false"]));
+function connectedAppClients(response: { clients?: RexClient[] }): RexClient[] {
   const clients = Array.isArray(response.clients) ? response.clients : [];
-  const appClients = clients.filter((client) => client.info?.kind === "app");
+
+  return clients.filter((client) => client.info?.kind === "app" && client.connection_state !== "lost");
+}
+
+function pickAppClient(appClients: RexClient[], scope?: string): RexClient {
+  const location = scope ? ` on ${scope}` : "";
 
   if (appClients.length === 0) {
-    throw new Error("No Rex app is connected. Open Rex and try again.");
+    throw new Error(`No Rex app is connected${location}. Open Rex${location} and try again.`);
   }
 
   if (appClients.length > 1) {
     const names = appClients
       .map((client) => `${client.info?.label ?? client.info?.name ?? "Rex"} (${client.client_id})`)
       .join(", ");
-    throw new Error(`Multiple Rex apps are connected: ${names}. Quit the extra Rex apps and try again.`);
+    throw new Error(`Multiple Rex apps are connected${location}: ${names}. Quit the extra Rex apps and try again.`);
   }
 
   return appClients[0];
+}
+
+async function listAppClients(): Promise<RexClient[]> {
+  const response = parseJson<{ clients?: RexClient[] }>(await runRex(["client", "ls", "--json", "--autostart=false"]));
+
+  return connectedAppClients(response);
+}
+
+const REX_BUNDLE_ID = "com.superlogical.rex";
+const APP_CONNECT_TIMEOUT_MS = 5000;
+const APP_CONNECT_POLL_INTERVAL_MS = 250;
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+/**
+ * Launches the Rex desktop app. Only macOS has a documented way to open it;
+ * on other platforms the person has to start Rex themselves.
+ */
+async function launchRexApp(): Promise<void> {
+  if (process.platform === "darwin") {
+    try {
+      await execFileAsync("open", ["-b", REX_BUNDLE_ID]);
+    } catch (error) {
+      throw new Error("Rex is not running and could not be launched: " + describeError(error));
+    }
+
+    return;
+  }
+
+  throw new Error("Rex is not running. Start Rex, then try again.");
+}
+
+/**
+ * Returns the connected Rex app, launching it first when none is connected.
+ * The app takes a moment to connect after launch, so this polls briefly before
+ * giving up instead of failing on the first check.
+ */
+export async function ensureAppClient(): Promise<RexClient> {
+  const connected = await listAppClients();
+
+  if (connected.length > 0) {
+    return pickAppClient(connected);
+  }
+
+  await launchRexApp();
+
+  const deadline = Date.now() + APP_CONNECT_TIMEOUT_MS;
+
+  while (Date.now() < deadline) {
+    await wait(APP_CONNECT_POLL_INTERVAL_MS);
+
+    let appClients: RexClient[];
+    try {
+      appClients = await listAppClients();
+    } catch {
+      // The app may still be starting, so keep polling until the deadline.
+      continue;
+    }
+
+    if (appClients.length > 0) {
+      return pickAppClient(appClients);
+    }
+  }
+
+  throw new Error("Rex was opened but no Rex app connected within 5 seconds. Open Rex and try again.");
+}
+
+/** Global `-S` arguments that route a CLI call to a remote host. */
+function serverArgsForHost(host?: RexSessionHost): string[] {
+  if (!host || host.is_local) {
+    return [];
+  }
+
+  return ["-S", host.server ?? host.label];
+}
+
+export async function getAppClient(): Promise<RexClient> {
+  return pickAppClient(await listAppClients());
+}
+
+/** Finds the Rex app connected to a remote host's server. */
+export async function getHostAppClient(host: RexSessionHost): Promise<RexClient> {
+  const server = host.server ?? host.label;
+  const response = parseJson<{ clients?: RexClient[] }>(
+    await runRex(["-S", server, "client", "ls", "--json", "--autostart=false"]),
+  );
+
+  return pickAppClient(connectedAppClients(response), host.label);
+}
+
+/**
+ * Opens a session on its remote server by asking that server's Rex app client
+ * to select it. The remote app owns the windows, so it does the actual showing.
+ */
+export async function selectRemoteSession(host: RexSessionHost, sessionId: string, windowId?: string): Promise<void> {
+  const server = host.server ?? host.label;
+  const appClient = await getHostAppClient(host);
+  const clientArgs = ["-S", server, "-C", appClient.client_id, "do"];
+  const selectArgs = [...clientArgs, "session.select", "session_id=" + sessionId];
+
+  if (windowId) {
+    selectArgs.push("window_id=" + windowId);
+  }
+
+  try {
+    await runRex(selectArgs);
+  } catch (selectionError) {
+    try {
+      await runRex([...clientArgs, "client.window.new"]);
+      await runRex(selectArgs);
+    } catch (windowError) {
+      throw new Error(
+        `Could not open the session on ${host.label}: ${describeError(selectionError)}. ` +
+          `Opening a Rex window and retrying also failed: ${describeError(windowError)}`,
+      );
+    }
+  }
+
+  await bringRexToFront();
 }
 
 async function bringRexToFront(): Promise<void> {
@@ -809,7 +984,7 @@ async function bringRexToFront(): Promise<void> {
 }
 
 export async function selectSession(clientId: string | undefined, sessionId: string, windowId?: string): Promise<void> {
-  const appClient = clientId ? { client_id: clientId } : await getAppClient();
+  const appClient = clientId ? { client_id: clientId } : await ensureAppClient();
   const selectArgs = ["-C", appClient.client_id, "do", "session.select", "session_id=" + sessionId];
 
   if (windowId) {
@@ -835,8 +1010,13 @@ export async function selectSession(clientId: string | undefined, sessionId: str
   await bringRexToFront();
 }
 
-async function callSessionApi<T>(sessionId: string, method: string, args?: Record<string, unknown>): Promise<T> {
-  const cliArgs = ["api", "call", "--session", sessionId, method];
+async function callSessionApi<T>(
+  sessionId: string,
+  method: string,
+  args?: Record<string, unknown>,
+  host?: RexSessionHost,
+): Promise<T> {
+  const cliArgs = [...serverArgsForHost(host), "api", "call", "--session", sessionId, method];
 
   if (args) {
     cliArgs.push(JSON.stringify(args));
@@ -877,12 +1057,21 @@ export async function createSession(label: string): Promise<string> {
   return parseCreateSessionOutput(await runRex(args));
 }
 
-export async function destroySession(sessionId: string): Promise<void> {
-  await runRex(["api", "call", "--session", sessionId, "session.destroy", "--autostart=false"]);
+export async function destroySession(sessionId: string, host?: RexSessionHost): Promise<void> {
+  await runRex([
+    ...serverArgsForHost(host),
+    "api",
+    "call",
+    "--session",
+    sessionId,
+    "session.destroy",
+    "--autostart=false",
+  ]);
 }
 
-export async function renameSession(sessionId: string, label: string): Promise<void> {
+export async function renameSession(sessionId: string, label: string, host?: RexSessionHost): Promise<void> {
   await runRex([
+    ...serverArgsForHost(host),
     "api",
     "call",
     "--session",
@@ -916,12 +1105,274 @@ interface RexViewLayer {
 interface RexViewWindow {
   window_id?: string | null;
   label?: string;
+  focused_block_id?: string | null;
   layers?: RexViewLayer[] | null;
 }
 
 interface RexView {
   label?: string;
   windows?: RexViewWindow[] | null;
+}
+
+/** A window inside a Rex session, as listed by the Rex app's session sidebar. */
+export interface RexSessionWindow {
+  window_id: string;
+  label: string;
+  /** The focused block's foreground (or child) process, like the Rex sidebar's tab title. */
+  process_name?: string;
+  /** The process's working directory, with the home directory abbreviated to `~`. */
+  directory?: string;
+  /** The full working directory, for copy actions. */
+  cwd?: string;
+  /** The focused process executable path, for its icon. */
+  process_path?: string;
+}
+
+export interface RexSessionWindows {
+  session: RexSession;
+  windows: RexSessionWindow[];
+}
+
+/** A session whose windows could not be loaded, while other sessions still loaded. */
+export interface RexSessionWindowsLoadFailure {
+  session_id: string;
+  session_label: string;
+  message: string;
+}
+
+export interface RexSessionWindowsLoadResult {
+  sessions: RexSessionWindows[];
+  failedSessions: RexSessionWindowsLoadFailure[];
+}
+
+/** Returns a window's placed blocks in layout order, without duplicate block IDs. */
+function windowBlocks(window: RexViewWindow): RexPlacedBlock[] {
+  const blocks: RexPlacedBlock[] = [];
+  const seenBlockIds = new Set<string>();
+
+  for (const layer of Array.isArray(window.layers) ? window.layers : []) {
+    for (const block of Array.isArray(layer?.blocks) ? layer.blocks : []) {
+      const blockId = block?.block_id;
+
+      if (typeof blockId !== "string" || !blockId || seenBlockIds.has(blockId)) {
+        continue;
+      }
+
+      seenBlockIds.add(blockId);
+      blocks.push({ ...block, block_id: blockId });
+    }
+  }
+
+  return blocks;
+}
+
+/** Mirrors the Rex sidebar: the focused block labels the tab, falling back to the first block. */
+function representativeWindowBlock(window: RexViewWindow): RexPlacedBlock | undefined {
+  const blocks = windowBlocks(window);
+  const focusedBlockId = typeof window.focused_block_id === "string" ? window.focused_block_id.trim() : "";
+
+  return blocks.find((block) => block.block_id === focusedBlockId) ?? blocks[0];
+}
+
+function nonEmptyString(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() ? value.trim() : undefined;
+}
+
+function processEntryName(entry: RexProcessEntry | null | undefined): string | undefined {
+  if (!entry) {
+    return undefined;
+  }
+
+  return (
+    nonEmptyString(entry.name) ?? nonEmptyString(entry.argv0) ?? nonEmptyString(entry.path && basename(entry.path))
+  );
+}
+
+/** Abbreviates a process working directory relative to the owning host's home directory. */
+function abbreviateHomeDirectory(cwd: string | undefined, home: string | undefined): string | undefined {
+  if (!cwd) {
+    return undefined;
+  }
+
+  const homeDirectory = nonEmptyString(home);
+  if (!homeDirectory) {
+    return cwd;
+  }
+
+  const trimmedHome = homeDirectory.replace(/[\\/]+$/, "");
+
+  if (!trimmedHome) {
+    return cwd;
+  }
+
+  if (cwd === trimmedHome) {
+    return "~";
+  }
+
+  for (const separator of ["/", "\\"]) {
+    if (cwd.startsWith(trimmedHome + separator)) {
+      return "~" + cwd.slice(trimmedHome.length);
+    }
+  }
+
+  return cwd;
+}
+
+async function readWindowProcessLabel(
+  session: RexSession,
+  block: RexPlacedBlock,
+): Promise<Pick<RexSessionWindow, "process_name" | "directory" | "cwd" | "process_path">> {
+  try {
+    const info = await callSessionApi<RexProcessInfo>(
+      session.session_id,
+      PROCESS_METHOD,
+      { session_id: session.session_id, block_id: block.block_id },
+      session.host,
+    );
+    const entry = info?.foreground ?? info?.child;
+    const processName = processEntryName(entry);
+    const cwd = nonEmptyString(entry?.cwd) ?? nonEmptyString(info?.child?.cwd);
+    const processPath = nonEmptyString(entry?.path);
+    const directory = abbreviateHomeDirectory(
+      cwd,
+      nonEmptyString(info?.home) ?? (session.host && !session.host.is_local ? undefined : homedir()),
+    );
+
+    return {
+      ...(processName ? { process_name: processName } : {}),
+      ...(directory ? { directory } : {}),
+      ...(cwd ? { cwd } : {}),
+      ...(processPath ? { process_path: processPath } : {}),
+    };
+  } catch {
+    // A failed process read only costs the richer label; the window stays listed.
+    return {};
+  }
+}
+
+async function readSessionWindows(view: RexView, session: RexSession): Promise<RexSessionWindow[]> {
+  const windows = Array.isArray(view.windows) ? view.windows : [];
+  const loaded = await Promise.all(
+    windows.map(async (window): Promise<RexSessionWindow | undefined> => {
+      if (!window) {
+        return undefined;
+      }
+
+      const windowId = typeof window.window_id === "string" ? window.window_id.trim() : "";
+
+      if (!windowId) {
+        return undefined;
+      }
+
+      const block = representativeWindowBlock(window);
+      const processLabel = block ? await readWindowProcessLabel(session, block) : {};
+
+      return { window_id: windowId, label: window.label || "Window", ...processLabel };
+    }),
+  );
+
+  return loaded.filter((window): window is RexSessionWindow => window !== undefined);
+}
+
+async function loadSessionWindowsForSession(session: RexSession): Promise<RexSessionWindows> {
+  const view = await callSessionApi<RexView>(
+    session.session_id,
+    "session.view",
+    { session_id: session.session_id },
+    session.host,
+  );
+
+  return { session, windows: await readSessionWindows(view, session) };
+}
+
+/**
+ * Lists the windows in each session with one read-only `session.view` call per
+ * session on the server that owns it. Sessions load independently so one
+ * failed view does not hide the windows from the sessions that answered, and a
+ * session with no windows is a valid result rather than a failure.
+ */
+export async function loadSessionWindows(sessions: RexSession[]): Promise<RexSessionWindowsLoadResult> {
+  const results = await Promise.allSettled(sessions.map(loadSessionWindowsForSession));
+  const loaded: RexSessionWindows[] = [];
+  const failedSessions: RexSessionWindowsLoadFailure[] = [];
+
+  results.forEach((result, index) => {
+    if (result.status === "fulfilled") {
+      loaded.push(result.value);
+      return;
+    }
+
+    const session = sessions[index];
+    failedSessions.push({
+      session_id: session.session_id,
+      session_label: session.label,
+      message: describeError(result.reason),
+    });
+  });
+
+  return { sessions: loaded, failedSessions };
+}
+
+export interface RexRemoteSessionLoad {
+  sessions: RexSession[];
+  /** The local server's host details, when they are available. */
+  localHost?: RexSessionHost;
+  /** Labels of hosts whose session list could not be read. */
+  unavailableHosts: string[];
+}
+
+function toSessionHost(host: RexHost, server?: string): RexSessionHost {
+  return { id: host.id, label: host.label, server, is_local: host.is_local };
+}
+
+async function listHostSessions(host: RexHost): Promise<RexSession[]> {
+  const server = host.label;
+  const response = parseJson<{ sessions?: RexSession[] }>(
+    await runRex(["-S", server, "session", "ls", "--json", "--autostart=false"]),
+  );
+
+  if (!Array.isArray(response.sessions)) {
+    throw new Error(`Rex did not return a list of sessions from ${server}.`);
+  }
+
+  return response.sessions
+    .filter(
+      (session): session is RexSession => typeof session?.session_id === "string" && typeof session?.label === "string",
+    )
+    .map((session) => ({
+      session_id: session.session_id,
+      label: session.label,
+      host: toSessionHost(host, server),
+    }));
+}
+
+/**
+ * Lists sessions on every remote host in the registry. Hosts are queried in
+ * parallel and settled independently so one unreachable host neither blocks
+ * nor discards the sessions from the hosts that answered.
+ */
+export async function loadRemoteSessions(): Promise<RexRemoteSessionLoad> {
+  const { hosts } = await loadHostData();
+  const local = hosts.find((host) => host.is_local);
+  const remoteHosts = hosts.filter((host) => !host.is_local);
+  const results = await Promise.allSettled(remoteHosts.map(listHostSessions));
+  const sessions: RexSession[] = [];
+  const unavailableHosts: string[] = [];
+
+  results.forEach((result, index) => {
+    if (result.status === "fulfilled") {
+      sessions.push(...result.value);
+      return;
+    }
+
+    unavailableHosts.push(remoteHosts[index].label);
+  });
+
+  return {
+    sessions,
+    localHost: local ? toSessionHost(local) : undefined,
+    unavailableHosts,
+  };
 }
 
 interface RexStatusResponse {
@@ -1092,21 +1543,7 @@ async function loadWindowActivities(
   }
 
   const windowLabel = window.label || "Window";
-  const blocks: RexPlacedBlock[] = [];
-  const seenBlockIds = new Set<string>();
-
-  for (const layer of Array.isArray(window.layers) ? window.layers : []) {
-    for (const block of Array.isArray(layer?.blocks) ? layer.blocks : []) {
-      const blockId = block?.block_id;
-
-      if (typeof blockId !== "string" || !blockId || seenBlockIds.has(blockId)) {
-        continue;
-      }
-
-      seenBlockIds.add(blockId);
-      blocks.push({ ...block, block_id: blockId });
-    }
-  }
+  const blocks = windowBlocks(window);
 
   const activityGroups = await Promise.all(
     blocks.map((block) => loadBlockActivities(sessionId, sessionLabel, windowId, windowLabel, block)),
@@ -1149,6 +1586,35 @@ export interface RexActivityLoadResult {
 }
 
 /**
+ * Shows one pane for a status record ID reported by multiple blocks. Keep the
+ * newest report; rows without a status ID remain pane-specific.
+ */
+export function dedupeActivityStatusIds(activities: RexActivity[]): RexActivity[] {
+  const latestById = new Map<string, RexActivity>();
+  const reportTime = (activity: RexActivity): number => {
+    const time = Date.parse(activity.status?.updated_at ?? "");
+    return Number.isNaN(time) ? 0 : time;
+  };
+
+  for (const activity of activities) {
+    const id = activity.status?.id?.trim();
+    if (!id) {
+      continue;
+    }
+
+    const current = latestById.get(id);
+    if (!current || reportTime(activity) > reportTime(current)) {
+      latestById.set(id, activity);
+    }
+  }
+
+  return activities.filter((activity) => {
+    const id = activity.status?.id?.trim();
+    return !id || latestById.get(id) === activity;
+  });
+}
+
+/**
  * Lists every placed block in every session, with one activity per reported
  * program status. Blocks with no reported status get a fallback activity so
  * idle panes still appear. Status and process reads fail independently and are
@@ -1178,6 +1644,874 @@ export async function loadActivities(): Promise<RexActivityLoadResult> {
   });
 
   return { activities, failedSessions, failedReads };
+}
+
+const ACTIVITY_EVENT_INITIAL_RETRY_MS = 500;
+const ACTIVITY_EVENT_MAX_RETRY_MS = 10_000;
+const ACTIVITY_EVENT_MAX_LINE_LENGTH = 1024 * 1024;
+
+export interface RexActivityEventStreamOptions {
+  onEvent: (event: RexActivityEvent) => void;
+  /** Called when the stream stops unexpectedly so the caller can reload a snapshot. */
+  onResync: () => void;
+  /** Called when the stream cannot start, such as when the Rex CLI is missing. */
+  onError?: (error: Error) => void;
+}
+
+/** A normalized Rex event that can be applied to a loaded activity snapshot. */
+export type RexActivityEvent =
+  | { type: "program_status_changed"; session_id: string; block_id: string; status: RexStatusRecord }
+  | { type: "program_status_removed"; session_id: string; block_id: string; ids: string[] }
+  | {
+      type: "process_changed";
+      session_id: string;
+      block_id: string;
+      foreground: RexProcessEntry | null;
+      ancestors: RexProcessEntry[] | null;
+    }
+  | { type: "child_exited"; session_id: string; block_id: string; exit_code: number; error?: string }
+  | { type: "session_label_changed"; session_id: string; label?: string }
+  | { type: "window_label_changed"; session_id: string; window_id: string; label?: string }
+  | { type: "window_closed"; session_id: string; window_id: string }
+  | { type: "session_destroyed"; session_id: string }
+  | { type: "session_created"; session_id?: string }
+  | { type: "session_view_changed"; session_id: string; revision: number }
+  | { type: "event_dropped" }
+  | { type: "block_created"; session_id: string; block_id?: string }
+  | { type: "block_closed"; session_id: string; block_id: string }
+  | { type: "window_created"; session_id: string; window_id?: string };
+
+/** IDs are canonical with a kind prefix such as session:, block: or window:. */
+function normalizeEntityId(value: string): string {
+  return value.trim().replace(/^(session|block|window):/i, "");
+}
+
+function sameEntityId(left: string | undefined, right: string): boolean {
+  return typeof left === "string" && left.trim().length > 0 && normalizeEntityId(left) === normalizeEntityId(right);
+}
+
+function readLabel(payload: JsonRecord): string | undefined {
+  return (
+    readString(payload, "label") ??
+    readString(payload, "new_label") ??
+    readString(payload, "session_label") ??
+    readString(payload, "window_label")
+  );
+}
+
+function readStatusOwner(value: unknown): RexStatusRecord["owner"] {
+  if (!isJsonRecord(value)) {
+    return undefined;
+  }
+
+  const name = readString(value, "name");
+  const pid = typeof value.pid === "number" ? value.pid : undefined;
+
+  if (!name || pid === undefined) {
+    return undefined;
+  }
+
+  return { name, pid };
+}
+
+function readStatusRecord(value: unknown): RexStatusRecord | undefined {
+  if (!isJsonRecord(value)) {
+    return undefined;
+  }
+
+  const state = readString(value, "state");
+
+  if (!state) {
+    return undefined;
+  }
+
+  return {
+    id: readString(value, "id"),
+    state,
+    kind: readString(value, "kind"),
+    progress: typeof value.progress === "number" ? value.progress : null,
+    app: readString(value, "app"),
+    effective_app: readString(value, "effective_app"),
+    title: readString(value, "title"),
+    msg: readString(value, "msg"),
+    updated_at: readString(value, "updated_at") ?? "",
+    owner: readStatusOwner(value.owner) ?? null,
+  };
+}
+
+function readProcessEntry(value: unknown): RexProcessEntry | null {
+  if (!isJsonRecord(value) || typeof value.pid !== "number") {
+    return null;
+  }
+
+  return {
+    pid: value.pid,
+    user_id: typeof value.user_id === "number" ? value.user_id : 0,
+    name: readString(value, "name") ?? readString(value, "argv0") ?? "",
+    user: readString(value, "user"),
+    path: readString(value, "path"),
+    invoked_path: readString(value, "invoked_path"),
+    argv0: readString(value, "argv0"),
+    script: readString(value, "script"),
+    cwd: readString(value, "cwd"),
+  };
+}
+
+function readProcessEntries(value: unknown): RexProcessEntry[] | null {
+  if (!Array.isArray(value)) {
+    return null;
+  }
+
+  return value.flatMap((item) => {
+    const entry = readProcessEntry(item);
+
+    return entry ? [entry] : [];
+  });
+}
+
+function decodeSessionEvent(
+  type: string,
+  payload: JsonRecord,
+  sessionId: string | undefined,
+): RexActivityEvent | undefined {
+  switch (type) {
+    case "program_status_changed": {
+      const status = readStatusRecord(payload.record);
+      const blockId = readString(payload, "block_id");
+
+      if (!sessionId || !blockId || !status) {
+        return undefined;
+      }
+
+      return { type, session_id: sessionId, block_id: blockId, status };
+    }
+    case "program_status_removed": {
+      const blockId = readString(payload, "block_id");
+      const rawIds = payload.ids;
+      const ids = Array.isArray(rawIds) ? rawIds.flatMap((id) => (typeof id === "string" ? [id] : [])) : [];
+
+      if (!sessionId || !blockId) {
+        return undefined;
+      }
+
+      return { type, session_id: sessionId, block_id: blockId, ids };
+    }
+    case "process_changed": {
+      const blockId = readString(payload, "block_id");
+
+      if (!sessionId || !blockId) {
+        return undefined;
+      }
+
+      return {
+        type,
+        session_id: sessionId,
+        block_id: blockId,
+        foreground: readProcessEntry(payload.foreground),
+        ancestors: readProcessEntries(payload.ancestors),
+      };
+    }
+    case "child_exited": {
+      const blockId = readString(payload, "block_id");
+      const exitCode = typeof payload.exit_code === "number" ? payload.exit_code : undefined;
+
+      if (!sessionId || !blockId || exitCode === undefined) {
+        return undefined;
+      }
+
+      return {
+        type,
+        session_id: sessionId,
+        block_id: blockId,
+        exit_code: exitCode,
+        error: readString(payload, "error"),
+      };
+    }
+    case "session_label_changed": {
+      if (!sessionId) {
+        return undefined;
+      }
+
+      return { type, session_id: sessionId, label: readLabel(payload) };
+    }
+    case "window_label_changed": {
+      const windowId = readString(payload, "window_id") ?? readString(payload, "id");
+
+      if (!sessionId || !windowId) {
+        return undefined;
+      }
+
+      return { type, session_id: sessionId, window_id: windowId, label: readLabel(payload) };
+    }
+    case "window_closed": {
+      const windowId = readString(payload, "window_id") ?? readString(payload, "id");
+
+      if (!sessionId || !windowId) {
+        return undefined;
+      }
+
+      return { type, session_id: sessionId, window_id: windowId };
+    }
+    case "session_destroyed":
+      return sessionId ? { type, session_id: sessionId } : undefined;
+    case "session_created":
+      return { type, session_id: sessionId };
+    case "session_view_changed": {
+      const revision = typeof payload.revision === "number" ? payload.revision : undefined;
+
+      if (!sessionId || revision === undefined) {
+        return undefined;
+      }
+
+      return { type, session_id: sessionId, revision };
+    }
+    case "event_dropped":
+      return { type };
+    case "block_created": {
+      if (!sessionId) {
+        return undefined;
+      }
+
+      return { type, session_id: sessionId, block_id: readString(payload, "block_id") ?? readString(payload, "id") };
+    }
+    case "block_closed": {
+      const blockId = readString(payload, "block_id") ?? readString(payload, "id");
+
+      if (!sessionId || !blockId) {
+        return undefined;
+      }
+
+      return { type, session_id: sessionId, block_id: blockId };
+    }
+    case "window_created": {
+      if (!sessionId) {
+        return undefined;
+      }
+
+      return {
+        type,
+        session_id: sessionId,
+        window_id: readString(payload, "window_id") ?? readString(payload, "id"),
+      };
+    }
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * Decodes the NDJSON envelope that rex events streams. Session events wrap a
+ * block (or session) event, and unknown shapes are ignored rather than guessed at.
+ */
+function decodeActivityEvent(value: unknown): RexActivityEvent | undefined {
+  if (!isJsonRecord(value) || value.type !== "event" || !isJsonRecord(value.payload)) {
+    return undefined;
+  }
+
+  const envelope = value.payload;
+
+  if (envelope.type === "session_event") {
+    if (!isJsonRecord(envelope.payload)) {
+      return undefined;
+    }
+
+    const rawEvent = envelope.payload.event;
+
+    if (!isJsonRecord(rawEvent)) {
+      return undefined;
+    }
+
+    let type = readString(rawEvent, "type");
+
+    if (!type) {
+      return undefined;
+    }
+
+    let payload = isJsonRecord(rawEvent.payload) ? rawEvent.payload : {};
+
+    // Block and window events add a wrapper whose payload names the real event.
+    if (type !== "session_event" && isJsonRecord(payload.payload)) {
+      const name = readString(payload, "name");
+
+      if (name) {
+        const wrapperPayload = payload;
+        const innerPayload = isJsonRecord(wrapperPayload.payload) ? wrapperPayload.payload : {};
+        const blockId = readString(wrapperPayload, "block_id");
+        const windowId = readString(wrapperPayload, "window_id");
+
+        type = name;
+        payload = {
+          ...innerPayload,
+          ...(blockId && !readString(innerPayload, "block_id") ? { block_id: blockId } : {}),
+          ...(windowId && !readString(innerPayload, "window_id") ? { window_id: windowId } : {}),
+        };
+      }
+    }
+
+    return decodeSessionEvent(type, payload, readString(envelope.payload, "session_id"));
+  }
+
+  const type = readString(envelope, "type");
+
+  if (!type) {
+    return undefined;
+  }
+
+  const payload = isJsonRecord(envelope.payload) ? envelope.payload : {};
+
+  return decodeSessionEvent(type, payload, readString(payload, "session_id") ?? readString(envelope, "session_id"));
+}
+
+/**
+ * Streams Rex events until the returned function is called. The stream exits
+ * when the CLI or server goes away, so it reports a resync and retries with
+ * bounded backoff instead of leaving the view silently stale.
+ */
+export function subscribeActivityEvents(options: RexActivityEventStreamOptions): () => void {
+  let stopped = false;
+  let child: ChildProcess | undefined;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  let retryDelay = ACTIVITY_EVENT_INITIAL_RETRY_MS;
+  let lineBuffer = "";
+
+  const clearRetryTimer = () => {
+    if (retryTimer) {
+      clearTimeout(retryTimer);
+      retryTimer = undefined;
+    }
+  };
+
+  const scheduleRetry = () => {
+    if (stopped || retryTimer) {
+      return;
+    }
+
+    options.onResync();
+
+    const delay = retryDelay;
+    retryDelay = Math.min(retryDelay * 2, ACTIVITY_EVENT_MAX_RETRY_MS);
+    retryTimer = setTimeout(() => {
+      retryTimer = undefined;
+      start();
+    }, delay);
+  };
+
+  const handleLine = (line: string) => {
+    if (stopped || !line.trim()) {
+      return;
+    }
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(line);
+    } catch {
+      // NDJSON can include diagnostics; a malformed line is not a stream failure.
+      return;
+    }
+
+    const event = decodeActivityEvent(parsed);
+
+    if (!event) {
+      return;
+    }
+
+    // Data is flowing, so reset the backoff for the next unexpected disconnect.
+    retryDelay = ACTIVITY_EVENT_INITIAL_RETRY_MS;
+    options.onEvent(event);
+  };
+
+  const handleChunk = (chunk: string) => {
+    if (stopped) {
+      return;
+    }
+
+    lineBuffer += chunk;
+
+    let newlineIndex = lineBuffer.indexOf("\n");
+
+    while (newlineIndex >= 0) {
+      const line = lineBuffer.slice(0, newlineIndex).replace(/\r$/, "");
+      lineBuffer = lineBuffer.slice(newlineIndex + 1);
+      handleLine(line);
+      newlineIndex = lineBuffer.indexOf("\n");
+    }
+
+    if (lineBuffer.length > ACTIVITY_EVENT_MAX_LINE_LENGTH) {
+      // A runaway line would otherwise grow without bound until the next newline.
+      lineBuffer = "";
+    }
+  };
+
+  function start(): void {
+    if (stopped) {
+      return;
+    }
+
+    let cli: string;
+    try {
+      cli = resolveCli();
+    } catch (error) {
+      stopped = true;
+      options.onError?.(error instanceof Error ? error : new Error(String(error)));
+      return;
+    }
+
+    const next = spawn(cli, ["events", "--all", "--json", "--autostart=false"], {
+      stdio: ["ignore", "pipe", "pipe"],
+      windowsHide: true,
+    });
+
+    child = next;
+    lineBuffer = "";
+
+    let finished = false;
+    const finish = () => {
+      if (finished) {
+        return;
+      }
+
+      finished = true;
+
+      if (child === next) {
+        child = undefined;
+      }
+
+      lineBuffer = "";
+      scheduleRetry();
+    };
+
+    next.stdout?.setEncoding("utf8");
+    next.stdout?.on("data", handleChunk);
+    next.stderr?.setEncoding("utf8");
+    // Drain stderr so a chatty server cannot block on a full pipe.
+    next.stderr?.on("data", () => undefined);
+    next.on("error", finish);
+    next.on("exit", finish);
+  }
+
+  start();
+
+  return () => {
+    stopped = true;
+    clearRetryTimer();
+
+    const current = child;
+    child = undefined;
+
+    if (current) {
+      current.removeAllListeners();
+      current.kill();
+    }
+  };
+}
+
+export interface ActivityPatchContext {
+  /**
+   * Highest session.view revision seen per session. Events can arrive out of
+   * order, so the caller keeps this across resyncs and passes the same map.
+   */
+  revisions?: Map<string, number>;
+}
+
+interface ActivityPatchOutcome {
+  result: RexActivityLoadResult;
+  resync: boolean;
+}
+
+type StatusChangedEvent = Extract<RexActivityEvent, { type: "program_status_changed" }>;
+type StatusRemovedEvent = Extract<RexActivityEvent, { type: "program_status_removed" }>;
+type ProcessChangedEvent = Extract<RexActivityEvent, { type: "process_changed" }>;
+type ChildExitedEvent = Extract<RexActivityEvent, { type: "child_exited" }>;
+type SessionLabelChangedEvent = Extract<RexActivityEvent, { type: "session_label_changed" }>;
+type WindowLabelChangedEvent = Extract<RexActivityEvent, { type: "window_label_changed" }>;
+type WindowClosedEvent = Extract<RexActivityEvent, { type: "window_closed" }>;
+type SessionDestroyedEvent = Extract<RexActivityEvent, { type: "session_destroyed" }>;
+
+function revisionKey(sessionId: string): string {
+  return normalizeEntityId(sessionId);
+}
+
+function activityBlockKey(activity: RexActivity): string {
+  return [activity.session_id, activity.window_id, activity.block_id].map(normalizeEntityId).join("|");
+}
+
+function statusRowSuffix(status: RexStatusRecord | undefined): string {
+  return status?.id?.trim() || "root";
+}
+
+function activityRowId(activity: RexActivity, suffix: string): string {
+  return activity.session_id + ":" + activity.window_id + ":" + activity.block_id + ":" + suffix;
+}
+
+function rowsForBlock(activities: RexActivity[], event: { session_id: string; block_id: string }): number[] {
+  const indices: number[] = [];
+
+  activities.forEach((activity, index) => {
+    if (sameEntityId(activity.session_id, event.session_id) && sameEntityId(activity.block_id, event.block_id)) {
+      indices.push(index);
+    }
+  });
+
+  return indices;
+}
+
+function mapIfChanged<T>(items: T[], map: (item: T) => T): T[] {
+  let changed = false;
+  const mapped = items.map((item) => {
+    const next = map(item);
+
+    if (next !== item) {
+      changed = true;
+    }
+
+    return next;
+  });
+
+  return changed ? mapped : items;
+}
+
+function filterIfChanged<T>(items: T[], predicate: (item: T) => boolean): T[] {
+  const filtered = items.filter(predicate);
+
+  return filtered.length === items.length ? items : filtered;
+}
+
+/**
+ * Drops an id-less status row only when the same block also has an identified
+ * row with the same payload, mirroring the snapshot loader's dedupe.
+ */
+function withoutIdlessBlockStatusEchoes(activities: RexActivity[]): RexActivity[] {
+  const groups = new Map<string, RexActivity[]>();
+
+  for (const activity of activities) {
+    const key = activityBlockKey(activity);
+    const group = groups.get(key);
+
+    if (group) {
+      group.push(activity);
+    } else {
+      groups.set(key, [activity]);
+    }
+  }
+
+  const dropped = new Set<RexActivity>();
+
+  for (const group of groups.values()) {
+    const statuses = group.flatMap((activity) => (activity.status ? [activity.status] : []));
+
+    if (statuses.length < 2) {
+      continue;
+    }
+
+    const kept = new Set(withoutIdlessStatusEchoes(statuses));
+
+    for (const activity of group) {
+      if (activity.status && !kept.has(activity.status)) {
+        dropped.add(activity);
+      }
+    }
+  }
+
+  return dropped.size === 0 ? activities : activities.filter((activity) => !dropped.has(activity));
+}
+
+function patchStatusChanged(result: RexActivityLoadResult, event: StatusChangedEvent): ActivityPatchOutcome {
+  const indices = rowsForBlock(result.activities, event);
+
+  if (indices.length === 0) {
+    // The snapshot has no row for this block, so its layout has to be reloaded.
+    return { result, resync: true };
+  }
+
+  const template = result.activities[indices[0]];
+  const suffix = statusRowSuffix(event.status);
+  const existingIndex = indices.find((index) => statusRowSuffix(result.activities[index].status) === suffix);
+  const process = existingIndex === undefined ? template.process : result.activities[existingIndex].process;
+  const row: RexActivity = {
+    ...template,
+    id: activityRowId(template, suffix),
+    status: event.status,
+    process,
+  };
+  const activities = [...result.activities];
+
+  if (existingIndex !== undefined) {
+    activities[existingIndex] = row;
+  } else {
+    // A status replaces the block's status-less fallback row; otherwise it is added.
+    const fallbackIndex = indices.find((index) => !activities[index].status);
+
+    if (fallbackIndex !== undefined) {
+      activities[fallbackIndex] = row;
+    } else {
+      activities.splice(indices[indices.length - 1] + 1, 0, row);
+    }
+  }
+
+  return { result: { ...result, activities: withoutIdlessBlockStatusEchoes(activities) }, resync: false };
+}
+
+function patchStatusRemoved(result: RexActivityLoadResult, event: StatusRemovedEvent): ActivityPatchOutcome {
+  const indices = rowsForBlock(result.activities, event);
+
+  if (indices.length === 0 || event.ids.length === 0) {
+    return { result, resync: false };
+  }
+
+  const template = result.activities[indices[0]];
+  const removedIds = new Set(event.ids.map((id) => id.trim()));
+  const indexSet = new Set(indices);
+  const activities: RexActivity[] = [];
+  let insertAt: number | undefined;
+
+  result.activities.forEach((activity, index) => {
+    if (!indexSet.has(index)) {
+      activities.push(activity);
+      return;
+    }
+
+    if (insertAt === undefined) {
+      insertAt = activities.length;
+    }
+
+    if (!activity.status) {
+      activities.push(activity);
+      return;
+    }
+
+    const id = activity.status.id?.trim() || "";
+
+    if (!removedIds.has(id)) {
+      activities.push(activity);
+    }
+  });
+
+  if (rowsForBlock(activities, event).length === 0) {
+    activities.splice(insertAt ?? activities.length, 0, {
+      ...template,
+      id: activityRowId(template, "process"),
+      status: undefined,
+      process: template.process,
+    });
+  }
+
+  return { result: { ...result, activities }, resync: false };
+}
+
+function withProcess(activity: RexActivity, process: RexProcessInfo): RexActivity {
+  return { ...activity, process };
+}
+
+function patchProcessChanged(result: RexActivityLoadResult, event: ProcessChangedEvent): ActivityPatchOutcome {
+  const indices = rowsForBlock(result.activities, event);
+
+  if (indices.length === 0) {
+    return { result, resync: true };
+  }
+
+  const indexSet = new Set(indices);
+  const activities = result.activities.map((activity, index) => {
+    if (!indexSet.has(index)) {
+      return activity;
+    }
+
+    const previous = activity.process;
+
+    return withProcess(activity, {
+      ...(previous ?? { last_exit: null }),
+      foreground: event.foreground,
+      ancestors: event.ancestors,
+      // A process change does not clear the last exit status.
+      last_exit: previous?.last_exit ?? null,
+    });
+  });
+
+  return { result: { ...result, activities }, resync: false };
+}
+
+function patchChildExited(result: RexActivityLoadResult, event: ChildExitedEvent): ActivityPatchOutcome {
+  const indices = rowsForBlock(result.activities, event);
+
+  if (indices.length === 0) {
+    return { result, resync: true };
+  }
+
+  const indexSet = new Set(indices);
+  const activities = result.activities.map((activity, index) => {
+    if (!indexSet.has(index)) {
+      return activity;
+    }
+
+    const previous = activity.process;
+
+    return withProcess(activity, {
+      ...(previous ?? { last_exit: null }),
+      last_exit: {
+        exit_code: event.exit_code,
+        ...(event.error ? { error: event.error } : {}),
+      },
+    });
+  });
+
+  return { result: { ...result, activities }, resync: false };
+}
+
+function patchSessionLabel(result: RexActivityLoadResult, event: SessionLabelChangedEvent): ActivityPatchOutcome {
+  const label = event.label?.trim();
+
+  if (!label) {
+    return { result, resync: true };
+  }
+
+  const activities = mapIfChanged(result.activities, (activity) =>
+    sameEntityId(activity.session_id, event.session_id) ? { ...activity, session_label: label } : activity,
+  );
+  const failedSessions = mapIfChanged(result.failedSessions, (failure) =>
+    sameEntityId(failure.session_id, event.session_id) ? { ...failure, session_label: label } : failure,
+  );
+  const failedReads = mapIfChanged(result.failedReads, (failure) =>
+    sameEntityId(failure.session_id, event.session_id) ? { ...failure, session_label: label } : failure,
+  );
+
+  if (
+    activities === result.activities &&
+    failedSessions === result.failedSessions &&
+    failedReads === result.failedReads
+  ) {
+    return { result, resync: false };
+  }
+
+  return { result: { ...result, activities, failedSessions, failedReads }, resync: false };
+}
+
+function patchWindowLabel(result: RexActivityLoadResult, event: WindowLabelChangedEvent): ActivityPatchOutcome {
+  const label = event.label?.trim();
+
+  if (!label) {
+    return { result, resync: true };
+  }
+
+  const activities = mapIfChanged(result.activities, (activity) =>
+    sameEntityId(activity.session_id, event.session_id) && sameEntityId(activity.window_id, event.window_id)
+      ? { ...activity, window_label: label }
+      : activity,
+  );
+  const failedReads = mapIfChanged(result.failedReads, (failure) =>
+    sameEntityId(failure.session_id, event.session_id) && sameEntityId(failure.window_id, event.window_id)
+      ? { ...failure, window_label: label }
+      : failure,
+  );
+
+  if (activities === result.activities && failedReads === result.failedReads) {
+    return { result, resync: false };
+  }
+
+  return { result: { ...result, activities, failedReads }, resync: false };
+}
+
+function patchWindowClosed(result: RexActivityLoadResult, event: WindowClosedEvent): ActivityPatchOutcome {
+  const activities = filterIfChanged(
+    result.activities,
+    (activity) =>
+      !(sameEntityId(activity.session_id, event.session_id) && sameEntityId(activity.window_id, event.window_id)),
+  );
+  const failedReads = filterIfChanged(
+    result.failedReads,
+    (failure) =>
+      !(sameEntityId(failure.session_id, event.session_id) && sameEntityId(failure.window_id, event.window_id)),
+  );
+
+  if (activities === result.activities && failedReads === result.failedReads) {
+    return { result, resync: false };
+  }
+
+  return { result: { ...result, activities, failedReads }, resync: false };
+}
+
+function patchSessionDestroyed(
+  result: RexActivityLoadResult,
+  event: SessionDestroyedEvent,
+  context?: ActivityPatchContext,
+): ActivityPatchOutcome {
+  context?.revisions?.delete(revisionKey(event.session_id));
+
+  const activities = filterIfChanged(
+    result.activities,
+    (activity) => !sameEntityId(activity.session_id, event.session_id),
+  );
+  const failedSessions = filterIfChanged(
+    result.failedSessions,
+    (failure) => !sameEntityId(failure.session_id, event.session_id),
+  );
+  const failedReads = filterIfChanged(
+    result.failedReads,
+    (failure) => !sameEntityId(failure.session_id, event.session_id),
+  );
+
+  if (
+    activities === result.activities &&
+    failedSessions === result.failedSessions &&
+    failedReads === result.failedReads
+  ) {
+    return { result, resync: false };
+  }
+
+  return { result: { ...result, activities, failedSessions, failedReads }, resync: false };
+}
+
+/**
+ * Applies one streamed event to a loaded activity snapshot. Events that only
+ * add or remove structure return resync: true so the caller reloads a snapshot
+ * instead of reconstructing layout from partial information.
+ */
+export function applyActivityEvent(
+  result: RexActivityLoadResult,
+  event: RexActivityEvent,
+  context?: ActivityPatchContext,
+): ActivityPatchOutcome {
+  switch (event.type) {
+    case "program_status_changed":
+      return patchStatusChanged(result, event);
+    case "program_status_removed":
+      return patchStatusRemoved(result, event);
+    case "process_changed":
+      return patchProcessChanged(result, event);
+    case "child_exited":
+      return patchChildExited(result, event);
+    case "session_label_changed":
+      return patchSessionLabel(result, event);
+    case "window_label_changed":
+      return patchWindowLabel(result, event);
+    case "window_closed":
+      return patchWindowClosed(result, event);
+    case "session_destroyed":
+      return patchSessionDestroyed(result, event, context);
+    case "session_view_changed": {
+      const revisions = context?.revisions;
+
+      if (!revisions) {
+        return { result, resync: true };
+      }
+
+      const key = revisionKey(event.session_id);
+      const known = revisions.get(key);
+
+      if (known === undefined || event.revision > known) {
+        revisions.set(key, event.revision);
+        return { result, resync: true };
+      }
+
+      return { result, resync: false };
+    }
+    case "session_created":
+    case "event_dropped":
+    case "block_created":
+    case "block_closed":
+    case "window_created":
+      return { result, resync: true };
+    default:
+      return { result, resync: false };
+  }
 }
 
 /**

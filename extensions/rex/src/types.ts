@@ -1,6 +1,22 @@
+/**
+ * The server a session lives on. Local sessions use the local server's host,
+ * while remote sessions keep the registry label the CLI needs for `-S`.
+ */
+export interface RexSessionHost {
+  /** A registry ID, or the local server's host ID or `local`. */
+  id: string;
+  label: string;
+  /** The host label or address the Rex CLI accepts for `-S`. */
+  server?: string;
+  /** True for the Rex server on this Mac. */
+  is_local: boolean;
+}
+
 export interface RexSession {
   session_id: string;
   label: string;
+  /** The server that owns the session, when known. */
+  host?: RexSessionHost;
 }
 
 /**
@@ -13,6 +29,8 @@ export interface RexHost {
   label: string;
   /** Identifies the machine and account the server runs as. */
   host_id?: string;
+  /** Addresses the registry associates with the host. */
+  endpoints?: string[];
   /** True for the Rex server on this Mac. */
   is_local: boolean;
 }

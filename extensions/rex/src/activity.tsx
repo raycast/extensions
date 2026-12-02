@@ -11,12 +11,21 @@ import {
   Toast,
 } from "@raycast/api";
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
-import { useEffect, useState } from "react";
-import { checkOnlineHosts, focusActivity, loadActivities, loadHosts } from "./lib/rex";
-import type { RexActivityReadFailure } from "./lib/rex";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  applyActivityEvent,
+  checkOnlineHosts,
+  dedupeActivityStatusIds,
+  focusActivity,
+  loadActivities,
+  loadHosts,
+  subscribeActivityEvents,
+} from "./lib/rex";
+import { getProcessIcon } from "./lib/process-icons";
+import type { RexActivityEvent, RexActivityLoadResult, RexActivityReadFailure } from "./lib/rex";
 import type { RexActivity, RexHost, RexProcessEntry } from "./types";
 
-type Tint = { source: Icon; tintColor: Color };
+type Tint = { source: Icon; tintColor: Color.ColorLike };
 type Scope = "all" | "online";
 type View = "active-idle" | "all-sessions";
 type Section = { key: string; title: string; items: RexActivity[] };
@@ -26,6 +35,12 @@ const SCOPE_ONLINE = "scope:online";
 const HOST_PREFIX = "host:";
 const VIEW_ACTIVE_IDLE = "view:active-idle";
 const VIEW_ALL_SESSIONS = "view:all-sessions";
+
+// Coalesce the reloads triggered by structural events and stream reconnects.
+const RESYNC_DEBOUNCE_MS = 400;
+const ACTIVITY_REFRESH_INTERVAL_MS = 10_000;
+// Bound the events kept while the first snapshot is still loading.
+const MAX_PENDING_EVENTS = 200;
 
 // Priority sections, most urgent first. "Other" holds unrecognised states and only appears in All Sessions.
 const PRIORITY_TITLES = ["Blocked", "Error", "Working", "Done", "Idle", "Other"];
@@ -105,27 +120,25 @@ function activityTitle(activity: RexActivity): string {
   );
 }
 
-// Rex does not expose a per-activity app icon, so this uses a generic SF Symbol.
 // Reported status wins; the last exit code and foreground process are the fallbacks.
-function fallbackIcon(activity: RexActivity): Tint {
+function activityIcon(activity: RexActivity): Tint {
   const state = (text(activity.status?.state) ?? "").toLowerCase();
-  const kind = (text(activity.status?.kind) ?? "").toLowerCase();
   const code = exitCode(activity);
 
-  if (/^(error|failed|failure)$/.test(state) || /fail|error|crash/.test(state) || kind === "error") {
-    return { source: Icon.XMarkCircle, tintColor: Color.Red };
-  }
-
-  if (/^(done|success|succeeded|complete|completed|finished)$/.test(state)) {
-    return { source: Icon.CheckCircle, tintColor: Color.Green };
-  }
-
-  if (state === "working" || /run|busy|progress|active/.test(state) || kind === "progress") {
-    return { source: Icon.CircleProgress, tintColor: Color.Orange };
-  }
-
-  if (state === "blocked") {
-    return { source: Icon.Pause, tintColor: Color.Yellow };
+  if (activity.status) {
+    switch (state) {
+      case "error":
+        return { source: Icon.Bug, tintColor: Color.Red };
+      case "done":
+        return { source: Icon.Check, tintColor: Color.Blue };
+      case "working":
+        return { source: Icon.Repeat, tintColor: Color.Green };
+      case "blocked":
+        return { source: Icon.CircleDisabled, tintColor: Color.Magenta };
+      default:
+        // Rex defines unknown statuses as idle; don't let process state override them.
+        return { source: Icon.MugSteam, tintColor: Color.Brown };
+    }
   }
 
   if (code !== undefined) {
@@ -329,6 +342,7 @@ export default function Activity() {
   const [disabledHostIds, setDisabledHostIds] = useState<Set<string>>(() => new Set());
   const [showIdle, setShowIdle] = useState(true);
   const [view, setView] = useState<View>("active-idle");
+  const [showInfoPanel, setShowInfoPanel] = useState(false);
   // Off by default: sections are priority buckets. On: sections are sessions.
   const [sessionGrouping, setSessionGrouping] = useState(false);
 
@@ -347,9 +361,113 @@ export default function Activity() {
     execute: scope === "online",
   });
 
-  const activities = data?.activities ?? [];
-  const failedSessions = data?.failedSessions ?? [];
-  const failedReads = data?.failedReads ?? [];
+  // Live events patch a copy of the last snapshot, so the cached promise stays
+  // the source of truth for loading, manual refresh, and error reporting.
+  const [liveResult, setLiveResult] = useState<RexActivityLoadResult | undefined>(data);
+  const liveResultRef = useRef<RexActivityLoadResult | undefined>(data);
+  const revisionsRef = useRef(new Map<string, number>());
+  const pendingEventsRef = useRef<RexActivityEvent[]>([]);
+  const resyncTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  const scheduleResync = useCallback(() => {
+    if (resyncTimerRef.current) {
+      clearTimeout(resyncTimerRef.current);
+    }
+
+    resyncTimerRef.current = setTimeout(() => {
+      resyncTimerRef.current = undefined;
+      void revalidate();
+    }, RESYNC_DEBOUNCE_MS);
+  }, [revalidate]);
+
+  const applyLiveEvent = useCallback(
+    (event: RexActivityEvent) => {
+      const current = liveResultRef.current;
+
+      if (!current) {
+        // The first snapshot is still loading; replay these once it arrives.
+        if (pendingEventsRef.current.length < MAX_PENDING_EVENTS) {
+          pendingEventsRef.current.push(event);
+        }
+        return;
+      }
+
+      const { result, resync } = applyActivityEvent(current, event, { revisions: revisionsRef.current });
+
+      if (result !== current) {
+        liveResultRef.current = result;
+        setLiveResult(result);
+      }
+
+      if (resync) {
+        scheduleResync();
+      }
+    },
+    [scheduleResync],
+  );
+
+  // The subscription is mounted once; this indirection keeps it from tearing
+  // down whenever a handler is recreated.
+  const applyLiveEventRef = useRef(applyLiveEvent);
+  applyLiveEventRef.current = applyLiveEvent;
+  const scheduleResyncRef = useRef(scheduleResync);
+  scheduleResyncRef.current = scheduleResync;
+
+  // A fresh snapshot supersedes local patches, then replays any events that
+  // arrived while it was loading.
+  useEffect(() => {
+    if (!data) {
+      return;
+    }
+
+    liveResultRef.current = data;
+    setLiveResult(data);
+
+    const pending = pendingEventsRef.current;
+    pendingEventsRef.current = [];
+
+    for (const event of pending) {
+      applyLiveEventRef.current(event);
+    }
+  }, [data]);
+
+  useEffect(() => {
+    const unsubscribe = subscribeActivityEvents({
+      onEvent: (event) => applyLiveEventRef.current(event),
+      onResync: () => scheduleResyncRef.current(),
+      onError: (streamError) => {
+        void showFailureToast(streamError, { title: "Live Activity Unavailable" });
+      },
+    });
+
+    return () => {
+      unsubscribe();
+
+      if (resyncTimerRef.current) {
+        clearTimeout(resyncTimerRef.current);
+        resyncTimerRef.current = undefined;
+      }
+    };
+  }, []);
+
+  // Keep the view fresh if a status event is missed or the event stream is silent.
+  // Wait for each load to settle before starting the next interval.
+  useEffect(() => {
+    if (isLoading) {
+      return;
+    }
+
+    const timer = setInterval(() => {
+      void revalidate();
+    }, ACTIVITY_REFRESH_INTERVAL_MS);
+
+    return () => clearInterval(timer);
+  }, [isLoading, revalidate]);
+
+  const activities = liveResult?.activities ?? [];
+  const uniqueActivities = useMemo(() => dedupeActivityStatusIds(activities), [activities]);
+  const failedSessions = liveResult?.failedSessions ?? [];
+  const failedReads = liveResult?.failedReads ?? [];
   const hosts = hostsData ?? [];
   const onlineIds = new Set(onlineData ?? []);
 
@@ -412,7 +530,7 @@ export default function Activity() {
   // Scope and server toggles combine: an activity must pass both to show.
   // Unlisted hosts show under All Hosts and stay hidden under Online Hosts.
   // Active/Idle keeps recognised states from every session; All Sessions keeps everything.
-  const visibleActivities = activities
+  const visibleActivities = uniqueActivities
     .filter((activity) => {
       if (view === "active-idle" && !isActiveIdleActivity(activity)) {
         return false;
@@ -493,9 +611,22 @@ export default function Activity() {
         onAction={() => setShowIdle((value) => !value)}
       />
       <Action
-        title="Group by Session"
-        icon={sessionGrouping ? Icon.Checkmark : Icon.Circle}
+        title={sessionGrouping ? "Group by Status" : "Group by Session"}
+        icon={sessionGrouping ? Icon.CircleProgress : "rex-session.svg"}
+        shortcut={{
+          macOS: { modifiers: ["cmd", "shift"], key: "g" },
+          Windows: { modifiers: ["ctrl", "shift"], key: "g" },
+        }}
         onAction={() => setSessionGrouping((value) => !value)}
+      />
+      <Action
+        title="Toggle Info Panel"
+        icon={Icon.Sidebar}
+        shortcut={{
+          macOS: { modifiers: ["cmd", "shift"], key: "i" },
+          Windows: { modifiers: ["ctrl", "shift"], key: "i" },
+        }}
+        onAction={() => setShowInfoPanel((value) => !value)}
       />
     </ActionPanel.Section>
   );
@@ -535,7 +666,7 @@ export default function Activity() {
   return (
     <List
       isLoading={loading}
-      isShowingDetail={visibleActivities.length > 0}
+      isShowingDetail={visibleActivities.length > 0 && showInfoPanel}
       searchBarPlaceholder={`Filter ${view === "all-sessions" ? "All Sessions" : "Active/Idle"} by block, session, process, or state`}
       searchBarAccessory={filterDropdown}
     >
@@ -596,10 +727,17 @@ export default function Activity() {
               <List.Item
                 key={activity.id}
                 title={activityTitle(activity)}
-                subtitle={text(activity.window_label)}
+                subtitle={text(activity.status?.msg)}
                 keywords={activityKeywords(activity)}
-                icon={fallbackIcon(activity)}
+                icon={activityIcon(activity)}
                 accessories={[
+                  {
+                    icon: getProcessIcon(
+                      foregroundName(activity.process?.foreground) ?? "",
+                      activity.process?.foreground?.path,
+                    ),
+                    tooltip: foregroundName(activity.process?.foreground),
+                  },
                   ...(text(activity.status?.state) ? [{ tag: text(activity.status?.state)! }] : []),
                   // Priority sections don't name the session, so show it on each row.
                   ...(!sessionGrouping && text(activity.session_label)
@@ -622,6 +760,13 @@ export default function Activity() {
                         shortcut={Keyboard.Shortcut.Common.Refresh}
                         onAction={refreshActivity}
                       />
+                      {foregroundName(activity.process?.foreground) && (
+                        <Action.CopyToClipboard
+                          title="Copy Process"
+                          content={foregroundName(activity.process?.foreground)!}
+                          shortcut={Keyboard.Shortcut.Common.Copy}
+                        />
+                      )}
                       <Action.CopyToClipboard title="Copy Block ID" content={activity.block_id} />
                       {text(activity.host_id) && (
                         <Action.CopyToClipboard title="Copy Host ID" content={text(activity.host_id)!} />
