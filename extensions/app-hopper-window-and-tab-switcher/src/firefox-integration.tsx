@@ -111,7 +111,7 @@ export function FirefoxIntegrationView({ browserId = "firefox", appPath }: Integ
 
   async function enable() {
     await perform(`Preparing ${appName} companion`, async () => {
-      const release = await getFirefoxCompanionRelease();
+      const release = data?.release;
       if (!release) throw new Error(`A signed ${appName} companion download is not available yet.`);
       const file = await downloadFirefoxCompanion(release, undefined, browserId);
       await installFirefoxHost(browserId);
@@ -172,13 +172,16 @@ export function FirefoxIntegrationView({ browserId = "firefox", appPath }: Integ
       isLoading={isLoading || isBusy}
       actions={
         <ActionPanel>
-          {data?.release && (
-            <Action
-              title={companionActionTitle(appName, updateAvailable, data.connected)}
-              icon={Icon.Download}
-              onAction={enable}
-            />
-          )}
+          {!isLoading &&
+            !error &&
+            data?.release &&
+            (!data.versions.length || updateAvailable || data.versions.includes(data.release.version)) && (
+              <Action
+                title={companionActionTitle(appName, updateAvailable, data.connected)}
+                icon={Icon.Download}
+                onAction={enable}
+              />
+            )}
           {browserId === "zen" && data && !data.installed && !data.registered && (
             <Action title="Prepare Local Helper" icon={Icon.WrenchScrewdriver} onAction={repair} />
           )}
