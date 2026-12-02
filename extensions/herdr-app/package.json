@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "herdr-app",
   "title": "Herdr App",
-  "description": "Browse Herdr App terminals, create spaces, recover sessions with Revive, and monitor agents in the menu bar. Requires Herdr App and Herdr Core.",
+  "description": "Browse terminals, create spaces, recover Revive sessions and monitor agents in the menu bar with the required Herdr App and Herdr Core apps.",
   "icon": "herdr-app-raycast.png",
   "author": "Devrim",
   "license": "MIT",
