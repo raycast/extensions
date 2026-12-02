@@ -1,0 +1,73 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "can-they-open-it",
+  "version": "1.0.0",
+  "type": "module",
+  "title": "Can They Open It?",
+  "description": "Check if a Google Drive link is public before you share it.",
+  "icon": "link-check.png",
+  "author": "shaangs",
+  "license": "MIT",
+  "categories": [
+    "Productivity",
+    "Web"
+  ],
+  "platforms": [
+    "macOS"
+  ],
+  "preferences": [
+    {
+      "name": "figmaToken",
+      "title": "Figma Personal Access Token",
+      "description": "Optional. Requires the file_metadata:read scope to check Figma file sharing settings.",
+      "type": "password",
+      "required": false
+    },
+    {
+      "name": "notionToken",
+      "title": "Notion Integration Token",
+      "description": "Optional. Use a read-only connection with access to the pages whose published address you want to check.",
+      "type": "password",
+      "required": false
+    }
+  ],
+  "commands": [
+    {
+      "name": "check-shared-links",
+      "title": "Check Shared Links",
+      "description": "Check one Google Drive link or a whole message.",
+      "mode": "view",
+      "keywords": [
+        "share",
+        "permissions",
+        "link",
+        "incognito",
+        "clipboard",
+        "drive",
+        "notion",
+        "figma"
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "2.14.1",
+    "htmlparser2": "12.0.0",
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "10.16.0",
+    "prettier": "3.10.1",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist --exit-on-error",
+    "dev": "ray develop",
+    "test": "node --test test/*.test.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "ray lint --exit-on-error",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
