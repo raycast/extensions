@@ -10,7 +10,7 @@ export type ExtensionPreferences = {
 
 /** Reads user preferences once per command mount. */
 export function getExtensionPreferences(): ExtensionPreferences {
-  const prefs = getPreferenceValues<Record<string, string | boolean>>();
+  const prefs = getPreferenceValues<Preferences>();
   const gridColumns = typeof prefs.gridColumns === "string" ? Number(prefs.gridColumns) : NaN;
   return {
     viewMode: prefs.viewMode === "grid" ? "grid" : "list",

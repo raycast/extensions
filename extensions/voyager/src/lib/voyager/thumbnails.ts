@@ -11,40 +11,67 @@ export function gridThumbnailPixels(columns: number): number {
 }
 
 const MAX_CONCURRENT = 2;
-const inflight = new Map<string, Promise<string | null>>();
-const queue: (() => void)[] = [];
-let active = 0;
 
-export async function getThumbnail(
+type ThumbnailTask = { waiters: number; result: Promise<string | null> };
+type ThumbnailRenderer = (
   path: string,
   maxPixel: number,
-  { compact = false, iconOnly = false }: ItemImageOptions = {},
-): Promise<string | null> {
-  const key = JSON.stringify([path, maxPixel, compact, iconOnly]);
-  const running = inflight.get(key);
-  if (running) return running;
+  options: Required<ItemImageOptions>,
+) => Promise<string | null>;
 
-  const task = (async () => {
-    if (active < MAX_CONCURRENT) {
-      active += 1;
-    } else {
-      await new Promise<void>((resolve) => queue.push(resolve));
-    }
-    try {
-      return compact ? await renderGridImage(path, maxPixel, iconOnly) : await renderThumbnail(path, maxPixel);
-    } finally {
-      const next = queue.shift();
-      if (next) next();
-      else active -= 1;
-    }
-  })();
-  inflight.set(key, task);
-  try {
-    return await task;
-  } finally {
-    inflight.delete(key);
+export function createThumbnailLoader(render: ThumbnailRenderer) {
+  const inflight = new Map<string, ThumbnailTask>();
+  const queue: (() => void)[] = [];
+  let active = 0;
+
+  async function acquireSlot() {
+    if (active < MAX_CONCURRENT) active += 1;
+    else await new Promise<void>((resolve) => queue.push(resolve));
   }
+
+  function enqueue(key: string, renderItem: () => Promise<string | null>): ThumbnailTask {
+    const task: ThumbnailTask = {
+      waiters: 0,
+      result: acquireSlot()
+        .then(() => (task.waiters > 0 ? renderItem() : null))
+        .catch(() => null)
+        .finally(() => {
+          inflight.delete(key);
+          const next = queue.shift();
+          if (next) next();
+          else active -= 1;
+        }),
+    };
+    inflight.set(key, task);
+    return task;
+  }
+
+  return async (
+    path: string,
+    maxPixel: number,
+    { compact = false, iconOnly = false, signal }: ItemImageOptions & { signal?: AbortSignal } = {},
+  ): Promise<string | null> => {
+    if (signal?.aborted) return null;
+    const key = JSON.stringify([path, maxPixel, compact, iconOnly]);
+    const task = inflight.get(key) ?? enqueue(key, () => render(path, maxPixel, { compact, iconOnly }));
+    task.waiters += 1;
+    const release = () => {
+      task.waiters -= 1;
+    };
+    signal?.addEventListener("abort", release, { once: true });
+    try {
+      const result = await task.result;
+      return signal?.aborted ? null : result;
+    } finally {
+      signal?.removeEventListener("abort", release);
+      if (!signal?.aborted) release();
+    }
+  };
 }
+
+export const getThumbnail = createThumbnailLoader((path, maxPixel, { compact, iconOnly }) =>
+  compact ? renderGridImage(path, maxPixel, iconOnly) : renderThumbnail(path, maxPixel),
+);
 
 export function useItemThumbnail(
   path: string | undefined,
@@ -60,13 +87,11 @@ export function useItemThumbnail(
   }>();
   useEffect(() => {
     if (!path) return;
-    let cancelled = false;
-    getThumbnail(path, maxPixel, { compact, iconOnly }).then((data) => {
-      if (!cancelled) setThumbnail(data ? { path, maxPixel, compact, iconOnly, data } : undefined);
+    const controller = new AbortController();
+    void getThumbnail(path, maxPixel, { compact, iconOnly, signal: controller.signal }).then((data) => {
+      if (!controller.signal.aborted) setThumbnail(data ? { path, maxPixel, compact, iconOnly, data } : undefined);
     });
-    return () => {
-      cancelled = true;
-    };
+    return () => controller.abort();
   }, [path, maxPixel, compact, iconOnly]);
   return thumbnail?.path === path &&
     thumbnail?.maxPixel === maxPixel &&

@@ -1,9 +1,9 @@
 import { Action, ActionPanel, Clipboard, Detail, Icon, Keyboard } from "@raycast/api";
 import { useEffect, useState } from "react";
+import { FileOpenAction } from "$lib/components/shared/action-panel";
 import { formatFileSize } from "$lib/utils";
 import type { BridgeDeps } from "$lib/voyager/bridge";
 import { folderTreeMarkdown } from "$lib/voyager/folder-tree";
-import { openWithSystemApp, revealInFinder } from "$lib/voyager/launcher";
 import { readTextPreview } from "$lib/voyager/preview";
 import { getThumbnail, THUMBNAIL_PIXELS } from "$lib/voyager/thumbnails";
 
@@ -28,32 +28,33 @@ export function EntryDetailPage({ entry, deps }: EntryDetailPageProps) {
   const [preview, setPreview] = useState<string | undefined>(undefined);
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
     setPreview(undefined);
-    buildPreview(deps, entry).then((markdown) => {
-      if (!cancelled) setPreview(markdown);
-    });
-    return () => {
-      cancelled = true;
-    };
+    void buildPreview(deps, entry, controller.signal)
+      .catch(() => "_Preview not available._")
+      .then((markdown) => {
+        if (!controller.signal.aborted) setPreview(markdown);
+      });
+    return () => controller.abort();
   }, [deps, entry]);
 
   return (
     <Detail
       navigationTitle={entry.name}
       markdown={preview}
+      isLoading={preview === undefined}
       metadata={<Metadata entry={entry} />}
       actions={<DetailActions entry={entry} />}
     />
   );
 }
 
-async function buildPreview(deps: BridgeDeps, entry: EntryDetailPageEntry): Promise<string> {
+async function buildPreview(deps: BridgeDeps, entry: EntryDetailPageEntry, signal: AbortSignal): Promise<string> {
   if (entry.kind === "folder") {
     return folderTreeMarkdown(deps, entry.path);
   }
   if (isImagePath(entry.path)) {
-    const thumbnail = await getThumbnail(entry.path, THUMBNAIL_PIXELS.preview);
+    const thumbnail = await getThumbnail(entry.path, THUMBNAIL_PIXELS.preview, { signal });
     if (thumbnail) return `![Preview](${thumbnail})`;
   } else {
     const preview = await readTextPreview(entry.path);
@@ -94,20 +95,8 @@ const Metadata = ({ entry }: { entry: EntryDetailPageEntry }) => (
 const DetailActions = ({ entry }: { entry: EntryDetailPageEntry }) => (
   <ActionPanel>
     <ActionPanel.Section>
-      <Action
-        title="Show in Finder"
-        icon={Icon.MagnifyingGlass}
-        shortcut={{ modifiers: ["cmd", "shift"], key: "f" }}
-        onAction={() => void revealInFinder(entry.path)}
-      />
-      {entry.kind !== "folder" ? (
-        <Action
-          title="Open with Default App"
-          icon={Icon.ArrowRightCircle}
-          shortcut={{ modifiers: ["cmd"], key: "return" }}
-          onAction={() => void openWithSystemApp(entry.path)}
-        />
-      ) : null}
+      <FileOpenAction kind="reveal" path={entry.path} shortcut={{ modifiers: ["cmd", "shift"], key: "f" }} />
+      {entry.kind !== "folder" ? <FileOpenAction kind="open_system" path={entry.path} /> : null}
       <Action
         title="Copy Path"
         icon={Icon.Clipboard}

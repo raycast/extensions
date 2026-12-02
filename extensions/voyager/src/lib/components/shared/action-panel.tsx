@@ -19,9 +19,37 @@ const SHORTCUTS: Record<BrowseShortcut, Keyboard.Shortcut> = {
   "cmd+o": { modifiers: ["cmd"], key: "o" },
   "cmd+shift+c": { modifiers: ["cmd", "shift"], key: "c" },
   "cmd+shift+f": { modifiers: ["cmd", "shift"], key: "f" },
-  "cmd+return": { modifiers: ["cmd"], key: "return" },
   "cmd+i": { modifiers: ["cmd"], key: "i" },
 };
+
+export function FileOpenAction({
+  kind,
+  path,
+  shortcut,
+}: {
+  kind: "reveal" | "open_system";
+  path: string;
+  shortcut?: Keyboard.Shortcut;
+}) {
+  const reveal = kind === "reveal";
+  return (
+    <Action
+      title={reveal ? "Show in Finder" : "Open with Default App"}
+      icon={reveal ? Icon.MagnifyingGlass : Icon.ArrowRightCircle}
+      shortcut={shortcut}
+      onAction={async () => {
+        const opened = await (reveal ? revealInFinder(path) : openWithSystemApp(path));
+        if (!opened) {
+          await showToast({
+            style: Toast.Style.Failure,
+            title: reveal ? "Couldn’t Show Item in Finder" : "Couldn’t Open Item",
+            message: "Check that the item is still available, then try again.",
+          });
+        }
+      }}
+    />
+  );
+}
 
 export type MutationTarget = {
   /** Copy and move destination candidates. Built by the page from the current list context. */
@@ -100,25 +128,8 @@ export const SharedActionPanel = ({
           />
         );
       case "reveal":
-        return path ? (
-          <Action
-            key="reveal"
-            title="Show in Finder"
-            icon={Icon.MagnifyingGlass}
-            shortcut={shortcut}
-            onAction={() => void revealInFinder(path)}
-          />
-        ) : null;
       case "open_system":
-        return path ? (
-          <Action
-            key="system"
-            title="Open with Default App"
-            icon={Icon.ArrowRightCircle}
-            shortcut={shortcut}
-            onAction={() => void openWithSystemApp(path)}
-          />
-        ) : null;
+        return path ? <FileOpenAction key={planned.id} kind={planned.id} path={path} shortcut={shortcut} /> : null;
       case "details":
         return detailTarget ? (
           <Action.Push key="details" title="Show Details" icon={Icon.Info} shortcut={shortcut} target={detailTarget} />
@@ -160,7 +171,7 @@ export const SharedActionPanel = ({
   return (
     <ActionPanel>
       <ActionPanel.Section>{openActions.map(render)}</ActionPanel.Section>
-      {mutation && fileSelection ? (
+      {mutation && fileSelection && (mutation.destinations.length > 0 || mutation.canTrash) ? (
         <ActionPanel.Section title="Copy & Move">
           {mutation.destinations.map(({ name, directory }) => (
             <Action

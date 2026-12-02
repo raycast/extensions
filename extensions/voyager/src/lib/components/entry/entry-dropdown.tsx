@@ -8,12 +8,12 @@ const viewOptions = [
 ] as const;
 
 /** Toggles the view (List/Grid). No sort control: ordering is owned by the same-order-as-Voyager contract. */
-export const EntryDropdown = ({ onViewChange }: EntryDropdownProps) => {
+export const EntryDropdown = ({ view, onViewChange }: EntryDropdownProps) => {
   const { dropdown: Dropdown } = useEntryListComponents();
   return (
     <Dropdown
       tooltip="View"
-      storeValue
+      value={view}
       onChange={(value) => {
         if (value === "list" || value === "grid") onViewChange(value);
       }}

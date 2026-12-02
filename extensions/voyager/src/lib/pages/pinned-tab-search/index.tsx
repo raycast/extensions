@@ -54,21 +54,17 @@ export function PinnedTabSearch() {
     }
   }
 
-  if (failure) {
-    return <FailureView failure={failure} address={session.address} onRetry={() => query.reload()} />;
-  }
-
-  const emptyView =
-    query.isLoading || sections.length > 0 ? null : hasPinnedTabs ? (
-      <List.EmptyView title="No Matching Pinned Tabs" icon={Icon.MagnifyingGlass} />
-    ) : (
-      <List.EmptyView title="No Pinned Tabs" />
-    );
+  const emptyView = failure ? (
+    <FailureView failure={failure} address={session.address} onRetry={query.reload} />
+  ) : query.isLoading || sections.length > 0 ? null : hasPinnedTabs ? (
+    <List.EmptyView title="No Matching Pinned Tabs" icon={Icon.MagnifyingGlass} />
+  ) : (
+    <List.EmptyView title="No Pinned Tabs" />
+  );
 
   return (
     <EntryList
       isLoading={query.isLoading}
-      navigationTitle="Search Pinned Tabs"
       searchBarPlaceholder="Search pinned tabs"
       filtering={false}
       onSearchTextChange={setSearchText}

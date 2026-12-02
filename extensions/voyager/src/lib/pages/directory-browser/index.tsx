@@ -46,17 +46,12 @@ function toEntryRowData(entry: ListedEntry): EntryRowData {
   };
 }
 
-/** Operation destination candidates: the current folder and its parent. */
+/** A listed item already lives in this folder. Offer only its observed parent as a destination. */
 async function mutationDestinations(path: string): Promise<NonNullable<FolderState["destinations"]>> {
   const parent = dirname(path);
-  const candidates = [{ name: "This Folder", path }];
-  if (parent !== path) candidates.push({ name: "Parent Folder", path: parent });
-  const observed = await Promise.all(
-    candidates.map(({ name, path }) =>
-      observeSelection(path).then((directory) => (directory?.stat.isDirectory() ? { name, directory } : undefined)),
-    ),
-  );
-  return observed.filter((candidate) => candidate !== undefined);
+  if (parent === path) return [];
+  const directory = await observeSelection(parent);
+  return directory?.stat.isDirectory() ? [{ name: "Parent Folder", directory }] : [];
 }
 
 /** Loads the direct children of one folder in Voyager order, page by page. */
@@ -70,23 +65,27 @@ export function DirectoryBrowser({ path, onMissing }: DirectoryBrowserProps) {
   const [viewMode, setViewMode] = useStoredViewMode();
   const loading = useRef(false);
   const generation = useRef(0);
+  const loadedCursors = useRef(new Set<string>());
 
   async function loadPage(cursor: string | undefined, reload = false) {
     if (loading.current && !reload) return;
+    if (cursor === undefined) loadedCursors.current.clear();
+    else if (loadedCursors.current.has(cursor)) return;
+    else loadedCursors.current.add(cursor);
     const request = ++generation.current;
     loading.current = true;
     setState((current) => ({ ...current, isLoading: true }));
     const outcome = await callBridge("folder.list", { path, cursor }, parseFolderPage, session.deps);
     if (request !== generation.current) return;
-    loading.current = false;
-    const failure = asFolderFailure(outcome);
+    const page = outcome.kind === "ok" ? outcome.value : { items: [], cursor: undefined };
+    const repeatedCursor = page.cursor !== undefined && loadedCursors.current.has(page.cursor);
+    const failure = asFolderFailure(outcome) ?? (repeatedCursor ? { kind: "folder_load_failed" as const } : undefined);
     if (failure) {
+      loading.current = false;
       setState((current) => ({ ...current, isLoading: false, failure, cursor: undefined }));
       if (failure.kind === "folder_missing") onMissing();
       return;
     }
-    const page = outcome.kind === "ok" ? outcome.value : { items: [], cursor: undefined };
-    loading.current = true;
     const [entries, destinations] = await Promise.all([
       Promise.all(page.items.map(async (entry) => ({ ...entry, fileSelection: await observeSelection(entry.path) }))),
       cursor === undefined ? mutationDestinations(path) : undefined,
@@ -107,12 +106,22 @@ export function DirectoryBrowser({ path, onMissing }: DirectoryBrowserProps) {
     await loadPage(undefined, true);
   }
 
-  // The first page loads once on mount. loadPage is read through a ref to stay current.
   const loadPageRef = useRef(loadPage);
   loadPageRef.current = loadPage;
   useEffect(() => {
-    void loadPageRef.current(undefined);
-  }, []);
+    setState({ entries: [], isLoading: true, loaded: false });
+    void loadPageRef.current(undefined, true);
+    return () => {
+      generation.current += 1;
+      loading.current = false;
+    };
+  }, [path]);
+
+  // Raycast may not request another page when filtering hides all loaded rows.
+  const filterCursor = searchText.trim() ? state.cursor : undefined;
+  useEffect(() => {
+    if (filterCursor !== undefined) void loadPageRef.current(filterCursor);
+  }, [filterCursor]);
 
   const shown = useMemo(
     () => filterEntries(state.entries, searchText).map(toEntryRowData),
@@ -128,7 +137,7 @@ export function DirectoryBrowser({ path, onMissing }: DirectoryBrowserProps) {
       onGoBack={state.failure.kind === "folder_missing" ? pop : undefined}
       viewMode={viewMode}
     />
-  ) : !state.loaded ? null : state.entries.length > 0 ? (
+  ) : !state.loaded || filterCursor !== undefined ? null : state.entries.length > 0 ? (
     <EmptyView title="No Matching Items" icon={Icon.MagnifyingGlass} />
   ) : trash === "root" ? (
     <EmptyView title="Trash Is Empty" />
@@ -139,7 +148,7 @@ export function DirectoryBrowser({ path, onMissing }: DirectoryBrowserProps) {
   return (
     <ItemBrowserPresenter
       sections={state.failure ? [] : [{ key: "items", entries: shown }]}
-      isLoading={state.isLoading}
+      isLoading={state.isLoading || filterCursor !== undefined}
       navigationTitle={trash === "root" ? "Trash" : displayPath(path, home)}
       searchBarPlaceholder={trash === "root" ? "Filter Trash" : "Filter this folder"}
       filtering={false}

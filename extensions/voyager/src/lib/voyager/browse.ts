@@ -4,7 +4,7 @@ import type { EntryKind, FolderEntry } from "./protocol.ts";
 export type BrowseActionId =
   "push" | "open_in_voyager" | "open_pinned_tab" | "copy_path" | "copy_title" | "reveal" | "open_system" | "details";
 
-export type BrowseShortcut = "cmd+o" | "cmd+shift+c" | "cmd+shift+f" | "cmd+return" | "cmd+i";
+export type BrowseShortcut = "cmd+o" | "cmd+shift+c" | "cmd+shift+f" | "cmd+i";
 
 export type PlannedAction = { id: BrowseActionId; shortcut?: BrowseShortcut };
 
@@ -33,8 +33,7 @@ export function planRowActions(row: BrowseRow): PlannedAction[] {
   const copy: PlannedAction = { id: "copy_path", shortcut: "cmd+shift+c" };
   const details: PlannedAction = { id: "details", shortcut: "cmd+i" };
   if (row.kind === "folder") return [{ id: "push" }, open, copy, reveal, details];
-  const system: PlannedAction = { id: "open_system", shortcut: "cmd+return" };
-  return [open, system, copy, reveal, details];
+  return [open, { id: "open_system" }, copy, reveal, details];
 }
 
 /** Files and packages open their parent folder and get selected; folders open as-is. */
