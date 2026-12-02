@@ -5,6 +5,31 @@
 - Add hosted servers for video, music, images, chat, 3D models, short links and web extraction, plus local Image to Text and Digital Human servers.
 - Update the GPT Image package requirement to a release with its service icon. Local servers can now link to the page where users create the API key used in their configuration.
 
+## [Add StableDomains MCP Server] - 2026-12-01
+
+- Add StableDomains to the official registry: search domain availability, live price quotes, name suggestions, drop radar, valuation, WHOIS/RDAP, DNS and email checks, and domain history. 11 public domain tools, no purchases. Authless hosted Streamable HTTP server at https://stabledomains.net/api/mcp/discover, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Sandscale MCP Server] - 2026-12-01
+
+- Add Sandscale to the official registry: create a Firecracker microVM sandbox, run commands in it, move files in and out and throw it away, with every tool call in the Sandscale audit log. Hosted Streamable HTTP server at https://mcp.sandscale.dev/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Corsair MCP Server] - 2026-12-01
+
+- Add Corsair to the official registry: one URL for Gmail, Slack, GitHub, Notion and 700+ more apps, with search across synced data, actions that follow your approval rules, and routines. Hosted Streamable HTTP server at https://mcp.corsair.dev/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free to start.
+
+## [Add TrackingTime MCP Server] - 2026-12-01
+
+- Add TrackingTime to the official registry to log hours, control timers, and look up project and billing data. Raycast connects to the hosted Streamable HTTP server at https://mcp.trackingtime.co/mcp with OAuth sign-in. A TrackingTime account is required.
+
+## [Add Straitly MCP Server] - 2026-12-01
+
+- Add Straitly to the official registry: search 100+ AI models, inspect model metadata and live catalog pricing, compare models side by side, and run chat completions through Straitly's OpenAI-compatible API gateway. 5 tools. Official local stdio server `straitly-mcp` (MIT) through `npx` (Node.js 18+); catalog, pricing and comparison tools work without an API key, and `chat_completion` uses `STRAITLY_API_KEY`.
+
+## [Add Spacery and Structure MCP Servers] - 2026-12-01
+
+- Add Spacery: host Matterport tours, E57 laser scans, Gaussian splats and 360 photos as 3D spaces shared by link. Paste the link to a Matterport space you own and it is hosted in minutes. Hosted Streamable HTTP server at https://app.spacery.dev/mcp; the account links through a code approved in the browser.
+- Add Structure: catastrophe simulator for reinsurers, with thousands of alternative histories of real floods, wildfires and earthquakes and their losses, AAL, OEP and return periods, cascading effects, and cleaned and standardized international exposure data. Hosted Streamable HTTP server at https://app.structure.ml/mcp with OAuth 2.0 sign-in.
+
 ## [Add Databuddy MCP Server] - 2026-11-30
 
 - Add Databuddy to the official registry: cookieless web and product analytics (traffic, signups, funnels, errors, Core Web Vitals, session replays) and investigations that show why a metric moved. Hosted Streamable HTTP server at https://api.databuddy.cc/v1/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
