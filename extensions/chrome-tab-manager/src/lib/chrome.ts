@@ -72,20 +72,32 @@ function run() {
 }
 `;
 
-// タブは別のウィンドウへ移動できるので、ID で全ウィンドウから探す
+// タブは別のウィンドウへ移動できるので、ID で全ウィンドウから探す。
+// 位置で選ぶので、選んだあとに ID が合っているか確かめ、ずれていたら探し直す
 const ACTIVATE_TAB = `
 function run(argv) {
   const chrome = Application("Google Chrome");
-  for (const window of chrome.windows()) {
-    const index = window.tabs.id().map(String).indexOf(argv[0]);
-    if (index === -1) continue;
-    window.activeTabIndex = index + 1;
-    window.minimized = false;
-    window.index = 1;
-    chrome.activate();
-    return;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    let found = false;
+    for (const window of chrome.windows()) {
+      let index;
+      try {
+        index = window.tabs.id().map(String).indexOf(argv[0]);
+      } catch (error) {
+        continue;
+      }
+      if (index === -1) continue;
+      found = true;
+      window.activeTabIndex = index + 1;
+      if (String(window.activeTab.id()) !== argv[0]) break;
+      window.minimized = false;
+      window.index = 1;
+      chrome.activate();
+      return;
+    }
+    if (!found) break;
   }
-  throw new Error("Tab not found (it may have been closed)");
+  throw new Error("Tab not found (it may have been closed or moved)");
 }
 `;
 

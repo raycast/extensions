@@ -77,10 +77,12 @@ async function listBookmarksFromChrome(): Promise<BookmarkList> {
   return { bookmarks, profileCount: 1, limited: true };
 }
 
-function walk(node: Node, path: string[], out: Bookmark[], profile: { dir: string; name: string }) {
+const BOOKMARK_FILES = ["Bookmarks", "AccountBookmarks"];
+
+function walk(node: Node, path: string[], out: Bookmark[], profile: { dir: string; name: string }, file: string) {
   if (node.type === "url" && node.url) {
     out.push({
-      key: `${profile.dir}:${node.id}`,
+      key: `${profile.dir}:${file}:${node.id}`,
       title: node.name,
       url: node.url,
       folder: path.join(" / "),
@@ -89,7 +91,7 @@ function walk(node: Node, path: string[], out: Bookmark[], profile: { dir: strin
     });
     return;
   }
-  for (const child of node.children ?? []) walk(child, [...path, node.name], out, profile);
+  for (const child of node.children ?? []) walk(child, [...path, node.name], out, profile, file);
 }
 
 export type BookmarkList = {
@@ -114,20 +116,34 @@ async function listBookmarksFromFiles(): Promise<BookmarkList> {
   let profileCount = 0;
   let firstError: unknown;
   for (const profile of profiles) {
-    let data: { roots: Record<string, Node> };
-    try {
-      data = JSON.parse(await readFile(join(CHROME_DIR, profile.dir, "Bookmarks"), "utf8"));
-    } catch (error) {
-      // ブックマークがまだないプロファイルは飛ばす。それ以外の失敗は、全部失敗したときに伝える
-      if ((error as NodeJS.ErrnoException)?.code !== "ENOENT") firstError ??= error;
-      continue;
-    }
-    profileCount++;
-    for (const root of Object.values(data.roots)) {
-      if (root && typeof root === "object" && root.type === "folder") {
-        for (const child of root.children ?? []) walk(child, [root.name], bookmarks, profile);
+    // ログイン中のアカウントのブックマークは AccountBookmarks に分かれて入る
+    let loaded = false;
+    const seen = new Set<string>();
+    for (const file of BOOKMARK_FILES) {
+      let data: { roots: Record<string, Node> };
+      try {
+        data = JSON.parse(await readFile(join(CHROME_DIR, profile.dir, file), "utf8"));
+      } catch (error) {
+        // ファイルがないのは普通なので飛ばす。それ以外の失敗は、全部失敗したときに伝える
+        if ((error as NodeJS.ErrnoException)?.code !== "ENOENT") firstError ??= error;
+        continue;
+      }
+      loaded = true;
+      const found: Bookmark[] = [];
+      for (const root of Object.values(data.roots)) {
+        if (root && typeof root === "object" && root.type === "folder") {
+          for (const child of root.children ?? []) walk(child, [root.name], found, profile, file);
+        }
+      }
+      // 2 つのファイルに同じものがあれば 1 件にする
+      for (const bookmark of found) {
+        const key = `${bookmark.url}\n${bookmark.folder}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        bookmarks.push(bookmark);
       }
     }
+    if (loaded) profileCount++;
   }
   if (profileCount === 0 && firstError) throw firstError;
   return { bookmarks, profileCount, limited: false };

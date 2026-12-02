@@ -49,21 +49,32 @@ export default function Command() {
     }
   }
 
+  // 表示中の一覧はキャッシュで古いことがあるので、保管や閉じる前に読み直す。
+  // 読み直した URL を保管するので、表示後に別のページへ移っていても、閉じるページと保管するページがずれない
+  async function freshTabs() {
+    return (await listTabs()).tabs;
+  }
+
   const onClose = (tab: ChromeTab, save: boolean) =>
     run(async () => {
-      if (save) await saveGroup([tab]);
-      await closeTabs([tab.id]);
+      const current = (await freshTabs()).find((t) => t.id === tab.id);
+      if (!current) throw new Error("Tab not found (it may have been closed)");
+      if (save) await saveGroup([current]);
+      await closeTabs([current.id]);
       return save ? "Saved and closed tab" : "Closed tab";
     }, "Failed to close tab");
 
   // 選んだタブのウィンドウを丸ごと保管して閉じる。ウィンドウは新しいタブ 1 枚で残す
   const onSaveWindow = (tab: ChromeTab) =>
     run(async () => {
-      const windowTabs = tabs.filter((t) => t.windowId === tab.windowId);
+      const current = await freshTabs();
+      const windowId = current.find((t) => t.id === tab.id)?.windowId;
+      if (!windowId) throw new Error("Tab not found (it may have been closed)");
+      const windowTabs = current.filter((t) => t.windowId === windowId);
       const saved = await saveGroup(windowTabs);
       await closeTabs(
         windowTabs.map((t) => t.id),
-        { keepWindowId: tab.windowId },
+        { keepWindowId: windowId },
       );
       return saved > 0 ? `Saved ${plural(saved, "tab")}` : "Nothing to save";
     }, "Failed to save tabs");
@@ -71,7 +82,10 @@ export default function Command() {
   // 選んだタブ以外の、同じウィンドウのタブを保管してから閉じる
   const onCloseOthers = (tab: ChromeTab) =>
     run(async () => {
-      const others = tabs.filter((t) => t.windowId === tab.windowId && t.id !== tab.id);
+      const current = await freshTabs();
+      const windowId = current.find((t) => t.id === tab.id)?.windowId;
+      if (!windowId) throw new Error("Tab not found (it may have been closed)");
+      const others = current.filter((t) => t.windowId === windowId && t.id !== tab.id);
       if (others.length === 0) return "No other tabs";
       await saveGroup(others);
       const closed = await closeTabs(others.map((t) => t.id));
@@ -134,7 +148,7 @@ export default function Command() {
                 <Action
                   title="Save and Close Window"
                   icon={Icon.SaveDocument}
-                  shortcut={Keyboard.Shortcut.Common.Duplicate}
+                  shortcut={{ modifiers: ["cmd", "opt"], key: "s" }}
                   onAction={() => onSaveWindow(tab)}
                 />
                 <Action
@@ -148,7 +162,13 @@ export default function Command() {
                   title="Open Saved Tabs"
                   icon={Icon.Tray}
                   shortcut={{ modifiers: ["cmd", "shift"], key: "t" }}
-                  onAction={() => launchCommand({ name: "saved-tabs", type: LaunchType.UserInitiated })}
+                  onAction={async () => {
+                    try {
+                      await launchCommand({ name: "saved-tabs", type: LaunchType.UserInitiated });
+                    } catch (error) {
+                      await showFailureToast(error, { title: "Failed to open saved tabs" });
+                    }
+                  }}
                 />
               </ActionPanel>
             }

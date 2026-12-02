@@ -3,7 +3,7 @@
   "name": "chrome-tab-manager",
   "title": "Chrome Tab Manager",
   "type": "module",
-  "description": "Search, save, and tidy up Google Chrome tabs, and search bookmarks",
+  "description": "Search, save, and tidy up Google Chrome tabs, and search bookmarks.",
   "icon": "extension-icon.png",
   "author": "vivi-0124",
   "access": "public",

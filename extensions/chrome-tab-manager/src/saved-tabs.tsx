@@ -16,7 +16,14 @@ function formatDate(time: number) {
 }
 
 export default function Command() {
-  const { data: groups = [], isLoading, revalidate } = usePromise(getGroups);
+  const {
+    data: groups = [],
+    isLoading,
+    error,
+    revalidate,
+  } = usePromise(getGroups, [], {
+    failureToastOptions: { title: "Failed to load saved tabs" },
+  });
   const [query, setQuery] = useState("");
 
   async function run(task: () => Promise<void>, failureTitle: string) {
@@ -70,13 +77,26 @@ export default function Command() {
       onSearchTextChange={setQuery}
       searchBarPlaceholder="Search saved tabs..."
     >
-      <List.EmptyView
-        icon={Icon.Tray}
-        title={groups.length === 0 ? "No saved tabs" : "No matching tabs"}
-        description={
-          groups.length === 0 ? "In Search Chrome Tabs, press ⌘K and choose Save and Close Window." : undefined
-        }
-      />
+      {!isLoading && error && groups.length === 0 ? (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Failed to Load Saved Tabs"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <List.EmptyView
+          icon={Icon.Tray}
+          title={groups.length === 0 ? "No saved tabs" : "No matching tabs"}
+          description={
+            groups.length === 0 ? "In Search Chrome Tabs, press ⌘K and choose Save and Close Window." : undefined
+          }
+        />
+      )}
       {groups.map((group) => {
         const visible = group.tabs.filter((tab) => matches(query, tab.title, tab.url));
         if (visible.length === 0) return null;
