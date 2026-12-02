@@ -1,6 +1,6 @@
 # theSVG Raycast Extension Changelog
 
-## [Flags, UI icons and refresh] - {PR_MERGE_DATE}
+## [Flags, UI icons and refresh] - 2026-12-02
 
 - Add `Search Flags` command (263 flags, default, square and circle variants, alias search by country, ISO code and emoji)
 - Brand icon search no longer lists flags; use `Search Flags` for those
