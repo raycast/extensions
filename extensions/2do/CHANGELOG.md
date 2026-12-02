@@ -1,6 +1,6 @@
 # 2Do Changelog
 
-## [View Tasks Scope Filtering] - {PR_MERGE_DATE}
+## [View Tasks Scope Filtering] - 2026-12-02
 
 - Most scopes hide paused tasks and tasks that have not started yet; use a Paused: {tag} scope for deferred work
 - Today is labeled Today (Now) and shows only tasks that have started; Later Today keeps the rest of today’s starts
