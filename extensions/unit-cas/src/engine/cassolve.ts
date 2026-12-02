@@ -28,6 +28,14 @@ import { freeVars } from "./solve";
 import { Algebra, derivative } from "./symbolic";
 
 const has = (n: Node, x: string) => containsVar(n, new Set([x]));
+/** How many nodes an expression has, to pick the simpler of two equal forms. */
+function size(n: Node): number {
+  let k = 0;
+  walk(n, () => {
+    k++;
+  });
+  return k;
+}
 const rel = (l: Node, r: Node): Node => ({ type: "rel", op: "=", l, r });
 
 /** Equations of a system: a list, system(…) or eq1 and eq2. */
@@ -73,6 +81,8 @@ defineCas(
 
 /** Complex roots of a polynomial equation in x, or null when it is not a polynomial with numeric coefficients. */
 function complexPolyRoots(eq: Node, x: string, env: Env): Node[] | null {
+  // Inequalities and ≠ are not root-finding problems: leave them to solve.
+  if (eq.type === "rel" && eq.op !== "=") return null;
   const e = eq.type === "rel" ? sub(eq.l, eq.r) : eq;
   const alg = new Algebra(freeEnv(env, [x]), new Set([x]));
   try {
@@ -232,6 +242,7 @@ function solveOde(eq: Node, x: string, y: string, env: Env): Node {
   const a = alg.toNode(p2[1]);
   const rest = alg.toNode(p2[0]);
   const p1 = polyOf(alg, rest, y1, "deSolve");
+  if (p1.length > 2) throw new EvalError("deSolve: only linear second-order equations are supported");
   const b = p1.length > 1 ? alg.toNode(p1[1]) : num(0);
   const p0 = polyOf(alg, alg.toNode(p1[0] ?? alg.from(num(0))), y, "deSolve");
   if (p0.length > 2) throw new EvalError("deSolve: only linear second-order equations are supported");
@@ -303,30 +314,51 @@ function secondOrder(a: Node, b: Node, c: Node, r: Node, x: string, y: string, e
   const disc = simplify(sub(mul(b, b), mul(num(4), mul(a, c))), env);
   const dv = bv * bv - 4 * av * cv;
   let y1: Node, y2: Node;
+  // W = y1·y2′ − y1′·y2 = k·e^(−(b/a)·x), with k = m2 − m1 (real roots), β (complex roots) or 1 (a double root).
+  // Built directly: differentiating leaves forms like cos²x + sin²x that the integrator cannot cancel.
+  let wk: Node = num(1);
   if (Math.abs(dv) < 1e-12) {
     const m = simplify(div(neg(b), mul(num(2), a)), env);
     y1 = exp(m);
     y2 = mul(X, exp(m));
   } else if (dv > 0) {
     const sq = call("sqrt", disc);
+    wk = div(sq, a);
     y1 = exp(simplify(div(sub(neg(b), sq), mul(num(2), a)), env));
     y2 = exp(simplify(div(add(neg(b), sq), mul(num(2), a)), env));
   } else {
     const alpha = simplify(div(neg(b), mul(num(2), a)), env);
     const beta = simplify(div(call("sqrt", neg(disc)), mul(num(2), a)), env);
     const decay = numberOf(alpha, env) === 0 ? num(1) : exp(alpha);
-    y1 = mul(decay, call("cos", mul(beta, X)));
-    y2 = mul(decay, call("sin", mul(beta, X)));
+    wk = beta;
+    // β·x is in radians: in degree or gradian mode, write it in that mode so cos and sin read it correctly.
+    const mode = env.settings.angle;
+    const arg = simplify(
+      mode === "rad"
+        ? mul(beta, X)
+        : mul(div(num(mode === "deg" ? 180 : 200), { type: "const", name: "π" }), mul(beta, X)),
+      env,
+      [x],
+    );
+    y1 = mul(decay, call("cos", arg));
+    y2 = mul(decay, call("sin", arg));
   }
   let yp: Node = num(0);
   if (!(r.type === "num" && N.isZero(r.value))) {
-    // Variation of parameters: y_p = -y1∫y2·r/(a·W) + y2∫y1·r/(a·W), W = y1·y2′ - y1′·y2.
-    const D = (n: Node) => simplify(derivative(n, x, env.settings.angle), env, [x]);
-    const W = simplify(sub(mul(y1, D(y2)), mul(D(y1), y2)), env, [x]);
+    // Variation of parameters: y_p = -y1∫y2·r/(a·W) + y2∫y1·r/(a·W).
+    const ratio = simplify(div(b, a), env);
+    const W = simplify(numberOf(ratio, env) === 0 ? wk : mul(wk, exp(neg(ratio))), env, [x]);
     const i1 = antiderivative(simplify(div(mul(y2, r), mul(a, W)), env, [x]), x, env);
     const i2 = antiderivative(simplify(div(mul(y1, r), mul(a, W)), env, [x]), x, env);
     if (!i1 || !i2) throw new EvalError("deSolve: unable to find a particular solution");
     yp = simplify(add(neg(mul(y1, i1)), mul(y2, i2)), env, [x]);
+    // Products of sines and cosines (x·cos²x + x·sin²x) usually collapse once written as sums.
+    try {
+      const collected = evaluate(call("tcollect", yp), env);
+      if (collected.k === "expr" && size(collected.node) < size(yp)) yp = collected.node;
+    } catch {
+      // keep the uncollected form
+    }
   }
   const general = add(add(mul(V(C1), simplify(y1, env, [x])), mul(V(C2), simplify(y2, env, [x]))), yp);
   return rel(V(y), termwise(simplify(general, env, [x, C1, C2]), x, [C1, C2], env));

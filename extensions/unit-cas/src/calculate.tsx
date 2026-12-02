@@ -237,7 +237,7 @@ export default function Command() {
 
   const canStore = (r: CalcResult) =>
     !!r.assignments?.length ||
-    (!!r.assignment && (!!r.assignment.params || ["q", "list", "mat", "expr"].includes(r.value?.k ?? "")));
+    (!!r.assignment && (!!r.assignment.params || ["q", "c", "list", "mat", "expr"].includes(r.value?.k ?? "")));
   const storedNames = (r: CalcResult) =>
     r.assignments ? r.assignments.map((a) => a.name).join(", ") : r.assignment!.name;
 

@@ -502,7 +502,8 @@ register(["binomCdf"], (args, env) => {
   });
 });
 
-/** Tolerance for comparing a cumulative probability with the requested one. */
+/** Relative tolerance for comparing a cumulative probability with the requested one: scaled to the probability, so
+ * a far-tail request (1e-13) is not swamped by rounding slack. */
 const PTOL = 1e-12;
 
 register(["invBinom"], (args, env) =>
@@ -514,7 +515,7 @@ register(["invBinom"], (args, env) =>
       hi = n;
     while (lo < hi) {
       const m = Math.floor((lo + hi) / 2);
-      if (binomTails(n, p, m)[0] >= c - PTOL) hi = m;
+      if (binomTails(n, p, m)[0] >= c * (1 - PTOL)) hi = m;
       else lo = m + 1;
     }
     return lo;
@@ -527,7 +528,7 @@ register(["invBinomN"], (args, env) =>
     domain(p > 0 && p < 1, "invBinomN");
     checkCount(x, "invBinomN");
     // Smallest n ≥ x with P(X ≤ x) ≤ c; the CDF decreases as n grows.
-    const ok = (n: number) => binomTails(n, p, x)[0] <= c + PTOL;
+    const ok = (n: number) => binomTails(n, p, x)[0] <= c * (1 + PTOL);
     let lo = x,
       hi = Math.max(x, 1);
     while (!ok(hi)) {

@@ -135,11 +135,14 @@ function identity<T>(R: Ring<T>, n: number): Grid<T> {
   return Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? R.one() : R.zero())));
 }
 
+const isExactZero = <T>(R: Ring<T>, x: T) => R.isZero(x) && R.mag(x) === 0;
+
 function gMul<T>(R: Ring<T>, a: Grid<T>, b: Grid<T>): Grid<T> {
   if (colsOf(a) !== rowsOf(b))
     throw new EvalError(`Dimension mismatch: cannot multiply ${dimText(a)} by ${dimText(b)}`);
   return a.map((row) =>
-    b[0].map((_, j) => row.reduce((acc, x, k) => (R.isZero(x) ? acc : R.add(acc, R.mul(x, b[k][j]))), R.zero())),
+    // Skip only exact zeros: the ring's tolerance is for choosing pivots, and a tiny entry can meet a huge one.
+    b[0].map((_, j) => row.reduce((acc, x, k) => (isExactZero(R, x) ? acc : R.add(acc, R.mul(x, b[k][j]))), R.zero())),
   );
 }
 
@@ -474,8 +477,43 @@ function fSqrt(a: F): F {
   try {
     return fSqrtRaw(a);
   } catch {
+    // Denman–Beavers needs an invertible matrix: a singular one can still have a root through its eigenvalues.
+    const r = fSqrtEigen(a);
+    if (r) return r;
     throw new EvalError("The matrix square root has no real value");
   }
+}
+
+/** V·√D·V⁻¹ for a diagonalizable matrix with real eigenvalues ≥ 0 (zero allowed), else null. */
+function fSqrtEigen(a: F): F | null {
+  const n = a.length;
+  const scale = Math.max(1, fNorm1(a));
+  const root = (l: number) => (l < -1e-12 * scale ? NaN : Math.sqrt(Math.max(0, l)));
+  let y: F;
+  try {
+    if (isSymmetric(a)) {
+      const { values, vectors } = jacobi(a);
+      const d = values.map(root);
+      y = fMul(
+        vectors.map((r) => r.map((x, j) => x * d[j])),
+        transpose(vectors),
+      );
+    } else {
+      const ls = eigenvalues(a);
+      if (ls.some((l) => Math.abs(l[1]) > 1e-12 * scale)) return null;
+      const cols = ls.map((l) => eigenvector(a, [l[0], 0]).map((c) => c[0]));
+      const v: F = Array.from({ length: n }, (_, i) => cols.map((c) => c[i]));
+      const d = ls.map((l) => root(l[0]));
+      y = fMul(
+        v.map((r) => r.map((x, j) => x * d[j])),
+        fInv(v),
+      );
+    }
+  } catch {
+    return null;
+  }
+  if (y.some((r) => r.some((x) => !Number.isFinite(x))) || fNorm1(fAdd(fMul(y, y), a, -1)) > 1e-8 * scale) return null;
+  return y;
 }
 
 function fSqrtRaw(a: F): F {

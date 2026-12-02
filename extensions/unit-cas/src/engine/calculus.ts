@@ -1378,7 +1378,20 @@ function odeTable(kind: "euler" | "rk23") {
     const h = numberOf(args[5], env);
     if (!h || h <= 0 || ![t0, t1, ...y0].every(Number.isFinite) || y0.length !== yNames.length)
       throw new EvalError(`${name}: the range, initial values and step must be numbers`);
-    const sub = kind === "euler" ? Math.max(1, Math.round(args[6] ? (numberOf(args[6], env) ?? 1) : 1)) : 8;
+    let sub = 1;
+    let tol = 0.001;
+    if (args[6]) {
+      const extra = numberOf(args[6], env);
+      if (kind === "euler") {
+        if (extra === null || !Number.isInteger(extra) || extra < 1)
+          throw new EvalError("euler: the number of Euler steps must be a positive whole number");
+        sub = extra;
+      } else {
+        if (extra === null || !Number.isFinite(extra) || extra <= 0)
+          throw new EvalError("rk23: the tolerance must be a positive number");
+        tol = extra;
+      }
+    }
     const F = (tv: number, yv: number[]): number[] => {
       const locals = new Map(env.locals ?? []);
       locals.set(t, q(N.fl(tv)));
@@ -1391,34 +1404,63 @@ function odeTable(kind: "euler" | "rk23") {
     };
     const steps = Math.round((t1 - t0) / h);
     if (steps < 0 || steps > 10000) throw new EvalError(`${name}: too many steps`);
+    // Every step evaluates the expression: cap the total work so a huge step count cannot hang.
+    const MAX_SUBSTEPS = 1_000_000;
+    let budget = MAX_SUBSTEPS;
+    const spend = (n: number) => {
+      budget -= n;
+      if (budget < 0) throw new EvalError(`${name}: too many steps`);
+    };
+    if (kind === "euler") spend(steps * sub);
+    /** Classical Runge–Kutta from (ta, ya) over `span` in n equal sub-steps. */
+    const rk4 = (ta: number, ya: number[], span: number, n: number): number[] => {
+      spend(n);
+      const dt = span / n;
+      let yv = ya;
+      for (let k = 0; k < n; k++) {
+        const tk = ta + k * dt;
+        const k1 = F(tk, yv);
+        const k2 = F(
+          tk + dt / 2,
+          yv.map((v, i) => v + (dt / 2) * k1[i]),
+        );
+        const k3 = F(
+          tk + dt / 2,
+          yv.map((v, i) => v + (dt / 2) * k2[i]),
+        );
+        const k4 = F(
+          tk + dt,
+          yv.map((v, i) => v + dt * k3[i]),
+        );
+        yv = yv.map((v, i) => v + (dt / 6) * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]));
+      }
+      return yv;
+    };
     const ts = [t0];
     const rows = y0.map((v) => [v]);
     let y = [...y0];
-    let tc = t0;
     for (let s = 0; s < steps; s++) {
-      const dt = h / sub;
-      for (let k = 0; k < sub; k++) {
-        if (kind === "euler") {
-          const d = F(tc, y);
+      const ta = t0 + s * h;
+      if (kind === "euler") {
+        const dt = h / sub;
+        for (let k = 0; k < sub; k++) {
+          const d = F(ta + k * dt, y);
           y = y.map((v, i) => v + dt * d[i]);
-        } else {
-          // Classical Runge–Kutta on sub-steps (accurate well beyond rk23's default tolerance).
-          const k1 = F(tc, y);
-          const k2 = F(
-            tc + dt / 2,
-            y.map((v, i) => v + (dt / 2) * k1[i]),
-          );
-          const k3 = F(
-            tc + dt / 2,
-            y.map((v, i) => v + (dt / 2) * k2[i]),
-          );
-          const k4 = F(
-            tc + dt,
-            y.map((v, i) => v + dt * k3[i]),
-          );
-          y = y.map((v, i) => v + (dt / 6) * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]));
         }
-        tc += dt;
+      } else {
+        // Step doubling: halve the sub-step until two runs agree within the tolerance.
+        let n = 4;
+        let coarse = rk4(ta, y, h, n);
+        for (;;) {
+          const fine = rk4(ta, y, h, 2 * n);
+          const err = Math.max(...fine.map((v, i) => Math.abs(v - coarse[i]) / Math.max(1, Math.abs(v))));
+          coarse = fine;
+          n *= 2;
+          if (!Number.isFinite(err)) throw new EvalError("rk23: the solution is not finite");
+          if (err <= tol) break;
+          if (n >= 65536) throw new EvalError("rk23: unable to reach the tolerance");
+        }
+        y = coarse;
       }
       ts.push(t0 + (s + 1) * h);
       y.forEach((v, i) => rows[i].push(v));

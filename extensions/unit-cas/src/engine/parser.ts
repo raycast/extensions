@@ -10,7 +10,7 @@ type Tok =
   | { t: "id"; s: string; fn?: boolean }
   | { t: "unit"; s: string }
   /** `ws`: whitespace came right before it (m[1] indexes, m [1] multiplies). */
-  | { t: "op"; s: string; ws?: boolean }
+  | { t: "op"; s: string; ws?: boolean; env?: boolean }
   | { t: "kw"; s: "and" | "or" | "xor" | "not" }
   | { t: "cmd"; s: string }
   | { t: "raw"; cmd: string; args: string[] }
@@ -518,7 +518,8 @@ function lex(src: string, latex: boolean): Tok[] {
           if (name === "begin") {
             if (det) push({ t: "id", s: "det", fn: true }, { t: "op", s: "(" });
             // Never glued to what comes before: A\begin{pmatrix}…\end{pmatrix} multiplies.
-            push({ t: "op", s: "[", ws: true });
+            // `env`: always a matrix, even with one element (\begin{bmatrix}2\end{bmatrix} is [[2]]).
+            push({ t: "op", s: "[", ws: true, env: true });
           } else {
             push({ t: "op", s: "]" });
             if (det) push({ t: "op", s: ")" });
@@ -1302,7 +1303,7 @@ class Parser {
   }
 
   /** The rows of a matrix after its "[": [[1,2][3,4]], [[1,2],[3,4]], [1,2;3,4] or [1,2,3]. */
-  private parseMatrix(): Node {
+  private parseMatrix(env = false): Node {
     const rows: Node[][] = [];
     if (this.isOp("[")) {
       while (this.eat("[")) {
@@ -1326,7 +1327,7 @@ class Parser {
         break;
       }
       // [x] is a bracket, as in \left[x+1\right]^2.
-      if (rows.length === 1 && rows[0].length === 1) return rows[0][0];
+      if (rows.length === 1 && rows[0].length === 1 && !env) return rows[0][0];
     }
     if (!rows.length || rows.some((r) => !r.length)) throw new ParseError("Empty matrix row");
     if (rows.some((r) => r.length !== rows[0].length)) throw new ParseError("Matrix rows must have the same length");
@@ -1418,7 +1419,7 @@ class Parser {
         return n;
       }
       case "[":
-        return this.parseMatrix();
+        return this.parseMatrix(t.t === "op" && !!t.env);
       case "{": {
         const items = this.parseArgs("}");
         if (items.length === 1 && this.latex) return items[0];
