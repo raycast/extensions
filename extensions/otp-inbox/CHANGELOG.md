@@ -1,5 +1,9 @@
 # OTP Inbox Changelog
 
+## [Fix] - {PR_MERGE_DATE}
+
+- Trim and lowercase custom filter keywords so entries like "Code, Verify" match
+
 ## [Extension Improvement] - 2026-03-06
 
 - Add Windows support
