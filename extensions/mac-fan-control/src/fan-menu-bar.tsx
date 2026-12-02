@@ -12,6 +12,7 @@ import {
 import { triggerDetail, triggerLabel } from "./labels";
 import { describeError, needsSetup } from "./install";
 import { openCommand } from "./launch";
+import { SETUP_LABEL, openSetup, setupPrimaryAction } from "./setup";
 
 // The menu is often left open while watching a workload, and the `interval` in
 // package.json only restarts the command, which does not re-render an open menu.
@@ -47,7 +48,10 @@ export default function Command() {
       await showHUD(confirmation);
       revalidate();
     } catch (error) {
-      showFailureToast(describeError(error), { title: "Failed" });
+      showFailureToast(describeError(error), {
+        title: "Failed",
+        primaryAction: setupPrimaryAction(error),
+      });
     }
   }
 
@@ -79,14 +83,9 @@ export default function Command() {
           />
           {needsSetup(error) ? (
             <MenuBarExtra.Item
-              title="Set Up Fan Control…"
+              title={SETUP_LABEL}
               icon={Icon.Download}
-              onAction={() =>
-                openCommand(
-                  "fan-control-setup",
-                  "Could not open Set Up Fan Control",
-                )
-              }
+              onAction={openSetup}
             />
           ) : null}
         </MenuBarExtra.Section>

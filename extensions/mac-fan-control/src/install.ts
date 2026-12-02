@@ -56,8 +56,9 @@ export async function readInstallState(): Promise<InstallState> {
 // is gone; both are fixed by the setup command.
 const SETUP_ERROR = /is not installed|NOPASSWD rule is missing/;
 
-export function needsSetup(error: Error): boolean {
-  return SETUP_ERROR.test(error.message);
+export function needsSetup(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return SETUP_ERROR.test(message);
 }
 
 // The client's setup errors end with a terminal instruction. In Raycast the setup

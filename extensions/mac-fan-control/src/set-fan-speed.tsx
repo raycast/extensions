@@ -21,7 +21,7 @@ import {
   setPercent,
 } from "macos-fan-control-client";
 import { describeError, needsSetup } from "./install";
-import { openCommand } from "./launch";
+import { SetupAction, setupPrimaryAction } from "./setup";
 
 const PRESETS = [100, 85, 70, 55, 40, 25, 0];
 const CONFIRM_BELOW = 50;
@@ -46,7 +46,10 @@ export default function Command() {
       revalidate();
     } catch (error) {
       await toast.hide();
-      showFailureToast(describeError(error), { title: "Failed" });
+      showFailureToast(describeError(error), {
+        title: "Failed",
+        primaryAction: setupPrimaryAction(error),
+      });
     }
   }
 
@@ -66,27 +69,18 @@ export default function Command() {
     );
   }
 
-  return (
-    <List isLoading={isLoading}>
-      {error ? (
+  // An empty view only renders when the list has no items, so the failure has to
+  // replace the presets instead of sitting above them.
+  if (error) {
+    return (
+      <List isLoading={isLoading}>
         <List.EmptyView
           icon={Icon.Warning}
           title="Fan Control Unavailable"
           description={describeError(error)}
           actions={
             <ActionPanel>
-              {needsSetup(error) ? (
-                <Action
-                  title="Set up Fan Control…"
-                  icon={Icon.Download}
-                  onAction={() =>
-                    openCommand(
-                      "fan-control-setup",
-                      "Could not open Set Up Fan Control",
-                    )
-                  }
-                />
-              ) : null}
+              {needsSetup(error) ? <SetupAction /> : null}
               <Action
                 title="Refresh"
                 icon={Icon.ArrowClockwise}
@@ -96,7 +90,12 @@ export default function Command() {
             </ActionPanel>
           }
         />
-      ) : null}
+      </List>
+    );
+  }
+
+  return (
+    <List isLoading={isLoading}>
       {/* Set Fan Speed is a root command, so the bottom bar shows its own title;
           the current mode and speed live here instead. */}
       <List.Section

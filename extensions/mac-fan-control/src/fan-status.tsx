@@ -22,6 +22,7 @@ import {
 import { sensorLabel, triggerDetail, triggerLabel } from "./labels";
 import { describeError, needsSetup } from "./install";
 import { openCommand } from "./launch";
+import { SetupAction, setupPrimaryAction } from "./setup";
 
 // Reading the temperatures walks the whole SMC key index (~0.5 s), so poll on a
 // calmer cadence than the fans themselves change.
@@ -80,7 +81,10 @@ export default function Command() {
       revalidate();
     } catch (error) {
       await toast.hide();
-      showFailureToast(describeError(error), { title: "Failed" });
+      showFailureToast(describeError(error), {
+        title: "Failed",
+        primaryAction: setupPrimaryAction(error),
+      });
     }
   }
 
@@ -137,24 +141,14 @@ export default function Command() {
       }
       actions={
         <ActionPanel>
+          {/* Without the helper nothing else can work, so setup leads. */}
+          {error && needsSetup(error) ? <SetupAction /> : null}
           <Action
             title="Refresh"
             icon={Icon.ArrowClockwise}
             shortcut={Keyboard.Shortcut.Common.Refresh}
             onAction={revalidate}
           />
-          {error && needsSetup(error) ? (
-            <Action
-              title="Set up Fan Control…"
-              icon={Icon.Download}
-              onAction={() =>
-                openCommand(
-                  "fan-control-setup",
-                  "Could not open Set Up Fan Control",
-                )
-              }
-            />
-          ) : null}
           <Action
             title="Cool Until Below…"
             icon={Icon.Snowflake}
