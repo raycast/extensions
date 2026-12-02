@@ -5,6 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
+import { compareAdobeVersionFolders } from "../utils/adobeApps";
 import { IPlatformAdapter } from "./types";
 
 const execFileAsync = promisify(execFile);
@@ -81,24 +82,26 @@ export class WindowsPlatformAdapter implements IPlatformAdapter {
     const systemDrive = `${systemDriveLetter}:\\`;
 
     let searchRoots: string[] = [];
+    const systemRoot = fs.existsSync(userProfile) ? userProfile : systemDrive;
+
     if (scope === "home") {
       searchRoots = [userProfile];
     } else if (scope === "system") {
-      searchRoots = [systemDrive];
+      searchRoots = [systemRoot];
     } else if (scope === "all" || scope === "global") {
       const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
       for (const letter of letters) {
         const rootPath = `${letter}:\\`;
         try {
           if (fs.existsSync(rootPath)) {
-            searchRoots.push(rootPath);
+            searchRoots.push(letter === systemDriveLetter ? systemRoot : rootPath);
           }
         } catch {
           // Skip inaccessible drives
         }
       }
       if (searchRoots.length === 0) {
-        searchRoots = [systemDrive];
+        searchRoots = [systemRoot];
       }
     } else {
       if (!fs.existsSync(scope)) {
@@ -114,7 +117,7 @@ export class WindowsPlatformAdapter implements IPlatformAdapter {
     const script = [
       `$roots = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('${base64Roots}')) | ConvertFrom-Json;`,
       `$term = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('${base64Term}'));`,
-      `Get-ChildItem -LiteralPath $roots -Include '*.prproj' -Recurse -Depth 6 -ErrorAction SilentlyContinue | Where-Object { [string]::IsNullOrEmpty($term) -or $_.Name.IndexOf($term, [System.StringComparison]::OrdinalIgnoreCase) -ge 0 } | Select-Object -ExpandProperty FullName -First ${limit}`,
+      `Get-ChildItem -LiteralPath $roots -Include '*.prproj' -Recurse -Depth 12 -ErrorAction SilentlyContinue | Where-Object { [string]::IsNullOrEmpty($term) -or $_.Name.IndexOf($term, [System.StringComparison]::OrdinalIgnoreCase) -ge 0 } | Select-Object -ExpandProperty FullName -First ${limit}`,
     ].join(" ");
 
     const stdout = await runPowerShellScript(script, { timeout: 8000, signal });
@@ -167,8 +170,7 @@ export class WindowsPlatformAdapter implements IPlatformAdapter {
       const entries = await fs.promises.readdir(adobeDir);
       const premiereFolders = entries
         .filter((e) => e.startsWith("Adobe Premiere Pro"))
-        .sort()
-        .reverse();
+        .sort(compareAdobeVersionFolders);
 
       for (const folder of premiereFolders) {
         const exePath = path.join(adobeDir, folder, "Adobe Premiere Pro.exe");

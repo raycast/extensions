@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
+import { compareAdobeVersionFolders } from "../utils/adobeApps";
 import { IPlatformAdapter } from "./types";
 
 const execFileAsync = promisify(execFile);
@@ -153,11 +154,10 @@ export class MacOSPlatformAdapter implements IPlatformAdapter {
     try {
       if (!fs.existsSync(applicationsDir)) return null;
       const entries = await fs.promises.readdir(applicationsDir);
-      // Look for Adobe Premiere Pro folders e.g. "Adobe Premiere Pro 2026", "Adobe Premiere Pro 2025"
+      // Look for Adobe Premiere Pro folders e.g. "Adobe Premiere Pro 2026", "Adobe Premiere Pro CC 2019"
       const premiereFolders = entries
         .filter((e) => e.startsWith("Adobe Premiere Pro") && !e.endsWith(".zip"))
-        .sort()
-        .reverse();
+        .sort(compareAdobeVersionFolders);
 
       for (const folder of premiereFolders) {
         const fullFolder = path.join(applicationsDir, folder);

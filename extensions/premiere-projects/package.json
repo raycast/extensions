@@ -119,7 +119,8 @@
     "typescript": "^5.8.2"
   },
   "overrides": {
-    "esbuild": "^0.28.2"
+    "esbuild": "^0.28.2",
+    "cross-spawn": "^7.1.1"
   },
   "scripts": {
     "build": "ray build",

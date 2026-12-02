@@ -130,7 +130,7 @@ export default function RecentProjectsCommand() {
       }
     }
     const filtered = filterPremiereFiles(list, searchText);
-    return sortPremiereFiles(filtered, sortBy);
+    return sortBy === "recent" ? filtered : sortPremiereFiles(filtered, sortBy);
   }, [files, searchText, sortBy, selectedLocation, error]);
 
   const accessory = (
