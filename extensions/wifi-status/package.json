@@ -1,0 +1,178 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "wifi-status",
+  "title": "Wi-Fi Status",
+  "description": "Find out whether a bad connection is your Wi-Fi, router, provider, DNS or the website, and what to do about it.",
+  "icon": "icon.png",
+  "author": "julianpaul",
+  "license": "MIT",
+  "categories": [
+    "System",
+    "Developer Tools"
+  ],
+  "keywords": [
+    "wifi",
+    "wi-fi",
+    "network",
+    "internet",
+    "slow internet",
+    "diagnose",
+    "router",
+    "ping",
+    "dns",
+    "speed test",
+    "bufferbloat",
+    "signal"
+  ],
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "is-it-the-wifi",
+      "title": "Wi-Fi Status",
+      "description": "What limits calls, gaming, streaming and downloads, each part of your connection, a speed test and a website check",
+      "mode": "view",
+      "keywords": [
+        "is it the wifi",
+        "wifi",
+        "slow internet",
+        "diagnose",
+        "speed test",
+        "bufferbloat",
+        "channel",
+        "radar",
+        "website",
+        "why"
+      ],
+      "preferences": [
+        {
+          "name": "speak",
+          "title": "Voice",
+          "label": "Say \"Keep going\" or \"Go back\" out loud",
+          "description": "In Find a Better Spot, speak the direction while you walk around",
+          "type": "checkbox",
+          "required": false,
+          "default": false
+        }
+      ]
+    },
+    {
+      "name": "menu-bar",
+      "title": "Wi-Fi Status in Menu Bar",
+      "description": "Wi-Fi verdict and key numbers in the menu bar, with an optional speed test when you join a network",
+      "mode": "menu-bar",
+      "interval": "2m"
+    },
+    {
+      "name": "speed-test-background",
+      "title": "Run Speed Test in Background",
+      "description": "Run a speed test without a window and show the result in the menu bar",
+      "mode": "no-view",
+      "disabledByDefault": true
+    }
+  ],
+  "tools": [
+    {
+      "name": "check-connection",
+      "title": "Check Connection",
+      "description": "Measure the Wi-Fi signal, router, internet, DNS, VPN and connections of this Mac right now, and return the verdict, what it means for video calls, gaming, 4K streaming and big downloads (smooth, may stutter or limited), and every reading with its color (green good, orange or red only when it limits something you do, blue or info for context, gray not measured)."
+    },
+    {
+      "name": "check-site",
+      "title": "Check Website",
+      "description": "Check why one website does not load on this network: DNS answers from three resolvers, the website's answer (after redirects), connections to the site, the packet size (MTU) and the internet provider. The public IP is left out."
+    }
+  ],
+  "ai": {
+    "instructions": "Use check-connection for any question about a slow, laggy or broken connection (video calls, games, streaming, downloads, Wi-Fi). Use check-site when the user names a website that does not load. Answer from the returned readings: lead with the verdict headline, say what it means for the activity the user asked about (from activities), explain the one or two readings that matter, and give the numbered steps. Never invent readings. Orange and red mark only what limits the user; readings marked info or blue are context (VPN, unreliable router ping, a link rate that is fine), not problems.",
+    "evals": [
+      {
+        "input": "@wifi-status why is my Zoom lagging?",
+        "mocks": {
+          "check-connection": {
+            "verdict": {
+              "state": "bufferbloat",
+              "headline": "Calls will stutter when something downloads."
+            }
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "check-connection"
+          }
+        ]
+      },
+      {
+        "input": "@wifi-status github.com won't load",
+        "mocks": {
+          "check-site": {
+            "verdict": {
+              "state": "clean",
+              "headline": "Nothing on this Mac explains it."
+            }
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "check-site"
+          }
+        ]
+      }
+    ]
+  },
+  "preferences": [
+    {
+      "name": "internetTarget",
+      "title": "Internet Ping Target",
+      "description": "The address pinged to measure the internet: an IP address or host name (default: Cloudflare's 1.1.1.1)",
+      "type": "textfield",
+      "required": false,
+      "default": "1.1.1.1",
+      "placeholder": "1.1.1.1"
+    },
+    {
+      "name": "autoSpeedTest",
+      "title": "Automatic Speed Test",
+      "description": "Run a speed test in the background when you join a network (needs the menu bar command and Run Speed Test in Background, which is off until you enable it). A test can move about 1 to 2 GB of data. Never runs on a phone hotspot or in Low Data Mode.",
+      "type": "dropdown",
+      "required": false,
+      "default": "off",
+      "data": [
+        {
+          "title": "Off",
+          "value": "off"
+        },
+        {
+          "title": "New Networks Only",
+          "value": "new"
+        },
+        {
+          "title": "Every Time I Join",
+          "value": "always"
+        }
+      ]
+    }
+  ],
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.14.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.20.5",
+    "@types/react": "^19.3.0",
+    "eslint": "^9.39.5",
+    "jiti": "^2.7.0",
+    "prettier": "^3.9.10",
+    "typescript": "^6.0.3"
+  }
+}
