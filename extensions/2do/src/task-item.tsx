@@ -139,7 +139,7 @@ export function TaskItem({
   // Outside Show Items, an item shows its project or checklist after its list.
   const container = useContainer(t, parent);
   const itemsDone = items.data?.filter((i) => i.completed).length ?? 0;
-  const pace = items.data ? projectPace(t, items.data) : undefined;
+  const pace = items.data && !t.completed ? projectPace(t, items.data) : undefined;
   // Ring: green on pace (or no due date), orange off pace, gray before any item is done.
   const ringColor = !pace || pace.onPace ? Color.Green : pace.finishBy ? Color.Orange : Color.SecondaryText;
   const onChange = () => {

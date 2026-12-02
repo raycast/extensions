@@ -322,6 +322,8 @@ export type Pace = {
   onPace: boolean; // finishBy lands on or before the due date
   neededToday: number; // more items to check off today to stay on track for the due date
   aheadDays: number; // whole days you could skip entirely and still finish by the due date at this rate
+  left: number; // open items still to check off
+  overdue: boolean; // due date is before today
   due: string;
 };
 
@@ -349,7 +351,9 @@ export function projectPace(parent: Task, items: Task[], now = new Date()): Pace
     (i) => i.completed && i.completion_date && ymd(new Date(i.completion_date)) === today,
   ).length;
   const daysLeft = dayNumber(due) - dayNumber(today) + 1;
-  const quota = daysLeft > 0 ? Math.ceil((left + doneToday) / daysLeft) : left + doneToday;
+  const overdue = due < today;
+  // Past due: no daily catch-up target can meet the deadline.
+  const quota = overdue ? 0 : daysLeft > 0 ? Math.ceil((left + doneToday) / daysLeft) : left + doneToday;
   const aheadDays = finishBy && finishBy <= due ? dayNumber(due) - dayNumber(finishBy) : 0;
   return {
     perDay,
@@ -357,6 +361,8 @@ export function projectPace(parent: Task, items: Task[], now = new Date()): Pace
     onPace: !!finishBy && finishBy <= due,
     neededToday: Math.max(0, quota - doneToday),
     aheadDays,
+    left,
+    overdue,
     due,
   };
 }
@@ -368,6 +374,7 @@ export const daysLabel = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
 
 // "1.2/day · finishes Dec 4 · on pace for Dec 6", or the catch-up count when off pace.
 export function paceSummary(p: Pace) {
+  if (p.overdue) return `${p.left} remaining · overdue since ${shortDate(p.due)}`;
   const rate = p.perDay > 0 ? `${+p.perDay.toFixed(p.perDay < 1 ? 2 : 1)}/day` : "none done yet";
   const finish = p.finishBy ? ` · finishes ${shortDate(p.finishBy)}` : "";
   const verdict = p.onPace
