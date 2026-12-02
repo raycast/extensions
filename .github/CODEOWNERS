@@ -2460,6 +2460,7 @@
 /extensions/protondb                                                @LitoMore
 /extensions/prowlarr                                                @Elcaten
 /extensions/proxmox                                                 @CzBiX @xmok @j3lte
+/extensions/proxy-manager                                           @chaim-chv
 /extensions/proxyman                                                @NghiaTranUIT @05bmckay
 /extensions/prusa                                                   @chadrwalters @wesbaker
 /extensions/psn                                                     @kylinwowo
