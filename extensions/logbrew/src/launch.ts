@@ -1,14 +1,10 @@
-import { LaunchType, launchCommand } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
+import { LaunchType, launchCommand, showHUD } from "@raycast/api";
 
 async function openSearchIssues(): Promise<void> {
   try {
     await launchCommand({ name: "search-issues", type: LaunchType.UserInitiated });
-  } catch (error) {
-    await showFailureToast(error, {
-      message: "Turn on Search Issues in Raycast Settings, then retry.",
-      title: "Can't Open Search Issues",
-    });
+  } catch {
+    await showHUD("Search Issues is off. Turn it on in Raycast Settings.");
   }
 }
 
