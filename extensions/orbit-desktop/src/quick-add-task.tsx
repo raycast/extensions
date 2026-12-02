@@ -1,10 +1,18 @@
 import type { LaunchProps } from "@raycast/api";
-import { CaptureForm } from "./components/capture-form.tsx";
+import { CaptureForm, type CaptureValues } from "./components/capture-form.tsx";
 
 export default function QuickAddTask({
   launchContext,
-}: LaunchProps<{ launchContext: { projectId?: string } }>) {
+  draftValues,
+}: LaunchProps<{
+  launchContext: { projectId?: string };
+  draftValues: CaptureValues;
+}>) {
   return (
-    <CaptureForm mode="task" initialProjectId={launchContext?.projectId} />
+    <CaptureForm
+      mode="task"
+      initialProjectId={launchContext?.projectId}
+      draftValues={draftValues}
+    />
   );
 }

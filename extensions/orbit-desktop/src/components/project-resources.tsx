@@ -8,6 +8,7 @@ import {
   LaunchType,
   launchCommand,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useProject } from "../hooks/use-orbit.ts";
 import { projectDeepLink, type Project } from "../lib/orbit.ts";
 import { resourceUrl } from "../lib/projects.ts";
@@ -27,24 +28,36 @@ export function CaptureActions({ projectId }: { projectId: string }) {
       <Action
         title="Quick Add Task"
         icon={Icon.Plus}
-        onAction={() =>
-          launchCommand({
-            name: "quick-add-task",
-            type: LaunchType.UserInitiated,
-            context: { projectId },
-          })
-        }
+        onAction={async () => {
+          try {
+            await launchCommand({
+              name: "quick-add-task",
+              type: LaunchType.UserInitiated,
+              context: { projectId },
+            });
+          } catch (error) {
+            await showFailureToast(error, {
+              title: "Could Not Open Quick Add Task",
+            });
+          }
+        }}
       />
       <Action
         title="Append to Scratchpad"
         icon={Icon.Pencil}
-        onAction={() =>
-          launchCommand({
-            name: "append-to-scratchpad",
-            type: LaunchType.UserInitiated,
-            context: { projectId },
-          })
-        }
+        onAction={async () => {
+          try {
+            await launchCommand({
+              name: "append-to-scratchpad",
+              type: LaunchType.UserInitiated,
+              context: { projectId },
+            });
+          } catch (error) {
+            await showFailureToast(error, {
+              title: "Could Not Open Append to Scratchpad",
+            });
+          }
+        }}
       />
     </>
   );

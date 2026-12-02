@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
 import { getApplications } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
 import { readWorkspace, type Project } from "../lib/orbit.ts";
 import { detectConnection } from "../lib/installation.ts";
-import { readProject, type ProjectDetails } from "../lib/projects.ts";
+import { readProject } from "../lib/projects.ts";
 
 export async function connection() {
   let applications;
@@ -17,83 +18,53 @@ export async function connection() {
 }
 
 export function useWorkspace() {
+  const abortable = useRef<AbortController | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string>();
-  const [revision, setRevision] = useState(0);
-  useEffect(() => {
-    const controller = new AbortController();
-    setProjects([]);
-    setLoading(true);
-    setError(undefined);
-    async function load() {
-      try {
-        await readWorkspace(
-          await connection(),
-          controller.signal,
-          (projects) => {
-            if (!controller.signal.aborted) setProjects([...projects]);
-          },
-        );
-      } catch (error) {
-        if (!controller.signal.aborted)
-          setError(
-            error instanceof Error
-              ? error.message
-              : "Could not load Orbit projects.",
-          );
-      } finally {
-        if (!controller.signal.aborted) setLoading(false);
-      }
-    }
-    void load();
-    return () => controller.abort();
-  }, [revision]);
+  const { isLoading, error, revalidate } = usePromise(
+    async () => {
+      const signal = abortable.current?.signal;
+      return readWorkspace(await connection(), signal, (projects) => {
+        if (!signal?.aborted) setProjects([...projects]);
+      });
+    },
+    [],
+    {
+      abortable,
+      onWillExecute: () => setProjects([]),
+      failureToastOptions: { title: "Could Not Load Orbit Projects" },
+    },
+  );
   return {
     projects,
-    loading,
-    error,
-    refresh: () => setRevision((value) => value + 1),
+    loading: isLoading,
+    error: error?.message,
+    refresh: revalidate,
   };
 }
 
 export function useProject(projectId: string) {
-  const [details, setDetails] = useState<ProjectDetails>();
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string>();
-  const [revision, setRevision] = useState(0);
-  useEffect(() => {
-    const controller = new AbortController();
-    setDetails(undefined);
-    setError(undefined);
-    setLoading(Boolean(projectId));
-    async function load() {
-      if (!projectId) return;
-      try {
-        const details = await readProject(
-          await connection(),
-          projectId,
-          controller.signal,
-        );
-        if (!controller.signal.aborted) setDetails(details);
-      } catch (error) {
-        if (!controller.signal.aborted)
-          setError(
-            error instanceof Error
-              ? error.message
-              : "Could not read this project.",
-          );
-      } finally {
-        if (!controller.signal.aborted) setLoading(false);
-      }
-    }
-    void load();
-    return () => controller.abort();
-  }, [projectId, revision]);
+  const abortable = useRef<AbortController | null>(null);
+  const {
+    data: details,
+    isLoading,
+    error,
+    revalidate,
+  } = usePromise(
+    async (id: string) => {
+      const signal = abortable.current?.signal;
+      return readProject(await connection(), id, signal);
+    },
+    [projectId],
+    {
+      abortable,
+      execute: Boolean(projectId),
+      failureToastOptions: { title: "Could Not Read Project" },
+    },
+  );
   return {
     details: details?.id === projectId ? details : undefined,
-    loading,
-    error,
-    refresh: () => setRevision((value) => value + 1),
+    loading: isLoading,
+    error: error?.message,
+    refresh: revalidate,
   };
 }

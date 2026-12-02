@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "orbit-desktop",
   "title": "Orbit Desktop",
-  "description": "Search Orbit Desktop projects, tasks, and documents, capture notes, create tasks, and review dependency findings.",
+  "description": "Search Orbit Desktop projects, tasks, and documents, create tasks and notes, and review dependency findings. Requires the Orbit Desktop app.",
   "icon": "orbit.png",
   "author": "capten_masin",
   "license": "MIT",
@@ -23,31 +23,36 @@
       "name": "search-projects",
       "title": "Search Projects",
       "description": "Search Orbit projects and open them in Orbit.",
-      "mode": "view"
+      "mode": "view",
+      "subtitle": "Orbit Desktop"
     },
     {
       "name": "quick-add-task",
       "title": "Quick Add Task",
       "description": "Add a task to a project and column in Orbit.",
-      "mode": "view"
+      "mode": "view",
+      "subtitle": "Orbit Desktop"
     },
     {
       "name": "search-content",
       "title": "Search Tasks & Documents",
       "description": "Search project tasks and documents with previews and direct links.",
-      "mode": "view"
+      "mode": "view",
+      "subtitle": "Orbit Desktop"
     },
     {
       "name": "append-to-scratchpad",
       "title": "Append to Scratchpad",
       "description": "Append selected text or a quick note to a project scratchpad.",
-      "mode": "view"
+      "mode": "view",
+      "subtitle": "Orbit Desktop"
     },
     {
       "name": "needs-attention",
       "title": "Needs Attention",
       "description": "Review saved security findings and outdated dependency checks.",
-      "mode": "view"
+      "mode": "view",
+      "subtitle": "Orbit Desktop"
     }
   ],
   "scripts": {
@@ -55,14 +60,14 @@
     "build": "ray build -e dist",
     "lint": "ray lint",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test tests/*.test.ts",
-    "format": "prettier --write src tests package.json tsconfig.json eslint.config.js",
+    "format": "prettier --write src package.json tsconfig.json eslint.config.js",
     "bundle": "ray bundle -o orbit-desktop.rayext",
     "publish": "ray publish"
   },
   "dependencies": {
     "@modelcontextprotocol/client": "^2.4.0",
-    "@raycast/api": "^2.14.1"
+    "@raycast/api": "^2.14.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",

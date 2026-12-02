@@ -15,7 +15,7 @@ import { projectDeepLink } from "../lib/orbit.ts";
 import { appendScratchpad, createTask } from "../lib/projects.ts";
 import { ConnectionActions, projectIcon } from "./common.tsx";
 
-interface Values {
+export interface CaptureValues {
   projectId: string;
   columnId?: string;
   title?: string;
@@ -26,15 +26,19 @@ interface Values {
 export function CaptureForm({
   mode,
   initialProjectId,
+  draftValues,
 }: {
   mode: "task" | "scratchpad";
   initialProjectId?: string;
+  draftValues?: CaptureValues;
 }) {
   const workspace = useWorkspace();
-  const [projectId, setProjectId] = useState(initialProjectId ?? "");
-  const [columnId, setColumnId] = useState("");
+  const [projectId, setProjectId] = useState(
+    draftValues?.projectId ?? initialProjectId ?? "",
+  );
+  const [columnId, setColumnId] = useState(draftValues?.columnId ?? "");
   const [selectedText, setSelectedText] = useState<string | undefined>(
-    mode === "task" ? "" : undefined,
+    mode === "task" || draftValues ? (draftValues?.text ?? "") : undefined,
   );
   const [fieldError, setFieldError] = useState<string>();
   const [saving, setSaving] = useState(false);
@@ -52,11 +56,12 @@ export function CaptureForm({
       );
   }, [projectId, workspace.projects]);
   useEffect(() => {
+    if (!project.details) return;
     if (!project.details?.board.some((column) => column.id === columnId))
       setColumnId(project.details?.board[0]?.id ?? "");
   }, [project.details, columnId]);
   useEffect(() => {
-    if (mode !== "scratchpad") return;
+    if (mode !== "scratchpad" || draftValues) return;
     let active = true;
     void getSelectedText()
       .catch(() => "")
@@ -66,9 +71,9 @@ export function CaptureForm({
     return () => {
       active = false;
     };
-  }, [mode]);
+  }, [mode, draftValues]);
 
-  async function submit(values: Values): Promise<boolean> {
+  async function submit(values: CaptureValues): Promise<boolean> {
     if (submitting.current) return false;
     const text = mode === "task" ? (values.title ?? "") : (values.text ?? "");
     if (!text.trim()) {
@@ -140,9 +145,6 @@ export function CaptureForm({
   return (
     <Form
       enableDrafts
-      navigationTitle={
-        mode === "task" ? "Quick Add Task" : "Append to Scratchpad"
-      }
       isLoading={
         workspace.loading ||
         project.loading ||
@@ -223,6 +225,7 @@ export function CaptureForm({
             id="title"
             title="Title"
             placeholder="Task title"
+            defaultValue={draftValues?.title}
             error={fieldError}
             onChange={() => setFieldError(undefined)}
           />
@@ -230,6 +233,7 @@ export function CaptureForm({
             id="description"
             title="Description"
             placeholder="Optional description"
+            defaultValue={draftValues?.description}
           />
         </>
       ) : (

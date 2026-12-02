@@ -4,10 +4,9 @@ import {
   Keyboard,
   getApplications,
   open,
-  showToast,
-  Toast,
   type Image,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import type { Project } from "../lib/orbit.ts";
 import { projectInitials } from "../lib/project-icons.ts";
 import { orbitApplication } from "../lib/installation.ts";
@@ -33,13 +32,8 @@ export function ConnectionActions({ refresh }: { refresh: () => void }) {
           try {
             await open(orbitApplication(await getApplications()).path);
           } catch (error) {
-            await showToast({
-              style: Toast.Style.Failure,
+            await showFailureToast(error, {
               title: "Could Not Open Orbit",
-              message:
-                error instanceof Error
-                  ? error.message
-                  : "Install Orbit and try again.",
             });
           }
         }}

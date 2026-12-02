@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
 import { ConnectionActions, projectIcon } from "./components/common.tsx";
 import { readAttention, type AttentionProject } from "./lib/attention.ts";
 import { projectDeepLink } from "./lib/orbit.ts";
@@ -7,36 +8,26 @@ import { connection } from "./hooks/use-orbit.ts";
 
 export default function NeedsAttention() {
   const [rows, setRows] = useState<AttentionProject[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string>();
+  const abortable = useRef<AbortController | null>(null);
   const [filter, setFilter] = useState("attention");
-  const [revision, setRevision] = useState(0);
-  useEffect(() => {
-    const controller = new AbortController();
-    setRows([]);
-    setLoading(true);
-    setError(undefined);
-    async function load() {
-      try {
-        await readAttention(await connection(), controller.signal, (rows) => {
-          if (!controller.signal.aborted) setRows(rows);
-        });
-      } catch (error) {
-        if (!controller.signal.aborted)
-          setError(
-            error instanceof Error
-              ? error.message
-              : "Could not read saved checks.",
-          );
-      } finally {
-        if (!controller.signal.aborted) setLoading(false);
-      }
-    }
-    void load();
-    return () => controller.abort();
-  }, [revision]);
-
-  const refresh = () => setRevision((value) => value + 1);
+  const {
+    isLoading: loading,
+    error,
+    revalidate: refresh,
+  } = usePromise(
+    async () => {
+      const signal = abortable.current?.signal;
+      return readAttention(await connection(), signal, (rows) => {
+        if (!signal?.aborted) setRows(rows);
+      });
+    },
+    [],
+    {
+      abortable,
+      onWillExecute: () => setRows([]),
+      failureToastOptions: { title: "Could Not Read Saved Checks" },
+    },
+  );
   const visible = rows.filter(({ summary, error }) =>
     filter === "security"
       ? summary.security > 0
@@ -71,7 +62,7 @@ export default function NeedsAttention() {
               : "No Matching Attention Items"
         }
         description={
-          error ??
+          error?.message ??
           "Uses Orbit's saved dependency checks. Run or refresh checks in Orbit."
         }
         actions={
