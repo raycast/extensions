@@ -1,6 +1,6 @@
 # App Folders Changelog
 
-## [Windows Support] - {PR_MERGE_DATE}
+## [Windows Support] - 2026-12-02
 
 - Add full Windows support
 - Discover Windows `.exe`, Start Menu `.lnk`/`.appref-ms`, and Microsoft Store/UWP (`shell:AppsFolder`) applications
