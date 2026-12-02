@@ -492,36 +492,46 @@ function fSqrtEigen(a: F): F | null {
   // noise around zero, even when a large entry elsewhere makes ‖A‖ huge.
   const noise = 64 * Number.EPSILON * scale;
   const root = (l: number) => (l < -noise ? NaN : Math.sqrt(Math.max(0, l)));
-  let y: F;
+  const ok = (y: F) => y.every((r) => r.every(Number.isFinite)) && fNorm1(fAdd(fMul(y, y), a, -1)) <= 1e-12 * scale;
   try {
     if (isSymmetric(a)) {
       const { values, vectors } = jacobi(a);
       const d = values.map(root);
-      y = fMul(
+      const y = fMul(
         vectors.map((r) => r.map((x, j) => x * d[j])),
         transpose(vectors),
       );
-    } else {
-      const ls = eigenvalues(a);
-      if (ls.some((l) => Math.abs(l[1]) > noise)) return null;
-      // Sylvester: √A = Σ √λᵢ·Π (A − λⱼI)/(λᵢ − λⱼ) over the distinct eigenvalues. Exact for a diagonalizable A, with
-      // no eigenvectors needed, so a repeated eigenvalue (rank-deficient A) is fine; the check below rejects the rest.
-      const distinct: number[] = [];
-      for (const l of ls.map((c) => c[0]).sort((p, q) => p - q))
-        if (!distinct.length || l - distinct[distinct.length - 1] > 1e-6 * scale) distinct.push(l);
-      const I = fIdentity(n);
-      y = a.map((r) => r.map(() => 0));
+      return ok(y) ? y : null;
+    }
+    const ls = eigenvalues(a);
+    if (ls.some((l) => Math.abs(l[1]) > noise)) return null;
+    const sorted = ls.map((c) => c[0]).sort((p, q) => p - q);
+    const I = fIdentity(n);
+    // Sylvester: √A = Σ √λᵢ·Π (A − λⱼI)/(λᵢ − λⱼ) over the distinct eigenvalues. Exact for a diagonalizable A, with
+    // no eigenvectors needed, so a repeated eigenvalue (rank-deficient A) is fine; the check rejects the rest.
+    // A repeated eigenvalue comes back from hqr as copies up to about √ε·‖A‖ apart, yet close eigenvalues can also be
+    // genuinely distinct: merge within the smallest window whose result checks out, starting with rounding noise only.
+    for (const window of [noise, 1e-10 * scale, 1e-8 * scale, 1e-6 * scale]) {
+      const groups: number[][] = [];
+      for (const l of sorted) {
+        const g = groups[groups.length - 1];
+        if (g && l - g[g.length - 1] <= window) g.push(l);
+        else groups.push([l]);
+      }
+      const distinct = groups.map((g) => g.reduce((x, v) => x + v, 0) / g.length);
+      let y: F = a.map((r) => r.map(() => 0));
       for (const li of distinct) {
         let term = fScale(I, root(li));
         for (const lj of distinct) if (lj !== li) term = fScale(fMul(term, fAdd(a, fScale(I, lj), -1)), 1 / (li - lj));
         y = fAdd(y, term);
       }
+      if (ok(y)) return y;
+      if (groups.length === 1) break; // Coarser windows cannot merge any further.
     }
   } catch {
-    return null;
+    // no eigen-based root
   }
-  if (y.some((r) => r.some((x) => !Number.isFinite(x))) || fNorm1(fAdd(fMul(y, y), a, -1)) > 1e-12 * scale) return null;
-  return y;
+  return null;
 }
 
 function fSqrtRaw(a: F): F {
