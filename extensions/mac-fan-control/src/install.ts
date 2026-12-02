@@ -54,8 +54,19 @@ export async function readInstallState(): Promise<InstallState> {
 
 // The client reports these two messages when the helper is missing or the rule
 // is gone; both are fixed by the setup command.
+const SETUP_ERROR = /is not installed|NOPASSWD rule is missing/;
+
 export function needsSetup(error: Error): boolean {
-  return /is not installed|NOPASSWD rule is missing/.test(error.message);
+  return SETUP_ERROR.test(error.message);
+}
+
+// The client's setup errors end with a terminal instruction. In Raycast the setup
+// action replaces it, so only the reason is shown.
+export function describeError(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  return SETUP_ERROR.test(message)
+    ? message.replace(/\s*Run scripts\/install\.sh.*$/s, "").trim()
+    : message;
 }
 
 // The helper is the binary Raycast builds from swift/MacFanControl: it exposes
@@ -74,24 +85,28 @@ function appleScriptLiteral(text: string): string {
 
 // Runs as root from one authorisation prompt. The helper arrives as $1, the hash
 // of the built binary as $2 and the user name as $3, so no value is ever spliced
-// into shell text. Existing directories are checked, never re-owned, and the
-// staged file is only installed when it still matches the helper that was built.
+// into shell text. Existing directories are checked, never re-owned. The staged
+// file is copied into a root-only directory first, and the copy is hashed and
+// installed from there: the user can replace $1, but not the copy, so a swap
+// between the hash check and the install cannot put different bytes in place.
 const INSTALL_SCRIPT = [
   "set -e",
   "if [ ! -d /usr/local ]; then /usr/bin/install -o root -g wheel -m 0755 -d /usr/local; fi",
   "if [ ! -d /usr/local/bin ]; then /usr/bin/install -o root -g wheel -m 0755 -d /usr/local/bin; fi",
-  "for directory in /usr/local /usr/local/bin; do",
+  "for directory in /usr /usr/local /usr/local/bin; do",
+  '  [ ! -L "$directory" ] || { echo "$directory is a symbolic link, so a passwordless rule there would be unsafe" >&2; exit 3; }',
   '  [ "$(/usr/bin/stat -f %Su "$directory")" = root ] || { echo "$directory is not owned by root, so a passwordless rule there would be unsafe" >&2; exit 3; }',
   '  [ "$(/usr/bin/stat -f %OLp "$directory")" = 755 ] || { echo "$directory is writable by other users, so a passwordless rule there would be unsafe" >&2; exit 4; }',
   "done",
-  'actual="$(/usr/bin/shasum -a 256 "$1" | /usr/bin/cut -d " " -f 1)"',
+  'staging="$(/usr/bin/mktemp -d /var/tmp/macos-fan-control.XXXXXX)"',
+  `trap '/bin/rm -rf "$staging"' EXIT`,
+  '/bin/cp "$1" "$staging/fan_control"',
+  'actual="$(/usr/bin/shasum -a 256 "$staging/fan_control" | /usr/bin/cut -d " " -f 1)"',
   '[ "$actual" = "$2" ] || { echo "The staged helper does not match the one Raycast built, so nothing was installed" >&2; exit 5; }',
-  '/usr/bin/install -o root -g wheel -m 0755 "$1" /usr/local/bin/fan_control',
-  'rule="$(/usr/bin/mktemp /tmp/macos-fan-control-sudoers.XXXXXX)"',
-  `trap '/bin/rm -f "$rule"' EXIT`,
-  `printf '%s ALL=(root) NOPASSWD: %s\\n' "$3" /usr/local/bin/fan_control > "$rule"`,
-  '/usr/sbin/visudo -cqf "$rule" || { echo "The generated sudoers rule failed validation, so nothing was installed" >&2; exit 6; }',
-  '/usr/bin/install -o root -g wheel -m 0440 "$rule" /etc/sudoers.d/macos-fan-control',
+  '/usr/bin/install -o root -g wheel -m 0755 "$staging/fan_control" /usr/local/bin/fan_control',
+  `printf '%s ALL=(root) NOPASSWD: %s\\n' "$3" /usr/local/bin/fan_control > "$staging/sudoers"`,
+  '/usr/sbin/visudo -cqf "$staging/sudoers" || { echo "The generated sudoers rule failed validation, so nothing was installed" >&2; exit 6; }',
+  '/usr/bin/install -o root -g wheel -m 0440 "$staging/sudoers" /etc/sudoers.d/macos-fan-control',
   '/usr/sbin/visudo -cqf /etc/sudoers || { echo "The sudoers file no longer validates" >&2; exit 7; }',
   "/usr/local/bin/fan_control status --json >/dev/null",
 ].join("\n");

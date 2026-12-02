@@ -19,7 +19,7 @@ import {
   setAutomatic,
 } from "macos-fan-control-client";
 import { speedLabel } from "./labels";
-import { needsSetup } from "./install";
+import { describeError, needsSetup } from "./install";
 import { openCommand } from "./launch";
 
 // Speeds the cooldown can hold, and the temperatures it releases below. The
@@ -64,7 +64,7 @@ export default function Command() {
       revalidate();
     } catch (error) {
       await toast.hide();
-      showFailureToast(error, { title: "Failed" });
+      showFailureToast(describeError(error), { title: "Failed" });
     }
   }
 
@@ -110,7 +110,7 @@ export default function Command() {
         <List.Section title="Fan Control Unavailable">
           <List.Item
             icon={Icon.ExclamationMark}
-            title={error.message}
+            title={describeError(error)}
             subtitle="Retrying automatically."
             actions={
               needsSetup(error) ? (

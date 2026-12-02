@@ -29,7 +29,7 @@ import {
   triggerLabel,
 } from "./labels";
 import { openCommand } from "./launch";
-import { needsSetup } from "./install";
+import { describeError, needsSetup } from "./install";
 
 // The trigger must sit under the core's 95 °C safety ceiling, and above the
 // release temperature, so the two dropdowns stay inside those bounds. The low
@@ -129,7 +129,7 @@ export default function Command() {
       );
     } catch (error) {
       await toast.hide();
-      showFailureToast(error, { title: "Failed" });
+      showFailureToast(describeError(error), { title: "Failed" });
     }
   }
 
@@ -142,7 +142,7 @@ export default function Command() {
       await showHUD(title);
     } catch (error) {
       await toast.hide();
-      showFailureToast(error, { title: "Failed" });
+      showFailureToast(describeError(error), { title: "Failed" });
     }
   }
 
@@ -198,7 +198,7 @@ export default function Command() {
       {error ? (
         <Form.Description
           title="Fan Control Unavailable"
-          text={error.message}
+          text={describeError(error)}
         />
       ) : null}
       <Form.Description title="Current" text={current} />

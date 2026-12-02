@@ -20,7 +20,7 @@ import {
   setAutomatic,
   setPercent,
 } from "macos-fan-control-client";
-import { needsSetup } from "./install";
+import { describeError, needsSetup } from "./install";
 import { openCommand } from "./launch";
 
 const PRESETS = [100, 85, 70, 55, 40, 25, 0];
@@ -46,7 +46,7 @@ export default function Command() {
       revalidate();
     } catch (error) {
       await toast.hide();
-      showFailureToast(error, { title: "Failed" });
+      showFailureToast(describeError(error), { title: "Failed" });
     }
   }
 
@@ -72,7 +72,7 @@ export default function Command() {
         <List.EmptyView
           icon={Icon.Warning}
           title="Fan Control Unavailable"
-          description={error.message}
+          description={describeError(error)}
           actions={
             <ActionPanel>
               {needsSetup(error) ? (

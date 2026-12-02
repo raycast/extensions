@@ -12,7 +12,7 @@ itself has no SMC knowledge — it renders what the core reports.
 
 ## Setup
 
-Run **Set Up Fan Control** from Raycast and approve the administrator prompt once — Touch ID
+Run **Set up Fan Control** from Raycast and approve the administrator prompt once — Touch ID
 works. It installs the helper Raycast builds from the Swift package in this extension, plus the
 single rule it needs:
 
@@ -26,8 +26,9 @@ in `Package.resolved`, so the code that runs as root is that package's source at
 
 That rule lets the extension change fan speed **without a password prompt**. It is scoped to
 that single binary, which lives in a root-only-writable directory, so no user process can swap
-the binary and inherit root — the setup checks both before writing the rule. Reading fan speed
-needs no privileges at all.
+the binary and inherit root — the setup checks that directory chain before writing the rule,
+and installs a copy whose hash matches the helper Raycast built. Reading fan speed needs no
+privileges at all.
 
 Every command that needs the helper offers the same setup action when it is missing.
 
@@ -41,7 +42,7 @@ sudo rm /etc/sudoers.d/macos-fan-control /usr/local/bin/fan_control
 
 | Command | What it does |
 |---|---|
-| **Set Up Fan Control** | Build, install or repair the helper and its passwordless write rule with one administrator prompt. |
+| **Set up Fan Control** | Build, install or repair the helper and its passwordless write rule with one administrator prompt. |
 | **Fan Status** | Live actual RPM, load, target, hardware range, mode, and rolled-up CPU/GPU temperatures. Actions to cool until below a temperature, arm a thermal trigger, force maximum or restore automatic, showing any active cooldown or trigger. |
 | **Set Fan Speed** | Force every fan to 100/85/70/55/40/25/0% of its own hardware range, with the resulting RPM previewed. Settings below 50% ask for confirmation. |
 | **Cool Until Below** | Hold a speed (maximum by default, pick it from a dropdown) until the hottest sensor drops below a chosen temperature, then release the fans to firmware. Runs in the background; a new speed, `auto` or another cooldown replaces it. |
@@ -62,8 +63,8 @@ renders their state.
 
 ## Troubleshooting
 
-- **"fan_control is not installed"** — run **Set Up Fan Control**.
-- **"sudo needs a password, the NOPASSWD rule is missing"** — run **Set Up Fan Control** to
+- **"fan_control is not installed"** — run **Set up Fan Control**.
+- **"sudo needs a password, the NOPASSWD rule is missing"** — run **Set up Fan Control** to
   rewrite the rule (for example after renaming your macOS user).
 - **No fans listed** — the machine is not Apple Silicon, or no fans are present.
 

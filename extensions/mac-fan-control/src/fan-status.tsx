@@ -20,7 +20,7 @@ import {
   setPercent,
 } from "macos-fan-control-client";
 import { sensorLabel, triggerDetail, triggerLabel } from "./labels";
-import { needsSetup } from "./install";
+import { describeError, needsSetup } from "./install";
 import { openCommand } from "./launch";
 
 // Reading the temperatures walks the whole SMC key index (~0.5 s), so poll on a
@@ -32,7 +32,7 @@ function markdown(
   error: Error | undefined,
 ): string {
   if (error)
-    return `# Fan Control Unavailable\n\n${error.message}\n\nPress ⌘R to retry.`;
+    return `# Fan Control Unavailable\n\n${describeError(error)}\n\nPress ⌘R to retry.`;
   if (!status) return "# Fan Status";
   const rows = status.fans
     .map(
@@ -80,7 +80,7 @@ export default function Command() {
       revalidate();
     } catch (error) {
       await toast.hide();
-      showFailureToast(error, { title: "Failed" });
+      showFailureToast(describeError(error), { title: "Failed" });
     }
   }
 
