@@ -31,7 +31,7 @@ const MAX_VERSION_FOLDERS = 4;
 const COMMIT = /^[0-9a-f]{7,40}$/i;
 const COMMIT_KEYS = ["commit", "sha", "gitCommit", "revision", "version"];
 // Lookarounds instead of \b, so a key beside an underscore still matches, e.g. "feature/ABC-123_fix".
-const JIRA_KEY = /(?<![A-Za-z0-9])([A-Z][A-Z0-9]+-\d+)(?!\d)/;
+const JIRA_KEY = /(?<![A-Za-z0-9])([A-Z][A-Z0-9]+-\d+)(?![A-Za-z0-9])/;
 
 type ReviewDecision = "APPROVED" | "CHANGES_REQUESTED" | "REVIEW_REQUIRED";
 type Mergeable = "MERGEABLE" | "CONFLICTING" | "UNKNOWN";
