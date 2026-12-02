@@ -5,13 +5,22 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { CommandDescriptor } from "./exec";
 import { createPassCliAdapter } from "./adapter";
-import { changeLockDelay, createLock, lockDelayCommandLine } from "./session-lock";
+import {
+  changeLockCode,
+  changeLockDelay,
+  createLock,
+  lockCodeCommandLine,
+  lockDelayCommandLine,
+  removeLockCommandLine,
+  removeSessionLock,
+} from "./session-lock";
 import { UnlockOptions } from "./unlock";
 import { PassCliError } from "../types";
 
 const fakeCli = resolve("src/lib/testing/fake-pass-cli.mjs");
 const command: CommandDescriptor = { file: process.execPath, args: [fakeCli, "session-lock"] };
 const LOCK_CODE = "example-123";
+const NEW_CODE = "example-456";
 // pass-cli gets the code in a terminal of its own, which only macOS's `script` provides.
 const onMac = { skip: process.platform !== "darwin" };
 
@@ -177,7 +186,110 @@ test("a session ended by Proton counts as logged out", onMac, async () => {
   assert.equal(changed.error?.type, "not_authenticated");
   const created = await onSession({ ended: true }, (options) => createLock(command, LOCK_CODE, 600, options));
   assert.equal(created.error?.type, "not_authenticated");
+  const removed = await onSession({ ...locked5Minutes, ended: true }, remove(LOCK_CODE));
+  assert.equal(removed.error?.type, "not_authenticated");
+  const recoded = await onSession({ ...locked5Minutes, ended: true }, recode(LOCK_CODE, NEW_CODE));
+  assert.equal(recoded.error?.type, "not_authenticated");
 });
+
+const recode =
+  (code: string, newCode: string, more: UnlockOptions = {}) =>
+  (options: UnlockOptions) =>
+    changeLockCode(command, code, newCode, 300, { ...options, ...more });
+
+const remove =
+  (code: string, more: UnlockOptions = {}) =>
+  (options: UnlockOptions) =>
+    removeSessionLock(command, code, { ...options, ...more });
+
+const noLock = { code: undefined, seconds: undefined };
+
+test(
+  "changes the lock's code and keeps its delay, with neither code in an argument or the environment",
+  onMac,
+  async () => {
+    for (const isLocked of [false, true]) {
+      const { result, error, lock, calls, log } = await onSession(
+        { ...locked5Minutes, locked: isLocked },
+        recode(LOCK_CODE, NEW_CODE),
+      );
+      assert.equal(error, undefined);
+      assert.equal(result?.state, "changed");
+      assert.deepEqual(lock, { code: NEW_CODE, seconds: 300 });
+      assert.deepEqual(calls, ["session unlock", "session remove-lock", "session create-lock"]);
+      assert.ok(log.includes('"--idle-timeout","300"'));
+      assert.ok(!log.includes(LOCK_CODE) && !log.includes(NEW_CODE));
+    }
+  },
+);
+
+test("a wrong current code leaves the lock's code as it is, and neither code is in the reason", onMac, async () => {
+  const { error, lock, calls } = await onSession(locked5Minutes, recode("example-999", NEW_CODE));
+  assert.ok(error instanceof PassCliError, String(error));
+  assert.match(error.message, /InvalidValue/);
+  assert.ok(!error.message.includes("example-"), error.message);
+  assert.deepEqual(lock, { code: LOCK_CODE, seconds: 300 });
+  assert.ok(!calls.includes("session create-lock"));
+});
+
+test(
+  "a new code that can't be set is reported as a removed lock, and one set unconfirmed as changed",
+  onMac,
+  async () => {
+    const refused = await onSession({ ...locked5Minutes, createFails: "refused" }, recode(LOCK_CODE, NEW_CODE));
+    assert.equal(refused.error, undefined);
+    assert.ok(refused.result?.state === "lock_removed");
+    assert.equal(refused.result.reason.type, "network_error");
+    assert.deepEqual(refused.lock, noLock);
+
+    const lost = await onSession(
+      { ...locked5Minutes, createFails: "answer-lost" },
+      recode(LOCK_CODE, NEW_CODE, { timeout: 1_500 }),
+    );
+    assert.equal(lost.result?.state, "changed");
+    assert.deepEqual(lost.lock, { code: NEW_CODE, seconds: 300 });
+  },
+);
+
+test("removes the lock of a session, locked or not, with the code in no argument or environment", onMac, async () => {
+  for (const isLocked of [false, true]) {
+    const { error, lock, calls, log } = await onSession({ ...locked5Minutes, locked: isLocked }, (options) =>
+      createPassCliAdapter(command, { env: options.env }).removeLock(LOCK_CODE),
+    );
+    assert.equal(error, undefined);
+    assert.deepEqual(lock, noLock);
+    assert.deepEqual(calls, ["session unlock", "session remove-lock"]);
+    assert.ok(!log.includes(LOCK_CODE));
+  }
+});
+
+test("a wrong code leaves the lock in place, and a session without a lock says so", onMac, async () => {
+  const wrong = await onSession(locked5Minutes, remove("example-999"));
+  assert.ok(wrong.error instanceof PassCliError, String(wrong.error));
+  assert.match(wrong.error.message, /InvalidValue/);
+  assert.ok(!wrong.error.message.includes("example-999"), wrong.error.message);
+  assert.deepEqual(wrong.lock, { code: LOCK_CODE, seconds: 300 });
+  // One attempt only.
+  assert.deepEqual(wrong.calls, ["session unlock", "session remove-lock"]);
+
+  const none = await onSession({}, remove(LOCK_CODE));
+  assert.match(String(none.error?.message), /Session has no lock/);
+});
+
+test(
+  "a removal that Proton did, but pass-cli failed to confirm, is done, and one it refused isn't",
+  onMac,
+  async () => {
+    for (const failure of ["answer-lost", "hang"] as const) {
+      const done = await onSession({ ...locked5Minutes, removeFails: failure }, remove(LOCK_CODE, { timeout: 1_500 }));
+      assert.equal(done.error, undefined);
+      assert.deepEqual(done.lock, noLock);
+    }
+    const refused = await onSession({ ...locked5Minutes, removeFails: "refused" }, remove(LOCK_CODE));
+    assert.equal(refused.error?.type, "network_error");
+    assert.deepEqual(refused.lock, { code: LOCK_CODE, seconds: 300 });
+  },
+);
 
 test("the adapter reads the session's lock and its delay, without a lock check", async () => {
   const read = (session: FakeSession) =>
@@ -197,4 +309,10 @@ test("the commands for PowerShell fit on one line, so that none is typed at pass
     `${run} unlock; if ($?) { ${run} remove-lock; if ($?) { ${run} create-lock --idle-timeout 600 } }`,
   );
   assert.equal(lockDelayCommandLine(cli, 30, false, "win32"), `${run} create-lock --idle-timeout 30`);
+  assert.equal(removeLockCommandLine(cli, "win32"), `${run} unlock; if ($?) { ${run} remove-lock }`);
+  // The new code is asked for like the current one: the commands say when it's its turn.
+  assert.equal(
+    lockCodeCommandLine(cli, 300, "win32"),
+    `${run} unlock; if ($?) { ${run} remove-lock; if ($?) { Write-Host 'Now enter your new lock code, twice.'; ${run} create-lock --idle-timeout 300 } }`,
+  );
 });

@@ -2,7 +2,7 @@ import { List, ActionPanel, Action, Alert, Icon, confirmAlert, showToast, Toast 
 import { useState, useEffect } from "react";
 import { SessionLock, getSessionLock, logout } from "./lib/pass-cli";
 import { CliPathErrorType, PassCliError, PROTON_PASS_CLI_DOCS } from "./lib/types";
-import { ChangeLockDelayView, CreateLockView } from "./lib/lock-delay-view";
+import { ChangeLockCodeView, ChangeLockDelayView, CreateLockView, RemoveLockView } from "./lib/lock-delay-view";
 import { LoginScreen, useBrowserLogin } from "./lib/login-view";
 import { platformShortcut } from "./lib/shortcuts";
 import { CliPathErrorView } from "./lib/error-views";
@@ -58,29 +58,31 @@ export default function Command() {
 
   const login = useBrowserLogin(checkAgain);
 
-  async function logOut(force = false) {
+  /** `whenDone` runs once logged out: a lock screen closes then. */
+  async function logOut(force = false, whenDone?: () => void) {
     const toast = await showToast({ style: Toast.Style.Animated, title: "Logging Out" });
     try {
       await logout(force);
       toast.style = Toast.Style.Success;
       toast.title = "Logged Out";
       showLogin();
+      whenDone?.();
     } catch (error) {
       toast.style = Toast.Style.Failure;
       toast.title = "Couldn't Log Out";
       toast.message = error instanceof Error ? error.message : String(error);
       // Ending the session on Proton's servers can fail, e.g. offline: removing it from this computer still works.
-      if (!force) toast.primaryAction = { title: "Force Logout", onAction: () => void logOut(true) };
+      if (!force) toast.primaryAction = { title: "Force Logout", onAction: () => void logOut(true, whenDone) };
     }
   }
 
-  async function confirmLogOut() {
+  async function confirmLogOut(whenDone?: () => void) {
     const confirmed = await confirmAlert({
       title: "Log Out of Proton Pass?",
       message: "pass-cli shares the session with the terminal, so it will need a new login there too.",
       primaryAction: { title: "Log Out", style: Alert.ActionStyle.Destructive },
     });
-    if (confirmed) await logOut();
+    if (confirmed) await logOut(false, whenDone);
   }
 
   useEffect(() => {
@@ -104,6 +106,9 @@ export default function Command() {
     return <LoginScreen login={login} onCheckAgain={checkAgain} />;
   }
 
+  // Logout is the way out of a forgotten lock code, so the screens that ask for it offer it too.
+  const lockProps = { onChanged: updateLock, onLoggedOut: showLogin, logOut: confirmLogOut };
+
   return (
     <List>
       <List.EmptyView
@@ -113,17 +118,19 @@ export default function Command() {
         actions={
           <ActionPanel>
             {lock.hasLock ? (
-              <Action.Push
-                title="Change Lock Delay"
-                icon={Icon.Clock}
-                target={
-                  <ChangeLockDelayView
-                    lockAfterSeconds={lock.lockAfterSeconds}
-                    onChanged={updateLock}
-                    onLoggedOut={showLogin}
-                  />
-                }
-              />
+              <>
+                <Action.Push
+                  title="Change Lock Delay"
+                  icon={Icon.Clock}
+                  target={<ChangeLockDelayView lockAfterSeconds={lock.lockAfterSeconds} {...lockProps} />}
+                />
+                <Action.Push
+                  title="Change Lock Code"
+                  icon={Icon.Key}
+                  target={<ChangeLockCodeView lockAfterSeconds={lock.lockAfterSeconds} {...lockProps} />}
+                />
+                <Action.Push title="Remove Lock" icon={Icon.LockDisabled} target={<RemoveLockView {...lockProps} />} />
+              </>
             ) : (
               <Action.Push
                 title="Create Lock"
@@ -132,7 +139,12 @@ export default function Command() {
               />
             )}
             {/* Logging in again is only needed after logging out, to change accounts for instance. */}
-            <Action title="Logout" icon={Icon.Logout} style={Action.Style.Destructive} onAction={confirmLogOut} />
+            <Action
+              title="Logout"
+              icon={Icon.Logout}
+              style={Action.Style.Destructive}
+              onAction={() => confirmLogOut()}
+            />
             <Action.OpenInBrowser
               title="View CLI Documentation"
               url={PROTON_PASS_CLI_DOCS}

@@ -11,7 +11,7 @@ import {
 } from "./cache";
 import { checkCliVersion, ensureCli, preferInstalledCli } from "./cli";
 import { createPassCliAdapter, PassCliAdapter, SessionCheck, SessionLock } from "./core/adapter";
-import { LockChange, lockDelayCommandLine } from "./core/session-lock";
+import { LockChange, lockCodeCommandLine, lockDelayCommandLine, removeLockCommandLine } from "./core/session-lock";
 import { unlockCommandLine, UnlockOutcome } from "./core/unlock";
 import {
   BrowserLoginStatus,
@@ -216,13 +216,8 @@ export async function getSessionLock(): Promise<SessionLock> {
   return lock;
 }
 
-/** Changes how long the session may stay unused before it locks. The code goes to pass-cli's own prompts only. */
-export async function changeLockDelay(code: string, seconds: number): Promise<LockChange> {
-  if (USE_MOCK_DATA) {
-    mockLock = { hasLock: true, lockAfterSeconds: seconds };
-    return { state: "changed" };
-  }
-  const change = await (await getAdapter()).changeLockDelay(code, seconds);
+/** Saves what a change left of the lock, removed and created again with `seconds` as its delay. */
+async function saveLockChange(change: LockChange, seconds: number): Promise<LockChange> {
   if (change.state === "lock_removed") {
     await saveSessionLock({ hasLock: false });
     return change;
@@ -230,6 +225,31 @@ export async function changeLockDelay(code: string, seconds: number): Promise<Lo
   saveSessionUse();
   await saveSessionLock({ hasLock: true, lockAfterSeconds: seconds });
   return change;
+}
+
+/** Changes how long the session may stay unused before it locks. The code goes to pass-cli's own prompts only. */
+export async function changeLockDelay(code: string, seconds: number): Promise<LockChange> {
+  if (USE_MOCK_DATA) {
+    mockLock = { hasLock: true, lockAfterSeconds: seconds };
+    return { state: "changed" };
+  }
+  return saveLockChange(await (await getAdapter()).changeLockDelay(code, seconds), seconds);
+}
+
+/** Changes the lock's code, keeping `seconds` as its delay. The codes go to pass-cli's own prompts only. */
+export async function changeLockCode(code: string, newCode: string, seconds: number): Promise<LockChange> {
+  if (USE_MOCK_DATA) return { state: "changed" };
+  return saveLockChange(await (await getAdapter()).changeLockCode(code, newCode, seconds), seconds);
+}
+
+/** Removes the session's lock. The code goes to pass-cli's own prompt only. */
+export async function removeLock(code: string): Promise<void> {
+  if (USE_MOCK_DATA) {
+    mockLock = { hasLock: false };
+    return;
+  }
+  await (await getAdapter()).removeLock(code);
+  await saveSessionLock({ hasLock: false });
 }
 
 /** Creates a lock for a session without one. The code goes to pass-cli's own prompts only. */
@@ -246,6 +266,14 @@ export async function createLock(code: string, seconds: number): Promise<void> {
 /** The commands for a terminal, with the pass-cli the extension runs. */
 export async function lockDelayCommand(seconds: number, hasLock: boolean): Promise<string> {
   return lockDelayCommandLine(await getCliPath(), seconds, hasLock);
+}
+
+export async function lockCodeCommand(seconds: number): Promise<string> {
+  return lockCodeCommandLine(await getCliPath(), seconds);
+}
+
+export async function removeLockCommand(): Promise<string> {
+  return removeLockCommandLine(await getCliPath());
 }
 
 export async function checkAuth(): Promise<boolean> {

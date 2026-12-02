@@ -1,5 +1,8 @@
-/** The delays offered, in seconds: pass-cli takes 30 to 900. */
-const DELAYS = [30, 60, 120, 300, 600, 900];
+/** The longest delay pass-cli takes, in seconds: its shortest is 30. */
+export const MAX_LOCK_DELAY = 900;
+
+/** The delays offered, in seconds. */
+const DELAYS = [30, 60, 120, 300, 600, MAX_LOCK_DELAY];
 
 /** pass-cli's own default. */
 export const DEFAULT_LOCK_DELAY = 300;
