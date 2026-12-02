@@ -52,9 +52,7 @@ function EditTask({
     },
     ["edit-task-projects"],
     {
-      onError: async (error) => {
-        await showFailureToast(error, { title: "Could Not Load Projects" });
-      },
+      failureToastOptions: { title: "Could Not Load Projects" },
     },
   );
   const projects = projectsResponse?.projects ?? [];

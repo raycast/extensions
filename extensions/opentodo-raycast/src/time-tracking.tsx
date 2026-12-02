@@ -62,17 +62,15 @@ export default function TimeTracking() {
         setEntry(timer.entry);
         setServerOffset(timer.serverTime - Date.now());
       },
-      onError: async (loadError) => {
-        await showFailureToast(loadError, {
-          title: "Could Not Load Time Tracking",
-          primaryAction: {
-            title: "Open Preferences",
-            onAction: async () => {
-              const { openExtensionPreferences } = await import("@raycast/api");
-              await openExtensionPreferences();
-            },
+      failureToastOptions: {
+        title: "Could Not Load Time Tracking",
+        primaryAction: {
+          title: "Open Preferences",
+          onAction: async () => {
+            const { openExtensionPreferences } = await import("@raycast/api");
+            await openExtensionPreferences();
           },
-        });
+        },
       },
     },
   );
