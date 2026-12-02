@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "opentodo-raycast",
   "title": "OpenTodo Tasks",
-  "description": "Manage OpenTodo tasks, projects, notes, and task timers. Requires an OpenTodo server and API token.",
+  "description": "Manage OpenTodo tasks, projects, notes, and task timers using an OpenTodo server and API token.",
   "license": "MIT",
   "author": "giba0",
   "platforms": [
