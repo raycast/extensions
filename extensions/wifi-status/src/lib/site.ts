@@ -510,7 +510,10 @@ export function siteVerdict(r: SiteReport): SiteVerdict {
 export function siteCurlCommand(r: Pick<SiteReport, "host" | "address">): string {
   const pin =
     r.address?.length && !(r.address.length === 1 && r.address[0] === r.host)
-      ? resolvePins(r.host, r.address).join(" ") + " "
+      ? // Quoted: zsh would read an IPv6 address's brackets as a file pattern ("no matches found").
+        resolvePins(r.host, r.address)
+          .map((arg) => `'${arg.replace(/'/g, "'\\''")}'`)
+          .join(" ") + " "
       : "";
   return `curl -s -o /dev/null -w '%{http_code}\\n' -A Mozilla/5.0 --max-time 10 ${pin}https://${r.host}/`;
 }
