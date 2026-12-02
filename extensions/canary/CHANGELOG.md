@@ -1,5 +1,12 @@
 # PR Canary Changelog
 
+## [Canary Found by Its URL] - 2026-11-30
+
+- Find the canary by its URL instead of its label: the first URL whose path or host starts with `pr-<number>` of the pull request, e.g. `https://dashboard.example.com/pr-123/login`
+- Links to GitHub, files and other pull requests' previews are no longer taken for the canary
+- Color the canary tag grey instead of orange when the canary has no commit file, e.g. a Signup canary
+- Read only the PR description: PR comments are no longer read, and the CI Comment Author preference is gone
+
 ## [Canary in PR Description] - 2026-11-26
 
 - Read the canary URL from the PR description, where CI may now post it, before falling back to PR comments

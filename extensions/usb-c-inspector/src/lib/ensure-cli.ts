@@ -1,18 +1,34 @@
 import { environment } from "@raycast/api";
 import { createHash } from "crypto";
 import { createWriteStream, existsSync } from "fs";
-import { spawnSync } from "child_process";
+import { execFile, spawnSync } from "child_process";
 import { chmod, mkdir, mkdtemp, open, readdir, readFile, rename, rm, rmdir, stat, writeFile } from "fs/promises";
 import path from "path";
 import { pipeline } from "stream/promises";
 import { Readable } from "stream";
-import extractZip from "extract-zip";
+import { promisify } from "util";
 
 import { cachedCliDir, cachedCliPath, CLI_BINARY_NAME, CLI_DIR_NAME } from "./paths";
 import { resolveExistingCli } from "./resolve-cli";
 
 const RELEASES_API = "https://api.github.com/repos/darrylmorley/whatcable/releases/latest";
 const USER_AGENT = "raycast-whatcable-extension";
+const EXTRACT_TIMEOUT_MS = 60_000;
+
+const execFileAsync = promisify(execFile);
+
+/**
+ * Unzip with macOS's own ditto. extract-zip (yauzl 2.x) never finishes on Node 26
+ * for deflate entries over ~1 MB, which left the install hanging forever.
+ */
+async function extractZip(zipPath: string, dir: string): Promise<void> {
+  try {
+    await execFileAsync("/usr/bin/ditto", ["-x", "-k", zipPath, dir], { timeout: EXTRACT_TIMEOUT_MS });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(`Could not unpack the WhatCable CLI download: ${reason}`);
+  }
+}
 
 interface GitHubAsset {
   name: string;
@@ -311,7 +327,7 @@ async function installFromGitHub(): Promise<string> {
     }
 
     await mkdir(extractRoot, { recursive: true });
-    await extractZip(zipPath, { dir: extractRoot });
+    await extractZip(zipPath, extractRoot);
 
     const extractedBinary = path.join(extractRoot, CLI_DIR_NAME, CLI_BINARY_NAME);
     if (!existsSync(extractedBinary)) {
