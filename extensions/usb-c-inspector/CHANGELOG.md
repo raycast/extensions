@@ -1,6 +1,6 @@
 # USB-C Inspector Changelog
 
-## [Fix CLI Install Hanging] - {PR_MERGE_DATE}
+## [Fix CLI Install Hanging] - 2026-12-02
 
 - Fixed the first-run WhatCable CLI install never finishing on recent Raycast versions (Node 26). The download is now unpacked with macOS's built-in `ditto` instead of `extract-zip`, and a failed unpack shows an error instead of loading forever
 
