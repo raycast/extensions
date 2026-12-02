@@ -1,6 +1,8 @@
 import {
   Action,
   ActionPanel,
+  Alert,
+  Cache,
   clearSearchBar,
   closeMainWindow,
   Color,
@@ -17,24 +19,27 @@ import {
   Toast,
 } from "@raycast/api";
 import { uptime } from "os";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import useInterval from "./hooks/use-interval";
 import { Process } from "./types";
 import { formatCpu, formatMemory, formatMemoryDetailed, formatUptime } from "./utils/format";
 import { getFileIcon, getPlatformSpecificErrorHelp, hasRestartLaunchPath, isWindows } from "./utils/platform";
 import { groupRelatedProcesses } from "./utils/process-grouping";
+import { isCriticalProcess, KillResult, KillTarget } from "./utils/kill";
+import { parseCachedProcesses, serializeProcesses } from "./utils/process-cache";
+import { isSortBy, PAGE_SIZE, selectProcesses, SortBy, splitNotResponding, takePage } from "./utils/process-list";
 import { shouldRefreshProcesses } from "./utils/refresh";
+import { ignoreRequestTimeouts } from "./utils/render-timeout";
 import {
-  fetchProcessPerformance,
   fetchRunningProcesses,
+  getKillTargets,
+  killProcess as killSelectedProcess,
+  killProcessesByName,
+  killTargetsAsAdministrator,
   restartProcess as restartSelectedProcess,
-  terminateProcess,
-  terminateProcessGroup,
-  terminateProcessesByName,
 } from "./utils/process";
 
-type SortBy = "cpu" | "memory";
-type VisibleProcess = Process & { canRestartProcess: boolean };
+ignoreRequestTimeouts();
 
 const APP_GROUPING_STORAGE_KEY = "kill-process.app-grouping-enabled";
 const SORT_BY_DROPDOWN_ID = "kill-process.sort-by";
@@ -54,17 +59,72 @@ const parseBooleanLike = (value: LocalStorage.Value | undefined): boolean | null
   return null;
 };
 
-const isSortBy = (value: unknown): value is SortBy => {
-  return value === "cpu" || value === "memory";
+/**
+ * Windows only: reading the process table takes a second or more there, so the list from
+ * last time is shown while the first read is under way. macOS answers in a few milliseconds.
+ */
+const processCache = openProcessCache();
+const PROCESS_CACHE_KEY = "processes";
+const PROCESS_CACHE_INTERVAL_MS = 10_000;
+
+/** `new Cache()` throws when its directory is missing; the command must still open then. */
+function openProcessCache(): Cache | undefined {
+  if (!isWindows) {
+    return undefined;
+  }
+  try {
+    return new Cache();
+  } catch {
+    return undefined;
+  }
+}
+
+function readCachedProcesses(): Process[] {
+  try {
+    return parseCachedProcesses(processCache?.get(PROCESS_CACHE_KEY));
+  } catch {
+    return [];
+  }
+}
+
+const CRITICAL_PROCESS_WARNING = isWindows
+  ? "Windows depends on this process. Ending it can crash the system or sign you out, and unsaved work will be lost."
+  : "macOS depends on this process. Ending it can crash the system or log you out, and unsaved work will be lost.";
+
+/** One kill the user asked for: a process, a grouped app, or every process with a name. */
+type KillJob = {
+  /** What the messages call it, e.g. `Safari` or `All "node" Processes`. */
+  subject: string;
+  isPlural: boolean;
+  kill: (force: boolean) => Promise<KillResult>;
+  /** Takes the rows of the killed processes out of the list. */
+  removeRows: () => void;
 };
+
+/**
+ * A toast is feedback, not part of the action. When Raycast is too busy to show one the
+ * request fails, and the kill the user confirmed must go ahead regardless.
+ */
+async function showToastSafely(options: Toast.Options): Promise<Toast | undefined> {
+  try {
+    return await showToast(options);
+  } catch {
+    return undefined;
+  }
+}
 
 export default function ProcessList() {
   const canRefreshProcesses = shouldRefreshProcesses(environment.launchType);
-  const [fetchResult, setFetchResult] = useState<Process[]>([]);
-  const [visibleProcesses, setVisibleProcesses] = useState<VisibleProcess[]>([]);
+  const [fetchResult, setFetchResult] = useState<Process[]>(() => (canRefreshProcesses ? readCachedProcesses() : []));
+  // True until the first real list replaces the one from last time. That list is a
+  // placeholder: its process ids may belong to other processes by now, so it has no actions.
+  const [isShowingCachedList, setIsShowingCachedList] = useState(() => fetchResult.length > 0);
+  const isShowingCachedListRef = useRef(isShowingCachedList);
+  const lastCachedAt = useRef(0);
   const [fetchError, setFetchError] = useState<string>();
   const [isLoadingProcesses, setIsLoadingProcesses] = useState(canRefreshProcesses);
   const [query, setQuery] = useState<string>("");
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   const preferences = getPreferenceValues<Preferences>();
   const shouldSearchInPaths = preferences.shouldSearchInPaths;
@@ -80,9 +140,11 @@ export default function ProcessList() {
   const [sortBy, setSortBy] = useState<SortBy>(DEFAULT_SORT_BY);
   const [isAppGroupingEnabled, setIsAppGroupingEnabled] = useState<boolean>(DEFAULT_APP_GROUPING_ENABLED);
   const isFetchingProcesses = useRef(false);
-
-  // Cache CPU data from WMI queries (persists across refreshes)
-  const [cpuCache, setCpuCache] = useState<Map<number, number>>(new Map());
+  // A kill or restart changes the process table. A read that began before it finished shows
+  // the table as it was (the killed process included), so its result is dropped and the
+  // table is read again.
+  const changeCount = useRef(0);
+  const isRefreshQueued = useRef(false);
 
   useEffect(() => {
     const loadAppGrouping = async () => {
@@ -104,6 +166,28 @@ export default function ProcessList() {
     void loadAppGrouping();
   }, []);
 
+  /** Every state update re-sends the list to Raycast, so a refresh updates state once. */
+  const loadProcesses = async () => {
+    const changesBefore = changeCount.current;
+    const processes = await fetchRunningProcesses();
+    if (changesBefore !== changeCount.current) {
+      isRefreshQueued.current = true;
+      return;
+    }
+    isShowingCachedListRef.current = false;
+    setFetchResult(processes);
+    setIsShowingCachedList(false);
+
+    if (processCache && Date.now() - lastCachedAt.current >= PROCESS_CACHE_INTERVAL_MS) {
+      lastCachedAt.current = Date.now();
+      try {
+        processCache.set(PROCESS_CACHE_KEY, serializeProcesses(processes));
+      } catch {
+        // The cache only speeds up the next opening; failing to write it changes nothing now.
+      }
+    }
+  };
+
   const fetchProcesses = (showErrorToast = false) => {
     if (isFetchingProcesses.current) {
       if (showErrorToast) {
@@ -114,41 +198,18 @@ export default function ProcessList() {
     }
 
     isFetchingProcesses.current = true;
-    setIsLoadingProcesses(true);
-    setFetchError(undefined);
-    fetchRunningProcesses()
-      .then((processes) => {
-        // Apply cached CPU values to new process list
-        if (isWindows && cpuCache.size > 0) {
-          processes = processes.map((proc) => {
-            const cachedCpu = cpuCache.get(proc.id);
-            return cachedCpu !== undefined ? { ...proc, cpu: cachedCpu } : proc;
-          });
-        }
-
-        setFetchResult(processes);
-
-        // On Windows, fetch accurate CPU data in the background
-        if (isWindows) {
-          fetchProcessPerformance().then((cpuData) => {
-            if (cpuData.size > 0) {
-              // Update cache with new CPU data
-              setCpuCache(cpuData);
-              // Update displayed processes
-              setFetchResult((currentProcesses) =>
-                currentProcesses.map((proc) => {
-                  const cpu = cpuData.get(proc.id);
-                  return cpu !== undefined ? { ...proc, cpu } : proc;
-                }),
-              );
-            }
-          });
-        }
-      })
+    loadProcesses()
+      .then(() => setFetchError(undefined))
       .catch((err) => {
         console.error("Failed to fetch processes:", err);
         const message = err instanceof Error ? err.message : "Unknown error";
         setFetchError(message);
+        if (isShowingCachedListRef.current) {
+          // Without a real list the placeholder would stay forever and hide the error.
+          isShowingCachedListRef.current = false;
+          setFetchResult([]);
+          setIsShowingCachedList(false);
+        }
         if (showErrorToast) {
           showToast({
             title: "Failed to fetch processes",
@@ -160,31 +221,53 @@ export default function ProcessList() {
       .finally(() => {
         isFetchingProcesses.current = false;
         setIsLoadingProcesses(false);
+        if (isRefreshQueued.current) {
+          isRefreshQueued.current = false;
+          fetchProcesses();
+        }
       });
   };
 
-  useInterval(fetchProcesses, canRefreshProcesses ? refreshDuration : null);
-  useEffect(() => {
-    let processes = [...fetchResult];
-    if (isAppGroupingEnabled) {
-      processes = groupRelatedProcesses(processes);
+  /** Call after ending or starting a process. `refresh` also reads the table again right away. */
+  const noteProcessTableChanged = (refresh = false) => {
+    changeCount.current += 1;
+    if (!refresh) {
+      return;
     }
+    if (isFetchingProcesses.current) {
+      isRefreshQueued.current = true;
+    } else {
+      fetchProcesses();
+    }
+  };
 
-    processes.sort((a, b) => {
-      if (sortBy === "memory") {
-        return a.mem > b.mem ? -1 : 1;
-      } else {
-        return a.cpu > b.cpu ? -1 : 1;
-      }
-    });
+  useInterval(fetchProcesses, canRefreshProcesses ? refreshDuration : null);
 
-    setVisibleProcesses(
-      processes.map((process) => ({
-        ...process,
-        canRestartProcess: hasRestartLaunchPath(process),
-      })),
-    );
-  }, [fetchResult, sortBy, isAppGroupingEnabled]);
+  const groupedProcesses = useMemo(
+    () => (isAppGroupingEnabled ? groupRelatedProcesses(fetchResult) : fetchResult),
+    [fetchResult, isAppGroupingEnabled],
+  );
+  const matchingProcesses = useMemo(
+    () =>
+      selectProcesses(groupedProcesses, {
+        query,
+        sortBy,
+        searchInPaths: shouldSearchInPaths,
+        searchInPid: shouldSearchInPid,
+        prioritizeApps: shouldPrioritizeAppsWhenFiltering,
+      }),
+    [groupedProcesses, query, sortBy, shouldSearchInPaths, shouldSearchInPid, shouldPrioritizeAppsWhenFiltering],
+  );
+  const { notResponding, others } = useMemo(() => splitNotResponding(matchingProcesses), [matchingProcesses]);
+  // Creation times and names of the processes behind the rows on screen, grouped ones included.
+  const listed = useMemo(
+    () => ({
+      startedAtById: new Map(fetchResult.map((item) => [item.id, item.startedAt])),
+      nameById: new Map(fetchResult.map((item) => [item.id, item.processName])),
+    }),
+    [fetchResult],
+  );
+  const page = takePage(others, visibleCount);
 
   const fileIcon = (process: Process) => {
     return getFileIcon(process);
@@ -224,112 +307,178 @@ export default function ProcessList() {
     if (clearSearchBarAfterKill) clearSearchBar({ forceScrollToTop: true });
   };
 
-  const killProcess = async (process: Process, force: boolean = false) => {
-    const processName = process.processName === "-" ? `process ${process.id}?` : process.processName;
-    if (!skipConfirmation) {
-      if (
-        !(await confirmAlert({
-          title: `${force ? "Force " : ""}Kill ${processName}?`,
-          rememberUserChoice: true,
-        }))
-      ) {
-        showToast({
-          title: `Cancelled Killing ${processName}`,
-          style: Toast.Style.Failure,
-        });
+  /** The names of every process a row stands for; a grouped app has several. */
+  const namesOf = (process: Process): string[] => [
+    process.processName,
+    ...(process.type === "aggregatedApp" ? (process.childProcessIds ?? []) : []).flatMap(
+      (id) => listed.nameById.get(id) ?? [],
+    ),
+  ];
+
+  /**
+   * Returns whether the user wants to go ahead. System processes get a warning that "Never
+   * Ask for Confirmation" does not switch off.
+   *
+   * The message repeats what the title asks. Raycast for Windows before 0.64 draws the
+   * alert's icon over the title, and the message is then the only readable part.
+   */
+  const confirmEnding = async (
+    title: string,
+    processNames: string[],
+    message: string,
+    proceedTitle: string,
+  ): Promise<boolean> => {
+    if (processNames.some((name) => isCriticalProcess(name))) {
+      return confirmAlert({
+        title,
+        message: CRITICAL_PROCESS_WARNING,
+        icon: { source: Icon.Warning, tintColor: Color.Red },
+        primaryAction: { title: proceedTitle, style: Alert.ActionStyle.Destructive },
+      });
+    }
+    return skipConfirmation || confirmAlert({ title, message, rememberUserChoice: true });
+  };
+
+  const runKill = async (job: KillJob, force: boolean, administratorTargets?: KillTarget[]) => {
+    const toast = await showToastSafely({ title: `Killing ${job.subject}`, style: Toast.Style.Animated });
+    const report = (style: Toast.Style, title: string, message?: string, primaryAction?: Toast.ActionOptions) => {
+      if (!toast) {
+        void showToastSafely({ style, title, message, primaryAction });
         return;
       }
-    }
+      toast.style = style;
+      toast.title = title;
+      toast.message = message;
+      toast.primaryAction = primaryAction;
+    };
+    const is = job.isPlural ? "Are" : "Is";
 
     try {
-      if (process.type === "aggregatedApp") {
-        await terminateProcessGroup(process, force);
-      } else {
-        await terminateProcess(process.id, force);
-      }
-      showToast({
-        title: `Killed ${processName}`,
-        style: Toast.Style.Success,
-      });
+      const result = administratorTargets
+        ? await killTargetsAsAdministrator(administratorTargets)
+        : await job.kill(force);
 
-      const terminatedProcessIds = new Set([process.id, ...(process.childProcessIds ?? [])]);
-      setFetchResult((prev) => prev.filter((p) => !terminatedProcessIds.has(p.id)));
-      performPostKillActions();
+      if (result.outcome === "killed" || result.outcome === "not-found") {
+        noteProcessTableChanged();
+        report(
+          Toast.Style.Success,
+          result.outcome === "killed" ? `Killed ${job.subject}` : `${job.subject} ${is} No Longer Running`,
+        );
+        job.removeRows();
+        performPostKillActions();
+        return;
+      }
+
+      if (result.outcome === "still-running") {
+        report(
+          Toast.Style.Failure,
+          `${job.subject} ${is} Still Running`,
+          "It was asked to close and did not. It may be waiting for you to save your work.",
+          { title: "Force Kill", onAction: () => runKill(job, true) },
+        );
+      } else if (result.outcome === "cancelled") {
+        report(Toast.Style.Failure, `Canceled Killing ${job.subject}`, "Administrator access was not granted.");
+      } else if (administratorTargets) {
+        report(
+          Toast.Style.Failure,
+          `${job.subject} ${is} Protected`,
+          "Windows does not let this be ended, even by an administrator.",
+        );
+      } else {
+        report(
+          Toast.Style.Failure,
+          `Failed to Kill ${job.subject}`,
+          "Windows did not allow it. Administrator rights are needed.",
+          // Only what is left, named by id and creation time: the prompt can stay open for long.
+          { title: "Retry as Administrator", onAction: () => runKill(job, true, result.survivors) },
+        );
+      }
     } catch {
+      await toast?.hide().catch(() => undefined);
       handleKillError(force);
     }
+  };
+
+  const killProcess = async (process: Process, force: boolean = false) => {
+    // Taken now, from the list this row was drawn from: the confirmation can stay open for a
+    // long time, and the list keeps refreshing underneath it.
+    const targets = getKillTargets(process, listed.startedAtById);
+    const processNames = namesOf(process);
+
+    const processName = process.processName === "-" ? `process ${process.id}` : process.processName;
+    const others = process.type === "aggregatedApp" ? (process.childProcessCount ?? 0) : 0;
+    const message =
+      others > 0
+        ? `This ends ${processName} and its ${others} other ${others === 1 ? "process" : "processes"}.`
+        : `This ends ${processName} (process ID ${process.id}).`;
+    const title = `${force ? "Force " : ""}Kill ${processName}?`;
+    if (!(await confirmEnding(title, processNames, message, "Kill Anyway"))) {
+      void showToastSafely({ title: `Canceled Killing ${processName}`, style: Toast.Style.Failure });
+      return;
+    }
+
+    const killedProcessIds = new Set(targets.map((target) => target.id));
+    await runKill(
+      {
+        subject: processName,
+        isPlural: false,
+        kill: (useForce) => killSelectedProcess(process, targets, useForce),
+        removeRows: () => setFetchResult((prev) => prev.filter((p) => !killedProcessIds.has(p.id))),
+      },
+      force,
+    );
   };
 
   const killAllProcesses = async (process: Process, force: boolean = false) => {
     const processName = process.processName;
     if (processName === "-") {
-      showToast({
-        title: "Cannot Kill All for unnamed processes",
-        style: Toast.Style.Failure,
-      });
+      void showToastSafely({ title: "Cannot Kill All for Unnamed Processes", style: Toast.Style.Failure });
       return;
     }
 
-    if (!skipConfirmation) {
-      if (
-        !(await confirmAlert({
-          title: `${force ? "Force " : ""}Kill all "${processName}" processes?`,
-          rememberUserChoice: true,
-        }))
-      ) {
-        showToast({
-          title: `Cancelled Kill All ${processName}`,
-          style: Toast.Style.Failure,
-        });
-        return;
-      }
+    const title = `${force ? "Force " : ""}Kill all "${processName}" processes?`;
+    const message = `This ends every running process named "${processName}".`;
+    if (!(await confirmEnding(title, [processName], message, "Kill Anyway"))) {
+      void showToastSafely({ title: `Canceled Kill All ${processName}`, style: Toast.Style.Failure });
+      return;
     }
 
-    try {
-      await terminateProcessesByName(processName, force);
-      showToast({
-        title: `Killed all "${processName}" processes`,
-        style: Toast.Style.Success,
-      });
-
-      setFetchResult((prev) => prev.filter((p) => p.processName !== processName));
-      performPostKillActions();
-    } catch {
-      handleKillError(force);
-    }
+    await runKill(
+      {
+        subject: `All "${processName}" Processes`,
+        isPlural: true,
+        kill: (useForce) => killProcessesByName(processName, useForce),
+        removeRows: () => setFetchResult((prev) => prev.filter((p) => p.processName !== processName)),
+      },
+      force,
+    );
   };
 
   const restartProcess = async (process: Process, force: boolean = false) => {
+    const targets = getKillTargets(process, listed.startedAtById);
+    const processNames = namesOf(process);
+
     const processName = process.processName === "-" ? `process ${process.id}` : process.processName;
     if (!hasRestartLaunchPath(process)) {
       handleRestartError(processName, new Error("A launchable executable or app bundle path is required."));
       return;
     }
 
-    if (!skipConfirmation) {
-      if (
-        !(await confirmAlert({
-          title: `${force ? "Force " : ""}Restart ${processName}?`,
-          rememberUserChoice: true,
-        }))
-      ) {
-        showToast({
-          title: `Cancelled Restarting ${processName}`,
-          style: Toast.Style.Failure,
-        });
-        return;
-      }
+    const title = `${force ? "Force " : ""}Restart ${processName}?`;
+    const message = `This ends ${processName} and starts it again.`;
+    if (!(await confirmEnding(title, processNames, message, "Restart Anyway"))) {
+      void showToastSafely({ title: `Canceled Restarting ${processName}`, style: Toast.Style.Failure });
+      return;
     }
 
     try {
-      await restartSelectedProcess(process, force);
-      showToast({
-        title: `Restarted ${processName}`,
-        style: Toast.Style.Success,
-      });
-      fetchProcesses(true);
+      await restartSelectedProcess(process, targets, force);
+      void showToastSafely({ title: `Restarted ${processName}`, style: Toast.Style.Success });
     } catch (error) {
       handleRestartError(processName, error);
+    } finally {
+      // Whether or not it came back, the process table is no longer what the list shows.
+      noteProcessTableChanged(true);
     }
   };
 
@@ -377,17 +526,126 @@ export default function ProcessList() {
     const nextValue = !isAppGroupingEnabled;
     await LocalStorage.setItem(APP_GROUPING_STORAGE_KEY, nextValue);
     setIsAppGroupingEnabled(nextValue);
+    setVisibleCount(PAGE_SIZE);
     await showToast({ title: `${nextValue ? "Enabled" : "Disabled"} App Grouping` });
   };
 
-  const processCount = visibleProcesses.length;
-  const isShowingInitialLoadingState = isLoadingProcesses && visibleProcesses.length === 0;
+  const processCount = groupedProcesses.length;
+  const isShowingInitialLoadingState = isLoadingProcesses && (processCount === 0 || isShowingCachedList);
+
+  const renderProcess = (process: Process) => {
+    const canRestartProcess = hasRestartLaunchPath(process);
+    const icon = fileIcon(process);
+    return (
+      <List.Item
+        key={process.id}
+        id={String(process.id)}
+        title={process.processName}
+        subtitle={subtitleString(process)}
+        icon={icon}
+        accessories={[
+          {
+            text: formatCpu(process.cpu),
+            icon: { source: "cpu.svg", tintColor: Color.PrimaryText },
+            tooltip: `% CPU: ${process.cpu.toFixed(2)}%`,
+          },
+          {
+            text: formatMemory(process.mem),
+            icon: {
+              source: "memorychip.svg",
+              tintColor: Color.PrimaryText,
+            },
+            tooltip: `Memory: ${formatMemoryDetailed(process.mem)}`,
+          },
+          // GPU usage exists on Windows only, and only where the system has GPU counters.
+          ...(process.gpu === undefined
+            ? []
+            : [
+                {
+                  text: formatCpu(process.gpu),
+                  icon: { source: "gpu.svg", tintColor: Color.PrimaryText },
+                  tooltip: `% GPU: ${process.gpu.toFixed(1)}%`,
+                },
+              ]),
+        ]}
+        actions={
+          isShowingCachedList ? undefined : (
+            <ActionPanel>
+              <Action title="Kill" icon={Icon.XMarkCircle} onAction={() => killProcess(process)} />
+              <Action title="Force Kill" icon={Icon.XMarkCircle} onAction={() => killProcess(process, true)} />
+              {canRestartProcess ? (
+                <Action
+                  title="Restart"
+                  icon={Icon.RotateAntiClockwise}
+                  shortcut={{
+                    macOS: { modifiers: ["cmd", "opt"], key: "r" },
+                    Windows: { modifiers: ["ctrl", "alt"], key: "r" },
+                  }}
+                  onAction={() => restartProcess(process)}
+                />
+              ) : null}
+              {canRestartProcess ? (
+                <Action
+                  title="Force Restart"
+                  icon={Icon.RotateAntiClockwise}
+                  shortcut={{
+                    macOS: { modifiers: ["cmd", "opt", "shift"], key: "r" },
+                    Windows: { modifiers: ["ctrl", "alt", "shift"], key: "r" },
+                  }}
+                  onAction={() => restartProcess(process, true)}
+                />
+              ) : null}
+              <Action
+                title="Kill All"
+                icon={Icon.XMarkCircleFilled}
+                shortcut={{ modifiers: ["opt"], key: "return" }}
+                onAction={() => killAllProcesses(process)}
+              />
+              <Action
+                title="Force Kill All"
+                icon={Icon.XMarkCircleFilled}
+                shortcut={{ modifiers: ["opt", "shift"], key: "return" }}
+                onAction={() => killAllProcesses(process, true)}
+              />
+              {process.path == null ? null : (
+                <Action.CopyToClipboard
+                  title="Copy Path"
+                  content={process.path}
+                  shortcut={Keyboard.Shortcut.Common.CopyPath}
+                />
+              )}
+              <Action
+                title="Reload"
+                icon={Icon.ArrowClockwise}
+                shortcut={Keyboard.Shortcut.Common.Refresh}
+                onAction={() => fetchProcesses(true)}
+              />
+              <Action
+                title={`${isAppGroupingEnabled ? "Disable" : "Enable"} App Grouping`}
+                icon={Icon.AppWindow}
+                shortcut={{ modifiers: ["shift"], key: "tab" }}
+                onAction={toggleAppGrouping}
+              />
+            </ActionPanel>
+          )
+        }
+      />
+    );
+  };
 
   return (
     <List
       isLoading={isShowingInitialLoadingState}
       searchBarPlaceholder="Filter by name"
-      onSearchTextChange={(query) => setQuery(query)}
+      onSearchTextChange={(query) => {
+        setQuery(query);
+        setVisibleCount(PAGE_SIZE);
+      }}
+      pagination={{
+        pageSize: PAGE_SIZE,
+        hasMore: page.hasMore,
+        onLoadMore: () => setVisibleCount((count) => count + PAGE_SIZE),
+      }}
       searchBarAccessory={
         <List.Dropdown
           id={SORT_BY_DROPDOWN_ID}
@@ -399,128 +657,27 @@ export default function ProcessList() {
               return;
             }
             setSortBy(newValue);
+            setVisibleCount(PAGE_SIZE);
           }}
         >
           <List.Dropdown.Section title="Sort By">
             <List.Dropdown.Item title="CPU Usage" value="cpu" />
             <List.Dropdown.Item title="Memory Usage" value="memory" />
+            {isWindows ? <List.Dropdown.Item title="GPU Usage" value="gpu" /> : null}
           </List.Dropdown.Section>
         </List.Dropdown>
       }
     >
       {fetchError ? <List.EmptyView title="Failed to Fetch Processes" description={fetchError} /> : null}
-      {!fetchError && !isLoadingProcesses && visibleProcesses.length === 0 ? (
-        <List.EmptyView title="No Processes Found" />
+      {!fetchError && !isLoadingProcesses && processCount === 0 ? <List.EmptyView title="No Processes Found" /> : null}
+      {notResponding.length > 0 ? (
+        <List.Section title="Not Responding">{notResponding.map(renderProcess)}</List.Section>
       ) : null}
-      <List.Section title="Processes" subtitle={`${processCount} running · up ${formatUptime(uptime())}`}>
-        {visibleProcesses
-          .filter((process) => {
-            if (query === "") {
-              return true;
-            }
-            const nameMatches = process.processName.toLowerCase().includes(query.toLowerCase());
-            const pathMatches =
-              shouldSearchInPaths &&
-              process.path.toLowerCase().match(new RegExp(`.+${query}.*\\.[app|framework|prefpane]`, "ig")) != null;
-            const pidMatches = shouldSearchInPid && process.id.toString().includes(query);
-            const appNameMatches =
-              process.type === "aggregatedApp" && process.appName?.toLowerCase().includes(query.toLowerCase());
-
-            return nameMatches || pathMatches || pidMatches || appNameMatches;
-          })
-          .sort((a, b) => {
-            // If this flag is true, we bring apps to the top, but only if we have a query.
-            if (shouldPrioritizeAppsWhenFiltering) {
-              const appTypes = ["app", "aggregatedApp"];
-              if (appTypes.includes(a.type) && !appTypes.includes(b.type)) {
-                return -1;
-              } else if (!appTypes.includes(a.type) && appTypes.includes(b.type)) {
-                return 1;
-              }
-            }
-
-            // Otherwise, we leave the order as is.
-            return 0;
-          })
-          .map((process, index) => {
-            const icon = fileIcon(process);
-            return (
-              <List.Item
-                key={index}
-                title={process.processName}
-                subtitle={subtitleString(process)}
-                icon={icon}
-                accessories={[
-                  {
-                    text: formatCpu(process.cpu),
-                    icon: { source: "cpu.svg", tintColor: Color.PrimaryText },
-                    tooltip: `% CPU: ${process.cpu.toFixed(2)}%`,
-                  },
-                  {
-                    text: formatMemory(process.mem),
-                    icon: {
-                      source: "memorychip.svg",
-                      tintColor: Color.PrimaryText,
-                    },
-                    tooltip: `Memory: ${formatMemoryDetailed(process.mem)}`,
-                  },
-                ]}
-                actions={
-                  <ActionPanel>
-                    <Action title="Kill" icon={Icon.XMarkCircle} onAction={() => killProcess(process)} />
-                    <Action title="Force Kill" icon={Icon.XMarkCircle} onAction={() => killProcess(process, true)} />
-                    {process.canRestartProcess ? (
-                      <Action
-                        title="Restart"
-                        icon={Icon.RotateAntiClockwise}
-                        shortcut={{ modifiers: ["cmd", "opt"], key: "r" }}
-                        onAction={() => restartProcess(process)}
-                      />
-                    ) : null}
-                    {process.canRestartProcess ? (
-                      <Action
-                        title="Force Restart"
-                        icon={Icon.RotateAntiClockwise}
-                        shortcut={{ modifiers: ["cmd", "opt", "shift"], key: "r" }}
-                        onAction={() => restartProcess(process, true)}
-                      />
-                    ) : null}
-                    <Action
-                      title="Kill All"
-                      icon={Icon.XMarkCircleFilled}
-                      shortcut={{ modifiers: ["opt"], key: "return" }}
-                      onAction={() => killAllProcesses(process)}
-                    />
-                    <Action
-                      title="Force Kill All"
-                      icon={Icon.XMarkCircleFilled}
-                      shortcut={{ modifiers: ["opt", "shift"], key: "return" }}
-                      onAction={() => killAllProcesses(process, true)}
-                    />
-                    {process.path == null ? null : (
-                      <Action.CopyToClipboard
-                        title="Copy Path"
-                        content={process.path}
-                        shortcut={Keyboard.Shortcut.Common.CopyPath}
-                      />
-                    )}
-                    <Action
-                      title="Reload"
-                      icon={Icon.ArrowClockwise}
-                      shortcut={Keyboard.Shortcut.Common.Refresh}
-                      onAction={() => fetchProcesses(true)}
-                    />
-                    <Action
-                      title={`${isAppGroupingEnabled ? "Disable" : "Enable"} App Grouping`}
-                      icon={Icon.AppWindow}
-                      shortcut={{ modifiers: ["shift"], key: "tab" }}
-                      onAction={toggleAppGrouping}
-                    />
-                  </ActionPanel>
-                }
-              />
-            );
-          })}
+      <List.Section
+        title="Processes"
+        subtitle={isShowingCachedList ? "Updating…" : `${processCount} running · up ${formatUptime(uptime())}`}
+      >
+        {page.items.map(renderProcess)}
       </List.Section>
     </List>
   );
