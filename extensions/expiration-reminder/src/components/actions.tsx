@@ -1,9 +1,9 @@
 import { Action, ActionPanel, Alert, Icon, Toast, confirmAlert, popToRoot, showToast } from "@raycast/api";
+import { Shortcuts } from "../lib/shortcuts";
 import { signOut } from "../oauth/client";
-import { track } from "../lib/telemetry";
 
-/** "Open in Web App" — deep-links to the web app and records opt-in telemetry. */
-export function OpenInWebAppAction(props: { url: string; entityType: string; title?: string }) {
+/** "Open in Web App" — deep-links to the entity's page in the web app. */
+export function OpenInWebAppAction(props: { url: string; title?: string }) {
   return (
     <Action.OpenInBrowser
       title={props.title ?? "Open in Web App"}
@@ -11,33 +11,35 @@ export function OpenInWebAppAction(props: { url: string; entityType: string; tit
       url={props.url}
       // Raycast auto-assigns ⌘↵ to the second primary-section action; no explicit
       // shortcut here (⌘↵ is a reserved shortcut and would be flagged/ignored).
-      onOpen={() => track({ name: "open_in_web_app", entity_type: props.entityType })}
     />
   );
 }
 
-/** Destructive "Sign Out" — confirms, clears local tokens, and pops to root. */
+/** Destructive "Sign Out" — confirms, revokes the token server-side, clears it locally, and pops to root. */
 export function SignOutAction() {
   async function handleSignOut() {
     const confirmed = await confirmAlert({
       title: "Sign Out of Expiration Reminder?",
-      message: "This clears your tokens from this device. The server-side session remains valid until it expires.",
+      message:
+        "This signs you out on this device and revokes the access token on the Expiration Reminder server. You'll need to connect again to use the extension.",
       icon: Icon.Logout,
       primaryAction: { title: "Sign Out", style: Alert.ActionStyle.Destructive },
     });
     if (!confirmed) return;
     await signOut();
-    track({ name: "signed_out" });
     await showToast({ style: Toast.Style.Success, title: "Signed out" });
     await popToRoot({ clearSearchBar: true });
   }
 
   return (
     <Action
-      title="Sign out"
+      // Store review (ENG-2956) asked for "Sign Out". @raycast/prefer-title-case lowercases
+      // "out" and its --fix would revert this, so pin it explicitly.
+      // eslint-disable-next-line @raycast/prefer-title-case
+      title="Sign Out"
       style={Action.Style.Destructive}
       icon={Icon.Logout}
-      shortcut={{ modifiers: ["cmd", "shift"], key: "x" }}
+      shortcut={Shortcuts.signOut}
       onAction={handleSignOut}
     />
   );

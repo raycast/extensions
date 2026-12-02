@@ -1,13 +1,13 @@
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { searchFiles } from "./api/endpoints";
 import { Attachment } from "./api/types";
 import { AccountActions, OpenInWebAppAction } from "./components/actions";
 import { useDebouncedValue } from "./hooks/useDebouncedValue";
 import { formatDate, parseApiDate } from "./lib/dates";
 import { entityWebUrl } from "./lib/links";
-import { track } from "./lib/telemetry";
+import { Shortcuts } from "./lib/shortcuts";
 
 const MIN_QUERY = 2;
 
@@ -52,20 +52,10 @@ export default function SearchFilesCommand() {
   const query = useDebouncedValue(searchText.trim(), 300);
   const abortable = useRef<AbortController | undefined>(undefined);
 
-  useEffect(() => track({ name: "command_opened", command_name: "search-files" }), []);
-
   const { isLoading, data } = usePromise(
     async (q: string) => {
-      const startedAt = Date.now();
       // includeFileContent=false is enforced in the endpoint — never pull blobs.
       const res = await searchFiles({ term: q, page: 1, signal: abortable.current?.signal });
-      track({
-        name: "search_executed",
-        command_name: "search-files",
-        query_length: q.length,
-        result_count: res.attachments.length,
-        latency_ms: Date.now() - startedAt,
-      });
       return res.attachments;
     },
     [query],
@@ -121,15 +111,10 @@ function FileListItem({ file }: { file: Attachment }) {
             {relatedUrl ? (
               <OpenInWebAppAction
                 url={relatedUrl}
-                entityType={file.entity_type ?? "attachment"}
                 title={label ? `Open ${label} in Web App` : "Open Related Item in Web App"}
               />
             ) : null}
-            <Action.CopyToClipboard
-              title="Copy File Name"
-              content={file.name}
-              shortcut={{ modifiers: ["cmd"], key: "c" }}
-            />
+            <Action.CopyToClipboard title="Copy File Name" content={file.name} shortcut={Shortcuts.copyPrimary} />
           </ActionPanel.Section>
           <AccountActions />
         </ActionPanel>

@@ -1,10 +1,9 @@
 import { Action, ActionPanel, Icon, List, useNavigation } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { useEffect } from "react";
 import { listExpirationsForContact } from "../api/endpoints";
 import { Contact } from "../api/types";
 import { contactWebUrl } from "../lib/links";
-import { track } from "../lib/telemetry";
+import { Shortcuts } from "../lib/shortcuts";
 import { AccountActions, OpenInWebAppAction } from "./actions";
 import { ExpirationListItem } from "./ExpirationListItem";
 
@@ -12,23 +11,18 @@ import { ExpirationListItem } from "./ExpirationListItem";
 export function ContactExpirationsView({ contact }: { contact: Contact }) {
   const { pop } = useNavigation();
 
-  useEffect(() => track({ name: "detail_viewed", entity_type: "contact" }), []);
-
   const { isLoading, data, pagination } = usePromise(
     (contactId: string) =>
       async ({ page }: { page: number }) => {
         const apiPage = page + 1;
         const res = await listExpirationsForContact(contactId, { page: apiPage });
-        track({ name: "list_viewed", command_name: "contact-expirations", result_count: res.total, page: apiPage });
         return { data: res.expiration_items, hasMore: apiPage < res.pages };
       },
     [contact.id],
   );
 
   const items = data ?? [];
-  const backAction = (
-    <Action title="Back to Contacts" icon={Icon.ArrowLeft} shortcut={{ modifiers: ["cmd"], key: "[" }} onAction={pop} />
-  );
+  const backAction = <Action title="Back to Contacts" icon={Icon.ArrowLeft} shortcut={Shortcuts.back} onAction={pop} />;
 
   return (
     <List
@@ -45,7 +39,7 @@ export function ContactExpirationsView({ contact }: { contact: Contact }) {
             <ActionPanel>
               <OpenInWebAppAction
                 url={contactWebUrl(contact.id)}
-                entityType="contact"
+
                 title="Open Contact in Web App"
               />
               {backAction}

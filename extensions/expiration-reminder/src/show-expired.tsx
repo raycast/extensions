@@ -1,14 +1,10 @@
 import { List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { useEffect } from "react";
 import { listExpirations } from "./api/endpoints";
 import { ExpirationListItem } from "./components/ExpirationListItem";
 import { getPageSize } from "./lib/preferences";
-import { track } from "./lib/telemetry";
 
 export default function ShowExpiredCommand() {
-  useEffect(() => track({ name: "command_opened", command_name: "show-expired" }), []);
-
   const { isLoading, data, pagination } = usePromise(
     () =>
       async ({ page }: { page: number }) => {
@@ -20,7 +16,6 @@ export default function ShowExpiredCommand() {
           paging: getPageSize(),
           page: apiPage,
         });
-        track({ name: "list_viewed", command_name: "show-expired", result_count: res.total, page: apiPage });
         return { data: res.expiration_items, hasMore: apiPage < res.pages };
       },
     [],

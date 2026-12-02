@@ -23,6 +23,20 @@ export class NotAuthenticatedError extends ApiError {
 }
 
 /**
+ * Raised when a token refresh could not complete for a *transient* reason —
+ * offline, timeout, or a 429/5xx from the token endpoint. The stored tokens are
+ * still valid as far as we know, so the user should simply retry; we must NOT
+ * send them back through the browser consent flow. `status` carries the
+ * underlying HTTP status (0 for network failures) for diagnostics.
+ */
+export class TransientAuthError extends ApiError {
+  constructor(status: number, message = "Could not reach Expiration Reminder. Check your connection and try again.") {
+    super(message, status);
+    this.name = "TransientAuthError";
+  }
+}
+
+/**
  * Map an HTTP status + parsed body into a friendly, consistent message.
  * The API returns `{ ok: false, message }` for v1 errors and
  * `{ error, error_description }` for OAuth errors.

@@ -1,10 +1,9 @@
 import { List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { listExpirations } from "./api/endpoints";
 import { ExpirationListItem } from "./components/ExpirationListItem";
 import { useDebouncedValue } from "./hooks/useDebouncedValue";
-import { track } from "./lib/telemetry";
 
 const MIN_QUERY = 2;
 
@@ -13,19 +12,9 @@ export default function SearchExpirationsCommand() {
   const query = useDebouncedValue(searchText.trim(), 300);
   const abortable = useRef<AbortController | undefined>(undefined);
 
-  useEffect(() => track({ name: "command_opened", command_name: "search-expirations" }), []);
-
   const { isLoading, data } = usePromise(
     async (q: string) => {
-      const startedAt = Date.now();
       const res = await listExpirations({ term: q, paging: 50, sort: "name", signal: abortable.current?.signal });
-      track({
-        name: "search_executed",
-        command_name: "search-expirations",
-        query_length: q.length,
-        result_count: res.expiration_items.length,
-        latency_ms: Date.now() - startedAt,
-      });
       return res.expiration_items;
     },
     [query],

@@ -1,11 +1,10 @@
 import { Action, ActionPanel, Form, Icon, Toast, open, popToRoot, showToast } from "@raycast/api";
 import { FormValidation, showFailureToast, useForm, usePromise } from "@raycast/utils";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { createExpiration, listCategories, searchContacts } from "./api/endpoints";
 import { toApiDate } from "./lib/dates";
 import { expirationWebUrl } from "./lib/links";
-import { ApiError } from "./lib/errors";
-import { track } from "./lib/telemetry";
+import { Shortcuts } from "./lib/shortcuts";
 
 interface CreateExpirationValues {
   name: string;
@@ -18,8 +17,6 @@ interface CreateExpirationValues {
 export function CreateExpirationForm(props: { defaultContactId?: string; defaultContactName?: string }) {
   const [contactQuery, setContactQuery] = useState("");
   const contactAbortable = useRef<AbortController | undefined>(undefined);
-
-  useEffect(() => track({ name: "command_opened", command_name: "create-expiration" }), []);
 
   // Category dropdown options.
   const { isLoading: categoriesLoading, data: categories } = usePromise(async () => {
@@ -64,11 +61,6 @@ export function CreateExpirationForm(props: { defaultContactId?: string; default
           details: values.details.trim() || undefined,
           contactId: values.contactId || undefined,
         });
-        track({
-          name: "item_created",
-          has_contact: Boolean(values.contactId),
-          has_category: Boolean(values.categoryId),
-        });
 
         toast.style = Toast.Style.Success;
         toast.title = "Expiration created";
@@ -76,20 +68,12 @@ export function CreateExpirationForm(props: { defaultContactId?: string; default
         const url = expirationWebUrl(created.id);
         toast.primaryAction = {
           title: "Open in Web App",
-          shortcut: { modifiers: ["cmd"], key: "o" },
+          shortcut: Shortcuts.openInWebApp,
           onAction: () => open(url),
         };
         reset({ name: "", categoryId: "", expirationDate: null, details: "", contactId: "" });
         await popToRoot({ clearSearchBar: true });
       } catch (error) {
-        if (error instanceof ApiError) {
-          track({
-            name: "error_occurred",
-            command_name: "create-expiration",
-            http_status: error.status,
-            code: error.code,
-          });
-        }
         await showFailureToast(error, { title: "Couldn't create expiration" });
       }
     },

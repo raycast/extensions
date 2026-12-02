@@ -3,6 +3,7 @@ import { ReactNode } from "react";
 import { ExpirationItem } from "../api/types";
 import { formatDate, parseApiDate, relativeExpiry, urgencyColor, urgencyIcon } from "../lib/dates";
 import { expirationWebUrl } from "../lib/links";
+import { Shortcuts } from "../lib/shortcuts";
 import { AccountActions, OpenInWebAppAction } from "./actions";
 import { ExpirationDetail } from "./ExpirationDetail";
 
@@ -41,8 +42,8 @@ export function ExpirationListItem({
         <ActionPanel>
           <ActionPanel.Section>
             <Action.Push title="View Details" icon={Icon.Sidebar} target={<ExpirationDetail item={item} />} />
-            <OpenInWebAppAction url={expirationWebUrl(item.id)} entityType="expiration_item" />
-            <Action.CopyToClipboard title="Copy Name" content={item.name} shortcut={{ modifiers: ["cmd"], key: "c" }} />
+            <OpenInWebAppAction url={expirationWebUrl(item.id)} />
+            <Action.CopyToClipboard title="Copy Name" content={item.name} shortcut={Shortcuts.copyPrimary} />
             {extraActions}
           </ActionPanel.Section>
           <AccountActions />

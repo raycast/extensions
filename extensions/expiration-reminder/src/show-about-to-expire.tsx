@@ -1,17 +1,14 @@
 import { List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { listExpirations } from "./api/endpoints";
 import { ExpirationListItem } from "./components/ExpirationListItem";
 import { getDefaultExpiryWindow, getPageSize } from "./lib/preferences";
-import { track } from "./lib/telemetry";
 
 const WINDOW_OPTIONS = ["7", "30", "60", "90"];
 
 export default function ShowAboutToExpireCommand() {
   const [windowDays, setWindowDays] = useState<number>(getDefaultExpiryWindow());
-
-  useEffect(() => track({ name: "command_opened", command_name: "show-about-to-expire" }), []);
 
   const { isLoading, data, pagination } = usePromise(
     (win: number) =>
@@ -25,13 +22,6 @@ export default function ShowAboutToExpireCommand() {
           sort: "expiration_date",
           sortDirection: "asc",
           paging: getPageSize(),
-          page: apiPage,
-        });
-
-        track({
-          name: "list_viewed",
-          command_name: "show-about-to-expire",
-          result_count: res.expiration_items.length,
           page: apiPage,
         });
         return { data: res.expiration_items, hasMore: apiPage < res.pages };

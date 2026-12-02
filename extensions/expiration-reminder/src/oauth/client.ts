@@ -1,5 +1,5 @@
 import { OAuth } from "@raycast/api";
-import { ApiError, messageForStatus } from "../lib/errors";
+import { ApiError, TransientAuthError, messageForStatus } from "../lib/errors";
 import { getApiBaseUrl, getWebBaseUrl } from "../lib/preferences";
 import { OAuthTokenResponse } from "../api/types";
 
@@ -62,6 +62,7 @@ export async function getAccessToken(): Promise<string> {
     }
     return tokenSet.accessToken;
   }
+  // Nothing stored (first run, or after Sign Out): the only way forward is consent.
   return authorize();
 }
 
@@ -105,20 +106,41 @@ async function runAuthorize(): Promise<string> {
   return tokens.access_token;
 }
 
+export interface RefreshOptions {
+  /**
+   * Set when the API just answered 401 with the current access token. In that
+   * case the token is known-dead, so a transient refresh failure must not hand
+   * it back for another attempt.
+   */
+  tokenRejected?: boolean;
+}
+
 /**
- * Force a token refresh using the stored refresh token. If there is no refresh
- * token or the refresh fails (revoked/expired), fall back to a full re-auth so
- * the user gets a friendly consent prompt rather than a raw error.
+ * Refresh the access token using the stored refresh token. Outcomes:
+ *
+ * - **Success** → new tokens stored, new access token returned.
+ * - **No refresh token stored** → full consent flow (nothing to refresh with).
+ * - **Refresh token rejected** (400/401/403 from the token endpoint —
+ *   `invalid_grant`, `invalid_client`, `unauthorized_client`; the session was
+ *   revoked or expired server-side) → stored tokens are cleared and the consent
+ *   flow starts, so the user gets a friendly prompt rather than a raw error.
+ * - **Transient failure** (offline, timeout, 429, 5xx) → stored tokens are KEPT
+ *   and the browser is NOT opened. If the current access token still has real
+ *   lifetime left it is returned so the request can proceed; otherwise a
+ *   {@link TransientAuthError} is thrown for the UI to surface as a retry toast.
+ *
+ * Single-flight: concurrent callers share one in-flight refresh (ENG-2671); the
+ * first caller's options win for that flight.
  */
-export async function refreshAccessToken(): Promise<string> {
+export async function refreshAccessToken(options: RefreshOptions = {}): Promise<string> {
   if (refreshInFlight) return refreshInFlight;
-  refreshInFlight = runRefresh().finally(() => {
+  refreshInFlight = runRefresh(options).finally(() => {
     refreshInFlight = null;
   });
   return refreshInFlight;
 }
 
-async function runRefresh(): Promise<string> {
+async function runRefresh(options: RefreshOptions): Promise<string> {
   const tokenSet = await oauthClient.getTokens();
   if (!tokenSet?.refreshToken) {
     return authorize();
@@ -127,9 +149,45 @@ async function runRefresh(): Promise<string> {
     const tokens = await refreshTokens(tokenSet.refreshToken);
     await oauthClient.setTokens(toTokenSet(tokens));
     return tokens.access_token;
-  } catch {
-    return authorize();
+  } catch (error) {
+    if (isRefreshRejected(error)) {
+      // The server no longer honors this session. Drop the dead tokens so the
+      // next getAccessToken() goes straight to consent instead of looping here.
+      await oauthClient.removeTokens();
+      return authorize();
+    }
+    // Transient: keep the tokens. The stored expiry already has REFRESH_BUFFER_SECONDS
+    // subtracted, so `isExpired()` fires while the token is still genuinely usable —
+    // prefer serving that over failing, unless the API already rejected it.
+    if (!options.tokenRejected && tokenSet.accessToken && !isTrulyExpired(tokenSet)) {
+      return tokenSet.accessToken;
+    }
+    const status = error instanceof ApiError ? error.status : 0;
+    throw new TransientAuthError(status);
   }
+}
+
+/**
+ * The token endpoint answers a bad refresh token with 400 (`invalid_grant`) or
+ * 401/403 (`invalid_client` / `unauthorized_client`) per RFC 6749 §5.2. Anything
+ * else — network failure (status 0), 429, 5xx, or an unexpected status — says
+ * nothing about the token's validity and is treated as transient.
+ */
+function isRefreshRejected(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return false;
+  return error.status === 400 || error.status === 401 || error.status === 403;
+}
+
+/**
+ * Whether the access token is past its REAL expiry. `toTokenSet` stores
+ * `expiresIn` minus REFRESH_BUFFER_SECONDS so Raycast's `isExpired()` triggers
+ * the proactive refresh early; this undoes that buffer (with a small margin for
+ * request latency) to tell whether the token is still usable right now.
+ */
+function isTrulyExpired(tokenSet: OAuth.TokenSet): boolean {
+  if (tokenSet.expiresIn === undefined) return tokenSet.isExpired();
+  const realExpiryMs = tokenSet.updatedAt.getTime() + (tokenSet.expiresIn + REFRESH_BUFFER_SECONDS) * 1000;
+  return Date.now() >= realExpiryMs - 5_000;
 }
 
 /**
@@ -197,8 +255,15 @@ async function refreshTokens(refreshToken: string): Promise<OAuthTokenResponse> 
   return postToken(params);
 }
 
+/**
+ * POST to the token endpoint. Network failures (including a dropped connection
+ * mid-body) surface as `ApiError` with status 0; HTTP errors carry the real
+ * status plus the OAuth `error` code (e.g. `invalid_grant`) so callers can tell
+ * a rejected token from a transient outage.
+ */
 async function postToken(params: URLSearchParams): Promise<OAuthTokenResponse> {
   let response: Response;
+  let text: string;
   try {
     response = await fetch(`${getApiBaseUrl()}/oauth/token`, {
       method: "POST",
@@ -208,11 +273,11 @@ async function postToken(params: URLSearchParams): Promise<OAuthTokenResponse> {
       },
       body: params.toString(),
     });
+    text = await response.text();
   } catch {
     throw new ApiError(messageForStatus(0, undefined), 0);
   }
 
-  const text = await response.text();
   let body: unknown = {};
   if (text) {
     try {
@@ -223,7 +288,7 @@ async function postToken(params: URLSearchParams): Promise<OAuthTokenResponse> {
   }
 
   if (!response.ok) {
-    throw new ApiError(messageForStatus(response.status, body), response.status);
+    throw new ApiError(messageForStatus(response.status, body), response.status, oauthErrorCode(body));
   }
 
   const tokens = body as OAuthTokenResponse;
@@ -231,6 +296,13 @@ async function postToken(params: URLSearchParams): Promise<OAuthTokenResponse> {
     throw new ApiError("The token endpoint returned no access token.", response.status);
   }
   return tokens;
+}
+
+/** The RFC 6749 `error` code from an OAuth error body, if present. */
+function oauthErrorCode(body: unknown): string | undefined {
+  if (typeof body !== "object" || body === null) return undefined;
+  const code = (body as Record<string, unknown>).error;
+  return typeof code === "string" ? code : undefined;
 }
 
 function toTokenSet(tokens: OAuthTokenResponse): OAuth.TokenSetOptions {

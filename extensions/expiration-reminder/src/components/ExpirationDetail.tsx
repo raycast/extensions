@@ -1,9 +1,8 @@
-import { Action, ActionPanel, Color, Detail, Icon, Keyboard } from "@raycast/api";
-import { useEffect } from "react";
+import { Action, ActionPanel, Color, Detail, Icon } from "@raycast/api";
 import { ExpirationItem } from "../api/types";
 import { formatDate, parseApiDate, relativeExpiry } from "../lib/dates";
 import { expirationWebUrl } from "../lib/links";
-import { track } from "../lib/telemetry";
+import { Shortcuts } from "../lib/shortcuts";
 import { AccountActions, OpenInWebAppAction } from "./actions";
 
 function statusTagColor(item: ExpirationItem): Color {
@@ -17,10 +16,6 @@ function statusTagColor(item: ExpirationItem): Color {
 
 /** Shared detail view for an expiration item — markdown body + metadata sidebar. */
 export function ExpirationDetail({ item }: { item: ExpirationItem }) {
-  useEffect(() => {
-    track({ name: "detail_viewed", entity_type: "expiration_item" });
-  }, []);
-
   const date = parseApiDate(item.expiration_date);
   const categoryName = item.category?.name ?? item.category_name ?? "Generic";
   const contacts = item.contacts ?? [];
@@ -67,12 +62,12 @@ export function ExpirationDetail({ item }: { item: ExpirationItem }) {
       actions={
         <ActionPanel>
           <ActionPanel.Section>
-            <OpenInWebAppAction url={webUrl} entityType="expiration_item" />
-            <Action.CopyToClipboard title="Copy Name" content={item.name} shortcut={{ modifiers: ["cmd"], key: "c" }} />
+            <OpenInWebAppAction url={webUrl} />
+            <Action.CopyToClipboard title="Copy Name" content={item.name} shortcut={Shortcuts.copyPrimary} />
             <Action.CopyToClipboard
               title="Copy Expiration Date"
               content={formatDate(date)}
-              shortcut={Keyboard.Shortcut.Common.Copy}
+              shortcut={Shortcuts.copyDate}
             />
             {item.details ? <Action.CopyToClipboard title="Copy Details" content={item.details} /> : null}
           </ActionPanel.Section>

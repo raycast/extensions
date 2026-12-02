@@ -1,11 +1,11 @@
-import { Action, ActionPanel, Icon, List, Keyboard } from "@raycast/api";
+import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { searchContacts } from "../api/endpoints";
 import { Contact } from "../api/types";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
 import { contactWebUrl } from "../lib/links";
-import { track } from "../lib/telemetry";
+import { Shortcuts } from "../lib/shortcuts";
 import { AccountActions, OpenInWebAppAction } from "./actions";
 import { ContactExpirationsView } from "./ContactExpirationsView";
 
@@ -17,28 +17,18 @@ function looksLikeEmail(value: string): boolean {
 
 /**
  * Debounced contact search used by both "Search Contacts" and
- * "Show a Contact's Expirations". The primary action drills into the contact's
+ * "Show Contact Expirations". The primary action drills into the contact's
  * expirations (PRD §6.5/§6.6).
  */
-export function ContactSearchList({ commandName }: { commandName: string }) {
+export function ContactSearchList() {
   const [searchText, setSearchText] = useState("");
   const query = useDebouncedValue(searchText.trim(), 300);
   const abortable = useRef<AbortController | undefined>(undefined);
 
-  useEffect(() => track({ name: "command_opened", command_name: commandName }), [commandName]);
-
   const { isLoading, data } = usePromise(
     async (q: string) => {
-      const startedAt = Date.now();
       const params = looksLikeEmail(q) ? { email: q } : { term: q };
       const res = await searchContacts({ ...params, paging: 50, sort: "name", signal: abortable.current?.signal });
-      track({
-        name: "search_executed",
-        command_name: commandName,
-        query_length: q.length,
-        result_count: res.contacts.length,
-        latency_ms: Date.now() - startedAt,
-      });
       return res.contacts;
     },
     [query],
@@ -92,19 +82,15 @@ function ContactListItem({ contact }: { contact: Contact }) {
               icon={Icon.List}
               target={<ContactExpirationsView contact={contact} />}
             />
-            <OpenInWebAppAction url={contactWebUrl(contact.id)} entityType="contact" title="Open Contact in Web App" />
+            <OpenInWebAppAction url={contactWebUrl(contact.id)} title="Open Contact in Web App" />
             {contact.email ? (
-              <Action.CopyToClipboard
-                title="Copy Email"
-                content={contact.email}
-                shortcut={{ modifiers: ["cmd"], key: "c" }}
-              />
+              <Action.CopyToClipboard title="Copy Email" content={contact.email} shortcut={Shortcuts.copyPrimary} />
             ) : null}
             {contact.phone || contact.mobile ? (
               <Action.CopyToClipboard
                 title="Copy Phone"
                 content={(contact.phone || contact.mobile) as string}
-                shortcut={Keyboard.Shortcut.Common.Copy}
+                shortcut={Shortcuts.copyPhone}
               />
             ) : null}
           </ActionPanel.Section>

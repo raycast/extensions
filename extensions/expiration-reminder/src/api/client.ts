@@ -44,8 +44,10 @@ async function doRequest<T>(path: string, options: RequestOptions, allowAuthRetr
   const response = await fetchWithBackoff(url, init, options.signal);
 
   // Reactive refresh: refresh once and retry the original request transparently.
+  // The token was just rejected, so a transient refresh failure must surface as a
+  // retry toast (TransientAuthError) rather than hand the dead token back.
   if (response.status === 401 && allowAuthRetry) {
-    await refreshAccessToken();
+    await refreshAccessToken({ tokenRejected: true });
     return doRequest<T>(path, options, false);
   }
 
