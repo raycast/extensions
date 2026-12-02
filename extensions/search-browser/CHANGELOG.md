@@ -1,6 +1,6 @@
 # Search Browser Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-02
 
 - Added unified **Search All** command covering open tabs, iCloud tabs, pinned tabs, bookmarks, and browsing history.
 - Added dedicated **Search Tabs**, **Search Bookmarks**, and **Search History** commands.
