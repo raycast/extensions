@@ -1,16 +1,9 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { constants } from "node:fs";
-import {
-  access,
-  chmod,
-  copyFile,
-  mkdtemp,
-  readFile,
-  rm,
-} from "node:fs/promises";
-import { tmpdir, userInfo } from "node:os";
-import { join, resolve } from "node:path";
+import { access, readFile } from "node:fs/promises";
+import { userInfo } from "node:os";
+import { resolve } from "node:path";
 import { promisify } from "node:util";
 import { runAppleScript } from "@raycast/utils";
 
@@ -86,10 +79,11 @@ function appleScriptLiteral(text: string): string {
 
 // Runs as root from one authorisation prompt. The helper arrives as $1, the hash
 // of the built binary as $2 and the user name as $3, so no value is ever spliced
-// into shell text. Existing directories are checked, never re-owned. The staged
-// file is copied into a root-only directory first, and the copy is hashed and
-// installed from there: the user can replace $1, but not the copy, so a swap
-// between the hash check and the install cannot put different bytes in place.
+// into shell text. Existing directories are checked, never re-owned. The helper
+// is copied into a root-only directory first, and that copy is hashed and
+// installed from there: the file at $1 can be replaced, the copy cannot, so a
+// swap between the hash check and the install cannot put different bytes in
+// place.
 const INSTALL_SCRIPT = [
   "set -e",
   "if [ ! -d /usr/local ]; then /usr/bin/install -o root -g wheel -m 0755 -d /usr/local; fi",
@@ -103,7 +97,7 @@ const INSTALL_SCRIPT = [
   `trap '/bin/rm -rf "$staging"' EXIT`,
   '/bin/cp "$1" "$staging/fan_control"',
   'actual="$(/usr/bin/shasum -a 256 "$staging/fan_control" | /usr/bin/cut -d " " -f 1)"',
-  '[ "$actual" = "$2" ] || { echo "The staged helper does not match the one Raycast built, so nothing was installed" >&2; exit 5; }',
+  '[ "$actual" = "$2" ] || { echo "The helper does not match the one Raycast built, so nothing was installed" >&2; exit 5; }',
   '/usr/bin/install -o root -g wheel -m 0755 "$staging/fan_control" /usr/local/bin/fan_control',
   `printf '%s ALL=(root) NOPASSWD: %s\\n' "$3" /usr/local/bin/fan_control > "$staging/sudoers"`,
   '/usr/sbin/visudo -cqf "$staging/sudoers" || { echo "The generated sudoers rule failed validation, so nothing was installed" >&2; exit 6; }',
@@ -132,22 +126,20 @@ export async function installCore(): Promise<void> {
     throw new Error(`The built helper is missing at ${builtHelper}`);
   }
 
-  const stagingDirectory = await mkdtemp(join(tmpdir(), "mac-fan-control-"));
-  const stagedBinary = join(stagingDirectory, "fan_control");
-  try {
-    await copyFile(builtHelper, stagedBinary);
-    await chmod(stagedBinary, 0o755);
-    const builtHash = createHash("sha256")
-      .update(await readFile(stagedBinary))
-      .digest("hex");
-    await runAppleScript(
-      INSTALL_APPLE_SCRIPT,
-      [stagedBinary, builtHash, userName],
-      { timeout: PROMPT_TIMEOUT_MILLISECONDS },
-    );
-  } finally {
-    await rm(stagingDirectory, { recursive: true, force: true });
-  }
+  // The hash is taken from the helper Raycast built, not from a copy of it, so
+  // the root script can prove that the bytes it installs are the bytes that were
+  // built: any change to the file between this read and the root-side copy makes
+  // the two hashes disagree and nothing is installed.
+  const builtHash = createHash("sha256")
+    .update(await readFile(builtHelper))
+    .digest("hex");
+  await runAppleScript(
+    INSTALL_APPLE_SCRIPT,
+    [builtHelper, builtHash, userName],
+    {
+      timeout: PROMPT_TIMEOUT_MILLISECONDS,
+    },
+  );
 }
 
 export function isCancelled(error: unknown): boolean {
