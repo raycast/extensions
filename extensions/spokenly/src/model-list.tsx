@@ -1,73 +1,83 @@
-import { Action, ActionPanel, Icon, List, showHUD } from "@raycast/api";
-import { showFailureToast, useCachedPromise } from "@raycast/utils";
-import { getAllKnownModels, ModelInfo } from "./lib/models";
-import { tryReadJSONPref, writeJSONPref } from "./lib/plist";
-
-interface ModelSelection {
-  models: ModelInfo[];
-  currentId: string;
-}
+import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { getRecentModels } from "./lib/models";
+import { tryReadJSONPref } from "./lib/plist";
+import { openSpokenlyURL } from "./lib/urls";
 
 interface ModelListProps {
   prefKey: "transcriptionModelID" | "fileTranscriptionVoiceModelID";
-  searchPlaceholder: string;
-  selectTitle: string;
-  hudMessage: (label: string) => string;
+  pickerURL: string;
+  pickerTitle: string;
 }
 
-async function loadModelSelection(
-  prefKey: ModelListProps["prefKey"],
-): Promise<ModelSelection> {
-  return {
-    models: getAllKnownModels(),
-    currentId: tryReadJSONPref<string>(prefKey) ?? "",
-  };
+async function loadModelSelection(prefKey: ModelListProps["prefKey"]) {
+  const stored = tryReadJSONPref<unknown>(prefKey);
+  const currentId = typeof stored === "string" ? stored : "";
+  return { currentId, models: getRecentModels(currentId) };
 }
 
 export default function ModelList({
   prefKey,
-  searchPlaceholder,
-  selectTitle,
-  hudMessage,
+  pickerURL,
+  pickerTitle,
 }: ModelListProps) {
-  const {
-    isLoading,
-    data = { models: [], currentId: "" },
-    mutate,
-  } = useCachedPromise(loadModelSelection, [prefKey], {
-    initialData: { models: [], currentId: "" },
-    failureToastOptions: { title: "Could not load models" },
-  });
+  const { isLoading, data, error, revalidate } = usePromise(
+    loadModelSelection,
+    [prefKey],
+    {
+      onError: () => undefined,
+    },
+  );
 
-  const { models, currentId } = data;
-
-  async function handleSelect(model: ModelInfo) {
+  async function openPicker() {
     try {
-      await mutate(
-        (async () => {
-          writeJSONPref(prefKey, model.id);
-        })(),
-        {
-          optimisticUpdate(selection) {
-            return { ...selection, currentId: model.id };
-          },
-        },
-      );
-      await showHUD(hudMessage(model.label));
-    } catch (err) {
-      await showFailureToast(err, { title: "Failed to change model" });
+      await openSpokenlyURL(pickerURL);
+    } catch (failure) {
+      await showFailureToast(failure, { title: "Could not open Spokenly" });
     }
   }
 
-  return (
-    <List isLoading={isLoading} searchBarPlaceholder={searchPlaceholder}>
-      {models.map((model) => {
-        const accessories: List.Item.Accessory[] = [];
-        if (!model.local) accessories.push({ tag: "cloud" });
-        if (model.requiresAPIKey) accessories.push({ tag: "API key" });
-        if (model.id === currentId)
-          accessories.push({ text: "Active", icon: Icon.Checkmark });
+  const pickerAction = (
+    <Action title={pickerTitle} icon={Icon.Gear} onAction={openPicker} />
+  );
+  const refreshAction = (
+    <Action
+      title="Refresh Models"
+      icon={Icon.ArrowClockwise}
+      shortcut={Keyboard.Shortcut.Common.Refresh}
+      onAction={revalidate}
+    />
+  );
 
+  return (
+    <List
+      isLoading={isLoading}
+      searchBarPlaceholder="Search recently used Spokenly models…"
+    >
+      {!isLoading && !data?.models.length && (
+        <List.EmptyView
+          title={
+            error ? "Could Not Read Spokenly Settings" : "No Recent Models"
+          }
+          description="Open Spokenly to choose from the models available on this Mac."
+          icon={Icon.Microphone}
+          actions={
+            <ActionPanel>
+              {pickerAction}
+              {refreshAction}
+            </ActionPanel>
+          }
+        />
+      )}
+      {data?.models.map((model) => {
+        const accessories: List.Item.Accessory[] = [];
+        if (model.id === data.currentId)
+          accessories.push({ text: "Saved Selection", icon: Icon.Checkmark });
+        if (model.local === true) accessories.push({ tag: "On Device" });
+        if (model.local === false)
+          accessories.push({ tag: model.requiresAPIKey ? "API Key" : "Cloud" });
+        if (model.local === undefined && model.requiresAPIKey)
+          accessories.push({ tag: "API Key" });
         return (
           <List.Item
             key={model.id}
@@ -76,15 +86,12 @@ export default function ModelList({
             accessories={accessories}
             actions={
               <ActionPanel>
-                <Action
-                  title={selectTitle}
-                  icon={Icon.Checkmark}
-                  onAction={() => handleSelect(model)}
-                />
+                {pickerAction}
                 <Action.CopyToClipboard
                   title="Copy Model ID"
                   content={model.id}
                 />
+                {refreshAction}
               </ActionPanel>
             }
           />
