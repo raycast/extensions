@@ -426,14 +426,22 @@ function textBlocks(text: string): string[] {
 
 /** A heading's text without Markdown's marks: a link as its text, no image, no emphasis or code marks, no HTML tags. */
 function plainHeading(heading: string): string {
+  // Code is set aside first and put back last: what stands in it is text as
+  // written (`List<T>`, `snake_case`, `[x](y)`), not a tag or a mark to take out.
+  const code: string[] = [];
   return heading
+    .replace(/[\ue000\ue001]/g, "")
+    .replace(
+      /(?<!`)(`+)(?!`)(.*?[^`])\1(?!`)/g,
+      (_, _marks, text: string) => `\ue000${code.push(text.trim()) - 1}\ue001`,
+    )
     .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
     .replace(/\[((?:\\.|[^\]\\])*)\](?:\([^)]*\)|\[[^\]]*\])/g, "$1")
     .replace(/<[^>]+>/g, "")
-    .replace(/(`+)([^`]*)\1/g, "$2")
     .replace(/(\*\*|__|~~)(.+?)\1/g, "$2")
     .replace(/(?<![\w*])([*_])(?=\S)(.+?)(?<=\S)\1(?![\w*])/g, "$2")
-    .replace(/\\([\\`*_{}[\]()#+\-.!<>~|])/g, "$1");
+    .replace(/\\([\\`*_{}[\]()#+\-.!<>~|])/g, "$1")
+    .replace(/\ue000(\d+)\ue001/g, (_, n: string) => code[Number(n)] ?? "");
 }
 
 /**
