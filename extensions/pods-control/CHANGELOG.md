@@ -1,6 +1,6 @@
 # Pods Control Changelog
 
-## [Fix Pods Status when Conversation Awareness is missing] - {PR_MERGE_DATE}
+## [Fix Pods Status when Conversation Awareness is missing] - 2026-12-02
 
 - Pods Status reports the listening mode it could read when the device does not support Conversation Awareness and doesn't show an error
 
