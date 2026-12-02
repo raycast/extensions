@@ -1,6 +1,6 @@
 # awork Changelog
 
-## [Private tasks in search and time tracking] - {PR_MERGE_DATE}
+## [Private tasks in search and time tracking] - 2026-12-02
 
 - **Search Tasks** now finds your private tasks by name. Use the dropdown next to the search field to search only **Private Tasks**.
 - **Log Time** now supports private tasks, in the form and with **Raycast AI**. Opened from a task, it keeps that task selected, uses its project's billable default, and checks that the task belongs to the selected project before booking.
