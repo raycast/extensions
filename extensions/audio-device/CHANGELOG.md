@@ -3,7 +3,6 @@
 ## [Fix missing input volumes with some USB devices] - {PR_MERGE_DATE}
 
 - Fix a crash that hid the volume of every input device, and stopped pinned input volumes, when a connected device (such as the Insta360 Link 2C) reports an infinite volume.
-- Build the macOS volume helper from Swift source with the extension instead of shipping a prebuilt binary.
 
 ## [Fix Bluetooth device visibility] - 2026-12-01
 
