@@ -1,6 +1,6 @@
 # Screen Casting Changelog
 
-## [Native Capture and Audio] - {PR_MERGE_DATE}
+## [Native Capture and Audio] - 2026-12-02
 
 - Native screen capture for Google Cast mirroring (ScreenCaptureKit + VideoToolbox): 60 fps, GPU scaling, key frames on request, adaptive bitrate, and a still screen sends almost nothing; no download needed
 - Your Mac's audio is cast along with the screen (Opus), with an Audio preference to turn it off; the sound plays on the device instead of the Mac, and the Mac's volume and mute control the device's volume
