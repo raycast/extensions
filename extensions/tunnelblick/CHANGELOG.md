@@ -4,6 +4,7 @@
 
 - Show Raycast's loading indicator and the current Tunnelblick stage while a configuration is connecting or disconnecting
 - Show the configurations right away while their states load
+- Keep the states up to date while the command is open, including changes made in Tunnelblick
 - Fix a configuration still showing as connected after disconnecting it without leaving the command
 - Fix configurations that are still connecting showing as connected
 - Report success only after Tunnelblick confirms the connection is up or down, and show an error when connecting fails
