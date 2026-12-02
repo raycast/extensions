@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Rivalead] - 2026-12-02
+
+- Add the hosted Rivalead server for competitor pricing changes, market comparisons and sales battlecards with a workspace bearer token.
+
 ## [Add DiffCI MCP Server] - 2026-12-02
 
 - Add DiffCI to the official registry: find which tests and checks a code change affects before you push, interpret DiffCI reports, and check GitHub Actions workflows. 3 read-only tools. Hosted Streamable HTTP server at https://diffci.com/mcp/v1 with no sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
