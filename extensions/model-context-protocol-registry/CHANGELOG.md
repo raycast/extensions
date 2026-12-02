@@ -4,6 +4,14 @@
 
 - Add FinHot to the official registry: bilingual China and global financial market intelligence with clustered market-moving stories, hot topics, curated updates, daily and weekly briefs, and primary filing and financial wire search. 7 read-only tools. Hosted Streamable HTTP server at https://finhot.wangdada8208.xyz/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.
 
+## [Add DiffCI MCP Server] - 2026-12-02
+
+- Add DiffCI to the official registry: find which tests and checks a code change affects before you push, interpret DiffCI reports, and check GitHub Actions workflows. 3 read-only tools. Hosted Streamable HTTP server at https://diffci.com/mcp/v1 with no sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Transformer.gg] - 2026-12-02
+
+- Add Transformer.gg to the official registry: book sponsored posts from X creators. Hosted Streamable HTTP server at https://transformer.gg/mcp with OAuth sign-in or an optional Bearer workspace key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free to join. Creators keep 80%.
+
 ## [Add Ace Data Cloud servers and update image-only setup] - 2026-12-02
 
 - Add hosted servers for video, music, images, chat, 3D models, short links and web extraction, plus local Image to Text and Digital Human servers.

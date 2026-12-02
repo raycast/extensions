@@ -49,11 +49,15 @@ const FILTERS: { value: HistoryFilter; title: string; icon: Icon }[] = [
   { value: "video", title: "Videos", icon: Icon.Video },
   { value: "audio", title: "Audio", icon: Icon.Music },
   { value: "images", title: "Images & Galleries", icon: Icon.Image },
-  { value: "spotify", title: "Spotify", icon: Icon.Music },
   { value: "website", title: "Webpages", icon: Icon.Globe },
   { value: "transcript", title: "Transcripts", icon: Icon.Document },
   { value: "failed", title: "Failed", icon: Icon.XMarkCircle },
 ];
+
+/** The filter a dropdown value names; "all" for one this version no longer has (a stored "spotify"). */
+function asFilter(value: string): HistoryFilter {
+  return FILTERS.find((f) => f.value === value)?.value ?? "all";
+}
 
 /** Opens the history from the Download form and the live view. */
 export const HISTORY_SHORTCUT: Keyboard.Shortcut = {
@@ -313,7 +317,7 @@ export function DownloadHistory() {
       onSearchTextChange={setSearchText}
       searchBarPlaceholder="Search downloads by title, channel or site"
       searchBarAccessory={
-        <List.Dropdown tooltip="Filter" storeValue onChange={(value) => setFilter(value as HistoryFilter)}>
+        <List.Dropdown tooltip="Filter" storeValue onChange={(value) => setFilter(asFilter(value))}>
           {FILTERS.map((f) => (
             <List.Dropdown.Item key={f.value} value={f.value} title={f.title} icon={f.icon} />
           ))}
@@ -446,7 +450,7 @@ export function DownloadHistory() {
                         }}
                         onAction={() => openDownload(e.url)}
                       />
-                      {canChat(e.kind) && <ChatAboutLinkAction url={e.url} />}
+                      {canChat(e.url) && <ChatAboutLinkAction url={e.url} />}
                       <Action
                         title={showingDetail ? "Hide Details" : "Show Details"}
                         icon={showingDetail ? Icon.EyeDisabled : Icon.Eye}

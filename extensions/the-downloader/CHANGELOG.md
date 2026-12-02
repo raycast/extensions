@@ -1,5 +1,12 @@
 # The Downloader Changelog
 
+## [Spotify Downloads Removed] - 2026-12-02
+
+- **Spotify downloads are gone** — The Downloader no longer takes Spotify links, and spotDL is no longer one of its tools. A Spotify link is refused with a short message in Download, Fast Download, Chat About Link and the AI tools. The feature never downloaded from Spotify: it read a link's track list through a Spotify Developer app the user had to create, and fetched the same songs from YouTube Music. Spotify's Developer Policy does not allow a Developer app to be combined with another service's content, and fetching whole albums and playlists of commercial music is not what this extension is for.
+- **What it left behind is removed** — on the next run, the spotDL program the extension downloaded (about 40 MB) and the settings it kept for it, the Spotify keys among them, are deleted from the extension's support folder. A spotDL you installed yourself is not touched. The Spotify and spotDL preferences are gone.
+- **Your history stays** — earlier Spotify downloads remain in Download History, listed as Audio, and their files are untouched.
+- **Responsible use** — the README now says what The Downloader is for: content you have the right to save. It also says that The Downloader does not remove DRM.
+
 ## [Markdown Pages, Recent Links and More Video Options] - 2026-12-02
 
 - **Webpages as Markdown** — a third Save Mode next to Complete and Lightweight: the article's text, links, images, lists, code and tables as one `.md` file, with the title, source, author and dates on top for notes apps such as Obsidian. It needs no monolith, and when monolith is missing the set-up screen offers it.

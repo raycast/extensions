@@ -414,10 +414,7 @@ function AboutMetadata({ ctx, textOnly }: { ctx: LinkContext; textOnly: boolean 
 export function LinkChat({ url, initialQuestion, root }: { url: string; initialQuestion?: string; root?: boolean }) {
   const prefs = useMemo(() => getPreferenceValues<Preferences.ChatLink>(), []);
   const settings = useMemo(() => engineSettings(prefs), [prefs]);
-  const expectedKind = useMemo(() => {
-    const kind = linkKindOf(url);
-    return kind === "spotify" ? "page" : kind;
-  }, [url]);
+  const expectedKind = useMemo(() => linkKindOf(url), [url]);
   const [refresh, setRefresh] = useState(0);
   const [ctx, setCtx] = useState<LinkContext>();
   const [loadError, setLoadError] = useState<LoadError>();
@@ -743,11 +740,7 @@ export function LinkChat({ url, initialQuestion, root }: { url: string; initialQ
       {loadError.fix === "archive" && !archived && (
         <Action title="Read Archived Copy" icon={Icon.Clock} onAction={() => readFromArchive(true)} />
       )}
-      {loadError.fix === "download" ? (
-        <Action title="Download" icon={Icon.Download} onAction={() => openDownload(url)} />
-      ) : (
-        <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={() => load(true)} />
-      )}
+      <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={() => load(true)} />
       {archived && <Action title="Read Live Page" icon={Icon.Globe} onAction={() => readFromArchive(false)} />}
       {loadError.fix === "login" && <Action title="Download" icon={Icon.Download} onAction={() => openDownload(url)} />}
       {loadError.fix === "preferences" && (

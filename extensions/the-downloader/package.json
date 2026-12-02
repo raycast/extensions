@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "the-downloader",
   "title": "The Downloader",
-  "description": "Download YouTube and other videos, audio, image galleries, Spotify music and webpages with yt-dlp, and chat with AI about any video or article.",
+  "description": "Download YouTube and other videos, audio, image galleries and webpages with yt-dlp, and chat with AI about any video or article.",
   "type": "module",
   "icon": "icon.png",
   "author": "Stheno",
@@ -14,8 +14,6 @@
     "video",
     "downloader",
     "youtube",
-    "spotify",
-    "music",
     "yt-dlp",
     "webpage",
     "monolith",
@@ -656,59 +654,6 @@
       "required": false
     },
     {
-      "name": "spotifyAudioFormat",
-      "title": "Spotify: Audio Format",
-      "description": "Default audio format for Spotify downloads.",
-      "type": "dropdown",
-      "default": "mp3",
-      "required": false,
-      "data": [
-        {
-          "title": "MP3",
-          "value": "mp3"
-        },
-        {
-          "title": "M4A",
-          "value": "m4a"
-        },
-        {
-          "title": "Opus",
-          "value": "opus"
-        },
-        {
-          "title": "FLAC",
-          "value": "flac"
-        }
-      ]
-    },
-    {
-      "name": "spotifyClientId",
-      "title": "Spotify: Client ID",
-      "description": "Needed for Spotify downloads; the app needs Spotify Premium. One-time setup: see SPOTIFY.md.",
-      "placeholder": "Client ID from your Spotify app",
-      "type": "textfield",
-      "default": "",
-      "required": false
-    },
-    {
-      "name": "spotifyClientSecret",
-      "title": "Spotify: Client Secret",
-      "description": "Spotify Developer app Client Secret. Pairs with Client ID above. Stored as a password.",
-      "placeholder": "Client Secret from your Spotify app",
-      "type": "password",
-      "default": "",
-      "required": false
-    },
-    {
-      "name": "spotifyUserAuth",
-      "title": "Spotify: User Authentication",
-      "description": "For private playlists and your library: your browser opens once to authorize. Setup: SPOTIFY.md.",
-      "type": "checkbox",
-      "label": "Use browser OAuth for private content",
-      "default": false,
-      "required": false
-    },
-    {
       "name": "webpageSaveMode",
       "title": "Webpage: Save Mode",
       "description": "Default for saved webpages. Complete embeds everything; Lightweight strips JavaScript; Markdown keeps the article's text, links and images as a .md file (no monolith needed).",
@@ -821,14 +766,6 @@
       "name": "galleryDlPath",
       "title": "Advanced: gallery-dl Path",
       "description": "Leave empty to use the one The Downloader finds or installs. Custom: `which gallery-dl` (macOS) or `where gallery-dl` (Windows) shows yours.",
-      "placeholder": "Found automatically",
-      "type": "textfield",
-      "required": false
-    },
-    {
-      "name": "spotDlPath",
-      "title": "Advanced: spotDL Path",
-      "description": "Leave empty to use the copy The Downloader downloads. Custom: `which spotdl` (macOS) or `where spotdl` (Windows) shows yours.",
       "placeholder": "Found automatically",
       "type": "textfield",
       "required": false

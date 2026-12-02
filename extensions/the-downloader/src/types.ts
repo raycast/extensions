@@ -1,4 +1,4 @@
-export type SourceType = "video" | "gallery" | "spotify" | "webpage";
+export type SourceType = "video" | "gallery" | "webpage";
 
 export type Format = {
   format_id: string;
