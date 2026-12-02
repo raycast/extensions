@@ -182,7 +182,7 @@ type Turn = ChatTurn & {
   finishedAt?: number;
 };
 
-type LoadError = { message: string; fix?: "preferences" | "archive" | "download" };
+type LoadError = { message: string; fix?: LinkLoadError["fix"] };
 
 async function saveFile(name: string, content: string, ext: string) {
   const target = uniqueFilePath(downloadPath, sanitizeVideoTitle(name), ext);
@@ -749,6 +749,7 @@ export function LinkChat({ url, initialQuestion, root }: { url: string; initialQ
         <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={() => load(true)} />
       )}
       {archived && <Action title="Read Live Page" icon={Icon.Globe} onAction={() => readFromArchive(false)} />}
+      {loadError.fix === "login" && <Action title="Download" icon={Icon.Download} onAction={() => openDownload(url)} />}
       {loadError.fix === "preferences" && (
         <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
       )}

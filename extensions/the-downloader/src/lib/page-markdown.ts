@@ -1,8 +1,10 @@
+import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { htmlToMarkdown } from "./html-markdown.js";
 import { LinkLoadError } from "./link-context.js";
 import { imageExtension } from "./link-images.js";
+import { resolveMarkdownLinks } from "./markdown-text.js";
 import { safeFetch } from "./safe-fetch.js";
 import { webpageFilename } from "./monolith.js";
 import { AbortError } from "./run.js";
@@ -73,8 +75,16 @@ export function pageMarkdown(page: PageArticle, now = new Date(), image?: (url: 
     ctx.archive ? `archived: ${ctx.archive.savedOn}` : undefined,
     ctx.archive ? `archive: ${yaml(ctx.archive.viewUrl)}` : undefined,
   ].filter(Boolean);
-  // A text or Markdown file is saved as it is; a page's article is converted.
-  const body = page.markdown ?? htmlToMarkdown(page.articleHtml, ctx.url, { image });
+  // A page's article is converted. A text file is saved as it is, and so is a
+  // Markdown file but for where its links lead: a relative one (`docs/setup.md`,
+  // `logo.png`) would point beside the saved note, so it gets the file's own
+  // address in front, and its images go through `image` like an article's.
+  const body =
+    page.markdown === undefined
+      ? htmlToMarkdown(page.articleHtml, ctx.url, { image })
+      : ctx.body.type === "paragraphs" && ctx.body.markdown
+        ? resolveMarkdownLinks(page.markdown, ctx.url, image)
+        : page.markdown;
   // Some articles repeat their headline as the first heading.
   const heading = /^# (.+)\n/.exec(body)?.[1]?.trim() === ctx.title.trim() ? "" : `# ${ctx.title.trim()}\n\n`;
   return `---\n${front.join("\n")}\n---\n\n${heading}${body}`;
@@ -289,7 +299,7 @@ export async function savePageAsMarkdown(
         const file = saved.get(address);
         return file ? assetLink([ASSETS_FOLDER, assets.name, file]) : address;
       };
-      fs.writeFileSync(filePath, pageMarkdown(page, now, local));
+      replaceFile(filePath, pageMarkdown(page, now, local));
     } else {
       // Nothing to keep: no empty folders left behind.
       removeIfEmpty(dir);
@@ -306,6 +316,24 @@ export async function savePageAsMarkdown(
     for (const file of written) fs.rmSync(file, { force: true });
     if (dir) removeIfEmpty(dir);
     removeIfEmpty(path.join(folder, ASSETS_FOLDER));
+    throw error;
+  }
+}
+
+/**
+ * Put `text` in place of the file at `filePath`, whole or not at all: it is
+ * written beside the file first and takes the file's name only once all of it
+ * is on disk. Writing over the file itself empties it first, and a disk that
+ * fills up then leaves a cut-off note where a good one was.
+ */
+export function replaceFile(filePath: string, text: string): void {
+  // A dot file: notes apps (Obsidian) don't list it for the moment it exists.
+  const draft = path.join(path.dirname(filePath), `.${randomUUID()}.tmp`);
+  try {
+    fs.writeFileSync(draft, text, { flag: "wx" });
+    fs.renameSync(draft, filePath);
+  } catch (error) {
+    fs.rmSync(draft, { force: true });
     throw error;
   }
 }

@@ -62,11 +62,26 @@ export const LOGIN_HINT =
   "To use your login, turn on Video: Browser Cookies in the extension's preferences and choose the browser you're signed in with.";
 
 /**
+ * The same where no login is ever used: Chat About Link and the Raycast AI
+ * tools read a video without the browser's cookies, so turning the preference
+ * on changes nothing for them. Download does use it.
+ */
+export const CHAT_LOGIN_HINT =
+  "Chat About Link and Raycast AI read a video without your login, so they can't open this one. The Download command can: turn on Video: Browser Cookies in the extension's preferences, then download it there.";
+
+/** True when the tool failed because the site wants a login (yt-dlp's `Use --cookies…` advice). */
+export function needsLogin(text: string): boolean {
+  return /\bUse --cookies\b/.test(failureLine(text));
+}
+
+/**
  * The part of a tool's error output worth showing in a toast: yt-dlp's last
  * `ERROR:` line, or else the last few lines — never the pages of warnings that
  * can come before them. The full text stays available to Copy Error.
+ * `loginHint` is what a failure for want of a login is told to do about it:
+ * the preference by default, which only helps where the caller passes cookies.
  */
-export function errorSummary(text: string, max = 500): string {
+export function errorSummary(text: string, max = 500, loginHint = LOGIN_HINT): string {
   if (isNoMediaError(text)) return NO_MEDIA_MESSAGE;
   // optparse (yt-dlp) and argparse (gallery-dl, spotDL) on an option they don't know yet.
   const unknown = /(?:no such option|unrecognized arguments?):\s*(--?[\w-]+)/i.exec(text);
@@ -77,7 +92,7 @@ export function errorSummary(text: string, max = 500): string {
   // A stream the site encrypts: no other format or setting gets past that, whatever yt-dlp's advice says.
   if (/\bDRM\b/i.test(failureLine(text))) return DRM_MESSAGE;
   // yt-dlp's advice is for its command line; here a login comes from a preference.
-  const picked = failureLine(text).replace(/\s*Use --cookies\b[\s\S]*$/, ` ${LOGIN_HINT}`);
+  const picked = failureLine(text).replace(/\s*Use --cookies\b[\s\S]*$/, ` ${loginHint}`);
   return picked.length > max ? `${picked.slice(0, max)}…` : picked;
 }
 

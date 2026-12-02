@@ -1,6 +1,7 @@
 import { NoTranscriptReason, TranscriptSegment } from "../transcript.js";
 import { Chapter, Video } from "../types.js";
 import { formatClock } from "./format.js";
+import { replaceOutsideCode } from "./markdown-text.js";
 
 // Everything Chat About Link knows about one link — a video, a social post or a
 // web page — in one shape, and the text handling around it: the facts sent to
@@ -129,15 +130,18 @@ export function truncateToTokens(text: string, tokens: number): string {
 
 /**
  * A link that couldn't be loaded; `fix` names what can get past it: a setting
- * to change, the Internet Archive's saved copy of the page, or downloading it
- * instead (a link the chat can't read at all, so retrying won't help).
+ * to change, the Internet Archive's saved copy of the page, downloading it
+ * instead (a link the chat can't read at all, so retrying won't help), or
+ * `login`: the site wants one, which the chat never uses and Download can
+ * (a retry is still offered: a site also asks for it when it is only busy).
  */
 export class LinkLoadError extends Error {
   constructor(
     message: string,
-    readonly fix?: "preferences" | "archive" | "download",
+    readonly fix?: "preferences" | "archive" | "download" | "login",
+    options?: ErrorOptions,
   ) {
-    super(message);
+    super(message, options);
     this.name = "LinkLoadError";
   }
 }
@@ -155,9 +159,13 @@ export function bodyText(body: LinkBody): string {
 /** A Markdown link as html-markdown.ts writes it: escaped text, then an address without spaces or `)`. */
 const MARKDOWN_LINK = /\[((?:\\.|[^\]\\])*)\]\(((?:https?:|mailto:)[^\s)]*)\)/g;
 
-/** Markdown with each link rewritten by `write`, which gets the link's text and its address. */
+/**
+ * Markdown with each link rewritten by `write`, which gets the link's text and
+ * its address. What looks like a link inside code (a fenced block, an inline
+ * span) is part of a sample and stays as written.
+ */
 export function mapLinks(markdown: string, write: (text: string, address: string, whole: string) => string): string {
-  return markdown.replace(MARKDOWN_LINK, (whole: string, text: string, address: string) => write(text, address, whole));
+  return replaceOutsideCode(markdown, MARKDOWN_LINK, (whole, text, address) => write(text, address, whole));
 }
 
 /** Markdown with each link reduced to its text: the addresses are most of a link-heavy page's size. */
@@ -168,7 +176,10 @@ export function withoutLinkAddresses(markdown: string): string {
 /** True when a page's body carries link addresses that `withoutLinks` would take out. */
 export function hasLinks(body: LinkBody): boolean {
   return (
-    body.type === "paragraphs" && !!body.markdown && body.paragraphs.some((p) => /\]\((?:https?:|mailto:)/.test(p))
+    body.type === "paragraphs" &&
+    !!body.markdown &&
+    // The quick test first; then the real one, as a link shown in a code sample isn't taken out.
+    body.paragraphs.some((p) => /\]\((?:https?:|mailto:)/.test(p) && withoutLinkAddresses(p) !== p)
   );
 }
 

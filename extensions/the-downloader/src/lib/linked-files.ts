@@ -2,7 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { parseHTML } from "linkedom";
 import { decodeHtml } from "./charset.js";
-import { ASSETS_FOLDER, assetLink, reserveAssetsDir } from "./page-markdown.js";
+import { replaceOutsideCode } from "./markdown-text.js";
+import { ASSETS_FOLDER, assetLink, replaceFile, reserveAssetsDir } from "./page-markdown.js";
 import { AbortError } from "./run.js";
 import { safeDownload, safeFetch } from "./safe-fetch.js";
 
@@ -291,19 +292,22 @@ export async function attachLinkedFiles(
       );
       const note = fs.readFileSync(page.filePath, "utf8");
       // By the address alone, whatever the link's text is: a picture that links to the paper has brackets of its own.
-      const pointed = note.replace(LINK_ADDRESS, (whole, address: string) => {
+      // Not inside code: an example that shows such a link is part of the article and stays as it was written.
+      const pointed = replaceOutsideCode(note, LINK_ADDRESS, (whole, address) => {
         const copy = local.get(linkKey(address));
         // A link to a place in the file (`paper.pdf#page=7`) keeps pointing there.
         const place = address.includes("#") ? address.slice(address.indexOf("#")) : "";
         return copy ? `](${copy}${place})` : whole;
       });
-      if (pointed !== note) fs.writeFileSync(page.filePath, pointed);
+      // Whole or not at all: after gigabytes of files the disk may be full, and the note is already saved.
+      if (pointed !== note) replaceFile(page.filePath, pointed);
     }
     return { saved: saved.size, total: files.length, failed, dir: assets.dir };
   } catch (error) {
     for (const file of written) fs.rmSync(file, { force: true });
     if (!(error instanceof AbortError)) {
-      // The disk gave out, or the folder couldn't be made: the page itself is saved and stays.
+      // The disk gave out, or the folder couldn't be made: the page itself is saved and stays,
+      // a note with its links still on the web (it is only ever replaced whole).
       dropOwnFolders();
       const reason = error instanceof Error ? error.message : String(error);
       return { saved: 0, total, failed: (files ?? []).map((file) => ({ name: file.name, reason })) };

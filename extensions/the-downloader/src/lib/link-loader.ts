@@ -6,7 +6,7 @@ import { loadArchivedPage } from "./sources/archive.js";
 import { loadPageLink } from "./sources/page.js";
 import { loadPostLink } from "./sources/post.js";
 import { loadVideoLink } from "./sources/video.js";
-import { errorSummary } from "./run.js";
+import { CHAT_LOGIN_HINT, errorSummary, needsLogin } from "./run.js";
 import { isValidUrl, normalizeUrl } from "./url.js";
 
 // The one way into a link for the chat and the AI tools: validate the URL,
@@ -79,6 +79,11 @@ async function readVideo(
       } catch {
         /* not readable as a post either — report the video error below */
       }
+    }
+    // The video is read without the browser's cookies here, so a site that wants a login
+    // isn't answered with the preference (it changes nothing for the chat) but with Download, which uses it.
+    if (needsLogin(error.message)) {
+      throw new LinkLoadError(errorSummary(error.message, 500, CHAT_LOGIN_HINT), "login", { cause: error });
     }
     const summary = errorSummary(error.message);
     if (summary === error.message) throw error;
