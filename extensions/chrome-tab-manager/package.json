@@ -1,9 +1,9 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
-  "name": "chrome-tab-switcher",
-  "title": "Chrome Tab Switcher",
+  "name": "chrome-tab-manager",
+  "title": "Chrome Tab Manager",
   "type": "module",
-  "description": "Search and switch tabs across all Google Chrome windows with ease",
+  "description": "Search, save, and tidy up Google Chrome tabs, and search bookmarks",
   "icon": "extension-icon.png",
   "author": "vivi-0124",
   "access": "public",
@@ -20,10 +20,40 @@
       "title": "Search Chrome Tabs",
       "description": "Search open tabs across all Chrome windows and switch to them",
       "mode": "view"
+    },
+    {
+      "name": "search-bookmarks",
+      "title": "Search Chrome Bookmarks",
+      "description": "Search bookmarks in every Chrome profile and open them",
+      "mode": "view"
+    },
+    {
+      "name": "save-and-close-tabs",
+      "title": "Save and Close Tabs",
+      "description": "Save all tabs in the front Chrome window and close them",
+      "mode": "no-view"
+    },
+    {
+      "name": "saved-tabs",
+      "title": "Search Saved Tabs",
+      "description": "Search saved tabs and open them again",
+      "mode": "view"
+    },
+    {
+      "name": "close-other-tabs",
+      "title": "Close Other Tabs",
+      "description": "Close every tab except the active one in the front Chrome window (closed tabs are saved)",
+      "mode": "no-view"
+    },
+    {
+      "name": "close-duplicate-tabs",
+      "title": "Close Duplicate Tabs",
+      "description": "Close tabs that have the same URL across all Chrome windows, keeping one",
+      "mode": "no-view"
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.9.0",
+    "@raycast/api": "^2.15.0",
     "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
@@ -42,5 +72,13 @@
     "typecheck": "tsc --noEmit",
     "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
     "publish": "npx @raycast/api@latest publish"
-  }
+  },
+  "keywords": [
+    "chrome",
+    "tabs",
+    "onetab",
+    "duplicate tabs",
+    "bookmarks",
+    "tab manager"
+  ]
 }
