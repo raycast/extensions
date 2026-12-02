@@ -7,6 +7,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "autotouch-ai",
+    title: "Autotouch AI",
+    description:
+      "Outbound sales harness: find the accounts and prospects showing intent and run outreach on them. Read and build Research Tables (account and people lists, enrichment columns), view and create sequences across email, LinkedIn and calls and enroll leads, query and work tasks, read and act on accounts showing intent, and run lead and CRM operations, all as the signed-in user with their permissions and credits. Official server run by Autotouch. Hosted Streamable HTTP server at https://app.autotouch.ai/api/connected-apps/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), no API key; a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. An Autotouch account is required.",
+    icon: "https://xngmfnzrpywxbiqozmtj.supabase.co/storage/v1/object/public/listing-public/brand/icon-1024x1024.png",
+    homepage: "https://www.autotouch.ai/docs/api/connect-chatgpt-claude",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.autotouch.ai/api/connected-apps/mcp"],
+    },
+    remoteUrl: "https://app.autotouch.ai/api/connected-apps/mcp",
+  },
+  {
     name: "sandscale",
     title: "Sandscale",
     description:
