@@ -153,7 +153,8 @@ function lockDirPath(): string {
   return path.join(environment.supportPath, LOCK_DIR_NAME);
 }
 
-const OWNER_FILE_NAME = `owner-${LOCK_TOKEN}`;
+const OWNER_FILE_PREFIX = "owner-";
+const OWNER_FILE_NAME = `${OWNER_FILE_PREFIX}${LOCK_TOKEN}`;
 
 function ownerFilePath(): string {
   return path.join(lockDirPath(), OWNER_FILE_NAME);
@@ -214,7 +215,7 @@ async function tryReapStaleLock(lockDir: string): Promise<void> {
     return;
   }
 
-  const owners = entries.filter((entry) => entry.startsWith("owner-"));
+  const owners = entries.filter((entry) => entry.startsWith(OWNER_FILE_PREFIX));
   for (const ownerName of owners) {
     const ownerPath = path.join(lockDir, ownerName);
     if (await isLockOwnerStillHolding(ownerPath)) {
@@ -305,25 +306,50 @@ async function replaceCachedCli(stagingDir: string): Promise<void> {
   await rm(outgoingDir, { recursive: true, force: true });
 }
 
+/** Install folders carry their installer's lock token, so cleanup can tell whose they are. */
+function installDirOwnerToken(entry: string): string | null {
+  if (entry.startsWith(OUTGOING_DIR_PREFIX)) {
+    return entry.slice(OUTGOING_DIR_PREFIX.length);
+  }
+  if (entry.startsWith(TEMP_DIR_PREFIX)) {
+    // `whatcable-dl-<token>-<mkdtemp suffix>`; folders from older versions have no token.
+    const rest = entry.slice(TEMP_DIR_PREFIX.length);
+    const separator = rest.lastIndexOf("-");
+    return separator > 0 ? rest.slice(0, separator) : "";
+  }
+  return null;
+}
+
 /**
  * A command closed mid-install never reaches its `finally`, so its download
- * folder stays behind. Whoever holds the lock is the only installer, which
- * makes anything matching these prefixes abandoned.
+ * folder stays behind. Remove every install folder whose installer no longer
+ * has an owner file in the lock.
+ *
+ * Owners are listed after the folders on purpose: an installer publishes its
+ * owner file before it creates a folder, so any folder seen in the first
+ * listing that is still in use has its owner in the second. That holds even if
+ * this command was suspended and reaped in between, so it can never delete a
+ * live installer's folder.
  */
 async function removeAbandonedInstallDirs(supportRoot: string): Promise<void> {
-  if (!(await ownsInstallLock())) {
-    // Reaped while suspended: these folders may belong to the live installer.
-    return;
-  }
   let entries: string[];
   try {
     entries = await readdir(supportRoot);
   } catch {
     return;
   }
-  const abandoned = entries.filter(
-    (entry) => entry.startsWith(TEMP_DIR_PREFIX) || entry.startsWith(OUTGOING_DIR_PREFIX),
-  );
+  let liveTokens: Set<string>;
+  try {
+    const owners = (await readdir(lockDirPath())).filter((entry) => entry.startsWith(OWNER_FILE_PREFIX));
+    liveTokens = new Set(owners.map((entry) => entry.slice(OWNER_FILE_PREFIX.length)));
+  } catch {
+    // No lock means no installer is known to be live, this command included: leave everything alone.
+    return;
+  }
+  const abandoned = entries.filter((entry) => {
+    const token = installDirOwnerToken(entry);
+    return token !== null && !liveTokens.has(token);
+  });
   await Promise.all(abandoned.map((entry) => rm(path.join(supportRoot, entry), { recursive: true, force: true })));
 }
 
@@ -334,7 +360,7 @@ async function installFromGitHub(): Promise<string> {
   await removeAbandonedInstallDirs(supportRoot);
 
   // Stage on the same volume as the live cache so the final rename stays atomic.
-  const tempRoot = await mkdtemp(path.join(supportRoot, TEMP_DIR_PREFIX));
+  const tempRoot = await mkdtemp(path.join(supportRoot, `${TEMP_DIR_PREFIX}${LOCK_TOKEN}-`));
   const zipPath = path.join(tempRoot, asset.name);
   const extractRoot = path.join(tempRoot, "extract");
   const stagingDir = path.join(tempRoot, CLI_DIR_NAME);
