@@ -35,7 +35,8 @@ func getDeviceVolume(deviceID: AudioDeviceID) -> Float32? {
     )
     
     let status = AudioObjectGetPropertyData(deviceID, &address, 0, nil, &size, &volume)
-    return status == noErr ? volume : nil
+    // Some USB devices (e.g. Insta360 Link 2C) report an infinite volume, and Int(inf) traps.
+    return status == noErr && volume.isFinite ? volume : nil
 }
 
 func setDeviceVolume(deviceID: AudioDeviceID, volume: Float32) -> Bool {
@@ -171,7 +172,8 @@ func getInputDeviceVolume(deviceID: AudioDeviceID) -> Float32? {
     )
     
     let status = AudioObjectGetPropertyData(deviceID, &address, 0, nil, &size, &volume)
-    return status == noErr ? volume : nil
+    // Some USB devices (e.g. Insta360 Link 2C) report an infinite volume, and Int(inf) traps.
+    return status == noErr && volume.isFinite ? volume : nil
 }
 
 func setInputDeviceVolume(deviceID: AudioDeviceID, volume: Float32) -> Bool {
