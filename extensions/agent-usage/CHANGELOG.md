@@ -1,6 +1,6 @@
 # Agent Usage Changelog
 
-## [Add Mistral subscription usage] - {PR_MERGE_DATE}
+## [Add Mistral subscription usage] - 2026-12-02
 
 - Track monthly Vibe & Studio and API allowances and reset times, with a menu bar summary and background refresh
 - Connect your account by pasting a Vibe CLI key into the **Mistral Vibe API Key** preference
