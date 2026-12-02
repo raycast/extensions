@@ -108,8 +108,9 @@ export default function Command() {
   const [isStarting, setIsStarting] = useState(false);
   const [isRunning, setIsRunning] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
-  // Polling stopped after repeated failures, until the next successful refresh.
-  const [hasFailed, setHasFailed] = useState(false);
+  // The last failed load, refresh or run of failed polls. Shown instead of the list, whose states are unknown
+  // until a refresh succeeds; polling stops meanwhile.
+  const [failure, setFailure] = useState<Error>();
   const failedPolls = useRef(0);
   // Configuration names from the previous run, in Tunnelblick's order. Shown until the first load, see below.
   const [cachedNames, setCachedNames] = useCachedState<string[]>("configuration-names", []);
@@ -122,9 +123,9 @@ export default function Command() {
 
   const hasOperations = Object.keys(operations).length > 0;
   // Drives the loading indicator: something is being connected or disconnected.
-  const isChanging = hasOperations || connections.some((connection) => isTransitional(connection.status));
+  const isChanging = !failure && (hasOperations || connections.some((connection) => isTransitional(connection.status)));
   // After the first load, the list keeps itself up to date without the loading indicator.
-  const isPolling = hasLoaded && !hasFailed;
+  const isPolling = hasLoaded && !failure;
 
   /** Returns `undefined` when Tunnelblick isn't running and may not be launched. */
   async function loadConnections(): Promise<Connection[] | undefined> {
@@ -153,7 +154,7 @@ export default function Command() {
     canLaunch.current = false;
     failedPolls.current = 0;
     setHasLoaded(true);
-    setHasFailed(false);
+    setFailure(undefined);
     const names = data?.map(({ name }) => name);
     if (names && names.join("\n") !== cachedNames.join("\n")) {
       setCachedNames(names);
@@ -166,7 +167,7 @@ export default function Command() {
   }
 
   async function handleFailure(error: Error) {
-    setHasFailed(true);
+    setFailure(error);
     // Without fresh states, pending operations can't finish.
     setOperations({});
     await showFailureToast(error, { title: "Couldn't get VPN connections" });
@@ -209,7 +210,7 @@ export default function Command() {
     }
   }
 
-  const { isLoading, error, revalidate } = usePromise(loadConnections, [], {
+  const { isLoading, revalidate } = usePromise(loadConnections, [], {
     onData: handleData,
     onError: handleFailure,
   });
@@ -253,7 +254,7 @@ export default function Command() {
 
   // Until the first load, list the configurations from the previous run, without states or actions, so the list
   // doesn't start out empty. Only if Tunnelblick was running already: while it starts, the startup screen shows.
-  const showsCachedNames = !hasLoaded && !isStarting && !error && wasRunningAtOpen;
+  const showsCachedNames = !hasLoaded && !isStarting && !failure && wasRunningAtOpen;
   const listed = showsCachedNames
     ? cachedNames.map((name) => ({ name, status: DISCONNECTED, bytesIn: 0, bytesOut: 0 }))
     : connections;
@@ -326,11 +327,11 @@ export default function Command() {
           title="Starting Tunnelblick…"
           description="Your VPN configurations will appear as soon as Tunnelblick is ready."
         />
-      ) : error && connections.length === 0 ? (
+      ) : failure ? (
         <List.EmptyView
           icon={Icon.Warning}
           title="Couldn't get VPN connections"
-          description={error.message}
+          description={failure.message}
           actions={<ActionPanel>{refreshAction}</ActionPanel>}
         />
       ) : !isRunning ? (
@@ -353,7 +354,7 @@ export default function Command() {
           }
         />
       ) : null}
-      {rows.map(({ connection, kind }) => {
+      {(failure ? [] : rows).map(({ connection, kind }) => {
         return (
           <List.Item
             key={connection.name}
