@@ -205,3 +205,23 @@ test("a page fills the window and leaves the end of the list outside the load-mo
     "the first page does not immediately ask for the second",
   );
 });
+
+test("keeps the selected row on the page when a refresh sorts it below the cutoff", () => {
+  const processes = Array.from({ length: 30 }, (_, index) => process({ id: index + 1 }));
+  const isSelected = (id: number) => (item: Process) => item.id === id;
+
+  // Row 25 is far below a page of 12: it is added after the page, the rest is untouched.
+  const pinned = takePage(processes, 12, isSelected(25));
+  assert.deepEqual(
+    pinned.items.map((item) => item.id),
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 25],
+  );
+  assert.equal(pinned.hasMore, true);
+
+  // A selected row that is already on the page is not repeated.
+  assert.equal(takePage(processes, 12, isSelected(5)).items.length, 12);
+  // A selection that is not in the list at all (filtered out, process gone) adds nothing.
+  assert.equal(takePage(processes, 12, isSelected(999)).items.length, 12);
+  // Once every row is loaded there is nothing more to load, selection or not.
+  assert.deepEqual(takePage(processes, 40, isSelected(25)), { items: processes, hasMore: false });
+});

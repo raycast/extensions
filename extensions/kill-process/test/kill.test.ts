@@ -5,6 +5,7 @@ import {
   buildElevatedKillScript,
   buildElevationScript,
   buildKillScript,
+  isDifferentProcess,
   ELEVATION_DECLINED_EXIT_CODE,
   isCriticalProcess,
   isValidProcessId,
@@ -223,4 +224,21 @@ test("knows the processes whose death takes the session or the system down", () 
   assert.equal(isCriticalProcess("WindowServer", "darwin"), true);
   assert.equal(isCriticalProcess("launchd", "darwin"), true);
   assert.equal(isCriticalProcess("csrss", "darwin"), false);
+});
+
+test("counts a window as asked to close only when the request was accepted", () => {
+  const script = buildKillScript({ targets: [{ id: 10 }], force: false });
+  // A refused request (an elevated app, for one) must not read as "asked and still open".
+  assert.match(script, /\$LASTEXITCODE -eq 0\) \{ \$asked \+= \$id \}/);
+  assert.doesNotMatch(script, /Out-Null\s*\n\s*\$asked \+= \$id/);
+});
+
+test("tells a confirmed process from another one that was given its id", () => {
+  assert.equal(isDifferentProcess("100", "100"), false);
+  assert.equal(isDifferentProcess("100", "200"), true);
+  // Without a creation time on either side there is nothing to compare.
+  assert.equal(isDifferentProcess(undefined, "200"), false);
+  assert.equal(isDifferentProcess("", "200"), false);
+  assert.equal(isDifferentProcess("100", undefined), false);
+  assert.equal(isDifferentProcess("100", ""), false);
 });

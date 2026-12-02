@@ -75,6 +75,17 @@ export function isValidProcessId(processId: unknown): processId is number {
 }
 
 /**
+ * Whether the process holding an id now is another one than the process that was confirmed,
+ * judged by creation time. Without a creation time on either side there is nothing to compare.
+ */
+export function isDifferentProcess(
+  confirmedStartedAt: string | undefined,
+  currentStartedAt: string | undefined,
+): boolean {
+  return Boolean(confirmedStartedAt) && Boolean(currentStartedAt) && confirmedStartedAt !== currentStartedAt;
+}
+
+/**
  * Targets are written into the script as literals, so they are held to digits only. Nothing
  * else about a process (its name, its path) is ever put into script text.
  */
@@ -206,7 +217,8 @@ if (-not $force) {
     $id = [int]$process.Id
     if ($frozenIds -contains $id -and -not $process.Responding) { continue }
     & $taskkill /PID $id 2>&1 | Out-Null
-    $asked += $id
+    # A refused request (an elevated app) is not "asked and still open": it goes on to the forced kill, whose failure reads as access denied.
+    if ($LASTEXITCODE -eq 0) { $asked += $id }
   }
   if ($asked.Count -gt 0) {
     $left = Wait-Exit ${GRACEFUL_EXIT_TIMEOUT_MS}

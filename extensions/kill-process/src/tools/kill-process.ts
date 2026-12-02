@@ -1,7 +1,7 @@
 import { exec } from "child_process";
-import { Action, Tool } from "@raycast/api";
+import { Action, LocalStorage, Tool } from "@raycast/api";
 import { Process } from "../types";
-import { isCriticalProcess, isValidProcessId, killOnWindows } from "../utils/kill";
+import { isCriticalProcess, isDifferentProcess, isValidProcessId, killOnWindows } from "../utils/kill";
 import { getKillCommand, getPlatformSpecificErrorHelp, isWindows } from "../utils/platform";
 import { fetchRunningProcesses } from "../utils/process";
 
@@ -32,6 +32,37 @@ type Input = {
 
 async function findRunningProcess(processId: number): Promise<Process | undefined> {
   return (await fetchRunningProcesses()).find((item) => item.id === processId);
+}
+
+/**
+ * The confirmation and the kill run as two separate launches of this tool, so what the user
+ * confirmed has to be stored between them. Process ids are reused: without this, a process
+ * that exits while the confirmation is open could hand its id to another one, and that one
+ * would be killed. The stored value is the creation time of the confirmed process.
+ */
+const confirmedKey = (processId: number) => `kill-process.confirmed-kill.${processId}`;
+
+async function rememberConfirmedProcess(processId: number, startedAt: string | undefined): Promise<void> {
+  try {
+    if (startedAt) {
+      await LocalStorage.setItem(confirmedKey(processId), startedAt);
+    } else {
+      await LocalStorage.removeItem(confirmedKey(processId));
+    }
+  } catch {
+    // Without the record the kill falls back to the name check below.
+  }
+}
+
+/** Reads the record and removes it: a confirmation covers one kill. */
+async function takeConfirmedProcess(processId: number): Promise<string | undefined> {
+  try {
+    const startedAt = await LocalStorage.getItem<string>(confirmedKey(processId));
+    await LocalStorage.removeItem(confirmedKey(processId));
+    return typeof startedAt === "string" ? startedAt : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function isSameName(a: string, b: string): boolean {
@@ -66,6 +97,13 @@ export default async function killProcess(input: Input) {
     if (input.processName && !isSameName(input.processName, running.processName)) {
       throw new Error(
         `PID ${input.id} now belongs to "${running.processName}", not "${input.processName}". List the processes again.`,
+      );
+    }
+
+    // The id may also have passed to another program while the confirmation was open.
+    if (isDifferentProcess(await takeConfirmedProcess(input.id), running.startedAt)) {
+      throw new Error(
+        `PID ${input.id} belongs to a different process than the one that was confirmed. List the processes again.`,
       );
     }
 
@@ -109,6 +147,9 @@ export const confirmation: Tool.Confirmation<Input> = async (input: Input) => {
   const running = isValidProcessId(input.id) ? await findRunningProcess(input.id).catch(() => undefined) : undefined;
   const processName = running?.processName ?? input.processName;
   const path = running?.path || input.path;
+  if (isWindows && isValidProcessId(input.id)) {
+    await rememberConfirmedProcess(input.id, running?.startedAt);
+  }
 
   const info: { name: string; value: string }[] = [];
 

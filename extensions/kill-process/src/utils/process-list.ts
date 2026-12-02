@@ -93,8 +93,19 @@ export function selectProcesses(processes: Process[], selection: ProcessSelectio
   });
 }
 
-export function takePage<T>(items: T[], count: number): { items: T[]; hasMore: boolean } {
-  return { items: items.slice(0, count), hasMore: items.length > count };
+/**
+ * The first `count` rows. A refresh sorts the list again, and the selected row can land
+ * below the cutoff while its process is still running; `isSelected` keeps that one row,
+ * placed after the page, so the selection does not vanish under the user.
+ */
+export function takePage<T>(
+  items: T[],
+  count: number,
+  isSelected?: (item: T) => boolean,
+): { items: T[]; hasMore: boolean } {
+  const page = items.slice(0, count);
+  const selected = isSelected ? items.slice(count).find(isSelected) : undefined;
+  return { items: selected === undefined ? page : [...page, selected], hasMore: items.length > count };
 }
 
 /**

@@ -1,7 +1,13 @@
 # Kill Process Changelog
 
-## [Windows Improvements] - {PR_MERGE_DATE}
+## [Crash Fix and Windows Improvements] - {PR_MERGE_DATE}
 
+- Fixed the command ending in "Something went wrong" (`Request timeout after 5000ms`) when Raycast answers a render late, which happens on a busy machine or while the Raycast window is hidden: a late answer no longer ends the command, the list simply updates on the next refresh
+- The list renders only what fits in the Raycast window (12 rows) and loads more as you scroll, and each refresh updates it once instead of several times, which sends Raycast a small fraction of the data it used to
+- Processes with the same CPU or memory usage keep their order between refreshes, and the selected process stays selected and on screen when a refresh reorders the list
+- Fixed a crash when the search text contained characters such as `(` or `+` while **Search Process Paths** was enabled
+- **Search Process Paths** now matches anywhere in the executable path, so it also works on Windows
+- Removed the brief "No Processes Found" flash when the command opens
 - Apps that have stopped responding are listed first on Windows, in their own "Not Responding" section, whatever the sort order
 - **Kill** now works on Windows for processes without a window, which it used to refuse with a misleading message about privileges, and for frozen apps, which it used to report as killed while they kept running. The result is checked: a process counts as killed only once it is gone
 - When an app is asked to close and stays open (for example because it asks to save your work), a "Still Running" message offers **Force Kill**
@@ -18,15 +24,6 @@
 - **Restart** and **Force Restart** have keyboard shortcuts on Windows
 - The process list also loads when PowerShell runs in Constrained Language Mode (without the "Not Responding" section)
 - AI: memory values are described in the right unit (KiB); killing a process on Windows reports whether it really ended and refuses when the process id now belongs to a different program; a process id must be a positive number on both platforms; the confirmation shows the name the id belongs to and warns about system processes
-
-## [Fix] - {PR_MERGE_DATE}
-
-- Fixed the command ending in "Something went wrong" (`Request timeout after 5000ms`) when Raycast answers a render late, which happens on a busy machine or while the Raycast window is hidden: a late answer no longer ends the command, the list simply updates on the next refresh
-- The list renders only what fits in the Raycast window (12 rows) and loads more as you scroll, and each refresh updates it once instead of several times, which sends Raycast a small fraction of the data it used to
-- Processes with the same CPU or memory usage keep their order between refreshes, and the selection stays on the same process when the list reorders
-- Fixed a crash when the search text contained characters such as `(` or `+` while **Search Process Paths** was enabled
-- **Search Process Paths** now matches anywhere in the executable path, so it also works on Windows
-- Removed the brief "No Processes Found" flash when the command opens
 
 ## [System Uptime] - 2026-11-24
 

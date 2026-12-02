@@ -140,6 +140,8 @@ export default function ProcessList() {
   const [sortBy, setSortBy] = useState<SortBy>(DEFAULT_SORT_BY);
   const [isAppGroupingEnabled, setIsAppGroupingEnabled] = useState<boolean>(DEFAULT_APP_GROUPING_ENABLED);
   const isFetchingProcesses = useRef(false);
+  // A ref, not state: moving the selection must not re-send the list.
+  const selectedItemId = useRef<string | null>(null);
   // A kill or restart changes the process table. A read that began before it finished shows
   // the table as it was (the killed process included), so its result is dropped and the
   // table is read again.
@@ -267,7 +269,7 @@ export default function ProcessList() {
     }),
     [fetchResult],
   );
-  const page = takePage(others, visibleCount);
+  const page = takePage(others, visibleCount, (item) => String(item.id) === selectedItemId.current);
 
   const fileIcon = (process: Process) => {
     return getFileIcon(process);
@@ -640,6 +642,9 @@ export default function ProcessList() {
       onSearchTextChange={(query) => {
         setQuery(query);
         setVisibleCount(PAGE_SIZE);
+      }}
+      onSelectionChange={(id) => {
+        selectedItemId.current = id;
       }}
       pagination={{
         pageSize: PAGE_SIZE,
