@@ -1,6 +1,6 @@
 # LogBrew Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-02
 
 - Search unresolved issues across your projects, then open an issue or copy its link.
 - See the error logs one project sent in the last 24 hours.
