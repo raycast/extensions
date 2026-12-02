@@ -7,6 +7,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "kosa8",
+    title: "kosa8",
+    description:
+      "Run code, commands, builds and servers in sealed kosa8 Cloud sandboxes: microVMs with their own kernel, with files, preview URLs, snapshots and forks, egress rules enforced on the host and a signed audit log. Official server run by kosa8. Hosted Streamable HTTP server at https://api.kosa8.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A kosa8 account is required; the Starter tier is free with no card.",
+    icon: "https://kosa8.com/apple-touch-icon.png",
+    homepage: "https://kosa8.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.kosa8.com/mcp"],
+    },
+    remoteUrl: "https://api.kosa8.com/mcp",
+  },
+  {
     name: "sandscale",
     title: "Sandscale",
     description:
