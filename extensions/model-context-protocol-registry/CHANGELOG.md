@@ -4,6 +4,11 @@
 
 - Add FinHot to the official registry: bilingual China and global financial market intelligence with clustered market-moving stories, hot topics, curated updates, daily and weekly briefs, and primary filing and financial wire search. 7 read-only tools. Hosted Streamable HTTP server at https://finhot.wangdada8208.xyz/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.
 
+## [Add Ace Data Cloud servers and update image-only setup] - 2026-12-02
+
+- Add hosted servers for video, music, images, chat, 3D models, short links and web extraction, plus local Image to Text and Digital Human servers.
+- Update the GPT Image package requirement to a release with its service icon. Local servers can now link to the page where users create the API key used in their configuration.
+
 ## [Add StableDomains MCP Server] - 2026-12-01
 
 - Add StableDomains to the official registry: search domain availability, live price quotes, name suggestions, drop radar, valuation, WHOIS/RDAP, DNS and email checks, and domain history. 11 public domain tools, no purchases. Authless hosted Streamable HTTP server at https://stabledomains.net/api/mcp/discover, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

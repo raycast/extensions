@@ -20,14 +20,14 @@ func runHelper(helper: String, args: [String]) async {
         try MacOSWindowsHelper.run(args: args)
       case "chromium-ax":
         BrowserHelperRuntime.run(args: args, list: ChromiumHelper.handleList, focus: ChromiumHelper.handleFocus)
+      case "search-browser":
+        BrowserHelperRuntime.run(args: args, list: SearchBrowserHelper.list, focus: SearchBrowserHelper.focus)
       case "webkit-ax":
         BrowserHelperRuntime.run(args: args, list: WebKitHelper.handleList, focus: WebKitHelper.handleFocus)
       case "firefox-ax":
         BrowserHelperRuntime.run(args: args, list: FirefoxHelper.handleList, focus: FirefoxHelper.handleFocus)
       case "firefox-bridge":
         try FirefoxBridge.start(args: args)
-      case "stop-legacy-firefox-bridges":
-        try FirefoxBridge.stopLegacySessions(args: args)
       default:
         throw NSError(domain: "AppHopper", code: 1, userInfo: [NSLocalizedDescriptionKey: "Unknown native helper"])
       }

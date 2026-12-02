@@ -248,7 +248,15 @@ export function ymdTomorrow(now = new Date()) {
   return ymd(d);
 }
 
-// Splits Today into Now and Later Today: a task has started unless it has a start time still ahead.
+// Starts in the future: a start date after today, or a start time later today. Hidden from every
+// scope except Later Today, Tomorrow, Scheduled, Deadlines, Done and Paused.
+export function startsLater(task: Task, now = new Date()) {
+  if (!task.start_date) return false;
+  if (task.start_date > ymd(now)) return true;
+  return task.start_date === ymd(now) && !hasStarted(task, now);
+}
+
+// A task has started unless it has a start time still ahead (Later Today vs Today (Now)).
 export function hasStarted(task: Task, now = new Date()) {
   if (!task.start_time) return true;
   const start = toDate(task.start_date, task.start_time);
@@ -624,23 +632,21 @@ export async function clearCancelMark(task: Task, p: CancelPrefs, listId?: strin
 }
 
 // Scope values are 2Do collection ids ("list:<id>", "smart-list:<id>"), "paused-tag:<id>", or "focus:<name>".
+// Only Paused: {tag} scopes show paused tasks; the rest hide them explicitly.
 export function scopeArgs(scope: string) {
   const [kind, id] = scope.split(":");
-  if (kind === "list") return { list_id: id, include_completed: false };
-  if (kind === "smart-list") return { smart_list_id: id, include_completed: false };
+  const base = { include_completed: false, paused_filter: "hide" as const };
+  if (kind === "list") return { list_id: id, ...base };
+  if (kind === "smart-list") return { smart_list_id: id, ...base };
   if (kind === "paused-tag") return { focus: "all", include_completed: false, paused_filter: "only" as const };
   if (kind === "focus" && id === "tomorrow") {
     const day = ymdTomorrow();
-    return {
-      focus: "all",
-      include_completed: false,
-      start_on_or_after: day,
-      start_on_or_before: day,
-    };
+    return { focus: "all", ...base, start_on_or_after: day, start_on_or_before: day };
   }
-  if (kind === "focus" && id === "deadlines")
-    return { focus: "all", include_completed: false, due_on_or_before: "9999-12-31" };
-  // Now and Later Today query Today's focus; the UI splits with hasStarted.
-  if (kind === "focus" && (id === "now" || id === "later-today")) return { focus: "today", include_completed: false };
-  return { focus: id, include_completed: id === "done" };
+  // Deadlines (Not Later) is the same query; hiding future starts drops what hasn't started.
+  if (kind === "focus" && (id === "deadlines" || id === "deadlines-not-later"))
+    return { focus: "all", ...base, due_on_or_before: "9999-12-31" };
+  // Later Today queries Today's focus; the UI keeps tasks that have not started yet.
+  if (kind === "focus" && id === "later-today") return { focus: "today", ...base };
+  return { focus: id, ...base, include_completed: id === "done" };
 }

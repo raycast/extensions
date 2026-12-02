@@ -15,6 +15,7 @@ import {
   usePromise,
 } from "@raycast/utils";
 import fsSync from "fs";
+import path from "path";
 import { useRef } from "react";
 import { FolderSortOrder } from "../types";
 import { t } from "../utils/i18n";
@@ -22,6 +23,7 @@ import {
   isCustomIconFile,
   prepareCustomFolderIcon,
 } from "../utils/iconExtractor";
+import { decodeClipboardFilePath } from "../utils/platform";
 import {
   createFolder,
   findFirstAvailableSlot,
@@ -132,9 +134,7 @@ export function CreateFolderForm({
     try {
       const clip = await Clipboard.read();
       const rawCandidate = clip.file || clip.text?.trim() || "";
-      const decodedPath = rawCandidate.startsWith("file://")
-        ? decodeURIComponent(rawCandidate.replace(/^file:\/\//, ""))
-        : rawCandidate;
+      const decodedPath = decodeClipboardFilePath(rawCandidate);
 
       if (
         decodedPath &&
@@ -145,13 +145,13 @@ export function CreateFolderForm({
         await showToast({
           style: Toast.Style.Success,
           title: "Icon Loaded from Clipboard",
-          message: decodedPath.split("/").pop(),
+          message: path.basename(decodedPath),
         });
       } else {
         await showToast({
           style: Toast.Style.Failure,
           title: "No Valid Image Found in Clipboard",
-          message: "Copy an image file in Finder (⌘C) and try again.",
+          message: t.noValidClipboardImageMessage,
         });
       }
     } catch (err) {
@@ -171,7 +171,10 @@ export function CreateFolderForm({
           <Action
             title={t.pasteIconAction}
             icon={Icon.Clipboard}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "v" }}
+            shortcut={{
+              macOS: { modifiers: ["cmd", "shift"], key: "v" },
+              Windows: { modifiers: ["ctrl", "shift"], key: "v" },
+            }}
             onAction={handlePasteIconFromClipboard}
           />
         </ActionPanel>
