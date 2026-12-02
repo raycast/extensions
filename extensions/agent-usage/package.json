@@ -276,6 +276,7 @@
       "name": "mistralVibeApiKey",
       "type": "password",
       "title": "Mistral Vibe API Key",
+      "placeholder": "Paste your Vibe CLI key",
       "description": "Create a Vibe CLI key at https://chat.mistral.ai/code/extensions and paste it here.",
       "required": false
     },
