@@ -1,6 +1,6 @@
 # AI Buddy - English at Work Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-02
 
 - Buddy Translate: English ⇄ your language (12 languages); dictionary card for words (IPA, usage, examples, read aloud); vocabulary panel with IPA for sentences
 - Buddy Draft Reply: replies in the message's language (or always in English), revised with ideas you type in your own language
