@@ -1,6 +1,6 @@
 # Mac Fan Control Changelog
 
-## [In-App Setup] - {PR_MERGE_DATE}
+## [In-App Setup] - 2026-12-02
 
 - New **Set Up Fan Control** command: installs the helper and its passwordless write rule with
   one administrator prompt, so no terminal setup is needed
