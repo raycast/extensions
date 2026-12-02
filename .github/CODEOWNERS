@@ -1203,6 +1203,7 @@
 /extensions/gitlab-docs                                             @saschaeggi
 /extensions/gitmoji                                                 @ricoberger @joshmedeski @ridemountainpig
 /extensions/gitpod                                                  @henit-chobisa @Palanikannan1437 @henit-chobisa @pernielsentikaer @henit-chobisa
+/extensions/glancecard                                              @gfazioli
 /extensions/glaze                                                   @0xdhrv @0xdhrv
 /extensions/gleam-packages                                          @ryanmiville
 /extensions/glean-search                                            @faizhasim
