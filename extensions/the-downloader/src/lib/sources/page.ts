@@ -424,6 +424,28 @@ function textBlocks(text: string): string[] {
   return blocks;
 }
 
+/** A heading's text without Markdown's marks: a link as its text, no image, no emphasis or code marks, no HTML tags. */
+function plainHeading(heading: string): string {
+  return heading
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+    .replace(/\[((?:\\.|[^\]\\])*)\](?:\([^)]*\)|\[[^\]]*\])/g, "$1")
+    .replace(/<[^>]+>/g, "")
+    .replace(/(`+)([^`]*)\1/g, "$2")
+    .replace(/(\*\*|__|~~)(.+?)\1/g, "$2")
+    .replace(/(?<![\w*])([*_])(?=\S)(.+?)(?<=\S)\1(?![\w*])/g, "$2")
+    .replace(/\\([\\`*_{}[\]()#+\-.!<>~|])/g, "$1");
+}
+
+/**
+ * A Markdown file's title: its first heading, when that stands near the top (a
+ * heading further down is a section's), as plain text. A file's name is made
+ * from it, where `[fork](https://…)` would be read as written.
+ */
+export function markdownFileTitle(body: string): string | undefined {
+  const heading = /^#{1,2} +(.+?)\s*#*$/m.exec(body.slice(0, 1_500))?.[1];
+  return (heading && clean(plainHeading(heading))) || undefined;
+}
+
 /**
  * A text or Markdown file as a page: its own text is the article, and the
  * first heading (Markdown) or the file's name its title. Pure.
@@ -439,8 +461,8 @@ export function readTextFile(text: string, url: string, markdown: boolean, now =
   } catch {
     name = "";
   }
-  // A title stands at the top: a heading further down is a section's, and the file's name says more.
-  const heading = markdown ? /^#{1,2} +(.+?)\s*#*$/m.exec(body.slice(0, 1_500))?.[1] : undefined;
+  // A title stands at the top: without a heading there, the file's name says more.
+  const heading = markdown ? markdownFileTitle(body) : undefined;
   const words = body.split(/\s+/).filter(Boolean).length;
   const facts: LinkFact[] = paragraphs.length
     ? [
@@ -454,7 +476,7 @@ export function readTextFile(text: string, url: string, markdown: boolean, now =
     kind: "page",
     key,
     site: hostOf(url),
-    title: clean(heading) || name || hostOf(url),
+    title: heading || name || hostOf(url),
     facts,
     stats: [],
     body: markdown ? { type: "paragraphs", paragraphs, markdown: true } : { type: "paragraphs", paragraphs },

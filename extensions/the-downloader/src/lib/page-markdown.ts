@@ -9,7 +9,7 @@ import { safeFetch } from "./safe-fetch.js";
 import { webpageFilename } from "./monolith.js";
 import { AbortError } from "./run.js";
 import { loadArchivedArticle } from "./sources/archive.js";
-import { PageArticle, loadPageArticle } from "./sources/page.js";
+import { PageArticle, loadPageArticle, markdownFileTitle } from "./sources/page.js";
 import { uniqueFilePath } from "./unique-path.js";
 
 // The Markdown save mode for webpages: the article Reader View would show
@@ -79,14 +79,19 @@ export function pageMarkdown(page: PageArticle, now = new Date(), image?: (url: 
   // Markdown file but for where its links lead: a relative one (`docs/setup.md`,
   // `logo.png`) would point beside the saved note, so it gets the file's own
   // address in front, and its images go through `image` like an article's.
+  const markdownFile = page.markdown !== undefined && ctx.body.type === "paragraphs" && !!ctx.body.markdown;
   const body =
     page.markdown === undefined
       ? htmlToMarkdown(page.articleHtml, ctx.url, { image })
-      : ctx.body.type === "paragraphs" && ctx.body.markdown
+      : markdownFile
         ? resolveMarkdownLinks(page.markdown, ctx.url, image)
         : page.markdown;
-  // Some articles repeat their headline as the first heading.
-  const heading = /^# (.+)\n/.exec(body)?.[1]?.trim() === ctx.title.trim() ? "" : `# ${ctx.title.trim()}\n\n`;
+  // Some articles repeat their headline as the first heading, and a Markdown
+  // file named after its own heading has it already, wherever near the top it stands.
+  const titled =
+    /^# (.+)\n/.exec(body)?.[1]?.trim() === ctx.title.trim() ||
+    (markdownFile && markdownFileTitle(body) === ctx.title.trim());
+  const heading = titled ? "" : `# ${ctx.title.trim()}\n\n`;
   return `---\n${front.join("\n")}\n---\n\n${heading}${body}`;
 }
 

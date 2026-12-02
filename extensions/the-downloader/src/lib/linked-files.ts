@@ -258,6 +258,9 @@ function linkKey(address: string): string {
   }
 }
 
+/** Text that is safe as a Markdown link's text, or beside one. */
+const escapeLinkText = (text: string) => text.replace(/[\\`*_[\]<]/g, "\\$&");
+
 function removeIfEmpty(folder: string): void {
   try {
     fs.rmdirSync(folder);
@@ -319,12 +322,27 @@ export async function attachLinkedFiles(
       // of its own) and however it is written: with a title, or apart from the text as `[paper]: …`.
       // Not inside code: an example that shows such a link is part of the article and stays as it was written.
       // Not in raw HTML either: notes apps (Obsidian) don't read a relative path there.
-      const pointed = rewriteLinkTargets(note, ({ address, html }) => {
+      const linked = new Set<string>();
+      let pointed = rewriteLinkTargets(note, ({ address, html }) => {
         const copy = html ? undefined : local.get(linkKey(address));
+        if (!copy) return undefined;
+        linked.add(copy);
         // A link to a place in the file (`paper.pdf#page=7`) keeps pointing there.
         const place = address.includes("#") ? address.slice(address.indexOf("#")) : "";
-        return copy ? `${copy}${place}` : undefined;
+        return `${copy}${place}`;
       });
+      // A file the note has no link to: the page links it from outside the article (a sidebar,
+      // a list of downloads the reader view leaves out). Listed at the end, or nothing in the
+      // note would say that it was saved, or where.
+      const unlinked = files
+        .filter((file) => saved.has(file.url) && !linked.has(local.get(linkKey(file.url)) ?? ""))
+        .map((file) => {
+          const name = saved.get(file.url) as string;
+          const label = file.label && file.label.toLowerCase() !== file.name.toLowerCase() ? file.label : "";
+          return `- [${escapeLinkText(name)}](${local.get(linkKey(file.url))})${label ? ` — ${escapeLinkText(label)}` : ""}`;
+        });
+      if (unlinked.length > 0)
+        pointed = `${pointed.replace(/\s+$/, "")}\n\n## Linked Files\n\n${unlinked.join("\n")}\n`;
       // Whole or not at all: after gigabytes of files the disk may be full, and the note is already saved.
       if (pointed !== note) replaceFile(page.filePath, pointed);
     }
