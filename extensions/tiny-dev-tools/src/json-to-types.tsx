@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { List, Action, ActionPanel, Icon, Keyboard, Toast, showToast, Clipboard } from "@raycast/api";
+import { List, Action, ActionPanel, Icon, Toast, showToast, Clipboard } from "@raycast/api";
 import { buildTypeTree, renderTypes, detectJson, type TargetLang } from "./lib/pure";
 import { formatJson } from "./lib/pure";
 import { usePrefill } from "./lib/prefill";
@@ -82,7 +82,7 @@ export default function Command() {
             <Action
               title="Paste to Frontmost App"
               icon={Icon.Clipboard}
-              shortcut={Keyboard.Shortcut.Common.Edit}
+
               onAction={async () => {
                 await Clipboard.paste(content);
               }}

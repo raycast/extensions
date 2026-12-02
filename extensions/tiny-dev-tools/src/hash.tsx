@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { List, Action, ActionPanel, Icon, Keyboard, Toast, showToast, Clipboard } from "@raycast/api";
+import { List, Action, ActionPanel, Icon, Toast, showToast, Clipboard } from "@raycast/api";
 import { hashText, hmacSha256, parseHashInput, detectAnyText, copyableText } from "./lib/pure";
 import { usePrefill } from "./lib/prefill";
 
@@ -79,7 +79,7 @@ export default function Command() {
                 <Action
                   title="Paste to Frontmost App"
                   icon={Icon.Clipboard}
-                  shortcut={Keyboard.Shortcut.Common.Edit}
+
                   onAction={async () => {
                     const text = await guardedUse(row.value);
                     if (text === null) return;

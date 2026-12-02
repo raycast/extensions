@@ -1275,7 +1275,9 @@ function renderPython(tree: TypeTree): string {
     for (const d of deps) visit(d); // 先输出被引用的类
     ordered.push(entry);
   };
-  visit(tree.named[0].name);
+  // 从每个命名类型出发做 DFS（而非只从 named[0]）：根数组时 named 为空（`[]` / `[1,2]` / `[null]`
+  // 等输入没有命名对象），此前 `tree.named[0].name` 直接抛错；且未被首个类型引用的独立类也须被访问到
+  for (const entry of tree.named) visit(entry.name);
 
   // 先算出别名的类型（这一步会收集它用到的 typing 名字），但输出时放在类之后——别名引用的类须先定义
   const alias = tree.root.kind === "array" ? `Root = ${body(tree.root)}` : null;
@@ -1287,7 +1289,13 @@ function renderPython(tree: TypeTree): string {
   }
   if (alias) blocks.push(alias);
   const typingImports = [...used].sort();
-  return [`from dataclasses import dataclass${typingImports.length ? `\nfrom typing import ${typingImports.join(", ")}` : ""}`, ...blocks].join("\n\n");
+  // 没有类（如根为 `[]` / `[1,2]`）时不导入 dataclass——它没被用到
+  const head = ordered.length
+    ? `from dataclasses import dataclass${typingImports.length ? `\nfrom typing import ${typingImports.join(", ")}` : ""}`
+    : typingImports.length
+      ? `from typing import ${typingImports.join(", ")}`
+      : "";
+  return [head, ...blocks].filter(Boolean).join("\n\n");
 }
 
 /** 渲染入口：语言分发 */

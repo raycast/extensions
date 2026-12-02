@@ -148,7 +148,7 @@ function renderItem(it: { key: string; title: string; subtitle?: string; copyVal
               await showToast(Toast.Style.Success, "Copied", it.title);
             }}
           />
-          <Action.Paste title="Paste to Frontmost App" content={it.copyValue} shortcut={Keyboard.Shortcut.Common.Edit} />
+          <Action.Paste title="Paste to Frontmost App" content={it.copyValue} />
         </ActionPanel>
       }
     />

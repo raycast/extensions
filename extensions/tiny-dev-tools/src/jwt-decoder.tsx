@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { readFileSync } from "node:fs";
-import { List, Action, ActionPanel, Icon, Keyboard, Toast, showToast, Clipboard, Form, useNavigation, showHUD } from "@raycast/api";
+import { List, Action, ActionPanel, Icon, Toast, showToast, Clipboard, Form, useNavigation, showHUD } from "@raycast/api";
 import { decodeJwt, verifyHs256, verifyAsymmetric, jwtStatus, JWT_TIME_CLAIMS, detectJwt, type JwtStatusLevel } from "./lib/pure";
 import { parseHashInput, fmtLocal, fmtRelative, formatJson, formatVerifyResult } from "./lib/pure";
 import { usePrefill } from "./lib/prefill";
@@ -198,7 +198,7 @@ export default function Command() {
                   <Action
                     title="Paste to Frontmost App"
                     icon={Icon.Clipboard}
-                    shortcut={Keyboard.Shortcut.Common.Edit}
+
                     onAction={async () => {
                       await Clipboard.paste(c.value);
                     }}

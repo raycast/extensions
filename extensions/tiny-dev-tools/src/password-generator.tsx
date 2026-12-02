@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { List, Action, ActionPanel, Icon, Keyboard, Toast, showToast, Clipboard } from "@raycast/api";
+import { List, Action, ActionPanel, Icon, Toast, showToast, Clipboard } from "@raycast/api";
 import { generatePassword, generatePassphrase, estimateBits, paramsFor, whichToRegenerate, type PasswordParams, type PasswordPreset } from "./lib/pure";
 import { WORDLIST } from "./lib/wordlist";
 
@@ -100,7 +100,7 @@ export default function Command() {
             <Action
               title="Paste to Frontmost App"
               icon={Icon.Clipboard}
-              shortcut={Keyboard.Shortcut.Common.Edit}
+
               onAction={async () => {
                 await Clipboard.paste(password);
               }}
@@ -134,7 +134,7 @@ export default function Command() {
             <Action
               title="Paste to Frontmost App"
               icon={Icon.Clipboard}
-              shortcut={Keyboard.Shortcut.Common.Edit}
+
               onAction={async () => {
                 await Clipboard.paste(passphrase);
               }}
