@@ -1,6 +1,6 @@
 # The Downloader
 
-Download videos, audio, image galleries, Spotify music, and complete webpages from the web — straight from Raycast. Then chat with AI about any video, post or article.
+Download videos, audio, image galleries and complete webpages from the web — straight from Raycast. Then chat with AI about any video, post or article.
 
 ![The Downloader — Download form](https://raw.githubusercontent.com/raycast/extensions/main/extensions/the-downloader/media/the-downloader-1.png)
 
@@ -42,7 +42,7 @@ The Downloader drives a few command-line tools:
 - **Deno** — JavaScript runtime yt-dlp uses for YouTube extraction
 - **ffmpeg** (with **ffprobe**) — audio extraction and format conversion
 - **gallery-dl** — image galleries
-- **spotDL** — Spotify tracks, albums, and playlists
+- **spotDL** — finds the songs of a Spotify link on YouTube Music
 - **monolith** — complete webpages saved as a single HTML file
 
 The extension installs any that are missing for you on first use. yt-dlp, ffmpeg, gallery-dl, Deno, and monolith install via Homebrew on macOS:
@@ -70,6 +70,12 @@ See [SUPPORTED_SITES.md](https://github.com/raycast/extensions/blob/main/extensi
 
 To download from sites that require a login, point the extension at a browser you're already signed into. See [BROWSER_COOKIES.md](https://github.com/raycast/extensions/blob/main/extensions/the-downloader/BROWSER_COOKIES.md).
 
-## Spotify downloads
+## Spotify links
 
-Spotify links need a one-time Developer app setup so spotDL can fetch track metadata. See [SPOTIFY.md](https://github.com/raycast/extensions/blob/main/extensions/the-downloader/SPOTIFY.md).
+Nothing is downloaded from Spotify. For a Spotify link, spotDL reads the track list from Spotify and fetches the same songs from YouTube Music. That needs a one-time Developer app setup, so spotDL can read the track list. See [SPOTIFY.md](https://github.com/raycast/extensions/blob/main/extensions/the-downloader/SPOTIFY.md).
+
+## Responsible use
+
+The Downloader is for content you have the right to save: your own uploads, public-domain and openly licensed work, and anything its owner lets you download. Whether a download is allowed by the site's terms and by the copyright law where you live is yours to check.
+
+The Downloader does not remove DRM. A protected video says it can't be downloaded.

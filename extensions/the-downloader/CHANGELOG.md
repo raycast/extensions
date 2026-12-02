@@ -1,5 +1,10 @@
 # The Downloader Changelog
 
+## [Clearer Wording for Spotify Links] - {PR_MERGE_DATE}
+
+- **Spotify links, described as they work** — the Store description and the README no longer say "Spotify music". Nothing is downloaded from Spotify: spotDL reads a link's track list from Spotify and fetches the same songs from YouTube Music. How it works has not changed.
+- **Responsible use** — the README now says what The Downloader is for: content you have the right to save. It also says that The Downloader does not remove DRM.
+
 ## [Markdown Pages, Recent Links and More Video Options] - 2026-12-02
 
 - **Webpages as Markdown** — a third Save Mode next to Complete and Lightweight: the article's text, links, images, lists, code and tables as one `.md` file, with the title, source, author and dates on top for notes apps such as Obsidian. It needs no monolith, and when monolith is missing the set-up screen offers it.

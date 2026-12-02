@@ -9,7 +9,7 @@ Paste a URL (or let it auto-load from your clipboard, selected text, or browser 
 - [yt-dlp](https://github.com/yt-dlp/yt-dlp) — videos and audio
 - [Deno](https://deno.com) — the JavaScript runtime yt-dlp uses for YouTube extraction
 - [gallery-dl](https://codeberg.org/mikf/gallery-dl) — image galleries
-- [spotDL](https://github.com/spotDL/spotify-downloader) — Spotify tracks, albums, and playlists
+- [spotDL](https://github.com/spotDL/spotify-downloader) — finds the songs of a Spotify link on YouTube Music
 - [ffmpeg](https://ffmpeg.org) — audio extraction and format conversion
 - [monolith](https://github.com/Y2Z/monolith) — complete webpages as a single HTML file
 
