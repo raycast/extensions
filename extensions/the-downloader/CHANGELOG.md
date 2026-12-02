@@ -1,6 +1,6 @@
 # The Downloader Changelog
 
-## [Markdown Pages, Recent Links and More Video Options] - {PR_MERGE_DATE}
+## [Markdown Pages, Recent Links and More Video Options] - 2026-12-02
 
 - **Webpages as Markdown** — a third Save Mode next to Complete and Lightweight: the article's text, links, images, lists, code and tables as one `.md` file, with the title, source, author and dates on top for notes apps such as Obsidian. It needs no monolith, and when monolith is missing the set-up screen offers it.
 - **Playlists and Channels** — a playlist or channel link lists its videos in the form: pick the ones you want, or leave it empty for all of them. They are saved into a folder named after the playlist, numbered in its order, and the live view shows which video it is on (2 of 5). A playlist with a private or deleted video still saves the rest and says what was left out.
