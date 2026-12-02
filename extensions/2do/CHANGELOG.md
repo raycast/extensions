@@ -1,6 +1,6 @@
 # 2Do Changelog
 
-## [Project and Checklist Pace] - {PR_MERGE_DATE}
+## [Project and Checklist Pace] - 2026-12-02
 
 - With a due date, a project or checklist's progress ring is colored by pace and shows how many items to check off today when behind
 - The ring tooltip and Show Items header give the average rate per day and projected finish date
