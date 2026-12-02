@@ -144,6 +144,12 @@ export function ModeList({
                     icon={Icon.Microphone}
                     onAction={() => run("start", mode)}
                   />
+                  <Action.CopyToClipboard
+                    title="Copy Start Link"
+                    content={url}
+                  />
+                </ActionPanel.Section>
+                <ActionPanel.Section>
                   {!mode.legacy && (
                     <Action
                       title="Switch Mode"
@@ -151,12 +157,6 @@ export function ModeList({
                       onAction={() => run("switch", mode)}
                     />
                   )}
-                </ActionPanel.Section>
-                <ActionPanel.Section>
-                  <Action.CopyToClipboard
-                    title="Copy Start Link"
-                    content={url}
-                  />
                   <Action.CopyToClipboard
                     title="Copy Mode ID"
                     content={mode.id}

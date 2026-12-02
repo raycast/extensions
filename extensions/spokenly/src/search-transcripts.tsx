@@ -175,7 +175,6 @@ export default function SearchTranscripts() {
                     <Action.Paste
                       title="Paste Transcript"
                       content={entry.text}
-                      shortcut={{ modifiers: ["cmd"], key: "return" }}
                     />
                   )}
                   {entry.rawText && entry.rawText !== entry.text && (

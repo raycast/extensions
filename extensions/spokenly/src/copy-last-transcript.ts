@@ -4,12 +4,13 @@ import { getLatestEntry } from "./lib/history";
 
 export default async function main() {
   try {
-    const entry = getLatestEntry(
-      undefined,
-      (entry) => !entry.isError && Boolean(entry.text.trim()),
-    );
+    const entry = getLatestEntry(undefined, (entry) => !entry.isError);
     if (!entry) {
       await showHUD("No transcriptions yet");
+      return;
+    }
+    if (!entry.text.trim()) {
+      await showHUD("The last transcript is empty");
       return;
     }
     await Clipboard.copy(entry.text);
