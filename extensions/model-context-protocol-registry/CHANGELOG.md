@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Ace Data Cloud servers and update image-only setup] - {PR_MERGE_DATE}
+## [Add Ace Data Cloud servers and update image-only setup] - 2026-12-02
 
 - Add hosted servers for video, music, images, chat, 3D models, short links and web extraction, plus local Image to Text and Digital Human servers.
 - Update the GPT Image package requirement to a release with its service icon. Local servers can now link to the page where users create the API key used in their configuration.
