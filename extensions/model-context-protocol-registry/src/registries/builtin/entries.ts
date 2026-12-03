@@ -803,7 +803,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "glasp",
     title: "Glasp",
     description:
-      "Search your own Glasp highlights and notes from the web and Kindle, and see passages that two or more Glasp readers highlighted publicly, as counts without names. 9 tools, 8 of them read-only; the ninth saves a page to your Glasp bookmarks by URL, a permission you approve when connecting, and bookmarks are public on your profile. It never edits or deletes anything. Hosted Streamable HTTP server with OAuth sign-in (dynamic client registration and PKCE); a Glasp account is required (free). Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+      "Search your own Glasp highlights and notes from the web and Kindle, and see passages that two or more Glasp readers highlighted publicly, as counts without names. 11 tools, 10 of them read-only; the eleventh saves a page to your Glasp bookmarks by URL, and bookmarks are public on your profile. Connecting can include permission to save, and saving cannot be turned off on its own (an access token without saving avoids it). It never edits or deletes anything. Hosted Streamable HTTP server with OAuth sign-in (dynamic client registration and PKCE); a Glasp account is required (free). Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
     icon: "https://avatars.githubusercontent.com/u/88303090?s=400&v=4",
     homepage: "https://glasp.co/mcp",
     configuration: {
