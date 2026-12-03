@@ -162,6 +162,7 @@ function ShowUpgradesContent() {
   // The packages of the run under way, kept from its start: the filter may
   // change mid-run, and a row outside the run must not read "Pending".
   const [runKeys, setRunKeys] = useState<ReadonlySet<string>>(new Set());
+  const startingRef = useRef(false);
 
   const handleAction = useCallback(() => {
     // Show the refreshed results, rather than those fetched by the upgrade
@@ -185,13 +186,23 @@ function ShowUpgradesContent() {
       });
       return;
     }
-    // The run issues its own `brew update`, and Homebrew refuses concurrent
-    // updates — abort the hook's background refresh and wait for its process
-    // to release the update lock before the run starts.
-    await cancelRefresh();
-    if (upgrade.states.size > 0) upgrade.reset();
-    setRunKeys(new Set(packages.map((pkg) => selectionKey(pkg.isCask ? "cask" : "formula", pkg.name))));
-    upgrade.upgradeAll(packages);
+    // `isUpgrading` stays false while the refresh below is cancelled, so a
+    // second start in that window (say, after switching the filter) would
+    // replace this run's keys though the hook rejects its run. Held until the
+    // run ends, this makes the first start the only one.
+    if (startingRef.current) return;
+    startingRef.current = true;
+    try {
+      // The run issues its own `brew update`, and Homebrew refuses concurrent
+      // updates — abort the hook's background refresh and wait for its process
+      // to release the update lock before the run starts.
+      await cancelRefresh();
+      if (upgrade.states.size > 0) upgrade.reset();
+      setRunKeys(new Set(packages.map((pkg) => selectionKey(pkg.isCask ? "cask" : "formula", pkg.name))));
+      await upgrade.upgradeAll(packages);
+    } finally {
+      startingRef.current = false;
+    }
   }, [upgrade, cancelRefresh, runPackages]);
 
   const toggle = useCallback((key: string) => setSelection(toggleSelection(reviewSelection, key)), [reviewSelection]);

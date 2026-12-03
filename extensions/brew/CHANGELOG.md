@@ -2,9 +2,9 @@
 
 ## [Upgrade only what Show Upgrades shows] - {PR_MERGE_DATE}
 
-- Fixed: in Show Upgrades, Upgrade All and Upgrade Selected now upgrade only the packages the list shows. Packages hidden by the Formulae or Casks filter, or by the search text, are left alone, and the action's title counts only the shown ones
+- Fixed: in Show Upgrades, Upgrade All and Upgrade Selected now upgrade only the selected packages the list shows. Packages hidden by the Formulae or Casks filter, or by the search text, are no longer named in the upgrade (Homebrew may still upgrade one itself as a dependency or dependent of a package it upgrades), and the action's title counts the selected packages the list shows
 - Changed: Select All and Deselect All in Show Upgrades change only the shown packages, and during a run a package outside it reads "Not in this upgrade"
-- Changed: Show Upgrades' search matches like Raycast's own list search: several words, separators and accents are ignored, letters may match out of a run, and the best matches come first
+- Changed: Show Upgrades' search works more like Raycast's own list search: case, several words, separators and accents are ignored, letters may match out of a run, and the best matches come first
 - Changed: Preview Upgrades no longer offers Upgrade All or Run Upgrade in Terminal, which upgraded every package whatever the filter and selection
 
 ## [One action at a time per package] - 2026-11-26
