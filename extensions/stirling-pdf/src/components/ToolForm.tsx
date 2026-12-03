@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Form } from "@raycast/api";
 import { useForm, usePromise } from "@raycast/utils";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { filterFiles, getSelectedFiles, PDF_EXTENSIONS } from "../lib/finder";
 import { runRequests } from "../lib/run";
 import type { ToolRequest } from "../lib/tools";
@@ -37,6 +37,8 @@ interface ToolFormState<Values extends ToolValues> {
 export function ToolForm<Values extends ToolValues>(props: ToolFormProps<Values>) {
   const { acceptedExtensions = () => PDF_EXTENSIONS } = props;
   const [isRunning, setIsRunning] = useState(false);
+  // State updates are asynchronous, so a ref blocks a second submit fired before the rerender.
+  const running = useRef(false);
 
   const initialValues = { files: [], ...props.initialValues } as unknown as Values;
 
@@ -50,12 +52,15 @@ export function ToolForm<Values extends ToolValues>(props: ToolFormProps<Values>
       Object.keys(initialValues).map((id) => [id, (value: unknown) => findProblems({ ...values, [id]: value })[id]]),
     ) as Parameters<typeof useForm<Values>>[0]["validation"],
     async onSubmit(submitted) {
+      if (running.current) return;
+      running.current = true;
       setIsRunning(true);
       try {
         // Raycast only submits the visible fields.
         const all = { ...values, ...submitted };
         await runRequests(props.progressTitle, props.buildRequests(all));
       } finally {
+        running.current = false;
         setIsRunning(false);
       }
     },

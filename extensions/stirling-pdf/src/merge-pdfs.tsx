@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Form, Icon, Keyboard, List, useNavigation } from "@raycast/api";
 import { useForm, usePromise } from "@raycast/utils";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { basename, dirname } from "node:path";
 import { filterFiles, getSelectedFiles, PDF_EXTENSIONS, sortByName } from "./lib/finder";
 import { runRequests } from "./lib/run";
@@ -115,24 +115,27 @@ export default function Command() {
 function MergeOptionsForm({ count, onMerge }: { count: number; onMerge: (options: MergeOptions) => Promise<boolean> }) {
   const { pop } = useNavigation();
   const [isMerging, setIsMerging] = useState(false);
+  // State updates are asynchronous, so a ref blocks a second submit fired before the rerender.
+  const running = useRef(false);
+
+  async function submit(values: MergeOptions) {
+    if (running.current) return;
+    running.current = true;
+    setIsMerging(true);
+    try {
+      // The options stay on screen when the merge fails, so the user can retry.
+      if (await onMerge(values)) pop();
+    } finally {
+      running.current = false;
+      setIsMerging(false);
+    }
+  }
+
   return (
     <Form
       navigationTitle="Merge Options"
       isLoading={isMerging}
-      actions={
-        <ActionPanel>
-          <Action.SubmitForm
-            title="Merge PDFs"
-            onSubmit={async (values: MergeOptions) => {
-              setIsMerging(true);
-              // The options stay on screen when the merge fails, so the user can retry.
-              const merged = await onMerge(values);
-              setIsMerging(false);
-              if (merged) pop();
-            }}
-          />
-        </ActionPanel>
-      }
+      actions={<ActionPanel>{!isMerging && <Action.SubmitForm title="Merge PDFs" onSubmit={submit} />}</ActionPanel>}
     >
       <Form.Description text={`Merge ${count} PDF files`} />
       <Form.Checkbox id="generateToc" label="Add a table of contents with the file names" defaultValue={false} />
