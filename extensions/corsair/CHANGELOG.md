@@ -1,6 +1,6 @@
 # Corsair Changelog
 
-## [Publish Under the Corsair Team] - {PR_MERGE_DATE}
+## [Publish Under the Corsair Team] - 2026-12-03
 
 - The extension is now published under the Corsair team in the Raycast Store.
 
