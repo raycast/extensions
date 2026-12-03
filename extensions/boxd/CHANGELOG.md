@@ -1,6 +1,6 @@
 # Boxd Changelog
 
-## [Initial Release] - {PR_MERGE_DATE}
+## [Initial Release] - 2026-12-03
 
 - Add **List Machines** to browse machines by region, search by name, and refresh the list
 - Add machine access actions: open console, desktop, terminal, copy URL, and copy name
