@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { showToast, Toast } from "@raycast/api";
 import type { Catalog } from "../domain/catalog";
 import { buildDefaultConfig } from "../domain/defaults";
 import type { HubConfig } from "../domain/types";
-import { ConfigConflictError, loadConfig, saveConfig, saveConfigIfCurrent } from "../storage/config-storage";
+import { applyConfigMutation } from "../storage/config-mutation";
+import type { ConfigMutation } from "../storage/config-mutation";
+import { loadConfig, saveConfig, saveConfigIfCurrent, saveRecoveredConfig } from "../storage/config-storage";
+import { showError } from "../ui/toast";
 
 export interface UseCommandHubConfigResult {
   config?: HubConfig;
@@ -27,6 +29,7 @@ export function useCommandHubConfig({ catalog, catalogReady }: UseCommandHubConf
   const [isLoading, setIsLoading] = useState(true);
   const seededRef = useRef(false);
   const configRef = useRef<HubConfig | undefined>(undefined);
+  const recoveryTokenRef = useRef<string | undefined>(undefined);
 
   useEffect(() => {
     let cancelled = false;
@@ -38,6 +41,7 @@ export function useCommandHubConfig({ catalog, catalogReady }: UseCommandHubConf
         setConfig(loaded.config);
         setWarnings(loaded.warnings);
       } else if (loaded.status === "error") {
+        recoveryTokenRef.current = loaded.recoveryToken;
         setStorageError(loaded.error ?? "The stored configuration is invalid.");
         setWarnings(loaded.warnings);
       }
@@ -55,37 +59,31 @@ export function useCommandHubConfig({ catalog, catalogReady }: UseCommandHubConf
     configRef.current = defaults;
     setConfig(defaults);
     void saveConfig(defaults).catch((error: unknown) => {
-      void showToast({
-        style: Toast.Style.Failure,
-        title: "Created defaults in memory only",
-        message: error instanceof Error ? error.message : String(error),
-      });
+      void showError("Created defaults in memory only", error);
     });
   }, [catalog, catalogReady, config, isLoading, storageError]);
 
   const updateConfig = useCallback(async (mutation: ConfigMutation) => {
     const current = configRef.current;
-    if (!current) throw new Error("The configuration is not loaded.");
-    const next = typeof mutation === "function" ? mutation(current) : mutation;
-    try {
-      await saveConfigIfCurrent(next, configRef.current?.updatedAt);
-      configRef.current = next;
-      setConfig(next);
-      setStorageError(undefined);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      await showToast({
-        style: Toast.Style.Failure,
-        title: error instanceof ConfigConflictError ? "Command Hub changed elsewhere" : "Could not save Command Hub",
-        message,
-      });
-      throw error;
-    }
+    const next = applyConfigMutation(current, mutation);
+    await saveConfigIfCurrent(next, current?.updatedAt);
+    configRef.current = next;
+    setConfig(next);
+    setStorageError(undefined);
   }, []);
 
   const replaceConfig = useCallback(
     async (next: HubConfig) => {
-      await updateConfig(next);
+      const recoveryToken = recoveryTokenRef.current;
+      if (recoveryToken !== undefined) {
+        await saveRecoveredConfig(next, recoveryToken);
+        recoveryTokenRef.current = undefined;
+        configRef.current = next;
+        setConfig(next);
+        setStorageError(undefined);
+      } else {
+        await updateConfig(next);
+      }
       setWarnings([]);
       seededRef.current = true;
     },
@@ -94,11 +92,9 @@ export function useCommandHubConfig({ catalog, catalogReady }: UseCommandHubConf
 
   const resetToDefaults = useCallback(async () => {
     const defaults = buildDefaultConfig(catalog);
-    await updateConfig(defaults);
-    setWarnings([]);
-    seededRef.current = true;
+    await replaceConfig(defaults);
     return defaults;
-  }, [catalog, updateConfig]);
+  }, [catalog, replaceConfig]);
 
   return {
     config,
@@ -110,4 +106,3 @@ export function useCommandHubConfig({ catalog, catalogReady }: UseCommandHubConf
     replaceConfig,
   };
 }
-export type ConfigMutation = HubConfig | ((current: HubConfig) => HubConfig);

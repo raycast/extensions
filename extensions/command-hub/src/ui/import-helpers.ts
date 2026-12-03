@@ -11,15 +11,30 @@ export function formatWarnings(warnings: readonly string[], limit = 3): string {
   return `\n\nAdjustments:\n${lines.join("\n")}`;
 }
 
-export async function confirmImport(parsed: ParseConfigSuccess, current?: HubConfig): Promise<boolean> {
+export async function confirmImport(
+  parsed: ParseConfigSuccess,
+  current?: HubConfig,
+  confirm = confirmAlert,
+): Promise<boolean> {
   const currentMessage = current
     ? `This will replace your current configuration (${configSummary(current)}).`
     : "This will replace the current configuration.";
-  return confirmAlert({
+  return confirm({
     icon: Icon.Download,
     title: "Import configuration?",
     message: `${currentMessage}\n\nImported: ${configSummary(parsed.config)}.${formatWarnings(parsed.warnings)}`,
     primaryAction: { title: "Replace Configuration", style: Alert.ActionStyle.Destructive },
+    dismissAction: { title: "Cancel" },
+  });
+}
+
+export async function confirmReset(confirm = confirmAlert): Promise<boolean> {
+  return confirm({
+    icon: Icon.ArrowClockwise,
+    title: "Reset Command Hub?",
+    message:
+      "All custom sections and items will be replaced with a starter configuration built from the apps, Raycast commands and scripts found on this Mac.",
+    primaryAction: { title: "Reset to Defaults", style: Alert.ActionStyle.Destructive },
     dismissAction: { title: "Cancel" },
   });
 }

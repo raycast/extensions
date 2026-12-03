@@ -40,7 +40,12 @@ export function ImportConfigForm({ current, onImport }: ImportConfigFormProps) {
       navigationTitle="Paste Configuration JSON"
       actions={
         <ActionPanel>
-          <Action.SubmitForm<Values> title="Validate and Import…" icon={Icon.Download} onSubmit={handleSubmit} />
+          <Action.SubmitForm<Values>
+            title="Validate and Import…"
+            icon={Icon.Download}
+            style={Action.Style.Destructive}
+            onSubmit={handleSubmit}
+          />
         </ActionPanel>
       }
     >

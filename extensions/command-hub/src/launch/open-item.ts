@@ -51,6 +51,15 @@ export async function openCatalogEntry(
   entry: DiscoveredApplication | DiscoveredRaycastCommand | DiscoveredScriptCommand,
   api: LaunchApi = DEFAULT_LAUNCH_API,
 ): Promise<void> {
+  if ("extensionName" in entry) {
+    await api.launchCommand({
+      name: entry.commandName,
+      type: LaunchType.UserInitiated,
+      extensionName: entry.extensionName,
+      ownerOrAuthorName: entry.ownerOrAuthor,
+    });
+    return;
+  }
   const target = catalogEntryLaunchTarget(entry);
   try {
     await api.closeMainWindow({ clearRootSearch: true });
@@ -70,7 +79,7 @@ export function catalogEntryRevealTarget(
 
 /**
  * Launches an item through a supported mechanism only:
- * applications/files/URLs via open(), Raycast commands via a deeplink.
+ * applications/files/URLs via open(), and known Raycast commands via launchCommand.
  * No shell commands are constructed or executed by this extension.
  */
 export async function launchItem(item: HubItem, catalog: Catalog, api: LaunchApi = DEFAULT_LAUNCH_API): Promise<void> {
@@ -88,14 +97,27 @@ export async function launchItem(item: HubItem, catalog: Catalog, api: LaunchApi
       const { ownerOrAuthor, extensionName, commandName } = item.target;
       if (ownerOrAuthor && extensionName && commandName) {
         const command = findCommand(catalog, ownerOrAuthor, extensionName, commandName);
-        if (!command) throw new Error("The command is not present in the installed extension manifests.");
-        await api.launchCommand({
-          name: command.commandName,
-          type: LaunchType.UserInitiated,
-          extensionName: command.extensionName,
-          ownerOrAuthorName: command.ownerOrAuthor,
+        const canonicalLink = buildExtensionDeeplink(
+          ownerOrAuthor,
+          extensionName,
+          commandName,
+          process.env.RAYCAST_SCHEME,
+        );
+        const resolvedLink = resolveItemTarget(item, {
+          raycastVersion: environment.raycastVersion,
+          scheme: process.env.RAYCAST_SCHEME,
         });
-        return;
+        if (command && resolvedLink === canonicalLink) {
+          await api.launchCommand({
+            name: command.commandName,
+            type: LaunchType.UserInitiated,
+            extensionName: command.extensionName,
+            ownerOrAuthorName: command.ownerOrAuthor,
+          });
+          return;
+        }
+        target = resolvedLink;
+        break;
       }
       target = resolveItemTarget(item, {
         raycastVersion: environment.raycastVersion,

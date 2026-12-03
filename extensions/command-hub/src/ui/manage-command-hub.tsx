@@ -2,11 +2,9 @@ import { useMemo } from "react";
 import {
   Action,
   ActionPanel,
-  Alert,
   Clipboard,
   Icon,
   List,
-  confirmAlert,
   useNavigation,
   showInFinder,
   showToast,
@@ -26,7 +24,7 @@ import { ManageSections } from "./manage-sections";
 import { SectionItems } from "./section-items";
 import { clearIconPathCache, sectionIcon } from "./icons";
 import { openCatalogEntry } from "../launch/open-item";
-import { confirmImport, importedToastMessage } from "./import-helpers";
+import { confirmImport, confirmReset, importedToastMessage } from "./import-helpers";
 import { showError, showSuccess } from "./toast";
 
 interface ManageCommandHubProps {
@@ -97,7 +95,7 @@ export function ManageCommandHub({
             }
           })()
         }
-        onOpenEntry={(entry) => void openCatalogEntry(entry)}
+        onOpenEntry={(entry) => void handleOpenCatalogEntry(entry)}
         onRevealEntry={(entry) => {
           const target =
             "path" in entry && typeof entry.path === "string"
@@ -105,10 +103,26 @@ export function ManageCommandHub({
               : "manifestPath" in entry && typeof entry.manifestPath === "string"
                 ? entry.manifestPath
                 : undefined;
-          if (target) void showInFinder(target);
+          if (target) void handleShowInFinder(target);
         }}
       />
     );
+  }
+
+  async function handleOpenCatalogEntry(entry: Parameters<typeof openCatalogEntry>[0]) {
+    try {
+      await openCatalogEntry(entry);
+    } catch (error) {
+      await showError("Could not open catalog entry", error);
+    }
+  }
+
+  async function handleShowInFinder(path: string) {
+    try {
+      await showInFinder(path);
+    } catch (error) {
+      await showError("Could not show item in Finder", error);
+    }
   }
 
   async function handleExport() {
@@ -142,15 +156,7 @@ export function ManageCommandHub({
   }
 
   async function handleReset() {
-    const confirmed = await confirmAlert({
-      icon: Icon.ArrowClockwise,
-      title: "Reset Command Hub?",
-      message:
-        "All custom sections and items will be replaced with a starter configuration built from the apps, Raycast commands and scripts found on this Mac.",
-      primaryAction: { title: "Reset to Defaults", style: Alert.ActionStyle.Destructive },
-      dismissAction: { title: "Cancel" },
-    });
-    if (!confirmed) return;
+    if (!(await confirmReset())) return;
     try {
       const defaults = await resetToDefaults();
       await showSuccess("Command Hub reset", configSummary(defaults));
@@ -210,6 +216,7 @@ export function ManageCommandHub({
           <Action
             title="Import from Clipboard"
             icon={Icon.Clipboard}
+            style={Action.Style.Destructive}
             onAction={() => void handleImportFromClipboard()}
           />
           <Action title="Export to Clipboard" icon={Icon.Upload} onAction={() => void handleExport()} />
@@ -295,6 +302,7 @@ export function ManageCommandHub({
                   <Action
                     title="Import from Clipboard"
                     icon={Icon.Clipboard}
+                    style={Action.Style.Destructive}
                     onAction={() => void handleImportFromClipboard()}
                   />
                   <Action title="Export to Clipboard" icon={Icon.Upload} onAction={() => void handleExport()} />

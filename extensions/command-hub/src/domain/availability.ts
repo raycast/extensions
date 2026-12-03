@@ -55,6 +55,13 @@ export function getItemAvailability(
               "The command was found in the installed extension's manifest. Raycast does not expose whether the extension or command is disabled.",
           };
         }
+        if (deeplink) {
+          return {
+            state: "unverified",
+            label: "Unverified deeplink",
+            message: "The command is not in the current catalog. Raycast will attempt the saved deeplink.",
+          };
+        }
         return {
           state: "missing",
           label: "Command not installed",

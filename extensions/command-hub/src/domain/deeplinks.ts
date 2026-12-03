@@ -37,6 +37,22 @@ export function buildScriptCommandDeeplink(commandSlug: string, options: Deeplin
   return `${prefix}script-commands/${slug}`;
 }
 
+function hasCommandArguments(canonical: string, candidate: string | undefined): boolean {
+  if (!candidate?.trim()) return false;
+  try {
+    const expected = new URL(canonical);
+    const saved = new URL(candidate.trim());
+    return (
+      saved.protocol === expected.protocol &&
+      saved.hostname === expected.hostname &&
+      saved.pathname === expected.pathname &&
+      (saved.search.length > 0 || saved.hash.length > 0)
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function isRaycastDeeplink(value: string): boolean {
   try {
     const url = new URL(value.trim());
@@ -108,6 +124,8 @@ export function resolveItemTarget(item: HubItem, options: DeeplinkOptions = {}):
     case "raycast-command": {
       const { ownerOrAuthor, extensionName, commandName, deeplink } = item.target;
       if (ownerOrAuthor && extensionName && commandName) {
+        const canonical = buildExtensionDeeplink(ownerOrAuthor, extensionName, commandName, options.scheme);
+        if (hasCommandArguments(canonical, deeplink)) return deeplink!.trim();
         return buildExtensionDeeplink(ownerOrAuthor, extensionName, commandName, options.scheme);
       }
       if (deeplink?.trim()) return deeplink.trim();
