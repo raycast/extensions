@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Alter Ego MCP Server] - 2026-12-03
+
+- Add Alter Ego to the official registry: shared memory and rules for AI chats, stored in your own cloud storage. Hosted Streamable HTTP server at https://cloudalterego.cafeboon.com/mcp with OAuth sign-in.
+
 ## [Update Edgepedia MCP Server] - 2026-12-03
 
 - Update the Edgepedia entry to its dedicated endpoint `https://www.edgepedia.org/mcp`, new Edgepedia mark icon, and current 519,000+ articles across 31 languages with five read-only tools (`search`, `fetch`, `related`, `connect`, and `resolve`).
