@@ -1,5 +1,10 @@
 # Model Context Protocol Registry Changelog
 
+## [Update Glasp description] - 2026-12-03
+
+- Update the Glasp entry: 11 tools (10 read-only), and saving to bookmarks can come with the connection and cannot be turned off on its own.
+
+
 ## [Add Buddy.Works MCP Server] - 2026-12-03
 
 - Add Buddy.Works to the official registry: run and watch pipelines, deploy, start cloud sandboxes, publish packages, route domains and read build logs from an AI assistant. Over 90 tools. Hosted HTTP server at https://mcp.buddy.works/mcp with OAuth sign-in or a personal access token, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Needs a Buddy account.
