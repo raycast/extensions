@@ -1,6 +1,6 @@
 # Command Hub
 
-![Command Hub icon](assets/extension-icon.png)
+![Command Hub icon](media/extension-icon.png)
 
 ![macOS](https://img.shields.io/badge/platform-macOS-111111) ![Raycast](https://img.shields.io/badge/Raycast-extension-FF6363) [![MIT License](https://img.shields.io/badge/license-MIT-2ea44f)](LICENSE)
 
@@ -38,7 +38,7 @@ Command Hub is a local, open-source Raycast extension for macOS that puts your a
 
 - macOS.
 - Raycast 2.x. Raycast 1.x deeplinks are supported for script commands; the extension is developed and tested against Raycast 2.15.0.
-- Node.js 24 and npm. The repository uses [Mise](https://mise.jdx.dev/) (`.mise.toml`) and commits `package-lock.json`.
+- No account, API key, or network connection is required.
 
 ## Getting started
 
@@ -67,10 +67,10 @@ The output is written to `dist/`.
 - **⌘ N** adds an item to the current section.
 - **⌘ ⇧ M** opens section management.
 - **⌘ ⇧ ←/→** moves a section or item up/down.
-- **⌘ C** copies the item's launch link.
+- **⌘ ⇧ C** copies the item's launch link.
 - **⌘ ⇧ F** shows an application, file, script or extension manifest in Finder when it can be resolved.
 - **⌘ S** stars / unstars the selected item (Favorites).
-- **⌘ ⇧ C** opens the Browse Catalog view.
+- Browse Catalog is available from the Configuration menu (it has no keyboard shortcut).
 - **⌘ ⇧ M** opens section management.
 - **⌘ ⇧ I** opens the Configuration submenu: import, export, refresh discovery, diagnostics and reset.
 - **⌃ X** deletes an item or section after confirmation.
