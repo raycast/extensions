@@ -26,6 +26,7 @@ export const IMPORT_EXPORT_OPERATION_SPECS: readonly ImportExportOperationSpec[]
     title: "Import from Clipboard",
     subtitle: "Replace the configuration with the JSON currently copied to the clipboard.",
     icon: Icon.Clipboard,
+    destructive: true,
   },
   {
     id: "export-clipboard",
