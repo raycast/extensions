@@ -36,6 +36,7 @@ export type ResourceType =
   | "cloudfunctions"
   | "cloudsql"
   | "artifactregistry"
+  | "composer"
   | "logs";
 
 export interface RecentResource {
