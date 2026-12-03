@@ -1,6 +1,6 @@
 # OmniFocus Changelog
 
-## [Fix special characters, nested tags and error handling] - {PR_MERGE_DATE}
+## [Fix special characters, nested tags and error handling] - 2026-12-03
 
 ### Fixed
 
