@@ -1,6 +1,6 @@
 # Raycast Hotkeys Map Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-03
 
 - Interactive macOS keyboard visualizer (ANSI & ISO layouts; MacBook, TKL, and Full Numpad profiles) with color-coded groups and exact modifier filtering
 - Hyper Key support (`⌃⌥⌘` / `⌃⌥⇧⌘`) with distinct visual highlights for the mapped Hyper Key vs. underlying base modifiers
