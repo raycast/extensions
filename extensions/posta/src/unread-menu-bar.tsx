@@ -1,7 +1,7 @@
 import { getPreferenceValues, Icon, Keyboard, launchCommand, LaunchType, MenuBarExtra } from "@raycast/api";
-import { showFailureToast, useSQL } from "@raycast/utils";
+import { useSQL } from "@raycast/utils";
 import { databaseExists, DB_PATH, decodeEntities, MessageRow, messageCountQuery, messagesQuery } from "./lib/db";
-import { openMessage, openPostaApp } from "./lib/posta";
+import { notifyFailure, openMessage, openPostaApp } from "./lib/posta";
 
 const SHOWN = 10;
 
@@ -49,7 +49,7 @@ export default function Command() {
                 await launchCommand({ name: "unread-mail", type: LaunchType.UserInitiated });
               } catch (error) {
                 // launchCommand throws when the Unread Mail command is disabled.
-                await showFailureToast(error, { title: "Could not open Unread Mail" });
+                await notifyFailure("Could not open Unread Mail", error);
               }
             }}
           />

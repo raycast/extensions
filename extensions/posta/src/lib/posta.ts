@@ -1,4 +1,4 @@
-import { getApplications, open, showToast, Toast } from "@raycast/api";
+import { environment, getApplications, open, showHUD, showToast, Toast } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { execFile } from "child_process";
 import { join } from "path";
@@ -11,6 +11,18 @@ export const POSTA_BUNDLE_ID = "com.tarikkavaz.Posta";
 export const MIN_POSTA_VERSION = "0.2.6";
 
 type InstalledPosta = { path: string; version: string };
+
+// Menu bar commands run in the background, where the Toast API throws. Use a HUD there.
+export async function notifyFailure(title: string, error?: unknown): Promise<void> {
+  if (environment.commandMode === "menu-bar") {
+    const message = error === undefined ? undefined : error instanceof Error ? error.message : String(error);
+    await showHUD(message ? `${title}: ${message}` : title);
+  } else if (error !== undefined) {
+    await showFailureToast(error, { title });
+  } else {
+    await showToast({ style: Toast.Style.Failure, title });
+  }
+}
 
 function compareVersions(a: string, b: string): number {
   const pa = a.split(".").map((part) => parseInt(part, 10) || 0);
@@ -47,19 +59,15 @@ async function checkPosta(): Promise<InstalledPosta | undefined> {
   try {
     posta = await findPosta();
   } catch (error) {
-    await showFailureToast(error, { title: "Could not read Posta's version" });
+    await notifyFailure("Could not read Posta's version", error);
     return undefined;
   }
   if (!posta) {
-    await showToast({ style: Toast.Style.Failure, title: "Posta is not installed" });
+    await notifyFailure("Posta is not installed");
     return undefined;
   }
   if (compareVersions(posta.version, MIN_POSTA_VERSION) < 0) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: `Posta ${MIN_POSTA_VERSION} or later needed`,
-      message: `Installed: ${posta.version}`,
-    });
+    await notifyFailure(`Posta ${MIN_POSTA_VERSION} or later needed`, `Installed: ${posta.version}`);
     return undefined;
   }
   return posta;
@@ -73,7 +81,7 @@ async function openPostaURL(url: string): Promise<boolean> {
     await open(url, posta.path);
     return true;
   } catch (error) {
-    await showFailureToast(error, { title: "Could not open Posta" });
+    await notifyFailure("Could not open Posta", error);
     return false;
   }
 }
@@ -97,11 +105,11 @@ export async function openPostaApp(): Promise<void> {
   try {
     const posta = await findPosta();
     if (!posta) {
-      await showToast({ style: Toast.Style.Failure, title: "Posta is not installed" });
+      await notifyFailure("Posta is not installed");
       return;
     }
     await open(posta.path);
   } catch (error) {
-    await showFailureToast(error, { title: "Could not open Posta" });
+    await notifyFailure("Could not open Posta", error);
   }
 }
