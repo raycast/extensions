@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Atwork MCP Server] - {PR_MERGE_DATE}
+## [Add Atwork MCP Server] - 2026-12-03
 
 - Add Atwork to the official registry: a workspace for teams with sheets, tasks, pages and dashboards. Ask what is overdue, total a sheet by any field, add tasks, update rows, post comments and draft pages. Hosted Streamable HTTP server at https://mcp.atwork.so/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Works on the free plan.
 
