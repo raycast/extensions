@@ -1,6 +1,6 @@
 # Premiere Pro Projects Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-03
 
 - Initial release of Premiere Pro Projects Raycast extension.
 - Added native cross-platform support for macOS and Windows.
