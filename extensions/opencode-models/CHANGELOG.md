@@ -1,6 +1,6 @@
 # OpenCode Models Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-03
 
 - Expose chat models configured in your local OpenCode (`>= 2.0`) installation inside Raycast AI Chat, Quick AI, and AI Commands as `Model Name (Provider)`.
 - Support Raycast AI Extensions tool calling (single, parallel, and multi-step) and prompt caching via an isolated location-local OpenCode bridge plugin.
