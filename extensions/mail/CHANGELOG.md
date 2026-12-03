@@ -1,5 +1,9 @@
 # Mail Changelog
 
+## [Fix Gmail Inbox AI Tools] - 2026-12-02
+
+- Fix `read-inbox-emails` and Inbox-filtered search missing Gmail inbox messages and timing out. Inbox membership now uses the Envelope Index `labels` table for label-backed accounts (Gmail stores messages under All Mail, not `INBOX.mbox`).
+
 ## [Save Mail as File] - 2026-11-23
 
 - The new Save Mail as File command copies the first selected Apple Mail message as an EML file, including its raw source and attachments.

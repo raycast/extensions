@@ -1,5 +1,16 @@
 # Aktar Changelog
 
+## [More Delete After Durations] - 2026-12-01
+
+- Delete After offers 3, 60, 90, 180 and 365 days next to 1, 7, 14 and 30, in the Upload File form and the Delete After preference. The new durations need Aktar for Mac 0.25.0 or Aktar for Windows 0.19.0; an earlier version turns them down with its own message
+
+## [WebDAV and SFTP Destinations] - 2026-11-30
+
+- Destinations can be WebDAV or SFTP servers as well as S3-compatible buckets (WebDAV needs Aktar for Mac 0.23.0 or Aktar for Windows 0.17.0, SFTP Aktar for Mac 0.24.0 or Aktar for Windows 0.18.0). Browse Buckets shows each destination's kind next to its provider, with its own icon, and you can search destinations by kind
+- WebDAV and SFTP destinations have no temporary links and can't delete files after a while, so Browse Buckets leaves out Copy Temporary Link and the temporary link QR codes for them, and Upload File hides Delete After when one is picked
+- When Aktar turns a request down because the destination can't do it, the toast says "Not Available for This Destination" with Aktar's message, and the rest of a batch isn't tried
+- The AI tools tell the kind of each destination, and the AI doesn't offer temporary links for WebDAV or SFTP destinations
+
 ## [Short Links] - 2026-10-12
 
 - Uploads get the short link from the link shortener set up for their destination in Aktar (Shlink, YOURLS, Kutt, Dub, Short.io, or your own HTTP request), and the extension copies and pastes it like Aktar does. Show QR Code uses it too
@@ -40,6 +51,7 @@
 - Icons no longer download each full-size image: a thumbnail is a few kilobytes. List icons only use thumbnails Aktar already has; the selected file gets one made if needed
 - When thumbnails are off for a destination in Aktar, its files show file-type icons
 - Needs Aktar 0.13.0 for Mac or 0.6.0 for Windows. With older versions, images show as before
+
 ## [Watched Folders] - 2026-10-03
 
 - Watched Folders command: see the folders Aktar uploads from automatically, with their status, files waiting, uploading, or failed, their destination, and when they last uploaded. Enable or disable a folder, pause watching for 1 hour, until tomorrow, or until you resume it, show a folder in Finder, copy its path, or open Aktar's Watched Folders settings

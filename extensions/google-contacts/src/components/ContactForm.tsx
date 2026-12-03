@@ -40,7 +40,6 @@ export default function ContactForm({ contact, onSaved }: ContactFormProps) {
     },
     validation: {
       firstName: FormValidation.Required,
-      lastName: FormValidation.Required,
       email: validateEmail,
       email2: validateEmail,
     },
