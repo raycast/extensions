@@ -34,7 +34,7 @@ interface ManageCommandHubProps {
   config?: HubConfig;
   isLoading: boolean;
   storageError?: string;
-  updateConfig: (next: HubConfig) => Promise<void>;
+  updateConfig: (next: HubConfig | ((current: HubConfig) => HubConfig)) => Promise<void>;
   replaceConfig: (next: HubConfig) => Promise<void>;
   resetToDefaults: () => Promise<HubConfig>;
   refreshCatalog: () => Promise<Catalog>;
@@ -81,7 +81,7 @@ export function ManageCommandHub({
         onAddEntry={(kind, key, sectionId) =>
           void (async () => {
             try {
-              await updateConfig(addCatalogItemToSection(config, catalog, kind, key, sectionId));
+              await updateConfig((current) => addCatalogItemToSection(current, catalog, kind, key, sectionId));
               await showSuccess("Item added");
             } catch (error) {
               await showError("Could not add catalog entry", error);
@@ -91,7 +91,7 @@ export function ManageCommandHub({
         onToggleFavorite={(kind, key) =>
           void (async () => {
             try {
-              await updateConfig(toggleItemFavorite(config, kind, key));
+              await updateConfig((current) => toggleItemFavorite(current, kind, key));
             } catch (error) {
               await showError("Could not update favorites", error);
             }
