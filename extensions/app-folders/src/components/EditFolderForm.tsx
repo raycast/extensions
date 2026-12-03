@@ -15,6 +15,7 @@ import {
   usePromise,
 } from "@raycast/utils";
 import fsSync from "fs";
+import path from "path";
 import { useState } from "react";
 import { Folder, FolderSortOrder } from "../types";
 import { t } from "../utils/i18n";
@@ -22,6 +23,11 @@ import {
   isCustomIconFile,
   prepareCustomFolderIcon,
 } from "../utils/iconExtractor";
+import {
+  decodeClipboardFilePath,
+  IS_WINDOWS,
+  isLocalAbsolutePath,
+} from "../utils/platform";
 import {
   getFolderEmoji,
   getFolders,
@@ -51,12 +57,13 @@ export function EditFolderForm({ folder, onUpdated }: EditFolderFormProps) {
   const hasExistingImageIcon = isCustomIconFile(folder.icon);
   const isAbsoluteExistingFile = Boolean(
     hasExistingImageIcon &&
-    folder.icon?.startsWith("/") &&
+    isLocalAbsolutePath(folder.icon) &&
+    folder.icon &&
     fsSync.existsSync(folder.icon),
   );
 
   const [keepBuiltinAsset, setKeepBuiltinAsset] = useState<boolean>(
-    Boolean(hasExistingImageIcon && !folder.icon?.startsWith("/")),
+    Boolean(hasExistingImageIcon && !isLocalAbsolutePath(folder.icon)),
   );
 
   const { handleSubmit, itemProps } = useForm<EditFolderValues>({
@@ -133,9 +140,7 @@ export function EditFolderForm({ folder, onUpdated }: EditFolderFormProps) {
     try {
       const clip = await Clipboard.read();
       const rawCandidate = clip.file || clip.text?.trim() || "";
-      const decodedPath = rawCandidate.startsWith("file://")
-        ? decodeURIComponent(rawCandidate.replace(/^file:\/\//, ""))
-        : rawCandidate;
+      const decodedPath = decodeClipboardFilePath(rawCandidate);
 
       if (
         decodedPath &&
@@ -147,13 +152,13 @@ export function EditFolderForm({ folder, onUpdated }: EditFolderFormProps) {
         await showToast({
           style: Toast.Style.Success,
           title: "Icon Loaded from Clipboard",
-          message: decodedPath.split("/").pop(),
+          message: path.basename(decodedPath),
         });
       } else {
         await showToast({
           style: Toast.Style.Failure,
           title: "No Valid Image Found in Clipboard",
-          message: "Copy an image file in Finder (⌘C) and try again.",
+          message: t.noValidClipboardImageMessage,
         });
       }
     } catch (err) {
@@ -194,13 +199,19 @@ export function EditFolderForm({ folder, onUpdated }: EditFolderFormProps) {
           <Action
             title={t.pasteIconAction}
             icon={Icon.Clipboard}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "v" }}
+            shortcut={{
+              macOS: { modifiers: ["cmd", "shift"], key: "v" },
+              Windows: { modifiers: ["ctrl", "shift"], key: "v" },
+            }}
             onAction={handlePasteIconFromClipboard}
           />
           <Action
             title={t.resetToDefaultIcon}
             icon={Icon.RotateAntiClockwise}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "r" }}
+            shortcut={{
+              macOS: { modifiers: ["cmd", "shift"], key: "r" },
+              Windows: { modifiers: ["ctrl", "shift"], key: "r" },
+            }}
             onAction={handleResetIcon}
           />
         </ActionPanel>
@@ -228,7 +239,7 @@ export function EditFolderForm({ folder, onUpdated }: EditFolderFormProps) {
       <Form.Description
         text={
           keepBuiltinAsset && folder.icon
-            ? `${t.folderIconDesc} (Currently using preset "${folder.icon}" — press ⇧⌘R to reset.)`
+            ? `${t.folderIconDesc} (Currently using preset "${folder.icon}" — press ${IS_WINDOWS ? "Ctrl+Shift+R" : "⇧⌘R"} to reset.)`
             : t.folderIconDesc
         }
       />
