@@ -1,6 +1,6 @@
 # Aktar
 
-Upload files to your own S3-compatible storage (Amazon S3, Cloudflare R2, Backblaze B2, DigitalOcean Spaces, MinIO, and more) straight from Raycast, with [Aktar](https://getaktar.com), the free, open-source uploader for macOS and Windows.
+Upload files to your own storage (S3-compatible like Amazon S3, Cloudflare R2, Backblaze B2, DigitalOcean Spaces and MinIO, or a WebDAV or SFTP server) straight from Raycast, with [Aktar](https://getaktar.com), the free, open-source uploader for macOS and Windows.
 
 ## Requirements
 
@@ -26,6 +26,10 @@ Prefer to set it up by hand? Turn on **Allow local connections** in Aktar > Sett
 - **Watched Folders**: see the folders Aktar uploads from automatically and what each one is doing, enable or disable them, and pause or resume watching.
 - **Toggle Watching**: pauses all watched folders until you resume them, or resumes them.
 - **Connect to Aktar**: pairs the extension with the app.
+
+## WebDAV and SFTP Destinations
+
+Destinations can also be a WebDAV server (Aktar for Mac 0.23.0 or Aktar for Windows 0.17.0 and later) or an SFTP server, when your Aktar has them. Browse Buckets shows each destination's kind next to its provider. These servers have no temporary links and can't delete files after a while, so Browse Buckets leaves out the temporary link actions for them, Upload File leaves out Delete After, and the AI doesn't make temporary links there. If Aktar turns a request down because the destination can't do it, the message says so.
 
 ## QR Codes
 
@@ -68,9 +72,9 @@ Uploads from Raycast go through the Aktar app, so they follow its settings:
 
 ## Auto-Delete
 
-Uploads can delete themselves after 1, 7, 14, or 30 days, handy for screenshots and files you only share once. Pick a time in the **Delete After** preference (used by Upload Clipboard and Upload Selected Files, and preselected in Upload File) or in the Upload File form.
+Uploads can delete themselves after 1, 3, 7, 14, 30, 60, 90, 180, or 365 days, handy for screenshots and files you only share once. Pick a time in the **Delete After** preference (used by Upload Clipboard and Upload Selected Files, and preselected in Upload File) or in the Upload File form.
 
-- It needs Aktar 0.5.0 or later for Mac (0.1.2 for Windows), and auto-delete set up once for the destination: in Aktar's menu bar or tray panel (**Delete after**) or the destination's settings. Until then, uploads with a Delete After time fail with a message saying so.
+- It needs Aktar 0.5.0 or later for Mac (0.1.2 for Windows); 3, 60, 90, 180, and 365 days need Aktar for Mac 0.25.0 or Aktar for Windows 0.19.0. Auto-delete has to be set up once for the destination: in Aktar's menu bar or tray panel (**Delete after**) or the destination's settings. Until then, uploads with a Delete After time fail with a message saying so.
 - It can't be combined with a folder in Upload File. Files with a Delete After time are named with the destination's path template.
 
 ## Raycast AI
