@@ -9,8 +9,7 @@ import {
   Toast,
 } from "@raycast/api";
 import { useEffect, useRef, useState } from "react";
-import { MissingApiKeyDetail } from "./components/MissingApiKeyDetail";
-import { SetApiKeyAction } from "./components/SetApiKeyAction";
+import { SignInDetail } from "./components/SignInDetail";
 import { SignOutAction } from "./components/SignOutAction";
 import {
   getRecoveryHint,
@@ -141,7 +140,7 @@ export default function QuickSaveCommand() {
   }
 
   if (!isAuthenticated) {
-    return <MissingApiKeyDetail error={authError} onSignedIn={refreshAuth} />;
+    return <SignInDetail error={authError} onSignedIn={refreshAuth} />;
   }
 
   return (
@@ -153,7 +152,6 @@ export default function QuickSaveCommand() {
             onSubmit={handleSubmit}
             title={isSaving ? "Saving..." : "Save to Teak"}
           />
-          <SetApiKeyAction />
           <SignOutAction onSignedOut={refreshAuth} />
         </ActionPanel>
       }

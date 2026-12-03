@@ -1,5 +1,19 @@
 # Audio Device Changelog
 
+## [Fix Switching Devices on macOS] - 2026-12-03
+
+- Fix "Failed setting … as output device" when choosing a device on macOS, a regression from the previous release.
+- Set Input Device and Set Output Device no longer crash when a Quicklink or deeplink passes the device ID as a number, for example `context={"deviceId":103}`, as Quicklinks created by earlier versions do.
+
+## [Fix missing input volumes with some USB devices] - 2026-12-02
+
+- Fix a crash that hid the volume of every input device, and stopped pinned input volumes, when a connected device (such as the Insta360 Link 2C) reports an infinite volume.
+
+## [Fix Bluetooth device visibility] - 2026-12-01
+
+- Show Bluetooth headphones and speakers connected to the Mac in Set Input Device and Set Output Device before CoreAudio registers them. Selecting one connects its audio profile and switches to it.
+- Keep saved defaults, hidden devices, and pinned volumes tied to the same Bluetooth address when a device reconnects.
+
 ## [Adjust Volume in Output Device List] - 2026-11-21
 
 - You can use Turn up Volume and Turn Down Volume in the output device list to adjust the selected device by 5 percentage points with Cmd+= and Cmd+- on macOS or Ctrl+= and Ctrl+- on Windows.

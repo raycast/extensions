@@ -1,0 +1,24 @@
+# Corsair Changelog
+
+## [Publish Under the Corsair Team] - 2026-12-03
+
+- The extension is now published under the Corsair team in the Raycast Store.
+
+## [Remove Chat, Explain Connected Repos] - 2026-12-03
+
+- Remove Chat with Corsair: Corsair's own assistant is gone. Use @corsair in Raycast AI, or add Corsair to another AI app with Connect AI Clients.
+- My Items, Add Item, Items Needing You and Create Routine say to connect a GitHub repo when your link has none, with a link to do it.
+- Upload Files names the files it saved in your connected repo, where it used to say it uploaded none.
+- Count 850+ apps.
+
+## [Initial Version] - 2026-12-03
+
+- Search Corsair across every connected app, with full records, app filters and reconnect prompts.
+- Chat with Corsair: Corsair's own assistant, on Corsair credits, with tool steps, approvals, file attachments, Try Again, and your recent chats from Raycast and Corsair.
+- My Items, Add Item and the Items Needing You menu bar command.
+- Manage Apps with credits, connect links and each app's actions.
+- Search Routines and Create Routine.
+- Search Memories and Save Memory.
+- Upload Files from Finder to Corsair Files.
+- Connect AI Clients for Claude, ChatGPT, Cursor, VS Code, Claude Code, Codex, Gemini CLI and Zed.
+- Raycast AI through Corsair's MCP server, a Search Records mention search, and Daily Brief and Meeting Prep skills.
