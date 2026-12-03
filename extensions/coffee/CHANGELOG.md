@@ -1,5 +1,9 @@
 # Coffee Changelog
 
+## [Start one session at a time on Windows] - 2026-12-03
+
+- On Windows, when two sessions started at the same moment, for example a schedule and "Start caffeination when Raycast starts", both could keep the PC awake. Once either ended, Coffee showed nothing running, so the menu bar couldn't stop the other. Coffee now starts one session at a time, and the later one replaces the earlier one ([#34019](https://github.com/raycast/extensions/issues/34019)).
+
 ## [Caffeinate Until and schedules end on time] - 2026-12-03
 
 - Caffeinate Until and schedules now end at their end time. Coffee turned the end time into a duration before it stopped the running session and started the new one, so they ended late by however long that took ([#34020](https://github.com/raycast/extensions/issues/34020)).
