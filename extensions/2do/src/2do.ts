@@ -12,6 +12,7 @@ export type Task = {
   list_title: string;
   completed: boolean;
   completion_date?: string;
+  creation_date?: string;
   starred: boolean;
   priority: "none" | "low" | "medium" | "high";
   start_date?: string;
@@ -20,6 +21,8 @@ export type Task = {
   due_time?: string;
   tags: Tag[];
   task_type: "normal" | "project" | "checklist";
+  // Set when the task is an item of a project or checklist.
+  parent_task_id?: string;
   recurrence?: RawRecurrence | null;
   action: { type: string; value?: string };
   presentation: {
@@ -248,7 +251,15 @@ export function ymdTomorrow(now = new Date()) {
   return ymd(d);
 }
 
-// Splits Today into Now and Later Today: a task has started unless it has a start time still ahead.
+// Starts in the future: a start date after today, or a start time later today. Hidden from every
+// scope except Later Today, Tomorrow, Scheduled, Deadlines, Done and Paused.
+export function startsLater(task: Task, now = new Date()) {
+  if (!task.start_date) return false;
+  if (task.start_date > ymd(now)) return true;
+  return task.start_date === ymd(now) && !hasStarted(task, now);
+}
+
+// A task has started unless it has a start time still ahead (Later Today vs Today (Now)).
 export function hasStarted(task: Task, now = new Date()) {
   if (!task.start_time) return true;
   const start = toDate(task.start_date, task.start_time);
@@ -301,6 +312,79 @@ export function sortByCompletionDateDesc(tasks: Task[]): Task[] {
     const kb = b.completion_date ?? null;
     return compareKeys(ka, kb, a, b, true);
   });
+}
+
+// Pace toward a project's or checklist's due date, from its items. Undefined without a due date,
+// items, or anything left to do.
+export type Pace = {
+  perDay: number; // items done per day since the parent began (its start date, else its creation)
+  finishBy?: string; // local yyyy-MM-dd at that rate; undefined until an item is done
+  onPace: boolean; // finishBy lands on or before the due date
+  neededToday: number; // more items to check off today to stay on track for the due date
+  aheadDays: number; // whole days you could skip entirely and still finish by the due date at this rate
+  left: number; // open items still to check off
+  overdue: boolean; // due date is before today
+  due: string;
+};
+
+const dayNumber = (date: string) => {
+  const [y, m, d] = date.split("-").map(Number);
+  return Date.UTC(y, m - 1, d) / 86_400_000;
+};
+const addDays = (date: string, days: number) => {
+  const [y, m, d] = date.split("-").map(Number);
+  return ymd(new Date(y, m - 1, d + days));
+};
+
+export function projectPace(parent: Task, items: Task[], now = new Date()): Pace | undefined {
+  const due = parent.due_date;
+  const left = items.filter((i) => !i.completed).length;
+  if (!due || left === 0) return;
+  const today = ymd(now);
+  const began = parent.start_date ?? (parent.creation_date ? ymd(new Date(parent.creation_date)) : today);
+  const done = items.length - left;
+  // The first day counts as a full day, so a new parent never divides by zero.
+  const perDay = done / Math.max(1, dayNumber(today) - dayNumber(began) + 1);
+  // ponytail: today counts as a working day at the average rate, whatever was already done today.
+  const finishBy = perDay > 0 ? addDays(today, Math.max(0, Math.ceil(left / perDay) - 1)) : undefined;
+  const doneToday = items.filter(
+    (i) => i.completed && i.completion_date && ymd(new Date(i.completion_date)) === today,
+  ).length;
+  const daysLeft = dayNumber(due) - dayNumber(today) + 1;
+  const overdue = due < today;
+  // Past due: no daily catch-up target can meet the deadline.
+  const quota = overdue ? 0 : daysLeft > 0 ? Math.ceil((left + doneToday) / daysLeft) : left + doneToday;
+  const aheadDays = finishBy && finishBy <= due ? dayNumber(due) - dayNumber(finishBy) : 0;
+  return {
+    perDay,
+    finishBy,
+    onPace: !!finishBy && finishBy <= due,
+    neededToday: Math.max(0, quota - doneToday),
+    aheadDays,
+    left,
+    overdue,
+    due,
+  };
+}
+
+const shortDate = (date: string) =>
+  new Date(`${date}T00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+
+export const daysLabel = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
+
+// "1.2/day · finishes Dec 4 · on pace for Dec 6", or the catch-up count when off pace.
+export function paceSummary(p: Pace) {
+  if (p.overdue) return `${p.left} remaining · overdue since ${shortDate(p.due)}`;
+  const rate = p.perDay > 0 ? `${+p.perDay.toFixed(p.perDay < 1 ? 2 : 1)}/day` : "none done yet";
+  const finish = p.finishBy ? ` · finishes ${shortDate(p.finishBy)}` : "";
+  const verdict = p.onPace
+    ? p.aheadDays > 0
+      ? `ahead by ${daysLabel(p.aheadDays)} of ${shortDate(p.due)}`
+      : `on pace for ${shortDate(p.due)}`
+    : p.neededToday > 0
+      ? `do ${p.neededToday} today to finish by ${shortDate(p.due)}`
+      : `off pace for ${shortDate(p.due)}`;
+  return `${rate}${finish} · ${verdict}`;
 }
 
 // Tag picker choices: all tags plus the task's own. 2Do can leave a task's tag out of list_tags,
@@ -624,23 +708,21 @@ export async function clearCancelMark(task: Task, p: CancelPrefs, listId?: strin
 }
 
 // Scope values are 2Do collection ids ("list:<id>", "smart-list:<id>"), "paused-tag:<id>", or "focus:<name>".
+// Only Paused: {tag} scopes show paused tasks; the rest hide them explicitly.
 export function scopeArgs(scope: string) {
   const [kind, id] = scope.split(":");
-  if (kind === "list") return { list_id: id, include_completed: false };
-  if (kind === "smart-list") return { smart_list_id: id, include_completed: false };
+  const base = { include_completed: false, paused_filter: "hide" as const };
+  if (kind === "list") return { list_id: id, ...base };
+  if (kind === "smart-list") return { smart_list_id: id, ...base };
   if (kind === "paused-tag") return { focus: "all", include_completed: false, paused_filter: "only" as const };
   if (kind === "focus" && id === "tomorrow") {
     const day = ymdTomorrow();
-    return {
-      focus: "all",
-      include_completed: false,
-      start_on_or_after: day,
-      start_on_or_before: day,
-    };
+    return { focus: "all", ...base, start_on_or_after: day, start_on_or_before: day };
   }
-  if (kind === "focus" && id === "deadlines")
-    return { focus: "all", include_completed: false, due_on_or_before: "9999-12-31" };
-  // Now and Later Today query Today's focus; the UI splits with hasStarted.
-  if (kind === "focus" && (id === "now" || id === "later-today")) return { focus: "today", include_completed: false };
-  return { focus: id, include_completed: id === "done" };
+  // Deadlines (Not Later) is the same query; hiding future starts drops what hasn't started.
+  if (kind === "focus" && (id === "deadlines" || id === "deadlines-not-later"))
+    return { focus: "all", ...base, due_on_or_before: "9999-12-31" };
+  // Later Today queries Today's focus; the UI keeps tasks that have not started yet.
+  if (kind === "focus" && id === "later-today") return { focus: "today", ...base };
+  return { focus: id, ...base, include_completed: id === "done" };
 }
