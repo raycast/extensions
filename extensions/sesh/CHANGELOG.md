@@ -1,5 +1,10 @@
 # Sesh Changelog
 
+## [Rex and herdr support] - {PR_MERGE_DATE}
+
+- Work with Rex, herdr, and the Herdr app as well as tmux, and no longer require tmux to be running first
+- Set the terminal app and environment path once for the whole extension instead of in every command. Your terminal app resets to Terminal after updating, so set it again in the extension's settings
+
 ## [Search sessions and windows] - 2026-10-21
 
 - Add a Search Sessions and Windows command that lists your sessions and every tmux window in one place, so typing a window name finds it alongside sessions

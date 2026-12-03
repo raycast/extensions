@@ -141,12 +141,6 @@ export async function switchToWindow(session: string, window: Window, sessionWin
   }
 }
 
-export function isTmuxRunning(): Promise<boolean> {
-  return new Promise<boolean>((resolve) => {
-    execFile("tmux", ["ls"], { env: getEnv() }, (error, _, stderr) => resolve(!(error || stderr)));
-  });
-}
-
 export function connectToBrowserWorktree(): Promise<void> {
   return new Promise<void>((resolve, reject) => {
     execFile("sesh", ["worktree", "connect", "--browser", "--switch"], { env: getEnv() }, (error, _, stderr) => {
