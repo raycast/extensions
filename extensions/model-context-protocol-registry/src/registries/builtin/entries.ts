@@ -7,6 +7,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "sonnaru",
+    title: "Sonnaru",
+    description:
+      "Connects the parts of AI work that need a person with real people in Korea: native review of Korean text written or translated by AI, human judgment, and on-site checks in Korea. Run by Saram Johap, a small company in Korea. 3 read-only tools: list_services (fixed-price services and prices), how_to_request_human_help (how to request help, pricing rules and work not accepted) and list_open_jobs (open paid jobs and how to join as a worker). Tools do not place orders, take payments or store data. Hosted Streamable HTTP server at https://sonnaru.com/mcp/public with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.",
+    icon: "https://raw.githubusercontent.com/angelon000/sonnaru-mcp/main/assets/logo-512.png",
+    homepage: "https://sonnaru.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://sonnaru.com/mcp/public"],
+    },
+    remoteUrl: "https://sonnaru.com/mcp/public",
+  },
+  {
     name: "seeu",
     title: "SeeU",
     description:
