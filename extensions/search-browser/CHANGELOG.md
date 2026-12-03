@@ -1,6 +1,6 @@
 # Search Browser Changelog
 
-## [Close Tabs] - {PR_MERGE_DATE}
+## [Close Tabs] - 2026-12-03
 
 - Added **Close Tabs** command to list all open tabs in Search Browser and close selected tabs directly with `Return` in the background without leaving Raycast (with queued rapid closing).
 - Added destructive **Close Tab** action (`⌃X`) for live open tabs in **Search All** and **Search Tabs**.
