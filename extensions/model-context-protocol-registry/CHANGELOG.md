@@ -1,5 +1,30 @@
 # Model Context Protocol Registry Changelog
 
+## [Add WebRouter MCP Server] - {PR_MERGE_DATE}
+
+- Add WebRouter for keyless web searches and reading a selected result from a local MCP client. Requires uv and Python 3.11 or later.
+
+## [Add Shellway MCP Server] - 2026-12-03
+
+- Add Shellway to the official registry: AI access to your own Windows, Mac or Linux computer or server (terminal commands, long-running processes, file read/write/edit/search) with rules enforced on the computer (read-only mode, allowed folders, blocked commands, action log). Hosted Streamable HTTP server at https://mcp.getshellway.com/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add OpenData Best MCP Server] - 2026-12-03
+
+- Add OpenData Best to the official registry: live structured data from 114 public websites (ecommerce, real estate, jobs, local businesses, travel, events, food delivery), one row per entity. Five tools: free source search and description, then collection jobs billed per delivered row. Hosted Streamable HTTP server at https://ai.opendata.best/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Cue-Queue MCP Server] - 2026-12-03
+
+- Add Cue-Queue to the official registry: turn business processes into AI workflows in a workspace your team and its AI assistants share, with instructions, documents, pipelines of work and dashboards. Hosted Streamable HTTP server at https://mcp.cue-queue.com with OAuth 2.1 sign-in (dynamic client registration or a client ID metadata document, and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free to start.
+
+## [Update the Recued entry] - 2026-12-03
+
+- Say in the Recued entry's description that Recued must be running. From Recued 26.11.29, `recued --mcp` passes each request to the Recued already running on the same computer, and `recued start` starts it. The configuration is unchanged.
+
+## [Add EverMe and EverOS MCP Servers] - 2026-12-03
+
+- Add EverMe to the official registry: one memory for all your AI tools. Search past decisions and fixes, read your profile, and save what you ask to keep. Hosted Streamable HTTP server at https://api.everme.evermind.ai/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+- Add EverOS to the official registry: the context and memory layer for an organization's AI agents. Hosted Streamable HTTP server at https://everos-mcp.evermind.ai/mcp with OAuth 2.1 sign-in (dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Memroot MCP Server] - 2026-12-03
 
 - Add Memroot to the official registry: one engineering memory for coding agents and AI assistants that belongs to you, your project and your team; check it for the task at hand, save decisions, fixes and conventions with evidence, and archive or restore outdated memories. Hosted Streamable HTTP server at https://api.memroot.dev/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free plan, with paid plans available.
@@ -11,10 +36,6 @@
 ## [Add Atwork MCP Server] - 2026-12-03
 
 - Add Atwork to the official registry: a workspace for teams with sheets, tasks, pages and dashboards. Ask what is overdue, total a sheet by any field, add tasks, update rows, post comments and draft pages. Hosted Streamable HTTP server at https://mcp.atwork.so/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Works on the free plan.
-
-## [Add WebRouter MCP Server] - {PR_MERGE_DATE}
-
-- Add WebRouter for keyless web searches and reading a selected result from a local MCP client. Requires uv and Python 3.11 or later.
 
 ## [Add Genaya MCP Server] - 2026-12-03
 

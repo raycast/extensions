@@ -7,6 +7,71 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "shellway",
+    title: "Shellway",
+    description:
+      "Let your AI assistant work on your own Windows, Mac or Linux computer or server: run terminal commands (PowerShell, bash, zsh), start long-running processes and read their output, and read, write, edit, search, move and organize files. Your rules are enforced on the computer itself: read-only mode, allowed folders, blocked commands and a log of every action. Each computer pairs once with a one-line installer and makes an outgoing connection only, with no open ports or router setup. Official server run by Shellway. Hosted Streamable HTTP server at https://mcp.getshellway.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in. A Shellway account is required (free plan: 50 actions a day on 1 computer).",
+    icon: "https://raw.githubusercontent.com/sandeepkumar466/shellway-agent/main/assets/logo.png",
+    homepage: "https://getshellway.com/connect/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.getshellway.com/mcp"],
+    },
+    remoteUrl: "https://mcp.getshellway.com/mcp",
+  },
+  {
+    name: "opendata-best",
+    title: "OpenData Best",
+    description:
+      "Live structured data from 114 public websites, returned as one row per product, listing, job, place or review: product prices and listings (Amazon, eBay, Walmart, Shopee), property listings (Zillow, Rightmove, Idealista), job postings (Indeed, Glassdoor), local businesses (Google Maps, Yelp), hotel and rental prices (Booking.com, Airbnb, Agoda), events and food delivery. Five tools: search and describe sources for free, then run a collection job and read its rows. Official server run by OpenData Best. Hosted Streamable HTTP server at https://ai.opendata.best/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (dynamic client registration and PKCE), no API key to paste. Billed per delivered row from a prepaid wallet (US$0.005 per row by default; empty results and failures are free); new accounts get a small trial credit.",
+    icon: "https://raw.githubusercontent.com/kaneliu120/opendata-best-mcp/main/assets/logo-400.png",
+    homepage: "https://github.com/kaneliu120/opendata-best-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://ai.opendata.best/mcp"],
+    },
+    remoteUrl: "https://ai.opendata.best/mcp",
+  },
+  {
+    name: "cue-queue",
+    title: "Cue-Queue",
+    description:
+      "Turn business processes into AI workflows: one workspace where your team and its AI assistants do the work together. Read and write the instructions and documents your work runs on, keep work items in pipelines several assistants and people work through at once, search by name, phrase or meaning, and open dashboards over the workspace. Official server run by Quantod. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration or a client ID metadata document, and PKCE); a Cue-Queue account is required (free to start), and you sign in through the browser with no API key. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://cue-queue.com/icon-512.png",
+    homepage: "https://cue-queue.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.cue-queue.com"],
+    },
+    remoteUrl: "https://mcp.cue-queue.com",
+  },
+  {
+    name: "everme",
+    title: "EverMe",
+    description:
+      "One memory for all your AI tools: search your past decisions and fixes, read your profile, and save what you ask to keep. Nothing is saved unless you ask. Official server run by Evermind AI. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration and PKCE); an EverMe account is required. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://raw.githubusercontent.com/EverMind-AI/EverMe/main/plugins/antigravity/assets/everme-logo.png",
+    homepage: "https://everme.evermind.ai",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.everme.evermind.ai/mcp"],
+    },
+    remoteUrl: "https://api.everme.evermind.ai/mcp",
+  },
+  {
+    name: "everos",
+    title: "EverOS",
+    description:
+      "EverOS is the context and memory layer for your organization's AI agents: search, save and delete memories in one memory space, and read the profile EverOS builds from them. Official server run by Evermind AI. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration); an EverOS account is required. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://raw.githubusercontent.com/EverMind-AI/Plugins/main/antigravity/assets/everos-logo.png",
+    homepage: "https://evermind.ai/everos",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://everos-mcp.evermind.ai/mcp"],
+    },
+    remoteUrl: "https://everos-mcp.evermind.ai/mcp",
+  },
+  {
     name: "memroot",
     title: "Memroot",
     description:
@@ -4088,7 +4153,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "recued",
     title: "Recued",
     description:
-      "Connect your AI apps to Recued, the server you run yourself between AI and your mail, calendar, files and CRM records. An app sees only the tools its contract grants: reads run at once, and by default anything that writes or deletes waits for your approval in the Recued web app, with every call recorded. Local stdio server: the `recued` command (`recued --mcp`) on the computer Recued runs on, with the key of a contract you make in the Recued web app (Contracts) as `RECUED_MCP_TOKEN`. If an app cannot find the command, set it to the full path that `which recued` prints. Free and open source (AGPL-3.0); install Recued first.",
+      "Connect your AI apps to Recued, the server you run yourself between AI and your mail, calendar, files and CRM records. An app sees only the tools its contract grants: reads run at once, and by default anything that writes or deletes waits for your approval in the Recued web app, with every call recorded. Local stdio server: the `recued` command (`recued --mcp`), with the key of a contract you make in the Recued web app (Contracts) as `RECUED_MCP_TOKEN`. It passes each request to the Recued running on the same computer, so Recued must be running: `recued start` starts it. If an app cannot find the command, set it to the full path that `which recued` prints. Free and open source (AGPL-3.0); install Recued first.",
     icon: "https://raw.githubusercontent.com/recued/recued/main/.github/assets/recued-logo-400x400.png",
     homepage: "https://recued.com/docs/guides/connect-to-recued/",
     configuration: {

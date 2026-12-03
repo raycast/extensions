@@ -1,5 +1,13 @@
 # Coffee Changelog
 
+## [Caffeinate Until stays open when the picked time has passed] - 2026-12-03
+
+- Caffeinate Until no longer closes when the time you picked has passed by the time you submit it; it shows "Selected time is in the past" and stays open so you can pick another time ([#34018](https://github.com/raycast/extensions/issues/34018)).
+
+## [Show sessions ended outside Coffee as stopped on Windows] - 2026-12-03
+
+- On Windows, a session ended outside Coffee, for example from Task Manager, could still show as running while another program had Coffee's keep-awake process open, and Decaffeinate failed with "failed to terminate caffeination worker". Coffee now shows the session as stopped, and Decaffeinate works ([#34022](https://github.com/raycast/extensions/issues/34022)).
+
 ## [Let the display sleep in sessions with a time limit] - 2026-12-03
 
 - On macOS, sessions with a time limit kept the display awake until they ended, even with **Prevent display sleep** off: Caffeinate For, Caffeinate Until, the menu bar's durations, schedules, and AI requests with a duration or end time. With that option off, Coffee now lets the display turn off after the delay set in System Settings > Lock Screen, and no longer turns on a display that's off when one of these sessions starts.
