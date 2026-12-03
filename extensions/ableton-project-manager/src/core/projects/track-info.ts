@@ -9,7 +9,7 @@ import {
   getCachedAudioAnalysisEntry,
   loadPersistentAudioAnalysisCache,
 } from "./audio-cache";
-import { daw, type ProjectFileMetadata } from "@/daws";
+import { daw, type DawSet, type ProjectFileMetadata } from "@/daws";
 import { findCurrentSet } from "./current-set";
 import { runBatched } from "./run-batched";
 import {
@@ -96,7 +96,15 @@ async function loadAudioPart(project: Project): Promise<{
 
 async function loadSetPart(project: Project): Promise<ProjectFileMetadata> {
   // 和 Search Projects 用同一个 current Set：同一个项目在两处显示的 BPM / Key 一致。
-  const set = findCurrentSet(daw.listSets(project));
+  let sets: DawSet[];
+  try {
+    sets = daw.listSets(project);
+  } catch (error) {
+    // 项目文件夹读不到：当成没有 Set，不影响其他曲目的分析。
+    console.error(`${LOG_PREFIX} Failed to list sets: ${project.folderPath}`, error);
+    return EMPTY_METADATA;
+  }
+  const set = findCurrentSet(sets);
   if (!set) return EMPTY_METADATA;
 
   await loadPersistentProjectFileCache();

@@ -278,7 +278,8 @@ export function CollectionPanel({
       primaryAction: { title: strings.removeFromCollection, style: Alert.ActionStyle.Destructive },
     });
     if (!confirmed) return;
-    await removeFromTracklist(p.id);
+    // 轨号没清掉就停下：否则项目已移出合集，轨号却还留着，下次加回来会撞号。
+    if (!(await removeFromTracklist(p.id))) return;
     const store = await getAllProjectMetadata();
     const meta = store[p.id];
     if (meta) {
@@ -290,17 +291,18 @@ export function CollectionPanel({
     await reloadMetadata();
   }
 
-  // 批量加入本合集：新成员进 Unsorted（不分配轨号）。
-  async function addProjects(ids: string[]) {
-    if (ids.length === 0) return;
+  // 批量加入本合集：新成员进 Unsorted（不分配轨号）。返回是否保存成功：失败时表单不关。
+  async function addProjects(ids: string[]): Promise<boolean> {
+    if (ids.length === 0) return true;
     try {
       await addProjectsToCollection(ids, collection.id);
     } catch (error) {
       await showFailure(strings.saveFailed, error);
-      return;
+      return false;
     }
     await reloadMetadata();
     await showToast({ style: Toast.Style.Success, title: strings.projectsAdded, message: String(ids.length) });
+    return true;
   }
 
   // 按 Track Number 顺序把 Tracklist 成员的 latest bounce 写成 .m3u，Unsorted 不排。
@@ -581,7 +583,7 @@ export function CollectionPanel({
               onRoleChanged={async (nextRole, projectId) => {
                 // 读存储里的最新表（同一次保存可能刚做过改名迁移），按 EditInfo 给的 id 写入。
                 const fresh = await getRoleMap(collection.id);
-                await applyRoles(nextRole ? assignRole(fresh, projectId, nextRole) : clearRole(fresh, projectId));
+                return applyRoles(nextRole ? assignRole(fresh, projectId, nextRole) : clearRole(fresh, projectId));
               }}
             />
           }
@@ -707,7 +709,7 @@ function AddProjectsForm({
   onSubmit,
 }: {
   candidates: Project[];
-  onSubmit: (ids: string[]) => Promise<void>;
+  onSubmit: (ids: string[]) => Promise<boolean>;
 }) {
   const { pop } = useNavigation();
   const [ids, setIds] = useState<string[]>([]);
@@ -720,8 +722,8 @@ function AddProjectsForm({
             title={strings.add}
             icon={Icon.PlusCircle}
             onSubmit={async () => {
-              await onSubmit(ids);
-              pop();
+              // 返回 false（保存失败）时留在表单里，已选的曲目不丢。
+              if (await onSubmit(ids)) pop();
             }}
           />
         </ActionPanel>

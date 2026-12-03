@@ -49,7 +49,7 @@ import { copyLatestBounce, playProjectBounce } from "@/core/ui/shared/bounce-act
 import { CollectionList } from "@/core/ui/collections";
 import { CleanUpRemovedProjects } from "@/core/ui/cleanup";
 import type { Project } from "@/core/projects/types";
-import { daw } from "@/daws";
+import { daw, type DawSet } from "@/daws";
 import { SetsView, projectFilesInfo } from "@/daws/ui";
 import { labels } from "@/daws/labels";
 import { projectIcon } from "@/daws/icons";
@@ -185,7 +185,14 @@ export function ProjectsView() {
 
   // 和打开 Set 的其他入口一样：打开后关掉 Raycast 窗口。
   const openCurrentSet = useCallback(async (project: Project) => {
-    const sets = daw.listSets(project);
+    let sets: DawSet[];
+    try {
+      sets = daw.listSets(project);
+    } catch (error) {
+      // 项目文件夹读不到：如实提示，不当成没有 Set。
+      await showFailure(labels.openSetFailed, error);
+      return;
+    }
     const set = findCurrentSet(sets);
     if (sets.length === 0) {
       await showToast({ style: Toast.Style.Failure, title: labels.noSets });

@@ -1,5 +1,6 @@
 import { Toast, open, openExtensionPreferences, showToast } from "@raycast/api";
 import { strings } from "@/strings";
+import { showFailure } from "@/core/ui/shared/toast";
 import { readDocFile, setKnownProjectTitles, stripFrontmatter } from "@/core/docs/docs";
 import { restorePutBackProjects } from "@/core/fs/deleted-projects";
 import { syncFinderChanges } from "@/core/fs/finder-sync";
@@ -180,10 +181,13 @@ export async function reloadProjectData(
     });
   }
   // 先还原从废纸篓放回的项目（标签/轨号/角色/文档），再套用元数据。
-  const { restored, docConflicts } = await restorePutBackProjects(base);
+  const { restored, docConflicts, docsPending } = await restorePutBackProjects(base);
   const projects = await applyProjectMetadata(base, isCancelled);
   hooks.onApplied?.(projects, base);
-  if (docConflicts.length > 0) {
+  if (docsPending.length > 0) {
+    // 文档还没还原：只报这一条，不再报成功。
+    await showFailure(strings.docFolderMissing, new Error(strings.restoreDocsPendingHint));
+  } else if (docConflicts.length > 0) {
     await showToast({
       style: Toast.Style.Failure,
       title: strings.restoreDocConflict,

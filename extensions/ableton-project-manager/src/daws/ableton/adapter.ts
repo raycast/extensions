@@ -32,13 +32,10 @@ export const abletonAdapter: DawAdapter = {
     return null;
   },
 
+  // 项目文件夹读不到时抛出：Sets 视图据此显示出错页，而不是看起来像没有 Set。
+  // 单个 .als 读不到（如刚被删）照旧跳过。
   listSets({ folderPath }) {
-    let entries: string[];
-    try {
-      entries = fs.readdirSync(folderPath);
-    } catch {
-      return [];
-    }
+    const entries = fs.readdirSync(folderPath);
 
     const sets: DawSet[] = [];
     for (const entry of entries) {

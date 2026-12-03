@@ -144,12 +144,17 @@ async function restoreData(record: DeletedRecord, existingCollections: Set<strin
   }
 }
 
-export type RestoreResult = { restored: string[]; docConflicts: string[] };
+export type RestoreResult = {
+  restored: string[];
+  docConflicts: string[];
+  /** 有文档要等文件夹可用才能还原的项目名。 */
+  docsPending: string[];
+};
 
 /** 扫描到的项目里，若有从废纸篓放回的，还原其数据与文档。每次加载项目列表时调用。
  *  文档文件夹暂时不可用时，数据照常还原，记录里只留下待还原的文档，下次加载再试。 */
 export async function restorePutBackProjects(projects: Project[]): Promise<RestoreResult> {
-  const result: RestoreResult = { restored: [], docConflicts: [] };
+  const result: RestoreResult = { restored: [], docConflicts: [], docsPending: [] };
   const records = await getRecords();
   if (records.length === 0) return result;
 
@@ -178,6 +183,8 @@ export async function restorePutBackProjects(projects: Project[]): Promise<Resto
     }
 
     if (pendingDocs.length > 0) {
+      // 只在第一次放回时提示：之后每次加载都会重试，列表随文件变化频繁重载，每次都报会一直弹。
+      if (!record.dataRestored && !result.docsPending.includes(project.title)) result.docsPending.push(project.title);
       // 数据已还原、清空，下次重试只处理文档，不会把用户之后的改动改回去。
       pending.push({ ...record, dataRestored: true, metadata: null, orders: {}, roles: {}, docs: pendingDocs });
     }
@@ -193,7 +200,7 @@ export async function restorePutBackProjects(projects: Project[]): Promise<Resto
 /** 把同名旧项目归档的设置还原到当前项目。只往空位里写，和从废纸篓放回一样。
  *  文档暂时还原不了时，记录里只留下待还原的文档，下次再点 Restore Previous Settings 时重试。 */
 export async function restoreReplacedProject(project: Project): Promise<RestoreResult> {
-  const result: RestoreResult = { restored: [], docConflicts: [] };
+  const result: RestoreResult = { restored: [], docConflicts: [], docsPending: [] };
   const record = await findReplacedRecord(project);
   if (!record) return result;
 
@@ -209,6 +216,8 @@ export async function restoreReplacedProject(project: Project): Promise<RestoreR
       result.docConflicts.push(project.title);
     }
   }
+
+  if (pendingDocs.length > 0) result.docsPending.push(project.title);
 
   await updateRecords((current) => {
     const rest = current.filter((r) => recordKey(r) !== recordKey(record));

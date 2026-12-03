@@ -60,7 +60,7 @@ export interface DawAdapter {
   /** Projects Folder 下的一个条目是不是项目，不是则返回 null。这里还不检查有没有 Set。 */
   detectProject(entryPath: string, entryName: string): DetectedProject | null;
 
-  /** 列出项目里的 Set，读不到的跳过。 */
+  /** 列出项目里的 Set。项目文件夹读不到时抛出错误（视图据此显示出错页）；单个 Set 读不到的跳过。 */
   listSets(project: { folderPath: string; kind: ProjectKind }): DawSet[];
 
   /** 项目里「工程文件」的个数；没有这一层的 DAW 返回 null。加载项目时调用一次，结果存进 Project。 */

@@ -88,7 +88,8 @@ export function loadProjects(projectsRoot: string): Project[] {
         externalBounceFiles: [],
       });
     } catch {
-      // 跳过无法读取的条目
+      // 跳过无法读取的条目。listSets 读不到项目文件夹时会抛错，这里当成没有 Set：
+      // 列表里一个项目读不到，不影响整张表。
     }
   }
 

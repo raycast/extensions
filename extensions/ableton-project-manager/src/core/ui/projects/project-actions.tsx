@@ -32,8 +32,13 @@ function RestorePreviousSettingsAction({ project, onRestored }: { project: Proje
         });
         if (!confirmed) return;
         try {
-          const { docConflicts } = await restoreReplacedProject(project);
+          const { docConflicts, docsPending } = await restoreReplacedProject(project);
           onRestored();
+          if (docsPending.length > 0) {
+            // 文档还没还原：只报这一条，不再报成功。
+            await showFailure(strings.docFolderMissing, new Error(strings.restoreDocsPendingHint));
+            return;
+          }
           if (docConflicts.length > 0) {
             await showToast({
               style: Toast.Style.Failure,

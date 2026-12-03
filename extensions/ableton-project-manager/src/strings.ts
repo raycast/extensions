@@ -99,6 +99,7 @@ type TranslationKeys = {
   overwriteDoc: string;
   projectsRestored: string;
   restoreDocConflict: string;
+  restoreDocsPendingHint: string;
   docFolderMissing: string;
   docFolderMissingHint: string;
   docSaveFailed: string;
@@ -465,6 +466,8 @@ export const strings: TranslationKeys = {
     "These lyrics were edited outside Raycast (e.g. in Obsidian) after you opened them. Saving will replace those changes.",
   projectsRestored: "Restored Put-Back Project",
   restoreDocConflict: "Restored — A Note Name Was Taken",
+  restoreDocsPendingHint:
+    "Tags and collections were restored. Notes and lyrics will be restored once the folder is available.",
   docFolderMissing: "Couldn't Find Notes / Lyrics Folder",
   docFolderMissingHint: "Choose it again in Extension Preferences. Nothing will be written until then.",
   docSaveFailed: "Couldn't Save Notes",

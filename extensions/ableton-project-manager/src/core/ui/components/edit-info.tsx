@@ -73,7 +73,8 @@ export function EditInfo({
   onSaved: (rename?: ProjectRename) => void;
   collectionId?: string;
   currentRole?: string;
-  onRoleChanged?: (role: string | null, projectId: string) => Promise<void>;
+  /** 返回是否保存成功：失败时调用方已提示错误，这里不再报成功、不关表单。 */
+  onRoleChanged?: (role: string | null, projectId: string) => Promise<boolean>;
 }) {
   const { pop } = useNavigation();
   const [name, setName] = useState(project.title);
@@ -264,7 +265,12 @@ export function EditInfo({
 
     if (collectionId && onRoleChanged && !removedCollections.includes(collectionId)) {
       if (nextRole !== (currentRole ?? null)) {
-        await onRoleChanged(nextRole, targetId);
+        const roleSaved = await onRoleChanged(nextRole, targetId);
+        if (!roleSaved) {
+          // 角色没存上：标签和合集已经保存，刷新列表，但不再报成功、不关表单，保留输入。
+          onSaved(rename);
+          return;
+        }
       }
     }
 

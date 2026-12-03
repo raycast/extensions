@@ -21,7 +21,14 @@ export async function planCurrentSetReads(
   await runBatched(
     list.map((project, index) => ({ project, index })),
     async ({ project, index }) => {
-      const set = findSet(listSets(project));
+      let sets: DawSet[];
+      try {
+        sets = listSets(project);
+      } catch {
+        // 项目文件夹读不到：当成没有 Set，不影响其他项目的 current Set。
+        return;
+      }
+      const set = findSet(sets);
       if (!set) return;
       found[index] = { set, metadata: cachedOf(set) };
     },
