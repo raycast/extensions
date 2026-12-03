@@ -24,6 +24,7 @@ export type DownloadStatus = {
   title: string;
   medium: string;
   outputTemplate: string;
+  videoId?: string;
   state: DownloadState;
   runnerPid?: number;
   runnerStartTime?: string;
@@ -37,12 +38,15 @@ export type DownloadStatus = {
   cancelPath: string;
   exitCode?: number | null;
   error?: string | null;
+  warning?: string | null;
   realDownloads?: number;
   skippedDownloads?: number;
   skippedAll?: boolean;
+  lastHeartbeatAt?: string;
 };
 
 const TERMINAL_STATES = new Set<DownloadState>(["completed", "failed", "cancelled", "interrupted"]);
+const RUNNER_HEARTBEAT_STALE_MS = 30_000;
 
 export function isTerminalState(state: DownloadState): boolean {
   return TERMINAL_STATES.has(state);
@@ -138,17 +142,24 @@ export function isProcessAlive(pid: number | undefined, expectedStartTime?: stri
   return true;
 }
 
+/** On Windows, runner PID reuse makes signal 0 unreliable — use runner heartbeats instead. */
+function isDownloadRunnerAlive(status: DownloadStatus): boolean {
+  if (process.platform === "win32") {
+    const heartbeat = status.lastHeartbeatAt ?? status.updatedAt;
+    const age = Date.now() - Date.parse(heartbeat);
+    return age >= 0 && age < RUNNER_HEARTBEAT_STALE_MS;
+  }
+  return isProcessAlive(status.runnerPid, status.runnerStartTime);
+}
+
 export function killDownloadTree(runnerPid: number | undefined): void {
+  if (process.platform === "win32") return;
   if (!runnerPid) return;
   try {
-    if (process.platform === "win32") {
-      execFileSync("taskkill", ["/T", "/F", "/PID", String(runnerPid)], { stdio: "ignore" });
-    } else {
-      try {
-        process.kill(-runnerPid, "SIGINT");
-      } catch {
-        process.kill(runnerPid, "SIGINT");
-      }
+    try {
+      process.kill(-runnerPid, "SIGINT");
+    } catch {
+      process.kill(runnerPid, "SIGINT");
     }
   } catch {
     try {
@@ -161,8 +172,7 @@ export function killDownloadTree(runnerPid: number | undefined): void {
 
 export function reconcileDownloadStatus(status: DownloadStatus): DownloadStatus {
   if (isTerminalState(status.state)) return status;
-  const alive = isProcessAlive(status.runnerPid, status.runnerStartTime);
-  if (alive) return status;
+  if (isDownloadRunnerAlive(status)) return status;
 
   const next: DownloadStatus = {
     ...status,
@@ -181,13 +191,17 @@ export function reconcileDownloads(): DownloadStatus[] {
   return listDownloadStatuses().map(reconcileDownloadStatus);
 }
 
-function findConflictingDownload(outputTemplate: string): DownloadStatus | undefined {
-  return listDownloadStatuses().find(
-    (s) =>
-      !isTerminalState(s.state) &&
-      s.outputTemplate === outputTemplate &&
-      isProcessAlive(s.runnerPid, s.runnerStartTime),
-  );
+function outputConflictKey(outputTemplate: string, videoId?: string): string {
+  if (!videoId) return outputTemplate;
+  return outputTemplate.replaceAll("%(id)s", videoId);
+}
+
+function findConflictingDownload(outputTemplate: string, videoId: string): DownloadStatus | undefined {
+  const key = outputConflictKey(outputTemplate, videoId);
+  return listDownloadStatuses().find((s) => {
+    if (isTerminalState(s.state) || !isDownloadRunnerAlive(s)) return false;
+    return outputConflictKey(s.outputTemplate, s.videoId) === key;
+  });
 }
 
 export type StartBackgroundDownloadInput = {
@@ -198,13 +212,14 @@ export type StartBackgroundDownloadInput = {
   args: string[];
   env: NodeJS.ProcessEnv;
   outputTemplate: string;
+  videoId: string;
 };
 
 export type StartBackgroundDownloadResult =
   { ok: true; id: string } | { ok: false; reason: "conflict" | "spawn"; message: string };
 
 export function startBackgroundDownload(input: StartBackgroundDownloadInput): StartBackgroundDownloadResult {
-  const conflict = findConflictingDownload(input.outputTemplate);
+  const conflict = findConflictingDownload(input.outputTemplate, input.videoId);
   if (conflict) {
     return {
       ok: false,
@@ -229,6 +244,7 @@ export function startBackgroundDownload(input: StartBackgroundDownloadInput): St
     title: input.title,
     medium: input.medium,
     outputTemplate: input.outputTemplate,
+    videoId: input.videoId,
     state: "starting",
     startedAt: now,
     updatedAt: now,
@@ -243,9 +259,10 @@ export function startBackgroundDownload(input: StartBackgroundDownloadInput): St
   let child;
   try {
     child = spawn(process.execPath, [runnerPath], {
-      detached: process.platform !== "win32",
+      detached: true,
       stdio: ["pipe", "ignore", "ignore"],
       env: process.env,
+      windowsHide: true,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
@@ -280,24 +297,44 @@ export function startBackgroundDownload(input: StartBackgroundDownloadInput): St
     return { ok: false, reason: "spawn", message: "Could not write to download runner" };
   }
   const startedAtMs = Date.now();
-  child.stdin.write(
-    JSON.stringify({
-      ...payload,
-      watchDirectory: path.dirname(input.outputTemplate),
-      outputTemplate: input.outputTemplate,
-      startedAtMs,
-    }),
-  );
-  child.stdin.end();
+  let stdinFailed = false;
+  const markStdinFailed = (err: Error) => {
+    stdinFailed = true;
+    writeStatusAtomic(statusPath, {
+      ...initial,
+      runnerPid: child.pid,
+      state: "failed",
+      error: err.message,
+      updatedAt: new Date().toISOString(),
+    });
+  };
+  child.stdin.on("error", markStdinFailed);
+  try {
+    child.stdin.write(
+      JSON.stringify({
+        ...payload,
+        watchDirectory: path.dirname(input.outputTemplate),
+        outputTemplate: input.outputTemplate,
+        startedAtMs,
+      }),
+    );
+    child.stdin.end();
+  } catch (err) {
+    const error = err instanceof Error ? err : new Error(String(err));
+    if (!stdinFailed) markStdinFailed(error);
+    return { ok: false, reason: "spawn", message: error.message };
+  }
   child.unref();
 
-  const runnerStartTime = getProcessStartTime(child.pid!);
-  writeStatusAtomic(statusPath, {
-    ...initial,
-    runnerPid: child.pid,
-    runnerStartTime,
-    updatedAt: new Date().toISOString(),
-  });
+  if (!stdinFailed) {
+    const runnerStartTime = getProcessStartTime(child.pid!);
+    writeStatusAtomic(statusPath, {
+      ...initial,
+      runnerPid: child.pid,
+      runnerStartTime,
+      updatedAt: new Date().toISOString(),
+    });
+  }
 
   child.on("error", (err) => {
     writeStatusAtomic(statusPath, {
@@ -320,14 +357,18 @@ export function cancelBackgroundDownload(id: string): void {
   } catch {
     // ignore
   }
-  // Write terminal state from the extension so Windows taskkill cannot prevent the runner from updating JSON.
+  // Write terminal state from the extension so the UI settles even if the runner is gone.
   writeStatusAtomic(status.statusPath, {
     ...status,
     state: "cancelled",
     error: null,
     updatedAt: new Date().toISOString(),
   });
-  killDownloadTree(status.runnerPid);
+  // On Windows the extension must not taskkill by stored runner PID (reuse). The runner
+  // watches the cancel file and kills its own yt-dlp tree.
+  if (process.platform !== "win32") {
+    killDownloadTree(status.runnerPid);
+  }
 }
 
 export function downloadListSignature(statuses: DownloadStatus[]): string {

@@ -52,6 +52,7 @@ import {
   formatProgressMessage,
   isTerminalState,
   readDownloadStatus,
+  reconcileDownloadStatus,
   startBackgroundDownload,
 } from "./lib/background.js";
 import Installer from "./views/installer.js";
@@ -143,7 +144,7 @@ export default function DownloadVideo() {
       options.push("--newline");
       options.push(
         "--progress-template",
-        "download:DLPROGRESS %(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.speed)s %(progress.eta)s",
+        "download:DLPROGRESS %(progress.downloaded_bytes)s %(progress.total_bytes,progress.total_bytes_estimate)s %(progress.speed)s %(progress.eta)s",
       );
       options.push("--print", "after_move:filepath");
       // yt-dlp silently skips a file that's already on disk (and exits 0), so ask
@@ -161,6 +162,7 @@ export default function DownloadVideo() {
         args: downloadArgs,
         env: getYtdlpEnv(ytdlPath),
         outputTemplate,
+        videoId: video.id,
       });
 
       if (!started.ok) {
@@ -273,8 +275,10 @@ export default function DownloadVideo() {
       };
 
       const poll = setInterval(() => {
-        const status = readDownloadStatus(downloadId);
-        if (!status) return;
+        const raw = readDownloadStatus(downloadId);
+        if (!raw) return;
+        const status = reconcileDownloadStatus(raw);
+        if (status.warning) setWarning(status.warning);
 
         if (status.state === "finalizing") {
           toast.title = `Packaging ${medium}`;
