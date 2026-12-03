@@ -102,7 +102,20 @@ export default function Detail({ journey }: { journey: Journey }) {
         </List.Dropdown>
       }
     >
-      <List.EmptyView title="No train at this time" icon={Icon.Train} />
+      {error ? (
+        <List.EmptyView
+          title="Could not load trains"
+          description={error.message}
+          icon={Icon.ExclamationMark}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <List.EmptyView title="No train at this time" icon={Icon.Train} />
+      )}
       {trains.map((train, index) => {
         const status = trainStatus(train);
         const followedTrain = isFollowed(train);

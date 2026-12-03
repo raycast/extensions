@@ -1,7 +1,7 @@
 import { SimplifiedJourney, simplifiedJourneys } from "sncf-api-wrapper";
 import { FollowedTrain, Journey } from "../types";
 import { isNoSolution } from "./errors";
-import { FollowedOccurrence, Train, apiDatetime, mergeCancelled, nextOccurrence, occurrenceDeparture } from "./trains";
+import { FollowedOccurrence, Train, apiDatetime, followedOccurrences, mergeCancelled } from "./trains";
 
 async function search(
   apiKey: string,
@@ -44,8 +44,5 @@ export async function fetchFollowedOccurrences(
   now: Date,
 ): Promise<FollowedOccurrence[]> {
   // ponytail: 10 trains reach a train delayed by a few hours on a busy line; a longer delay reads as not running
-  const occurrences = await Promise.all(
-    followed.map((f) => nextOccurrence(f, now, (at) => fetchTrains(apiKey, f, at, 10))),
-  );
-  return occurrences.sort((a, b) => occurrenceDeparture(a).getTime() - occurrenceDeparture(b).getTime());
+  return followedOccurrences(followed, now, (f, at) => fetchTrains(apiKey, f, at, 10));
 }

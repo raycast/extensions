@@ -10,7 +10,7 @@ import {
   openExtensionPreferences,
   showToast,
 } from "@raycast/api";
-import { showFailureToast, useCachedPromise, usePromise } from "@raycast/utils";
+import { useCachedPromise, usePromise } from "@raycast/utils";
 import { useState } from "react";
 import Add from "./add";
 import { ApiErrorView, onApiError } from "./components/api-error";
@@ -56,6 +56,18 @@ function statusTag(train: Train): List.Item.Accessory {
   return { tag: { value: statusLabel(status), color: STATUS_COLOR[status.kind] } };
 }
 
+const OUTDATED_TAG: List.Item.Accessory = {
+  tag: { value: "Outdated", color: Color.Red },
+  tooltip: "SNCF changed its station IDs on 24/11/2026. Delete this journey and add it again.",
+};
+
+function occurrenceTag({ train, error }: FollowedOccurrence): List.Item.Accessory {
+  if (train) return statusTag(train);
+  if (isOutdatedJourney(error)) return OUTDATED_TAG;
+  if (error) return { tag: { value: "Error", color: Color.Red }, tooltip: error.message };
+  return { tag: { value: "Not running", color: Color.SecondaryText } };
+}
+
 export default function ListJourneys() {
   const { sncfApiKey } = getPreferenceValues<Preferences>();
   // Display clock only: fetchers take their own time, so the cache key stays stable between launches
@@ -66,9 +78,7 @@ export default function ListJourneys() {
     isLoading: storageLoading,
     revalidate: reloadStorage,
   } = usePromise(async () => ({ journeys: await getJourneys(), followed: await getFollowedTrains() }), [], {
-    onError: (error) => {
-      showFailureToast(error, { title: "Error while displaying journeys" });
-    },
+    failureToastOptions: { title: "Error while displaying journeys" },
   });
   const journeys = stored?.journeys ?? [];
   const followed = stored?.followed ?? [];
@@ -112,16 +122,12 @@ export default function ListJourneys() {
   // Drop occurrences of trains unfollowed since the last fetch
   const visibleOccurrences = occurrences.filter((o) => followed.some((f) => sameTrain(f, o.followed)));
 
-  const commonActions = (
-    <>
-      <Action
-        title="Refresh"
-        icon={Icon.ArrowClockwise}
-        shortcut={Keyboard.Shortcut.Common.Refresh}
-        onAction={refresh}
-      />
-      <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
-    </>
+  // Refresh stays second (⌘↵): that slot must not change saved data
+  const refreshAction = (
+    <Action title="Refresh" icon={Icon.ArrowClockwise} shortcut={Keyboard.Shortcut.Common.Refresh} onAction={refresh} />
+  );
+  const preferencesAction = (
+    <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
   );
 
   const onUnfollow = async (train: FollowedTrain) => {
@@ -164,13 +170,14 @@ export default function ListJourneys() {
                     target={<Detail journey={occurrence.followed} />}
                     onPop={reloadStorage}
                   />
+                  {refreshAction}
                   <Action
                     title="Unfollow This Train"
                     icon={Icon.StarDisabled}
                     shortcut={{ modifiers: ["cmd", "shift"], key: "f" }}
                     onAction={() => onUnfollow(occurrence.followed)}
                   />
-                  {commonActions}
+                  {preferencesAction}
                 </ActionPanel>
               }
             />
@@ -187,10 +194,7 @@ export default function ListJourneys() {
               statusTag(next.train),
             );
           } else if (next?.outdated) {
-            accessories.push({
-              tag: { value: "Outdated", color: Color.Red },
-              tooltip: "SNCF changed its station IDs on 24/11/2026. Delete this journey and add it again.",
-            });
+            accessories.push(OUTDATED_TAG);
           }
           return (
             <List.Item
@@ -206,6 +210,7 @@ export default function ListJourneys() {
                     target={<Detail journey={journey} />}
                     onPop={reloadStorage}
                   />
+                  {refreshAction}
                   <Action
                     title="Add Return Journey"
                     icon={Icon.Switch}
@@ -219,7 +224,7 @@ export default function ListJourneys() {
                     shortcut={Keyboard.Shortcut.Common.Remove}
                     onAction={() => onDelete(journey)}
                   />
-                  {commonActions}
+                  {preferencesAction}
                 </ActionPanel>
               }
             />
@@ -252,8 +257,7 @@ function FollowedItem({
 }) {
   const { followed, train } = occurrence;
   const info = train && firstSection(train.journey)?.train;
-  const accessories: List.Item.Accessory[] = [{ text: formatRelative(occurrenceDeparture(occurrence), now) }];
-  accessories.push(train ? statusTag(train) : { tag: { value: "Not running", color: Color.SecondaryText } });
+  const accessories = [{ text: formatRelative(occurrenceDeparture(occurrence), now) }, occurrenceTag(occurrence)];
   return (
     <List.Item
       icon={{ source: Icon.Star, tintColor: Color.Yellow }}

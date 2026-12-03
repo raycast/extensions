@@ -57,7 +57,6 @@
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
-    "publish": "npx @raycast/api@latest publish",
-    "test": "TZ=Europe/Paris node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/lib/trains.test.ts"
+    "publish": "npx @raycast/api@latest publish"
   }
 }

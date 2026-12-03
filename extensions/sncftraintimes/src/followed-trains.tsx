@@ -7,10 +7,10 @@ import {
   launchCommand,
   openExtensionPreferences,
 } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { STATUS_COLOR } from "./detail";
 import { fetchFollowedOccurrences } from "./lib/api";
-import { isInvalidKey } from "./lib/errors";
+import { isInvalidKey, isOutdatedJourney } from "./lib/errors";
 import { getFollowedTrains } from "./lib/storage";
 import {
   FollowedOccurrence,
@@ -26,7 +26,21 @@ async function loadOccurrences(apiKey: string): Promise<FollowedOccurrence[]> {
   return fetchFollowedOccurrences(apiKey, await getFollowedTrains(), new Date());
 }
 
-const openJourneys = () => launchCommand({ name: "list", type: LaunchType.UserInitiated });
+// Throws when the user turned the list command off
+async function openJourneys() {
+  try {
+    await launchCommand({ name: "list", type: LaunchType.UserInitiated });
+  } catch (error) {
+    await showFailureToast(error, { title: "Could not open journeys" });
+  }
+}
+
+function occurrenceLabel({ train, error }: FollowedOccurrence): string {
+  if (train) return statusLabel(trainStatus(train));
+  if (isOutdatedJourney(error)) return "Outdated journey";
+  if (error) return "Error";
+  return "Not running";
+}
 
 // The scheduled time names the train, the suffix carries its state: "17:12 +8", "17:12 ✕"
 function menuTitle(occurrence: FollowedOccurrence): string {
@@ -48,7 +62,8 @@ export default function FollowedTrainsMenuBar() {
   });
   const now = new Date();
   const occurrences = data ?? [];
-  const first = occurrences[0];
+  // A train that is not running or failed to load never names the menu bar
+  const first = occurrences.find((o) => o.train);
 
   if (error && isInvalidKey(error)) {
     return (
@@ -72,6 +87,7 @@ export default function FollowedTrainsMenuBar() {
         const { followed, train } = occurrence;
         const info = train && firstSection(train.journey)?.train;
         const status = train && trainStatus(train);
+        const label = occurrenceLabel(occurrence);
         return (
           <MenuBarExtra.Section
             key={`${followed.departure.code}>${followed.arrival.code}@${followed.departureTime}`}
@@ -83,7 +99,7 @@ export default function FollowedTrainsMenuBar() {
                 tintColor: status ? STATUS_COLOR[status.kind] : Color.SecondaryText,
               }}
               title={`${followed.departure.name} → ${followed.arrival.name}`}
-              subtitle={`${formatRelative(occurrenceDeparture(occurrence), now)} · ${status ? statusLabel(status) : "Not running"}`}
+              subtitle={`${formatRelative(occurrenceDeparture(occurrence), now)} · ${label}`}
               onAction={openJourneys}
             />
           </MenuBarExtra.Section>

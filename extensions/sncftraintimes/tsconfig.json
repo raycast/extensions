@@ -19,8 +19,5 @@
     "resolveJsonModule": true,
     "allowImportingTsExtensions": true,
     "noEmit": true
-  },
-  "exclude": [
-    "src/**/*.test.ts"
-  ]
+  }
 }

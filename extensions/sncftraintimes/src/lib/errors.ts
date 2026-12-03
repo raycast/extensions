@@ -1,4 +1,4 @@
-// Duck-typed on SncfApiError's shape so this file stays runnable by `node --test`
+// Duck-typed on SncfApiError's shape
 type ApiErrorShape = { status?: number; id?: string };
 
 function shape(e: unknown): ApiErrorShape {

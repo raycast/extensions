@@ -1,10 +1,14 @@
 import type { SimplifiedJourney } from "sncf-api-wrapper";
 import type { FollowedTrain, Journey } from "../types";
+import { isInvalidKey } from "./errors.ts";
 
 export type Section = SimplifiedJourney["sections"][number];
 export type Train = { journey: SimplifiedJourney; cancelled: boolean };
 export type TrainStatus = { kind: "cancelled" | "delayed" | "onTime" | "scheduled"; delayMinutes: number };
-export type FollowedOccurrence = { followed: FollowedTrain; day: Date; train?: Train }; // train undefined = not running that day
+// A plain object, not an Error: useCachedPromise stores data as JSON, which drops Error.message
+export type OccurrenceError = { message: string; status?: number; id?: string };
+// train undefined = not running that day, or the lookup failed with `error`
+export type FollowedOccurrence = { followed: FollowedTrain; day: Date; train?: Train; error?: OccurrenceError };
 
 const HOUR = 3600_000;
 
@@ -146,4 +150,20 @@ export async function nextOccurrence(
     if (!train && at >= now) return { followed, day };
   }
   return { followed, day: addDays(today, 1) };
+}
+
+// One failing journey keeps the others; only an invalid key fails them all
+export async function followedOccurrences(
+  followed: FollowedTrain[],
+  now: Date,
+  search: (followed: FollowedTrain, from: Date) => Promise<Train[]>,
+): Promise<FollowedOccurrence[]> {
+  const results = await Promise.allSettled(followed.map((f) => nextOccurrence(f, now, (at) => search(f, at))));
+  const occurrences = results.map((result, i): FollowedOccurrence => {
+    if (result.status === "fulfilled") return result.value;
+    if (isInvalidKey(result.reason)) throw result.reason;
+    const { message, status, id } = (result.reason ?? {}) as Partial<OccurrenceError>;
+    return { followed: followed[i], day: now, error: { message: message ?? String(result.reason), status, id } };
+  });
+  return occurrences.sort((a, b) => occurrenceDeparture(a).getTime() - occurrenceDeparture(b).getTime());
 }
