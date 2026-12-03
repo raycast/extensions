@@ -65,7 +65,7 @@ export function useRecentEntries() {
     try {
       await saveEntries(
         parsedEntries.filter((currentEntry) => !isSameEntry(currentEntry, entry)),
-        storageKey,
+        storageKey
       );
       await revalidate();
       showToast(Toast.Style.Success, "Entry removed", `Restart Kiro to sync the list in Kiro (optional)`);
