@@ -1,16 +1,24 @@
-import { runAppleScript } from "run-applescript";
-import { LaunchProps, closeMainWindow } from "@raycast/api";
-import { escaped } from "./utils";
+import { LaunchProps, Toast, closeMainWindow, open, showToast } from "@raycast/api";
+import { isQuickNoteInstalled, quickNoteAppStoreUrl } from "./utils";
 
 export default async function Command(props: LaunchProps<{ arguments: { title: string; content: string } }>) {
+  if (!(await isQuickNoteInstalled())) {
+    await showToast({
+      style: Toast.Style.Failure,
+      title: "Quick Note is not installed",
+      primaryAction: { title: "Get Quick Note", onAction: () => open(quickNoteAppStoreUrl) },
+    });
+    return;
+  }
+
   const { title, content } = props.arguments;
 
-  await closeMainWindow({ clearRootSearch: true });
+  // encodeURIComponent rather than URLSearchParams: the latter encodes spaces as "+", which Quick Note keeps as a literal "+".
+  const query = Object.entries({ title, content, source: "raycast" })
+    .filter(([, value]) => value !== "")
+    .map(([name, value]) => `${name}=${encodeURIComponent(value)}`)
+    .join("&");
 
-  await runAppleScript(`
-    tell application "Quick Note"
-    	set n to make new note with properties {title:"${escaped(title)}", content:"${escaped(content)}"} source "raycast"
-	    open n
-    end tell
-    `);
+  await closeMainWindow({ clearRootSearch: true });
+  await open(`quicknote://new-note?${query}`);
 }

@@ -1,8 +1,8 @@
-import { List } from "@raycast/api";
+import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import { runAppleScript } from "run-applescript";
 import { useEffect, useState } from "react";
 import { Note, NoteListItem } from "./note-list-item";
-import { escaped } from "./utils";
+import { escaped, isQuickNoteInstalled, quickNoteAppStoreUrl } from "./utils";
 
 type Folder = {
   id: string;
@@ -14,8 +14,14 @@ export default function Command() {
   const [folders, setFolders] = useState<Folder[]>([]);
   const [searchText, setSearchText] = useState("");
   const [isLoading, setIsLoading] = useState(true); // starts true
+  const [isInstalled, setIsInstalled] = useState<boolean>(); // undefined until checked
 
   useEffect(() => {
+    isQuickNoteInstalled().then(setIsInstalled);
+  }, []);
+
+  useEffect(() => {
+    if (!isInstalled) return;
     let cancelled = false;
 
     async function fetchNotes() {
@@ -60,7 +66,7 @@ export default function Command() {
     return () => {
       cancelled = true;
     };
-  }, [searchText]);
+  }, [searchText, isInstalled]);
 
   function renderFlatNotesList(notes: Note[]) {
     return notes.map((note) => <NoteListItem note={note} key={note.id} />);
@@ -105,6 +111,23 @@ export default function Command() {
       return true;
     }
     return false;
+  }
+
+  if (isInstalled === false) {
+    return (
+      <List>
+        <List.EmptyView
+          icon={Icon.Download}
+          title="Quick Note Is Not Installed"
+          description="Install the Quick Note app from the Mac App Store to search your notes"
+          actions={
+            <ActionPanel>
+              <Action.Open title="Get Quick Note" target={quickNoteAppStoreUrl} />
+            </ActionPanel>
+          }
+        />
+      </List>
+    );
   }
 
   return (
