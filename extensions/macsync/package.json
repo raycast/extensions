@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "macsync",
   "title": "MacSync",
-  "description": "Sync your Dock, apps and settings across your Macs with the MacSync app, which you install separately",
+  "description": "Sync your Dock, apps and settings across your Macs with the MacSync app, which you install separately.",
   "icon": "command-icon.png",
   "author": "mehdi_saharkhiz",
   "license": "MIT",
