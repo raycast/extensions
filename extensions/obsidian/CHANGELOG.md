@@ -1,6 +1,6 @@
 # Obsidian Changelog
 
-## [Expand ~ in vault paths] - {PR_MERGE_DATE}
+## [Expand ~ in vault paths] - 2026-12-03
 
 - Accept vault paths that start with `~` in the Path to Vault preference, e.g. `~/obsidian/Personal`, instead of silently ignoring them
 
