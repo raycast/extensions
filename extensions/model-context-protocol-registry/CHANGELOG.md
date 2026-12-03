@@ -3,6 +3,24 @@
 ## [Add Alter Ego MCP Server] - {PR_MERGE_DATE}
 
 - Add Alter Ego to the official registry: shared memory and rules for AI chats, stored in your own cloud storage. Hosted Streamable HTTP server at https://cloudalterego.cafeboon.com/mcp with OAuth sign-in.
+
+## [Update Edgepedia MCP Server] - 2026-12-03
+
+- Update the Edgepedia entry to its dedicated endpoint `https://www.edgepedia.org/mcp`, new Edgepedia mark icon, and current 519,000+ articles across 31 languages with five read-only tools (`search`, `fetch`, `related`, `connect`, and `resolve`).
+
+## [Add DiffCI MCP Server] - 2026-12-02
+
+- Add DiffCI to the official registry: find which tests and checks a code change affects before you push, interpret DiffCI reports, and check GitHub Actions workflows. 3 read-only tools. Hosted Streamable HTTP server at https://diffci.com/mcp/v1 with no sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Transformer.gg] - 2026-12-02
+
+- Add Transformer.gg to the official registry: book sponsored posts from X creators. Hosted Streamable HTTP server at https://transformer.gg/mcp with OAuth sign-in or an optional Bearer workspace key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free to join. Creators keep 80%.
+
+## [Add Ace Data Cloud servers and update image-only setup] - 2026-12-02
+
+- Add hosted servers for video, music, images, chat, 3D models, short links and web extraction, plus local Image to Text and Digital Human servers.
+- Update the GPT Image package requirement to a release with its service icon. Local servers can now link to the page where users create the API key used in their configuration.
+
 ## [Add StableDomains MCP Server] - 2026-12-01
 
 - Add StableDomains to the official registry: search domain availability, live price quotes, name suggestions, drop radar, valuation, WHOIS/RDAP, DNS and email checks, and domain history. 11 public domain tools, no purchases. Authless hosted Streamable HTTP server at https://stabledomains.net/api/mcp/discover, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

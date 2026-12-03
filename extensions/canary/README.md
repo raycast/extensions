@@ -1,6 +1,6 @@
 # PR Canary
 
-Lists your open GitHub pull requests and opens the preview environment ("canary") that your CI writes in the PR description, with the arrow keys and Enter.
+Lists your open GitHub pull requests with their review, conflict and CI status, and opens the preview environment ("canary") that your CI writes in the PR description, with the arrow keys and Enter.
 
 ![My PR Canaries](media/canary-1.png)
 
@@ -18,13 +18,25 @@ The extension reads your pull requests and their descriptions through the GitHub
 | **Repository**            | The GitHub repository, as `owner/name`.                                                                                                                                                                                                             |
 | **Canary URL Prefix**     | Opens the URL in the PR description that starts with this prefix, e.g. `https://dashboard.`. Leave empty to use the first URL whose path or host starts with `pr-<number>` of that pull request, e.g. `https://dashboard.example.com/pr-123/login`. |
 | **Extra Link URL Prefix** | Optional. A second link to pull from the PR description, e.g. your deploy dashboard.                                                                                                                                                                |
+| **Jira URL**              | Optional. Your Jira site, e.g. `https://your-company.atlassian.net`. The ticket key (like `ABC-123`) is read from the PR title, or else the branch name. Until it's set, **Open Jira Ticket** opens these preferences.                              |
 | **Personal Access Token** | Optional. Used instead of the GitHub sign-in. Needs read access to pull requests (classic tokens: `repo`). Stored in Raycast's preferences.                                                                                                         |
 | **Latest Commit Check**   | On by default. Colors the **canary** tag yellow when the canary doesn't run the pull request's latest commit (see below).                                                                                                                           |
 | **Canary Version Path**   | The file on the canary that returns the commit it runs, looked up in each folder of the canary URL. Empty means `build-info.json`.                                                                                                                  |
 
+## Status
+
+Each pull request shows, when it applies:
+
+| Indicator                 | Meaning                                               |
+| ------------------------- | ----------------------------------------------------- |
+| `approved`                | The required reviews approved it.                     |
+| `changes requested`       | A reviewer requested changes.                         |
+| `conflicts`               | It conflicts with the base branch.                    |
+| Red / yellow / green icon | CI on the latest commit failed / is running / passed. |
+
 ## Is the canary on my latest commit?
 
-Each pull request shows its latest commit next to the title. With **Latest Commit Check** on (the default), the **canary** tag also shows whether the canary runs that commit:
+With **Latest Commit Check** on (the default), the **canary** tag shows whether the canary runs the pull request's latest commit:
 
 | Canary tag | Meaning                                              |
 | ---------- | ---------------------------------------------------- |
@@ -46,16 +58,18 @@ Press ⌘K on a pull request to see them all.
 
 ![Actions](media/canary-2.png)
 
-| Action            | Shortcut |
-| ----------------- | -------- |
-| Open Canary       | ↵        |
-| Open Pull Request | ⌘⇧P      |
-| Open Extra Link   | ⌘⇧A      |
-| Copy Canary URL   | ⌘C       |
-| Refresh           | ⌘R       |
+| Action                | Shortcut |
+| --------------------- | -------- |
+| Open Canary           | ↵        |
+| Open Pull Request     | ⌘⇧P      |
+| Open Extra Link       | ⌘⇧A      |
+| Open Jira Ticket      | ⌘⇧J      |
+| Copy Canary URL       | ⌘C       |
+| Copy Pull Request URL | ⌘⇧C      |
 
 ## Troubleshooting
 
 - **"…is not visible" error:** the token can't see the repository. Check the repository name. If GitHub's message mentions SAML enforcement, authorize the token for your organization (GitHub → Settings → Tokens → Configure SSO). If you signed in with OAuth, an organization owner may need to approve Raycast for the organization, or you can use a Personal Access Token instead.
 - **A pull request shows "no canary":** its description doesn't contain a URL for that pull request yet. Check that your CI has written it. If its URL doesn't contain `pr-<number>`, set **Canary URL Prefix** to match it.
+- **"Couldn't load PR status" toast:** the token can't read the review, merge or CI state named in the message (fine-grained tokens are often missing a permission here). The list and canaries still work; grant the token the missing read access, or use a classic token or the GitHub sign-in, to see the status.
 - **Empty list:** only open pull requests authored by you in the configured repository are shown.
