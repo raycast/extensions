@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Memroot MCP Server] - {PR_MERGE_DATE}
+## [Add Memroot MCP Server] - 2026-12-03
 
 - Add Memroot to the official registry: one engineering memory for coding agents and AI assistants that belongs to you, your project and your team; check it for the task at hand, save decisions, fixes and conventions with evidence, and archive or restore outdated memories. Hosted Streamable HTTP server at https://api.memroot.dev/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free plan, with paid plans available.
 
