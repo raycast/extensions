@@ -17,6 +17,7 @@ function sanitizeAppleScriptText(value: string): string {
 export function parseAppleScriptTabs(raw: string): SearchTab[] {
   if (!raw || !raw.trim()) return [];
   const tabs: SearchTab[] = [];
+  const occurrenceCounts = new Map<string, number>();
   const records = raw.split(RECORD_SEP);
 
   for (const record of records) {
@@ -35,12 +36,17 @@ export function parseAppleScriptTabs(raw: string): SearchTab[] {
     const space = sanitizeAppleScriptText(spaceRaw) || "Unknown Space";
     const profile = sanitizeAppleScriptText(profileRaw) || "Personal";
 
+    const occurrenceKey = `${windowId}\0${url}`;
+    const occurrence = (occurrenceCounts.get(occurrenceKey) ?? 0) + 1;
+    occurrenceCounts.set(occurrenceKey, occurrence);
+
     tabs.push({
-      id: `live:${windowId}:${tabIndex}:${url}`,
+      id: `live:${windowId}:${url}#${occurrence}`,
       title,
       url,
       windowId,
       tabIndex,
+      urlOccurrence: occurrence,
       space,
       profile,
       isActive: isActiveStr.trim() === "1",
@@ -64,6 +70,7 @@ export function parseAppleScriptTabs(raw: string): SearchTab[] {
     const stat = windowStats.get(tab.windowId);
     tab.windowCount = windowCount;
     tab.windowTabCount = stat?.count ?? 1;
+    tab.windowUrlCount = occurrenceCounts.get(`${tab.windowId}\0${tab.url}`) ?? 1;
     tab.activeTabIndex = stat?.activeIndex;
     tab.activeTabTitle = stat?.activeTitle;
   }

@@ -20,6 +20,58 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://finhot.wangdada8208.xyz/api/mcp",
   },
   {
+    name: "dataxapi",
+    title: "DataXAPI",
+    description:
+      "Public data from Chinese and global social platforms for your AI agent: posts, comments, accounts, search results and hot lists from Douyin (with its trend index and Xingtu creator data), Xiaohongshu (RedNote, with PGY creator data and keyword index), WeChat Official Accounts (articles, reads, comments), WeChat Channels, WeChat Search, Weibo, Bilibili, Zhihu and Kuaishou, plus TikTok, X, YouTube, Instagram, Reddit and the Meta and Google ad libraries: 21 platforms, 237 endpoints. Five tools: find (an endpoint for a need in plain words, English or Chinese), describe, call, read_more and account. find, describe and the status view work without an account, so an agent can check what exists and what it costs first. Paid per call from a prepaid balance; failed calls are not charged; new accounts get up to 333 free calls with no card. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration and PKCE), or an API key as a Bearer header. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://dataxapi.com/logo.png",
+    homepage: "https://dataxapi.com/mcp/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.dataxapi.com/mcp"],
+    },
+    remoteUrl: "https://api.dataxapi.com/mcp",
+  },
+  {
+    name: "anitilo",
+    title: "Anitilo",
+    description:
+      "Set up and run the AI support and sales Agents on your website from your assistant: build an Agent from your site's pages, read conversations and leads, see which questions went unanswered, fix the Agent's Data Sources, and test an answer before visitors see it. Official server run by Anitilo. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration and PKCE); an Anitilo account is required, and you can create a free one in the sign-in window. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://anitilo.ai/brand/anitilo-mark-1200.png",
+    homepage: "https://anitilo.ai/ai-apps",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.anitilo.ai/mcp"],
+    },
+    remoteUrl: "https://api.anitilo.ai/mcp",
+  },
+  {
+    name: "generatesepa",
+    title: "GenerateSEPA",
+    description:
+      "SEPA payments in English, German, French and Dutch, official server run by GenerateSEPA. Free tools with no sign-in: validate IBANs (bank and BIC), generate test IBANs, validate and generate SEPA creditor identifiers, validate SEPA direct debit XML (pain.008), generate GiroCodes (EPC QR) and search the SEPA help center. Hosted Streamable HTTP server at https://www.generatesepa.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Sign in with OAuth 2.1 at https://www.generatesepa.com/mcp/account to create SEPA credit transfer (pain.001) and direct debit (pain.008) XML files and SEPA mandates from your account.",
+    icon: "https://www.generatesepa.com/favicon/android-chrome-512x512.png",
+    homepage: "https://www.generatesepa.com/blog/sepa-mcp-server",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.generatesepa.com/mcp"],
+    },
+    remoteUrl: "https://www.generatesepa.com/mcp",
+  },
+  {
+    name: "conversorsepa",
+    title: "ConversorSEPA",
+    description:
+      "SEPA payments in Spanish, official server run by ConversorSEPA. Free tools with no sign-in: validate IBANs (bank and BIC), generate IBANs from Spanish CCC numbers and test IBANs, validate and generate SEPA creditor identifiers, validate SEPA direct debit XML (pain.008), generate GiroCodes (EPC QR) and search the SEPA help center. Hosted Streamable HTTP server at https://www.conversorsepa.es/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Sign in with OAuth 2.1 at https://www.conversorsepa.es/mcp/account to create SEPA credit transfer (pain.001) and direct debit (pain.008) XML files and SEPA mandates from your account.",
+    icon: "https://www.conversorsepa.es/favicon/android-chrome-512x512.png",
+    homepage: "https://www.conversorsepa.es/blog/servidor-mcp-sepa",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.conversorsepa.es/mcp"],
+    },
+    remoteUrl: "https://www.conversorsepa.es/mcp",
+  },
+  {
     name: "evidence",
     title: "Evidence",
     description:
