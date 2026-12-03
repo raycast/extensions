@@ -1,6 +1,6 @@
 # WordReference Dictionary Translation Changelog
 
-## [Fix Search State] - {PR_MERGE_DATE}
+## [Fix Search State] - 2026-12-03
 
 - Pressing Enter while a search is loading no longer opens the extension settings
 - Starting a new search no longer shows the previous word's results for a moment, even when the new word starts with the same letters
