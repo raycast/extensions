@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Crestnote MCP Server] - {PR_MERGE_DATE}
+## [Add Crestnote MCP Server] - 2026-12-03
 
 - Add Crestnote to the official registry: read a Crestnote workspace and fill its social media publishing queue from an AI assistant (32 tools). Hosted Streamable HTTP server at https://crestnote.com/api/mcp with OAuth 2.1 sign-in; a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
