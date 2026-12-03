@@ -1,6 +1,6 @@
 # Media Converter Changelog
 
-## [AV1 video support, lossless Trim in Edit Media, and Windows FFmpeg fixes] - {PR_MERGE_DATE}
+## [AV1 video support, lossless Trim in Edit Media, and Windows FFmpeg fixes] - 2026-12-03
 
 ### Added
 
