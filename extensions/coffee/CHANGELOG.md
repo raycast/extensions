@@ -1,6 +1,6 @@
 # Coffee Changelog
 
-## [Show sessions ended outside Coffee as stopped on Windows] - {PR_MERGE_DATE}
+## [Show sessions ended outside Coffee as stopped on Windows] - 2026-12-03
 
 - On Windows, a session ended outside Coffee, for example from Task Manager, could still show as running while another program had Coffee's keep-awake process open, and Decaffeinate failed with "failed to terminate caffeination worker". Coffee now shows the session as stopped, and Decaffeinate works ([#34022](https://github.com/raycast/extensions/issues/34022)).
 
