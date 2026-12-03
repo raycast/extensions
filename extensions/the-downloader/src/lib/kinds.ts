@@ -2,6 +2,7 @@ import net from "node:net";
 import { isBlockedHostname } from "./safe-fetch.js";
 import { Color, Icon } from "@raycast/api";
 import { DownloadKind } from "./download-session.js";
+import { isSpotify } from "./detect.js";
 
 // One place for how each kind of download is named, colored and drawn, so the
 // live view, the charts and the history list all agree.
@@ -10,7 +11,6 @@ const KIND_TITLE: Record<DownloadKind, string> = {
   video: "Video",
   audio: "Audio",
   gallery: "Gallery",
-  spotify: "Spotify",
   website: "Webpage",
   transcript: "Transcript",
   thumbnail: "Thumbnail",
@@ -20,7 +20,6 @@ export const KIND_COLOR: Record<DownloadKind, Color> = {
   video: Color.Blue,
   audio: Color.Purple,
   gallery: Color.Yellow,
-  spotify: Color.Green,
   website: Color.Blue,
   transcript: Color.Yellow,
   thumbnail: Color.Yellow,
@@ -30,7 +29,6 @@ export const KIND_ICON: Record<DownloadKind, Icon> = {
   video: Icon.Video,
   audio: Icon.Music,
   gallery: Icon.Image,
-  spotify: Icon.Music,
   website: Icon.Globe,
   transcript: Icon.Document,
   thumbnail: Icon.Image,
@@ -40,9 +38,9 @@ export function kindTitle(kind: DownloadKind): string {
   return KIND_TITLE[kind];
 }
 
-/** What a gallery or Spotify download counts. */
+/** What a download of several things counts: a gallery's files, a playlist's videos. */
 export function itemNoun(kind: DownloadKind): string {
-  return kind === "spotify" ? "track" : "file";
+  return kind === "video" ? "video" : "file";
 }
 
 export function hostOf(url: string): string {
@@ -67,7 +65,10 @@ export function safeImageUrl(url: string | undefined): string | undefined {
   }
 }
 
-/** Downloads whose link Chat About Link can open: everything but Spotify, which it doesn't read yet. */
-export function canChat(kind: DownloadKind): boolean {
-  return kind !== "spotify";
+/**
+ * Downloads whose link Chat About Link can open: everything but a Spotify link,
+ * which only an earlier version's history can still hold.
+ */
+export function canChat(url: string): boolean {
+  return !isSpotify(url);
 }

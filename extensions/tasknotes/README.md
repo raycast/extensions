@@ -25,6 +25,10 @@ The extension reads TaskNotes settings from each vault's `.obsidian/plugins/task
 - `Show Agenda`: shows open tasks with due or scheduled dates, grouped by date.
 - `Create Task`: creates a Markdown file with TaskNotes-compatible YAML frontmatter. In multiple-vault mode, choose the target vault first.
 
+When opening a task in Obsidian, `Show Agenda` follows Raycast's global
+`Pop to Root Search` setting. Enable it to return to root search, or disable it
+to preserve the current agenda view.
+
 ## Natural Language
 
 Examples:
