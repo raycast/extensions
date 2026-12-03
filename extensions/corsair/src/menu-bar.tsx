@@ -4,10 +4,11 @@ import { useCachedPromise } from "@raycast/utils";
 import { appIcon, hubLinks } from "./lib/apps";
 import { openCommand } from "./lib/launch";
 import { listItems, type Item } from "./lib/corsair";
+import { NeedsRepoError } from "./lib/mcp";
 import { authorizeSilently, SignInRequiredError } from "./lib/oauth";
 import { shortcut } from "./lib/shortcuts";
 
-type State = { items: Item[]; signedIn: true } | { items: []; signedIn: false };
+type State = { items: Item[]; signedIn: boolean; needsRepo?: boolean };
 
 // A menu-bar command can't open a sign-in while it refreshes in the background,
 // so it only reads with a session that already exists.
@@ -18,7 +19,12 @@ async function load(): Promise<State> {
     if (err instanceof SignInRequiredError) return { items: [], signedIn: false };
     throw err;
   }
-  return { items: await listItems(), signedIn: true };
+  try {
+    return { items: await listItems(), signedIn: true };
+  } catch (err) {
+    if (err instanceof NeedsRepoError) return { items: [], signedIn: true, needsRepo: true };
+    throw err;
+  }
 }
 
 const short = (s: string | null, n = 60) => (!s ? "Untitled" : s.length > n ? `${s.slice(0, n)}…` : s);
@@ -46,7 +52,14 @@ export default function ItemsNeedingYou() {
       {error && !(error instanceof SignInRequiredError) && (
         <MenuBarExtra.Item title="Couldn't reach Corsair" subtitle={error.message.slice(0, 60)} icon={Icon.Warning} />
       )}
-      {data?.signedIn && (
+      {data?.needsRepo && (
+        <MenuBarExtra.Item
+          title="Connect a GitHub Repo for To-Dos"
+          icon={Icon.Folder}
+          onAction={() => open(hubLinks.home)}
+        />
+      )}
+      {data?.signedIn && !data.needsRepo && (
         <MenuBarExtra.Section title={needsYou.length ? "Needs You" : "Nothing needs you"}>
           {needsYou.slice(0, 12).map((item) => (
             <MenuBarExtra.Item

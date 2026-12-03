@@ -1,5 +1,12 @@
 # Corsair Changelog
 
+## [Remove Chat, Explain Connected Repos] - 2026-12-03
+
+- Remove Chat with Corsair: Corsair's own assistant is gone. Use @corsair in Raycast AI, or add Corsair to another AI app with Connect AI Clients.
+- My Items, Add Item, Items Needing You and Create Routine say to connect a GitHub repo when your link has none, with a link to do it.
+- Upload Files names the files it saved in your connected repo, where it used to say it uploaded none.
+- Count 850+ apps.
+
 ## [Initial Version] - 2026-12-03
 
 - Search Corsair across every connected app, with full records, app filters and reconnect prompts.
