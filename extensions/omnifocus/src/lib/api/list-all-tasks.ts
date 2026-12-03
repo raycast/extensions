@@ -12,6 +12,19 @@ const omnifocus = Application("OmniFocus");
 // Read the tasks inside OmniFocus (Omni Automation) in a single call. Same fields as list-perspectives-tasks.ts.
 function readAllTasks() {
   const iso = (date) => (date ? date.toISOString() : null);
+  // The project's name with its folders, e.g. "Work › Single Action", so same-named projects stay apart.
+  const projectLabels = new Map();
+  const projectLabel = (project) => {
+    const key = project.id.primaryKey;
+    if (!projectLabels.has(key)) {
+      const names = [project.name];
+      for (let folder = project.parentFolder; folder; folder = folder.parent) {
+        names.unshift(folder.name);
+      }
+      projectLabels.set(key, names.join(" › "));
+    }
+    return projectLabels.get(key);
+  };
   const remaining = flattenedTasks.filter(
     (task) => task.taskStatus !== Task.Status.Completed && task.taskStatus !== Task.Status.Dropped,
   );
@@ -36,7 +49,7 @@ function readAllTasks() {
         completed: false,
         tags: task.tags.map((tag) => tag.name),
         note: task.noteText.string,
-        projectName: project ? project.name : null,
+        projectName: project ? projectLabel(project) : null,
       };
     }),
   );

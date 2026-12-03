@@ -9,6 +9,7 @@ export type OmniFocusTask = {
   dueDate?: string;
   dropped: boolean;
   tags: string[];
+  /** The project's name with its folders, e.g. "Work › Single Action". */
   projectName?: string;
 };
 
