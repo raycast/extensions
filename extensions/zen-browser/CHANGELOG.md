@@ -1,6 +1,6 @@
 # Zen Changelog
 
-## [Update Maintainer Status] - {PR_MERGE_DATE}
+## [Update Maintainer Status] - 2026-12-03
 
 - Marked Keyruu as a past contributor to opt out of automatic maintainer notifications.
 
