@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "seomatic",
   "title": "SEOmatic",
-  "description": "Ask SEOmatic about your site's SEO, check any page for AI answerability, review fixes waiting for approval, and search your Search Console pages and keywords.",
+  "description": "Ask SEOmatic SEO questions, check pages, review fixes, and search Search Console data. Requires a SEOmatic account.",
   "icon": "icon.png",
   "author": "seomatic",
   "platforms": [

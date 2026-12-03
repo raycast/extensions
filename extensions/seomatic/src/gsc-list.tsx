@@ -1,4 +1,4 @@
-import { Action, ActionPanel, List } from "@raycast/api";
+import { Action, ActionPanel, Icon, List, openExtensionPreferences } from "@raycast/api";
 import { useFetch } from "@raycast/utils";
 import { API_BASE, authHeaders, GscRows, parseResponse } from "./api";
 
@@ -6,7 +6,7 @@ const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
 
 /** Shared list for Search Pages and Search Keywords: top 100 rows over 28 days, filtered locally by the search bar. */
 export function GscList({ kind }: { kind: "pages" | "queries" }) {
-  const { data, isLoading } = useFetch<GscRows>(`${API_BASE}/gsc/top-${kind}?days=28&limit=100`, {
+  const { data, isLoading, error, revalidate } = useFetch<GscRows>(`${API_BASE}/gsc/top-${kind}?days=28&limit=100`, {
     headers: authHeaders(),
     parseResponse,
     failureToastOptions: { title: "Could not load Search Console data" },
@@ -15,7 +15,21 @@ export function GscList({ kind }: { kind: "pages" | "queries" }) {
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder={`Search your top ${label}`}>
-      <List.EmptyView title={`No ${label} yet`} description="Search Console has no rows for this window." />
+      {error && !data ? (
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Could not load Search Console data"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <List.EmptyView title={`No ${label} yet`} description="Search Console has no rows for this window." />
+      )}
       <List.Section
         title={data?.site ?? "Search Console"}
         subtitle={data ? `Top ${data.rows.length} ${label}, last ${data.window_days ?? 28} days` : undefined}

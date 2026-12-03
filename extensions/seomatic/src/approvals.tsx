@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Color, Icon, Keyboard, List } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Keyboard, List, openExtensionPreferences } from "@raycast/api";
 import { useFetch } from "@raycast/utils";
 import { API_BASE, authHeaders, parseResponse } from "./api";
 
@@ -21,7 +21,7 @@ interface Approvals {
 }
 
 export default function Command() {
-  const { data, isLoading, revalidate } = useFetch<Approvals>(`${API_BASE}/approvals`, {
+  const { data, isLoading, error, revalidate } = useFetch<Approvals>(`${API_BASE}/approvals`, {
     headers: authHeaders(),
     parseResponse,
     failureToastOptions: { title: "Could not load approvals" },
@@ -31,7 +31,21 @@ export default function Command() {
 
   return (
     <List isLoading={isLoading} isShowingDetail searchBarPlaceholder="Filter fixes waiting for approval">
-      <List.EmptyView icon={Icon.CheckCircle} title="Nothing waiting for your approval" />
+      {error && !data ? (
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Could not load approvals"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <List.EmptyView icon={Icon.CheckCircle} title="Nothing waiting for your approval" />
+      )}
       <List.Section title="Waiting for Approval" subtitle={subtitle}>
         {data?.items.map((item) => {
           const openUrl = item.review_url ?? data.all_url;

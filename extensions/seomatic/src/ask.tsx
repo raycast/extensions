@@ -22,13 +22,16 @@ async function ask(question: string): Promise<AskAnswer> {
     body: JSON.stringify({ question, client: "raycast", async: true }),
   });
   if (!started.job_id) return started;
-  for (;;) {
+  // A stalled job must not spin forever: give up after 3 minutes with a clear error.
+  const deadline = Date.now() + 3 * 60 * 1000;
+  while (Date.now() < deadline) {
     await sleep(2000);
     const job = await api<AskJob>(`/ask/${started.job_id}`);
     if (job.status === "done") return job;
     if (job.status === "failed")
       throw new Error(job.error || "The question could not be answered. Nothing was charged.");
   }
+  throw new Error("SEOmatic took more than 3 minutes to answer. Try again, or ask in the SEOmatic app.");
 }
 
 export default function Command(props: LaunchProps<{ arguments: Arguments.Ask }>) {
