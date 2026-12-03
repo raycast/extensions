@@ -2044,6 +2044,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
   },
   {
+    name: "atwork",
+    title: "Atwork",
+    description:
+      "Atwork is a workspace for teams: sheets, tasks, pages and dashboards, with AI agents built in. Ask what is overdue, total a sheet by any field, add tasks, update rows, post comments and draft pages. The assistant acts as you and sees only what you can see, and actions outside your workspace are not offered. Hosted remote Streamable HTTP server at https://mcp.atwork.so/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (dynamic client registration and PKCE), no API key to paste. Works on the free plan. The hosted service is closed source.",
+    icon: "https://raw.githubusercontent.com/atwork-so/atwork-ai-plugin/main/.claude-plugin/icon.png",
+    homepage: "https://atwork.so/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.atwork.so/mcp"],
+    },
+    remoteUrl: "https://mcp.atwork.so/mcp",
+  },
+  {
     name: "ausca",
     title: "Ausca",
     description:
