@@ -11,7 +11,7 @@ import {
   showToast,
   Keyboard,
 } from "@raycast/api";
-import { usePromise, showFailureToast } from "@raycast/utils";
+import { usePromise } from "@raycast/utils";
 import {
   PortProcess,
   RuntimeInfo,
@@ -56,11 +56,7 @@ function ServBayRuntimesAndPortsCommandContent() {
     error,
     revalidate: refresh,
   } = usePromise(loadRuntimesAndPorts, [], {
-    onError: (err) => {
-      void showFailureToast(err, {
-        title: "Failed to inspect runtimes and ports",
-      });
-    },
+    failureToastOptions: { title: "Failed to inspect runtimes and ports" },
   });
   const runtimes = data?.runtimes ?? [];
   const ports = data?.ports ?? [];

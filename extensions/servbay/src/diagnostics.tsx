@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Action, ActionPanel, Color, Icon, List, Keyboard } from "@raycast/api";
-import { usePromise, showFailureToast } from "@raycast/utils";
+import { usePromise } from "@raycast/utils";
 import { isServBayInstalled } from "./lib/servbay";
 import { runDiagnosticsViaMcp } from "./lib/mcp";
 import { ServBayNotInstalledView } from "./components/NotInstalledView";
@@ -29,9 +29,7 @@ function ServBayDiagnosticsCommandContent() {
     error,
     revalidate: refresh,
   } = usePromise(runDiagnosticsViaMcp, [], {
-    onError: (err) => {
-      void showFailureToast(err, { title: "Failed to run diagnostics" });
-    },
+    failureToastOptions: { title: "Failed to run diagnostics" },
   });
   const checks = data ?? [];
   const [filter, setFilter] = useState<string>("problems");

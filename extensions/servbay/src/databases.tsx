@@ -14,7 +14,7 @@ import {
   useNavigation,
   Keyboard,
 } from "@raycast/api";
-import { usePromise, showFailureToast } from "@raycast/utils";
+import { usePromise } from "@raycast/utils";
 import * as fs from "node:fs";
 import {
   LocalDatabase,
@@ -37,11 +37,7 @@ function CreateDatabaseForm({ onCreated }: { onCreated: () => void }) {
   const { pop } = useNavigation();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { data: services, isLoading } = usePromise(listServBayServices, [], {
-    onError: (err) => {
-      void showFailureToast(err, {
-        title: "Failed to read installed databases",
-      });
-    },
+    failureToastOptions: { title: "Failed to read installed databases" },
   });
   const engines = (services ?? []).filter(
     (s) => s.service === "postgresql" || s.service === "mysql",
@@ -185,9 +181,7 @@ function ServBayDatabasesCommandContent() {
     error,
     revalidate: refresh,
   } = usePromise(listLocalDatabases, [], {
-    onError: (err) => {
-      void showFailureToast(err, { title: "Failed to list databases" });
-    },
+    failureToastOptions: { title: "Failed to list databases" },
   });
   const databases = data ?? [];
   const prefs = getPreferenceValues<Preferences>();

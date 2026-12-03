@@ -12,7 +12,7 @@ import {
   showToast,
   Keyboard,
 } from "@raycast/api";
-import { usePromise, showFailureToast } from "@raycast/utils";
+import { usePromise } from "@raycast/utils";
 import * as path from "node:path";
 import {
   ServBayService,
@@ -96,9 +96,7 @@ function ServBayServicesCommandContent() {
     error,
     revalidate: refresh,
   } = usePromise(listServBayServices, [], {
-    onError: (err) => {
-      void showFailureToast(err, { title: "Failed to read ServBay status" });
-    },
+    failureToastOptions: { title: "Failed to read ServBay status" },
   });
   const services = data ?? [];
 

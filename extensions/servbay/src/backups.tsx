@@ -10,7 +10,7 @@ import {
   showToast,
   Keyboard,
 } from "@raycast/api";
-import { usePromise, showFailureToast } from "@raycast/utils";
+import { usePromise } from "@raycast/utils";
 import { isServBayInstalled } from "./lib/servbay";
 import {
   BACKUP_CATEGORIES,
@@ -43,9 +43,7 @@ function ServBayBackupsCommandContent() {
     error,
     revalidate: refresh,
   } = usePromise(listBackupsViaMcp, [], {
-    onError: (err) => {
-      void showFailureToast(err, { title: "Failed to list backups" });
-    },
+    failureToastOptions: { title: "Failed to list backups" },
   });
   const backups = [...(data?.backups ?? [])].sort((a, b) =>
     b.createdAt.localeCompare(a.createdAt),

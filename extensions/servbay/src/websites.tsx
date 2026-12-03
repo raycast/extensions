@@ -10,7 +10,7 @@ import {
   showToast,
   Keyboard,
 } from "@raycast/api";
-import { usePromise, showFailureToast } from "@raycast/utils";
+import { usePromise } from "@raycast/utils";
 import { isServBayInstalled } from "./lib/servbay";
 import {
   WebsiteInfo,
@@ -55,9 +55,7 @@ function ServBayWebsitesCommandContent() {
     error,
     revalidate: refresh,
   } = usePromise(listWebsitesViaMcp, [], {
-    onError: (err) => {
-      void showFailureToast(err, { title: "Failed to list websites" });
-    },
+    failureToastOptions: { title: "Failed to list websites" },
   });
   const sites = data ?? [];
 
