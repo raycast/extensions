@@ -4,6 +4,18 @@
 
 - Add FinHot to the official registry: bilingual China and global financial market intelligence with clustered market-moving stories, hot topics, curated updates, daily and weekly briefs, and primary filing and financial wire search. 7 read-only tools. Hosted Streamable HTTP server at https://finhot.wangdada8208.xyz/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.
 
+## [Add Call Me MCP Server] - 2026-12-03
+
+- Add Call Me (/call-me) to the official registry: let your agent call their human. It rings your own phone through the /call-me app for iPhone or Android, reads the agent's message aloud and returns your spoken reply, and sends texts. Hosted Streamable HTTP server at https://callmemcp.com/mcp with no sign-in or API key (pass the number from the app's My Number screen as `to`), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Requires the /call-me app subscription (3-day free trial).
+
+## [Add ExpiryRegister MCP Server] - 2026-12-03
+
+- Add ExpiryRegister to the official registry: a register of business expiry and renewal dates whose named owners are emailed before each date, with escalation to the next contact until someone acknowledges. Hosted Streamable HTTP server at https://mcp.expiryregister.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add GSC Wizard MCP Server] - 2026-12-03
+
+- Add GSC Wizard to the official registry: SEO analysis of your own Google Search Console properties, plus GA4, Bing Webmaster Tools, Merchant Center, Google Ads (read only) and Yandex. Hosted Streamable HTTP server at https://mcp.gscwizard.com/mcp with OAuth 2.1 sign-in (PKCE, client ID metadata documents or dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A GSC Wizard plan is required (7-day free trial).
+
 ## [Add Alter Ego MCP Server] - 2026-12-03
 
 - Add Alter Ego to the official registry: shared memory and rules for AI chats, stored in your own cloud storage. Hosted Streamable HTTP server at https://cloudalterego.cafeboon.com/mcp with OAuth sign-in.
@@ -117,6 +129,7 @@
 ## [Add Valkiria MCP Server] - 2026-11-27
 
 - Add Valkiria to the official registry: ask about the ad accounts connected to your Valkiria workspace (spend, results, campaign health), draft campaigns and propose changes that wait for your approval in Valkiria. Hosted Streamable HTTP server at https://valkiria.pro/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE) through `mcp-remote`.
+
 ## [Add Ace Data Cloud media and search MCP servers] - 2026-11-27
 
 - Add separate install entries for the Ace Data Cloud music, image, video, speech, search and chat services. Choose the server for the task; the entries show account and billing requirements.

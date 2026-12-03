@@ -1688,6 +1688,7 @@
 /extensions/linkace                                                 @jaspermayone
 /extensions/linkace-search                                          @zisoft
 /extensions/linkding                                                @InteractiveNinja @xmok @jose-elias-alvarez @Ghoul0718
+/extensions/linkerbell                                              @dennisoehme
 /extensions/linkinize                                               @NaderIkladious @NaderIkladious
 /extensions/linkpilot                                               @tobywmiller
 /extensions/links-folder                                            @francescopioparadiso
@@ -2218,7 +2219,7 @@
 /extensions/orbita                                                  @tcelestino
 /extensions/orbstack                                                @nicholasq @darklabs9
 /extensions/orc-pictures                                            @TheOrcDev
-/extensions/orca                                                    @codecube01
+/extensions/orca                                                    @codecube01 @eRom
 /extensions/origami                                                 @xilopaint
 /extensions/orion                                                   @Plonq @erics118 @giannisanni @szpony
 /extensions/orshot                                                  @rishimohan
@@ -2785,6 +2786,7 @@
 /extensions/scrcpy                                                  @zcfan
 /extensions/screen-casting                                          @michaelhazan
 /extensions/screen-draw                                             @eric-ostholm
+/extensions/screen-magnifier                                        @desw0lf
 /extensions/screen-math                                             @hcancelik
 /extensions/screen-saver                                            @koinzhang
 /extensions/screen-sharing-recents                                  @m-hall
