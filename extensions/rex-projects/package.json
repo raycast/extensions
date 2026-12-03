@@ -1,6 +1,6 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
-  "name": "rex",
+  "name": "rex-projects",
   "title": "Rex",
   "description": "Open projects in Rex and jump to any session or tab, with what each agent is doing.",
   "icon": "command-icon.png",

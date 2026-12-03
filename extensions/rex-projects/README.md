@@ -2,6 +2,8 @@
 
 Open your projects in [Rex](https://www.superlogical.com/rex) from Raycast, and jump to any tab in any session.
 
+It works like the Raycast extensions for Visual Studio Code, Cursor and Ghostty, but for Rex: search your projects and open one, or search your open tabs and go to one.
+
 **Search Projects** lists the git repos in your projects folders. Choosing one opens a new tab in the project's Rex session, and creates the session first if there isn't one. Projects that already have a session are listed first.
 
 - **New Tab** (↵) opens a tab in the project and types your command into it, such as `claude` or `nvim`.
@@ -23,3 +25,7 @@ Open your projects in [Rex](https://www.superlogical.com/rex) from Raycast, and 
 ## Setup
 
 Nothing to configure in Rex: the extension brings its own scripts and runs them with `rex do`. Rex must be running. To switch the Rex app to the project automatically, turn on **Remote Control** in Rex's Settings › General. Without it the tab still opens, and the extension brings Rex to the front.
+
+## Other Rex extensions
+
+[Rex Mission Control](https://www.raycast.com/jasonshanks/rex-mission-control) takes a different approach. It is built around sessions: pick a session and enter it, create, rename and close sessions, and follow agent activity live as it happens. This extension is built around projects and tabs: open a project, or go straight to the tab whose agent needs you. Both are worth a try, and they work fine side by side.
