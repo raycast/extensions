@@ -8,6 +8,45 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "suresoft-static",
+    title: "SURESOFT STATIC",
+    description:
+      "Answers questions about SURESOFT STATIC, a static analysis tool for source code, from its official product page: overview, page sections, FAQ search, supported languages, AI integration, resources and contact. Every answer includes the source URL. Official server run by Suresoft Technologies. 8 read-only tools. Hosted remote Streamable HTTP server at https://apps.suresofttech.com/static/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.",
+    icon: "https://apps.suresofttech.com/design-assets/images/overview/bi/static-bi.svg",
+    homepage: "https://apps.suresofttech.com/static/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://apps.suresofttech.com/static/mcp"],
+    },
+    remoteUrl: "https://apps.suresofttech.com/static/mcp",
+  },
+  {
+    name: "suresoft-ct",
+    title: "SURESOFT CT",
+    description:
+      "Answers questions about SURESOFT CT, a unit and integration testing tool for C/C++ in functional safety projects, from its official product page: overview, page sections, FAQ search, supported languages, AI integration, resources and contact. Every answer includes the source URL. Official server run by Suresoft Technologies. 8 read-only tools. Hosted remote Streamable HTTP server at https://apps.suresofttech.com/ct/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.",
+    icon: "https://apps.suresofttech.com/design-assets/images/overview/bi/ct-bi.svg",
+    homepage: "https://apps.suresofttech.com/ct/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://apps.suresofttech.com/ct/mcp"],
+    },
+    remoteUrl: "https://apps.suresofttech.com/ct/mcp",
+  },
+  {
+    name: "suresoft-cover",
+    title: "SURESOFT COVER",
+    description:
+      "Answers questions about SURESOFT COVER, a test coverage measurement tool, from its official product page: overview, page sections, FAQ search, supported languages, AI integration, resources and contact. Every answer includes the source URL. Official server run by Suresoft Technologies. 8 read-only tools. Hosted remote Streamable HTTP server at https://apps.suresofttech.com/cover/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.",
+    icon: "https://apps.suresofttech.com/design-assets/images/overview/bi/cover-bi.svg",
+    homepage: "https://apps.suresofttech.com/cover/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://apps.suresofttech.com/cover/mcp"],
+    },
+    remoteUrl: "https://apps.suresofttech.com/cover/mcp",
+  },
+  {
     name: "up-to-tech",
     title: "Up To Tech",
     description:
