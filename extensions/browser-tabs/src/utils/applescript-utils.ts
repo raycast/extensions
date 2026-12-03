@@ -101,14 +101,17 @@ tell application "${browser.name}"
     end if
     set foundTab to false
     repeat with aWindow in every window
-        repeat with aTab in every tab of aWindow
-            set currentURL to URL of aTab
-            if currentURL is equal to "${tab.url}" then
-                set foundTab to true
-                tell aTab to ${action}
-                exit repeat
-            end if
-        end repeat
+        -- Only look in the tab's own window so a duplicate URL elsewhere isn't focused or closed.
+        if "${tab.windowId}" is "" or ((id of aWindow) as text) is "${tab.windowId}" then
+            repeat with aTab in every tab of aWindow
+                set currentURL to URL of aTab
+                if currentURL is equal to "${tab.url}" then
+                    set foundTab to true
+                    tell aTab to ${action}
+                    exit repeat
+                end if
+            end repeat
+        end if
         if foundTab then exit repeat
     end repeat
     if foundTab is false then

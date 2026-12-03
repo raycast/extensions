@@ -3,7 +3,7 @@
 ## [Fix Opening Dia Tabs] - {PR_MERGE_DATE}
 
 - Fix switching to a tab in Dia doing nothing: Dia focuses tabs with `focus`, not Arc's `select` ([#34236](https://github.com/raycast/extensions/issues/34236))
-- Find Arc and Dia tabs in every window, not only the front one, when switching to or closing a tab
+- Switch to or close an Arc or Dia tab in the window it belongs to, not only in the front window and not a same-URL tab in another window
 
 ## [Fix Safari Tabs Loading] - 2026-10-13
 
