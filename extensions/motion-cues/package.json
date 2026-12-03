@@ -1,0 +1,64 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "motion-cues",
+  "title": "Motion Cues",
+  "description": "Turn Vehicle Motion Cues on or off without opening System Settings.",
+  "icon": "extension-icon.png",
+  "author": "itsdanielsultan",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "System",
+    "Productivity"
+  ],
+  "keywords": [
+    "vehicle",
+    "motion sickness",
+    "accessibility",
+    "car",
+    "dots"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "toggle-motion-cues",
+      "title": "Toggle Motion Cues",
+      "subtitle": "Motion Cues",
+      "description": "Turn Vehicle Motion Cues on or off.",
+      "mode": "no-view"
+    },
+    {
+      "name": "motion-cues-on",
+      "title": "Turn Motion Cues On",
+      "subtitle": "Motion Cues",
+      "description": "Show Vehicle Motion Cues all the time.",
+      "mode": "no-view"
+    },
+    {
+      "name": "motion-cues-off",
+      "title": "Turn Motion Cues Off",
+      "subtitle": "Motion Cues",
+      "description": "Hide Vehicle Motion Cues.",
+      "mode": "no-view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.7.3",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.0.0",
+    "eslint": "^9.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "^5.0.0"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
