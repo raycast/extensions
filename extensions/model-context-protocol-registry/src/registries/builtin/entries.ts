@@ -4974,6 +4974,38 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://api.webly.ai/v1/mcp",
   },
   {
+    name: "webrouter",
+    title: "WebRouter",
+    description:
+      "Search the public web and read a selected result with automatic fallback across available backends. This local server exposes only search and extraction, runs without API keys, and ignores credentials from your environment and dotenv files. Requires uv and Python 3.11 or later.",
+    icon: Icon.Globe,
+    homepage: "https://github.com/Nimbleway/webrouter",
+    configuration: {
+      command: "uvx",
+      args: [
+        "--no-config",
+        "--no-env-file",
+        "--no-python-downloads",
+        "--python",
+        ">=3.11",
+        "--from",
+        "webrouter[mcp]==0.17.0",
+        "python",
+        "-I",
+        "-c",
+        [
+          "import os, tempfile",
+          "os.environ.clear()",
+          "with tempfile.TemporaryDirectory() as home:",
+          "    os.chdir(home)",
+          "    os.environ.update(HOME=home, WEB_ROUTER_MCP_TOOLS='search,extract', WEB_ROUTER_MCP_LOAD_ENV='off')",
+          "    from web_router.mcp_cli import main",
+          "    main()",
+        ].join("\n"),
+      ],
+    },
+  },
+  {
     name: "wiro-ai",
     title: "Wiro AI",
     description:
