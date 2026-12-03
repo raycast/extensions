@@ -976,9 +976,10 @@ export function scanCoreWlan(mode: ScanMode = "full", options?: ScanOptions): Pr
     return inFlightFullScan;
   }
 
-  const runPromise = execFileAsync(OSASCRIPT_BIN, ["-l", "JavaScript", "-e", COREWLAN_SNAPSHOT_JXA, mode], {
+  const runPromise = runAppleScript(COREWLAN_SNAPSHOT_JXA, [mode], {
+    language: "JavaScript",
     timeout: mode === "cached" ? COMMAND_TIMEOUT_MS : SCAN_TIMEOUT_MS,
-  }).then(({ stdout }) => ({ ...parseCoreWlanScanOutput(stdout), scanMode: mode }));
+  }).then((stdout) => ({ ...parseCoreWlanScanOutput(stdout), scanMode: mode }));
 
   if (mode === "full") {
     const trackedPromise: Promise<CoreWlanScanResult> = runPromise.finally(() => {
@@ -1071,7 +1072,8 @@ export async function connectToNetwork(iface: string, ssid: string): Promise<voi
  * using Apple's documented CoreWLAN `CWInterface.disassociate()`.
  */
 export async function disconnectCurrentNetwork(): Promise<void> {
-  await execFileAsync(OSASCRIPT_BIN, ["-l", "JavaScript", "-e", COREWLAN_DISASSOCIATE_JXA], {
+  await runAppleScript(COREWLAN_DISASSOCIATE_JXA, {
+    language: "JavaScript",
     timeout: COMMAND_TIMEOUT_MS,
   });
 }

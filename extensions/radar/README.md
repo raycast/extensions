@@ -9,7 +9,7 @@ Modern macOS releases restrict `CWInterface.ssid()` for command-line tools invok
 Radar handles this safely without requiring external tools:
 
 - When macOS provides an authoritative connected SSID, Radar highlights that saved network as **Connected**.
-- When macOS hides `CWInterface.ssid()`, Radar promotes a saved network only when it is the **sole distinct SSID** across all scanned access points matching the active channel, security, and `±6 dBm` RSSI; otherwise it displays a **Connected Network** row at the top with the subtitle **Name hidden by macOS** and **Disconnect** as its primary action.
+- When macOS hides `CWInterface.ssid()`, Radar promotes a saved network only when it is the **sole distinct saved SSID** among scanned access points matching the active channel, security, and `±6 dBm` RSSI; otherwise it displays a **Connected Network** row at the top with the subtitle **Name hidden by macOS** and **Disconnect** as its primary action.
 
 ## Permissions & Native Dialogs
 

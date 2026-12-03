@@ -14,7 +14,7 @@ import {
   showToast,
   useNavigation,
 } from "@raycast/api";
-import { useCachedPromise, useForm } from "@raycast/utils";
+import { showFailureToast, useCachedPromise, useForm } from "@raycast/utils";
 import {
   AliasStoreData,
   getAliasStore,
@@ -133,11 +133,7 @@ function RenameNetworkForm(props: {
         await props.onSave(props.realSsid, values.alias);
         pop();
       } catch (error) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Failed to Save Network Name",
-          message: getErrorMessage(error),
-        });
+        await showFailureToast(error, { title: "Failed to Save Network Name" });
       }
     },
   });
@@ -245,6 +241,7 @@ export default function ManageWifiNetworksCommand() {
   >(null);
   const {
     data: cachedBundle,
+    error: cachedError,
     isLoading: isCachedLoading,
     revalidate: revalidateCached,
     mutate,
@@ -304,6 +301,7 @@ export default function ManageWifiNetworksCommand() {
       const scanEpoch = actionEpochRef.current;
       const scanRevision = snapshotRevisionRef.current;
       const scanToken = startScanLock();
+      setIsPollingOther(false);
       setIsScanningFull(true);
       const toast = options?.showRefreshedToast
         ? await showToast({ style: Toast.Style.Animated, title: "Refreshing Wi-Fi Networks…" })
@@ -614,11 +612,7 @@ export default function ManageWifiNetworksCommand() {
           message: `Select "${network.ssid}" in Wi-Fi Settings to enter its password natively.`,
         });
       } catch (error) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Failed to Open Wi-Fi Settings",
-          message: getErrorMessage(error),
-        });
+        await showFailureToast(error, { title: "Failed to Open Wi-Fi Settings" });
       }
     },
     [activeSnapshot, runAction],
@@ -744,11 +738,7 @@ export default function ManageWifiNetworksCommand() {
           message: `Showing "${realSsid}"`,
         });
       } catch (error) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Failed to Reset Nickname",
-          message: getErrorMessage(error),
-        });
+        await showFailureToast(error, { title: "Failed to Reset Nickname" });
       }
     },
     [updateCachedBundle],
@@ -911,11 +901,7 @@ export default function ManageWifiNetworksCommand() {
     try {
       await openLocationSettings();
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to Open Location Settings",
-        message: getErrorMessage(error),
-      });
+      await showFailureToast(error, { title: "Failed to Open Location Settings" });
     }
   }, []);
 
@@ -939,7 +925,19 @@ export default function ManageWifiNetworksCommand() {
       onSelectionChange={(id) => setSelectedItemId(id ?? undefined)}
       searchBarPlaceholder="Search Wi-Fi networks..."
     >
-      {activeSnapshot?.isRedacted && !hasKnownOrConnectedRows ? (
+      {cachedError && !activeSnapshot ? (
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Failed to Load Wi-Fi Networks"
+          description={getErrorMessage(cachedError)}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidateCached} />
+              <Action title="Open Wi-Fi Settings…" icon={Icon.Gear} onAction={handleOpenWifiSettings} />
+            </ActionPanel>
+          }
+        />
+      ) : activeSnapshot?.isRedacted && !hasKnownOrConnectedRows ? (
         <List.EmptyView
           icon={Icon.Lock}
           title="Location Services Permission Required"
