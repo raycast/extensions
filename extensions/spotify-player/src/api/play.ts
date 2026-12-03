@@ -20,6 +20,8 @@ type PlayProps = {
   // When the position was sampled. Playing songs add the time spent waiting before the request is sent.
   positionReadAt?: number;
   advancePosition?: boolean;
+  // Upcoming order that must still be on Spotify before a queue rewrite is sent.
+  expectedUpcoming?: readonly { uri?: string }[];
   shouldPlay?: () => boolean;
 };
 
@@ -30,12 +32,18 @@ function trackUrisBody(uris: string[], positionMs?: number) {
   return { uris };
 }
 
+function sameUpcoming(fresh: readonly { uri?: string }[] | undefined, expected: readonly { uri?: string }[]) {
+  const items = fresh ?? [];
+  return items.length === expected.length && items.every((item, index) => item.uri === expected[index]?.uri);
+}
+
 // The sampled position goes stale while queue checks, device lookup, or a rate-limit wait run.
 async function replayPosition({
   uris,
   positionMs,
   positionReadAt,
   advancePosition,
+  expectedUpcoming,
   shouldPlay,
 }: PlayProps): Promise<number | undefined> {
   if (!positionMs || positionMs <= 0) return undefined;
@@ -47,12 +55,24 @@ async function replayPosition({
     if (shouldPlay && !shouldPlay()) return undefined;
     const { spotifyClient } = getSpotifyClient();
     const playing = await spotifyClient.getMePlayerCurrentlyPlaying({ additionalTypes: "episode" });
+    // Later queue reads must still count toward the resume position.
+    const playingReadAt = Date.now();
     if (shouldPlay && !shouldPlay()) return undefined;
     const uri = (playing?.item as { uri?: string } | undefined)?.uri;
     if (uri && uri !== uris[0]) throw new Error("The queue changed. Refresh and try again.");
+    // The position lookup is another wait after the queue snapshot. Read the queue again before
+    // replacing it, so a song added during that wait is not dropped.
+    if (expectedUpcoming) {
+      const latest = await spotifyClient.getMePlayerQueue();
+      if (shouldPlay && !shouldPlay()) return undefined;
+      const queuedUri = (latest?.currently_playing as { uri?: string } | undefined)?.uri;
+      if (!sameUpcoming(latest?.queue as { uri?: string }[] | undefined, expectedUpcoming) || queuedUri !== uris[0]) {
+        throw new Error("The queue changed. Refresh and try again.");
+      }
+    }
     if (typeof playing?.progress_ms === "number") position = playing.progress_ms;
     if (playing?.is_playing === false) return position > 0 ? Math.round(position) : undefined;
-    readAt = Date.now();
+    readAt = playingReadAt;
   }
 
   const next = position + Math.max(0, Date.now() - readAt);
@@ -84,6 +104,7 @@ export async function play({
   positionMs,
   positionReadAt,
   advancePosition,
+  expectedUpcoming,
   shouldPlay = beginPlaybackSelection(),
 }: PlayProps = {}) {
   // After the moves to another device asked for so far, so it plays where they leave playback.
@@ -96,7 +117,17 @@ export async function play({
     // Usually a device is already active, and Spotify plays on it when the request names no device. Try that first, so
     // Play doesn't wait for the device and app lookups below. They're only needed when no device can play.
     try {
-      await startPlayback({ id, type, contextUri, uris, positionMs, positionReadAt, advancePosition, shouldPlay });
+      await startPlayback({
+        id,
+        type,
+        contextUri,
+        uris,
+        positionMs,
+        positionReadAt,
+        advancePosition,
+        expectedUpcoming,
+        shouldPlay,
+      });
       return;
     } catch (err) {
       if (!needsAnotherDevice(getErrorMessage(err))) throw err;
@@ -142,6 +173,7 @@ export async function play({
                 positionMs,
                 positionReadAt,
                 advancePosition,
+                expectedUpcoming,
                 shouldPlay,
               });
               if (!shouldPlay()) return;
@@ -170,7 +202,7 @@ export async function play({
     const deviceId = activeDevice?.id ?? devices?.[0]?.id ?? undefined;
 
     await startPlayback(
-      { id, type, contextUri, uris, positionMs, positionReadAt, advancePosition, shouldPlay },
+      { id, type, contextUri, uris, positionMs, positionReadAt, advancePosition, expectedUpcoming, shouldPlay },
       deviceId,
     );
   } catch (err) {
@@ -224,7 +256,7 @@ async function playContextAfterOpeningSpotify({ id, type, contextUri, shouldPlay
 
 // Without a device ID, Spotify plays on the active device.
 async function startPlayback(
-  { id, type, contextUri, uris, positionMs, positionReadAt, advancePosition, shouldPlay }: PlayProps,
+  { id, type, contextUri, uris, positionMs, positionReadAt, advancePosition, expectedUpcoming, shouldPlay }: PlayProps,
   deviceId?: string,
 ) {
   if (shouldPlay && !shouldPlay()) return;
@@ -232,7 +264,14 @@ async function startPlayback(
 
   // If uris array is provided, play those tracks directly (replaces current playback/queue)
   if (uris && uris.length > 0) {
-    const position = await replayPosition({ uris, positionMs, positionReadAt, advancePosition, shouldPlay });
+    const position = await replayPosition({
+      uris,
+      positionMs,
+      positionReadAt,
+      advancePosition,
+      expectedUpcoming,
+      shouldPlay,
+    });
     if (shouldPlay && !shouldPlay()) return;
     await spotifyClient.putMePlayerPlay(trackUrisBody(uris, position), {
       deviceId,

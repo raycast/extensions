@@ -173,6 +173,50 @@ test("commitQueueOrder refuses to replay after the song changes during a long wa
   assert.equal(reads, 2);
 });
 
+test("commitQueueOrder keeps the time spent on the position recheck", async () => {
+  const client = fixture();
+  const requests = [];
+  const displayed = [song("next")];
+  let queueCalls = 0;
+  client.getMePlayerQueue = async () => {
+    queueCalls += 1;
+    if (queueCalls === 2) await new Promise((resolve) => setTimeout(resolve, 1100));
+    if (queueCalls === 3) await new Promise((resolve) => setTimeout(resolve, 200));
+    return queued("now", displayed);
+  };
+  client.getMePlayerCurrentlyPlaying = async () => ({
+    item: track("now"),
+    progress_ms: 15000,
+    is_playing: true,
+  });
+  client.putMePlayerPlay = async (body) => requests.push(body);
+  assert.deepEqual(await commitQueueOrder(displayed, [song("next")]), { pauseFailed: false });
+  assert.equal(queueCalls, 3);
+  assert.ok(requests[0].position_ms >= 15150 && requests[0].position_ms < 16000);
+});
+
+test("commitQueueOrder keeps a song added during the position recheck", async () => {
+  const client = fixture();
+  const requests = [];
+  const displayed = [song("b"), song("c")];
+  let queueCalls = 0;
+  client.getMePlayerQueue = async () => {
+    queueCalls += 1;
+    if (queueCalls === 2) await new Promise((resolve) => setTimeout(resolve, 1100));
+    if (queueCalls >= 3) return queued("now", [...displayed, song("added")]);
+    return queued("now", displayed);
+  };
+  client.getMePlayerCurrentlyPlaying = async () => ({
+    item: track("now"),
+    progress_ms: 15000,
+    is_playing: true,
+  });
+  client.putMePlayerPlay = async (body) => requests.push(body);
+  await assert.rejects(commitQueueOrder(displayed, [song("c"), song("b")]), /queue changed/);
+  assert.equal(requests.length, 0);
+  assert.equal(queueCalls, 3);
+});
+
 test("a newer play during the pause wait is not paused", async () => {
   const client = fixture();
   const { play } = loadSource("../api/play.ts");

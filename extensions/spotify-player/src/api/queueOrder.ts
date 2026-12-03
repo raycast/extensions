@@ -87,6 +87,7 @@ export async function commitQueueOrder(displayed: readonly QueueItem[], upcoming
     positionMs: progress > 0 ? progress : undefined,
     positionReadAt: sampledAt,
     advancePosition: playing?.is_playing !== false,
+    expectedUpcoming: displayed,
     shouldPlay,
   });
   if (!shouldPlay()) return;
