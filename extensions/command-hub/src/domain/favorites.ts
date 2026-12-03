@@ -199,7 +199,7 @@ export function migrateFavoritesSection(config: HubConfig): HubConfig {
       (section) => section.id !== favoritesSection.id && section.title.toLocaleLowerCase() === "applications",
     ) ??
     config.sections.find((section) => section.id !== favoritesSection.id) ??
-    favoritesSection;
+    { id: "migrated-items", title: "Imported Items", icon: "folder", aliases: [], order: 0 };
 
   for (const item of config.items) {
     if (item.sectionId !== favoritesSection.id) {
@@ -227,7 +227,10 @@ export function migrateFavoritesSection(config: HubConfig): HubConfig {
   return {
     ...config,
     version: 2,
-    sections: config.sections.filter((section) => section.id !== favoritesSection.id),
+    sections: [
+      ...config.sections.filter((section) => section.id !== favoritesSection.id),
+      ...(targetSection.id === "migrated-items" ? [targetSection] : []),
+    ],
     items: kept,
     favorites: [...normalizeFavoriteRefs(config.favorites), ...refs],
   };
