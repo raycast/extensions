@@ -1,18 +1,34 @@
 import { environment } from "@raycast/api";
-import { createHash } from "crypto";
+import { createHash, randomUUID } from "crypto";
 import { createWriteStream, existsSync } from "fs";
-import { spawnSync } from "child_process";
+import { execFile } from "child_process";
 import { chmod, mkdir, mkdtemp, open, readdir, readFile, rename, rm, rmdir, stat, writeFile } from "fs/promises";
 import path from "path";
 import { pipeline } from "stream/promises";
 import { Readable } from "stream";
-import extractZip from "extract-zip";
+import { promisify } from "util";
 
 import { cachedCliDir, cachedCliPath, CLI_BINARY_NAME, CLI_DIR_NAME } from "./paths";
 import { resolveExistingCli } from "./resolve-cli";
 
 const RELEASES_API = "https://api.github.com/repos/darrylmorley/whatcable/releases/latest";
 const USER_AGENT = "raycast-whatcable-extension";
+const EXTRACT_TIMEOUT_MS = 60_000;
+
+const execFileAsync = promisify(execFile);
+
+/**
+ * Unzip with macOS's own ditto. extract-zip (yauzl 2.x) never finishes on Node 26
+ * for deflate entries over ~1 MB, which left the install hanging forever.
+ */
+async function extractZip(zipPath: string, dir: string): Promise<void> {
+  try {
+    await execFileAsync("/usr/bin/ditto", ["-x", "-k", zipPath, dir], { timeout: EXTRACT_TIMEOUT_MS });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(`Could not unpack the WhatCable CLI download: ${reason}`);
+  }
+}
 
 interface GitHubAsset {
   name: string;
@@ -80,43 +96,42 @@ function isPidAlive(pid: number): boolean {
   }
 }
 
-/** macOS `comm` is truncated; Raycast commands run as Raycast or node (`ray develop`). */
-function isLikelyLockHolderProcess(pid: number): boolean {
-  const result = spawnSync("/bin/ps", ["-p", String(pid), "-o", "comm="], {
-    encoding: "utf8",
-    timeout: 1000,
-  });
-  const comm = (result.stdout ?? "").trim().toLowerCase();
-  if (!comm) {
-    return false;
-  }
-  return comm.includes("raycast") || comm === "node" || comm.startsWith("node");
-}
-
-async function lockOwnerAgeMs(ownerPath: string): Promise<number> {
+/** Owner file body is `<pid>\n<last heartbeat, epoch ms>\n`; fall back to mtime if it cannot be read. */
+async function readLockOwner(ownerPath: string): Promise<{ pid: number | null; heartbeatAgeMs: number }> {
+  let pid: number | null = null;
   try {
-    const raw = await readFile(ownerPath, "utf8");
-    const startedAt = Number(raw.trim().split("\n")[1]);
-    if (Number.isFinite(startedAt) && startedAt > 0) {
-      return Date.now() - startedAt;
+    const [pidLine, heartbeatLine] = (await readFile(ownerPath, "utf8")).trim().split("\n");
+    const parsedPid = Number(pidLine);
+    if (Number.isInteger(parsedPid) && parsedPid > 0) {
+      pid = parsedPid;
+    }
+    const heartbeatAt = Number(heartbeatLine);
+    if (Number.isFinite(heartbeatAt) && heartbeatAt > 0) {
+      return { pid, heartbeatAgeMs: Date.now() - heartbeatAt };
     }
   } catch {
     // Fall through to mtime.
   }
   try {
     const info = await stat(ownerPath);
-    return Date.now() - info.mtimeMs;
+    return { pid, heartbeatAgeMs: Date.now() - info.mtimeMs };
   } catch {
-    return Number.POSITIVE_INFINITY;
+    return { pid, heartbeatAgeMs: Number.POSITIVE_INFINITY };
   }
 }
 
-async function isLockOwnerStillHolding(lockDir: string, ownerName: string, owner: number): Promise<boolean> {
-  if (!isPidAlive(owner) || !isLikelyLockHolderProcess(owner)) {
+/**
+ * Raycast runs every command inside one long-lived Node process, so a live PID
+ * says nothing about whether the command that took the lock is still running:
+ * closing a command mid-install stops its heartbeat while the PID lives on.
+ * A dead PID is conclusive; otherwise only a fresh heartbeat counts.
+ */
+async function isLockOwnerStillHolding(ownerPath: string): Promise<boolean> {
+  const { pid, heartbeatAgeMs } = await readLockOwner(ownerPath);
+  if (pid !== null && !isPidAlive(pid)) {
     return false;
   }
-  const ageMs = await lockOwnerAgeMs(path.join(lockDir, ownerName));
-  return ageMs < STALE_LOCK_MS;
+  return heartbeatAgeMs < STALE_LOCK_MS;
 }
 
 async function sleep(ms: number): Promise<void> {
@@ -125,33 +140,35 @@ async function sleep(ms: number): Promise<void> {
 
 const LOCK_DIR_NAME = "whatcable-cli.lock";
 const LOCK_WAIT_MS = 5 * 60 * 1000;
-/** Heartbeat freshness window; shorter than LOCK_WAIT_MS so reused-PID locks are reaped in time. */
-const STALE_LOCK_MS = 2 * 60 * 1000;
-const HEARTBEAT_INTERVAL_MS = 10_000;
+const HEARTBEAT_INTERVAL_MS = 2_000;
+/** Five missed heartbeats. This is how long a reopened command waits behind an install that was closed midway. */
+const STALE_LOCK_MS = 10_000;
+/** Commands share a PID, so each command instance identifies its lock with its own token. */
+const LOCK_TOKEN = randomUUID();
+const TEMP_DIR_PREFIX = "whatcable-dl-";
+const OUTGOING_DIR_PREFIX = `.${CLI_DIR_NAME}-outgoing-`;
 const LOST_INSTALL_LOCK_MESSAGE = "Lost WhatCable CLI install lock before replacing the shared cache.";
 
 function lockDirPath(): string {
   return path.join(environment.supportPath, LOCK_DIR_NAME);
 }
 
-function ownerFilePath(pid: number): string {
-  return path.join(lockDirPath(), `owner-${pid}`);
+const OWNER_FILE_PREFIX = "owner-";
+const OWNER_FILE_NAME = `${OWNER_FILE_PREFIX}${LOCK_TOKEN}`;
+
+function ownerFilePath(): string {
+  return path.join(lockDirPath(), OWNER_FILE_NAME);
 }
 
-/** True when this process still has its published owner file (not merely a live PID). */
+/** True while this command's own owner file is still published; another command in the same process has a different token. */
 async function ownsInstallLock(): Promise<boolean> {
-  try {
-    const raw = await readFile(ownerFilePath(process.pid), "utf8");
-    return Number(raw.trim().split("\n")[0]) === process.pid;
-  } catch {
-    return false;
-  }
+  return existsSync(ownerFilePath());
 }
 
 async function refreshLockHeartbeat(): Promise<void> {
   try {
     // `r+` refuses to create: a resumed heartbeat must not plant a new owner file.
-    const handle = await open(ownerFilePath(process.pid), "r+");
+    const handle = await open(ownerFilePath(), "r+");
     try {
       const payload = `${process.pid}\n${Date.now()}\n`;
       // Overwrite in place, then shrink. Truncating first would let
@@ -186,8 +203,8 @@ function isLockHeldError(code: string | undefined): boolean {
 }
 
 /**
- * Reap stale `owner-<pid>` files without unlinking a live replacement.
- * Each owner is named for its pid, so only that file is removed. `rmdir`
+ * Reap stale `owner-*` files without unlinking a live replacement.
+ * Each owner file has a unique name, so only that file is removed. `rmdir`
  * then fails if a live owner remains.
  */
 async function tryReapStaleLock(lockDir: string): Promise<void> {
@@ -198,16 +215,13 @@ async function tryReapStaleLock(lockDir: string): Promise<void> {
     return;
   }
 
-  const owners = entries.filter((entry) => entry.startsWith("owner-"));
+  const owners = entries.filter((entry) => entry.startsWith(OWNER_FILE_PREFIX));
   for (const ownerName of owners) {
-    const owner = Number(ownerName.slice("owner-".length));
-    if (!Number.isInteger(owner) || owner <= 0) {
+    const ownerPath = path.join(lockDir, ownerName);
+    if (await isLockOwnerStillHolding(ownerPath)) {
       continue;
     }
-    if (await isLockOwnerStillHolding(lockDir, ownerName, owner)) {
-      continue;
-    }
-    await rm(path.join(lockDir, ownerName), { force: true });
+    await rm(ownerPath, { force: true });
   }
 
   try {
@@ -225,7 +239,7 @@ async function acquireInstallLock(): Promise<void> {
   while (true) {
     const stagingDir = await mkdtemp(path.join(environment.supportPath, `${LOCK_DIR_NAME}-`));
     try {
-      await writeFile(path.join(stagingDir, `owner-${process.pid}`), `${process.pid}\n${Date.now()}\n`, "utf8");
+      await writeFile(path.join(stagingDir, OWNER_FILE_NAME), `${process.pid}\n${Date.now()}\n`, "utf8");
       // Publish owner file and directory in one rename so waiters never see an empty lock.
       await rename(stagingDir, lockDir);
       return;
@@ -245,7 +259,7 @@ async function acquireInstallLock(): Promise<void> {
 }
 
 async function releaseInstallLock(): Promise<void> {
-  await rm(ownerFilePath(process.pid), { force: true });
+  await rm(ownerFilePath(), { force: true });
   try {
     await rmdir(lockDirPath());
   } catch {
@@ -267,7 +281,7 @@ async function withInstallLock<T>(fn: () => Promise<T>): Promise<T> {
 /** Swap the live cache only after staging is complete, so a crash never leaves an empty target. */
 async function replaceCachedCli(stagingDir: string): Promise<void> {
   const targetDir = cachedCliDir();
-  const outgoingDir = path.join(environment.supportPath, `.${CLI_DIR_NAME}-outgoing-${process.pid}`);
+  const outgoingDir = path.join(environment.supportPath, `${OUTGOING_DIR_PREFIX}${LOCK_TOKEN}`);
   await rm(outgoingDir, { recursive: true, force: true });
 
   // A suspended holder can be reaped after STALE_LOCK_MS while still running.
@@ -292,13 +306,61 @@ async function replaceCachedCli(stagingDir: string): Promise<void> {
   await rm(outgoingDir, { recursive: true, force: true });
 }
 
+/** Install folders carry their installer's lock token, so cleanup can tell whose they are. */
+function installDirOwnerToken(entry: string): string | null {
+  if (entry.startsWith(OUTGOING_DIR_PREFIX)) {
+    return entry.slice(OUTGOING_DIR_PREFIX.length);
+  }
+  if (entry.startsWith(TEMP_DIR_PREFIX)) {
+    // `whatcable-dl-<token>-<mkdtemp suffix>`; folders from older versions have no token.
+    const rest = entry.slice(TEMP_DIR_PREFIX.length);
+    const separator = rest.lastIndexOf("-");
+    return separator > 0 ? rest.slice(0, separator) : "";
+  }
+  return null;
+}
+
+/**
+ * A command closed mid-install never reaches its `finally`, so its download
+ * folder stays behind. Remove every install folder whose installer no longer
+ * has an owner file in the lock.
+ *
+ * Owners are listed after the folders on purpose: an installer publishes its
+ * owner file before it creates a folder, so any folder seen in the first
+ * listing that is still in use has its owner in the second. That holds even if
+ * this command was suspended and reaped in between, so it can never delete a
+ * live installer's folder.
+ */
+async function removeAbandonedInstallDirs(supportRoot: string): Promise<void> {
+  let entries: string[];
+  try {
+    entries = await readdir(supportRoot);
+  } catch {
+    return;
+  }
+  let liveTokens: Set<string>;
+  try {
+    const owners = (await readdir(lockDirPath())).filter((entry) => entry.startsWith(OWNER_FILE_PREFIX));
+    liveTokens = new Set(owners.map((entry) => entry.slice(OWNER_FILE_PREFIX.length)));
+  } catch {
+    // No lock means no installer is known to be live, this command included: leave everything alone.
+    return;
+  }
+  const abandoned = entries.filter((entry) => {
+    const token = installDirOwnerToken(entry);
+    return token !== null && !liveTokens.has(token);
+  });
+  await Promise.all(abandoned.map((entry) => rm(path.join(supportRoot, entry), { recursive: true, force: true })));
+}
+
 async function installFromGitHub(): Promise<string> {
   const { release, asset, sha256 } = await fetchLatestCliAsset();
   const supportRoot = environment.supportPath;
   await mkdir(supportRoot, { recursive: true });
+  await removeAbandonedInstallDirs(supportRoot);
 
   // Stage on the same volume as the live cache so the final rename stays atomic.
-  const tempRoot = await mkdtemp(path.join(supportRoot, "whatcable-dl-"));
+  const tempRoot = await mkdtemp(path.join(supportRoot, `${TEMP_DIR_PREFIX}${LOCK_TOKEN}-`));
   const zipPath = path.join(tempRoot, asset.name);
   const extractRoot = path.join(tempRoot, "extract");
   const stagingDir = path.join(tempRoot, CLI_DIR_NAME);
@@ -311,7 +373,7 @@ async function installFromGitHub(): Promise<string> {
     }
 
     await mkdir(extractRoot, { recursive: true });
-    await extractZip(zipPath, { dir: extractRoot });
+    await extractZip(zipPath, extractRoot);
 
     const extractedBinary = path.join(extractRoot, CLI_DIR_NAME, CLI_BINARY_NAME);
     if (!existsSync(extractedBinary)) {
@@ -324,19 +386,20 @@ async function installFromGitHub(): Promise<string> {
     const stagedBinary = path.join(stagingDir, CLI_BINARY_NAME);
     await chmod(stagedBinary, 0o755);
     await writeFile(path.join(stagingDir, "VERSION"), `${release.tag_name}\n`, "utf8");
-    try {
-      await replaceCachedCli(stagingDir);
-    } catch (error) {
-      if (error instanceof Error && error.message === LOST_INSTALL_LOCK_MESSAGE) {
-        const existing = resolveExistingCli();
-        if (existing) {
-          return existing;
-        }
-      }
-      throw error;
-    }
+    await replaceCachedCli(stagingDir);
 
     return cachedCliPath();
+  } catch (error) {
+    // Reaped while suspended: the next installer owns the cache and has cleared our
+    // download folder, so whatever failed here is a symptom. Use its result if it is ready.
+    if (!(await ownsInstallLock())) {
+      const existing = resolveExistingCli();
+      if (existing) {
+        return existing;
+      }
+      throw new Error(LOST_INSTALL_LOCK_MESSAGE);
+    }
+    throw error;
   } finally {
     await rm(tempRoot, { recursive: true, force: true });
   }
