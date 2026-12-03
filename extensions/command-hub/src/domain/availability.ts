@@ -21,8 +21,7 @@ function findApplication(
   return catalog.applications.find(
     (app) =>
       (bundleId && app.bundleId?.toLocaleLowerCase() === bundleId) ||
-      app.path === item.target.path ||
-      app.bundleId === item.target.bundleId,
+      app.path === item.target.path,
   );
 }
 
