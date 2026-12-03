@@ -1,4 +1,4 @@
-import { Application, getApplications } from "@raycast/api";
+import { Application, getApplications, open } from "@raycast/api";
 import { cacheFunc } from "cache-func";
 import { isMac } from "../lib/utils";
 import path from "path";
@@ -78,4 +78,12 @@ export async function getEditorApplication(buildName: string): Promise<Applicati
   }
 
   return undefined;
+}
+
+/**
+ * Open a URL (e.g. `cursor://...`) in the selected build.
+ * Some builds share a URL scheme (Cursor/Grok Build), so pass the app explicitly.
+ */
+export async function openUrlInEditor(url: string, buildName: string) {
+  await open(url, await getEditorApplication(buildName));
 }
