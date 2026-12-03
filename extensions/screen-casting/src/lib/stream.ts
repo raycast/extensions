@@ -5,9 +5,11 @@ import { randomBytes } from "crypto";
 import fs from "fs";
 import os from "os";
 import path from "path";
+import { message } from "./discover";
 import { ensureFfmpeg } from "./ffmpeg";
 import { adapterFor, Device, Playback } from "./protocols";
 import { CAST_LOG, protocolLog } from "./protocols/log";
+import { screenCaptureAccess } from "swift:../../swift";
 
 // Per-cast files, named by session id: cleaning up one cast can never delete another cast's files.
 const hlsDir = (session: string) => path.join(environment.supportPath, `hls-${session}`);
@@ -19,11 +21,25 @@ function removeLegacyFiles() {
   fs.rmSync(path.join(environment.supportPath, "mirror-status.json"), { force: true });
 }
 
+function readMirrorStatus(session: string): { castSessionId?: string; relaunchUntil?: number } {
+  try {
+    return JSON.parse(fs.readFileSync(mirrorStatus(session), "utf8"));
+  } catch {
+    return {};
+  }
+}
+
+function latestMirrorSession(session: string): Playback {
+  const { castSessionId } = readMirrorStatus(session);
+  return castSessionId ? { castSessionId } : {};
+}
+
 /** Delete a cast's temporary files (captured screen contents and status). */
 function removeSessionFiles(session: string) {
   fs.rmSync(hlsDir(session), { recursive: true, force: true });
   fs.rmSync(mirrorStatus(session), { force: true });
 }
+
 const LOG_FILE = path.join(environment.supportPath, "ffmpeg.log");
 
 /** Thrown when macOS isn't delivering screen frames (Screen Recording permission missing). */
@@ -36,27 +52,50 @@ export class CancelledError extends Error {
   }
 }
 
-/** Latency preference: the receiver's playout buffer and the capture frame rate. */
-const LATENCY = {
-  auto: { targetDelayMs: 200, fps: 30, auto: true },
-  lowest: { targetDelayMs: 100, fps: 60, auto: false },
-  balanced: { targetDelayMs: 200, fps: 30, auto: false },
-  smooth: { targetDelayMs: 400, fps: 30, auto: false },
-} as const;
+/** Latency preference: the receiver's playout buffer, in ms (Auto starts here and adjusts it live). */
+const TARGET_DELAY_MS = { auto: 200, lowest: 100, balanced: 200, smooth: 400 } as const;
 
-function latencySettings() {
-  const { latency } = getPreferenceValues<Preferences>();
-  return LATENCY[latency] ?? LATENCY.auto;
+/** Mirroring settings from the preferences (the receiver may lower the frame rate further). */
+function mirrorSettings() {
+  const { latency, frameRate, castAudio } = getPreferenceValues<Preferences>();
+  return {
+    targetDelayMs: TARGET_DELAY_MS[latency] ?? TARGET_DELAY_MS.auto,
+    auto: latency === "auto",
+    fps: frameRate === "30" ? 30 : 60,
+    audio: castAudio !== false, // used by the native encoder only
+  };
+}
+type MirrorSettings = ReturnType<typeof mirrorSettings>;
+
+/**
+ * The native capture helper (swift/: ScreenCaptureKit + VideoToolbox), built into the extension's assets.
+ * Undefined when it can't run here (e.g. macOS older than 13), in which case ffmpeg is used.
+ */
+async function nativeHelper(): Promise<string | undefined> {
+  if (process.platform !== "darwin") return undefined;
+  const helper = path.join(environment.assetsPath, "compiled_raycast_swift", "swift");
+  if (!fs.existsSync(helper)) return undefined;
+  const access = await screenCaptureAccess().catch((e) => {
+    protocolLog("mirror", false)(`native capture unavailable: ${message(e)}`);
+    return undefined;
+  });
+  if (access === false) throw screenPermissionError();
+  return access ? helper : undefined;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+const ALLOW_SCREEN_RECORDING = "Allow Raycast under Screen Recording, then quit and reopen Raycast.";
+
+function screenPermissionError() {
+  return new ScreenPermissionError(`Screen Recording permission is missing. ${ALLOW_SCREEN_RECORDING}`);
+}
+
 function noFramesError(): Error {
   // ffmpeg is running but never started encoding: on macOS this means no screen frames (Screen Recording).
+  // ffmpeg doesn't say it was denied; it just never gets a frame.
   if (process.platform === "darwin" && !logIncludes("Output #0")) {
-    return new ScreenPermissionError(
-      "No screen frames received. Allow Raycast under Screen Recording, then quit and reopen Raycast.",
-    );
+    return new ScreenPermissionError(`No screen frames received. ${ALLOW_SCREEN_RECORDING}`);
   }
   return new Error(`Screen capture produced no output: ${ffmpegFailure()}`);
 }
@@ -90,7 +129,23 @@ async function ownsProcess(pid: number, session: string | undefined): Promise<bo
 
 /** Kill a worker (and its ffmpeg), but only after confirming it belongs to `session`. */
 async function killOwned(pid: number, session: string | undefined) {
-  if (await ownsProcess(pid, session)) killTree(pid);
+  if (!(await ownsProcess(pid, session))) return;
+  // Ask first: mirror.js then stops the receiver app it's using now (it may have relaunched it).
+  if (process.platform !== "win32") {
+    try {
+      process.kill(pid, "SIGTERM");
+    } catch {
+      return; // already gone
+    }
+    // Normally it's gone within 1.5 s. While it's relaunching the receiver app, it first waits for that launch to
+    // finish so it can stop the new session too: its status says until when at the latest.
+    for (let waited = 0; isAlive(pid); waited += 100) {
+      const relaunchUntil = (session && readMirrorStatus(session).relaunchUntil) || 0;
+      if (waited >= 1500 && Date.now() > relaunchUntil + 500) break;
+      await sleep(100);
+    }
+  }
+  killTree(pid); // whatever is left of it
 }
 
 /** Kill the streamer and everything it spawned (ffmpeg). Callers must check ownership first. */
@@ -276,20 +331,12 @@ export async function startCast(device: Device, onProgress?: (message: string) =
   if (previous) await cleanUp(previous);
   removeLegacyFiles();
   try {
+    const bindIp = localIp(device.host);
+    if (device.protocol === "googlecast" && (await mirror(session, device, bindIp, onProgress))) return;
+
     const ffmpeg = await ensureFfmpeg(onProgress);
     await ensureCurrent(session);
-    const bindIp = localIp(device.host);
-
-    if (device.protocol === "googlecast") {
-      onProgress?.("Starting screen mirroring…");
-      const latency = latencySettings();
-      const capture = captureArgs(ffmpeg, latency.fps);
-      const unavailable = await startMirror(session, device, ffmpeg, capture, bindIp, latency);
-      if (!unavailable) return;
-      onProgress?.("Mirroring unavailable on this device, using video stream…");
-    } else {
-      onProgress?.("Starting stream…");
-    }
+    if (device.protocol !== "googlecast") onProgress?.("Starting stream…");
     await startHls(session, device, ffmpeg, captureArgs(ffmpeg, 30), bindIp);
   } catch (e) {
     // Clean up only if this cast still owns the record; otherwise whoever replaced it already did.
@@ -301,19 +348,47 @@ export async function startCast(device: Device, onProgress?: (message: string) =
 }
 
 /**
- * Cast Streaming, the low-latency protocol Chrome uses. Resolves `undefined` once frames are flowing,
- * or a reason string when the device can't mirror (so the caller falls back to HLS). Throws for
- * failures a fallback can't fix (device unreachable, screen capture broken).
+ * Google Cast screen mirroring: the native encoder first, then ffmpeg (which the native encoder doesn't need, so
+ * it's only downloaded if that fails or the device wants VP8). Resolves false when the device can't mirror, so the
+ * caller falls back to the HLS video stream.
+ */
+async function mirror(session: string, device: Device, bindIp: string, onProgress?: (message: string) => void) {
+  onProgress?.("Starting screen mirroring…");
+  protocolLog("mirror")(`mirroring to ${device.name} (${device.host}:${device.port})`); // starts a fresh cast.log
+  const settings = mirrorSettings();
+  const helper = await nativeHelper();
+  if (helper) {
+    const failed = await startMirror(session, device, bindIp, settings, { helper });
+    if (!failed) return true;
+    if (failed.next === "video-stream") return unavailable(failed, onProgress);
+    protocolLog("mirror", false)(`native encoder failed (${failed.message}), trying ffmpeg`);
+  }
+  const ffmpeg = await ensureFfmpeg(onProgress);
+  await ensureCurrent(session);
+  const capture = { ffmpeg, captureArgs: captureArgs(ffmpeg, settings.fps) };
+  const failed = await startMirror(session, device, bindIp, settings, capture);
+  return failed ? unavailable(failed, onProgress) : true;
+}
+
+function unavailable(failed: { message: string }, onProgress?: (message: string) => void): false {
+  protocolLog("mirror", false)(`mirroring unavailable: ${failed.message}`);
+  onProgress?.("Mirroring unavailable on this device, using video stream…");
+  return false;
+}
+
+/**
+ * Cast Streaming, the low-latency protocol Chrome uses. Resolves `undefined` once frames are flowing, or what
+ * mirror.js says to try next when another attempt could work: "ffmpeg" (the native encoder couldn't start, or the
+ * device declined its codec) or "video-stream" (the device can't mirror). Throws for failures a fallback can't fix
+ * (device unreachable, screen capture broken or not permitted).
  */
 async function startMirror(
   session: string,
   device: Device,
-  ffmpeg: string,
-  capture: string[],
   bindIp: string,
-  latency: { targetDelayMs: number; fps: number; auto: boolean },
-) {
-  protocolLog("mirror")(`mirroring to ${device.name} (${device.host}:${device.port})`);
+  settings: MirrorSettings,
+  encoder: { helper: string } | { ffmpeg: string; captureArgs: string[] },
+): Promise<{ next: "ffmpeg" | "video-stream"; message: string } | undefined> {
   const statusFile = mirrorStatus(session);
   fs.rmSync(statusFile, { force: true });
   const config = {
@@ -321,17 +396,24 @@ async function startMirror(
     host: device.host,
     port: device.port,
     bindIp,
-    ffmpeg,
-    captureArgs: capture,
     castLog: CAST_LOG,
     ffmpegLog: LOG_FILE,
     statusFile,
-    ...latency,
+    ...settings,
+    ...encoder,
   };
   const pid = spawnDetached("mirror.js", [JSON.stringify(config)]);
   await updateActive(session, { pid }, pid);
 
-  let status: { state: string; stage?: string; message?: string; castSessionId?: string } | undefined;
+  let status:
+    | {
+        state: string;
+        stage?: string;
+        next?: "ffmpeg" | "video-stream" | "permission";
+        message?: string;
+        castSessionId?: string;
+      }
+    | undefined;
   for (let i = 0; i < 120 && !status && isAlive(pid); i++) {
     await sleep(500);
     await ensureCurrent(session, pid);
@@ -348,11 +430,16 @@ async function startMirror(
 
   const stillRunning = isAlive(pid);
   await killOwned(pid, session); // this attempt only; the caller decides what else to clean up
-  if (!status) throw new Error(stillRunning ? "Mirroring timed out" : "Mirroring stopped unexpectedly (see cast.log)");
-  if (status.stage === "launch" || status.stage === "offer") {
-    fs.copyFileSync(CAST_LOG, CAST_LOG.replace(/\.log$/, "-mirror.log")); // keep the trace; HLS starts a new one
-    return status.message ?? "mirroring unavailable";
+  const lost = stillRunning ? "Mirroring timed out" : "Mirroring stopped unexpectedly (see cast.log)";
+  if (status?.next === "permission") throw screenPermissionError();
+  // The native encoder hanging, crashing or producing no frames is worth one more try with ffmpeg.
+  const native = "helper" in encoder;
+  const next = status?.next ?? (native && (!status || status.stage === "capture") ? "ffmpeg" : undefined);
+  if (next) {
+    fs.copyFileSync(CAST_LOG, CAST_LOG.replace(/\.log$/, "-mirror.log")); // keep the trace; a retry starts a new one
+    return { next, message: status ? `${status.stage}: ${status.message ?? "mirroring unavailable"}` : lost };
   }
+  if (!status) throw new Error(lost);
   if (status.stage === "capture") {
     throw status.message === "no screen frames"
       ? noFramesError()
@@ -420,8 +507,11 @@ export async function stopCast(): Promise<ActiveCast | undefined> {
 
 async function cleanUp(active: ActiveCast): Promise<void> {
   await killOwned(active.pid, active.session);
+  // mirror.js may have relaunched the receiver app since the cast started; its status names the current one. Read it
+  // once the worker has stopped, so it can't change afterwards.
+  const playback = { ...active.playback, ...latestMirrorSession(active.session) };
   try {
-    await adapterFor(active.device.protocol ?? "googlecast").stop(active.device, active.playback ?? {});
+    await adapterFor(active.device.protocol ?? "googlecast").stop(active.device, playback);
   } catch {
     // device unreachable; the stream itself is already stopped locally
   }
