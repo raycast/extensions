@@ -167,9 +167,7 @@ The domain layer has no Raycast imports and is unit tested directly. The UI call
       }
     }
   ],
-  "favorites": [
-    { "kind": "raycast-command", "key": "raycast/github/my-pull-requests" }
-  ],
+  "favorites": [{ "kind": "raycast-command", "key": "raycast/github/my-pull-requests" }],
   "createdAt": "2026-01-02T03:04:05.000Z",
   "updatedAt": "2026-01-02T03:04:05.000Z"
 }
@@ -177,13 +175,13 @@ The domain layer has no Raycast imports and is unit tested directly. The UI call
 
 Target shapes:
 
-| Type | Target fields |
-| --- | --- |
-| `application` | `path` (absolute `.app` bundle), optional `bundleId` |
+| Type              | Target fields                                                                     |
+| ----------------- | --------------------------------------------------------------------------------- |
+| `application`     | `path` (absolute `.app` bundle), optional `bundleId`                              |
 | `raycast-command` | `ownerOrAuthor`, `extensionName`, `commandName`, optional titles; or a `deeplink` |
-| `script-command` | `path`, `commandSlug`, optional `deeplink` and `packageName` |
-| `url` | `url` |
-| `file` | `path`, optional `isDirectory` |
+| `script-command`  | `path`, `commandSlug`, optional `deeplink` and `packageName`                      |
+| `url`             | `url`                                                                             |
+| `file`            | `path`, optional `isDirectory`                                                    |
 
 IDs are opaque stable strings generated with `crypto.randomUUID()`. `order` values are explicit but are always renumbered deterministically on save.
 
