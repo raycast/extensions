@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add four Creafex Lab MCP servers] - {PR_MERGE_DATE}
+
+- Add SimplePost, Simple Muscle, Simple Photo Gallery, and SimpleListen to the official registry. Each uses hosted Streamable HTTP with per-user OAuth, a native Raycast connection, and an `mcp-remote` fallback for other clients.
+
 ## [Add SocialMediaScraper MCP Server] - 2026-12-03
 
 - Add SocialMediaScraper hosted public social-data research and request planning with OAuth account linking, a direct HTTP connection in Raycast and an mcp-remote fallback for other clients; prepaid retrieval and per-page billing require explicit budget approval.
