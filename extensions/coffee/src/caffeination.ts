@@ -5,12 +5,21 @@ import { mkdir, readFile, readdir, rename, rm, rmdir, stat, unlink, utimes, writ
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { parseCaffeinateTimeout } from "./duration";
+import { startScreenSaverWatcher } from "./screenSaver";
 
 export type CaffeinationReason =
   | { kind: "while"; appName: string }
   | { kind: "for"; endsAt: string }
   | { kind: "until"; until: string }
   | { kind: "schedule"; day: string; from: string; to: string };
+
+/** What a session keeps from sleeping for its whole run. */
+export interface SessionPrevention {
+  display: boolean;
+  system: boolean;
+  /** macOS -s, which keeps the system awake only on AC power. */
+  systemOnAC: boolean;
+}
 
 export interface CaffeinationState {
   sessionId: string | null;
@@ -21,6 +30,8 @@ export interface CaffeinationState {
   totalSeconds: number | null;
   startTime: number | null;
   reason?: CaffeinationReason;
+  // Unknown for sessions started before Coffee saved what they prevent.
+  prevention?: SessionPrevention;
   // A session started by Coffee before it tracked ownership. Only offered for
   // an explicit user stop; it is never adopted or stopped implicitly.
   legacySession?: LegacySession;
@@ -49,6 +60,7 @@ interface ManagedSession extends ProcessIdentity {
   startedAt: number;
   durationSeconds: number | null;
   reason?: CaffeinationReason;
+  prevention?: SessionPrevention;
 }
 
 const SESSION_KEY = "caffeinationSession";
@@ -88,30 +100,56 @@ export function parseReason(value: unknown): CaffeinationReason | undefined {
   return undefined;
 }
 
-async function listProcesses(pid?: number): Promise<ProcessIdentity[]> {
-  const args = pid === undefined ? ["-axww"] : ["-ww", "-p", String(pid)];
-  const output = await new Promise<string>((resolve, reject) => {
+export function parsePrevention(value: unknown): SessionPrevention | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const { display, system, systemOnAC } = value as Record<string, unknown>;
+  if (typeof display !== "boolean" || typeof system !== "boolean" || typeof systemOnAC !== "boolean") return undefined;
+  return { display, system, systemOnAC };
+}
+
+function preventionFromArgs(args: string[], timed: boolean): SessionPrevention {
+  const flags = new Set(args.filter((arg) => /^-[dimsu]+$/.test(arg)).flatMap((arg) => [...arg.slice(1)]));
+  // caffeinate asserts -i only when it's given no assertion flag at all.
+  if (flags.size === 0) flags.add("i");
+  return {
+    // Without -t, caffeinate releases -u after 5 seconds.
+    display: flags.has("d") || (timed && flags.has("u")),
+    system: flags.has("i"),
+    systemOnAC: flags.has("s"),
+  };
+}
+
+/** Resolves "" only when the one selected PID no longer exists. */
+function runPs(args: string[], env: NodeJS.ProcessEnv, pidSelected: boolean): Promise<string> {
+  return new Promise((resolve, reject) => {
     execFile(
       "/bin/ps",
-      [...args, "-o", "pid=,uid=,lstart=,comm="],
-      {
-        encoding: "utf8",
-        env: { ...process.env, LC_ALL: "C", TZ: "UTC" },
-        timeout: PROCESS_QUERY_TIMEOUT_MS,
-        maxBuffer: 8 * 1024 * 1024,
-      },
+      args,
+      { encoding: "utf8", env, timeout: PROCESS_QUERY_TIMEOUT_MS, maxBuffer: 8 * 1024 * 1024 },
       (error, stdout, stderr) => {
-        // macOS ps exits 1 without output when the selected PID no longer exists.
+        // macOS ps exits 1 without output when the selected PID no longer exists, and 0 without
+        // output when it can't read the process table.
         // Permission errors, timeouts and malformed output must not erase ownership.
-        if (error && !(pid !== undefined && error.code === 1 && !stdout.trim() && !stderr.trim())) {
+        if (error && !(pidSelected && error.code === 1 && !stdout.trim() && !stderr.trim())) {
           reject(error);
+        } else if (!error && !stdout.trim()) {
+          reject(new Error(stderr.trim() || "Cannot read the macOS process table"));
         } else {
           resolve(stdout);
         }
       },
     );
   });
-  if (!output.trim() && pid !== undefined) return [];
+}
+
+async function listProcesses(pid?: number): Promise<ProcessIdentity[]> {
+  const args = pid === undefined ? ["-axww"] : ["-ww", "-p", String(pid)];
+  const output = await runPs(
+    [...args, "-o", "pid=,uid=,lstart=,comm="],
+    { ...process.env, LC_ALL: "C", TZ: "UTC" },
+    pid !== undefined,
+  );
+  if (!output.trim()) return [];
   const processes: ProcessIdentity[] = [];
   for (const line of output.trim().split("\n")) {
     const match = /^\s*(\d+)\s+(-?\d+)\s+(\w+\s+\w+\s+\d+\s+\d+:\d+:\d+\s+\d+)\s+(.+?)\s*$/.exec(line);
@@ -127,17 +165,7 @@ async function listProcesses(pid?: number): Promise<ProcessIdentity[]> {
 }
 
 async function getProcessArgs(pid: number): Promise<string | undefined> {
-  const output = await new Promise<string>((resolve, reject) => {
-    execFile(
-      "/bin/ps",
-      ["-ww", "-p", String(pid), "-o", "args="],
-      { encoding: "utf8", env: { ...process.env, LC_ALL: "C" }, timeout: PROCESS_QUERY_TIMEOUT_MS },
-      (error, stdout, stderr) => {
-        if (error && !(error.code === 1 && !stdout.trim() && !stderr.trim())) reject(error);
-        else resolve(stdout);
-      },
-    );
-  });
+  const output = await runPs(["-ww", "-p", String(pid), "-o", "args="], { ...process.env, LC_ALL: "C" }, true);
   return output.trim() || undefined;
 }
 
@@ -267,7 +295,7 @@ async function readSession(processes?: ProcessIdentity[]): Promise<ManagedSessio
       Number.isFinite(value.startedAt) &&
       (value.durationSeconds === null || (Number.isSafeInteger(value.durationSeconds) && value.durationSeconds > 0))
     )
-      session = { ...value, reason: parseReason(value.reason) };
+      session = { ...value, reason: parseReason(value.reason), prevention: parsePrevention(value.prevention) };
   } catch {
     /* Older or malformed records cannot establish ownership. */
   }
@@ -295,6 +323,7 @@ async function getLegacyCutoff(): Promise<number> {
 async function findLegacySession(
   processes: ProcessIdentity[],
   session?: ManagedSession,
+  { strict = false } = {},
 ): Promise<(LegacySession & ProcessIdentity) | undefined> {
   const cutoff = await getLegacyCutoff();
   const candidates: (LegacySession & ProcessIdentity)[] = [];
@@ -302,13 +331,37 @@ async function findLegacySession(
     if (entry.executable !== EXECUTABLE || entry.uid !== process.getuid?.() || entry.pid === session?.pid) continue;
     const startedAt = Date.parse(`${entry.createdAt} UTC`);
     if (!Number.isFinite(startedAt) || startedAt >= cutoff) continue;
-    const match = LEGACY_ARGS.exec((await getProcessArgs(entry.pid)) ?? "");
+    // An unreadable candidate could be Coffee's, so no other candidate is unambiguous.
+    const args = await getProcessArgs(entry.pid).catch((error) => {
+      if (strict) throw error;
+      return null;
+    });
+    if (args === null) return undefined;
+    const match = LEGACY_ARGS.exec(args ?? "");
     if (!match) continue;
     const endsAt = match[1] === "t" ? startedAt + Number(match[2]) * 1000 : null;
     candidates.push({ ...entry, endsAt });
   }
   // Two matching processes mean at least one is not Coffee's; offer neither.
   return candidates.length === 1 ? candidates[0] : undefined;
+}
+
+function describeState(
+  session: ManagedSession | undefined,
+  externalCount: number | null,
+  legacySession?: LegacySession,
+): CaffeinationState {
+  return {
+    sessionId: session ? sessionId(session) : null,
+    isRunning: Boolean(session) || Boolean(externalCount),
+    isManaged: Boolean(session),
+    externalCount,
+    totalSeconds: session?.durationSeconds ?? null,
+    startTime: session?.startedAt ?? null,
+    reason: session?.reason,
+    prevention: session?.prevention,
+    ...(legacySession && { legacySession }),
+  };
 }
 
 async function readState(): Promise<CaffeinationState> {
@@ -318,16 +371,31 @@ async function readState(): Promise<CaffeinationState> {
   const externalCount = processes.filter(
     ({ executable, pid }) => (executable === EXECUTABLE || executable === "caffeinate") && pid !== session?.pid,
   ).length;
-  return {
-    sessionId: session ? sessionId(session) : null,
-    isRunning: Boolean(session) || externalCount > 0,
-    isManaged: Boolean(session),
+  return describeState(
+    session,
     externalCount,
-    totalSeconds: session?.durationSeconds ?? null,
-    startTime: session?.startedAt ?? null,
-    reason: session?.reason,
-    ...(legacy && { legacySession: { pid: legacy.pid, createdAt: legacy.createdAt, endsAt: legacy.endsAt } }),
-  };
+    legacy && { pid: legacy.pid, createdAt: legacy.createdAt, endsAt: legacy.endsAt },
+  );
+}
+
+/** Reads the state after an operation that already happened, so a failed read can't make it look failed. */
+export async function stateAfter(
+  read: () => Promise<CaffeinationState>,
+  fallback = describeState(undefined, null),
+): Promise<CaffeinationState> {
+  try {
+    return await read();
+  } catch (error) {
+    console.error("Cannot read Coffee's state:", error);
+    return fallback;
+  }
+}
+
+export async function conditionalStopResult(
+  stopped: boolean,
+  read: () => Promise<CaffeinationState>,
+): Promise<ConditionalStopResult> {
+  return { stopped, state: stopped ? await stateAfter(read) : await read() };
 }
 
 async function stopSession(expectedSessionId?: string): Promise<boolean> {
@@ -366,7 +434,7 @@ export function getMacCaffeinationState(): Promise<CaffeinationState> {
 export function stopMacCaffeinate(): Promise<CaffeinationState> {
   return withSessionLock(async () => {
     await stopSession();
-    return readState();
+    return stateAfter(readState);
   });
 }
 
@@ -374,7 +442,9 @@ export function stopMacCaffeinate(): Promise<CaffeinationState> {
 export function stopMacLegacyCaffeinate(expected: LegacySession): Promise<CaffeinationState> {
   return withSessionLock(async () => {
     const processes = await listProcesses();
-    const legacy = await findLegacySession(processes, await readSession(processes));
+    const session = await readSession(processes);
+    // A failed inspection must not read as the session having ended.
+    const legacy = await findLegacySession(processes, session, { strict: true });
     if (!legacy || legacy.pid !== expected.pid || legacy.createdAt !== expected.createdAt) {
       throw new Error("The previous Coffee session is no longer running");
     }
@@ -391,18 +461,19 @@ export function stopMacLegacyCaffeinate(expected: LegacySession): Promise<Caffei
       if (attempt === STOP_POLL_ATTEMPTS - 1) throw new Error("The previous Coffee session did not stop");
       await delay(STOP_POLL_INTERVAL_MS);
     }
-    return readState();
+    return stateAfter(readState, describeState(session, null));
   });
 }
 
 export function stopMacCaffeinateIfMatches(expectedSessionId: string): Promise<ConditionalStopResult> {
-  return withSessionLock(async () => {
-    const stopped = await stopSession(expectedSessionId);
-    return { stopped, state: await readState() };
-  });
+  return withSessionLock(async () => conditionalStopResult(await stopSession(expectedSessionId), readState));
 }
 
-export async function startMacCaffeinate(args: string[], reason?: CaffeinationReason): Promise<CaffeinationState> {
+export async function startMacCaffeinate(
+  args: string[],
+  reason?: CaffeinationReason,
+  options?: { allowScreenSaver?: boolean },
+): Promise<CaffeinationState> {
   const durationSeconds = parseCaffeinateTimeout(args);
   return withSessionLock(async () => {
     await stopSession();
@@ -412,21 +483,22 @@ export async function startMacCaffeinate(args: string[], reason?: CaffeinationRe
       child.once("error", reject);
       child.once("spawn", resolve);
     });
+    let session: ManagedSession;
     try {
       const identity = child.pid === undefined ? undefined : await getProcessIdentity(child.pid);
       if (!identity || identity.executable !== EXECUTABLE || identity.uid !== process.getuid?.()) {
         throw new Error("Cannot identify Coffee's caffeinate process");
       }
-      const session: ManagedSession = {
+      session = {
         ...identity,
         version: 1,
         startedAt,
         durationSeconds,
         reason,
+        prevention: preventionFromArgs(args, durationSeconds !== null),
       };
       await LocalStorage.setItem(SESSION_KEY, JSON.stringify(session));
       child.unref();
-      return await readState();
     } catch (error) {
       // This child is still attached to this command and has not been reaped;
       // roll it back if we cannot persist a verifiable ownership record.
@@ -434,5 +506,7 @@ export async function startMacCaffeinate(args: string[], reason?: CaffeinationRe
       await LocalStorage.removeItem(SESSION_KEY);
       throw error;
     }
+    if (options?.allowScreenSaver) startScreenSaverWatcher(session);
+    return stateAfter(readState, describeState(session, null));
   });
 }

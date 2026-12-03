@@ -1,8 +1,8 @@
-import { useState } from "react";
-import { useFetch } from "@raycast/utils";
+import { useRef, useState } from "react";
+import { useCachedPromise } from "@raycast/utils";
 import { useMigratedCachedState } from "./migrateCachedState";
 import { Alert, Color, Icon, Toast, confirmAlert, showToast } from "@raycast/api";
-import { WordReferenceErrorResponse, wordReferenceRequestHeaders } from "../wordreference";
+import { WordReferenceErrorResponse, fetchWordReferenceText, getWordReferenceAutocompleteUrl } from "../wordreference";
 
 export function useSearchTranslations({
   initialSearch = "",
@@ -13,36 +13,59 @@ export function useSearchTranslations({
 }) {
   const [searchText, setSearchText] = useState(initialSearch);
 
-  const { data: response, isLoading } = useFetch<SearchTranslationsResponse>(
-    `https://www.wordreference.com/autocomplete?dict=${translationKey}&query=${encodeURIComponent(searchText.trim())}`,
-    {
-      method: "GET",
-      headers: wordReferenceRequestHeaders,
-      keepPreviousData: true,
-      parseResponse: async (response) => {
-        const body = await response.text();
+  const query = searchText.trim();
+  const abortable = useRef<AbortController>(null);
+  const {
+    data: search,
+    isLoading,
+    error,
+  } = useCachedPromise(
+    async (dictionary: string, text: string): Promise<SearchTranslationsResult> => {
+      const result = await fetchWordReferenceText(
+        getWordReferenceAutocompleteUrl(dictionary, text),
+        abortable.current?.signal,
+      );
+      const response: SearchTranslationsResponse =
+        result.type === "success" ? { type: "success", data: parseSearchTranslations(result.body, text) } : result;
 
-        if (response.status >= 400) {
-          return {
-            type: "error",
-            status: response.status,
-            statusText: response.statusText,
-          };
-        }
-
-        return {
-          type: "success",
-          data: parseSearchTranslations(body, searchText.trim()),
-        };
-      },
-      execute: !!searchText.trim(),
+      return { dictionary, query: text, response };
     },
+    [translationKey, query],
+    { keepPreviousData: true, execute: !!query, abortable },
   );
 
+  const [clearedQuery, setClearedQuery] = useState<string>();
+  const updateSearchText = (text: string) => {
+    if (!text.trim()) {
+      setClearedQuery(search?.query);
+    }
+    setSearchText(text);
+  };
+
+  const isCurrentSearch =
+    !!search &&
+    search.dictionary === translationKey &&
+    (search.query === query || (search.query !== clearedQuery && isSameWordBeingTyped(search.query, query)));
+  const response = isCurrentSearch ? search.response : undefined;
   const data = response?.type === "success" ? response.data : [];
   const errorResponse = response?.type === "error" ? response : undefined;
 
-  return { searchText, setSearchText, data, isLoading, errorResponse };
+  const isWaitingForResults = !!query && !response && !error;
+
+  return {
+    searchText,
+    setSearchText: updateSearchText,
+    data,
+    isLoading: isLoading || isWaitingForResults,
+    errorResponse,
+  };
+}
+
+function isSameWordBeingTyped(previousQuery: string, query: string): boolean {
+  const previous = previousQuery.toLowerCase();
+  const current = query.toLowerCase();
+
+  return current.startsWith(previous) || previous.startsWith(current);
 }
 
 function getMatchRank(word: string, query: string): number {
@@ -126,6 +149,12 @@ type SearchTranslationsResponse =
       data: SearchTranslation[];
     }
   | WordReferenceErrorResponse;
+
+interface SearchTranslationsResult {
+  dictionary: string;
+  query: string;
+  response: SearchTranslationsResponse;
+}
 
 export interface RecentSearch {
   word: string;

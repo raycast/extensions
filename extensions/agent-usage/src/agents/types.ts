@@ -18,6 +18,7 @@ export type AgentId =
   | "zai"
   | "minimax"
   | "minimaxcn"
+  | "mistral"
   | "opencode-go"
   | "openrouter"
   | "raycast";
@@ -62,6 +63,7 @@ export interface AgentVisibilityPreferences {
   showKimi: boolean;
   showMinimax: boolean;
   showMinimaxCN: boolean;
+  showMistral: boolean;
   showOpencodeGo: boolean;
   showOpenRouter: boolean;
   showRaycast: boolean;
