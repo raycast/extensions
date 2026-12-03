@@ -2,9 +2,11 @@ import { Action, ActionPanel, Color, Icon, Keyboard, List } from "@raycast/api";
 import { withAccessToken } from "@raycast/utils";
 import { LookGrid } from "./components/card-views";
 import { RepositoryList } from "./components/repository-list";
-import { SetupForm, useSetupStatus } from "./components/setup-form";
+import { CommitForMe } from "./components/commit-for-me";
+import { SetupForm } from "./components/setup-form";
+import { useSetupStatus } from "./lib/hooks";
 import { github } from "./lib/github";
-import { workflowRunUrl } from "./lib/setup";
+import { movedTo, profileRepo, workflowRunUrl } from "./lib/setup";
 
 const ago = (iso: string) => {
   const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
@@ -52,7 +54,7 @@ function SetUpGlancecard() {
     );
   }
   const { login, home, workflow, dependabot, latest, lastRun, cards } = status;
-  const repo = `${login}/${login}`;
+  const repo = profileRepo(login);
   const behind = workflow?.version && workflow.version !== latest;
 
   return (
@@ -100,6 +102,15 @@ function SetUpGlancecard() {
         }
         actions={
           <ActionPanel>
+            {workflow && behind ? (
+              <CommitForMe
+                title={`Update to ${latest} for Me`}
+                repo={repo}
+                changes={async () => ({
+                  workflow: { path: workflow.path, text: await movedTo(workflow.text, latest), was: workflow.text },
+                })}
+              />
+            ) : null}
             {setUp}
             {workflow ? <Action.OpenInBrowser title="Open Workflow on GitHub" url={workflow.url} /> : null}
             {workflow ? (
@@ -134,6 +145,9 @@ function SetUpGlancecard() {
         }
         actions={
           <ActionPanel>
+            {home && !dependabot.watchesActions ? (
+              <CommitForMe title="Set up Dependabot for Me" repo={repo} changes={{ dependabot: true }} />
+            ) : null}
             {setUp}
             {refresh}
           </ActionPanel>

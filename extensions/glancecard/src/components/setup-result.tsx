@@ -1,7 +1,7 @@
 // What a setup comes to: a whole workflow for whoever has none (or starts over), or one card's
 // change to the workflow they have; then the README embeds and the GitHub pages that take them.
-// Nothing is written on GitHub from here: every change is a page the viewer commits, so the
-// extension needs no write access to anyone's repositories.
+// Every change is a GitHub page the viewer commits, so reading is all the extension needs; whoever
+// lets it write gets it committed and run in one confirmation instead ("… for Me").
 import { Action, ActionPanel, Clipboard, Detail, Icon, Keyboard, open, showHUD, showToast, Toast } from "@raycast/api";
 import { REPO_SECTIONS } from "glancecard";
 import { plan, seasonHint } from "glancecard/setup";
@@ -18,6 +18,7 @@ import {
   newFileUrl,
   planOf,
   profileEmbed,
+  profileRepo,
   readmeEditUrl,
   repositoryEmbed,
   workflowRunUrl,
@@ -26,6 +27,7 @@ import {
   type Setup,
 } from "../lib/setup";
 import { lineDiff, placeCard, reposBeside, type CardRef } from "../lib/workflow-patch";
+import { CommitForMe } from "./commit-for-me";
 import type { SetupRequest } from "./setup-form";
 
 const fence = (lang: string, text: string) => `\`\`\`${lang}\n${text.trimEnd()}\n\`\`\``;
@@ -105,13 +107,16 @@ function WorkflowAction({
 /** A whole workflow, for a viewer without one or starting over. */
 export function SetupResult({ setup, status }: { setup: Setup; status: SetupStatus }) {
   const { login, home, workflow: existing } = status;
-  const branch = home?.branch ?? "main";
+  const repo = profileRepo(login);
+  // Before the repository exists its branch is unknown: raw.githubusercontent.com reads HEAD as the default one.
+  const branch = home?.branch ?? "HEAD";
   const version = status.latest;
   const p = planOf(setup);
   const yaml = buildWorkflow(setup, login, version);
   const path = existing?.path ?? WORKFLOW_PATH;
+  const profile = setup.profile ? profileEmbed(p, login) : undefined;
   const embeds: Embed[] = [
-    ...(setup.profile ? [{ full: `${login}/${login}`, title: "Profile", text: profileEmbed(p, login) }] : []),
+    ...(profile ? [{ full: repo, title: "Profile", text: profile }] : []),
     ...setup.repos.map((full) => ({
       full,
       title: full,
@@ -122,10 +127,11 @@ export function SetupResult({ setup, status }: { setup: Setup; status: SetupStat
 
   const markdown = [
     `# Your glancecard setup`,
-    `glancecard **${version}**, refreshing the cards in \`${login}/${login}\`.`,
+    `glancecard **${version}**, refreshing the cards in \`${repo}\`.`,
+    `*Set up for Me* commits all of it${setup.profile ? ", your profile card in the README included," : ""} and runs it once, after you confirm the list of files; or put it on GitHub yourself, as below.`,
     p.season ? `> ${seasonHint(p.season, p.seasonPaired)}` : "",
     !home
-      ? `**First, create your profile repository**, \`${login}/${login}\`, with a README (tick *Add a README file*): the cards live there, and its README is the first one people see. Then open *Set up Glancecard* again, and the workflow and the embeds go there in a click.`
+      ? `**Your profile repository**, \`${repo}\`, does not exist yet: *Set up for Me* creates it. By hand, create it with a README (tick *Add a README file*): the cards live there, and its README is the first one people see. Then open *Set up Glancecard* again, and the workflow and the embeds go there in a click.`
       : "",
     existing
       ? `**This replaces \`${path}\`**, the whole file${existing.steps > 1 ? ` and its ${existing.steps} glancecard steps` : ""}: to change one card and keep the rest, open that card and use *Use on GitHub*. The action copies the whole file: in GitHub's editor, select all (⌘A) and paste over it.`
@@ -149,6 +155,20 @@ export function SetupResult({ setup, status }: { setup: Setup; status: SetupStat
       actions={
         <ActionPanel>
           <ActionPanel.Section title="On GitHub">
+            <CommitForMe
+              title="Set up for Me"
+              repo={repo}
+              changes={{
+                workflow: { path, text: yaml, was: existing?.text ?? null },
+                dependabot: needsDependabot,
+                readme: profile ? { embed: profile, outDirs: [existing?.outDir] } : undefined,
+              }}
+              extra={embeds
+                .filter((e) => e.full !== repo)
+                .map((e) => (
+                  <EmbedAction key={e.full} embed={e} />
+                ))}
+            />
             {!home ? (
               <Action.OpenInBrowser
                 title="Create Profile Repository"
@@ -216,6 +236,7 @@ export function PatchResult({
   workflow: FoundWorkflow;
 }) {
   const { login, home } = status;
+  const repo = profileRepo(login);
   const branch = home?.branch ?? "main";
   const card: CardRef = request.repo ? { kind: "repo", full: request.repo } : { kind: "profile", login };
   const p = plan({
@@ -250,7 +271,7 @@ export function PatchResult({
   const outDir = patched.outDir;
   const embed: Embed =
     card.kind === "profile"
-      ? { full: `${login}/${login}`, title: "Profile", text: profileEmbed(p, login, outDir) }
+      ? { full: repo, title: "Profile", text: profileEmbed(p, login, outDir) }
       : {
           full: card.full,
           title: card.full,
@@ -270,7 +291,7 @@ export function PatchResult({
       : `**A change to \`${workflow.path}\`**, the rest of the file as it is:\n\n${patched.changes.map((c) => `- ${c}`).join("\n")}\n\n${fence("diff", lineDiff(workflow.text, patched.text))}`,
     unchanged
       ? ""
-      : `*Copy Workflow and Open It on GitHub* copies the whole file: in GitHub's editor, select all (⌘A), paste over it and commit. Then **run it once** from the Actions tab.`,
+      : `*Commit for Me* commits it${card.kind === "profile" ? " and the card's embed in your README" : ""} and runs it once, after you confirm. By hand, *Copy Workflow and Open It on GitHub* copies the whole file: in GitHub's editor, select all (⌘A), paste over it and commit. Then **run it once** from the Actions tab.`,
     `**The embed** for ${card.kind === "profile" ? "your profile README" : `${card.full}'s README`}${unchanged ? "" : ": the file names follow the look, so an embed already there needs this one"}:`,
     fence("html", embed.text),
   ]
@@ -283,6 +304,17 @@ export function PatchResult({
       markdown={markdown}
       actions={
         <ActionPanel>
+          {!unchanged || card.kind === "profile" ? (
+            <CommitForMe
+              title="Commit for Me"
+              repo={repo}
+              changes={{
+                workflow: unchanged ? undefined : { path: workflow.path, text: patched.text, was: workflow.text },
+                readme: card.kind === "profile" ? { embed: embed.text, outDirs: [outDir, workflow.outDir] } : undefined,
+              }}
+              extra={card.kind === "repo" ? <EmbedAction embed={embed} /> : undefined}
+            />
+          ) : null}
           {unchanged ? null : <WorkflowAction status={status} path={workflow.path} text={patched.text} exists />}
           <EmbedAction embed={embed} />
           <Action.OpenInBrowser title="Run It on GitHub" icon={Icon.Play} url={workflowRunUrl(login, workflow.path)} />

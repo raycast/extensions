@@ -4,6 +4,39 @@
 
 - Add FinHot to the official registry: bilingual China and global financial market intelligence with clustered market-moving stories, hot topics, curated updates, daily and weekly briefs, and primary filing and financial wire search. 7 read-only tools. Hosted Streamable HTTP server at https://finhot.wangdada8208.xyz/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.
 
+## [Add Cue-Queue MCP Server] - 2026-12-03
+
+- Add Cue-Queue to the official registry: turn business processes into AI workflows in a workspace your team and its AI assistants share, with instructions, documents, pipelines of work and dashboards. Hosted Streamable HTTP server at https://mcp.cue-queue.com with OAuth 2.1 sign-in (dynamic client registration or a client ID metadata document, and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free to start.
+
+## [Update the Recued entry] - 2026-12-03
+
+- Say in the Recued entry's description that Recued must be running. From Recued 26.11.29, `recued --mcp` passes each request to the Recued already running on the same computer, and `recued start` starts it. The configuration is unchanged.
+
+## [Add EverMe and EverOS MCP Servers] - 2026-12-03
+
+- Add EverMe to the official registry: one memory for all your AI tools. Search past decisions and fixes, read your profile, and save what you ask to keep. Hosted Streamable HTTP server at https://api.everme.evermind.ai/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+- Add EverOS to the official registry: the context and memory layer for an organization's AI agents. Hosted Streamable HTTP server at https://everos-mcp.evermind.ai/mcp with OAuth 2.1 sign-in (dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Memroot MCP Server] - 2026-12-03
+
+- Add Memroot to the official registry: one engineering memory for coding agents and AI assistants that belongs to you, your project and your team; check it for the task at hand, save decisions, fixes and conventions with evidence, and archive or restore outdated memories. Hosted Streamable HTTP server at https://api.memroot.dev/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free plan, with paid plans available.
+
+## [Add Nudger MCP Server] - 2026-12-03
+
+- Add Nudger to the official registry: eco product comparison for France with Nudger's ImpactScore out of 20, EU energy labels, prices and used or refurbished offers. Hosted Streamable HTTP server at https://mcp.nudger.fr/mcp with no sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free.
+
+## [Add Atwork MCP Server] - 2026-12-03
+
+- Add Atwork to the official registry: a workspace for teams with sheets, tasks, pages and dashboards. Ask what is overdue, total a sheet by any field, add tasks, update rows, post comments and draft pages. Hosted Streamable HTTP server at https://mcp.atwork.so/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Works on the free plan.
+
+## [Add Genaya MCP Server] - 2026-12-03
+
+- Add Genaya to the official registry: ask about appointments, clients, invoices, calls, tasks and revenue in your Genaya organization, and confirm the changes it prepares (a task, a reschedule, an invoice draft or a text) before they run. Hosted Streamable HTTP server at https://api.genaya.com/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Needs a Genaya account (paid plans, each starting with a 14-day free trial).
+
+## [Update Multi Books MCP Server] - 2026-12-03
+
+- Update Multi Books' description to the programs it connects today: Zoho Books, FreeAgent and FreshBooks companies. Xero is no longer one of them. The address, sign-in and registry id are unchanged.
+
 ## [Add DataXAPI MCP Server] - 2026-12-03
 
 - Add DataXAPI to the official registry: public posts, comments, accounts, search results and hot lists from Douyin, Xiaohongshu (RedNote), WeChat Official Accounts and Channels, Weibo, Bilibili, Zhihu, Kuaishou, TikTok, X, YouTube, Instagram, Reddit and the Meta and Google ad libraries. Five tools; finding endpoints and their prices works without an account. Hosted Streamable HTTP server at https://api.dataxapi.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE) or an API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Paid per call; failed calls are not charged.

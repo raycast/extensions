@@ -20,6 +20,84 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://finhot.wangdada8208.xyz/api/mcp",
   },
   {
+    name: "cue-queue",
+    title: "Cue-Queue",
+    description:
+      "Turn business processes into AI workflows: one workspace where your team and its AI assistants do the work together. Read and write the instructions and documents your work runs on, keep work items in pipelines several assistants and people work through at once, search by name, phrase or meaning, and open dashboards over the workspace. Official server run by Quantod. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration or a client ID metadata document, and PKCE); a Cue-Queue account is required (free to start), and you sign in through the browser with no API key. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://cue-queue.com/icon-512.png",
+    homepage: "https://cue-queue.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.cue-queue.com"],
+    },
+    remoteUrl: "https://mcp.cue-queue.com",
+  },
+  {
+    name: "everme",
+    title: "EverMe",
+    description:
+      "One memory for all your AI tools: search your past decisions and fixes, read your profile, and save what you ask to keep. Nothing is saved unless you ask. Official server run by Evermind AI. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration and PKCE); an EverMe account is required. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://raw.githubusercontent.com/EverMind-AI/EverMe/main/plugins/antigravity/assets/everme-logo.png",
+    homepage: "https://everme.evermind.ai",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.everme.evermind.ai/mcp"],
+    },
+    remoteUrl: "https://api.everme.evermind.ai/mcp",
+  },
+  {
+    name: "everos",
+    title: "EverOS",
+    description:
+      "EverOS is the context and memory layer for your organization's AI agents: search, save and delete memories in one memory space, and read the profile EverOS builds from them. Official server run by Evermind AI. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration); an EverOS account is required. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://raw.githubusercontent.com/EverMind-AI/Plugins/main/antigravity/assets/everos-logo.png",
+    homepage: "https://evermind.ai/everos",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://everos-mcp.evermind.ai/mcp"],
+    },
+    remoteUrl: "https://everos-mcp.evermind.ai/mcp",
+  },
+  {
+    name: "memroot",
+    title: "Memroot",
+    description:
+      "One engineering memory for your coding agents and AI assistants that belongs to you, your project and your team. Check Memroot for the task at hand and get a small memory pack of only what matters, save decisions, root causes, fixes, conventions and failed approaches with evidence and Git context, and archive or restore outdated memories. 9 tools. Official server run by Memroot. Hosted Streamable HTTP server at https://api.memroot.dev/mcp with OAuth 2.1 sign-in in the browser (dynamic client registration and PKCE), no API key to paste; a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. For the full experience in coding agents (automatic Memroot checks and session capture), run `npx memroot setup`. A Memroot account is required: Free plan, with paid plans available. The hosted service is closed source.",
+    icon: "https://memroot.dev/apple-icon.png",
+    homepage: "https://memroot.dev",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.memroot.dev/mcp"],
+    },
+    remoteUrl: "https://api.memroot.dev/mcp",
+  },
+  {
+    name: "nudger",
+    title: "Nudger",
+    description:
+      "Compare products for the French market by environmental impact: Nudger's ImpactScore out of 20 and the product's rank in its category, the EU EPREL energy class, technical attributes, new, used and refurbished offers, price history and buying advice. Read-only tools. Ranking depends only on the ImpactScore or the price, never on commissions; merchant links are affiliate links and are disclosed in every result. Tool texts are in French. Hosted Streamable HTTP server with no account or API key. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://nudger.fr/nudger-icon-512x512.png",
+    homepage: "https://nudger.fr/assistant-ia",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.nudger.fr/mcp?client=raycast"],
+    },
+    remoteUrl: "https://mcp.nudger.fr/mcp?client=raycast",
+  },
+  {
+    name: "genaya",
+    title: "Genaya",
+    description:
+      "Ask Genaya, the app that runs a service business (scheduling, CRM, estimates, invoices, payments and an AI receptionist), about your own organization from your AI assistant: appointments this week, a client and their open invoices, calls, tasks and revenue. With the changes permission it prepares a task, a reschedule, an invoice draft or a text, and you confirm it in the chat or on a Genaya page before it runs. 7 tools. Official server run by Genaya. Hosted Streamable HTTP server with OAuth 2.1 sign-in (PKCE and dynamic client registration); a Genaya account is required (paid plans, each starting with a 14-day free trial). Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://www.genaya.com/icon-512.png",
+    homepage: "https://developer.genaya.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.genaya.com/mcp"],
+    },
+    remoteUrl: "https://api.genaya.com/mcp",
+  },
+  {
     name: "dataxapi",
     title: "DataXAPI",
     description:
@@ -2044,6 +2122,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
   },
   {
+    name: "atwork",
+    title: "Atwork",
+    description:
+      "Atwork is a workspace for teams: sheets, tasks, pages and dashboards, with AI agents built in. Ask what is overdue, total a sheet by any field, add tasks, update rows, post comments and draft pages. The assistant acts as you and sees only what you can see, and actions outside your workspace are not offered. Hosted remote Streamable HTTP server at https://mcp.atwork.so/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (dynamic client registration and PKCE), no API key to paste. Works on the free plan. The hosted service is closed source.",
+    icon: "https://raw.githubusercontent.com/atwork-so/atwork-ai-plugin/main/.claude-plugin/icon.png",
+    homepage: "https://atwork.so/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.atwork.so/mcp"],
+    },
+    remoteUrl: "https://mcp.atwork.so/mcp",
+  },
+  {
     name: "ausca",
     title: "Ausca",
     description:
@@ -3611,7 +3702,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "multi-books",
     title: "Multi Books",
     description:
-      "Multi Books connects the books of your own Xero organizations, Zoho Books organizations and FreeAgent companies to Raycast - several companies at once, with one answer across all of them. Find invoices and bills, create invoices, estimates and credit notes, record bills, spending and payments, and read profit and loss, balance sheets and aged debtors, with a read-only switch per company. Hosted remote Streamable HTTP server; OAuth 2.1 sign-in with dynamic client registration, no API key to paste.",
+      "Multi Books connects the books of your own Zoho Books, FreeAgent and FreshBooks companies to Raycast. One question can cover all of them. Find invoices and bills, create invoices, estimates and credit notes, and record bills, spending and payments. Read profit and loss, balance sheets and aged debtors, with a read-only switch per company. Hosted remote server with OAuth 2.1 sign-in, no API key to paste.",
     icon: "https://lumman.co/icon-books-512.png",
     homepage: "https://lumman.co/mcp/multi-books",
     configuration: {
@@ -4049,7 +4140,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "recued",
     title: "Recued",
     description:
-      "Connect your AI apps to Recued, the server you run yourself between AI and your mail, calendar, files and CRM records. An app sees only the tools its contract grants: reads run at once, and by default anything that writes or deletes waits for your approval in the Recued web app, with every call recorded. Local stdio server: the `recued` command (`recued --mcp`) on the computer Recued runs on, with the key of a contract you make in the Recued web app (Contracts) as `RECUED_MCP_TOKEN`. If an app cannot find the command, set it to the full path that `which recued` prints. Free and open source (AGPL-3.0); install Recued first.",
+      "Connect your AI apps to Recued, the server you run yourself between AI and your mail, calendar, files and CRM records. An app sees only the tools its contract grants: reads run at once, and by default anything that writes or deletes waits for your approval in the Recued web app, with every call recorded. Local stdio server: the `recued` command (`recued --mcp`), with the key of a contract you make in the Recued web app (Contracts) as `RECUED_MCP_TOKEN`. It passes each request to the Recued running on the same computer, so Recued must be running: `recued start` starts it. If an app cannot find the command, set it to the full path that `which recued` prints. Free and open source (AGPL-3.0); install Recued first.",
     icon: "https://raw.githubusercontent.com/recued/recued/main/.github/assets/recued-logo-400x400.png",
     homepage: "https://recued.com/docs/guides/connect-to-recued/",
     configuration: {
