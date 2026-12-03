@@ -1,6 +1,6 @@
 # Changelog
 
-## [Fix Last Visited Repository] - {PR_MERGE_DATE}
+## [Fix Last Visited Repository] - 2026-12-03
 
 ### Fixed
 - **Open Last Visited Git Repository**: Open the repository that was actually visited last instead of the one from the cached list, and stop recording a visit for the cached repository before the stored list is read
