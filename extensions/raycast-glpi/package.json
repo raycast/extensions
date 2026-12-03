@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "raycast-glpi",
   "title": "GLPI",
-  "description": "View and manage GLPI Ticket",
+  "description": "View GLPI tickets, change statuses, and add followups using your GLPI server and account.",
   "icon": "icon.png",
   "author": "massimiliano_pasquini",
   "platforms": [
