@@ -1,4 +1,4 @@
-import { launchCommand, LaunchType, showToast, Toast } from "@raycast/api";
+import { launchCommand, LaunchType } from "@raycast/api";
 
 export async function refreshMenuBar() {
   // The menu bar reads the snapshot the mutation just saved, so this costs no request.
@@ -12,13 +12,6 @@ export function message(error: unknown) {
   return error instanceof Error
     ? error.message
     : "Something went wrong. Try refreshing.";
-}
-export async function notifyError(title: string, error: unknown) {
-  await showToast({
-    style: Toast.Style.Failure,
-    title,
-    message: message(error),
-  });
 }
 export function launch(name: string, context?: Record<string, unknown>) {
   return launchCommand({ name, type: LaunchType.UserInitiated, context });

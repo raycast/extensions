@@ -9,6 +9,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import { resources, startTimer, timer, updateTimer } from "./lib/api";
 import {
@@ -198,12 +199,7 @@ export function StartTimerForm({
           ...current,
           project: "Required for team timers",
         }));
-      else
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Can't start this timer",
-          message: message(error),
-        });
+      else await showFailureToast(error, { title: "Can't start this timer" });
       return;
     }
     const chosenBilling = billing();
@@ -250,10 +246,8 @@ export function StartTimerForm({
       }
     } catch (error) {
       if (auth.handle(error)) return;
-      await showToast({
-        style: Toast.Style.Failure,
+      await showFailureToast(error, {
         title: editing ? "Couldn't update timer" : "Couldn't start timer",
-        message: message(error),
       });
       // The request may or may not have reached ttrackii; reload what is running now.
       setRevision((v) => v + 1);

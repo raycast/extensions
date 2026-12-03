@@ -7,6 +7,7 @@ import {
   MenuBarExtra,
   open,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { timer, stopTimer } from "./lib/api";
 import {
@@ -17,7 +18,7 @@ import {
   type Snapshot,
 } from "./lib/store";
 import { duration, elapsed } from "./lib/domain";
-import { launch, message, notifyError } from "./lib/actions";
+import { launch, message } from "./lib/actions";
 import type { Timer } from "./lib/types";
 
 // The command re-renders every minute so elapsed time stays current. While a
@@ -88,7 +89,7 @@ export default function MenuBar() {
         setData(undefined);
       }
       setError(message(error));
-      await notifyError("Couldn't stop timer", error);
+      await showFailureToast(error, { title: "Couldn't stop timer" });
     } finally {
       busy.current = false;
       setLoading(false);

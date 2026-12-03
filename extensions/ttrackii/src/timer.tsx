@@ -12,6 +12,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   entries,
@@ -36,7 +37,7 @@ import {
   suggestTasks,
   timerSelection,
 } from "./lib/domain";
-import { launch, message, refreshMenuBar } from "./lib/actions";
+import { launch, refreshMenuBar } from "./lib/actions";
 import { useWorkspaces } from "./lib/hooks";
 import { menuState } from "./lib/store";
 import { useAuth, withAuth } from "./components/auth";
@@ -110,11 +111,7 @@ function TimerCommand(props: { launchContext?: { edit?: boolean } }) {
       })
       .catch(async (error) => {
         if (generation.current !== run || auth.handle(error)) return;
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Couldn't load ttrackii",
-          message: message(error),
-        });
+        await showFailureToast(error, { title: "Couldn't load ttrackii" });
       })
       .finally(() => {
         if (generation.current === run) setLoading(false);
@@ -241,17 +238,16 @@ function TimerCommand(props: { launchContext?: { edit?: boolean } }) {
         selection.tagIds,
       );
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title:
-          team && !inferredProject
-            ? "Pick a project first"
-            : "Can't start this timer",
-        message:
-          team && !inferredProject
-            ? "Team timers need a project. Choose one from the dropdown."
-            : message(error),
-      });
+      await showFailureToast(
+        error,
+        team && !inferredProject
+          ? {
+              title: "Pick a project first",
+              message:
+                "Team timers need a project. Choose one from the dropdown.",
+            }
+          : { title: "Can't start this timer" },
+      );
       return;
     }
     busy.current = true;
@@ -266,9 +262,7 @@ function TimerCommand(props: { launchContext?: { edit?: boolean } }) {
       await popToRoot({ clearSearchBar: true });
     } catch (error) {
       if (auth.handle(error)) return void toast.hide();
-      toast.style = Toast.Style.Failure;
-      toast.title = "Couldn't start timer";
-      toast.message = message(error);
+      await showFailureToast(error, { title: "Couldn't start timer" });
       refresh();
     } finally {
       busy.current = false;
@@ -290,9 +284,7 @@ function TimerCommand(props: { launchContext?: { edit?: boolean } }) {
       await popToRoot({ clearSearchBar: true });
     } catch (error) {
       if (auth.handle(error)) return void toast.hide();
-      toast.style = Toast.Style.Failure;
-      toast.title = "Couldn't rename timer";
-      toast.message = message(error);
+      await showFailureToast(error, { title: "Couldn't rename timer" });
       refresh();
     } finally {
       busy.current = false;
@@ -314,9 +306,7 @@ function TimerCommand(props: { launchContext?: { edit?: boolean } }) {
       await popToRoot({ clearSearchBar: true });
     } catch (error) {
       if (auth.handle(error)) return void toast.hide();
-      toast.style = Toast.Style.Failure;
-      toast.title = "Couldn't stop timer";
-      toast.message = message(error);
+      await showFailureToast(error, { title: "Couldn't stop timer" });
       refresh();
     } finally {
       busy.current = false;
@@ -644,7 +634,6 @@ function TimerCommand(props: { launchContext?: { edit?: boolean } }) {
       filtering={false}
       searchText={task}
       onSearchTextChange={setTask}
-      navigationTitle="Timer"
       searchBarPlaceholder={
         running ? "Switch to a new task…" : "What are you working on?"
       }

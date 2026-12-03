@@ -33,13 +33,3 @@ The extension uses your account's hourly API quota, shared with the ttrackii CLI
 ## Privacy
 
 Your ttrackii session is stored in Raycast's secure storage, separately from the ttrackii CLI. Local storage holds only your workspace choice, cached timer, lookup, and report data, and rate-limit info; it is cleared when you sign out or connect another account. Signing out revokes the session; if that can't be confirmed, remove it in ttrackii under **Settings → Sign-in & security**.
-
-## Development
-
-Requires Node 22 and npm.
-
-```sh
-npm install
-npm run dev
-npm run typecheck && npm run lint && npm test && npm run build
-```

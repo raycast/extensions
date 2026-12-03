@@ -8,6 +8,7 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { entries, resources, startTimer, stopTimer, timer } from "./lib/api";
 import { useWorkspaces } from "./lib/hooks";
@@ -119,11 +120,7 @@ function RecentEntries() {
         })
         .catch((error) => {
           if (generation.current !== run || auth.handle(error)) return;
-          void showToast({
-            style: Toast.Style.Failure,
-            title: "Couldn't search entries",
-            message: message(error),
-          });
+          void showFailureToast(error, { title: "Couldn't search entries" });
         })
         .finally(() => setSearching(false));
     }, SEARCH_DELAY);
@@ -155,11 +152,7 @@ function RecentEntries() {
       else setPage(merge);
     } catch (error) {
       if (generation.current === run && !auth.handle(error))
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Couldn't load more entries",
-          message: message(error),
-        });
+        await showFailureToast(error, { title: "Couldn't load more entries" });
     } finally {
       if (generation.current === run) {
         setLoading(false);
@@ -192,9 +185,7 @@ function RecentEntries() {
       refresh();
     } catch (error) {
       if (auth.handle(error)) return void toast.hide();
-      toast.style = Toast.Style.Failure;
-      toast.title = failed;
-      toast.message = message(error);
+      await showFailureToast(error, { title: failed });
       // The outcome of a failed mutation is unknown; show what the server has now.
       refresh();
     } finally {
@@ -317,7 +308,6 @@ function RecentEntries() {
       filtering={false}
       throttle
       onSearchTextChange={setSearch}
-      navigationTitle="Recent Entries"
       searchBarPlaceholder="Search tasks, projects, and tags"
       pagination={
         source

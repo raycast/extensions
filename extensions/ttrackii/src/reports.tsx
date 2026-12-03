@@ -181,7 +181,6 @@ function Reports() {
   return (
     <List
       isLoading={ws.loading || loading}
-      navigationTitle={`Reports${workspace && workspaces.length > 1 ? ` · ${workspace.kind === "personal" ? "Personal" : workspace.name}` : ""}`}
       searchBarPlaceholder="Filter projects, tags, and days"
       searchBarAccessory={
         <List.Dropdown
@@ -215,11 +214,11 @@ function Reports() {
         <>
           <List.Section
             title="Overview"
-            subtitle={
+            subtitle={`${
               range.from === range.to
                 ? formatDay(range.from)
                 : `${formatDay(range.from)} – ${formatDay(range.to)}`
-            }
+            }${workspace && workspaces.length > 1 ? ` · ${workspace.kind === "personal" ? "Personal" : workspace.name}` : ""}`}
           >
             <List.Item
               title="Total Time"

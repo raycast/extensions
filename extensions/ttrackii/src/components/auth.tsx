@@ -138,7 +138,6 @@ function SignIn({ onConnected }: { onConnected: () => void }) {
   return (
     <Detail
       isLoading={state === "waiting"}
-      navigationTitle="Connect to ttrackii"
       markdown={markdown}
       metadata={
         <Detail.Metadata>
