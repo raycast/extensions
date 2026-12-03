@@ -43,6 +43,9 @@ export function getSessions({ tmuxOnly = false, noCache = false } = {}) {
   ];
   return new Promise<Session[]>((resolve, reject) => {
     execFile("sesh", args, { env: getEnv() }, (error, stdout, stderr) => {
+      if ((error || stderr) && noCache) {
+        return getSessions({ tmuxOnly }).then(resolve, reject);
+      }
       if (error || stderr) {
         console.error("stderr ", stderr);
         console.error("error ", error);
