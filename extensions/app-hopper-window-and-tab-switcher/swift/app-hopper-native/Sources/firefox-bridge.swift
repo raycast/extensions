@@ -57,11 +57,12 @@ enum FirefoxBridge {
 
   static func forward(_ command: [String: Any], client: Int32) {
     if command["command"] as? String == "shutdown" {
-      respond(client, ["data": true])
       unlink(socketPath)
+      respond(client, ["data": true])
       exit(0)
     }
-    guard let name = command["command"] as? String, ["list", "focus", "status"].contains(name) else {
+    guard let name = command["command"] as? String,
+      ["list", "focus", "status", "uninstallZenCompanion", "uninstallFirefoxCompanion"].contains(name) else {
       respond(client, ["error": "Unsupported Firefox command"])
       return
     }
@@ -139,61 +140,6 @@ enum FirefoxBridge {
     return withUnsafePointer(to: &address) { pointer in
       pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
         operation($0, socklen_t(MemoryLayout<sockaddr_un>.size))
-      }
-    }
-  }
-
-  private static func peerExecutable(_ fd: Int32) -> URL? {
-    var token = audit_token_t()
-    var length = socklen_t(MemoryLayout.size(ofValue: token))
-    guard getsockopt(fd, SOL_LOCAL, LOCAL_PEERTOKEN, &token, &length) == 0 else { return nil }
-    var path = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
-    guard proc_pidpath_audittoken(&token, &path, UInt32(path.count)) > 0 else { return nil }
-    return URL(fileURLWithPath: String(cString: path)).resolvingSymlinksInPath()
-  }
-
-  static func stopLegacySessions(args: [String]) throws {
-    guard let legacy = args.first, legacy.hasPrefix("/"),
-      args.dropFirst().allSatisfy({ $0.range(of: #"^[a-f0-9]{16}\.sock$"#, options: .regularExpression) != nil })
-    else { throw POSIXError(.EINVAL) }
-    let legacyDirectory = URL(fileURLWithPath: legacy, isDirectory: true).resolvingSymlinksInPath().path
-    let executable = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath().path
-    let extensions = URL(fileURLWithPath: executable)
-      .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-    let previousExecutable = extensions.appendingPathComponent("app-hopper/assets/compiled_raycast_swift/app-hopper-native")
-      .resolvingSymlinksInPath().path
-
-    signal(SIGPIPE, SIG_IGN)
-    for name in args.dropFirst() {
-      let fd = socket(AF_UNIX, SOCK_STREAM, 0)
-      guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
-      defer { close(fd) }
-      var timeout = timeval(tv_sec: 1, tv_usec: 0)
-      setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
-      setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
-      let connected = try withSocketAddress(legacy + "/" + name) { Darwin.connect(fd, $0, $1) }
-      if connected != 0 {
-        if errno == ENOENT || errno == ECONNREFUSED { continue }
-        throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
-      }
-
-      // Check the kernel's peer identity on this connection before sending any command to a shared socket.
-      guard let peer = peerExecutable(fd) else { continue }
-      let standaloneBridge = peer.deletingLastPathComponent().path == legacyDirectory &&
-        peer.lastPathComponent.range(of: #"^firefox-bridge-[a-f0-9]{12}$"#, options: .regularExpression) != nil
-      guard peer.path == executable || peer.path == previousExecutable || standaloneBridge else { continue }
-
-      guard writeAll(fd, Data("{\"command\":\"shutdown\"}\n".utf8)) else {
-        throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
-      }
-      var reply = [UInt8](repeating: 0, count: 128)
-      let count = Darwin.recv(fd, &reply, reply.count, MSG_WAITALL)
-      guard count > 0,
-        let response = try? JSONSerialization.jsonObject(with: Data(reply.prefix(count))) as? [String: Bool],
-        response["data"] == true else {
-        throw NSError(domain: "AppHopper", code: 1, userInfo: [
-          NSLocalizedDescriptionKey: "Could not stop the old Firefox helper. Restart Firefox and try again."
-        ])
       }
     }
   }

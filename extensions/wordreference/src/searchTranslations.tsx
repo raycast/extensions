@@ -47,9 +47,11 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Search
       throttle
       onSearchTextChange={setSearchText}
       actions={
-        <ActionPanel>
-          <SettingsAction />
-        </ActionPanel>
+        isLoading ? undefined : (
+          <ActionPanel>
+            <SettingsAction />
+          </ActionPanel>
+        )
       }
       searchBarAccessory={<PreferencesTranslationDropdown preferences={preferences} setPreferences={setPreferences} />}
       filtering={false}
@@ -57,6 +59,9 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Search
       searchBarPlaceholder={`Search ${translation.from} to ${translation.to} translations...`}
       searchText={searchText}
     >
+      {trimmedSearchText && isLoading ? (
+        <List.EmptyView icon={Icon.MagnifyingGlass} title={`Searching for "${trimmedSearchText}"…`} />
+      ) : null}
       {searchText ? (
         <List.Section title="Results">
           {errorResponse ? (

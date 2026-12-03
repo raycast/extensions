@@ -72,9 +72,9 @@ Uploads from Raycast go through the Aktar app, so they follow its settings:
 
 ## Auto-Delete
 
-Uploads can delete themselves after 1, 7, 14, or 30 days, handy for screenshots and files you only share once. Pick a time in the **Delete After** preference (used by Upload Clipboard and Upload Selected Files, and preselected in Upload File) or in the Upload File form.
+Uploads can delete themselves after 1, 3, 7, 14, 30, 60, 90, 180, or 365 days, handy for screenshots and files you only share once. Pick a time in the **Delete After** preference (used by Upload Clipboard and Upload Selected Files, and preselected in Upload File) or in the Upload File form.
 
-- It needs Aktar 0.5.0 or later for Mac (0.1.2 for Windows), and auto-delete set up once for the destination: in Aktar's menu bar or tray panel (**Delete after**) or the destination's settings. Until then, uploads with a Delete After time fail with a message saying so.
+- It needs Aktar 0.5.0 or later for Mac (0.1.2 for Windows); 3, 60, 90, 180, and 365 days need Aktar for Mac 0.25.0 or Aktar for Windows 0.19.0. Auto-delete has to be set up once for the destination: in Aktar's menu bar or tray panel (**Delete after**) or the destination's settings. Until then, uploads with a Delete After time fail with a message saying so.
 - It can't be combined with a folder in Upload File. Files with a Delete After time are named with the destination's path template.
 
 ## Raycast AI
