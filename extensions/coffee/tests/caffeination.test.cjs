@@ -132,6 +132,79 @@ test("natural expiry or watched-app exit clears ownership and never reuses its r
   assert.equal(h.storage.has(key), false);
 });
 
+test("a duration ends on time after the Mac sleeps, whatever the wall clock says", async () => {
+  const h = createHarness();
+  h.addProcess(900);
+  const utils = h.load("utils.ts");
+  await utils.startCaffeinate(quiet, undefined, "-t 600", {
+    kind: "for",
+    endsAt: new Date(Date.now() + 600_000).toISOString(),
+  });
+  h.clock.wallMs += 3_600_000;
+  assert.equal((await utils.getCaffeinationState()).isManaged, true);
+  // The Mac sleeps for 15 minutes, and caffeinate's -t timer stops with it.
+  h.clock.wallMs += 900_000;
+  h.clock.monotonicMs += 900_000;
+  const state = await utils.getCaffeinationState();
+  assert.equal(state.isManaged, false);
+  assert.equal(state.externalCount, 1);
+  assert.deepEqual(
+    h.fakeProcess.kill.mock.calls.map(({ arguments: args }) => Array.from(args)),
+    [[200, "SIGTERM"]],
+  );
+  assert.equal(h.storage.has(key), false);
+  assert.ok(h.table.has(900));
+});
+
+for (const [name, reason, saveWithoutMonotonicStart] of [
+  ["Caffeinate Until", () => ({ kind: "until", until: new Date(Date.now() + 600_000).toISOString() }), false],
+  ["a schedule", () => ({ kind: "schedule", day: "monday", from: "09:00", to: "17:00" }), false],
+  [
+    "a duration saved by an earlier version",
+    () => ({ kind: "for", endsAt: new Date(Date.now() + 600_000).toISOString() }),
+    true,
+  ],
+]) {
+  test(`${name} ends once the wall clock passes its end`, async () => {
+    const h = createHarness();
+    const utils = h.load("utils.ts");
+    await utils.startCaffeinate(quiet, undefined, "-t 600", reason());
+    if (saveWithoutMonotonicStart) {
+      const { monotonicStartMs, ...saved } = session(h);
+      assert.equal(typeof monotonicStartMs, "number");
+      h.storage.set(key, JSON.stringify(saved));
+    }
+    h.clock.monotonicMs += 660_000;
+    assert.equal((await utils.getCaffeinationState()).isManaged, true);
+    h.clock.wallMs += 660_000;
+    assert.equal((await utils.getCaffeinationState()).isManaged, false);
+    assert.equal(h.fakeProcess.kill.mock.callCount(), 1);
+    assert.equal(h.storage.has(key), false);
+  });
+}
+
+test("a clock set back while Coffee rechecks an ended session keeps it running", async () => {
+  const h = createHarness();
+  const utils = h.load("utils.ts");
+  await utils.startCaffeinate(quiet, undefined, "-t 600", {
+    kind: "until",
+    until: new Date(Date.now() + 600_000).toISOString(),
+  });
+  const saved = h.storage.get(key);
+  h.clock.wallMs = 660_000;
+  let inspections = 0;
+  h.processes.execFile.mock.mockImplementation((executable, args, options, callback) => {
+    // The second inspection of PID 200 is the recheck right before the signal.
+    if (args.includes("200") && ++inspections === 2) h.clock.wallMs = 0;
+    h.ps(executable, args, options, callback);
+  });
+  const state = await utils.getCaffeinationState();
+  assert.equal(inspections, 2);
+  assert.equal(state.isManaged, true);
+  assert.equal(h.fakeProcess.kill.mock.callCount(), 0);
+  assert.equal(h.storage.get(key), saved);
+});
+
 const nothingSelected = { preventDisplay: false, preventSystem: false, preventDisk: false };
 for (const [label, preferences, args, expected] of [
   ["default options", {}, undefined, ["-dmi"]],
@@ -388,8 +461,8 @@ test("auto-start is independent of external activity and preserves a surviving C
   assert.ok(h.table.has(900));
 });
 
-function schedule(h, running, from, to) {
-  const day = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"][new Date().getDay()];
+function schedule(h, running, from, to, date = new Date()) {
+  const day = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"][date.getDay()];
   h.storage.set(day, JSON.stringify({ day, from, to, IsRunning: running, IsManuallyDecafed: false }));
   return day;
 }
@@ -413,6 +486,47 @@ test("an expired schedule cannot stop a replacement manual Coffee session", asyn
   await h.load("utils.ts").startCaffeinate(quiet);
   await h.load("status.ts").checkSchedule();
   assert.ok(h.table.has(200));
+});
+
+function slowStops(h, stopMs) {
+  h.fakeProcess.kill.mock.mockImplementation((pid) => {
+    h.clock.now += stopMs;
+    h.table.delete(pid);
+  });
+}
+
+test("Until times -t from its end once the session it replaces has stopped", async () => {
+  const h = createHarness({ now: Date.parse("2026-11-26T16:00:00Z") });
+  const utils = h.load("utils.ts");
+  await utils.startCaffeinate(quiet);
+  slowStops(h, 5000);
+  const until = new Date(h.clock.now + 60000).toISOString();
+  await utils.startCaffeinate(quiet, undefined, "-t 60", { kind: "until", until });
+  assert.equal(session(h).durationSeconds, 55);
+  assert.equal(session(h).startedAt + 55000, Date.parse(until));
+  // caffeinate treats -t 0 as no limit, so an end that passes while the previous session stops gets a second.
+  slowStops(h, 60000);
+  await utils.startCaffeinate(quiet, undefined, "-t 55", { kind: "until", until });
+  assert.equal(session(h).durationSeconds, 1);
+  assert.deepEqual(
+    h.processes.spawn.mock.calls.slice(1).map(({ arguments: [, args] }) => Array.from(args).slice(-2)),
+    [
+      ["-t", "55"],
+      ["-t", "1"],
+    ],
+  );
+});
+
+test("a schedule records its end and times -t from it once the session it replaces has stopped", async () => {
+  const now = new Date(2026, 10, 26, 10, 0);
+  const h = createHarness({ now: now.getTime() });
+  schedule(h, false, "09:00", "11:00", now);
+  const utils = h.load("utils.ts");
+  await utils.startCaffeinate(quiet);
+  slowStops(h, 5000);
+  assert.equal(await h.load("status.ts").checkSchedule(), true);
+  assert.deepEqual(Array.from(h.processes.spawn.mock.calls[1].arguments[1]).slice(-2), ["-t", "3595"]);
+  assert.equal((await utils.getCaffeinationState()).reason.endsAt, new Date(2026, 10, 26, 11, 0).toISOString());
 });
 
 test("pausing today's schedule before it starts keeps it from starting", async () => {

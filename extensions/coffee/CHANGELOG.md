@@ -1,5 +1,22 @@
 # Coffee Changelog
 
+## [Start one session at a time on Windows] - 2026-12-03
+
+- On Windows, when two sessions started at the same moment, for example a schedule and "Start caffeination when Raycast starts", both could keep the PC awake. Once either ended, Coffee showed nothing running, so the menu bar couldn't stop the other. Coffee now starts one session at a time, and the later one replaces the earlier one ([#34019](https://github.com/raycast/extensions/issues/34019)).
+
+## [Caffeinate Until and schedules end on time] - 2026-12-03
+
+- Caffeinate Until and schedules now end at their end time. Coffee turned the end time into a duration before it stopped the running session and started the new one, so they ended late by however long that took ([#34020](https://github.com/raycast/extensions/issues/34020)).
+- On Windows, they also end at their end time when the clock changes while they run.
+
+## [End timed sessions on time after the Mac sleeps] - 2026-12-03
+
+- On macOS, sessions with a time limit ran past their end by however long the Mac slept, because `caffeinate`'s timer doesn't count time asleep: Caffeinate For, Caffeinate Until, the menu bar's durations, schedules, and AI requests with a duration or end time. Coffee now stops its session the first time it checks after the end, and the menu bar and Caffeinate Status check about once a minute ([#34023](https://github.com/raycast/extensions/issues/34023)).
+
+## [Keep a schedule extended as it ends] - 2026-12-03
+
+- Extending today's schedule just as it ended could stop the extended session and restore the old end time. Coffee now stops only the ended schedule's session and no longer saves over a schedule changed meanwhile ([#34021](https://github.com/raycast/extensions/issues/34021)).
+
 ## [Pause today's schedule before it starts] - 2026-12-03
 
 - In Schedule Caffeination, pausing today's schedule before its start time said it was paused but didn't save the pause, so the schedule still started on time. The pause is now saved and lasts until you resume the schedule ([#34026](https://github.com/raycast/extensions/issues/34026)).

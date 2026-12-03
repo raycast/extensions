@@ -1,6 +1,7 @@
 import { homedir } from "os";
 import { join } from "path";
 import { Color, Icon } from "@raycast/api";
+import { getFavicon } from "@raycast/utils";
 import type { RegistryEntry } from "./types";
 
 const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
@@ -18,6 +19,83 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://finhot.wangdada8208.xyz/api/mcp"],
     },
     remoteUrl: "https://finhot.wangdada8208.xyz/api/mcp",
+  },
+  {
+    name: "up-to-tech",
+    title: "Up To Tech",
+    description:
+      "Founder finance from your AI assistant: find European VC, PE, corporate and public investors by sector, country, stage and check size; compare the cost of equity, venture debt, revenue-based financing, loans and grants; simulate a round (SAFE, BSA-AIR, convertibles, priced) and the cap table across rounds; check runway, unit economics and a hiring plan; and see a company's P&L and EBITDA five years ago, today and in five years, with and without AI. 31 tools, 19 read-only; the others draft a pitch or deck review, or send a pitch, deck link or meeting request, and nothing is sent before you confirm. Investor data: Tech.eu. Official server run by Up To Tech. Hosted remote Streamable HTTP server at https://upto.tech/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.",
+    icon: "https://upto.tech/logo-512.png",
+    homepage: "https://upto.tech/deck-challenge",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://upto.tech/mcp"],
+    },
+    remoteUrl: "https://upto.tech/mcp",
+  },
+  {
+    name: "thalius-hippocampus",
+    title: "Thalius Hippocampus",
+    description:
+      "Agentic memory for company documents: correct answers across large collections, with the same work per question at any size. At import, language models write your documents (PDF, scanned PDF, Word, PowerPoint, Excel, Google Drive, OneDrive) into a wiki of folders, documents and sections; your AI finds the exact passage with its page and link, or analyzes across many files, and can save notes back to the workspace. Official server run by Thalius. Hosted Streamable HTTP server at https://hippocampus.thalius.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in, no API key. A Thalius Hippocampus account is required (free plan available).",
+    icon: "https://raw.githubusercontent.com/thalius-ai/hippocampus-plugin/main/assets/icon.png",
+    homepage: "https://www.thalius.ai/developers/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://hippocampus.thalius.ai/mcp"],
+    },
+    remoteUrl: "https://hippocampus.thalius.ai/mcp",
+  },
+  {
+    name: "winly",
+    title: "Winly",
+    description:
+      "Run your Instagram and Facebook DMs from Claude, ChatGPT or any AI agent. Official server run by Winly AI. Hosted Streamable HTTP server at https://app.sbccrm.com/bld/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration), or an API key in the `X-API-Key` header.",
+    icon: "https://getwinly.ai/assets/favicon.png",
+    homepage: "https://getwinly.ai/mcp/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.sbccrm.com/bld/api/mcp"],
+    },
+    remoteUrl: "https://app.sbccrm.com/bld/api/mcp",
+  },
+  {
+    name: "wa-smart-sender",
+    title: "WA Smart Sender",
+    description:
+      "Run a WhatsApp Business account on the official Meta Cloud API from your AI assistant: read and answer customer conversations, manage contacts and tags, send approved templates, launch and track campaigns, and build, test and tune AI agents and flows. Actions that message customers or delete data ask for confirmation. Official server run by WA Smart Sender. Hosted Streamable HTTP server at https://public-api.wsmartsender.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in where you choose the workspace, or an `X-Api-Key` header from Settings → MCP. A WA Smart Sender account is required.",
+    icon: getFavicon("https://wsmartsender.com"),
+    homepage: "https://wsmartsender.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://public-api.wsmartsender.com/mcp"],
+    },
+    remoteUrl: "https://public-api.wsmartsender.com/mcp",
+  },
+  {
+    name: "sonnaru",
+    title: "Sonnaru",
+    description:
+      "Connects the parts of AI work that need a person with real people in Korea: native review of Korean text written or translated by AI, human judgment, and on-site checks in Korea. Run by Saram Johap, a small company in Korea. 3 read-only tools: list_services (fixed-price services and prices), how_to_request_human_help (how to request help, pricing rules and work not accepted) and list_open_jobs (open paid jobs and how to join as a worker). Tools do not place orders, take payments or store data. Hosted Streamable HTTP server at https://sonnaru.com/mcp/public with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.",
+    icon: "https://raw.githubusercontent.com/angelon000/sonnaru-mcp/main/assets/logo-512.png",
+    homepage: "https://sonnaru.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://sonnaru.com/mcp/public"],
+    },
+    remoteUrl: "https://sonnaru.com/mcp/public",
+  },
+  {
+    name: "seeu",
+    title: "SeeU",
+    description:
+      "Background computer use for your own Mac: the AI sees app windows (a screenshot plus a numbered list of controls), clicks, types, scrolls and uses menus in native apps, browsers, Electron apps and iPhone Mirroring without taking your mouse or switching the front window, so you keep working while it does. Every step checks the screen and stops to tell you when an action did not take effect. Hard limits it will not cross: terminals, password fields, System Settings and password apps; websites need an allow list. Local stdio server, no account, no telemetry. Requires SeeU installed from GitHub (Python 3) and set up once with `python3 -m seeu install raycast`; this npm launcher then starts it. Raycast needs Accessibility and Screen & System Audio Recording. MIT. Windows preview available.",
+    icon: "https://raw.githubusercontent.com/Mr-Bingoo/seeu-computeruse/main/assets/icon.png",
+    homepage: "https://github.com/Mr-Bingoo/seeu-computeruse",
+    configuration: {
+      command: "npx",
+      args: ["-y", "seeu-computeruse"],
+    },
   },
   {
     name: "buddy",
@@ -3239,7 +3317,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "hermoso",
     title: "Hermoso",
     description:
-      "Hermoso is an AI marketing agent and AI ad generator for your AI agent. No markup on models. Research the ads already winning in any market (the Meta, Google and LinkedIn ad libraries plus organic TikTok, Instagram, YouTube, Reddit and Threads), make image and video ads and organic posts in your brand, publish and schedule to 11 social channels or let Autopilot posting fill your calendar, automate DMs on Instagram, Facebook, Messenger and X, and build and manage paid campaigns on 12 ad platforms. Hosted remote server with OAuth sign-in, no API key to paste.",
+      "Hermoso is an AI marketing agent and AI ad generator for your AI agent. No markup on AI models. Launch the site or app your AI writes on Hermoso hosting with a domain, email on that domain and card payments, then market it: research the ads already winning in any market (the Meta, Google and LinkedIn ad libraries plus organic TikTok, Instagram, YouTube, Reddit and Threads), make image and video ads and organic posts in your brand, publish and schedule to 18 social and publishing channels, and build and manage paid campaigns on 14 ad platforms. 1,800+ tools. Hosted remote server with OAuth sign-in, no API key to paste.",
     icon: "https://raw.githubusercontent.com/hermoso-ai/hermoso/main/assets/logo.png",
     homepage: "https://hermoso.ai/mcp/",
     configuration: {
@@ -3251,7 +3329,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "hermoso-ads-manager",
     title: "Hermoso: Ads Manager",
     description:
-      "The paid ads app of Hermoso, an AI marketing agent. Build, launch and report campaigns on Meta, Google, Microsoft, TikTok, LinkedIn, Pinterest, Reddit, Snapchat, X, Apple and ChatGPT ads, manage audiences, conversion tracking and lead forms, and read Google Analytics, Search Console, Bing Webmaster, Tag Manager, PostHog, Mixpanel, Amplitude, Merchant Center, Stripe and HubSpot reports. Hosted remote server with OAuth sign-in, no API key to paste.",
+      "The paid ads app of Hermoso, an AI marketing agent. Build, launch and report campaigns on 14 ad platforms (Meta, Google, Microsoft, TikTok, LinkedIn, Pinterest, Reddit, Snapchat, X, Apple, ChatGPT, Amazon, AppLovin and Outbrain ads), manage audiences, conversion tracking and lead forms, and read Google Analytics, Search Console, Bing Webmaster, Tag Manager, PostHog, Mixpanel, Amplitude, Vercel, Stripe and HubSpot reports. Hosted remote server with OAuth sign-in, no API key to paste.",
     icon: "https://raw.githubusercontent.com/hermoso-ai/hermoso/main/assets/logo.png",
     homepage: "https://hermoso.ai/mcp/",
     configuration: {
@@ -3277,7 +3355,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "hermoso-social-media-manager",
     title: "Hermoso: Social Media Manager",
     description:
-      "The social app of Hermoso, an AI marketing agent. Post and schedule to Instagram, Facebook, Threads, TikTok, YouTube, LinkedIn, X, Pinterest, Bluesky, Telegram, Google Business Profile, WordPress, Discord, Slack and Whop, send Mailchimp and Klaviyo email, answer comments, DMs, reviews, WhatsApp and Intercom from one inbox, and read account and post insights. Hosted remote server with OAuth sign-in, no API key to paste.",
+      "The social app of Hermoso, an AI marketing agent. Post and schedule to 18 channels (Facebook, Instagram, Threads, TikTok, YouTube, X, LinkedIn, Pinterest, Bluesky, Telegram, Google Business Profile, WordPress, Webflow, Wix, Shopify Blog, Discord, Slack and Whop), send Mailchimp and Klaviyo email, answer comments, DMs, reviews, WhatsApp and Intercom from one inbox, and read account and post insights. Hosted remote server with OAuth sign-in, no API key to paste.",
     icon: "https://raw.githubusercontent.com/hermoso-ai/hermoso/main/assets/logo.png",
     homepage: "https://hermoso.ai/mcp/",
     configuration: {

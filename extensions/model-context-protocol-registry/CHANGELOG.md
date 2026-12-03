@@ -4,6 +4,34 @@
 
 - Add FinHot to the official registry: bilingual China and global financial market intelligence with clustered market-moving stories, hot topics, curated updates, daily and weekly briefs, and primary filing and financial wire search. 7 read-only tools. Hosted Streamable HTTP server at https://finhot.wangdada8208.xyz/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.
 
+## [Add Up To Tech MCP Server] - 2026-12-03
+
+- Add Up To Tech to the official registry: founder finance tools (European investor search, funding cost comparison, round and cap-table simulation, runway, unit economics, P&L before and after AI). Hosted Streamable HTTP server at https://upto.tech/mcp with no sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Thalius Hippocampus MCP Server] - 2026-12-03
+
+- Add Thalius Hippocampus to the official registry: agentic memory for company documents, with the exact passage and its page and link, answers across many files, and notes saved back to the workspace. Hosted Streamable HTTP server at https://hippocampus.thalius.ai/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Winly MCP Server] - 2026-12-03
+
+- Add Winly to the official registry: run your Instagram and Facebook DMs from Claude, ChatGPT or any AI agent. Hosted Streamable HTTP server at https://app.sbccrm.com/bld/api/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration) or an API key in the `X-API-Key` header, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Update Hermoso MCP Servers] - 2026-12-03
+
+- Update the descriptions of the Hermoso entries: Hermoso now also launches the site or app your AI writes (hosting, a domain, email on that domain and card payments), publishes to 18 channels and runs campaigns on 14 ad platforms. Hermoso: Ads Manager and Hermoso: Social Media Manager carry the same counts. The connections are unchanged.
+
+## [Add WA Smart Sender MCP Server] - 2026-12-03
+
+- Add WA Smart Sender to the official registry: WhatsApp Business on the official Meta Cloud API (conversations, contacts, templates, campaigns, AI agents and flows). Hosted Streamable HTTP server at https://public-api.wsmartsender.com/mcp with OAuth sign-in or an API key header, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Sonnaru MCP Server] - 2026-12-03
+
+- Add Sonnaru to the official registry: connects the parts of AI work that need a person (native review of Korean text written or translated by AI, human judgment, on-site checks in Korea) with real people in Korea. 3 read-only tools. Hosted Streamable HTTP server at https://sonnaru.com/mcp/public with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.
+
+## [Add SeeU MCP Server] - 2026-12-03
+
+- Add SeeU to the official registry: background computer use for your own Mac. The AI sees app windows, clicks, types and scrolls in native apps, browsers and iPhone Mirroring without taking the mouse or switching the front window. Local stdio server started through the `seeu-computeruse` npm launcher; requires SeeU installed from GitHub and set up once.
+
 ## [Update Glasp description] - 2026-12-03
 
 - Update the Glasp entry: 11 tools (10 read-only), and saving to bookmarks can come with the connection and cannot be turned off on its own.

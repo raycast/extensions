@@ -11,7 +11,7 @@ export type CaffeinationReason =
   | { kind: "while"; appName: string }
   | { kind: "for"; endsAt: string }
   | { kind: "until"; until: string }
-  | { kind: "schedule"; day: string; from: string; to: string };
+  | { kind: "schedule"; day: string; from: string; to: string; endsAt?: string };
 
 /** What a session keeps from sleeping for its whole run. */
 export interface SessionPrevention {
@@ -58,6 +58,7 @@ interface ProcessIdentity {
 interface ManagedSession extends ProcessIdentity {
   version: 1;
   startedAt: number;
+  monotonicStartMs?: number;
   durationSeconds: number | null;
   reason?: CaffeinationReason;
   prevention?: SessionPrevention;
@@ -95,9 +96,20 @@ export function parseReason(value: unknown): CaffeinationReason | undefined {
     typeof reason.day === "string" &&
     typeof reason.from === "string" &&
     typeof reason.to === "string"
-  )
-    return { kind: "schedule", day: reason.day, from: reason.from, to: reason.to };
+  ) {
+    const endsAt = reason.endsAt;
+    // Schedules saved before Coffee recorded their end have no endsAt.
+    const validEnd = typeof endsAt === "string" && Number.isFinite(Date.parse(endsAt));
+    return { kind: "schedule", day: reason.day, from: reason.from, to: reason.to, ...(validEnd && { endsAt }) };
+  }
   return undefined;
+}
+
+/** When an Until or schedule session ends, in milliseconds since the epoch. */
+export function calendarEnd(reason?: CaffeinationReason): number | undefined {
+  const value = reason?.kind === "until" ? reason.until : reason?.kind === "schedule" ? reason.endsAt : undefined;
+  const end = value === undefined ? NaN : Date.parse(value);
+  return Number.isFinite(end) ? end : undefined;
 }
 
 export function parsePrevention(value: unknown): SessionPrevention | undefined {
@@ -177,6 +189,21 @@ async function getProcessIdentity(pid: number): Promise<ProcessIdentity | undefi
 
 function sessionId(session: ManagedSession): string {
   return JSON.stringify([session.pid, session.uid, session.createdAt, session.executable, session.startedAt]);
+}
+
+// On macOS, libuv reads hrtime from mach_continuous_time, which counts time asleep.
+function monotonicNowMs(): number {
+  return Number(process.hrtime.bigint() / 1_000_000n);
+}
+
+function hasEnded({ durationSeconds, monotonicStartMs, reason, startedAt }: ManagedSession): boolean {
+  if (durationSeconds === null) return false;
+  // Until and schedule sessions end at a time of day, and older records have no monotonic start.
+  const elapsedMs =
+    reason?.kind === "until" || reason?.kind === "schedule" || monotonicStartMs === undefined
+      ? Date.now() - startedAt
+      : monotonicNowMs() - monotonicStartMs;
+  return elapsedMs >= durationSeconds * 1000;
 }
 
 function sameProcess(left: ProcessIdentity, right?: ProcessIdentity): boolean {
@@ -293,6 +320,7 @@ async function readSession(processes?: ProcessIdentity[]): Promise<ManagedSessio
       value.executable === EXECUTABLE &&
       typeof value.createdAt === "string" &&
       Number.isFinite(value.startedAt) &&
+      (value.monotonicStartMs === undefined || Number.isFinite(value.monotonicStartMs)) &&
       (value.durationSeconds === null || (Number.isSafeInteger(value.durationSeconds) && value.durationSeconds > 0))
     )
       session = { ...value, reason: parseReason(value.reason), prevention: parsePrevention(value.prevention) };
@@ -367,6 +395,11 @@ function describeState(
 async function readState(): Promise<CaffeinationState> {
   const processes = await listProcesses();
   const session = await readSession(processes);
+  // caffeinate's -t timer doesn't count time asleep, so it can outlive the session's end.
+  if (session && hasEnded(session)) {
+    await stopSession(hasEnded);
+    return readState();
+  }
   const legacy = await findLegacySession(processes, session);
   const externalCount = processes.filter(
     ({ executable, pid }) => (executable === EXECUTABLE || executable === "caffeinate") && pid !== session?.pid,
@@ -398,19 +431,15 @@ export async function conditionalStopResult(
   return { stopped, state: stopped ? await stateAfter(read) : await read() };
 }
 
-async function stopSession(expectedSessionId?: string): Promise<boolean> {
+async function stopSession(matches: (session: ManagedSession) => boolean = () => true): Promise<boolean> {
   const session = await readSession();
-  if (!session) return false;
-  if (
-    expectedSessionId !== undefined &&
-    (sessionId(session) !== expectedSessionId || session.reason?.kind !== "schedule")
-  ) {
-    return false;
-  }
+  if (!session || !matches(session)) return false;
   let stopped = false;
   // Recheck immediately before signalling; neither a cached PID nor a matching
   // process name is sufficient to stop someone else's inhibitor.
   if (sameProcess(session, await getProcessIdentity(session.pid))) {
+    // The clock can change during that inspection.
+    if (!matches(session)) return false;
     try {
       process.kill(session.pid, "SIGTERM");
       stopped = true;
@@ -466,7 +495,12 @@ export function stopMacLegacyCaffeinate(expected: LegacySession): Promise<Caffei
 }
 
 export function stopMacCaffeinateIfMatches(expectedSessionId: string): Promise<ConditionalStopResult> {
-  return withSessionLock(async () => conditionalStopResult(await stopSession(expectedSessionId), readState));
+  return withSessionLock(async () =>
+    conditionalStopResult(
+      await stopSession((session) => sessionId(session) === expectedSessionId && session.reason?.kind === "schedule"),
+      readState,
+    ),
+  );
 }
 
 export async function startMacCaffeinate(
@@ -474,11 +508,21 @@ export async function startMacCaffeinate(
   reason?: CaffeinationReason,
   options?: { allowScreenSaver?: boolean },
 ): Promise<CaffeinationState> {
-  const durationSeconds = parseCaffeinateTimeout(args);
+  const timeout = parseCaffeinateTimeout(args);
+  const end = timeout === null ? undefined : calendarEnd(reason);
   return withSessionLock(async () => {
     await stopSession();
     const startedAt = Date.now();
-    const child = spawn(EXECUTABLE, args, { detached: true, stdio: "ignore" });
+    let launchArgs = args;
+    let durationSeconds = timeout;
+    if (end !== undefined) {
+      // Waiting for the lock and the previous session delays the start, so time -t from the end only now.
+      // caffeinate treats -t 0 as no limit, so an end that has just passed still gets a second.
+      durationSeconds = Math.max(1, Math.ceil((end - startedAt) / 1000));
+      launchArgs = args.map((arg, index) => (args[index - 1] === "-t" ? String(durationSeconds) : arg));
+    }
+    const monotonicStartMs = monotonicNowMs();
+    const child = spawn(EXECUTABLE, launchArgs, { detached: true, stdio: "ignore" });
     await new Promise<void>((resolve, reject) => {
       child.once("error", reject);
       child.once("spawn", resolve);
@@ -493,6 +537,7 @@ export async function startMacCaffeinate(
         ...identity,
         version: 1,
         startedAt,
+        monotonicStartMs,
         durationSeconds,
         reason,
         prevention: preventionFromArgs(args, durationSeconds !== null),
