@@ -1,5 +1,15 @@
 # Resend Changelog
 
+## [Inboxes, Usage, Suppressions, and Automations] - 2026-12-02
+
+- Add an Inboxes command to browse inboxes, filter threads by folder, search, mark threads read or unread, archive or trash them, and reply or reply all
+- Add AI tools for inboxes: list-inboxes, list-inbox-threads, search-inbox-threads, retrieve-inbox-thread, and reply-to-inbox-email
+- Add get-usage to report plan limits and how much of them the account has used
+- Add list-suppressions, add-suppression, and remove-suppression
+- Add list-automations, list-automation-runs, and cancel-automation-run
+- Filter list-received-emails by recipient and date range
+- Upgrade the Resend SDK to 6.41.0 and Raycast API to 2.14.1
+
 ## [Add Careers View] - 2026-10-30
 
 - Upgrade Raycast API to 2.8.0 and refresh vulnerable dependencies
