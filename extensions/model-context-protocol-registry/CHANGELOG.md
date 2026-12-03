@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Evidence MCP Server] - {PR_MERGE_DATE}
+## [Add Evidence MCP Server] - 2026-12-03
 
 - Add Evidence to the official registry: search official public and licensed data (company registries, health, education, the economy, jobs, public spending, elections and population), plan joins, run read-only SQL at the source and download results as CSV or Parquet. Hosted Streamable HTTP server at https://mcp.evidence.so/mcp with OAuth 2.1 sign-in (dynamic client registration) or an API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free to search and describe.
 
