@@ -2,16 +2,17 @@
  * Core data models used by the App Folders extension.
  */
 
-export type FolderItemType = "app" | "url" | "folder";
+export type FolderItemType = "app" | "url" | "folder" | "file";
 
 export type FolderSortOrder = "manual" | "mostUsed" | "recent" | "alphabetical";
 
-// Individual application, URL, or Finder folder item
+// Individual application, URL, file, or Finder/File Explorer folder item
 export interface AppItem {
-  id: string; // Unique ID (absolute file path or URL)
+  id: string; // Unique ID (absolute file path, Windows shell target, or URL)
   name: string; // Display name of the item (e.g. "Slack", "Safari", "GitHub")
-  path: string; // Absolute path on the macOS filesystem or URL
+  path: string; // Absolute path on macOS/Windows, Windows shell:AppsFolder ID, or URL
   type?: FolderItemType; // Item kind (defaults to "app" for backward compatibility)
+  windowsAppId?: string; // Optional Windows Store/UWP App ID returned by getApplications()
   customIcon?: string; // Optional custom image path overriding the default item icon
   keywords?: string[]; // Search keywords
   launchCount?: number; // Total launch count
