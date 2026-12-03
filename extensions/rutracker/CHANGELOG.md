@@ -1,6 +1,6 @@
 # RuTracker Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-03
 
 - Added **Search Torrents** command for searching RuTracker (`tracker.php`) with category filters, sorting (`Seeders`, `Date`, `Size`, `Downloads`, `Leechers`, `Title`), verification status indicators, seeders/leechers/size badges, a toggleable detail pane, topic inspection, file list viewing, `.torrent` downloads, and bookmarking.
 - Added **Browse Forums** command for exploring RuTracker's category and forum hierarchy with instant fuzzy search, cached directory loading, paginated forum topic lists, and subforum navigation.
