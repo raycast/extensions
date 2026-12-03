@@ -1,4 +1,5 @@
 import { LaunchProps, Toast, closeMainWindow, open, showToast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { isQuickNoteInstalled, quickNoteAppStoreUrl } from "./utils";
 
 export default async function Command(props: LaunchProps<{ arguments: Arguments.NewNote }>) {
@@ -23,10 +24,6 @@ export default async function Command(props: LaunchProps<{ arguments: Arguments.
     await closeMainWindow({ clearRootSearch: true });
     await open(`quicknote://new-note?${query}`);
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Couldn't create note",
-      message: error instanceof Error ? error.message : String(error),
-    });
+    await showFailureToast(error, { title: "Couldn't create note" });
   }
 }
