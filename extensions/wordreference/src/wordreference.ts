@@ -164,3 +164,7 @@ function getProbableCauses(status: number): string {
 - WordReference changed its URL format
 - Temporary service or network issue`;
 }
+
+export function getDictionaryForLanguage(translationKey: string, lang: string): string {
+  return lang + translationKey.replace(lang, "");
+}
