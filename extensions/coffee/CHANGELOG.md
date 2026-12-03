@@ -1,6 +1,6 @@
 # Coffee Changelog
 
-## [Decaffeinate only stops Coffee's worker on Windows] - {PR_MERGE_DATE}
+## [Decaffeinate only stops Coffee's worker on Windows] - 2026-12-03
 
 - On Windows, Decaffeinate now checks and stops Coffee's keep-awake worker through the same process handle, so it can't end another program that reused the worker's process ID ([#34025](https://github.com/raycast/extensions/issues/34025)).
 
