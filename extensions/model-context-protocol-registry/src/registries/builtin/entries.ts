@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "postsyncer",
+    title: "PostSyncer",
+    description:
+      "Write, schedule and publish social media posts from your AI assistant: posts in your brand's voice for 14 networks (X, LinkedIn, Instagram, Facebook, TikTok, YouTube, Threads, Bluesky, Pinterest, Google Business Profile and more), replies to comments and Google reviews, and post and account analytics. Official server run by PostSyncer. Hosted Streamable HTTP server at https://postsyncer.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in, or an API key from Settings → API sent as a Bearer token. A PostSyncer account is required (free plan available).",
+    icon: "https://postsyncer.com/apple-touch-icon.png",
+    homepage: "https://postsyncer.com/mcp-social-media",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://postsyncer.com/mcp"],
+    },
+    remoteUrl: "https://postsyncer.com/mcp",
+  },
+  {
     name: "socialmediascraper",
     title: "SocialMediaScraper",
     description:
