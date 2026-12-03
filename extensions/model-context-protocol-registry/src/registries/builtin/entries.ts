@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "socialmediascraper",
+    title: "SocialMediaScraper",
+    description:
+      "Public social-data research and request planning through six hosted tools: search_operations, get_operation, query, get_usage, get_limits and get_request. Discover supported operations and required inputs before retrieval. Hosted Streamable HTTP at https://socialmediascraper.org/mcp, with direct HTTP in Raycast and an mcp-remote fallback for other clients. OAuth sign-in with the user's own account (dynamic client registration and PKCE); no publisher API key to paste. Retrieval requires prepaid balance and each page can be billable: confirm the user's budget, use request_key/max_price_usd, and inspect uncertain outcomes before retrying. Does not post social content, read private messages or buy credits.",
+    icon: Icon.Globe,
+    homepage: "https://socialmediascraper.org/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://socialmediascraper.org/mcp"],
+    },
+    remoteUrl: "https://socialmediascraper.org/mcp",
+  },
+  {
     name: "suresoft-static",
     title: "SURESOFT STATIC",
     description:
