@@ -1,16 +1,14 @@
 import { getPreferenceValues } from "@raycast/api";
+import { homedir } from "os";
+import { join } from "path";
 
 export function getEnv() {
-  const { environmentPath } = getPreferenceValues<
-    | Preferences.CmdConnect
-    | Preferences.CmdConnectWindow
-    | Preferences.CmdSearch
-    | Preferences.CmdConnectBrowserWorktree
-  >();
+  const { environmentPath } = getPreferenceValues<Preferences>();
 
   const patchedWithoutDuplicates = new Set([
     ...(process.env.PATH?.split(":") ?? []),
     ...(environmentPath?.split(":") ?? []),
+    join(homedir(), ".local", "bin"),
   ]);
 
   const pathString = Array.from(patchedWithoutDuplicates).join(":");

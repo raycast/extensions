@@ -507,7 +507,7 @@ export default function ComputeInstancesView({ projectId, gcloudPath, onProjectC
             <Action
               title={`Clear Zone Filter: ${selectedZone}`}
               icon={{ source: Icon.XmarkCircle }}
-              shortcut={{ modifiers: ["cmd"], key: "f" }}
+              shortcut={{ macOS: { modifiers: ["cmd"], key: "f" }, Windows: { modifiers: ["ctrl"], key: "f" } }}
               onAction={() => handleZoneChange(undefined)}
             />
           )}

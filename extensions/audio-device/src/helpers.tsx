@@ -37,7 +37,7 @@ import {
   getDefaultDeviceUid,
   setDefaultDevicePreference,
   clearDefaultDevicePreference,
-  getPinnedVolume,
+  getAllPinnedVolumes,
   setPinnedVolume,
   clearPinnedVolume,
   setGraceUntil,
@@ -45,7 +45,7 @@ import {
 import { getTransportTypeLabel } from "./device-labels";
 import { getIcon } from "./device-icons";
 import { getAccessories, type VolumeInfo } from "./device-accessories";
-import { createDeepLink } from "./utils";
+import { createDeepLink, deviceUidKey, findDeviceByUid } from "./utils";
 
 type DeviceListProps = {
   ioType: IOType;
@@ -73,39 +73,27 @@ export function DeviceList({ ioType, deviceId, deviceName }: DeviceListProps) {
     revalidate: refetchShowHiddenDevices,
   } = usePromise(isShowingHiddenDevices, [ioType]);
   const { data: defaultDeviceUid, revalidate: refetchDefaultDevice } = usePromise(getDefaultDeviceUid, [ioType]);
-  const pinnedVolumeCache = usePromise(
-    async (type: IOType, devices: AudioDevice[]) => {
-      const result: Record<string, number | undefined> = {};
-      await Promise.all(
-        devices.map(async (d) => {
-          result[d.uid] = await getPinnedVolume(type, d.uid);
-        }),
-      );
-      return result;
-    },
-    [ioType, data?.devices ?? []],
-  );
+  const pinnedVolumeCache = usePromise(getAllPinnedVolumes, [ioType]);
 
-  const effectiveCurrentUid = currentOverride ?? data?.current?.uid;
-
-  const sortedDevices = (() => {
-    const devices = [...(data?.devices ?? [])].sort((a, b) => a.name.localeCompare(b.name));
-    const current = effectiveCurrentUid ? devices.find((d) => d.uid === effectiveCurrentUid) : undefined;
-    const defaultDev =
-      defaultDeviceUid && defaultDeviceUid !== effectiveCurrentUid
-        ? devices.find((d) => d.uid === defaultDeviceUid)
-        : undefined;
-    const topUids = new Set([effectiveCurrentUid, defaultDeviceUid].filter(Boolean));
-    const rest = devices.filter((d) => !topUids.has(d.uid));
-    return [...(current ? [current] : []), ...(defaultDev ? [defaultDev] : []), ...rest];
-  })();
+  const devices = data?.devices ?? [];
+  const current = findDeviceByUid(devices, currentOverride ?? data?.current?.uid);
+  const preferred = findDeviceByUid(devices, defaultDeviceUid);
+  const sortedDevices = [
+    ...(current ? [current] : []),
+    ...(preferred && preferred !== current ? [preferred] : []),
+    ...devices.filter((d) => d !== current && d !== preferred).sort((a, b) => a.name.localeCompare(b.name)),
+  ];
 
   useEffect(() => {
     if ((!deviceId && !deviceName) || !data?.devices) return;
 
     let device: AudioDevice | undefined;
-    if (deviceId) device = data.devices.find((d) => d.id === deviceId);
-    if (!device && deviceName) device = data.devices.find((d) => d.name === deviceName);
+    if (deviceId?.startsWith("bt:")) {
+      device = findDeviceByUid(data.devices, deviceId);
+    } else {
+      if (deviceId) device = data.devices.find((d) => d.id === deviceId);
+      if (!device && deviceName) device = data.devices.find((d) => d.name === deviceName);
+    }
 
     if (!device) {
       const searchCriteria = deviceId ? `id ${deviceId}` : `name "${deviceName}"`;
@@ -130,9 +118,10 @@ export function DeviceList({ ioType, deviceId, deviceName }: DeviceListProps) {
     })();
   }, [deviceId, deviceName, data, ioType]);
 
-  const hiddenSet = new Set(hiddenDevices ?? []);
+  const hiddenSet = new Set((hiddenDevices ?? []).map(deviceUidKey));
+
   const shouldShowHidden = showHiddenDevices ?? false;
-  const visibleDevices = sortedDevices.filter((device) => shouldShowHidden || !hiddenSet.has(device.uid));
+  const visibleDevices = sortedDevices.filter((device) => shouldShowHidden || !hiddenSet.has(deviceUidKey(device.uid)));
 
   const loading = isLoading || isHiddenLoading || isShowHiddenLoading;
   const showEmptyView = !loading && visibleDevices.length === 0;
@@ -156,18 +145,19 @@ export function DeviceList({ ioType, deviceId, deviceName }: DeviceListProps) {
       ) : (
         data &&
         visibleDevices.map((d) => {
-          const isCurrent = d.uid === effectiveCurrentUid;
-          const isHidden = hiddenSet.has(d.uid);
-          const isDefault = d.uid === defaultDeviceUid;
+          const key = deviceUidKey(d.uid);
+          const isCurrent = d === current;
+          const isHidden = hiddenSet.has(key);
+          const isDefault = d === preferred;
           const baseVol = data.volumes[d.uid];
           const volInfo = volumeOverrides[d.uid] ? { ...baseVol, ...volumeOverrides[d.uid] } : baseVol;
-          const pinnedLevel = pinnedVolumeCache.data?.[d.uid];
+          const pinnedLevel = pinnedVolumeCache.data?.get(key);
           return (
             <List.Item
               key={d.uid}
               title={d.name}
               subtitle={getTransportTypeLabel(d)}
-              icon={getIcon(d, d.uid === effectiveCurrentUid)}
+              icon={getIcon(d, isCurrent)}
               actions={
                 <ActionPanel>
                   <DeviceActions
@@ -228,6 +218,7 @@ function DeviceActions({
   onPinnedChange: () => void;
   onVolumeUpdate: (deviceUid: string, update: Partial<VolumeInfo>) => void;
 }) {
+  const key = deviceUidKey(device.uid);
   return (
     <>
       <SetAudioDeviceAction device={device} type={ioType} onSelection={onSelection} />
@@ -258,9 +249,9 @@ function DeviceActions({
       <ActionPanel.Section>
         <Action.CreateQuicklink
           quicklink={{
-            name: `Set ${device.isOutput ? "Output" : "Input"} Device to ${device.name}`,
-            link: createDeepLink(device.isOutput ? "set-output-device" : "set-input-device", {
-              deviceId: device.id,
+            name: `Set ${ioType === "output" ? "Output" : "Input"} Device to ${device.name}`,
+            link: createDeepLink(ioType === "output" ? "set-output-device" : "set-input-device", {
+              deviceId: key.startsWith("bt:") ? key : device.id,
               deviceName: device.name,
             }),
           }}

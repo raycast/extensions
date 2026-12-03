@@ -26,3 +26,39 @@ export function isValidUrl(url: string): boolean {
 export function normalizeUrl(url: string): string {
   return /^[a-z][a-z0-9+.-]*:\/\//i.test(url) ? url : `https://${url}`;
 }
+
+/** A video's page on vimeo.com: `/76979871`, `/76979871/abcdef0123` (unlisted), `/channels/staffpicks/76979871`. */
+const VIMEO_VIDEO_PATH = /^\/(?:channels\/[^/]+\/)?(\d+)(?:\/([0-9a-f]+))?\/?$/i;
+
+/**
+ * The address yt-dlp is given for `url`. A vimeo.com video is read through
+ * Vimeo's player unless a browser's logins are used: yt-dlp reads the page
+ * itself only for a signed-in account ("The web client only works when
+ * logged-in"), while the player serves the same public video without one.
+ */
+export function ytdlpTarget(url: string, cookiesFromBrowser?: string): string {
+  if (cookiesFromBrowser) return url;
+  try {
+    const parsed = new URL(url);
+    if (!/^(www\.)?vimeo\.com$/i.test(parsed.hostname)) return url;
+    const match = VIMEO_VIDEO_PATH.exec(parsed.pathname);
+    if (!match) return url;
+    const hash = match[2] ?? parsed.searchParams.get("h");
+    return `https://player.vimeo.com/video/${match[1]}${hash && /^[0-9a-f]+$/i.test(hash) ? `?h=${hash}` : ""}`;
+  } catch {
+    return url;
+  }
+}
+
+/**
+ * The first of `texts` that is a whole http(s) link, trimmed. For a link taken
+ * without the user typing it (the clipboard, a browser tab): the scheme is
+ * required there, so a copied `notes.md` or `example.com` isn't downloaded as one.
+ */
+export function pickLink(texts: (string | undefined | null)[]): string | undefined {
+  for (const text of texts) {
+    const candidate = text?.trim();
+    if (candidate && /^https?:\/\//i.test(candidate) && isValidUrl(candidate)) return candidate;
+  }
+  return undefined;
+}
