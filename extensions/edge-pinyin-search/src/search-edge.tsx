@@ -1,11 +1,40 @@
 import { Action, ActionPanel, Color, Icon, List, Toast, closeMainWindow, environment, showToast } from "@raycast/api";
 import { getFavicon } from "@raycast/utils";
+import fs from "fs";
+import path from "path";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { closeEdgeTab, EdgeProfileInfo, focusEdgeTab, getEdgeBookmarks, getEdgeTabs, openInEdge } from "./edge";
 import { FaviconLookup, loadEdgeFavicons } from "./favicons";
 import { prepareItem, search, SearchableItem } from "./pinyin-search";
 
 const MAX_RENDER = 100;
+const FILTER_STATE_PATH = path.join(environment.supportPath, "filter-state.json");
+
+function readSavedFilter(profiles: EdgeProfileInfo[]): string {
+  try {
+    if (!fs.existsSync(FILTER_STATE_PATH)) return "all";
+    const data = JSON.parse(fs.readFileSync(FILTER_STATE_PATH, "utf8")) as { filterValue?: string };
+    const val = data.filterValue;
+    if (!val) return "all";
+    if (val === "all" || val === "tab" || val === "bookmark") return val;
+    if (val.startsWith("profile:")) {
+      const dir = val.slice("profile:".length);
+      if (profiles.some((p) => p.dir === dir)) return val;
+    }
+  } catch {
+    // Ignore corrupted state file
+  }
+  return "all";
+}
+
+function saveFilter(val: string) {
+  try {
+    fs.mkdirSync(environment.supportPath, { recursive: true });
+    fs.writeFileSync(FILTER_STATE_PATH, JSON.stringify({ filterValue: val }), "utf8");
+  } catch {
+    // Ignore write failures
+  }
+}
 
 function formatUrl(url: string): string {
   return url.replace(/^https?:\/\//i, "").replace(/\/$/, "");
@@ -45,12 +74,18 @@ function itemIcon(item: SearchableItem, favicons: FaviconLookup | null) {
 }
 
 export default function Command() {
+  const initialBookmarks = useMemo(() => getEdgeBookmarks(), []);
   const [searchText, setSearchText] = useState("");
-  const [filterValue, setFilterValue] = useState("all");
-  const [items, setItems] = useState<SearchableItem[]>([]);
-  const [profiles, setProfiles] = useState<EdgeProfileInfo[]>([]);
+  const [filterValue, setFilterValue] = useState(() => readSavedFilter(initialBookmarks.profiles));
+  const [items, setItems] = useState<SearchableItem[]>(() => initialBookmarks.bookmarks.map((it) => prepareItem(it)));
+  const [profiles, setProfiles] = useState<EdgeProfileInfo[]>(initialBookmarks.profiles);
   const [favicons, setFavicons] = useState<FaviconLookup | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+
+  const handleFilterChange = useCallback((next: string) => {
+    setFilterValue(next);
+    saveFilter(next);
+  }, []);
 
   const loadAll = useCallback(async () => {
     setIsLoading(true);
@@ -92,7 +127,7 @@ export default function Command() {
     return { tabResults: tabs, bookmarkResults: bms };
   }, [items, searchText, filterValue]);
 
-  const showProfileTag = profiles.length > 1;
+  const showProfileTag = profiles.length > 1 && !filterValue.startsWith("profile:");
 
   const handleFocusTab = async (item: SearchableItem) => {
     if (item.windowId == null || item.tabIndex == null) return;
@@ -143,7 +178,7 @@ export default function Command() {
       onSearchTextChange={setSearchText}
       searchBarPlaceholder="搜索 Edge 标签页和书签"
       searchBarAccessory={
-        <List.Dropdown tooltip="筛选范围" value={filterValue} onChange={setFilterValue}>
+        <List.Dropdown tooltip="筛选范围" value={filterValue} onChange={handleFilterChange}>
           <List.Dropdown.Item title="全部" value="all" icon={Icon.MagnifyingGlass} />
           <List.Dropdown.Item title="仅标签页" value="tab" icon={Icon.Window} />
           <List.Dropdown.Item title="仅书签" value="bookmark" icon={Icon.Bookmark} />
