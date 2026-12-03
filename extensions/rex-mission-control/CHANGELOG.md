@@ -1,6 +1,6 @@
 # Rex Mission Control Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-03
 
 - Find, search, create, rename, open, and close Rex sessions.
 - Browse pane activity and focus the selected pane in Rex.
