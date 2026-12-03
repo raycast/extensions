@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Update Edgepedia MCP Server] - 2026-12-03
+
+- Update the Edgepedia entry to its dedicated endpoint `https://www.edgepedia.org/mcp`, new Edgepedia mark icon, and current 519,000+ articles across 31 languages with five read-only tools (`search`, `fetch`, `related`, `connect`, and `resolve`).
+
 ## [Add DiffCI MCP Server] - 2026-12-02
 
 - Add DiffCI to the official registry: find which tests and checks a code change affects before you push, interpret DiffCI reports, and check GitHub Actions workflows. 3 read-only tools. Hosted Streamable HTTP server at https://diffci.com/mcp/v1 with no sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
