@@ -51,6 +51,7 @@ import { daw } from "@/daws";
 import { labels } from "@/daws/labels";
 import { optionKeywords } from "@/core/ui/shared/search-keywords";
 import { entryNameConflict, isSameEntry } from "@/core/ui/shared/project-entry-name";
+import { planSave, type ProjectIdentity } from "@/core/ui/components/edit-info-save-plan";
 
 /** 改名成功时回传给调用方，便于其刷新内存中以旧 id 为键的状态。 */
 export type ProjectRename = { oldId: string; newId: string; folderPath: string };
@@ -78,6 +79,12 @@ export function EditInfo({
 }) {
   const { pop } = useNavigation();
   const [name, setName] = useState(project.title);
+  // 改名成功后换成改名后的身份：Role 没存上、用户再按 Save 时，不再把已经做完的改名再做一次。
+  const [identity, setIdentity] = useState<ProjectIdentity>({
+    id: project.id,
+    title: project.title,
+    folderPath: project.folderPath,
+  });
 
   const [stageId, setStageId] = useState("none");
   const [genreIds, setGenreIds] = useState<string[]>([]);
@@ -124,20 +131,28 @@ export function EditInfo({
     if (!loaded) return;
 
     const trimmedName = name.trim();
-    const nameChanged = trimmedName !== "" && trimmedName !== project.title;
 
     // 读原始元数据：判断是否有改动、以及哪些合集被移除。
-    const original = await getProjectMetadata(project.id);
+    const original = await getProjectMetadata(identity.id);
     const nextStageId = stageId === "none" ? null : stageId;
     const nextRole = role === "none" ? null : role;
     const removedCollections = (original.collectionIds ?? []).filter((id) => !collectionIds.includes(id));
+
+    const { rename: nameChanged, role: roleChanged } = planSave({
+      typedName: name,
+      identity,
+      role: nextRole,
+      currentRole: currentRole ?? null,
+      inCollection: collectionId !== undefined && onRoleChanged !== undefined,
+      removedFromCollection: collectionId !== undefined && removedCollections.includes(collectionId),
+    });
 
     const changed =
       nameChanged ||
       nextStageId !== (original.stageId ?? null) ||
       !sameIds(genreIds, original.genreIds ?? []) ||
       !sameIds(collectionIds, original.collectionIds ?? []) ||
-      (collectionId !== undefined && nextRole !== (currentRole ?? null));
+      roleChanged;
 
     if (!changed) {
       await showToast({ style: Toast.Style.Success, title: strings.noChanges });
@@ -168,7 +183,7 @@ export function EditInfo({
       if (!confirmed) return;
     }
 
-    let targetId = project.id;
+    let targetId = identity.id;
     let docRenameResult: DocRenameResult | null = null;
     let rename: ProjectRename | undefined;
 
@@ -178,7 +193,7 @@ export function EditInfo({
         return;
       }
 
-      const dir = path.dirname(project.folderPath);
+      const dir = path.dirname(identity.folderPath);
       const newPath = path.join(dir, daw.entryNameFor(trimmedName, project.kind));
 
       // 两种入口名都查：包和文件夹换算出同一个 id 时，两个项目会共用元数据，列表里只剩一个。
@@ -188,7 +203,7 @@ export function EditInfo({
         trimmedName,
         daw.entryNameFor,
         (target) => fs.existsSync(target),
-        (target) => isSameEntry(target, project.folderPath),
+        (target) => isSameEntry(target, identity.folderPath),
       );
       if (conflict !== null) {
         await showToast({ style: Toast.Style.Failure, title: strings.nameExists });
@@ -196,14 +211,14 @@ export function EditInfo({
       }
 
       // 改名后笔记/歌词文件会与别的项目撞名（如 Song?A 与 Song？A）：拦下，免得两个项目共用一份笔记。
-      const docTakenBy = docNameTakenBy(trimmedName, project.title);
+      const docTakenBy = docNameTakenBy(trimmedName, identity.title);
       if (docTakenBy.length > 0) {
         await showToast({ style: Toast.Style.Failure, title: strings.docNameTaken, message: docTakenBy.join(", ") });
         return;
       }
 
       // 改名前预检笔记/歌词的目标文件是否已被占用，在确认框里写明后果，而不是改完才报。
-      const docConflicts = docRenameConflicts(project.title, trimmedName);
+      const docConflicts = docRenameConflicts(identity.title, trimmedName);
       const hasDocConflicts = docConflicts.length > 0;
       const confirmed = await confirmAlert({
         icon: { source: Icon.Warning, tintColor: Color.Yellow },
@@ -222,29 +237,31 @@ export function EditInfo({
       }
 
       try {
-        fs.renameSync(project.folderPath, newPath);
+        fs.renameSync(identity.folderPath, newPath);
       } catch (error) {
         await showFailure(strings.renameProjectFailed, error);
         return;
       }
 
       try {
-        await renameProjectMetadata(project.id, trimmedName);
+        await renameProjectMetadata(identity.id, trimmedName);
         // 改名前用旧名字导出的 bounce 继续归这个项目；改名之后再用旧名字导出的不算。
-        await addPreviousBounceName(trimmedName, project.id, Date.now());
+        await addPreviousBounceName(trimmedName, identity.id, Date.now());
         // 合集里的轨号/角色也以项目 id 为键，一并迁移，否则改名后曲目会掉进 Unsorted、角色丢失。
-        await renameProjectInAllOrders(project.id, trimmedName);
-        await renameProjectInAllRoles(project.id, trimmedName);
+        await renameProjectInAllOrders(identity.id, trimmedName);
+        await renameProjectInAllRoles(identity.id, trimmedName);
       } catch (error) {
         // 预检之后仍写入失败：文件夹已改名，不往回改。下次加载列表时，Finder 同步会按 inode 认出这次改名，
         // 把没迁完的数据和文档补齐（每一步都能重复执行）；同步成功前不会更新项目清单，所以每次加载都会重试。
-        onSaved({ oldId: project.id, newId: trimmedName, folderPath: newPath });
+        onSaved({ oldId: identity.id, newId: trimmedName, folderPath: newPath });
         await showFailure(strings.renameProjectFailed, error);
         return;
       }
-      docRenameResult = renameDocFiles(project.title, trimmedName);
+      docRenameResult = renameDocFiles(identity.title, trimmedName);
       targetId = trimmedName;
-      rename = { oldId: project.id, newId: trimmedName, folderPath: newPath };
+      rename = { oldId: identity.id, newId: trimmedName, folderPath: newPath };
+      // 改名已经做完：之后保存用新身份，Role 没存上时再按 Save 只重试 Role。
+      setIdentity({ id: trimmedName, title: trimmedName, folderPath: newPath });
     }
 
     const metadata = await getProjectMetadata(targetId);
@@ -263,14 +280,12 @@ export function EditInfo({
       collectionIds,
     });
 
-    if (collectionId && onRoleChanged && !removedCollections.includes(collectionId)) {
-      if (nextRole !== (currentRole ?? null)) {
-        const roleSaved = await onRoleChanged(nextRole, targetId);
-        if (!roleSaved) {
-          // 角色没存上：标签和合集已经保存，刷新列表，但不再报成功、不关表单，保留输入。
-          onSaved(rename);
-          return;
-        }
+    if (roleChanged && collectionId && onRoleChanged) {
+      const roleSaved = await onRoleChanged(nextRole, targetId);
+      if (!roleSaved) {
+        // 角色没存上：标签和合集已经保存，刷新列表，但不再报成功、不关表单，保留输入。
+        onSaved(rename);
+        return;
       }
     }
 
@@ -289,7 +304,7 @@ export function EditInfo({
 
   return (
     <Form
-      navigationTitle={`${strings.editInfo} — ${project.title}`}
+      navigationTitle={`${strings.editInfo} — ${identity.title}`}
       isLoading={isLoading}
       actions={
         <ActionPanel>
@@ -297,7 +312,7 @@ export function EditInfo({
         </ActionPanel>
       }
     >
-      <Form.TextField id="name" title={strings.name} placeholder={project.title} value={name} onChange={setName} />
+      <Form.TextField id="name" title={strings.name} placeholder={identity.title} value={name} onChange={setName} />
       {alteredDocChars(name.trim()).length > 0 && (
         <Form.Description
           text={strings.docNameHint
