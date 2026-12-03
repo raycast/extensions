@@ -17,7 +17,9 @@ import {
   setPercent,
 } from "macos-fan-control-client";
 import { triggerDetail, triggerLabel } from "./labels";
+import { describeError, needsSetup } from "./install";
 import { openCommand } from "./launch";
+import { SETUP_LABEL, openSetup, setupPrimaryAction } from "./setup";
 
 // The menu is often left open while watching a workload, and the `interval` in
 // package.json only restarts the command, which does not re-render an open menu.
@@ -72,7 +74,10 @@ export default function Command() {
       await showHUD(confirmation);
       revalidate();
     } catch (error) {
-      showFailureToast(error, { title: "Failed" });
+      showFailureToast(describeError(error), {
+        title: "Failed",
+        primaryAction: setupPrimaryAction(error),
+      });
     }
   }
 
@@ -96,7 +101,7 @@ export default function Command() {
       }
       tooltip={
         error
-          ? error.message
+          ? describeError(error)
           : fans.length
             ? `${current} · ${Math.round(average(fans))}%`
             : "Fan Control"
@@ -105,9 +110,16 @@ export default function Command() {
       {error ? (
         <MenuBarExtra.Section title="Fan Control Unavailable">
           <MenuBarExtra.Item
-            title={error.message}
+            title={describeError(error)}
             icon={Icon.ExclamationMark}
           />
+          {needsSetup(error) ? (
+            <MenuBarExtra.Item
+              title={SETUP_LABEL}
+              icon={Icon.Download}
+              onAction={openSetup}
+            />
+          ) : null}
         </MenuBarExtra.Section>
       ) : null}
       <MenuBarExtra.Section title={current}>

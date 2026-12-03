@@ -4,6 +4,13 @@
 
 - The Fan Menu Bar can now show the hottest, CPU or GPU temperature instead of the fan speed, chosen with the new **Menu Bar Value** preference
 
+## [In-App Setup] - 2026-12-02
+
+- New **Set Up Fan Control** command: installs the helper and its passwordless write rule with
+  one administrator prompt, so no terminal setup is needed
+- Fan Status, Cool Until Below, Thermal Trigger, Set Fan Speed, Set Fans to Maximum, Set Fans to
+  Automatic and the menu bar offer the setup action when the helper is missing
+
 ## [Thermal Trigger] - 2026-11-25
 
 - New **Thermal Trigger** command: arm a hysteresis thermostat that spins the fans to a chosen
