@@ -12,14 +12,14 @@ import type {
   DiscoveredScriptCommand,
 } from "../domain/catalog";
 import type { HubConfig, HubItem } from "../domain/types";
-import { catalogEntryIcon } from "./icons";
+import { catalogEntryIcon, resolveItemIcon } from "./icons";
 import { catalogEntryLaunchTarget, itemLaunchTarget, launchItem, openCatalogEntry } from "../launch/open-item";
 import { showError, showSuccess } from "./toast";
 
 interface FavoritesListProps {
   catalog: Catalog;
   config: HubConfig;
-  updateConfig: (next: HubConfig) => Promise<void>;
+  updateConfig: (next: HubConfig | ((current: HubConfig) => HubConfig)) => Promise<void>;
 }
 
 export function FavoritesList({ catalog, config, updateConfig }: FavoritesListProps) {
@@ -28,7 +28,7 @@ export function FavoritesList({ catalog, config, updateConfig }: FavoritesListPr
 
   async function handleToggle(kind: string, key: string) {
     try {
-      await updateConfig(toggleItemFavorite(config, kind as HubItem["type"], key));
+      await updateConfig((current) => toggleItemFavorite(current, kind as HubItem["type"], key));
       await showSuccess("Favorites updated");
     } catch (error) {
       await showError("Could not update favorites", error);
@@ -37,7 +37,7 @@ export function FavoritesList({ catalog, config, updateConfig }: FavoritesListPr
 
   async function handleAddEntry(kind: string, key: string, sectionId: string) {
     try {
-      await updateConfig(addCatalogItemToSection(config, catalog, kind as HubItem["type"], key, sectionId));
+      await updateConfig((current) => addCatalogItemToSection(current, catalog, kind as HubItem["type"], key, sectionId));
       await showSuccess("Item added");
     } catch (error) {
       await showError("Could not add catalog entry", error);
@@ -68,7 +68,7 @@ export function FavoritesList({ catalog, config, updateConfig }: FavoritesListPr
           accessories={[{ icon: Icon.Star }]}
           actions={
             <ActionPanel>
-              <Action title="Open" icon={Icon.Play} onAction={() => void launchItem(item, catalog)} />
+              <Action title="Open" icon={Icon.Play} onAction={() => void launchWithErrorHandling(item, catalog)} />
               <Action
                 title="Remove from Favorites"
                 icon={Icon.StarDisabled}
@@ -79,7 +79,7 @@ export function FavoritesList({ catalog, config, updateConfig }: FavoritesListPr
                 <Action
                   title="Show in Finder"
                   icon={Icon.Finder}
-                  onAction={() => void showInFinder(itemRevealPath(item)!)}
+                  onAction={() => void revealWithErrorHandling(itemRevealPath(item)!)}
                 />
               )}
             </ActionPanel>
@@ -127,7 +127,7 @@ export function FavoritesList({ catalog, config, updateConfig }: FavoritesListPr
       });
     }
 
-    return null;
+    return <List.Item key={`favorite:missing:${favorite.kind}:${favorite.key}`} title="Unavailable favorite" subtitle={`${favorite.kind}: ${favorite.key}`} icon={Icon.ExclamationMark} actions={<ActionPanel><Action title="Remove from Favorites" icon={Icon.Trash} style={Action.Style.Destructive} onAction={() => void handleToggle(favorite.kind, favorite.key)} /></ActionPanel>} />;
   }
 
   return (
@@ -180,7 +180,7 @@ function catalogEntryRow({
       accessories={[{ icon: Icon.Star }]}
       actions={
         <ActionPanel>
-          <Action title="Open" icon={Icon.Play} onAction={() => void openCatalogEntry(entry)} />
+          <Action title="Open" icon={Icon.Play} onAction={() => void openEntryWithErrorHandling(entry)} />
           <Action
             title={isFavorite ? "Remove from Favorites" : "Add to Favorites"}
             icon={Icon.Star}
@@ -199,7 +199,7 @@ function catalogEntryRow({
             </ActionPanel.Submenu>
           )}
           {revealTarget && (
-            <Action title="Show in Finder" icon={Icon.Finder} onAction={() => void showInFinder(revealTarget)} />
+            <Action title="Show in Finder" icon={Icon.Finder} onAction={() => void revealWithErrorHandling(revealTarget)} />
           )}
           <Action.CopyToClipboard title="Copy Launch Link" icon={Icon.Link} content={catalogEntryLaunchTarget(entry)} />
         </ActionPanel>
@@ -209,19 +209,17 @@ function catalogEntryRow({
 }
 
 function catalogEntryIconForItem(item: HubItem, catalog: Catalog): Image.ImageLike {
-  if (item.type !== "raycast-command") return Icon.CommandSymbol;
-  const command = findCommandInCatalog(catalog, item);
-  return command ? catalogEntryIcon(command) : Icon.CommandSymbol;
+  return resolveItemIcon(item, catalog);
 }
 
-function findCommandInCatalog(catalog: Catalog, item: HubItem): DiscoveredRaycastCommand | undefined {
-  if (item.type !== "raycast-command") return undefined;
-  const { ownerOrAuthor, extensionName, commandName } = item.target;
-  if (!ownerOrAuthor || !extensionName || !commandName) return undefined;
-  return catalog.commands.find(
-    (command) =>
-      command.ownerOrAuthor.toLocaleLowerCase() === ownerOrAuthor.toLocaleLowerCase() &&
-      command.extensionName.toLocaleLowerCase() === extensionName.toLocaleLowerCase() &&
-      command.commandName.toLocaleLowerCase() === commandName.toLocaleLowerCase(),
-  );
+async function launchWithErrorHandling(item: HubItem, catalog: Catalog): Promise<void> {
+  try { await launchItem(item, catalog); } catch (error) { await showError("Could not open item", error); }
+}
+
+async function openEntryWithErrorHandling(entry: DiscoveredApplication | DiscoveredRaycastCommand | DiscoveredScriptCommand): Promise<void> {
+  try { await openCatalogEntry(entry); } catch (error) { await showError("Could not open item", error); }
+}
+
+async function revealWithErrorHandling(path: string): Promise<void> {
+  try { await showInFinder(path); } catch (error) { await showError("Could not show item in Finder", error); }
 }
