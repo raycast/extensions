@@ -26,7 +26,7 @@
     {
       "name": "apiKey",
       "title": "API Key",
-      "description": "Your SpecStream API key. Create one under Agents and API in your workspace. Its permissions and spending limit apply in Raycast too.",
+      "description": "Your SpecStream API key. Create one at specstream.ai/workspace/keys. Its permissions and spending limit apply in Raycast too.",
       "type": "password",
       "required": true,
       "placeholder": "Paste your API key"

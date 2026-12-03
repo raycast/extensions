@@ -17,12 +17,12 @@ In Raycast, you describe the data you need in plain words, approve the most it c
 
 ## Pricing
 
-Each result delivered is charged at its rate on the [pricing page](https://specstream.ai/pricing), and never more than the maximum you approved. If fewer results match than the minimum shown with the price, nothing is charged. New accounts start with $10 of work on sign-up, no card.
+Each result delivered is charged at its rate on the [pricing page](https://specstream.ai/pricing?utm_source=raycast&utm_medium=extension), and never more than the maximum you approved. New accounts start with $2 of credit, no card.
 
 ## Set up
 
-1. Create an account at [specstream.ai](https://specstream.ai/workspace).
-2. In the workspace, open **Agents & API** and create an API key. Give it only the projects and spending limit you want Raycast to use.
+1. [Create your SpecStream account](https://specstream.ai/signup?utm_source=raycast&utm_medium=extension).
+2. Open [API keys](https://specstream.ai/workspace/keys?utm_source=raycast&utm_medium=extension) and create a key. Give it only the projects and spending limit you want Raycast to use.
 3. Paste the key into the **API Key** preference in Raycast.
 
 The key's permissions and spending limit apply in Raycast too. If your balance is too low to cover the maximum, choose **Review in SpecStream or Add Balance** from the action panel.
@@ -31,5 +31,5 @@ Leave **API Origin** at its default unless SpecStream support asks you to change
 
 ## More
 
-- [Pricing](https://specstream.ai/pricing)
-- [REST API](https://specstream.ai/docs/api)
+- [Pricing](https://specstream.ai/pricing?utm_source=raycast&utm_medium=extension)
+- [REST API](https://specstream.ai/docs/api?utm_source=raycast&utm_medium=extension)

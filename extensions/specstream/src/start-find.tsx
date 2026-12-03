@@ -23,12 +23,7 @@ const pause = () => new Promise((resolve) => setTimeout(resolve, 1000));
 function priceText(quote: Quote) {
   const most = money(quote.maximum_cents, quote.currency);
   const units = count(quote.terms?.maximum_units) ?? count(quote.scope?.requested_units);
-  const minimum = count(quote.terms?.minimum_units);
-  const head = units ? `Up to ${units} results, at most ${most}.` : `At most ${most}.`;
-  if (!minimum) return head;
-  return minimum > 1
-    ? `${head} If fewer than ${minimum} match, nothing is charged.`
-    : `${head} If nothing matches, nothing is charged.`;
+  return units ? `Up to ${units} results, at most ${most}.` : `At most ${most}.`;
 }
 async function waitForFind(origin: string, apiKey: string, id: string): Promise<FindSnap> {
   for (let index = 0; index < 60; index++) {
@@ -99,7 +94,7 @@ function Results({
         <Action.OpenInBrowser
           title="Open in SpecStream"
           icon={Icon.Globe}
-          url={`https://specstream.ai/find/${encodeURIComponent(findId)}`}
+          url={`https://specstream.ai/find/${encodeURIComponent(findId)}?utm_source=raycast&utm_medium=extension`}
         />
       ) : null}
       <Action
@@ -122,7 +117,7 @@ function Results({
         title={rows.rows.length === 0 ? "No results" : "No matching results"}
         description={
           rows.rows.length === 0
-            ? "Nothing met the request, so nothing was charged."
+            ? "Nothing met the request. Start another with fewer conditions."
             : "Try a different search to find your results."
         }
       />
@@ -262,7 +257,7 @@ export default function StartFind() {
         if (!findId) findId = await waitForFindId(prefs.apiOrigin, prefs.apiKey, current.requestKey);
         if (!findId) {
           await persist({ ...current, attempted: false });
-          throw new Error("The request did not start, so nothing was charged.");
+          throw new Error("The request did not start. Check it again for a fresh price.");
         }
         current = { ...current, findId };
       }
@@ -288,7 +283,7 @@ export default function StartFind() {
           {saved ? (
             <Action.OpenInBrowser
               title="Review in SpecStream or Add Balance"
-              url={`https://specstream.ai/work?capacity_quote=${encodeURIComponent(saved.quote.quote_id)}`}
+              url={`https://specstream.ai/work?capacity_quote=${encodeURIComponent(saved.quote.quote_id)}&utm_source=raycast&utm_medium=extension`}
             />
           ) : null}
         </ActionPanel>
