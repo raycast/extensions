@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add DataXAPI MCP Server] - {PR_MERGE_DATE}
+## [Add DataXAPI MCP Server] - 2026-12-03
 
 - Add DataXAPI to the official registry: public posts, comments, accounts, search results and hot lists from Douyin, Xiaohongshu (RedNote), WeChat Official Accounts and Channels, Weibo, Bilibili, Zhihu, Kuaishou, TikTok, X, YouTube, Instagram, Reddit and the Meta and Google ad libraries. Five tools; finding endpoints and their prices works without an account. Hosted Streamable HTTP server at https://api.dataxapi.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE) or an API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Paid per call; failed calls are not charged.
 
