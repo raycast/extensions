@@ -105,7 +105,7 @@ function iconForFavoriteScript(script: DiscoveredScriptCommand): string {
 }
 
 export default function OpenCommandHub() {
-  const commandName = environment.commandName;
+  const commandName = environment.entryPointName;
   const { catalog, isLoading: catalogLoading, error: catalogError, refresh } = useCatalog();
   const {
     config,
@@ -206,7 +206,7 @@ export default function OpenCommandHub() {
     });
     if (!confirmed) return;
     try {
-      await updateConfig(deleteItem(config, item.id));
+      await updateConfig((current) => deleteItem(current, item.id));
       await showSuccess("Item deleted");
     } catch (error) {
       await showError("Could not delete item", error);
@@ -219,7 +219,7 @@ export default function OpenCommandHub() {
   ) {
     if (!config) return;
     try {
-      await updateConfig(toggleItemFavorite(config, kind, key));
+      await updateConfig((current) => toggleItemFavorite(current, kind, key));
     } catch (error) {
       await showError("Could not update favorites", error);
     }
@@ -228,7 +228,7 @@ export default function OpenCommandHub() {
   async function handleMoveItem(item: HubItem, sectionId: string) {
     if (!config) return;
     try {
-      await updateConfig(moveItemToSection(config, item.id, sectionId));
+      await updateConfig((current) => moveItemToSection(current, item.id, sectionId));
       await showSuccess("Item moved");
     } catch (error) {
       await showError("Could not move item", error);
@@ -238,7 +238,7 @@ export default function OpenCommandHub() {
   async function handleReorderItem(item: HubItem, direction: "up" | "down") {
     if (!config) return;
     try {
-      await updateConfig(moveItem(config, item.id, direction));
+      await updateConfig((current) => moveItem(current, item.id, direction));
     } catch (error) {
       await showError("Could not reorder item", error);
     }
@@ -251,7 +251,7 @@ export default function OpenCommandHub() {
   ) {
     if (!config) return;
     try {
-      await updateConfig(addCatalogItemToSection(config, catalog, kind, key, sectionId));
+      await updateConfig((current) => addCatalogItemToSection(current, catalog, kind, key, sectionId));
       await showSuccess("Item added");
     } catch (error) {
       await showError("Could not add catalog entry", error);
@@ -322,13 +322,13 @@ export default function OpenCommandHub() {
 
   async function handleCreateItem(draft: ItemDraft) {
     if (!config) throw new Error("The configuration is not loaded.");
-    await updateConfig(createItem(config, draft));
+    await updateConfig((current) => createItem(current, draft));
     await showSuccess("Item added");
   }
 
   async function handleUpdateItem(itemId: string, draft: ItemDraft) {
     if (!config) throw new Error("The configuration is not loaded.");
-    await updateConfig(updateItem(config, itemId, draft));
+    await updateConfig((current) => updateItem(current, itemId, draft));
     await showSuccess("Item updated");
   }
 
