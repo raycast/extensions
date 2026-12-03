@@ -41,7 +41,7 @@ export default function ListFollowups({
           actions={<ActionFollowup config={config} ticket={ticket} revalidateFolloups={revalidateFollowups} />}
           icon={Icon.SpeechBubbleImportant}
           title={`Ticket #${ticket.id}, Title: ${ticket.name}`}
-          description="Do not contain folloups."
+          description="Do not contain followups."
         />
       </List>
     );

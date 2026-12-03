@@ -2,7 +2,7 @@ import { GlpiServer } from "@ui/types";
 
 const ERROR_MSG_VALUE_EMPTY = "Please enter a value.";
 const ERROR_MSG_VALUE_URL = "Must be a valid http:// or https:// URL.";
-const ERROR_MSG_VALUE_NAME = "This name can't be use. Chose a different one.";
+const ERROR_MSG_VALUE_NAME = "This name can't be used. Chose a different one.";
 const ERROR_MSG_VALUE_ALREADY_USED = "Already configured.";
 
 /**

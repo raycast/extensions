@@ -269,7 +269,7 @@ export class GlpiApiClient {
     if (response.status === 400) {
       /* Invalid Grant: refresh token is invalid */
       if (message?.error === "invalid_grant" && message.error_description === "The refresh token is invalid.")
-        return new GlpiApiError("Session expired. Please reautenticate.", "GLPI_API_SERVER_AUTH_EXPIRED");
+        return new GlpiApiError("Session expired. Please re-authenticate.", "GLPI_API_SERVER_AUTH_EXPIRED");
 
       /* Invalid Grant: user credentials were invalid */
       if (message?.error === "invalid_grant" && message.error_description === "The user credentials were incorrect.")
