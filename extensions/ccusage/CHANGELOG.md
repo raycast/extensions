@@ -1,6 +1,6 @@
 # Claude Usage (ccusage) Changelog
 
-## [Fix Today's Usage showing an earlier day] - {PR_MERGE_DATE}
+## [Fix Today's Usage showing an earlier day] - 2026-12-03
 
 ### Fixed
 
