@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Update the Recued entry] - 2026-12-03
+
+- Say in the Recued entry's description that Recued must be running. From Recued 26.11.29, `recued --mcp` passes each request to the Recued already running on the same computer, and `recued start` starts it. The configuration is unchanged.
+
 ## [Add EverMe and EverOS MCP Servers] - 2026-12-03
 
 - Add EverMe to the official registry: one memory for all your AI tools. Search past decisions and fixes, read your profile, and save what you ask to keep. Hosted Streamable HTTP server at https://api.everme.evermind.ai/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
