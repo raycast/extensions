@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Limrun MCP Server] - {PR_MERGE_DATE}
+
+- Add Limrun to the official registry: cloud iOS simulators, Android emulators and macOS virtual machines that an agent creates, drives by screenshot, accessibility tree and shell command, and deletes. Hosted Streamable HTTP server at https://mcp.limrun.com/mcp with OAuth 2.1 sign-in or an API key as a Bearer header, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add MailVeri MCP Server] - 2026-12-04
 
 - Add MailVeri to the official registry: verify email addresses before sending, with a status, a 0-100 quality score and a forwarding flag for each address, plus credit balance and bulk batch tools. 6 tools. Local stdio server `mailveri-mcp` from PyPI through `uvx`, configured with a `MAILVERI_API_KEY` environment variable.

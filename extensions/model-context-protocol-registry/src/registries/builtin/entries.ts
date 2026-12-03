@@ -308,6 +308,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://api.genaya.com/mcp",
   },
   {
+    name: "limrun",
+    title: "Limrun",
+    description:
+      "Cloud iOS simulators, Android emulators and macOS virtual machines for your agent, official server run by Limrun. Create a device, install apps, drive it by screenshot, accessibility tree and shell command, read its logs, and delete it when done. Hosted Streamable HTTP server at https://mcp.limrun.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), or an API key as a Bearer header; a Limrun account is required. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://github.com/limrun-inc.png",
+    homepage: "https://docs.limrun.com/docs/agents/remote-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.limrun.com/mcp"],
+    },
+    remoteUrl: "https://mcp.limrun.com/mcp",
+  },
+  {
     name: "dataxapi",
     title: "DataXAPI",
     description:
