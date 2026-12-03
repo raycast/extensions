@@ -36,9 +36,9 @@ export {
  * Execute an AppleScript via `@raycast/utils`'s `runAppleScript`, passing all dynamic values
  * cleanly through `argv` (`on run argv`) and surfacing only stderr on failure.
  */
-async function executeAppleScript(script: string, args: string[] = []): Promise<string> {
+async function executeAppleScript(script: string, args: string[] = [], timeout = 8000): Promise<string> {
   try {
-    return await runRaycastAppleScript(script, args, { timeout: 8000 });
+    return await runRaycastAppleScript(script, args, { timeout });
   } catch (error) {
     throw new Error(extractAppleScriptErrorMessage(error));
   }
@@ -100,8 +100,10 @@ export async function isSearchBrowserRunning(): Promise<boolean> {
   }
 }
 
-let cachedAppPrefs: { checkedAt: number; value: SearchAppPrefs } | null = null;
-const PREF_CACHE_TTL_MS = 10_000;
+let cachedAppPrefs: { checkedAt: number; ttlMs: number; value: SearchAppPrefs } | null = null;
+let inflightAppPrefs: Promise<SearchAppPrefs> | null = null;
+const PREF_CACHE_TTL_MS = 20_000;
+const PREF_FALLBACK_TTL_MS = 5_000;
 
 /**
  * Read Search Browser's live macOS preferences via `defaults export com.officecommun.search -` (XML1).
@@ -109,27 +111,36 @@ const PREF_CACHE_TTL_MS = 10_000;
  */
 export async function readSearchAppPrefs(): Promise<SearchAppPrefs> {
   const now = Date.now();
-  if (cachedAppPrefs && now - cachedAppPrefs.checkedAt < PREF_CACHE_TTL_MS) {
+  if (cachedAppPrefs && now - cachedAppPrefs.checkedAt < cachedAppPrefs.ttlMs) {
     return cachedAppPrefs.value;
   }
-
-  try {
-    const { stdout } = await execFileAsync("defaults", ["export", SEARCH_BUNDLE_ID, "-"], {
-      timeout: 1500,
-      maxBuffer: 2 * 1024 * 1024,
-    });
-    const value = parseSearchAppPrefsXml(stdout);
-    cachedAppPrefs = { checkedAt: now, value };
-    return value;
-  } catch {
-    const fallback: SearchAppPrefs = {
-      linksLittle: true,
-      linksReuseTabs: false,
-      spacesUseCommandNumbers: false,
-    };
-    cachedAppPrefs = { checkedAt: now, value: fallback };
-    return fallback;
+  if (inflightAppPrefs) {
+    return inflightAppPrefs;
   }
+
+  inflightAppPrefs = (async () => {
+    try {
+      const { stdout } = await execFileAsync("defaults", ["export", SEARCH_BUNDLE_ID, "-"], {
+        timeout: 1500,
+        maxBuffer: 2 * 1024 * 1024,
+      });
+      const value = parseSearchAppPrefsXml(stdout);
+      cachedAppPrefs = { checkedAt: Date.now(), ttlMs: PREF_CACHE_TTL_MS, value };
+      return value;
+    } catch {
+      const fallback: SearchAppPrefs = {
+        linksLittle: true,
+        linksReuseTabs: false,
+        spacesUseCommandNumbers: false,
+      };
+      cachedAppPrefs = { checkedAt: Date.now(), ttlMs: PREF_FALLBACK_TTL_MS, value: fallback };
+      return fallback;
+    } finally {
+      inflightAppPrefs = null;
+    }
+  })();
+
+  return inflightAppPrefs;
 }
 
 const NOT_RUNNING_SENTINEL = "__SEARCH_NOT_RUNNING__";
@@ -534,6 +545,709 @@ export async function focusOpenTab(
       );
     }
     throw err;
+  }
+}
+
+/**
+ * Thrown by `closeOpenTab` when the target tab is no longer open (or Search isn't running), so nothing was closed.
+ */
+export class TabNoLongerOpenError extends Error {
+  constructor(message = "This tab is no longer open or has navigated in Search Browser. Nothing was closed.") {
+    super(message);
+    this.name = "TabNoLongerOpenError";
+  }
+}
+
+// Single-shot safe close script: preflights strictly inside targetWinId without changing focus,
+// matching exact URL occurrence so a stale duplicate row never closes another copy.
+// Fast path (2A, silent background close): when targetWinId is already Search's main standard window,
+// switches tabs and presses File → Close Tab via Accessibility AXPress in the background without
+// activating Search or taking focus away from Raycast. Once Close Tab is pressed, never retries in 2B.
+// Fallback path (2B, foreground): for non-front/minimized Search windows or switching away from
+// a private tab via Cmd+1..9, activates Search, re-finds and un-minimizes/raises the exact AX window,
+// verifies window ID + AXFocusedWindow + exact case-sensitive URL, clicks Close Tab, confirms tab
+// count dropped, and snaps Raycast back to the front.
+const CLOSE_TAB_SINGLE_SHOT_SCRIPT = `
+on run argv
+  set targetWinId to (item 1 of argv) as integer
+  set hintTabIdx to (item 2 of argv) as integer
+  set targetUrl to item 3 of argv
+  set cmdKeyCode to (item 4 of argv) as integer
+  set expectedOcc to (item 5 of argv) as integer
+  set expectedUrlCount to (item 6 of argv) as integer
+
+  -- 1. Preflight without taking focus from Raycast: confirm Search is running and target tab still exists in targetWinId
+  if application id "com.officecommun.search" is not running then error "SEARCH_NOT_RUNNING"
+
+  set matchedWin to missing value
+  set matchedWinId to 0
+  set matchedWinTitle to ""
+  set winCount to 0
+  set frontWinId to 0
+  set initialTabCount to 0
+  set activeIdx to 0
+  set targetIdx to 0
+
+  tell application id "com.officecommun.search"
+    set winCount to count of windows
+    if winCount > 0 then
+      try
+        set frontWinId to id of window 1
+      end try
+    end if
+    considering case
+      repeat with w in windows
+        set wid to 0
+        try
+          set wid to id of w
+        end try
+        if wid is targetWinId then
+          try
+            set urls to URL of tabs of w
+            set initialTabCount to count of urls
+            set matchingIdxs to {}
+            repeat with i from 1 to initialTabCount
+              set rawU to item i of urls
+              if rawU is not missing value and (rawU as text) is targetUrl then
+                set end of matchingIdxs to i
+              end if
+            end repeat
+            set matchCount to count of matchingIdxs
+            if matchCount >= expectedUrlCount and matchCount >= expectedOcc and expectedOcc > 0 then
+              set matchedWin to w
+              set matchedWinId to wid
+              set targetIdx to item expectedOcc of matchingIdxs
+            end if
+          end try
+          exit repeat
+        end if
+      end repeat
+    end considering
+
+    if matchedWin is missing value then error "TAB_NOT_FOUND"
+
+    set tabRefs to tabs of matchedWin
+    set ct to missing value
+    try
+      set ct to current tab of matchedWin
+    end try
+    if ct is not missing value then
+      try
+        set rawCtName to name of ct
+        if rawCtName is not missing value then set matchedWinTitle to rawCtName as text
+      end try
+      repeat with i from 1 to count of tabRefs
+        try
+          if item i of tabRefs is ct then
+            set activeIdx to i
+            exit repeat
+          end if
+        end try
+      end repeat
+    end if
+  end tell
+
+  -- Probe Accessibility permission and Close Tab menu existence BEFORE changing focus
+  tell application "System Events"
+    set procs to (every application process whose bundle identifier is "com.officecommun.search")
+    if (count of procs) is 0 then error "SEARCH_NOT_RUNNING"
+    set targetProc to item 1 of procs
+    if not (exists menu item "Close Tab" of menu "File" of menu bar 1 of targetProc) then error "MENU_ITEM_DISABLED"
+  end tell
+
+  -- Reject ambiguous multi-window selection BEFORE touching any window
+  set stdWinCount to 0
+  tell application "System Events"
+    tell targetProc
+      repeat with sw in windows
+        try
+          if subrole of sw is "AXStandardWindow" then set stdWinCount to stdWinCount + 1
+        end try
+      end repeat
+      if stdWinCount > 1 or winCount > 1 then
+        if matchedWinTitle is "" then error "WINDOW_AMBIGUOUS"
+        set matchWinTitleCount to 0
+        considering case
+          repeat with sw in windows
+            try
+              if (subrole of sw is "AXStandardWindow") and ((name of sw as text) is matchedWinTitle) then
+                set matchWinTitleCount to matchWinTitleCount + 1
+              end if
+            end try
+          end repeat
+        end considering
+        if matchWinTitleCount is not 1 then error "WINDOW_AMBIGUOUS"
+      end if
+    end tell
+  end tell
+
+  set startActiveIdx to activeIdx
+  set needSwitch to (targetIdx is not activeIdx)
+  -- Hardware keyCode 25 is Cmd+9 (jumps to last tab), so only allow it when targetIdx is still the last listed tab
+  set useFastKey to (cmdKeyCode > 0 and targetIdx is hintTabIdx and ((cmdKeyCode is not 25) or (targetIdx is initialTabCount)))
+
+  -- Determine whether we can close silently in the background without activating Search Browser
+  set canCloseInBackground to false
+  if matchedWinId is frontWinId and ((not needSwitch) or (activeIdx > 0)) then
+    tell application "System Events"
+      tell targetProc
+        set mainWin to missing value
+        try
+          set mainWin to value of attribute "AXMainWindow"
+        end try
+        if mainWin is not missing value then
+          set mainSubrole to ""
+          set mainMin to false
+          set mainTitle to ""
+          try
+            set mainSubrole to subrole of mainWin as text
+          end try
+          try
+            set mainMin to (value of attribute "AXMinimized" of mainWin) is true
+          end try
+          try
+            set mainTitle to name of mainWin as text
+          end try
+          if mainSubrole is "AXStandardWindow" and (not mainMin) then
+            considering case
+              if stdWinCount > 1 then
+                if matchedWinTitle is not "" and mainTitle is matchedWinTitle then set canCloseInBackground to true
+              else if matchedWinTitle is "" or mainTitle is matchedWinTitle then
+                set canCloseInBackground to true
+              end if
+            end considering
+          end if
+        end if
+      end tell
+    end tell
+  end if
+
+  if (not canCloseInBackground) and needSwitch and (not useFastKey) and activeIdx is 0 then error "ACTIVE_TAB_UNKNOWN"
+
+  -- 2A. Silent background close path: never activates Search and keeps Raycast focused on screen
+  if canCloseInBackground then
+    set bgClosed to false
+    set closePressed to false
+    set bgSwitched to false
+    set preCloseCount to initialTabCount
+
+    try
+      if needSwitch then
+        set delta to targetIdx - activeIdx
+        tell application "System Events"
+          tell targetProc
+            if delta > 0 then
+              repeat delta times
+                perform action "AXPress" of menu item "Next Tab" of menu "Tabs" of menu bar 1
+              end repeat
+              set bgSwitched to true
+            else if delta < 0 then
+              repeat (-delta) times
+                perform action "AXPress" of menu item "Previous Tab" of menu "Tabs" of menu bar 1
+              end repeat
+              set bgSwitched to true
+            end if
+          end tell
+        end tell
+      end if
+
+      set verifiedName to missing value
+      repeat 25 times
+        set verifiedName to my frontTabNameIfUrlMatches(targetUrl, matchedWinId)
+        if verifiedName is not missing value then exit repeat
+        delay 0.015
+      end repeat
+
+      if verifiedName is missing value then
+        -- One corrective pass in case a hidden private tab shifted the step count
+        set curActiveIdx to my activeTabIndexInWindow(matchedWinId)
+        if curActiveIdx > 0 and curActiveIdx is not targetIdx then
+          set delta to targetIdx - curActiveIdx
+          tell application "System Events"
+            tell targetProc
+              if delta > 0 then
+                repeat delta times
+                  perform action "AXPress" of menu item "Next Tab" of menu "Tabs" of menu bar 1
+                end repeat
+              else if delta < 0 then
+                repeat (-delta) times
+                  perform action "AXPress" of menu item "Previous Tab" of menu "Tabs" of menu bar 1
+                end repeat
+              end if
+            end tell
+          end tell
+          repeat 15 times
+            set verifiedName to my frontTabNameIfUrlMatches(targetUrl, matchedWinId)
+            if verifiedName is not missing value then exit repeat
+            delay 0.015
+          end repeat
+        end if
+      end if
+
+      if verifiedName is not missing value then
+        -- Confirm AXMainWindow matches verifiedName (allowing a brief tick for SwiftUI title sync after background switch)
+        set mainWinVerified to false
+        tell application "System Events"
+          tell targetProc
+            repeat 12 times
+              set mainWin to missing value
+              try
+                set mainWin to value of attribute "AXMainWindow"
+              end try
+              if mainWin is not missing value then
+                set mainSubrole to ""
+                set mainMin to false
+                set mainTitle to ""
+                try
+                  set mainSubrole to subrole of mainWin as text
+                end try
+                try
+                  set mainMin to (value of attribute "AXMinimized" of mainWin) is true
+                end try
+                try
+                  set mainTitle to name of mainWin as text
+                end try
+                if mainSubrole is "AXStandardWindow" and (not mainMin) then
+                  considering case
+                    if stdWinCount > 1 then
+                      if verifiedName is not "" and mainTitle is verifiedName then
+                        set mainWinVerified to true
+                        exit repeat
+                      end if
+                    else if verifiedName is "" or mainTitle is verifiedName then
+                      set mainWinVerified to true
+                      exit repeat
+                    end if
+                  end considering
+                end if
+              end if
+              delay 0.015
+            end repeat
+
+            if mainWinVerified then
+              set closeItem to menu item "Close Tab" of menu "File" of menu bar 1
+              if enabled of closeItem then
+                set preCloseCount to my windowTabCount(matchedWinId)
+                if (my frontTabNameIfUrlMatches(targetUrl, matchedWinId)) is not missing value then
+                  perform action "AXPress" of closeItem
+                  set closePressed to true
+                  repeat 24 times
+                    set postCount to my windowTabCount(matchedWinId)
+                    if postCount < 0 or (preCloseCount > 0 and postCount < preCloseCount) then
+                      set bgClosed to true
+                      exit repeat
+                    end if
+                    delay 0.015
+                  end repeat
+                end if
+              end if
+            end if
+          end tell
+        end tell
+      end if
+    end try
+
+    if bgClosed then return "CLOSED"
+
+    -- CRITICAL: Once Close Tab was actually pressed, never fall through to 2B and risk double-closing a neighbour tab.
+    if closePressed then
+      repeat 40 times
+        set postCount to my windowTabCount(matchedWinId)
+        if postCount < 0 or (preCloseCount > 0 and postCount < preCloseCount) then return "CLOSED"
+        delay 0.025
+      end repeat
+      error "CLOSE_UNCONFIRMED"
+    end if
+
+    -- Refresh live activeIdx before deciding whether foreground fallback can help
+    set activeIdx to my activeTabIndexInWindow(matchedWinId)
+    set needSwitch to (targetIdx is not activeIdx)
+    if needSwitch and (not useFastKey) and activeIdx is 0 then
+      error "ACTIVE_TAB_UNKNOWN"
+    end if
+    -- If background stepping failed to verify and we have no fast-key advantage in foreground, restore start tab and fail cleanly
+    if bgSwitched and needSwitch and (not useFastKey) then
+      if activeIdx > 0 and startActiveIdx > 0 and activeIdx is not startActiveIdx then
+        set restoreDelta to startActiveIdx - activeIdx
+        try
+          tell application "System Events"
+            tell targetProc
+              if restoreDelta > 0 then
+                repeat restoreDelta times
+                  perform action "AXPress" of menu item "Next Tab" of menu "Tabs" of menu bar 1
+                end repeat
+              else if restoreDelta < 0 then
+                repeat (-restoreDelta) times
+                  perform action "AXPress" of menu item "Previous Tab" of menu "Tabs" of menu bar 1
+                end repeat
+              end if
+            end tell
+          end tell
+        end try
+      end if
+      error "ACTIVE_TAB_MISMATCH"
+    end if
+  end if
+
+  -- 2B. Foreground fallback path: activate Search, re-find and un-minimize/raise exact window, switch, verify, click Close Tab, confirm close.
+  -- Any error after activation snaps Raycast back before re-throwing.
+  try
+    set liveWinTitle to my currentTabTitleInWindow(matchedWinId)
+    tell application id "com.officecommun.search" to activate
+    tell application "System Events"
+      tell targetProc
+        set frontmost to true
+        -- Re-find target AXStandardWindow dynamically (index references shift after un-minimizing)
+        if stdWinCount <= 1 then
+          repeat with sw in windows
+            try
+              if subrole of sw is "AXStandardWindow" then
+                try
+                  if (value of attribute "AXMinimized" of sw) is true then
+                    set value of attribute "AXMinimized" of sw to false
+                    delay 0.03
+                  end if
+                end try
+                try
+                  perform action "AXRaise" of sw
+                end try
+                exit repeat
+              end if
+            end try
+          end repeat
+        else
+          if liveWinTitle is "" then error "WINDOW_AMBIGUOUS"
+          set unminNeeded to false
+          set matchIdx to 0
+          set matchCount to 0
+          set winIdx to 0
+          considering case
+            repeat with sw in windows
+              set winIdx to winIdx + 1
+              try
+                if (subrole of sw is "AXStandardWindow") and ((name of sw as text) is liveWinTitle) then
+                  set matchCount to matchCount + 1
+                  set matchIdx to winIdx
+                  try
+                    if (value of attribute "AXMinimized" of sw) is true then set unminNeeded to true
+                  end try
+                end if
+              end try
+            end repeat
+          end considering
+          if matchCount is not 1 then error "WINDOW_AMBIGUOUS"
+          if unminNeeded then
+            try
+              set value of attribute "AXMinimized" of window matchIdx to false
+            on error
+              error "WINDOW_UNVERIFIED"
+            end try
+            delay 0.04
+          end if
+          -- Re-lookup after un-minimizing because AX window list order changes
+          set raisedWin to false
+          set raiseCount to 0
+          considering case
+            repeat with sw in windows
+              try
+                if (subrole of sw is "AXStandardWindow") and ((name of sw as text) is liveWinTitle) then
+                  set raiseCount to raiseCount + 1
+                  try
+                    perform action "AXRaise" of sw
+                    set raisedWin to true
+                  on error
+                    error "WINDOW_UNVERIFIED"
+                  end try
+                end if
+              end try
+            end repeat
+          end considering
+          if raiseCount is not 1 or (not raisedWin) then error "WINDOW_AMBIGUOUS"
+        end if
+
+        repeat 20 times
+          if frontmost then exit repeat
+          delay 0.015
+        end repeat
+        if not frontmost then error "SEARCH_NOT_FRONTMOST"
+      end tell
+
+      set verifiedName to missing value
+      if needSwitch then
+        if useFastKey then
+          key code cmdKeyCode using command down
+          repeat 10 times
+            set verifiedName to my frontTabNameIfUrlMatches(targetUrl, matchedWinId)
+            if verifiedName is not missing value then exit repeat
+            delay 0.015
+          end repeat
+          -- If private/pinned tabs shifted Cmd+1..9 numbering, fall back to Next/Previous Tab steps
+          if verifiedName is missing value then
+            set curActiveIdx to my activeTabIndexInWindow(matchedWinId)
+            if curActiveIdx > 0 and curActiveIdx is not targetIdx then
+              set delta to targetIdx - curActiveIdx
+              tell targetProc
+                if delta > 0 then
+                  repeat delta times
+                    click menu item "Next Tab" of menu "Tabs" of menu bar 1
+                  end repeat
+                else if delta < 0 then
+                  repeat (-delta) times
+                    click menu item "Previous Tab" of menu "Tabs" of menu bar 1
+                  end repeat
+                end if
+              end tell
+            end if
+          end if
+        else
+          set delta to targetIdx - activeIdx
+          tell targetProc
+            if delta > 0 then
+              repeat delta times
+                click menu item "Next Tab" of menu "Tabs" of menu bar 1
+              end repeat
+            else if delta < 0 then
+              repeat (-delta) times
+                click menu item "Previous Tab" of menu "Tabs" of menu bar 1
+              end repeat
+            end if
+          end tell
+        end if
+      end if
+    end tell
+
+    -- Verify frontmost browser window is matchedWinId and its active tab matches targetUrl (case-sensitive)
+    if verifiedName is missing value then
+      repeat 25 times
+        set verifiedName to my frontTabNameIfUrlMatches(targetUrl, matchedWinId)
+        if verifiedName is not missing value then exit repeat
+        delay 0.015
+      end repeat
+    end if
+    if verifiedName is missing value then error "ACTIVE_TAB_MISMATCH"
+
+    set preCloseCount to my windowTabCount(matchedWinId)
+    tell application "System Events"
+      tell targetProc
+        if not frontmost then error "SEARCH_NOT_FRONTMOST"
+        set focusedWin to value of attribute "AXFocusedWindow"
+        if focusedWin is missing value then error "WINDOW_UNVERIFIED"
+        if (subrole of focusedWin) is not "AXStandardWindow" then error "WINDOW_UNVERIFIED"
+        considering case
+          if stdWinCount > 1 then
+            if verifiedName is "" then error "WINDOW_AMBIGUOUS"
+            if (name of focusedWin as text) is not verifiedName then error "WINDOW_UNVERIFIED"
+          else if verifiedName is not "" then
+            if (name of focusedWin as text) is not verifiedName then error "WINDOW_UNVERIFIED"
+          end if
+        end considering
+
+        set closeItem to menu item "Close Tab" of menu "File" of menu bar 1
+        if not (enabled of closeItem) then error "MENU_ITEM_DISABLED"
+
+        -- Final URL + window ID re-check immediately before clicking Close Tab
+        if (my frontTabNameIfUrlMatches(targetUrl, matchedWinId)) is missing value then error "ACTIVE_TAB_MISMATCH"
+
+        click closeItem
+      end tell
+    end tell
+
+    -- Confirm the tab actually closed (tab count dropped or window closed) before reporting success
+    set closeConfirmed to false
+    repeat 40 times
+      set postCount to my windowTabCount(matchedWinId)
+      if postCount < 0 or (preCloseCount > 0 and postCount < preCloseCount) then
+        set closeConfirmed to true
+        exit repeat
+      end if
+      delay 0.02
+    end repeat
+    if not closeConfirmed then error "CLOSE_UNCONFIRMED"
+  on error errMsg number errNum
+    try
+      tell application id "com.raycast.macos" to activate
+    end try
+    error errMsg number errNum
+  end try
+
+  -- 3. Snap Raycast back to the front after foreground fallback
+  try
+    tell application id "com.raycast.macos" to activate
+  end try
+  return "CLOSED"
+end run
+
+on frontTabNameIfUrlMatches(targetUrl, expectedWinId)
+  tell application id "com.officecommun.search"
+    if not running then error "SEARCH_NOT_RUNNING"
+    try
+      if (count of windows) is 0 then return missing value
+      set frontWin to window 1
+      if (id of frontWin) is not expectedWinId then return missing value
+      set ct to current tab of frontWin
+      if ct is missing value then return missing value
+      set rawUrl to URL of ct
+      if rawUrl is missing value then return missing value
+      considering case
+        if (rawUrl as text) is not targetUrl then return missing value
+      end considering
+      set ctName to ""
+      try
+        set rawName to name of ct
+        if rawName is not missing value then set ctName to rawName as text
+      end try
+      return ctName
+    end try
+  end tell
+  return missing value
+end frontTabNameIfUrlMatches
+
+on currentTabTitleInWindow(expectedWinId)
+  tell application id "com.officecommun.search"
+    if not running then return ""
+    try
+      repeat with w in windows
+        set wid to 0
+        try
+          set wid to id of w
+        end try
+        if wid is expectedWinId then
+          set ct to current tab of w
+          if ct is missing value then return ""
+          set rawName to name of ct
+          if rawName is missing value then return ""
+          return rawName as text
+        end if
+      end repeat
+    end try
+  end tell
+  return ""
+end currentTabTitleInWindow
+
+on windowTabCount(expectedWinId)
+  tell application id "com.officecommun.search"
+    if not running then return -1
+    try
+      repeat with w in windows
+        set wid to 0
+        try
+          set wid to id of w
+        end try
+        if wid is expectedWinId then
+          return count of (tabs of w)
+        end if
+      end repeat
+    end try
+  end tell
+  return -1
+end windowTabCount
+
+on activeTabIndexInWindow(expectedWinId)
+  tell application id "com.officecommun.search"
+    if not running then return 0
+    try
+      repeat with w in windows
+        set wid to 0
+        try
+          set wid to id of w
+        end try
+        if wid is expectedWinId then
+          set ct to current tab of w
+          if ct is missing value then return 0
+          set tabRefs to tabs of w
+          repeat with i from 1 to count of tabRefs
+            try
+              if item i of tabRefs is ct then return i
+            end try
+          end repeat
+          return 0
+        end if
+      end repeat
+    end try
+  end tell
+  return 0
+end activeTabIndexInWindow
+`;
+
+const CLOSE_TAB_ACCESSIBILITY_MESSAGE =
+  "Grant Raycast Accessibility permission in System Settings → Privacy & Security → Accessibility to close tabs in Search Browser.";
+const CLOSE_TAB_UNVERIFIED_MESSAGE =
+  "Couldn't confirm the tab was in front, so nothing was closed. Switch to it and press ⌘W instead.";
+const CLOSE_TAB_UNCONFIRMED_MESSAGE =
+  "Couldn't confirm the tab closed in Search Browser. Check Search Browser and try again.";
+
+function toCloseTabError(err: unknown): Error {
+  if (err instanceof TabNoLongerOpenError) return err;
+  const message = extractAppleScriptErrorMessage(err);
+  if (isAutomationPermissionError(err)) return err instanceof Error ? err : new Error(message);
+  if (isAccessibilityPermissionError(err)) return new Error(CLOSE_TAB_ACCESSIBILITY_MESSAGE);
+  if (message.includes("TAB_NOT_FOUND")) return new TabNoLongerOpenError();
+  if (message.includes("SEARCH_NOT_RUNNING") || message.includes("PROCESS_NOT_FOUND")) {
+    return new TabNoLongerOpenError("Search Browser is not running. Nothing was closed.");
+  }
+  if (message.includes("MENU_ITEM_DISABLED")) {
+    return new Error('"Close Tab" is currently unavailable in Search Browser, so nothing was closed.');
+  }
+  if (message.includes("CLOSE_UNCONFIRMED")) {
+    return new Error(CLOSE_TAB_UNCONFIRMED_MESSAGE);
+  }
+  if (
+    message.includes("ACTIVE_TAB_MISMATCH") ||
+    message.includes("WINDOW_UNVERIFIED") ||
+    message.includes("SEARCH_NOT_FRONTMOST") ||
+    message.includes("WINDOW_AMBIGUOUS") ||
+    message.includes("ACTIVE_TAB_UNKNOWN")
+  ) {
+    return new Error(CLOSE_TAB_UNVERIFIED_MESSAGE);
+  }
+  return err instanceof Error ? err : new Error(message);
+}
+
+/**
+ * Close a live open tab in Search Browser in ONE single-shot AppleScript invocation.
+ * Preflights strictly inside the tab's original window without changing focus, closes silently in
+ * the background via Accessibility AXPress when targeting Search's main window (keeping Raycast
+ * open and focused), and falls back to a verified foreground close + Raycast reactivation for
+ * background/minimized windows.
+ */
+export async function closeOpenTab(
+  tab: SearchTab,
+  options: {
+    hasPinnedTabs?: boolean;
+    skipFastKeyCode?: boolean;
+    expectedOccurrence?: number;
+    expectedUrlCount?: number;
+  } = {}
+): Promise<void> {
+  if (tab.source !== "live") {
+    throw new Error("Only live open tabs can be closed.");
+  }
+
+  try {
+    const prefs = await readSearchAppPrefs();
+    const cmdKeyCode = options.skipFastKeyCode
+      ? null
+      : getCommandNumberKeyCode(tab, {
+          spacesUseCommandNumbers: prefs.spacesUseCommandNumbers,
+          hasPinnedTabs: Boolean(options.hasPinnedTabs),
+        });
+    const expectedOcc = Math.max(1, Math.floor(options.expectedOccurrence ?? tab.urlOccurrence ?? 1));
+    const expectedUrlCount = Math.max(expectedOcc, Math.floor(options.expectedUrlCount ?? tab.windowUrlCount ?? 1));
+
+    await executeAppleScript(
+      CLOSE_TAB_SINGLE_SHOT_SCRIPT,
+      [
+        String(Math.max(0, Math.floor(tab.windowId))),
+        String(Math.max(1, Math.floor(tab.tabIndex))),
+        tab.url,
+        String(cmdKeyCode ?? 0),
+        String(expectedOcc),
+        String(expectedUrlCount),
+      ],
+      15_000
+    );
+  } catch (err) {
+    throw toCloseTabError(err);
   }
 }
 
