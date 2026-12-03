@@ -14,7 +14,7 @@ import {
   type Choice,
   type Plan,
 } from "glancecard/setup";
-import { fileBases } from "glancecard";
+import { THEME_NAMES, fileBases } from "glancecard";
 import { gh, restOrNull, viewerLogin } from "./github";
 import { DEPENDABOT, EMBED, PROMPT, README_VERSION, WORKFLOW } from "./templates";
 import { placeCard } from "./workflow-patch";
@@ -366,7 +366,10 @@ export function withDependabotEntry(text: string): string | null {
   // does an entry there (`updates:` followed by `- package-ecosystem` is valid YAML).
   while (end < lines.length && !/^[^\s#-]/.test(lines[end])) end++;
   while (end > at + 1 && !lines[end - 1].trim()) end--;
-  const item = lines.slice(at + 1, end).find((l) => /^\s*-\s/.test(l));
+  const block = lines.slice(at + 1, end);
+  // An entry whose dash stands alone on its line (valid, if rare) gives no indentation to copy: left to the viewer.
+  if (block.some((l) => /^\s*-\s*(?:#.*)?$/.test(l))) return null;
+  const item = block.find((l) => /^\s*-\s/.test(l));
   const indent = item ? (item.match(/^(\s*)-/)?.[1] ?? "  ") : "  ";
   const entry = dependabotEntry()
     .trimEnd()
@@ -391,7 +394,8 @@ export function withProfileEmbed(
   if (readme.includes(embedText)) return { text: readme, how: "kept" };
   const known = outDirs.filter((d): d is string => Boolean(d));
   const dirs = [...new Set([...known, "glancecard"])].map(escapeRegExp).join("|");
-  const card = `(?:${dirs})/profile[\\w.-]*\\.svg\\b`;
+  // The profile's cards only: `profile.svg`, or `profile-<theme>.svg`; a repository's card may start with "profile" too.
+  const card = `(?:${dirs})/profile(?:-(?:${THEME_NAMES.map(escapeRegExp).join("|")}))?\\.svg\\b`;
   const credit = `(?:<br>)?(?:[ \\t]*\\n?[ \\t]*<sub>Made with <a href="https://github\\.com/gfazioli/glancecard">glancecard</a>[^\\n]*?</sub>)?`;
   const picture = new RegExp(
     `<picture>(?:(?!</picture>)[\\s\\S])*?["/]${card}(?:(?!</picture>)[\\s\\S])*</picture>${credit}`,
