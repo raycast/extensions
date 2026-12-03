@@ -41,8 +41,12 @@ export function personName(from: string | undefined): string | undefined {
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
-/** Keeps markdown from reading text as formatting, for titles and quotes shown in a detail pane. */
-export const escapeMarkdown = (s: string) => s.replace(/([\\`*_{}[\]<>()#+!|])/g, "\\$1");
+/**
+ * Keeps markdown from reading text as formatting, for titles and quotes shown in a detail pane.
+ * Raycast reads \( and \[ as the start of a formula, so parentheses stay as they are and brackets become entities.
+ */
+export const escapeMarkdown = (s: string) =>
+  s.replace(/[\\`*_{}[\]<>#+!|]/g, (c) => (c === "[" ? "&#91;" : c === "]" ? "&#93;" : `\\${c}`));
 
 export function errorMessage(err: unknown): string {
   if (err instanceof Error) return err.message;
