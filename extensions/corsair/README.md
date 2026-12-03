@@ -1,6 +1,6 @@
 # Corsair
 
-[Corsair](https://corsair.dev) connects your AI tools to Gmail, Slack, GitHub, Notion, Linear and 700+ more apps through one MCP URL. This extension brings it into Raycast: search everything Corsair synced from your apps, work through your to-dos, run routines and keep memories. Every command works on the free plan of Raycast.
+[Corsair](https://corsair.dev) connects your AI tools to Gmail, Slack, GitHub, Notion, Linear and 850+ more apps through one MCP URL. This extension brings it into Raycast: search everything Corsair synced from your apps, work through your to-dos, run routines and keep memories. Every command works on the free plan of Raycast.
 
 ## Commands
 
