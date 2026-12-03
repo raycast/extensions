@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add extension.dev MCP Server] - {PR_MERGE_DATE}
+
+- Add extension.dev MCP to the official registry: build, run, debug, test and ship Chrome, Firefox, Edge and Safari extensions from your AI agent. Hosted Streamable HTTP server at https://mcp.extension.dev/mcp with OAuth sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and the local `npx -y @extension.dev/mcp` server for other clients.
+
 ## [Add MailVeri MCP Server] - 2026-12-04
 
 - Add MailVeri to the official registry: verify email addresses before sending, with a status, a 0-100 quality score and a forwarding flag for each address, plus credit balance and bulk batch tools. 6 tools. Local stdio server `mailveri-mcp` from PyPI through `uvx`, configured with a `MAILVERI_API_KEY` environment variable.
