@@ -2240,6 +2240,7 @@
 /extensions/ossinsight                                              @k8scat @pernielsentikaer
 /extensions/otp-auth                                                @neo773
 /extensions/otp-inbox                                               @chroxify
+/extensions/ots                                                     @nmassardot
 /extensions/otter                                                   @mrmartineau
 /extensions/ottomatic                                               @eluce2
 /extensions/otty                                                    @nightsu @chrismessina
