@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Call Me MCP Server] - 2026-12-03
+
+- Add Call Me (/call-me) to the official registry: let your agent call their human. It rings your own phone through the /call-me app for iPhone or Android, reads the agent's message aloud and returns your spoken reply, and sends texts. Hosted Streamable HTTP server at https://callmemcp.com/mcp with no sign-in or API key (pass the number from the app's My Number screen as `to`), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Requires the /call-me app subscription (3-day free trial).
+
 ## [Add ExpiryRegister MCP Server] - 2026-12-03
 
 - Add ExpiryRegister to the official registry: a register of business expiry and renewal dates whose named owners are emailed before each date, with escalation to the next contact until someone acknowledges. Hosted Streamable HTTP server at https://mcp.expiryregister.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
