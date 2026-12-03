@@ -2,11 +2,12 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "app-folders",
   "title": "App Folders",
-  "description": "Group apps into smartphone-like folders and launch them instantly with dedicated shortcuts.",
+  "description": "Launch your workspace in one keystroke—group apps, links, files, and folders in one place, then open them one by one or launch and quit everything at once.",
   "icon": "icon.png",
   "author": "infovore28",
   "platforms": [
-    "macOS"
+    "macOS",
+    "Windows"
   ],
   "categories": [
     "Productivity",
@@ -17,43 +18,43 @@
     {
       "name": "folder-1",
       "title": "App Folder 1",
-      "description": "Open App Folder 1 directly via dedicated shortcut.",
+      "description": "Open App Folder 1 directly with its own shortcut.",
       "mode": "view"
     },
     {
       "name": "folder-2",
       "title": "App Folder 2",
-      "description": "Open App Folder 2 directly via dedicated shortcut.",
+      "description": "Open App Folder 2 directly with its own shortcut.",
       "mode": "view"
     },
     {
       "name": "folder-3",
       "title": "App Folder 3",
-      "description": "Open App Folder 3 directly via dedicated shortcut.",
+      "description": "Open App Folder 3 directly with its own shortcut.",
       "mode": "view"
     },
     {
       "name": "folder-4",
       "title": "App Folder 4",
-      "description": "Open App Folder 4 directly via dedicated shortcut.",
+      "description": "Open App Folder 4 directly with its own shortcut.",
       "mode": "view"
     },
     {
       "name": "folder-5",
       "title": "App Folder 5",
-      "description": "Open App Folder 5 directly via dedicated shortcut.",
+      "description": "Open App Folder 5 directly with its own shortcut.",
       "mode": "view"
     },
     {
       "name": "open-app-folder",
       "title": "All App Folders",
-      "description": "Browse and open all app folders in a unified grid.",
+      "description": "Browse and open all of your app folders in one grid.",
       "mode": "view"
     },
     {
       "name": "manage-folders",
       "title": "Manage App Folders",
-      "description": "Manage, create, rename, and delete app folders.",
+      "description": "Create, rename, reorder, and organize your app folders.",
       "mode": "view"
     }
   ],
@@ -63,8 +64,8 @@
       "type": "checkbox",
       "required": false,
       "title": "Shortcuts",
-      "label": "Show ⌘1–⌘9 shortcuts under items",
-      "description": "Displays ⌘1–⌘9 hotkey badges beneath the first 9 folders and apps.",
+      "label": "Show ⌘1–⌘9 / Ctrl+1–9 shortcuts under items",
+      "description": "Show quick-open shortcut hints (⌘1–⌘9 on macOS, Ctrl+1–9 on Windows) under the first 9 folders and items.",
       "default": true
     }
   ],

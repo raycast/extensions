@@ -34,7 +34,6 @@ const toasts: Array<{ title: string; message?: string }> = [];
 
 mock.module("@raycast/api", () => ({
   environment: { isDevelopment: false },
-  getPreferenceValues: () => ({ apiKey: "" }),
   Action: Object.assign(() => null, { Style: { Destructive: "destructive" } }),
   Icon: { Logout: "logout" },
   Toast: { Style: { Failure: "failure", Success: "success" } },

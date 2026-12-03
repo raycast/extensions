@@ -10,6 +10,7 @@ import {
   useNavigation,
   open,
   getPreferenceValues,
+  Keyboard,
 } from "@raycast/api";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { listLogEntries, LogEntry, LogSeverity, LOG_RESOURCE_TYPES } from "../../utils/gcpApi";
@@ -370,7 +371,10 @@ ${JSON.stringify(entry.textPayload || entry.jsonPayload || entry.protoPayload ||
           <Action
             title={preferredIDE ? `Open Logs in ${preferredIDE.name}` : "Open Logs in Editor"}
             icon={preferredIDE ? { fileIcon: preferredIDE.path } : Icon.TextDocument}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "e" }}
+            shortcut={{
+              macOS: { modifiers: ["cmd", "shift"], key: "e" },
+              Windows: { modifiers: ["ctrl", "shift"], key: "e" },
+            }}
             onAction={openLogsInEditor}
           />
           <Action title="Refresh" icon={Icon.RotateClockwise} onAction={fetchLogs} />
@@ -453,18 +457,21 @@ ${JSON.stringify(entry.textPayload || entry.jsonPayload || entry.protoPayload ||
                     <Action
                       title={preferredIDE ? `Open Logs in ${preferredIDE.name}` : "Open Logs in Editor"}
                       icon={preferredIDE ? { fileIcon: preferredIDE.path } : Icon.TextDocument}
-                      shortcut={{ modifiers: ["cmd", "shift"], key: "e" }}
+                      shortcut={{
+                        macOS: { modifiers: ["cmd", "shift"], key: "e" },
+                        Windows: { modifiers: ["ctrl", "shift"], key: "e" },
+                      }}
                       onAction={openLogsInEditor}
                     />
                     <Action.CopyToClipboard
                       title="Copy Message"
                       content={message}
-                      shortcut={{ modifiers: ["cmd"], key: "c" }}
+                      shortcut={{ macOS: { modifiers: ["cmd"], key: "c" }, Windows: { modifiers: ["ctrl"], key: "c" } }}
                     />
                     <Action.CopyToClipboard
                       title="Copy Full Entry"
                       content={JSON.stringify(entry, null, 2)}
-                      shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
+                      shortcut={Keyboard.Shortcut.Common.Copy}
                     />
                   </ActionPanel.Section>
                   <ActionPanel.Section title="Filters">

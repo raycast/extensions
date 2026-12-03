@@ -1,5 +1,16 @@
 # WordReference Dictionary Translation Changelog
 
+## [Fix Search State] - 2026-12-03
+
+- Pressing Enter while a search is loading no longer opens the extension settings
+- Starting a new search no longer shows the previous word's results for a moment, even when the new word starts with the same letters
+- Show a "Searching" message instead of a "No Results" page while waiting for WordReference
+
+## [Fix Translation Unavailable Error] - 2026-11-30
+
+- Send the cookie WordReference's bot check expects, so translations load again instead of showing "Translation unavailable"
+- Request WordReference over HTTP/1.1, so the command no longer crashes with "SocketError: other side closed" a few seconds after a translation loads
+
 ## [Fix Translations Not Loading] - 2026-10-09
 
 - Send an extension user agent instead of a browser one, because WordReference's bot check now blocks requests that claim to be a browser

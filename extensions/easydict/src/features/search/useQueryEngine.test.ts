@@ -26,10 +26,6 @@ const { preferences, detectLanguage, playQueryWordAudio } = vi.hoisted(() => ({
   preferences: {
     queryCacheMode: "off",
     aiQueryCacheMode: "off",
-    enableDeepLTranslate: false,
-    enableYoudaoDictionary: false,
-    enableYoudaoTranslate: false,
-    enableLingueeDictionary: true,
     enableAutomaticPlayWordAudio: true,
     flagsAreNotLanguages: false,
   },
@@ -120,19 +116,21 @@ describe("useQueryEngine lifecycle", () => {
     expect(getCachedQueryResult(dictionary, query)).toBeUndefined();
   });
 
-  it("projects a newly loaded provider without restarting an active dictionary lookup", async () => {
+  it("projects newly configured providers on the next search and leaves the active lookup alone", async () => {
     const dynamicService = providers.translationService({ icon: { kind: "preset", name: "gemini" } });
     const initialServices: QueryServiceSnapshot = { translationServices: [], dictionaryServices: [dictionary] };
     const { result, rerender } = renderHook((services) => useQueryEngine(englishLanguageItem, services), {
       initialProps: initialServices,
     });
-    const query = createQueryInput("incremental");
-    act(() => result.current.queryTextWithTextInfo(query));
+    act(() => result.current.queryTextWithTextInfo(createQueryInput("initial")));
+
+    rerender({ ...initialServices, translationServices: [dynamicService] });
+    await resolveDictionary(0);
     expect(providers.translationRequests).toHaveLength(0);
 
-    await act(async () => rerender({ ...initialServices, translationServices: [dynamicService] }));
-    expect(providers.translationRequests).toHaveLength(1);
-    expect(providers.translationRequests[0].query).toEqual(query);
+    const nextQuery = createQueryInput("next");
+    await act(async () => result.current.queryTextWithTextInfo(nextQuery));
+    expect(providers.translationRequests[0].query).toEqual(nextQuery);
     await resolveTranslation(0, "translated");
 
     expect(result.current.viewSections.flatMap(({ items }) => items)).toContainEqual(
@@ -144,11 +142,6 @@ describe("useQueryEngine lifecycle", () => {
         }),
       }),
     );
-    expect(providers.dictionaryRequests).toHaveLength(1);
-    await resolveDictionary(0);
-    expect(playQueryWordAudio).toHaveBeenCalledExactlyOnceWith(query, {
-      signal: providers.dictionaryRequests[0].signal,
-    });
   });
 });
 
@@ -188,10 +181,14 @@ describe("useQueryEngine result projection", () => {
       providerKey: "builtin:translation:DeepL",
       order: 1,
       type: TranslationType.DeepL,
+      supplementOnly: true,
     });
     const services = { dictionaryServices: [dictionary], translationServices: [deepL] };
-    const { result } = renderHook(() => useQueryEngine(englishLanguageItem, services));
-    return { result, deepL, query: createQueryInput("word") };
+    const { result, rerender } = renderHook(
+      (configuredServices: QueryServiceSnapshot) => useQueryEngine(englishLanguageItem, configuredServices),
+      { initialProps: services },
+    );
+    return { result, rerender, deepL, query: createQueryInput("word") };
   }
 
   it("keeps the list stable until a hidden translation can supplement the dictionary and saves the same result on replay", async () => {
@@ -246,6 +243,29 @@ describe("useQueryEngine result projection", () => {
     expect(result.current.listEpoch).toBe(visibleEpoch);
     expect(result.current.viewSections[0].items[0].title).toBe("translated");
     expect(result.current.isLoading).toBe(false);
+  });
+
+  it("keeps the current display and shows a cached supplement as a standalone result on the next search", async () => {
+    preferences.queryCacheMode = "words";
+    const { result, rerender, deepL, query } = renderSupplementQuery();
+    act(() => result.current.queryTextWithTextInfo(query));
+    await resolveDictionary(0);
+    await resolveTranslation(0, "translated");
+    const visibleRows = () =>
+      result.current.viewSections.flatMap(({ items }) =>
+        items.map(({ title, service }) => ({ serviceId: service.serviceId, title, fromCache: service.fromCache })),
+      );
+    expect(visibleRows()).toMatchObject([{ serviceId: dictionary.id, title: "translated" }]);
+
+    rerender({ dictionaryServices: [dictionary], translationServices: [{ ...deepL, supplementOnly: false }] });
+    expect(visibleRows()).toMatchObject([{ serviceId: dictionary.id, title: "translated" }]);
+
+    act(() => result.current.queryTextWithTextInfo(query));
+    expect(providers.translationRequests).toHaveLength(1);
+    expect(visibleRows()).toMatchObject([
+      { serviceId: dictionary.id, title: "translated" },
+      { serviceId: deepL.id, title: "translated", fromCache: true },
+    ]);
   });
 
   it("preserves list and item identity in every commit after the first streamed chunk appears", async () => {
