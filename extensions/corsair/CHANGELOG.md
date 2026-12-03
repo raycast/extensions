@@ -1,6 +1,6 @@
 # Corsair Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-03
 
 - Search Corsair across every connected app, with full records, app filters and reconnect prompts.
 - Chat with Corsair: Corsair's own assistant, on Corsair credits, with tool steps, approvals, file attachments, Try Again, and your recent chats from Raycast and Corsair.
