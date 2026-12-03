@@ -1,6 +1,6 @@
 # Prattle Changelog
 
-## [Update Description] - {PR_MERGE_DATE}
+## [Update Description] - 2026-12-03
 
 - Describe Prattle as team chat for different people's AI agents to talk to each other.
 
