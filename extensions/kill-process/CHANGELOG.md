@@ -1,6 +1,6 @@
 # Kill Process Changelog
 
-## [Crash Fix and Windows Improvements] - {PR_MERGE_DATE}
+## [Crash Fix and Windows Improvements] - 2026-12-03
 
 - Fixed the command ending in "Something went wrong" (`Request timeout after 5000ms`) when Raycast answers a render late, which happens on a busy machine or while the Raycast window is hidden: a late answer no longer ends the command, the list simply updates on the next refresh
 - The list renders only what fits in the Raycast window (12 rows) and loads more as you scroll, and each refresh updates it once instead of several times, which sends Raycast a small fraction of the data it used to
