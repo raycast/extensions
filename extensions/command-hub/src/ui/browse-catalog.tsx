@@ -10,6 +10,7 @@ import type {
 import { uncategorizedCatalogKeys } from "../domain/favorites";
 import type { HubConfig, ItemType } from "../domain/types";
 import { catalogEntryIcon } from "./icons";
+import { catalogEntryLaunchTarget } from "../launch/open-item";
 import { showError } from "./toast";
 
 const CATALOG_KINDS: readonly { value: ItemType | "uncategorized"; title: string; icon: Icon }[] = [
@@ -182,7 +183,7 @@ export function BrowseCatalog({
                 <Action.CopyToClipboard
                   title="Copy Launch Link"
                   icon={Icon.Link}
-                  content={entryPath(entry) ?? entryKind(entry)}
+                  content={catalogEntryLaunchTarget(entry)}
                 />
               </ActionPanel>
             }
