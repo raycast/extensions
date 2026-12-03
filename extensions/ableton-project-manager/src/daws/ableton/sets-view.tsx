@@ -9,13 +9,14 @@ import {
   Icon,
   Keyboard,
   List,
+  openExtensionPreferences,
   showToast,
   Toast,
   trash,
   useNavigation,
   type Application,
 } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import fs from "node:fs";
 import path from "node:path";
 import type { DawSet, ProjectFileMetadata } from "@/daws";
@@ -26,19 +27,20 @@ import {
   loadPersistentProjectFileCache,
   parseSetMetadata,
 } from "@/core/projects/project-file-cache";
-import { SortBySubmenu, sortItems, sortOptionTitle, useSortOption } from "@/core/ui/sorting";
-import type { SortOption } from "@/core/ui/sorting";
-import { GroupBySubmenu, groupItems, useGroupOption } from "@/core/ui/grouping";
-import { getSettings } from "@/settings";
-import { getTranslations } from "@/i18n";
+import { SortBySubmenu } from "@/core/ui/actions/sort-by-submenu";
+import { useSortOption } from "@/core/ui/hooks/use-sort-option";
+import { sortItems, sortOptionTitle } from "@/core/ui/shared/sorting";
+import type { SortOption } from "@/core/ui/shared/sorting";
+import { GroupBySubmenu } from "@/core/ui/actions/group-by-submenu";
+import { useGroupOption } from "@/core/ui/hooks/use-group-option";
+import { groupItems } from "@/core/ui/shared/grouping";
+import { strings } from "@/strings";
 import type { Project } from "@/core/projects/types";
-import { showFailure } from "@/core/ui/toast";
+import { listEmptyState } from "@/core/ui/shared/list-empty-state";
+import { copyWithHud, errorMessage, showFailure } from "@/core/ui/shared/toast";
+import { ShowInFinderAction } from "@/core/ui/actions/show-in-finder";
 import { LOG_PREFIX } from "@/core/log";
-import { getSetsViewStrings } from "./strings";
-
-const settings = getSettings();
-const t = getTranslations(settings.language);
-const setsText = getSetsViewStrings(settings.language);
+import { setsViewStrings } from "./strings";
 
 const SETS_SORT_STORAGE_KEY = "sets-sort-option";
 const SETS_GROUP_STORAGE_KEY = "sets-group-option";
@@ -96,47 +98,51 @@ function RenameSetForm({ set, onRenamed }: { set: ProjectSet; onRenamed: () => v
       return;
     }
     if (trimmed.includes("/") || trimmed.includes(":")) {
-      await showToast({ style: Toast.Style.Failure, title: t.invalidName });
+      await showToast({ style: Toast.Style.Failure, title: strings.invalidName });
       return;
     }
 
     const target = path.join(path.dirname(set.path), `${trimmed}${SET_EXTENSION}`);
     // 目标已存在且不是它自己（只改大小写）时拦下，绝不覆盖另一个 Set。
     if (fs.existsSync(target) && !isSameFile(target, set.path)) {
-      await showToast({ style: Toast.Style.Failure, title: setsText.setNameExists });
+      await showToast({ style: Toast.Style.Failure, title: setsViewStrings.setNameExists });
       return;
     }
 
     const confirmed = await confirmAlert({
       icon: { source: Icon.Warning, tintColor: Color.Yellow },
-      title: setsText.renameSetConfirmTitle,
-      message: setsText.renameSetConfirmMessage,
-      primaryAction: { title: t.rename, style: Alert.ActionStyle.Default },
+      title: setsViewStrings.renameSetConfirmTitle,
+      message: setsViewStrings.renameSetConfirmMessage,
+      primaryAction: { title: strings.rename, style: Alert.ActionStyle.Default },
     });
     if (!confirmed) return;
 
     try {
       fs.renameSync(set.path, target);
     } catch (error) {
-      await showFailure(t.renameFailed, error);
+      await showFailure(setsViewStrings.renameSetFailed, error);
       return;
     }
 
     onRenamed();
-    await showToast({ style: Toast.Style.Success, title: setsText.setRenamed, message: `${trimmed}${SET_EXTENSION}` });
+    await showToast({
+      style: Toast.Style.Success,
+      title: setsViewStrings.setRenamed,
+      message: `${trimmed}${SET_EXTENSION}`,
+    });
     pop();
   }
 
   return (
     <Form
-      navigationTitle={`${setsText.renameSet} — ${set.name}`}
+      navigationTitle={`${setsViewStrings.renameSet} — ${set.name}`}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title={t.save} onSubmit={handleSubmit} />
+          <Action.SubmitForm title={strings.save} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
-      <Form.TextField id="name" title={t.name} value={name} onChange={setName} />
+      <Form.TextField id="name" title={strings.name} value={name} onChange={setName} />
     </Form>
   );
 }
@@ -144,6 +150,11 @@ function RenameSetForm({ set, onRenamed }: { set: ProjectSet; onRenamed: () => v
 export function SetsView({ project }: { project: Project }) {
   const [sets, setSets] = useState<ProjectSet[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  // 读取失败的原因：列表为空时据此显示出错页面，而不是看起来像没有 Set。
+  const [loadError, setLoadError] = useState<string | null>(null);
+  // 每次渲染都更新：loadSets 的闭包里拿不到最新的 sets state。
+  const setsRef = useRef<ProjectSet[]>(sets);
+  setsRef.current = sets;
   const [sortBy, setSortBy] = useSortOption(SETS_SORT_STORAGE_KEY, SETS_SORT_OPTIONS, "created-desc");
   const [groupBy, setGroupBy] = useGroupOption(SETS_GROUP_STORAGE_KEY, "created");
   const [abletonApp, setAbletonApp] = useState<Application | null>(null);
@@ -156,6 +167,9 @@ export function SetsView({ project }: { project: Project }) {
     });
   }, []);
 
+  // 只依赖这两个字段：project 对象来自上一层，引用可能每次都变，整个放进依赖会让 effect 反复跑。
+  const { folderPath, kind } = project;
+
   useEffect(() => {
     let cancelled = false;
 
@@ -166,7 +180,7 @@ export function SetsView({ project }: { project: Project }) {
         if (cancelled) return;
 
         // 有缓存的先显示，没缓存的再并发解析。
-        const items = abletonAdapter.listSets(project).map((dawSet) => {
+        const items = abletonAdapter.listSets({ folderPath, kind }).map((dawSet) => {
           const cached = cachedSetMetadata(dawSet);
           const set: ProjectSet = { ...dawSet, ...(cached ?? EMPTY_METADATA) };
           return { set, cached: cached !== null };
@@ -204,10 +218,14 @@ export function SetsView({ project }: { project: Project }) {
         if (cancelled) return;
 
         setSets(items.map((item) => item.set));
+        setLoadError(null);
       } catch (error) {
         if (!cancelled) {
           console.error(`${LOG_PREFIX} Failed to load sets:`, error);
-          setSets([]);
+          // 保留已读到的条目：读不到时不该看起来像没有 Set。
+          setLoadError(errorMessage(error));
+          // 列表里已经有 Set 时，出错页面不会出现，所以另外弹一次提示；列表为空时出错页面已经说了。
+          if (setsRef.current.length > 0) await showFailure(setsViewStrings.loadFailed, error);
         }
       } finally {
         if (!cancelled) {
@@ -221,33 +239,43 @@ export function SetsView({ project }: { project: Project }) {
     return () => {
       cancelled = true;
     };
-  }, [project.folderPath, project.kind, reloadToken]);
+  }, [folderPath, kind, reloadToken]);
+
+  // 出错页面上的 Retry：重读期间显示加载，读完再收起。
+  const retryLoad = () => {
+    setIsLoading(true);
+    setReloadToken((n) => n + 1);
+  };
 
   const handleDuplicate = async (set: ProjectSet) => {
     try {
       const target = uniqueCopyPath(path.dirname(set.path), set.name);
       fs.copyFileSync(set.path, target);
       setReloadToken((n) => n + 1);
-      await showToast({ style: Toast.Style.Success, title: setsText.setDuplicated, message: path.basename(target) });
+      await showToast({
+        style: Toast.Style.Success,
+        title: setsViewStrings.setDuplicated,
+        message: path.basename(target),
+      });
     } catch (error) {
-      await showFailure(t.duplicateFailed, error);
+      await showFailure(setsViewStrings.duplicateSetFailed, error);
     }
   };
 
   const handleTrash = async (set: ProjectSet) => {
     const confirmed = await confirmAlert({
-      title: t.moveToTrash,
+      title: strings.moveToTrash,
       icon: Icon.Trash,
-      message: `${setsText.trashSetHint}\n${set.name}`,
-      primaryAction: { title: t.moveToTrash, style: Alert.ActionStyle.Destructive },
+      message: `${setsViewStrings.trashSetHint}\n${set.name}`,
+      primaryAction: { title: strings.moveToTrash, style: Alert.ActionStyle.Destructive },
     });
     if (!confirmed) return;
     try {
       await trash(set.path);
       setReloadToken((n) => n + 1);
-      await showToast({ style: Toast.Style.Success, title: t.movedToTrash, message: set.name });
+      await showToast({ style: Toast.Style.Success, title: setsViewStrings.setMovedToTrash, message: set.name });
     } catch (error) {
-      await showFailure(t.trashFailed, error);
+      await showFailure(setsViewStrings.trashSetFailed, error);
     }
   };
 
@@ -262,8 +290,21 @@ export function SetsView({ project }: { project: Project }) {
       isLoading={isLoading}
       isShowingDetail
       navigationTitle={project.title}
-      searchBarPlaceholder={setsText.searchSets}
+      searchBarPlaceholder={setsViewStrings.searchSets}
     >
+      {listEmptyState(isLoading, sets.length, loadError) === "error" && (
+        <List.EmptyView
+          icon={{ source: Icon.ExclamationMark, tintColor: Color.Red }}
+          title={setsViewStrings.loadFailed}
+          description={loadError ?? undefined}
+          actions={
+            <ActionPanel>
+              <Action title={strings.retry} icon={Icon.ArrowClockwise} onAction={retryLoad} />
+              <Action title={strings.openExtensionPreferences} icon={Icon.Gear} onAction={openExtensionPreferences} />
+            </ActionPanel>
+          }
+        />
+      )}
       {groupItems(
         sortedSets,
         groupBy,
@@ -280,9 +321,12 @@ export function SetsView({ project }: { project: Project }) {
                 <List.Item.Detail
                   metadata={
                     <List.Item.Detail.Metadata>
-                      <List.Item.Detail.Metadata.Label title="Key" text={set.key ?? ""} />
-                      <List.Item.Detail.Metadata.Label title="BPM" text={set.bpm === null ? "" : String(set.bpm)} />
-                      <List.Item.Detail.Metadata.Label title="Time Signature" text={set.timeSignature ?? ""} />
+                      <List.Item.Detail.Metadata.Label title={strings.key} text={set.key ?? ""} />
+                      <List.Item.Detail.Metadata.Label
+                        title={strings.bpm}
+                        text={set.bpm === null ? "" : String(set.bpm)}
+                      />
+                      <List.Item.Detail.Metadata.Label title={strings.timeSignature} text={set.timeSignature ?? ""} />
                     </List.Item.Detail.Metadata>
                   }
                 />
@@ -291,49 +335,45 @@ export function SetsView({ project }: { project: Project }) {
                 <ActionPanel>
                   <ActionPanel.Section>
                     <Action.Open
-                      title={setsText.openInDaw}
+                      title={setsViewStrings.openInDaw}
                       icon={abletonApp ? { fileIcon: abletonApp.path } : Icon.Document}
                       target={set.path}
                     />
-                    <Action.ShowInFinder
-                      path={set.path}
-                      title={t.showInFinder}
-                      shortcut={{ modifiers: ["cmd", "opt"], key: "o" }}
-                    />
+                    <ShowInFinderAction path={set.path} />
                     <Action.Push
-                      title={setsText.renameSet}
+                      title={setsViewStrings.renameSet}
                       icon={Icon.Pencil}
                       shortcut={Keyboard.Shortcut.Common.Edit}
                       target={<RenameSetForm set={set} onRenamed={() => setReloadToken((n) => n + 1)} />}
                     />
                     <Action
-                      title={setsText.duplicateSet}
+                      title={setsViewStrings.duplicateSet}
                       icon={Icon.Duplicate}
                       shortcut={Keyboard.Shortcut.Common.Duplicate}
                       onAction={() => handleDuplicate(set)}
                     />
                   </ActionPanel.Section>
-                  <ActionPanel.Section title={t.sectionCopy}>
-                    <Action.CopyToClipboard
-                      content={set.path.split("/").pop() ?? ""}
-                      title={setsText.copySetName}
+                  <ActionPanel.Section title={strings.sectionCopy}>
+                    <Action
+                      title={setsViewStrings.copySetName}
                       icon={Icon.CopyClipboard}
                       shortcut={Keyboard.Shortcut.Common.CopyName}
+                      onAction={() => void copyWithHud(set.path.split("/").pop() ?? "", setsViewStrings.setNameCopied)}
                     />
-                    <Action.CopyToClipboard
-                      content={set.path}
-                      title={setsText.copySetPath}
+                    <Action
+                      title={setsViewStrings.copySetPath}
                       icon={Icon.CopyClipboard}
                       shortcut={Keyboard.Shortcut.Common.CopyPath}
+                      onAction={() => void copyWithHud(set.path, setsViewStrings.setPathCopied)}
                     />
                   </ActionPanel.Section>
-                  <ActionPanel.Section title={t.sectionArrange}>
+                  <ActionPanel.Section title={strings.sectionArrange}>
                     <GroupBySubmenu allowed={["modified", "created"]} value={groupBy} onChange={setGroupBy} />
                     <SortBySubmenu allowed={SETS_SORT_OPTIONS} value={sortBy} onChange={setSortBy} />
                   </ActionPanel.Section>
-                  <ActionPanel.Section title={t.sectionDangerZone}>
+                  <ActionPanel.Section title={strings.sectionDangerZone}>
                     <Action
-                      title={t.moveToTrash}
+                      title={strings.moveToTrash}
                       icon={Icon.Trash}
                       style={Action.Style.Destructive}
                       shortcut={Keyboard.Shortcut.Common.Remove}
