@@ -10,13 +10,13 @@ import { showError, showSuccess } from "./toast";
 
 interface ManageSectionsProps {
   config: HubConfig;
-  updateConfig: (next: HubConfig) => Promise<void>;
+  updateConfig: (next: HubConfig | ((current: HubConfig) => HubConfig)) => Promise<void>;
 }
 
 interface DeleteSectionFormProps {
   config: HubConfig;
   section: HubSection;
-  updateConfig: (next: HubConfig) => Promise<void>;
+  updateConfig: (next: HubConfig | ((current: HubConfig) => HubConfig)) => Promise<void>;
 }
 
 type DeleteMode = "delete" | "move";
@@ -56,7 +56,7 @@ function DeleteSectionForm({ config, section, updateConfig }: DeleteSectionFormP
     if (!confirmed) return false;
 
     try {
-      await updateConfig(deleteSection(config, section.id, deleteMode));
+      await updateConfig((current) => deleteSection(current, section.id, deleteMode));
       await showSuccess("Section deleted", message);
       pop();
     } catch (error) {
@@ -127,7 +127,7 @@ export function ManageSections({ config, updateConfig }: ManageSectionsProps) {
     });
     if (!confirmed) return;
     try {
-      await updateConfig(deleteSection(config, section.id, { mode: "delete-items" }));
+      await updateConfig((current) => deleteSection(current, section.id, { mode: "delete-items" }));
       await showSuccess("Section deleted");
     } catch (error) {
       await showError("Could not delete section", error);
@@ -142,18 +142,18 @@ export function ManageSections({ config, updateConfig }: ManageSectionsProps) {
   }
 
   async function create(input: SectionInput) {
-    await updateConfig(createSection(config, input));
+    await updateConfig((current) => createSection(current, input));
     await showSuccess("Section created");
   }
 
   async function update(section: HubSection, input: SectionInput) {
-    await updateConfig(updateSection(config, section.id, input));
+    await updateConfig((current) => updateSection(current, section.id, input));
     await showSuccess("Section updated");
   }
 
   async function move(section: HubSection, direction: "up" | "down") {
     try {
-      await updateConfig(moveSection(config, section.id, direction));
+      await updateConfig((current) => moveSection(current, section.id, direction));
     } catch (error) {
       await showError("Could not reorder section", error);
     }
@@ -182,7 +182,7 @@ export function ManageSections({ config, updateConfig }: ManageSectionsProps) {
             key={section.id}
             id={section.id}
             title={section.title}
-            subtitle={`${count} ${count === 1 ? "item" : "items"}`}
+      subtitle={`${count} ${count === 1 ? "item" : "items"}`}
             icon={sectionIcon(section.icon)}
             keywords={section.aliases}
             accessories={[{ text: count > 0 ? "Non-empty" : "Empty" }]}
@@ -243,7 +243,7 @@ export function ManageSections({ config, updateConfig }: ManageSectionsProps) {
         <List.EmptyView
           icon={Icon.Folder}
           title="No sections"
-          description="Create a section to start organising your items."
+          description="Create a section to start organizing your items."
           actions={<ActionPanel>{createAction}</ActionPanel>}
         />
       )}
