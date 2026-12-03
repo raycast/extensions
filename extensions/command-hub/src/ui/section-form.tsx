@@ -26,11 +26,19 @@ interface Values {
 export function SectionForm({ section, onSubmit }: SectionFormProps) {
   const { pop } = useNavigation();
   const { handleSubmit, itemProps } = useForm<Values>({
-    initialValues: { title: section?.title ?? "", icon: section?.icon ?? "folder", aliases: section?.aliases.join(", ") ?? "" },
+    initialValues: {
+      title: section?.title ?? "",
+      icon: section?.icon ?? "folder",
+      aliases: section?.aliases.join(", ") ?? "",
+    },
     validation: { title: FormValidation.Required },
     async onSubmit(values) {
       try {
-        await onSubmit({ title: values.title.trim(), icon: values.icon || "folder", aliases: splitList(values.aliases ?? "") });
+        await onSubmit({
+          title: values.title.trim(),
+          icon: values.icon || "folder",
+          aliases: splitList(values.aliases ?? ""),
+        });
         pop();
       } catch (error) {
         await showError("Could not save section", error);
@@ -51,12 +59,7 @@ export function SectionForm({ section, onSubmit }: SectionFormProps) {
         </ActionPanel>
       }
     >
-      <Form.TextField
-        title="Title"
-        placeholder="e.g. Data Analytics"
-        {...itemProps.title}
-        autoFocus
-      />
+      <Form.TextField title="Title" placeholder="e.g. Data Analytics" {...itemProps.title} autoFocus />
       <Form.Dropdown title="Icon" {...itemProps.icon}>
         {ICON_OPTIONS.map((option) => (
           <Form.Dropdown.Item key={option.key} value={option.key} title={option.label} icon={option.icon} />
