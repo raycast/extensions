@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "algomo",
+    title: "Algomo",
+    description:
+      "Set up and run Algomo's AI customer service and sales agent from your AI assistant: configure its knowledge, greetings, workflows, integrations and website messenger, test replies and publish changes. Official server run by Algomo. Hosted Streamable HTTP server at https://mcp.algomo.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with your Algomo account (PKCE, dynamic client registration), no API key.",
+    icon: "https://www.algomo.com/apple-touch-icon.png",
+    homepage: "https://www.algomo.com/docs/mcp/connect",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.algomo.com/mcp"],
+    },
+    remoteUrl: "https://mcp.algomo.com/mcp",
+  },
+  {
     name: "socialmediascraper",
     title: "SocialMediaScraper",
     description:
