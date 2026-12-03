@@ -1,6 +1,6 @@
 # OmniFocus Changelog
 
-## [Faster task lists] - {PR_MERGE_DATE}
+## [Faster task lists] - 2026-12-03
 
 ### Fixed
 
