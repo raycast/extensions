@@ -111,11 +111,15 @@ async function readContents(token: string, url: string): Promise<RepoFile | null
   return file && { path: file.path, sha: file.sha, text: decode(file.content) };
 }
 
-/** The README the profile shows: the root one, though GitHub's `/readme` prefers `.github/README.md` to it. */
-async function rootReadme(token: string, repo: string, ref: string): Promise<RepoFile | null> {
+/**
+ * The README a profile shows: README.md at the root, and no other (GitHub's docs). `/readme` is asked only
+ * for the same file in another case, since it prefers `.github/README.md` and takes any extension.
+ */
+async function profileReadme(token: string, repo: string, ref: string): Promise<RepoFile | null> {
+  const exact = await readContents(token, `/repos/${repo}/contents/README.md${ref}`);
+  if (exact) return exact;
   const preferred = await readContents(token, `/repos/${repo}/readme${ref}`);
-  if (!preferred?.path.includes("/")) return preferred;
-  return readContents(token, `/repos/${repo}/contents/README.md${ref}`);
+  return preferred && /^readme\.md$/i.test(preferred.path) ? preferred : null;
 }
 
 /** What the viewer asked for, as it should end up on GitHub. */
@@ -168,7 +172,7 @@ export async function prepare(token: string, intent: Intent): Promise<Prepared> 
   const [workflow, dependabot, readme] = await Promise.all([
     read(intent.workflow, `/repos/${repo}/contents/${encodePath(intent.workflow?.path ?? "")}`),
     read(intent.dependabot, `/repos/${repo}/contents/${DEPENDABOT_PATH}`),
-    branch && intent.readme ? rootReadme(token, repo, ref) : null,
+    branch && intent.readme ? profileReadme(token, repo, ref) : null,
   ]);
   const writes: Write[] = [];
   const byHand: string[] = [];
@@ -176,7 +180,9 @@ export async function prepare(token: string, intent: Intent): Promise<Prepared> 
 
   if (intent.workflow) {
     const { path, text, was } = intent.workflow;
-    if (was !== undefined && (workflow?.text ?? null) !== was) {
+    // Already as wanted counts as unchanged: a try that stopped halfway committed it.
+    const now = workflow?.text ?? null;
+    if (was !== undefined && now !== was && now !== text) {
       throw new Error(`${path} changed on GitHub since Glancecard read it: check again, then retry`);
     }
     if (workflow?.text !== text) {
@@ -233,9 +239,13 @@ export async function prepare(token: string, intent: Intent): Promise<Prepared> 
   return { repo, branch, writes, byHand, run };
 }
 
-/** What applying came to: the run started, or why it did not start once the files were in. */
+/** What applying came to: the files that went in, the one that did not, and the run. */
 export interface Applied {
+  landed: Write[];
+  /** The write GitHub refused once others had gone in, with why. */
+  failed?: { write: Write; error: unknown };
   started: Started | null;
+  /** Why the run did not start, once the workflow was in. */
   runError?: string;
 }
 
@@ -254,18 +264,30 @@ export async function apply(token: string, prepared: Prepared, step: (what: stri
     const readme = await readContents(token, `/repos/${repo}/readme?ref=${encodeURIComponent(branch)}`);
     if (readme) writes = writes.map((w) => (w.path === readme.path && !w.sha ? { ...w, sha: readme.sha } : w));
   }
+  const landed: Write[] = [];
+  let failed: Applied["failed"];
   for (const w of writes) {
     step(`Committing ${w.path}`);
-    await call(token, "PUT", `/repos/${repo}/contents/${encodePath(w.path)}`, {
-      message: w.message,
-      content: Buffer.from(w.text, "utf8").toString("base64"),
-      branch,
-      ...(w.sha ? { sha: w.sha } : {}),
-    });
+    try {
+      await call(token, "PUT", `/repos/${repo}/contents/${encodePath(w.path)}`, {
+        message: w.message,
+        content: Buffer.from(w.text, "utf8").toString("base64"),
+        branch,
+        ...(w.sha ? { sha: w.sha } : {}),
+      });
+    } catch (error) {
+      // Nothing in yet: a plain failure. Otherwise what went in is kept, and said, with the rest.
+      if (!landed.length) throw error;
+      failed = { write: w, error };
+      break;
+    }
+    landed.push(w);
   }
-  if (!prepared.run) return { started: null };
+  // The run starts once its workflow is in, whatever came after it.
+  const run = prepared.run;
+  if (!run || !landed.some((w) => w.path.split("/").pop() === run)) return { landed, failed, started: null };
   step("Starting the workflow");
-  const file = encodeURIComponent(prepared.run);
+  const file = encodeURIComponent(run);
   // A workflow committed a moment ago can take GitHub a few seconds to know.
   for (let attempt = 1; ; attempt++) {
     try {
@@ -277,6 +299,8 @@ export async function apply(token: string, prepared: Prepared, step: (what: stri
         { ref: branch, return_run_details: true },
       );
       return {
+        landed,
+        failed,
         started: {
           id: run?.workflow_run_id ?? null,
           url: run?.html_url ?? `https://github.com/${repo}/actions/workflows/${file}`,
@@ -285,8 +309,9 @@ export async function apply(token: string, prepared: Prepared, step: (what: stri
     } catch (error) {
       const unknown = error instanceof WriteError && (error.status === 404 || error.status === 422);
       // The files are in either way: a run that does not start is said, not thrown.
-      if (!unknown || attempt >= 8)
-        return { started: null, runError: error instanceof Error ? error.message : String(error) };
+      if (!unknown || attempt >= 8) {
+        return { landed, failed, started: null, runError: error instanceof Error ? error.message : String(error) };
+      }
       await sleep(2500);
     }
   }

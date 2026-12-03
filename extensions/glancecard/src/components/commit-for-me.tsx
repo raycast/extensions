@@ -1,7 +1,7 @@
 // "… for Me": the setup committed to the viewer's profile repository and run once, for whoever lets
 // the extension write. A confirmation lists every file first: nothing is written without it.
 import { Action, ActionPanel, Detail, Icon, Toast, confirmAlert, showToast, useNavigation } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { useEffect, useState, type ReactNode } from "react";
 import { forgetWriteToken, writeToken, writesWithToken } from "../lib/github";
 import { useSetupStatus } from "../lib/hooks";
@@ -132,55 +132,54 @@ function Committed({
   extra?: ReactNode;
 }) {
   // The status is read again once there is something new to show, not while the run is queued.
-  const { revalidate } = useSetupStatus({ execute: false });
-  const [run, setRun] = useState<Run | null>(null);
-  const [error, setError] = useState<string>();
-  const [expired, setExpired] = useState(false);
+  const { revalidate: refreshStatus } = useSetupStatus({ execute: false });
   const { repo } = prepared;
-  const { started } = applied;
+  const { landed, failed, started } = applied;
   const id = started?.id ?? null;
-  const following = id !== null && run?.status !== "completed" && !error && !expired;
+  const [expired, setExpired] = useState(false);
+  const {
+    data: run,
+    error,
+    isLoading,
+    revalidate,
+  } = usePromise(runStatus, [token, repo, id ?? 0], {
+    execute: id !== null,
+    // Said in the view, under the run, rather than in a toast.
+    onError: () => undefined,
+  });
+  const done = run?.status === "completed";
+  const following = id !== null && !done && !error && !expired;
 
+  // GitHub is asked again 4 seconds after each answer, while the run goes on.
   useEffect(() => {
-    if (id === null) {
-      revalidate();
-      return;
-    }
-    let stopped = false;
-    let timer: ReturnType<typeof setTimeout>;
-    // The workflow allows itself 10 minutes; a little more, then the run is GitHub's to show.
-    const until = Date.now() + 12 * 60000;
-    const tick = async () => {
-      try {
-        const now = await runStatus(token, repo, id);
-        if (stopped) return;
-        if (now) setRun(now);
-        if (now?.status === "completed") {
-          revalidate();
-          return;
-        }
-      } catch (e) {
-        if (!stopped) {
-          setError(e instanceof Error ? e.message : String(e));
-          revalidate();
-        }
-        return;
-      }
-      if (stopped) return;
-      if (Date.now() < until) timer = setTimeout(tick, 4000);
-      else setExpired(true);
-    };
-    timer = setTimeout(tick, 2000);
-    return () => {
-      stopped = true;
-      clearTimeout(timer);
-    };
+    if (!following || isLoading) return;
+    const timer = setTimeout(revalidate, 4000);
+    return () => clearTimeout(timer);
+  }, [following, isLoading]);
+
+  // The workflow allows itself 10 minutes; a little more, then the run is GitHub's to show.
+  useEffect(() => {
+    if (id === null) return;
+    const timer = setTimeout(() => setExpired(true), 12 * 60000);
+    return () => clearTimeout(timer);
   }, []);
 
+  useEffect(() => {
+    if (id === null || done || error) refreshStatus();
+  }, [done, error]);
+
+  const notIn = prepared.writes.filter((w) => !landed.some((l) => l.path === w.path));
   const markdown = [
     `# Committed to \`${repo}\``,
-    prepared.writes.map((w) => `- ${sentence(w.what)}`).join("\n"),
-    runLine(applied, run, error, expired),
+    landed.map((w) => `- ${sentence(w.what)}`).join("\n"),
+    failed
+      ? [
+          "**Not committed**:",
+          notIn.map((w) => `- ${sentence(w.what)}`).join("\n"),
+          `GitHub refused \`${failed.write.path}\`: ${explainWriteError(failed.error, writesWithToken, repo).message.replace(/\.$/, "")}. Run the same action again to finish: what is in stays.`,
+        ].join("\n\n")
+      : "",
+    runLine(applied, run ?? null, error?.message, expired),
     prepared.byHand.length ? `**Still by hand**:\n\n${prepared.byHand.map((s) => `- ${s}`).join("\n")}` : "",
   ]
     .filter(Boolean)
