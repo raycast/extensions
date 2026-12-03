@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Buddy.Works MCP Server] - 2026-12-03
+
+- Add Buddy.Works to the official registry: run and watch pipelines, deploy, start cloud sandboxes, publish packages, route domains and read build logs from an AI assistant. Over 90 tools. Hosted HTTP server at https://mcp.buddy.works/mcp with OAuth sign-in or a personal access token, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Needs a Buddy account.
+
 ## [Add Crestnote MCP Server] - 2026-12-03
 
 - Add Crestnote to the official registry: read a Crestnote workspace and fill its social media publishing queue from an AI assistant (32 tools). Hosted Streamable HTTP server at https://crestnote.com/api/mcp with OAuth 2.1 sign-in; a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

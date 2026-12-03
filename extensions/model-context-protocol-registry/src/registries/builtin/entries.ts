@@ -7,6 +7,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "buddy",
+    title: "Buddy.Works",
+    description:
+      "Run and watch pipelines, deploy to environments and servers, start isolated cloud sandboxes, publish packages, route domains and read build logs in your Buddy.Works workspace. Over 90 tools in 12 categories; limit them with the ?tools= parameter. Hosted HTTP server with OAuth sign-in in the browser, or a Buddy personal access token as a Bearer header. Separate endpoints for the US, EU and Asia regions (US by default). Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://buddy.works/assets/images/buddy-logo.png",
+    homepage: "https://buddy.works/docs/ai-agents/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.buddy.works/mcp"],
+    },
+    remoteUrl: "https://mcp.buddy.works/mcp",
+  },
+  {
     name: "crestnote",
     title: "Crestnote",
     description:
