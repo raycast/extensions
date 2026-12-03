@@ -1,6 +1,6 @@
 # RemCTL for Raycast Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-03
 
 - Today, Upcoming, Flagged, Search, and My Lists, with real Reminders list badges, sections, subtasks, and smart lists.
 - Add Reminder, Quick Add from root search, Import, Remind Me About This Tab, and Add Selected Text as Reminder.
