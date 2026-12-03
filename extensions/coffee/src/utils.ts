@@ -254,8 +254,9 @@ function generateArgs(timed: boolean, extraArgs: string[]) {
   if (preferences.preventSleepOnAC) flags.push("s");
 
   const args = [];
+  // With -t, caffeinate holds -u for the whole session, and -u keeps the display awake.
   // Without -t, caffeinate drops -u after 5 s and -m with it, but given no flag at all it asserts -i.
-  if (timed || flags.length === 0) args.push("-u");
+  if (timed ? preferences.preventDisplay : flags.length === 0) args.push("-u");
   if (flags.length > 0) args.push(`-${flags.join("")}`);
   args.push(...extraArgs);
 
