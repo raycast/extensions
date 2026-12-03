@@ -42,7 +42,14 @@ export async function loadConfig(): Promise<LoadedConfig> {
 }
 
 export async function saveConfig(config: HubConfig): Promise<void> {
-  await LocalStorage.setItem(CONFIG_STORAGE_KEY, serializeConfig(config));
+  if (config.sections.length > 100 || config.items.length > 5_000) {
+    throw new Error("The configuration exceeds the supported section or item limit.");
+  }
+  const serialized = serializeConfig(config);
+  if (new TextEncoder().encode(serialized).byteLength > 1_000_000) {
+    throw new Error("The configuration is too large to save. Remove some items or shorten their descriptions.");
+  }
+  await LocalStorage.setItem(CONFIG_STORAGE_KEY, serialized);
 }
 
 /**
