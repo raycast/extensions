@@ -1,5 +1,9 @@
 # Corsair Changelog
 
+## [Publish Under the Corsair Team] - 2026-12-03
+
+- The extension is now published under the Corsair team in the Raycast Store.
+
 ## [Remove Chat, Explain Connected Repos] - 2026-12-03
 
 - Remove Chat with Corsair: Corsair's own assistant is gone. Use @corsair in Raycast AI, or add Corsair to another AI app with Connect AI Clients.
