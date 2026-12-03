@@ -4,15 +4,14 @@ import {
   Icon,
   Keyboard,
   List,
-  Toast,
   closeMainWindow,
   getPreferenceValues,
   open,
   openExtensionPreferences,
   showInFinder,
-  showToast,
 } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { useState } from "react";
 import { checkDirectory, loadProjects } from "./lib/data";
 import { openRemoteProject } from "./lib/cli";
 import { groupTitles, ideURL, searchProjects, type Project } from "./lib/projects";
@@ -20,106 +19,79 @@ import { groupTitles, ideURL, searchProjects, type Project } from "./lib/project
 async function openRemote(path: string) {
   try {
     await openRemoteProject(path);
-    await closeMainWindow();
   } catch (error) {
-    await showToast(
-      Toast.Style.Failure,
-      "Could Not Open SSH Project",
-      error instanceof Error ? error.message : String(error),
-    );
+    await showFailureToast(error, { title: "Could Not Open SSH Project" });
+    return;
   }
+  await closeMainWindow();
 }
 
 async function openDirectory(path: string, target: "ide" | "finder") {
   try {
     await checkDirectory(path);
   } catch (error) {
-    await showToast(
-      Toast.Style.Failure,
-      "Project Folder Unavailable",
-      String(error instanceof Error ? error.message : error),
-    );
+    await showFailureToast(error, { title: "Project Folder Unavailable" });
     return;
   }
   try {
     if (target === "ide") await open(ideURL(path));
     else await showInFinder(path);
-  } catch {
-    await showToast(
-      Toast.Style.Failure,
-      target === "ide" ? "Could Not Open BaoCode IDE" : "Could Not Show in Finder",
-      target === "ide"
-        ? "Install and launch BaoCode once, then try again."
-        : "Check the folder and its permissions in Finder, then try again.",
-    );
+  } catch (error) {
+    await showFailureToast(error, {
+      title: target === "ide" ? "Could Not Open BaoCode IDE" : "Could Not Show in Finder",
+      message:
+        target === "ide"
+          ? "Install and launch BaoCode once, then try again."
+          : "Check the folder and its permissions in Finder, then try again.",
+    });
     return;
   }
   await closeMainWindow();
 }
 
 export default function SearchProjects() {
-  const { dataDirectory } = getPreferenceValues<{ dataDirectory?: string }>();
-  const [revision, setRevision] = useState(0);
-  const [state, setState] = useState<{ projects: Project[]; error?: string }>();
+  const { dataDirectory } = getPreferenceValues<Preferences>();
   const [query, setQuery] = useState("");
+  const {
+    data: projects = [],
+    error,
+    isLoading,
+    revalidate,
+  } = usePromise(loadProjects, [dataDirectory], {
+    // Report failures in the list and keep the refresh and settings actions available.
+    onError: () => {},
+  });
 
-  useEffect(() => {
-    let active = true;
-    setState(undefined);
-    loadProjects(dataDirectory).then(
-      (projects) => {
-        if (active) setState({ projects });
-      },
-      (error: unknown) => {
-        if (active)
-          setState({
-            projects: [],
-            error: error instanceof Error ? error.message : String(error),
-          });
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [dataDirectory, revision]);
-
-  const visible = searchProjects(state?.projects ?? [], query);
+  const visible = error ? [] : searchProjects(projects, query);
   const commonActions = (
     <ActionPanel.Section>
       <Action
         title="Refresh Projects"
         icon={Icon.ArrowClockwise}
         shortcut={Keyboard.Shortcut.Common.Refresh}
-        onAction={() => setRevision((n) => n + 1)}
+        onAction={revalidate}
       />
       <Action title="Configure Data Directory" icon={Icon.Gear} onAction={openExtensionPreferences} />
     </ActionPanel.Section>
   );
   return (
     <List
-      isLoading={!state}
+      isLoading={isLoading}
       filtering={false}
       onSearchTextChange={setQuery}
       searchBarPlaceholder="Search by project name, host, or path…"
     >
-      {visible.length === 0 && (
+      {!isLoading && visible.length === 0 && (
         <List.EmptyView
-          icon={state?.error ? Icon.Warning : Icon.Folder}
+          icon={error ? Icon.Warning : Icon.Folder}
           title={
-            !state
-              ? "Loading Projects…"
-              : state.error
-                ? "Could Not Load BaoCode Projects"
-                : state.projects.length
-                  ? "No Matching Projects"
-                  : "No Saved Projects"
+            error ? "Could Not Load BaoCode Projects" : projects.length ? "No Matching Projects" : "No Saved Projects"
           }
           description={
-            state?.error ??
-            (state &&
-              (state.projects.length
-                ? "Try a different project name, host, or path."
-                : "Open a folder in BaoCode, then refresh this list. If you use a custom data directory, check the extension settings."))
+            error?.message ??
+            (projects.length
+              ? "Try a different project name, host, or path."
+              : "Open a folder in BaoCode, then refresh this list. If you use a custom data directory, check the extension settings.")
           }
           actions={<ActionPanel>{commonActions}</ActionPanel>}
         />

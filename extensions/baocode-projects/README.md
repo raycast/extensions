@@ -2,6 +2,8 @@
 
 Find and reopen saved local and SSH projects in the [BaoCode](https://baocode.dev/) IDE. This is a community extension, not an official BaoCode integration.
 
+The extension code is MIT-licensed. The [BaoCode macOS app icon](https://github.com/baocode-dev/baocode/blob/0e094a3005ea2cf2ef46e6b07d1d30c9fddaaf27/macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_512.png) is used with [permission from the BaoCode maintainers](https://github.com/baocode-dev/baocode/issues/1442#issuecomment-7370242460) for this extension in the Raycast repository and Store. This permission is separate from the extension code’s MIT license.
+
 ## Requirements
 
 - Install and launch BaoCode for macOS. To reopen SSH projects, use **BaoCode 2.0.13 or later**.

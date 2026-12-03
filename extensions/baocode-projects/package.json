@@ -3,10 +3,9 @@
   "name": "baocode-projects",
   "title": "BaoCode Projects",
   "description": "Find and reopen saved local and SSH projects in the BaoCode IDE.",
-  "icon": "raycast.png",
+  "icon": "baocode.png",
   "author": "ded_secer",
   "license": "MIT",
-  "version": "0.1.0",
   "private": true,
   "type": "module",
   "platforms": [
@@ -45,14 +44,14 @@
     "build": "ray build -e dist -o dist",
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
-    "typecheck": "tsc --noEmit",
-    "test": "node --test tests/*.test.mts"
+    "typecheck": "tsc --noEmit"
   },
   "engines": {
     "node": ">=22.22.2"
   },
   "dependencies": {
-    "@raycast/api": "2.15.0"
+    "@raycast/api": "2.15.0",
+    "@raycast/utils": "2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
