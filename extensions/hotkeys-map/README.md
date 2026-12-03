@@ -4,7 +4,7 @@ An interactive macOS keyboard visualizer, conflict resolver, ergonomic advisor, 
 
 ## View the map in Raycast
 
-Run **View Hotkeys Map** to see the keyboard inside Raycast. Press `⌥1` for Keyboard Map, `⌥2` for Free Keys, or `⌥3` for Heatmap. Use `⌥M` to choose a modifier and `⌥0` to clear it. The editor supports the same keys. In Raycast, open the action panel (`⌘K`) to see the shortcuts or change your keyboard layout and profile. A number on a key counts its bindings. An exclamation mark identifies a conflict.
+Run **View Hotkeys Map** to see the keyboard inside Raycast. Press `⌥1` for Keyboard Map, `⌥2` for Free Keys, or `⌥3` for Heatmap. Use `⇧⌘M` to choose a modifier and `⇧⌘0` to clear it. The editor uses `⌥1`–`⌥3` for views and `⌥M` / `⌥0` for the modifier filter. In Raycast, open the action panel (`⌘K`) to see the shortcuts or change your keyboard layout and profile. A number on a key counts its bindings. An exclamation mark identifies a conflict.
 
 Press Return for **Find Shortcut**. Search by name, key, group, or alias. To find an exact binding, type its symbols (`⇧⌘V`) or its modifier names in any order (`cmd+shift+v`). Use the arrow keys to browse matches and Return to copy the selected shortcut or alias. Selecting a shortcut or alias from **Hotkeys Menu Bar** opens its details directly.
 
