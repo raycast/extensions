@@ -1,6 +1,6 @@
 # Lancetta Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-03
 
 - Show Quota: each agent's 5-hour and 7-day windows, per-model weeks, refusals and Lancetta's suggestions with their windows, with Lancetta's week charts and 5-hour clock in a side pane
 - Agent Sessions: the Claude Code and Codex sessions working and waiting on you, in Lancetta's own columns and Concluded list, opened in your terminal with the command Lancetta gives
