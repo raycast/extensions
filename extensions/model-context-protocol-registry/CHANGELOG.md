@@ -1,5 +1,10 @@
 # Model Context Protocol Registry Changelog
 
+## [Add EverMe and EverOS MCP Servers] - 2026-12-03
+
+- Add EverMe to the official registry: one memory for all your AI tools. Search past decisions and fixes, read your profile, and save what you ask to keep. Hosted Streamable HTTP server at https://api.everme.evermind.ai/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+- Add EverOS to the official registry: the context and memory layer for an organization's AI agents. Hosted Streamable HTTP server at https://everos-mcp.evermind.ai/mcp with OAuth 2.1 sign-in (dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Memroot MCP Server] - 2026-12-03
 
 - Add Memroot to the official registry: one engineering memory for coding agents and AI assistants that belongs to you, your project and your team; check it for the task at hand, save decisions, fixes and conventions with evidence, and archive or restore outdated memories. Hosted Streamable HTTP server at https://api.memroot.dev/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free plan, with paid plans available.

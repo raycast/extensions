@@ -7,6 +7,32 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "everme",
+    title: "EverMe",
+    description:
+      "One memory for all your AI tools: search your past decisions and fixes, read your profile, and save what you ask to keep. Nothing is saved unless you ask. Official server run by Evermind AI. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration and PKCE); an EverMe account is required. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://raw.githubusercontent.com/EverMind-AI/EverMe/main/plugins/antigravity/assets/everme-logo.png",
+    homepage: "https://everme.evermind.ai",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.everme.evermind.ai/mcp"],
+    },
+    remoteUrl: "https://api.everme.evermind.ai/mcp",
+  },
+  {
+    name: "everos",
+    title: "EverOS",
+    description:
+      "EverOS is the context and memory layer for your organization's AI agents: search, save and delete memories in one memory space, and read the profile EverOS builds from them. Official server run by Evermind AI. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration); an EverOS account is required. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://raw.githubusercontent.com/EverMind-AI/Plugins/main/antigravity/assets/everos-logo.png",
+    homepage: "https://evermind.ai/everos",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://everos-mcp.evermind.ai/mcp"],
+    },
+    remoteUrl: "https://everos-mcp.evermind.ai/mcp",
+  },
+  {
     name: "memroot",
     title: "Memroot",
     description:
