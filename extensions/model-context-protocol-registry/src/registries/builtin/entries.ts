@@ -7,6 +7,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "opendata-best",
+    title: "OpenData Best",
+    description:
+      "Live structured data from 114 public websites, returned as one row per product, listing, job, place or review: product prices and listings (Amazon, eBay, Walmart, Shopee), property listings (Zillow, Rightmove, Idealista), job postings (Indeed, Glassdoor), local businesses (Google Maps, Yelp), hotel and rental prices (Booking.com, Airbnb, Agoda), events and food delivery. Five tools: search and describe sources for free, then run a collection job and read its rows. Official server run by OpenData Best. Hosted Streamable HTTP server at https://ai.opendata.best/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (dynamic client registration and PKCE), no API key to paste. Billed per delivered row from a prepaid wallet (US$0.005 per row by default; empty results and failures are free); new accounts get a small trial credit.",
+    icon: "https://raw.githubusercontent.com/kaneliu120/opendata-best-mcp/main/assets/logo-400.png",
+    homepage: "https://github.com/kaneliu120/opendata-best-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://ai.opendata.best/mcp"],
+    },
+    remoteUrl: "https://ai.opendata.best/mcp",
+  },
+  {
     name: "cue-queue",
     title: "Cue-Queue",
     description:
