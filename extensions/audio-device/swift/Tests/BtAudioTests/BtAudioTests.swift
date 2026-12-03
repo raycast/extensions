@@ -14,4 +14,12 @@ final class BtAudioTests: XCTestCase {
     XCTAssertEqual(devices.filter { halMatch($0, btAddress: address, direction: "input") }.map(\.id), [3])
     XCTAssertEqual(devices.filter { halMatch($0, btAddress: address, direction: "output") }.map(\.id), [4])
   }
+
+  func testNonFiniteVolumeIsNotAvailable() {
+    XCTAssertNil(volumePercent(.infinity))
+    XCTAssertNil(volumePercent(-.infinity))
+    XCTAssertNil(volumePercent(.nan))
+    XCTAssertEqual(volumePercent(0.33333334), 33)
+    XCTAssertEqual(volumePercent(1), 100)
+  }
 }

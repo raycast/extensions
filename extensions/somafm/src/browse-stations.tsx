@@ -3,6 +3,7 @@ import { showFailureToast } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import { fetchStations } from "./utils/api";
 import { playStation } from "./utils/player";
+import { refreshMenuBar, stopPlayback } from "./utils/playback";
 import { Station } from "./types/station";
 import { useFavorites } from "./hooks/useFavorites";
 import { getRecentlyPlayed, RecentItem, clearRecentlyPlayed } from "./utils/storage";
@@ -47,6 +48,19 @@ export default function Command() {
       }
     } finally {
       if (!silent) setIsLoading(false);
+    }
+  }
+
+  async function handleStopPlayback() {
+    try {
+      const stopped = await stopPlayback();
+      await showToast({
+        style: Toast.Style.Success,
+        title: stopped > 0 ? "Stopped playback" : "No background SomaFM stream is playing",
+      });
+      await refreshMenuBar();
+    } catch (error) {
+      await showFailureToast(error, { title: "Failed to stop playback" });
     }
   }
 
@@ -191,8 +205,8 @@ export default function Command() {
       <ActionPanel>
         <Action
           title="Play Station"
-          onAction={() => playStation(station)}
           icon={Icon.Play}
+          onAction={() => playStation(station)}
           shortcut={numberKey ? { modifiers: [], key: numberKey as Keyboard.KeyEquivalent } : undefined}
         />
         <Action
@@ -211,6 +225,12 @@ export default function Command() {
           title="Copy Stream URL"
           content={station.playlists.find((p) => p.format === "mp3")?.url || ""}
           shortcut={{ modifiers: ["cmd", "opt"], key: "c" }}
+        />
+        <Action
+          title="Stop Playback"
+          icon={Icon.Stop}
+          onAction={handleStopPlayback}
+          shortcut={{ modifiers: ["cmd", "shift"], key: "s" }}
         />
         <ActionPanel.Section>
           <Action

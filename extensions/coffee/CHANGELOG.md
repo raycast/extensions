@@ -1,5 +1,33 @@
 # Coffee Changelog
 
+## [Decaffeinate only stops Coffee's worker on Windows] - 2026-12-03
+
+- On Windows, Decaffeinate now checks and stops Coffee's keep-awake worker through the same process handle, so it can't end another program that reused the worker's process ID ([#34025](https://github.com/raycast/extensions/issues/34025)).
+
+## [Caffeinate Until stays open when the picked time has passed] - 2026-12-03
+
+- Caffeinate Until no longer closes when the time you picked has passed by the time you submit it; it shows "Selected time is in the past" and stays open so you can pick another time ([#34018](https://github.com/raycast/extensions/issues/34018)).
+
+## [Show sessions ended outside Coffee as stopped on Windows] - 2026-12-03
+
+- On Windows, a session ended outside Coffee, for example from Task Manager, could still show as running while another program had Coffee's keep-awake process open, and Decaffeinate failed with "failed to terminate caffeination worker". Coffee now shows the session as stopped, and Decaffeinate works ([#34022](https://github.com/raycast/extensions/issues/34022)).
+
+## [Let the display sleep in sessions with a time limit] - 2026-12-03
+
+- On macOS, sessions with a time limit kept the display awake until they ended, even with **Prevent display sleep** off: Caffeinate For, Caffeinate Until, the menu bar's durations, schedules, and AI requests with a duration or end time. With that option off, Coffee now lets the display turn off after the delay set in System Settings > Lock Screen, and no longer turns on a display that's off when one of these sessions starts.
+- With **Prevent system sleep** also off, your Mac can now sleep during these sessions, except on AC power when **Prevent system sleep on AC power** is on. With every option off, they keep only the system awake, which is what `caffeinate` does by default.
+
+## [AI replies say when Coffee isn't keeping your computer awake] - 2026-12-03
+
+- Coffee's AI tools always said your computer would stay awake, even when Coffee's session wasn't keeping it awake, for example when you asked Coffee to keep your Mac awake with only **Prevent disk sleep** on. They now say when it isn't, and why ([#34017](https://github.com/raycast/extensions/issues/34017)).
+- On Windows, they say so whenever **Prevent system sleep** is off, because keeping only the display on doesn't stop Windows from sleeping.
+- When you ask whether Coffee is keeping your computer awake, the answer now follows the options its session started with, even if you've changed them since.
+
+## [Keep schedule changes made as it starts] - 2026-12-03
+
+- Deleting, editing or pausing today's schedule just as it started could leave its session running and bring the old schedule back. Coffee now checks the schedule again before and after starting it. If it changed meanwhile, Coffee stops the session instead of saving the old schedule back, and a schedule deleted just before its start no longer replaces a session you started yourself ([#34024](https://github.com/raycast/extensions/issues/34024)).
+- Deleting a schedule in Schedule Caffeination right after it starts now stops its session, even before the list shows it as running.
+
 ## [Allow the screen saver while the display stays awake] - 2026-11-30
 
 - Add the **Allow screen saver** preference. On macOS, **Prevent display sleep** also kept the screen saver from starting. With this option, Coffee keeps the display awake and starts the screen saver after the Lock Screen delay, following macOS's default rules, for example waiting while another app keeps the display awake during video playback or a call. Your Mac still locks if it requires a password after the screen saver begins.
