@@ -1,5 +1,5 @@
 import { Icon, Color } from "@raycast/api";
-import { Session } from "./sesh";
+import { Session, Worktree } from "./sesh";
 
 export function getIcon(session: Session) {
   if (session.Icon) {
@@ -29,4 +29,12 @@ export function getIcon(session: Session) {
         tintColor: Color.SecondaryText,
       };
   }
+}
+
+export function getWorktreeAccessory(worktree: Worktree) {
+  return { tag: `#${worktree.Number}`, tooltip: worktree.Title || worktree.Repo };
+}
+
+export function getWorktreeUrl(worktree: Worktree) {
+  return `https://github.com/${worktree.Repo}/issues/${worktree.Number}`;
 }
