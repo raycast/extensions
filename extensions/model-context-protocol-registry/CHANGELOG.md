@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Alter Ego MCP Server] - {PR_MERGE_DATE}
+## [Add Alter Ego MCP Server] - 2026-12-03
 
 - Add Alter Ego to the official registry: shared memory and rules for AI chats, stored in your own cloud storage. Hosted Streamable HTTP server at https://cloudalterego.cafeboon.com/mcp with OAuth sign-in.
 
