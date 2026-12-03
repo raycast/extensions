@@ -7,6 +7,18 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "seeu",
+    title: "SeeU",
+    description:
+      "Background computer use for your own Mac: the AI sees app windows (a screenshot plus a numbered list of controls), clicks, types, scrolls and uses menus in native apps, browsers, Electron apps and iPhone Mirroring without taking your mouse or switching the front window, so you keep working while it does. Every step checks the screen and stops to tell you when an action did not take effect. Hard limits it will not cross: terminals, password fields, System Settings and password apps; websites need an allow list. Local stdio server, no account, no telemetry. Requires SeeU installed from GitHub (Python 3) and set up once with `python3 -m seeu install raycast`; this npm launcher then starts it. Raycast needs Accessibility and Screen & System Audio Recording. MIT. Windows preview available.",
+    icon: "https://raw.githubusercontent.com/Mr-Bingoo/seeu-computeruse/main/assets/icon.png",
+    homepage: "https://github.com/Mr-Bingoo/seeu-computeruse",
+    configuration: {
+      command: "npx",
+      args: ["-y", "seeu-computeruse"],
+    },
+  },
+  {
     name: "buddy",
     title: "Buddy.Works",
     description:
