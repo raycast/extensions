@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Crestnote MCP Server] - 2026-12-03
+
+- Add Crestnote to the official registry: read a Crestnote workspace and fill its social media publishing queue from an AI assistant (32 tools). Hosted Streamable HTTP server at https://crestnote.com/api/mcp with OAuth 2.1 sign-in; a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Shellway MCP Server] - 2026-12-03
 
 - Add Shellway to the official registry: AI access to your own Windows, Mac or Linux computer or server (terminal commands, long-running processes, file read/write/edit/search) with rules enforced on the computer (read-only mode, allowed folders, blocked commands, action log). Hosted Streamable HTTP server at https://mcp.getshellway.com/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

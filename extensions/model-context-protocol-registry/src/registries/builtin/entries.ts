@@ -7,6 +7,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "crestnote",
+    title: "Crestnote",
+    description:
+      "Read your Crestnote workspace and fill its social media publishing queue from an AI assistant. Read the queue, free times and each account's best times to post, connected accounts, the media library, post and follower figures, tracked links, comments on your own posts and the competitors you track; on a Read and write connection, create, schedule, update and cancel posts, repeat them, import media from a URL, create tracked links, reply to and hide comments. 32 tools. Official server run by Crestnote. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration and PKCE): you pick one workspace and Read only or Read and write on Crestnote's consent screen, and a connection never does more than your own role there. A Crestnote account is required; every plan includes it, the Free plan too. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://crestnote.com/apple-icon",
+    homepage: "https://crestnote.com/integrations/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://crestnote.com/api/mcp"],
+    },
+    remoteUrl: "https://crestnote.com/api/mcp",
+  },
+  {
     name: "shellway",
     title: "Shellway",
     description:
