@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Update the Recued entry] - {PR_MERGE_DATE}
+## [Update the Recued entry] - 2026-12-03
 
 - Say in the Recued entry's description that Recued must be running. From Recued 26.11.29, `recued --mcp` passes each request to the Recued already running on the same computer, and `recued start` starts it. The configuration is unchanged.
 
