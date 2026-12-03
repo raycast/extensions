@@ -16,7 +16,7 @@ Raycast is a free Mac launcher you open with a keyboard shortcut. This extension
 
 - **API key:** a secret code that lets fabric use an AI company's service, billed per use. It is separate from a chat subscription. See [Install](https://michaelhixon.com/guides/fabric/install/#install).
 
-- **Raycast command:** one of the four entries below. Open Raycast and type its name, like **Run Fabric Pattern**.
+- **Raycast command:** one of the five entries below. Open Raycast and type its name, like **Run Fabric Pattern**.
 
 - **Keys:** ⌘ is the Command key, ⇧ is Shift, and ↵ is Return. ⌘K opens a screen's full list of actions.
 
@@ -121,12 +121,21 @@ The Terminal is an app where you type commands instead of clicking. Type a line,
 - **Run Fabric Pattern**: find a pattern, chain or session and run it. The list shows your most-used patterns at the top, with the selected pattern's instructions on the right.
   - ↵ runs it on what you've selected: the file selected in Finder, else the selected text, else the clipboard. A single link in the selection or clipboard is fetched as a web page, not sent as text. A pattern or chain that needs {{variables}} opens the run form instead, to ask for them.
   - ⌘↵ opens the run form. Type or paste a link or text into **URL or Text**, or choose a file under **Or a File** (text, image, audio or video; a file wins over the text). Tick **Show Advanced Options** for Config, Strategy, Context, Session, Vendor, Model, [Thinking](https://michaelhixon.com/guides/fabric/models/#thinking) and [Web Search](https://michaelhixon.com/guides/fabric/models/#search). In the form, ⌘↵ runs it, and ⇧⌘D shows the prompt fabric would send without running it. That preview calls no AI, so it is free.
+  - ⌘T runs it on the page in your browser's front tab. It needs Raycast's browser extension, and shows only when Raycast can reach it. The page opens in the run form first, so you see what will be sent; with several windows open, it asks which tab.
+  - ⌘K › **Create Quicklink** saves a Quicklink that opens this one pattern, ready for ↵. Give the Quicklink a hotkey in Raycast to open the pattern from anywhere.
 
-- **Manage Fabric**: create, edit and organize your own patterns, strategies, contexts, sessions, configs and chains, and read the built-in patterns. Pick a kind in the dropdown. ⌘N makes a new one. ⌘D on a built-in pattern makes a copy in your Custom Patterns folder, ready to edit.
+- **Manage Fabric**: create, edit and organize your own patterns, strategies, contexts, sessions, configs and chains, and read the built-in patterns. Pick a kind in the dropdown. ⌘N makes a new one. ⌘D on a built-in pattern makes a copy in your Custom Patterns folder, ready to edit. While you edit a pattern, what you type is kept as a draft for 7 days; if Raycast closes before you save, reopen the pattern and choose **Restore Draft** (⇧⌘R).
 
 - **Update Fabric Patterns**: download the newest built-in patterns (the same as `fabric -U` in the Terminal). Type its name in Raycast and press ↵. It shows "Fabric patterns updated" when done. If it fails, a message says why, and offers a fix when there is one. Manage Fabric's ⌘K menu has the same action.
 
 - **Show Background Runs**: see runs started in the background, copy or paste a finished answer, or stop a run.
+
+- **Fabric Runs**: an optional menu bar item that appears only while a background run is going, with a count. Click a run to open it in Show Background Runs, or choose Stop to stop it there (it still asks first). Open Fabric Runs once from Raycast to switch it on; it stays hidden on days nothing is running.
+
+**With Raycast AI (optional).** If your Raycast plan includes Raycast AI, two extras appear; without it, nothing changes and every run uses your own fabric setup.
+
+- **Raycast AI as a model**: pick Raycast AI in the run form's Model list or in Pin Model. fabric still builds the prompt (pattern, strategy, context, a YouTube transcript), and Raycast AI answers it instead of your own provider. It runs in Raycast, not in the background, and not for chains or sessions.
+- **@fabric-patterns in AI Chat**: ask Raycast AI to run a pattern on some text. It asks you to confirm first, showing the pattern, the model and a preview of the text. The pattern runs on its pinned model, or else fabric's default.
 
 Web page, YouTube, audio and video runs go to the background by default, so they keep going if you close Raycast. A notification tells you when one finishes. A background run saves its answer to the Save Folder instead of copying it. A run kept in Raycast stops if you leave its answer screen (Esc, or Raycast closing) before it's done, and a notification says so.
 
@@ -136,7 +145,7 @@ On a finished answer:
 
 - ↵ copies it to the clipboard.
 
-- ⌘↵ pastes it into the app you were in before Raycast.
+- ⌘↵ pastes it into the app you were in before Raycast. ⇧⌘V pastes it and keeps Raycast open, so you can paste it again.
 
 - ⌘S saves it to the Save Folder. ⇧⌘S asks for a name and a folder.
 
@@ -150,11 +159,11 @@ The guide's [cheat sheet](https://michaelhixon.com/guides/fabric/reference/#chea
 
 Raycast calls these Preferences.
 
-- **Fabric Path**: the fabric program to run. Defaults to `/opt/homebrew/bin/fabric-ai`, where Homebrew puts it on an M1 Mac or later. Left at that default on an Intel Mac, the extension also finds `/usr/local/bin/fabric-ai`. If fabric lives anywhere else, type its full path here.
+- **Fabric Path**: the fabric program to run. Defaults to `/opt/homebrew/bin/fabric-ai`, where Homebrew puts it on an M1 Mac or later; a blank field works the same. On an Intel Mac, either also finds `/usr/local/bin/fabric-ai`. If fabric lives anywhere else, type its full path here.
 
 - **When a Run Finishes**: copy to the clipboard (the default), paste into the current app, save to a file, or copy and save. The run form can change it for one run.
 
-- **Save Folder**: where saved answers and background-run answers go. Defaults to `~/Documents/Fabric`.
+- **Save Folder**: where saved answers and background-run answers go. Defaults to `~/Documents/Fabric`; a blank field works the same, and the folder is created the first time something is saved there.
 
 - **Long Runs (Web Pages, YouTube, Audio, Video)**: run them in the background (the default), or keep Raycast open.
 

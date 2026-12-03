@@ -41,6 +41,14 @@
       "subtitle": "Fabric Patterns",
       "description": "See fabric runs started in the background, copy or paste finished results, or stop a running one.",
       "mode": "view"
+    },
+    {
+      "name": "menu-bar",
+      "title": "Fabric Runs",
+      "subtitle": "Fabric Patterns",
+      "description": "Shows background fabric runs in the menu bar while one is running, so you can open or stop it.",
+      "mode": "menu-bar",
+      "interval": "1m"
     }
   ],
   "preferences": [
@@ -49,7 +57,8 @@
       "type": "textfield",
       "required": false,
       "title": "Fabric Path",
-      "description": "Absolute path to the fabric binary. Left at the default, it also finds Homebrew's Intel install at /usr/local/bin/fabric-ai; a path you type here is used as is.",
+      "placeholder": "/opt/homebrew/bin/fabric-ai",
+      "description": "Absolute path to the fabric binary. Left blank or at the default on an Intel Mac, it also finds Homebrew's Intel install at /usr/local/bin/fabric-ai; a path you type here is used as is.",
       "default": "/opt/homebrew/bin/fabric-ai"
     },
     {
@@ -84,7 +93,7 @@
       "required": false,
       "title": "Save Folder",
       "placeholder": "~/Documents/Fabric",
-      "description": "Where saved results and background-run results are written. Paste or type a path; ~ and file:// URLs work.",
+      "description": "Where saved results and background-run results are written. Paste or type a path; ~ and file:// URLs work. Left blank, ~/Documents/Fabric.",
       "default": "~/Documents/Fabric"
     },
     {
@@ -128,7 +137,7 @@
   },
   "overrides": {
     "@typescript-eslint/typescript-estree": {
-      "minimatch": "11.0.4"
+      "minimatch": "11.0.8"
     }
   },
   "scripts": {
@@ -137,5 +146,20 @@
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
     "publish": "npx @raycast/api@latest publish"
+  },
+  "tools": [
+    {
+      "name": "list-patterns",
+      "title": "List Fabric Patterns",
+      "description": "Lists the fabric patterns on this Mac with a one-line description each. Optionally narrows them by words in the name or description."
+    },
+    {
+      "name": "run-pattern",
+      "title": "Run Fabric Pattern",
+      "description": "Runs one fabric pattern on the given text, on the pattern's pinned model or else fabric's default, and returns the answer. Asks the user to confirm first."
+    }
+  ],
+  "ai": {
+    "instructions": "Call list-patterns first to find the exact pattern name, then call run-pattern with that name and the text. Pass the text exactly as the user gave it; do not summarize or shorten it first. A pattern runs on its pinned model, or else fabric's default."
   }
 }

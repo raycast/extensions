@@ -17,7 +17,6 @@ import { useMemo, useRef, useState } from "react";
 import {
   CONTEXTS_DIR,
   listNames,
-  loadModelRows,
   orEmpty,
   profileKey,
   readStrategy,
@@ -40,6 +39,7 @@ import {
 import { errorText, PATTERNS_ROOT, PROFILES_DIR, shownPath, WORKFLOWS_DIR } from "./deliver";
 import { movePin, prefs } from "./storage";
 import { OpenInEditor } from "./open-in-editor";
+import { useModelRows } from "./use-model-rows";
 
 /** Saves, then confirms fabric lists the name; says so either way. */
 async function savedAndListed(name: string, flag: string, what: string) {
@@ -246,7 +246,7 @@ export function EditProfile({ name, onSaved }: { name?: string; onSaved?: (name:
   const [topp, setTopp] = useState(start.topp);
   const [suppressThink, setSuppressThink] = useState(start.suppressThink);
   const { error, setError, run, nameRef } = useSave(() => newName.trim(), onSaved);
-  const { data: rows } = usePromise(() => orEmpty(loadModelRows(prefs().fabricPath)));
+  const { rows } = useModelRows(prefs().fabricPath);
   const pair = model === savedKey ? start : parsePairKey(model);
   return (
     <Form

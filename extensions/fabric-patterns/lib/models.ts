@@ -6,6 +6,10 @@
 // (Anthropic and ClaudeCode share 14), so a model is always kept and sent with its vendor.
 
 import { isPlainName } from "./argv";
+
+/** Raycast AI in the model pickers and pins (ISC-125): never sent to fabric, which only renders the prompt. */
+export const RAYCAST_AI = { vendor: "Raycast AI", model: "Raycast AI" } as const;
+export const isRaycastAI = (p: { vendor?: string } | undefined) => p?.vendor === RAYCAST_AI.vendor;
 import { dict } from "./dict";
 import { type KV, serialize } from "./store";
 

@@ -4,7 +4,7 @@
 // command still match the record, so a reused PID is never hit (ISC-28.1).
 
 import { execFile, execFileSync, spawn } from "node:child_process";
-import { chmodSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { buildArgv, type RunSpec } from "./argv";
@@ -221,6 +221,23 @@ export function listRuns(runsDir: string, now = new Date(), maxAgeDays = 7): Run
     if (r) out.push(r);
   }
   return out.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+}
+
+/**
+ * Only the running runs, for Fabric Runs' minute tick: a record with an exit file is over, so only
+ * the rest are read in full. Prunes nothing (Show Background Runs does that).
+ */
+export function runningRuns(runsDir: string): RunRecord[] {
+  let ids: string[];
+  try {
+    ids = readdirSync(runsDir).filter((d) => ID.test(d) && !existsSync(join(runsDir, d, "exit")));
+  } catch {
+    return [];
+  }
+  return ids
+    .map((id) => readRun(runsDir, id))
+    .filter((r): r is RunRecord => r?.status === "running")
+    .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
 }
 
 /**

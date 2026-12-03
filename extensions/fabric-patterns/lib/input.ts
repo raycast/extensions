@@ -24,7 +24,17 @@ export type Resolved =
   | { source: "finder"; paths: string[]; app?: App }
   | { source: "selection"; text: string; app?: App }
   | { source: "clipboard"; text: string; app?: App }
+  // Only from Run on Current Tab (ISC-122), never from resolveInput: ↵ never reads the browser.
+  | { source: "tab"; text: string; url: string; title?: string; app?: App }
   | { source: "none"; app?: App };
+
+export const hostOf = (url: string) => {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+};
 
 const FINDER = "com.apple.finder";
 
@@ -53,6 +63,8 @@ export function sourceLabel(r: Resolved): string {
       return r.app ? `Selected text (${r.app.name})` : "Selected text";
     case "clipboard":
       return "Clipboard";
+    case "tab":
+      return `Current tab (${r.title || hostOf(r.url)})`;
     case "none":
       return "Nothing selected";
   }

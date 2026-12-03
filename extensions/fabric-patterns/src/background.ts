@@ -1,4 +1,4 @@
-import { environment, showHUD, showToast, Toast, openExtensionPreferences } from "@raycast/api";
+import { environment, launchCommand, LaunchType, showHUD, showToast, Toast } from "@raycast/api";
 import { join } from "node:path";
 import type { RunSpec } from "../lib/argv";
 import { startBackground } from "../lib/background";
@@ -13,17 +13,8 @@ export async function runInBackground(
   fabricPath: string,
   spec: RunSpec,
   inputLabel: string,
-  outputFolder: string | undefined,
+  outputFolder: string,
 ): Promise<boolean> {
-  if (!outputFolder) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Set a Save Folder first",
-      message: "Background runs save their answer there.",
-      primaryAction: { title: "Open Preferences", onAction: () => openExtensionPreferences() },
-    });
-    return false;
-  }
   try {
     await startBackground({
       runsDir: RUNS_DIR,
@@ -41,5 +32,8 @@ export async function runInBackground(
     return false;
   }
   await showHUD(`Running ${runLabel(spec)} in the background`);
+  // The menu bar shows the run at once rather than at its next tick. It refuses until Fabric Runs has
+  // been opened once (an optional command), and that changes nothing here.
+  void launchCommand({ name: "menu-bar", type: LaunchType.Background }).catch(() => undefined);
   return true;
 }

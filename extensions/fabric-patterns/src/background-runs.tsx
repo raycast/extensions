@@ -1,10 +1,23 @@
-import { Action, ActionPanel, Alert, Color, confirmAlert, Icon, Keyboard, List, showToast, Toast } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Alert,
+  Color,
+  confirmAlert,
+  Icon,
+  Keyboard,
+  type LaunchProps,
+  List,
+  showToast,
+  Toast,
+} from "@raycast/api";
 import { useEffect, useRef, useState } from "react";
 import {
   type BgStatus,
   canCopyError,
   listRuns,
   LOST_NOTE,
+  readRun,
   type RunRecord,
   STATUS_LABEL,
   type StopOutcome,
@@ -15,7 +28,7 @@ import { readText } from "../lib/loaders";
 import { tokensText } from "../lib/metadata";
 import { classifyFailure, stateFor } from "../lib/states";
 import { RUNS_DIR } from "./background";
-import { deliverAnswer, shownPath, shownText } from "./deliver";
+import { deliverAnswer, PASTE_KEEP_OPEN, shortTime, shownPath, shownText } from "./deliver";
 import { STOPPING } from "./result";
 import { prefs } from "./storage";
 import { raycastReaders } from "./input-source";
@@ -41,15 +54,6 @@ function detailBody(r: RunRecord, answer: string | undefined): string {
 /** What the list shows per run; when it is unchanged a poll skips the re-render. */
 const signature = (runs: RunRecord[]) => runs.map((r) => `${r.id}:${r.status}:${r.output ?? ""}`).join("|");
 
-function when(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
-
 const STOP_TITLE: Record<StopOutcome, string> = {
   stopped: "Stopped",
   stopping: "Still stopping. The list shows Stopped once it has ended",
@@ -71,7 +75,10 @@ export async function stopFeedback(pending: Promise<StopOutcome>): Promise<StopO
   return outcome;
 }
 
-export default function Command() {
+/** From Fabric Runs in the menu bar: a run to select, or one to stop (confirmed here, ISC-37). */
+export type RunsContext = { select?: string; askStop?: string };
+
+export default function Command(props: LaunchProps<{ launchContext: RunsContext }> = {} as never) {
   const [runs, setRuns] = useState<RunRecord[]>();
   const [target, setTarget] = useState<App>();
   const seen = useRef<string | undefined>(undefined);
@@ -97,6 +104,11 @@ export default function Command() {
       .then(setTarget)
       .catch(() => undefined);
     refresh();
+    // Opened from the menu bar's Stop: ask about that run once, here where Stop always confirms.
+    const stopId = props.launchContext?.askStop;
+    const asked = stopId ? readRun(RUNS_DIR, stopId) : undefined;
+    const toStop = asked?.status === "running" ? asked : undefined;
+    if (toStop) confirmStop(toStop);
     const t = setInterval(refresh, 2000);
     return () => clearInterval(t);
   }, []);
@@ -105,7 +117,7 @@ export default function Command() {
   async function confirmStop(r: RunRecord) {
     const ok = await confirmAlert({
       title: "Stop this run?",
-      message: "The partial answer isn't saved.",
+      message: `${r.pattern}: the partial answer isn't saved.`,
       primaryAction: { title: "Stop", style: Alert.ActionStyle.Destructive },
     });
     if (ok) await stop(r);
@@ -117,7 +129,12 @@ export default function Command() {
   }
 
   return (
-    <List isLoading={!runs} isShowingDetail={!!runs?.length} searchBarPlaceholder="Search background runs…">
+    <List
+      isLoading={!runs}
+      isShowingDetail={!!runs?.length}
+      searchBarPlaceholder="Search background runs…"
+      selectedItemId={props.launchContext?.select ?? props.launchContext?.askStop}
+    >
       <List.EmptyView
         icon={Icon.Clock}
         title="No background runs"
@@ -128,11 +145,12 @@ export default function Command() {
         return (
           <List.Item
             key={r.id}
+            id={r.id}
             title={r.pattern}
             // No subtitle: beside the detail panel the row is narrow, and the input cut the name to "youtub…".
             // The detail panel's Input row carries it.
             icon={{ source: STATUS[r.status].icon, tintColor: STATUS[r.status].color }}
-            accessories={[{ text: when(r.startedAt) }]}
+            accessories={[{ text: shortTime(r.startedAt) }]}
             detail={
               <List.Item.Detail
                 markdown={detailBody(r, answer)}
@@ -146,7 +164,7 @@ export default function Command() {
                       />
                     </List.Item.Detail.Metadata.TagList>
                     <List.Item.Detail.Metadata.Label title="Input" text={r.inputLabel} />
-                    <List.Item.Detail.Metadata.Label title="Started" text={when(r.startedAt)} />
+                    <List.Item.Detail.Metadata.Label title="Started" text={shortTime(r.startedAt)} />
                     {r.output && <List.Item.Detail.Metadata.Label title="Saved to" text={shownPath(r.output)} />}
                     {r.tokens && <List.Item.Detail.Metadata.Label title="Tokens" text={tokensText(r.tokens)} />}
                   </List.Item.Detail.Metadata>
@@ -170,6 +188,12 @@ export default function Command() {
                       title="Paste into Current App"
                       icon={Icon.Clipboard}
                       onAction={() => deliverAnswer(answer, "paste", { target })}
+                    />
+                    <Action
+                      title={PASTE_KEEP_OPEN.title}
+                      icon={Icon.Clipboard}
+                      shortcut={PASTE_KEEP_OPEN.shortcut}
+                      onAction={() => deliverAnswer(answer, "paste", { target, keepOpen: true })}
                     />
                   </>
                 )}

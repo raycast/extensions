@@ -5,14 +5,7 @@ import { type Input, isPlainName, isThinking, type RunSpec } from "../lib/argv";
 import { classifyFile, classifyText, describeInput, isLong } from "../lib/classify";
 import { dict } from "../lib/dict";
 import { type Resolved, sourceLabel } from "../lib/input";
-import {
-  loadContexts,
-  loadModelRows,
-  loadProfiles,
-  loadStrategies,
-  loadTranscriptionModels,
-  orEmpty,
-} from "../lib/loaders";
+import { loadContexts, loadProfiles, loadStrategies, loadTranscriptionModels, orEmpty } from "../lib/loaders";
 import { groupByVendor, type ModelPair, pairKey, parsePairKey } from "../lib/models";
 import { OUTPUT_LABEL, type OutputMode } from "../lib/output";
 import {
@@ -26,6 +19,11 @@ import {
 import { errorText, PROFILES_DIR } from "./deliver";
 import { startRun } from "./start-run";
 import { pickerSeed, prefs, systemPromptFor } from "./storage";
+import { useModelRows } from "./use-model-rows";
+import { RAYCAST_AI } from "../lib/models";
+import { canUseRaycastAI } from "./raycast-ai";
+
+const AI_KEY = pairKey(RAYCAST_AI);
 
 /** A chain's file as it reads now (it may have changed since it was listed), or a toast saying why it can't run. */
 export function recheckChain(path: string, installed: ReadonlySet<string>): Workflow | undefined {
@@ -35,9 +33,15 @@ export function recheckChain(path: string, installed: ReadonlySet<string>): Work
 }
 
 /** The form's title for each error key; a variable's key is `var:<name>`. */
-const FIELD_TITLE = { text: "URL or Text", file: "Or a File", session: "Session", thinking: "Thinking Tokens" };
+const FIELD_TITLE = {
+  text: "URL or Text",
+  file: "Or a File",
+  session: "Session",
+  thinking: "Thinking Tokens",
+  model: "Model",
+};
 /** Error keys whose field sits under Advanced Options. */
-const ADVANCED = new Set(["session", "thinking"]);
+const ADVANCED = new Set(["session", "thinking", "model"]);
 const THINKING_LEVELS = ["off", "low", "medium", "high"];
 const fieldTitle = (key: string) =>
   key.startsWith("var:") ? key.slice(4) : FIELD_TITLE[key as keyof typeof FIELD_TITLE];
@@ -65,7 +69,10 @@ export function ConfigureRun({
   const p = prefs();
   const mode = workflow ? "workflow" : pattern ? "pattern" : "session";
   const { push } = useNavigation();
-  const startText = resolved.source === "selection" || resolved.source === "clipboard" ? resolved.text : "";
+  const startText =
+    resolved.source === "selection" || resolved.source === "clipboard" || resolved.source === "tab"
+      ? resolved.text
+      : "";
   const [text, setText] = useState(startText);
   const [files, setFiles] = useState<string[]>(resolved.source === "finder" ? resolved.paths.slice(0, 1) : []);
   const [ytMode, setYtMode] = useState("transcript");
@@ -81,6 +88,10 @@ export function ConfigureRun({
   const [session, setSession] = useState(initialSession ?? "");
   // A `Vendor|model` key: the same model name under two vendors is two choices.
   const [model, setModel] = useState(pinned ? pairKey(pinned) : "");
+  // ISC-125: Raycast AI answers a pattern's prompt. Never a chain (its preview is only the last step)
+  // or a session (fabric keeps the conversation, Raycast AI can't add to it).
+  const aiAvailable = useMemo(() => mode === "pattern" && canUseRaycastAI(), []);
+  const onRaycastAI = model === AI_KEY;
   const [vendor, setVendor] = useState("");
   const [thinking, setThinking] = useState("");
   const [thinkingTokens, setThinkingTokens] = useState("");
@@ -109,20 +120,20 @@ export function ConfigureRun({
   const variables = useMemo(() => unionVariables(steps, systemFor), [systemFor]);
   const profiles = useMemo(() => loadProfiles(PROFILES_DIR), []);
   const { data: lists } = usePromise(async () => {
-    const [strategies, contexts, models, transcribeModels] = await Promise.all([
+    const [strategies, contexts, transcribeModels] = await Promise.all([
       orEmpty(loadStrategies(p.fabricPath)),
       orEmpty(loadContexts(p.fabricPath)),
-      orEmpty(loadModelRows(p.fabricPath)),
       orEmpty(loadTranscriptionModels(p.fabricPath)),
     ]);
-    return { strategies, contexts, models, transcribeModels };
+    return { strategies, contexts, transcribeModels };
   });
+  const { rows } = useModelRows(p.fabricPath);
 
-  const modelRows = lists?.models ?? [];
-  const vendors = useMemo(() => [...new Set(modelRows.map((r) => r.vendor))], [lists]);
+  const modelRows = rows ?? [];
+  const vendors = useMemo(() => [...new Set(modelRows.map((r) => r.vendor))], [rows]);
   const modelGroups = useMemo(
     () => groupByVendor(vendor ? modelRows.filter((r) => r.vendor === vendor) : modelRows),
-    [lists, vendor],
+    [rows, vendor],
   );
 
   // Split so typing in the text field never re-reads a chosen file.
@@ -134,12 +145,19 @@ export function ConfigureRun({
       return { input: { kind: "none" }, fileError: errorText(e) };
     }
   }, [files]);
-  const fromText = useMemo((): Input => (text.trim() ? classifyText(text) : { kind: "none" }), [text]);
+  const fromText = useMemo((): Input => {
+    if (!text.trim()) return { kind: "none" };
+    // Page text from Run on Current Tab is never fetched: a page whose text is one URL stays text.
+    // A YouTube tab hands over its URL (text === url), which is classified as before.
+    if (resolved.source === "tab" && text === startText && text !== resolved.url) return { kind: "text", text };
+    return classifyText(text);
+  }, [text]);
   const { input, fileError } = fromFile ?? { input: fromText };
 
   const longInput = isLong(input);
   const [backgroundChoice, setBackground] = useState<boolean | undefined>(undefined);
-  const background = backgroundChoice ?? (longInput && p.longInputs === "background");
+  // A Raycast AI run needs Raycast open (the background wrapper is a shell process with no AI.ask).
+  const background = !onRaycastAI && (backgroundChoice ?? (longInput && p.longInputs === "background"));
   // This run's Save Folder; Preferences hold the default. A picker can only show a folder that exists.
   const [runFolder, setRunFolder] = useState<string[]>(() => pickerSeed(p.outputFolder));
 
@@ -169,6 +187,16 @@ export function ConfigureRun({
     for (const v of variables) if (!vars[v]?.trim()) e[`var:${v}`] = "fabric needs a value for this";
     if (mode !== "workflow" && session && !isPlainName(session)) e.session = "Letters, digits, _ . - only";
     if (thinking === "tokens" && !isThinking(thinkingTokens.trim())) e.thinking = "A whole number from 1 to 999999";
+    if (onRaycastAI) {
+      // Each of these would be dropped without a word on Raycast AI, so it is refused instead.
+      if (!canUseRaycastAI()) e.model = "Raycast AI isn't available on this account: pick another model";
+      if (input.kind === "image") e.file = "Raycast AI can't see images here: pick another model for an image";
+      if (session) e.session = "Raycast AI can't continue a fabric session";
+      if (thinking) e.model = "Raycast AI has no Thinking setting: set Thinking to Model default";
+      else if (search) e.model = "Raycast AI can't search the web: untick Web Search";
+      else if (profiles.find((x) => x.name === profile)?.model)
+        e.model = "The chosen Config's model would replace Raycast AI";
+    }
     setErrors(e);
     const bad = Object.keys(e).filter((k) => e[k]);
     if (bad.length) {
@@ -350,14 +378,18 @@ export function ConfigureRun({
       )}
 
       <Form.Separator />
-      <Form.Checkbox
-        id="background"
-        title="Run in Background"
-        label="You can close Raycast"
-        value={background}
-        onChange={setBackground}
-        info="On by default for web pages, YouTube and audio/video."
-      />
+      {onRaycastAI ? (
+        <Form.Description title="Run in Background" text="Raycast AI runs stay in Raycast until the answer is in." />
+      ) : (
+        <Form.Checkbox
+          id="background"
+          title="Run in Background"
+          label="You can close Raycast"
+          value={background}
+          onChange={setBackground}
+          info="On by default for web pages, YouTube and audio/video."
+        />
+      )}
       {background && (
         <Form.FilePicker
           id="runFolder"
@@ -434,9 +466,14 @@ export function ConfigureRun({
           </Form.Dropdown>
           <Form.Dropdown
             id="model"
+            ref={fieldRef("model")}
             title="Model"
             value={model}
-            onChange={setModel}
+            error={errors.model}
+            onChange={(v) => {
+              setModel(v);
+              setErrors((e) => ({ ...e, model: undefined }));
+            }}
             info={
               workflow
                 ? "Used by steps that set no model of their own; a step's model wins. A config's model wins over this."
@@ -446,7 +483,12 @@ export function ConfigureRun({
             <Form.Dropdown.Item value="" title="Let fabric choose" />
             {/* The pin is an item until the list holds it: while `-L` loads (up to ~1 s) and when fabric no
                 longer lists it. A value with no matching item could be reset by Raycast (review, 2026-10-19). */}
-            {pinned && !modelRows.some((r) => pairKey(r) === pairKey(pinned)) && (
+            {(aiAvailable || (pinned && pairKey(pinned) === AI_KEY)) && (
+              <Form.Dropdown.Section title="Raycast AI">
+                <Form.Dropdown.Item value={AI_KEY} title={aiAvailable ? "Raycast AI" : "Raycast AI (unavailable)"} />
+              </Form.Dropdown.Section>
+            )}
+            {pinned && pairKey(pinned) !== AI_KEY && !modelRows.some((r) => pairKey(r) === pairKey(pinned)) && (
               <Form.Dropdown.Item
                 value={pairKey(pinned)}
                 title={`${pinned.model} (pinned; ${pinned.vendor} doesn't list it)`}

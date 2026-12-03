@@ -15,9 +15,12 @@ import {
 } from "../lib/result";
 import type { GroupSignaller } from "../lib/proc";
 import { type AbortOutcome, type RunResult, runFabric, stdinFor } from "../lib/runner";
+import { renderOnly } from "../lib/dry-run";
+import { isRaycastAI } from "../lib/models";
+import { runRaycastAI } from "./raycast-ai";
 import { classifyFailure, stateFor } from "../lib/states";
 import { modelLabel, parseStepLine, progressText, stepsText } from "../lib/workflow";
-import { deliverAnswer, errorText, notify, saveAnswer, shownPath, shownText } from "./deliver";
+import { deliverAnswer, errorText, notify, PASTE_KEEP_OPEN, saveAnswer, shownPath, shownText } from "./deliver";
 import { PinModel } from "./pin-model";
 import { SaveAs } from "./save-as";
 import { stateAction } from "./states";
@@ -82,13 +85,16 @@ export function ResultView({
   notice = notify,
 }: ResultProps) {
   const preview = !!spec.dryRun;
+  const onRaycastAI = isRaycastAI(spec);
   const name = runLabel(spec);
   const chainText = spec.workflow ? `${name}: ${stepsText(spec.workflow.steps)}` : name;
   const { push } = useNavigation();
   // A name fabric lists but argv refuses (a context called "work notes") shows its reason, not a crash.
   const built = useMemo(() => {
     try {
-      return { argv: buildArgv({ ...spec, stream: !preview, showMetadata: true }) };
+      // Raycast AI is never sent to fabric: fabric only renders the prompt (ISC-125), as Preview Prompt does.
+      const sent = onRaycastAI ? renderOnly(spec) : spec;
+      return { argv: buildArgv({ ...sent, stream: !preview, showMetadata: true }) };
     } catch (e) {
       return { error: errorText(e) };
     }
@@ -111,17 +117,21 @@ export function ResultView({
     let ended = false;
     const started = Date.now();
     const tick = setInterval(() => setElapsed(Math.round((Date.now() - started) / 1000)), 1000);
-    const h = runFabric(fabricPath, argv, {
-      stdin: stdinFor(spec.input),
-      onText: (t) => !ignore && setText((prev) => prev + t),
-      onStderr: spec.workflow
-        ? (line) => {
-            const p = parseStepLine(line);
-            if (p && !ignore) setStep(progressText(p));
-          }
-        : undefined,
-      signalGroup,
-    });
+    const onText = (t: string) => !ignore && setText((prev) => prev + t);
+    const h =
+      onRaycastAI && !preview
+        ? runRaycastAI(fabricPath, spec, { onText })
+        : runFabric(fabricPath, argv, {
+            stdin: stdinFor(spec.input),
+            onText,
+            onStderr: spec.workflow
+              ? (line) => {
+                  const p = parseStepLine(line);
+                  if (p && !ignore) setStep(progressText(p));
+                }
+              : undefined,
+            signalGroup,
+          });
     setAbort(() => () => {
       ended = true;
       return h.abort();
@@ -191,6 +201,14 @@ export function ResultView({
         title="Paste into Current App"
         icon={Icon.Clipboard}
         onAction={async () => setDelivered((await deliverAnswer(text, "paste", where)) ?? NOT_DELIVERED)}
+      />
+      <Action
+        title={PASTE_KEEP_OPEN.title}
+        icon={Icon.Clipboard}
+        shortcut={PASTE_KEEP_OPEN.shortcut}
+        onAction={async () =>
+          setDelivered((await deliverAnswer(text, "paste", { ...where, keepOpen: true })) ?? NOT_DELIVERED)
+        }
       />
       <Action
         title="Save to File"
@@ -289,12 +307,14 @@ export function ResultView({
               onAction={() => push(<PinModel pattern={spec.pattern!} />)}
             />
           )}
-          <Action.CopyToClipboard
-            title="Copy Fabric Command"
-            content={shellCommand(fabricPath, argv)}
-            // ⇧⌘C. Not ⇧⌘,: Raycast keeps that for opening the command's settings.
-            shortcut={Keyboard.Shortcut.Common.Copy}
-          />
+          {!onRaycastAI && (
+            <Action.CopyToClipboard
+              title="Copy Fabric Command"
+              content={shellCommand(fabricPath, argv)}
+              // ⇧⌘C. Not ⇧⌘,: Raycast keeps that for opening the command's settings.
+              shortcut={Keyboard.Shortcut.Common.Copy}
+            />
+          )}
         </ActionPanel>
       }
     />
