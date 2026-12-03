@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "aient-advisories",
+    title: "Aient Security Advisories",
+    description:
+      "Look up public vulnerability advisories by dependency and version, CVE, or advisory ID. Two read-only tools surface upstream sources and licensing information. The hosted Streamable HTTP server requires no account or API key. Raycast connects directly over HTTP; other clients use the mcp-remote fallback.",
+    icon: "https://aient.ai/favicon-512.png",
+    homepage: "https://aient.ai/api/v1/advisories/attribution.html",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://aient.ai/mcp/advisories"],
+    },
+    remoteUrl: "https://aient.ai/mcp/advisories",
+  },
+  {
     name: "socialmediascraper",
     title: "SocialMediaScraper",
     description:
