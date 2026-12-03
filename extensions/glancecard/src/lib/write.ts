@@ -111,6 +111,13 @@ async function readContents(token: string, url: string): Promise<RepoFile | null
   return file && { path: file.path, sha: file.sha, text: decode(file.content) };
 }
 
+/** The README the profile shows: the root one, though GitHub's `/readme` prefers `.github/README.md` to it. */
+async function rootReadme(token: string, repo: string, ref: string): Promise<RepoFile | null> {
+  const preferred = await readContents(token, `/repos/${repo}/readme${ref}`);
+  if (!preferred?.path.includes("/")) return preferred;
+  return readContents(token, `/repos/${repo}/contents/README.md${ref}`);
+}
+
 /** What the viewer asked for, as it should end up on GitHub. */
 export interface Intent {
   repo: string;
@@ -156,12 +163,12 @@ export async function prepare(token: string, intent: Intent): Promise<Prepared> 
   if (me.login.toLowerCase() !== owner.toLowerCase()) throw new WrongAccountError(me.login, owner, repo);
   const branch = home?.default_branch ?? null;
   // What the intent touches, read at once; nothing to read in a repository not created yet.
-  const read = (wanted: unknown, url: string) =>
-    branch && wanted ? readContents(token, `${url}?ref=${encodeURIComponent(branch)}`) : null;
+  const ref = branch ? `?ref=${encodeURIComponent(branch)}` : "";
+  const read = (wanted: unknown, url: string) => (branch && wanted ? readContents(token, `${url}${ref}`) : null);
   const [workflow, dependabot, readme] = await Promise.all([
     read(intent.workflow, `/repos/${repo}/contents/${encodePath(intent.workflow?.path ?? "")}`),
     read(intent.dependabot, `/repos/${repo}/contents/${DEPENDABOT_PATH}`),
-    read(intent.readme, `/repos/${repo}/readme`),
+    branch && intent.readme ? rootReadme(token, repo, ref) : null,
   ]);
   const writes: Write[] = [];
   const byHand: string[] = [];
