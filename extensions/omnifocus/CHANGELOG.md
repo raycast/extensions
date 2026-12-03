@@ -9,6 +9,7 @@
 
 ### Changed
 
+- Add Task puts a task with a project straight into that project. It used to stay in the inbox, with the project assigned, until the next Clean Up
 - Delete now asks for confirmation before deleting a task
 - Adding, completing and deleting tasks and cleaning up now show a progress toast ("Adding task…") until OmniFocus is done, and errors include the reason
 - Completing or deleting a task from its details view returns to the list instead of showing the old task
