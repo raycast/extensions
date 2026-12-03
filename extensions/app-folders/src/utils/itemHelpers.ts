@@ -1,5 +1,6 @@
 import fsSync from "fs";
 import { AppItem, Folder, FolderItemType } from "../types";
+import { isAppFilePath, isWindowsShellAppTarget } from "./platform";
 
 const canonicalPathCache = new Map<string, string>();
 const inferredTypeCache = new Map<string, FolderItemType>();
@@ -49,22 +50,32 @@ export function getCanonicalPath(targetPath: string): string {
 
 /**
  * Checks whether a string looks like a URL with an explicit scheme (e.g. https://, obsidian://).
+ * Windows 드라이브 경로(C:\...)나 shell:AppsFolder\... 를 URL 스킴으로 오인하지 않도록 차단합니다.
  */
 export function isUrlString(value: string): boolean {
-  return /^[a-zA-Z][a-zA-Z0-9+.-]*:(?:\/\/|[^/\s])/.test(value.trim());
+  const trimmed = value.trim();
+  if (/^[a-zA-Z]:[\\/]/.test(trimmed) || isWindowsShellAppTarget(trimmed)) {
+    return false;
+  }
+  return /^[a-zA-Z][a-zA-Z0-9+.-]+:(?:\/\/|[^/\\\s])/.test(trimmed);
 }
 
 /**
- * Determines the effective item kind ("app", "url", or "folder") with full backward compatibility.
+ * Determines the effective item kind ("app", "url", "folder", or "file") with full backward compatibility.
  */
 export function getItemType(item: AppItem): FolderItemType {
-  if (item.type === "url" || item.type === "folder" || item.type === "app") {
+  if (
+    item.type === "url" ||
+    item.type === "folder" ||
+    item.type === "file" ||
+    item.type === "app"
+  ) {
     return item.type;
   }
   if (isUrlString(item.path)) {
     return "url";
   }
-  if (item.path.toLowerCase().endsWith(".app")) {
+  if (isAppFilePath(item.path) || Boolean(item.windowsAppId)) {
     return "app";
   }
   const cached = inferredTypeCache.get(item.path);
@@ -73,11 +84,13 @@ export function getItemType(item: AppItem): FolderItemType {
   }
   let resolved: FolderItemType = "app";
   try {
-    if (
-      fsSync.existsSync(item.path) &&
-      fsSync.statSync(item.path).isDirectory()
-    ) {
-      resolved = "folder";
+    if (fsSync.existsSync(item.path)) {
+      const stat = fsSync.statSync(item.path);
+      if (stat.isDirectory()) {
+        resolved = "folder";
+      } else if (stat.isFile()) {
+        resolved = "file";
+      }
     }
   } catch {
     // Ignore stat errors and treat as app
@@ -87,11 +100,11 @@ export function getItemType(item: AppItem): FolderItemType {
 }
 
 /**
- * Returns true when a local app or Finder folder no longer exists on disk.
+ * Returns true when a local app or Finder/File Explorer folder no longer exists on disk.
  * Uses a short-lived cache to avoid redundant stat syscalls across re-renders.
  */
 export function isItemMissing(item: AppItem): boolean {
-  if (getItemType(item) === "url") {
+  if (getItemType(item) === "url" || isWindowsShellAppTarget(item.path)) {
     return false;
   }
   const now = Date.now();
@@ -146,8 +159,11 @@ export function getSortedFolderItems(folder: Folder): AppItem[] {
 export function normalizeUrlInput(raw: string): string | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
+  if (/^[a-zA-Z]:[\\/]/.test(trimmed) || isWindowsShellAppTarget(trimmed)) {
+    return null;
+  }
 
-  const hasScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed);
+  const hasScheme = /^[a-zA-Z][a-zA-Z0-9+.-]+:/.test(trimmed);
   const candidate = hasScheme ? trimmed : `https://${trimmed}`;
 
   try {
