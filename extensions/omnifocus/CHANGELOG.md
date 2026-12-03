@@ -2,6 +2,11 @@
 
 ## [Polish and cleanup] - {PR_MERGE_DATE}
 
+### Added
+
+- Search Tasks: All Tasks, the new first option in the dropdown, lists every remaining task in the inbox and all projects, so you can find a task without knowing its perspective. It's the default unless you've set a Default Perspective, and it doesn't change the OmniFocus window
+- Search Tasks opens with the last loaded list while it refreshes, so it no longer waits for OmniFocus
+
 ### Changed
 
 - Delete now asks for confirmation before deleting a task

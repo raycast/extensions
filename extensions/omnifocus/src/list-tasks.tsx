@@ -1,16 +1,31 @@
 import { List, getPreferenceValues } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
-import { useCallback, useState } from "react";
+import { useCachedPromise } from "@raycast/utils";
+import { useState } from "react";
+import { listAllTasks } from "./lib/api/list-all-tasks";
 import { listPerspectives } from "./lib/api/list-perspectives";
 import { listPerspectiveTasks } from "./lib/api/list-perspectives-tasks";
 import { TaskList } from "./lib/components/task-list";
 import { ValidateRequirements } from "./lib/components/with-requirements";
 import { GroupBy } from "./lib/components/task-list";
 
+/** Dropdown value for All Tasks. Not a perspective name, so it can't clash with a custom perspective. */
+const ALL_TASKS = "omnifocus-extension:all-tasks";
+const ALL_TASKS_TITLE = "All Tasks";
+
 type ViewMode = {
   perspective: string;
   groupBy: GroupBy;
 };
+
+function listTasks(perspective: string) {
+  return perspective === ALL_TASKS ? listAllTasks() : listPerspectiveTasks(perspective);
+}
+
+/** The view to open with: the Default Perspective preference, or All Tasks when it's empty. */
+function getDefaultPerspective(preference?: string) {
+  const name = preference?.trim();
+  return !name || name.toLowerCase() === ALL_TASKS_TITLE.toLowerCase() ? ALL_TASKS : name;
+}
 
 export default function PerspectivesCommand() {
   // Everything below talks to OmniFocus, so only render it once the requirements check (installed + Pro)
@@ -27,24 +42,17 @@ function PerspectivesView() {
 
   // Initialize view mode with preferences but maintain state during session
   const [viewMode, setViewMode] = useState<ViewMode>({
-    perspective: preferences.defaultPerspective || "Inbox",
+    perspective: getDefaultPerspective(preferences.defaultPerspective),
     groupBy: preferences.defaultGrouping || "none",
   });
 
+  // Cached: the last loaded perspectives and tasks show immediately while fresh ones load.
   const {
     isLoading: perspectiveLoading,
     data: perspectives,
     error: perspectiveError,
-  } = usePromise(() => listPerspectives());
-
-  const listPerspectiveTasksMemo = useCallback((name: string) => listPerspectiveTasks(name), []);
-
-  const {
-    isLoading,
-    data,
-    revalidate,
-    error: taskError,
-  } = usePromise(listPerspectiveTasksMemo, [viewMode.perspective]);
+  } = useCachedPromise(listPerspectives, []);
+  const { isLoading, data, revalidate, error: taskError } = useCachedPromise(listTasks, [viewMode.perspective]);
 
   if (perspectiveError || taskError) {
     return (
@@ -61,7 +69,7 @@ function PerspectivesView() {
     <TaskList
       isLoading={perspectiveLoading || isLoading}
       tasks={data}
-      title={viewMode.perspective}
+      title={viewMode.perspective === ALL_TASKS ? ALL_TASKS_TITLE : viewMode.perspective}
       onTaskUpdated={async () => {
         await revalidate();
       }}
@@ -74,6 +82,8 @@ function PerspectivesView() {
           onChange={(perspective) => setViewMode((current) => ({ ...current, perspective }))}
           defaultValue={viewMode.perspective}
         >
+          <List.Dropdown.Item title={ALL_TASKS_TITLE} value={ALL_TASKS} />
+
           <List.Dropdown.Section title="Built-in Perspectives">
             {builtInNames?.map((n) => <List.Dropdown.Item key={n} title={n} value={n} />)}
           </List.Dropdown.Section>
