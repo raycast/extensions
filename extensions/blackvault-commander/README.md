@@ -10,4 +10,4 @@ The MIT license applies to this connection companion source only, not the indepe
 
 ## iPhone and iPad
 
-On supported Raycast iOS versions, use the native MCP server settings to add BlackVault Commander with URL `https://commander.liquiditylabsstudio.com/mcp` and complete OAuth. Community Store extensions are not installable on iOS. The desktop companion is not required for native MCP. Windows native OAuth and read-only tools verified; iPhone native MCP connection tested successfully by the product owner. macOS and iPad are supported connection paths, but have not been independently device-tested for this release. The remote Windows agent remains unchanged.
+On supported Raycast iOS versions, use the native MCP server settings to add BlackVault Commander with URL `https://commander.liquiditylabsstudio.com/mcp` and complete OAuth. Community Store extensions are not installable on iOS. The desktop companion is not required for native MCP.

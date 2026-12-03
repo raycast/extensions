@@ -19,9 +19,11 @@ export default function Connect() {
           signal: controller?.signal,
           redirect: "error",
         });
-        return response.ok
-          ? "Service reachable"
-          : "Service returned HTTP " + response.status;
+        if (!response.ok) return "Service returned HTTP " + response.status;
+        const health = await response.json();
+        if (health?.ok !== true) return "Service did not pass its health check";
+        if (health.productionReady !== true) return "Service is not marked production-ready";
+        return "Service reachable";
       } catch {
         return controller?.signal.aborted
           ? "Health check timed out"
