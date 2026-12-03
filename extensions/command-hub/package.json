@@ -1,0 +1,59 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "version": "0.3.0",
+  "name": "command-hub",
+  "title": "Command Hub",
+  "description": "Organize applications, Raycast commands, script commands, links and files into your own sections.",
+  "icon": "extension-icon.png",
+  "author": "ddannyy",
+  "categories": [
+    "Productivity",
+    "System"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "entry": "src/open-command-hub.tsx",
+  "commands": [
+    {
+      "name": "open-command-hub",
+      "title": "Open Command Hub",
+      "description": "Browse your custom sections and launch anything from one place",
+      "mode": "view",
+      "icon": "open-command-hub.png"
+    },
+    {
+      "name": "manage-command-hub",
+      "title": "Manage Command Hub",
+      "description": "Manage sections, items, favorites, import/export and diagnostics",
+      "mode": "view",
+      "icon": "manage-command-hub.png"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.15.0",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "eslint": "^10.13.0",
+    "prettier": "^3.9.10",
+    "react": "^19.3.1",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  },
+  "scripts": {
+    "build": "ray build -e dist -o dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "check-types": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "verify": "npm run lint && npm run check-types && npm run test && npm run build",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

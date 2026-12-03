@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>Manage Command Hub</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#353947"/>
+      <stop offset="1" stop-color="#171820"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <rect x="96" y="96" width="148" height="148" rx="36" fill="#F8FAFC"/>
+  <rect x="268" y="96" width="148" height="148" rx="36" fill="#B8BBC4"/>
+  <rect x="96" y="268" width="148" height="148" rx="36" fill="#B8BBC4"/>
+  <rect x="268" y="268" width="148" height="148" rx="36" fill="#FF765A"/>
+  <g stroke="#242530" stroke-width="16" stroke-linecap="round"><path d="M302 323 H382 M302 361 H382"/><path d="M328 309 V337 M357 347 V375" stroke-width="20"/></g>
+</svg>
