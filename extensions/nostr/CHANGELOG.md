@@ -1,6 +1,6 @@
 # Nostr Changelog
 
-## [Trending notes] - {PR_MERGE_DATE}
+## [Trending notes] - 2026-12-03
 
 - Add **View Trending Notes** command (no secret key required; no relay config)
 - New store screenshots for View Trending Notes
