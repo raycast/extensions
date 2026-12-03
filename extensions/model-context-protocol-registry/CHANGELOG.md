@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Update Edgepedia MCP Server] - {PR_MERGE_DATE}
+## [Update Edgepedia MCP Server] - 2026-12-03
 
 - Update the Edgepedia entry to its dedicated endpoint `https://www.edgepedia.org/mcp`, new Edgepedia mark icon, and current 519,000+ articles across 31 languages with five read-only tools (`search`, `fetch`, `related`, `connect`, and `resolve`).
 
