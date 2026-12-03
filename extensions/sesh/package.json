@@ -51,6 +51,14 @@
       "description": "Open a worktree for the GitHub issue or pull request in your active browser tab, creating it if needed.",
       "icon": "command-icon.png",
       "mode": "no-view"
+    },
+    {
+      "name": "cmd-connect-clipboard-worktree",
+      "title": "Connect to Worktree from Clipboard",
+      "subtitle": "Sesh",
+      "description": "Open a worktree for the issue or pull request link on your clipboard, creating it if needed.",
+      "icon": "command-icon.png",
+      "mode": "no-view"
     }
   ],
   "preferences": [

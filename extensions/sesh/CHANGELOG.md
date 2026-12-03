@@ -4,6 +4,9 @@
 
 - Work with Rex, herdr, and the Herdr app as well as tmux, and no longer require tmux to be running first
 - Set the terminal app and environment path once for the whole extension instead of in every command. Your terminal app resets to Terminal after updating, so set it again in the extension's settings
+- Add a Connect to Worktree from Clipboard command that connects to the worktree for the issue or pull request link on your clipboard, creating it if it doesn't exist
+- Show the issue or pull request number on worktree sessions, with an Open Issue or Pull Request action (⌘O)
+- Refresh (⌘R) now skips the sesh cache, so newly visited directories show up right away
 
 ## [Search sessions and windows] - 2026-10-21
 
