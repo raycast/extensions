@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add GSC Wizard MCP Server] - {PR_MERGE_DATE}
+## [Add GSC Wizard MCP Server] - 2026-12-03
 
 - Add GSC Wizard to the official registry: SEO analysis of your own Google Search Console properties, plus GA4, Bing Webmaster Tools, Merchant Center, Google Ads (read only) and Yandex. Hosted Streamable HTTP server at https://mcp.gscwizard.com/mcp with OAuth 2.1 sign-in (PKCE, client ID metadata documents or dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A GSC Wizard plan is required (7-day free trial).
 
