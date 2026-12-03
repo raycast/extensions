@@ -1,6 +1,6 @@
 # Raycast Arcade Changelog
 
-## [Fix Dino Crash] - {PR_MERGE_DATE}
+## [Fix Dino Crash] - 2026-12-03
 
 - Fix Chrome Dino crashing at around 1,000 points: at high speed the last cactus could scroll off and be removed before the next one spawned ([#27470](https://github.com/raycast/extensions/issues/27470))
 
