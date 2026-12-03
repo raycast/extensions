@@ -239,7 +239,8 @@ function DetailActions({
 }) {
   const navigation = useNavigation();
   const dictionary = getDictionaryForLanguage(translationKey, lang);
-  const targetLangKey = dictionary.slice(lang.length);
+  const sourceLangKey = dictionary.slice(0, 2);
+  const targetLangKey = dictionary.slice(2);
   const url = getWordReferenceUrl(dictionary, word);
 
   return (
@@ -248,7 +249,7 @@ function DetailActions({
         title="Show Translation"
         onAction={() => {
           navigation.push(<WordTranslation word={word} dictionary={dictionary} />);
-          addRecentSearch({ word, sourceLangKey: lang, targetLangKey });
+          addRecentSearch({ word, sourceLangKey, targetLangKey });
         }}
         icon={Icon.ChevronRight}
       />
