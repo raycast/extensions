@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Anitilo MCP Server] - 2026-12-03
+
+- Add Anitilo to the official registry: set up and run the AI support and sales Agents on your website, read conversations and leads, and fix the questions they could not answer. Hosted Streamable HTTP server at https://api.anitilo.ai/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add ConversorSEPA and GenerateSEPA MCP Servers] - 2026-12-03
 
 - Add ConversorSEPA (Spanish) and GenerateSEPA (English, German, French, Dutch) to the official registry: validate IBANs, SEPA creditor identifiers and SEPA direct debit XML, generate IBANs and GiroCodes, and search the SEPA help center with no sign-in; sign in with OAuth 2.1 to create SEPA credit transfer and direct debit XML files and mandates. Hosted Streamable HTTP servers with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

@@ -7,6 +7,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "anitilo",
+    title: "Anitilo",
+    description:
+      "Set up and run the AI support and sales Agents on your website from your assistant: build an Agent from your site's pages, read conversations and leads, see which questions went unanswered, fix the Agent's Data Sources, and test an answer before visitors see it. Official server run by Anitilo. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration and PKCE); an Anitilo account is required, and you can create a free one in the sign-in window. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://anitilo.ai/brand/anitilo-mark-1200.png",
+    homepage: "https://anitilo.ai/ai-apps",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.anitilo.ai/mcp"],
+    },
+    remoteUrl: "https://api.anitilo.ai/mcp",
+  },
+  {
     name: "generatesepa",
     title: "GenerateSEPA",
     description:
