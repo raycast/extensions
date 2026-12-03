@@ -1,5 +1,10 @@
 # Agent Usage Changelog
 
+## [Add Mistral subscription usage] - 2026-12-02
+
+- Track monthly Vibe & Studio and API allowances and reset times, with a menu bar summary and background refresh
+- Connect your account by pasting a Vibe CLI key into the **Mistral Vibe API Key** preference
+
 ## [Fix Cursor "not configured" for non-JWT access tokens] - 2026-11-06
 
 ### Bug Fixes

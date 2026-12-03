@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
+  expandHomePath,
   getVaultNameFromPath,
   getVaultsFromPreferences,
   getVaultsFromObsidianJson,
@@ -15,6 +16,22 @@ import { getPreferenceValues } from "@raycast/api";
 
 vi.mock("@raycast/api");
 
+// Lets a test point the home folder at a directory it owns, so a "~" vault path never depends on
+// where the real home folder and the temp directory live (e.g. on different Windows drives).
+const mockHome = vi.hoisted(() => ({ dir: undefined as string | undefined }));
+vi.mock("os", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("os")>();
+  const homedir = () => mockHome.dir ?? actual.homedir();
+  return { ...actual, default: { ...actual, homedir }, homedir };
+});
+
+function useTempHome(tempDir: string): string {
+  const home = path.join(tempDir, "home");
+  fs.mkdirSync(home, { recursive: true });
+  mockHome.dir = home;
+  return home;
+}
+
 describe("obsidian", () => {
   let tempDir: string;
 
@@ -24,6 +41,7 @@ describe("obsidian", () => {
   });
 
   afterEach(() => {
+    mockHome.dir = undefined;
     if (tempDir && fs.existsSync(tempDir)) {
       fs.rmSync(tempDir, { recursive: true, force: true });
     }
@@ -144,6 +162,64 @@ describe("obsidian", () => {
       expect(vaults.length).toBe(2);
       expect(vaults[0].path).toBe(vault1);
       expect(vaults[1].path).toBe(vault2);
+    });
+
+    it("should expand a vault path that starts with ~", () => {
+      const home = useTempHome(tempDir);
+      const vault = path.join(home, "obsidian", "Personal");
+      fs.mkdirSync(vault, { recursive: true });
+
+      vi.mocked(getPreferenceValues).mockReturnValue({ vaultPath: "~/obsidian/Personal" });
+
+      const vaults = getVaultsFromPreferences();
+
+      expect(vaults.length).toBe(1);
+      expect(vaults[0].path).toBe(vault);
+      expect(vaults[0].key).toBe(vault);
+      expect(vaults[0].name).toBe("Personal");
+    });
+
+    it("should mix ~ and absolute vault paths", () => {
+      const home = useTempHome(tempDir);
+      const vault1 = path.join(home, "vault1");
+      const vault2 = path.join(tempDir, "vault2");
+      fs.mkdirSync(vault1, { recursive: true });
+      fs.mkdirSync(vault2, { recursive: true });
+
+      vi.mocked(getPreferenceValues).mockReturnValue({
+        vaultPath: `~/vault1 , ${vault2}`,
+      });
+
+      const vaults = getVaultsFromPreferences();
+
+      expect(vaults.map((v) => v.path)).toEqual([vault1, vault2]);
+    });
+
+    it("should filter out a ~ vault path that does not exist", () => {
+      useTempHome(tempDir);
+      vi.mocked(getPreferenceValues).mockReturnValue({ vaultPath: "~/missing" });
+
+      expect(getVaultsFromPreferences()).toEqual([]);
+    });
+  });
+
+  describe("expandHomePath", () => {
+    it("should expand ~ on its own to the home folder", () => {
+      expect(expandHomePath("~")).toBe(os.homedir());
+    });
+
+    it("should expand a leading ~/ to the home folder", () => {
+      expect(expandHomePath("~/obsidian/Personal")).toBe(path.join(os.homedir(), "obsidian", "Personal"));
+    });
+
+    it("should leave absolute and relative paths untouched", () => {
+      expect(expandHomePath("/Users/test/obsidian/Personal")).toBe("/Users/test/obsidian/Personal");
+      expect(expandHomePath("obsidian/Personal")).toBe("obsidian/Personal");
+    });
+
+    it("should only expand ~ at the start of the path", () => {
+      expect(expandHomePath("/vaults/~/Personal")).toBe("/vaults/~/Personal");
+      expect(expandHomePath("~other/Personal")).toBe("~other/Personal");
     });
   });
 
