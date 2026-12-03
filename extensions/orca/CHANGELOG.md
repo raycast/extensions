@@ -1,6 +1,6 @@
 # Orca Changelog
 
-## [Ask Orca Bots, Automations, Projects and Session Search] - {PR_MERGE_DATE}
+## [Ask Orca Bots, Automations, Projects and Session Search] - 2026-12-03
 
 - Ask Bot: pick one of your Orca bots, send it a prompt and read its reply, without Orca coming to the front
 - Ask Default Bot: the same in one step, with the bot set in the new Default Bot preference
