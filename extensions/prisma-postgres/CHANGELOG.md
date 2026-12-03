@@ -1,6 +1,6 @@
 # Prisma Postgres Changelog
 
-## [72-Hour Claim Window] - {PR_MERGE_DATE}
+## [72-Hour Claim Window] - 2026-12-03
 
 - Unclaimed databases now last 72 hours instead of 24. The extension requests that lifetime when it creates a database, and the countdown and copy match it.
 
