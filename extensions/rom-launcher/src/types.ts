@@ -22,7 +22,7 @@ export interface Achievement {
   earned: boolean;
   dateEarned?: string;
   earnedHardcore: boolean;
-  points: number;
+  points?: number;
   numAwarded: number;
   numAwardedHardcore: number;
   gameId?: number;
@@ -31,8 +31,9 @@ export interface Achievement {
 export interface AchievementData {
   total: number;
   earned: number;
-  totalPoints: number;
-  earnedPoints: number;
+  totalPoints?: number;
+  earnedPoints?: number;
+  pointsVerified?: true;
   developer?: string;
   publisher?: string;
   genre?: string;

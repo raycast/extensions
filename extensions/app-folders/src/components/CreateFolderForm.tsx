@@ -1,6 +1,7 @@
 import {
   Action,
   ActionPanel,
+  Clipboard,
   Form,
   Icon,
   showToast,
@@ -13,8 +14,16 @@ import {
   useForm,
   usePromise,
 } from "@raycast/utils";
+import fsSync from "fs";
+import path from "path";
+import { useRef } from "react";
+import { FolderSortOrder } from "../types";
 import { t } from "../utils/i18n";
-import { prepareCustomFolderIcon } from "../utils/iconExtractor";
+import {
+  isCustomIconFile,
+  prepareCustomFolderIcon,
+} from "../utils/iconExtractor";
+import { decodeClipboardFilePath } from "../utils/platform";
 import {
   createFolder,
   findFirstAvailableSlot,
@@ -32,6 +41,7 @@ interface CreateFolderValues {
   icon: string;
   iconFile: string[];
   previewStyle: string;
+  sortBy: string;
   slot: string;
 }
 
@@ -47,7 +57,7 @@ export function CreateFolderForm({
   const { handleSubmit, itemProps, setValue } = useForm<CreateFolderValues>({
     async onSubmit(values) {
       try {
-        let finalIcon = values.icon.trim();
+        let finalIcon = "";
         if (values.iconFile.length > 0 && values.iconFile[0]) {
           finalIcon = await prepareCustomFolderIcon(values.iconFile[0]);
         }
@@ -56,12 +66,15 @@ export function CreateFolderForm({
           values.slot === "none" ? null : parseInt(values.slot, 10);
         const resolvedPreviewStyle =
           values.previewStyle === "plain" ? "plain" : "auto";
+        const resolvedSortBy = (values.sortBy || "manual") as FolderSortOrder;
 
         const newFolder = await createFolder(
           values.name,
           finalIcon,
           preferredSlot,
           resolvedPreviewStyle,
+          values.icon.trim(),
+          resolvedSortBy,
         );
 
         await showToast({
@@ -83,13 +96,17 @@ export function CreateFolderForm({
       icon: "",
       iconFile: [],
       previewStyle: "auto",
+      sortBy: "manual",
       slot: defaultSlot ? String(defaultSlot) : "none",
     },
   });
 
+  const hasInitializedSlot = useRef(false);
+
   const { data: allFolders = [], isLoading } = usePromise(getFolders, [], {
     onData: (folders) => {
-      if (!defaultSlot) {
+      if (!hasInitializedSlot.current && !defaultSlot) {
+        hasInitializedSlot.current = true;
         const firstEmpty = findFirstAvailableSlot(folders);
         if (firstEmpty) {
           setValue("slot", String(firstEmpty));
@@ -113,6 +130,35 @@ export function CreateFolderForm({
     }),
   ];
 
+  async function handlePasteIconFromClipboard() {
+    try {
+      const clip = await Clipboard.read();
+      const rawCandidate = clip.file || clip.text?.trim() || "";
+      const decodedPath = decodeClipboardFilePath(rawCandidate);
+
+      if (
+        decodedPath &&
+        fsSync.existsSync(decodedPath) &&
+        isCustomIconFile(decodedPath)
+      ) {
+        itemProps.iconFile.onChange?.([decodedPath]);
+        await showToast({
+          style: Toast.Style.Success,
+          title: "Icon Loaded from Clipboard",
+          message: path.basename(decodedPath),
+        });
+      } else {
+        await showToast({
+          style: Toast.Style.Failure,
+          title: "No Valid Image Found in Clipboard",
+          message: t.noValidClipboardImageMessage,
+        });
+      }
+    } catch (err) {
+      await showFailureToast(err, { title: t.errorTitle });
+    }
+  }
+
   return (
     <Form
       isLoading={isLoading}
@@ -121,6 +167,15 @@ export function CreateFolderForm({
           <Action.SubmitForm
             title={t.createFolderSubmit}
             onSubmit={handleSubmit}
+          />
+          <Action
+            title={t.pasteIconAction}
+            icon={Icon.Clipboard}
+            shortcut={{
+              macOS: { modifiers: ["cmd", "shift"], key: "v" },
+              Windows: { modifiers: ["ctrl", "shift"], key: "v" },
+            }}
+            onAction={handlePasteIconFromClipboard}
           />
         </ActionPanel>
       }
@@ -160,6 +215,29 @@ export function CreateFolderForm({
         placeholder={t.folderIconEmojiPlaceholder}
         info={t.folderIconEmojiInfo}
       />
+
+      <Form.Dropdown {...itemProps.sortBy} title={t.sortItemsBy}>
+        <Form.Dropdown.Item
+          value="manual"
+          title={t.sortManual}
+          icon={Icon.List}
+        />
+        <Form.Dropdown.Item
+          value="mostUsed"
+          title={t.sortMostUsed}
+          icon={Icon.Star}
+        />
+        <Form.Dropdown.Item
+          value="recent"
+          title={t.sortRecent}
+          icon={Icon.Clock}
+        />
+        <Form.Dropdown.Item
+          value="alphabetical"
+          title={t.sortAlphabetical}
+          icon={Icon.Text}
+        />
+      </Form.Dropdown>
 
       <Form.Dropdown {...itemProps.slot} title={t.shortcutSlot}>
         {slotOptions.map((opt) => (

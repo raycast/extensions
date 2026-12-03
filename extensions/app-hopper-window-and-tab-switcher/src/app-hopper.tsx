@@ -7,6 +7,7 @@ import { groupApplications } from "./app-groups";
 import { useRuntimeEnvironment } from "./runtime-environment";
 import { RuntimeSetupView } from "./runtime-setup";
 import { SearchResultItem } from "./search-result-item";
+import { RemoveBrowserIntegrationsAction } from "./manage-zen-integration";
 import { createWindowActions, RefreshWindowsAction } from "./window-actions";
 
 type CommandProps = Pick<LaunchProps<{ launchContext: { preview?: "loading" } }>, "launchContext">;
@@ -106,7 +107,14 @@ export default function Command({ launchContext }: CommandProps = {}) {
         <List.EmptyView
           icon={!isPreparing && search.hasQuery ? Icon.MagnifyingGlass : Icon.AppWindow}
           {...emptyState}
-          actions={isCheckingSetup ? undefined : <ActionPanel>{refreshAction}</ActionPanel>}
+          actions={
+            isCheckingSetup ? undefined : (
+              <ActionPanel>
+                {refreshAction}
+                <RemoveBrowserIntegrationsAction />
+              </ActionPanel>
+            )
+          }
         />
       ) : (
         search.groups.map(renderSection)

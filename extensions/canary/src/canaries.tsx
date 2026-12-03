@@ -1,8 +1,21 @@
-import { Action, ActionPanel, Color, getPreferenceValues, Icon, Keyboard, List } from "@raycast/api";
-import { getAccessToken, OAuthService, useCachedPromise, withAccessToken } from "@raycast/utils";
+import {
+  Action,
+  ActionPanel,
+  Color,
+  getPreferenceValues,
+  Icon,
+  Keyboard,
+  List,
+  closeMainWindow,
+  open,
+  openExtensionPreferences,
+  showToast,
+  Toast,
+} from "@raycast/api";
+import { getAccessToken, OAuthService, showFailureToast, useCachedPromise, withAccessToken } from "@raycast/utils";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 
 const github = OAuthService.github({
   scope: "repo read:org",
@@ -11,21 +24,22 @@ const github = OAuthService.github({
 
 const PR_PAGE_SIZE = 50;
 const MAX_PR_PAGES = 6;
-const COMMENT_PAGE_SIZE = 100;
-const MAX_COMMENT_PAGES = 5;
-const TRUSTED_ASSOCIATIONS = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
-// "Canary available at: <url>" in a comment, or a markdown link "[SaaS Canary](<url>)" in the PR description.
-const LABELLED_URL = /\[[^\]\n]*canary[^\]\n]*\]\((https?:\/\/[^\s)>\]]+)|canary[^:\n]*:\s*(https?:\/\/[^\s)>\]]+)/i;
+const URL_PATTERN = /https?:\/\/[^\s)>\]`]+/g;
 const VERSION_TIMEOUT_MS = 10_000;
 const DEFAULT_VERSION_PATH = "/build-info.json";
 const MAX_VERSION_FOLDERS = 4;
 const COMMIT = /^[0-9a-f]{7,40}$/i;
 const COMMIT_KEYS = ["commit", "sha", "gitCommit", "revision", "version"];
+// Lookarounds instead of \b, so a key beside an underscore still matches, e.g. "feature/ABC-123_fix".
+const JIRA_KEY = /(?<![A-Za-z0-9])([A-Z][A-Z0-9]+-\d+)(?![A-Za-z0-9])/;
+
+type ReviewDecision = "APPROVED" | "CHANGES_REQUESTED" | "REVIEW_REQUIRED";
+type Mergeable = "MERGEABLE" | "CONFLICTING" | "UNKNOWN";
+type CheckState = "SUCCESS" | "FAILURE" | "ERROR" | "PENDING" | "EXPECTED";
 
 interface Matchers {
   urlPrefix: string;
   extraUrlPrefix: string;
-  commentAuthor: string;
 }
 
 interface PullRequest {
@@ -36,8 +50,32 @@ interface PullRequest {
   headRefName: string;
   updatedAt: string;
   headRefOid: string;
+  jiraKey?: string;
   canaryUrl?: string;
   extraUrl?: string;
+}
+
+interface PrStatus {
+  reviewDecision: ReviewDecision | null;
+  mergeable: Mergeable;
+  checkState: CheckState | null;
+}
+
+interface PrStatuses {
+  statuses: Record<number, PrStatus>;
+  // Set when the token couldn't read some of the review, merge or CI state; the list still works without it.
+  error?: string;
+}
+
+interface GqlError {
+  message: string;
+  path?: (string | number)[];
+}
+
+interface GqlStatus {
+  reviewDecision: ReviewDecision | null;
+  mergeable: Mergeable;
+  commits: { nodes: { commit: { statusCheckRollup: { state: CheckState } | null } }[] };
 }
 
 interface CanaryTarget {
@@ -47,21 +85,12 @@ interface CanaryTarget {
 }
 
 // What the canary reports about the commit it runs, compared with the PR's latest commit.
-type CanaryCommit = { head: string } & ({ version: string; isLatest: boolean } | { error: string; status?: number });
-
-interface GqlComment {
-  author: { login: string; __typename: string } | null;
-  authorAssociation: string;
-  body: string;
-}
-
-interface GqlComments {
-  pageInfo: { hasPreviousPage: boolean; startCursor: string | null };
-  nodes: GqlComment[];
-}
+// unpublished: no folder has the file, e.g. a Signup canary, or a canary whose deploy hasn't finished.
+type CanaryCommit = { head: string } & (
+  { version: string; isLatest: boolean } | { error: string; status?: number; unpublished?: boolean }
+);
 
 interface GqlPr {
-  id: string;
   number: number;
   title: string;
   url: string;
@@ -70,11 +99,7 @@ interface GqlPr {
   updatedAt: string;
   headRefOid: string;
   body: string;
-  comments: GqlComments;
 }
-
-const COMMENT_FIELDS = `
-fragment CommentFields on IssueComment { author { login __typename } authorAssociation body }`;
 
 const PRS_QUERY = `
 query($q: String!, $after: String) {
@@ -82,27 +107,27 @@ query($q: String!, $after: String) {
     pageInfo { hasNextPage endCursor }
     nodes {
       ... on PullRequest {
-        id number title url isDraft headRefName updatedAt headRefOid body
-        comments(last: ${COMMENT_PAGE_SIZE}) {
-          pageInfo { hasPreviousPage startCursor }
-          nodes { ...CommentFields }
-        }
+        number title url isDraft headRefName updatedAt headRefOid body
       }
     }
   }
-}${COMMENT_FIELDS}`;
+}`;
 
-const OLDER_COMMENTS_QUERY = `
-query($id: ID!, $before: String) {
-  node(id: $id) {
-    ... on PullRequest {
-      comments(last: ${COMMENT_PAGE_SIZE}, before: $before) {
-        pageInfo { hasPreviousPage startCursor }
-        nodes { ...CommentFields }
-      }
-    }
+// Asked separately from PRS_QUERY so a token that can't read some of these (e.g. a fine-grained token without access to
+// checks) still gets the list. PRs are looked up by repository and number: fine-grained tokens are refused `nodes(ids:)`.
+function statusQuery(numbers: number[]): string {
+  const prs = numbers.map((n) => `pr${n}: pullRequest(number: ${n}) { ...StatusFields }`).join("\n    ");
+  return `
+query($owner: String!, $name: String!) {
+  repository(owner: $owner, name: $name) {
+    ${prs}
   }
-}${COMMENT_FIELDS}`;
+}
+fragment StatusFields on PullRequest {
+  reviewDecision mergeable
+  commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
+}`;
+}
 
 export default withAccessToken(github)(Command);
 
@@ -111,14 +136,12 @@ function Command() {
     repo,
     urlPrefix = "",
     extraUrlPrefix = "",
-    commentAuthor = "",
     checkCanaryCommit = true,
     versionPath = "",
+    jiraUrl = "",
   } = getPreferenceValues<Preferences.Canaries>();
-  const { data, isLoading, error, revalidate } = useCachedPromise(fetchPrs, [
-    repo,
-    { urlPrefix, extraUrlPrefix, commentAuthor },
-  ]);
+  const jiraBase = useMemo(() => toJiraBase(jiraUrl), [jiraUrl]);
+  const { data, isLoading, error } = useCachedPromise(fetchPrs, [repo, { urlPrefix, extraUrlPrefix }]);
   // The list cached by an older version of the extension may lack newer fields; skip those entries until the fetch
   // that is already running replaces them.
   const prs = useMemo(() => (data ?? []).filter((pr) => typeof pr.headRefOid === "string"), [data]);
@@ -132,21 +155,29 @@ function Command() {
     [prs],
   );
   const commitPath = checkCanaryCommit ? versionPath.trim() || DEFAULT_VERSION_PATH : "";
-  const {
-    data: commits,
-    isLoading: commitsLoading,
-    revalidate: revalidateCommits,
-  } = useCachedPromise(fetchCanaryCommits, [targets, commitPath], {
+  const { data: commits, isLoading: commitsLoading } = useCachedPromise(fetchCanaryCommits, [targets, commitPath], {
     execute: Boolean(commitPath) && targets.length > 0,
     keepPreviousData: true,
   });
-  const refresh = () => {
-    revalidate();
-    if (commitPath) revalidateCommits();
-  };
+
+  const numbers = useMemo(() => prs.map((pr) => pr.number), [prs]);
+  const { data: statusData, isLoading: statusesLoading } = useCachedPromise(fetchStatuses, [repo, numbers], {
+    execute: numbers.length > 0,
+    keepPreviousData: true,
+  });
+  const statusError = statusesLoading ? undefined : statusData?.error;
+  useEffect(() => {
+    if (!statusError) return;
+    showToast({
+      style: Toast.Style.Failure,
+      title: "Couldn't load PR status",
+      message: statusError,
+      primaryAction: { title: "Open Extension Preferences", onAction: () => openExtensionPreferences() },
+    });
+  }, [statusError]);
 
   return (
-    <List isLoading={isLoading || commitsLoading} searchBarPlaceholder="Filter my PRs…">
+    <List isLoading={isLoading || commitsLoading || statusesLoading} searchBarPlaceholder="Filter my PRs…">
       {error ? (
         <List.EmptyView icon={Icon.ExclamationMark} title="Couldn't load pull requests" description={error.message} />
       ) : (
@@ -160,12 +191,14 @@ function Command() {
         <List.Item
           key={pr.number}
           title={pr.title}
-          subtitle={pr.headRefOid.slice(0, 7)}
-          keywords={[pr.headRefName, String(pr.number), `#${pr.number}`]}
+          keywords={[pr.headRefName, String(pr.number), `#${pr.number}`, ...(pr.jiraKey ? [pr.jiraKey] : [])]}
           icon={pr.isDraft ? { source: Icon.Circle, tintColor: Color.SecondaryText } : Icon.CircleProgress100}
+          // Raycast right-aligns accessories, so the canary tag goes last to stay in one column; the date and the
+          // status tags vary in width.
           accessories={[
-            canaryAccessory(pr, commitPath ? commits?.[pr.number] : undefined),
             { date: new Date(pr.updatedAt) },
+            ...statusAccessories(statusData?.statuses[pr.number]),
+            canaryAccessory(pr, commitPath ? commits?.[pr.number] : undefined),
           ]}
           actions={
             <ActionPanel>
@@ -184,6 +217,15 @@ function Command() {
                   shortcut={{ modifiers: ["cmd", "shift"], key: "a" }}
                 />
               )}
+              {pr.jiraKey && (
+                // Shown without a Jira URL too, so the action is discoverable; it then points to the preference.
+                <Action
+                  title={`Open ${pr.jiraKey} in Jira`}
+                  icon={Icon.Ticket}
+                  shortcut={{ modifiers: ["cmd", "shift"], key: "j" }}
+                  onAction={() => openJiraTicket(pr.jiraKey!, jiraBase)}
+                />
+              )}
               {pr.canaryUrl && (
                 <Action.CopyToClipboard
                   title="Copy Canary URL"
@@ -192,11 +234,11 @@ function Command() {
                   shortcut={{ modifiers: ["cmd"], key: "c" }}
                 />
               )}
-              <Action
-                title="Refresh"
-                icon={Icon.ArrowClockwise}
-                shortcut={Keyboard.Shortcut.Common.Refresh}
-                onAction={refresh}
+              <Action.CopyToClipboard
+                title="Copy Pull Request URL"
+                icon={Icon.Clipboard}
+                content={pr.url}
+                shortcut={Keyboard.Shortcut.Common.Copy}
               />
             </ActionPanel>
           }
@@ -209,7 +251,6 @@ function Command() {
 async function fetchPrs(repo: string, matchers: Matchers): Promise<PullRequest[]> {
   const viewer = await checkRepositoryAccess(repo);
   const q = `is:pr is:open author:${viewer} repo:${repo} sort:updated-desc`;
-  const isTrusted = trustedBy(matchers.commentAuthor);
 
   const prs: GqlPr[] = [];
   let after: string | null = null;
@@ -221,7 +262,66 @@ async function fetchPrs(repo: string, matchers: Matchers): Promise<PullRequest[]
     after = search.pageInfo.endCursor;
   }
 
-  return Promise.all(prs.map((pr) => toPullRequest(pr, matchers, isTrusted)));
+  return prs.map((pr) => toPullRequest(pr, matchers));
+}
+
+// Never throws: the PRs and canaries are still useful when the token can't read review, merge or CI state.
+async function fetchStatuses(repo: string, numbers: number[]): Promise<PrStatuses> {
+  const [owner, name] = repo.split("/");
+  const statuses: Record<number, PrStatus> = {};
+  const errors: GqlError[] = [];
+  for (let i = 0; i < numbers.length; i += PR_PAGE_SIZE) {
+    const batch = numbers.slice(i, i + PR_PAGE_SIZE);
+    try {
+      const { data, errors: batchErrors } = await graphqlRaw<{
+        repository: Record<string, GqlStatus | null> | null;
+      }>(statusQuery(batch), { owner, name });
+      errors.push(...batchErrors);
+      for (const number of batch) {
+        const pr = data.repository?.[`pr${number}`];
+        if (!pr) continue;
+        statuses[number] = {
+          reviewDecision: pr.reviewDecision,
+          mergeable: pr.mergeable,
+          checkState: pr.commits?.nodes[0]?.commit.statusCheckRollup?.state ?? null,
+        };
+      }
+    } catch (e) {
+      errors.push({ message: e instanceof Error ? e.message : String(e) });
+    }
+  }
+  return { statuses, error: errors.length ? describeErrors(errors) : undefined };
+}
+
+function statusAccessories(status?: PrStatus): List.Item.Accessory[] {
+  const accessories: List.Item.Accessory[] = [];
+  if (!status) return accessories;
+  if (status.mergeable === "CONFLICTING") {
+    accessories.push({
+      tag: { value: "conflicts", color: Color.Red },
+      tooltip: "Merge conflicts with the base branch",
+    });
+  }
+  switch (status.checkState) {
+    case "FAILURE":
+    case "ERROR":
+      accessories.push({ icon: { source: Icon.XMarkCircle, tintColor: Color.Red }, tooltip: "CI failed" });
+      break;
+    case "PENDING":
+    case "EXPECTED":
+      accessories.push({ icon: { source: Icon.Clock, tintColor: Color.Yellow }, tooltip: "CI running" });
+      break;
+    case "SUCCESS":
+      accessories.push({ icon: { source: Icon.CheckCircle, tintColor: Color.Green }, tooltip: "CI passed" });
+      break;
+  }
+  // Last, so the review tag sits right next to the canary tag that follows.
+  if (status.reviewDecision === "APPROVED") {
+    accessories.push({ tag: { value: "approved", color: Color.Green }, tooltip: "Approved" });
+  } else if (status.reviewDecision === "CHANGES_REQUESTED") {
+    accessories.push({ tag: { value: "changes requested", color: Color.Orange }, tooltip: "Changes requested" });
+  }
+  return accessories;
 }
 
 async function fetchCanaryCommits(targets: CanaryTarget[], versionPath: string): Promise<Record<number, CanaryCommit>> {
@@ -244,7 +344,7 @@ async function fetchCanaryCommit(canaryUrl: string, versionPath: string, headRef
     if (urls.some((url) => url.origin !== canary.origin) || !/^https?:$/.test(canary.protocol)) {
       return { head, error: "Canary Version Path must be a path on the canary's own host" };
     }
-    // The link comes from a PR comment, so never let it point these automatic requests at this computer or its network.
+    // The link comes from a PR description, so never let it point these automatic requests at this computer or its network.
     if (await isPrivateHost(canary.hostname)) {
       return { head, error: `Not checked: ${canary.hostname} is a local or private-network address` };
     }
@@ -252,15 +352,17 @@ async function fetchCanaryCommit(canaryUrl: string, versionPath: string, headRef
     const signal = AbortSignal.timeout(VERSION_TIMEOUT_MS);
     const misses: string[] = [];
     let status: number | undefined;
+    let notFound = true;
     for (const url of urls) {
       const response = await fetch(url, { signal });
       status = response.ok ? undefined : response.status;
+      notFound &&= status === 403 || status === 404;
       const version = response.ok ? findCommit(await response.text()) : undefined;
       if (version) return { head, version, isLatest: headRefOid.toLowerCase().startsWith(version.toLowerCase()) };
       misses.push(`${url.pathname} ${response.ok ? "has no commit" : `responded ${response.status}`}`);
     }
     // The host root decides the status: deeper folders that don't exist often answer 403 on static hosting.
-    return { head, error: `${canary.host}: ${misses.join(", ")}`, status };
+    return { head, error: `${canary.host}: ${misses.join(", ")}`, status, unpublished: notFound && status === 404 };
   } catch (e) {
     return { head, error: e instanceof Error ? e.message : String(e) };
   }
@@ -328,6 +430,12 @@ function canaryAccessory({ canaryUrl, headRefOid }: PullRequest, commit?: Canary
   if (!canaryUrl) return { tag: { value: "no canary", color: Color.SecondaryText } };
   // A result for an earlier commit of this PR is stale until the check reruns.
   if (!commit || commit.head !== headRefOid.slice(0, 7)) return { tag: { value: "canary", color: Color.Green } };
+  if ("error" in commit && commit.unpublished) {
+    return {
+      tag: { value: "canary", color: Color.SecondaryText },
+      tooltip: `This canary doesn't publish its commit: ${commit.error}`,
+    };
+  }
   if ("error" in commit) {
     return {
       tag: { value: "canary", color: commit.status === 403 ? Color.Red : Color.Orange },
@@ -355,7 +463,7 @@ async function checkRepositoryAccess(repo: string): Promise<string> {
   if (!data.repository) {
     const tokenType = getAccessToken().type === "personal" ? "personal access token" : "OAuth";
     throw new Error(
-      `Signed in as ${data.viewer.login} (${tokenType}), but ${repo} is not visible. Check the repository name, and that the organization approved Raycast's GitHub OAuth app (or set a Personal Access Token in preferences).${errors.length ? ` GitHub said: ${errors.join("; ")}` : ""}`,
+      `Signed in as ${data.viewer.login} (${tokenType}), but ${repo} is not visible. Check the repository name, and that the organization approved Raycast's GitHub OAuth app (or set a Personal Access Token in preferences).${errors.length ? ` GitHub said: ${describeErrors(errors)}` : ""}`,
     );
   }
   return data.viewer.login;
@@ -364,53 +472,48 @@ async function checkRepositoryAccess(repo: string): Promise<string> {
 async function graphqlRaw<T>(
   query: string,
   variables: Record<string, string | null> = {},
-): Promise<{ data: T; errors: string[] }> {
+): Promise<{ data: T; errors: GqlError[] }> {
   const response = await fetch("https://api.github.com/graphql", {
     method: "POST",
     headers: { Authorization: `Bearer ${getAccessToken().token}`, "Content-Type": "application/json" },
     body: JSON.stringify({ query, variables }),
   });
   if (!response.ok) throw new Error(`GitHub API responded ${response.status}`);
-  const json = (await response.json()) as { data?: T; errors?: { message: string }[] };
-  // GitHub repeats the same error once per affected node, e.g. per pull request.
-  const errors = [...new Set(json.errors?.map((e) => e.message))];
-  if (!json.data) throw new Error(errors.join("; ") || "GitHub API returned no data");
+  const json = (await response.json()) as { data?: T; errors?: GqlError[] };
+  const errors = json.errors ?? [];
+  if (!json.data) throw new Error(describeErrors(errors) || "GitHub API returned no data");
   return { data: json.data, errors };
+}
+
+// GitHub repeats the same error once per affected node, e.g. per pull request. Collapses them and names the fields it
+// refused, e.g. "repository.pullRequest.commits.nodes.commit.statusCheckRollup".
+function describeErrors(errors: GqlError[]): string {
+  const messages = [...new Set(errors.map((e) => e.message))].join("; ");
+  const fields = [
+    ...new Set(
+      errors
+        .map((e) =>
+          (e.path ?? [])
+            .filter((p): p is string => typeof p === "string")
+            .map((p) => (/^pr\d+$/.test(p) ? "pullRequest" : p))
+            .join("."),
+        )
+        .filter(Boolean),
+    ),
+  ];
+  return fields.length ? `${messages} (field: ${fields.join(", ")})` : messages;
 }
 
 async function graphql<T>(query: string, variables: Record<string, string | null> = {}): Promise<T> {
   const { data, errors } = await graphqlRaw<T>(query, variables);
-  if (errors.length) throw new Error(errors.join("; "));
+  if (errors.length) throw new Error(describeErrors(errors));
   return data;
 }
 
-async function toPullRequest(
-  pr: GqlPr,
-  matchers: Matchers,
-  isTrusted: (comment: GqlComment) => boolean,
-): Promise<PullRequest> {
-  // CI may keep the preview links in the PR description, which it rewrites in place, so that is checked first. Only the
-  // author (you) and people with write access can edit it.
-  const description = [{ body: pr.body ?? "" }];
-  let canaryUrl = findUrl(description, matchers.urlPrefix, LABELLED_URL);
-  let extraUrl = matchers.extraUrlPrefix ? findUrl(description, matchers.extraUrlPrefix) : undefined;
-  let comments = pr.comments;
-
-  // Newest comment wins (a redeploy posts a fresh URL); older pages are only fetched while no canary was found.
-  for (let page = 0; !canaryUrl || (matchers.extraUrlPrefix && !extraUrl); page++) {
-    const newestFirst = comments.nodes.filter(isTrusted).reverse();
-    canaryUrl ??= findUrl(newestFirst, matchers.urlPrefix, LABELLED_URL);
-    if (!extraUrl && matchers.extraUrlPrefix) extraUrl = findUrl(newestFirst, matchers.extraUrlPrefix);
-    if (canaryUrl || !comments.pageInfo.hasPreviousPage || page + 1 >= MAX_COMMENT_PAGES) break;
-
-    const older: { node: { comments: GqlComments } | null } = await graphql(OLDER_COMMENTS_QUERY, {
-      id: pr.id,
-      before: comments.pageInfo.startCursor,
-    });
-    if (!older.node) break;
-    comments = older.node.comments;
-  }
-
+// The links come from the PR description, which CI rewrites in place. Only the author (you) and people with write
+// access to the repository can edit it.
+function toPullRequest(pr: GqlPr, matchers: Matchers): PullRequest {
+  const body = pr.body ?? "";
   return {
     number: pr.number,
     title: pr.title,
@@ -419,38 +522,65 @@ async function toPullRequest(
     headRefName: pr.headRefName,
     updatedAt: pr.updatedAt,
     headRefOid: pr.headRefOid,
-    canaryUrl,
-    extraUrl,
+    jiraKey: findJiraKey(pr.title, pr.headRefName),
+    canaryUrl: matchers.urlPrefix ? findPrefixedUrl(body, matchers.urlPrefix) : findCanaryUrl(body, pr.number),
+    extraUrl: matchers.extraUrlPrefix ? findPrefixedUrl(body, matchers.extraUrlPrefix) : undefined,
   };
 }
 
-// Anyone can comment on a public PR, so only comments from the configured CI account (or, when unset, bot accounts and
-// repository maintainers) may supply a URL that Enter opens.
-function trustedBy(commentAuthor: string): (comment: GqlComment) => boolean {
-  const login = normalizeLogin(commentAuthor);
-  return (comment) =>
-    login
-      ? normalizeLogin(comment.author?.login ?? "") === login
-      : comment.author?.__typename === "Bot" || TRUSTED_ASSOCIATIONS.has(comment.authorAssociation);
-}
-
-function normalizeLogin(login: string): string {
-  return login
-    .trim()
-    .toLowerCase()
-    .replace(/\[bot\]$/, "");
-}
-
-function findUrl(commentsNewestFirst: { body: string }[], prefix: string, labelled?: RegExp): string | undefined {
-  for (const { body } of commentsNewestFirst) {
-    if (prefix) {
-      const url = body.match(/https?:\/\/[^\s)>\]]+/g)?.find((u) => u.startsWith(prefix));
-      if (url) return url;
-    } else if (labelled) {
-      const match = body.match(labelled);
-      const url = match?.[1] ?? match?.[2];
-      if (url) return url;
+// The first URL deployed for this PR: its path or host starts with pr-<number>, e.g. "https://dashboard…/pr-123/login"
+// or "https://pr-123.preview…". CI lists the main canary first. This also rules out GitHub links and the
+// previews of other PRs that a description may mention.
+function findCanaryUrl(body: string, number: number): string | undefined {
+  const name = `pr-${number}`;
+  return body.match(URL_PATTERN)?.find((url) => {
+    try {
+      const { hostname, pathname } = new URL(url);
+      return pathname.split("/")[1]?.toLowerCase() === name || hostname.split(".")[0] === name;
+    } catch {
+      return false;
     }
+  });
+}
+
+function findPrefixedUrl(body: string, prefix: string): string | undefined {
+  return body.match(URL_PATTERN)?.find((url) => url.startsWith(prefix));
+}
+
+// Accepts the site with or without https://, and a pasted ticket link: "coralogix.atlassian.net/browse/CX-1/" →
+// "https://coralogix.atlassian.net". Keeps a path before /browse, for Jira servers hosted under one.
+function toJiraBase(jiraUrl: string): { base?: string; error?: string } {
+  const text = jiraUrl.trim();
+  if (!text) return { error: "Set the Jira URL preference first" };
+  try {
+    const url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `https://${text}`);
+    if (!/^https?:$/.test(url.protocol)) throw new Error("not a web address");
+    const path = url.pathname.replace(/\/browse(\/.*)?$/i, "").replace(/\/+$/, "");
+    return { base: url.origin + path };
+  } catch {
+    return { error: `The Jira URL preference isn't a web address: ${text}` };
   }
-  return undefined;
+}
+
+async function openJiraTicket(key: string, jira: { base?: string; error?: string }) {
+  if (!jira.base) {
+    await showToast({
+      style: Toast.Style.Failure,
+      title: jira.error ?? "Set the Jira URL preference first",
+      primaryAction: { title: "Open Extension Preferences", onAction: () => openExtensionPreferences() },
+    });
+    return;
+  }
+  const url = `${jira.base}/browse/${encodeURIComponent(key)}`;
+  try {
+    await open(url);
+    await closeMainWindow();
+  } catch (e) {
+    await showFailureToast(e, { title: `Couldn't open ${url}` });
+  }
+}
+
+// The title is checked as written ("[CX-123] …"); the branch case-insensitively, since branches are often lowercase.
+function findJiraKey(title: string, branch: string): string | undefined {
+  return title.match(JIRA_KEY)?.[1] ?? branch.toUpperCase().match(JIRA_KEY)?.[1];
 }
