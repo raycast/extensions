@@ -111,4 +111,3 @@ export function useCommandHubConfig({ catalog, catalogReady }: UseCommandHubConf
   };
 }
 export type ConfigMutation = HubConfig | ((current: HubConfig) => HubConfig);
-
