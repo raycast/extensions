@@ -1,4 +1,4 @@
-import { CACHE_KEYS, getCachedValue, setCachedValue } from "./cache";
+import { withCache } from "@raycast/utils";
 import { parseODataFeed } from "./parser";
 import { ChocoPackage } from "./types";
 
@@ -7,7 +7,7 @@ const REQUEST_HEADERS = {
   Accept: "application/atom+xml, application/xml",
   "User-Agent": "Raycast-Chocolatey-Extension/1.0",
 };
-const METADATA_TTL_MS = 1000 * 60 * 60 * 6; // 6 hours
+const METADATA_CACHE_TTL_MS = 1000 * 60 * 60 * 6; // 6 hours
 
 function escapeODataLiteral(value: string): string {
   return value.replaceAll("'", "''");
@@ -83,24 +83,23 @@ export async function fetchPopularCommunityPackages(
 /**
  * Fetches metadata for a single package ID from Chocolatey Community Repository.
  */
-export async function fetchCommunityPackageById(
+const fetchCommunityPackageByIdRaw = async (
   id: string,
   signal?: AbortSignal,
-): Promise<ChocoPackage | null> {
-  const cacheKey = `${CACHE_KEYS.metadataPrefix}${id.toLowerCase()}`;
-  const cached = getCachedValue<ChocoPackage | null>(cacheKey, METADATA_TTL_MS);
-  if (cached !== undefined) {
-    return cached;
-  }
-
+): Promise<ChocoPackage | null> => {
   const escaped = escapeODataLiteral(id);
   const filter = `Id eq '${escaped}' and IsLatestVersion`;
   const url = `${BASE_URL}/Packages()?$filter=${encodeURIComponent(filter)}&$top=1`;
   const results = await fetchFeed(url, signal);
-  const pkg = results[0] ?? null;
-  setCachedValue(cacheKey, pkg);
-  return pkg;
-}
+  return results[0] ?? null;
+};
+
+export const fetchCommunityPackageById = withCache(
+  fetchCommunityPackageByIdRaw,
+  {
+    maxAge: METADATA_CACHE_TTL_MS,
+  },
+);
 
 /**
  * Fetches metadata with bounded concurrency for a list of package IDs
@@ -111,32 +110,16 @@ export async function fetchCommunityPackagesByIds(
   signal?: AbortSignal,
 ): Promise<Map<string, ChocoPackage>> {
   const resultMap = new Map<string, ChocoPackage>();
-  const missingIds: string[] = [];
-
-  for (const id of ids) {
-    const key = id.toLowerCase();
-    const cached = getCachedValue<ChocoPackage | null>(
-      `${CACHE_KEYS.metadataPrefix}${key}`,
-      METADATA_TTL_MS,
-    );
-    if (cached !== undefined) {
-      if (cached) {
-        resultMap.set(key, cached);
-      }
-    } else {
-      missingIds.push(id);
-    }
-  }
 
   const concurrency = 5;
   let nextIndex = 0;
 
   async function worker() {
-    while (nextIndex < missingIds.length) {
+    while (nextIndex < ids.length) {
       if (signal?.aborted) {
         return;
       }
-      const id = missingIds[nextIndex++];
+      const id = ids[nextIndex++];
       try {
         const pkg = await fetchCommunityPackageById(id, signal);
         if (pkg) {
@@ -149,9 +132,7 @@ export async function fetchCommunityPackagesByIds(
   }
 
   await Promise.all(
-    Array.from({ length: Math.min(concurrency, missingIds.length) }, () =>
-      worker(),
-    ),
+    Array.from({ length: Math.min(concurrency, ids.length) }, () => worker()),
   );
   return resultMap;
 }
