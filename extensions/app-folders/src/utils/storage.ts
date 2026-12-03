@@ -5,6 +5,7 @@ import {
   LocalStorage,
 } from "@raycast/api";
 import fsSync from "fs";
+import path from "path";
 import { AppItem, Folder, FolderItemType, FolderSortOrder } from "../types";
 import { t } from "./i18n";
 import { isCustomIconFile } from "./iconExtractor";
@@ -15,6 +16,13 @@ import {
   isUrlString,
   normalizeUrlInput,
 } from "./itemHelpers";
+import {
+  IS_WINDOWS,
+  isBlockedScriptPath,
+  isLocalAbsolutePath,
+  isWindowsShellAppTarget,
+  normalizePathKey,
+} from "./platform";
 
 const STORAGE_KEY = "user_dynamic_app_folders_v3";
 export const MAX_SHORTCUT_SLOTS = 5; // Maximum number of dedicated shortcut slots
@@ -133,18 +141,39 @@ export function formatFolderTitle(folder: Folder): string {
   return emoji ? `${emoji} ${folder.name}` : folder.name;
 }
 
-// Initial sample folders seeded on fresh install:
-// 1. Utilities: Shows live 2x2 frosted glass preview of native macOS apps
-// 2. Change Folder Icons: Demonstrates custom folder image icons and link items
-const INITIAL_SEED_FOLDERS: Folder[] = [
-  {
-    id: "folder_default_utilities",
-    name: t.seedUtilities,
-    emoji: "🛠️",
-    icon: "",
-    slot: 1, // Automatically assigned to shortcut slot 1
-    createdAt: Date.now(),
-    apps: [
+const WINDOWS_SYSTEM32_DIR = path.win32.join(
+  process.env.SystemRoot || "C:\\Windows",
+  "System32",
+);
+
+const DEFAULT_UTILITIES_APPS: AppItem[] = IS_WINDOWS
+  ? [
+      {
+        id: path.win32.join(WINDOWS_SYSTEM32_DIR, "calc.exe"),
+        name: "Calculator",
+        path: path.win32.join(WINDOWS_SYSTEM32_DIR, "calc.exe"),
+        type: "app",
+      },
+      {
+        id: path.win32.join(WINDOWS_SYSTEM32_DIR, "Taskmgr.exe"),
+        name: "Task Manager",
+        path: path.win32.join(WINDOWS_SYSTEM32_DIR, "Taskmgr.exe"),
+        type: "app",
+      },
+      {
+        id: path.win32.join(WINDOWS_SYSTEM32_DIR, "notepad.exe"),
+        name: "Notepad",
+        path: path.win32.join(WINDOWS_SYSTEM32_DIR, "notepad.exe"),
+        type: "app",
+      },
+      {
+        id: path.win32.join(WINDOWS_SYSTEM32_DIR, "cmd.exe"),
+        name: "Command Prompt",
+        path: path.win32.join(WINDOWS_SYSTEM32_DIR, "cmd.exe"),
+        type: "app",
+      },
+    ]
+  : [
       {
         id: "/System/Applications/Calculator.app",
         name: "Calculator",
@@ -169,7 +198,20 @@ const INITIAL_SEED_FOLDERS: Folder[] = [
         path: "/System/Applications/Utilities/Terminal.app",
         type: "app",
       },
-    ],
+    ];
+
+// Initial sample folders seeded on fresh install:
+// 1. Utilities: Shows live 2x2 frosted glass preview of native OS apps
+// 2. Change Folder Icons: Demonstrates custom folder image icons and link items
+const INITIAL_SEED_FOLDERS: Folder[] = [
+  {
+    id: "folder_default_utilities",
+    name: t.seedUtilities,
+    emoji: "🛠️",
+    icon: "",
+    slot: 1, // Automatically assigned to shortcut slot 1
+    createdAt: Date.now(),
+    apps: DEFAULT_UTILITIES_APPS,
   },
   {
     id: "folder_default_custom_icons",
@@ -429,7 +471,10 @@ export async function addAppToFolder(
 
     const updated = folders.map((f) => {
       if (f.id === folderId) {
-        const exists = f.apps.some((a) => a.path === app.path);
+        const targetKey = normalizePathKey(app.path);
+        const exists = f.apps.some(
+          (a) => a.path === app.path || normalizePathKey(a.path) === targetKey,
+        );
         if (!exists) {
           added = true;
           return { ...f, apps: [...f.apps, app] };
@@ -452,13 +497,14 @@ export async function removeAppFromFolder(
   folderId: string,
   appPath: string,
 ): Promise<void> {
+  const targetKey = normalizePathKey(appPath);
   return withStorageLock(async () => {
     const folders = await readFoldersUnlocked();
     const updated = folders.map((f) => {
       if (f.id === folderId) {
         return {
           ...f,
-          apps: f.apps.filter((a) => a.path !== appPath),
+          apps: f.apps.filter((a) => normalizePathKey(a.path) !== targetKey),
         };
       }
       return f;
@@ -475,6 +521,7 @@ export async function moveAppInFolder(
   appPath: string,
   direction: "left" | "right",
 ): Promise<Folder | null> {
+  const targetKey = normalizePathKey(appPath);
   return withStorageLock(async () => {
     const folders = await readFoldersUnlocked();
     let updatedFolder: Folder | null = null;
@@ -483,7 +530,9 @@ export async function moveAppInFolder(
       if (f.id === folderId) {
         const baseApps =
           f.sortBy && f.sortBy !== "manual" ? getSortedFolderItems(f) : f.apps;
-        const index = baseApps.findIndex((a) => a.path === appPath);
+        const index = baseApps.findIndex(
+          (a) => normalizePathKey(a.path) === targetKey,
+        );
         if (index === -1) return f;
 
         const newIndex = direction === "left" ? index - 1 : index + 1;
@@ -538,22 +587,27 @@ export async function moveAppToAnotherFolder(
   toFolderId: string,
   appPath: string,
 ): Promise<{ success: boolean; movedApp?: AppItem }> {
+  const targetKey = normalizePathKey(appPath);
   return withStorageLock(async () => {
     const folders = await readFoldersUnlocked();
     const sourceFolder = folders.find((f) => f.id === fromFolderId);
     const targetFolder = folders.find((f) => f.id === toFolderId);
     if (!sourceFolder || !targetFolder) return { success: false };
 
-    const app = sourceFolder.apps.find((a) => a.path === appPath);
+    const app = sourceFolder.apps.find(
+      (a) => normalizePathKey(a.path) === targetKey,
+    );
     if (!app) return { success: false };
 
-    const alreadyInTarget = targetFolder.apps.some((a) => a.path === appPath);
+    const alreadyInTarget = targetFolder.apps.some(
+      (a) => normalizePathKey(a.path) === targetKey,
+    );
 
     const updatedFolders = folders.map((f) => {
       if (f.id === fromFolderId) {
         return {
           ...f,
-          apps: f.apps.filter((a) => a.path !== appPath),
+          apps: f.apps.filter((a) => normalizePathKey(a.path) !== targetKey),
         };
       }
       if (f.id === toFolderId) {
@@ -648,17 +702,28 @@ export async function importFoldersJSON(
           safePath = normalized;
           resolvedType = "url";
         } else {
-          if (!trimmedPath.startsWith("/")) continue;
+          const isAllowedLocalTarget =
+            (isLocalAbsolutePath(trimmedPath) ||
+              (IS_WINDOWS && isWindowsShellAppTarget(trimmedPath))) &&
+            !isBlockedScriptPath(trimmedPath);
+          if (!isAllowedLocalTarget) continue;
           resolvedType =
-            a.type === "folder" || a.type === "app" ? a.type : undefined;
+            a.type === "folder" || a.type === "file" || a.type === "app"
+              ? a.type
+              : undefined;
         }
 
-        if (seenAppPaths.has(safePath)) continue;
-        seenAppPaths.add(safePath);
+        const dedupeKey = normalizePathKey(safePath);
+        if (seenAppPaths.has(dedupeKey)) continue;
+        seenAppPaths.add(dedupeKey);
 
         const safeCustomIcon =
           typeof a.customIcon === "string" && isCustomIconFile(a.customIcon)
             ? a.customIcon.trim()
+            : undefined;
+        const safeWindowsAppId =
+          typeof a.windowsAppId === "string" && a.windowsAppId.trim()
+            ? a.windowsAppId.trim()
             : undefined;
         const safeKeywords = Array.isArray(a.keywords)
           ? a.keywords
@@ -674,6 +739,7 @@ export async function importFoldersJSON(
           name: a.name.trim(),
           path: safePath,
           type: resolvedType,
+          windowsAppId: safeWindowsAppId,
           customIcon: safeCustomIcon,
           keywords: safeKeywords,
           launchCount:
@@ -752,8 +818,12 @@ export async function importFoldersJSON(
     for (const val of validated) {
       const existing = currentByName.get(val.name.toLowerCase());
       if (existing) {
-        const existingPaths = new Set(existing.apps.map((a) => a.path));
-        const newApps = val.apps.filter((a) => !existingPaths.has(a.path));
+        const existingPaths = new Set(
+          existing.apps.map((a) => normalizePathKey(a.path)),
+        );
+        const newApps = val.apps.filter(
+          (a) => !existingPaths.has(normalizePathKey(a.path)),
+        );
         existing.apps.push(...newApps);
         if (
           existing.slot === undefined &&
@@ -896,9 +966,11 @@ export async function updateItemInFolder(
 
         const nextPath =
           updates.path !== undefined ? updates.path.trim() : a.path;
-        if (nextPath !== a.path) {
+        const nextPathKey = normalizePathKey(nextPath);
+        if (nextPathKey !== normalizePathKey(a.path)) {
           const duplicate = f.apps.some(
-            (other) => other !== a && other.path === nextPath,
+            (other) =>
+              other !== a && normalizePathKey(other.path) === nextPathKey,
           );
           if (duplicate) {
             throw new Error(t.duplicateItemUrlError);
@@ -945,7 +1017,7 @@ export async function recordItemsLaunched(
   folderId?: string,
 ): Promise<void> {
   if (itemPaths.length === 0) return;
-  const pathSet = new Set(itemPaths);
+  const pathKeySet = new Set(itemPaths.map(normalizePathKey));
   const now = Date.now();
 
   return withStorageLock(async () => {
@@ -956,7 +1028,7 @@ export async function recordItemsLaunched(
       if (folderId && f.id !== folderId) return f;
       let folderChanged = false;
       const nextApps = f.apps.map((a) => {
-        if (!pathSet.has(a.path)) return a;
+        if (!pathKeySet.has(normalizePathKey(a.path))) return a;
         folderChanged = true;
         changed = true;
         return {

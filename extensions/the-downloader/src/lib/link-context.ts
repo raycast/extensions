@@ -1,6 +1,7 @@
 import { NoTranscriptReason, TranscriptSegment } from "../transcript.js";
 import { Chapter, Video } from "../types.js";
 import { formatClock } from "./format.js";
+import { replaceOutsideCode } from "./markdown-text.js";
 
 // Everything Chat About Link knows about one link — a video, a social post or a
 // web page — in one shape, and the text handling around it: the facts sent to
@@ -13,7 +14,9 @@ export type LinkKind = "video" | "post" | "page";
 export type LinkFact = { label: string; value: string };
 
 export type LinkBody =
-  { type: "segments"; segments: TranscriptSegment[] } | { type: "paragraphs"; paragraphs: string[] };
+  | { type: "segments"; segments: TranscriptSegment[] }
+  /** `markdown`: the paragraphs are Markdown blocks (a page's headings, lists, tables, code and links). */
+  | { type: "paragraphs"; paragraphs: string[]; markdown?: boolean };
 
 /** Why the body is empty: a transcript reason, or a page without readable text. */
 /** `unreadable`: no text found; `access`: a login or paywall page, which never gets an archived copy. */
@@ -127,15 +130,18 @@ export function truncateToTokens(text: string, tokens: number): string {
 
 /**
  * A link that couldn't be loaded; `fix` names what can get past it: a setting
- * to change, the Internet Archive's saved copy of the page, or downloading it
- * instead (a link the chat can't read at all, so retrying won't help).
+ * to change, the Internet Archive's saved copy of the page, downloading it
+ * instead (a link the chat can't read at all, so retrying won't help), or
+ * `login`: the site wants one, which the chat never uses and Download can
+ * (a retry is still offered: a site also asks for it when it is only busy).
  */
 export class LinkLoadError extends Error {
   constructor(
     message: string,
-    readonly fix?: "preferences" | "archive" | "download",
+    readonly fix?: "preferences" | "archive" | "login",
+    options?: ErrorOptions,
   ) {
-    super(message);
+    super(message, options);
     this.name = "LinkLoadError";
   }
 }
@@ -150,8 +156,69 @@ export function bodyText(body: LinkBody): string {
   return body.type === "segments" ? transcriptText(body.segments) : body.paragraphs.join("\n\n");
 }
 
+/** A Markdown link as html-markdown.ts writes it: escaped text, then an address without spaces or `)`. */
+const MARKDOWN_LINK = /\[((?:\\.|[^\]\\])*)\]\(((?:https?:|mailto:)[^\s)]*)\)/g;
+
+/**
+ * Markdown with each link rewritten by `write`, which gets the link's text and
+ * its address. What looks like a link inside code (a fenced block, an inline
+ * span) is part of a sample and stays as written.
+ */
+export function mapLinks(markdown: string, write: (text: string, address: string, whole: string) => string): string {
+  return replaceOutsideCode(markdown, MARKDOWN_LINK, (whole, text, address) => write(text, address, whole));
+}
+
+/** Markdown with each link reduced to its text: the addresses are most of a link-heavy page's size. */
+export function withoutLinkAddresses(markdown: string): string {
+  return mapLinks(markdown, (text) => text);
+}
+
+/** True when a page's body carries link addresses that `withoutLinks` would take out. */
+export function hasLinks(body: LinkBody): boolean {
+  return (
+    body.type === "paragraphs" &&
+    !!body.markdown &&
+    // The quick test first; then the real one, as a link shown in a code sample isn't taken out.
+    body.paragraphs.some((p) => /\]\((?:https?:|mailto:)/.test(p) && withoutLinkAddresses(p) !== p)
+  );
+}
+
+/** The body without link addresses, for a context window too small to carry them. Other bodies are returned as they are. */
+export function withoutLinks(body: LinkBody): LinkBody {
+  if (body.type !== "paragraphs" || !body.markdown) return body;
+  return { ...body, paragraphs: body.paragraphs.map(withoutLinkAddresses) };
+}
+
+/**
+ * A page's headings as an indented list, at most `maxLines` of them: its table
+ * of contents, for a model that is shown only parts of the text. Empty for a
+ * body without at least two headings.
+ */
+export function outlineOf(body: LinkBody, maxLines = 40): string[] {
+  if (body.type !== "paragraphs" || !body.markdown) return [];
+  const headings = body.paragraphs
+    .map((p) => /^(#{1,4}) (.+)$/.exec(p))
+    .filter((m): m is RegExpExecArray => !!m)
+    .map((m) => ({ level: m[1].length, title: withoutLinkAddresses(m[2]).trim() }))
+    .filter((h) => h.title);
+  if (headings.length < 2) return [];
+  const top = Math.min(...headings.map((h) => h.level));
+  // When there are more than fit, the deepest levels go first: the outline keeps its shape.
+  let kept = headings;
+  for (let depth = 4; kept.length > maxLines && depth > top; depth--) kept = kept.filter((h) => h.level < depth);
+  return kept.slice(0, maxLines).map((h) => {
+    const title = h.title.length > 90 ? `${h.title.slice(0, 89)}…` : h.title;
+    return `${"  ".repeat(h.level - top)}- ${title}`;
+  });
+}
+
+/** The label of the fact that lists where a video is replayed most. */
+export const MOST_REPLAYED = "Most replayed";
+
 function factLine(f: LinkFact): string {
-  return f.label ? `- ${f.label}: ${f.value}` : `- ${f.value}`;
+  // Moments are written as the transcript writes them, so an answer that names one links to it.
+  const value = f.label === MOST_REPLAYED ? f.value.replace(new RegExp(STAMP, "g"), "[$&]") : f.value;
+  return f.label ? `- ${f.label}: ${value}` : `- ${value}`;
 }
 
 /** Plain-Markdown facts about the link for the model: who, where, when, statistics, chapters, tags and description. */
@@ -193,6 +260,31 @@ export type Chunk = { start: number; end: number; text: string };
 /** `text` in pieces of at most about `maxTokens`: whole sentences where it has them, else even slices. */
 function splitToFit(text: string, maxTokens: number): string[] {
   if (estimateTokens(text) <= maxTokens) return [text];
+  // A table, a list or a code block: whole lines stay together, so a row is never cut in two.
+  if (text.includes("\n")) {
+    const pieces: string[] = [];
+    let lines: string[] = [];
+    let tokens = 0;
+    for (const line of text.split("\n")) {
+      const t = estimateTokens(line) + 1;
+      if (t > maxTokens) {
+        if (lines.length) pieces.push(lines.join("\n"));
+        lines = [];
+        tokens = 0;
+        pieces.push(...splitToFit(line, maxTokens));
+        continue;
+      }
+      if (lines.length && tokens + t > maxTokens) {
+        pieces.push(lines.join("\n"));
+        lines = [];
+        tokens = 0;
+      }
+      lines.push(line);
+      tokens += t;
+    }
+    if (lines.length) pieces.push(lines.join("\n"));
+    return pieces.filter((piece) => piece.trim());
+  }
   const pieces: string[] = [];
   let current = "";
   // A sentence ends at . ! ? followed by a space (not inside 23.5, v2.0 or example.com), or at 。！？.
@@ -256,8 +348,24 @@ const STOPWORDS = new Set(
   ),
 );
 
+/** Scripts written without spaces between words: a run of them is a sentence, not a term. */
+const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}]/u;
+const segmenter =
+  typeof Intl.Segmenter === "function" ? new Intl.Segmenter(undefined, { granularity: "word" }) : undefined;
+
 function terms(text: string): string[] {
-  return (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((t) => t.length > 1 && !STOPWORDS.has(t));
+  const lower = text.toLowerCase();
+  if (segmenter && UNSPACED.test(lower)) {
+    // Chinese, Japanese and Thai need real word boundaries; single characters count there.
+    const words: string[] = [];
+    for (const part of segmenter.segment(lower)) {
+      if (part.isWordLike && !STOPWORDS.has(part.segment) && (part.segment.length > 1 || UNSPACED.test(part.segment))) {
+        words.push(part.segment);
+      }
+    }
+    return words;
+  }
+  return (lower.match(/[\p{L}\p{N}]+/gu) ?? []).filter((t) => t.length > 1 && !STOPWORDS.has(t));
 }
 
 /** BM25 score of every chunk against `query`, in chunk order. */

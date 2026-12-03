@@ -1,7 +1,7 @@
 import { DeviceList } from "./helpers";
 
 interface Context {
-  deviceId?: string;
+  deviceId?: string | number;
   deviceName?: string;
 }
 

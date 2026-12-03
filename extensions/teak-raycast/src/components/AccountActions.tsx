@@ -1,5 +1,4 @@
 import { ActionPanel } from "@raycast/api";
-import { SetApiKeyAction } from "./SetApiKeyAction";
 import { SignOutAction } from "./SignOutAction";
 
 interface AccountActionsProps {
@@ -13,7 +12,6 @@ export function AccountActions({
 }: AccountActionsProps) {
   return (
     <ActionPanel.Section title="Account">
-      <SetApiKeyAction />
       <SignOutAction beforeSignOut={beforeSignOut} onSignedOut={onSignedOut} />
     </ActionPanel.Section>
   );

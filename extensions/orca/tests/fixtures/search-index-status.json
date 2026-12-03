@@ -1,0 +1,24 @@
+{
+  "ok": true,
+  "result": {
+    "enabled": true,
+    "phase": "indexing",
+    "filesIndexed": 120,
+    "filesDue": 300,
+    "messagesIndexed": 4500,
+    "sessionsByAgent": {
+      "claude": 80,
+      "codex": 3,
+      "grok": 3,
+      "droid": 0,
+      "pi": 12
+    },
+    "generation": 1,
+    "supportedAgents": [
+      "claude",
+      "codebuddy",
+      "qoder",
+      "codex"
+    ]
+  }
+}
