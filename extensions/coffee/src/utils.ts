@@ -113,14 +113,15 @@ export async function startCaffeinate(
 ) {
   const extraArgs = additionalArgs?.split(/\s+/).filter(Boolean) ?? [];
   const timeout = parseCaffeinateTimeout(extraArgs);
+  let sessionId: string | null;
   if (process.platform === "win32") {
-    const sessionId = await windowsStartCaffeinate(additionalArgs);
+    sessionId = await windowsStartCaffeinate(additionalArgs);
     await setWindowsCaffeinationReason(sessionId, reason);
   } else {
     const { preventDisplay, allowScreenSaver } = getPreferenceValues<Preferences>();
-    await startMacCaffeinate(generateArgs(timeout !== null, extraArgs), reason, {
+    ({ sessionId } = await startMacCaffeinate(generateArgs(timeout !== null, extraArgs), reason, {
       allowScreenSaver: preventDisplay && allowScreenSaver,
-    });
+    }));
   }
 
   // showHUD closes the window and Raycast 2 unloads view commands, so spawn
@@ -131,6 +132,7 @@ export async function startCaffeinate(
     await showHUD(hudMessage);
   }
   await refresh;
+  return sessionId;
 }
 
 export async function stopCaffeinate(
@@ -299,6 +301,18 @@ export function parseSchedule(value: unknown): Schedule | undefined {
   }
 
   return undefined;
+}
+
+export function schedulesEqual(a: Schedule | undefined, b: Schedule | undefined): boolean {
+  if (a === undefined || b === undefined) return a === b;
+
+  return (
+    a.day === b.day &&
+    a.from === b.from &&
+    a.to === b.to &&
+    a.IsManuallyDecafed === b.IsManuallyDecafed &&
+    a.IsRunning === b.IsRunning
+  );
 }
 
 export async function changeScheduleState(operation: "caffeinate" | "decaffeinate", schedule: Schedule) {
