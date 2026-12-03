@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add ExpiryRegister MCP Server] - 2026-12-03
+
+- Add ExpiryRegister to the official registry: a register of business expiry and renewal dates whose named owners are emailed before each date, with escalation to the next contact until someone acknowledges. Hosted Streamable HTTP server at https://mcp.expiryregister.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add GSC Wizard MCP Server] - 2026-12-03
 
 - Add GSC Wizard to the official registry: SEO analysis of your own Google Search Console properties, plus GA4, Bing Webmaster Tools, Merchant Center, Google Ads (read only) and Yandex. Hosted Streamable HTTP server at https://mcp.gscwizard.com/mcp with OAuth 2.1 sign-in (PKCE, client ID metadata documents or dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A GSC Wizard plan is required (7-day free trial).
