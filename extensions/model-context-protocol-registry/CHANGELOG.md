@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Genaya MCP Server] - {PR_MERGE_DATE}
+## [Add Genaya MCP Server] - 2026-12-03
 
 - Add Genaya to the official registry: ask about appointments, clients, invoices, calls, tasks and revenue in your Genaya organization, and confirm the changes it prepares (a task, a reschedule, an invoice draft or a text) before they run. Hosted Streamable HTTP server at https://api.genaya.com/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Needs a Genaya account (paid plans, each starting with a 14-day free trial).
 
