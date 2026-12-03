@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Thalius Hippocampus MCP Server] - 2026-12-03
+
+- Add Thalius Hippocampus to the official registry: agentic memory for company documents, with the exact passage and its page and link, answers across many files, and notes saved back to the workspace. Hosted Streamable HTTP server at https://hippocampus.thalius.ai/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Winly MCP Server] - 2026-12-03
 
 - Add Winly to the official registry: run your Instagram and Facebook DMs from Claude, ChatGPT or any AI agent. Hosted Streamable HTTP server at https://app.sbccrm.com/bld/api/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration) or an API key in the `X-API-Key` header, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

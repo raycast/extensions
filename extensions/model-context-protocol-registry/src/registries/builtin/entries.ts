@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "thalius-hippocampus",
+    title: "Thalius Hippocampus",
+    description:
+      "Agentic memory for company documents: correct answers across large collections, with the same work per question at any size. At import, language models write your documents (PDF, scanned PDF, Word, PowerPoint, Excel, Google Drive, OneDrive) into a wiki of folders, documents and sections; your AI finds the exact passage with its page and link, or analyzes across many files, and can save notes back to the workspace. Official server run by Thalius. Hosted Streamable HTTP server at https://hippocampus.thalius.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in, no API key. A Thalius Hippocampus account is required (free plan available).",
+    icon: "https://raw.githubusercontent.com/thalius-ai/hippocampus-plugin/main/assets/icon.png",
+    homepage: "https://www.thalius.ai/developers/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://hippocampus.thalius.ai/mcp"],
+    },
+    remoteUrl: "https://hippocampus.thalius.ai/mcp",
+  },
+  {
     name: "winly",
     title: "Winly",
     description:
