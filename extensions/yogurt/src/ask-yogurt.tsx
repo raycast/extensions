@@ -57,17 +57,20 @@ function AnswerView({ question }: { question: string }) {
   );
 }
 
+// The command root takes its title from the manifest. Only a pushed form passes one.
 export default function AskYogurt({
   initialQuestion = "",
+  navigationTitle,
 }: {
   initialQuestion?: string;
+  navigationTitle?: string;
 }) {
   const { push } = useNavigation();
   const [question, setQuestion] = useState(initialQuestion);
   const [error, setError] = useState<string>();
   return (
     <Form
-      navigationTitle="Ask Yogurt"
+      navigationTitle={navigationTitle}
       actions={
         <ActionPanel>
           <Action.SubmitForm

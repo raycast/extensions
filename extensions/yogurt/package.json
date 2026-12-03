@@ -15,7 +15,6 @@
   "icon": "icon.png",
   "author": "brownrout",
   "license": "MIT",
-  "version": "1.0.0",
   "private": true,
   "platforms": [
     "macOS"
@@ -27,48 +26,56 @@
     {
       "name": "search-meetings",
       "title": "Search Meetings",
+      "subtitle": "Yogurt",
       "description": "Find meetings by title, notes or transcript.",
       "mode": "view"
     },
     {
       "name": "recent-meetings",
       "title": "Recent Meetings",
-      "description": "Read notes and transcripts from your latest meetings.",
+      "subtitle": "Yogurt",
+      "description": "Read notes and copy transcripts from your latest meetings.",
       "mode": "view"
     },
     {
       "name": "upcoming-meetings",
       "title": "Upcoming Meetings",
+      "subtitle": "Yogurt",
       "description": "See today's and tomorrow's calendar meetings and start recording.",
       "mode": "view"
     },
     {
       "name": "start-recording",
       "title": "Start Recording",
+      "subtitle": "Yogurt",
       "description": "Start recording a meeting in Yogurt.",
       "mode": "no-view"
     },
     {
       "name": "stop-recording",
       "title": "Stop Recording",
+      "subtitle": "Yogurt",
       "description": "Stop recording and let Yogurt finish the notes.",
       "mode": "no-view"
     },
     {
       "name": "pause-recording",
       "title": "Pause Recording",
+      "subtitle": "Yogurt",
       "description": "Pause the current recording.",
       "mode": "no-view"
     },
     {
       "name": "resume-recording",
       "title": "Resume Recording",
+      "subtitle": "Yogurt",
       "description": "Resume a paused recording.",
       "mode": "no-view"
     },
     {
       "name": "ask-yogurt",
       "title": "Ask Yogurt",
+      "subtitle": "Yogurt",
       "description": "Ask a question across your meetings and see the meetings behind the answer.",
       "mode": "view"
     }
@@ -116,9 +123,8 @@
     }
   ],
   "scripts": {
-    "build": "ray build -e dist",
+    "build": "ray build -e dist -o dist",
     "lint": "ray lint",
-    "test": "node --import tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
     "publish": "npx @raycast/api@latest publish"
   },
@@ -133,7 +139,6 @@
     "@types/react": "^19.0.0",
     "eslint": "^9.0.0",
     "prettier": "^3.0.0",
-    "tsx": "^4.0.0",
     "typescript": "^5.9.0"
   }
 }

@@ -164,7 +164,12 @@ export function markdownText(value: string): string {
   return value.replace(/[\\`*_{}[\]()<>#!|]/g, "\\$&").replace(/[\r\n]+/g, " ");
 }
 export function meetingMarkdown(value: Meeting): string {
-  return `# ${markdownText(value.title || "Untitled meeting")}\n\n${dateLabel(value.start)}\n\n${value.attendees.map((person) => markdownText(person.name || person.email || "")).join(", ") || "No attendees were listed."}\n\n${value.summary?.trim() || "This meeting has no summary yet."}`;
+  const notes = value.myNotes.trim();
+  const body =
+    [value.summary?.trim(), notes && `## My notes\n\n${notes}`]
+      .filter(Boolean)
+      .join("\n\n") || "This meeting has no summary yet.";
+  return `# ${markdownText(value.title || "Untitled meeting")}\n\n${dateLabel(value.start)}\n\n${value.attendees.map((person) => markdownText(person.name || person.email || "")).join(", ") || "No attendees were listed."}\n\n${body}`;
 }
 export function answerMarkdown(value: Answer): string {
   return `${value.answer || "Yogurt found no answer in your meetings."}${value.note ? "\n\nThe answer stopped before it was complete." : ""}\n\n## Meetings used\n\n${value.sources.length ? value.sources.map((source) => `### [${source.n}] ${markdownText(source.title)}\n\n${dateLabel(source.start)}${source.at ? ` · ${markdownText(source.at)}` : ""}${source.excerpt ? `\n\n${markdownText(source.excerpt)}` : ""}`).join("\n\n") : "No meetings were cited."}`;

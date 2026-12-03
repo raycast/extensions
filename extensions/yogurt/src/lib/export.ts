@@ -9,11 +9,14 @@ export async function saveMarkdown(
   markdown: string,
   directory = join(homedir(), "Downloads"),
 ): Promise<string> {
-  const filename =
-    (title
-      .replace(/[^\p{L}\p{N} _-]/gu, "")
-      .trim()
-      .slice(0, 80) || "Meeting") + `-${randomUUID()}.md`;
+  // The title is cut by UTF-8 bytes, a whole character at a time, so the
+  // name with its 40-byte suffix stays under the 255-byte filename limit.
+  let name = "";
+  for (const char of title.replace(/[^\p{L}\p{N} _-]/gu, "").trim()) {
+    if (Buffer.byteLength(name + char) > 200) break;
+    name += char;
+  }
+  const filename = (name || "Meeting") + `-${randomUUID()}.md`;
   const path = join(directory, filename);
   try {
     await writeFile(path, markdown, { flag: "wx", mode: 0o600 });

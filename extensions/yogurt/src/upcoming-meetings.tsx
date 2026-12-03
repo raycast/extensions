@@ -12,7 +12,6 @@ export default function UpcomingMeetings() {
     <List
       isLoading={loading}
       isShowingDetail={!!value?.length}
-      navigationTitle="Upcoming Meetings"
       searchBarPlaceholder="Filter upcoming meetings"
       actions={
         <ActionPanel>
