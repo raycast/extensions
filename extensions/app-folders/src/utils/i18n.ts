@@ -1,6 +1,19 @@
+import { IS_WINDOWS } from "./platform";
+
 /**
- * User-facing UI strings (English only)
+ * User-facing UI strings (English only, OS-aware for macOS and Windows)
  */
+const FILE_MANAGER_NAME = IS_WINDOWS ? "File Explorer" : "Finder";
+const OS_APPS_NAME = IS_WINDOWS ? "Windows apps" : "Mac apps";
+const OS_DEVICE_NAME = IS_WINDOWS ? "PC" : "Mac";
+const SHORTCUT_RANGE_LABEL = IS_WINDOWS ? "Ctrl+1–9" : "⌘1–⌘9";
+const PASTE_ICON_SHORTCUT_HINT = IS_WINDOWS ? "Ctrl+Shift+V" : "⇧⌘V";
+const COPY_FILE_SHORTCUT_HINT = IS_WINDOWS ? "Ctrl+C" : "⌘C";
+const APP_TARGET_LABEL = IS_WINDOWS
+  ? "application (.exe, .lnk)"
+  : ".app bundle";
+const ICON_EXTS_HINT = IS_WINDOWS ? ".png, .ico, .jpg" : ".png, .ico, .icns";
+
 export const t = {
   // Common & Errors
   errorTitle: "Something Went Wrong",
@@ -26,25 +39,26 @@ export const t = {
   folderSettings: "Edit Folder",
   deleteFolder: "Delete Folder",
   deleteFolderConfirmTitle: (name: string) => `Delete "${name}"?`,
-  deleteFolderConfirmMessage:
-    "This only removes the folder from Raycast. Your installed Mac apps won't be affected.",
+  deleteFolderConfirmMessage: `This only removes the folder from Raycast. Your installed ${OS_APPS_NAME} won't be affected.`,
   delete: "Delete",
   folderDeleted: "Folder Deleted",
+  folderNotFoundTitle: "Folder Not Found",
   loadFoldersErrorTitle: "Failed to Load Folders",
   retry: "Retry",
 
   // Feature 2: Launch All Apps
+  startingObsidianToast: "Starting Obsidian...",
   openAllApps: "Open All Apps in Folder",
-  launchAllSuccessTitle: "All Apps Opened",
+  launchAllSuccessTitle: "Opened Folder",
   launchAllSuccessMessage: (count: number, name: string) =>
-    `Opened ${count} ${count === 1 ? "app" : "apps"} from "${name}".`,
-  launchAllPartialTitle: "Some Apps Couldn't Be Opened",
+    `Opened ${count} ${count === 1 ? "item" : "items"} in "${name}".`,
+  launchAllPartialTitle: "Some Items Couldn't Be Opened",
   launchAllPartialMessage: (opened: number, failedNames: string[]) =>
-    `Opened ${opened} ${opened === 1 ? "app" : "apps"}. Failed: ${failedNames.join(", ")}.`,
-  launchAllFailedTitle: "Couldn't Open Apps",
+    `Opened ${opened} ${opened === 1 ? "item" : "items"}. Couldn't open: ${failedNames.join(", ")}.`,
+  launchAllFailedTitle: "Couldn't Open Items",
   launchAllFailedMessage: (failedNames: string[]) =>
-    `Make sure ${failedNames.join(", ")} ${failedNames.length === 1 ? "is" : "are"} still installed on your Mac.`,
-  noAppsToLaunch: "This folder has no apps to open.",
+    `Make sure ${failedNames.join(", ")} ${failedNames.length === 1 ? "is" : "are"} still installed on your ${OS_DEVICE_NAME}.`,
+  noAppsToLaunch: "This folder is empty.",
 
   // Folder Grid View
   emptyFolderTitle: (name: string) => `"${name}" is Empty`,
@@ -60,7 +74,7 @@ export const t = {
   appRemovedTitle: "Removed from Folder",
   appRemovedMessage: (name: string) => `${name} was removed.`,
   back: "Back to Folders",
-  appsCount: (count: number) => `${count} ${count === 1 ? "app" : "apps"}`,
+  appsCount: (count: number) => `${count} ${count === 1 ? "item" : "items"}`,
 
   // Feature 4: Move App to Another Folder
   moveToFolder: "Move to Another Folder...",
@@ -72,17 +86,19 @@ export const t = {
   folderName: "Folder Name",
   folderNamePlaceholder: "e.g. Microsoft, Design, Utilities",
   folderIcon: "Folder Icon",
-  folderIconDesc:
-    "Choose a custom image (.png, .ico, .icns), or leave empty to use the transparent app box style.",
+  folderIconDesc: `Choose a custom image (${ICON_EXTS_HINT}), or leave empty to use the transparent app box style.`,
   folderPreviewStyle: "Folder Thumbnail Style",
   previewStyleAuto: "App Box (Show mini app icons in a translucent box)",
-  previewStylePlain: "Plain Folder (Classic macOS folder)",
+  previewStylePlain: IS_WINDOWS
+    ? "Plain Folder (Classic folder)"
+    : "Plain Folder (Classic macOS folder)",
   folderPreviewStyleDesc:
     "When no custom image is selected, choose whether to show mini app icons inside a translucent container or a classic folder.",
   folderIconEmoji: "Emoji Prefix",
   folderIconEmojiPlaceholder: "Optional (leave blank for folder name only)",
-  folderIconEmojiInfo:
-    "Tip: Press Control + Command + Space (⌃⌘Space) to open the macOS emoji viewer.",
+  folderIconEmojiInfo: IS_WINDOWS
+    ? "Tip: Press Windows + . (Win + Period) to open the Windows emoji picker."
+    : "Tip: Press Control + Command + Space (⌃⌘Space) to open the macOS emoji viewer.",
   resetToDefaultIcon: "Reset to Default Folder Icon",
   shortcutSlot: "Shortcut Slot",
   noSlot: "None (Open from All App Folders)",
@@ -113,6 +129,78 @@ export const t = {
   appAddedTitle: "Added to Folder",
   appAddedMessage: (appName: string, folderName: string) =>
     `Added ${appName} to "${folderName}".`,
+  addCustomAppAction: `Add App, File, or Folder from ${FILE_MANAGER_NAME}...`,
+  addCustomAppSubmit: "Add Selected Items",
+  addCustomAppPickerTitle: "App, File, or Folder",
+  addCustomAppPickerDesc: `Pick any ${APP_TARGET_LABEL}, file (e.g. PDF), or ${FILE_MANAGER_NAME} folder (including external drives), or press ${PASTE_ICON_SHORTCUT_HINT} to paste from Clipboard.`,
+  invalidAppBundleTitle: "Invalid Selection",
+  invalidAppBundleMessage: `Please select a valid ${APP_TARGET_LABEL}, file, or folder.`,
+  noValidClipboardImageMessage: `Copy an image file in ${FILE_MANAGER_NAME} (${COPY_FILE_SHORTCUT_HINT}) and try again.`,
+  pasteAppAction: "Paste App, File, or Folder from Clipboard",
+  refreshAppsAction: "Refresh App List",
+  appsRefreshedToast: "App list updated",
+
+  // Feature 1: Quicklinks
+  createFolderQuicklink: "Create Quicklink to Folder",
+
+  // Feature 2: Quit Running Apps
+  quitApp: (name: string) => `Quit ${name}`,
+  quitAllApps: "Quit All Apps in Folder",
+  forceQuitApp: (name: string) => `Force Quit ${name}`,
+  forceQuitAllApps: "Force Quit All Running Apps",
+  forceQuitConfirmTitle: (name: string) => `Force Quit "${name}"?`,
+  forceQuitConfirmMessage: "Unsaved changes in this app may be lost.",
+  forceQuitAllConfirmTitle: (folderName: string) =>
+    `Force Quit All Running Apps in "${folderName}"?`,
+  forceQuitAllConfirmMessage: "Unsaved changes in running apps may be lost.",
+  quitGracefulFailedTitle: (name: string) => `Couldn't Quit ${name} Gracefully`,
+  quitGracefulFailedAllTitle: "Couldn't Quit Running Apps Gracefully",
+  quitGracefulFailedMessage: "Close the window directly or use Force Quit.",
+  quitAppSuccessTitle: (name: string) => `Quit ${name}`,
+  quitAllSuccessTitle: "Quit Running Apps",
+  quitAllSuccessMessage: (count: number, folderName: string) =>
+    `Quit ${count} running ${count === 1 ? "app" : "apps"} in "${folderName}".`,
+  noRunningAppsTitle: "No Running Apps in Folder",
+
+  // Feature 3: Smart Sorting
+  sortItemsBy: "Sort Items By",
+  sortManual: "Manual Order",
+  sortMostUsed: "Most Used",
+  sortRecent: "Recently Launched",
+  sortAlphabetical: "Name (A–Z)",
+  sortUpdatedToast: (label: string) => `Sorted by ${label}`,
+
+  // Feature 4: Running & Missing Detection
+  runningBadgeTooltip: "Currently Running",
+  missingItemTooltip: (p: string) => `Missing on disk: ${p}`,
+  missingCountBadge: (count: number) => `${count} missing`,
+  cleanUpMissingFolder: (count: number) => `Clean Up Missing Items (${count})`,
+  cleanUpMissingAll: (count: number) => `Clean Up All Missing Items (${count})`,
+  cleanUpConfirmTitle: "Remove Missing Items?",
+  cleanUpConfirmMessage: (count: number) =>
+    `This will remove ${count} uninstalled or moved ${count === 1 ? "item" : "items"} from your folder.`,
+  cleanUpSuccessToast: (count: number) =>
+    `Removed ${count} missing ${count === 1 ? "item" : "items"}`,
+
+  // Feature 5: URL & Website Items
+  addUrlAction: "Add URL or Website...",
+  addUrlSubmit: "Add URL to Folder",
+  urlFieldTitle: "URL or Deeplink",
+  urlFieldPlaceholder: "https://github.com or obsidian://open?vault=Notes",
+  urlNameFieldTitle: "Display Name",
+  urlNameFieldPlaceholder: "Optional (auto-filled from domain if blank)",
+  invalidUrlError: "Please enter a valid URL",
+  pasteUrlAction: "Paste URL from Clipboard",
+  copyUrl: "Copy URL",
+  editItemAction: "Edit Item Name & Icon",
+  itemNameFieldTitle: "Display Name",
+  itemNameFieldPlaceholder: "Enter display name",
+  itemLocationLabel: "Location",
+  itemCustomIconTitle: "Custom Icon",
+  itemCustomIconDesc: `Choose a custom image (${ICON_EXTS_HINT}), or leave empty to use the default icon.`,
+  resetItemIconAction: "Reset to Default Item Icon",
+  pasteIconAction: "Paste Icon from Clipboard",
+  duplicateItemUrlError: "An item with this URL already exists in the folder.",
 
   // Empty Slot
   emptySlotTitle: (slot: number) => `Slot ${slot} is Empty`,
@@ -123,7 +211,7 @@ export const t = {
   exportBackup: "Export Backup to Clipboard",
   exportSuccessTitle: "Backup Copied to Clipboard",
   exportSuccessMessage: (count: number) =>
-    `Exported ${count} ${count === 1 ? "folder" : "folders"} configuration to clipboard.`,
+    `Copied ${count} ${count === 1 ? "folder" : "folders"} to the clipboard.`,
   importBackup: "Import Backup from JSON",
   importBackupDesc:
     "Paste your exported JSON backup data below. You can merge with existing folders or overwrite them completely.",
@@ -140,17 +228,17 @@ export const t = {
   importErrorInvalidJson: "Invalid backup JSON format. Please check your data.",
   resetFoldersAction: "Reset All Folders to Default",
   resetFoldersConfirmTitle: "Reset All Folders to Default?",
-  resetFoldersConfirmMessage:
-    "This will replace all current folders with the default sample folders. Your installed Mac applications will not be affected.",
+  resetFoldersConfirmMessage: `This replaces your folders with the default examples. None of your installed ${OS_APPS_NAME} or files will be touched.`,
   resetFoldersSuccessToast: "Folders reset to default",
 
   // Seed Data
   seedUtilities: "Utilities",
   seedCustomIconFolder: "Change Folder Icons",
 
-  // Shortcut Badges (⌘1–⌘9)
-  showShortcutHintsAction: "Show ⌘1–⌘9 Shortcut Badges",
-  hideShortcutHintsAction: "Hide ⌘1–⌘9 Shortcut Badges",
-  shortcutHintsEnabledToast: "⌘1–⌘9 shortcut badges enabled",
-  shortcutHintsDisabledToast: "⌘1–⌘9 shortcut badges hidden",
+  // Shortcut Badges (⌘1–⌘9 on macOS, Ctrl+1–9 on Windows)
+  quickSlotBadge: (n: number) => (IS_WINDOWS ? `Ctrl+${n}` : `⌘${n}`),
+  showShortcutHintsAction: `Show ${SHORTCUT_RANGE_LABEL} Shortcut Badges`,
+  hideShortcutHintsAction: `Hide ${SHORTCUT_RANGE_LABEL} Shortcut Badges`,
+  shortcutHintsEnabledToast: `Showing ${SHORTCUT_RANGE_LABEL} shortcuts`,
+  shortcutHintsDisabledToast: `Hid ${SHORTCUT_RANGE_LABEL} shortcuts`,
 };
