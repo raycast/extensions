@@ -1,6 +1,6 @@
 # Coffee Changelog
 
-## [AI replies say when Coffee isn't keeping your computer awake] - {PR_MERGE_DATE}
+## [AI replies say when Coffee isn't keeping your computer awake] - 2026-12-03
 
 - Coffee's AI tools always said your computer would stay awake, even when Coffee's session wasn't keeping it awake, for example when you asked Coffee to keep your Mac awake with only **Prevent disk sleep** on. They now say when it isn't, and why ([#34017](https://github.com/raycast/extensions/issues/34017)).
 - On Windows, they say so whenever **Prevent system sleep** is off, because keeping only the display on doesn't stop Windows from sleeping.
