@@ -1,6 +1,6 @@
 # Tuya Smart Changelog
 
-## [Windows Support] - {PR_MERGE_DATE}
+## [Windows Support] - 2026-12-03
 
 - The extension is now available on Windows. Cloud control, the local network fallback,
   deeplinks and AI tools work on both platforms. The menu bar command remains macOS-only,
