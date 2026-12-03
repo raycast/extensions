@@ -3,8 +3,8 @@
 ## [Fix Search State] - {PR_MERGE_DATE}
 
 - Pressing Enter while a search is loading no longer opens the extension settings
-- Starting a new search no longer shows the previous word's results for a moment
-- Show the loading state instead of a "No Results" page while waiting for WordReference
+- Starting a new search no longer shows the previous word's results for a moment, even when the new word starts with the same letters
+- Show a "Searching" message instead of a "No Results" page while waiting for WordReference
 
 ## [Fix Translation Unavailable Error] - 2026-11-30
 

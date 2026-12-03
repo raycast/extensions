@@ -34,16 +34,31 @@ export function useSearchTranslations({
     { keepPreviousData: true, execute: !!query, abortable },
   );
 
-  const response =
-    search && search.dictionary === translationKey && isSameWordBeingTyped(search.query, query)
-      ? search.response
-      : undefined;
+  const [clearedQuery, setClearedQuery] = useState<string>();
+  const updateSearchText = (text: string) => {
+    if (!text.trim()) {
+      setClearedQuery(search?.query);
+    }
+    setSearchText(text);
+  };
+
+  const isCurrentSearch =
+    !!search &&
+    search.dictionary === translationKey &&
+    (search.query === query || (search.query !== clearedQuery && isSameWordBeingTyped(search.query, query)));
+  const response = isCurrentSearch ? search.response : undefined;
   const data = response?.type === "success" ? response.data : [];
   const errorResponse = response?.type === "error" ? response : undefined;
 
   const isWaitingForResults = !!query && !response && !error;
 
-  return { searchText, setSearchText, data, isLoading: isLoading || isWaitingForResults, errorResponse };
+  return {
+    searchText,
+    setSearchText: updateSearchText,
+    data,
+    isLoading: isLoading || isWaitingForResults,
+    errorResponse,
+  };
 }
 
 function isSameWordBeingTyped(previousQuery: string, query: string): boolean {
