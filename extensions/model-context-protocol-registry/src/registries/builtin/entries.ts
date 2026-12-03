@@ -20,6 +20,32 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://finhot.wangdada8208.xyz/api/mcp",
   },
   {
+    name: "buddy",
+    title: "Buddy.Works",
+    description:
+      "Run and watch pipelines, deploy to environments and servers, start isolated cloud sandboxes, publish packages, route domains and read build logs in your Buddy.Works workspace. Over 90 tools in 12 categories; limit them with the ?tools= parameter. Hosted HTTP server with OAuth sign-in in the browser, or a Buddy personal access token as a Bearer header. Separate endpoints for the US, EU and Asia regions (US by default). Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://buddy.works/assets/images/buddy-logo.png",
+    homepage: "https://buddy.works/docs/ai-agents/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.buddy.works/mcp"],
+    },
+    remoteUrl: "https://mcp.buddy.works/mcp",
+  },
+  {
+    name: "crestnote",
+    title: "Crestnote",
+    description:
+      "Read your Crestnote workspace and fill its social media publishing queue from an AI assistant. Read the queue, free times and each account's best times to post, connected accounts, the media library, post and follower figures, tracked links, comments on your own posts and the competitors you track; on a Read and write connection, create, schedule, update and cancel posts, repeat them, import media from a URL, create tracked links, reply to and hide comments. 32 tools. Official server run by Crestnote. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration and PKCE): you pick one workspace and Read only or Read and write on Crestnote's consent screen, and a connection never does more than your own role there. A Crestnote account is required; every plan includes it, the Free plan too. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://crestnote.com/apple-icon",
+    homepage: "https://crestnote.com/integrations/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://crestnote.com/api/mcp"],
+    },
+    remoteUrl: "https://crestnote.com/api/mcp",
+  },
+  {
     name: "shellway",
     title: "Shellway",
     description:

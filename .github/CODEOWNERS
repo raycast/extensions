@@ -442,6 +442,7 @@
 /extensions/chinese-numbers                                         @raffeyang
 /extensions/chinese-traditional-colors                              @RaffeYang
 /extensions/chmod-lookup                                            @lupulus-taha
+/extensions/choco                                                   @gri-i
 /extensions/choose-a-license                                        @sandypockets @Aayush9029 @muhammadrizo-y
 /extensions/chords-and-tabs                                         @BossElijah
 /extensions/chrome-profile-links                                    @H-Tadashi
@@ -1129,7 +1130,7 @@
 /extensions/fx-coding-agent                                         @0xdhrv
 /extensions/fxclaude                                                @maximkrouk
 /extensions/fxcodex                                                 @maximkrouk
-/extensions/g-cloud                                                 @ojowwalker77 @bselleslagh @MattAlp
+/extensions/g-cloud                                                 @ojowwalker77 @bselleslagh @MattAlp @gavin-burns-US
 /extensions/gadak                                                   @midagedev
 /extensions/gaffiot                                                 @pernielsentikaer
 /extensions/gamaliel                                                @cirne
@@ -1372,6 +1373,7 @@
 /extensions/hostloc                                                 @J3n5en
 /extensions/hotcorner                                               @Makiclin
 /extensions/hotel-manager                                           @yicone
+/extensions/hotkeys-map                                             @rogreyroom @0xdhrv
 /extensions/hotspot-meter                                           @yigitkonur
 /extensions/houdahspot-search                                       @blackspike @xmok
 /extensions/how-long-to-beat                                        @Cronos87 @whitespacecode @ridemountainpig @7splay @pernielsentikaer @Just-Me-22
@@ -2193,6 +2195,7 @@
 /extensions/open-path                                               @koinzhang
 /extensions/open-props                                              @tmwrnr
 /extensions/open-slide                                              @ridemountainpig
+/extensions/open-symbols-search                                     @idiux
 /extensions/open-targets-raycast                                    @ireneisdoomed
 /extensions/open-with-app                                           @fturcheti @omarshahine @pernielsentikaer @Sheraff @errepuntopenco
 /extensions/openai-gpt                                              @simicvm @DorukAkinci @EvilMouth
@@ -2420,6 +2423,7 @@
 /extensions/portuguese-primeira-liga                                @danielsequeira
 /extensions/position-size-calculator                                @AkhileshDalvi
 /extensions/positron                                                @RRMaximiliano
+/extensions/posta                                                   @tarikkavaz
 /extensions/postey                                                  @Rahul12gaming
 /extensions/posthog                                                 @daibhin
 /extensions/postiz                                                  @xmok
