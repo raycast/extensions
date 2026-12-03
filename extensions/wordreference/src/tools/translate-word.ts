@@ -6,11 +6,11 @@ type Input = {
    */
   word: string;
   /**
-   * The language of the word, in English, for example "English", "French" or "Spanish". Leave empty to use the user's current dictionary.
+   * The language the word is written in, named in English, for example "English", "French" or "Spanish". Infer it from the word when the user doesn't say. Leave empty only when you can't tell.
    */
   from?: string;
   /**
-   * The language to translate into, in English, for example "English", "French" or "Spanish". Leave empty to use the user's current dictionary.
+   * The language to translate into, named in English, for example "English", "French" or "Spanish". Leave empty only when the user doesn't say, to use their current dictionary.
    */
   to?: string;
 };

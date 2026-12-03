@@ -67,7 +67,7 @@
   ],
   "resourceProvider": "word-resource",
   "ai": {
-    "instructions": "Use WordReference for translations between the languages it covers. Base every translation on the tool result: quote the meanings it returns, keep their order, and include the source link. When a word has several meanings, list them and name the part of speech. If the tool finds no entry, say so instead of inventing a translation. Language names are passed in English, such as French or Spanish.",
+    "instructions": "Use WordReference for translations between the languages it covers. Base every translation on the tool result: quote the meanings it returns, keep their order, and include the source link. When a word has several meanings, list them and name the part of speech. If the tool finds no entry, say so instead of inventing a translation. Pass both languages whenever you can, named in English, such as French or Spanish: infer the language of the word from the word itself when the user does not say it.",
     "evals": [
       {
         "input": "@wordreference translate \"chair\" into French",
@@ -80,6 +80,7 @@
               "name": "translate-word",
               "arguments": {
                 "word": "chair",
+                "from": "English",
                 "to": "French"
               }
             }
@@ -118,6 +119,7 @@
               "name": "translate-word",
               "arguments": {
                 "word": "table",
+                "from": "English",
                 "to": "Spanish"
               }
             }

@@ -1,7 +1,7 @@
 import { Cache } from "@raycast/api";
 import translationKeyMap from "./data/translationKeyMap.json";
 import { formatTranslationMarkdown } from "./translation";
-import { fetchWordReferenceText, getSearchErrorDescription, getWordReferenceUrl } from "./wordreference";
+import { fetchWordReferenceText, getWordReferenceUrl } from "./wordreference";
 
 const defaultDictionary = "enfr";
 const cache = new Cache();
@@ -25,11 +25,14 @@ export function describeDictionary(dictionary: Dictionary): string {
 export async function fetchTranslationForAI(dictionary: Dictionary, word: string): Promise<string> {
   const url = getWordReferenceUrl(dictionary, word);
   const response = await fetchWordReferenceText(url);
-  if (response.type === "error") {
-    throw new Error(`WordReference is unavailable: ${getSearchErrorDescription(response.status, response.statusText)}`);
+  const header = `Dictionary: WordReference ${describeDictionary(dictionary)}\nSource: ${url}`;
+  if (response.type === "error" && response.status === 404) {
+    return `${header}\n\nWordReference has no entry for "${word}" in this dictionary.`;
   }
-  const markdown = formatTranslationMarkdown(word, response);
-  return `Dictionary: WordReference ${describeDictionary(dictionary)}\nSource: ${url}\n\n${markdown}`;
+  if (response.type === "error") {
+    throw new Error(`WordReference could not be reached: HTTP ${response.status} ${response.statusText}`.trim());
+  }
+  return `${header}\n\n${formatTranslationMarkdown(word, response)}`;
 }
 
 export function getPreferredDictionary(): Dictionary {
@@ -54,14 +57,29 @@ export function getCachedRecentSearches(): CachedRecentSearch[] {
   });
 }
 
-export function findDictionary(from?: string, to?: string): Dictionary | undefined {
+export function findDictionary(fromLanguage?: string, toLanguage?: string): Dictionary | undefined {
+  const from = fromLanguage?.trim() || undefined;
+  const to = toLanguage?.trim() || undefined;
   const preferred = getPreferredDictionary();
   const matches = (language: string | undefined, name: string) =>
-    !language || language.trim().toLowerCase() === name.toLowerCase();
+    !language || language.toLowerCase() === name.toLowerCase();
   const candidates = Object.entries(translationKeyMap).flatMap(([key, pair]) =>
     isDictionary(key) && matches(from, pair.from) && matches(to, pair.to) ? [key] : [],
   );
-  return candidates.includes(preferred) ? preferred : candidates[0];
+  const preferredPair = translationKeyMap[preferred];
+  const rank = (dictionary: Dictionary) => {
+    const pair = translationKeyMap[dictionary];
+    const unspecified = [from ? undefined : pair.from, to ? undefined : pair.to];
+    const preferredSides = [preferredPair.from, preferredPair.to];
+    if (unspecified.every((language, side) => !language || language === preferredSides[side])) {
+      return 0;
+    }
+    if (unspecified.some((language) => language && preferredSides.includes(language))) {
+      return 1;
+    }
+    return unspecified.includes("English") ? 2 : 3;
+  };
+  return [...candidates].sort((a, b) => rank(a) - rank(b))[0];
 }
 
 export function getSupportedPairs(): string {
