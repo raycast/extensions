@@ -18,6 +18,7 @@ export const DEFAULT_AGENT_ORDER = [
   "kimi",
   "minimax",
   "minimaxcn",
+  "mistral",
   "opencode-go",
   "openrouter",
   "raycast",

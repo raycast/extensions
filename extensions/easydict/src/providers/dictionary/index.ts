@@ -3,8 +3,9 @@
 import { myPreferences } from "@/consts";
 import { DictionaryType } from "@/core/results/kinds";
 import type { QueryInput, RuntimeServiceConfig } from "@/core/results/types";
-import { builtinDictionaryProviders } from "@/providers/catalog";
+import { builtinDictionaryProviders, getBuiltinProviderStatus } from "@/providers/catalog";
 import { getYoudaoWebDictionaryURL } from "@/providers/dictionary/youdao/utils";
+import type { BuiltinEnabledOverrides } from "@/providers/profiles/types";
 import { checkIsWord } from "@/providers/shared/utils";
 
 import type { BaseDictionaryProvider } from "./base";
@@ -36,10 +37,15 @@ function supportsQuery(type: DictionaryType, query: QueryInput): boolean {
   }
 }
 
-export const builtinDictionaryServices: DictionaryServiceConfig[] = builtinDictionaryProviders.map((service) => ({
-  ...service,
-  cacheIdentity: service.type,
-  enabled: (query) => myPreferences[service.preference] && supportsQuery(service.type, query),
-  createProvider: () => new builtinProviderClasses[service.type](),
-  canTriggerAutomaticAudio: true,
-}));
+export function createBuiltinDictionaryServices(overrides?: BuiltinEnabledOverrides): DictionaryServiceConfig[] {
+  return builtinDictionaryProviders.map((service) => {
+    const { mode } = getBuiltinProviderStatus(service, myPreferences, overrides);
+    return {
+      ...service,
+      cacheIdentity: service.type,
+      enabled: (query) => mode === "standalone" && supportsQuery(service.type, query),
+      createProvider: () => new builtinProviderClasses[service.type](),
+      canTriggerAutomaticAudio: true,
+    };
+  });
+}
