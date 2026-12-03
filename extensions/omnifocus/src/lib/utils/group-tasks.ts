@@ -13,7 +13,8 @@ export function groupTasks(tasks: OmniFocusTask[], groupBy: GroupBy): { title: s
     case "project": {
       const groupedByProject = new Map<string, OmniFocusTask[]>();
       taskArray.forEach((task) => {
-        const projectName = task.projectName || "No Project";
+        // Tasks without a project are in the inbox. The empty key keeps them apart from a project named "Inbox".
+        const projectName = task.projectName || "";
         if (!groupedByProject.has(projectName)) {
           groupedByProject.set(projectName, []);
         }
@@ -22,12 +23,12 @@ export function groupTasks(tasks: OmniFocusTask[], groupBy: GroupBy): { title: s
       });
       return Array.from(groupedByProject.entries())
         .sort(([a], [b]) => {
-          if (a === "No Project") return 1;
-          if (b === "No Project") return -1;
+          if (a === "") return 1;
+          if (b === "") return -1;
           return a.localeCompare(b);
         })
         .map(([projectName, tasks]) => ({
-          title: projectName,
+          title: projectName || "Inbox",
           tasks,
         }));
     }
