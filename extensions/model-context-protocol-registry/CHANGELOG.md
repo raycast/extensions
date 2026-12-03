@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add SocialMediaScraper MCP Server] - 2026-12-03
+
+- Add SocialMediaScraper hosted public social-data research and request planning with OAuth account linking, a direct HTTP connection in Raycast and an mcp-remote fallback for other clients; prepaid retrieval and per-page billing require explicit budget approval.
+
 ## [Prefill Search from Deeplinks] - 2026-12-03
 
 - Search Servers reads `fallbackText` and a launch context (`query`, `registry`) so a deeplink can open the command with a prefilled search in a chosen registry. Documented in the README.
