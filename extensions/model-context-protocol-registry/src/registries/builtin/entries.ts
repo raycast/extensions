@@ -8,6 +8,58 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "simplepost",
+    title: "SimplePost",
+    description:
+      "Preview, draft, and schedule posts across connected social accounts. Hosted Streamable HTTP with direct connection in Raycast and an mcp-remote fallback for other clients. Sign in with your SimplePost account.",
+    icon: getFavicon("https://simplepost.social"),
+    homepage: "https://docs.simplepost.social/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.simplepost.social/mcp"],
+    },
+    remoteUrl: "https://app.simplepost.social/mcp",
+  },
+  {
+    name: "simple-muscle",
+    title: "Simple Muscle",
+    description:
+      "Create strength plans and use logged workouts to adapt your training. Hosted Streamable HTTP with direct connection in Raycast and an mcp-remote fallback for other clients. Sign in with your Simple Muscle account.",
+    icon: getFavicon("https://simplemuscle.ai"),
+    homepage: "https://simplemuscle.ai/connect",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.simplemuscle.ai/mcp"],
+    },
+    remoteUrl: "https://api.simplemuscle.ai/mcp",
+  },
+  {
+    name: "simple-photo-gallery",
+    title: "Simple Photo Gallery",
+    description:
+      "Organize photos and videos into galleries and publish reviewed photo stories. Hosted Streamable HTTP with direct connection in Raycast and an mcp-remote fallback for other clients. Sign in with your Simple Photo Gallery account.",
+    icon: getFavicon("https://simple.photo"),
+    homepage: "https://simple.photo/connect-ai/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.simple.photo/api/mcp"],
+    },
+    remoteUrl: "https://app.simple.photo/api/mcp",
+  },
+  {
+    name: "simplelisten",
+    title: "SimpleListen",
+    description:
+      "Turn articles, notes, and AI answers into episodes in a personal podcast feed. Hosted Streamable HTTP with direct connection in Raycast and an mcp-remote fallback for other clients. Sign in with your SimpleListen account.",
+    icon: getFavicon("https://simplelisten.com"),
+    homepage: "https://simplelisten.com/listen-to-chatgpt",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://simplelisten.com/mcp"],
+    },
+    remoteUrl: "https://simplelisten.com/mcp",
+  },
+  {
     name: "socialmediascraper",
     title: "SocialMediaScraper",
     description:
