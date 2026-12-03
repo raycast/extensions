@@ -20,7 +20,7 @@ export default async function tool(input: Input) {
   const target = parseFutureDate(input.dateTime);
   const durationSeconds = Math.ceil((target.getTime() - Date.now()) / 1000);
 
-  const prevention = await startCaffeinate({ menubar: true, status: true }, undefined, `-t ${durationSeconds}`, {
+  const { prevention } = await startCaffeinate({ menubar: true, status: true }, undefined, `-t ${durationSeconds}`, {
     kind: "until",
     until: target.toISOString(),
   });

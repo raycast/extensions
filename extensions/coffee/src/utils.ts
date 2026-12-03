@@ -111,27 +111,26 @@ export function stoppedCaffeinationMessage(state: CaffeinationState, schedulePau
   return state.externalCount ? `${message}; external caffeination remains active` : message;
 }
 
-/** Returns what the new session prevents, or undefined if it's gone by the time Coffee reads it back. */
+/** Returns the new session ID and what it prevents, if the session is still running. */
 export async function startCaffeinate(
   updates: Updates,
   hudMessage?: string,
   additionalArgs?: string,
   reason?: CaffeinationReason,
-): Promise<SessionPrevention | undefined> {
+): Promise<Pick<CaffeinationState, "sessionId" | "prevention">> {
   const extraArgs = additionalArgs?.split(/\s+/).filter(Boolean) ?? [];
   const timeout = parseCaffeinateTimeout(extraArgs);
-  let prevention: SessionPrevention | undefined;
+  let session: Pick<CaffeinationState, "sessionId" | "prevention">;
   if (process.platform === "win32") {
-    const session = await windowsStartCaffeinate(additionalArgs);
-    prevention = session.prevention;
-    await setWindowsSessionInfo(session.sessionId, { reason, prevention });
+    const started = await windowsStartCaffeinate(additionalArgs);
+    await setWindowsSessionInfo(started.sessionId, { reason, prevention: started.prevention });
+    session = started;
   } else {
     const { preventDisplay, allowScreenSaver } = getPreferenceValues<Preferences>();
-    prevention = (
-      await startMacCaffeinate(generateArgs(timeout !== null, extraArgs), reason, {
-        allowScreenSaver: preventDisplay && allowScreenSaver,
-      })
-    ).prevention;
+    const { sessionId, prevention } = await startMacCaffeinate(generateArgs(timeout !== null, extraArgs), reason, {
+      allowScreenSaver: preventDisplay && allowScreenSaver,
+    });
+    session = { sessionId, prevention };
   }
 
   // showHUD closes the window and Raycast 2 unloads view commands, so spawn
@@ -142,7 +141,7 @@ export async function startCaffeinate(
     await showHUD(hudMessage);
   }
   await refresh;
-  return prevention;
+  return session;
 }
 
 export async function stopCaffeinate(
@@ -333,6 +332,18 @@ export function parseSchedule(value: unknown): Schedule | undefined {
   }
 
   return undefined;
+}
+
+export function schedulesEqual(a: Schedule | undefined, b: Schedule | undefined): boolean {
+  if (a === undefined || b === undefined) return a === b;
+
+  return (
+    a.day === b.day &&
+    a.from === b.from &&
+    a.to === b.to &&
+    a.IsManuallyDecafed === b.IsManuallyDecafed &&
+    a.IsRunning === b.IsRunning
+  );
 }
 
 export async function changeScheduleState(operation: "caffeinate" | "decaffeinate", schedule: Schedule) {

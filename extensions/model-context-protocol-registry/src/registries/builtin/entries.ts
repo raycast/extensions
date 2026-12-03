@@ -7,6 +7,217 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "genaya",
+    title: "Genaya",
+    description:
+      "Ask Genaya, the app that runs a service business (scheduling, CRM, estimates, invoices, payments and an AI receptionist), about your own organization from your AI assistant: appointments this week, a client and their open invoices, calls, tasks and revenue. With the changes permission it prepares a task, a reschedule, an invoice draft or a text, and you confirm it in the chat or on a Genaya page before it runs. 7 tools. Official server run by Genaya. Hosted Streamable HTTP server with OAuth 2.1 sign-in (PKCE and dynamic client registration); a Genaya account is required (paid plans, each starting with a 14-day free trial). Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://www.genaya.com/icon-512.png",
+    homepage: "https://developer.genaya.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.genaya.com/mcp"],
+    },
+    remoteUrl: "https://api.genaya.com/mcp",
+  },
+  {
+    name: "dataxapi",
+    title: "DataXAPI",
+    description:
+      "Public data from Chinese and global social platforms for your AI agent: posts, comments, accounts, search results and hot lists from Douyin (with its trend index and Xingtu creator data), Xiaohongshu (RedNote, with PGY creator data and keyword index), WeChat Official Accounts (articles, reads, comments), WeChat Channels, WeChat Search, Weibo, Bilibili, Zhihu and Kuaishou, plus TikTok, X, YouTube, Instagram, Reddit and the Meta and Google ad libraries: 21 platforms, 237 endpoints. Five tools: find (an endpoint for a need in plain words, English or Chinese), describe, call, read_more and account. find, describe and the status view work without an account, so an agent can check what exists and what it costs first. Paid per call from a prepaid balance; failed calls are not charged; new accounts get up to 333 free calls with no card. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration and PKCE), or an API key as a Bearer header. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://dataxapi.com/logo.png",
+    homepage: "https://dataxapi.com/mcp/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.dataxapi.com/mcp"],
+    },
+    remoteUrl: "https://api.dataxapi.com/mcp",
+  },
+  {
+    name: "anitilo",
+    title: "Anitilo",
+    description:
+      "Set up and run the AI support and sales Agents on your website from your assistant: build an Agent from your site's pages, read conversations and leads, see which questions went unanswered, fix the Agent's Data Sources, and test an answer before visitors see it. Official server run by Anitilo. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration and PKCE); an Anitilo account is required, and you can create a free one in the sign-in window. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://anitilo.ai/brand/anitilo-mark-1200.png",
+    homepage: "https://anitilo.ai/ai-apps",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.anitilo.ai/mcp"],
+    },
+    remoteUrl: "https://api.anitilo.ai/mcp",
+  },
+  {
+    name: "generatesepa",
+    title: "GenerateSEPA",
+    description:
+      "SEPA payments in English, German, French and Dutch, official server run by GenerateSEPA. Free tools with no sign-in: validate IBANs (bank and BIC), generate test IBANs, validate and generate SEPA creditor identifiers, validate SEPA direct debit XML (pain.008), generate GiroCodes (EPC QR) and search the SEPA help center. Hosted Streamable HTTP server at https://www.generatesepa.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Sign in with OAuth 2.1 at https://www.generatesepa.com/mcp/account to create SEPA credit transfer (pain.001) and direct debit (pain.008) XML files and SEPA mandates from your account.",
+    icon: "https://www.generatesepa.com/favicon/android-chrome-512x512.png",
+    homepage: "https://www.generatesepa.com/blog/sepa-mcp-server",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.generatesepa.com/mcp"],
+    },
+    remoteUrl: "https://www.generatesepa.com/mcp",
+  },
+  {
+    name: "conversorsepa",
+    title: "ConversorSEPA",
+    description:
+      "SEPA payments in Spanish, official server run by ConversorSEPA. Free tools with no sign-in: validate IBANs (bank and BIC), generate IBANs from Spanish CCC numbers and test IBANs, validate and generate SEPA creditor identifiers, validate SEPA direct debit XML (pain.008), generate GiroCodes (EPC QR) and search the SEPA help center. Hosted Streamable HTTP server at https://www.conversorsepa.es/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Sign in with OAuth 2.1 at https://www.conversorsepa.es/mcp/account to create SEPA credit transfer (pain.001) and direct debit (pain.008) XML files and SEPA mandates from your account.",
+    icon: "https://www.conversorsepa.es/favicon/android-chrome-512x512.png",
+    homepage: "https://www.conversorsepa.es/blog/servidor-mcp-sepa",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.conversorsepa.es/mcp"],
+    },
+    remoteUrl: "https://www.conversorsepa.es/mcp",
+  },
+  {
+    name: "evidence",
+    title: "Evidence",
+    description:
+      "Search the catalog of official public and licensed data (company registries, health, education, the economy, jobs, public spending, elections and population), read what each table means, plan joins, estimate and run read-only SQL at the source, and download results as CSV or Parquet. Deepest for Brazil (CNPJ, DATASUS, IBGE, INEP, TSE), plus the United States (Census ACS, NCES) and world datasets (UN population, trade, OECD). Official server run by Evidence. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration; sign in with Google) or an Evidence API key sent as a Bearer token; searching and describing datasets is free. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://raw.githubusercontent.com/evidencehq/evidence-mcp/main/assets/logo.png",
+    homepage: "https://evidence.so/docs",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.evidence.so/mcp"],
+    },
+    remoteUrl: "https://mcp.evidence.so/mcp",
+  },
+  {
+    name: "expiryregister",
+    title: "ExpiryRegister",
+    description:
+      "Keep a register of business expiry and renewal dates (certificates, licenses, contracts, insurance, domains). Each date has a named owner who is emailed before it is due; if nobody acknowledges within 24 hours, the next contact is emailed until someone does, and the acknowledgment is recorded. List what is due, add or import items, set reminder schedules and escalation contacts, acknowledge, renew and read an item's history. Hosted Streamable HTTP server at https://mcp.expiryregister.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Paid service: $9 a month after a 7-day trial that needs a card.",
+    icon: "https://expiryregister.com/android-chrome-512x512.png",
+    homepage: "https://expiryregister.com/docs",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.expiryregister.com/mcp"],
+    },
+    remoteUrl: "https://mcp.expiryregister.com/mcp",
+  },
+  {
+    name: "alter-ego",
+    title: "Alter Ego",
+    description:
+      "Shared memory for your AI chats: rules, profile and work history that every connected chat can read, with questions logged automatically through the connector. Instructions can be saved per client, project, task or tool. Files stay in your own OneDrive, Google Drive, Dropbox, GitHub or Azure DevOps. Hosted Streamable HTTP server with OAuth sign-in (PKCE and Dynamic Client Registration).",
+    icon: "https://cloudalterego.cafeboon.com/apple-touch-icon.png",
+    homepage: "https://cloudalterego.cafeboon.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://cloudalterego.cafeboon.com/mcp"],
+    },
+    remoteUrl: "https://cloudalterego.cafeboon.com/mcp",
+  },
+  {
+    name: "diffci",
+    title: "DiffCI",
+    description:
+      "Find which tests and checks a code change affects before you push, and verify GitHub Actions workflows. Plan a local affected-test run for a change, interpret a DiffCI observation report, and check that a workflow isolates the DiffCI job safely. 3 read-only tools. Official server run by DiffCI. Hosted Streamable HTTP server with no sign-in. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://diffci.com/assets/diffci-mark.svg",
+    homepage: "https://diffci.com/mcp-server",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://diffci.com/mcp/v1"],
+    },
+    remoteUrl: "https://diffci.com/mcp/v1",
+  },
+  {
+    name: "transformer-gg",
+    title: "Transformer.gg",
+    description:
+      "Book sponsored posts from X creators, from a dashboard or an AI agent. Paste a website and get a list of X creators who fit what you sell, each with a suggested price. Send offers in a few clicks. Sending is free. The card is charged only when a creator accepts, and the money is held until the post is live with X's Paid partnership label and the team confirms it. Creators keep 80%. Hosted Streamable HTTP server at https://transformer.gg/mcp. OAuth sign-in, or an optional Bearer workspace key for a headless agent. Raycast connects directly over HTTP. Other clients use the local mcp-remote proxy, which requires Node.js. Free to join. Transformer.gg is part of North Bay Ventures (North Bay Opco I, Inc., Miami, Florida). The founder is Jon Oringer, who founded Shutterstock.",
+    icon: "https://transformer.gg/assets/transformer-512.png",
+    homepage:
+      "https://transformer.gg/?utm_source=raycast&utm_medium=referral&utm_campaign=backlinks&utm_content=listing",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://transformer.gg/mcp"],
+    },
+    remoteUrl: "https://transformer.gg/mcp",
+  },
+  {
+    name: "sandscale",
+    title: "Sandscale",
+    description:
+      "Give your agent a sandbox of its own: create a Firecracker microVM sandbox from a template, run commands in it and read the output, write and read files, and throw it away, with every tool call recorded in the Sandscale audit log. Official server run by Sandscale. Hosted Streamable HTTP server at https://mcp.sandscale.dev/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Sandscale account is required; there is a free plan.",
+    icon: "https://sandscale.dev/apple-touch-icon.png",
+    homepage: "https://sandscale.dev/sandboxes/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.sandscale.dev/mcp"],
+    },
+    remoteUrl: "https://mcp.sandscale.dev/mcp",
+  },
+  {
+    name: "corsair",
+    title: "Corsair",
+    description:
+      "Connect your assistant to Gmail, Slack, GitHub, Notion, Linear and 700+ more apps through one URL. Search the data synced from your apps, read and act in them, and set up routines, with your own rules deciding which changes wait for your approval. Built-in to-dos, files and memory. Official server run by Corsair. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration and PKCE); a Corsair account is required and free to start. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://corsair.dev/corsair-logo.png",
+    homepage: "https://corsair.dev/?utm_source=raycast-mcp-registry&utm_medium=directory",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.corsair.dev/mcp"],
+    },
+    remoteUrl: "https://mcp.corsair.dev/mcp",
+  },
+  {
+    name: "trackingtime",
+    title: "TrackingTime",
+    description:
+      "Time tracking software for agencies and professional services, built as an operational back office. Log hours, start and stop timers, and query projects, retainers, invoices, time off and payroll data from your AI assistant. Hosted Streamable HTTP server with OAuth 2.1 sign-in; a TrackingTime account is required (available on all plans, including Free). Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://trackingtime.co/wp-content/uploads/2024/09/Tracking-Time-Icon_512x512px-2.png",
+    homepage: "https://trackingtime.co/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.trackingtime.co/mcp"],
+    },
+    remoteUrl: "https://mcp.trackingtime.co/mcp",
+  },
+  {
+    name: "straitly",
+    title: "Straitly",
+    description:
+      "One OpenAI-compatible API gateway for 100+ AI models including Claude, GPT, Gemini, Grok and DeepSeek. Search models, inspect model metadata and live catalog pricing, compare models side by side, and run chat completions across providers. 5 tools. Official local stdio server `straitly-mcp` (MIT) through `npx`, requiring Node.js 18 or later. Catalog, pricing and comparison tools work without an API key; `chat_completion` requires a Straitly API key set as `STRAITLY_API_KEY` from straitly.ai (pay per token from prepaid credits).",
+    icon: "straitly.svg",
+    homepage: "https://github.com/Straitly-ai/straitly-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "straitly-mcp"],
+      env: {
+        STRAITLY_API_KEY: "YOUR_API_KEY_HERE",
+      },
+    },
+  },
+  {
+    name: "spacery",
+    title: "Spacery",
+    description:
+      "Host Matterport tours, E57 laser scans, Gaussian splats and 360 photos as 3D spaces shared by link. Paste the link to a Matterport space you own and it is hosted in minutes. Each space costs $5 a month, whatever its size, and the first space is a free private preview. Agents can also build guided tours and scavenger hunts in a space. Hosted Streamable HTTP server at https://app.spacery.dev/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. There is no API key to paste: the account links through a short code you approve in the browser, and payment goes through Stripe Checkout in the browser.",
+    icon: "https://raw.githubusercontent.com/lukehollis/spacery/main/assets/icon.png",
+    homepage: "https://spacery.dev/agents?utm_source=raycast&utm_medium=mcp-directory",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.spacery.dev/mcp"],
+    },
+    remoteUrl: "https://app.spacery.dev/mcp",
+  },
+  {
+    name: "structure",
+    title: "Structure",
+    description:
+      "Catastrophe simulator for reinsurers. It simulates each real catastrophe thousands of times, building by building, so cat modeling, pricing and exposure teams can validate their models against what one history hides. Each observed event, such as the 2025 Eaton fire, the 2016 Ellicott City flood or the 1994 Northridge earthquake, has a catalog of physically solved alternative histories with ground-up and gross losses, return periods, AAL and OEP. Structure also traces cascading effects and cleans and standardizes international exposure data so every region joins before a model runs. Agents can query catalogs, compare sisters, quote and run custom scenarios, and score wildfire runs against satellite radar. Hosted Streamable HTTP server at https://app.structure.ml/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.0 sign-in with dynamic client registration and PKCE, no API key to paste. A Structure account is required, and GPU runs spend prepaid tokens and are quoted before they start.",
+    icon: "https://www.structure.ml/icon.svg",
+    homepage: "https://app.structure.ml/agents.md",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.structure.ml/mcp"],
+    },
+    remoteUrl: "https://app.structure.ml/mcp",
+  },
+  {
     name: "databuddy",
     title: "Databuddy",
     description:
@@ -1726,13 +1937,14 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "getmattered",
     title: "GetMattered",
     description:
-      "Auto-Apply That Ends on an Interview. Search jobs matched to your resume, then apply from Raycast: GetMattered rewrites your resume for the posting, writes the cover letter and submits the application on the employer's own hiring system. Works with 34 hiring systems, including Workday, Greenhouse, Lever and Ashby. Also scores your resume against any job and preps you for the interview. Hosted remote Streamable HTTP server through `mcp-remote`; OAuth 2.1 sign-in with dynamic client registration, no API key to paste.",
+      "Auto-Apply That Ends on an Interview. Search jobs matched to your resume, then apply from Raycast: GetMattered rewrites your resume for the posting, writes the cover letter and submits the application on the employer's own hiring system. Works with 30+ hiring systems, including Workday, Greenhouse, Lever and Ashby. Also scores your resume against any job and preps you for the interview. Hosted Streamable HTTP server with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (dynamic client registration and PKCE), no API key to paste.",
     icon: "https://getmattered.com/apple-touch-icon.png",
     homepage: "https://getmattered.com/mcps?source=raycast-mcp-registry",
     configuration: {
       command: "npx",
       args: ["-y", "mcp-remote", "https://mcp.getmattered.com/mcp"],
     },
+    remoteUrl: "https://mcp.getmattered.com/mcp",
   },
   {
     name: "airbridge",
@@ -1830,6 +2042,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
         X_API_KEY: "<YOUR_API_KEY_HERE>",
       },
     },
+  },
+  {
+    name: "atwork",
+    title: "Atwork",
+    description:
+      "Atwork is a workspace for teams: sheets, tasks, pages and dashboards, with AI agents built in. Ask what is overdue, total a sheet by any field, add tasks, update rows, post comments and draft pages. The assistant acts as you and sees only what you can see, and actions outside your workspace are not offered. Hosted remote Streamable HTTP server at https://mcp.atwork.so/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (dynamic client registration and PKCE), no API key to paste. Works on the free plan. The hosted service is closed source.",
+    icon: "https://raw.githubusercontent.com/atwork-so/atwork-ai-plugin/main/.claude-plugin/icon.png",
+    homepage: "https://atwork.so/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.atwork.so/mcp"],
+    },
+    remoteUrl: "https://mcp.atwork.so/mcp",
   },
   {
     name: "ausca",
@@ -2058,6 +2283,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://api.cactal.ai/v1/mcp"],
     },
     remoteUrl: "https://api.cactal.ai/v1/mcp",
+  },
+  {
+    name: "call-me",
+    title: "Call Me",
+    description:
+      "Let your agent call their human. /call-me rings your own phone through the /call-me app for iPhone or Android, reads the agent's message aloud and returns your spoken reply as text; it also sends texts, so Claude Code, Cursor or Raycast AI can reach you when a task is done, blocked or needs a decision. It only ever calls you, never other numbers. 9 tools (call, say, hang_up, text, wait_for_reply and more). Hosted remote Streamable HTTP server at https://callmemcp.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in or API key: pass the 10-digit number from the app's My Number screen as `to`. The demo number 5550001234 answers automatically. Requires the /call-me app subscription (3-day free trial).",
+    icon: "https://callmemcp.com/icon-512.png",
+    homepage: "https://callmemcp.com/?utm_source=raycast",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://callmemcp.com/mcp"],
+    },
+    remoteUrl: "https://callmemcp.com/mcp",
   },
   {
     name: "callforme",
@@ -2576,6 +2814,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
   },
   {
+    name: "gsc-wizard",
+    title: "GSC Wizard",
+    description:
+      "SEO analysis of your own Google Search Console properties, plus GA4, Bing Webmaster Tools, Google Merchant Center, Google Ads (read only) and Yandex where you link them: performance summaries, top queries and pages, ranking changes, content decay, keyword cannibalization, CTR curves, anomaly and change-point detection, forecasts, URL inspection and IndexNow. Analyses run server-side on a data warehouse, so the model gets results instead of raw rows. Official server run by GSC Wizard. Hosted remote Streamable HTTP server at https://mcp.gscwizard.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, client ID metadata documents or dynamic client registration), no API key to paste. A GSC Wizard plan is required (7-day free trial, no card needed).",
+    icon: "https://raw.githubusercontent.com/jbobbink/seo-gsc-wizard/main/assets/logo.png",
+    homepage: "https://www.gscwizard.com/docs/mcp-and-chatgpt.html",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.gscwizard.com/mcp"],
+    },
+    remoteUrl: "https://mcp.gscwizard.com/mcp",
+  },
+  {
     name: "gtd-brain",
     title: "GTD Brain",
     description:
@@ -2623,13 +2874,13 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "edgepedia",
     title: "Edgepedia",
     description:
-      "Search and read Edgepedia, a free and growing encyclopedia with citations. Remote Streamable HTTP server at https://www.edgechat.ai/mcp; no sign-in, no API key.",
-    icon: "https://raw.githubusercontent.com/EdgePlat/edgepedia-mcp/main/logo-400.png",
+      "Search and read Edgepedia, a free and growing encyclopedia with citations across 519,000+ articles and 31 languages (five read-only tools: search, fetch, related, connect, and resolve). Remote Streamable HTTP server at https://www.edgepedia.org/mcp; no sign-in, no API key.",
+    icon: "https://www.edgepedia.org/assets/edgepedia-mark-512.png",
     homepage: "https://github.com/EdgePlat/edgepedia-mcp",
-    remoteUrl: "https://www.edgechat.ai/mcp",
+    remoteUrl: "https://www.edgepedia.org/mcp",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://www.edgechat.ai/mcp"],
+      args: ["-y", "mcp-remote", "https://www.edgepedia.org/mcp"],
     },
   },
   {
@@ -3373,7 +3624,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "multi-books",
     title: "Multi Books",
     description:
-      "Multi Books connects the books of your own Xero organizations, Zoho Books organizations and FreeAgent companies to Raycast - several companies at once, with one answer across all of them. Find invoices and bills, create invoices, estimates and credit notes, record bills, spending and payments, and read profit and loss, balance sheets and aged debtors, with a read-only switch per company. Hosted remote Streamable HTTP server; OAuth 2.1 sign-in with dynamic client registration, no API key to paste.",
+      "Multi Books connects the books of your own Zoho Books, FreeAgent and FreshBooks companies to Raycast. One question can cover all of them. Find invoices and bills, create invoices, estimates and credit notes, and record bills, spending and payments. Read profit and loss, balance sheets and aged debtors, with a read-only switch per company. Hosted remote server with OAuth 2.1 sign-in, no API key to paste.",
     icon: "https://lumman.co/icon-books-512.png",
     homepage: "https://lumman.co/mcp/multi-books",
     configuration: {
@@ -4251,6 +4502,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
   },
   {
+    name: "stabledomains",
+    title: "StableDomains",
+    description:
+      "Search domain availability, get live price quotes, suggest names, check drop radar and domain history, estimate value, and look up WHOIS/RDAP, DNS and email records. 11 public domain tools with no purchases; it cannot buy, renew, transfer, or change DNS or forwarding. Authless hosted Streamable HTTP MCP at https://stabledomains.net/api/mcp/discover. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js. Built for AI agents and developers.",
+    icon: "https://stabledomains.net/icon.png",
+    homepage: "https://stabledomains.net",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://stabledomains.net/api/mcp/discover"],
+    },
+    remoteUrl: "https://stabledomains.net/api/mcp/discover",
+  },
+  {
     name: "statuz",
     title: "Statuz",
     description:
@@ -4888,7 +5152,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   },
   {
     name: "ace-suno",
-    title: "Suno by Ace Data Cloud",
+    title: "Suno",
     description:
       "Generate and extend songs, separate stems and retrieve the finished tracks. A connected Ace Data Cloud account is required. Usage is billed to that account.",
     icon: "https://cdn.acedata.cloud/l3ffw7.jpg",
@@ -4901,7 +5165,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   },
   {
     name: "ace-nano-banana",
-    title: "Nano Banana by Ace Data Cloud",
+    title: "Nano Banana",
     description:
       "Generate images from text or edit a reference image, then retrieve the result. A connected Ace Data Cloud account is required. Usage is billed to that account.",
     icon: "https://cdn.acedata.cloud/859plc.jpg",
@@ -4914,20 +5178,22 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   },
   {
     name: "ace-gpt-image",
-    title: "GPT Image by Ace Data Cloud",
+    title: "GPT Image",
     description:
       "Generate and edit images with the image-only profile and retrieve completed results. A connected Ace Data Cloud account is required. Usage is billed to that account. Install uv to run the local image-only server.",
-    icon: "https://raw.githubusercontent.com/AceDataCloud/GPTImageDify/main/_assets/icon.png",
+    icon: "https://cdn.acedata.cloud/uploads/plugin-gpt-image-dify-b525d3451af82c229d95.png",
     homepage: "https://github.com/AceDataCloud/OpenAIMCP",
+    apiKeyUrl:
+      "https://platform.acedata.cloud/console/applications?utm_source=raycast&utm_medium=referral&utm_campaign=evergreen",
     configuration: {
       command: "uvx",
-      args: ["--from", "mcp-openai-pro==2026.11.24.0", "mcp-openai-pro", "--profile", "gpt-image"],
+      args: ["--from", "mcp-openai-pro>=2026.11.27.1", "mcp-openai-pro", "--profile", "gpt-image"],
       env: { ACEDATACLOUD_API_TOKEN: "YOUR_ACE_APPLICATION_TOKEN" },
     },
   },
   {
     name: "ace-seedance",
-    title: "Seedance by Ace Data Cloud",
+    title: "Seedance",
     description:
       "Generate a video from text or an image and retrieve the finished clip. A connected Ace Data Cloud account is required. Usage is billed to that account.",
     icon: "https://cdn.acedata.cloud/9q90dl.png",
@@ -4940,7 +5206,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   },
   {
     name: "ace-seedream",
-    title: "Seedream by Ace Data Cloud",
+    title: "Seedream",
     description:
       "Create, edit or decompose images and retrieve the generated files. A connected Ace Data Cloud account is required. Usage is billed to that account.",
     icon: "https://cdn.acedata.cloud/9egrbn.png",
@@ -4953,7 +5219,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   },
   {
     name: "ace-kling",
-    title: "Kling by Ace Data Cloud",
+    title: "Kling",
     description:
       "Create or extend videos, build storyboards and check task results. A connected Ace Data Cloud account is required. Usage is billed to that account.",
     icon: "https://cdn.acedata.cloud/qpbbbb.jpg",
@@ -4966,7 +5232,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   },
   {
     name: "ace-veo",
-    title: "Veo by Ace Data Cloud",
+    title: "Veo",
     description:
       "Create video from a text prompt or reference image and retrieve the result. A connected Ace Data Cloud account is required. Usage is billed to that account.",
     icon: "https://cdn.acedata.cloud/8nxyy9.jpg",
@@ -4979,7 +5245,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   },
   {
     name: "ace-hailuo",
-    title: "Hailuo by Ace Data Cloud",
+    title: "Hailuo",
     description:
       "Animate an image or generate a video from text and check task progress. A connected Ace Data Cloud account is required. Usage is billed to that account.",
     icon: "https://cdn.acedata.cloud/0qg4gp.png",
@@ -4992,10 +5258,10 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   },
   {
     name: "ace-fish",
-    title: "Fish Audio by Ace Data Cloud",
+    title: "Fish Audio",
     description:
       "Turn a script into speech and discover the available speech models. A connected Ace Data Cloud account is required. Usage is billed to that account.",
-    icon: "https://raw.githubusercontent.com/AceDataCloud/FishAudioDify/main/_assets/icon.png",
+    icon: "https://cdn.acedata.cloud/uploads/plugin-fish-audio-raycast-48efe1dc469487d521b2.png",
     homepage: "https://github.com/AceDataCloud/FishMCP",
     configuration: {
       command: "npx",
@@ -5005,7 +5271,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   },
   {
     name: "ace-serp",
-    title: "Google Search by Ace Data Cloud",
+    title: "Google Search",
     description:
       "Find web, image, news, map and video results with location and language options. A connected Ace Data Cloud account is required. Usage is billed to that account.",
     icon: "https://cdn.acedata.cloud/27e11e555d.png",
@@ -5018,10 +5284,10 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   },
   {
     name: "ace-aichat",
-    title: "AI Chat by Ace Data Cloud",
+    title: "AI Chat",
     description:
       "Discover supported models and start or continue a conversation. A connected Ace Data Cloud account is required. Usage is billed to that account.",
-    icon: "https://raw.githubusercontent.com/AceDataCloud/ModelProviderDify/main/_assets/icon.png",
+    icon: "https://cdn.acedata.cloud/uploads/plugin-aichat-model-provider-3e2c6e2d1a61a549dae2.png",
     homepage: "https://github.com/AceDataCloud/AiChatMCP",
     configuration: {
       command: "npx",
@@ -5031,7 +5297,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   },
   {
     name: "ace-flux",
-    title: "FLUX by Ace Data Cloud",
+    title: "FLUX",
     description:
       "Generate or edit images from prompts and retrieve completed tasks. A connected Ace Data Cloud account is required. Usage is billed to that account.",
     icon: "https://cdn.acedata.cloud/ogm2oa.png",
@@ -5041,6 +5307,191 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://flux.mcp.acedata.cloud/mcp"],
     },
     remoteUrl: "https://flux.mcp.acedata.cloud/mcp",
+  },
+  {
+    name: "ace-happyhorse",
+    title: "HappyHorse",
+    description:
+      "Generate and edit videos using prompts, images or reference media, then retrieve the finished clips. Sign in with an Ace Data Cloud account. Usage is billed to that account.",
+    icon: "https://cdn.acedata.cloud/2841e8c719.png",
+    homepage: "https://github.com/AceDataCloud/HappyHorseMCP",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://happyhorse.mcp.acedata.cloud/mcp"],
+    },
+    remoteUrl: "https://happyhorse.mcp.acedata.cloud/mcp",
+  },
+  {
+    name: "ace-wan",
+    title: "Wan",
+    description:
+      "Create Wan videos from prompts or images and look up previous generation tasks. Sign in with an Ace Data Cloud account. Usage is billed to that account.",
+    icon: "https://cdn.acedata.cloud/a033884259.png",
+    homepage: "https://github.com/AceDataCloud/WanMCP",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://wan.mcp.acedata.cloud/mcp"],
+    },
+    remoteUrl: "https://wan.mcp.acedata.cloud/mcp",
+  },
+  {
+    name: "ace-luma",
+    title: "Luma",
+    description:
+      "Create Luma videos from text or images, extend a clip, and retrieve results. Sign in with an Ace Data Cloud account. Usage is billed to that account.",
+    icon: "https://cdn.acedata.cloud/ahjfwi.png",
+    homepage: "https://github.com/AceDataCloud/LumaMCP",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://luma.mcp.acedata.cloud/mcp"],
+    },
+    remoteUrl: "https://luma.mcp.acedata.cloud/mcp",
+  },
+  {
+    name: "ace-minimax",
+    title: "MiniMax",
+    description:
+      "Generate MiniMax videos from text, images or audio and check the status of each task. Sign in with an Ace Data Cloud account. Usage is billed to that account.",
+    icon: "https://cdn.acedata.cloud/2440b75bb8.png",
+    homepage: "https://github.com/AceDataCloud/MinimaxMCP",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://minimax.mcp.acedata.cloud/mcp"],
+    },
+    remoteUrl: "https://minimax.mcp.acedata.cloud/mcp",
+  },
+  {
+    name: "ace-producer",
+    title: "Producer",
+    description:
+      "Write lyrics, generate and extend songs, and retrieve audio results from Producer. Sign in with an Ace Data Cloud account. Usage is billed to that account.",
+    icon: "https://cdn.acedata.cloud/id0mz5.jpg",
+    homepage: "https://github.com/AceDataCloud/ProducerMCP",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://producer.mcp.acedata.cloud/mcp"],
+    },
+    remoteUrl: "https://producer.mcp.acedata.cloud/mcp",
+  },
+  {
+    name: "ace-tripo",
+    title: "Tripo",
+    description:
+      "Generate and texture 3D models with Tripo, rig a model, and check its task status. Sign in with an Ace Data Cloud account. Usage is billed to that account.",
+    icon: "https://cdn.acedata2.cloud/tripo/catalog/tripo-icon-a80c573eb58a.png",
+    homepage: "https://github.com/AceDataCloud/TripoMCP",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://tripo.mcp.acedata.cloud/mcp"],
+    },
+    remoteUrl: "https://tripo.mcp.acedata.cloud/mcp",
+  },
+  {
+    name: "ace-qwen-image",
+    title: "Qwen Image",
+    description:
+      "Generate or edit images with Qwen Image and retrieve completed tasks. Sign in with an Ace Data Cloud account. Usage is billed to that account.",
+    icon: "https://cdn.acedata.cloud/uploads/ecosystem-qwen-image-20a1e4fe844e2007e9fb.png",
+    homepage: "https://github.com/AceDataCloud/QwenImageMCP",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://qwen-image.mcp.acedata.cloud/mcp"],
+    },
+    remoteUrl: "https://qwen-image.mcp.acedata.cloud/mcp",
+  },
+  {
+    name: "ace-grok",
+    title: "Grok",
+    description:
+      "Chat with Grok or generate videos from text and images. Sign in with an Ace Data Cloud account. Usage is billed to that account.",
+    icon: "https://cdn.acedata.cloud/p1ge98.png",
+    homepage: "https://github.com/AceDataCloud/GrokMCP",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://grok.mcp.acedata.cloud/mcp"],
+    },
+    remoteUrl: "https://grok.mcp.acedata.cloud/mcp",
+  },
+  {
+    name: "ace-glm",
+    title: "GLM",
+    description:
+      "List available GLM models and send chat messages. Sign in with an Ace Data Cloud account. Usage is billed to that account.",
+    icon: "https://cdn.acedata.cloud/uploads/71c11f3e-043a-4974-833d-a346d489a232",
+    homepage: "https://github.com/AceDataCloud/GlmMCP",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://glm.mcp.acedata.cloud/mcp"],
+    },
+    remoteUrl: "https://glm.mcp.acedata.cloud/mcp",
+  },
+  {
+    name: "ace-image-to-text",
+    title: "Image to Text",
+    description:
+      "Recognize text in images and retrieve earlier recognition results. Install uv and connect an Ace Data Cloud application key. Usage is billed to that account.",
+    icon: "https://cdn.acedata.cloud/uploads/plugin-image-to-text-d1f3dde54cfb4ef90caa.png",
+    homepage: "https://github.com/AceDataCloud/Image2TextMCP",
+    apiKeyUrl:
+      "https://platform.acedata.cloud/console/applications?utm_source=raycast&utm_medium=referral&utm_campaign=evergreen",
+    configuration: {
+      command: "uvx",
+      args: ["mcp-image2text"],
+      env: { ACEDATACLOUD_API_TOKEN: "YOUR_ACE_APPLICATION_TOKEN" },
+    },
+  },
+  {
+    name: "ace-digital-human",
+    title: "Digital Human",
+    description:
+      "Create avatar videos from media you have permission to use and retrieve completed video tasks. Install uv and connect an Ace Data Cloud application key. Usage is billed to that account.",
+    icon: "https://cdn.acedata.cloud/uploads/1083534c-b49d-4242-899e-b0d9190dddbc",
+    homepage: "https://github.com/AceDataCloud/DigitalHumanMCP",
+    apiKeyUrl:
+      "https://platform.acedata.cloud/console/applications?utm_source=raycast&utm_medium=referral&utm_campaign=evergreen",
+    configuration: {
+      command: "uvx",
+      args: ["mcp-digitalhuman"],
+      env: { ACEDATACLOUD_API_TOKEN: "YOUR_ACE_APPLICATION_TOKEN" },
+    },
+  },
+  {
+    name: "ace-maestro",
+    title: "Maestro",
+    description:
+      "Create videos with Maestro, list recent tasks, and retrieve an existing result. Sign in with an Ace Data Cloud account. Usage is billed to that account.",
+    icon: "https://cdn.acedata.cloud/uploads/c05acf25-8990-4004-9a29-6fa6865ed66f",
+    homepage: "https://github.com/AceDataCloud/MaestroMCP",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://maestro.mcp.acedata.cloud/mcp"],
+    },
+    remoteUrl: "https://maestro.mcp.acedata.cloud/mcp",
+  },
+  {
+    name: "ace-short-url",
+    title: "Short URL",
+    description: "Create short links for individual URLs or a batch of URLs. Sign in with an Ace Data Cloud account.",
+    icon: "https://cdn.acedata.cloud/uploads/plugin-shorturl-raycast-770511373c58e4d298e4.png",
+    homepage: "https://github.com/AceDataCloud/ShortURLMCP",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://shorturl.mcp.acedata.cloud/mcp"],
+    },
+    remoteUrl: "https://shorturl.mcp.acedata.cloud/mcp",
+  },
+  {
+    name: "ace-web-extractor",
+    title: "Web Extractor",
+    description:
+      "Extract content from a web page or render it first, then retrieve the result. Sign in with an Ace Data Cloud account. Usage is billed to that account.",
+    icon: "https://cdn.acedata.cloud/0442b4af2f.png",
+    homepage: "https://github.com/AceDataCloud/WebExtratorMCP",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://webextrator.mcp.acedata.cloud/mcp"],
+    },
+    remoteUrl: "https://webextrator.mcp.acedata.cloud/mcp",
   },
   {
     name: "elevenlabs",

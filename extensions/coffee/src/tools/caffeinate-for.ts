@@ -29,7 +29,7 @@ export default async function (input: Input) {
   const totalSeconds = calculateDuration({ hours, minutes, seconds });
   const formattedTime = `${hours ? `${hours}h` : ""}${minutes ? `${minutes}m` : ""}${seconds ? `${seconds}s` : ""}`;
 
-  const prevention = await startCaffeinate({ menubar: true, status: true }, undefined, `-t ${totalSeconds}`, {
+  const { prevention } = await startCaffeinate({ menubar: true, status: true }, undefined, `-t ${totalSeconds}`, {
     kind: "for",
     endsAt: new Date(Date.now() + totalSeconds * 1000).toISOString(),
   });

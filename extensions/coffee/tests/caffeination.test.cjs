@@ -41,6 +41,21 @@ test("persists the caffeinate PID and creation time and recovers it after a Rayc
   );
 });
 
+for (const platform of ["darwin", "win32"]) {
+  test(`starting Coffee on ${platform} returns the session identity and sleep prevention together`, async () => {
+    const h = createHarness({ platform, preferences: { preventDisplay: true, preventSystem: false } });
+    const utils = h.load("utils.ts");
+    const started = await utils.startCaffeinate(quiet);
+    assert.ok(started.sessionId);
+    assert.deepEqual({ ...started.prevention }, { display: true, system: false, systemOnAC: false });
+    const expectedId =
+      platform === "win32"
+        ? JSON.parse(h.storage.get("caffeinationReason")).sessionId
+        : (await utils.getCaffeinationState()).sessionId;
+    assert.equal(started.sessionId, expectedId);
+  });
+}
+
 test("untracked caffeinate processes are external and cannot be stopped or adopted by matching flags", async () => {
   const h = createHarness();
   h.addProcess(900);

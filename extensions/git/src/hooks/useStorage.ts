@@ -17,10 +17,10 @@ const rootCache = new Cache();
  *
  * @param key - Unique storage key (same as former `useCachedState` key for migration).
  * @param initialState - Value used before storage is ready and when the key does not exist yet.
- * @returns Tuple of state and setter (same shape as `useCachedState`).
+ * @returns Tuple of state, setter, and whether the stored value is still being read.
  */
-export function useStorage<T>(key: string, initialState: T): [T, Dispatch<SetStateAction<T>>] {
-  const { data, mutate } = useCachedPromise(
+export function useStorage<T>(key: string, initialState: T): [T, Dispatch<SetStateAction<T>>, boolean] {
+  const { data, mutate, isLoading } = useCachedPromise(
     async (cacheKey: string) => {
       const cachedRaw = rootCache.get(cacheKey);
       if (cachedRaw !== undefined) {
@@ -63,5 +63,5 @@ export function useStorage<T>(key: string, initialState: T): [T, Dispatch<SetSta
     [key, mutate],
   );
 
-  return [data, setValue];
+  return [data, setValue, isLoading];
 }

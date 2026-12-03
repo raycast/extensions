@@ -4,6 +4,7 @@ import {
   Alert,
   Color,
   Icon,
+  Keyboard,
   List,
   Toast,
   confirmAlert,
@@ -19,6 +20,8 @@ import {
   setAutomatic,
 } from "macos-fan-control-client";
 import { speedLabel } from "./labels";
+import { describeError, needsSetup } from "./install";
+import { SetupAction, setupPrimaryAction } from "./setup";
 
 // Speeds the cooldown can hold, and the temperatures it releases below. The
 // low speeds ask for confirmation because the SMC honours the forced target
@@ -62,7 +65,10 @@ export default function Command() {
       revalidate();
     } catch (error) {
       await toast.hide();
-      showFailureToast(error, { title: "Failed" });
+      showFailureToast(describeError(error), {
+        title: "Failed",
+        primaryAction: setupPrimaryAction(error),
+      });
     }
   }
 
@@ -85,6 +91,33 @@ export default function Command() {
     );
   }
 
+  // The temperatures below cannot be applied without the helper, so a failure
+  // replaces them instead of sitting above a list that would only error.
+  if (error) {
+    return (
+      <List isLoading={isLoading}>
+        <List.Section title="Fan Control Unavailable">
+          <List.Item
+            icon={Icon.ExclamationMark}
+            title={describeError(error)}
+            subtitle="Retrying automatically."
+            actions={
+              <ActionPanel>
+                {needsSetup(error) ? <SetupAction /> : null}
+                <Action
+                  title="Refresh"
+                  icon={Icon.ArrowClockwise}
+                  shortcut={Keyboard.Shortcut.Common.Refresh}
+                  onAction={revalidate}
+                />
+              </ActionPanel>
+            }
+          />
+        </List.Section>
+      </List>
+    );
+  }
+
   return (
     <List
       isLoading={isLoading}
@@ -104,15 +137,6 @@ export default function Command() {
         </List.Dropdown>
       }
     >
-      {error ? (
-        <List.Section title="Fan Control Unavailable">
-          <List.Item
-            icon={Icon.ExclamationMark}
-            title={error.message}
-            subtitle="Retrying automatically."
-          />
-        </List.Section>
-      ) : null}
       {cooling ? (
         <List.Section title="Active cooldown">
           <List.Item

@@ -6,6 +6,11 @@
 - On Windows, they say so whenever **Prevent system sleep** is off, because keeping only the display on doesn't stop Windows from sleeping.
 - When you ask whether Coffee is keeping your computer awake, the answer now follows the options its session started with, even if you've changed them since.
 
+## [Keep schedule changes made as it starts] - 2026-12-03
+
+- Deleting, editing or pausing today's schedule just as it started could leave its session running and bring the old schedule back. Coffee now checks the schedule again before and after starting it. If it changed meanwhile, Coffee stops the session instead of saving the old schedule back, and a schedule deleted just before its start no longer replaces a session you started yourself ([#34024](https://github.com/raycast/extensions/issues/34024)).
+- Deleting a schedule in Schedule Caffeination right after it starts now stops its session, even before the list shows it as running.
+
 ## [Allow the screen saver while the display stays awake] - 2026-11-30
 
 - Add the **Allow screen saver** preference. On macOS, **Prevent display sleep** also kept the screen saver from starting. With this option, Coffee keeps the display awake and starts the screen saver after the Lock Screen delay, following macOS's default rules, for example waiting while another app keeps the display awake during video playback or a call. Your Mac still locks if it requires a password after the screen saver begins.

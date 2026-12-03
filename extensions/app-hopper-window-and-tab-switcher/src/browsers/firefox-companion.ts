@@ -12,6 +12,7 @@ export interface FirefoxCompanionRelease {
 }
 
 const MAX_XPI_BYTES = 10 * 1024 * 1024;
+const RELEASE_FEED = "https://raw.githubusercontent.com/chenghsj/app-hopper/main/assets/companion-integration.json";
 
 function httpsUrl(value: string): URL {
   const url = new URL(value);
@@ -37,11 +38,31 @@ function validateRelease(value: unknown): FirefoxCompanionRelease {
   return release as FirefoxCompanionRelease;
 }
 
-export async function getFirefoxCompanionRelease(): Promise<FirefoxCompanionRelease | null> {
+export async function getFirefoxCompanionRelease(
+  fetcher: typeof fetch = fetch,
+): Promise<FirefoxCompanionRelease | null> {
   const assets = getRaycastPaths().assetsPath ?? path.resolve("assets");
   const config = JSON.parse(await readFile(path.join(assets, "companion-integration.json"), "utf8"));
   if (config.companion === null) return null;
-  return validateRelease(config.companion);
+  const bundled = validateRelease(config.companion);
+  try {
+    const response = await fetcher(RELEASE_FEED, { redirect: "error", signal: AbortSignal.timeout(3000) });
+    if (!response.ok) return bundled;
+    const metadata: unknown = await response.json();
+    if (!metadata || typeof metadata !== "object" || !("companion" in metadata)) return bundled;
+    const latest = validateRelease(metadata.companion);
+    const expectedUrl = `https://github.com/chenghsj/app-hopper/releases/download/companion-v${latest.version}/app-hopper-companion-${latest.version}.xpi`;
+    if (
+      latest.xpiUrl === expectedUrl &&
+      latest.version.split(".")[0] === bundled.version.split(".")[0] &&
+      hasFirefoxCompanionUpdate([bundled.version], latest)
+    ) {
+      return latest;
+    }
+  } catch {
+    // Offline or invalid feed: the bundled release is still independently verifiable.
+  }
+  return bundled;
 }
 
 export function hasFirefoxCompanionUpdate(versions: string[], release: FirefoxCompanionRelease): boolean {

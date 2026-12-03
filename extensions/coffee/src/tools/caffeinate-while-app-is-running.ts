@@ -31,10 +31,15 @@ export default async function (input: Input) {
   }
 
   const windowArg = target.windowHandle ? ` -wh ${target.windowHandle}` : "";
-  const prevention = await startCaffeinate({ menubar: true, status: true }, undefined, `-w ${target.id}${windowArg}`, {
-    kind: "while",
-    appName: application,
-  });
+  const { prevention } = await startCaffeinate(
+    { menubar: true, status: true },
+    undefined,
+    `-w ${target.id}${windowArg}`,
+    {
+      kind: "while",
+      appName: application,
+    },
+  );
 
   return caffeinationReply(`while ${application} is running`, prevention);
 }
