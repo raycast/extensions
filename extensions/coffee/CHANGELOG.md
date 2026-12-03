@@ -1,5 +1,10 @@
 # Coffee Changelog
 
+## [Caffeinate Until and schedules end on time] - 2026-12-03
+
+- Caffeinate Until and schedules now end at their end time. Coffee turned the end time into a duration before it stopped the running session and started the new one, so they ended late by however long that took ([#34020](https://github.com/raycast/extensions/issues/34020)).
+- On Windows, they also end at their end time when the clock changes while they run.
+
 ## [End timed sessions on time after the Mac sleeps] - 2026-12-03
 
 - On macOS, sessions with a time limit ran past their end by however long the Mac slept, because `caffeinate`'s timer doesn't count time asleep: Caffeinate For, Caffeinate Until, the menu bar's durations, schedules, and AI requests with a duration or end time. Coffee now stops its session the first time it checks after the end, and the menu bar and Caffeinate Status check about once a minute ([#34023](https://github.com/raycast/extensions/issues/34023)).

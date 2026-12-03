@@ -145,6 +145,7 @@ async function handleScheduledCaffeinate(schedule: Schedule): Promise<boolean> {
       day: schedule.day,
       from: schedule.from,
       to: schedule.to,
+      endsAt: endTime.toISOString(),
     });
     // A delete or edit made during the start didn't see this session running, so it didn't stop it.
     if (!(await isStillStored(schedule))) {

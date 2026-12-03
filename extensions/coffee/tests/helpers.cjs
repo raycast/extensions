@@ -48,14 +48,14 @@ function createHarness(options = {}) {
   const supportPath = makeTempDir("coffee-test-");
   const storage = options.storage ?? new Map();
   const table = new Map();
-  // Offsets added to the wall clock (Date) and to the clock that counts time asleep (process.hrtime).
-  const clock = { wallMs: 0, monotonicMs: 0 };
+  // Tests can freeze the wall clock or offset it and the monotonic clock independently.
+  const clock = { now: options.now, wallMs: 0, monotonicMs: 0 };
   class ShiftedDate extends Date {
     constructor(...args) {
-      super(...(args.length ? args : [Date.now() + clock.wallMs]));
+      super(...(args.length ? args : [(clock.now ?? Date.now()) + clock.wallMs]));
     }
     static now() {
-      return Date.now() + clock.wallMs;
+      return (clock.now ?? Date.now()) + clock.wallMs;
     }
   }
   const createdAt = "Wed Oct 21 10:00:00 2026";
@@ -164,4 +164,5 @@ function createHarness(options = {}) {
     supportPath,
   };
 }
+
 module.exports = { createHarness, loadSource, makeTempDir };
