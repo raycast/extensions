@@ -93,7 +93,7 @@ export const TaskList: React.FunctionComponent<TaskListProps> = ({
         </>
       ) : (
         groupedTasks.map((group) => (
-          <List.Section key={group.title} title={group.title}>
+          <List.Section key={group.key} title={group.title}>
             {group.tasks.map((t) => {
               return (
                 <List.Item

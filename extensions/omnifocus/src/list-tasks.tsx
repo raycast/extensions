@@ -23,8 +23,8 @@ function listTasks(perspective: string) {
 
 /** The view to open with: the Default Perspective preference, or All Tasks when it's empty. */
 function getDefaultPerspective(preference?: string) {
-  const name = preference?.trim();
-  return !name || name.toLowerCase() === ALL_TASKS_TITLE.toLowerCase() ? ALL_TASKS : name;
+  // Any name is a perspective, even "All Tasks": a custom perspective can have that name.
+  return preference?.trim() || ALL_TASKS;
 }
 
 export default function PerspectivesCommand() {

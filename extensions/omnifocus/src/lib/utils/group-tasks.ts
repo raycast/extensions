@@ -1,12 +1,15 @@
 import { OmniFocusTask } from "../types/task";
 import { GroupBy } from "../components/task-list";
 
-export function groupTasks(tasks: OmniFocusTask[], groupBy: GroupBy): { title: string; tasks: OmniFocusTask[] }[] {
+/** A section of the task list. `key` is unique; titles can repeat (e.g. a project named "Inbox"). */
+export type TaskGroup = { key: string; title: string; tasks: OmniFocusTask[] };
+
+export function groupTasks(tasks: OmniFocusTask[], groupBy: GroupBy): TaskGroup[] {
   // Ensure tasks is an array
   const taskArray = Array.isArray(tasks) ? tasks : [];
 
   if (!taskArray.length || groupBy === "none") {
-    return [{ title: "All Tasks", tasks: taskArray }];
+    return [{ key: "all", title: "All Tasks", tasks: taskArray }];
   }
 
   switch (groupBy) {
@@ -28,7 +31,9 @@ export function groupTasks(tasks: OmniFocusTask[], groupBy: GroupBy): { title: s
           return a.localeCompare(b);
         })
         .map(([projectName, tasks]) => ({
-          title: projectName || "Inbox",
+          key: `project:${projectName}`,
+          // The inbox section is "Inbox"; a project that is actually named "Inbox" is labeled so the two differ.
+          title: projectName === "" ? "Inbox" : projectName === "Inbox" ? "Inbox (Project)" : projectName,
           tasks,
         }));
     }
@@ -61,6 +66,7 @@ export function groupTasks(tasks: OmniFocusTask[], groupBy: GroupBy): { title: s
           return a.localeCompare(b);
         })
         .map(([title, tasks]) => ({
+          key: `tag:${title}`,
           title,
           tasks: tasks.sort((a, b) => a.name.localeCompare(b.name)),
         }))
@@ -90,12 +96,13 @@ export function groupTasks(tasks: OmniFocusTask[], groupBy: GroupBy): { title: s
       return priorityOrder
         .filter((priority) => groupedByPriority.get(priority)?.length)
         .map((priority) => ({
+          key: `priority:${priority}`,
           title: priority,
           tasks: groupedByPriority.get(priority) || [],
         }));
     }
 
     default:
-      return [{ title: "All Tasks", tasks: taskArray }];
+      return [{ key: "all", title: "All Tasks", tasks: taskArray }];
   }
 }
