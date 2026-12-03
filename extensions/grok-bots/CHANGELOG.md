@@ -1,6 +1,6 @@
 # Grok Bots Changelog
 
-## [Windows Support] - {PR_MERGE_DATE}
+## [Windows Support] - 2026-12-03
 
 - Added Windows support: Bots are read from `%APPDATA%\Grok Bot`.
 - Auto-send works on Windows: it brings Grok Bot to the front, checks the message box through UI Automation, and presses Enter (or Ctrl+Enter), with the same "only send your exact prompt" safeguard as on macOS.
