@@ -1,6 +1,6 @@
 # Font Sniper Changelog
 
-## [Font Previews, Search, and Raycast AI] - {PR_MERGE_DATE}
+## [Font Previews, Search, and Raycast AI] - 2026-12-03
 
 - Preview a website font before downloading it and inspect its family, style, and glyph count.
 - Copy font names and source URLs, or look up a family on Google Fonts and the web.
