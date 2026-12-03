@@ -1,5 +1,19 @@
 # SomaFM for Raycast Changelog
 
+## [Playback Controls] - 2026-12-02
+
+### Added
+
+- Menu bar shows the playing station and current song, with a Stop item (⌘S)
+- Stop SomaFM Playback command, which you can bind to a hotkey (for stations playing in the background in VLC)
+- Stop Playback action (⌘⇧S) in Browse Stations
+- Menu bar lists recently played stations when you have no favorites
+
+### Fixed
+
+- Playing a station now stops the one already playing, instead of stacking up hidden VLC players
+- Menu bar no longer flashes while it refreshes
+
 ## [Security Fix] - 2026-03-17
 
 - Bump lodash/lodash-es to fix prototype pollution vulnerability (CVE-2025-13465)

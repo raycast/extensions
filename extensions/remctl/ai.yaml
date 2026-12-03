@@ -1,0 +1,177 @@
+instructions: |
+  RemCTL controls Apple Reminders on this Mac, including features Reminders keeps to itself: sections, synced tags, subtasks, smart lists, templates, and urgent reminders.
+
+  - Every reminder has a numeric id. Get ids from get-reminders, find-reminders, or get-list-reminders before you change a reminder. Never guess an id.
+  - get-reminders returns today's date in its "today" field. Pass due dates as "YYYY-MM-DD" for all-day reminders or "YYYY-MM-DD HH:MM" (24-hour, local time) for timed ones. Work out relative dates such as "tomorrow" or "next Friday" yourself.
+  - Address lists by name. Call get-lists when a name might be ambiguous, or when you need list ids, sections, or counts.
+  - Use one call with several ids (set-completion, delete-reminders) instead of one call per reminder. Use add-multiple-reminders for several plain reminders.
+  - Only delete what the user asked to delete. Deleted reminders can be restored for 30 days with get-recently-deleted and restore-reminder.
+  - Tags never include "#" in tool inputs. Show them with "#" to the user.
+  - When a write returns status "error", read error.code and error.message, fix the input, and try once more. If it still fails, say why. Never retry an id reported as "uncertain"; check it with get-reminder first.
+  - After a change, confirm it in one short sentence. Show reminders as Markdown links built from their link field, like [Buy milk](x-apple-reminderkit://...), followed by the list and due date.
+
+skills:
+  - name: daily-review
+    title: Daily Review
+
+evals:
+  - input: "@remctl what's due today?"
+    mocks:
+      get-reminders:
+        view: today
+        today: Tue Dec 01 2026
+        count: 2
+        reminders:
+          - { id: 103, title: Prepare NPC notes, list: Podcasts, due: "2026-12-01 11:00", repeats: Every week on Wednesday, link: "x-apple-reminderkit://REMCDReminder/A" }
+          - { id: 5814, title: Consider Raycast extension, list: Projects, section: RemCTL, due: "2026-12-01 18:30", link: "x-apple-reminderkit://REMCDReminder/B" }
+    expected:
+      - callsTool:
+          name: get-reminders
+          arguments:
+            view: today
+      - includes: NPC notes
+
+  - input: "@remctl remind me to call the dentist tomorrow at 10am"
+    mocks:
+      get-reminders: { view: today, today: Tue Dec 01 2026, count: 0, reminders: [] }
+      create-reminder: { status: created, numericId: 9001, title: Call the dentist }
+    expected:
+      - callsTool:
+          name: create-reminder
+          arguments:
+            title: { includes: dentist }
+            due: "2026-12-02 10:00"
+
+  - input: "@remctl add milk, eggs, and bread to my Shopping list"
+    mocks:
+      add-multiple-reminders: { status: completed, created: 3, createdIds: [9101, 9102, 9103], errors: [], total: 3 }
+    expected:
+      - callsTool:
+          name: add-multiple-reminders
+          arguments:
+            reminders: { includes: milk }
+      - not:
+          callsTool: delete-reminders
+
+  - input: "@remctl mark the newsletter reminder as done"
+    mocks:
+      find-reminders:
+        query: newsletter
+        total: 1
+        reminders:
+          - { id: 42, title: Finish newsletter editing, list: Editorial, link: "x-apple-reminderkit://REMCDReminder/C" }
+      set-completion: { status: completed, id: 42, title: Finish newsletter editing }
+    expected:
+      - callsTool: find-reminders
+      - callsTool:
+          name: set-completion
+          arguments:
+            reminderIds: { eq: [42] }
+
+  - input: "@remctl what's in my Projects list?"
+    mocks:
+      get-list-reminders:
+        list: Projects
+        listId: 26
+        sections: [RemCTL, Cobots]
+        count: 2
+        reminders:
+          - { id: 5814, title: Consider Raycast extension, list: Projects, section: RemCTL }
+          - { id: 5901, title: Ship Cobots beta, list: Projects, section: Cobots }
+    expected:
+      - callsTool:
+          name: get-list-reminders
+          arguments:
+            list: { includes: Projects }
+
+  - input: "@remctl create a Groceries list with a 🛒 icon"
+    mocks:
+      create-list: { status: created, id: 300, title: Groceries }
+    expected:
+      - callsTool:
+          name: create-list
+          arguments:
+            name: Groceries
+            groceries: true
+            emoji: "🛒"
+
+  - input: "@remctl make a smart list called Focus with my flagged, high priority reminders"
+    mocks:
+      manage-smart-list: { status: created, id: 171, name: Focus }
+    expected:
+      - callsTool:
+          name: manage-smart-list
+          arguments:
+            action: create
+            name: Focus
+            flagged: true
+
+  - input: "@remctl push everything overdue to tomorrow"
+    usedAsExample: false
+    mocks:
+      get-reminders:
+        view: overdue
+        today: Tue Dec 01 2026
+        count: 1
+        reminders:
+          - { id: 77, title: Renew passport, list: Reminders, due: "2026-11-28" }
+      update-reminder: { status: updated, id: 77, title: Renew passport }
+    expected:
+      - callsTool:
+          name: get-reminders
+          arguments:
+            view: overdue
+      - callsTool:
+          name: update-reminder
+          arguments:
+            reminderId: 77
+            due: "2026-12-02"
+
+  - input: "@remctl delete the dentist reminder"
+    mocks:
+      find-reminders:
+        query: dentist
+        total: 1
+        reminders:
+          - { id: 42, title: Call the dentist, list: Personal, link: "x-apple-reminderkit://REMCDReminder/D" }
+      delete-reminders: { status: deleted, deleted: [42] }
+    expected:
+      - callsTool: find-reminders
+      - callsTool:
+          name: delete-reminders
+          arguments:
+            reminderIds: { eq: [42] }
+      - not:
+          callsTool: delete-list
+
+  - input: "@remctl delete my Old Projects list"
+    mocks:
+      get-lists:
+        lists:
+          - { id: 12, title: Old Projects, count: 4 }
+          - { id: 13, title: Projects, count: 9 }
+      delete-list: { status: deleted, id: 12, title: Old Projects }
+    expected:
+      - callsTool:
+          name: delete-list
+          arguments:
+            list: Old Projects
+      - not:
+          callsTool: delete-reminders
+
+  - input: "@remctl bring back the passport reminder I deleted, into my Errands list"
+    mocks:
+      get-recently-deleted:
+        items:
+          - { restoreId: 5, title: Renew passport, deletedDate: "2026-11-30" }
+          - { restoreId: 6, title: Pay rent, deletedDate: "2026-11-29" }
+        total: 2
+        hasMore: false
+      restore-reminder: { status: restored, id: 88, title: Renew passport, list: Errands }
+    expected:
+      - callsTool: get-recently-deleted
+      - callsTool:
+          name: restore-reminder
+          arguments:
+            restoreId: 5
+            list: { includes: Errands }
