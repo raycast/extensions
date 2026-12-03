@@ -6740,18 +6740,6 @@ export const COMMUNITY_ENTRIES: RegistryEntry[] = [
       args: ["-y", "github:shaodianzuo-code/zeroai-mcp"],
     },
   },
-
-
-
-
-
-
-
-
-
-
-
-
   {
     name: "empiriolabs",
     title: "EmpirioLabs AI",
