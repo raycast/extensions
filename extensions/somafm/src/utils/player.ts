@@ -4,6 +4,7 @@ import { exec, spawn } from "child_process";
 import { promisify } from "util";
 import { Station } from "../types/station";
 import { addToRecentlyPlayed } from "./storage";
+import { refreshMenuBar, stopPlayback } from "./playback";
 
 const execAsync = promisify(exec);
 
@@ -52,6 +53,19 @@ async function spawnPlayer(command: string, args: string[]): Promise<void> {
   });
 }
 
+// Each switch stops the current stream and then starts the new one. Running switches one after
+// another keeps two quick plays from both stopping first and then both starting a stream.
+let pendingSwitch: Promise<unknown> = Promise.resolve();
+
+function switchStream(command: string, args: string[]): Promise<void> {
+  const run = pendingSwitch.then(async () => {
+    await stopPlayback();
+    await spawnPlayer(command, args);
+  });
+  pendingSwitch = run.catch(() => undefined);
+  return run;
+}
+
 async function launchPlayer(
   command: string,
   args: string[],
@@ -59,12 +73,14 @@ async function launchPlayer(
   playerName: string,
   toast: Toast,
 ): Promise<void> {
-  await spawnPlayer(command, args);
+  // One station at a time: stop whatever headless stream is already playing.
+  await switchStream(command, args);
   await addToRecentlyPlayed(station.id);
   toast.style = Toast.Style.Success;
   toast.title = `Playing ${station.title}`;
   toast.message = playerName ? `Opened in ${playerName}` : `Opened ${station.title}`;
   await closeMainWindow();
+  await refreshMenuBar();
 }
 
 export async function playStation(station: Station): Promise<void> {

@@ -11,11 +11,13 @@ import { getUserStopDecision } from "./userStopPolicy";
 import {
   CaffeinationReason,
   CaffeinationState,
+  conditionalStopResult,
   ConditionalStopResult,
   getMacCaffeinationState,
   LegacySession,
   parseReason,
   startMacCaffeinate,
+  stateAfter,
   stopMacCaffeinate,
   stopMacCaffeinateIfMatches,
   stopMacLegacyCaffeinate,
@@ -109,13 +111,17 @@ export async function startCaffeinate(
   additionalArgs?: string,
   reason?: CaffeinationReason,
 ) {
-  parseCaffeinateTimeout(additionalArgs?.split(/\s+/).filter(Boolean) ?? []);
+  const extraArgs = additionalArgs?.split(/\s+/).filter(Boolean) ?? [];
+  const timeout = parseCaffeinateTimeout(extraArgs);
+  let sessionId: string | null;
   if (process.platform === "win32") {
-    const sessionId = await windowsStartCaffeinate(additionalArgs);
+    sessionId = await windowsStartCaffeinate(additionalArgs);
     await setWindowsCaffeinationReason(sessionId, reason);
   } else {
-    const args = ["-u", ...generateArgs(additionalArgs).split(/\s+/).filter(Boolean)];
-    await startMacCaffeinate(args, reason);
+    const { preventDisplay, allowScreenSaver } = getPreferenceValues<Preferences>();
+    ({ sessionId } = await startMacCaffeinate(generateArgs(timeout !== null, extraArgs), reason, {
+      allowScreenSaver: preventDisplay && allowScreenSaver,
+    }));
   }
 
   // showHUD closes the window and Raycast 2 unloads view commands, so spawn
@@ -126,6 +132,7 @@ export async function startCaffeinate(
     await showHUD(hudMessage);
   }
   await refresh;
+  return sessionId;
 }
 
 export async function stopCaffeinate(
@@ -134,11 +141,10 @@ export async function stopCaffeinate(
   options?: { pauseRunningSchedule?: boolean },
 ) {
   const pausedSchedule = options?.pauseRunningSchedule ? await pauseRunningSchedule() : undefined;
-  let state: CaffeinationState;
+  let state: CaffeinationState | undefined;
   try {
     if (process.platform === "win32") {
       await windowsStopCaffeinate();
-      state = await getCaffeinationState();
     } else {
       state = await stopMacCaffeinate();
     }
@@ -146,6 +152,7 @@ export async function stopCaffeinate(
     if (pausedSchedule) await restorePausedSchedule(pausedSchedule);
     throw e;
   }
+  state ??= await stateAfter(getCaffeinationState);
   // Windows reasons are tied to worker identity. Leave them in place so a
   // concurrent replacement cannot lose its metadata during this stop's cleanup.
   if (process.platform !== "win32") await LocalStorage.removeItem(CAFFEINATION_REASON_KEY);
@@ -199,7 +206,7 @@ export async function stopCaffeinateIfMatches(
     const state = await getCaffeinationState();
     if (state.sessionId !== expectedSessionId || state.reason?.kind !== "schedule") return { stopped: false, state };
     const stopped = await windowsStopCaffeinateIfMatches(expectedSessionId);
-    result = { stopped, state: await getCaffeinationState() };
+    result = await conditionalStopResult(stopped, getCaffeinationState);
   } else {
     result = await stopMacCaffeinateIfMatches(expectedSessionId);
   }
@@ -228,7 +235,7 @@ async function tryLaunchCommand(commandName: string, context: { skipScheduleMoni
   }
 }
 
-function generateArgs(additionalArgs?: string) {
+function generateArgs(timed: boolean, extraArgs: string[]) {
   const preferences = getPreferenceValues<Preferences>();
   const flags = [];
 
@@ -237,11 +244,13 @@ function generateArgs(additionalArgs?: string) {
   if (preferences.preventSystem) flags.push("i");
   if (preferences.preventSleepOnAC) flags.push("s");
 
-  const parts = [];
-  if (flags.length > 0) parts.push(`-${flags.join("")}`);
-  if (additionalArgs) parts.push(additionalArgs);
+  const args = [];
+  // Without -t, caffeinate drops -u after 5 s and -m with it, but given no flag at all it asserts -i.
+  if (timed || flags.length === 0) args.push("-u");
+  if (flags.length > 0) args.push(`-${flags.join("")}`);
+  args.push(...extraArgs);
 
-  return parts.join(" ");
+  return args;
 }
 
 export function deviceName(): "PC" | "Mac" {
@@ -292,6 +301,18 @@ export function parseSchedule(value: unknown): Schedule | undefined {
   }
 
   return undefined;
+}
+
+export function schedulesEqual(a: Schedule | undefined, b: Schedule | undefined): boolean {
+  if (a === undefined || b === undefined) return a === b;
+
+  return (
+    a.day === b.day &&
+    a.from === b.from &&
+    a.to === b.to &&
+    a.IsManuallyDecafed === b.IsManuallyDecafed &&
+    a.IsRunning === b.IsRunning
+  );
 }
 
 export async function changeScheduleState(operation: "caffeinate" | "decaffeinate", schedule: Schedule) {

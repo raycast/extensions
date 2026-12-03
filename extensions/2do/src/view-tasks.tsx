@@ -1,6 +1,6 @@
-import { Icon, List } from "@raycast/api";
+import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   deadlineSections,
   List as TwoDoList,
@@ -16,18 +16,18 @@ import { TaskItem } from "./task-item";
 
 const FOCUSES = [
   ["all", "All", Icon.Tray],
-  ["now", "Now", Icon.CircleProgress],
   ["later-today", "Later Today", Icon.Clock],
-  ["today", "Today", Icon.Calendar],
+  ["today", "Today (Now)", Icon.CircleProgress],
   ["tomorrow", "Tomorrow", Icon.Calendar],
   ["starred", "Starred", Icon.Star],
   ["scheduled", "Scheduled", Icon.Clock],
   ["deadlines", "Deadlines", Icon.ExclamationMark],
+  ["deadlines-not-later", "Deadlines (Not Later)", Icon.ExclamationMark],
   ["done", "Done", Icon.CheckCircle],
 ] as const;
 
-const DATED_SCOPES = new Set(["focus:now", "focus:later-today", "focus:today", "focus:tomorrow", "focus:scheduled"]);
-const CLOCK_SCOPES = new Set(["focus:now", "focus:later-today"]);
+const DEADLINE_SCOPES = new Set(["focus:deadlines", "focus:deadlines-not-later"]);
+const DATED_SCOPES = new Set(["focus:later-today", "focus:today", "focus:tomorrow", "focus:scheduled"]);
 
 function prepareTasks(scope: string, tasks: Task[]): Task[] {
   if (DATED_SCOPES.has(scope)) return sortByStartThenDue(tasks);
@@ -64,36 +64,60 @@ export default function Command() {
     execute: countScopes.length > 0,
   });
 
-  // When a Later Today start time arrives, refresh the Now / Later split and its counts together.
+  // When a Later Today start time arrives, the task leaves Later Today and joins Today (Now) and other
+  // scopes that hide future starts. Local midnight does the same for tasks starting tomorrow, even
+  // with no Later Today start pending.
   const nextStart = counts.data?.nextStart;
   const revalidateCounts = counts.revalidate;
   const revalidateTasks = tasks.revalidate;
+  const [dayTick, setDayTick] = useState(0);
+  const refreshedStart = useRef<number | undefined>(undefined);
   useEffect(() => {
-    if (!nextStart) return;
-    const ms = nextStart.getTime() - Date.now();
+    const now = new Date();
+    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
+    const start = nextStart?.getTime();
     const refresh = () => {
       void revalidateCounts();
-      if (scope && CLOCK_SCOPES.has(scope)) void revalidateTasks();
+      if (scope) void revalidateTasks();
     };
-    if (ms <= 0) {
+    // A start that has already passed refreshes once, then stays out of the next boundary so
+    // midnight is still armed while the counts reload.
+    if (start !== undefined && start <= now.getTime() && refreshedStart.current !== start) {
+      refreshedStart.current = start;
       refresh();
-      return;
     }
-    const id = setTimeout(refresh, ms);
+    const upcoming = start !== undefined && start > now.getTime() ? start : Infinity;
+    const id = setTimeout(
+      () => {
+        if (upcoming !== Infinity) refreshedStart.current = upcoming;
+        refresh();
+        setDayTick((n) => n + 1); // Re-arm for the next boundary, since nextStart may not change.
+      },
+      Math.min(upcoming, midnight) - now.getTime(),
+    );
     return () => clearTimeout(id);
-  }, [nextStart, scope, revalidateCounts, revalidateTasks]);
+  }, [nextStart, scope, dayTick, revalidateCounts, revalidateTasks]);
+
+  const [refreshEpoch, setRefreshEpoch] = useState(0);
 
   function reload() {
     void tasks.revalidate();
+    void lists.revalidate();
     invalidateSmartLists();
     void smartLists.revalidate();
     void pausedTags.revalidate();
     void counts.revalidate();
   }
 
+  // Bump so every visible project/checklist revalidates its child counts, not only the focused row.
+  function refresh() {
+    reload();
+    setRefreshEpoch((n) => n + 1);
+  }
+
   const shown = scope && tasks.data ? prepareTasks(scope, tasks.data) : undefined;
   const sections: [string, Task[]][] =
-    scope === "focus:deadlines" && shown ? deadlineSections(shown) : [["", shown ?? []]];
+    scope && DEADLINE_SCOPES.has(scope) && shown ? deadlineSections(shown) : [["", shown ?? []]];
   const n = (value: string) => counts.data?.counts?.[value];
 
   return (
@@ -145,13 +169,28 @@ export default function Command() {
         </List.Dropdown>
       }
     >
-      {!tasks.isLoading && <List.EmptyView icon={Icon.CheckCircle} title="No Tasks" />}
+      {!tasks.isLoading && (
+        <List.EmptyView
+          icon={Icon.CheckCircle}
+          title="No Tasks"
+          actions={
+            <ActionPanel>
+              <Action
+                title="Refresh"
+                icon={Icon.ArrowClockwise}
+                shortcut={Keyboard.Shortcut.Common.Refresh}
+                onAction={refresh}
+              />
+            </ActionPanel>
+          }
+        />
+      )}
       {sections.map(
         ([title, sectionTasks]) =>
           sectionTasks.length > 0 && (
             <List.Section key={title || "tasks"} title={title || undefined}>
               {sectionTasks.map((t) => (
-                <TaskItem key={t.task_id} task={t} onChange={reload} />
+                <TaskItem key={t.task_id} task={t} onChange={reload} onRefresh={refresh} refreshEpoch={refreshEpoch} />
               ))}
             </List.Section>
           ),
