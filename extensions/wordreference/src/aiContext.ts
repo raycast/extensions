@@ -1,7 +1,7 @@
 import { Cache } from "@raycast/api";
 import translationKeyMap from "./data/translationKeyMap.json";
-import { fetchTranslationMarkdown } from "./translation";
-import { getWordReferenceUrl } from "./wordreference";
+import { formatTranslationMarkdown } from "./translation";
+import { fetchWordReferenceText, getSearchErrorDescription, getWordReferenceUrl } from "./wordreference";
 
 const defaultDictionary = "enfr";
 const cache = new Cache();
@@ -23,8 +23,13 @@ export function describeDictionary(dictionary: Dictionary): string {
 }
 
 export async function fetchTranslationForAI(dictionary: Dictionary, word: string): Promise<string> {
-  const markdown = await fetchTranslationMarkdown(dictionary, word);
-  return `Dictionary: WordReference ${describeDictionary(dictionary)}\nSource: ${getWordReferenceUrl(dictionary, word)}\n\n${markdown}`;
+  const url = getWordReferenceUrl(dictionary, word);
+  const response = await fetchWordReferenceText(url);
+  if (response.type === "error") {
+    throw new Error(`WordReference is unavailable: ${getSearchErrorDescription(response.status, response.statusText)}`);
+  }
+  const markdown = formatTranslationMarkdown(word, response);
+  return `Dictionary: WordReference ${describeDictionary(dictionary)}\nSource: ${url}\n\n${markdown}`;
 }
 
 export function getPreferredDictionary(): Dictionary {

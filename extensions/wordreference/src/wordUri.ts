@@ -12,5 +12,9 @@ export function parseWordUri(uri: string): { dictionary: string; word: string } 
   if (!dictionary || !encodedWord) {
     return undefined;
   }
-  return { dictionary, word: decodeURIComponent(encodedWord) };
+  try {
+    return { dictionary, word: decodeURIComponent(encodedWord) };
+  } catch {
+    return undefined;
+  }
 }

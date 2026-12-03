@@ -1,4 +1,5 @@
 import { Agent, fetch } from "undici";
+import translationKeyMap from "./data/translationKeyMap.json";
 
 export interface WordReferenceErrorResponse {
   type: "error";
@@ -166,5 +167,6 @@ function getProbableCauses(status: number): string {
 }
 
 export function getDictionaryForLanguage(translationKey: string, lang: string): string {
-  return lang + translationKey.replace(lang, "");
+  const dictionary = lang + translationKey.replace(lang, "");
+  return dictionary in translationKeyMap ? dictionary : translationKey;
 }

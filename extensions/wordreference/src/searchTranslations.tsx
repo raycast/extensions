@@ -81,9 +81,15 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Search
               subtitle={getSearchErrorDescription(errorResponse.status, errorResponse.statusText)}
               icon={Icon.Warning}
               accessories={[{ text: `HTTP ${errorResponse.status}` }]}
+              detail={
+                <List.Item.Detail
+                  markdown={getSearchErrorMarkdown(errorResponse.status, errorResponse.statusText, trimmedSearchText)}
+                />
+              }
               actions={
                 <ActionPanel>
                   <SearchErrorActions errorResponse={errorResponse} searchText={trimmedSearchText} url={searchUrl} />
+                  <TogglePreviewAction isShowingDetail={isShowingDetail} onToggle={togglePreview} />
                   <SettingsAction />
                 </ActionPanel>
               }

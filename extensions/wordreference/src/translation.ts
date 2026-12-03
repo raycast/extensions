@@ -1,24 +1,9 @@
 import * as cheerio from "cheerio";
-import {
-  WordReferenceTextResponse,
-  fetchWordReferenceText,
-  getErrorMarkdown,
-  getWordReferenceUrl,
-} from "./wordreference";
+import { WordReferenceTextResponse, getErrorMarkdown } from "./wordreference";
 
 const notFoundMarkdown = `# Translation not found
 
 No translation entries were found for this word.`;
-
-export async function fetchTranslationMarkdown(
-  dictionary: string,
-  word: string,
-  signal?: AbortSignal,
-): Promise<string> {
-  const response = await fetchWordReferenceText(getWordReferenceUrl(dictionary, word), signal);
-
-  return formatTranslationMarkdown(word, response);
-}
 
 export function formatTranslationMarkdown(word: string, response: WordReferenceTextResponse): string {
   if (response.type === "error") {
