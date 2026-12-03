@@ -1,6 +1,6 @@
 # Google Cloud CLI Changelog
 
-## [Add Cloud Composer] - {PR_MERGE_DATE}
+## [Add Cloud Composer] - 2026-12-03
 
 - Added **Cloud Composer** (managed Airflow) to the service hub. Composer support is read-only: it never triggers, clears, pauses or edits anything
 - Browse environments in the selected project and drill into DAGs, runs, task instances (mapped tasks are grouped), task logs (tail, errors only, tries) and XCom links. A task log that Airflow returned only in part is marked partial
