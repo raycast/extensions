@@ -1,0 +1,119 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "wimsta",
+  "title": "WIMSTA Body Calculators",
+  "description": "Calculate BMI, body fat, TDEE, ideal weight, protein, water intake and max heart rate as ranges across published formulas.",
+  "icon": "extension-icon.png",
+  "author": "wimsta",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "Data",
+    "Productivity"
+  ],
+  "keywords": [
+    "bmi",
+    "body fat",
+    "tdee",
+    "calories",
+    "fitness",
+    "health",
+    "protein",
+    "water",
+    "heart rate"
+  ],
+  "license": "MIT",
+  "preferences": [
+    {
+      "name": "units",
+      "title": "Units",
+      "description": "Units for the input fields",
+      "type": "dropdown",
+      "required": false,
+      "default": "metric",
+      "data": [
+        {
+          "title": "Metric (kg, cm)",
+          "value": "metric"
+        },
+        {
+          "title": "Imperial (lb, in)",
+          "value": "imperial"
+        }
+      ]
+    }
+  ],
+  "commands": [
+    {
+      "name": "bmi",
+      "title": "BMI Calculator",
+      "subtitle": "WIMSTA",
+      "description": "Body Mass Index as a range: classic Quetelet and Trefethen's new BMI, with the WHO band.",
+      "mode": "view"
+    },
+    {
+      "name": "body-fat",
+      "title": "Body Fat Calculator",
+      "subtitle": "WIMSTA",
+      "description": "Body-fat percentage across every validated formula your measurements allow (US Navy, Deurenberg, CUN-BAE, RFM).",
+      "mode": "view"
+    },
+    {
+      "name": "tdee",
+      "title": "TDEE Calculator",
+      "subtitle": "WIMSTA",
+      "description": "Daily calorie burn (TDEE) and BMR from Mifflin-St Jeor, Harris-Benedict and WHO/FAO.",
+      "mode": "view"
+    },
+    {
+      "name": "ideal-weight",
+      "title": "Ideal Weight Calculator",
+      "subtitle": "WIMSTA",
+      "description": "Ideal body weight from seven published formulas (Devine, Robinson, Miller, Peterson and more) next to the healthy-BMI range.",
+      "mode": "view"
+    },
+    {
+      "name": "protein",
+      "title": "Protein Calculator",
+      "subtitle": "WIMSTA",
+      "description": "Daily protein in grams: RDA, general and preservation bands, optionally from lean mass.",
+      "mode": "view"
+    },
+    {
+      "name": "water",
+      "title": "Water Intake Calculator",
+      "subtitle": "WIMSTA",
+      "description": "Daily water intake from EFSA, IOM/FNB, WHO and sports-medicine guidance.",
+      "mode": "view"
+    },
+    {
+      "name": "max-heart-rate",
+      "title": "Max Heart Rate Calculator",
+      "subtitle": "WIMSTA",
+      "description": "Maximum heart rate from nine formulas (Tanaka, Gulati, Fox, Nes and more) with training zones.",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.14.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "eslint": "^10.13.0",
+    "prettier": "^3.9.10",
+    "react": "^19.3.1",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

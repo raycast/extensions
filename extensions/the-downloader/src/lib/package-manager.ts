@@ -1,8 +1,5 @@
-import fs from "node:fs";
-import { environment } from "@raycast/api";
 import { execa } from "execa";
-import { getHomebrewPath, getSpotdlPath, getWingetPath, isMac, isWindows } from "../utils.js";
-import { downloadSpotdl, getInstalledVersion, getLatestRelease, isManagedBinary } from "./managed-binary.js";
+import { getHomebrewPath, getWingetPath, isMac, isWindows } from "../utils.js";
 import { HOMEBREW_FORMULAE, isWingetUpdateNotApplicable, WINGET_PACKAGES } from "./tools.js";
 import { resetWingetPackagesCache } from "./binary.js";
 import { PackageIssue } from "./tool-status.js";
@@ -41,8 +38,7 @@ export async function upgrade(
     }
   } else if (isWindows) {
     // Look winget up only when there's something for it to upgrade, and turn a
-    // missing winget into per-package issues instead of throwing: spotDL below
-    // comes from GitHub and must still update without winget.
+    // missing winget into per-package issues instead of throwing.
     const pending = WINGET_PACKAGES.filter((pkg) => outdated[pkg]);
     let wingetPath = "";
     if (pending.length > 0) {
@@ -73,33 +69,13 @@ export async function upgrade(
       resetWingetPackagesCache();
     }
   }
-  if (outdated["spotdl"]) {
-    attempted += 1;
-    try {
-      await downloadSpotdl(environment.supportPath);
-    } catch (error) {
-      issues.push({ pkg: "spotdl", message: errorMessageOf(error) });
-    }
-  }
   return { issues, attempted };
 }
 
 /**
- * Extract a clean `x.y.z` from a version string, or "" if none is present. Both
- * sides of the spotDL installed-vs-latest comparison go through this so a
- * differently-formatted string (banner text, a pre-release suffix, a 4th
- * component) can't make a current binary look outdated and trigger a spurious
- * ~40 MB re-download. An unparsable installed version yields "" and is left
- * alone rather than treated as outdated.
- */
-function extractSemver(version: string): string {
-  return version.match(/\d+\.\d+\.\d+/)?.[0] ?? "";
-}
-
-/**
  * Every package with a newer version available, as package → newest version:
- * Homebrew formulae (or winget IDs) plus the managed spotDL binary. The
- * Updater lists these; the download prompt checks them before a download.
+ * Homebrew formulae (or winget IDs). The Updater lists these; the download
+ * prompt checks them before a download.
  */
 export async function checkOutdated(): Promise<{ outdated: Record<string, string>; issues: PackageIssue[] }> {
   const outdated: Record<string, string> = {};
@@ -124,7 +100,15 @@ export async function checkOutdated(): Promise<{ outdated: Record<string, string
   } else if (isWindows) {
     try {
       const wingetPath = await getWingetPath();
-      const { stdout: upgradeOutput } = await execa(wingetPath, ["upgrade"], { timeout: CHECK_TIMEOUT_MS });
+      const { stdout: upgradeOutput } = await execa(
+        wingetPath,
+        ["upgrade", "--accept-source-agreements", "--disable-interactivity"],
+        {
+          timeout: CHECK_TIMEOUT_MS,
+          // No terminal to answer a first-run prompt in: fail instead of waiting out the timeout.
+          stdin: "ignore",
+        },
+      );
       for (const pkg of WINGET_PACKAGES) {
         const available = wingetRow(upgradeOutput, pkg)?.available;
         if (available) outdated[pkg] = available;
@@ -132,22 +116,6 @@ export async function checkOutdated(): Promise<{ outdated: Record<string, string
     } catch (error) {
       issues.push({ pkg: "winget", message: errorMessageOf(error) });
     }
-  }
-  try {
-    // Only the extension's own spotDL download is compared with GitHub and
-    // replaced by `upgrade`: a Homebrew or pip spotDL lags GitHub's release and
-    // is updated by its own package manager, and downloading ours next to it
-    // would silently take its place.
-    const spotdlPath = getSpotdlPath();
-    if (fs.existsSync(spotdlPath) && isManagedBinary(spotdlPath, environment.supportPath)) {
-      const installed = extractSemver(await getInstalledVersion(spotdlPath));
-      const latest = extractSemver((await getLatestRelease()).version);
-      if (installed && latest && installed !== latest) {
-        outdated["spotdl"] = latest;
-      }
-    }
-  } catch (error) {
-    issues.push({ pkg: "spotdl", message: errorMessageOf(error) });
   }
   return { outdated, issues };
 }

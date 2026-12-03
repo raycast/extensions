@@ -30,7 +30,7 @@ class BrowserHelperSession {
   constructor(
     binary: string,
     private readonly key: string,
-    name: string,
+    private readonly name: string,
   ) {
     this.child = spawn(binary, nativeHelperArguments(name, ["serve"]), { stdio: "pipe" });
     this.child.stdout.setEncoding("utf8");
@@ -77,7 +77,9 @@ class BrowserHelperSession {
     if (this.pending || this.stopped) return;
     const request = this.focusRequests.shift() ?? this.otherRequests.shift();
     if (!request) return;
-    const timer = setTimeout(() => this.stop(new Error("Browser helper timed out. Refresh the list.")), OSA_TIMEOUT_MS);
+    // Search can restore the strip, switch Spaces, and wake a tab in one focus request.
+    const timeout = this.name === "search-browser" && request.args[0] === "focus" ? 2 * OSA_TIMEOUT_MS : OSA_TIMEOUT_MS;
+    const timer = setTimeout(() => this.stop(new Error("Browser helper timed out. Refresh the list.")), timeout);
     this.pending = { ...request, timer };
     try {
       this.child.stdin.write(JSON.stringify(request.args) + "\n");

@@ -12,6 +12,16 @@ export interface Session {
   Alias?: string;
   AliasAutoConnect?: boolean;
   TmuxWindows?: Window[];
+  Worktree?: Worktree;
+}
+
+export interface Worktree {
+  Repo: string;
+  Name: string;
+  Number: number;
+  RefType: string;
+  Title: string;
+  State: string;
 }
 
 export interface Window {
@@ -23,10 +33,19 @@ export interface Window {
 
 export const UPGRADE_SESH_MESSAGE = "Please upgrade to the latest version of the sesh CLI";
 
-export function getSessions({ tmuxOnly = false } = {}) {
-  const args = ["list", "--json", "--hide-duplicates", ...(tmuxOnly ? ["--tmux"] : [])];
+export function getSessions({ tmuxOnly = false, noCache = false } = {}) {
+  const args = [
+    "list",
+    "--json",
+    "--hide-duplicates",
+    ...(tmuxOnly ? ["--tmux"] : []),
+    ...(noCache ? ["--no-cache"] : []),
+  ];
   return new Promise<Session[]>((resolve, reject) => {
     execFile("sesh", args, { env: getEnv() }, (error, stdout, stderr) => {
+      if ((error || stderr) && noCache) {
+        return getSessions({ tmuxOnly }).then(resolve, reject);
+      }
       if (error || stderr) {
         console.error("stderr ", stderr);
         console.error("error ", error);
@@ -141,15 +160,11 @@ export async function switchToWindow(session: string, window: Window, sessionWin
   }
 }
 
-export function isTmuxRunning(): Promise<boolean> {
-  return new Promise<boolean>((resolve) => {
-    execFile("tmux", ["ls"], { env: getEnv() }, (error, _, stderr) => resolve(!(error || stderr)));
-  });
-}
+export type WorktreeSource = "browser" | "clipboard";
 
-export function connectToBrowserWorktree(): Promise<void> {
+export function connectToWorktree(source: WorktreeSource): Promise<void> {
   return new Promise<void>((resolve, reject) => {
-    execFile("sesh", ["worktree", "connect", "--browser", "--switch"], { env: getEnv() }, (error, _, stderr) => {
+    execFile("sesh", ["worktree", "connect", `--${source}`, "--switch"], { env: getEnv() }, (error, _, stderr) => {
       if (error) {
         console.error("error ", error);
         console.error("stderr ", stderr);

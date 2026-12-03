@@ -1,5 +1,13 @@
 # PR Canary Changelog
 
+## [PR Status and Jira Ticket] - 2026-12-02
+
+- Show each pull request's review decision, merge conflicts and CI status; a token that can't read them still gets the list
+- Open the pull request's Jira ticket, found in its title or branch name (set the Jira URL preference)
+- Copy the pull request's URL
+- Show only the title: the latest commit no longer appears next to it
+- Remove the Refresh action: the list reloads each time you open the command
+
 ## [Canary Found by Its URL] - 2026-11-30
 
 - Find the canary by its URL instead of its label: the first URL whose path or host starts with `pr-<number>` of the pull request, e.g. `https://dashboard.example.com/pr-123/login`
