@@ -1,0 +1,125 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "project-launcher",
+  "title": "Project Launcher",
+  "description": "One search bar for every project: recent entries from VS Code, Cursor, Windsurf, VSCodium and Winc, plus folders you index, ranked by frecency.",
+  "icon": "icon.png",
+  "author": "cjsen",
+  "categories": [
+    "Developer Tools",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "commands": [
+    {
+      "name": "project-launcher",
+      "title": "Project Launcher",
+      "description": "Search recent editor projects and indexed folders, then open them in your editor, terminal or file manager.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "sourceCursor",
+      "type": "checkbox",
+      "label": "Cursor Recent Projects",
+      "required": false,
+      "default": false,
+      "description": "Read the recently opened projects of Cursor."
+    },
+    {
+      "name": "sourceVSCode",
+      "type": "checkbox",
+      "label": "VS Code Recent Projects",
+      "required": false,
+      "default": false,
+      "description": "Read the recently opened projects of Visual Studio Code."
+    },
+    {
+      "name": "sourceVSCodium",
+      "type": "checkbox",
+      "label": "VSCodium Recent Projects",
+      "required": false,
+      "default": false,
+      "description": "Read the recently opened projects of VSCodium."
+    },
+    {
+      "name": "sourceWinc",
+      "type": "checkbox",
+      "label": "Winc Recent Projects",
+      "required": false,
+      "default": false,
+      "description": "Read the recently opened folders of Winc."
+    },
+    {
+      "name": "sourceWindsurf",
+      "type": "checkbox",
+      "label": "Windsurf Recent Projects",
+      "required": false,
+      "default": false,
+      "description": "Read the recently opened projects of Windsurf."
+    },
+    {
+      "name": "scanDirectories",
+      "type": "textfield",
+      "title": "Directories to Scan",
+      "required": false,
+      "default": "",
+      "placeholder": "~/dev, ~/Projects",
+      "description": "Comma separated list of directories, always indexed when filled. Their direct children are scanned: folders and single files both show up."
+    },
+    {
+      "name": "defaultEditor",
+      "type": "appPicker",
+      "title": "Default Editor — ⌘E / Ctrl+E",
+      "required": false,
+      "default": {
+        "macOS": "/Applications/Visual Studio Code.app",
+        "Windows": "Visual Studio Code"
+      },
+      "description": "The primary action, used when you hit Enter on a project."
+    },
+    {
+      "name": "alternateEditor",
+      "type": "appPicker",
+      "title": "Alternate Editor — ⌘⇧E / Ctrl+Shift+E",
+      "required": false,
+      "description": "The alternate action. Leave empty to hide it."
+    },
+    {
+      "name": "terminalApp",
+      "type": "appPicker",
+      "title": "Terminal — ⌘T / Ctrl+T",
+      "required": false,
+      "default": {
+        "macOS": "/System/Applications/Utilities/Terminal.app",
+        "Windows": "Windows Terminal"
+      },
+      "description": "Opens a terminal in the project directory. On Windows pick Windows Terminal, PowerShell or Command Prompt."
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^1.17.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^1.0.11",
+    "@types/node": "^22.10.2",
+    "@types/react": "^19.0.0",
+    "eslint": "^8.57.0",
+    "prettier": "^3.3.3",
+    "typescript": "^5.6.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish",
+    "typecheck": "tsc --noEmit"
+  }
+}
