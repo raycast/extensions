@@ -7,6 +7,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "nudger",
+    title: "Nudger",
+    description:
+      "Compare products for the French market by environmental impact: Nudger's ImpactScore out of 20 and the product's rank in its category, the EU EPREL energy class, technical attributes, new, used and refurbished offers, price history and buying advice. Read-only tools. Ranking depends only on the ImpactScore or the price, never on commissions; merchant links are affiliate links and are disclosed in every result. Tool texts are in French. Hosted Streamable HTTP server with no account or API key. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://nudger.fr/nudger-icon-512x512.png",
+    homepage: "https://nudger.fr/assistant-ia",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.nudger.fr/mcp?client=raycast"],
+    },
+    remoteUrl: "https://mcp.nudger.fr/mcp?client=raycast",
+  },
+  {
     name: "genaya",
     title: "Genaya",
     description:
