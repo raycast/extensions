@@ -10,6 +10,7 @@
 ### Changed
 
 - Delete now asks for confirmation before deleting a task
+- Adding, completing and deleting tasks and cleaning up now show a progress toast ("Adding task…") until OmniFocus is done, and errors include the reason
 - Completing or deleting a task from its details view returns to the list instead of showing the old task
 - The "Submit" button in Add Task is now called "Add Task"
 - Defer, planned and due dates from Add Task now use the default times set in OmniFocus (Settings > Dates & Times) instead of midnight, so a task due today is no longer overdue as soon as it's added

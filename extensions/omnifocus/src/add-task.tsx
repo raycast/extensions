@@ -68,6 +68,9 @@ function AddTaskForm({ draftValues }: { draftValues?: FormValues }) {
       // would repeat the typed tags on every retry.
       const tags = [...new Set([...(options.tags ?? []), ...parseTagsToCreate(tagsToCreate)])];
 
+      // Adding a task with tags and a project takes a few seconds, so show progress until it's done.
+      const toast = await showToast({ style: Toast.Style.Animated, title: "Adding task…" });
+
       let result: AddTaskResult;
       try {
         result = await addTask({ ...options, tags });
@@ -80,15 +83,16 @@ function AddTaskForm({ draftValues }: { draftValues?: FormValues }) {
       // submitting again would create a second task.
       const warnings = getWarnings(result);
       if (warnings.length === 1) {
-        await showToast({ style: Toast.Style.Failure, ...warnings[0] });
+        toast.style = Toast.Style.Failure;
+        toast.title = warnings[0].title;
+        toast.message = warnings[0].message;
       } else if (warnings.length > 1) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Task added with some details missing",
-          message: warnings.map((warning) => warning.message).join(" "),
-        });
+        toast.style = Toast.Style.Failure;
+        toast.title = "Task added with some details missing";
+        toast.message = warnings.map((warning) => warning.message).join(" ");
       } else {
-        await showToast({ style: Toast.Style.Success, title: "Task added!" });
+        toast.style = Toast.Style.Success;
+        toast.title = "Task added!";
       }
       await popToRoot();
     },
