@@ -13,6 +13,7 @@ import {
   showToast,
   Toast,
   Keyboard,
+  openExtensionPreferences,
 } from "@raycast/api";
 import { useFetch } from "@raycast/utils";
 
@@ -30,7 +31,6 @@ type Card = {
   updated_at: string;
 };
 type Code = { label: string; text: string; hidden: boolean; network: string | null };
-type Prefs = { apiKey: string; baseUrl?: string };
 
 function checked(iso: string | null): string | undefined {
   if (!iso) return undefined;
@@ -39,10 +39,10 @@ function checked(iso: string | null): string | undefined {
 }
 
 export default function SearchCards() {
-  const { apiKey, baseUrl } = getPreferenceValues<Prefs>();
+  const { apiKey, baseUrl } = getPreferenceValues<Preferences>();
   const base = (baseUrl?.trim() || "https://drolink.com").replace(/\/+$/, "");
   const headers = { Authorization: `Bearer ${apiKey.trim()}` };
-  const { data, isLoading, error } = useFetch<{ cards: Card[] }>(`${base}/api/v1/cards`, {
+  const { data, isLoading, error, revalidate } = useFetch<{ cards: Card[] }>(`${base}/api/v1/cards`, {
     headers,
     keepPreviousData: true,
     parseResponse: async (res) => {
@@ -72,7 +72,17 @@ export default function SearchCards() {
   if (error && !data)
     return (
       <List>
-        <List.EmptyView icon={Icon.Key} title="Couldn't load your cards" description={error.message} />
+        <List.EmptyView
+          icon={Icon.Key}
+          title="Couldn't load your cards"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={() => revalidate()} />
+            </ActionPanel>
+          }
+        />
       </List>
     );
 

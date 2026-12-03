@@ -2,18 +2,20 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "drolink",
   "title": "Drolink",
-  "description": "Find your team's Drolink cards and copy a team link or a hidden code without opening a browser.",
+  "description": "Search Drolink cards and copy team links or hidden codes. Requires a Drolink account and personal key.",
   "icon": "icon.png",
   "author": "hamza_trabelsi",
   "categories": [
     "Productivity"
   ],
   "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
   "commands": [
     {
       "name": "search-cards",
       "title": "Search Cards",
-      "subtitle": "Drolink",
       "description": "Find a card in every space you're in. Enter copies its team link; ⌘⇧C copies its code.",
       "mode": "view",
       "keywords": [
@@ -30,16 +32,18 @@
       "name": "apiKey",
       "type": "password",
       "required": true,
-      "title": "Personal key",
-      "description": "Make one in Drolink: Settings › Apps & integrations › New key. It can only read."
+      "title": "Personal Key",
+      "description": "Make one in Drolink: Settings › Apps & integrations › New key. It can only read.",
+      "placeholder": "Paste your personal key"
     },
     {
       "name": "baseUrl",
       "type": "textfield",
       "required": false,
       "default": "https://drolink.com",
-      "title": "Drolink address",
-      "description": "Leave as is unless your team uses another Drolink address."
+      "title": "Drolink Address",
+      "description": "Leave as is unless your team uses another Drolink address.",
+      "placeholder": "https://drolink.com"
     }
   ],
   "dependencies": {
