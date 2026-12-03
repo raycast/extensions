@@ -130,7 +130,7 @@ async function handleScheduledCaffeinate(schedule: Schedule): Promise<boolean> {
 
     // Reading the state can take seconds; don't replace a session for a schedule changed or deleted meanwhile.
     if (!(await isStillStored(schedule))) return false;
-    const sessionId = await startCaffeinate({ menubar: true, status: true }, undefined, `-t ${remainingSeconds}`, {
+    const { sessionId } = await startCaffeinate({ menubar: true, status: true }, undefined, `-t ${remainingSeconds}`, {
       kind: "schedule",
       day: schedule.day,
       from: schedule.from,

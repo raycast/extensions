@@ -253,9 +253,9 @@ function statusChangingScheduleDuringStart(h, change) {
     "./utils": {
       ...utils,
       startCaffeinate: async (...args) => {
-        const sessionId = await utils.startCaffeinate(...args);
+        const session = await utils.startCaffeinate(...args);
         change();
-        return sessionId;
+        return session;
       },
     },
   });
