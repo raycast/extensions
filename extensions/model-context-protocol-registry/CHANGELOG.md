@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add InfraRabbit MCP Server] - {PR_MERGE_DATE}
+
+- Add InfraRabbit to the official registry: published list prices of VPS plans, GPU hours and LLM tokens, each with its source URL and read date. Hosted Streamable HTTP server at https://infrarabbit.com/mcp with no sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free.
+
 ## [Add WA Smart Sender MCP Server] - 2026-12-03
 
 - Add WA Smart Sender to the official registry: WhatsApp Business on the official Meta Cloud API (conversations, contacts, templates, campaigns, AI agents and flows). Hosted Streamable HTTP server at https://public-api.wsmartsender.com/mcp with OAuth sign-in or an API key header, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

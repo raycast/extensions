@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "infrarabbit",
+    title: "InfraRabbit",
+    description:
+      "Look up published list prices of VPS plans, GPU hours and LLM tokens, each with the URL it was read from and the date it was read. Search plans by vCPU and memory, read a plan's price history and the changes since a date, and estimate a monthly cost for a set of servers. 16 tools, 14 of them read-only. Official server run by InfraRabbit. Hosted Streamable HTTP server at https://infrarabbit.com/mcp with no account or API key. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js. Data is CC BY 4.0.",
+    icon: "https://infrarabbit.com/assets/icon-512.png",
+    homepage: "https://infrarabbit.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://infrarabbit.com/mcp"],
+    },
+    remoteUrl: "https://infrarabbit.com/mcp",
+  },
+  {
     name: "wa-smart-sender",
     title: "WA Smart Sender",
     description:
