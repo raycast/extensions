@@ -1,6 +1,6 @@
 # Ableton Project Manager Changelog
 
-## [Shortcuts, Navigation, and Polish] - {PR_MERGE_DATE}
+## [Shortcuts, Navigation, and Polish] - 2026-12-03
 
 More keyboard shortcuts, clearer labels when you move between views, a list that no longer flickers when it opens, and error pages when something can't be read.
 
