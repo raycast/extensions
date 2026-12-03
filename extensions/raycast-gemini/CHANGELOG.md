@@ -1,6 +1,6 @@
 # Google Gemini Changelog
 
-## [Select Newest Message in AI Chat] - {PR_MERGE_DATE}
+## [Select Newest Message in AI Chat] - 2026-12-03
 
 - 🐛 After sending a follow-up in AI Chat, the selection now moves to the new message so its answer shows right away, instead of staying on the previous question.
 
