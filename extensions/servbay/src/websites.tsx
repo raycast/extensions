@@ -1,4 +1,3 @@
-import { useCallback, useEffect, useState } from "react";
 import {
   Action,
   ActionPanel,
@@ -11,6 +10,7 @@ import {
   showToast,
   Keyboard,
 } from "@raycast/api";
+import { usePromise, showFailureToast } from "@raycast/utils";
 import { isServBayInstalled } from "./lib/servbay";
 import {
   WebsiteInfo,
@@ -49,27 +49,17 @@ function typeLabel(site: WebsiteInfo): string {
 }
 
 function ServBayWebsitesCommandContent() {
-  const [sites, setSites] = useState<WebsiteInfo[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-
-  const refresh = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      setSites(await listWebsitesViaMcp());
-    } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to list websites",
-        message: err instanceof Error ? err.message : String(err),
-      });
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    refresh();
-  }, [refresh]);
+  const {
+    data,
+    isLoading,
+    error,
+    revalidate: refresh,
+  } = usePromise(listWebsitesViaMcp, [], {
+    onError: (err) => {
+      void showFailureToast(err, { title: "Failed to list websites" });
+    },
+  });
+  const sites = data ?? [];
 
   const toggle = async (site: WebsiteInfo) => {
     const next = !site.enabled;
@@ -121,11 +111,28 @@ function ServBayWebsitesCommandContent() {
       isLoading={isLoading}
       searchBarPlaceholder="Search ServBay websites..."
     >
-      <List.EmptyView
-        icon={Icon.Globe}
-        title="No Websites"
-        description="Create a website in the ServBay app and it will show up here."
-      />
+      {error && !data ? (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Could Not List Websites"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Try Again"
+                icon={Icon.RotateClockwise}
+                onAction={refresh}
+              />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <List.EmptyView
+          icon={Icon.Globe}
+          title="No Websites"
+          description="Create a website in the ServBay app and it will show up here."
+        />
+      )}
       {sites.map((site) => {
         const url = siteUrl(site);
         return (

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { usePromise } from "@raycast/utils";
 import {
   Color,
   Icon,
@@ -9,8 +9,6 @@ import {
   showHUD,
 } from "@raycast/api";
 import {
-  Preferences,
-  ServBayService,
   controlService,
   formatBytes,
   isServBayInstalled,
@@ -19,24 +17,24 @@ import {
   stopAllServices,
 } from "./lib/servbay";
 
+async function openCommand(name: string) {
+  try {
+    await launchCommand({ name, type: LaunchType.UserInitiated });
+  } catch (err) {
+    await showHUD(
+      `Could not open ${name}: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+}
+
 export default function ServBayMenuBarCommand() {
-  const [services, setServices] = useState<ServBayService[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const {
+    data,
+    isLoading,
+    revalidate: refresh,
+  } = usePromise(listServBayServices);
+  const services = data ?? [];
   const prefs = getPreferenceValues<Preferences>();
-
-  const refresh = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const data = await listServBayServices();
-      setServices(data);
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    refresh();
-  }, [refresh]);
 
   const running = services.filter((s) => s.running);
   const stopped = services.filter((s) => !s.running);
@@ -167,16 +165,12 @@ export default function ServBayMenuBarCommand() {
         <MenuBarExtra.Item
           icon={Icon.AppWindowList}
           title="Open ServBay Services..."
-          onAction={() =>
-            launchCommand({ name: "services", type: LaunchType.UserInitiated })
-          }
+          onAction={() => openCommand("services")}
         />
         <MenuBarExtra.Item
           icon={Icon.Coin}
           title="Open ServBay Databases..."
-          onAction={() =>
-            launchCommand({ name: "databases", type: LaunchType.UserInitiated })
-          }
+          onAction={() => openCommand("databases")}
         />
       </MenuBarExtra.Section>
     </MenuBarExtra>

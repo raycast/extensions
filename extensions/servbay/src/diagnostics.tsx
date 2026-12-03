@@ -1,16 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
-import {
-  Action,
-  ActionPanel,
-  Color,
-  Icon,
-  List,
-  Toast,
-  showToast,
-  Keyboard,
-} from "@raycast/api";
+import { useState } from "react";
+import { Action, ActionPanel, Color, Icon, List, Keyboard } from "@raycast/api";
+import { usePromise, showFailureToast } from "@raycast/utils";
 import { isServBayInstalled } from "./lib/servbay";
-import { DiagnosticCheck, runDiagnosticsViaMcp } from "./lib/mcp";
+import { runDiagnosticsViaMcp } from "./lib/mcp";
 import { ServBayNotInstalledView } from "./components/NotInstalledView";
 
 const SCOPE_TITLES: Record<string, string> = {
@@ -31,28 +23,18 @@ const SCOPE_TITLES: Record<string, string> = {
 };
 
 function ServBayDiagnosticsCommandContent() {
-  const [checks, setChecks] = useState<DiagnosticCheck[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const {
+    data,
+    isLoading,
+    error,
+    revalidate: refresh,
+  } = usePromise(runDiagnosticsViaMcp, [], {
+    onError: (err) => {
+      void showFailureToast(err, { title: "Failed to run diagnostics" });
+    },
+  });
+  const checks = data ?? [];
   const [filter, setFilter] = useState<string>("problems");
-
-  const refresh = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      setChecks(await runDiagnosticsViaMcp());
-    } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to run diagnostics",
-        message: err instanceof Error ? err.message : String(err),
-      });
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    refresh();
-  }, [refresh]);
 
   const failed = checks.filter((c) => !c.ok);
   const visible = filter === "problems" ? failed : checks;
@@ -81,11 +63,28 @@ function ServBayDiagnosticsCommandContent() {
         </List.Dropdown>
       }
     >
-      <List.EmptyView
-        icon={{ source: Icon.CheckCircle, tintColor: Color.Green }}
-        title={isLoading ? "Running Diagnostics..." : "No Problems Found"}
-        description={isLoading ? undefined : "All ServBay checks passed."}
-      />
+      {error && !data ? (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Could Not Run Diagnostics"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Try Again"
+                icon={Icon.RotateClockwise}
+                onAction={refresh}
+              />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <List.EmptyView
+          icon={{ source: Icon.CheckCircle, tintColor: Color.Green }}
+          title={isLoading ? "Running Diagnostics..." : "No Problems Found"}
+          description={isLoading ? undefined : "All ServBay checks passed."}
+        />
+      )}
       {scopes.map((scope) => (
         <List.Section
           key={scope}

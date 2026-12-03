@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import {
   Action,
   ActionPanel,
@@ -14,10 +14,11 @@ import {
   useNavigation,
   Keyboard,
 } from "@raycast/api";
+import { usePromise, showFailureToast } from "@raycast/utils";
 import * as fs from "node:fs";
 import {
   LocalDatabase,
-  Preferences,
+  ServBayService,
   getServBayPaths,
   controlService,
   createMySqlDatabaseDirect,
@@ -26,6 +27,7 @@ import {
   dropPostgreSqlDatabase,
   defaultPgUser,
   listLocalDatabases,
+  listServBayServices,
   isServBayInstalled,
 } from "./lib/servbay";
 import { ServBayNotInstalledView } from "./components/NotInstalledView";
@@ -34,11 +36,18 @@ import { createDatabaseViaMcp } from "./lib/mcp";
 function CreateDatabaseForm({ onCreated }: { onCreated: () => void }) {
   const { pop } = useNavigation();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const { data: services, isLoading } = usePromise(listServBayServices, [], {
+    onError: (err) => {
+      void showFailureToast(err, {
+        title: "Failed to read installed databases",
+      });
+    },
+  });
+  const engines = (services ?? []).filter(
+    (s) => s.service === "postgresql" || s.service === "mysql",
+  );
 
-  const handleSubmit = async (values: {
-    engine: "postgresql" | "mysql";
-    dbName: string;
-  }) => {
+  const handleSubmit = async (values: { engine: string; dbName: string }) => {
     const name = values.dbName.trim();
     if (!/^[a-zA-Z0-9_]+$/.test(name)) {
       await showToast({
@@ -48,22 +57,32 @@ function CreateDatabaseForm({ onCreated }: { onCreated: () => void }) {
       });
       return;
     }
+    const target = engines.find((s) => s.id === values.engine);
+    if (!target) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "No database engine selected",
+      });
+      return;
+    }
 
     setIsSubmitting(true);
     const toast = await showToast({
       style: Toast.Style.Animated,
-      title: `Creating ${name} on ${values.engine}...`,
+      title: `Creating ${name} on ${target.displayName}...`,
     });
 
     try {
-      if (values.engine === "postgresql") {
-        await controlService("start", "postgresql", "18").catch(
-          () => undefined,
-        );
-        await createPostgreSqlDatabase(name, "18");
+      await controlService("start", target.service, target.ctlVersion).catch(
+        () => undefined,
+      );
+      if (target.service === "postgresql") {
+        await createPostgreSqlDatabase(name, target.ctlVersion);
       } else {
-        await controlService("start", "mysql", "8.0").catch(() => undefined);
-        const createdDirect = await createMySqlDatabaseDirect(name, "8.0");
+        const createdDirect = await createMySqlDatabaseDirect(
+          name,
+          target.ctlVersion,
+        );
         if (!createdDirect) {
           await createDatabaseViaMcp("mysql", name);
         }
@@ -83,7 +102,7 @@ function CreateDatabaseForm({ onCreated }: { onCreated: () => void }) {
 
   return (
     <Form
-      isLoading={isSubmitting}
+      isLoading={isSubmitting || isLoading}
       navigationTitle="Create ServBay Database"
       actions={
         <ActionPanel>
@@ -95,17 +114,15 @@ function CreateDatabaseForm({ onCreated }: { onCreated: () => void }) {
         </ActionPanel>
       }
     >
-      <Form.Dropdown
-        id="engine"
-        title="Database Engine"
-        defaultValue="postgresql"
-      >
-        <Form.Dropdown.Item
-          value="postgresql"
-          title="PostgreSQL 18"
-          icon={Icon.Coin}
-        />
-        <Form.Dropdown.Item value="mysql" title="MySQL 8.0" icon={Icon.Coin} />
+      <Form.Dropdown id="engine" title="Database Engine">
+        {engines.map((svc: ServBayService) => (
+          <Form.Dropdown.Item
+            key={svc.id}
+            value={svc.id}
+            title={svc.displayName}
+            icon={Icon.Coin}
+          />
+        ))}
       </Form.Dropdown>
       <Form.TextField
         id="dbName"
@@ -130,6 +147,10 @@ function buildDatabaseUrl(db: LocalDatabase, prefs: Preferences): string {
   return `mysql://${user}${passPart}@127.0.0.1:3306/${db.name}`;
 }
 
+function envValue(value: string): string {
+  return `"${value.replace(/[\\"$]/g, "\\$&")}"`;
+}
+
 function buildEnvBlock(db: LocalDatabase, prefs: Preferences): string {
   if (db.engine === "postgresql") {
     const user = prefs.pgUser?.trim() || defaultPgUser();
@@ -138,9 +159,9 @@ function buildEnvBlock(db: LocalDatabase, prefs: Preferences): string {
       "DB_CONNECTION=pgsql",
       "DB_HOST=127.0.0.1",
       "DB_PORT=5432",
-      `DB_DATABASE=${db.name}`,
-      `DB_USERNAME=${user}`,
-      `DB_PASSWORD=${pass}`,
+      `DB_DATABASE=${envValue(db.name)}`,
+      `DB_USERNAME=${envValue(user)}`,
+      `DB_PASSWORD=${envValue(pass)}`,
     ].join("\n");
   }
   const user = prefs.mysqlUser?.trim() || "root";
@@ -150,38 +171,27 @@ function buildEnvBlock(db: LocalDatabase, prefs: Preferences): string {
     "DB_CONNECTION=mysql",
     "DB_HOST=127.0.0.1",
     "DB_PORT=3306",
-    `DB_SOCKET=${sock}`,
-    `DB_DATABASE=${db.name}`,
-    `DB_USERNAME=${user}`,
-    `DB_PASSWORD=${pass}`,
+    `DB_SOCKET=${envValue(sock)}`,
+    `DB_DATABASE=${envValue(db.name)}`,
+    `DB_USERNAME=${envValue(user)}`,
+    `DB_PASSWORD=${envValue(pass)}`,
   ].join("\n");
 }
 
 function ServBayDatabasesCommandContent() {
-  const [databases, setDatabases] = useState<LocalDatabase[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const {
+    data,
+    isLoading,
+    error,
+    revalidate: refresh,
+  } = usePromise(listLocalDatabases, [], {
+    onError: (err) => {
+      void showFailureToast(err, { title: "Failed to list databases" });
+    },
+  });
+  const databases = data ?? [];
   const prefs = getPreferenceValues<Preferences>();
   const hasDbeaver = fs.existsSync("/Applications/DBeaver.app");
-
-  const refresh = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const list = await listLocalDatabases();
-      setDatabases(list);
-    } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to list databases",
-        message: err instanceof Error ? err.message : String(err),
-      });
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    refresh();
-  }, [refresh]);
 
   const pgDbs = databases.filter((d) => d.engine === "postgresql");
   const mysqlDbs = databases.filter((d) => d.engine === "mysql");
@@ -261,10 +271,12 @@ function ServBayDatabasesCommandContent() {
               <Action.CopyToClipboard
                 title="Copy DATABASE_URL"
                 content={dbUrl}
+                concealed
               />
               <Action.CopyToClipboard
                 title="Copy Env Block"
                 content={envBlock}
+                concealed
                 shortcut={{ modifiers: ["cmd", "shift"], key: "e" }}
               />
               <Action.CopyToClipboard
@@ -350,12 +362,28 @@ function ServBayDatabasesCommandContent() {
         </ActionPanel>
       }
     >
+      {error && !data && (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Could Not List Databases"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Try Again"
+                icon={Icon.RotateClockwise}
+                onAction={refresh}
+              />
+            </ActionPanel>
+          }
+        />
+      )}
       <List.Section
         title="PostgreSQL Databases"
         subtitle={
           pgDbs.length > 0
             ? `${pgDbs.length} databases`
-            : "Start PostgreSQL 18 to list live databases"
+            : "Start PostgreSQL to list live databases"
         }
       >
         {pgDbs.map(renderDb)}

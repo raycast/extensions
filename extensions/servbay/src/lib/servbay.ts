@@ -12,16 +12,6 @@ import {
 
 const execFileAsync = promisify(execFile);
 
-export interface Preferences {
-  servbayPath?: string;
-  servbayAppPath?: string;
-  pgUser?: string;
-  pgPassword?: string;
-  mysqlUser?: string;
-  mysqlPassword?: string;
-  hideMenuBarWhenIdle?: boolean;
-}
-
 export function getServBayRoot(): string {
   const prefs = getPreferenceValues<Preferences>();
   const custom = prefs.servbayPath?.trim();
@@ -577,17 +567,19 @@ export async function stopAllServices(): Promise<string> {
     return "All services already stopped.";
   }
 
-  const outputs = await Promise.all(
-    active.map(async (s) => {
-      const { stdout, stderr } = await runServBayCtl(
-        ["stop", s.service, s.ctlVersion],
-        25000,
-      );
-      return `${stdout}\n${stderr}`.trim();
-    }),
+  const results = await Promise.allSettled(
+    active.map((s) => controlService("stop", s.service, s.ctlVersion)),
   );
+  const failed = active
+    .filter((_, i) => results[i].status === "rejected")
+    .map((s) => s.displayName);
   await refreshMenuBarSilently();
-  return outputs.join("\n");
+  if (failed.length > 0) {
+    throw new Error(`Could not stop: ${failed.join(", ")}`);
+  }
+  return results
+    .map((r) => (r.status === "fulfilled" ? r.value : ""))
+    .join("\n");
 }
 
 export async function startDatabaseStack(
@@ -616,10 +608,19 @@ export async function stopDatabaseStack(
 }
 
 export function readServiceLogTail(logPath: string, maxLines = 120): string {
+  const TAIL_BYTES = 256 * 1024;
   try {
-    const content = fs.readFileSync(logPath, "utf-8");
-    const lines = content.split("\n");
-    return lines.slice(-maxLines).join("\n").trim() || "(Log file is empty)";
+    const fd = fs.openSync(logPath, "r");
+    try {
+      const { size } = fs.fstatSync(fd);
+      const length = Math.min(size, TAIL_BYTES);
+      const buffer = Buffer.alloc(length);
+      fs.readSync(fd, buffer, 0, length, size - length);
+      const lines = buffer.toString("utf-8").split("\n");
+      return lines.slice(-maxLines).join("\n").trim() || "(Log file is empty)";
+    } finally {
+      fs.closeSync(fd);
+    }
   } catch (err) {
     return `Unable to read log file: ${err instanceof Error ? err.message : String(err)}`;
   }

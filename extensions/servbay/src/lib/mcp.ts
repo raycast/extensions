@@ -7,6 +7,9 @@ import { getServBayAppPath, getServBayPaths } from "./servbay";
 
 const execFileAsync = promisify(execFile);
 
+const REQUEST_TIMEOUT_MS = 30_000;
+const INSTALL_TIMEOUT_MS = 10 * 60_000;
+
 function getMcpBin(): string {
   return path.join(getServBayAppPath(), "Contents", "Library", "servbay-mcp");
 }
@@ -113,6 +116,7 @@ export class ServBayMcpSession {
   private request(
     method: string,
     params?: Record<string, unknown>,
+    timeoutMs = REQUEST_TIMEOUT_MS,
   ): Promise<unknown> {
     if (!this.proc?.stdin) {
       return Promise.reject(new Error("MCP session is not connected."));
@@ -120,7 +124,20 @@ export class ServBayMcpSession {
     this.reqId += 1;
     const id = this.reqId;
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error(`ServBay did not respond to ${method} in time.`));
+      }, timeoutMs);
+      this.pending.set(id, {
+        resolve: (val) => {
+          clearTimeout(timer);
+          resolve(val);
+        },
+        reject: (err) => {
+          clearTimeout(timer);
+          reject(err);
+        },
+      });
       this.proc!.stdin!.write(
         JSON.stringify({ jsonrpc: "2.0", id, method, params: params ?? {} }) +
           "\n",
@@ -131,11 +148,13 @@ export class ServBayMcpSession {
   async callTool<T = Record<string, unknown>>(
     name: string,
     args: Record<string, unknown> = {},
+    timeoutMs?: number,
   ): Promise<T> {
-    const res = (await this.request("tools/call", {
-      name,
-      arguments: args,
-    })) as {
+    const res = (await this.request(
+      "tools/call",
+      { name, arguments: args },
+      timeoutMs,
+    )) as {
       content?: { type: string; text: string }[];
       isError?: boolean;
     };
@@ -156,6 +175,7 @@ export class ServBayMcpSession {
 export interface PackageUpdateSummary {
   updated: { name: string; oldVersion: string; newVersion: string }[];
   unchangedCount: number;
+  failed: string[];
 }
 
 export async function updateAllPackagesViaMcp(
@@ -184,6 +204,7 @@ export async function updateAllPackagesViaMcp(
     const updated: { name: string; oldVersion: string; newVersion: string }[] =
       [];
     let unchangedCount = 0;
+    const failed: string[] = [];
 
     for (const pkg of installedRes.packages ?? []) {
       const supported = availMap.get(pkg.name);
@@ -198,6 +219,7 @@ export async function updateAllPackagesViaMcp(
             name: pkg.name,
             major_version: String(pkg.majorVersion),
           },
+          INSTALL_TIMEOUT_MS,
         );
         if (res.ok && res.version && res.version !== pkg.version) {
           updated.push({
@@ -214,11 +236,11 @@ export async function updateAllPackagesViaMcp(
             .catch(() => undefined);
         }
       } catch {
-        unchangedCount += 1;
+        failed.push(pkg.name);
       }
     }
 
-    return { updated, unchangedCount };
+    return { updated, unchangedCount, failed };
   } finally {
     mcp.close();
   }

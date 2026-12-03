@@ -1,4 +1,3 @@
-import { useCallback, useEffect, useState } from "react";
 import {
   Action,
   ActionPanel,
@@ -11,12 +10,12 @@ import {
   showToast,
   Keyboard,
 } from "@raycast/api";
+import { usePromise, showFailureToast } from "@raycast/utils";
 import { isServBayInstalled } from "./lib/servbay";
 import {
   BACKUP_CATEGORIES,
   BackupCategory,
   BackupInfo,
-  BackupSchedule,
   createBackupViaMcp,
   listBackupsViaMcp,
   restoreBackupViaMcp,
@@ -38,32 +37,20 @@ function formatCreatedAt(iso: string): string {
 }
 
 function ServBayBackupsCommandContent() {
-  const [backups, setBackups] = useState<BackupInfo[]>([]);
-  const [schedule, setSchedule] = useState<BackupSchedule | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-
-  const refresh = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const res = await listBackupsViaMcp();
-      setBackups(
-        [...res.backups].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-      );
-      setSchedule(res.schedule);
-    } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to list backups",
-        message: err instanceof Error ? err.message : String(err),
-      });
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    refresh();
-  }, [refresh]);
+  const {
+    data,
+    isLoading,
+    error,
+    revalidate: refresh,
+  } = usePromise(listBackupsViaMcp, [], {
+    onError: (err) => {
+      void showFailureToast(err, { title: "Failed to list backups" });
+    },
+  });
+  const backups = [...(data?.backups ?? [])].sort((a, b) =>
+    b.createdAt.localeCompare(a.createdAt),
+  );
+  const schedule = data?.schedule ?? null;
 
   const create = async (category: BackupCategory) => {
     const toast = await showToast({
@@ -132,12 +119,29 @@ function ServBayBackupsCommandContent() {
       searchBarPlaceholder="Search backups..."
       actions={<ActionPanel>{createActions}</ActionPanel>}
     >
-      <List.EmptyView
-        icon={Icon.HardDrive}
-        title="No Backups Yet"
-        description="Use the action panel (Cmd+K) to back up websites, databases, SSL certificates, or configuration."
-        actions={<ActionPanel>{createActions}</ActionPanel>}
-      />
+      {error && !data ? (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Could Not List Backups"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Try Again"
+                icon={Icon.RotateClockwise}
+                onAction={refresh}
+              />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <List.EmptyView
+          icon={Icon.HardDrive}
+          title="No Backups Yet"
+          description="Use the action panel (Cmd+K) to back up websites, databases, SSL certificates, or configuration."
+          actions={<ActionPanel>{createActions}</ActionPanel>}
+        />
+      )}
       <List.Section title="Backups" subtitle={scheduleText}>
         {backups.map((backup) => (
           <List.Item
@@ -170,6 +174,7 @@ function ServBayBackupsCommandContent() {
                   <Action
                     title="Restore Backup"
                     icon={Icon.ArrowClockwise}
+                    style={Action.Style.Destructive}
                     onAction={() => restore(backup)}
                   />
                 </ActionPanel.Section>

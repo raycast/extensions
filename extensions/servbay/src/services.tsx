@@ -12,6 +12,7 @@ import {
   showToast,
   Keyboard,
 } from "@raycast/api";
+import { usePromise, showFailureToast } from "@raycast/utils";
 import * as path from "node:path";
 import {
   ServBayService,
@@ -89,28 +90,17 @@ function ServiceLogsView({ service }: { service: ServBayService }) {
 }
 
 function ServBayServicesCommandContent() {
-  const [services, setServices] = useState<ServBayService[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-
-  const refresh = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const data = await listServBayServices();
-      setServices(data);
-    } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to read ServBay status",
-        message: err instanceof Error ? err.message : String(err),
-      });
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    refresh();
-  }, [refresh]);
+  const {
+    data,
+    isLoading,
+    error,
+    revalidate: refresh,
+  } = usePromise(listServBayServices, [], {
+    onError: (err) => {
+      void showFailureToast(err, { title: "Failed to read ServBay status" });
+    },
+  });
+  const services = data ?? [];
 
   const runAction = async (
     action: "start" | "stop" | "restart" | "reload",
@@ -366,6 +356,22 @@ function ServBayServicesCommandContent() {
       isLoading={isLoading}
       searchBarPlaceholder="Filter ServBay services by name, category, or status..."
     >
+      {error && services.length === 0 && (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Could Not Read ServBay Status"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Try Again"
+                icon={Icon.RotateClockwise}
+                onAction={refresh}
+              />
+            </ActionPanel>
+          }
+        />
+      )}
       <List.Section
         title="Running Services"
         subtitle={

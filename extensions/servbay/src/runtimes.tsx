@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import {
   Action,
   ActionPanel,
@@ -11,6 +11,7 @@ import {
   showToast,
   Keyboard,
 } from "@raycast/api";
+import { usePromise, showFailureToast } from "@raycast/utils";
 import {
   PortProcess,
   RuntimeInfo,
@@ -36,35 +37,33 @@ const COMMON_DEV_PORTS = new Set([
   8080, 8787, 9000, 11211,
 ]);
 
+async function loadRuntimesAndPorts(): Promise<{
+  runtimes: RuntimeInfo[];
+  ports: PortProcess[];
+}> {
+  const [runtimes, ports] = await Promise.all([
+    listInstalledRuntimes(),
+    listActivePorts(),
+  ]);
+  return { runtimes, ports };
+}
+
 function ServBayRuntimesAndPortsCommandContent() {
-  const [runtimes, setRuntimes] = useState<RuntimeInfo[]>([]);
-  const [ports, setPorts] = useState<PortProcess[]>([]);
   const [filter, setFilter] = useState<string>("all");
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-
-  const refresh = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const [rt, pt] = await Promise.all([
-        listInstalledRuntimes(),
-        listActivePorts(),
-      ]);
-      setRuntimes(rt);
-      setPorts(pt);
-    } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
+  const {
+    data,
+    isLoading,
+    error,
+    revalidate: refresh,
+  } = usePromise(loadRuntimesAndPorts, [], {
+    onError: (err) => {
+      void showFailureToast(err, {
         title: "Failed to inspect runtimes and ports",
-        message: err instanceof Error ? err.message : String(err),
       });
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    refresh();
-  }, [refresh]);
+    },
+  });
+  const runtimes = data?.runtimes ?? [];
+  const ports = data?.ports ?? [];
 
   const handleUpdateAll = async () => {
     const toast = await showToast({
@@ -75,6 +74,16 @@ function ServBayRuntimesAndPortsCommandContent() {
       const summary = await updateAllPackagesViaMcp((pkgName) => {
         toast.title = `Checking ${pkgName}...`;
       });
+      if (summary.failed.length > 0) {
+        toast.style = Toast.Style.Failure;
+        toast.title =
+          summary.updated.length > 0
+            ? `Updated ${summary.updated.length} package(s), ${summary.failed.length} failed`
+            : `Failed to update ${summary.failed.length} package(s)`;
+        toast.message = `Failed: ${summary.failed.join(", ")}`;
+        await refresh();
+        return;
+      }
       toast.style = Toast.Style.Success;
       if (summary.updated.length > 0) {
         toast.title = `Updated ${summary.updated.length} package(s)`;
@@ -195,6 +204,22 @@ function ServBayRuntimesAndPortsCommandContent() {
         </List.Dropdown>
       }
     >
+      {error && !data && (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Could Not Inspect Runtimes and Ports"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Try Again"
+                icon={Icon.RotateClockwise}
+                onAction={refresh}
+              />
+            </ActionPanel>
+          }
+        />
+      )}
       {(filter === "all" || filter === "runtimes") && (
         <List.Section
           title="Installed ServBay Runtimes"

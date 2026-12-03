@@ -29,7 +29,7 @@
       "name": "servbayPath",
       "title": "ServBay Install Path",
       "description": "Only change this if ServBay is not installed at /Applications/ServBay.",
-      "type": "textfield",
+      "type": "directory",
       "default": "/Applications/ServBay",
       "required": false
     },
@@ -37,7 +37,7 @@
       "name": "servbayAppPath",
       "title": "ServBay App Path",
       "description": "Only change this if ServBay.app is not installed at /Applications/ServBay.app.",
-      "type": "textfield",
+      "type": "directory",
       "default": "/Applications/ServBay.app",
       "required": false
     },
@@ -47,7 +47,8 @@
       "description": "Local PostgreSQL superuser for listing and creating databases. Leave empty to use your macOS username (ServBay default).",
       "type": "textfield",
       "default": "",
-      "required": false
+      "required": false,
+      "placeholder": "Defaults to your macOS username"
     },
     {
       "name": "pgPassword",
@@ -55,7 +56,8 @@
       "description": "Local PostgreSQL password (defaults to ServBay.dev).",
       "type": "password",
       "default": "ServBay.dev",
-      "required": false
+      "required": false,
+      "placeholder": "ServBay.dev"
     },
     {
       "name": "mysqlUser",
@@ -63,7 +65,8 @@
       "description": "Local MySQL user for direct SQL database creation.",
       "type": "textfield",
       "default": "root",
-      "required": false
+      "required": false,
+      "placeholder": "root"
     },
     {
       "name": "mysqlPassword",
@@ -71,7 +74,8 @@
       "description": "Optional MySQL password. Leave empty to list DBs from disk and create DBs via ServBay MCP.",
       "type": "password",
       "default": "",
-      "required": false
+      "required": false,
+      "placeholder": "Leave empty to use ServBay MCP"
     },
     {
       "name": "hideMenuBarWhenIdle",
@@ -116,7 +120,7 @@
       "name": "backups",
       "title": "ServBay Backups",
       "subtitle": "ServBay",
-      "description": "Create, restore, and delete ServBay backups for websites, databases, SSL certificates, and configuration.",
+      "description": "Create and restore ServBay backups for websites, databases, SSL certificates, and configuration.",
       "mode": "view"
     },
     {
@@ -157,7 +161,8 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.103.3"
+    "@raycast/api": "^1.103.3",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.1.1",
