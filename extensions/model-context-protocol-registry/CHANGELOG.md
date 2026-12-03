@@ -1,8 +1,8 @@
 # Model Context Protocol Registry Changelog
 
-## [Add FinHot MCP Server] - {PR_MERGE_DATE}
+## [Prefill Search from Deeplinks] - 2026-12-03
 
-- Add FinHot to the official registry: bilingual China and global financial market intelligence with clustered market-moving stories, hot topics, curated updates, daily and weekly briefs, and primary filing and financial wire search. 7 read-only tools. Hosted Streamable HTTP server at https://finhot.wangdada8208.xyz/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.
+- Search Servers reads `fallbackText` and a launch context (`query`, `registry`) so a deeplink can open the command with a prefilled search in a chosen registry. Documented in the README.
 
 ## [Add SURESOFT STATIC, CT and COVER MCP Servers] - 2026-12-03
 
@@ -27,6 +27,10 @@
 ## [Add WA Smart Sender MCP Server] - 2026-12-03
 
 - Add WA Smart Sender to the official registry: WhatsApp Business on the official Meta Cloud API (conversations, contacts, templates, campaigns, AI agents and flows). Hosted Streamable HTTP server at https://public-api.wsmartsender.com/mcp with OAuth sign-in or an API key header, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add FinHot MCP Server] - {PR_MERGE_DATE}
+
+- Add FinHot to the official registry: bilingual China and global financial market intelligence with clustered market-moving stories, hot topics, curated updates, daily and weekly briefs, and primary filing and financial wire search. 7 read-only tools. Hosted Streamable HTTP server at https://finhot.wangdada8208.xyz/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.
 
 ## [Add Sonnaru MCP Server] - 2026-12-03
 

@@ -8,19 +8,6 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
-    name: "finhot",
-    title: "FinHot",
-    description:
-      "Bilingual China and global financial market intelligence. Read clustered market-moving stories, hot topics, curated updates, daily and weekly briefs, and search primary filings and financial wires. 7 read-only tools. Official hosted Streamable HTTP server at https://finhot.wangdada8208.xyz/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key. English and Chinese output.",
-    icon: "https://finhot.wangdada8208.xyz/icon.png",
-    homepage: "https://finhot.wangdada8208.xyz/en",
-    configuration: {
-      command: "npx",
-      args: ["-y", "mcp-remote", "https://finhot.wangdada8208.xyz/api/mcp"],
-    },
-    remoteUrl: "https://finhot.wangdada8208.xyz/api/mcp",
-  },
-  {
     name: "suresoft-static",
     title: "SURESOFT STATIC",
     description:
@@ -110,6 +97,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://public-api.wsmartsender.com/mcp"],
     },
     remoteUrl: "https://public-api.wsmartsender.com/mcp",
+  },
+  {
+    name: "finhot",
+    title: "FinHot",
+    description:
+      "Bilingual China and global financial market intelligence. Read clustered market-moving stories, hot topics, curated updates, daily and weekly briefs, and search primary filings and financial wires. 7 read-only tools. Official hosted Streamable HTTP server at https://finhot.wangdada8208.xyz/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key. English and Chinese output.",
+    icon: "https://finhot.wangdada8208.xyz/icon.png",
+    homepage: "https://finhot.wangdada8208.xyz/en",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://finhot.wangdada8208.xyz/api/mcp"],
+    },
+    remoteUrl: "https://finhot.wangdada8208.xyz/api/mcp",
   },
   {
     name: "sonnaru",
