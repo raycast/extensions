@@ -1,6 +1,6 @@
 # Netherlands Railways Train Search Changelog
 
-## [0.0.5] - {PR_MERGE_DATE}
+## [0.0.5] - 2026-12-03
 
 - Load the station list once and filter it locally, instead of calling the API on every keystroke
 - Fixed station search results not updating while typing
