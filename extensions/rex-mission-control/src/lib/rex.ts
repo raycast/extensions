@@ -114,7 +114,7 @@ function resolveCli(): string {
   return candidate;
 }
 
-function describeError(error: unknown): string {
+export function describeError(error: unknown): string {
   if (error && typeof error === "object") {
     const { stderr, message } = error as { stderr?: unknown; message?: unknown };
     if (typeof stderr === "string" && stderr.trim()) {
@@ -1199,11 +1199,6 @@ export interface RexSessionWindowsLoadFailure {
   message: string;
 }
 
-export interface RexSessionWindowsLoadResult {
-  sessions: RexSessionWindows[];
-  failedSessions: RexSessionWindowsLoadFailure[];
-}
-
 /** Returns a window's placed blocks in layout order, without duplicate block IDs. */
 function windowBlocks(window: RexViewWindow): RexPlacedBlock[] {
   const blocks: RexPlacedBlock[] = [];
@@ -1333,7 +1328,12 @@ async function readSessionWindows(view: RexView, session: RexSession): Promise<R
   return loaded.filter((window): window is RexSessionWindow => window !== undefined);
 }
 
-async function loadSessionWindowsForSession(session: RexSession): Promise<RexSessionWindows> {
+/**
+ * Lists one session's windows with a read-only `session.view` call on the
+ * server that owns it. A session with no windows is a valid result rather than
+ * a failure.
+ */
+export async function loadSessionWindowsForSession(session: RexSession): Promise<RexSessionWindows> {
   const view = await callSessionApi<RexView>(
     session.session_id,
     "session.view",
@@ -1342,34 +1342,6 @@ async function loadSessionWindowsForSession(session: RexSession): Promise<RexSes
   );
 
   return { session, windows: await readSessionWindows(view, session) };
-}
-
-/**
- * Lists the windows in each session with one read-only `session.view` call per
- * session on the server that owns it. Sessions load independently so one
- * failed view does not hide the windows from the sessions that answered, and a
- * session with no windows is a valid result rather than a failure.
- */
-export async function loadSessionWindows(sessions: RexSession[]): Promise<RexSessionWindowsLoadResult> {
-  const results = await Promise.allSettled(sessions.map(loadSessionWindowsForSession));
-  const loaded: RexSessionWindows[] = [];
-  const failedSessions: RexSessionWindowsLoadFailure[] = [];
-
-  results.forEach((result, index) => {
-    if (result.status === "fulfilled") {
-      loaded.push(result.value);
-      return;
-    }
-
-    const session = sessions[index];
-    failedSessions.push({
-      session_id: session.session_id,
-      session_label: session.label,
-      message: describeError(result.reason),
-    });
-  });
-
-  return { sessions: loaded, failedSessions };
 }
 
 export interface RexRemoteSessionLoad {
