@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Update Glasp description] - {PR_MERGE_DATE}
+## [Update Glasp description] - 2026-12-03
 
 - Update the Glasp entry: 11 tools (10 read-only), and saving to bookmarks can come with the connection and cannot be turned off on its own.
 
