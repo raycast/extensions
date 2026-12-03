@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Keenable MCP Server] - {PR_MERGE_DATE}
+
+- Add Keenable to the official registry: web search with ranked results and page fetch as clean markdown for AI agents. Hosted Streamable HTTP server at https://api.keenable.ai/mcp with an `X-API-Key` header, a direct HTTP connection in Raycast and the official `@keenable/mcp` stdio bridge for other clients. A shared keyless tier is also available.
+
 ## [Add DataXAPI MCP Server] - 2026-12-03
 
 - Add DataXAPI to the official registry: public posts, comments, accounts, search results and hot lists from Douyin, Xiaohongshu (RedNote), WeChat Official Accounts and Channels, Weibo, Bilibili, Zhihu, Kuaishou, TikTok, X, YouTube, Instagram, Reddit and the Meta and Google ad libraries. Five tools; finding endpoints and their prices works without an account. Hosted Streamable HTTP server at https://api.dataxapi.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE) or an API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Paid per call; failed calls are not charged.

@@ -7,6 +7,25 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "keenable",
+    title: "Keenable",
+    description:
+      "Web search and page fetch for AI agents, official server run by Keenable. search_web_pages returns ranked results with snippets and publish dates, fetch_page_content returns any page as clean markdown, and get_billing shows per-call prices. Hosted Streamable HTTP server at https://api.keenable.ai/mcp with a direct HTTP connection in Raycast and the official @keenable/mcp stdio bridge for other clients. Replace YOUR_KEENABLE_API_KEY with a key from app.keenable.ai (free tier: 100,000 requests a month), or remove it to use the shared keyless tier of 1,000 requests an hour per IP.",
+    icon: "https://github.com/keenableai.png",
+    homepage: "https://docs.keenable.ai/mcp-server",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@keenable/mcp"],
+      env: {
+        KEENABLE_API_KEY: "YOUR_KEENABLE_API_KEY",
+      },
+    },
+    remoteUrl: "https://api.keenable.ai/mcp",
+    headers: {
+      "X-API-Key": "YOUR_KEENABLE_API_KEY",
+    },
+  },
+  {
     name: "dataxapi",
     title: "DataXAPI",
     description:
