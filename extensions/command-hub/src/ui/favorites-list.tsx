@@ -37,7 +37,9 @@ export function FavoritesList({ catalog, config, updateConfig }: FavoritesListPr
 
   async function handleAddEntry(kind: string, key: string, sectionId: string) {
     try {
-      await updateConfig((current) => addCatalogItemToSection(current, catalog, kind as HubItem["type"], key, sectionId));
+      await updateConfig((current) =>
+        addCatalogItemToSection(current, catalog, kind as HubItem["type"], key, sectionId),
+      );
       await showSuccess("Item added");
     } catch (error) {
       await showError("Could not add catalog entry", error);
@@ -127,7 +129,24 @@ export function FavoritesList({ catalog, config, updateConfig }: FavoritesListPr
       });
     }
 
-    return <List.Item key={`favorite:missing:${favorite.kind}:${favorite.key}`} title="Unavailable favorite" subtitle={`${favorite.kind}: ${favorite.key}`} icon={Icon.ExclamationMark} actions={<ActionPanel><Action title="Remove from Favorites" icon={Icon.Trash} style={Action.Style.Destructive} onAction={() => void handleToggle(favorite.kind, favorite.key)} /></ActionPanel>} />;
+    return (
+      <List.Item
+        key={`favorite:missing:${favorite.kind}:${favorite.key}`}
+        title="Unavailable favorite"
+        subtitle={`${favorite.kind}: ${favorite.key}`}
+        icon={Icon.ExclamationMark}
+        actions={
+          <ActionPanel>
+            <Action
+              title="Remove from Favorites"
+              icon={Icon.Trash}
+              style={Action.Style.Destructive}
+              onAction={() => void handleToggle(favorite.kind, favorite.key)}
+            />
+          </ActionPanel>
+        }
+      />
+    );
   }
 
   return (
@@ -199,7 +218,11 @@ function catalogEntryRow({
             </ActionPanel.Submenu>
           )}
           {revealTarget && (
-            <Action title="Show in Finder" icon={Icon.Finder} onAction={() => void revealWithErrorHandling(revealTarget)} />
+            <Action
+              title="Show in Finder"
+              icon={Icon.Finder}
+              onAction={() => void revealWithErrorHandling(revealTarget)}
+            />
           )}
           <Action.CopyToClipboard title="Copy Launch Link" icon={Icon.Link} content={catalogEntryLaunchTarget(entry)} />
         </ActionPanel>
@@ -213,13 +236,27 @@ function catalogEntryIconForItem(item: HubItem, catalog: Catalog): Image.ImageLi
 }
 
 async function launchWithErrorHandling(item: HubItem, catalog: Catalog): Promise<void> {
-  try { await launchItem(item, catalog); } catch (error) { await showError("Could not open item", error); }
+  try {
+    await launchItem(item, catalog);
+  } catch (error) {
+    await showError("Could not open item", error);
+  }
 }
 
-async function openEntryWithErrorHandling(entry: DiscoveredApplication | DiscoveredRaycastCommand | DiscoveredScriptCommand): Promise<void> {
-  try { await openCatalogEntry(entry); } catch (error) { await showError("Could not open item", error); }
+async function openEntryWithErrorHandling(
+  entry: DiscoveredApplication | DiscoveredRaycastCommand | DiscoveredScriptCommand,
+): Promise<void> {
+  try {
+    await openCatalogEntry(entry);
+  } catch (error) {
+    await showError("Could not open item", error);
+  }
 }
 
 async function revealWithErrorHandling(path: string): Promise<void> {
-  try { await showInFinder(path); } catch (error) { await showError("Could not show item in Finder", error); }
+  try {
+    await showInFinder(path);
+  } catch (error) {
+    await showError("Could not show item in Finder", error);
+  }
 }
