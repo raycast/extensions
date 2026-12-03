@@ -97,6 +97,7 @@ Rex by Superlogical is currently in public beta(Mac), alpha(Windows), server-onl
 > As Rex itself is in beta, it's own roadmap is subject to change. This extension will continue to evolve as the app does but maintaining a discrete goal of not replicating what could be done quicker and richer by necessity within Rex itself.
 
 - Windows support (experimental due to alpha state)
+- make available as a Raycast AI tool.
 - Add an Activity Status menubar command (unless Rex adds one itself beforehand)
 - Add more quick routes to Rex’s built-in and community actions and information.
 - Interact more directly with running agents.

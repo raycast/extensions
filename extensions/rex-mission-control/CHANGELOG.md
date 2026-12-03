@@ -14,3 +14,8 @@
 - Show native app icons for `.app` session tabs, Simple Icons for matched CLI processes, and a terminal fallback for others, with a broader set of brand icons available.
 - Restore status-based Raycast icons in Rex Activity and show the process icon before the status pill.
 - Use a `↳` prefix on session tabs and show right-side process icons using simple-icons.
+
+## [FIXES] - {PR_MERGE_DATE}
+
+- Open sessions on macOS when Rex is running with no window open by reopening Rex and retrying.
+- Replace the extension icon with a new Rex Mission Control design to avoid confusion with the Rex app.

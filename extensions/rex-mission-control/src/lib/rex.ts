@@ -1023,16 +1023,50 @@ export async function selectSession(clientId: string | undefined, sessionId: str
       await runRex(["-C", appClient.client_id, "do", "client.window.new"]);
       await runRex(selectArgs);
     } catch (windowError) {
-      throw new Error(
-        "Could not open the session: " +
-          describeError(selectionError) +
-          ". Opening a Rex window and retrying also failed: " +
-          describeError(windowError),
-      );
+      // With no window open, Rex rejects every `do` action, including client.window.new.
+      // Reopening the app on macOS makes it open a window, after which the select can run.
+      if (!(await selectAfterReopeningRex(selectArgs))) {
+        throw new Error(
+          "Could not open the session: " +
+            describeError(selectionError) +
+            ". Opening a Rex window and retrying also failed: " +
+            describeError(windowError),
+        );
+      }
     }
   }
 
   await bringRexToFront();
+}
+
+const REOPEN_WINDOW_TIMEOUT_MS = 5_000;
+const REOPEN_WINDOW_POLL_MS = 250;
+
+async function selectAfterReopeningRex(selectArgs: string[]): Promise<boolean> {
+  if (process.platform !== "darwin") {
+    return false;
+  }
+
+  try {
+    await execFileAsync("open", ["-b", "com.superlogical.rex"]);
+  } catch {
+    return false;
+  }
+
+  const deadline = Date.now() + REOPEN_WINDOW_TIMEOUT_MS;
+
+  while (Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, REOPEN_WINDOW_POLL_MS));
+
+    try {
+      await runRex(selectArgs);
+      return true;
+    } catch {
+      // The window may not be ready yet; keep trying until the deadline.
+    }
+  }
+
+  return false;
 }
 
 async function callSessionApi<T>(
