@@ -1,8 +1,12 @@
 # Musou
 
+![Musou Work Focus turning everything outside your active Mac window pure OLED black](https://musouapp.com/media/showcase-macbook-after.webp)
+
 Control [Musou for Mac][musou-site] directly from Raycast to turn everything outside your active window, a pinned reference pair, or a playing video into pure `#000000` black.
 
 Musou is a lightweight 3.9 MB native Swift and 120 Hz Metal Mac app built by Ilveri LLC. Instead of lowering system brightness, forcing macOS Full Screen Spaces, or disconnecting external monitors, it masks unused desktop clutter and idle screens cleanly and restores everything the moment you move your mouse.
+
+![Musou video isolation keeping only your playing video lit while turning tabs, sidebar, Dock, and menu bar pure black](https://musouapp.com/img/main-hero-share.png)
 
 ## Requirements
 
@@ -39,5 +43,5 @@ For Claude Code `Stop` hooks, Musou also supports:
 
 Enable agent alerts in **Musou Settings > Alerts** to choose whether incoming alerts reveal only the alerting app or lift blackout across your desk.
 
-[musou-site]: https://musouapp.com
-[musou-install]: https://musouapp.com/install.html
+[musou-site]: https://musouapp.com/?ref=raycast
+[musou-install]: https://musouapp.com/install?ref=raycast

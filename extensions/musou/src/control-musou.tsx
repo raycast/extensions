@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Color, Detail, Icon, List } from "@raycast/api";
-import { showFailureToast, usePromise } from "@raycast/utils";
+import { usePromise } from "@raycast/utils";
 import {
   findMusouInstallation,
   isURLAutomationEnabled,
@@ -152,10 +152,8 @@ async function loadMusouState(): Promise<MusouViewState> {
 
 export default function ControlMusouCommand() {
   const { isLoading, data, revalidate } = usePromise(loadMusouState, [], {
-    onError: async (error) => {
-      await showFailureToast(error, {
-        title: "Failed to load Musou status",
-      });
+    failureToastOptions: {
+      title: "Failed to load Musou status",
     },
   });
 

@@ -15,8 +15,9 @@ import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
 
-export const MUSOU_DOWNLOAD_URL = "https://musouapp.com";
-export const MUSOU_INSTALL_GUIDE_URL = "https://musouapp.com/install.html";
+export const MUSOU_DOWNLOAD_URL = "https://musouapp.com/?ref=raycast";
+export const MUSOU_INSTALL_GUIDE_URL =
+  "https://musouapp.com/install?ref=raycast";
 
 export const NOT_INSTALLED_TITLE = "Musou for Mac Is Not Installed";
 export const NOT_INSTALLED_BODY =
