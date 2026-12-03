@@ -31,7 +31,11 @@ export function useSetup(): { setup: Setup; setCountry: (code: string) => void }
   const [chosen, setCountry] = useCachedState<string>("country", "");
   const bin = findGridpin(prefs.gridpinPath);
   const env = environment(prefs.sheetsFolder);
-  const { data, error, isLoading } = usePromise(async (b?: string) => (b ? listSheets(b, env) : undefined), [bin]);
+  // The folder is a dependency too: a new Sheets Folder in the preferences lists the sheets again.
+  const { data, error, isLoading } = usePromise(
+    async (b?: string, folder?: string) => (b ? listSheets(b, environment(folder)) : undefined),
+    [bin, prefs.sheetsFolder],
+  );
   if (!bin) return { setup: { kind: "no-program" }, setCountry };
   if (error) return { setup: { kind: "error", message: error.message }, setCountry };
   if (isLoading || !data) return { setup: { kind: "loading" }, setCountry };
