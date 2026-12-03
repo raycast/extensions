@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add ConversorSEPA and GenerateSEPA MCP Servers] - 2026-12-03
+
+- Add ConversorSEPA (Spanish) and GenerateSEPA (English, German, French, Dutch) to the official registry: validate IBANs, SEPA creditor identifiers and SEPA direct debit XML, generate IBANs and GiroCodes, and search the SEPA help center with no sign-in; sign in with OAuth 2.1 to create SEPA credit transfer and direct debit XML files and mandates. Hosted Streamable HTTP servers with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Update GetMattered Entry] - 2026-12-03
 
 - Update GetMattered in the official registry: add its remote URL (https://mcp.getmattered.com/mcp) so Raycast connects directly over HTTP, with `mcp-remote` kept as the fallback for other clients. The hiring-system count now reads 30+.
