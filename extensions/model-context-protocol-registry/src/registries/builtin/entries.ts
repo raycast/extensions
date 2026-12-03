@@ -6729,6 +6729,30 @@ export const COMMUNITY_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.wealthnow.io/mcp",
   },
   {
+    name: "zeroai",
+    title: "ZeroAi MCP",
+    description:
+      "Read-only catalog of the ZeroAi storefront: search AI membership and CDK products, check stock, and get a purchase link; it does not place orders or take payment. 质保订阅，不保封号. Local stdio server, MIT, no API key. Install: npx -y github:shaodianzuo-code/zeroai-mcp",
+    icon: "https://avatars.githubusercontent.com/u/363474303?s=200&v=4",
+    homepage: "https://github.com/shaodianzuo-code/zeroai-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "github:shaodianzuo-code/zeroai-mcp"],
+    },
+  },
+
+
+
+
+
+
+
+
+
+
+
+
+  {
     name: "empiriolabs",
     title: "EmpirioLabs AI",
     description:
