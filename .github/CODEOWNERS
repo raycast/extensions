@@ -959,6 +959,7 @@
 /extensions/exif                                                    @j3lte
 /extensions/exivo                                                   @Michi-2142
 /extensions/expand-video-canvas                                     @BIAsia
+/extensions/expiration-reminder                                     @joseacta
 /extensions/explain-command                                         @maantje
 /extensions/explainshell                                            @benjaminkifle
 /extensions/expo                                                    @Patrick-web
@@ -1130,7 +1131,7 @@
 /extensions/fx-coding-agent                                         @0xdhrv
 /extensions/fxclaude                                                @maximkrouk
 /extensions/fxcodex                                                 @maximkrouk
-/extensions/g-cloud                                                 @ojowwalker77 @bselleslagh @MattAlp
+/extensions/g-cloud                                                 @ojowwalker77 @bselleslagh @MattAlp @gavin-burns-US
 /extensions/gadak                                                   @midagedev
 /extensions/gaffiot                                                 @pernielsentikaer
 /extensions/gamaliel                                                @cirne
@@ -1577,7 +1578,7 @@
 /extensions/keyraycast                                              @benostein @0xdhrv
 /extensions/kill-mcp                                                @baptitse-jn
 /extensions/kill-node-modules                                       @NicolasMontone @M-Subhan1 @ridemountainpig
-/extensions/kill-process                                            @rolandleth @crazyones110 @zhenpewu @Saafo @erics118 @xilopaint @validatedev @nmder @mateusbadalotti @jomifepe @0xdhrv @Just-Me-22 @Ghoul0718
+/extensions/kill-process                                            @rolandleth @crazyones110 @zhenpewu @Saafo @erics118 @xilopaint @validatedev @nmder @mateusbadalotti @jomifepe @0xdhrv @Just-Me-22 @Ghoul0718 @sth3no
 /extensions/kimai                                                   @marinsokol @codiini
 /extensions/kimai-parallel-timers                                   @krowaldek
 /extensions/kimi                                                    @degouville
@@ -1930,7 +1931,7 @@
 /extensions/mochi                                                   @kawamataryo
 /extensions/moco                                                    @eviscares @el-schneider @TheFRedFox
 /extensions/modbus-toolkit                                          @TwoMental
-/extensions/model-context-protocol-registry                         @thomaspaulmann @nagauta @pernielsentikaer @porenes @seifip @helena-good-outreach
+/extensions/model-context-protocol-registry                         @thomaspaulmann @nagauta @pernielsentikaer @porenes @aistudio12 @seifip @helena-good-outreach
 /extensions/modelflare                                              @magnus-minor
 /extensions/models-dev                                              @carlesandres
 /extensions/modify-hash                                             @tisfeng @0xdhrv
@@ -2239,6 +2240,7 @@
 /extensions/ossinsight                                              @k8scat @pernielsentikaer
 /extensions/otp-auth                                                @neo773
 /extensions/otp-inbox                                               @chroxify
+/extensions/ots                                                     @nmassardot
 /extensions/otter                                                   @mrmartineau
 /extensions/ottomatic                                               @eluce2
 /extensions/otty                                                    @nightsu @chrismessina
@@ -2691,6 +2693,7 @@
 /extensions/rehooks                                                 @Pyr33x
 /extensions/reka-ui                                                 @jvxz
 /extensions/relagit                                                 @TheCommieAxolotl
+/extensions/remctl                                                  @viticci
 /extensions/remember-the-date                                       @pernielsentikaer @samuelkraft @ridemountainpig @aryan-thatte @0xdhrv @atzzCokeK
 /extensions/remember-this                                           @Ek2100 @ridemountainpig
 /extensions/remix-icon                                              @graf-semmel
@@ -2761,6 +2764,7 @@
 /extensions/rusbase                                                 @khlebobul
 /extensions/rust-docs                                               @Patrick-Ehimen @Faria22
 /extensions/rut-generator                                           @esteban03
+/extensions/rutracker                                               @ooodnakov
 /extensions/saasflow                                                @apeiniger
 /extensions/sabnzbd                                                 @jesse-c @xmok
 /extensions/sadaqah-box                                             @emircanerkul
@@ -3694,7 +3698,7 @@
 /extensions/zefix                                                   @cimnine
 /extensions/zeitraum                                                @KennethWussmann
 /extensions/zemtu                                                   @kainbacher
-/extensions/zen-browser                                             @Keyruu @theherk @walker-tx @Jimmy-b36 @sdaza @elliothco @ridemountainpig @Davidferl @sjasct @pernielsentikaer @Zheckan @Diwanshumidha @vmrjnvc @MrGHPrice @Caffeine19
+/extensions/zen-browser                                             @theherk @walker-tx @Jimmy-b36 @sdaza @elliothco @ridemountainpig @Davidferl @sjasct @pernielsentikaer @Zheckan @Diwanshumidha @vmrjnvc @MrGHPrice @Caffeine19
 /extensions/zen-mode                                                @pradeepb28
 /extensions/zenblog                                                 @xmok
 /extensions/zendesk                                                 @cpenned @xmok

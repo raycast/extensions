@@ -23,13 +23,43 @@
       "name": "sessions",
       "title": "Rex Sessions",
       "description": "Filter Rex terminal sessions and open the selected one",
-      "mode": "view"
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "showTabsByDefault",
+          "title": "Default View",
+          "description": "Show each session's tabs when Rex Sessions opens.",
+          "type": "checkbox",
+          "label": "Toggle Tabs",
+          "default": false,
+          "required": false
+        }
+      ]
     },
     {
       "name": "activity",
       "title": "Rex Activity",
       "description": "See current activity across Rex panes and jump to a pane",
-      "mode": "view"
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "showStatusIcon",
+          "title": "Status",
+          "description": "Show the status icon on each activity row.",
+          "type": "checkbox",
+          "label": "Icon",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "showStatusText",
+          "description": "Show the status text on each activity row.",
+          "type": "checkbox",
+          "label": "Text",
+          "default": true,
+          "required": false
+        }
+      ]
     }
   ],
   "dependencies": {

@@ -33,6 +33,7 @@ function parseArgs(additionalArgs?: string): ParsedCaffeinateArgs {
 
 export async function windowsStartCaffeinate(
   additionalArgs?: string,
+  endsAt?: number,
 ): Promise<{ sessionId: string; prevention: SessionPrevention }> {
   const { durationSeconds, pid, windowHandle } = parseArgs(additionalArgs);
   const { preventDisplay, preventSystem } = getPreferenceValues<Preferences>();
@@ -41,6 +42,7 @@ export async function windowsStartCaffeinate(
     preventDisplay,
     preventSystem,
     durationSeconds,
+    endsAt: endsAt ?? null,
     pid,
     windowHandle,
   });

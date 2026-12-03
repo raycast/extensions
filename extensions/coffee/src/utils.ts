@@ -11,6 +11,7 @@ import { getUserStopDecision } from "./userStopPolicy";
 import {
   CaffeinationReason,
   CaffeinationState,
+  calendarEnd,
   conditionalStopResult,
   ConditionalStopResult,
   getMacCaffeinationState,
@@ -122,7 +123,7 @@ export async function startCaffeinate(
   const timeout = parseCaffeinateTimeout(extraArgs);
   let session: Pick<CaffeinationState, "sessionId" | "prevention">;
   if (process.platform === "win32") {
-    const started = await windowsStartCaffeinate(additionalArgs);
+    const started = await windowsStartCaffeinate(additionalArgs, timeout === null ? undefined : calendarEnd(reason));
     await setWindowsSessionInfo(started.sessionId, { reason, prevention: started.prevention });
     session = started;
   } else {
@@ -356,11 +357,9 @@ export async function changeScheduleState(operation: "caffeinate" | "decaffeinat
       break;
     }
     case "decaffeinate": {
-      if (schedule.IsRunning === true || isNotTodaysSchedule(schedule)) {
-        schedule.IsManuallyDecafed = true;
-        schedule.IsRunning = false;
-        await LocalStorage.setItem(schedule.day, JSON.stringify(schedule));
-      }
+      schedule.IsManuallyDecafed = true;
+      schedule.IsRunning = false;
+      await LocalStorage.setItem(schedule.day, JSON.stringify(schedule));
       break;
     }
 
