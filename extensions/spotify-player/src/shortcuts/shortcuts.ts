@@ -39,3 +39,23 @@ export const OpenLibrary: Keyboard.Shortcut = {
   macOS: { modifiers: ["cmd", "shift"], key: "l" },
   Windows: { modifiers: ["ctrl", "shift"], key: "l" },
 };
+
+export const MoveQueueUp: Keyboard.Shortcut = {
+  macOS: { modifiers: ["cmd", "opt"], key: "arrowUp" },
+  Windows: { modifiers: ["ctrl", "alt"], key: "arrowUp" },
+};
+
+export const MoveQueueDown: Keyboard.Shortcut = {
+  macOS: { modifiers: ["cmd", "opt"], key: "arrowDown" },
+  Windows: { modifiers: ["ctrl", "alt"], key: "arrowDown" },
+};
+
+export const MoveQueueNext: Keyboard.Shortcut = {
+  macOS: { modifiers: ["cmd", "opt", "shift"], key: "arrowUp" },
+  Windows: { modifiers: ["ctrl", "alt", "shift"], key: "arrowUp" },
+};
+
+export const MoveQueueEnd: Keyboard.Shortcut = {
+  macOS: { modifiers: ["cmd", "opt", "shift"], key: "arrowDown" },
+  Windows: { modifiers: ["ctrl", "alt", "shift"], key: "arrowDown" },
+};

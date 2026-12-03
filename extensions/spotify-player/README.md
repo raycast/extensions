@@ -14,7 +14,7 @@ Spotify's most common features, now at your fingertips. Search for music and pod
 
 A single unified search command. Use this to search for artists, albums, songs, playlists, podcasts, and episodes. Use the dropdown menu to filter your search to a specific category. Each category offers contextual actions, so you can dive deeper into the search.
 
-Enable **Continue with Recommendations** in the Search command's preferences to play the selected song followed by a finite set of Spotify recommendations. This requires Spotify Premium and access to Spotify's Recommendations endpoint, which is [unavailable to some applications](https://developer.spotify.com/blog/2024-11-27-changes-to-the-web-api). If recommendations fail or return no playable songs, the selected song still plays and a message explains that recommendations are unavailable. The default is to play only the selected song. Album, playlist, artist, and podcast playback keep their existing behavior.
+Playing a song from Search continues with Spotify recommendations (up to 50 songs). This requires Spotify Premium and access to Spotify's Recommendations endpoint, which is [unavailable to some applications](https://developer.spotify.com/blog/2024-11-27-changes-to-the-web-api). Turn off **Continue with Recommendations** in the Search command's preferences to play only the selected song. If recommendations fail or return no playable songs, the rest of that song's album plays when it has one; otherwise only the selected song plays and a message says recommendations are unavailable. Album, playlist, artist, and podcast playback keep their existing behavior.
 
 This setting does not control Spotify's native Autoplay setting or create an endless radio station. Spotify's shuffle and repeat settings still apply to playback.
 
@@ -146,9 +146,9 @@ Use this to replay the current song/episode from the beginning.
 
 ### Queue (💸)
 
-Use this to see your queue.
+Use this to see your queue and change what plays next. Select a song, then **Move up** (⌃⌥↑ / Ctrl+Alt+↑) or **Move Down** (⌃⌥↓ / Ctrl+Alt+↓) to place it above or below the song next to it. **Move to Next** and **Move to End** jump to the front or back. The current song keeps playing from the same position.
 
-Queue reordering is available in the Spotify app. The extension cannot drag songs to reorder them: [Raycast's List API](https://developers.raycast.com/api-reference/user-interface/list) has no drag-and-drop callbacks, and [Spotify's Web API](https://developer.spotify.com/documentation/web-api/reference) exposes queue read/add operations but no queue reorder operation.
+Raycast's list has no drag-and-drop, and Spotify's Web API has no queue-reorder call, so these actions replay the current song together with the new upcoming order. That needs Premium. A queue that includes a local file can't be reordered from the extension.
 
 ---
 

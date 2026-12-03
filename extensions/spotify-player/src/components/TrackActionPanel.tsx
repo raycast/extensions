@@ -9,6 +9,7 @@ import { PlayAction } from "./PlayAction";
 import { AddToSavedTracksAction } from "./AddToSavedTracksAction";
 import { ShowContent } from "../shortcuts/shortcuts";
 import { SearchPlayback } from "../api/playSearchTrack";
+import { QueueMoveActions } from "./QueueMoveActions";
 
 type TrackActionPanelProps = {
   title: string;
@@ -19,6 +20,7 @@ type TrackActionPanelProps = {
   playingContext?: string;
   tracksToQueue?: SimplifiedTrackObject[];
   searchPlayback?: SearchPlayback;
+  queueMove?: { index: number; count: number; onMove: (from: number, to: number) => void };
 };
 
 export function TrackActionPanel({
@@ -30,6 +32,7 @@ export function TrackActionPanel({
   playingContext,
   tracksToQueue,
   searchPlayback,
+  queueMove,
 }: TrackActionPanelProps) {
   return (
     <ActionPanel>
@@ -39,7 +42,9 @@ export function TrackActionPanel({
         playingContext={playingContext}
         tracksToQueue={tracksToQueue}
         searchPlayback={searchPlayback}
+        albumId={album?.id}
       />
+      {queueMove && <QueueMoveActions index={queueMove.index} count={queueMove.count} onMove={queueMove.onMove} />}
       {album && showGoToAlbum && (
         <Action.Push
           icon={Icon.AppWindowList}

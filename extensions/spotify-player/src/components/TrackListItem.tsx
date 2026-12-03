@@ -12,6 +12,7 @@ type TrackListItemProps = {
   playingContext?: string;
   tracksToQueue?: SimplifiedTrackObject[];
   searchPlayback?: SearchPlayback;
+  queueMove?: { index: number; count: number; onMove: (from: number, to: number) => void };
 };
 
 export default function TrackListItem({
@@ -22,6 +23,7 @@ export default function TrackListItem({
   playingContext,
   tracksToQueue,
   searchPlayback,
+  queueMove,
 }: TrackListItemProps) {
   const title = track.name || "";
   const subtitle = track?.artists?.map((a) => a.name).join(", ");
@@ -49,6 +51,7 @@ export default function TrackListItem({
           playingContext={playingContext}
           tracksToQueue={tracksToQueue}
           searchPlayback={searchPlayback}
+          queueMove={queueMove}
         />
       }
     />

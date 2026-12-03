@@ -88,8 +88,8 @@
           "name": "continueWithRecommendations",
           "type": "checkbox",
           "label": "Continue with Recommendations",
-          "description": "Play songs from Search followed by Spotify recommendations. Requires Premium. If Spotify cannot provide recommendations, only the selected song plays.",
-          "default": false,
+          "description": "After a song from Search, keep playing Spotify recommendations. Requires Premium. Turn this off to play only the selected song. If recommendations are unavailable, the rest of the song's album plays.",
+          "default": true,
           "required": false
         },
         {
@@ -587,7 +587,7 @@
   },
   "scripts": {
     "build": "ray build",
-    "test": "node --test src/__tests__/library.test.mjs src/__tests__/lyrics.test.mjs src/__tests__/searchPlayback.test.mjs",
+    "test": "node --test src/__tests__/library.test.mjs src/__tests__/lyrics.test.mjs src/__tests__/searchPlayback.test.mjs src/__tests__/queueOrder.test.mjs",
     "test:memory": "node --expose-gc --max-old-space-size=100 src/__tests__/memory.mjs",
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",

@@ -1,8 +1,9 @@
 # Spotify Player Changelog
 
-## [Continue Search Playback with Recommendations] - {PR_MERGE_DATE}
+## [Queue Order and Search Playback] - {PR_MERGE_DATE}
 
-- Added an optional **Continue with Recommendations** Search preference to play the selected song followed by Spotify recommendations, with single-song playback and a message when recommendations are unavailable.
+- **Queue** can place a song above or below another with Move up, Move Down, Move to Next, and Move to End. The current song continues from the same position, and a paused player stays paused.
+- **Search** plays the selected song followed by Spotify recommendations unless **Continue with Recommendations** is turned off. If Spotify returns no recommendations and the song is on an album, the rest of that album plays.
 - Keep multi-song playback errors visible instead of falling back to desktop playback that would lose the requested songs.
 
 ## [Synced Lyrics in Find Lyrics] - 2026-12-01

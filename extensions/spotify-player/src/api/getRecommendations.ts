@@ -4,16 +4,18 @@ import { getSpotifyClient } from "../helpers/withSpotifyClient";
 type GetRecommendatons = {
   trackIds: string[];
   artistIds?: string[];
+  limit?: number;
   signal?: AbortSignal;
 };
 
-export async function getRecommendations({ trackIds, artistIds, signal }: GetRecommendatons) {
+export async function getRecommendations({ trackIds, artistIds, limit, signal }: GetRecommendatons) {
   const { spotifyClient } = getSpotifyClient();
   try {
     const response = await spotifyClient.getRecommendations(
       {
         seedTracks: trackIds.join(),
         seedArtists: artistIds?.join(),
+        ...(limit !== undefined ? { limit } : {}),
       },
       { signal },
     );

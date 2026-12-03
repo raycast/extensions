@@ -6,7 +6,7 @@ import harness from "../../tests/harness.cjs";
 
 const { React, api, fixture, track, resetStats, preferences, toasts, host } = harness;
 const loadSource = createRequire(import.meta.url);
-const { playSearchTrack } = loadSource("../api/playSearchTrack.ts");
+const { playSearchTrack, searchPlaybackFromPreference } = loadSource("../api/playSearchTrack.ts");
 const { play } = loadSource("../api/play.ts");
 const { PlayAction } = loadSource("../components/PlayAction.tsx");
 const { TrackActionPanel } = loadSource("../components/TrackActionPanel.tsx");
@@ -117,7 +117,10 @@ test("default search playback sends one song and does not request recommendation
     recommendationCalls++;
     return { tracks: [track("unexpected")] };
   };
-  assert.deepEqual(await playSearchTrack("selected", "single"), { hasRecommendations: false });
+  assert.deepEqual(await playSearchTrack("selected", "single"), {
+    hasRecommendations: false,
+    continuedWithAlbum: false,
+  });
   assert.equal(recommendationCalls, 0);
   assert.deepEqual(
     requests.map(({ body }) => body),
@@ -129,9 +132,13 @@ test("recommended playback seeds the selected song and sends selected first in o
   const { client, requests } = player();
   client.getRecommendations = async (options) => {
     assert.equal(options.seedTracks, "selected");
+    assert.equal(options.limit, 50);
     return { tracks: [track("one"), track("two")] };
   };
-  assert.deepEqual(await playSearchTrack("selected", "recommendations"), { hasRecommendations: true });
+  assert.deepEqual(await playSearchTrack("selected", "recommendations"), {
+    hasRecommendations: true,
+    continuedWithAlbum: false,
+  });
   assert.deepEqual(
     requests.map(({ body }) => body),
     [{ uris: ["spotify:track:selected", "spotify:track:one", "spotify:track:two"] }],
@@ -160,7 +167,10 @@ for (const response of [undefined, {}, { tracks: [] }, { tracks: [track("selecte
   test(`empty recommendations fall back to selected song: ${JSON.stringify(response)}`, async () => {
     const { client, requests } = player();
     client.getRecommendations = async () => response;
-    assert.deepEqual(await playSearchTrack("selected", "recommendations"), { hasRecommendations: false });
+    assert.deepEqual(await playSearchTrack("selected", "recommendations"), {
+      hasRecommendations: false,
+      continuedWithAlbum: false,
+    });
     assert.deepEqual(
       requests.map(({ body }) => body),
       [{ uris: ["spotify:track:selected"] }],
@@ -173,7 +183,10 @@ test("recommendation access errors still play the selected song", async () => {
   client.getRecommendations = async () => {
     throw new Error("Forbidden");
   };
-  assert.deepEqual(await playSearchTrack("selected", "recommendations"), { hasRecommendations: false });
+  assert.deepEqual(await playSearchTrack("selected", "recommendations"), {
+    hasRecommendations: false,
+    continuedWithAlbum: false,
+  });
   assert.deepEqual(requests[0].body.uris, ["spotify:track:selected"]);
 });
 
@@ -204,7 +217,7 @@ test("stalled recommendations time out, abort the request and never replace fall
   t.mock.timers.tick(4999);
   assert.equal(requests.length, 0);
   t.mock.timers.tick(1);
-  assert.deepEqual(await pending, { hasRecommendations: false });
+  assert.deepEqual(await pending, { hasRecommendations: false, continuedWithAlbum: false });
   assert.equal(signal.aborted, true);
   release({ tracks: [track("tooLate")] });
   await tick();
@@ -253,7 +266,10 @@ for (const fails of [false, true]) {
     const old = playSearchTrack("old", "single");
     await tick();
     assert.equal(typeof release, "function");
-    assert.deepEqual(await playSearchTrack("latest", "single"), { hasRecommendations: false });
+    assert.deepEqual(await playSearchTrack("latest", "single"), {
+      hasRecommendations: false,
+      continuedWithAlbum: false,
+    });
     assert.deepEqual(requests, [{ uris: ["spotify:track:old"] }, { uris: ["spotify:track:latest"] }]);
     release();
     assert.equal(await old, undefined);
@@ -352,7 +368,10 @@ test("single-song fallback retains desktop launch support", async () => {
   host.spotifyInstalled = true;
   const launched = [];
   host.runSpotifyScript = async (...args) => launched.push(args);
-  assert.deepEqual(await playSearchTrack("selected", "recommendations"), { hasRecommendations: false });
+  assert.deepEqual(await playSearchTrack("selected", "recommendations"), {
+    hasRecommendations: false,
+    continuedWithAlbum: false,
+  });
   assert.equal(launched.length, 1);
   assert.equal(launched[0][2], "spotify:track:selected");
 });
@@ -444,4 +463,103 @@ test("close-window mode reports recommendation fallback through the HUD", async 
   );
   await act(() => playAction(renderer).props.onAction());
   assert.match(messages[0], /song only.*recommendations unavailable/);
+});
+
+test("Search continues with recommendations unless the preference is turned off", () => {
+  assert.equal(searchPlaybackFromPreference(undefined), "recommendations");
+  assert.equal(searchPlaybackFromPreference(true), "recommendations");
+  assert.equal(searchPlaybackFromPreference(false), "single");
+});
+
+test("empty recommendations continue with the song's album", async () => {
+  const { client, requests } = player();
+  client.getRecommendations = async () => ({ tracks: [] });
+  assert.deepEqual(await playSearchTrack("selected", "recommendations", "album1"), {
+    hasRecommendations: false,
+    continuedWithAlbum: true,
+  });
+  assert.deepEqual(requests[0].body, {
+    context_uri: "spotify:album:album1",
+    offset: { uri: "spotify:track:selected" },
+  });
+});
+
+test("a recommendation error continues with the song's album", async () => {
+  const { client, requests } = player();
+  client.getRecommendations = async () => {
+    throw new Error("Forbidden");
+  };
+  assert.deepEqual(await playSearchTrack("selected", "recommendations", "album1"), {
+    hasRecommendations: false,
+    continuedWithAlbum: true,
+  });
+  assert.equal(requests[0].body.context_uri, "spotify:album:album1");
+});
+
+test("recommendations win over album continuation", async () => {
+  const { requests } = player();
+  assert.deepEqual(await playSearchTrack("selected", "recommendations", "album1"), {
+    hasRecommendations: true,
+    continuedWithAlbum: false,
+  });
+  assert.deepEqual(requests[0].body.uris, ["spotify:track:selected", "spotify:track:next"]);
+});
+
+test("album continuation still starts the album after Spotify opens", async () => {
+  const { client, requests } = player();
+  let deviceCalls = 0;
+  client.getRecommendations = async () => ({ tracks: [] });
+  client.getMePlayerDevices = async () => {
+    deviceCalls += 1;
+    return deviceCalls === 1 ? { devices: [] } : { devices: [{ id: "desktop", is_active: true }] };
+  };
+  client.putMePlayerPlay = async (body) => {
+    requests.push(body);
+    if (requests.length === 1) throw new Error("No active device found");
+  };
+  host.spotifyInstalled = true;
+  const scripts = [];
+  host.runSpotifyScript = async (...args) => scripts.push(args);
+  assert.deepEqual(await playSearchTrack("selected", "recommendations", "album1"), {
+    hasRecommendations: false,
+    continuedWithAlbum: true,
+  });
+  assert.equal(scripts.length, 1);
+  assert.deepEqual(requests[1], {
+    context_uri: "spotify:album:album1",
+    offset: { uri: "spotify:track:selected" },
+  });
+});
+
+test("single-song playback ignores an album id", async () => {
+  const { requests } = player();
+  assert.deepEqual(await playSearchTrack("selected", "single", "album1"), {
+    hasRecommendations: false,
+    continuedWithAlbum: false,
+  });
+  assert.deepEqual(requests[0].body, { uris: ["spotify:track:selected"] });
+});
+
+test("Play reports album continuation when recommendations are empty", async (t) => {
+  const { client } = player();
+  client.getRecommendations = async () => ({ tracks: [] });
+  const renderer = await mount(
+    t,
+    React.createElement(PlayAction, {
+      id: "selected",
+      type: "track",
+      albumId: "album1",
+      searchPlayback: "recommendations",
+    }),
+  );
+  await act(() => playAction(renderer).props.onAction());
+  assert.match(toasts.at(-1).message, /rest of this album/);
+});
+
+test("Search with no stored preference plays recommendations", async (t) => {
+  delete preferences.continueWithRecommendations;
+  const { requests } = player();
+  const renderer = await mount(t, React.createElement(Search, { fallbackText: "abc" }));
+  await act(() => playAction(renderer).props.onAction());
+  assert.deepEqual(requests[0].body.uris, ["spotify:track:0", "spotify:track:next"]);
 });

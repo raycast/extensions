@@ -23,6 +23,7 @@ import { PlaylistsSection } from "./components/PlaylistsSection";
 import { debounce } from "./helpers/debounce";
 import { ShowsSection } from "./components/ShowsSection";
 import { EpisodesSection } from "./components/EpisodesSection";
+import { searchPlaybackFromPreference } from "./api/playSearchTrack";
 
 const filters = {
   all: "All",
@@ -73,7 +74,7 @@ function forgetPendingSearch(search?: string) {
 function SearchCommand({ initialSearchText }: { initialSearchText?: string }) {
   let { topView } = getPreferenceValues<Preferences.Search>();
   const { musicOnly, continueWithRecommendations } = getPreferenceValues<Preferences.Search>();
-  const searchPlayback = continueWithRecommendations ? "recommendations" : "single";
+  const searchPlayback = searchPlaybackFromPreference(continueWithRecommendations);
 
   if (musicOnly && musicOnlyIgnoredFilters.includes(topView)) {
     topView = "artists";
