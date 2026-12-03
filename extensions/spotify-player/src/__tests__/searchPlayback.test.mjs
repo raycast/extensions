@@ -7,6 +7,7 @@ import harness from "../../tests/harness.cjs";
 const { React, api, fixture, track, resetStats, preferences, toasts, host } = harness;
 const loadSource = createRequire(import.meta.url);
 const { playSearchTrack } = loadSource("../api/playSearchTrack.ts");
+const { play } = loadSource("../api/play.ts");
 const { PlayAction } = loadSource("../components/PlayAction.tsx");
 const { TrackActionPanel } = loadSource("../components/TrackActionPanel.tsx");
 const Search = loadSource("../search.tsx").default;
@@ -38,6 +39,76 @@ async function mount(t, element) {
 }
 
 const playAction = (renderer) => renderer.root.findAllByType("Action").find((action) => action.props.title === "Play");
+
+for (const type of ["album", "playlist", "artist", "episode", "track"]) {
+  for (const fails of [false, true]) {
+    test(`a pending search lookup cannot replace a newer ${type} choice (lookup fails: ${fails})`, async (t) => {
+      const { client, requests } = player();
+      let release;
+      client.getRecommendations = () =>
+        new Promise((resolve, reject) => {
+          release = () => (fails ? reject(new Error("Old lookup failed")) : resolve({ tracks: [track("next")] }));
+        });
+      const old = await mount(
+        t,
+        React.createElement(PlayAction, { id: "old", type: "track", searchPlayback: "recommendations" }),
+      );
+      let pending;
+      await act(async () => {
+        pending = playAction(old).props.onAction();
+      });
+      assert.equal(typeof release, "function");
+      const newer = await mount(t, React.createElement(PlayAction, { id: "new", type }));
+      await act(() => playAction(newer).props.onAction());
+      await act(async () => {
+        release();
+        await pending;
+      });
+      assert.equal(requests.length, 1);
+      assert.deepEqual(
+        requests[0].body,
+        type === "episode" || type === "track"
+          ? { uris: [`spotify:${type}:new`] }
+          : { context_uri: `spotify:${type}:new` },
+      );
+      assert.equal(toasts.length, 1, "the superseded action must not show a success or fallback toast");
+    });
+  }
+}
+
+for (const options of [{}, { uris: ["spotify:track:new"] }]) {
+  test(`direct playback supersedes a pending search: ${JSON.stringify(options)}`, async () => {
+    const { client, requests } = player();
+    let release;
+    client.getRecommendations = () => new Promise((resolve) => (release = resolve));
+    const old = playSearchTrack("old", "recommendations");
+    await play(options);
+    release({ tracks: [track("next")] });
+    assert.equal(await old, undefined);
+    assert.equal(requests.length, 1);
+    assert.deepEqual(requests[0].body, options.uris ? { uris: options.uris } : { context_uri: undefined });
+  });
+}
+
+test("an album selection cancels an earlier song's pending device recovery", async () => {
+  const { client, requests } = player();
+  let release;
+  client.putMePlayerPlay = async (body) => {
+    requests.push(body);
+    if (body.uris) throw new Error("No active device found");
+  };
+  client.getMePlayerDevices = () => new Promise((resolve) => (release = resolve));
+  const old = playSearchTrack("old", "recommendations");
+  await tick();
+  assert.equal(typeof release, "function");
+  await play({ id: "new", type: "album" });
+  release({ devices: [{ id: "desktop", is_active: true }] });
+  assert.equal(await old, undefined);
+  assert.deepEqual(requests, [
+    { uris: ["spotify:track:old", "spotify:track:next"] },
+    { context_uri: "spotify:album:new" },
+  ]);
+});
 
 test("default search playback sends one song and does not request recommendations", async () => {
   const { client, requests } = player();

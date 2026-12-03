@@ -1,10 +1,7 @@
 import { getRecommendations } from "./getRecommendations";
-import { play } from "./play";
+import { beginPlaybackSelection, play } from "./play";
 
 export type SearchPlayback = "single" | "recommendations";
-
-// A slower recommendation lookup must not replace a newer search selection.
-let latestSelection = 0;
 
 async function getSearchRecommendations(id: string) {
   const controller = new AbortController();
@@ -26,7 +23,7 @@ async function getSearchRecommendations(id: string) {
 }
 
 export async function playSearchTrack(id: string, playback: SearchPlayback) {
-  const selection = ++latestSelection;
+  const shouldPlay = beginPlaybackSelection();
   const selectedUri = `spotify:track:${id}`;
   const uris = new Set([selectedUri]);
 
@@ -43,9 +40,7 @@ export async function playSearchTrack(id: string, playback: SearchPlayback) {
     }
   }
 
-  if (selection !== latestSelection) return;
-
-  const shouldPlay = () => selection === latestSelection;
+  if (!shouldPlay()) return;
   const hasRecommendations = uris.size > 1;
   try {
     if (hasRecommendations) {

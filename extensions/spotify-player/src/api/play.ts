@@ -27,7 +27,15 @@ const uriForType: Record<ContextTypes, string> = {
   episode: "spotify:episode:",
 };
 
-export async function play({ id, type, contextUri, uris, shouldPlay = () => true }: PlayProps = {}) {
+let latestSelection = 0;
+
+// Reserve ownership before asynchronous preparation, including recommendation lookups.
+export function beginPlaybackSelection() {
+  const selection = ++latestSelection;
+  return () => selection === latestSelection;
+}
+
+export async function play({ id, type, contextUri, uris, shouldPlay = beginPlaybackSelection() }: PlayProps = {}) {
   // After the moves to another device asked for so far, so it plays where they leave playback.
   await transfersSettled();
   if (!shouldPlay()) return;
