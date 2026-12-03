@@ -19,9 +19,7 @@ function findApplication(
 ): DiscoveredApplication | undefined {
   const bundleId = item.target.bundleId?.toLocaleLowerCase();
   return catalog.applications.find(
-    (app) =>
-      (bundleId && app.bundleId?.toLocaleLowerCase() === bundleId) ||
-      app.path === item.target.path,
+    (app) => (bundleId && app.bundleId?.toLocaleLowerCase() === bundleId) || app.path === item.target.path,
   );
 }
 
