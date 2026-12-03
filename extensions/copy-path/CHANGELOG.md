@@ -3,6 +3,7 @@
 ## [Copy faster] - {PR_MERGE_DATE}
 
 - Read everything the command needs from the frontmost app at the same time instead of one script after another. In a browser the URL is now read about three times sooner, so switching tab right after the shortcut no longer copies the URL of the tab switched to. Other apps are faster in the same way.
+- Notion: find the Copy Link menu item about three times faster.
 
 ## [Fix browsers with more than one running instance] - 2026-11-23
 
