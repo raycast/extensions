@@ -15,7 +15,7 @@ interface SectionItemsProps {
   section: HubSection;
   config: HubConfig;
   catalog: Catalog;
-  updateConfig: (next: HubConfig) => Promise<void>;
+  updateConfig: (next: HubConfig | ((current: HubConfig) => HubConfig)) => Promise<void>;
 }
 
 export function SectionItems({ section, config, catalog, updateConfig }: SectionItemsProps) {
@@ -43,13 +43,13 @@ export function SectionItems({ section, config, catalog, updateConfig }: Section
 
   async function handleUpdateItem(itemId: string, draft: ItemDraft) {
     if (!config) throw new Error("The configuration is not loaded.");
-    await updateConfig(updateItem(config, itemId, draft));
+    await updateConfig((current) => updateItem(current, itemId, draft));
     await showSuccess("Item updated");
   }
 
   async function handleMoveItem(item: HubItem, sectionId: string) {
     try {
-      await updateConfig(moveItemToSection(config, item.id, sectionId));
+      await updateConfig((current) => moveItemToSection(current, item.id, sectionId));
       await showSuccess("Item moved");
     } catch (error) {
       await showError("Could not move item", error);
@@ -58,7 +58,7 @@ export function SectionItems({ section, config, catalog, updateConfig }: Section
 
   async function handleReorderItem(item: HubItem, direction: "up" | "down") {
     try {
-      await updateConfig(moveItem(config, item.id, direction));
+      await updateConfig((current) => moveItem(current, item.id, direction));
     } catch (error) {
       await showError("Could not reorder item", error);
     }
@@ -66,7 +66,7 @@ export function SectionItems({ section, config, catalog, updateConfig }: Section
 
   async function handleToggleFavorite(item: HubItem) {
     try {
-      await updateConfig(toggleItemFavorite(config, item.type, itemTargetKey(item)));
+      await updateConfig((current) => toggleItemFavorite(current, item.type, itemTargetKey(item)));
     } catch (error) {
       await showError("Could not update favorites", error);
     }
@@ -82,7 +82,7 @@ export function SectionItems({ section, config, catalog, updateConfig }: Section
     });
     if (!confirmed) return;
     try {
-      await updateConfig(deleteItem(config, item.id));
+      await updateConfig((current) => deleteItem(current, item.id));
       await showSuccess("Item deleted");
     } catch (error) {
       await showError("Could not delete item", error);
