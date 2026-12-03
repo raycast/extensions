@@ -1,10 +1,10 @@
-import { Action, ActionPanel, Detail, LaunchProps } from "@raycast/api";
+import { Action, ActionPanel, Detail, Icon, LaunchProps, openExtensionPreferences } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { EmailResult, foxapis } from "./lib";
 
 export default function Command(props: LaunchProps<{ arguments: Arguments.FindWorkEmail }>) {
   const { website, name } = props.arguments;
-  const { data, isLoading, error } = usePromise(
+  const { data, isLoading, error, revalidate } = usePromise(
     (w: string, n: string) =>
       foxapis<EmailResult>("/v1/find_email", { body: { website: w, ...(n ? { name: n } : {}) } }),
     [website, name ?? ""],
@@ -24,6 +24,8 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.FindWo
       markdown={markdown}
       actions={
         <ActionPanel>
+          {error && <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />}
+          {error && <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />}
           {data?.email && <Action.CopyToClipboard title="Copy Email" content={data.email} />}
           <Action.OpenInBrowser title="See Prices" url="https://foxapis.com/pricing?ref=raycast" />
         </ActionPanel>

@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Icon, List } from "@raycast/api";
+import { Action, ActionPanel, Icon, List, openExtensionPreferences } from "@raycast/api";
 import { useState } from "react";
 import { usePromise } from "@raycast/utils";
 import { LayoffRow, daysAgo, foxapis } from "./lib";
@@ -7,14 +7,16 @@ export default function Command() {
   const [state, setState] = useState("");
   const st = state.trim().toUpperCase();
   const valid = st === "" || /^[A-Z]{2}$/.test(st);
-  const { data, isLoading, error } = usePromise(
+  const { data, isLoading, error, revalidate } = usePromise(
     (s: string) =>
       foxapis<{ rows: LayoffRow[] }>("/v1/layoffs/list", {
         query: { date_from: daysAgo(14), limit: "20", state: s },
       }),
-    [valid ? st : ""],
+    [st],
+    // A half-typed state ("C") never searches: it would drop the filter and spend credits on every state.
+    { execute: valid },
   );
-  const rows = data?.rows ?? [];
+  const rows = valid ? (data?.rows ?? []) : [];
 
   return (
     <List
@@ -24,9 +26,23 @@ export default function Command() {
       throttle
     >
       <List.EmptyView
-        title={error ? "Could not search" : "No new records"}
-        description={error ? error.message : "Nothing found in the last 14 days, and nothing was charged."}
+        title={!valid ? "Type two letters" : error ? "Could not search" : "No new records"}
+        description={
+          !valid
+            ? "A state is two letters, for example CA. Clear the box to see every state."
+            : error
+              ? error.message
+              : "Nothing found in the last 14 days, and nothing was charged."
+        }
         icon={Icon.MagnifyingGlass}
+        actions={
+          error && valid ? (
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+            </ActionPanel>
+          ) : undefined
+        }
       />
       {rows.map((r, i) => (
         <List.Item
