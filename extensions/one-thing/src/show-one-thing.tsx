@@ -7,8 +7,8 @@ import {
   LaunchType,
   environment,
   getPreferenceValues,
+  showHUD,
 } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import {
   CLOSED_MESSAGE,
@@ -65,12 +65,12 @@ const OUTCOME_ICON: Record<Outcome, Icon> = {
   not: Icon.Moon,
 };
 
-// launchCommand throws if Set One Thing is disabled, so the failure is shown instead of lost.
+// launchCommand throws if Set One Thing is disabled. Menu bar commands cannot show toasts, so the failure goes to a HUD.
 async function changeTheThing() {
   try {
     await launchCommand({ name: "set-one-thing", type: LaunchType.UserInitiated });
-  } catch (error) {
-    await showFailureToast(error, { title: "Could not open Set One Thing" });
+  } catch {
+    await showHUD("Could not open Set One Thing");
   }
 }
 
@@ -86,9 +86,8 @@ function CheckInMenu() {
     try {
       setHistory(await loadHistory());
       setLoadFailed(false);
-    } catch (error) {
+    } catch {
       setLoadFailed(true);
-      await showFailureToast(error, { title: "Could not load your check-in history" });
     }
   }
 
@@ -118,8 +117,8 @@ function CheckInMenu() {
     try {
       setHistory(await updateHistory(change));
       return true;
-    } catch (error) {
-      await showFailureToast(error, { title: "Could not save your answer" });
+    } catch {
+      await showHUD("Could not save your answer");
       return false;
     }
   }
