@@ -1,6 +1,6 @@
 # Zen Changelog
 
-## [Update Maintainer Status] - {PR-MERGE-DATE}
+## [Update Maintainer Status] - {PR_MERGE_DATE}
 
 - Marked Keyruu as a past contributor to opt out of automatic maintainer notifications.
 
