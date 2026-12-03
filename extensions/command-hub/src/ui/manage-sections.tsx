@@ -182,7 +182,7 @@ export function ManageSections({ config, updateConfig }: ManageSectionsProps) {
             key={section.id}
             id={section.id}
             title={section.title}
-      subtitle={`${count} ${count === 1 ? "item" : "items"}`}
+            subtitle={`${count} ${count === 1 ? "item" : "items"}`}
             icon={sectionIcon(section.icon)}
             keywords={section.aliases}
             accessories={[{ text: count > 0 ? "Non-empty" : "Empty" }]}
