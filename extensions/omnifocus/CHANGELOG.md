@@ -21,6 +21,7 @@
 - Search Tasks: the dropdown now only picks the perspective, so it always shows which one you're in. Grouping moved to a Group By submenu in the actions (⌘G)
 - Search Tasks: Open in OmniFocus (⌘O) is now available directly in the list
 - Search Tasks: the details panel now shows each task's project (or Inbox)
+- Add Task: projects show their folder, such as "Work › Single Action", so projects with the same name can be told apart
 - Commands renamed to follow Raycast's naming guidelines: "Add a Task" is now "Add Task", and "List the Tasks of Your Perspectives" is now "Search Tasks". Hotkeys, aliases and preferences are kept
 
 ### Removed

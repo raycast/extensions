@@ -5,6 +5,7 @@ import { addTask, AddTaskResult } from "./lib/api/add-task";
 import { getProjects } from "./lib/api/list-projects";
 import { listTags } from "./lib/api/list-tags";
 import { ValidateRequirements } from "./lib/components/with-requirements";
+import { getProjectLabel } from "./lib/types/project";
 import { CreateOmniFocusTaskOptions } from "./lib/types/task";
 
 interface FormValues extends CreateOmniFocusTaskOptions {
@@ -148,7 +149,7 @@ function AddTaskForm({ draftValues }: { draftValues?: FormValues }) {
       <Form.TextField title="Tags to create" placeholder="tag1,tag2,tag3" {...itemProps.tagsToCreate} />
       <Form.Dropdown title="Projects" {...itemProps.projectId}>
         <Form.Dropdown.Item value="" title="No Project (Inbox)" />
-        {projects?.map((p) => <Form.Dropdown.Item key={p.id} value={p.id} title={p.name} />)}
+        {projects?.map((p) => <Form.Dropdown.Item key={p.id} value={p.id} title={getProjectLabel(p)} />)}
       </Form.Dropdown>
       <Form.Separator />
       <Form.TextArea title="Note" {...itemProps.note} />
