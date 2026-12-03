@@ -1,6 +1,6 @@
 # Notion Changelog
 
-## [Fix Create Database Page Running Out of Memory] - {PR_MERGE_DATE}
+## [Fix Create Database Page Running Out of Memory] - 2026-12-03
 
 - Fix `Create Database Page` being terminated for reaching the memory limit when the database has relations to large databases. Relation fields now list the 100 most recently edited pages of the related database instead of loading every page with all of its properties.
 
