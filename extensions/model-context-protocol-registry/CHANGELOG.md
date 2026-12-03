@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add EverMe and EverOS MCP Servers] - {PR_MERGE_DATE}
+## [Add EverMe and EverOS MCP Servers] - 2026-12-03
 
 - Add EverMe to the official registry: one memory for all your AI tools. Search past decisions and fixes, read your profile, and save what you ask to keep. Hosted Streamable HTTP server at https://api.everme.evermind.ai/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 - Add EverOS to the official registry: the context and memory layer for an organization's AI agents. Hosted Streamable HTTP server at https://everos-mcp.evermind.ai/mcp with OAuth 2.1 sign-in (dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
