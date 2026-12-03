@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import { join } from "node:path";
-import { getPreferenceValues, environment } from "@raycast/api";
+import { getPreferenceValues } from "@raycast/api";
 import { Format, Video } from "./types.js";
 import { execSync } from "child_process";
 import { findHomebrewPath, resolveBinary, isWindows, isMac } from "./lib/binary.js";
@@ -27,7 +27,6 @@ export const {
   ffmpegPath: ffmpegPathPreference,
   ffprobePath: ffprobePathPreference,
   galleryDlPath: galleryDlPathPreference,
-  spotDlPath: spotDlPathPreference,
   denoPath: denoPathPreference,
   monolithPath: monolithPathPreference,
 } = prefs;
@@ -124,7 +123,6 @@ export const getffmpegPath = () => resolveBinary("ffmpeg", ffmpegPathPreference)
 export const getffprobePath = () => resolveBinary("ffprobe", ffprobePathPreference);
 export const getGalleryDlPath = () => resolveBinary("gallery-dl", galleryDlPathPreference);
 export const getDenoPath = () => resolveBinary("deno", denoPathPreference);
-export const getSpotdlPath = () => resolveBinary("spotdl", spotDlPathPreference, environment.supportPath);
 export const getMonolithPath = () => resolveBinary("monolith", monolithPathPreference);
 
 export function formatTbr(tbr: number | null) {

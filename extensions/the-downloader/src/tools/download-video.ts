@@ -23,7 +23,7 @@ import {
 } from "../lib/ytdlp.js";
 import { getConfig } from "../lib/config.js";
 import { composeVideoFormat } from "../lib/video-format.js";
-import { detectSource } from "../lib/detect.js";
+import { detectSource, isSpotify, SPOTIFY_UNSUPPORTED } from "../lib/detect.js";
 import { isValidUrl, normalizeUrl } from "../lib/url.js";
 import { filetypeGuidance } from "../lib/filetype.js";
 import { recordDownload } from "../lib/history.js";
@@ -64,7 +64,7 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
 };
 
 export default async function tool(input: Input) {
-  // This tool only does video and its audio (yt-dlp). A gallery or a Spotify link would hand
+  // This tool only does video and its audio (yt-dlp). A gallery link would hand
   // yt-dlp a URL it can't use and fail with a raw "No video formats found"
   // dump, so point to the Download command instead. Sites it doesn't recognize
   // are tried through yt-dlp's site extractors, which cover far more than the
@@ -78,7 +78,8 @@ export default async function tool(input: Input) {
   const url = normalizeUrl(input.url.trim());
   const startedAt = Date.now();
   const source = detectSource(url);
-  if (source === "gallery" || source === "spotify") {
+  if (isSpotify(url)) throw new Error(SPOTIFY_UNSUPPORTED);
+  if (source === "gallery") {
     throw new Error(`${filetypeGuidance(source)} Use the “Download” command to fetch this URL.`);
   }
   // A prompt-injected link could point yt-dlp at the router or cloud metadata

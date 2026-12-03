@@ -28,7 +28,6 @@ import {
 } from "../lib/doctor.js";
 import { errorSummary } from "../lib/run.js";
 import { getToolVersion } from "../lib/tool-freshness.js";
-import { getInstalledVersion } from "../lib/managed-binary.js";
 import { TOOL_INFO, ToolId, toolInfoFor } from "../lib/tools.js";
 import { displayVersion } from "../lib/tool-status.js";
 import { fetchVideoInfo } from "../lib/ytdlp.js";
@@ -39,7 +38,6 @@ import {
   getGalleryDlPath,
   getIdleTimeoutMs,
   getMonolithPath,
-  getSpotdlPath,
   getffmpegPath,
   getffprobePath,
   getytdlPath,
@@ -64,7 +62,6 @@ function rows(): Row[] {
     { id: "ffprobe", tool: "ffmpeg", path: getffprobePath, preference: prefs.ffprobePath },
     { id: "deno", tool: "deno", path: getDenoPath, preference: prefs.denoPath },
     { id: "gallery-dl", tool: "gallery-dl", path: getGalleryDlPath, preference: prefs.galleryDlPath },
-    { id: "spotdl", tool: "spotdl", path: getSpotdlPath, preference: prefs.spotDlPath },
     { id: "monolith", tool: "monolith", path: getMonolithPath, preference: prefs.monolithPath },
   ];
 }
@@ -85,8 +82,6 @@ function locateTool(row: Row): ToolCheck {
 
 /** The version a found tool reports; undefined when it won't run. */
 async function versionOf(row: Row, path: string): Promise<string | undefined> {
-  // spotDL's bundled program unpacks itself on its first run and needs far longer than the others.
-  if (row.id === "spotdl") return getInstalledVersion(path).catch(() => undefined);
   return getToolVersion(path, row.tool);
 }
 
@@ -104,7 +99,7 @@ function systemName(): string {
   return `${name} ${os.release()} (${os.arch()})`;
 }
 
-/** Settings that change how downloads run. Secrets (Spotify's keys) are named only as set or not. */
+/** Settings that change how downloads run. */
 function settings(): Diagnostics["settings"] {
   const prefs = getPreferenceValues<ExtensionPreferences>();
   const onOff = (value: unknown) => (value ? "on" : "off");
@@ -117,7 +112,6 @@ function settings(): Diagnostics["settings"] {
     { label: "Force IPv4", value: onOff(prefs.forceIpv4) },
     { label: "Network Idle Timeout", value: `${Math.round(getIdleTimeoutMs() / 1000)}s` },
     { label: "Check for Tool Updates", value: onOff(prefs.checkToolUpdates) },
-    { label: "Spotify keys", value: prefs.spotifyClientId && prefs.spotifyClientSecret ? "set" : "not set" },
   ];
 }
 
@@ -138,9 +132,9 @@ const STATE_ICON = {
 
 type Located = { row: Row; tool: ToolCheck };
 
-/** The versions of the found tools in `list`, by id: spotDL alone, or all the others. */
-async function readVersions(list: Located[], spotdl: boolean): Promise<Record<string, string | undefined>> {
-  const wanted = list.filter(({ tool }) => tool.found && (tool.id === "spotdl") === spotdl);
+/** The versions of the found tools in `list`, by id. */
+async function readVersions(list: Located[]): Promise<Record<string, string | undefined>> {
+  const wanted = list.filter(({ tool }) => tool.found);
   const read = await Promise.all(
     wanted.map(async ({ row, tool }) => [tool.id, await versionOf(row, tool.path).catch(() => undefined)] as const),
   );
@@ -159,15 +153,11 @@ export function Doctor() {
 
   // Where each tool is: known at once.
   const located = useMemo(() => rows().map((row) => ({ row, tool: locateTool(row) })), [run]);
-  // The versions, in two reads: spotDL's bundled program can take half a minute
-  // to answer on its first run, and must not hold up the others. Both run again
-  // whenever the tools were looked for anew.
-  const quick = usePromise((list: Located[]) => readVersions(list, false), [located]);
-  const slow = usePromise((list: Located[]) => readVersions(list, true), [located]);
+  // The versions are asked for afterwards, and again whenever the tools were looked for anew.
+  const versions = usePromise((list: Located[]) => readVersions(list), [located]);
   const tools: ToolCheck[] = located.map(({ tool }) => {
     if (!tool.found) return tool;
-    const read = tool.id === "spotdl" ? slow : quick;
-    return { ...tool, version: read.data?.[tool.id], checking: read.isLoading };
+    return { ...tool, version: versions.data?.[tool.id], checking: versions.isLoading };
   });
 
   const now = Date.now();

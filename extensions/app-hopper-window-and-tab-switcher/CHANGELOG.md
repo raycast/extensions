@@ -1,5 +1,9 @@
 # App Hopper Changelog
 
+## [Firefox and Zen companion updates] - 2026-12-02
+
+- Firefox and Zen setup can install or update to the latest compatible signed companion, including version 1.0.4.
+
 ## [Search and Zen Spaces] - 2026-12-02
 
 - Browse Search tabs grouped by Space, search across Spaces by relevance, and switch directly to a matching tab.

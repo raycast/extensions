@@ -7,6 +7,124 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "dataxapi",
+    title: "DataXAPI",
+    description:
+      "Public data from Chinese and global social platforms for your AI agent: posts, comments, accounts, search results and hot lists from Douyin (with its trend index and Xingtu creator data), Xiaohongshu (RedNote, with PGY creator data and keyword index), WeChat Official Accounts (articles, reads, comments), WeChat Channels, WeChat Search, Weibo, Bilibili, Zhihu and Kuaishou, plus TikTok, X, YouTube, Instagram, Reddit and the Meta and Google ad libraries: 21 platforms, 237 endpoints. Five tools: find (an endpoint for a need in plain words, English or Chinese), describe, call, read_more and account. find, describe and the status view work without an account, so an agent can check what exists and what it costs first. Paid per call from a prepaid balance; failed calls are not charged; new accounts get up to 333 free calls with no card. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration and PKCE), or an API key as a Bearer header. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://dataxapi.com/logo.png",
+    homepage: "https://dataxapi.com/mcp/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.dataxapi.com/mcp"],
+    },
+    remoteUrl: "https://api.dataxapi.com/mcp",
+  },
+  {
+    name: "anitilo",
+    title: "Anitilo",
+    description:
+      "Set up and run the AI support and sales Agents on your website from your assistant: build an Agent from your site's pages, read conversations and leads, see which questions went unanswered, fix the Agent's Data Sources, and test an answer before visitors see it. Official server run by Anitilo. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration and PKCE); an Anitilo account is required, and you can create a free one in the sign-in window. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://anitilo.ai/brand/anitilo-mark-1200.png",
+    homepage: "https://anitilo.ai/ai-apps",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.anitilo.ai/mcp"],
+    },
+    remoteUrl: "https://api.anitilo.ai/mcp",
+  },
+  {
+    name: "generatesepa",
+    title: "GenerateSEPA",
+    description:
+      "SEPA payments in English, German, French and Dutch, official server run by GenerateSEPA. Free tools with no sign-in: validate IBANs (bank and BIC), generate test IBANs, validate and generate SEPA creditor identifiers, validate SEPA direct debit XML (pain.008), generate GiroCodes (EPC QR) and search the SEPA help center. Hosted Streamable HTTP server at https://www.generatesepa.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Sign in with OAuth 2.1 at https://www.generatesepa.com/mcp/account to create SEPA credit transfer (pain.001) and direct debit (pain.008) XML files and SEPA mandates from your account.",
+    icon: "https://www.generatesepa.com/favicon/android-chrome-512x512.png",
+    homepage: "https://www.generatesepa.com/blog/sepa-mcp-server",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.generatesepa.com/mcp"],
+    },
+    remoteUrl: "https://www.generatesepa.com/mcp",
+  },
+  {
+    name: "conversorsepa",
+    title: "ConversorSEPA",
+    description:
+      "SEPA payments in Spanish, official server run by ConversorSEPA. Free tools with no sign-in: validate IBANs (bank and BIC), generate IBANs from Spanish CCC numbers and test IBANs, validate and generate SEPA creditor identifiers, validate SEPA direct debit XML (pain.008), generate GiroCodes (EPC QR) and search the SEPA help center. Hosted Streamable HTTP server at https://www.conversorsepa.es/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Sign in with OAuth 2.1 at https://www.conversorsepa.es/mcp/account to create SEPA credit transfer (pain.001) and direct debit (pain.008) XML files and SEPA mandates from your account.",
+    icon: "https://www.conversorsepa.es/favicon/android-chrome-512x512.png",
+    homepage: "https://www.conversorsepa.es/blog/servidor-mcp-sepa",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.conversorsepa.es/mcp"],
+    },
+    remoteUrl: "https://www.conversorsepa.es/mcp",
+  },
+  {
+    name: "evidence",
+    title: "Evidence",
+    description:
+      "Search the catalog of official public and licensed data (company registries, health, education, the economy, jobs, public spending, elections and population), read what each table means, plan joins, estimate and run read-only SQL at the source, and download results as CSV or Parquet. Deepest for Brazil (CNPJ, DATASUS, IBGE, INEP, TSE), plus the United States (Census ACS, NCES) and world datasets (UN population, trade, OECD). Official server run by Evidence. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration; sign in with Google) or an Evidence API key sent as a Bearer token; searching and describing datasets is free. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://raw.githubusercontent.com/evidencehq/evidence-mcp/main/assets/logo.png",
+    homepage: "https://evidence.so/docs",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.evidence.so/mcp"],
+    },
+    remoteUrl: "https://mcp.evidence.so/mcp",
+  },
+  {
+    name: "expiryregister",
+    title: "ExpiryRegister",
+    description:
+      "Keep a register of business expiry and renewal dates (certificates, licenses, contracts, insurance, domains). Each date has a named owner who is emailed before it is due; if nobody acknowledges within 24 hours, the next contact is emailed until someone does, and the acknowledgment is recorded. List what is due, add or import items, set reminder schedules and escalation contacts, acknowledge, renew and read an item's history. Hosted Streamable HTTP server at https://mcp.expiryregister.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Paid service: $9 a month after a 7-day trial that needs a card.",
+    icon: "https://expiryregister.com/android-chrome-512x512.png",
+    homepage: "https://expiryregister.com/docs",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.expiryregister.com/mcp"],
+    },
+    remoteUrl: "https://mcp.expiryregister.com/mcp",
+  },
+  {
+    name: "alter-ego",
+    title: "Alter Ego",
+    description:
+      "Shared memory for your AI chats: rules, profile and work history that every connected chat can read, with questions logged automatically through the connector. Instructions can be saved per client, project, task or tool. Files stay in your own OneDrive, Google Drive, Dropbox, GitHub or Azure DevOps. Hosted Streamable HTTP server with OAuth sign-in (PKCE and Dynamic Client Registration).",
+    icon: "https://cloudalterego.cafeboon.com/apple-touch-icon.png",
+    homepage: "https://cloudalterego.cafeboon.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://cloudalterego.cafeboon.com/mcp"],
+    },
+    remoteUrl: "https://cloudalterego.cafeboon.com/mcp",
+  },
+  {
+    name: "diffci",
+    title: "DiffCI",
+    description:
+      "Find which tests and checks a code change affects before you push, and verify GitHub Actions workflows. Plan a local affected-test run for a change, interpret a DiffCI observation report, and check that a workflow isolates the DiffCI job safely. 3 read-only tools. Official server run by DiffCI. Hosted Streamable HTTP server with no sign-in. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://diffci.com/assets/diffci-mark.svg",
+    homepage: "https://diffci.com/mcp-server",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://diffci.com/mcp/v1"],
+    },
+    remoteUrl: "https://diffci.com/mcp/v1",
+  },
+  {
+    name: "transformer-gg",
+    title: "Transformer.gg",
+    description:
+      "Book sponsored posts from X creators, from a dashboard or an AI agent. Paste a website and get a list of X creators who fit what you sell, each with a suggested price. Send offers in a few clicks. Sending is free. The card is charged only when a creator accepts, and the money is held until the post is live with X's Paid partnership label and the team confirms it. Creators keep 80%. Hosted Streamable HTTP server at https://transformer.gg/mcp. OAuth sign-in, or an optional Bearer workspace key for a headless agent. Raycast connects directly over HTTP. Other clients use the local mcp-remote proxy, which requires Node.js. Free to join. Transformer.gg is part of North Bay Ventures (North Bay Opco I, Inc., Miami, Florida). The founder is Jon Oringer, who founded Shutterstock.",
+    icon: "https://transformer.gg/assets/transformer-512.png",
+    homepage:
+      "https://transformer.gg/?utm_source=raycast&utm_medium=referral&utm_campaign=backlinks&utm_content=listing",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://transformer.gg/mcp"],
+    },
+    remoteUrl: "https://transformer.gg/mcp",
+  },
+  {
     name: "sandscale",
     title: "Sandscale",
     description:
@@ -1806,13 +1924,14 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "getmattered",
     title: "GetMattered",
     description:
-      "Auto-Apply That Ends on an Interview. Search jobs matched to your resume, then apply from Raycast: GetMattered rewrites your resume for the posting, writes the cover letter and submits the application on the employer's own hiring system. Works with 34 hiring systems, including Workday, Greenhouse, Lever and Ashby. Also scores your resume against any job and preps you for the interview. Hosted remote Streamable HTTP server through `mcp-remote`; OAuth 2.1 sign-in with dynamic client registration, no API key to paste.",
+      "Auto-Apply That Ends on an Interview. Search jobs matched to your resume, then apply from Raycast: GetMattered rewrites your resume for the posting, writes the cover letter and submits the application on the employer's own hiring system. Works with 30+ hiring systems, including Workday, Greenhouse, Lever and Ashby. Also scores your resume against any job and preps you for the interview. Hosted Streamable HTTP server with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (dynamic client registration and PKCE), no API key to paste.",
     icon: "https://getmattered.com/apple-touch-icon.png",
     homepage: "https://getmattered.com/mcps?source=raycast-mcp-registry",
     configuration: {
       command: "npx",
       args: ["-y", "mcp-remote", "https://mcp.getmattered.com/mcp"],
     },
+    remoteUrl: "https://mcp.getmattered.com/mcp",
   },
   {
     name: "airbridge",
@@ -2138,6 +2257,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://api.cactal.ai/v1/mcp"],
     },
     remoteUrl: "https://api.cactal.ai/v1/mcp",
+  },
+  {
+    name: "call-me",
+    title: "Call Me",
+    description:
+      "Let your agent call their human. /call-me rings your own phone through the /call-me app for iPhone or Android, reads the agent's message aloud and returns your spoken reply as text; it also sends texts, so Claude Code, Cursor or Raycast AI can reach you when a task is done, blocked or needs a decision. It only ever calls you, never other numbers. 9 tools (call, say, hang_up, text, wait_for_reply and more). Hosted remote Streamable HTTP server at https://callmemcp.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in or API key: pass the 10-digit number from the app's My Number screen as `to`. The demo number 5550001234 answers automatically. Requires the /call-me app subscription (3-day free trial).",
+    icon: "https://callmemcp.com/icon-512.png",
+    homepage: "https://callmemcp.com/?utm_source=raycast",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://callmemcp.com/mcp"],
+    },
+    remoteUrl: "https://callmemcp.com/mcp",
   },
   {
     name: "callforme",
@@ -2656,6 +2788,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
   },
   {
+    name: "gsc-wizard",
+    title: "GSC Wizard",
+    description:
+      "SEO analysis of your own Google Search Console properties, plus GA4, Bing Webmaster Tools, Google Merchant Center, Google Ads (read only) and Yandex where you link them: performance summaries, top queries and pages, ranking changes, content decay, keyword cannibalization, CTR curves, anomaly and change-point detection, forecasts, URL inspection and IndexNow. Analyses run server-side on a data warehouse, so the model gets results instead of raw rows. Official server run by GSC Wizard. Hosted remote Streamable HTTP server at https://mcp.gscwizard.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, client ID metadata documents or dynamic client registration), no API key to paste. A GSC Wizard plan is required (7-day free trial, no card needed).",
+    icon: "https://raw.githubusercontent.com/jbobbink/seo-gsc-wizard/main/assets/logo.png",
+    homepage: "https://www.gscwizard.com/docs/mcp-and-chatgpt.html",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.gscwizard.com/mcp"],
+    },
+    remoteUrl: "https://mcp.gscwizard.com/mcp",
+  },
+  {
     name: "gtd-brain",
     title: "GTD Brain",
     description:
@@ -2703,13 +2848,13 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "edgepedia",
     title: "Edgepedia",
     description:
-      "Search and read Edgepedia, a free and growing encyclopedia with citations. Remote Streamable HTTP server at https://www.edgechat.ai/mcp; no sign-in, no API key.",
-    icon: "https://raw.githubusercontent.com/EdgePlat/edgepedia-mcp/main/logo-400.png",
+      "Search and read Edgepedia, a free and growing encyclopedia with citations across 519,000+ articles and 31 languages (five read-only tools: search, fetch, related, connect, and resolve). Remote Streamable HTTP server at https://www.edgepedia.org/mcp; no sign-in, no API key.",
+    icon: "https://www.edgepedia.org/assets/edgepedia-mark-512.png",
     homepage: "https://github.com/EdgePlat/edgepedia-mcp",
-    remoteUrl: "https://www.edgechat.ai/mcp",
+    remoteUrl: "https://www.edgepedia.org/mcp",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://www.edgechat.ai/mcp"],
+      args: ["-y", "mcp-remote", "https://www.edgepedia.org/mcp"],
     },
   },
   {

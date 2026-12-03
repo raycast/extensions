@@ -1,6 +1,7 @@
 import { StoredChat } from "./chat-store.js";
 import { DownloadKind } from "./download-session.js";
 import { HistoryEntry } from "./history.js";
+import { isSpotify } from "./detect.js";
 import { isValidUrl } from "./url.js";
 
 // Recent links for the `@` menu of Raycast AI Chat: what the user downloaded
@@ -64,7 +65,6 @@ const KIND_LABEL: Record<DownloadKind, string> = {
   video: "Video",
   audio: "Audio",
   gallery: "Gallery",
-  spotify: "Spotify",
   website: "Webpage",
   transcript: "Transcript",
   thumbnail: "Thumbnail",
@@ -72,8 +72,8 @@ const KIND_LABEL: Record<DownloadKind, string> = {
 
 /**
  * Chats and finished downloads as one list, newest first, one item per link.
- * Spotify downloads are left out (their links can't be read), and so is
- * anything that isn't an http(s) link.
+ * Anything that isn't an http(s) link is left out, and so is a Spotify link
+ * from an earlier version's history (its links aren't read).
  */
 export function recentLinks(chats: StoredChat[], history: HistoryEntry[]): RecentLink[] {
   const all: RecentLink[] = [
@@ -85,7 +85,7 @@ export function recentLinks(chats: StoredChat[], history: HistoryEntry[]): Recen
       at: c.updatedAt,
     })),
     ...history
-      .filter((e) => e.status === "done" && e.kind !== "spotify")
+      .filter((e) => e.status === "done" && !isSpotify(e.url))
       .map((e): RecentLink => ({
         url: e.url,
         title: e.title?.trim() || hostOf(e.url),

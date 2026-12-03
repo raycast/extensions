@@ -23,14 +23,13 @@ const ACCENT: Record<DownloadKind, string> = {
   video: theme.blue,
   audio: theme.purple,
   gallery: theme.yellow,
-  spotify: theme.green,
   website: theme.blue,
   transcript: theme.yellow,
   thumbnail: theme.yellow,
 };
 
 /** Kinds that report a running count instead of a percentage, and what they count. */
-const COUNTED: Partial<Record<DownloadKind, string>> = { gallery: "file", spotify: "track" };
+const COUNTED: Partial<Record<DownloadKind, string>> = { gallery: "file" };
 
 const WORKING_LABEL: Partial<Record<DownloadKind, string>> = {
   website: "saving page…",
@@ -445,7 +444,7 @@ export function heroFrameKey(s: DownloadSnapshot, now: number): string {
 
 // ---------------------------------------------------------------------------
 // History card: stands in for a thumbnail on entries that don't have one
-// (galleries, Spotify, webpages, transcripts).
+// (galleries, webpages, transcripts).
 // ---------------------------------------------------------------------------
 
 export const CARD_W = 520;

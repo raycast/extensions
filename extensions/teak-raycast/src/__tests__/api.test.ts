@@ -8,8 +8,8 @@ import {
 
 describe("raycast api helpers", () => {
   test("toErrorCode falls back for unknown values", () => {
-    expect(toErrorCode("INVALID_API_KEY", "REQUEST_FAILED")).toBe(
-      "INVALID_API_KEY",
+    expect(toErrorCode("SIGN_IN_REQUIRED", "REQUEST_FAILED")).toBe(
+      "SIGN_IN_REQUIRED",
     );
     expect(toErrorCode("NOT_FOUND", "REQUEST_FAILED")).toBe("NOT_FOUND");
     expect(toErrorCode("SOMETHING_ELSE", "REQUEST_FAILED")).toBe(
@@ -17,10 +17,10 @@ describe("raycast api helpers", () => {
     );
   });
 
-  test("maps invalid key errors to a user-facing message", () => {
+  test("maps a rejected credential to sign-in guidance", () => {
     const error = new RaycastApiError("INVALID_API_KEY", 401);
-    expect(getUserFacingErrorMessage(error)).toContain("invalid or revoked");
-    expect(getRecoveryHint(error)).toContain("Open extension preferences");
+    expect(getUserFacingErrorMessage(error)).toContain("Sign in again");
+    expect(getRecoveryHint(error)).toContain("sign in with your browser");
   });
 
   test("maps rate limit errors to retry guidance", () => {

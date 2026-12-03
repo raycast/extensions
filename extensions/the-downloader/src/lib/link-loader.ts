@@ -1,6 +1,6 @@
 import { Cache, getPreferenceValues } from "@raycast/api";
 import { resolveBrowser } from "./browsers.js";
-import { detectSource } from "./detect.js";
+import { detectSource, isSpotify, SPOTIFY_UNSUPPORTED } from "./detect.js";
 import { LinkContext, LinkKind, LinkLoadError, hasBody } from "./link-context.js";
 import { loadArchivedPage } from "./sources/archive.js";
 import { loadPageLink } from "./sources/page.js";
@@ -17,14 +17,12 @@ const cache = new Cache({ namespace: "link-context" });
 const TTL_MS = 6 * 60 * 60 * 1000;
 
 /** Which reader a link goes to: the Download command's routing, with galleries read as posts. */
-export function linkKindOf(url: string): LinkKind | "spotify" {
+export function linkKindOf(url: string): LinkKind {
   switch (detectSource(url)) {
     case "video":
       return "video";
     case "gallery":
       return "post";
-    case "spotify":
-      return "spotify";
     default:
       return "page";
   }
@@ -121,9 +119,7 @@ export async function loadLinkContext(
   // of one page gets its own cache entry.
   if (kind === "page") parsed.hash = "";
   const url = parsed.href;
-  if (kind === "spotify") {
-    throw new LinkLoadError("Spotify links aren't supported in chat yet. You can still download them.", "download");
-  }
+  if (isSpotify(url)) throw new LinkLoadError(SPOTIFY_UNSUPPORTED);
 
   const archived = kind === "page" && !!options.archived;
   const language = kind === "video" ? options.language?.trim() || "auto" : archived ? "archive" : "-";

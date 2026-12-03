@@ -1,6 +1,15 @@
 import { useEffect, useState } from "react";
-import { BrowserExtension, Clipboard, Form, getPreferenceValues, getSelectedText, LaunchProps } from "@raycast/api";
+import {
+  BrowserExtension,
+  Clipboard,
+  Form,
+  environment,
+  getPreferenceValues,
+  getSelectedText,
+  LaunchProps,
+} from "@raycast/api";
 import { isValidUrl } from "./utils.js";
+import { removeSpotdlLeftovers } from "./lib/removed-spotdl.js";
 import { DownloadForm } from "./views/download-form.js";
 
 const { autoLoadUrlFromClipboard, autoLoadUrlFromSelectedText, enableBrowserExtensionSupport } =
@@ -12,6 +21,8 @@ export default function Command(props: LaunchProps) {
   const [startupDone, setStartupDone] = useState(false);
 
   useEffect(() => {
+    // Spotify downloads are gone: what they kept in the support folder goes too.
+    void removeSpotdlLeftovers(environment.supportPath);
     (async () => {
       let loaded = "";
 
