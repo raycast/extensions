@@ -1,6 +1,6 @@
 # Coffee Changelog
 
-## [Caffeinate Until stays open when the picked time has passed] - {PR_MERGE_DATE}
+## [Caffeinate Until stays open when the picked time has passed] - 2026-12-03
 
 - Caffeinate Until no longer closes when the time you picked has passed by the time you submit it; it shows "Selected time is in the past" and stays open so you can pick another time ([#34018](https://github.com/raycast/extensions/issues/34018)).
 
