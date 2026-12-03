@@ -7,6 +7,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "memroot",
+    title: "Memroot",
+    description:
+      "One engineering memory for your coding agents and AI assistants that belongs to you, your project and your team. Check Memroot for the task at hand and get a small memory pack of only what matters, save decisions, root causes, fixes, conventions and failed approaches with evidence and Git context, and archive or restore outdated memories. 9 tools. Official server run by Memroot. Hosted Streamable HTTP server at https://api.memroot.dev/mcp with OAuth 2.1 sign-in in the browser (dynamic client registration and PKCE), no API key to paste; a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. For the full experience in coding agents (automatic Memroot checks and session capture), run `npx memroot setup`. A Memroot account is required: Free plan, with paid plans available. The hosted service is closed source.",
+    icon: "https://memroot.dev/apple-icon.png",
+    homepage: "https://memroot.dev",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.memroot.dev/mcp"],
+    },
+    remoteUrl: "https://api.memroot.dev/mcp",
+  },
+  {
     name: "nudger",
     title: "Nudger",
     description:
