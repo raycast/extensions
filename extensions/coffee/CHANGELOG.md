@@ -1,6 +1,6 @@
 # Coffee Changelog
 
-## [Caffeinate Until and schedules end on time] - {PR_MERGE_DATE}
+## [Caffeinate Until and schedules end on time] - 2026-12-03
 
 - Caffeinate Until and schedules now end at their end time. Coffee turned the end time into a duration before it stopped the running session and started the new one, so they ended late by however long that took ([#34020](https://github.com/raycast/extensions/issues/34020)).
 - On Windows, they also end at their end time when the clock changes while they run.
