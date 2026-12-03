@@ -7,6 +7,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "shellway",
+    title: "Shellway",
+    description:
+      "Let your AI assistant work on your own Windows, Mac or Linux computer or server: run terminal commands (PowerShell, bash, zsh), start long-running processes and read their output, and read, write, edit, search, move and organize files. Your rules are enforced on the computer itself: read-only mode, allowed folders, blocked commands and a log of every action. Each computer pairs once with a one-line installer and makes an outgoing connection only, with no open ports or router setup. Official server run by Shellway. Hosted Streamable HTTP server at https://mcp.getshellway.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in. A Shellway account is required (free plan: 50 actions a day on 1 computer).",
+    icon: "https://raw.githubusercontent.com/sandeepkumar466/shellway-agent/main/assets/logo.png",
+    homepage: "https://getshellway.com/connect/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.getshellway.com/mcp"],
+    },
+    remoteUrl: "https://mcp.getshellway.com/mcp",
+  },
+  {
     name: "opendata-best",
     title: "OpenData Best",
     description:

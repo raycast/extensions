@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Shellway MCP Server] - 2026-12-03
+
+- Add Shellway to the official registry: AI access to your own Windows, Mac or Linux computer or server (terminal commands, long-running processes, file read/write/edit/search) with rules enforced on the computer (read-only mode, allowed folders, blocked commands, action log). Hosted Streamable HTTP server at https://mcp.getshellway.com/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add OpenData Best MCP Server] - 2026-12-03
 
 - Add OpenData Best to the official registry: live structured data from 114 public websites (ecommerce, real estate, jobs, local businesses, travel, events, food delivery), one row per entity. Five tools: free source search and description, then collection jobs billed per delivered row. Hosted Streamable HTTP server at https://ai.opendata.best/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
