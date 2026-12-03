@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Image } from "@raycast/api";
-import { Action, ActionPanel, Color, Icon, List, Toast, open, showToast } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Keyboard, List, Toast, open, showToast } from "@raycast/api";
 import type { EspnMatch, EspnTeam } from "@/types/match-day";
 import { prettyDate } from "@/utils/date";
 import { resolveFotmobMatch } from "@/utils/fotmob-bridge";
@@ -38,7 +38,7 @@ function title(match: EspnMatch) {
 
 async function withFotmobMatch(
   match: EspnMatch,
-  use: (ref: { matchId: string; teamId?: string }) => void,
+  use: (ref: { matchId: string; teamId?: string }) => void | Promise<void>,
   side?: EspnTeam,
 ) {
   const toast = await showToast({ style: Toast.Style.Animated, title: "Finding the match on FotMob" });
@@ -47,16 +47,19 @@ async function withFotmobMatch(
     if (!ref) {
       toast.style = Toast.Style.Failure;
       toast.title = "FotMob doesn't list this match";
-      toast.message = "Open it on ESPN instead (⌘O)";
+      toast.message = "Open it on ESPN instead";
       return;
     }
     await toast.hide();
     const teamId = side === undefined ? undefined : side === match.home ? ref.homeTeamId : ref.awayTeamId;
-    use({ matchId: ref.matchId, teamId });
+    await use({ matchId: ref.matchId, teamId });
   } catch (error) {
-    toast.style = Toast.Style.Failure;
-    toast.title = "FotMob lookup failed";
-    toast.message = error instanceof Error ? error.message : String(error);
+    // The progress toast may already be hidden, so show a new one.
+    await showToast({
+      style: Toast.Style.Failure,
+      title: "Couldn't open this on FotMob",
+      message: error instanceof Error ? error.message : String(error),
+    });
   }
 }
 
@@ -91,7 +94,7 @@ export default function EspnMatchItem({
               icon={Icon.Globe}
               title="View Match on ESPN"
               url={match.link}
-              shortcut={{ modifiers: ["cmd"], key: "o" }}
+              shortcut={Keyboard.Shortcut.Common.Open}
             />
             <Action
               icon={Icon.Globe}
@@ -105,12 +108,16 @@ export default function EspnMatchItem({
                 key={team.id || team.name}
                 icon={Icon.Person}
                 title={`View ${team.name} Details`}
-                shortcut={{ modifiers: ["cmd", "shift"], key: index === 0 ? "h" : "a" }}
+                shortcut={{
+                  macOS: { modifiers: ["cmd", "shift"], key: index === 0 ? "h" : "a" },
+                  Windows: { modifiers: ["ctrl", "shift"], key: index === 0 ? "h" : "a" },
+                }}
                 onAction={() =>
                   withFotmobMatch(
                     match,
                     ({ teamId }) => {
-                      if (teamId) launchTeamCommand(teamId);
+                      if (!teamId) throw new Error(`FotMob has no id for ${team.name}`);
+                      return launchTeamCommand(teamId);
                     },
                     team,
                   )

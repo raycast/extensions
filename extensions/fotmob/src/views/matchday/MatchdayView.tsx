@@ -32,7 +32,7 @@ export default function MatchdayView() {
   const [date, setDate] = useState(new Date());
   const [query, setQuery] = useState("");
   const [filterLeague, setFilterLeague] = useState<LeagueDropDownResult>("all");
-  const { data, error, isLoading } = useMatchDay(date);
+  const { data, error, isLoading, revalidate } = useMatchDay(date);
   const searchState = useSearch(query);
   const favoriteService = useFavorite();
 
@@ -285,7 +285,24 @@ export default function MatchdayView() {
       }
     >
       {error && sections.length === 0 && !isLoading ? (
-        <List.EmptyView icon={Icon.Warning} title="Couldn't load matches" description={error.message} />
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Couldn't load matches"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action icon={Icon.ArrowClockwise} title="Retry" onAction={revalidate} />
+              <Action.PickDate
+                title="Pick Date"
+                onChange={(newDate) => {
+                  if (newDate != null) {
+                    setDate(newDate);
+                  }
+                }}
+              />
+            </ActionPanel>
+          }
+        />
       ) : null}
       {sections.map((section) => (
         <List.Section

@@ -77,7 +77,7 @@ function toTeam(competitor: JsonRecord | undefined): EspnTeam {
   };
 }
 
-function toMatch(event: JsonRecord): EspnMatch | undefined {
+function toMatch(event: JsonRecord, womens: boolean): EspnMatch | undefined {
   const competitors = Array.isArray(event.competitors) ? event.competitors.filter(isRecord) : [];
   const home = competitors.find((c) => c.homeAway === "home");
   const away = competitors.find((c) => c.homeAway === "away");
@@ -106,9 +106,15 @@ function toMatch(event: JsonRecord): EspnMatch | undefined {
     utcTime,
     status,
     detail: status === "live" ? clock : shortDetail,
+    womens,
     home: toTeam(home),
     away: toTeam(away),
   };
+}
+
+function isWomensLeague(league: JsonRecord) {
+  const slug = getString(league.slug);
+  return /\bwomen/i.test(getString(league.name)) || /(^|\.)w(\.|$)/.test(slug);
 }
 
 async function fetchEspnDay(date: Date): Promise<JsonRecord[]> {
@@ -147,7 +153,7 @@ export async function fetchEspnMatchDay(date: Date): Promise<EspnMatchDay> {
       const events = Array.isArray(league.events) ? league.events.filter(isRecord) : [];
 
       for (const event of events) {
-        const match = toMatch(event);
+        const match = toMatch(event, isWomensLeague(league));
         if (!match || seen.has(match.id) || !isSameLocalDay(new Date(match.utcTime), date)) continue;
         seen.add(match.id);
 
