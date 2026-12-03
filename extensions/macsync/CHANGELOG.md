@@ -1,6 +1,6 @@
 # MacSync Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-03
 
 - Check Disk Space and Free Up Space, for MacSync 1.1.0's new disk cleanup.
 - Open Sync Window, Show History, Sync Now, Apply Dock Layout, Undo Last Apply and Show Status, using the MacSync app.
