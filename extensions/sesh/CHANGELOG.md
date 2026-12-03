@@ -1,6 +1,6 @@
 # Sesh Changelog
 
-## [Rex and herdr support] - {PR_MERGE_DATE}
+## [Rex and herdr support] - 2026-12-03
 
 - Work with Rex, herdr, and the Herdr app as well as tmux, and no longer require tmux to be running first
 - Set the terminal app and environment path once for the whole extension instead of in every command. Your terminal app resets to Terminal after updating, so set it again in the extension's settings
