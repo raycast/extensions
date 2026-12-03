@@ -60,12 +60,8 @@ test("commitQueueOrder resumes the current song at the same position", async () 
   });
   client.putMePlayerPlay = async (body) => requests.push(body);
   assert.deepEqual(await commitQueueOrder(displayed, [song("a"), song("c")]), { pauseFailed: false });
-  assert.deepEqual(requests, [
-    {
-      uris: ["spotify:track:now", "spotify:track:a", "spotify:track:c"],
-      position_ms: 15000,
-    },
-  ]);
+  assert.deepEqual(requests[0].uris, ["spotify:track:now", "spotify:track:a", "spotify:track:c"]);
+  assert.ok(requests[0].position_ms >= 15000 && requests[0].position_ms < 16000);
 });
 
 test("commitQueueOrder pauses again when playback was paused", async () => {
@@ -130,6 +126,105 @@ test("commitQueueOrder rejects a song added after the playback lookup", async ()
   await assert.rejects(commitQueueOrder(displayed, [song("c"), song("b")]), /queue changed/);
   assert.equal(requests.length, 0);
   assert.equal(calls, 2);
+});
+
+test("commitQueueOrder adds the time spent checking the queue to a playing song", async () => {
+  const client = fixture();
+  const requests = [];
+  const displayed = [song("next")];
+  let queueCalls = 0;
+  client.getMePlayerQueue = async () => {
+    queueCalls += 1;
+    if (queueCalls === 2) await new Promise((resolve) => setTimeout(resolve, 50));
+    return queued("now", displayed);
+  };
+  client.getMePlayerCurrentlyPlaying = async () => ({
+    item: track("now"),
+    progress_ms: 15000,
+    is_playing: true,
+  });
+  client.putMePlayerPlay = async (body) => requests.push(body);
+  assert.deepEqual(await commitQueueOrder(displayed, [song("next")]), { pauseFailed: false });
+  assert.ok(requests[0].position_ms >= 15040 && requests[0].position_ms < 16000);
+});
+
+test("commitQueueOrder refuses to replay after the song changes during a long wait", async () => {
+  const client = fixture();
+  const requests = [];
+  const displayed = [song("next")];
+  let queueCalls = 0;
+  let reads = 0;
+  client.getMePlayerQueue = async () => {
+    queueCalls += 1;
+    if (queueCalls === 2) await new Promise((resolve) => setTimeout(resolve, 1100));
+    return queued("now", displayed);
+  };
+  client.getMePlayerCurrentlyPlaying = async () => {
+    reads += 1;
+    return {
+      item: track(reads === 1 ? "now" : "other"),
+      progress_ms: 15000,
+      is_playing: true,
+    };
+  };
+  client.putMePlayerPlay = async (body) => requests.push(body);
+  await assert.rejects(commitQueueOrder(displayed, [song("next")]), /queue changed/);
+  assert.equal(requests.length, 0);
+  assert.equal(reads, 2);
+});
+
+test("a newer play during the pause wait is not paused", async () => {
+  const client = fixture();
+  const { play } = loadSource("../api/play.ts");
+  const requests = [];
+  const displayed = [song("next")];
+  client.getMePlayerQueue = async () => queued("now", displayed);
+  client.getMePlayerCurrentlyPlaying = async () => ({
+    item: track("now"),
+    progress_ms: 1000,
+    is_playing: false,
+  });
+  client.putMePlayerPlay = async (body) => requests.push(body);
+  let started = false;
+  client.putMePlayerPause = (_body, opts) =>
+    new Promise((resolve, reject) => {
+      started = true;
+      const fail = () => reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
+      if (opts?.signal?.aborted) fail();
+      opts?.signal?.addEventListener("abort", fail, { once: true });
+    });
+  const pending = commitQueueOrder(displayed, [song("later")]);
+  const deadline = Date.now() + 500;
+  while (!started && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.equal(started, true);
+  await play({ uris: ["spotify:track:newer"] });
+  assert.equal(await pending, undefined);
+  assert.deepEqual(
+    requests.map((body) => body.uris[0]),
+    ["spotify:track:now", "spotify:track:newer"],
+  );
+});
+
+test("a rate-limit retry does not pause after the caller aborts", async () => {
+  const { withRateLimitRetry, clearRateLimitForTests } = loadSource("../helpers/rateLimitRetry.ts");
+  clearRateLimitForTests();
+  let calls = 0;
+  const controller = new AbortController();
+  const fetchFn = async () => {
+    calls += 1;
+    controller.abort();
+    return new Response(null, { status: 429, headers: { "Retry-After": "30" } });
+  };
+  const pending = withRateLimitRetry(fetchFn)("https://api.spotify.com/v1/me/player/pause", {
+    method: "PUT",
+    signal: controller.signal,
+  });
+  try {
+    await assert.rejects(pending, (error) => error.name === "AbortError");
+    assert.equal(calls, 1);
+  } finally {
+    clearRateLimitForTests();
+  }
 });
 
 test("a newer play request cancels a queue rewrite before it pauses", async () => {

@@ -15,8 +15,8 @@ export function EpisodeActionPanel({ title, episode, queueMove }: EpisodeActionP
   return (
     <ActionPanel>
       <PlayAction id={episode.id as string} type="episode" />
-      {queueMove && <QueueMoveActions index={queueMove.index} count={queueMove.count} onMove={queueMove.onMove} />}
       <AddToQueueAction uri={episode.uri} title={title} />
+      {queueMove && <QueueMoveActions index={queueMove.index} count={queueMove.count} onMove={queueMove.onMove} />}
       <FooterAction url={episode?.external_urls?.spotify} uri={episode.uri} title={title} />
     </ActionPanel>
   );

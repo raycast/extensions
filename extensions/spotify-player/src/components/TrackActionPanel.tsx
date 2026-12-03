@@ -44,7 +44,6 @@ export function TrackActionPanel({
         searchPlayback={searchPlayback}
         albumId={album?.id}
       />
-      {queueMove && <QueueMoveActions index={queueMove.index} count={queueMove.count} onMove={queueMove.onMove} />}
       {album && showGoToAlbum && (
         <Action.Push
           icon={Icon.AppWindowList}
@@ -54,6 +53,7 @@ export function TrackActionPanel({
         />
       )}
       <StartRadioAction trackId={track.id} />
+      {queueMove && <QueueMoveActions index={queueMove.index} count={queueMove.count} onMove={queueMove.onMove} />}
       {showAddToSaved && <AddToSavedTracksAction trackId={track.id} />}
       {track.uri && <AddToQueueAction uri={track.uri} title={title} />}
       {track.uri && <AddToPlaylistAction uri={track.uri} />}

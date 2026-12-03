@@ -68,6 +68,7 @@ export async function commitQueueOrder(displayed: readonly QueueItem[], upcoming
   if (!sameOrder(queueItems(queued), displayed)) throw new Error("The queue changed. Refresh and try again.");
 
   const playing = await spotifyClient.getMePlayerCurrentlyPlaying({ additionalTypes: "episode" });
+  const sampledAt = Date.now();
   if (!shouldPlay()) return;
   const item = playing?.item as { uri?: string; is_local?: boolean } | undefined;
   if (currentUri(queued) !== item?.uri) throw new Error("The queue changed. Refresh and try again.");
@@ -84,14 +85,17 @@ export async function commitQueueOrder(displayed: readonly QueueItem[], upcoming
   await play({
     uris: playbackUris(item?.uri, upcoming),
     positionMs: progress > 0 ? progress : undefined,
+    positionReadAt: sampledAt,
+    advancePosition: playing?.is_playing !== false,
     shouldPlay,
   });
   if (!shouldPlay()) return;
   if (playing?.is_playing !== false) return { pauseFailed: false };
   try {
-    await pause();
+    await pause(shouldPlay);
   } catch {
     return { pauseFailed: true };
   }
+  if (!shouldPlay()) return;
   return { pauseFailed: false };
 }
