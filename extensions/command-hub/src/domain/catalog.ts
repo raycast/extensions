@@ -92,7 +92,10 @@ export function itemTargetKey(item: HubItem): string {
     case "application":
       return item.target.bundleId ? `bundle:${item.target.bundleId.toLocaleLowerCase()}` : `path:${item.target.path}`;
     case "raycast-command":
-      return `${item.target.ownerOrAuthor?.toLocaleLowerCase() ?? ""}/${item.target.extensionName?.toLocaleLowerCase() ?? ""}/${item.target.commandName?.toLocaleLowerCase() ?? ""}`;
+      if (item.target.ownerOrAuthor && item.target.extensionName && item.target.commandName) {
+        return `${item.target.ownerOrAuthor.toLocaleLowerCase()}/${item.target.extensionName.toLocaleLowerCase()}/${item.target.commandName.toLocaleLowerCase()}`;
+      }
+      return `deeplink:${item.target.deeplink?.trim() ?? ""}`;
     case "script-command":
       return `path:${item.target.path}`;
     case "url":
