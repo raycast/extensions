@@ -137,8 +137,10 @@ function JumpSubredditForm({ onSelect }: { onSelect: (subreddit: string) => void
       setIsSubmitting(true);
       try {
         const clean = normalizeSubreddit(values.subreddit, { allowMulti: true });
-        onSelect(clean);
+        // Pop the form BEFORE calling `onSelect` so pushing a nested subreddit feed
+        // does not get immediately popped by the form closing.
         pop();
+        onSelect(clean);
       } catch (err) {
         setValidationError("subreddit", getErrorMessage(err, "Enter a valid subreddit name (e.g. macapps)."));
       } finally {
@@ -183,10 +185,10 @@ export function SubredditFeedView({ pushedSubreddit, initialFallbackText }: Subr
   const [timeRange, setTimeRange] = useState<TimeRange>(initialSortState.timeRange);
   const [searchText, setSearchText] = useState("");
   const [isShowingDetail, setIsShowingDetail] = useState(true);
-  const [refreshTick, setRefreshTick] = useState(0);
   const [authVersion, setAuthVersion] = useState(0);
   const [voteOverrides, setVoteOverrides] = useState<Record<string, "up" | "down" | undefined>>({});
   const [saveOverrides, setSaveOverrides] = useState<Record<string, boolean>>({});
+  const forceRefreshRef = useRef(false);
 
   useEffect(() => {
     return subscribeAuthChanges(() => {
@@ -260,18 +262,12 @@ export function SubredditFeedView({ pushedSubreddit, initialFallbackText }: Subr
   const activeFetchKeyRef = useRef(feedKey);
   const feedAbortRef = useRef<AbortController | undefined>(undefined);
 
-  const { data, isLoading, error, pagination } = usePromise(
-    (
-      target: string,
-      selectedSort: FeedSort,
-      selectedTime: TimeRange,
-      nsfw: boolean,
-      limit: number,
-      tick: number,
-      _auth: number,
-    ) =>
+  const { data, isLoading, error, pagination, revalidate } = usePromise(
+    (target: string, selectedSort: FeedSort, selectedTime: TimeRange, nsfw: boolean, limit: number, _auth: number) =>
       async (options: { cursor?: string }) => {
         activeFetchKeyRef.current = `${target}::${selectedSort}::${selectedSort === "top" ? selectedTime : ""}::${nsfw}::${_auth}`;
+        const forceRefresh = forceRefreshRef.current;
+        forceRefreshRef.current = false;
         const page = await getRedditOAuthClient().getFeed({
           target,
           sort: selectedSort,
@@ -279,7 +275,7 @@ export function SubredditFeedView({ pushedSubreddit, initialFallbackText }: Subr
           limit,
           after: options.cursor,
           includeNsfw: nsfw,
-          forceRefresh: tick > 0,
+          forceRefresh,
           signal: feedAbortRef.current?.signal,
         });
         return {
@@ -288,7 +284,7 @@ export function SubredditFeedView({ pushedSubreddit, initialFallbackText }: Subr
           cursor: page.after,
         };
       },
-    [effectiveTarget, effectiveSort, timeRange, includeNsfw, pageLimit, refreshTick, authVersion],
+    [effectiveTarget, effectiveSort, timeRange, includeNsfw, pageLimit, authVersion],
     {
       execute: effectiveTarget !== "home" || signedIn,
       abortable: feedAbortRef,
@@ -340,7 +336,8 @@ export function SubredditFeedView({ pushedSubreddit, initialFallbackText }: Subr
   };
 
   const handleRefresh = () => {
-    setRefreshTick((prev) => prev + 1);
+    forceRefreshRef.current = true;
+    void revalidate();
   };
 
   const handleVote = async (post: RedditPost, targetVote: "up" | "down") => {

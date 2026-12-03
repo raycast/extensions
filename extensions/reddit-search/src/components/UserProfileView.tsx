@@ -84,6 +84,7 @@ export function UserProfileView({ username }: UserProfileViewProps) {
   const activityKeyRef = useRef(activityKey);
   const profileAbortRef = useRef<AbortController | undefined>(undefined);
   const activityAbortRef = useRef<AbortController | undefined>(undefined);
+  const forceRefreshActivityRef = useRef(false);
 
   const {
     data: profile,
@@ -114,11 +115,14 @@ export function UserProfileView({ username }: UserProfileViewProps) {
   } = usePromise(
     (user: string, selectedTab: PublicUserTab) => async (options: { cursor?: string }) => {
       activityKeyRef.current = `${user}:${selectedTab}`;
+      const forceRefresh = forceRefreshActivityRef.current;
+      forceRefreshActivityRef.current = false;
       const page = await getRedditOAuthClient().getUserActivity({
         username: user,
         tab: selectedTab,
         limit: 25,
         after: options.cursor,
+        forceRefresh,
         signal: activityAbortRef.current?.signal,
       });
       return {
@@ -159,6 +163,7 @@ export function UserProfileView({ username }: UserProfileViewProps) {
   }
 
   const handleRefresh = () => {
+    forceRefreshActivityRef.current = true;
     void revalidateProfile();
     void revalidateActivity();
   };

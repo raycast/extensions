@@ -57,10 +57,10 @@ function formatCommentTitle(comment: RedditComment): string {
 export function PostThreadView({ postRef, initialPost, onBrowseSubreddit }: PostThreadViewProps) {
   const [sort, setSort] = useState<CommentSort>("confidence");
   const [isShowingDetail, setIsShowingDetail] = useState(true);
-  const [refreshTick, setRefreshTick] = useState(0);
   const [extraComments, setExtraComments] = useState<RedditComment[]>([]);
   const [extraMoreStubs, setExtraMoreStubs] = useState<MoreCommentsStub[]>([]);
-  const [loadedStubIds, setLoadedStubIds] = useState<string[]>([]);
+  const [loadedChildrenIds, setLoadedChildrenIds] = useState<string[]>([]);
+  const [loadedContinueParentIds, setLoadedContinueParentIds] = useState<string[]>([]);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [voteOverrides, setVoteOverrides] = useState<Record<string, "up" | "down" | undefined>>({});
   const [saveOverrides, setSaveOverrides] = useState<Record<string, boolean>>({});
@@ -70,6 +70,7 @@ export function PostThreadView({ postRef, initialPost, onBrowseSubreddit }: Post
   const activeFetchKeyRef = useRef(threadKey);
   const threadAbortRef = useRef<AbortController | undefined>(undefined);
   const loadMoreAbortRef = useRef<AbortController | null>(null);
+  const forceRefreshRef = useRef(false);
 
   currentKeyRef.current = threadKey;
 
@@ -78,7 +79,8 @@ export function PostThreadView({ postRef, initialPost, onBrowseSubreddit }: Post
     loadMoreAbortRef.current = null;
     setExtraComments([]);
     setExtraMoreStubs([]);
-    setLoadedStubIds([]);
+    setLoadedChildrenIds([]);
+    setLoadedContinueParentIds([]);
     setIsLoadingMore(false);
   }, [threadKey]);
 
@@ -90,18 +92,20 @@ export function PostThreadView({ postRef, initialPost, onBrowseSubreddit }: Post
   }, []);
 
   const { data, isLoading, error, revalidate } = usePromise(
-    async (ref: string, selectedSort: CommentSort, tick: number) => {
+    async (ref: string, selectedSort: CommentSort) => {
       const fetchKey = `${ref}::${selectedSort}`;
       activeFetchKeyRef.current = fetchKey;
+      const forceRefresh = forceRefreshRef.current;
+      forceRefreshRef.current = false;
       const thread = await getRedditOAuthClient().getPostThread({
         postRef: ref,
         sort: selectedSort,
-        forceRefresh: tick > 0,
+        forceRefresh,
         signal: threadAbortRef.current?.signal,
       });
       return { key: fetchKey, thread };
     },
-    [postRef, sort, refreshTick],
+    [postRef, sort],
     {
       abortable: threadAbortRef,
       failureToastOptions: {
@@ -146,7 +150,8 @@ export function PostThreadView({ postRef, initialPost, onBrowseSubreddit }: Post
   }, [mergedTree, voteOverrides, saveOverrides]);
 
   const { remainingChildrenIds, remainingContinueParentIds } = useMemo(() => {
-    const loadedSet = new Set(loadedStubIds);
+    const loadedChildSet = new Set(loadedChildrenIds);
+    const loadedContinueSet = new Set(loadedContinueParentIds);
     const childIds: string[] = [];
     const seenChild = new Set<string>();
     const continueIds: string[] = [];
@@ -156,14 +161,14 @@ export function PostThreadView({ postRef, initialPost, onBrowseSubreddit }: Post
     for (const stub of allStubs) {
       if (stub.isContinueThread) {
         const cleanParent = stub.parentId.replace(/^t1_/i, "").toLowerCase();
-        if (cleanParent && !loadedSet.has(cleanParent) && !seenContinue.has(cleanParent)) {
+        if (cleanParent && !loadedContinueSet.has(cleanParent) && !seenContinue.has(cleanParent)) {
           seenContinue.add(cleanParent);
           continueIds.push(cleanParent);
         }
       } else {
         for (const rawId of stub.childrenIds) {
           const cleanId = rawId.replace(/^t1_/i, "").toLowerCase();
-          if (cleanId && !loadedSet.has(cleanId) && !seenChild.has(cleanId)) {
+          if (cleanId && !loadedChildSet.has(cleanId) && !seenChild.has(cleanId)) {
             seenChild.add(cleanId);
             childIds.push(cleanId);
           }
@@ -172,7 +177,7 @@ export function PostThreadView({ postRef, initialPost, onBrowseSubreddit }: Post
     }
 
     return { remainingChildrenIds: childIds, remainingContinueParentIds: continueIds };
-  }, [liveThread?.moreStubs, extraMoreStubs, loadedStubIds]);
+  }, [liveThread?.moreStubs, extraMoreStubs, loadedChildrenIds, loadedContinueParentIds]);
 
   const remainingMoreCount = remainingChildrenIds.length + remainingContinueParentIds.length;
 
@@ -181,9 +186,11 @@ export function PostThreadView({ postRef, initialPost, onBrowseSubreddit }: Post
     loadMoreAbortRef.current = null;
     setExtraComments([]);
     setExtraMoreStubs([]);
-    setLoadedStubIds([]);
+    setLoadedChildrenIds([]);
+    setLoadedContinueParentIds([]);
     setIsLoadingMore(false);
-    setRefreshTick((prev) => prev + 1);
+    forceRefreshRef.current = true;
+    void revalidate();
   };
 
   const handleVote = async (fullname: string, currentVote: "up" | "down" | undefined, targetVote: "up" | "down") => {
@@ -248,8 +255,11 @@ export function PostThreadView({ postRef, initialPost, onBrowseSubreddit }: Post
       if (res.moreStubs.length > 0) {
         setExtraMoreStubs((prev) => [...prev, ...res.moreStubs]);
       }
-      if (res.succeededIds.length > 0) {
-        setLoadedStubIds((prev) => [...prev, ...res.succeededIds]);
+      if (res.succeededChildrenIds.length > 0) {
+        setLoadedChildrenIds((prev) => [...prev, ...res.succeededChildrenIds]);
+      }
+      if (res.succeededContinueIds.length > 0) {
+        setLoadedContinueParentIds((prev) => [...prev, ...res.succeededContinueIds]);
       }
 
       toast.style = Toast.Style.Success;

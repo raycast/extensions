@@ -1,6 +1,13 @@
 import { cacheKey, readCache, writeCache } from "../util/searchCache";
+import {
+  getRssCooldownSecondsRemaining,
+  releaseRssReservation,
+  reserveRssRequestSlot,
+  settleRssAfterRequest,
+  startRssCooldown,
+} from "../util/useRateLimitCooldown";
 import { RedditError } from "../RedditApi/errors";
-import { RATE_LIMIT_COOLDOWN_SECONDS } from "../RedditApi/Api";
+import { RATE_LIMIT_COOLDOWN_SECONDS, type RateLimit } from "../RedditApi/Api";
 import { redactSecrets } from "./format";
 import {
   countCommentsRecursive,
@@ -464,37 +471,69 @@ export class RedditOAuthClient {
 
   /**
    * Executes an official public Atom RSS feed request (`https://www.reddit.com/...rss`)
-   * when the user has not signed in with OAuth. Zero cookies, zero HTML scraping.
+   * when the user has not signed in with OAuth. Shares the cross-command RSS request slot
+   * and cooldown with existing Search commands to prevent avoidable 429s. Zero cookies, zero HTML scraping.
    */
   private async fetchAtomRss(
     rssPath: string,
     query?: Record<string, string | number | boolean | undefined>,
     signal?: AbortSignal,
   ): Promise<string> {
-    const url = buildUrl(REDDIT_WWW, rssPath, query, false);
-    const { res, text } = await fetchTextWithTimeout(
-      url,
-      {
-        method: "GET",
-        headers: {
-          "User-Agent": REDDIT_USER_AGENT,
-          Accept: "application/atom+xml, application/xml, text/xml",
-        },
-        redirect: "follow",
-      },
-      DEFAULT_TIMEOUT_MS,
-      signal,
-    );
+    const slotToken = reserveRssRequestSlot();
+    if (!slotToken) {
+      const waitSec = Math.max(1, getRssCooldownSecondsRemaining());
+      throw new RedditError(
+        "rateLimited",
+        `Reddit's public RSS feed is cooling down (~1 req/min). Retry in ${waitSec}s, or sign in via Reddit Account for full OAuth limits.`,
+        waitSec,
+      );
+    }
 
-    const rateLimit = this.recordRateLimit(res.headers);
+    const url = buildUrl(REDDIT_WWW, rssPath, query, false);
+    let res: Response;
+    let text: string;
+    try {
+      const fetched = await fetchTextWithTimeout(
+        url,
+        {
+          method: "GET",
+          headers: {
+            "User-Agent": REDDIT_USER_AGENT,
+            Accept: "application/atom+xml, application/xml, text/xml",
+          },
+          redirect: "follow",
+        },
+        DEFAULT_TIMEOUT_MS,
+        signal,
+      );
+      res = fetched.res;
+      text = fetched.text;
+    } catch (err) {
+      releaseRssReservation(slotToken);
+      throw err;
+    }
+
+    this.recordRateLimit(res.headers);
+    const remRaw = res.headers.get("x-ratelimit-remaining");
+    const remaining =
+      remRaw !== null && remRaw.trim() !== "" && Number.isFinite(Number(remRaw)) ? Number(remRaw) : undefined;
+    const resetRaw = res.headers.get("x-ratelimit-reset");
+    const resetParsed =
+      resetRaw !== null && resetRaw.trim() !== "" && Number.isFinite(Number(resetRaw)) ? Number(resetRaw) : undefined;
+    const reset = resetParsed !== undefined && resetParsed > 0 ? resetParsed : RATE_LIMIT_COOLDOWN_SECONDS;
+    const rssRateLimit: RateLimit = { remaining, reset };
+
     if (res.status === 429) {
-      const reset = rateLimit && rateLimit.resetSec > 0 ? rateLimit.resetSec : RATE_LIMIT_COOLDOWN_SECONDS;
+      startRssCooldown(reset);
       throw new RedditError(
         "rateLimited",
         `Reddit's public RSS feed is rate limited (~1 req/min). Retry in ${reset}s, or sign in via Reddit Account for full OAuth limits.`,
         reset,
       );
     }
+
+    settleRssAfterRequest(slotToken, rssRateLimit);
+
     if (res.status === 403) {
       throw new RedditError(
         "blocked",
@@ -705,6 +744,10 @@ export class RedditOAuthClient {
     comments: RedditComment[];
     moreStubs: MoreCommentsStub[];
     count: number;
+    succeededChildrenIds: string[];
+    failedChildrenIds: string[];
+    succeededContinueIds: string[];
+    failedContinueIds: string[];
     succeededIds: string[];
     failedIds: string[];
   }> {
@@ -718,11 +761,16 @@ export class RedditOAuthClient {
       .filter(Boolean)
       .slice(0, 2);
 
+    const batchChildrenSet = new Set(batchChildren);
+    const batchContinueSet = new Set(batchContinue);
+
     const collected: RedditComment[] = [];
     const moreStubs: MoreCommentsStub[] = [];
     const seenComments = new Set<string>();
-    const succeededIds: string[] = [];
-    const failedIds: string[] = [];
+    const succeededChildrenIds: string[] = [];
+    const failedChildrenIds: string[] = [];
+    const succeededContinueIds: string[] = [];
+    const failedContinueIds: string[] = [];
     let firstError: unknown = null;
 
     // 1. Official OAuth `POST /api/morechildren` for standard `more` child IDs
@@ -746,20 +794,23 @@ export class RedditOAuthClient {
             collected.push(c);
           }
         }
-        const batchSet = new Set(batchChildren);
         for (const stub of parsed.moreStubs) {
           if (stub.isContinueThread) {
+            // Preserve continue-thread stubs even when `parentId` is a newly fetched comment from
+            // `batchChildren`: `/api/morechildren` fetched the comment itself, not its deep continuation.
             const pClean = stub.parentId.replace(/^t1_/i, "").toLowerCase();
-            if (pClean && !batchSet.has(pClean)) moreStubs.push(stub);
+            if (pClean && !batchContinueSet.has(pClean)) moreStubs.push(stub);
           } else {
-            const remaining = stub.childrenIds.filter((cid) => !batchSet.has(cid.replace(/^t1_/i, "").toLowerCase()));
+            const remaining = stub.childrenIds.filter(
+              (cid) => !batchChildrenSet.has(cid.replace(/^t1_/i, "").toLowerCase()),
+            );
             if (remaining.length > 0) moreStubs.push({ ...stub, childrenIds: remaining });
           }
         }
-        succeededIds.push(...batchChildren);
+        succeededChildrenIds.push(...batchChildren);
       } catch (err) {
         if (isAbortError(err)) throw err;
-        failedIds.push(...batchChildren);
+        failedChildrenIds.push(...batchChildren);
         firstError = err;
       }
     }
@@ -788,11 +839,11 @@ export class RedditOAuthClient {
         const res = results[i];
         const parentCid = batchContinue[i];
         if (res.status !== "fulfilled") {
-          failedIds.push(parentCid);
+          failedContinueIds.push(parentCid);
           if (!firstError) firstError = res.reason;
           continue;
         }
-        succeededIds.push(parentCid);
+        succeededContinueIds.push(parentCid);
         const tree = parseCommentTree(res.value.children, { maxDepth: 5, maxComments: 60 });
         for (const c of tree.comments) {
           if (!seenComments.has(c.fullname)) {
@@ -803,13 +854,19 @@ export class RedditOAuthClient {
         for (const stub of tree.moreStubs) {
           const pClean = stub.parentId.replace(/^t1_/i, "").toLowerCase();
           if (stub.isContinueThread) {
-            if (pClean && pClean !== parentCid) moreStubs.push(stub);
-          } else if (stub.childrenIds.length > 0) {
-            moreStubs.push(stub);
+            if (pClean && pClean !== parentCid && !batchContinueSet.has(pClean)) moreStubs.push(stub);
+          } else {
+            const remaining = stub.childrenIds.filter(
+              (cid) => !batchChildrenSet.has(cid.replace(/^t1_/i, "").toLowerCase()),
+            );
+            if (remaining.length > 0) moreStubs.push({ ...stub, childrenIds: remaining });
           }
         }
       }
     }
+
+    const succeededIds = [...succeededChildrenIds, ...succeededContinueIds];
+    const failedIds = [...failedChildrenIds, ...failedContinueIds];
 
     if (succeededIds.length === 0 && failedIds.length > 0) {
       throw firstError instanceof Error
@@ -821,6 +878,10 @@ export class RedditOAuthClient {
       comments: collected,
       moreStubs,
       count: countCommentsRecursive(collected),
+      succeededChildrenIds,
+      failedChildrenIds,
+      succeededContinueIds,
+      failedContinueIds,
       succeededIds,
       failedIds,
     };
@@ -869,6 +930,7 @@ export class RedditOAuthClient {
     sort?: "new" | "hot" | "top";
     limit?: number;
     after?: string;
+    forceRefresh?: boolean;
     signal?: AbortSignal;
   }): Promise<PaginatedListing<RedditActivityItem>> {
     const token = await getValidAccessToken(opts.signal);
@@ -929,13 +991,23 @@ export class RedditOAuthClient {
       return { items, after: nextAfter, hasMore: Boolean(nextAfter), source: "oauth" };
     }
 
-    // Anonymous official Atom RSS fallback for public user tabs
+    // Anonymous official Atom RSS fallback for public user tabs (strictly public profiles only)
     const rssPath =
       opts.tab === "overview"
         ? `/user/${encodeURIComponent(targetUser)}.rss`
         : `/user/${encodeURIComponent(targetUser)}/${opts.tab}.rss`;
-    const xml = await this.fetchAtomRss(rssPath, { limit, sort: opts.sort ?? "new" }, opts.signal);
+    const rssSort = opts.sort ?? "new";
+    const rssCacheKey = cacheKey(["rss-user", targetUser, opts.tab, rssSort, limit]);
+    if (!opts.forceRefresh) {
+      const cached = readCache<RedditActivityItem[]>(rssCacheKey);
+      if (cached) {
+        return { items: cached.payload, hasMore: false, source: "rss" };
+      }
+    }
+
+    const xml = await this.fetchAtomRss(rssPath, { limit, sort: rssSort }, opts.signal);
     const items = parseAtomUserActivity(xml);
+    writeCache(rssCacheKey, items);
     return { items, hasMore: false, source: "rss" };
   }
 
