@@ -4,7 +4,7 @@ import * as os from "os";
 import path from "path";
 import { useEffect, useState } from "react";
 import { Shortcut } from "./lib/shortcuts";
-import { getBuildNamePreference, getBuildScheme } from "./lib/vscode";
+import { getBuildScheme, getDataFolderName } from "./lib/vscode";
 import { fileExists, getErrorMessage, isWin } from "./lib/utils";
 
 interface CommandMetadata {
@@ -14,7 +14,7 @@ interface CommandMetadata {
 }
 
 function transitFolder(): string {
-  const build = getBuildNamePreference();
+  const build = getDataFolderName();
 
   let ts = path.join(os.homedir(), `Library/Application Support/${build}/User/globalStorage/tonka3000.raycast/transit`);
 
