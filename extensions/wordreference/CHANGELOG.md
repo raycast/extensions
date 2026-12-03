@@ -1,5 +1,11 @@
 # WordReference Dictionary Translation Changelog
 
+## [Fix Search State] - {PR_MERGE_DATE}
+
+- Pressing Enter while a search is loading no longer opens the extension settings
+- Starting a new search no longer shows the previous word's results for a moment
+- Show the loading state instead of a "No Results" page while waiting for WordReference
+
 ## [Fix Translation Unavailable Error] - 2026-11-30
 
 - Send the cookie WordReference's bot check expects, so translations load again instead of showing "Translation unavailable"

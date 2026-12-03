@@ -47,9 +47,11 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Search
       throttle
       onSearchTextChange={setSearchText}
       actions={
-        <ActionPanel>
-          <SettingsAction />
-        </ActionPanel>
+        isLoading ? undefined : (
+          <ActionPanel>
+            <SettingsAction />
+          </ActionPanel>
+        )
       }
       searchBarAccessory={<PreferencesTranslationDropdown preferences={preferences} setPreferences={setPreferences} />}
       filtering={false}

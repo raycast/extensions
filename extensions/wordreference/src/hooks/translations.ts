@@ -15,23 +15,42 @@ export function useSearchTranslations({
 
   const query = searchText.trim();
   const abortable = useRef<AbortController>(null);
-  const { data: response, isLoading } = useCachedPromise(
-    async (dictionary: string, text: string): Promise<SearchTranslationsResponse> => {
+  const {
+    data: search,
+    isLoading,
+    error,
+  } = useCachedPromise(
+    async (dictionary: string, text: string): Promise<SearchTranslationsResult> => {
       const result = await fetchWordReferenceText(
         getWordReferenceAutocompleteUrl(dictionary, text),
         abortable.current?.signal,
       );
+      const response: SearchTranslationsResponse =
+        result.type === "success" ? { type: "success", data: parseSearchTranslations(result.body, text) } : result;
 
-      return result.type === "success" ? { type: "success", data: parseSearchTranslations(result.body, text) } : result;
+      return { dictionary, query: text, response };
     },
     [translationKey, query],
     { keepPreviousData: true, execute: !!query, abortable },
   );
 
+  const response =
+    search && search.dictionary === translationKey && isSameWordBeingTyped(search.query, query)
+      ? search.response
+      : undefined;
   const data = response?.type === "success" ? response.data : [];
   const errorResponse = response?.type === "error" ? response : undefined;
 
-  return { searchText, setSearchText, data, isLoading, errorResponse };
+  const isWaitingForResults = !!query && !response && !error;
+
+  return { searchText, setSearchText, data, isLoading: isLoading || isWaitingForResults, errorResponse };
+}
+
+function isSameWordBeingTyped(previousQuery: string, query: string): boolean {
+  const previous = previousQuery.toLowerCase();
+  const current = query.toLowerCase();
+
+  return current.startsWith(previous) || previous.startsWith(current);
 }
 
 function getMatchRank(word: string, query: string): number {
@@ -115,6 +134,12 @@ type SearchTranslationsResponse =
       data: SearchTranslation[];
     }
   | WordReferenceErrorResponse;
+
+interface SearchTranslationsResult {
+  dictionary: string;
+  query: string;
+  response: SearchTranslationsResponse;
+}
 
 export interface RecentSearch {
   word: string;
