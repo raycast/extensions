@@ -1,6 +1,6 @@
 # Changelog
 
-## [Document Show Agenda navigation] - {PR_MERGE_DATE}
+## [Document Show Agenda navigation] - 2026-12-03
 
 - Explain how Raycast's `Pop to Root Search` setting affects Show Agenda.
 
