@@ -158,7 +158,7 @@ export function UploadForm({ destinationId, prefix, initialFiles, onUploaded }: 
       {deleteAfterAvailable && (
         <Form.Dropdown
           title="Delete After"
-          info="Aktar deletes the files from your bucket after this time. Only works without a folder, and needs Aktar 0.5.0 for Mac or 0.1.2 for Windows with auto-delete set up for the destination (Delete after in Aktar's menu bar or tray panel). WebDAV and SFTP destinations don't have it."
+          info="Aktar deletes the files from your bucket after this time. Only works without a folder, and needs Aktar 0.5.0 for Mac or 0.1.2 for Windows with auto-delete set up for the destination (Delete after in Aktar's menu bar or tray panel). 3, 60, 90, 180, and 365 days need Aktar 0.25.0 for Mac or 0.19.0 for Windows. WebDAV and SFTP destinations don't have it."
           {...itemProps.deleteAfter}
         >
           {DELETE_AFTER_OPTIONS.map((option) => (

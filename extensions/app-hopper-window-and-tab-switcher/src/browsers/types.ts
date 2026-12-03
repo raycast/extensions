@@ -5,13 +5,17 @@ export interface BrowserConfig {
   id: string;
   appName: string;
   appPath?: string;
-  engine: "chromium" | "firefox" | "webkit";
+  engine: "chromium" | "firefox" | "webkit" | "search";
 }
 
 export interface BrowserTab {
   id: string;
   title: string;
   url: string;
+  /** A named workspace inside the browser. */
+  workspace?: string;
+  /** Stable browser Space identity when multiple Spaces can share a name. */
+  workspaceId?: string;
 }
 
 export interface BrowserWindow extends WindowState {
@@ -20,6 +24,11 @@ export interface BrowserWindow extends WindowState {
   nativeWindowId?: string;
   title: string;
   tabs: BrowserTab[];
+  /** Companion targets with searchable URLs whose sidebar identities are ambiguous. */
+  urlSearchTabs?: BrowserTab[];
+  /** A native Search window without scriptable tab targets. */
+  windowOnlyPID?: number;
+  noPublicTabs?: boolean;
   space?: number;
   /** Missing tab controls are unknown, not an empty or single-tab window. */
   tabListUnavailable?: boolean;

@@ -16,7 +16,6 @@ import {
   TeakDiscoveryError,
   TeakSignOutRequiredError,
 } from "./oauth";
-import { grandfatheredApiKey } from "./preferences";
 
 export const parseCaptureExtras = (extras: {
   notes?: string;
@@ -33,10 +32,6 @@ export const parseCaptureExtras = (extras: {
 const URL_INLINE_PATTERN = /(https?:\/\/[^\s]+)/i;
 
 export const ensureCredentialsForNoViewCommand = async (): Promise<boolean> => {
-  if (grandfatheredApiKey()) {
-    return true;
-  }
-
   let token: string | null;
   try {
     token = await getStoredTeakAccessToken();
