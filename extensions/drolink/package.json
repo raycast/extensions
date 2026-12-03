@@ -1,0 +1,65 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "drolink",
+  "title": "Drolink",
+  "description": "Find your team's Drolink cards and copy a team link or a hidden code without opening a browser.",
+  "icon": "icon.png",
+  "author": "hamza_trabelsi",
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "search-cards",
+      "title": "Search Cards",
+      "subtitle": "Drolink",
+      "description": "Find a card in every space you're in. Enter copies its team link; ⌘⇧C copies its code.",
+      "mode": "view",
+      "keywords": [
+        "dro",
+        "drolink",
+        "card",
+        "team link",
+        "wifi"
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiKey",
+      "type": "password",
+      "required": true,
+      "title": "Personal key",
+      "description": "Make one in Drolink: Settings › Apps & integrations › New key. It can only read."
+    },
+    {
+      "name": "baseUrl",
+      "type": "textfield",
+      "required": false,
+      "default": "https://drolink.com",
+      "title": "Drolink address",
+      "description": "Leave as is unless your team uses another Drolink address."
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.88.0",
+    "@raycast/utils": "^1.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "typescript": "^5.6.0",
+    "@raycast/eslint-config": "^2.0.4",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
