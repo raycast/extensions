@@ -94,7 +94,8 @@ export async function getConnections({ timeout }: { timeout?: number } = {}): Pr
     );
     return JSON.parse(output) ?? undefined;
   } catch (error) {
-    throw new Error("Make sure Tunnelblick is installed.", { cause: error });
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(`Couldn't read Tunnelblick's configurations. ${reason}`, { cause: error });
   }
 }
 
