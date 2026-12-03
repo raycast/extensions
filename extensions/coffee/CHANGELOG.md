@@ -1,5 +1,9 @@
 # Coffee Changelog
 
+## [Decaffeinate only stops Coffee's worker on Windows] - 2026-12-03
+
+- On Windows, Decaffeinate now checks and stops Coffee's keep-awake worker through the same process handle, so it can't end another program that reused the worker's process ID ([#34025](https://github.com/raycast/extensions/issues/34025)).
+
 ## [Caffeinate Until stays open when the picked time has passed] - 2026-12-03
 
 - Caffeinate Until no longer closes when the time you picked has passed by the time you submit it; it shows "Selected time is in the past" and stays open so you can pick another time ([#34018](https://github.com/raycast/extensions/issues/34018)).
