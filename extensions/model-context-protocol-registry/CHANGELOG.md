@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Fastero MCP Server] - {PR_MERGE_DATE}
+
+- Add Fastero to the official registry: dashboards, Streamlit apps and scheduled notebooks built on your own databases, which your team opens with their own login. Hosted Streamable HTTP server at https://api.fastero.com/api/v1/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add SocialMediaScraper MCP Server] - 2026-12-03
 
 - Add SocialMediaScraper hosted public social-data research and request planning with OAuth account linking, a direct HTTP connection in Raycast and an mcp-remote fallback for other clients; prepaid retrieval and per-page billing require explicit budget approval.
