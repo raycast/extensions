@@ -3,7 +3,7 @@ import { Action, ActionPanel, Color, Icon, List, getPreferenceValues } from "@ra
 import { BrowserItemActions } from "./components/BrowserItemActions";
 import { FallbackSearchItem } from "./components/FallbackSearchItem";
 import { NotInstalledView } from "./components/NotInstalledView";
-import { useOpenTabs, useSearchInstalled } from "./hooks/useSearchBrowser";
+import { useOpenTabs, usePinnedSpaceLookup, useSearchInstalled } from "./hooks/useSearchBrowser";
 import { PRIVACY_AUTOMATION_URL } from "./lib/constants";
 import { getSiteIcon, getSpaceColor } from "./lib/data";
 import { getDomain, matchesQuery } from "./lib/utils";
@@ -14,7 +14,9 @@ export default function SearchTabsCommand() {
   const preferences = getPreferenceValues<Preferences>();
 
   const { data: installed, isLoading: checkingInstall } = useSearchInstalled();
-  const { data, error, isLoading, revalidate } = useOpenTabs();
+  const { data, error, isLoading, revalidate, revalidateLiveTabs, markTabClosed, confirmTabClosed, restoreTab } =
+    useOpenTabs();
+  const hasPinnedTabsForSpace = usePinnedSpaceLookup(data?.pins);
 
   const includeRemote = preferences.includeRemoteTabs !== false;
   const includePins = preferences.includePinnedTabs !== false;
@@ -151,7 +153,7 @@ export default function SearchTabsCommand() {
             if (tab.profile && tab.profile !== "Personal" && tab.profile !== tab.space) {
               accessories.push({ tag: tab.profile, icon: Icon.Person });
             }
-            const spaceHasPins = (data?.pins ?? []).some((p) => p.spaceName === tab.space || p.spaceName === "Shared");
+            const spaceHasPins = hasPinnedTabsForSpace(tab.space);
 
             return (
               <List.Item
@@ -168,6 +170,10 @@ export default function SearchTabsCommand() {
                     hasPinnedTabs={spaceHasPins}
                     isLoading={isLoading}
                     onRefresh={revalidate}
+                    onTabCloseRefresh={revalidateLiveTabs}
+                    onTabClosed={markTabClosed}
+                    onTabCloseConfirmed={confirmTabClosed}
+                    onTabCloseRollback={restoreTab}
                   />
                 }
               />

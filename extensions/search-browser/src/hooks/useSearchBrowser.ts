@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCachedPromise, usePromise } from "@raycast/utils";
 import { getOpenTabsWithFallback, isSearchBrowserInstalled } from "../lib/browser";
 import {
@@ -8,12 +8,95 @@ import {
   readLocalBrowserSnapshot,
   readTabsLocalSnapshot,
 } from "../lib/data";
-import { BookmarkItem, BrowserSettingsSnapshot, HistoryEntry } from "../lib/types";
+import { BookmarkItem, BrowserSettingsSnapshot, HistoryEntry, PinnedTab, SearchTab } from "../lib/types";
 
 function combineErrors(first: Error | null | undefined, second: Error | null | undefined): Error | null {
   const messages = [first?.message, second?.message].filter((m): m is string => Boolean(m && m.trim()));
   if (messages.length === 0) return null;
   return new Error(messages.join(" · "));
+}
+
+async function fetchLiveTabsWithTimestamp() {
+  const fetchedAt = Date.now();
+  const result = await getOpenTabsWithFallback();
+  return { ...result, fetchedAt };
+}
+
+function useOptimisticClosedTabs(liveTabs: SearchTab[] | undefined, fetchedAt: number | undefined) {
+  // Maps tabId -> timestamp when close completed (Infinity while close is still in flight).
+  // Evaluated directly during render (closedAt >= fetchedAt) so there is zero one-frame flicker
+  // when a fresh refresh resolves; stale entries are pruned lazily in the effect below.
+  const [closedTabs, setClosedTabs] = useState<Map<string, number>>(() => new Map());
+
+  useEffect(() => {
+    if (fetchedAt === undefined) return;
+    setClosedTabs((prev) => {
+      if (prev.size === 0) return prev;
+      let changed = false;
+      const next = new Map(prev);
+      for (const [id, closedAt] of prev) {
+        if (fetchedAt > closedAt) {
+          next.delete(id);
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [fetchedAt]);
+
+  const markTabClosed = useCallback((tabId: string) => {
+    setClosedTabs((prev) => {
+      const next = new Map(prev);
+      next.set(tabId, Number.POSITIVE_INFINITY);
+      return next;
+    });
+  }, []);
+
+  const confirmTabClosed = useCallback((tabId: string) => {
+    const completedAt = Date.now();
+    setClosedTabs((prev) => {
+      if (!prev.has(tabId)) return prev;
+      const next = new Map(prev);
+      next.set(tabId, completedAt);
+      return next;
+    });
+  }, []);
+
+  const restoreTab = useCallback((tabId: string) => {
+    setClosedTabs((prev) => {
+      if (!prev.has(tabId)) return prev;
+      const next = new Map(prev);
+      next.delete(tabId);
+      return next;
+    });
+  }, []);
+
+  const visibleTabs = useMemo(() => {
+    const base = liveTabs ?? [];
+    if (closedTabs.size === 0) return base;
+    return base.filter((tab) => {
+      const closedAt = closedTabs.get(tab.id);
+      if (closedAt === undefined) return true;
+      return fetchedAt !== undefined && fetchedAt > closedAt;
+    });
+  }, [liveTabs, closedTabs, fetchedAt]);
+
+  return { visibleTabs, markTabClosed, confirmTabClosed, restoreTab };
+}
+
+export function usePinnedSpaceLookup(pins: PinnedTab[] | undefined) {
+  return useMemo(() => {
+    const spacesWithPins = new Set<string>();
+    let hasSharedPins = false;
+    for (const pin of pins ?? []) {
+      if (pin.spaceName === "Shared") {
+        hasSharedPins = true;
+      } else {
+        spacesWithPins.add(pin.spaceName);
+      }
+    }
+    return (spaceName: string) => hasSharedPins || spacesWithPins.has(spaceName);
+  }, [pins]);
 }
 
 export function useSearchInstalled() {
@@ -29,16 +112,25 @@ export function useOpenTabs() {
     error: liveError,
     isLoading,
     revalidate: revalidateLive,
-  } = usePromise(getOpenTabsWithFallback, []);
+  } = usePromise(fetchLiveTabsWithTimestamp, []);
+
+  const { visibleTabs, markTabClosed, confirmTabClosed, restoreTab } = useOptimisticClosedTabs(
+    liveData?.tabs,
+    liveData?.fetchedAt
+  );
 
   const revalidate = useCallback(() => {
     setLocalSnapshot(readTabsLocalSnapshot());
     void revalidateLive();
   }, [revalidateLive]);
 
+  const revalidateLiveTabs = useCallback(() => {
+    void revalidateLive();
+  }, [revalidateLive]);
+
   return {
     data: {
-      tabs: liveData?.tabs ?? [],
+      tabs: visibleTabs,
       isRunning: liveData?.isRunning ?? true,
       permissionDenied: liveData?.permissionDenied ?? false,
       spaces: localSnapshot.spaces,
@@ -49,6 +141,10 @@ export function useOpenTabs() {
     error: combineErrors(localSnapshot.error, liveError),
     isLoading,
     revalidate,
+    revalidateLiveTabs,
+    markTabClosed,
+    confirmTabClosed,
+    restoreTab,
   };
 }
 
@@ -111,16 +207,25 @@ export function useUnifiedSearchData() {
     error: liveError,
     isLoading,
     revalidate: revalidateLive,
-  } = usePromise(getOpenTabsWithFallback, []);
+  } = usePromise(fetchLiveTabsWithTimestamp, []);
+
+  const { visibleTabs, markTabClosed, confirmTabClosed, restoreTab } = useOptimisticClosedTabs(
+    liveData?.tabs,
+    liveData?.fetchedAt
+  );
 
   const revalidate = useCallback(() => {
     setLocalSnapshot(readLocalBrowserSnapshot());
     void revalidateLive();
   }, [revalidateLive]);
 
+  const revalidateLiveTabs = useCallback(() => {
+    void revalidateLive();
+  }, [revalidateLive]);
+
   return {
     data: {
-      tabs: liveData?.tabs ?? [],
+      tabs: visibleTabs,
       isRunning: liveData?.isRunning ?? true,
       permissionDenied: liveData?.permissionDenied ?? false,
       spaces: localSnapshot.spaces,
@@ -133,5 +238,9 @@ export function useUnifiedSearchData() {
     error: combineErrors(localSnapshot.error, liveError),
     isLoading,
     revalidate,
+    revalidateLiveTabs,
+    markTabClosed,
+    confirmTabClosed,
+    restoreTab,
   };
 }

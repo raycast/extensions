@@ -1,7 +1,8 @@
-import { Action, ActionPanel, Icon, Keyboard, closeMainWindow, open, popToRoot, showHUD } from "@raycast/api";
+import { Action, ActionPanel, Icon, Keyboard, closeMainWindow, popToRoot } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
-import { focusOpenTab, isAccessibilityPermissionError, openUrlInSearch } from "../lib/browser";
-import { PRIVACY_ACCESSIBILITY_URL, SEARCH_BUNDLE_ID } from "../lib/constants";
+import { openUrlInSearch } from "../lib/browser";
+import { closeTabWithFeedback, switchToOpenTab } from "../lib/close-tab-action";
+import { SEARCH_BUNDLE_ID } from "../lib/constants";
 import { SearchTab } from "../lib/types";
 import { formatMarkdownLink } from "../lib/utils";
 
@@ -13,6 +14,10 @@ interface BrowserItemActionsProps {
   isLoading?: boolean;
   primaryTitle?: string;
   onRefresh?: () => void;
+  onTabCloseRefresh?: () => void;
+  onTabClosed?: (tabId: string) => void;
+  onTabCloseConfirmed?: (tabId: string) => void;
+  onTabCloseRollback?: (tabId: string) => void;
   searchFallbackUrl?: string;
   searchFallbackTitle?: string;
 }
@@ -25,6 +30,10 @@ export function BrowserItemActions({
   isLoading = false,
   primaryTitle = "Open in Search Browser",
   onRefresh,
+  onTabCloseRefresh,
+  onTabClosed,
+  onTabCloseConfirmed,
+  onTabCloseRollback,
   searchFallbackUrl,
   searchFallbackTitle,
 }: BrowserItemActionsProps) {
@@ -42,18 +51,19 @@ export function BrowserItemActions({
 
   const handleFocusTab = async () => {
     if (!tab) return;
-    try {
-      await closeMainWindow();
-      await focusOpenTab(tab, { hasPinnedTabs, skipFastKeyCode: isLoading });
-      await popToRoot();
-    } catch (error) {
-      if (isAccessibilityPermissionError(error)) {
-        await showHUD("Grant Raycast Accessibility permission to switch background tabs");
-        await open(PRIVACY_ACCESSIBILITY_URL);
-        return;
-      }
-      await showFailureToast(error, { title: "Failed to switch to tab" });
-    }
+    await switchToOpenTab(tab, { hasPinnedTabs, skipFastKeyCode: isLoading });
+  };
+
+  const handleCloseTab = async () => {
+    if (!tab || tab.source !== "live") return;
+    await closeTabWithFeedback(tab, {
+      hasPinnedTabs,
+      isLoading,
+      onRefresh: onTabCloseRefresh ?? onRefresh,
+      onOptimisticRemove: onTabClosed,
+      onCloseConfirmed: onTabCloseConfirmed,
+      onRollback: onTabCloseRollback,
+    });
   };
 
   return (
@@ -112,6 +122,18 @@ export function BrowserItemActions({
           />
         )}
       </ActionPanel.Section>
+
+      {isLiveTab && (
+        <ActionPanel.Section>
+          <Action
+            title="Close Tab"
+            icon={Icon.XMarkCircle}
+            style={Action.Style.Destructive}
+            shortcut={Keyboard.Shortcut.Common.Remove}
+            onAction={handleCloseTab}
+          />
+        </ActionPanel.Section>
+      )}
     </ActionPanel>
   );
 }

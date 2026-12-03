@@ -3,7 +3,7 @@ import { Action, ActionPanel, Color, Icon, List, getPreferenceValues } from "@ra
 import { BrowserItemActions } from "./components/BrowserItemActions";
 import { FallbackSearchItem } from "./components/FallbackSearchItem";
 import { NotInstalledView } from "./components/NotInstalledView";
-import { useSearchInstalled, useUnifiedSearchData } from "./hooks/useSearchBrowser";
+import { usePinnedSpaceLookup, useSearchInstalled, useUnifiedSearchData } from "./hooks/useSearchBrowser";
 import { PRIVACY_AUTOMATION_URL, SearchEngineId } from "./lib/constants";
 import { getSiteIcon, getSpaceColor } from "./lib/data";
 import { buildNavigableUrl, formatVisitTime, getDomain, matchesQuery, normalizeUrlKey } from "./lib/utils";
@@ -16,7 +16,9 @@ export default function SearchAllCommand() {
   const preferences = getPreferenceValues<Preferences>();
 
   const { data: installed, isLoading: checkingInstall } = useSearchInstalled();
-  const { data, error, isLoading, revalidate } = useUnifiedSearchData();
+  const { data, error, isLoading, revalidate, revalidateLiveTabs, markTabClosed, confirmTabClosed, restoreTab } =
+    useUnifiedSearchData();
+  const hasPinnedTabsForSpace = usePinnedSpaceLookup(data?.pins);
 
   const includeRemote = preferences.includeRemoteTabs !== false;
   const includePins = preferences.includePinnedTabs !== false;
@@ -140,7 +142,7 @@ export default function SearchAllCommand() {
                 tag: { value: tab.space, color: getSpaceColor(tab.space, filtered.spaces) },
               });
             }
-            const spaceHasPins = (data?.pins ?? []).some((p) => p.spaceName === tab.space || p.spaceName === "Shared");
+            const spaceHasPins = hasPinnedTabsForSpace(tab.space);
 
             return (
               <List.Item
@@ -157,6 +159,10 @@ export default function SearchAllCommand() {
                     hasPinnedTabs={spaceHasPins}
                     isLoading={isLoading}
                     onRefresh={revalidate}
+                    onTabCloseRefresh={revalidateLiveTabs}
+                    onTabClosed={markTabClosed}
+                    onTabCloseConfirmed={confirmTabClosed}
+                    onTabCloseRollback={restoreTab}
                     searchFallbackUrl={fallback?.url}
                     searchFallbackTitle={fallbackTitle}
                   />
