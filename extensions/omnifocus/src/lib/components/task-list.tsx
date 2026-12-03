@@ -78,7 +78,10 @@ export const TaskList: React.FunctionComponent<TaskListProps> = ({
       isShowingDetail={isShowingDetail && tasks && tasks.length > 0}
     >
       {!tasks?.length ? (
-        <List.EmptyView title={`No tasks in ${title}`} />
+        <>
+          {/* Before loading finishes, an empty list means "not loaded yet", not "no tasks". */}
+          {!isLoading && <List.EmptyView title={`No tasks in ${title}`} />}
+        </>
       ) : (
         groupedTasks.map((group) => (
           <List.Section key={group.title} title={group.title}>
