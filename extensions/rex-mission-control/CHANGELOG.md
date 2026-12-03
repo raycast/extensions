@@ -1,6 +1,6 @@
 # Rex Mission Control Changelog
 
-## [Tab Icons, Status Preferences, and Fixes] - {PR_MERGE_DATE}
+## [Tab Icons, Status Preferences, and Fixes] - 2026-12-03
 
 - Show session tab process icons on the left in the theme's green, replacing the `↳` prefix with a one-space indent, and scale the OpenCode icon to match the others.
 - Add a Default View preference to open Rex Sessions with tabs shown.
