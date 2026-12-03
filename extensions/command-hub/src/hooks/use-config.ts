@@ -10,7 +10,7 @@ export interface UseCommandHubConfigResult {
   isLoading: boolean;
   storageError?: string;
   warnings: string[];
-  updateConfig: (next: HubConfig) => Promise<void>;
+  updateConfig: (next: ConfigMutation) => Promise<void>;
   resetToDefaults: () => Promise<HubConfig>;
   replaceConfig: (next: HubConfig) => Promise<void>;
 }
@@ -63,7 +63,10 @@ export function useCommandHubConfig({ catalog, catalogReady }: UseCommandHubConf
     });
   }, [catalog, catalogReady, config, isLoading, storageError]);
 
-  const updateConfig = useCallback(async (next: HubConfig) => {
+  const updateConfig = useCallback(async (mutation: ConfigMutation) => {
+    const current = configRef.current;
+    if (!current) throw new Error("The configuration is not loaded.");
+    const next = typeof mutation === "function" ? mutation(current) : mutation;
     try {
       await saveConfigIfCurrent(next, configRef.current?.updatedAt);
       configRef.current = next;
@@ -107,3 +110,5 @@ export function useCommandHubConfig({ catalog, catalogReady }: UseCommandHubConf
     replaceConfig,
   };
 }
+export type ConfigMutation = HubConfig | ((current: HubConfig) => HubConfig);
+
