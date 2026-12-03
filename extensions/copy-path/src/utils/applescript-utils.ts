@@ -289,8 +289,14 @@ function isPictureInPicture(browserWindow, url) {
 }
 let currentURL = "";
 const bundleId = ${JSON.stringify(bundleId)};
+// The first lookup in a new process can come back empty while other scripts are
+// starting, although the browser is running, so ask again for a moment.
+let instances = $.NSRunningApplication.runningApplicationsWithBundleIdentifier(bundleId);
+for (let i = 0; i < 50 && Number(instances.count) === 0; i++) {
+  $.NSThread.sleepForTimeInterval(0.002);
+  instances = $.NSRunningApplication.runningApplicationsWithBundleIdentifier(bundleId);
+}
 const frontmost = $.NSWorkspace.sharedWorkspace.frontmostApplication;
-const instances = $.NSRunningApplication.runningApplicationsWithBundleIdentifier(bundleId);
 if (instances.count > 1 && ObjC.unwrap(frontmost.bundleIdentifier) === bundleId && definesActiveTab(frontmost)) {
   const browser = $.SBApplication.applicationWithProcessIdentifier(frontmost.processIdentifier);
   const windows = browser.elementArrayWithCode(WINDOW_CLASS);
@@ -326,16 +332,15 @@ export const getChromiumFrontInstancePath = async (app: Application) => {
   }
 };
 
+// Neither script changes anything, so both run at the same time rather than one after
+// the other. The answer of the frontmost instance still wins when there is one.
 export const getChromiumBrowserPath = async (app: Application) => {
-  const frontInstanceUrl = await getChromiumFrontInstancePath(app);
-  if (frontInstanceUrl !== "") {
-    return frontInstanceUrl;
-  }
-  try {
-    return await runAppleScript(scriptChromiumBrowserPath(app.name), { timeout: APPLESCRIPT_TIMEOUT_MS });
-  } catch (e) {
-    return "";
-  }
+  const frontInstance = getChromiumFrontInstancePath(app);
+  const byName = runAppleScript(scriptChromiumBrowserPath(app.name), { timeout: APPLESCRIPT_TIMEOUT_MS }).catch(
+    () => "",
+  );
+  const frontInstanceUrl = await frontInstance;
+  return frontInstanceUrl !== "" ? frontInstanceUrl : await byName;
 };
 
 // firefox browser
@@ -428,7 +433,13 @@ function urlOf(el) {
   const u = str(attr(el, "AXURL"));
   return u && u.indexOf("http") === 0 ? u : "";
 }
-const apps = $.NSRunningApplication.runningApplicationsWithBundleIdentifier("company.thebrowser.Browser");
+// The first lookup in a new process can come back empty while other scripts are
+// starting, although Arc is running, so ask again for a moment.
+let apps = $.NSRunningApplication.runningApplicationsWithBundleIdentifier("company.thebrowser.Browser");
+for (let i = 0; i < 50 && Number(apps.count) === 0; i++) {
+  $.NSThread.sleepForTimeInterval(0.002);
+  apps = $.NSRunningApplication.runningApplicationsWithBundleIdentifier("company.thebrowser.Browser");
+}
 let result = "";
 if (apps.count > 0) {
   const app = $.AXUIElementCreateApplication(apps.objectAtIndex(0).processIdentifier);

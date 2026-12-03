@@ -1,5 +1,9 @@
 # Copy Path Changelog
 
+## [Copy faster] - {PR_MERGE_DATE}
+
+- Read everything the command needs from the frontmost app at the same time instead of one script after another. In a browser the URL is now read about three times sooner, so switching tab right after the shortcut no longer copies the URL of the tab switched to. Other apps are faster in the same way.
+
 ## [Fix browsers with more than one running instance] - 2026-11-23
 
 - Fix Chromium browsers: copy the URL of the tab in use, not the window title or the URL of a hidden page, while a second instance of the browser is running, such as the headless one that Playwright, Puppeteer or Selenium starts.
