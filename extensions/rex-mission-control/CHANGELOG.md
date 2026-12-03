@@ -10,6 +10,7 @@
 - Harden Rex Activity live sync and speed up loading: search sessions by host name, time out stuck Rex CLI calls after 30 seconds, show an error with Try Again instead of an empty list when loading fails, and refresh less often while live updates are connected.
 - Open sessions on macOS when Rex is running with no window open by reopening Rex and retrying.
 - Replace the extension icon with a new Rex Mission Control design to avoid confusion with the Rex app.
+- Update all screenshots with new design and features.
 
 ## [Initial Version] - 2026-12-03
 
