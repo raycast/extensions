@@ -1,6 +1,6 @@
 # Open Symbols Search Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-03
 
 - Search ~29,900 Open Symbols across ten libraries by name or tag
 - Export as PNG, SVG, PDF or custom SF Symbol template (for Xcode), with size, weight, color, frame and format settings
