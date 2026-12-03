@@ -1,21 +1,16 @@
 import { Action, ActionPanel, Detail, Icon } from "@raycast/api";
 import { useEffect, useRef, useState } from "react";
 import { getUserFacingErrorMessage } from "../lib/api";
-import { TEAK_API_KEYS_URL } from "../lib/constants";
 import { authorizeTeak } from "../lib/oauth";
-import { SetApiKeyAction } from "./SetApiKeyAction";
 import { SignInWithBrowserAction } from "./SignInWithBrowserAction";
 import { hasSignedOutThisRun } from "./SignOutAction";
 
-interface MissingApiKeyDetailProps {
+interface SignInDetailProps {
   error?: string | null;
   onSignedIn?: () => void;
 }
 
-export function MissingApiKeyDetail({
-  onSignedIn,
-  error,
-}: MissingApiKeyDetailProps) {
+export function SignInDetail({ onSignedIn, error }: SignInDetailProps) {
   const [signInError, setSignInError] = useState<string | null>(null);
   const [signedOut] = useState(hasSignedOutThisRun);
   const [isSigningIn, setIsSigningIn] = useState(!(error || signedOut));
@@ -67,11 +62,6 @@ export function MissingApiKeyDetail({
       actions={
         <ActionPanel>
           <SignInWithBrowserAction onSignedIn={onSignedIn} />
-          <SetApiKeyAction />
-          <Action.OpenInBrowser
-            title="Open API Keys in Teak"
-            url={TEAK_API_KEYS_URL}
-          />
         </ActionPanel>
       }
       markdown={[
@@ -79,7 +69,7 @@ export function MissingApiKeyDetail({
         "",
         status,
         "",
-        "Press **Enter** to sign in with your browser, or use **Set API Key** to paste a key from **Teak Settings → Integrations → API keys**.",
+        "Press **Enter** to sign in with your browser.",
       ].join("\n")}
     />
   );
