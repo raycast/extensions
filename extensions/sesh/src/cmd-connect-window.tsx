@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { Icon, List, Action, ActionPanel } from "@raycast/api";
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { getSessions, getSessionWindows } from "./sesh";
@@ -7,10 +8,14 @@ import { SessionWindowsSection, useConnect } from "./windows";
 export default function ConnectWindowCommand() {
   const { isConnecting, connectWindow } = useConnect();
 
+  const noCacheRef = useRef(false);
+
   const { data, isLoading, error, revalidate } = useCachedPromise(
     async () => {
       await checkSetup();
-      const sessions = await getSessionWindows((await getSessions({ tmuxOnly: true })) ?? []);
+      const noCache = noCacheRef.current;
+      noCacheRef.current = false;
+      const sessions = await getSessionWindows((await getSessions({ tmuxOnly: true, noCache })) ?? []);
       const failure = sessions.find((session) => session.error);
       if (failure && sessions.every((session) => session.error)) {
         throw new Error(failure.error);
@@ -35,7 +40,10 @@ export default function ConnectWindowCommand() {
       title="Refresh Windows"
       icon={Icon.ArrowClockwise}
       shortcut={{ modifiers: ["cmd"], key: "r" }}
-      onAction={revalidate}
+      onAction={() => {
+        noCacheRef.current = true;
+        revalidate();
+      }}
     />
   );
 

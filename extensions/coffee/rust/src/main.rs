@@ -26,6 +26,9 @@ struct KeepAwakeConfig {
     prevent_system: bool,
     #[serde(rename = "durationSeconds")]
     duration_seconds: Option<u64>,
+    /// When an Until or schedule session ends, in milliseconds since the Unix epoch.
+    #[serde(rename = "endsAt")]
+    ends_at: Option<u64>,
     pid: Option<u32>,
     #[serde(rename = "windowHandle")]
     window_handle: Option<u64>,
@@ -50,6 +53,11 @@ struct StoredState {
 fn session_id(state: &StoredState) -> String {
     // Keep FILETIME ticks out of JavaScript numbers, which would lose precision.
     format!("{}:{}", state.pid, state.start_ticks)
+}
+
+/// Milliseconds since the Unix epoch on the wall clock, which follows clock changes.
+fn unix_millis() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_millis() as u64)
 }
 
 fn state_dir() -> Result<PathBuf, String> {
@@ -145,6 +153,35 @@ fn stop_requested() -> bool {
     stop_flag_path().map(|p| p.exists()).unwrap_or(false)
 }
 
+/// Starts and stops run as separate processes, so they take turns holding this file exclusively.
+fn lock_state() -> Result<std::fs::File, String> {
+    use std::os::windows::fs::OpenOptionsExt;
+    use windows::Win32::Foundation::ERROR_SHARING_VIOLATION;
+
+    let path = state_dir()?.join("state.lock");
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        let opened = std::fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .share_mode(0)
+            .open(&path);
+        match opened {
+            Ok(lock) => return Ok(lock),
+            Err(error) if error.raw_os_error() != Some(ERROR_SHARING_VIOLATION.0 as i32) => {
+                return Err(format!("cannot lock caffeination state: {error}"));
+            }
+            Err(_) if Instant::now() >= deadline => {
+                return Err(
+                    "Another Coffee command is still updating caffeination; try again".to_string(),
+                );
+            }
+            Err(_) => std::thread::sleep(Duration::from_millis(50)),
+        }
+    }
+}
+
 fn process_alive(pid: u32) -> bool {
     let handle = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) };
     match handle {
@@ -153,18 +190,6 @@ fn process_alive(pid: u32) -> bool {
             let ok = unsafe { GetExitCodeProcess(handle, &mut exit_code) }.is_ok();
             unsafe { let _ = CloseHandle(handle); }
             ok && exit_code == STILL_ACTIVE
-        }
-        Err(_) => false,
-    }
-}
-
-fn terminate_process(pid: u32) -> bool {
-    let handle = unsafe { OpenProcess(PROCESS_TERMINATE, false, pid) };
-    match handle {
-        Ok(handle) => {
-            let ok = unsafe { TerminateProcess(handle, 1) }.is_ok();
-            unsafe { let _ = CloseHandle(handle); }
-            ok
         }
         Err(_) => false,
     }
@@ -191,13 +216,27 @@ fn creation_ticks_for_handle(handle: HANDLE) -> windows::core::Result<u64> {
     Ok(((creation.dwHighDateTime as u64) << 32) | (creation.dwLowDateTime as u64))
 }
 
-/// Whether the given PID is still the keep-awake worker that recorded
+/// Whether the given PID is still the running keep-awake worker that recorded
 /// `expected_ticks`. Compares the exact process-creation FILETIME (100ns
 /// granularity), so even a same-second PID reuse is rejected. Guards both the
 /// status queries and `stop_caffeinate` from treating an unrelated process as
 /// the worker.
 fn pid_matches_worker(pid: u32, expected_ticks: u64) -> bool {
-    process_creation_ticks(pid).is_some_and(|ticks| ticks == expected_ticks)
+    let handle = unsafe {
+        OpenProcess(
+            PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_SYNCHRONIZE,
+            false,
+            pid,
+        )
+    };
+    let Ok(handle) = handle else {
+        return false;
+    };
+    // Another program's handle keeps an exited process, and its creation time, openable.
+    let matches = matches!(process_has_exited(handle), Ok(false))
+        && creation_ticks_for_handle(handle).is_ok_and(|ticks| ticks == expected_ticks);
+    unsafe { let _ = CloseHandle(handle); }
+    matches
 }
 
 /// The full path of the executable backing `pid`, or `None` when it cannot be
@@ -250,7 +289,9 @@ fn window_alive(window_handle: usize, pid: Option<u32>) -> bool {
 /// Bridge: spawn a detached worker process that holds the keep-awake state.
 #[raycast]
 fn start_caffeinate(config: KeepAwakeConfig) -> Result<String, String> {
-    let _ = stop_caffeinate();
+    // Holding the lock until the new worker publishes lets the next start find and stop it.
+    let _lock = lock_state()?;
+    stop_worker()?;
 
     let exe = std::env::current_exe().map_err(|e| format!("cannot locate own executable: {e}"))?;
     let worker_pid: u32;
@@ -288,6 +329,15 @@ fn start_caffeinate(config: KeepAwakeConfig) -> Result<String, String> {
         return Err("native caffeination requires Windows".to_string());
     }
 
+    let started = wait_for_worker(worker_pid, worker_ticks);
+    if started.is_err() {
+        // A worker that publishes once the lock is released would run untracked.
+        let _ = stop_matching_process(worker_pid, worker_ticks);
+    }
+    started
+}
+
+fn wait_for_worker(worker_pid: u32, worker_ticks: u64) -> Result<String, String> {
     // Wait for the worker to confirm it is holding the execution state before
     // reporting success. The worker only persists its state after acquiring
     // ES_SYSTEM/DISPLAY_REQUIRED, so its absence within the timeout means the
@@ -306,6 +356,17 @@ fn start_caffeinate(config: KeepAwakeConfig) -> Result<String, String> {
             return Err("keep-awake worker failed to start".to_string());
         }
         std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// Whether a worker that has run for `elapsed` has reached its time limit, while the
+/// wall clock reads `now_ms`.
+fn time_limit_reached(config: &KeepAwakeConfig, elapsed: Duration, now_ms: u64) -> bool {
+    match config.ends_at {
+        // The wall clock follows clock changes, as a time of day does. Run at least a second, as
+        // caffeinate -t 1 does on macOS, so start_caffeinate sees this worker even if its end has passed.
+        Some(end) => elapsed >= Duration::from_secs(1) && now_ms >= end,
+        None => config.duration_seconds.is_some_and(|secs| elapsed.as_secs() >= secs),
     }
 }
 
@@ -337,12 +398,16 @@ async fn start_caffeinate_worker(config: KeepAwakeConfig) -> Result<(), String> 
         pid,
         start_time: now,
         start_ticks,
-        duration_seconds: config.duration_seconds,
+        duration_seconds: match config.ends_at {
+            // Status shows the end as start_time plus this, so measure it from the end as the worker starts.
+            Some(end) => Some(end.saturating_sub(unix_millis()).div_ceil(1000).max(1)),
+            None => config.duration_seconds,
+        },
     })?;
 
     let started = Instant::now();
     loop {
-        let timed_out = config.duration_seconds.is_some_and(|secs| started.elapsed().as_secs() >= secs);
+        let timed_out = time_limit_reached(&config, started.elapsed(), unix_millis());
         let app_gone = config.pid.is_some_and(|target_pid| !process_alive(target_pid))
             || config.window_handle.is_some_and(|hwnd| !window_alive(hwnd as usize, config.pid));
         if timed_out || app_gone || stop_requested() {
@@ -363,6 +428,12 @@ async fn start_caffeinate_worker(config: KeepAwakeConfig) -> Result<(), String> 
 /// running worker could not be terminated.
 #[raycast]
 fn stop_caffeinate() -> Result<bool, String> {
+    let _lock = lock_state()?;
+    stop_worker()
+}
+
+/// Callers hold `lock_state()`, so no worker publishes between reading the state and clearing it.
+fn stop_worker() -> Result<bool, String> {
     let _ = write_stop_flag();
     let state = read_stored_state()?;
     let had_worker = match &state {
@@ -370,8 +441,9 @@ fn stop_caffeinate() -> Result<bool, String> {
         _ => false,
     };
     if had_worker {
-        let pid = state.as_ref().unwrap().pid;
-        if !terminate_process(pid) {
+        let worker = state.as_ref().unwrap();
+        // Verify again on the handle that terminates, in case the PID was reused.
+        if stop_matching_process(worker.pid, worker.start_ticks).is_err() {
             // The terminate call failed; give the worker a brief moment to exit
             // on its own via the stop flag, then confirm it is gone.
             for _ in 0..50 {
@@ -813,6 +885,17 @@ mod tests {
     }
 
     #[test]
+    fn exited_worker_with_an_open_handle_does_not_match() {
+        let mut child = OwnedChild::spawn();
+        let (pid, ticks) = child.identity();
+        assert!(pid_matches_worker(pid, ticks));
+        child.0.kill().expect("end test-owned child");
+        child.0.wait().expect("wait for test-owned child");
+        // `Child` still holds its process handle, like Process Explorer would.
+        assert!(!pid_matches_worker(pid, ticks));
+    }
+
+    #[test]
     fn legacy_state_keeps_exact_filetime_and_serialized_field_names() {
         let state: StoredState = serde_json::from_str(
             r#"{"pid":400,"startTime":1700000000,"startTicks":134370180001234567,"durationSeconds":600}"#,
@@ -833,5 +916,38 @@ mod tests {
         };
         let serialized = serde_json::to_value(status).expect("serialize bridge state");
         assert_eq!(serialized["sessionId"].as_str(), Some("400:134370180001234567"));
+    }
+
+    fn timed_config(duration_seconds: Option<u64>, ends_at: Option<u64>) -> KeepAwakeConfig {
+        KeepAwakeConfig {
+            prevent_display: true,
+            prevent_system: true,
+            duration_seconds,
+            ends_at,
+            pid: None,
+            window_handle: None,
+        }
+    }
+
+    #[test]
+    fn an_end_time_follows_the_wall_clock() {
+        const END: u64 = 1_700_000_060_000;
+        let until = timed_config(Some(60), Some(END));
+        // The clock was set back: the duration has elapsed, but the end hasn't come.
+        assert!(!time_limit_reached(&until, Duration::from_secs(120), END - 1));
+        // The clock was set forward: the end has come before the duration elapsed.
+        assert!(time_limit_reached(&until, Duration::from_secs(5), END));
+        // An end that had passed before the worker started still gets a second.
+        assert!(!time_limit_reached(&until, Duration::from_millis(999), END + 10_000));
+        assert!(time_limit_reached(&until, Duration::from_secs(1), END + 10_000));
+    }
+
+    #[test]
+    fn a_duration_alone_ignores_the_wall_clock() {
+        let duration = timed_config(Some(60), None);
+        assert!(!time_limit_reached(&duration, Duration::from_millis(59_999), u64::MAX));
+        assert!(time_limit_reached(&duration, Duration::from_secs(60), 0));
+        let indefinite = timed_config(None, None);
+        assert!(!time_limit_reached(&indefinite, Duration::from_secs(365 * 86_400), u64::MAX));
     }
 }

@@ -1,14 +1,74 @@
 # Coffee Changelog
 
-## [Fix] Menu bar error messages no longer break the menu - 2026-11-17
+## [Start one session at a time on Windows] - 2026-12-03
+
+- On Windows, when two sessions started at the same moment, for example a schedule and "Start caffeination when Raycast starts", both could keep the PC awake. Once either ended, Coffee showed nothing running, so the menu bar couldn't stop the other. Coffee now starts one session at a time, and the later one replaces the earlier one ([#34019](https://github.com/raycast/extensions/issues/34019)).
+
+## [Caffeinate Until and schedules end on time] - 2026-12-03
+
+- Caffeinate Until and schedules now end at their end time. Coffee turned the end time into a duration before it stopped the running session and started the new one, so they ended late by however long that took ([#34020](https://github.com/raycast/extensions/issues/34020)).
+- On Windows, they also end at their end time when the clock changes while they run.
+
+## [End timed sessions on time after the Mac sleeps] - 2026-12-03
+
+- On macOS, sessions with a time limit ran past their end by however long the Mac slept, because `caffeinate`'s timer doesn't count time asleep: Caffeinate For, Caffeinate Until, the menu bar's durations, schedules, and AI requests with a duration or end time. Coffee now stops its session the first time it checks after the end, and the menu bar and Caffeinate Status check about once a minute ([#34023](https://github.com/raycast/extensions/issues/34023)).
+
+## [Keep a schedule extended as it ends] - 2026-12-03
+
+- Extending today's schedule just as it ended could stop the extended session and restore the old end time. Coffee now stops only the ended schedule's session and no longer saves over a schedule changed meanwhile ([#34021](https://github.com/raycast/extensions/issues/34021)).
+
+## [Pause today's schedule before it starts] - 2026-12-03
+
+- In Schedule Caffeination, pausing today's schedule before its start time said it was paused but didn't save the pause, so the schedule still started on time. The pause is now saved and lasts until you resume the schedule ([#34026](https://github.com/raycast/extensions/issues/34026)).
+
+## [Decaffeinate only stops Coffee's worker on Windows] - 2026-12-03
+
+- On Windows, Decaffeinate now checks and stops Coffee's keep-awake worker through the same process handle, so it can't end another program that reused the worker's process ID ([#34025](https://github.com/raycast/extensions/issues/34025)).
+
+## [Caffeinate Until stays open when the picked time has passed] - 2026-12-03
+
+- Caffeinate Until no longer closes when the time you picked has passed by the time you submit it; it shows "Selected time is in the past" and stays open so you can pick another time ([#34018](https://github.com/raycast/extensions/issues/34018)).
+
+## [Show sessions ended outside Coffee as stopped on Windows] - 2026-12-03
+
+- On Windows, a session ended outside Coffee, for example from Task Manager, could still show as running while another program had Coffee's keep-awake process open, and Decaffeinate failed with "failed to terminate caffeination worker". Coffee now shows the session as stopped, and Decaffeinate works ([#34022](https://github.com/raycast/extensions/issues/34022)).
+
+## [Let the display sleep in sessions with a time limit] - 2026-12-03
+
+- On macOS, sessions with a time limit kept the display awake until they ended, even with **Prevent display sleep** off: Caffeinate For, Caffeinate Until, the menu bar's durations, schedules, and AI requests with a duration or end time. With that option off, Coffee now lets the display turn off after the delay set in System Settings > Lock Screen, and no longer turns on a display that's off when one of these sessions starts.
+- With **Prevent system sleep** also off, your Mac can now sleep during these sessions, except on AC power when **Prevent system sleep on AC power** is on. With every option off, they keep only the system awake, which is what `caffeinate` does by default.
+
+## [AI replies say when Coffee isn't keeping your computer awake] - 2026-12-03
+
+- Coffee's AI tools always said your computer would stay awake, even when Coffee's session wasn't keeping it awake, for example when you asked Coffee to keep your Mac awake with only **Prevent disk sleep** on. They now say when it isn't, and why ([#34017](https://github.com/raycast/extensions/issues/34017)).
+- On Windows, they say so whenever **Prevent system sleep** is off, because keeping only the display on doesn't stop Windows from sleeping.
+- When you ask whether Coffee is keeping your computer awake, the answer now follows the options its session started with, even if you've changed them since.
+
+## [Keep schedule changes made as it starts] - 2026-12-03
+
+- Deleting, editing or pausing today's schedule just as it started could leave its session running and bring the old schedule back. Coffee now checks the schedule again before and after starting it. If it changed meanwhile, Coffee stops the session instead of saving the old schedule back, and a schedule deleted just before its start no longer replaces a session you started yourself ([#34024](https://github.com/raycast/extensions/issues/34024)).
+- Deleting a schedule in Schedule Caffeination right after it starts now stops its session, even before the list shows it as running.
+
+## [Allow the screen saver while the display stays awake] - 2026-11-30
+
+- Add the **Allow screen saver** preference. On macOS, **Prevent display sleep** also kept the screen saver from starting. With this option, Coffee keeps the display awake and starts the screen saver after the Lock Screen delay, following macOS's default rules, for example waiting while another app keeps the display awake during video playback or a call. Your Mac still locks if it requires a password after the screen saver begins.
+- Coffee no longer loses track of its own session when macOS briefly can't list running processes.
+- If Coffee can't check its state right after you start or stop it, the start or stop now stands, and a paused schedule stays paused.
+
+## [Keep preventing disk sleep in sessions without a time limit] - 2026-11-30
+
+- On macOS, **Prevent disk sleep** stopped working 5 seconds into sessions without a time limit, such as Caffeinate, Toggle Caffeinate, Caffeinate While, the menu bar's Indefinitely, and caffeination when Raycast starts. It now lasts for the whole session. If one was already running when you updated, start it again to apply the fix.
+- With any of the sleep options on, these sessions no longer turn on a display that's already off when they start, for example when Raycast starts while you're away. **Prevent display sleep** still keeps the display awake once it's on.
+
+## [Menu bar error messages no longer break the menu] - 2026-11-17
 
 - When the menu bar command was loaded in the background, a failed or blocked Decaffeinate tried to show a toast, which Raycast refuses there, and the menu turned into an error icon. It now shows the message as a HUD instead ([#33190](https://github.com/raycast/extensions/issues/33190)).
 
-## [Fix] Recover the session lock after Raycast unloads a command - 2026-11-10
+## [Recover the session lock after Raycast unloads a command] - 2026-11-10
 
 - Recover the session lock within seconds when Raycast unloads a command that holds it, instead of failing every Coffee command until Raycast restarts ([#33234](https://github.com/raycast/extensions/issues/33234)).
 
-## [Fix] Preserve sessions during validation and schedule expiry - 2026-11-03
+## [Preserve sessions during validation and schedule expiry] - 2026-11-03
 
 - Reject invalid durations before replacing an active Coffee session, including requests from AI tools.
 - Stop the observed scheduled session without affecting a newer manual session on macOS or Windows.
@@ -16,12 +76,12 @@
 - Offer a confirmed "Stop Likely Coffee Session…" menu item for a session that appears to predate the update, without adopting terminal `caffeinate` processes; it follows the Decaffeinate schedule rules when no Coffee session is running.
 - Keep the menu bar populated while it refreshes instead of briefly showing an empty menu.
 
-## [Fix] Avoid blank window in Caffeinate For - 2026-11-03
+## [Avoid blank window in Caffeinate For] - 2026-11-03
 
 - Run Caffeinate For without opening a view and close the launcher before process tracking starts.
 - Clear root search for fresh duration arguments on the next run, while preserving startup and background-refresh ordering.
 
-## [Fix] Recognize Coffee-owned caffeination - 2026-11-03
+## [Recognize Coffee-owned caffeination] - 2026-11-03
 
 - Track macOS sessions by persisted process ID and creation time, including across Raycast relaunches.
 - Label external caffeination separately and preserve it when starting, replacing, or stopping Coffee.
@@ -54,13 +114,14 @@
 ## [Fix] - 2026-09-15
 
 - Restore inline hours, minutes, and seconds arguments for `Caffeinate for ...` and use an invisible view to reset command state after submission.
+
 ## [Fix] - 2026-09-14
 
 - Converted the `Caffeinate for ...` command from inline arguments back to a Form so its state isn't persisted between invocations.
 
 ## [Enhancement] - 2026-08-30
 
-- Add reason to `Caffeinate Status`, showing 4 types, examples: 
+- Add reason to `Caffeinate Status`, showing 4 types, examples:
   - `Caffeinate Until`: until 2:00 PM
   - `Caffeinate For ...`: 42m left
   - `Caffeinate While`: while Slack is running
@@ -155,15 +216,15 @@
 - Added pause, resume, and delete functionality for schedules
 - Created README documentation
 
-## [Update] – 2024-07-18
+## [Update] - 2024-07-18
 
 - Updated HUD show time to improve user experience.
 
-## [Update] – 2024-05-24
+## [Update] - 2024-05-24
 
 - Fixed an issue that caused the extension to crash when the `Caffeinate Status` command was disabled.
 
-## [Update] – 2024-05-19
+## [Update] - 2024-05-19
 
 - Replaced the form in the `Caffeinate For` command with arguments in the root search.
 - Replaced the emojis in the `Caffeinate Status` command with Unicode characters for enhanced design consistency.

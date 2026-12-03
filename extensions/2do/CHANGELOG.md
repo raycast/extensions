@@ -1,5 +1,28 @@
 # 2Do Changelog
 
+## [Project and Checklist Pace] - 2026-12-02
+
+- With a due date, a project or checklist's progress ring is colored by pace and shows how many items to check off today when behind
+- The ring tooltip and Show Items header give the average rate per day and projected finish date
+- A green "ahead by N days" tag shows how many days you could skip and still finish on time
+- View Tasks shows an item's project or checklist after its list, such as {list} > {project}
+- Editing an item from View Tasks keeps its project or checklist instead of moving it out
+
+## [View Tasks Scope Filtering] - 2026-12-02
+
+- Most scopes hide paused tasks and tasks that have not started yet; use a Paused: {tag} scope for deferred work
+- Today is labeled Today (Now) and shows only tasks that have started; Later Today keeps the rest of today’s starts
+- Deadlines (Not Later) shows deadlines whose start has arrived or that have none, with Overdue and Upcoming sections
+- View Tasks refreshes at local midnight and when a start time arrives so scopes and counts stay current
+
+## [Cancel Task] - 2026-11-30
+
+- Cancel Task action (⇧⌘D), with preferences for Complete and Tag, Tag Only, Move to List and Complete, or Delete
+- Mark as Not Done on a cancelled task removes the cancel tag, or asks which list to restore after Move to List and Complete
+- On a done task, Mark as Cancelled Instead or Mark as Complete Instead (⇧⌘D) switches the cancel mark without reopening
+- Completing a project or checklist with open items can complete them or cancel them using Cancel Task settings
+- Cancelled tasks show a gray ✕ in Done; repeating tasks cancel only this occurrence, except with Tag Only, which tags the task without completing it
+
 ## [Refresh View Tasks] - 2026-11-27
 
 - Refresh action (⌘R) in View Tasks to reload tasks, lists, and smart lists from 2Do
