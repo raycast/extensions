@@ -82,7 +82,9 @@ export function resolveSearchResult(
     }
     case "tab": {
       const window = browserTabs[result.browser.id]?.find((candidate) => candidate.id === result.window.id);
-      const tab = window?.tabs.find((candidate) => candidate.id === result.tab.id);
+      const tab =
+        window?.tabs.find((candidate) => candidate.id === result.tab.id) ??
+        window?.urlSearchTabs?.find((candidate) => candidate.id === result.tab.id);
       return window && tab ? { ...result, app, window, tab } : undefined;
     }
   }
@@ -92,15 +94,24 @@ export function tabSearchFields(tab: BrowserTab, appName: string, windowTitle: s
   return [
     { value: tab.title, weight: W.title },
     { value: tab.url, weight: W.url },
+    ...(tab.workspace ? [{ value: tab.workspace, weight: W.context }] : []),
     { value: appName, weight: W.context },
     { value: windowTitle, weight: W.context },
   ];
 }
 
+export function searchableTabs(window: BrowserWindow, appName: string, query: string) {
+  if (!window.urlSearchTabs?.length) return window.tabs;
+  const urlMatches = window.urlSearchTabs.filter((tab) =>
+    matchesAnySearchTerm(remainingSearch(query, [tab.title, appName, window.title]), [tab.url]),
+  );
+  return [...window.tabs, ...urlMatches];
+}
+
 function matchingTabs(window: BrowserWindow, appName: string, query: string) {
   const contentQuery = remainingSearch(query, [appName]) || query;
-  return window.tabs.flatMap((tab) => {
-    if (!matchesAnySearchTerm(contentQuery, [tab.title, tab.url])) return [];
+  return searchableTabs(window, appName, query).flatMap((tab) => {
+    if (!matchesAnySearchTerm(contentQuery, [tab.title, tab.url, tab.workspace ?? ""])) return [];
     const score = searchScore(query, tabSearchFields(tab, appName, window.title));
     return score === null ? [] : [{ tab, score }];
   });

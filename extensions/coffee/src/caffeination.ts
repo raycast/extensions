@@ -13,6 +13,14 @@ export type CaffeinationReason =
   | { kind: "until"; until: string }
   | { kind: "schedule"; day: string; from: string; to: string; endsAt?: string };
 
+/** What a session keeps from sleeping for its whole run. */
+export interface SessionPrevention {
+  display: boolean;
+  system: boolean;
+  /** macOS -s, which keeps the system awake only on AC power. */
+  systemOnAC: boolean;
+}
+
 export interface CaffeinationState {
   sessionId: string | null;
   isRunning: boolean;
@@ -22,6 +30,8 @@ export interface CaffeinationState {
   totalSeconds: number | null;
   startTime: number | null;
   reason?: CaffeinationReason;
+  // Unknown for sessions started before Coffee saved what they prevent.
+  prevention?: SessionPrevention;
   // A session started by Coffee before it tracked ownership. Only offered for
   // an explicit user stop; it is never adopted or stopped implicitly.
   legacySession?: LegacySession;
@@ -48,8 +58,10 @@ interface ProcessIdentity {
 interface ManagedSession extends ProcessIdentity {
   version: 1;
   startedAt: number;
+  monotonicStartMs?: number;
   durationSeconds: number | null;
   reason?: CaffeinationReason;
+  prevention?: SessionPrevention;
 }
 
 const SESSION_KEY = "caffeinationSession";
@@ -98,6 +110,25 @@ export function calendarEnd(reason?: CaffeinationReason): number | undefined {
   const value = reason?.kind === "until" ? reason.until : reason?.kind === "schedule" ? reason.endsAt : undefined;
   const end = value === undefined ? NaN : Date.parse(value);
   return Number.isFinite(end) ? end : undefined;
+}
+
+export function parsePrevention(value: unknown): SessionPrevention | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const { display, system, systemOnAC } = value as Record<string, unknown>;
+  if (typeof display !== "boolean" || typeof system !== "boolean" || typeof systemOnAC !== "boolean") return undefined;
+  return { display, system, systemOnAC };
+}
+
+function preventionFromArgs(args: string[], timed: boolean): SessionPrevention {
+  const flags = new Set(args.filter((arg) => /^-[dimsu]+$/.test(arg)).flatMap((arg) => [...arg.slice(1)]));
+  // caffeinate asserts -i only when it's given no assertion flag at all.
+  if (flags.size === 0) flags.add("i");
+  return {
+    // Without -t, caffeinate releases -u after 5 seconds.
+    display: flags.has("d") || (timed && flags.has("u")),
+    system: flags.has("i"),
+    systemOnAC: flags.has("s"),
+  };
 }
 
 /** Resolves "" only when the one selected PID no longer exists. */
@@ -158,6 +189,21 @@ async function getProcessIdentity(pid: number): Promise<ProcessIdentity | undefi
 
 function sessionId(session: ManagedSession): string {
   return JSON.stringify([session.pid, session.uid, session.createdAt, session.executable, session.startedAt]);
+}
+
+// On macOS, libuv reads hrtime from mach_continuous_time, which counts time asleep.
+function monotonicNowMs(): number {
+  return Number(process.hrtime.bigint() / 1_000_000n);
+}
+
+function hasEnded({ durationSeconds, monotonicStartMs, reason, startedAt }: ManagedSession): boolean {
+  if (durationSeconds === null) return false;
+  // Until and schedule sessions end at a time of day, and older records have no monotonic start.
+  const elapsedMs =
+    reason?.kind === "until" || reason?.kind === "schedule" || monotonicStartMs === undefined
+      ? Date.now() - startedAt
+      : monotonicNowMs() - monotonicStartMs;
+  return elapsedMs >= durationSeconds * 1000;
 }
 
 function sameProcess(left: ProcessIdentity, right?: ProcessIdentity): boolean {
@@ -274,9 +320,10 @@ async function readSession(processes?: ProcessIdentity[]): Promise<ManagedSessio
       value.executable === EXECUTABLE &&
       typeof value.createdAt === "string" &&
       Number.isFinite(value.startedAt) &&
+      (value.monotonicStartMs === undefined || Number.isFinite(value.monotonicStartMs)) &&
       (value.durationSeconds === null || (Number.isSafeInteger(value.durationSeconds) && value.durationSeconds > 0))
     )
-      session = { ...value, reason: parseReason(value.reason) };
+      session = { ...value, reason: parseReason(value.reason), prevention: parsePrevention(value.prevention) };
   } catch {
     /* Older or malformed records cannot establish ownership. */
   }
@@ -340,6 +387,7 @@ function describeState(
     totalSeconds: session?.durationSeconds ?? null,
     startTime: session?.startedAt ?? null,
     reason: session?.reason,
+    prevention: session?.prevention,
     ...(legacySession && { legacySession }),
   };
 }
@@ -347,6 +395,11 @@ function describeState(
 async function readState(): Promise<CaffeinationState> {
   const processes = await listProcesses();
   const session = await readSession(processes);
+  // caffeinate's -t timer doesn't count time asleep, so it can outlive the session's end.
+  if (session && hasEnded(session)) {
+    await stopSession(hasEnded);
+    return readState();
+  }
   const legacy = await findLegacySession(processes, session);
   const externalCount = processes.filter(
     ({ executable, pid }) => (executable === EXECUTABLE || executable === "caffeinate") && pid !== session?.pid,
@@ -378,19 +431,15 @@ export async function conditionalStopResult(
   return { stopped, state: stopped ? await stateAfter(read) : await read() };
 }
 
-async function stopSession(expectedSessionId?: string): Promise<boolean> {
+async function stopSession(matches: (session: ManagedSession) => boolean = () => true): Promise<boolean> {
   const session = await readSession();
-  if (!session) return false;
-  if (
-    expectedSessionId !== undefined &&
-    (sessionId(session) !== expectedSessionId || session.reason?.kind !== "schedule")
-  ) {
-    return false;
-  }
+  if (!session || !matches(session)) return false;
   let stopped = false;
   // Recheck immediately before signalling; neither a cached PID nor a matching
   // process name is sufficient to stop someone else's inhibitor.
   if (sameProcess(session, await getProcessIdentity(session.pid))) {
+    // The clock can change during that inspection.
+    if (!matches(session)) return false;
     try {
       process.kill(session.pid, "SIGTERM");
       stopped = true;
@@ -446,7 +495,12 @@ export function stopMacLegacyCaffeinate(expected: LegacySession): Promise<Caffei
 }
 
 export function stopMacCaffeinateIfMatches(expectedSessionId: string): Promise<ConditionalStopResult> {
-  return withSessionLock(async () => conditionalStopResult(await stopSession(expectedSessionId), readState));
+  return withSessionLock(async () =>
+    conditionalStopResult(
+      await stopSession((session) => sessionId(session) === expectedSessionId && session.reason?.kind === "schedule"),
+      readState,
+    ),
+  );
 }
 
 export async function startMacCaffeinate(
@@ -467,6 +521,7 @@ export async function startMacCaffeinate(
       durationSeconds = Math.max(1, Math.ceil((end - startedAt) / 1000));
       launchArgs = args.map((arg, index) => (args[index - 1] === "-t" ? String(durationSeconds) : arg));
     }
+    const monotonicStartMs = monotonicNowMs();
     const child = spawn(EXECUTABLE, launchArgs, { detached: true, stdio: "ignore" });
     await new Promise<void>((resolve, reject) => {
       child.once("error", reject);
@@ -482,8 +537,10 @@ export async function startMacCaffeinate(
         ...identity,
         version: 1,
         startedAt,
+        monotonicStartMs,
         durationSeconds,
         reason,
+        prevention: preventionFromArgs(args, durationSeconds !== null),
       };
       await LocalStorage.setItem(SESSION_KEY, JSON.stringify(session));
       child.unref();
