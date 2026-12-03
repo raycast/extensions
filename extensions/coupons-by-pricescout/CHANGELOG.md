@@ -1,6 +1,6 @@
 # Coupons by Pricescout Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-03
 
 - Added **Find Coupons** command with live store search, direct domain lookup, favorites, and recent stores
 - Added **Coupons for Current Tab** command to automatically detect the active browser tab or clipboard URL
