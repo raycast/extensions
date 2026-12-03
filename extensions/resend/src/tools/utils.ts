@@ -1,4 +1,4 @@
-import type { PaginationOptions } from "resend";
+import type { InboxSelector, PaginationOptions } from "resend";
 
 type ResendResponse<T> = { data: T; error: null } | { data: null; error: { message: string } };
 
@@ -31,4 +31,10 @@ export function compactPagination(input: { limit?: number; after?: string; befor
     return { ...limit, before };
   }
   return limit;
+}
+
+export function inboxSelector(inbox: string): InboxSelector {
+  const value = inbox.trim();
+  if (!value) throw new Error("Provide an inbox ID or email address");
+  return value.includes("@") ? { emailAddress: value } : { inboxId: value };
 }

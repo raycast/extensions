@@ -1,13 +1,13 @@
 import { Action, ActionPanel, Alert, Detail, Icon, Keyboard, Toast, confirmAlert, open, showToast } from "@raycast/api";
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useRef, useState } from "react";
+import { removeBrowserIntegration, type CleanupResult } from "./browser-integration-cleanup";
 import { geckoConfig, type GeckoBrowserId } from "./browsers/gecko-config";
 import { disconnectFirefoxBridges, getFirefoxCompanionVersions, isFirefoxBridgeConnected } from "./browsers/firefox";
 import {
   hasFirefoxHostRegistration,
   installFirefoxHost,
   isFirefoxHostInstalled,
-  migrateFirefoxHost,
   removeFirefoxHost,
 } from "./browsers/firefox-integration";
 import {
@@ -17,7 +17,6 @@ import {
 } from "./browsers/firefox-companion";
 
 async function loadStatus(browserId: GeckoBrowserId) {
-  if (browserId === "firefox") await migrateFirefoxHost();
   const [installed, registered, connected, versions, release] = await Promise.all([
     isFirefoxHostInstalled(browserId),
     hasFirefoxHostRegistration(browserId),
@@ -57,16 +56,21 @@ function companionActionTitle(appName: string, updateAvailable: boolean, connect
   return `Enable ${appName} Integration`;
 }
 
-export function FirefoxIntegrationView({ browserId = "firefox" }: { browserId?: GeckoBrowserId } = {}) {
+type IntegrationProps = { browserId?: GeckoBrowserId; appPath?: string };
+
+export function FirefoxIntegrationView({ browserId = "firefox", appPath }: IntegrationProps = {}) {
   const { appName, bundleId } = geckoConfig(browserId);
   const { data, error, isLoading, revalidate } = useCachedPromise(loadStatus, [browserId]);
   const busy = useRef(false);
   const [isBusy, setBusy] = useState(false);
+  const [cleanupReport, setCleanupReport] = useState("");
+  const [failedCleanup, setFailedCleanup] = useState<CleanupResult>();
 
   async function perform(title: string, operation: () => Promise<{ title: string; message: string }>) {
     if (busy.current) return;
     busy.current = true;
     setBusy(true);
+    setCleanupReport("");
     const toast = await showToast({ style: Toast.Style.Animated, title });
     try {
       const result = await operation();
@@ -84,9 +88,30 @@ export function FirefoxIntegrationView({ browserId = "firefox" }: { browserId?: 
     }
   }
 
+  async function removeAllZen() {
+    if (
+      busy.current ||
+      !(await confirmAlert({
+        title: "Remove Zen Integration Completely?",
+        message:
+          "Remove the App Hopper workspace bridge from Zen, stop its local helpers, clear downloaded packages, and ask connected Zen companions to uninstall. Older or offline profiles may need cleanup in Zen.",
+        primaryAction: { title: "Remove Zen Integration", style: Alert.ActionStyle.Destructive },
+      }))
+    )
+      return;
+    await perform("Removing Zen integration", async () => {
+      const result = await removeBrowserIntegration("zen", appPath, failedCleanup);
+      setFailedCleanup(result.error ? result : undefined);
+      const report = `${result.message} Check about:addons in any Zen profiles that were offline.`;
+      setCleanupReport(report);
+      if (result.error) throw result.error;
+      return { title: "Local Zen integration removed", message: report };
+    });
+  }
+
   async function enable() {
     await perform(`Preparing ${appName} companion`, async () => {
-      const release = await getFirefoxCompanionRelease();
+      const release = data?.release;
       if (!release) throw new Error(`A signed ${appName} companion download is not available yet.`);
       const file = await downloadFirefoxCompanion(release, undefined, browserId);
       await installFirefoxHost(browserId);
@@ -131,9 +156,14 @@ export function FirefoxIntegrationView({ browserId = "firefox" }: { browserId?: 
   const updateAvailable = update !== null;
   const { status, hint } = connectionState(data, appName);
   const updateHint = update ? `Companion ${update.version} is available. Choose Update ${appName} Companion.` : "";
-  const markdown = error
-    ? `# ${appName} Integration\n\nCould not check integration: ${error instanceof Error ? error.message : String(error)}`
-    : [`# ${appName} Integration`, status, hint, updateHint].filter(Boolean).join("\n\n");
+  const markdown = [
+    `# ${appName} Integration`,
+    error ? `Could not check integration: ${error instanceof Error ? error.message : String(error)}` : status,
+    cleanupReport || (!error && hint),
+    !error && !cleanupReport && updateHint,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 
   return (
     <Detail
@@ -142,13 +172,16 @@ export function FirefoxIntegrationView({ browserId = "firefox" }: { browserId?: 
       isLoading={isLoading || isBusy}
       actions={
         <ActionPanel>
-          {data?.release && (
-            <Action
-              title={companionActionTitle(appName, updateAvailable, data.connected)}
-              icon={Icon.Download}
-              onAction={enable}
-            />
-          )}
+          {!isLoading &&
+            !error &&
+            data?.release &&
+            (!data.versions.length || updateAvailable || data.versions.includes(data.release.version)) && (
+              <Action
+                title={companionActionTitle(appName, updateAvailable, data.connected)}
+                icon={Icon.Download}
+                onAction={enable}
+              />
+            )}
           {browserId === "zen" && data && !data.installed && !data.registered && (
             <Action title="Prepare Local Helper" icon={Icon.WrenchScrewdriver} onAction={repair} />
           )}
@@ -174,19 +207,27 @@ export function FirefoxIntegrationView({ browserId = "firefox" }: { browserId?: 
               onAction={remove}
             />
           )}
+          {browserId === "zen" && (
+            <Action
+              title="Remove Zen Integration Completely"
+              icon={Icon.Trash}
+              style={Action.Style.Destructive}
+              onAction={removeAllZen}
+            />
+          )}
         </ActionPanel>
       }
     />
   );
 }
 
-export function FirefoxIntegrationAction({ browserId = "firefox" }: { browserId?: GeckoBrowserId } = {}) {
+export function FirefoxIntegrationAction({ browserId = "firefox", appPath }: IntegrationProps = {}) {
   const { appName } = geckoConfig(browserId);
   return (
     <Action.Push
       title={`Set up ${appName} Integration`}
       icon={Icon.Plug}
-      target={<FirefoxIntegrationView browserId={browserId} />}
+      target={<FirefoxIntegrationView browserId={browserId} appPath={appPath} />}
     />
   );
 }
