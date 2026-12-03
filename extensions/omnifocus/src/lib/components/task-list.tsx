@@ -106,6 +106,11 @@ export const TaskList: React.FunctionComponent<TaskListProps> = ({
                       metadata={
                         <List.Item.Detail.Metadata>
                           <List.Item.Detail.Metadata.Label
+                            title="Project"
+                            text={t.projectName || "Inbox"}
+                            icon={Icon.Folder}
+                          />
+                          <List.Item.Detail.Metadata.Label
                             title="Defer date"
                             text={t.deferDate ? new Date(t.deferDate).toLocaleDateString() : undefined}
                             icon={Icon.ArrowClockwise}
