@@ -4272,6 +4272,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://runheed.com/api/mcp",
   },
   {
+    name: "tokportal",
+    title: "TokPortal",
+    description: "Schedule posts and track results on TikTok and Instagram accounts operated by human managers.",
+    icon: "https://raw.githubusercontent.com/tokportal/tokportal-mcp/main/assets/logo-400.png",
+    homepage: "https://developers.tokportal.com/mcp",
+    apiKeyUrl: "https://app.tokportal.com/developer/api-keys",
+    configuration: {
+      command: "npx",
+      args: ["-y", "tokportal-mcp"],
+      env: { TOKPORTAL_API_KEY: "YOUR_TOKPORTAL_API_KEY" },
+    },
+  },
+  {
     name: "tolstoy",
     title: "Tolstoy",
     description:
