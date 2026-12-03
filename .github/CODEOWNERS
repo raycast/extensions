@@ -2785,6 +2785,7 @@
 /extensions/scrcpy                                                  @zcfan
 /extensions/screen-casting                                          @michaelhazan
 /extensions/screen-draw                                             @eric-ostholm
+/extensions/screen-magnifier                                        @desw0lf
 /extensions/screen-math                                             @hcancelik
 /extensions/screen-saver                                            @koinzhang
 /extensions/screen-sharing-recents                                  @m-hall
