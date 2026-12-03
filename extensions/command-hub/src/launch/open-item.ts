@@ -1,4 +1,4 @@
-import { closeMainWindow, environment, open, showInFinder } from "@raycast/api";
+import { closeMainWindow, environment, launchCommand, LaunchType, open, showInFinder } from "@raycast/api";
 import type {
   Catalog,
   DiscoveredApplication,
@@ -14,9 +14,10 @@ export interface LaunchApi {
   closeMainWindow: typeof closeMainWindow;
   open: typeof open;
   showInFinder: typeof showInFinder;
+  launchCommand: typeof launchCommand;
 }
 
-const DEFAULT_LAUNCH_API: LaunchApi = { closeMainWindow, open, showInFinder };
+const DEFAULT_LAUNCH_API: LaunchApi = { closeMainWindow, open, showInFinder, launchCommand };
 
 function resolveApplicationPath(item: Extract<HubItem, { type: "application" }>, catalog: Catalog): string {
   const bundleId = item.target.bundleId?.toLocaleLowerCase();
@@ -88,6 +89,13 @@ export async function launchItem(item: HubItem, catalog: Catalog, api: LaunchApi
       if (ownerOrAuthor && extensionName && commandName) {
         const command = findCommand(catalog, ownerOrAuthor, extensionName, commandName);
         if (!command) throw new Error("The command is not present in the installed extension manifests.");
+        await api.launchCommand({
+          name: command.commandName,
+          type: LaunchType.UserInitiated,
+          extensionName: command.extensionName,
+          ownerOrAuthorName: command.ownerOrAuthor,
+        });
+        return;
       }
       target = resolveItemTarget(item, {
         raycastVersion: environment.raycastVersion,
