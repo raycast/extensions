@@ -8,7 +8,8 @@ import path from "path";
 type Json = Record<string, unknown>;
 
 export interface CastClient {
-  connect(host: string, port?: number, timeoutMs?: number): Promise<void>;
+  /** Retries until `totalMs` (default 20 s) has passed, so a device waking from Wi-Fi power save can answer. */
+  connect(host: string, port?: number, totalMs?: number): Promise<void>;
   close(): void;
   getStatus(): Promise<{ applications?: { appId: string; sessionId: string; transportId: string }[] }>;
   /** Launches the Default Media Receiver, plays the URL, and returns the launched app's session. */

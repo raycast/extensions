@@ -14,6 +14,11 @@ Browse and play [SomaFM](https://somafm.com) internet radio stations directly fr
   - Click the 🎵 icon in your menu bar
   - Play any favorite station with one click
   - Updates automatically when you add/remove favorites
+- **Menu Bar Player**: While a station plays, the menu bar shows its name
+  - Open the menu to see the current song and stop playback (⌘S)
+  - Song info refreshes every minute
+- **Stop Command**: Run "Stop SomaFM Playback", or give it a hotkey, to stop from anywhere
+  - Stop works for stations playing in the background in VLC; IINA, Music.app and the browser have their own controls
 
 ### 🎵 Stream Playback
 
@@ -22,6 +27,8 @@ Browse and play [SomaFM](https://somafm.com) internet radio stations directly fr
   - Falls back to system default if no supported player is found
 - **High-Quality Streams**: Uses MP3 format for best compatibility
 - **Quick Feedback**: Shows loading status and confirms which player opened
+- **One Station at a Time**: Playing a station stops the one already playing
+  - VLC plays in the background with no window; stop it from the menu bar or the Stop command
 - **Now Playing**: See what's currently playing on each station
   - Grid view shows current track in subtitle
   - List view shows with 🎵 icon
@@ -38,7 +45,7 @@ Browse and play [SomaFM](https://somafm.com) internet radio stations directly fr
 
 - **Favorites**: Star your favorite stations for quick access
   - Favorites appear at the top of the list
-  - Toggle with `⌘+D` or the star action
+  - Toggle with `⌘+.` or the star action
   - Persists between sessions
 - **Recently Played**: Automatically tracks your last 5 played stations
   - Shows ALL recently played stations (including favorites)
@@ -64,13 +71,14 @@ Browse and play [SomaFM](https://somafm.com) internet radio stations directly fr
 
 - `Enter` - Play selected station
 - `1-9` - Quick play stations 1-9
-- `⌘+D` - Toggle favorite
+- `⌘+.` - Toggle favorite
 - `⌘+Shift+V` - Switch between grid/list view
 - `⌘+1` - Sort by name
 - `⌘+2` - Sort by listeners
 - `⌘+G` - Group by genre
 - `⌘+⌥+C` - Copy stream URL
 - `⌘+R` - Refresh station list
+- `⌘+Shift+S` - Stop playback
 
 ## Installation
 
@@ -96,7 +104,7 @@ Without these, streams will open in Music.app or your default browser.
 2. Type "soma" or "Browse SomaFM Stations"
 3. Browse stations in the grid or search for specific genres/stations
 4. Press `Enter` or use number keys `1-9` to play
-5. Use `⌘+D` to favorite stations you love
+5. Use `⌘+.` to favorite stations you love
 
 ### Menu Bar
 
@@ -104,6 +112,7 @@ Without these, streams will open in Music.app or your default browser.
 2. Click to see all your favorite stations
 3. Click any station to play immediately
 4. The menu updates automatically when you add/remove favorites
+5. While a station plays, its name shows in the menu bar; open the menu to see the song or stop it
 
 ## About SomaFM
 

@@ -12,6 +12,7 @@ import {
   confirmAlert,
   Alert,
   getPreferenceValues,
+  Keyboard,
 } from "@raycast/api";
 import { useState, useEffect } from "react";
 import {
@@ -287,7 +288,7 @@ ${
           <Action
             title="Create Service"
             icon={Icon.Plus}
-            shortcut={{ modifiers: ["cmd"], key: "n" }}
+            shortcut={Keyboard.Shortcut.Common.New}
             onAction={showCreateServiceForm}
           />
           <Action title="Refresh" icon={Icon.RotateClockwise} onAction={fetchServices} />
@@ -311,7 +312,7 @@ ${
               <Action
                 title="Create Service"
                 icon={Icon.Plus}
-                shortcut={{ modifiers: ["cmd"], key: "n" }}
+                shortcut={Keyboard.Shortcut.Common.New}
                 onAction={showCreateServiceForm}
               />
               <Action.OpenInBrowser
@@ -359,27 +360,27 @@ ${
                       <Action.OpenInBrowser
                         title="Open Service URL"
                         url={service.uri}
-                        shortcut={{ modifiers: ["cmd"], key: "o" }}
+                        shortcut={Keyboard.Shortcut.Common.Open}
                       />
                     )}
                     <Action.OpenInBrowser
                       title="Open in Console"
                       url={`https://console.cloud.google.com/run/detail/${location}/${serviceName}?project=${projectId}`}
-                      shortcut={{ modifiers: ["cmd", "shift"], key: "o" }}
+                      shortcut={Keyboard.Shortcut.Common.OpenWith}
                     />
                   </ActionPanel.Section>
                   <ActionPanel.Section title="Manage">
                     <Action
                       title="Create Service"
                       icon={Icon.Plus}
-                      shortcut={{ modifiers: ["cmd"], key: "n" }}
+                      shortcut={Keyboard.Shortcut.Common.New}
                       onAction={showCreateServiceForm}
                     />
                     <Action
                       title="Delete Service"
                       icon={Icon.Trash}
                       style={Action.Style.Destructive}
-                      shortcut={{ modifiers: ["cmd"], key: "backspace" }}
+                      shortcut={Keyboard.Shortcut.Common.Remove}
                       onAction={() => handleDeleteService(service)}
                     />
                   </ActionPanel.Section>
@@ -387,13 +388,13 @@ ${
                     <Action.CopyToClipboard
                       title="Copy Service Name"
                       content={serviceName}
-                      shortcut={{ modifiers: ["cmd"], key: "c" }}
+                      shortcut={Keyboard.Shortcut.Common.CopyName}
                     />
                     {service.uri && (
                       <Action.CopyToClipboard
                         title="Copy Service URL"
                         content={service.uri}
-                        shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
+                        shortcut={Keyboard.Shortcut.Common.Copy}
                       />
                     )}
                   </ActionPanel.Section>

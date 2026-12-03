@@ -11,6 +11,7 @@ import {
   useNavigation,
   Form,
   Alert,
+  Keyboard,
 } from "@raycast/api";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { exec } from "child_process";
@@ -275,15 +276,13 @@ export default function BucketLifecycleView({ projectId, gcloudPath, bucketName 
             <Action.SubmitForm
               title="Add Rule"
               icon={Icon.Plus}
-              shortcut={{ modifiers: ["cmd", "shift"], key: "a" }}
+              shortcut={{
+                macOS: { modifiers: ["cmd", "shift"], key: "a" },
+                Windows: { modifiers: ["ctrl", "shift"], key: "a" },
+              }}
               onSubmit={createRule}
             />
-            <Action
-              title="Cancel"
-              icon={Icon.XmarkCircle}
-              shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
-              onAction={() => pop()}
-            />
+            <Action title="Cancel" icon={Icon.XmarkCircle} onAction={() => pop()} />
           </ActionPanel>
         }
       >
@@ -520,19 +519,19 @@ export default function BucketLifecycleView({ projectId, gcloudPath, bucketName 
               title="Delete Rule"
               icon={Icon.Trash}
               style={Action.Style.Destructive}
-              shortcut={{ modifiers: ["cmd", "shift"], key: "backspace" }}
+              shortcut={Keyboard.Shortcut.Common.Remove}
               onAction={() => deleteRule(rule.id)}
             />
             <Action
               title="Back to Rules"
               icon={Icon.ArrowLeft}
-              shortcut={{ modifiers: ["cmd"], key: "b" }}
+              shortcut={{ macOS: { modifiers: ["cmd"], key: "b" }, Windows: { modifiers: ["ctrl"], key: "b" } }}
               onAction={() => pop()}
             />
             <Action
               title="Refresh"
               icon={Icon.ArrowClockwise}
-              shortcut={{ modifiers: ["cmd"], key: "r" }}
+              shortcut={Keyboard.Shortcut.Common.Refresh}
               onAction={fetchLifecycleRules}
             />
           </ActionPanel>
@@ -611,14 +610,19 @@ export default function BucketLifecycleView({ projectId, gcloudPath, bucketName 
       navigationTitle={`Lifecycle Rules - ${bucketName}`}
       actions={
         <ActionPanel>
-          <Action title="Add Rule" icon={Icon.Plus} shortcut={{ modifiers: ["cmd"], key: "n" }} onAction={addNewRule} />
+          <Action title="Add Rule" icon={Icon.Plus} shortcut={Keyboard.Shortcut.Common.New} onAction={addNewRule} />
           <Action
             title="Refresh"
             icon={Icon.ArrowClockwise}
-            shortcut={{ modifiers: ["cmd"], key: "r" }}
+            shortcut={Keyboard.Shortcut.Common.Refresh}
             onAction={fetchLifecycleRules}
           />
-          <Action title="Back" icon={Icon.ArrowLeft} shortcut={{ modifiers: ["cmd"], key: "b" }} onAction={pop} />
+          <Action
+            title="Back"
+            icon={Icon.ArrowLeft}
+            shortcut={{ macOS: { modifiers: ["cmd"], key: "b" }, Windows: { modifiers: ["ctrl"], key: "b" } }}
+            onAction={pop}
+          />
         </ActionPanel>
       }
     >
@@ -629,19 +633,19 @@ export default function BucketLifecycleView({ projectId, gcloudPath, bucketName 
           icon={{ source: Icon.Clock, tintColor: Color.Blue }}
           actions={
             <ActionPanel>
-              <Action
-                title="Add Rule"
-                icon={Icon.Plus}
-                shortcut={{ modifiers: ["cmd"], key: "n" }}
-                onAction={addNewRule}
-              />
+              <Action title="Add Rule" icon={Icon.Plus} shortcut={Keyboard.Shortcut.Common.New} onAction={addNewRule} />
               <Action
                 title="Refresh"
                 icon={Icon.ArrowClockwise}
-                shortcut={{ modifiers: ["cmd"], key: "r" }}
+                shortcut={Keyboard.Shortcut.Common.Refresh}
                 onAction={fetchLifecycleRules}
               />
-              <Action title="Back" icon={Icon.ArrowLeft} shortcut={{ modifiers: ["cmd"], key: "b" }} onAction={pop} />
+              <Action
+                title="Back"
+                icon={Icon.ArrowLeft}
+                shortcut={{ macOS: { modifiers: ["cmd"], key: "b" }, Windows: { modifiers: ["ctrl"], key: "b" } }}
+                onAction={pop}
+              />
             </ActionPanel>
           }
         />
@@ -662,32 +666,32 @@ export default function BucketLifecycleView({ projectId, gcloudPath, bucketName 
                   <Action
                     title="View Details"
                     icon={Icon.Eye}
-                    shortcut={{ modifiers: ["cmd"], key: "o" }}
+                    shortcut={Keyboard.Shortcut.Common.Open}
                     onAction={() => viewRuleDetails(rule)}
                   />
                   <Action
                     title="Delete Rule"
                     icon={Icon.Trash}
                     style={Action.Style.Destructive}
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "backspace" }}
+                    shortcut={Keyboard.Shortcut.Common.Remove}
                     onAction={() => deleteRule(rule.id)}
                   />
                   <Action
                     title="Add Rule"
                     icon={Icon.Plus}
-                    shortcut={{ modifiers: ["cmd"], key: "n" }}
+                    shortcut={Keyboard.Shortcut.Common.New}
                     onAction={addNewRule}
                   />
                   <Action
                     title="Refresh"
                     icon={Icon.ArrowClockwise}
-                    shortcut={{ modifiers: ["cmd"], key: "r" }}
+                    shortcut={Keyboard.Shortcut.Common.Refresh}
                     onAction={fetchLifecycleRules}
                   />
                   <Action
                     title="Back"
                     icon={Icon.ArrowLeft}
-                    shortcut={{ modifiers: ["cmd"], key: "b" }}
+                    shortcut={{ macOS: { modifiers: ["cmd"], key: "b" }, Windows: { modifiers: ["ctrl"], key: "b" } }}
                     onAction={pop}
                   />
                 </ActionPanel>
