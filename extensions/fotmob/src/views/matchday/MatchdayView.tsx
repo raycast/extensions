@@ -1,13 +1,13 @@
 import { useMemo, useState } from "react";
 import { Action, ActionPanel, Icon, List, Toast, showToast } from "@raycast/api";
-import type { MatchDayLeague } from "@/types/match-day";
+import type { EspnMatchDayLeague } from "@/types/match-day";
 import type { League } from "@/storages/types";
 import { useFavorite } from "@/hooks/useFavorite";
 import { useMatchDay } from "@/hooks/useMatchDay";
 import { useSearch } from "@/hooks/useSearch";
 import { launchTeamCommand } from "@/utils/launcher/launchTeamDetailCommand";
 import { buildLeagueDetailUrl, buildMatchDetailUrl, buildPlayerDetailUrl } from "@/utils/url-builder";
-import EnhancedMatchItem from "@/views/common/EnhancedMatchItem";
+import EspnMatchItem from "./EspnMatchItem";
 import type { LeagueDropDownResult } from "./LeagueDropdown";
 import { LeagueDropdown } from "./LeagueDropdown";
 
@@ -15,12 +15,16 @@ function favoriteIdSet(leagues: League[]): Set<number> {
   return new Set(leagues.map((league) => Number(league.id)).filter((id) => Number.isFinite(id)));
 }
 
-// Favorite leagues first, otherwise FotMob's own order. Group stages share their
-// parent competition's primaryId, so a favorite cup brings all its groups up.
-function sortFavoritesFirst(leagues: MatchDayLeague[], favoriteIds: Set<number>): MatchDayLeague[] {
+function isFavorite(league: EspnMatchDayLeague, favoriteIds: Set<number>) {
+  return league.fotmobLeagueId !== undefined && favoriteIds.has(league.fotmobLeagueId);
+}
+
+// Favorite leagues first, otherwise ESPN's own order. ESPN leagues are matched to
+// FotMob favorites through the slug map in espn-client.ts.
+function sortFavoritesFirst(leagues: EspnMatchDayLeague[], favoriteIds: Set<number>): EspnMatchDayLeague[] {
   if (favoriteIds.size === 0) return leagues;
-  const favorites = leagues.filter((league) => favoriteIds.has(league.primaryId));
-  const others = leagues.filter((league) => !favoriteIds.has(league.primaryId));
+  const favorites = leagues.filter((league) => isFavorite(league, favoriteIds));
+  const others = leagues.filter((league) => !isFavorite(league, favoriteIds));
   return [...favorites, ...others];
 }
 
@@ -28,7 +32,7 @@ export default function MatchdayView() {
   const [date, setDate] = useState(new Date());
   const [query, setQuery] = useState("");
   const [filterLeague, setFilterLeague] = useState<LeagueDropDownResult>("all");
-  const { data, isLoading } = useMatchDay(date);
+  const { data, error, isLoading } = useMatchDay(date);
   const searchState = useSearch(query);
   const favoriteService = useFavorite();
 
@@ -40,11 +44,11 @@ export default function MatchdayView() {
         return true;
       }
 
-      return league.primaryId === filterLeague;
+      return league.slug === filterLeague;
     });
 
     let numberOfMatches = 0;
-    const sections: MatchDayLeague[] = [];
+    const sections: EspnMatchDayLeague[] = [];
 
     while (numberOfMatches <= 50) {
       const league = leagues.shift();
@@ -280,22 +284,20 @@ export default function MatchdayView() {
         </ActionPanel>
       }
     >
+      {error && sections.length === 0 && !isLoading ? (
+        <List.EmptyView icon={Icon.Warning} title="Couldn't load matches" description={error.message} />
+      ) : null}
       {sections.map((section) => (
         <List.Section
           title={section.name}
-          subtitle={favoriteLeagueIds.has(section.primaryId) ? "★ Favorite" : undefined}
-          key={section.id}
+          subtitle={isFavorite(section, favoriteLeagueIds) ? "★ Favorite" : undefined}
+          key={section.slug}
         >
           {section.matches.map((match) => (
-            <EnhancedMatchItem
+            <EspnMatchItem
               key={match.id}
-              match={{
-                ...match,
-                tournament: {
-                  leagueId: section.primaryId,
-                  name: section.name,
-                },
-              }}
+              match={match}
+              leagueName={section.name}
               additionalActions={
                 <Action.PickDate
                   title="Pick Date"

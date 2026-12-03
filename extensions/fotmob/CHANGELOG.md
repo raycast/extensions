@@ -1,5 +1,10 @@
 # Changelog
 
+## [Match Day from ESPN] - {PR_MERGE_DATE}
+
+- Match Day lists matches from ESPN's public soccer scoreboard, because FotMob's match list API now rejects requests without a signed header (401); matches are kept by your local date, and favorite leagues still come first
+- Show Match Details and the team actions on a Match Day match find the same match on FotMob and open it there; View Match on ESPN (⌘O) opens ESPN's page
+
 ## [Fix missing page data] - 2026-12-06
 
 - Fix team, league, player and match pages failing with "FotMob page data was not found" after FotMob added an attribute to its page data tag
