@@ -1,6 +1,6 @@
 # Corsair Changelog
 
-## [Remove Chat, Explain Connected Repos] - {PR_MERGE_DATE}
+## [Remove Chat, Explain Connected Repos] - 2026-12-03
 
 - Remove Chat with Corsair: Corsair's own assistant is gone. Use @corsair in Raycast AI, or add Corsair to another AI app with Connect AI Clients.
 - My Items, Add Item, Items Needing You and Create Routine say to connect a GitHub repo when your link has none, with a link to do it.
