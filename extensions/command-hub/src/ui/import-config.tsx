@@ -17,13 +17,21 @@ type Values = {
 export function ImportConfigForm({ current, onImport }: ImportConfigFormProps) {
   const { pop } = useNavigation();
   const { handleSubmit, itemProps, setValidationError } = useForm<Values>({
-    validation: { json: (value) => (value ?? "").trim() ? undefined : "Paste a configuration JSON string." },
+    validation: { json: (value) => ((value ?? "").trim() ? undefined : "Paste a configuration JSON string.") },
     async onSubmit(values) {
       const parsed = parseConfigJson(values.json ?? "");
-      if (!parsed.ok) { setValidationError("json", parsed.error); return; }
+      if (!parsed.ok) {
+        setValidationError("json", parsed.error);
+        return;
+      }
       if (!(await confirmImport(parsed, current))) return;
-      try { await onImport(parsed.config); await showSuccess("Configuration imported", importedToastMessage(parsed)); pop(); }
-      catch (error) { await showError("Could not import configuration", error); }
+      try {
+        await onImport(parsed.config);
+        await showSuccess("Configuration imported", importedToastMessage(parsed));
+        pop();
+      } catch (error) {
+        await showError("Could not import configuration", error);
+      }
     },
   });
 
