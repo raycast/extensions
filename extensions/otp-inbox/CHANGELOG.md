@@ -1,6 +1,6 @@
 # OTP Inbox Changelog
 
-## [Fix] - {PR_MERGE_DATE}
+## [Fix] - 2026-12-03
 
 - Trim and lowercase custom filter keywords so entries like "Code, Verify" match
 
