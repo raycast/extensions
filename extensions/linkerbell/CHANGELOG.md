@@ -1,6 +1,6 @@
 # LinkerBell Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-03
 
 - Open Link with LinkerBell: the picker for the argument, selection, clipboard or front browser tab
 - Open Link in Profile: profiles and browsers with avatars; open, new window, private
