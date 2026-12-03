@@ -93,19 +93,24 @@ export const jumpToBrowserTab = async (browser: Application, tab: Tab) => {
   }
 };
 
-function scriptOnArcAndDia(browser: Application, tab: Tab, action: string, activate = false) {
+// The tab's URL and window id come from the browser, so they are passed as arguments
+// instead of being written into the script source.
+function scriptOnArcAndDia(browser: Application, action: string, activate = false) {
   return `
-tell application "${browser.name}"
+on run argv
+  set targetURL to item 1 of argv
+  set targetWindowId to item 2 of argv
+  tell application "${browser.name}"
     if (count of windows) is 0 then
         make new window
     end if
     set foundTab to false
     repeat with aWindow in every window
         -- Only look in the tab's own window so a duplicate URL elsewhere isn't focused or closed.
-        if "${tab.windowId}" is "" or ((id of aWindow) as text) is "${tab.windowId}" then
+        if targetWindowId is "" or ((id of aWindow) as text) is targetWindowId then
             repeat with aTab in every tab of aWindow
                 set currentURL to URL of aTab
-                if currentURL is equal to "${tab.url}" then
+                if currentURL is equal to targetURL then
                     set foundTab to true
                     tell aTab to ${action}
                     exit repeat
@@ -120,13 +125,14 @@ tell application "${browser.name}"
     if ${activate} then
         activate
     end if
-end tell
+  end tell
+end run
     `;
 }
 
 const runAppleScriptOnArcAndDiaTab = async (browser: Application, tab: Tab, action: string, activate = false) => {
   try {
-    return await runAppleScript(scriptOnArcAndDia(browser, tab, action, activate));
+    return await runAppleScript(scriptOnArcAndDia(browser, action, activate), [tab.url, tab.windowId]);
   } catch (e) {
     console.error(`Error runAppleScriptOnArcAndDiaTab for ${browser.name}`);
     return String(e);
