@@ -1,5 +1,9 @@
 # Coffee Changelog
 
+## [Keep a schedule extended as it ends] - 2026-12-03
+
+- Extending today's schedule just as it ended could stop the extended session and restore the old end time. Coffee now stops only the ended schedule's session and no longer saves over a schedule changed meanwhile ([#34021](https://github.com/raycast/extensions/issues/34021)).
+
 ## [Pause today's schedule before it starts] - 2026-12-03
 
 - In Schedule Caffeination, pausing today's schedule before its start time said it was paused but didn't save the pause, so the schedule still started on time. The pause is now saved and lasts until you resume the schedule ([#34026](https://github.com/raycast/extensions/issues/34026)).
