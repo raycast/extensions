@@ -34,7 +34,8 @@
   "dependencies": {
     "@raycast/api": "^2.7.3",
     "@raycast/utils": "^2.3.2",
-    "undici": "^8.12.1"
+    "undici": "^8.12.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
@@ -261,6 +262,22 @@
       "type": "password",
       "title": "MinimaxCN API Token (Optional)",
       "description": "Optional fallback token. Usually auto-detected from MINIMAX_CN_API_KEY environment variable (set in ~/.zshrc, ~/.bashrc, etc.).",
+      "required": false
+    },
+    {
+      "name": "showMistral",
+      "type": "checkbox",
+      "label": "Show Mistral",
+      "description": "Show Mistral subscription usage",
+      "default": true,
+      "required": false
+    },
+    {
+      "name": "mistralVibeApiKey",
+      "type": "password",
+      "title": "Mistral Vibe API Key",
+      "placeholder": "Paste your Vibe CLI key",
+      "description": "Create a Vibe CLI key at https://chat.mistral.ai/code/extensions and paste it here.",
       "required": false
     },
     {
