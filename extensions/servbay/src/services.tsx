@@ -291,7 +291,7 @@ function ServBayServicesCommandContent() {
               <Action
                 title="Restart Service"
                 icon={Icon.RotateClockwise}
-                shortcut={Keyboard.Shortcut.Common.Refresh}
+                shortcut={{ modifiers: ["cmd", "opt"], key: "r" }}
                 onAction={() => runAction("restart", svc)}
               />
               <Action.Push
@@ -320,7 +320,7 @@ function ServBayServicesCommandContent() {
               <Action
                 title="Start Database Stack"
                 icon={Icon.Bolt}
-                shortcut={Keyboard.Shortcut.Common.Duplicate}
+                shortcut={{ modifiers: ["cmd", "opt"], key: "s" }}
                 onAction={handleStartDbStack}
               />
               <Action
