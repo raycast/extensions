@@ -12,7 +12,7 @@
 | Add Item | Add a to-do in one line, from anywhere. |
 | Manage Apps | Who you're signed in as, your credits, your connected apps and accounts, and every app you can add. Connect, reconnect or add another account, and browse what each app can do. |
 | Search Routines | Routines and their recent runs. Pause, resume or remove one, or answer a question a new routine is waiting on. |
-| Create Routine | Describe an automation in plain words ("every Friday at 5pm, post this week's merged PRs in #eng") and Corsair builds and tests it. |
+| Create Routine | Describe an automation in plain words ("every Friday at 5pm, post this week's merged PRs in #eng") and Corsair builds and tests it. Routines live in your GitHub repo, so connect one first on your Home page at [hub.corsair.dev/me](https://hub.corsair.dev/me). |
 | Search Memories | The facts and preferences your AI tools can recall. Edit or delete them. |
 | Save Memory | Save one in a line. |
 | Upload Files | Send files to Corsair Files, so your apps and AI tools can use them. On macOS, files selected in Finder are picked for you. |
