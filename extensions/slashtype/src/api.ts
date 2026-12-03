@@ -1,7 +1,7 @@
 import { getPreferenceValues } from "@raycast/api";
 
 /** Slashtype's website: the library lives there, and every request of this extension goes there and nowhere else. */
-export const SITE = "https://slashtype.founden.co";
+export const SITE = "https://slashtype.co";
 
 /** A page of the website, tagged so Slashtype can tell which visits came from this extension. */
 export function siteLink(path: string): string {
