@@ -1,0 +1,117 @@
+import { Action, ActionPanel, Form, Icon, LaunchProps, showToast, Toast, useNavigation } from "@raycast/api";
+import { useState } from "react";
+import { SessionDetail } from "./components/session";
+import { startTask, TaskAccess, TaskEffort, TaskPlan, validateTaskPrompt } from "./lib/agent";
+import { openCommand } from "./lib/ui";
+import { errorMessage } from "./lib/yab";
+
+/** Stands for "let Yab decide" in the dropdowns, which can't hold an empty value. */
+const DEFAULT = "default";
+
+interface TaskFormValues {
+  prompt: string;
+  access: string;
+  plan: string;
+  model: string;
+  effort: string;
+  noPerson: boolean;
+}
+
+export default function Command(props: LaunchProps<{ launchContext: { prompt?: string } }>) {
+  const { push } = useNavigation();
+  const [promptError, setPromptError] = useState<string>();
+  const [isStarting, setIsStarting] = useState(false);
+
+  async function submit(values: TaskFormValues) {
+    const problem = validateTaskPrompt(values.prompt);
+    if (problem) {
+      setPromptError(problem);
+      return;
+    }
+    setIsStarting(true);
+    const access: TaskAccess = values.access === "full" ? "full" : "browser";
+    const toast = await showToast({ style: Toast.Style.Animated, title: "Starting Task…" });
+    try {
+      const sessionId = await startTask({
+        prompt: values.prompt,
+        access,
+        plan: values.plan === DEFAULT ? undefined : (values.plan as TaskPlan),
+        model: values.model,
+        effort: values.effort === DEFAULT ? undefined : (values.effort as TaskEffort),
+        noPerson: values.noPerson,
+      });
+      toast.style = Toast.Style.Success;
+      toast.title = "Task Started";
+      push(<SessionDetail sessionId={sessionId} />);
+    } catch (error) {
+      toast.style = Toast.Style.Failure;
+      toast.title = "Couldn't Start the Task";
+      toast.message = errorMessage(error);
+    } finally {
+      setIsStarting(false);
+    }
+  }
+
+  return (
+    <Form
+      isLoading={isStarting}
+      actions={
+        <ActionPanel>
+          <Action.SubmitForm title="Run Task" icon={Icon.Play} onSubmit={submit} />
+          <Action
+            title="Show Agent Sessions"
+            icon={Icon.BulletPoints}
+            shortcut={{ modifiers: ["cmd", "shift"], key: "l" }}
+            onAction={() => openCommand("sessions")}
+          />
+        </ActionPanel>
+      }
+    >
+      <Form.TextArea
+        id="prompt"
+        title="Task"
+        placeholder="Find the unread message from Alex in Slack and summarize it"
+        defaultValue={props.launchContext?.prompt}
+        error={promptError}
+        onChange={() => promptError && setPromptError(undefined)}
+      />
+      <Form.Dropdown
+        id="access"
+        title="Access"
+        storeValue
+        info="Browser is enough for website work. Browser and Mac also lets the agent read files and run commands on this Mac; Yab may ask you to approve that."
+      >
+        <Form.Dropdown.Item value="browser" title="Browser" icon={Icon.Globe} />
+        <Form.Dropdown.Item value="full" title="Browser and Mac" icon={Icon.Terminal} />
+      </Form.Dropdown>
+      <Form.Separator />
+      <Form.Dropdown id="plan" title="AI Plan" storeValue info="The plan that pays for and runs the task.">
+        <Form.Dropdown.Item value={DEFAULT} title="Selected in Yab" />
+        <Form.Dropdown.Item value="claude" title="Claude" />
+        <Form.Dropdown.Item value="codex" title="Codex" />
+        <Form.Dropdown.Item value="cursor" title="Cursor" />
+      </Form.Dropdown>
+      <Form.TextField
+        id="model"
+        title="Model"
+        placeholder="The plan's default"
+        storeValue
+        info="Leave empty unless you want a specific model from the plan."
+      />
+      <Form.Dropdown id="effort" title="Effort" storeValue>
+        <Form.Dropdown.Item value={DEFAULT} title="The Plan's Default" />
+        <Form.Dropdown.Item value="low" title="Low" />
+        <Form.Dropdown.Item value="medium" title="Medium" />
+        <Form.Dropdown.Item value="high" title="High" />
+        <Form.Dropdown.Item value="xhigh" title="Extra High" />
+        <Form.Dropdown.Item value="max" title="Maximum" />
+      </Form.Dropdown>
+      <Form.Checkbox
+        id="noPerson"
+        label="Refuse steps that need me"
+        storeValue
+        info="When on, the agent refuses sign-ins, approvals and questions instead of waiting for you."
+      />
+    </Form>
+  );
+}
