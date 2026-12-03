@@ -1,6 +1,6 @@
 # Expiration Reminder Changelog
 
-## [Initial Release] - {PR_MERGE_DATE}
+## [Initial Release] - 2026-12-03
 
 - OAuth 2.0 Authorization Code + PKCE sign-in — no client secret — with secure token storage, proactive/reactive refresh, and server-side revoke on Sign Out.
 - **Show Expired Items** and **Show About-To-Expire Items** (server-side 7/30/60/90-day window) with urgency accessories and "Load More" pagination.
