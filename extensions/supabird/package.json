@@ -1,0 +1,69 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "supabird",
+  "title": "SupaBird",
+  "description": "Schedule posts to X, LinkedIn, Threads and Bluesky, review and unschedule queued posts, and generate post ideas with your SupaBird account.",
+  "icon": "icon.png",
+  "author": "supabird",
+  "categories": [
+    "Communication",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "preferences": [
+    {
+      "name": "apiKey",
+      "type": "password",
+      "required": true,
+      "title": "API Key",
+      "placeholder": "sb_live_...",
+      "description": "Your SupaBird API key. Create one in SupaBird under Profile, API & Apps. Needs a Pro or trial plan."
+    }
+  ],
+  "commands": [
+    {
+      "name": "create-post",
+      "title": "Schedule Post",
+      "subtitle": "SupaBird",
+      "description": "Write a post and schedule it to your next free posting slot or a time you choose, on the networks you pick.",
+      "mode": "view"
+    },
+    {
+      "name": "list-scheduled-posts",
+      "title": "View Scheduled Posts",
+      "subtitle": "SupaBird",
+      "description": "Browse your scheduled posts and unschedule them.",
+      "mode": "view"
+    },
+    {
+      "name": "generate-ideas",
+      "title": "Generate Post Ideas",
+      "subtitle": "SupaBird",
+      "description": "Generate post ideas from the style of creators you name, then copy one or turn it into a scheduled post.",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.104.0",
+    "@raycast/utils": "^2.2.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/node": "22.13.10",
+    "@types/react": "19.0.10",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
