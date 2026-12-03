@@ -14,6 +14,8 @@ export type EspnMatch = {
   detail: string;
   home: EspnTeam;
   away: EspnTeam;
+  // A women's competition: ESPN leaves the "(W)" off team names there, FotMob does not.
+  womens: boolean;
 };
 
 export type EspnMatchDayLeague = {
