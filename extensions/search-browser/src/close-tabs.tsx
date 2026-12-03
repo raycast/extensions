@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Action, ActionPanel, Color, Icon, Keyboard, List } from "@raycast/api";
 import { NotInstalledView } from "./components/NotInstalledView";
 import { useOpenTabs, usePinnedSpaceLookup, useSearchInstalled } from "./hooks/useSearchBrowser";
@@ -30,12 +30,21 @@ export default function CloseTabsCommand() {
     return Array.from(names);
   }, [liveTabs]);
 
+  const effectiveSelectedSpace =
+    selectedSpace !== "all" && spaceOptions.includes(selectedSpace) ? selectedSpace : "all";
+
+  useEffect(() => {
+    if (selectedSpace !== "all" && !spaceOptions.includes(selectedSpace)) {
+      setSelectedSpace("all");
+    }
+  }, [selectedSpace, spaceOptions]);
+
   const filteredTabs = useMemo(() => {
     return liveTabs.filter((tab) => {
-      if (selectedSpace !== "all" && tab.space !== selectedSpace) return false;
+      if (effectiveSelectedSpace !== "all" && tab.space !== effectiveSelectedSpace) return false;
       return matchesQuery(searchText, tab.title, tab.url, tab.space, tab.profile);
     });
-  }, [liveTabs, searchText, selectedSpace]);
+  }, [liveTabs, searchText, effectiveSelectedSpace]);
 
   const groupedTabSections = useMemo(() => {
     const groups = new Map<string, SearchTab[]>();
@@ -77,7 +86,7 @@ export default function CloseTabsCommand() {
       filtering={false}
       searchBarAccessory={
         spaceOptions.length > 1 ? (
-          <List.Dropdown tooltip="Filter by Space" value={selectedSpace} onChange={setSelectedSpace}>
+          <List.Dropdown tooltip="Filter by Space" value={effectiveSelectedSpace} onChange={setSelectedSpace}>
             <List.Dropdown.Item title="All Spaces" value="all" icon={Icon.Layers} />
             {spaceOptions.map((name) => (
               <List.Dropdown.Item
@@ -162,7 +171,6 @@ export default function CloseTabsCommand() {
                       <Action
                         title="Switch to Tab"
                         icon={Icon.Window}
-                        shortcut={{ modifiers: ["cmd"], key: "return" }}
                         onAction={() => handleSwitchToTab(tab, spaceHasPins)}
                       />
                     </ActionPanel.Section>

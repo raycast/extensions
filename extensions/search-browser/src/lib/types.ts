@@ -16,6 +16,7 @@ export interface SearchTab {
   windowCount?: number;
   urlOccurrence?: number;
   windowUrlCount?: number;
+  snapshotFetchedAt?: number;
   activeTabTitle?: string;
   space: string;
   profile: string;

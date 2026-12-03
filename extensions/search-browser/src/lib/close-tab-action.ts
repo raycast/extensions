@@ -32,6 +32,20 @@ const queuedTabIds = new Set<string>();
 let drainingQueue = false;
 let pendingRefreshTimer: ReturnType<typeof setTimeout> | null = null;
 
+// Persist duplicate-URL accounting across consecutive batches that share the same tab snapshot
+// (e.g., when a second close starts before the delayed refresh from the previous batch finishes).
+let trackedSnapshotAt = -1;
+const closedOccurrencesByUrl = new Map<string, number[]>();
+let closedInCurrentSnapshot = 0;
+
+function syncSnapshotAccounting(snapshotAt: number) {
+  if (snapshotAt > trackedSnapshotAt) {
+    trackedSnapshotAt = snapshotAt;
+    closedOccurrencesByUrl.clear();
+    closedInCurrentSnapshot = 0;
+  }
+}
+
 function scheduleBackgroundRefresh(onRefresh: () => void) {
   if (pendingRefreshTimer !== null) {
     clearTimeout(pendingRefreshTimer);
@@ -96,16 +110,12 @@ async function drainCloseQueue() {
   if (drainingQueue) return;
   drainingQueue = true;
 
-  let processedCount = 0;
   let closedCount = 0;
   let failedCount = 0;
   let lastClosedTitle = "";
   let hadFailure = false;
   let abortedForPermission = false;
   let lastRefresh: (() => void) | undefined;
-
-  // Track succeeded closes per (windowId, url) so queued duplicate-URL occurrences stay aligned
-  const closedOccurrencesByKey = new Map<string, number[]>();
   let sharedToastPromise: Promise<Toast> | null = null;
 
   try {
@@ -133,9 +143,12 @@ async function drainCloseQueue() {
           }
         }
 
-        // Adjust expected occurrence/count for any earlier duplicate-URL closes that already succeeded in this drain
+        const snapshotAt = tab.snapshotFetchedAt ?? 0;
+        syncSnapshotAccounting(snapshotAt);
+
+        // Adjust expected occurrence/count for any earlier duplicate-URL closes from this same snapshot
         const urlKey = `${tab.windowId}\0${tab.url}`;
-        const priorClosedOccs = closedOccurrencesByKey.get(urlKey) ?? [];
+        const priorClosedOccs = closedOccurrencesByUrl.get(urlKey) ?? [];
         const rawOcc = Math.max(1, tab.urlOccurrence ?? 1);
         const rawUrlCount = Math.max(rawOcc, tab.windowUrlCount ?? 1);
         const closedBeforeThis = priorClosedOccs.filter((occ) => occ < rawOcc).length;
@@ -145,15 +158,16 @@ async function drainCloseQueue() {
         try {
           await closeOpenTab(tab, {
             hasPinnedTabs: options.hasPinnedTabs,
-            skipFastKeyCode: options.isLoading || processedCount > 0,
+            skipFastKeyCode: options.isLoading || closedInCurrentSnapshot > 0,
             expectedOccurrence,
             expectedUrlCount,
           });
           closed = true;
           closedCount += 1;
+          closedInCurrentSnapshot += 1;
           lastClosedTitle = tab.title;
           priorClosedOccs.push(rawOcc);
-          closedOccurrencesByKey.set(urlKey, priorClosedOccs);
+          closedOccurrencesByUrl.set(urlKey, priorClosedOccs);
           options.onCloseConfirmed?.(tab.id);
         } catch (error) {
           hadFailure = true;
@@ -198,7 +212,6 @@ async function drainCloseQueue() {
         }
       } finally {
         queuedTabIds.delete(tab.id);
-        processedCount += 1;
         if (options.onRefresh) {
           lastRefresh = options.onRefresh;
         }
@@ -206,8 +219,8 @@ async function drainCloseQueue() {
       }
     }
 
-    // Show final summary toast unless we already displayed a failure/permission toast to keep visible
-    if (!abortedForPermission) {
+    // Show final summary toast unless we already displayed a failure/permission toast or more work arrived
+    if (!abortedForPermission && closeQueue.length === 0) {
       if (closedCount > 0 && failedCount === 0) {
         await safeUpdateToast(sharedToastPromise, {
           style: Toast.Style.Success,
@@ -227,7 +240,10 @@ async function drainCloseQueue() {
     }
   } finally {
     drainingQueue = false;
-    if (lastRefresh && !abortedForPermission) {
+    // If another close was queued while awaiting the summary toast, restart draining immediately
+    if (closeQueue.length > 0) {
+      void drainCloseQueue();
+    } else if (lastRefresh && !abortedForPermission) {
       scheduleBackgroundRefresh(lastRefresh);
     }
   }

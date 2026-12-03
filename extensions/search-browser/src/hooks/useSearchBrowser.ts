@@ -19,7 +19,8 @@ function combineErrors(first: Error | null | undefined, second: Error | null | u
 async function fetchLiveTabsWithTimestamp() {
   const fetchedAt = Date.now();
   const result = await getOpenTabsWithFallback();
-  return { ...result, fetchedAt };
+  const tabs = result.tabs.map((tab) => (tab.source === "live" ? { ...tab, snapshotFetchedAt: fetchedAt } : tab));
+  return { ...result, tabs, fetchedAt };
 }
 
 function useOptimisticClosedTabs(liveTabs: SearchTab[] | undefined, fetchedAt: number | undefined) {

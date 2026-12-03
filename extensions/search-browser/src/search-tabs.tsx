@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Action, ActionPanel, Color, Icon, List, getPreferenceValues } from "@raycast/api";
 import { BrowserItemActions } from "./components/BrowserItemActions";
 import { FallbackSearchItem } from "./components/FallbackSearchItem";
@@ -33,23 +33,33 @@ export default function SearchTabsCommand() {
     return Array.from(names);
   }, [data]);
 
+  const effectiveSelectedSpace =
+    selectedSpace !== "all" && spaceOptions.includes(selectedSpace) ? selectedSpace : "all";
+
+  useEffect(() => {
+    if (selectedSpace !== "all" && !spaceOptions.includes(selectedSpace)) {
+      setSelectedSpace("all");
+    }
+  }, [selectedSpace, spaceOptions]);
+
   const filteredTabs = useMemo(() => {
     return (data?.tabs ?? []).filter((tab) => {
-      if (selectedSpace !== "all" && tab.space !== selectedSpace) return false;
+      if (effectiveSelectedSpace !== "all" && tab.space !== effectiveSelectedSpace) return false;
       return matchesQuery(searchText, tab.title, tab.url, tab.space, tab.profile);
     });
-  }, [data, searchText, selectedSpace]);
+  }, [data, searchText, effectiveSelectedSpace]);
 
   const filteredPins = useMemo(() => {
     if (!includePins) return [];
     return (data?.pins ?? []).filter((pin) => {
-      if (selectedSpace !== "all" && pin.spaceName !== selectedSpace && pin.spaceName !== "Shared") return false;
+      if (effectiveSelectedSpace !== "all" && pin.spaceName !== effectiveSelectedSpace && pin.spaceName !== "Shared")
+        return false;
       return matchesQuery(searchText, pin.title, pin.url, pin.spaceName, pin.folderName);
     });
-  }, [data, searchText, selectedSpace, includePins]);
+  }, [data, searchText, effectiveSelectedSpace, includePins]);
 
   const filteredRemoteDevices = useMemo(() => {
-    if (!includeRemote || selectedSpace !== "all") return [];
+    if (!includeRemote || effectiveSelectedSpace !== "all") return [];
     return (data?.remoteDevices ?? [])
       .map((device) => ({
         ...device,
@@ -98,7 +108,7 @@ export default function SearchTabsCommand() {
       filtering={false}
       searchBarAccessory={
         spaceOptions.length > 1 ? (
-          <List.Dropdown tooltip="Filter by Space" value={selectedSpace} onChange={setSelectedSpace}>
+          <List.Dropdown tooltip="Filter by Space" value={effectiveSelectedSpace} onChange={setSelectedSpace}>
             <List.Dropdown.Item title="All Spaces" value="all" icon={Icon.Layers} />
             {spaceOptions.map((name) => (
               <List.Dropdown.Item
