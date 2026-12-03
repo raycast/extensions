@@ -25,7 +25,9 @@ import {
   confirmedPinOverrides,
   defaultSelectionState,
   mergeSelectionState,
+  rankBySearchText,
   restrictToSelection,
+  searchRank,
   selectedKeys,
   selectedPackages,
   shownPackages,
@@ -224,6 +226,23 @@ describe("toggleSelection / setAllSelection / selectedKeys", () => {
     expect(all.get(selectionKey("formula", "node"))).toBe(false);
     expect(selectedKeys(all).size).toBe(2);
   });
+
+  it("changes only the shown packages when given them — a row the filter hides keeps its selection", () => {
+    const zen = selectionKey("formula", "zen");
+    const ripgrep = selectionKey("formula", "ripgrep");
+    const node = selectionKey("formula", "node");
+    const locked = new Set([node]);
+    const zenExcluded = toggleSelection(defaultSelectionState(toSelectable()), zen);
+
+    const selected = setAllSelection(zenExcluded, true, locked, new Set([ripgrep, node]));
+    expect(selected.get(zen)).toBe(false);
+    expect(selected.get(ripgrep)).toBe(true);
+    expect(selected.get(node)).toBe(false);
+
+    const deselected = setAllSelection(defaultSelectionState(toSelectable()), false, locked, new Set([ripgrep]));
+    expect(deselected.get(zen)).toBe(true);
+    expect(deselected.get(ripgrep)).toBe(false);
+  });
 });
 
 /// Pin changes
@@ -385,6 +404,69 @@ describe("shownPackages", () => {
     const state = defaultSelectionState(packages);
     const run = selectedPackages(shownPackages(packages, "formula", "git"), state);
     expect(names(run)).toEqual(["formula:git", "formula:lazygit"]);
+  });
+});
+
+/// Search matching and ranking, shared by the list and the run
+
+describe("searchRank", () => {
+  it("matches every name with empty or blank search text", () => {
+    expect(searchRank("git", "")).toBe(0);
+    expect(searchRank("git", "   ")).toBe(0);
+  });
+
+  it("ignores spaces and separators on both sides, so several words find a hyphenated or joined name", () => {
+    expect(searchRank("visual-studio-code", "visual studio")).toBeDefined();
+    expect(searchRank("github", "git hub")).toBeDefined();
+    expect(searchRank("node@20", "node 20")).toBeDefined();
+    expect(searchRank("google_chrome", "google-chrome")).toBeDefined();
+  });
+
+  it("ignores case and diacritics", () => {
+    expect(searchRank("GitHub", "GITHUB")).toBe(4);
+    expect(searchRank("café", "cafe")).toBe(4);
+    expect(searchRank("cafe", "Café")).toBe(4);
+    // A decomposed accent (e + U+0301) matches like a precomposed one
+    expect(searchRank("café-tools", "café")).toBe(3);
+  });
+
+  it("matches fuzzily: the search's letters in order, not necessarily together", () => {
+    expect(searchRank("visual-studio-code", "vsc")).toBe(0);
+    expect(searchRank("ripgrep", "rgp")).toBe(0);
+    expect(searchRank("ripgrep", "gir")).toBeUndefined();
+    expect(searchRank("node", "nodejs")).toBeUndefined();
+  });
+
+  it("ranks the whole name over a prefix, a word start, a run anywhere, and a fuzzy match", () => {
+    expect(searchRank("git", "git")).toBe(4);
+    expect(searchRank("github", "git")).toBe(3);
+    expect(searchRank("lazy-git", "git")).toBe(2);
+    expect(searchRank("lazygit", "git")).toBe(1);
+    expect(searchRank("gnu-indent-tool", "git")).toBe(0);
+  });
+});
+
+describe("rankBySearchText", () => {
+  it("drops the names that don't match and puts the best match first", () => {
+    const items = [
+      { name: "lazygit" },
+      { name: "gnu-indent-tool" },
+      { name: "github" },
+      { name: "node" },
+      { name: "git" },
+    ];
+    expect(rankBySearchText(items, "git").map((item) => item.name)).toEqual([
+      "git",
+      "github",
+      "lazygit",
+      "gnu-indent-tool",
+    ]);
+  });
+
+  it("keeps the list order for equal matches and for empty search text", () => {
+    const items = [{ name: "zsh" }, { name: "bash" }, { name: "fish" }];
+    expect(rankBySearchText(items, "sh").map((item) => item.name)).toEqual(["zsh", "bash", "fish"]);
+    expect(rankBySearchText(items, "")).toEqual(items);
   });
 });
 

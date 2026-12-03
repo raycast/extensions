@@ -181,16 +181,18 @@ export function confirmedPinOverrides(
 /**
  * Set every package in the state to the given selected value. Keys in
  * `locked` (pinned packages) are never selected — a pin is a lock, so
- * Select All means "select everything upgradable".
+ * Select All means "select everything upgradable". With `shown`, only those
+ * keys change: Select All under a filter leaves the rows it hides as they were.
  */
 export function setAllSelection(
   state: SelectionState,
   selected: boolean,
   locked: ReadonlySet<string> = new Set(),
+  shown?: ReadonlySet<string>,
 ): Map<string, boolean> {
   const next = new Map<string, boolean>();
-  for (const key of state.keys()) {
-    next.set(key, selected && !locked.has(key));
+  for (const [key, current] of state) {
+    next.set(key, shown && !shown.has(key) ? current : selected && !locked.has(key));
   }
   return next;
 }
@@ -219,11 +221,60 @@ export function selectedPackages(packages: readonly SelectablePackage[], state: 
 }
 
 /**
- * Whether a package name matches the review's search text: case-insensitive,
- * anywhere in the name.
+ * Lowercase, without diacritics, and with spaces and separators removed, so
+ * "Visual Studio" and "visual-studio-code" compare as "visualstudio" and
+ * "visualstudiocode".
  */
-export function matchesSearchText(name: string, searchText: string): boolean {
-  return name.toLowerCase().includes(searchText.trim().toLowerCase());
+function searchForm(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, "");
+}
+
+/**
+ * How well a package name matches the review's search text, as close as we can
+ * get to Raycast's built-in list filter (which the Upgrade All command still
+ * uses, and whose exact rules are not documented): case- and diacritic-insensitive,
+ * ignoring spaces and separators, and fuzzy (the search's letters in order,
+ * not necessarily together). Higher is a better match: 4 the whole name, 3 a
+ * prefix, 2 a run starting a word, 1 a run anywhere, 0 a fuzzy match.
+ * `undefined` when the name does not match; empty search text matches every
+ * name equally.
+ */
+export function searchRank(name: string, searchText: string): number | undefined {
+  const query = searchForm(searchText);
+  if (query === "") return 0;
+  // A separator ends a word; the target is the name's words run together.
+  const words = name.split(/[^\p{L}\p{N}\p{M}]+/u).map(searchForm);
+  const target = words.join("");
+  if (target === query) return 4;
+  if (target.startsWith(query)) return 3;
+  let wordStart = 0;
+  for (const word of words) {
+    if (wordStart > 0 && target.startsWith(query, wordStart)) return 2;
+    wordStart += word.length;
+  }
+  if (target.includes(query)) return 1;
+  let next = 0;
+  for (const char of target) {
+    if (char === query[next]) next++;
+    if (next === query.length) return 0;
+  }
+  return undefined;
+}
+
+/**
+ * The items whose name matches the search text, best match first (see
+ * `searchRank`); equal matches keep their order.
+ */
+export function rankBySearchText<T extends { name: string }>(items: readonly T[], searchText: string): T[] {
+  return items
+    .map((item) => ({ item, rank: searchRank(item.name, searchText) }))
+    .filter((entry): entry is { item: T; rank: number } => entry.rank !== undefined)
+    .sort((a, b) => b.rank - a.rank)
+    .map((entry) => entry.item);
 }
 
 /**
@@ -236,7 +287,9 @@ export function shownPackages<T extends SelectablePackage>(
   kind: PackageKind | undefined,
   searchText: string,
 ): T[] {
-  return packages.filter((pkg) => (kind === undefined || pkg.kind === kind) && matchesSearchText(pkg.name, searchText));
+  return packages.filter(
+    (pkg) => (kind === undefined || pkg.kind === kind) && searchRank(pkg.name, searchText) !== undefined,
+  );
 }
 
 /**

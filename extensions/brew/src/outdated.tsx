@@ -29,7 +29,6 @@ import {
   applyPinOverrides,
   confirmedPinOverrides,
   mergeSelectionState,
-  selectedKeys,
   selectedPackages,
   selectionKey,
   setAllSelection,
@@ -143,29 +142,26 @@ function ShowUpgradesContent() {
     () => new Set(reviewPackages.filter((p) => p.pinned === true).map((p) => selectionKey(p.kind, p.name))),
     [reviewPackages],
   );
-  const selectedCount = selectedKeys(reviewSelection).size;
   const upgradableCount = reviewPackages.length - lockedKeys.size;
-  const allSelected = selectedCount === upgradableCount && upgradableCount > 0;
-  // The run covers the selected rows the list shows: a package the kind filter
-  // or the search hides stays out of it, so Upgrade All never upgrades a
-  // package the user filtered away.
-  const runPackages = useMemo(
+  // The run, Select All and Deselect All cover the rows the list shows: a
+  // package the kind filter or the search hides stays as it is, so Upgrade All
+  // never upgrades a package the user filtered away.
+  const shown = useMemo(
     () =>
-      selectedPackages(
-        shownPackages(
-          reviewPackages,
-          filter === InstallableFilterType.all
-            ? undefined
-            : filter === InstallableFilterType.casks
-              ? "cask"
-              : "formula",
-          searchText,
-        ),
-        reviewSelection,
+      shownPackages(
+        reviewPackages,
+        filter === InstallableFilterType.all ? undefined : filter === InstallableFilterType.casks ? "cask" : "formula",
+        searchText,
       ),
-    [reviewPackages, reviewSelection, filter, searchText],
+    [reviewPackages, filter, searchText],
   );
+  const runPackages = useMemo(() => selectedPackages(shown, reviewSelection), [shown, reviewSelection]);
+  const shownUpgradableCount = shown.filter((p) => p.pinned !== true).length;
+  const allSelected = runPackages.length === shownUpgradableCount && shownUpgradableCount > 0;
   const runTitle = runPackages.length === upgradableCount ? "Upgrade All" : `Upgrade ${runPackages.length} Selected`;
+  // The packages of the run under way, kept from its start: the filter may
+  // change mid-run, and a row outside the run must not read "Pending".
+  const [runKeys, setRunKeys] = useState<ReadonlySet<string>>(new Set());
 
   const handleAction = useCallback(() => {
     // Show the refreshed results, rather than those fetched by the upgrade
@@ -194,14 +190,23 @@ function ShowUpgradesContent() {
     // to release the update lock before the run starts.
     await cancelRefresh();
     if (upgrade.states.size > 0) upgrade.reset();
+    setRunKeys(new Set(packages.map((pkg) => selectionKey(pkg.isCask ? "cask" : "formula", pkg.name))));
     upgrade.upgradeAll(packages);
   }, [upgrade, cancelRefresh, runPackages]);
 
   const toggle = useCallback((key: string) => setSelection(toggleSelection(reviewSelection, key)), [reviewSelection]);
 
   const toggleAll = useCallback(
-    () => setSelection(setAllSelection(reviewSelection, !allSelected, lockedKeys)),
-    [reviewSelection, allSelected, lockedKeys],
+    () =>
+      setSelection(
+        setAllSelection(
+          reviewSelection,
+          !allSelected,
+          lockedKeys,
+          new Set(shown.map((p) => selectionKey(p.kind, p.name))),
+        ),
+      ),
+    [reviewSelection, allSelected, lockedKeys, shown],
   );
 
   const handlePinChange = useCallback(
@@ -223,7 +228,7 @@ function ShowUpgradesContent() {
       const key = selectionKey(isCask ? "cask" : "formula", item.name);
       const pinned = pinOverrides.get(key) ?? item.pinned;
       if (pinned) return { value: PINNED_ICON, tooltip: "Pinned — unpin to include" };
-      if (reviewSelection.get(key) !== true) {
+      if (upgrade.isUpgrading ? !runKeys.has(key) : reviewSelection.get(key) !== true) {
         return {
           value: EXCLUDED_ICON,
           tooltip: upgrade.isUpgrading ? "Not in this upgrade" : "Excluded from upgrade",
@@ -231,7 +236,7 @@ function ShowUpgradesContent() {
       }
       return upgrade.isUpgrading ? statusIcon(undefined) : { value: INCLUDED_ICON, tooltip: "Included in upgrade" };
     },
-    [upgrade.states, upgrade.isUpgrading, pinOverrides, reviewSelection],
+    [upgrade.states, upgrade.isUpgrading, pinOverrides, reviewSelection, runKeys],
   );
 
   // The list partitions rows into Pinned sections and draws the tack from each
