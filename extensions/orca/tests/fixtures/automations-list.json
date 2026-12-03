@@ -1,0 +1,239 @@
+{
+  "ok": true,
+  "result": {
+    "automations": [
+      {
+        "executionTargetType": "local",
+        "executionTargetId": "local",
+        "schedulerOwner": "local_host_service",
+        "missedRunPolicy": "run_once_within_grace",
+        "missedRunGraceMinutes": 60,
+        "createdAt": 1700000000000,
+        "updatedAt": 1700000000000,
+        "timezone": "Europe/Paris",
+        "surface": "chat",
+        "reuseSession": false,
+        "workspaceId": null,
+        "baseBranch": null,
+        "id": "auto-daily",
+        "name": "Morning triage",
+        "prompt": "Summarize the open issues.",
+        "precheck": {
+          "command": "git fetch && git diff --quiet origin/main",
+          "timeoutSeconds": 60
+        },
+        "agentId": "claude",
+        "launchPreferences": {
+          "model": "sonnet-5",
+          "options": {
+            "effort": "high"
+          }
+        },
+        "projectId": "repo-checkout",
+        "runContext": {
+          "kind": "workspace-run",
+          "projectId": "github:acme/checkout",
+          "hostId": "local",
+          "projectHostSetupId": "repo-checkout",
+          "repoId": "repo-checkout",
+          "path": "/Users/you/code/checkout"
+        },
+        "sourceContext": {
+          "kind": "task-source",
+          "provider": "github",
+          "projectId": "github:acme/checkout",
+          "hostId": "local",
+          "providerIdentity": {
+            "provider": "github",
+            "owner": "acme",
+            "repo": "checkout"
+          }
+        },
+        "workspaceMode": "new_per_run",
+        "rrule": "FREQ=DAILY;BYHOUR=9;BYMINUTE=30",
+        "dtstart": 1700000000000,
+        "enabled": true,
+        "nextRunAt": 1700090000000,
+        "lastRunAt": 1700003600000
+      },
+      {
+        "executionTargetType": "local",
+        "executionTargetId": "local",
+        "schedulerOwner": "local_host_service",
+        "missedRunPolicy": "run_once_within_grace",
+        "missedRunGraceMinutes": 60,
+        "createdAt": 1700000000000,
+        "updatedAt": 1700000000000,
+        "timezone": "Europe/Paris",
+        "surface": "chat",
+        "reuseSession": false,
+        "workspaceId": null,
+        "baseBranch": null,
+        "id": "auto-weekdays",
+        "name": "Standup notes",
+        "prompt": "Draft the standup.",
+        "precheck": null,
+        "agentId": "codex",
+        "projectId": "repo-api",
+        "runContext": {
+          "kind": "workspace-run",
+          "projectId": "repo:api",
+          "hostId": "local",
+          "projectHostSetupId": "repo-api",
+          "repoId": "repo-api",
+          "path": "/Users/you/code/api"
+        },
+        "workspaceMode": "existing",
+        "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=8;BYMINUTE=0",
+        "dtstart": 1700000000000,
+        "enabled": false,
+        "nextRunAt": 1700100000000
+      },
+      {
+        "executionTargetType": "local",
+        "executionTargetId": "local",
+        "schedulerOwner": "local_host_service",
+        "missedRunPolicy": "run_once_within_grace",
+        "missedRunGraceMinutes": 60,
+        "createdAt": 1700000000000,
+        "updatedAt": 1700000000000,
+        "timezone": "Europe/Paris",
+        "surface": "chat",
+        "reuseSession": false,
+        "workspaceId": null,
+        "baseBranch": null,
+        "id": "auto-events",
+        "name": "On pull request",
+        "prompt": "Review the pull request.",
+        "precheck": null,
+        "agentId": "claude",
+        "projectId": "repo-api",
+        "runContext": {
+          "kind": "workspace-run",
+          "projectId": "repo:api",
+          "hostId": "local",
+          "projectHostSetupId": "repo-api",
+          "repoId": "repo-api",
+          "path": "/Users/you/code/api"
+        },
+        "workspaceMode": "new_per_run",
+        "on": [
+          {
+            "kind": "github",
+            "event": "pull_request.opened"
+          }
+        ],
+        "rrule": null,
+        "dtstart": null,
+        "enabled": true,
+        "nextRunAt": null
+      },
+      {
+        "executionTargetType": "local",
+        "executionTargetId": "local",
+        "schedulerOwner": "local_host_service",
+        "missedRunPolicy": "run_once_within_grace",
+        "missedRunGraceMinutes": 60,
+        "createdAt": 1700000000000,
+        "updatedAt": 1700000000000,
+        "timezone": "Europe/Paris",
+        "surface": "chat",
+        "reuseSession": false,
+        "workspaceId": null,
+        "baseBranch": null,
+        "id": "auto-bot",
+        "name": "Scout digest",
+        "prompt": "Send the weekly digest.",
+        "precheck": null,
+        "agentId": "claude",
+        "projectId": "",
+        "runContext": null,
+        "bot": {
+          "botId": "bot-02",
+          "runsIn": "new",
+          "resultsTo": "chat"
+        },
+        "workspaceMode": "new_per_run",
+        "rrule": "FREQ=WEEKLY;BYDAY=FR;BYHOUR=17;BYMINUTE=0",
+        "dtstart": 1700000000000,
+        "enabled": true,
+        "nextRunAt": 1700200000000
+      },
+      {
+        "executionTargetType": "local",
+        "executionTargetId": "local",
+        "schedulerOwner": "local_host_service",
+        "missedRunPolicy": "run_once_within_grace",
+        "missedRunGraceMinutes": 60,
+        "createdAt": 1700000000000,
+        "updatedAt": 1700000000000,
+        "timezone": "Europe/Paris",
+        "surface": "chat",
+        "reuseSession": false,
+        "workspaceId": null,
+        "baseBranch": null,
+        "id": "auto-wait",
+        "name": "Wait for the release",
+        "prompt": "Check the release.",
+        "precheck": null,
+        "agentId": "claude",
+        "projectId": "repo-api",
+        "runContext": null,
+        "workspaceMode": "new_per_run",
+        "once": {
+          "by": 1700300000000
+        },
+        "rrule": null,
+        "dtstart": null,
+        "enabled": true,
+        "nextRunAt": null
+      }
+    ],
+    "items": [
+      {
+        "automationId": "auto-daily",
+        "selector": {
+          "kind": "self"
+        },
+        "usageSummary": {
+          "knownRuns": 3,
+          "unavailableRuns": 0,
+          "inputTokens": 1,
+          "outputTokens": 1,
+          "cacheTokens": 0,
+          "reasoningOutputTokens": 0,
+          "totalTokens": 2,
+          "estimatedCostUsd": null,
+          "lastRunStatus": "completed",
+          "lastRunAt": 1700003600000,
+          "lastRunListedAt": 1700003600000
+        }
+      },
+      {
+        "automationId": "auto-bot",
+        "selector": {
+          "kind": "self"
+        },
+        "usageSummary": {
+          "knownRuns": 3,
+          "unavailableRuns": 0,
+          "inputTokens": 1,
+          "outputTokens": 1,
+          "cacheTokens": 0,
+          "reasoningOutputTokens": 0,
+          "totalTokens": 2,
+          "estimatedCostUsd": null,
+          "lastRunStatus": "failed",
+          "lastRunAt": 1700001000000
+        }
+      },
+      {
+        "automationId": "auto-weekdays",
+        "selector": {
+          "kind": "self"
+        }
+      }
+    ],
+    "orphanCount": 0
+  }
+}
