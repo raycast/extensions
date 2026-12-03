@@ -1,8 +1,9 @@
 import { environment, getPreferenceValues } from "@raycast/api";
-import { execFile } from "node:child_process";
+import { ChildProcess, execFile, spawn } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { createInterface } from "node:readline";
 import { promisify } from "node:util";
 
 export type Session = { session_id: string; label: string; cwds: string[] };
@@ -253,6 +254,52 @@ export async function allSessions() {
   const lists = await Promise.allSettled([hostSessions(), ...remote.map((h) => hostSessions(h))]);
   if (lists[0].status === "rejected") throw lists[0].reason;
   return lists.flatMap((l) => (l.status === "fulfilled" ? l.value : []));
+}
+
+// Reading sessions connects a client to each of them, so these events follow every reload
+const OWN_EVENTS = new Set(["client_joined", "client_left", "client_connected", "client_disconnected"]);
+
+// Calls onChange whenever something changes in a session on this Mac or the given hosts, until the
+// returned function is called. A stream that ends (Rex quit, a host went away) restarts after a few
+// seconds and reports a change, since events may have been missed in between.
+export function watchSessions(hosts: string[], onChange: () => void) {
+  let stopped = false;
+  const children = new Set<ChildProcess>();
+  const timers = new Set<NodeJS.Timeout>();
+
+  const watch = (host?: string) => {
+    const child = spawn(rexPath(), ["--autostart=false", ...(host ? ["-S", host] : []), "events", "--all", "--json"], {
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    children.add(child);
+    createInterface({ input: child.stdout! }).on("line", (line) => {
+      try {
+        const event = JSON.parse(line) as { type: string; payload?: { event?: { type?: string } } };
+        if (!OWN_EVENTS.has(event.payload?.event?.type ?? event.type)) onChange();
+      } catch {
+        // Not an event
+      }
+    });
+    child.on("error", () => undefined);
+    child.on("close", () => {
+      children.delete(child);
+      if (stopped) return;
+      const timer = setTimeout(() => {
+        timers.delete(timer);
+        watch(host);
+        onChange();
+      }, 5000);
+      timers.add(timer);
+    });
+  };
+
+  watch();
+  hosts.forEach(watch);
+  return () => {
+    stopped = true;
+    timers.forEach(clearTimeout);
+    children.forEach((child) => child.kill());
+  };
 }
 
 type Opened = { session_id: string; switched: boolean; switch_error?: string };

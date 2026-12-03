@@ -12,7 +12,7 @@ import {
 import { showFailureToast, useCachedPromise, useCachedState } from "@raycast/utils";
 import { useEffect } from "react";
 import { reveal } from "./reveal";
-import { allSessions, closeTab, goToTab, newTabIn, RexSession, State, Tab, tilde } from "./rex";
+import { allSessions, closeTab, goToTab, newTabIn, RexSession, State, Tab, tilde, watchSessions } from "./rex";
 
 const STATES: Record<State, { title: string; icon: Icon; color: Color }> = {
   blocked: { title: "Needs you", icon: Icon.ExclamationMark, color: Color.Orange },
@@ -46,14 +46,24 @@ export default function Command() {
     keepPreviousData: true,
   });
 
-  // Statuses change while the list is open
-  useEffect(() => {
-    const timer = setInterval(revalidate, 5000);
-    return () => clearInterval(timer);
-  }, [revalidate]);
-
   const sessions = data ?? [];
   const hosts = [...new Set(sessions.map((s) => s.host).filter((h): h is string => Boolean(h)))];
+
+  // Reload as tabs change while the list is open, once for a burst of events
+  const watched = hosts.join("\n");
+  useEffect(() => {
+    let timer: NodeJS.Timeout | undefined;
+    const stop = watchSessions(watched ? watched.split("\n") : [], () => {
+      timer ??= setTimeout(() => {
+        timer = undefined;
+        revalidate();
+      }, 300);
+    });
+    return () => {
+      stop();
+      clearTimeout(timer);
+    };
+  }, [watched, revalidate]);
   const waiting = sessions.flatMap((s) => s.tabs).filter((t) => t.state === "blocked").length;
 
   const item = (session: RexSession, tab: Tab) => {
