@@ -2,7 +2,7 @@
 
 ## [Add Watch Faces MCP Server] - {PR_MERGE_DATE}
 
-- Add Watch Faces to the official registry: search the watchfaces.co catalog of Apple Watch faces by style, theme, colour, keyword, Apple Watch model or face type, look up a face, list themed collections and find install and troubleshooting guides. 5 read-only tools. Hosted Streamable HTTP server at https://watchfaces.co/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+- Add Watch Faces to the official registry: search the watchfaces.co catalog of Apple Watch faces by style, theme, color, keyword, Apple Watch model or face type, look up a face, list themed collections and find install and troubleshooting guides. 5 read-only tools. Hosted Streamable HTTP server at https://watchfaces.co/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
 ## [Add DataXAPI MCP Server] - 2026-12-03
 

@@ -10,7 +10,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "watchfaces",
     title: "Watch Faces",
     description:
-      "Search the watchfaces.co catalog of Apple Watch faces from your assistant: find faces by style, theme, colour, keyword, Apple Watch model or face type, look one up by name or link, list themed collections, and find install and troubleshooting guides. 5 read-only tools. Official server run by watchfaces.co. Hosted Streamable HTTP server with no sign-in or API key. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+      "Search the watchfaces.co catalog of Apple Watch faces from your assistant: find faces by style, theme, color, keyword, Apple Watch model or face type, look one up by name or link, list themed collections, and find install and troubleshooting guides. 5 read-only tools. Official server run by watchfaces.co. Hosted Streamable HTTP server with no sign-in or API key. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
     icon: "https://watchfaces.co/web-app-icon-512.png",
     homepage: "https://watchfaces.co/mcp/",
     configuration: {
