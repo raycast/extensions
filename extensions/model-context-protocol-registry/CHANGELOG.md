@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add WA Smart Sender MCP Server] - 2026-12-03
+
+- Add WA Smart Sender to the official registry: WhatsApp Business on the official Meta Cloud API (conversations, contacts, templates, campaigns, AI agents and flows). Hosted Streamable HTTP server at https://public-api.wsmartsender.com/mcp with OAuth sign-in or an API key header, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Sonnaru MCP Server] - 2026-12-03
 
 - Add Sonnaru to the official registry: connects the parts of AI work that need a person (native review of Korean text written or translated by AI, human judgment, on-site checks in Korea) with real people in Korea. 3 read-only tools. Hosted Streamable HTTP server at https://sonnaru.com/mcp/public with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.
