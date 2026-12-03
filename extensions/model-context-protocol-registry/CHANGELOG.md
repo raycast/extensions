@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Nudger MCP Server] - {PR_MERGE_DATE}
+## [Add Nudger MCP Server] - 2026-12-03
 
 - Add Nudger to the official registry: eco product comparison for France with Nudger's ImpactScore out of 20, EU energy labels, prices and used or refurbished offers. Hosted Streamable HTTP server at https://mcp.nudger.fr/mcp with no sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free.
 
