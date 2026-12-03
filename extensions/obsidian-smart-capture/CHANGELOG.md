@@ -1,6 +1,6 @@
 # Obsidian Smart Capture Changelog
 
-## [Fix Capturing to an Existing Note] - {PR_MERGE_DATE}
+## [Fix Capturing to an Existing Note] - 2026-12-03
 
 - Captures to a note that already exists are now appended to it instead of only opening the note and discarding the captured text ([#24733](https://github.com/raycast/extensions/issues/24733))
 - Fixed the capture link being opened twice on every capture
