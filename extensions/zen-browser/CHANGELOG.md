@@ -1,5 +1,9 @@
 # Zen Changelog
 
+## [Update Maintainer Status] - {PR-MERGE-DATE}
+
+- Marked Keyruu as a past contributor to opt out of automatic maintainer notifications.
+
 ## [Fix Search With Quotes and Wildcards] - 2026-11-07
 
 - Fixed history and bookmark search failing with an SQL error when the search text contains an apostrophe, and `%` and `_` in the search text now match literally.
