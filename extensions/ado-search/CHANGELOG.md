@@ -1,6 +1,6 @@
 # Azure DevOps Repository Search
 
-## [Sprint Work Items, Search Work Items and Create Work Item commands] - {PR_MERGE_DATE}
+## [Sprint Work Items, Search Work Items and Create Work Item commands] - 2026-12-03
 - Added a "Sprint Work Items" command: the work items of the current or any other sprint, in the same order and hierarchy as the sprint backlog, grouped by User Story or by state, with story points and hours when the process has them. Its detail shows the description, acceptance criteria, comments, hours and links to related items, pull requests and commits. A "New Task" action creates a Task in the sprint under the selected story.
 - Added a "Search Work Items" command to find any work item of the project by number or by words in its title or description.
 - Added a "Create Work Item" command that opens the work item form directly, with optional defaults (project, type, area, sprint, assignee, create branch) that hide those fields. The "New Work Item" action of My Work Items is unchanged.
