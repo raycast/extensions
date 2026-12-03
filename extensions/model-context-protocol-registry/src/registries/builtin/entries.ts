@@ -7,6 +7,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "cue-queue",
+    title: "Cue-Queue",
+    description:
+      "Turn business processes into AI workflows: one workspace where your team and its AI assistants do the work together. Read and write the instructions and documents your work runs on, keep work items in pipelines several assistants and people work through at once, search by name, phrase or meaning, and open dashboards over the workspace. Official server run by Quantod. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration or a client ID metadata document, and PKCE); a Cue-Queue account is required (free to start), and you sign in through the browser with no API key. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://cue-queue.com/icon-512.png",
+    homepage: "https://cue-queue.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.cue-queue.com"],
+    },
+    remoteUrl: "https://mcp.cue-queue.com",
+  },
+  {
     name: "everme",
     title: "EverMe",
     description:
