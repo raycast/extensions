@@ -6,6 +6,7 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -142,91 +143,103 @@ export async function triggerMusouURL(
     closeRaycast?: boolean;
   },
 ): Promise<boolean> {
-  const install = await findMusouInstallation();
-  if (!install) {
-    await showMusouNotInstalledToast();
-    return false;
-  }
-
-  const requiresOptIn = options.requiresOptIn ?? true;
-  const targetURL = `musou://${action}`;
-
-  if (requiresOptIn) {
-    const allowed = await isURLAutomationEnabled();
-    if (!allowed) {
-      await open(targetURL);
-      await showToast({
-        style: Toast.Style.Animated,
-        title: "Enable URL Automation in Musou",
-        message:
-          "Turn on Allow URL automation in Musou Settings > More > Automation, then retry.",
-        primaryAction: {
-          title: "Open Musou Settings",
-          onAction: () => {
-            void open("musou://settings");
-          },
-        },
-      });
+  try {
+    const install = await findMusouInstallation();
+    if (!install) {
+      await showMusouNotInstalledToast();
       return false;
     }
-  }
 
-  if (options.closeRaycast ?? true) {
-    await closeMainWindow();
-  }
+    const requiresOptIn = options.requiresOptIn ?? true;
+    const targetURL = `musou://${action}`;
 
-  if (options.foreground) {
-    await open(targetURL);
-  } else {
-    // Use `open -g` so background actions like Toggle Pin Active Window never steal frontmost focus.
-    await execFileAsync("/usr/bin/open", ["-g", targetURL], { timeout: 3000 });
-  }
+    if (requiresOptIn) {
+      const allowed = await isURLAutomationEnabled();
+      if (!allowed) {
+        await open(targetURL);
+        await showToast({
+          style: Toast.Style.Animated,
+          title: "Enable URL Automation in Musou",
+          message:
+            "Turn on Allow URL automation in Musou Settings > More > Automation, then retry.",
+          primaryAction: {
+            title: "Open Musou Settings",
+            onAction: () => {
+              void open("musou://settings");
+            },
+          },
+        });
+        return false;
+      }
+    }
 
-  await showHUD(options.hudTitle);
-  return true;
+    if (options.closeRaycast ?? true) {
+      await closeMainWindow();
+    }
+
+    if (options.foreground) {
+      await open(targetURL);
+    } else {
+      // Use `open -g` so background actions like Toggle Pin Active Window never steal frontmost focus.
+      await execFileAsync("/usr/bin/open", ["-g", targetURL], {
+        timeout: 3000,
+      });
+    }
+
+    await showHUD(options.hudTitle);
+    return true;
+  } catch (error) {
+    await showFailureToast(error, { title: "Failed to run Musou action" });
+    return false;
+  }
 }
 
 export async function sendMusouAgentAlert(
   rawMessage: string,
 ): Promise<boolean> {
-  const install = await findMusouInstallation();
-  if (!install) {
-    await showMusouNotInstalledToast();
-    return false;
-  }
+  try {
+    const install = await findMusouInstallation();
+    if (!install) {
+      await showMusouNotInstalledToast();
+      return false;
+    }
 
-  const message = rawMessage.trim();
-  if (!message) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Message Required",
-      message: "Enter a short alert message to send to Musou.",
-    });
-    return false;
-  }
+    const message = rawMessage.trim();
+    if (!message) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Message Required",
+        message: "Enter a short alert message to send to Musou.",
+      });
+      return false;
+    }
 
-  if (!install.oledctlPath) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Musou CLI Helper Not Found",
-      message:
-        "Reinstall Musou from musouapp.com so Contents/MacOS/oledctl is available.",
-      primaryAction: {
-        title: NOT_INSTALLED_PRIMARY_ACTION,
-        onAction: () => {
-          void open(MUSOU_DOWNLOAD_URL);
+    if (!install.oledctlPath) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Musou CLI Helper Not Found",
+        message:
+          "Reinstall Musou from musouapp.com so Contents/MacOS/oledctl is available.",
+        primaryAction: {
+          title: NOT_INSTALLED_PRIMARY_ACTION,
+          onAction: () => {
+            void open(MUSOU_DOWNLOAD_URL);
+          },
         },
-      },
+      });
+      return false;
+    }
+
+    // Always pass arguments directly to execFile (never a shell) to prevent command injection.
+    await execFileAsync(install.oledctlPath, ["news", message], {
+      timeout: 3000,
     });
+    await showHUD(`Sent Musou alert: ${message}`);
+    return true;
+  } catch (error) {
+    await showFailureToast(error, { title: "Failed to send Musou alert" });
     return false;
   }
-
-  // Always pass arguments directly to execFile (never a shell) to prevent command injection.
-  await execFileAsync(install.oledctlPath, ["news", message], {
-    timeout: 3000,
-  });
-  await showHUD(`Sent Musou alert: ${message}`);
-  return true;
 }
 
 function parseStateSnapshot(raw: string): MusouLiveStatus | null {
@@ -273,9 +286,15 @@ export async function readMusouLiveStatus(
     return null;
   }
 
-  const prevMtime = fs.existsSync(STATE_JSON_PATH)
-    ? fs.statSync(STATE_JSON_PATH).mtimeMs
-    : -1;
+  let prevMtime = -1;
+  try {
+    if (fs.existsSync(STATE_JSON_PATH)) {
+      prevMtime = fs.statSync(STATE_JSON_PATH).mtimeMs;
+    }
+  } catch {
+    prevMtime = -1;
+  }
+
   try {
     await execFileAsync(install.oledctlPath, ["status", "inspect"], {
       timeout: 1500,
@@ -286,22 +305,30 @@ export async function readMusouLiveStatus(
 
   const deadline = Date.now() + 450;
   while (Date.now() < deadline) {
-    if (fs.existsSync(STATE_JSON_PATH)) {
-      const stat = fs.statSync(STATE_JSON_PATH);
-      if (stat.mtimeMs !== prevMtime || prevMtime === -1) {
-        const parsed = parseStateSnapshot(
-          fs.readFileSync(STATE_JSON_PATH, "utf-8"),
-        );
-        if (parsed) {
-          return parsed;
+    try {
+      if (fs.existsSync(STATE_JSON_PATH)) {
+        const stat = fs.statSync(STATE_JSON_PATH);
+        if (stat.mtimeMs !== prevMtime || prevMtime === -1) {
+          const parsed = parseStateSnapshot(
+            fs.readFileSync(STATE_JSON_PATH, "utf-8"),
+          );
+          if (parsed) {
+            return parsed;
+          }
         }
       }
+    } catch {
+      // Ignore transient file-read races while Musou writes the snapshot.
     }
     await new Promise((resolve) => setTimeout(resolve, 40));
   }
 
-  if (fs.existsSync(STATE_JSON_PATH)) {
-    return parseStateSnapshot(fs.readFileSync(STATE_JSON_PATH, "utf-8"));
+  try {
+    if (fs.existsSync(STATE_JSON_PATH)) {
+      return parseStateSnapshot(fs.readFileSync(STATE_JSON_PATH, "utf-8"));
+    }
+  } catch {
+    return null;
   }
   return null;
 }

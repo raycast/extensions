@@ -14,11 +14,11 @@ Download Musou from [musouapp.com][musou-site]. It includes a 14-day full free t
 
 ## Commands
 
-- **Control Musou**: Browse and run Musou blackout, focus, video, and alert actions from one view.
+- **Control Musou**: Browse and run Musou blackout, focus, and video actions from one view.
 - **Toggle Work Focus**: Turn everything outside your active window pure black inside your current Space.
-- **Black Out Screens**: Immediately drop all covered Mac displays to pure `#000000` black.
+- **Black out Screens**: Immediately drop all covered Mac displays to pure `#000000` black.
 - **Toggle Pin Active Window**: Keep your current window lit beside your active work during Work Focus.
-- **Only the Video Mode**: Black out browser clutter and sidebars around your playing video.
+- **Enable Video Mode**: Black out browser clutter and sidebars around your playing video.
 - **Wake Screens**: Instantly restore your desktop and lift any active Musou blackout.
 - **Send Agent Alert**: Send a local `oledctl` alert so an AI agent or script can gently wake Musou.
 - **Open Musou Settings**: Open Musou preferences to configure displays, effects, shortcuts, and alerts.

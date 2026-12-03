@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Color, Detail, Icon, List } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import {
   findMusouInstallation,
   isURLAutomationEnabled,
@@ -42,10 +42,10 @@ const ACTIONS: QuickActionItem[] = [
   },
   {
     id: "only-video",
-    title: "Only the Video Mode",
+    title: "Enable Video Mode",
     subtitle:
       "Black out browser clutter and sidebars around your playing video.",
-    hudTitle: "Switched Musou to Only the Video",
+    hudTitle: "Enabled Musou Video Mode",
     icon: Icon.Video,
     section: "Modes",
     requiresOptIn: true,
@@ -53,10 +53,10 @@ const ACTIONS: QuickActionItem[] = [
   },
   {
     id: "follow-mouse",
-    title: "Follow the Mouse Mode",
+    title: "Enable Follow Mouse Mode",
     subtitle:
       "Reveal whichever window your pointer moves over or clicks while keeping the rest black.",
-    hudTitle: "Switched Musou to Follow the Mouse",
+    hudTitle: "Enabled Musou Follow Mouse Mode",
     icon: Icon.Compass,
     section: "Modes",
     requiresOptIn: true,
@@ -64,10 +64,10 @@ const ACTIONS: QuickActionItem[] = [
   },
   {
     id: "away",
-    title: "Away Mode",
+    title: "Enable Away Mode",
     subtitle:
       "Black out idle covered displays automatically while keeping playing video lit.",
-    hudTitle: "Switched Musou to Away Mode",
+    hudTitle: "Enabled Musou Away Mode",
     icon: Icon.Moon,
     section: "Modes",
     requiresOptIn: true,
@@ -75,7 +75,7 @@ const ACTIONS: QuickActionItem[] = [
   },
   {
     id: "blackout",
-    title: "Black Out Screens",
+    title: "Black out Screens",
     subtitle:
       "Immediately drop all covered Mac displays to pure #000000 black.",
     hudTitle: "Blacking Out Screens with Musou",
@@ -132,32 +132,36 @@ const ACTIONS: QuickActionItem[] = [
   },
 ];
 
-export default function ControlMusouCommand() {
-  const [isLoading, setIsLoading] = useState(true);
-  const [install, setInstall] = useState<MusouInstallation | null>(null);
-  const [status, setStatus] = useState<MusouLiveStatus | null>(null);
-  const [automationEnabled, setAutomationEnabled] = useState<boolean>(true);
+interface MusouViewState {
+  install: MusouInstallation | null;
+  status: MusouLiveStatus | null;
+  automationEnabled: boolean;
+}
 
-  async function refreshState() {
-    setIsLoading(true);
-    const found = await findMusouInstallation();
-    setInstall(found);
-    if (found) {
-      const [liveStatus, urlEnabled] = await Promise.all([
-        readMusouLiveStatus(found),
-        isURLAutomationEnabled(),
-      ]);
-      setStatus(liveStatus);
-      setAutomationEnabled(urlEnabled);
-    } else {
-      setStatus(null);
-    }
-    setIsLoading(false);
+async function loadMusouState(): Promise<MusouViewState> {
+  const install = await findMusouInstallation();
+  if (!install) {
+    return { install: null, status: null, automationEnabled: true };
   }
+  const [status, automationEnabled] = await Promise.all([
+    readMusouLiveStatus(install),
+    isURLAutomationEnabled(),
+  ]);
+  return { install, status, automationEnabled };
+}
 
-  useEffect(() => {
-    void refreshState();
-  }, []);
+export default function ControlMusouCommand() {
+  const { isLoading, data, revalidate } = usePromise(loadMusouState, [], {
+    onError: async (error) => {
+      await showFailureToast(error, {
+        title: "Failed to load Musou status",
+      });
+    },
+  });
+
+  const install = data?.install ?? null;
+  const status = data?.status ?? null;
+  const automationEnabled = data?.automationEnabled ?? true;
 
   if (!isLoading && !install) {
     const markdown = [
@@ -188,7 +192,7 @@ export default function ControlMusouCommand() {
             <Action
               title="Check Again"
               icon={Icon.ArrowClockwise}
-              onAction={() => void refreshState()}
+              onAction={() => revalidate()}
             />
           </ActionPanel>
         }
@@ -233,7 +237,7 @@ export default function ControlMusouCommand() {
                 <Action
                   title="Refresh Status"
                   icon={Icon.ArrowClockwise}
-                  onAction={() => void refreshState()}
+                  onAction={() => revalidate()}
                 />
               </ActionPanel>
             }
@@ -265,7 +269,7 @@ export default function ControlMusouCommand() {
                 <Action
                   title="Refresh Status"
                   icon={Icon.ArrowClockwise}
-                  onAction={() => void refreshState()}
+                  onAction={() => revalidate()}
                 />
                 <Action
                   title="Open Musou Settings"
@@ -308,7 +312,7 @@ export default function ControlMusouCommand() {
                 <Action
                   title="Refresh Status"
                   icon={Icon.ArrowClockwise}
-                  onAction={() => void refreshState()}
+                  onAction={() => revalidate()}
                 />
               </ActionPanel>
             }
@@ -340,7 +344,7 @@ export default function ControlMusouCommand() {
                 <Action
                   title="Refresh Status"
                   icon={Icon.ArrowClockwise}
-                  onAction={() => void refreshState()}
+                  onAction={() => revalidate()}
                 />
               </ActionPanel>
             }
