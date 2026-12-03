@@ -9,9 +9,9 @@ const EXTENSIONS = [...OFFICE_EXTENSIONS, ...IMAGE_EXTENSIONS];
 type Input = {
   /**
    * Absolute paths (or paths starting with `~`) of Office documents (Word, Excel, PowerPoint, OpenDocument, RTF, text)
-   * or images. Leave empty to use the files selected in Finder.
+   * or images. Use get-finder-selection first when the user means the files selected in Finder.
    */
-  paths?: string[];
+  paths: string[];
 };
 
 export const confirmation: Tool.Confirmation<Input> = (input) =>
@@ -19,7 +19,7 @@ export const confirmation: Tool.Confirmation<Input> = (input) =>
 
 /**
  * Converts documents or images to PDF with Stirling PDF. Each document gives its own PDF; all images go into one PDF,
- * sorted by name. Results are saved next to the originals.
+ * sorted by name. Results are new files, saved next to the originals or in the results folder chosen in the preferences.
  */
 export default async function tool(input: Input) {
   const { files, problem } = await resolveFiles(input.paths, EXTENSIONS);

@@ -237,58 +237,61 @@
     "@types/react": "19.3.0",
     "eslint": "^10.13.0",
     "prettier": "^3.9.10",
-    "typescript": "^6.0.3",
-    "vitest": "^4.0.0"
+    "typescript": "^6.0.3"
   },
   "scripts": {
     "build": "ray build",
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
-    "test": "vitest run",
     "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
     "publish": "npx @raycast/api@latest publish"
   },
   "tools": [
     {
+      "name": "get-finder-selection",
+      "title": "Get Finder Selection",
+      "description": "Get the paths of the files selected in Finder, to pass them to the other tools."
+    },
+    {
       "name": "compress-pdf",
       "title": "Compress PDF",
-      "description": "Compress PDF files with Stirling PDF and save the results next to the originals."
+      "description": "Compress PDF files with Stirling PDF. Results are saved next to the originals or in the results folder chosen in the preferences."
     },
     {
       "name": "merge-pdfs",
       "title": "Merge PDFs",
-      "description": "Merge several PDF files into one, in a given order, with Stirling PDF."
+      "description": "Merge several PDF files into one, in a given order, with Stirling PDF. The result is saved next to the first file or in the results folder chosen in the preferences."
     },
     {
       "name": "split-pdf",
       "title": "Split PDF",
-      "description": "Split a PDF after given pages, by pages per file, by number of files or by size, into a ZIP file."
+      "description": "Split a PDF after given pages, by pages per file, by number of files or by size, into a ZIP file saved next to the original or in the results folder chosen in the preferences."
     },
     {
       "name": "ocr-pdf",
       "title": "OCR PDF",
-      "description": "Make scanned PDF files searchable by adding a recognized text layer."
+      "description": "Make scanned PDF files searchable by adding a recognized text layer. Results are saved next to the originals or in the results folder chosen in the preferences."
     },
     {
       "name": "convert-pdf",
       "title": "Convert PDF",
-      "description": "Convert PDF files to Word, OpenDocument, RTF, text, Markdown, PDF/A or images."
+      "description": "Convert PDF files to Word, OpenDocument, RTF, text, Markdown, PDF/A or images. Results are saved next to the originals or in the results folder chosen in the preferences."
     },
     {
       "name": "convert-to-pdf",
       "title": "Convert to PDF",
-      "description": "Convert Office documents or images to PDF."
+      "description": "Convert Office documents or images to PDF. Results are saved next to the originals or in the results folder chosen in the preferences."
     },
     {
       "name": "organize-pages",
       "title": "Organize Pages",
-      "description": "Rotate, remove, keep, reorder or reverse the pages of a PDF."
+      "description": "Rotate, remove, keep, reorder or reverse the pages of a PDF. The result is saved next to the original or in the results folder chosen in the preferences."
     },
     {
       "name": "watermark-pdf",
       "title": "Watermark PDF",
-      "description": "Add a text watermark to PDF files."
+      "description": "Add a text watermark to PDF files. Results are saved next to the originals or in the results folder chosen in the preferences."
     },
     {
       "name": "read-pdf-text",
@@ -297,7 +300,7 @@
     }
   ],
   "ai": {
-    "instructions": "Stirling PDF processes PDF files on the user's Stirling server or on Stirling Cloud. File paths must be absolute or start with ~; when the user gives no path, call the tool without one to use the Finder selection. Tools never overwrite a file: results are saved next to the originals or in the folder chosen in the preferences, and the tool returns their paths in savedFiles. Report the saved file names and any problem field exactly; never claim a file was created when savedFiles is empty. To answer questions about a PDF or summarize it, call read-pdf-text and answer from its text instead of dumping it; if read-pdf-text returns a note that no text was found, the PDF is scanned: run ocr-pdf, then read-pdf-text on the OCR result. For merge-pdfs, keep the order the user asked for. Redacting, adding or removing passwords, sanitizing and signing are not available as tools: tell the user to run the Redact PDF, Protect / Unlock PDF, Sanitize PDF or Sign PDF commands.",
+    "instructions": "Stirling PDF processes PDF files on the user's Stirling server or on Stirling Cloud. Every tool that processes files takes explicit paths, absolute or starting with ~. When the user refers to the files selected in Finder, call get-finder-selection first and pass its paths; never guess paths. Tools never overwrite a file: results are saved next to the originals or in the folder chosen in the preferences, and the tool returns their paths in savedFiles. Report the saved file names and any problem field exactly; never claim a file was created when savedFiles is empty. To answer questions about a PDF or summarize it, call read-pdf-text and answer from its text instead of dumping it; if read-pdf-text returns a note that no text was found, the PDF is scanned: run ocr-pdf, then read-pdf-text on the OCR result. For merge-pdfs, keep the order the user asked for. For split-pdf, give exactly one of afterPages, pagesPerFile, numberOfFiles or maxSize. Redacting, adding or removing passwords, sanitizing and signing are not available as tools: tell the user to run the Redact PDF, Protect / Unlock PDF, Sanitize PDF or Sign PDF commands.",
     "evals": [
       {
         "input": "@stirling-pdf compress ~/Documents/report.pdf",
@@ -350,13 +353,26 @@
       {
         "input": "@stirling-pdf summarize the PDF selected in Finder",
         "mocks": {
+          "get-finder-selection": {
+            "files": [
+              "/Users/me/Documents/annual-report.pdf"
+            ]
+          },
           "read-pdf-text": {
             "text": "# Annual Report 2026\n\nRevenue grew 12% in every region. The board approved a new office in Lyon."
           }
         },
         "expected": [
           {
-            "callsTool": "read-pdf-text"
+            "callsTool": "get-finder-selection"
+          },
+          {
+            "callsTool": {
+              "name": "read-pdf-text",
+              "arguments": {
+                "path": "/Users/me/Documents/annual-report.pdf"
+              }
+            }
           },
           {
             "meetsCriteria": "Summarizes the report: revenue grew 12% and a new office in Lyon was approved"
@@ -447,6 +463,56 @@
                   "~/Documents/plan.pdf"
                 ],
                 "text": "DRAFT"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@stirling-pdf turn ~/Pictures/scan-1.png and ~/Pictures/scan-2.png into a PDF",
+        "mocks": {
+          "convert-to-pdf": {
+            "savedFiles": [
+              "/Users/me/Pictures/scan-1-converted.pdf"
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "convert-to-pdf",
+              "arguments": {
+                "paths": [
+                  "~/Pictures/scan-1.png",
+                  "~/Pictures/scan-2.png"
+                ]
+              }
+            }
+          },
+          {
+            "includes": "scan-1-converted.pdf"
+          }
+        ]
+      },
+      {
+        "input": "@stirling-pdf remove pages 2 and 5 from ~/Documents/deck.pdf",
+        "mocks": {
+          "organize-pages": {
+            "savedFiles": [
+              "/Users/me/Documents/deck-removed-pages.pdf"
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "organize-pages",
+              "arguments": {
+                "path": "~/Documents/deck.pdf",
+                "operation": "remove",
+                "pages": {
+                  "matches": "^2\\s*,\\s*5$"
+                }
               }
             }
           }

@@ -1,11 +1,11 @@
 import { getPreferenceValues, open, openExtensionPreferences, showInFinder, showToast, Toast } from "@raycast/api";
-import { ConfigError, resolveBackend, type BackendPreferences } from "./backend";
+import { ConfigError, resolveBackend } from "./backend";
 import { runBatch, summarize } from "./batch";
-import { resolveOutputFolder, type OutputPreferences } from "./output";
+import { resolveOutputFolder } from "./output";
 import type { ToolRequest } from "./tools";
 
-/** Runs the requests with a progress toast, then shows what was saved and what failed. */
-export async function runRequests(title: string, requests: ToolRequest[]): Promise<void> {
+/** Runs the requests with a progress toast, then shows what was saved and what failed. Returns true when all succeeded. */
+export async function runRequests(title: string, requests: ToolRequest[]): Promise<boolean> {
   const cancellation = new AbortController();
   const toast = await showToast({
     style: Toast.Style.Animated,
@@ -18,7 +18,7 @@ export async function runRequests(title: string, requests: ToolRequest[]): Promi
   });
 
   try {
-    const preferences = getPreferenceValues<BackendPreferences & OutputPreferences>();
+    const preferences = getPreferenceValues<Preferences>();
     const backend = resolveBackend(preferences);
     const outcome = await runBatch(backend, requests, {
       outputFolder: resolveOutputFolder(preferences),
@@ -32,11 +32,13 @@ export async function runRequests(title: string, requests: ToolRequest[]): Promi
     toast.title = summary.title;
     toast.message = summary.message;
     setActions(toast, outcome.results.at(-1)?.path, summary.needsPreferences);
+    return summary.success;
   } catch (error) {
     toast.style = Toast.Style.Failure;
     toast.title = "Failed";
     toast.message = error instanceof Error ? error.message : String(error);
     setActions(toast, undefined, error instanceof ConfigError);
+    return false;
   }
 }
 

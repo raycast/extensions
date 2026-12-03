@@ -98,7 +98,14 @@ export async function saveResult(
       });
     }
 
-    if (outputFolder) return await copyWithoutOverwrite(temporaryFile, outputFolder, name);
+    if (outputFolder) {
+      try {
+        return await copyWithoutOverwrite(temporaryFile, outputFolder, name);
+      } catch {
+        // The operation may have been billed: keep the result when the chosen folder is unavailable.
+        return await copyWithoutOverwrite(temporaryFile, fallbackFolder, name);
+      }
+    }
     if (!request.files[0]) return await copyWithoutOverwrite(temporaryFile, fallbackFolder, name);
     try {
       return await copyWithoutOverwrite(temporaryFile, dirname(request.files[0]), name);

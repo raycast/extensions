@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Form, Icon, Keyboard, List, useNavigation } from "@raycast/api";
-import { useForm } from "@raycast/utils";
-import { useEffect, useState } from "react";
+import { useForm, usePromise } from "@raycast/utils";
+import { useState } from "react";
 import { basename, dirname } from "node:path";
 import { filterFiles, getSelectedFiles, PDF_EXTENSIONS, sortByName } from "./lib/finder";
 import { runRequests } from "./lib/run";
@@ -13,18 +13,14 @@ interface MergeOptions {
 
 export default function Command() {
   const [files, setFiles] = useState<string[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isMerging, setIsMerging] = useState(false);
   const [selectedId, setSelectedId] = useState<string>();
 
-  useEffect(() => {
-    async function loadSelection() {
-      const selected = await getSelectedFiles(PDF_EXTENSIONS);
-      // Finder does not guarantee the selection order.
-      setFiles(sortByName(selected));
-      setIsLoading(false);
-    }
-    loadSelection();
-  }, []);
+  const { isLoading: isLoadingSelection } = usePromise(() => getSelectedFiles(PDF_EXTENSIONS), [], {
+    // Finder does not guarantee the selection order.
+    onData: (selected) => setFiles((current) => (current.length > 0 ? current : sortByName(selected))),
+  });
+  const isLoading = isLoadingSelection || isMerging;
 
   function move(index: number, offset: number) {
     const target = index + offset;
@@ -39,12 +35,12 @@ export default function Command() {
     setFiles((current) => [...new Set([...current, ...paths])]);
   }
 
-  async function handleMerge(options: MergeOptions) {
-    setIsLoading(true);
+  async function handleMerge(options: MergeOptions): Promise<boolean> {
+    setIsMerging(true);
     try {
-      await runRequests("Merging PDFs", [merge(files, options)]);
+      return await runRequests("Merging PDFs", [merge(files, options)]);
     } finally {
-      setIsLoading(false);
+      setIsMerging(false);
     }
   }
 
@@ -116,18 +112,23 @@ export default function Command() {
   );
 }
 
-function MergeOptionsForm({ count, onMerge }: { count: number; onMerge: (options: MergeOptions) => Promise<void> }) {
+function MergeOptionsForm({ count, onMerge }: { count: number; onMerge: (options: MergeOptions) => Promise<boolean> }) {
   const { pop } = useNavigation();
+  const [isMerging, setIsMerging] = useState(false);
   return (
     <Form
       navigationTitle="Merge Options"
+      isLoading={isMerging}
       actions={
         <ActionPanel>
           <Action.SubmitForm
             title="Merge PDFs"
             onSubmit={async (values: MergeOptions) => {
-              pop();
-              await onMerge(values);
+              setIsMerging(true);
+              // The options stay on screen when the merge fails, so the user can retry.
+              const merged = await onMerge(values);
+              setIsMerging(false);
+              if (merged) pop();
             }}
           />
         </ActionPanel>

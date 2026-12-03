@@ -5,8 +5,8 @@ import { extractPages, rearrangePreset, removePages, rotate } from "../lib/tools
 import { isPageList } from "../lib/validation";
 
 type Input = {
-  /** Absolute path (or path starting with `~`) of the PDF file. Leave empty to use the PDF selected in Finder. */
-  path?: string;
+  /** Absolute path (or path starting with `~`) of the PDF file. Use get-finder-selection first when the user means the files selected in Finder. */
+  path: string;
   /**
    * What to do: `rotate` (all pages), `remove` (the given pages), `keep` (only the given pages, in the given order,
    * also used to reorder or extract pages) or `reverse` (reverse the page order).
@@ -19,11 +19,11 @@ type Input = {
 };
 
 export const confirmation: Tool.Confirmation<Input> = (input) =>
-  cloudConfirmation(input.path ? [input.path] : undefined, PDF_EXTENSIONS, "change its pages");
+  cloudConfirmation([input.path], PDF_EXTENSIONS, "change its pages");
 
-/** Rotates, removes, keeps or reorders the pages of a PDF with Stirling PDF. The result is saved next to the original. */
+/** Rotates, removes, keeps or reorders the pages of a PDF with Stirling PDF. Results are new files, saved next to the originals or in the results folder chosen in the preferences. */
 export default async function tool(input: Input) {
-  const { files, problem } = await resolveFiles(input.path ? [input.path] : undefined, PDF_EXTENSIONS);
+  const { files, problem } = await resolveFiles([input.path], PDF_EXTENSIONS);
   if (problem) return { error: problem };
   if (files.length !== 1) return { error: "Organize one PDF at a time." };
   const file = files[0];

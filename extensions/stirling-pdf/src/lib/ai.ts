@@ -3,12 +3,11 @@ import { existsSync, statSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { basename, extname, isAbsolute, join } from "node:path";
-import { resolveBackend, type Backend, type BackendPreferences } from "./backend";
+import { resolveBackend, type Backend } from "./backend";
 import { runBatch, summarize } from "./batch";
-import { resolveOutputFolder, type OutputPreferences } from "./output";
+import { resolveOutputFolder } from "./output";
 import { assertToolAvailable, runTool } from "./client";
 import { RequestError } from "./errors";
-import { getSelectedFiles } from "./finder";
 import type { ToolRequest } from "./tools";
 
 const MAX_TEXT_LENGTH = 100_000;
@@ -16,7 +15,7 @@ const SCANNED_NOTE = "No text found: the PDF is probably scanned. Run ocr-pdf on
 
 type Confirmation = Awaited<ReturnType<Tool.Confirmation<unknown>>>;
 
-/** Files the AI named, or the Finder selection when it named none. */
+/** Files the AI named. The Finder selection goes through get-finder-selection, so a confirmation covers exactly the files sent. */
 export interface ResolvedFiles {
   files: string[];
   problem?: string;
@@ -25,10 +24,7 @@ export interface ResolvedFiles {
 export async function resolveFiles(paths: string[] | undefined, extensions: string[]): Promise<ResolvedFiles> {
   const named = (paths ?? []).map((path) => path.trim()).filter(Boolean);
   if (named.length === 0) {
-    const selected = await getSelectedFiles(extensions);
-    return selected.length > 0
-      ? { files: selected }
-      : { files: [], problem: `No file given and no ${extensions.join(", ")} file selected in Finder.` };
+    return { files: [], problem: "No file given. Call get-finder-selection to get the files selected in Finder." };
   }
   const files = named.map(expandHome);
   const missing = files.filter((file) => !isAbsolute(file) || !existsSync(file) || !statSync(file).isFile());
@@ -46,7 +42,7 @@ function expandHome(path: string): string {
 
 function currentBackend(): Backend | undefined {
   try {
-    return resolveBackend(getPreferenceValues<BackendPreferences>());
+    return resolveBackend(getPreferenceValues<Preferences>());
   } catch {
     return undefined;
   }
@@ -72,7 +68,7 @@ export async function runForAI(requests: ToolRequest[]) {
   let backend: Backend;
   let outputFolder: string | undefined;
   try {
-    const preferences = getPreferenceValues<BackendPreferences & OutputPreferences>();
+    const preferences = getPreferenceValues<Preferences>();
     backend = resolveBackend(preferences);
     outputFolder = resolveOutputFolder(preferences);
   } catch (error) {
@@ -90,7 +86,7 @@ export async function runForAI(requests: ToolRequest[]) {
 export async function readResultText(request: ToolRequest) {
   let backend: Backend;
   try {
-    backend = resolveBackend(getPreferenceValues<BackendPreferences>());
+    backend = resolveBackend(getPreferenceValues<Preferences>());
   } catch (error) {
     return { error: (error as Error).message };
   }

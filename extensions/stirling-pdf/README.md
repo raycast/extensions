@@ -33,7 +33,7 @@ ZIP file.
 
 Mention `@stirling-pdf` in Raycast AI to compress, merge, split, OCR, convert, organize or
 watermark PDF files in plain words, or to summarize a PDF and answer questions about it.
-Without a path, the AI uses the files selected in Finder. With Stirling Cloud, the AI asks
+When you refer to the selected files, the AI asks Raycast for the Finder selection first. With Stirling Cloud, the AI asks
 for your confirmation before sending files.
 
 Redacting, passwords, sanitizing and signing stay in their commands, where you see every
@@ -74,14 +74,3 @@ Passwords entered in forms are not stored by the extension.
 - Some tools can be disabled by the server. Web page conversion is disabled on Stirling
   Cloud.
 - The Stirling PDF desktop app is not supported as a backend.
-
-## Development
-
-```bash
-npm install
-npm run dev
-```
-
-```bash
-npm run lint && npm test && npm run build
-```

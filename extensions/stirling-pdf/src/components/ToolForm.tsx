@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Form } from "@raycast/api";
-import { useForm } from "@raycast/utils";
-import { useEffect, useState, type ReactNode } from "react";
+import { useForm, usePromise } from "@raycast/utils";
+import { useState, type ReactNode } from "react";
 import { filterFiles, getSelectedFiles, PDF_EXTENSIONS } from "../lib/finder";
 import { runRequests } from "../lib/run";
 import type { ToolRequest } from "../lib/tools";
@@ -36,7 +36,6 @@ interface ToolFormState<Values extends ToolValues> {
 /** Form shared by the commands: files from Finder or the picker, options, then one run. */
 export function ToolForm<Values extends ToolValues>(props: ToolFormProps<Values>) {
   const { acceptedExtensions = () => PDF_EXTENSIONS } = props;
-  const [isLoading, setIsLoading] = useState(true);
   const [isRunning, setIsRunning] = useState(false);
 
   const initialValues = { files: [], ...props.initialValues } as unknown as Values;
@@ -62,17 +61,14 @@ export function ToolForm<Values extends ToolValues>(props: ToolFormProps<Values>
     },
   });
 
-  useEffect(() => {
-    async function loadSelection() {
-      const selectable = props.selectableExtensions ?? acceptedExtensions(initialValues) ?? [];
-      const selected = await getSelectedFiles(selectable);
+  const selectable = props.selectableExtensions ?? acceptedExtensions(initialValues) ?? [];
+  const { isLoading } = usePromise((extensions: string[]) => getSelectedFiles(extensions), [selectable], {
+    onData: (selected) => {
       // A file picked before Finder answers wins.
       setValue("files", (current: Values["files"]) => (current.length > 0 ? current : selected));
       for (const [id, value] of Object.entries(props.valuesForSelection?.(selected) ?? {})) setValue(id, value);
-      setIsLoading(false);
-    }
-    loadSelection();
-  }, []);
+    },
+  });
 
   const problems = findProblems(values);
 

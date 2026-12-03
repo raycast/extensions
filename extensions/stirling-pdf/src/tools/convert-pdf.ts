@@ -6,8 +6,8 @@ import { pdfToImages, pdfToMarkdown, pdfToPdfa, pdfToText, pdfToWord, type ToolR
 const FORMATS = ["docx", "odt", "rtf", "txt", "md", "pdfa", "png", "jpg"] as const;
 
 type Input = {
-  /** Absolute paths (or paths starting with `~`) of the PDF files. Leave empty to use the PDF files selected in Finder. */
-  paths?: string[];
+  /** Absolute paths (or paths starting with `~`) of the PDF files. Use get-finder-selection first when the user means the files selected in Finder. */
+  paths: string[];
   /** Target format: docx, odt, rtf, txt, md, pdfa, png or jpg. Images come as a ZIP with one image per page. */
   format: string;
 };
@@ -38,7 +38,7 @@ function request(file: string, format: string): ToolRequest {
 export const confirmation: Tool.Confirmation<Input> = (input) =>
   cloudConfirmation(input.paths, PDF_EXTENSIONS, `convert to ${input.format}`);
 
-/** Converts PDF files to another format with Stirling PDF. Each result is saved next to its original. */
+/** Converts PDF files to another format with Stirling PDF. Results are new files, saved next to the originals or in the results folder chosen in the preferences. */
 export default async function tool(input: Input) {
   const format = input.format.toLowerCase().replace(/^\./, "").replace("jpeg", "jpg").replace("word", "docx");
   if (!FORMATS.includes(format as (typeof FORMATS)[number])) {
