@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Update Multi Books MCP Server] - {PR_MERGE_DATE}
+## [Update Multi Books MCP Server] - 2026-12-03
 
 - Update Multi Books' description to the programs it connects today: Zoho Books, FreeAgent and FreshBooks companies. Xero is no longer one of them. The address, sign-in and registry id are unchanged.
 
