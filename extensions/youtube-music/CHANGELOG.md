@@ -1,6 +1,6 @@
 # YouTube Music Changelog
 
-## [Ardia Browser Support] - {PR_MERGE_DATE}
+## [Ardia Browser Support] - 2026-12-03
 
 - Added support for controlling playback in Ardia. Install **Command Line** from **Ardia → Settings → Plugins**, then select Ardia in the extension preferences. No Apple Events setup is required for Ardia.
 
