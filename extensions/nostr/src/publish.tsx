@@ -1,4 +1,14 @@
-import { Form, ActionPanel, Action, popToRoot, showToast, Toast } from '@raycast/api';
+import {
+  Form,
+  ActionPanel,
+  Action,
+  Icon,
+  getPreferenceValues,
+  openExtensionPreferences,
+  popToRoot,
+  showToast,
+  Toast,
+} from '@raycast/api';
 import { finalizeEvent, verifyEvent } from 'nostr-tools/pure';
 import { SimplePool, useWebSocketImplementation } from 'nostr-tools/pool';
 import { hexToBytes } from '@noble/hashes/utils';
@@ -13,8 +23,11 @@ type Values = {
 };
 
 export default function Command() {
+  const hasKey = !!getPreferenceValues<Preferences>().privateKey;
+
   async function handleSubmit(values: Values) {
     const pool = new SimplePool();
+    let relays: string[] = [];
     try {
       const privateKey = loadPrivateKey();
       if (privateKey) {
@@ -38,10 +51,21 @@ export default function Command() {
         const verified = verifyEvent(event);
 
         if (verified) {
-          const relays = loadRelayURLs();
-          await pool.publish(relays, event);
-
-          showToast({ title: 'Note Published', message: 'Your note has been published to Nostr!' });
+          relays = loadRelayURLs();
+          const toast = await showToast({ style: Toast.Style.Animated, title: 'Publishing…' });
+          // pool.publish returns one promise per relay; wait for all so failures are reported
+          const results = await Promise.allSettled(pool.publish(relays, event));
+          const ok = results.filter((r) => r.status === 'fulfilled').length;
+          if (ok === 0) {
+            const reason = results.find((r): r is PromiseRejectedResult => r.status === 'rejected')?.reason;
+            toast.style = Toast.Style.Failure;
+            toast.title = 'Failed to Publish';
+            toast.message = `No relay accepted the note${reason ? `: ${String(reason)}` : ''}`;
+            return;
+          }
+          toast.style = Toast.Style.Success;
+          toast.title = 'Note Published';
+          toast.message = `Accepted by ${ok} of ${relays.length} relays`;
           popToRoot();
         } else {
           showToast({
@@ -50,18 +74,12 @@ export default function Command() {
             message: 'Event verification failed',
           });
         }
-      } else {
-        showToast({
-          style: Toast.Style.Failure,
-          title: 'Failed to Publish',
-          message: 'Please add your private key in the extension preferences.',
-        });
       }
     } catch (error) {
       console.error('Error publishing note:', error);
       showFailureToast(error, { title: 'Failed to Publish' });
     } finally {
-      pool.close([]);
+      pool.close(relays);
     }
   }
 
@@ -69,11 +87,22 @@ export default function Command() {
     <Form
       actions={
         <ActionPanel>
-          <Action.SubmitForm onSubmit={handleSubmit} />
+          {hasKey ? <Action.SubmitForm title="Publish Note" onSubmit={handleSubmit} /> : null}
+          <Action
+            title={hasKey ? 'Open Extension Preferences' : 'Add Private Key'}
+            icon={Icon.Gear}
+            onAction={openExtensionPreferences}
+          />
         </ActionPanel>
       }
     >
-      <Form.Description text="Publish a note to Nostr:" />
+      <Form.Description
+        text={
+          hasKey
+            ? 'Publish a note to Nostr:'
+            : 'Publishing needs your private key (nsec or hex). Press Return to add it in the extension preferences. View Trending Notes works without one.'
+        }
+      />
       <Form.TextArea id="textarea" title="Note content" placeholder="Enter your note here" />
     </Form>
   );

@@ -59,7 +59,7 @@ export function CloudShellAction({ projectId }: CloudShellActionProps) {
     <Action
       title="Copy Cloud Shell Connection"
       icon={Icon.Terminal}
-      shortcut={{ modifiers: ["cmd", "opt"], key: "s" }}
+      shortcut={{ macOS: { modifiers: ["cmd", "opt"], key: "s" }, Windows: { modifiers: ["ctrl", "alt"], key: "s" } }}
       onAction={handleCopyCloudShellCommand}
     />
   );

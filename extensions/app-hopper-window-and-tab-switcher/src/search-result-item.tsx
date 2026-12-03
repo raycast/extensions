@@ -5,10 +5,11 @@ import { getAppWindowEvidence } from "./app-window-evidence";
 import { AppWindowsView, AXWindowsView } from "./app-windows";
 import { BrowserTabsView, BrowserWindowsView, switchBrowserTab } from "./browser-windows";
 import type { BrowserWindow } from "./browsers/types";
-import { getBrowserTabProps } from "./helpers/browser-tab-presentation";
+import { getBrowserTabProps, tabActionTitle } from "./helpers/browser-tab-presentation";
 import { remainingSearch } from "./helpers/search";
 import type { StableResult } from "./helpers/use-stable-results";
 import { getWindowAccessories } from "./helpers/window-presentation";
+import { RemoveBrowserIntegrationsAction } from "./manage-zen-integration";
 import type { SearchResult } from "./search-results";
 import { RefreshWindowsAction, type WindowActions } from "./window-actions";
 
@@ -55,7 +56,7 @@ function ContentPrimaryAction({ result, actions }: { result: ContentResult; acti
     return (
       <Action
         icon={Icon.ArrowRight}
-        title="Switch to Tab"
+        title={tabActionTitle(result.browser, result.tab)}
         onAction={() => switchBrowserTab(result.browser, result.window, result.tab)}
       />
     );
@@ -182,6 +183,7 @@ export function SearchResultItem(props: ResultProps) {
             <ContentPrimaryAction result={result} actions={actions} />
             <ContentNavigationActions result={result} data={data} actions={actions} searchText={searchText} />
             <RefreshWindowsAction onRefresh={actions.refresh} />
+            <RemoveBrowserIntegrationsAction />
           </ActionPanel>
         ) : undefined
       }
