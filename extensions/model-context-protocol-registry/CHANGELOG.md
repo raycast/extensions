@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Update GetMattered Entry] - {PR_MERGE_DATE}
+## [Update GetMattered Entry] - 2026-12-03
 
 - Update GetMattered in the official registry: add its remote URL (https://mcp.getmattered.com/mcp) so Raycast connects directly over HTTP, with `mcp-remote` kept as the fallback for other clients. The hiring-system count now reads 30+.
 
