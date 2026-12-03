@@ -65,7 +65,7 @@ export default function SecretValueView({ secretId, version, value, onBack }: Se
               title="Copy to Clipboard"
               icon={Icon.Clipboard}
               onAction={handleCopy}
-              shortcut={{ modifiers: ["cmd"], key: "c" }}
+              shortcut={{ macOS: { modifiers: ["cmd"], key: "c" }, Windows: { modifiers: ["ctrl"], key: "c" } }}
             />
           </ActionPanel.Section>
           <ActionPanel.Section title="Privacy">

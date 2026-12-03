@@ -65,7 +65,12 @@ function readSnapshot(cache?: SnapshotCache | null): WindowSearchData | undefine
     const raw = cache?.get(CACHE_KEY);
     if (!raw) return undefined;
     const parsed = JSON.parse(raw) as WindowSearchData;
-    if (parsed && Array.isArray(parsed.windows)) return { ...emptyWindowData(), ...parsed };
+    if (parsed && Array.isArray(parsed.windows)) {
+      // Search issues fresh tab handles in each native helper session.
+      const browserTabs = { ...parsed.browserTabs };
+      delete browserTabs.search;
+      return { ...emptyWindowData(), ...parsed, browserTabs };
+    }
   } catch {
     // A cache failure must not prevent live discovery.
   }
