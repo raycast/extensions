@@ -21,6 +21,8 @@ import {
 type Changes = Omit<Intent, "repo">;
 
 const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** Markdown's code marks, which an alert or a toast would show as they are. */
+const plain = (s: string) => s.replace(/`/g, "");
 
 /** Commits the changes to `repo` after the viewer confirms the list of files, then follows the run they start. */
 export function CommitForMe({
@@ -50,7 +52,9 @@ export function CommitForMe({
             // Nothing Glancecard can write: either it is all there, or what is left is the viewer's.
             toast.style = prepared.byHand.length ? Toast.Style.Failure : Toast.Style.Success;
             toast.title = prepared.byHand.length ? "Left to you" : "Nothing to commit";
-            toast.message = prepared.byHand.length ? prepared.byHand.join(" ") : `${repo} already has it this way`;
+            toast.message = prepared.byHand.length
+              ? plain(prepared.byHand.join(" "))
+              : `${repo} already has it this way`;
             return;
           }
           await toast.hide();
@@ -61,7 +65,7 @@ export function CommitForMe({
           ];
           const confirmed = await confirmAlert({
             title: `Commit to ${repo}?`,
-            message: steps.map((s) => `• ${sentence(s)}`).join("\n"),
+            message: steps.map((s) => `• ${plain(sentence(s))}`).join("\n"),
             primaryAction: { title: prepared.run ? "Commit and Run" : "Commit" },
           });
           if (!confirmed) return;
