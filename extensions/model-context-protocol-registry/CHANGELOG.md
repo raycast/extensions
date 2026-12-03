@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Aient Security Advisories] - 2026-12-04
+
+- Add a public, read-only MCP server for dependency advisories and CVE lookup. It connects over Streamable HTTP without credentials.
+
 ## [Add SocialMediaScraper MCP Server] - 2026-12-03
 
 - Add SocialMediaScraper hosted public social-data research and request planning with OAuth account linking, a direct HTTP connection in Raycast and an mcp-remote fallback for other clients; prepaid retrieval and per-page billing require explicit budget approval.
