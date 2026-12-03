@@ -194,12 +194,16 @@ export function migrateFavoritesSection(config: HubConfig): HubConfig {
   const refs: FavoriteRef[] = [];
   const seen = new Set<string>();
   const kept: HubItem[] = [];
-  const targetSection =
-    config.sections.find(
-      (section) => section.id !== favoritesSection.id && section.title.toLocaleLowerCase() === "applications",
-    ) ??
-    config.sections.find((section) => section.id !== favoritesSection.id) ??
-    { id: "migrated-items", title: "Imported Items", icon: "folder", aliases: [], order: 0 };
+  const targetSection = config.sections.find(
+    (section) => section.id !== favoritesSection.id && section.title.toLocaleLowerCase() === "applications",
+  ) ??
+    config.sections.find((section) => section.id !== favoritesSection.id) ?? {
+      id: "migrated-items",
+      title: "Imported Items",
+      icon: "folder",
+      aliases: [],
+      order: 0,
+    };
 
   for (const item of config.items) {
     if (item.sectionId !== favoritesSection.id) {
