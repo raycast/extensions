@@ -283,7 +283,7 @@ export default function Command({
       data.starter ? "Starter map" : "Saved map",
       filterLabel,
       "`⌥1–3` Switch view",
-      "`⌥M` Filter",
+      "`⇧⌘M` Filter",
     ].join(" · "),
     ...(mode === "free" ? ["A dot marks each free key."] : []),
     ...(mode === "heatmap"
@@ -334,13 +334,13 @@ export default function Command({
               value={modifier}
               onChange={setModifier}
               choices={filters}
-              shortcut={{ modifiers: ["opt"], key: "m" }}
+              shortcut={{ modifiers: ["cmd", "shift"], key: "m" }}
             />
             {modifier !== "all" && (
               <Action
                 title="Clear Modifier Filter"
                 icon={Icon.Eraser}
-                shortcut={{ modifiers: ["opt"], key: "0" }}
+                shortcut={{ modifiers: ["cmd", "shift"], key: "0" }}
                 onAction={() => setModifier("all")}
               />
             )}
