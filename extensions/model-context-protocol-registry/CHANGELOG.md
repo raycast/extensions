@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add SeeU MCP Server] - {PR_MERGE_DATE}
+## [Add SeeU MCP Server] - 2026-12-03
 
 - Add SeeU to the official registry: background computer use for your own Mac. The AI sees app windows, clicks, types and scrolls in native apps, browsers and iPhone Mirroring without taking the mouse or switching the front window. Local stdio server started through the `seeu-computeruse` npm launcher; requires SeeU installed from GitHub and set up once.
 
