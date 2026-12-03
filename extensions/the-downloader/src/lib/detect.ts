@@ -75,8 +75,6 @@ function isPinterest(host: string): boolean {
   return host === "pin.it" || matches(host, PINTEREST_DOMAINS);
 }
 
-const SPOTIFY_DOMAINS = ["open.spotify.com"];
-
 const VIDEO_DOMAINS = [
   "youtube.com",
   "youtu.be",
@@ -105,24 +103,48 @@ function matches(host: string, domains: string[]): boolean {
   return domains.some((d) => host === d || host.endsWith(`.${d}`));
 }
 
+/** True for YouTube links (youtube.com and its subdomains, youtu.be). */
+export function isYouTube(url: string): boolean {
+  return matches(hostnameOf(url), ["youtube.com", "youtu.be"]);
+}
+
 /**
  * True for YouTube links. yt-dlp needs a JavaScript runtime (Deno) to read
  * YouTube's player; other sites download without one.
  */
 export function needsJsRuntime(url: string): boolean {
-  return matches(hostnameOf(url), ["youtube.com", "youtu.be"]);
+  return isYouTube(url);
 }
 
 /**
+ * True for a link into Spotify's player (open.spotify.com). The Downloader
+ * refuses these: it does not download from Spotify, and it no longer looks a
+ * Spotify link's songs up elsewhere. Every command checks this before a link
+ * reaches a tool, so the answer is the same everywhere.
+ */
+export function isSpotify(url: string): boolean {
+  return matches(hostnameOf(url), ["open.spotify.com"]);
+}
+
+/** What a refused Spotify link says, wherever it was given: a line for a field or a toast title, and the reason. */
+export const SPOTIFY_REFUSAL = {
+  title: "Spotify links aren't supported",
+  reason: "The Downloader doesn't download music from Spotify.",
+} as const;
+
+/** The refusal as one sentence pair, for an error message. */
+export const SPOTIFY_UNSUPPORTED = `${SPOTIFY_REFUSAL.title}. ${SPOTIFY_REFUSAL.reason}`;
+
+/**
  * Detect which tool a URL routes to: a video/audio source (yt-dlp), an image
- * gallery (gallery-dl), a Spotify link (spotDL), or — for any other site — a
- * webpage to save with monolith. Video sites are an explicit allowlist; the
- * catch-all is "webpage", so a plain URL is archived rather than handed to
- * yt-dlp's generic extractor. An unparseable URL also falls through to "webpage".
+ * gallery (gallery-dl), or — for any other site — a webpage to save with
+ * monolith. Video sites are an explicit allowlist; the catch-all is "webpage",
+ * so a plain URL is archived rather than handed to yt-dlp's generic extractor.
+ * An unparseable URL also falls through to "webpage". A Spotify link is
+ * refused before this is asked (see `isSpotify`).
  */
 export function detectSource(url: string): SourceType {
   const host = hostnameOf(url);
-  if (matches(host, SPOTIFY_DOMAINS)) return "spotify";
   if (isPinterest(host)) return "gallery";
   if (matches(host, GALLERY_DOMAINS)) return "gallery";
   if (matches(host, VIDEO_DOMAINS)) return "video";
