@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Update FunAI Studio description] - {PR_MERGE_DATE}
+
+- Update the FunAI Studio entry: generating needs a FunAI paid plan or at least 10,000 credits; browsing models, prices and docs works on any account.
+
 ## [Update Glasp description] - 2026-12-03
 
 - Update the Glasp entry: 11 tools (10 read-only), and saving to bookmarks can come with the connection and cannot be turned off on its own.
