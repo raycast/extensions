@@ -1,4 +1,5 @@
 import { open, showHUD, showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { ComprestoApp, supportsRichOptions } from "./checkInstall";
 import { buildDeeplink } from "./deeplink";
 import { getFileKind, pluralize } from "./files";
@@ -57,11 +58,7 @@ export const compressWithSavedOptions = async (
       ),
     );
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Could not open Compresto",
-      message: error instanceof Error ? error.message : String(error),
-    });
+    await showFailureToast(error, { title: "Could not open Compresto" });
     return undefined;
   }
   return { sent: supported.length, skipped: files.length - supported.length };

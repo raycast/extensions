@@ -1,6 +1,7 @@
 import { Action, ActionPanel, Form, Icon, open, popToRoot, showToast, Toast } from "@raycast/api";
 import { existsSync } from "fs";
-import { useEffect, useState } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { useState } from "react";
 import { ComprestoApp, getComprestoApp, supportsRichOptions } from "./utils/checkInstall";
 import { buildDeeplink } from "./utils/deeplink";
 import { FileKind, getFileKind, getSelectedPaths, pluralize, SelectedFile } from "./utils/files";
@@ -40,8 +41,7 @@ type Ready = {
   savedPresets: Preset[];
 };
 
-type State =
-  { status: "loading" } | { status: "notInstalled" } | { status: "nothingToCompress"; message: string } | Ready;
+type State = { status: "notInstalled" } | { status: "nothingToCompress"; message: string } | Ready;
 
 const KIND_LABELS: { kind: FileKind; singular: string }[] = [
   { kind: "video", singular: "video" },
@@ -144,11 +144,7 @@ const CompressForm = ({ app, files, skippedCount, options: savedOptions, savedPr
         ),
       );
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could not open Compresto",
-        message: error instanceof Error ? error.message : String(error),
-      });
+      await showFailureToast(error, { title: "Could not open Compresto" });
       return;
     }
 
@@ -421,50 +417,44 @@ const CompressForm = ({ app, files, skippedCount, options: savedOptions, savedPr
   );
 };
 
-export default function Command() {
-  const [state, setState] = useState<State>({ status: "loading" });
+const loadState = async (): Promise<State> => {
+  const [app, paths, options] = await Promise.all([getComprestoApp(), getSelectedPaths(), loadOptions()]);
 
-  useEffect(() => {
-    const load = async () => {
-      const [app, paths, options] = await Promise.all([getComprestoApp(), getSelectedPaths(), loadOptions()]);
-
-      if (!app) {
-        setState({ status: "notInstalled" });
-        return;
-      }
-      if (paths.length === 0) {
-        setState({
-          status: "nothingToCompress",
-          message: "Select files or folders in Finder, then run Compress Files again.",
-        });
-        return;
-      }
-
-      const selected = paths.map((filePath) => ({ path: filePath, kind: getFileKind(filePath) }));
-      const files = selected.filter((file) => file.kind !== "unsupported");
-      if (files.length === 0) {
-        setState({
-          status: "nothingToCompress",
-          message: "Compresto can't compress the selected files. It supports videos, images, GIFs, PDFs and EPUBs.",
-        });
-        return;
-      }
-
-      const savedPresets = supportsRichOptions(app) ? await getSavedPresets(app.bundleIds) : [];
-      setState({
-        status: "ready",
-        app,
-        files,
-        skippedCount: selected.length - files.length,
-        options,
-        savedPresets,
-      });
+  if (!app) return { status: "notInstalled" };
+  if (paths.length === 0) {
+    return {
+      status: "nothingToCompress",
+      message: "Select files or folders in Finder, then run Compress Files again.",
     };
+  }
 
-    load();
-  }, []);
+  const selected = paths.map((filePath) => ({ path: filePath, kind: getFileKind(filePath) }));
+  const files = selected.filter((file) => file.kind !== "unsupported");
+  if (files.length === 0) {
+    return {
+      status: "nothingToCompress",
+      message: "Compresto can't compress the selected files. It supports videos, images, GIFs, PDFs and EPUBs.",
+    };
+  }
 
-  if (state.status === "loading") return <Form isLoading />;
+  const savedPresets = supportsRichOptions(app) ? await getSavedPresets(app.bundleIds) : [];
+  return {
+    status: "ready",
+    app,
+    files,
+    skippedCount: selected.length - files.length,
+    options,
+    savedPresets,
+  };
+};
+
+export default function Command() {
+  const { data: state, error } = usePromise(loadState, [], {
+    failureToastOptions: { title: "Could not read the selected files" },
+  });
+
+  if (error) return <NothingToCompress message={`Could not read the selected files: ${error.message}`} />;
+  if (!state) return <Form isLoading />;
   if (state.status === "notInstalled") return <NotInstalled />;
   if (state.status === "nothingToCompress") return <NothingToCompress message={state.message} />;
   return <CompressForm {...state} />;

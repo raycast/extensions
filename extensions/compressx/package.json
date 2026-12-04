@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "compressx",
   "title": "Compresto",
-  "description": "Compress images, videos, GIFs and PDFs with Compresto to reduce file size by up to 90%, from Finder or the clipboard, or import selected files into the Compresto app.",
+  "description": "Compress images, videos, GIFs and PDFs from Finder or the clipboard with Compresto, or import selected files into the app.",
   "icon": "compresto-icon.png",
   "author": "hieudinh",
   "categories": [
@@ -40,7 +40,8 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.15.1"
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",

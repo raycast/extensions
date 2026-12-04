@@ -1,7 +1,7 @@
 import { environment } from "@raycast/api";
+import { runAppleScript } from "@raycast/utils";
 import { mkdirSync, readdirSync, rmSync, statSync } from "fs";
 import path from "path";
-import { run } from "./run";
 
 export type ClipboardContent = { kind: "files"; paths: string[] } | { kind: "image"; path: string } | { kind: "empty" };
 
@@ -53,13 +53,11 @@ export const readClipboard = async (): Promise<ClipboardContent> => {
   const folder = CLIPBOARD_FOLDER();
   mkdirSync(folder, { recursive: true });
   cleanUpOldImages(folder);
-  const output = await run("/usr/bin/osascript", [
-    "-l",
-    "JavaScript",
-    "-e",
-    READ_CLIPBOARD_SCRIPT,
-    folder,
-    `Clipboard ${timestamp()}`,
-  ]);
+  // The script returns JSON, so the human-readable output is already machine-readable. Saving a large copied
+  // image can take a moment, hence the longer timeout.
+  const output = await runAppleScript(READ_CLIPBOARD_SCRIPT, [folder, `Clipboard ${timestamp()}`], {
+    language: "JavaScript",
+    timeout: 30_000,
+  });
   return JSON.parse(output.trim()) as ClipboardContent;
 };
