@@ -10,11 +10,12 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
+import { FormValidation, showFailureToast, useForm } from "@raycast/utils";
 import { useRef, useState } from "react";
 import {
   imageMarkdown,
   PostStatus,
+  Post,
   ResolveConflict,
   PostSummary,
   statusOf,
@@ -22,14 +23,14 @@ import {
 import { bear } from "./connection";
 import { ImageLibrary } from "./image-library";
 import type { DraftFields, EditDraft } from "./edit-draft";
-import { publicationFields } from "./publication";
+import { publicationDateError, publicationFields } from "./publication";
 
 const scheduleNotice =
   "Anyone with the direct link can read the post immediately. It appears in post lists and feeds at the scheduled time.";
 
 export type EditorValues = {
   status: PostStatus;
-  published_date?: Date;
+  published_date: Date | null;
   title: string;
   content: string;
   tags: string;
@@ -43,6 +44,32 @@ export type EditorValues = {
   lang: string;
   class_name: string;
 };
+
+function editorValues(
+  post?: Post,
+  draft?: Partial<EditorValues> | DraftFields,
+): EditorValues {
+  const date =
+    draft?.published_date === undefined
+      ? post?.published_date
+      : draft.published_date;
+  return {
+    title: draft?.title ?? post?.title ?? "",
+    content: draft?.content ?? post?.content ?? "",
+    tags: draft?.tags ?? post?.tags.join(", ") ?? "",
+    slug: draft?.slug ?? post?.slug ?? "",
+    kind: draft?.kind ?? (post?.is_page ? "page" : "post"),
+    status: draft?.status ?? (post ? statusOf(post) : "draft"),
+    published_date: date ? new Date(date) : null,
+    discoverable: draft?.discoverable ?? post?.discoverable ?? false,
+    alias: draft?.alias ?? post?.alias ?? "",
+    canonical_url: draft?.canonical_url ?? post?.canonical_url ?? "",
+    meta_description: draft?.meta_description ?? post?.meta_description ?? "",
+    meta_image: draft?.meta_image ?? post?.meta_image ?? "",
+    lang: draft?.lang ?? post?.lang ?? "",
+    class_name: draft?.class_name ?? post?.class_name ?? "",
+  };
+}
 
 export function PostEditor({
   session,
@@ -65,25 +92,43 @@ export function PostEditor({
     });
   }
   const originalStatus = post ? statusOf(post) : "draft";
-  const [status, setStatus] = useState<PostStatus>(
-    draft?.status ?? originalStatus,
-  );
-  const [date, setDate] = useState<Date | null>(
-    draft?.published_date !== undefined
-      ? draft.published_date
-        ? new Date(draft.published_date)
-        : null
-      : post?.published_date
-        ? new Date(post.published_date)
-        : null,
-  );
-  const [dateError, setDateError] = useState<string>();
-  const [content, setContent] = useState(draft?.content ?? post?.content ?? "");
-  const [shareImage, setShareImage] = useState(
-    draft?.meta_image ?? post?.meta_image ?? "",
-  );
-  const [titleError, setTitleError] = useState<string>();
   const [saving, setSaving] = useState(false);
+  const [initialValues] = useState(() => editorValues(post, draft));
+  const {
+    handleSubmit,
+    itemProps,
+    values,
+    setValue,
+    setValidationError,
+    reset,
+  } = useForm<EditorValues>({
+    initialValues,
+    onSubmit: save,
+    validation: {
+      title: (value) => {
+        const title = value?.trim();
+        if (!title) return "Enter a title.";
+        if (Array.from(title).length > 200) return "Use up to 200 characters.";
+      },
+      kind: FormValidation.Required,
+      published_date: (value): string | undefined =>
+        publicationDateError(values.status, value ?? null),
+    },
+  });
+  const { status, content } = values;
+  // Nested edits also save changed fields to the article's local draft.
+  function field<
+    K extends Exclude<keyof EditorValues, "status" | "published_date">,
+  >(id: K) {
+    const props = itemProps[id];
+    return {
+      ...props,
+      onChange(value: EditorValues[K]) {
+        props.onChange?.(value);
+        remember({ [id]: value });
+      },
+    };
+  }
   const actions = {
     draft: post ? "Move to Draft" : "Save Draft",
     scheduled: "Schedule Post",
@@ -95,27 +140,17 @@ export function PostEditor({
   function changeStatus(value: string) {
     if (value !== "draft" && value !== "published" && value !== "scheduled")
       return;
-    setStatus(value);
-    setDateError(undefined);
+    setValue("status", value);
+    setValidationError("published_date", undefined);
     const originalDate = post?.published_date
       ? new Date(post.published_date)
       : null;
     const nextDate = value === originalStatus ? originalDate : null;
-    setDate(nextDate);
+    setValue("published_date", nextDate);
     remember({
       status: value,
       published_date: nextDate?.toISOString() ?? null,
     });
-  }
-
-  function changeContent(value: string) {
-    setContent(value);
-    remember({ content: value });
-  }
-
-  function changeShareImage(value: string) {
-    setShareImage(value);
-    remember({ meta_image: value });
   }
 
   async function discard() {
@@ -173,17 +208,10 @@ export function PostEditor({
     });
 
   async function save(values: EditorValues) {
-    if (saving) return;
+    if (saving) return false;
+    const { status } = values;
     const title = values.title.trim();
-    if (!title || Array.from(title).length > 200) {
-      setTitleError(title ? "Use up to 200 characters." : "Enter a title.");
-      return;
-    }
-    const publication = publicationFields(status, date, post);
-    if (publication.error) {
-      setDateError(publication.error);
-      return;
-    }
+    const publication = publicationFields(status, values.published_date, post);
     if (
       status !== originalStatus &&
       !(await confirmAlert({
@@ -193,7 +221,7 @@ export function PostEditor({
         primaryAction: { title: submitTitle },
       }))
     )
-      return;
+      return false;
     setSaving(true);
     try {
       const fields = {
@@ -210,14 +238,14 @@ export function PostEditor({
         alias: values.alias.trim(),
         canonical_url: values.canonical_url.trim(),
         meta_description: values.meta_description,
-        meta_image: shareImage.trim(),
+        meta_image: values.meta_image.trim(),
         lang: values.lang.trim(),
         class_name: values.class_name.trim(),
       };
       const saved = post
         ? await bear().saveChanges(post, fields, review)
         : await bear().createPost(fields);
-      if (!saved) return;
+      if (!saved) return false;
       await session?.clear().catch((error: unknown) =>
         showFailureToast(error, {
           title: "Saved to Bear, Could Not Clear Local Edits",
@@ -232,9 +260,12 @@ export function PostEditor({
         style: Toast.Style.Success,
         title: post ? "Changes Saved" : notices[status],
       });
+      if (!post) reset(editorValues());
       onSaved(saved);
+      return true;
     } catch (error) {
       await showFailureToast(error, { title: "Could Not Save Post" });
+      return false;
     } finally {
       setSaving(false);
     }
@@ -250,7 +281,7 @@ export function PostEditor({
           <Action.SubmitForm
             title={submitTitle}
             icon={Icon.Checkmark}
-            onSubmit={save}
+            onSubmit={handleSubmit}
           />
           <Action
             title="Insert Image…"
@@ -263,7 +294,7 @@ export function PostEditor({
               push(
                 <ImageLibrary
                   onInsert={(image) =>
-                    changeContent(
+                    field("content").onChange(
                       content
                         ? content.replace(/\n*$/, "\n\n") + imageMarkdown(image)
                         : imageMarkdown(image),
@@ -279,7 +310,7 @@ export function PostEditor({
             onAction={() =>
               push(
                 <ImageLibrary
-                  onInsert={(image) => changeShareImage(image.url)}
+                  onInsert={(image) => field("meta_image").onChange(image.url)}
                   pickTitle="Use Social Image"
                 />,
               )
@@ -296,45 +327,24 @@ export function PostEditor({
         </ActionPanel>
       }
     >
-      <Form.TextField
-        id="title"
-        title="Title"
-        defaultValue={draft?.title ?? post?.title}
-        autoFocus
-        error={titleError}
-        onChange={(title) => {
-          setTitleError(undefined);
-          remember({ title });
-        }}
-      />
+      <Form.TextField {...field("title")} title="Title" autoFocus />
       <Form.TextArea
-        id="content"
+        {...field("content")}
         title="Body"
         placeholder="Write in Markdown…"
         enableMarkdown
-        value={content}
-        onChange={changeContent}
       />
       <Form.TextField
-        id="tags"
-        onChange={(tags) => remember({ tags })}
+        {...field("tags")}
         title="Tags"
-        defaultValue={draft?.tags ?? post?.tags.join(", ")}
         placeholder="Separate tags with commas"
       />
       <Form.TextField
-        id="slug"
-        onChange={(slug) => remember({ slug })}
+        {...field("slug")}
         title="URL Slug"
-        defaultValue={draft?.slug ?? post?.slug}
         placeholder="Generated from the title"
       />
-      <Form.Dropdown
-        id="kind"
-        onChange={(kind) => remember({ kind })}
-        title="Type"
-        defaultValue={draft?.kind ?? (post?.is_page ? "page" : "post")}
-      >
+      <Form.Dropdown {...field("kind")} title="Type">
         <Form.Dropdown.Item value="post" title="Post" />
         <Form.Dropdown.Item value="page" title="Page" />
       </Form.Dropdown>
@@ -353,64 +363,35 @@ export function PostEditor({
       )}
       {status !== "draft" && (
         <Form.DatePicker
-          id="published_date"
+          {...itemProps.published_date}
           title={status === "scheduled" ? "Schedule For" : "Publish Date"}
           type={Form.DatePicker.Type.DateTime}
-          value={date}
-          error={dateError}
           onChange={(value) => {
-            setDate(value);
+            itemProps.published_date.onChange?.(value);
             remember({ published_date: value?.toISOString() ?? null });
-            setDateError(undefined);
           }}
         />
       )}
       <Form.Checkbox
-        id="discoverable"
-        onChange={(discoverable) => remember({ discoverable })}
+        {...field("discoverable")}
         title="Discovery"
         label="Include in Bear’s discovery feed"
-        defaultValue={draft?.discoverable ?? post?.discoverable ?? false}
       />
       <Form.Separator />
+      <Form.TextField {...field("meta_description")} title="Meta Description" />
+      <Form.TextField {...field("meta_image")} title="Social Image URL" />
+      <Form.TextField {...field("canonical_url")} title="Canonical URL" />
       <Form.TextField
-        id="meta_description"
-        onChange={(meta_description) => remember({ meta_description })}
-        title="Meta Description"
-        defaultValue={draft?.meta_description ?? post?.meta_description}
-      />
-      <Form.TextField
-        id="meta_image"
-        title="Social Image URL"
-        value={shareImage}
-        onChange={changeShareImage}
-      />
-      <Form.TextField
-        id="canonical_url"
-        onChange={(canonical_url) => remember({ canonical_url })}
-        title="Canonical URL"
-        defaultValue={draft?.canonical_url ?? post?.canonical_url}
-      />
-      <Form.TextField
-        id="alias"
-        onChange={(alias) => remember({ alias })}
+        {...field("alias")}
         title="URL Alias"
-        defaultValue={draft?.alias ?? post?.alias}
         placeholder="Previous path"
       />
       <Form.TextField
-        id="lang"
-        onChange={(lang) => remember({ lang })}
+        {...field("lang")}
         title="Language"
-        defaultValue={draft?.lang ?? post?.lang}
         placeholder="e.g. en or zh-CN"
       />
-      <Form.TextField
-        id="class_name"
-        onChange={(class_name) => remember({ class_name })}
-        title="CSS Class"
-        defaultValue={draft?.class_name ?? post?.class_name}
-      />
+      <Form.TextField {...field("class_name")} title="CSS Class" />
     </Form>
   );
 }

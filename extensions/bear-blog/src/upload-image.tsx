@@ -6,7 +6,7 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
+import { showFailureToast, useForm } from "@raycast/utils";
 import { useState } from "react";
 import { basename, extname } from "node:path";
 import { bear } from "./connection";
@@ -27,17 +27,24 @@ const imageTypes: Record<string, string> = {
   ".tiff": "image/tiff",
 };
 
+type UploadValues = { files: string[]; raw: boolean };
+
 export function UploadImage({ onUploaded }: { onUploaded: () => void }) {
-  const [error, setError] = useState<string>();
   const [uploading, setUploading] = useState(false);
-  async function submit({ files, raw }: { files: string[]; raw: boolean }) {
-    if (uploading) return;
-    const path = files[0];
-    const type = path && imageTypes[extname(path).toLowerCase()];
-    if (!type) {
-      setError(path ? "Choose an image file." : "Select an image to upload.");
-      return;
-    }
+  const { handleSubmit, itemProps } = useForm<UploadValues>({
+    initialValues: { files: [], raw: false },
+    validation: {
+      files: (files) => {
+        if (!files?.length) return "Select an image to upload.";
+        if (!imageTypes[extname(files[0]).toLowerCase()])
+          return "Choose an image file.";
+      },
+    },
+    onSubmit: submit,
+  });
+  async function submit({ files: [path], raw }: UploadValues) {
+    if (uploading) return false;
+    const type = imageTypes[extname(path).toLowerCase()];
     setUploading(true);
     try {
       const { openAsBlob } = await import("node:fs");
@@ -49,8 +56,10 @@ export function UploadImage({ onUploaded }: { onUploaded: () => void }) {
         message: image.name,
       });
       onUploaded();
+      return true;
     } catch (error) {
       await showFailureToast(error, { title: "Could Not Upload Image" });
+      return false;
     } finally {
       setUploading(false);
     }
@@ -64,23 +73,20 @@ export function UploadImage({ onUploaded }: { onUploaded: () => void }) {
           <Action.SubmitForm
             title="Upload Image"
             icon={Icon.Upload}
-            onSubmit={submit}
+            onSubmit={handleSubmit}
           />
         </ActionPanel>
       }
     >
       <Form.FilePicker
-        id="files"
+        {...itemProps.files}
         title="Image"
         allowMultipleSelection={false}
-        error={error}
-        onChange={() => setError(undefined)}
       />
       <Form.Checkbox
-        id="raw"
+        {...itemProps.raw}
         title="Original"
         label="Keep original size and format"
-        defaultValue={false}
       />
     </Form>
   );

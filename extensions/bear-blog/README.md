@@ -1,6 +1,6 @@
 # Bear Blog
 
-Browse your own posts and media, write Markdown drafts, and publish to Bear Blog from Raycast for macOS and Windows.
+Browse your own posts and media, write Markdown drafts, and publish to Bear Blog from Raycast for macOS and Windows. An upgraded Bear Blog is required for API access.
 
 ## Connect your blog
 
@@ -23,14 +23,3 @@ Raycast displays a Markdown reading view. Open the web preview to see Bear's ren
 ## Preview
 
 The [16-second recording](media/bear-blog-demo.mp4) shows a photo uploaded to Bear Blog, opened in Browse Images, and identified by filename in Ask Bear Blog. The screenshots feature Yosemite photography by the National Park Service, including Cindy Jacoby, Bob Roney, and Christine Fey. [Yosemite photographs](https://www.nps.gov/yose/index.htm)
-
-## Development
-
-Use Node.js 22.22.2 or later, npm, and Raycast for macOS or Windows.
-
-```sh
-npm ci
-npm run dev
-```
-
-Run `npm run check` to run the regression tests, build the commands and AI tools in `dist/`, and validate the extension with Raycast's linter.

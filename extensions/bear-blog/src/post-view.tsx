@@ -22,7 +22,6 @@ import { PostEditor } from "./post-editor";
 type Props = {
   post: PostSummary;
   onChanged?: () => void;
-  onDeleted?: () => void;
 };
 
 export function EditPostAction({
@@ -70,6 +69,7 @@ export function PostLinks({ post }: { post: PostSummary }) {
       <Action.CopyToClipboard
         title={preview ? "Copy Draft Preview Link" : "Copy Post URL"}
         content={url}
+        concealed={preview}
       />
     </>
   );
@@ -81,7 +81,7 @@ async function fetchPost(uid: string) {
   return { post, markdown: previewMarkdown(post.content, post.url) };
 }
 
-export function PostView({ post: summary, onChanged, onDeleted }: Props) {
+export function PostView({ post: summary, onChanged }: Props) {
   const { pop } = useNavigation();
   const { data, isLoading, error, revalidate } = usePromise(fetchPost, [
     summary.uid,
@@ -191,11 +191,8 @@ export function PostView({ post: summary, onChanged, onDeleted }: Props) {
               name={post.title}
               remove={() => bear().deletePost(post.uid)}
               onDeleted={() => {
-                if (onDeleted) onDeleted();
-                else {
-                  pop();
-                  onChanged?.();
-                }
+                pop();
+                onChanged?.();
               }}
             />
           )}
