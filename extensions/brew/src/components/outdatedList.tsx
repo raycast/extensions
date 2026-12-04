@@ -174,7 +174,7 @@ export function OutdatedList(props: OutdatedListProps) {
   );
 
   // While the list does its own search, the section holding the best match
-  // comes first, so ⏎ acts on that row; ties keep the usual order.
+  // comes first; ties keep the usual order.
   const pinned = [
     { key: "pinned-formulae", items: pinnedFormulae, element: pinnedFormulaeSection },
     { key: "pinned-casks", items: pinnedCasks, element: pinnedCasksSection },

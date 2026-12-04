@@ -283,7 +283,7 @@ export function rankBySearchText<T extends { name: string }>(items: readonly T[]
 
 /**
  * List sections ordered by their best match for the search text, so the
- * best-matching row is the list's first row (the one ⏎ acts on). Ties and
+ * best-matching row is the list's first row. Ties and
  * blank search text keep the given order.
  */
 export function orderSectionsBySearchText<S extends { items: readonly { name: string }[] }>(
