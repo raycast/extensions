@@ -1,6 +1,6 @@
 # OmniFocus Changelog
 
-## [Polish and cleanup] - {PR_MERGE_DATE}
+## [Polish and cleanup] - 2026-12-04
 
 ### Added
 
