@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "shortsync",
   "title": "ShortSync",
-  "description": "Create, schedule and manage ShortSync social media posts for Instagram, TikTok, YouTube, LinkedIn, X and more, from Raycast and your menu bar.",
+  "description": "Create and schedule posts for Instagram, TikTok, YouTube, LinkedIn, X and more with ShortSync, and retry failed ones. Requires a ShortSync account.",
   "icon": "extension-icon.png",
   "author": "shortsync",
   "categories": [
@@ -23,16 +23,17 @@
   ],
   "license": "MIT",
   "platforms": [
-    "macOS"
+    "macOS",
+    "Windows"
   ],
   "preferences": [
     {
       "name": "apiKey",
       "title": "API Key",
-      "description": "A ShortSync workspace API key (starts with ss_live_). Create one in ShortSync under Settings, API, MCP & webhooks.",
+      "description": "A ShortSync workspace key (ss_live_) or organization key (ss_acct_). With an organization key you pick the workspace in each command. Create one in ShortSync under Settings, API, MCP & webhooks.",
       "type": "password",
       "required": true,
-      "placeholder": "ss_live_..."
+      "placeholder": "ss_live_... or ss_acct_..."
     },
     {
       "name": "apiBaseUrl",
@@ -40,6 +41,7 @@
       "description": "Leave as is unless you were told to change it.",
       "type": "textfield",
       "required": false,
+      "placeholder": "https://www.shortsync.app/api/v1",
       "default": "https://www.shortsync.app/api/v1"
     }
   ],
@@ -72,7 +74,7 @@
       "name": "menu-bar",
       "title": "Next Scheduled Post",
       "subtitle": "ShortSync",
-      "description": "Show your next scheduled post and failed posts in the menu bar.",
+      "description": "Show your next scheduled post and failed posts in the menu bar (macOS).",
       "mode": "menu-bar",
       "interval": "10m"
     }

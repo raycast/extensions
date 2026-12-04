@@ -2,40 +2,40 @@ import { Icon, type Image } from "@raycast/api";
 
 import { PLATFORM, type Connection, type Platform } from "./types";
 
-/** Display name and brand color (literal hex) per platform. */
-const PLATFORM_INFO: Record<Platform, { name: string; color: string }> = {
-  [PLATFORM.Instagram]: { name: "Instagram", color: "#E1306C" },
-  [PLATFORM.TikTok]: { name: "TikTok", color: "#25F4EE" },
-  [PLATFORM.YouTube]: { name: "YouTube", color: "#FF0000" },
-  [PLATFORM.Facebook]: { name: "Facebook", color: "#1877F2" },
-  [PLATFORM.Snapchat]: { name: "Snapchat", color: "#FFFC00" },
-  [PLATFORM.Pinterest]: { name: "Pinterest", color: "#E60023" },
-  [PLATFORM.Threads]: { name: "Threads", color: "#8E8E93" },
-  [PLATFORM.Twitter]: { name: "X", color: "#8E8E93" },
-  [PLATFORM.Bluesky]: { name: "Bluesky", color: "#1185FE" },
-  [PLATFORM.LinkedIn]: { name: "LinkedIn", color: "#0A66C2" },
-  [PLATFORM.Reddit]: { name: "Reddit", color: "#FF4500" },
-  [PLATFORM.Telegram]: { name: "Telegram", color: "#26A5E4" },
-  [PLATFORM.Mastodon]: { name: "Mastodon", color: "#6364FF" },
-  [PLATFORM.Discord]: { name: "Discord", color: "#5865F2" },
-  [PLATFORM.Tumblr]: { name: "Tumblr", color: "#36465D" },
-  [PLATFORM.Pixelfed]: { name: "Pixelfed", color: "#6366F1" },
-  [PLATFORM.GoogleBusiness]: { name: "Google Business Profile", color: "#4285F4" },
-  [PLATFORM.Dailymotion]: { name: "Dailymotion", color: "#0D0D0D" },
-  [PLATFORM.WordPress]: { name: "WordPress", color: "#21759B" },
-  [PLATFORM.WhatsApp]: { name: "WhatsApp", color: "#25D366" },
-  [PLATFORM.Ghost]: { name: "Ghost", color: "#15171A" },
-  [PLATFORM.Blogger]: { name: "Blogger", color: "#FF5722" },
-  [PLATFORM.Vimeo]: { name: "Vimeo", color: "#1AB7EA" },
+/** Display name per platform. */
+const PLATFORM_INFO: Record<Platform, { name: string }> = {
+  [PLATFORM.Instagram]: { name: "Instagram" },
+  [PLATFORM.TikTok]: { name: "TikTok" },
+  [PLATFORM.YouTube]: { name: "YouTube" },
+  [PLATFORM.Facebook]: { name: "Facebook" },
+  [PLATFORM.Snapchat]: { name: "Snapchat" },
+  [PLATFORM.Pinterest]: { name: "Pinterest" },
+  [PLATFORM.Threads]: { name: "Threads" },
+  [PLATFORM.Twitter]: { name: "X" },
+  [PLATFORM.Bluesky]: { name: "Bluesky" },
+  [PLATFORM.LinkedIn]: { name: "LinkedIn" },
+  [PLATFORM.Reddit]: { name: "Reddit" },
+  [PLATFORM.Telegram]: { name: "Telegram" },
+  [PLATFORM.Mastodon]: { name: "Mastodon" },
+  [PLATFORM.Discord]: { name: "Discord" },
+  [PLATFORM.Tumblr]: { name: "Tumblr" },
+  [PLATFORM.Pixelfed]: { name: "Pixelfed" },
+  [PLATFORM.GoogleBusiness]: { name: "Google Business Profile" },
+  [PLATFORM.Dailymotion]: { name: "Dailymotion" },
+  [PLATFORM.WordPress]: { name: "WordPress" },
+  [PLATFORM.WhatsApp]: { name: "WhatsApp" },
+  [PLATFORM.Ghost]: { name: "Ghost" },
+  [PLATFORM.Blogger]: { name: "Blogger" },
+  [PLATFORM.Vimeo]: { name: "Vimeo" },
 };
 
 export function platformName(platform: string): string {
   return PLATFORM_INFO[platform as Platform]?.name ?? platform;
 }
 
+/** The platform's logo from assets/platforms/<platform>.png (one per PLATFORM value). */
 export function platformIcon(platform: string): Image.ImageLike {
-  const color = PLATFORM_INFO[platform as Platform]?.color;
-  return color ? { source: Icon.CircleFilled, tintColor: color } : Icon.Circle;
+  return platform in PLATFORM_INFO ? { source: `platforms/${platform}.png` } : Icon.Circle;
 }
 
 /** "Instagram (@acme)" style label for a connected account. */
@@ -44,19 +44,46 @@ export function connectionLabel(connection: Pick<Connection, "platform" | "displ
   return connection.display_name ? `${name}: ${connection.display_name}` : name;
 }
 
-/** Platforms that can't take a text-only post (they need an image or video). */
-export const MEDIA_REQUIRED_PLATFORMS: readonly string[] = [
-  PLATFORM.TikTok,
-  PLATFORM.YouTube,
-  PLATFORM.Instagram,
-  PLATFORM.Pinterest,
-  PLATFORM.Snapchat,
-  PLATFORM.Dailymotion,
-  PLATFORM.Vimeo,
-];
+export const CONTENT_KIND = { Video: "video", Image: "image", Text: "text" } as const;
+export type ContentKind = (typeof CONTENT_KIND)[keyof typeof CONTENT_KIND];
 
-/** Platforms that take only video. */
-export const VIDEO_ONLY_PLATFORMS: readonly string[] = [PLATFORM.YouTube, PLATFORM.Dailymotion, PLATFORM.Vimeo];
+const { Video, Image: Img, Text } = CONTENT_KIND;
+
+/**
+ * What each platform can post, mirroring PLATFORM_CONTENT_SUPPORT in the app
+ * (src/types/platforms.ts). The API marks a post failed when its platform
+ * can't take the content, so Create Post leaves those accounts out instead.
+ */
+const CONTENT_SUPPORT: Record<Platform, readonly ContentKind[]> = {
+  [PLATFORM.Instagram]: [Video, Img],
+  [PLATFORM.TikTok]: [Video, Img],
+  [PLATFORM.YouTube]: [Video],
+  [PLATFORM.Facebook]: [Video, Img, Text],
+  [PLATFORM.Snapchat]: [Video, Img],
+  [PLATFORM.Pinterest]: [Video, Img],
+  [PLATFORM.Threads]: [Video, Img, Text],
+  [PLATFORM.Twitter]: [Video, Img, Text],
+  [PLATFORM.Bluesky]: [Video, Img, Text],
+  [PLATFORM.LinkedIn]: [Video, Img, Text],
+  [PLATFORM.Reddit]: [Video, Img, Text],
+  [PLATFORM.Telegram]: [Video, Img, Text],
+  [PLATFORM.Mastodon]: [Video, Img, Text],
+  [PLATFORM.Discord]: [Video, Img, Text],
+  [PLATFORM.Tumblr]: [Video, Img, Text],
+  [PLATFORM.Pixelfed]: [Video, Img],
+  [PLATFORM.GoogleBusiness]: [Img, Text],
+  [PLATFORM.Dailymotion]: [Video],
+  [PLATFORM.WordPress]: [Video, Img, Text],
+  [PLATFORM.WhatsApp]: [Video, Img, Text],
+  [PLATFORM.Ghost]: [Video, Img, Text],
+  [PLATFORM.Blogger]: [Img, Text],
+  [PLATFORM.Vimeo]: [Video],
+};
+
+/** Whether the platform can post this kind of content (unknown platforms get the benefit of the doubt). */
+export function supportsContent(platform: string, kind: ContentKind): boolean {
+  return CONTENT_SUPPORT[platform as Platform]?.includes(kind) ?? true;
+}
 
 /** Platforms whose post needs a title; the caption's first line is used when none is given. */
 export const TITLE_PLATFORMS: Partial<Record<Platform, number>> = {
@@ -73,5 +100,16 @@ export const OPTIONAL_TITLE_PLATFORMS: readonly string[] = [
   PLATFORM.Blogger,
 ];
 
-/** Platforms that ignore the caption and read title + description instead. */
-export const DESCRIPTION_PLATFORMS: readonly string[] = [PLATFORM.YouTube];
+/** Platforms that ignore the caption and read title + description instead, so the caption is sent as the description when none is given. */
+export const CAPTION_AS_DESCRIPTION_PLATFORMS: readonly string[] = [PLATFORM.YouTube];
+
+/** Platforms that read a separate long-form description (the post body on blogs). */
+export const DESCRIPTION_PLATFORMS: readonly string[] = [
+  PLATFORM.YouTube,
+  PLATFORM.Pinterest,
+  PLATFORM.Tumblr,
+  PLATFORM.Reddit,
+  PLATFORM.WordPress,
+  PLATFORM.Ghost,
+  PLATFORM.Blogger,
+];

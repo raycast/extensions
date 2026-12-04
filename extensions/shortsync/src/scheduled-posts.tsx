@@ -1,17 +1,4 @@
-import {
-  Action,
-  ActionPanel,
-  Alert,
-  Color,
-  confirmAlert,
-  Icon,
-  Keyboard,
-  launchCommand,
-  LaunchType,
-  List,
-  showToast,
-  Toast,
-} from "@raycast/api";
+import { Action, ActionPanel, Alert, Color, confirmAlert, Icon, Keyboard, List, showToast, Toast } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useMemo, useState } from "react";
 
@@ -24,11 +11,14 @@ import {
   listScheduledPosts,
   publishPostNow,
   retryPost,
+  withWorkspace,
 } from "./lib/api";
-import { ErrorEmptyView, showErrorToast } from "./lib/errors";
+import { COMMAND, openCommand } from "./lib/commands";
+import { ErrorEmptyView, NO_WORKSPACES, showErrorToast } from "./lib/errors";
 import { formatWhen, postText, truncate } from "./lib/format";
 import { platformIcon, platformName } from "./lib/platforms";
 import { POST_STATUS, type Connection, type Post } from "./lib/types";
+import { useWorkspace, type WorkspaceState } from "./lib/workspace";
 
 const VIEW = { Scheduled: "scheduled", Failed: "failed" } as const;
 type View = (typeof VIEW)[keyof typeof VIEW];
@@ -37,34 +27,42 @@ const PAGE_SIZE = 50;
 
 export default function ScheduledPosts() {
   const [view, setView] = useState<View>(VIEW.Scheduled);
+  const ws = useWorkspace();
+  const { workspaceId } = ws;
 
-  const { data: connections = [] } = useCachedPromise(listConnections, [], { keepPreviousData: true });
+  const { data: connections = [] } = useCachedPromise(
+    (id?: string) => withWorkspace(id, listConnections),
+    [workspaceId],
+    { execute: ws.ready, keepPreviousData: true },
+  );
   const byId = useMemo(() => new Map(connections.map((c) => [c.id, c])), [connections]);
 
   const {
     data: posts = [],
-    isLoading,
-    error,
+    isLoading: postsLoading,
+    error: postsError,
     pagination,
     revalidate,
     mutate,
   } = useCachedPromise(
-    (v: View) => async (options: { cursor?: string }) => {
-      const res =
-        v === VIEW.Failed
-          ? await listFailedPosts(PAGE_SIZE, options.cursor)
-          : await listScheduledPosts(PAGE_SIZE, options.cursor);
+    (v: View, id?: string) => async (options: { cursor?: string }) => {
+      const res = await withWorkspace(id, () =>
+        v === VIEW.Failed ? listFailedPosts(PAGE_SIZE, options.cursor) : listScheduledPosts(PAGE_SIZE, options.cursor),
+      );
       const next = res.pagination?.next_cursor ?? undefined;
       return { data: res.data, hasMore: !!next, cursor: next };
     },
-    [view],
-    { keepPreviousData: true },
+    [view, workspaceId],
+    { execute: ws.ready, keepPreviousData: true },
   );
+  const isLoading = ws.isLoading || postsLoading;
+  const error = ws.error ?? postsError;
+  const noWorkspaces = ws.isOrgKey && !ws.isLoading && !ws.error && ws.workspaces.length === 0;
 
   async function runAction(post: Post, label: string, action: () => Promise<unknown>, successTitle: string) {
     const toast = await showToast({ style: Toast.Style.Animated, title: label });
     try {
-      await mutate(action(), {
+      await mutate(withWorkspace(workspaceId, action), {
         optimisticUpdate: (current) => current?.filter((p) => p.id !== post.id),
       });
       toast.style = Toast.Style.Success;
@@ -108,6 +106,7 @@ export default function ScheduledPosts() {
       isLoading={isLoading}
       pagination={pagination}
       isShowingDetail={posts.length > 0}
+      navigationTitle={ws.workspace ? `Scheduled Posts in ${ws.workspace.name}` : undefined}
       searchBarPlaceholder={isFailedView ? "Search failed posts" : "Search scheduled posts"}
       searchBarAccessory={
         <List.Dropdown tooltip="Show" value={view} onChange={(v) => setView(v as View)}>
@@ -116,7 +115,9 @@ export default function ScheduledPosts() {
         </List.Dropdown>
       }
     >
-      {error && posts.length === 0 ? (
+      {noWorkspaces ? (
+        <List.EmptyView icon={Icon.TwoPeople} title={NO_WORKSPACES.title} description={NO_WORKSPACES.message} />
+      ) : error && posts.length === 0 ? (
         <ErrorEmptyView error={error} onRetry={revalidate} />
       ) : (
         <List.EmptyView
@@ -131,6 +132,7 @@ export default function ScheduledPosts() {
             <ActionPanel>
               <Action title="Create Post" icon={Icon.Plus} onAction={openCreatePost} />
               <Action.OpenInBrowser title="Open ShortSync" url={APP_LINKS.dashboard()} />
+              <WorkspaceSubmenu ws={ws} />
             </ActionPanel>
           }
         />
@@ -139,7 +141,9 @@ export default function ScheduledPosts() {
       {posts.map((post) => {
         const text = postText(post);
         const connection = byId.get(post.connection_id);
-        const when = isFailedView ? formatWhen(post.scheduled_for ?? post.created_at) : formatWhen(post.scheduled_for);
+        // Rows from the previous view stay on screen while the other view
+        // loads, so each row takes its actions from its own status.
+        const failed = post.status === POST_STATUS.Failed;
         return (
           <List.Item
             key={post.id}
@@ -147,9 +151,9 @@ export default function ScheduledPosts() {
             title={text ? truncate(text, 60) : "No caption"}
             keywords={[platformName(post.platform), connection?.display_name ?? ""].filter(Boolean)}
             accessories={
-              isFailedView
+              failed
                 ? [{ icon: { source: Icon.ExclamationMark, tintColor: Color.Red }, tooltip: post.error?.message }]
-                : [{ text: when }]
+                : [{ text: formatWhen(post.scheduled_for) }]
             }
             detail={<PostDetail post={post} connection={connection} />}
             actions={
@@ -157,21 +161,21 @@ export default function ScheduledPosts() {
                 <ActionPanel.Section>
                   <Action.OpenInBrowser
                     title="Open in ShortSync"
-                    url={isFailedView ? APP_LINKS.failed() : APP_LINKS.scheduled()}
+                    url={failed ? APP_LINKS.failed() : APP_LINKS.scheduled()}
                   />
-                  {isFailedView ? (
+                  {failed ? (
                     <Action title="Retry Now" icon={Icon.ArrowClockwise} onAction={() => onRetry(post)} />
                   ) : (
                     <Action title="Publish Now" icon={Icon.Upload} onAction={() => onPublishNow(post)} />
                   )}
                   {text ? <Action.CopyToClipboard title="Copy Caption" content={text} /> : null}
-                  {isFailedView && post.error?.message ? (
+                  {failed && post.error?.message ? (
                     <Action.CopyToClipboard title="Copy Error" content={post.error.message} />
                   ) : null}
                 </ActionPanel.Section>
                 <ActionPanel.Section>
                   <Action
-                    title={isFailedView ? "Remove Failed Post" : "Cancel Post"}
+                    title={failed ? "Remove Failed Post" : "Cancel Post"}
                     icon={Icon.Trash}
                     style={Action.Style.Destructive}
                     shortcut={Keyboard.Shortcut.Common.Remove}
@@ -191,6 +195,7 @@ export default function ScheduledPosts() {
                     shortcut={Keyboard.Shortcut.Common.Refresh}
                     onAction={revalidate}
                   />
+                  <WorkspaceSubmenu ws={ws} />
                 </ActionPanel.Section>
               </ActionPanel>
             }
@@ -251,6 +256,30 @@ function accountName(post: Post, byId: Map<string, Connection>): string {
   return connection?.display_name ? `${platform} (${connection.display_name})` : platform;
 }
 
+/** Workspace switcher for organization keys with more than one workspace. */
+function WorkspaceSubmenu({ ws }: { ws: WorkspaceState }) {
+  if (!ws.isOrgKey || ws.workspaces.length < 2) return null;
+  return (
+    <ActionPanel.Submenu
+      title="Switch Workspace"
+      icon={Icon.TwoPeople}
+      shortcut={{
+        macOS: { modifiers: ["cmd", "shift"], key: "w" },
+        Windows: { modifiers: ["ctrl", "shift"], key: "w" },
+      }}
+    >
+      {ws.workspaces.map((w) => (
+        <Action
+          key={w.id}
+          title={w.name}
+          icon={w.id === ws.workspaceId ? Icon.CheckCircle : Icon.Circle}
+          onAction={() => ws.setWorkspaceId(w.id)}
+        />
+      ))}
+    </ActionPanel.Submenu>
+  );
+}
+
 function openCreatePost() {
-  return launchCommand({ name: "create-post", type: LaunchType.UserInitiated });
+  return openCommand(COMMAND.CreatePost);
 }

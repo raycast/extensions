@@ -6,16 +6,17 @@ import https from "node:https";
 import path from "node:path";
 
 import {
+  API_KEY_PREFIX,
   CONNECTION_STATUS,
   POST_STATUS,
   PUBLISH_MODE,
   type Connection,
-  type ExtensionPreferences,
   type PaginatedResponse,
   type Post,
   type PostCreateBody,
   type PostStatus,
   type UploadTicket,
+  type Workspace,
 } from "./types";
 
 const DEFAULT_API_BASE_URL = "https://www.shortsync.app/api/v1";
@@ -45,11 +46,25 @@ export class ShortSyncError extends Error {
 }
 
 export function isAuthError(error: unknown): boolean {
-  return error instanceof ShortSyncError && (error.status === 401 || error.code === "WORKSPACE_HEADER_REQUIRED");
+  return error instanceof ShortSyncError && error.status === 401;
+}
+
+/** Host the extension talks to, e.g. www.shortsync.app or localhost:3000. */
+export function apiHost(): string {
+  try {
+    return new URL(apiBaseUrl()).host;
+  } catch {
+    return apiBaseUrl();
+  }
+}
+
+/** True when the API Base URL preference is empty or points at www.shortsync.app. */
+export function usesDefaultApi(): boolean {
+  return apiBaseUrl() === DEFAULT_API_BASE_URL;
 }
 
 function apiBaseUrl(): string {
-  const { apiBaseUrl } = getPreferenceValues<ExtensionPreferences>();
+  const { apiBaseUrl } = getPreferenceValues<Preferences>();
   const trimmed = (apiBaseUrl ?? "").trim().replace(/\/+$/, "");
   return trimmed || DEFAULT_API_BASE_URL;
 }
@@ -76,24 +91,43 @@ export const APP_LINKS = {
   scheduled: () => appUrl("/dashboard?tab=library&filter=scheduled"),
   failed: () => appUrl("/dashboard?tab=library&filter=failed"),
   published: () => appUrl("/dashboard?tab=library&filter=published"),
+  drafts: () => appUrl("/dashboard?tab=library&filter=drafts"),
   connections: () => appUrl("/dashboard?tab=connections"),
   apiSettings: () => appUrl("/settings?section=api_mcp"),
 };
 
 function apiKey(): string {
-  return getPreferenceValues<ExtensionPreferences>().apiKey.trim();
+  return getPreferenceValues<Preferences>().apiKey.trim();
+}
+
+/** Organization keys work in every workspace, so each request names one. */
+export function isOrganizationKey(): boolean {
+  return apiKey().startsWith(API_KEY_PREFIX.Organization);
+}
+
+// The workspace an organization key acts on. Each command runs in its own
+// process and picks one workspace at a time (see useWorkspace).
+let activeWorkspaceId: string | undefined;
+
+/** Runs `fn` against a workspace (ignored for workspace keys). */
+export function withWorkspace<T>(workspaceId: string | undefined, fn: () => Promise<T>): Promise<T> {
+  activeWorkspaceId = workspaceId;
+  return fn();
 }
 
 async function request<T>(
   method: string,
   pathAndQuery: string,
-  options: { body?: unknown; headers?: Record<string, string> } = {},
+  options: { body?: unknown; headers?: Record<string, string>; workspaceScoped?: boolean } = {},
 ): Promise<T> {
   const headers: Record<string, string> = {
     Authorization: `Bearer ${apiKey()}`,
     Accept: "application/json",
     ...options.headers,
   };
+  if (options.workspaceScoped !== false && activeWorkspaceId && isOrganizationKey()) {
+    headers["X-ShortSync-Workspace"] = activeWorkspaceId;
+  }
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
 
   let response: Response;
@@ -139,6 +173,15 @@ function query(params: Record<string, string | number | undefined>): string {
   }
   const qs = search.toString();
   return qs ? `?${qs}` : "";
+}
+
+// ---------------------------------------------------------------------------
+// Workspaces
+
+/** The workspaces this key can act on (one for a workspace key). */
+export async function listWorkspaces(): Promise<Workspace[]> {
+  const res = await request<{ data: Workspace[] }>("GET", "/workspaces", { workspaceScoped: false });
+  return res.data;
 }
 
 // ---------------------------------------------------------------------------
@@ -191,27 +234,59 @@ export async function listScheduledPosts(limit: number, cursor?: string) {
 /** How far back failed posts count as "needs attention". */
 export const FAILED_LOOKBACK_DAYS = 30;
 
+/** Most API pages one listFailedPosts call reads while it finds only filtered-out posts. */
+const MAX_FAILED_PAGES = 10;
+
 /**
  * Failed posts from the last FAILED_LOOKBACK_DAYS days that need action.
  * Posts stopped as duplicates or skipped by a daily limit stay `failed` but
- * need nothing from the user, so they're left out.
+ * need nothing from the user, so they're left out. A page can hold only such
+ * posts, so this keeps following the cursor until it finds posts that need
+ * attention or the results end; otherwise the list would look empty while
+ * later pages still hold failed posts.
  */
-export async function listFailedPosts(limit: number, cursor?: string) {
+export async function listFailedPosts(limit: number, cursor?: string): Promise<PaginatedResponse<Post>> {
   const createdAfter = new Date(Date.now() - FAILED_LOOKBACK_DAYS * 24 * 60 * 60 * 1000).toISOString();
-  const res = await listPosts({ status: [POST_STATUS.Failed], sort: "created_at", createdAfter, limit, cursor });
-  return { ...res, data: res.data.filter(needsAttention) };
+  let next = cursor;
+  for (let page = 0; page < MAX_FAILED_PAGES; page++) {
+    const res = await listPosts({
+      status: [POST_STATUS.Failed],
+      sort: "created_at",
+      createdAfter,
+      limit,
+      cursor: next,
+    });
+    const data = res.data.filter(needsAttention);
+    next = res.pagination?.next_cursor ?? undefined;
+    if (data.length > 0 || !next) return { data, pagination: { next_cursor: next ?? null } };
+  }
+  return { data: [], pagination: { next_cursor: next ?? null } };
 }
 
 export function needsAttention(post: Post): boolean {
   return post.status === POST_STATUS.Failed && !post.duplicate_of && !post.skipped;
 }
 
+/** POST /posts takes at most this many targets per call. */
+const MAX_TARGETS_PER_REQUEST = 20;
+
+/**
+ * Creates one post per target. More targets than one request takes are sent
+ * in chunks; a text post's later chunks reuse the upload the first chunk made,
+ * so all posts stay one item in the ShortSync library.
+ */
 export async function createPosts(body: PostCreateBody): Promise<Post[]> {
-  const res = await request<{ data: Post[] }>("POST", "/posts", {
-    body,
-    headers: { "Idempotency-Key": randomUUID() },
-  });
-  return res.data;
+  const all: Post[] = [];
+  let uploadId = body.upload_id;
+  for (let i = 0; i < body.targets.length; i += MAX_TARGETS_PER_REQUEST) {
+    const res = await request<{ data: Post[] }>("POST", "/posts", {
+      body: { ...body, upload_id: uploadId, targets: body.targets.slice(i, i + MAX_TARGETS_PER_REQUEST) },
+      headers: { "Idempotency-Key": randomUUID() },
+    });
+    all.push(...res.data);
+    uploadId ??= res.data.find((p) => p.upload_id)?.upload_id ?? undefined;
+  }
+  return all;
 }
 
 export async function publishPostNow(postId: string): Promise<Post> {

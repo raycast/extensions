@@ -3,11 +3,6 @@
  * https://www.shortsync.app/openapi.yaml. Only the fields this extension reads.
  */
 
-export interface ExtensionPreferences {
-  apiKey: string;
-  apiBaseUrl?: string;
-}
-
 export const PUBLISH_MODE = {
   Immediate: "immediate",
   Scheduled: "scheduled",
@@ -66,6 +61,19 @@ export type Platform = (typeof PLATFORM)[keyof typeof PLATFORM];
 export interface PaginatedResponse<T> {
   data: T[];
   pagination: { next_cursor: string | null };
+}
+
+/** API key prefixes: a workspace key is pinned to one workspace, an organization key reaches all of them. */
+export const API_KEY_PREFIX = {
+  Workspace: "ss_live_",
+  Organization: "ss_acct_",
+} as const;
+
+/** A workspace from GET /workspaces. */
+export interface Workspace {
+  id: string;
+  name: string;
+  created_at: string;
 }
 
 export interface Connection {

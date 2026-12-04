@@ -1,8 +1,13 @@
 import { Action, ActionPanel, Icon, List, open, openExtensionPreferences, showToast, Toast } from "@raycast/api";
 
-import { APP_LINKS, ShortSyncError, isAuthError } from "./api";
+import { APP_LINKS, ShortSyncError, apiHost, isAuthError, usesDefaultApi } from "./api";
 
-export const API_KEY_HINT = "Create a workspace API key in ShortSync under Settings, API, MCP & webhooks.";
+/** Shown when an organization key can't reach any workspace. */
+export const NO_WORKSPACES = {
+  title: "No workspaces for this key",
+  message:
+    "This organization key can't reach any workspace. Check its workspace list in ShortSync, or use another key.",
+};
 
 /** A short, friendly title and message for any error the API client throws. */
 export function describeError(error: unknown): { title: string; message: string } {
@@ -10,15 +15,15 @@ export function describeError(error: unknown): { title: string; message: string 
     return { title: "Something went wrong", message: error instanceof Error ? error.message : String(error) };
   }
   if (error.code === "WORKSPACE_HEADER_REQUIRED") {
-    return {
-      title: "Use a workspace API key",
-      message: `This extension needs a workspace key (ss_live_...), not an organization key. ${API_KEY_HINT}`,
-    };
+    return { title: "Pick a workspace", message: "Choose which workspace to use, then try again." };
   }
   if (error.status === 401) {
+    const tip = usesDefaultApi()
+      ? "Key from a local or dev ShortSync? Set the API Base URL to that server."
+      : "Key from www.shortsync.app? Clear the API Base URL.";
     return {
-      title: "Your ShortSync API key isn't working",
-      message: `Check the key in the extension preferences. ${API_KEY_HINT}`,
+      title: "API key not accepted",
+      message: `${apiHost()}: ${error.message}. ${tip}`,
     };
   }
   if (error.status === 403 && error.code === "INSUFFICIENT_SCOPE") {

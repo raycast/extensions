@@ -1,20 +1,12 @@
-import {
-  Clipboard,
-  Color,
-  Icon,
-  Keyboard,
-  launchCommand,
-  LaunchType,
-  MenuBarExtra,
-  open,
-  openExtensionPreferences,
-} from "@raycast/api";
+import { Clipboard, Color, Icon, Keyboard, MenuBarExtra, open, openExtensionPreferences } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 
-import { APP_LINKS, isAuthError, listConnections, listFailedPosts, listScheduledPosts } from "./lib/api";
-import { describeError } from "./lib/errors";
+import { APP_LINKS, isAuthError, listConnections, listFailedPosts, listScheduledPosts, withWorkspace } from "./lib/api";
+import { COMMAND, openCommand } from "./lib/commands";
+import { describeError, NO_WORKSPACES } from "./lib/errors";
 import { formatMenuBarTime, formatWhen, postText, truncate } from "./lib/format";
 import { platformIcon, platformName } from "./lib/platforms";
+import { useWorkspace } from "./lib/workspace";
 
 const UPCOMING_COUNT = 5;
 
@@ -33,11 +25,28 @@ async function loadMenuBar() {
 }
 
 export default function MenuBar() {
-  const { data, isLoading, error } = useCachedPromise(loadMenuBar, [], { keepPreviousData: true });
+  const ws = useWorkspace();
+  const {
+    data,
+    isLoading: dataLoading,
+    error: dataError,
+  } = useCachedPromise((id?: string) => withWorkspace(id, loadMenuBar), [ws.workspaceId], {
+    execute: ws.ready,
+    keepPreviousData: true,
+  });
+  const isLoading = ws.isLoading || dataLoading;
+  const error = ws.error ?? dataError;
+  const noWorkspaces = ws.isOrgKey && !ws.isLoading && !ws.error && ws.workspaces.length === 0;
 
   const next = data?.upcoming[0];
   const failedCount = data?.failedCount ?? 0;
-  const failedLabel = `${failedCount}${data?.failedMore ? "+" : ""}`;
+  // failedMore without a count: more failed rows exist that weren't checked yet,
+  // so keep a way into the Failed view instead of hiding it.
+  const showFailed = failedCount > 0 || !!data?.failedMore;
+  const failedTitle =
+    failedCount > 0
+      ? `${failedCount}${data?.failedMore ? "+" : ""} Failed ${failedCount === 1 ? "Post" : "Posts"}`
+      : "Check Failed Posts";
 
   const title = next?.scheduled_for ? formatMenuBarTime(next.scheduled_for) : undefined;
   const icon =
@@ -52,6 +61,11 @@ export default function MenuBar() {
 
   return (
     <MenuBarExtra icon={icon} title={title} tooltip={tooltip} isLoading={isLoading}>
+      {noWorkspaces ? (
+        <MenuBarExtra.Section>
+          <MenuBarExtra.Item title={NO_WORKSPACES.title} icon={Icon.Warning} />
+        </MenuBarExtra.Section>
+      ) : null}
       {error && !data ? (
         <MenuBarExtra.Section>
           <MenuBarExtra.Item title={describeError(error).title} icon={Icon.Warning} />
@@ -69,7 +83,9 @@ export default function MenuBar() {
       ) : null}
 
       {data ? (
-        <MenuBarExtra.Section title={data.upcoming.length > 0 ? "Next Scheduled Posts" : "Nothing Scheduled"}>
+        <MenuBarExtra.Section
+          title={`${data.upcoming.length > 0 ? "Next Scheduled Posts" : "Nothing Scheduled"}${ws.workspace ? ` in ${ws.workspace.name}` : ""}`}
+        >
           {data.upcoming.map((post) => {
             const text = postText(post);
             const account = data.names[post.connection_id];
@@ -96,12 +112,12 @@ export default function MenuBar() {
         </MenuBarExtra.Section>
       ) : null}
 
-      {data && failedCount > 0 ? (
+      {data && showFailed ? (
         <MenuBarExtra.Section>
           <MenuBarExtra.Item
             icon={{ source: Icon.ExclamationMark, tintColor: Color.Red }}
-            title={`${failedLabel} Failed ${failedCount === 1 ? "Post" : "Posts"}`}
-            onAction={() => launchCommand({ name: "scheduled-posts", type: LaunchType.UserInitiated })}
+            title={failedTitle}
+            onAction={() => openCommand(COMMAND.ScheduledPosts)}
           />
         </MenuBarExtra.Section>
       ) : null}
@@ -111,13 +127,13 @@ export default function MenuBar() {
           title="Create Post"
           icon={Icon.Plus}
           shortcut={Keyboard.Shortcut.Common.New}
-          onAction={() => launchCommand({ name: "create-post", type: LaunchType.UserInitiated })}
+          onAction={() => openCommand(COMMAND.CreatePost)}
         />
         <MenuBarExtra.Item
           title="Scheduled Posts"
           icon={Icon.Calendar}
-          shortcut={{ modifiers: ["cmd"], key: "l" }}
-          onAction={() => launchCommand({ name: "scheduled-posts", type: LaunchType.UserInitiated })}
+          shortcut={{ macOS: { modifiers: ["cmd"], key: "l" }, Windows: { modifiers: ["ctrl"], key: "l" } }}
+          onAction={() => openCommand(COMMAND.ScheduledPosts)}
         />
         <MenuBarExtra.Item
           title="Open ShortSync"
@@ -127,6 +143,18 @@ export default function MenuBar() {
         />
       </MenuBarExtra.Section>
       <MenuBarExtra.Section>
+        {ws.isOrgKey && ws.workspaces.length > 1 ? (
+          <MenuBarExtra.Submenu title="Workspace" icon={Icon.TwoPeople}>
+            {ws.workspaces.map((w) => (
+              <MenuBarExtra.Item
+                key={w.id}
+                title={w.name}
+                icon={w.id === ws.workspaceId ? Icon.CheckCircle : Icon.Circle}
+                onAction={() => ws.setWorkspaceId(w.id)}
+              />
+            ))}
+          </MenuBarExtra.Submenu>
+        ) : null}
         <MenuBarExtra.Item title="Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
       </MenuBarExtra.Section>
     </MenuBarExtra>
