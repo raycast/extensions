@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "agent-desk",
+    title: "Agent Desk",
+    description:
+      "Review whether a U.S. insurance lead can be called or texted with a source-cited checklist for the contact channel, consent wording, do-not-call results, and state calling hours. Agent Desk can also flag suspect lead data, review a proposed message, and estimate lead costs. Official Agent Desk server from Yellow Stake. Connect directly over Streamable HTTP in Raycast or through the mcp-remote fallback in other clients. No account or API key is required.",
+    icon: "https://raw.githubusercontent.com/yellowstake/agent-desk/main/assets/yellow-stake-avatar.png",
+    homepage: "https://yellowstake.com/tools/agent-desk",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://yellowstake.com/mcp"],
+    },
+    remoteUrl: "https://yellowstake.com/mcp",
+  },
+  {
     name: "trilly",
     title: "Trilly",
     description:
