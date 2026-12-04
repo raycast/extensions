@@ -6,11 +6,10 @@ import {
   Color,
   Icon,
   List,
-  showToast,
-  Toast,
   useNavigation,
 } from "@raycast/api";
-import { useEffect, useMemo, useState } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { useMemo, useState } from "react";
 import { explain, normalizeTimeZone, presets, previewSchedule } from "./schedule";
 import { dayConflictActions, QuickSchedule, runFormatter, ScheduleBuilder, useCurrentMinute } from "./schedule-builder";
 
@@ -91,8 +90,8 @@ function ComparisonTimeZones({
       : [...selection, zone];
     try {
       preferencesCache.set(comparisonZonesKey, JSON.stringify(next));
-    } catch {
-      void showToast(Toast.Style.Failure, "Could not save time zones. Try again.");
+    } catch (error) {
+      void showFailureToast(error, { title: "Could not save time zones" });
       return;
     }
     setSelection(next);
@@ -155,6 +154,27 @@ function renderTimeZoneDetail(
   );
 }
 
+async function readCronHistory(zone: string) {
+  const reads = Array.from({ length: 6 }, (_, offset) => Clipboard.readText({ offset }));
+  const results = await Promise.allSettled(reads);
+  if (results.every((item) => item.status === "rejected")) {
+    throw new Error("Could not read clipboard history");
+  }
+
+  const entries = new Map<string, string>();
+  const now = new Date();
+  for (const item of results) {
+    if (item.status !== "fulfilled" || !item.value?.trim()) continue;
+    try {
+      const { input, description } = explain(item.value, zone, now);
+      entries.set(input, description);
+    } catch {
+      // Only show entries that Crontab can preview.
+    }
+  }
+  return Array.from(entries, ([expression, description]) => ({ expression, description }));
+}
+
 function CronClipboardHistory({
   zone,
   apply,
@@ -163,40 +183,19 @@ function CronClipboardHistory({
   apply: (value: string) => void;
 }) {
   const { pop } = useNavigation();
-  const [history, setHistory] = useState<{ entries: Map<string, string>; readable: boolean }>();
-
-  useEffect(() => {
-    let active = true;
-    const reads = Array.from({ length: 6 }, (_, offset) => Clipboard.readText({ offset }));
-    void Promise.allSettled(reads).then((results) => {
-      if (!active) return;
-      const entries = new Map<string, string>();
-      const now = new Date();
-      for (const item of results) {
-        if (item.status !== "fulfilled" || !item.value?.trim()) continue;
-        try {
-          const { input, description } = explain(item.value, zone, now);
-          entries.set(input, description);
-        } catch {
-          // Only show entries that Crontab can preview.
-        }
-      }
-      setHistory({ entries, readable: results.some((item) => item.status === "fulfilled") });
-    });
-    return () => {
-      active = false;
-    };
-  }, [zone]);
+  const { data, error, isLoading } = usePromise(readCronHistory, [zone], {
+    failureToastOptions: { title: "Could not read clipboard history" },
+  });
 
   return (
     <List
       navigationTitle="Clipboard History"
       searchBarPlaceholder="Find a recent cron expression…"
-      isLoading={!history}
+      isLoading={isLoading}
     >
-      {history && (history.entries.size ? (
+      {!isLoading && (data?.length ? (
         <List.Section title="Recent Schedules">
-          {Array.from(history.entries, ([expression, description]) => (
+          {data.map(({ expression, description }) => (
             <List.Item
               key={expression}
               icon={Icon.Code}
@@ -219,8 +218,8 @@ function CronClipboardHistory({
         </List.Section>
       ) : (
         <List.EmptyView
-          icon={history.readable ? Icon.Clipboard : { source: Icon.Warning, tintColor: Color.Orange }}
-          title={history.readable ? "No recent cron expressions" : "Could not read clipboard history"}
+          icon={error ? { source: Icon.Warning, tintColor: Color.Orange } : Icon.Clipboard}
+          title={error ? "Could not read clipboard history" : "No recent cron expressions"}
           description="Copy a cron expression, then paste it with ⌘V in Crontab."
         />
       ))}
@@ -322,7 +321,6 @@ export default function Command() {
   return (
     <List
       filtering={false}
-      navigationTitle="Crontab"
       isShowingDetail={showTimeZoneDetail}
       searchText={input}
       onSearchTextChange={setInput}
@@ -369,7 +367,7 @@ export default function Command() {
                 accessories={[{ tag: expr }]}
                 actions={
                   <ActionPanel>
-                    <Action title="Preview Schedule" onAction={() => setInput(expr)} />
+                    <Action icon={Icon.Clock} title="Preview Schedule" onAction={() => setInput(expr)} />
                     {pasteFromHistory}
                     {build}
                   </ActionPanel>

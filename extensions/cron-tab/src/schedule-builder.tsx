@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Color, Form, Icon, List, useNavigation } from "@raycast/api";
+import { FormValidation, useForm } from "@raycast/utils";
 import { useEffect, useMemo, useState } from "react";
 import { buildExpression, previewSchedule, validateCronField } from "./schedule";
 
@@ -68,8 +69,8 @@ export function dayConflictActions(
   if (!conflict) return;
   return (
     <>
-      <Action title="Keep Day-of-Month Schedule" onAction={() => apply(conflict.dayOfMonthOnly)} />
-      <Action title="Keep Weekday Schedule" onAction={() => apply(conflict.weekdayOnly)} />
+      <Action icon={Icon.Calendar} title="Keep Day-of-Month Schedule" onAction={() => apply(conflict.dayOfMonthOnly)} />
+      <Action icon={Icon.Repeat} title="Keep Weekday Schedule" onAction={() => apply(conflict.weekdayOnly)} />
     </>
   );
 }
@@ -137,13 +138,27 @@ function EditField({
 
 export function QuickSchedule({ apply }: { apply: (value: string) => void }) {
   const { pop } = useNavigation();
-  const [error, setError] = useState<string>();
-  const [repeat, setRepeat] = useState("*");
-  const [time, setTime] = useState("09:00");
+  const { handleSubmit, itemProps, values } = useForm<{ days: string; time: string }>({
+    initialValues: { days: "*", time: "09:00" },
+    validation: {
+      days: FormValidation.Required,
+      time(time) {
+        try {
+          buildExpression("*", time ?? "");
+        } catch (error) {
+          return error instanceof Error ? error.message : String(error);
+        }
+      },
+    },
+    onSubmit({ days, time }) {
+      apply(buildExpression(days, time));
+      pop();
+    },
+  });
   const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   let expression: string | undefined;
   try {
-    expression = buildExpression(repeat, time);
+    expression = buildExpression(values.days, values.time);
   } catch {
     // Wait for a valid time before rendering the expression preview.
   }
@@ -155,19 +170,12 @@ export function QuickSchedule({ apply }: { apply: (value: string) => void }) {
           <Action.SubmitForm
             icon={Icon.Clock}
             title="Preview Schedule"
-            onSubmit={(values: { days: string; time: string }) => {
-              try {
-                apply(buildExpression(values.days, values.time));
-                pop();
-              } catch (err) {
-                setError(err instanceof Error ? err.message : String(err));
-              }
-            }}
+            onSubmit={handleSubmit}
           />
         </ActionPanel>
       }
     >
-      <Form.Dropdown id="days" title="Repeat" value={repeat} onChange={setRepeat}>
+      <Form.Dropdown title="Repeat" {...itemProps.days}>
         <Form.Dropdown.Item value="*" title="Every day" />
         <Form.Dropdown.Item value="1-5" title="Every weekday" />
         {days.map((name, day) => (
@@ -175,15 +183,9 @@ export function QuickSchedule({ apply }: { apply: (value: string) => void }) {
         ))}
       </Form.Dropdown>
       <Form.TextField
-        id="time"
         title="Time (24-hour)"
-        value={time}
         placeholder="08:30"
-        error={error}
-        onChange={(value) => {
-          setTime(value);
-          setError(undefined);
-        }}
+        {...itemProps.time}
       />
       {expression && (
         <>
