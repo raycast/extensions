@@ -240,12 +240,16 @@ function searchForm(text: string): string {
  * ignoring spaces and separators, and fuzzy (the search's letters in order,
  * not necessarily together). Higher is a better match: 4 the whole name, 3 a
  * prefix, 2 a run starting a word, 1 a run anywhere, 0 a fuzzy match.
- * `undefined` when the name does not match; empty search text matches every
- * name equally.
+ * `undefined` when the name does not match; blank search text matches every
+ * name equally. Search text of only punctuation (`@`, `-`) has nothing left
+ * to compare once separators are ignored, so it matches names that contain it
+ * as typed.
  */
 export function searchRank(name: string, searchText: string): number | undefined {
-  const query = searchForm(searchText);
-  if (query === "") return 0;
+  const typed = searchText.trim();
+  if (typed === "") return 0;
+  const query = searchForm(typed);
+  if (query === "") return name.toLowerCase().includes(typed.toLowerCase()) ? 1 : undefined;
   // A separator ends a word; the target is the name's words run together.
   const words = name.split(/[^\p{L}\p{N}\p{M}]+/u).map(searchForm);
   const target = words.join("");
@@ -275,6 +279,23 @@ export function rankBySearchText<T extends { name: string }>(items: readonly T[]
     .filter((entry): entry is { item: T; rank: number } => entry.rank !== undefined)
     .sort((a, b) => b.rank - a.rank)
     .map((entry) => entry.item);
+}
+
+/**
+ * List sections ordered by their best match for the search text, so the
+ * best-matching row is the list's first row (the one ⏎ acts on). Ties and
+ * blank search text keep the given order.
+ */
+export function orderSectionsBySearchText<S extends { items: readonly { name: string }[] }>(
+  sections: readonly S[],
+  searchText: string,
+): S[] {
+  if (searchText.trim() === "") return [...sections];
+  const best = (section: S) => Math.max(-1, ...section.items.map((item) => searchRank(item.name, searchText) ?? -1));
+  return sections
+    .map((section) => ({ section, rank: best(section) }))
+    .sort((a, b) => b.rank - a.rank)
+    .map((entry) => entry.section);
 }
 
 /**

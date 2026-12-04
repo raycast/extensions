@@ -12,7 +12,7 @@ import type { PackageState } from "../hooks/useBrewUpgrade";
 import { OutdatedActionPanel } from "./actionPanels";
 import { OutdatedErrorView } from "./outdatedErrorView";
 import { InstallableFilterType, placeholder } from "./filter";
-import { rankBySearchText } from "../utils/upgrade-selection";
+import { orderSectionsBySearchText, rankBySearchText } from "../utils/upgrade-selection";
 import { ERROR_ICON, IN_PROGRESS_ICON, STATUS_COLOR, UPDATE_AVAILABLE_ICON, UP_TO_DATE_ICON } from "./palette";
 
 /** Icon for a list item, e.g. an upgrade status indicator. Defaults to `PENDING_ICON`. */
@@ -112,39 +112,80 @@ export function OutdatedList(props: OutdatedListProps) {
   const searchBarPlaceholder =
     props.searchBarPlaceholder ?? (props.isLoading ? "Checking for outdated packages…" : placeholder(props.filterType));
 
-  const pinnedSections = (
-    <>
-      {pinnedFormulae.length > 0 && (
-        <List.Section title="Pinned Formulae" subtitle={`${pinnedFormulae.length}`}>
-          {pinnedFormulae.map((formula) => (
-            <OutdatedFormulaeListItem
-              key={formula.name}
-              outdated={formula}
-              icon={props.icon}
-              actions={props.actions}
-              onUpgrade={props.onUpgrade}
-              onUpgradeAll={props.onUpgradeAll}
-              onAction={props.onAction}
-            />
-          ))}
-        </List.Section>
-      )}
-      {pinnedCasks.length > 0 && (
-        <List.Section title="Pinned Casks" subtitle={`${pinnedCasks.length}`}>
-          {pinnedCasks.map((cask) => (
-            <OutdatedCaskListItem
-              key={cask.name}
-              outdated={cask}
-              icon={props.icon}
-              actions={props.actions}
-              onUpgrade={props.onUpgrade}
-              onUpgradeAll={props.onUpgradeAll}
-              onAction={props.onAction}
-            />
-          ))}
-        </List.Section>
-      )}
-    </>
+  const pinnedFormulaeSection = pinnedFormulae.length > 0 && (
+    <List.Section title="Pinned Formulae" subtitle={`${pinnedFormulae.length}`}>
+      {pinnedFormulae.map((formula) => (
+        <OutdatedFormulaeListItem
+          key={formula.name}
+          outdated={formula}
+          icon={props.icon}
+          actions={props.actions}
+          onUpgrade={props.onUpgrade}
+          onUpgradeAll={props.onUpgradeAll}
+          onAction={props.onAction}
+        />
+      ))}
+    </List.Section>
+  );
+  const pinnedCasksSection = pinnedCasks.length > 0 && (
+    <List.Section title="Pinned Casks" subtitle={`${pinnedCasks.length}`}>
+      {pinnedCasks.map((cask) => (
+        <OutdatedCaskListItem
+          key={cask.name}
+          outdated={cask}
+          icon={props.icon}
+          actions={props.actions}
+          onUpgrade={props.onUpgrade}
+          onUpgradeAll={props.onUpgradeAll}
+          onAction={props.onAction}
+        />
+      ))}
+    </List.Section>
+  );
+  const formulaeSection = formulae.length > 0 && (
+    <List.Section title="Formulae">
+      {formulae.map((formula) => (
+        <OutdatedFormulaeListItem
+          key={formula.name}
+          outdated={formula}
+          icon={props.icon}
+          actions={props.actions}
+          onUpgrade={props.onUpgrade}
+          onUpgradeAll={props.onUpgradeAll}
+          onAction={props.onAction}
+        />
+      ))}
+    </List.Section>
+  );
+  const casksSection = unpinnedCasks.length > 0 && (
+    <List.Section title="Casks">
+      {unpinnedCasks.map((cask) => (
+        <OutdatedCaskListItem
+          key={cask.name}
+          outdated={cask}
+          icon={props.icon}
+          actions={props.actions}
+          onUpgrade={props.onUpgrade}
+          onUpgradeAll={props.onUpgradeAll}
+          onAction={props.onAction}
+        />
+      ))}
+    </List.Section>
+  );
+
+  // While the list does its own search, the section holding the best match
+  // comes first, so ⏎ acts on that row; ties keep the usual order.
+  const pinned = [
+    { key: "pinned-formulae", items: pinnedFormulae, element: pinnedFormulaeSection },
+    { key: "pinned-casks", items: pinnedCasks, element: pinnedCasksSection },
+  ];
+  const unpinned = [
+    { key: "formulae", items: formulae, element: formulaeSection },
+    { key: "casks", items: unpinnedCasks, element: casksSection },
+  ];
+  const sections = orderSectionsBySearchText(
+    preferences.pinnedFirst ? [...pinned, ...unpinned] : [...unpinned, ...pinned],
+    props.onSearchTextChange ? (props.searchText ?? "") : "",
   );
 
   return (
@@ -176,42 +217,7 @@ export function OutdatedList(props: OutdatedListProps) {
       )}
 
       {/* Results */}
-      {hasResults && (
-        <>
-          {preferences.pinnedFirst && pinnedSections}
-          {formulae.length > 0 && (
-            <List.Section title="Formulae">
-              {formulae.map((formula) => (
-                <OutdatedFormulaeListItem
-                  key={formula.name}
-                  outdated={formula}
-                  icon={props.icon}
-                  actions={props.actions}
-                  onUpgrade={props.onUpgrade}
-                  onUpgradeAll={props.onUpgradeAll}
-                  onAction={props.onAction}
-                />
-              ))}
-            </List.Section>
-          )}
-          {unpinnedCasks.length > 0 && (
-            <List.Section title="Casks">
-              {unpinnedCasks.map((cask) => (
-                <OutdatedCaskListItem
-                  key={cask.name}
-                  outdated={cask}
-                  icon={props.icon}
-                  actions={props.actions}
-                  onUpgrade={props.onUpgrade}
-                  onUpgradeAll={props.onUpgradeAll}
-                  onAction={props.onAction}
-                />
-              ))}
-            </List.Section>
-          )}
-          {!preferences.pinnedFirst && pinnedSections}
-        </>
-      )}
+      {hasResults && sections.map((section) => <React.Fragment key={section.key}>{section.element}</React.Fragment>)}
     </List>
   );
 }

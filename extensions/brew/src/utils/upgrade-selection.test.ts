@@ -25,6 +25,7 @@ import {
   confirmedPinOverrides,
   defaultSelectionState,
   mergeSelectionState,
+  orderSectionsBySearchText,
   rankBySearchText,
   restrictToSelection,
   searchRank,
@@ -444,6 +445,13 @@ describe("searchRank", () => {
     expect(searchRank("lazygit", "git")).toBe(1);
     expect(searchRank("gnu-indent-tool", "git")).toBe(0);
   });
+
+  it("matches punctuation-only search text as typed instead of matching every name", () => {
+    expect(searchRank("openssl@3", "@")).toBeDefined();
+    expect(searchRank("openssl", "@")).toBeUndefined();
+    expect(searchRank("docker-compose", " - ")).toBeDefined();
+    expect(searchRank("docker", "-")).toBeUndefined();
+  });
 });
 
 describe("rankBySearchText", () => {
@@ -467,6 +475,35 @@ describe("rankBySearchText", () => {
     const items = [{ name: "zsh" }, { name: "bash" }, { name: "fish" }];
     expect(rankBySearchText(items, "sh").map((item) => item.name)).toEqual(["zsh", "bash", "fish"]);
     expect(rankBySearchText(items, "")).toEqual(items);
+  });
+});
+
+describe("orderSectionsBySearchText", () => {
+  const formulae = { key: "formulae", items: [{ name: "docker-compose" }, { name: "opencode" }] };
+  const casks = { key: "casks", items: [{ name: "docker" }, { name: "codex" }, { name: "visual-studio-code" }] };
+  const pinned = { key: "pinned", items: [{ name: "code-server" }] };
+  const keys = (sections: { key: string }[]) => sections.map((section) => section.key);
+
+  it("puts the section holding the best match first", () => {
+    // The cask `docker` is an exact match; the formula `docker-compose` only a prefix
+    expect(keys(orderSectionsBySearchText([formulae, casks], "docker"))).toEqual(["casks", "formulae"]);
+    // The cask `codex` starts with "code"; the formula `opencode` only contains it
+    expect(keys(orderSectionsBySearchText([formulae, casks], "code"))).toEqual(["casks", "formulae"]);
+  });
+
+  it("orders pinned sections by their best match too", () => {
+    expect(keys(orderSectionsBySearchText([formulae, casks, pinned], "code s"))).toEqual([
+      "pinned",
+      "formulae",
+      "casks",
+    ]);
+  });
+
+  it("keeps the given order for ties and for blank search text", () => {
+    // "e" is a run inside every name, so both sections' best match is equal
+    expect(keys(orderSectionsBySearchText([formulae, casks], "e"))).toEqual(["formulae", "casks"]);
+    expect(keys(orderSectionsBySearchText([casks, formulae], "e"))).toEqual(["casks", "formulae"]);
+    expect(keys(orderSectionsBySearchText([pinned, formulae, casks], "  "))).toEqual(["pinned", "formulae", "casks"]);
   });
 });
 
