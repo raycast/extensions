@@ -16,7 +16,7 @@ export type Fix = {
 };
 
 export const FIX_MODES: FixMode[] = ["foreground", "background", "both"];
-export const FIX_TARGETS: FixTarget[] = ["aa", "aaa", "apca"];
+export const FIX_TARGETS: FixTarget[] = ["aa", "aaa", "apca", "ui"];
 
 const STEP = 0.0025;
 

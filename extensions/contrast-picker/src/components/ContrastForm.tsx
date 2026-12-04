@@ -5,7 +5,7 @@ import { FONT_WEIGHTS, FontWeight } from "../lib/contrast";
 import { resolveColors } from "../lib/extract";
 import { pickAgain } from "../lib/launch";
 import { DEFAULT_WEIGHT, sanitizeSize, sanitizeWeight } from "../lib/settings";
-import { PickTarget } from "../lib/types";
+import { PickFlow, PickTarget } from "../lib/types";
 
 export type FormValues = { foreground: string; background: string; sizePx?: number; weight?: FontWeight };
 
@@ -21,6 +21,8 @@ type Props = {
   popOnSubmit?: boolean;
   /** Set only when the form is pushed. A root view keeps the command title. */
   navigationTitle?: string;
+  /** The result that a pick from the screen opens. Default: "contrast". */
+  flow?: PickFlow;
 };
 
 const COLOR_INFO = "HEX (with or without #), rgb(), hsl(), oklch(), CSS names or Tailwind classes like text-slate-500.";
@@ -62,7 +64,7 @@ export default function ContrastForm(props: Props) {
   });
 
   const repick = (pick: PickTarget) => () =>
-    pickAgain(pick, { foreground: values.foreground, background: values.background }).catch((error) =>
+    pickAgain(pick, { foreground: values.foreground, background: values.background }, props.flow).catch((error) =>
       showFailureToast(error),
     );
 

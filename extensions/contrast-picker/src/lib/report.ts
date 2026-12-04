@@ -1,5 +1,14 @@
 import { RGB, toHex } from "./color";
-import { ContrastReport, FixTarget, FontWeight, formatLc, formatRatio, requiredRatio, targetLabel } from "./contrast";
+import {
+  ContrastReport,
+  FixTarget,
+  FontWeight,
+  NON_TEXT_RATIO,
+  formatLc,
+  formatRatio,
+  requiredRatio,
+  targetLabel,
+} from "./contrast";
 import { Fix, FixMode } from "./fixes";
 import { previewImage } from "./preview";
 
@@ -49,8 +58,9 @@ export function buildMarkdown({
   lines.push(previewImage("Original", fg, bg, sizePx, weight));
 
   const passesTarget = target === "apca" ? report.apcaPass : report[target];
+  const where = target === "ui" ? "for icons, borders and other UI parts" : `at ${sizePx}px · ${weight}`;
   if (passesTarget) {
-    lines.push(`**✓ Passes ${targetLabel(target)}** at ${sizePx}px · ${weight}. No fix needed.`);
+    lines.push(`**✓ Passes ${targetLabel(target)}** ${where}. No fix needed.`);
   } else if (primary) {
     lines.push(`### Suggested fix — \`${toHex(primary.fg)}\` on \`${toHex(primary.bg)}\``);
     lines.push(previewImage("Suggested fix", primary.fg, primary.bg, sizePx, weight));
@@ -58,7 +68,11 @@ export function buildMarkdown({
       `${fixTitle(primary)} → **${formatRatio(primary.ratio)}**, APCA Lc ${formatLc(primary.lc)}. Press **↵** to copy.`,
     );
   } else {
-    lines.push(`**No fix found for ${targetLabel(target)}** at ${sizePx}px · ${weight}. Use a larger or bolder font.`);
+    lines.push(
+      target === "ui"
+        ? `**No fix found for ${targetLabel(target)}.**`
+        : `**No fix found for ${targetLabel(target)}** at ${sizePx}px · ${weight}. Use a larger or bolder font.`,
+    );
   }
 
   lines.push(`### What this means`);
@@ -96,7 +110,9 @@ function explain(report: ContrastReport, sizePx: number, weight: FontWeight): st
       ? `APCA: no contrast is enough for body text at ${sizePx}px · ${weight}. Use a larger or bolder font.`
       : `APCA needs **Lc ${report.apcaRequired}** for fluent text at this size and weight. This pair has **Lc ${formatLc(report.lc)}**.`;
 
-  return `${wcag}\n\n${apca}`;
+  const nonText = `Icons, borders, focus rings and chart lines are not text. WCAG 1.4.11 needs **${NON_TEXT_RATIO}:1** for them at any size: this pair ${report.ui ? "**passes**" : "**fails**"}.`;
+
+  return `${wcag}\n\n${apca}\n\n${nonText}`;
 }
 
 /** A short plain-text report for tickets, chats and pull requests. */
@@ -106,6 +122,7 @@ export function plainReport(fg: RGB, bg: RGB, report: ContrastReport, sizePx: nu
     `Contrast: ${toHex(fg)} on ${toHex(bg)} (${sizePx}px · ${weight})`,
     `WCAG 2.2: ${formatRatio(report.ratio)} — AA ${mark(report.aa)} · AAA ${mark(report.aaa)}`,
     `APCA: Lc ${formatLc(report.lc)} — ${mark(report.apcaPass)}`,
+    `Non-text (WCAG 1.4.11, ${NON_TEXT_RATIO}:1): ${mark(report.ui)}`,
   ];
   if (fix) lines.push(`Fix (${fixTitle(fix)}): ${toHex(fix.fg)} on ${toHex(fix.bg)} — ${formatRatio(fix.ratio)}`);
   return lines.join("\n");

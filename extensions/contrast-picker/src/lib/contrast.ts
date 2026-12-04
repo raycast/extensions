@@ -2,7 +2,10 @@ import { APCAcontrast, fontLookupAPCA, sRGBtoY } from "apca-w3";
 import { RGB, to255 } from "./color";
 
 export type WcagLevel = "aa" | "aaa";
-export type FixTarget = WcagLevel | "apca";
+/** "ui" is WCAG 1.4.11 Non-text Contrast: 3:1 for icons, borders, focus rings and other UI parts. */
+export type FixTarget = WcagLevel | "apca" | "ui";
+
+export const NON_TEXT_RATIO = 3;
 export type FontWeight = 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900;
 
 export const FONT_WEIGHTS: FontWeight[] = [100, 200, 300, 400, 500, 600, 700, 800, 900];
@@ -94,6 +97,8 @@ export type ContrastReport = {
   apcaFont: ApcaFont;
   apcaRequired: number | undefined;
   apcaPass: boolean;
+  /** WCAG 1.4.11 Non-text Contrast (3:1). Font size does not matter. */
+  ui: boolean;
 };
 
 export function analyze(fg: RGB, bg: RGB, sizePx: number, weight: FontWeight): ContrastReport {
@@ -116,11 +121,18 @@ export function analyze(fg: RGB, bg: RGB, sizePx: number, weight: FontWeight): C
     apcaFont: apcaMinFont(lc, weight),
     apcaRequired,
     apcaPass: apcaRequired !== undefined && Math.abs(lc) >= apcaRequired,
+    ui: passesNonText(ratio),
   };
+}
+
+/** WCAG 1.4.11: UI parts and graphics need 3:1 against the colors next to them. */
+export function passesNonText(ratio: number): boolean {
+  return Math.floor(ratio * 100) / 100 >= NON_TEXT_RATIO;
 }
 
 /** Tells if a pair passes the chosen target at this text size. */
 export function passesTarget(fg: RGB, bg: RGB, target: FixTarget, sizePx: number, weight: FontWeight): boolean {
+  if (target === "ui") return passesNonText(wcagRatio(fg, bg));
   if (target === "apca") {
     const required = apcaRequiredLc(sizePx, weight);
     return required !== undefined && Math.abs(apcaLc(fg, bg)) >= required;
@@ -142,5 +154,7 @@ export function polarityLabel(lc: number): string {
 }
 
 export function targetLabel(target: FixTarget): string {
-  return target === "apca" ? "APCA" : `WCAG ${target.toUpperCase()}`;
+  if (target === "apca") return "APCA";
+  if (target === "ui") return "WCAG Non-text";
+  return `WCAG ${target.toUpperCase()}`;
 }

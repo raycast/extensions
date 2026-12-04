@@ -19,6 +19,7 @@ import { buildMarkdown, changedColors, fixTitle, plainReport } from "../lib/repo
 import { getPreferences, useFontSettings } from "../lib/settings";
 import { PickTarget } from "../lib/types";
 import ContrastForm, { FormValues } from "./ContrastForm";
+import VisionResult from "./VisionResult";
 
 type Props = { foreground: string; background: string };
 
@@ -96,6 +97,9 @@ export default function ContrastResult(props: Props) {
           <Detail.Metadata.TagList title="WCAG AAA">
             <PassTag text="Normal" pass={report.levels.aaaNormal} />
             <PassTag text="Large" pass={report.levels.aaaLarge} />
+          </Detail.Metadata.TagList>
+          <Detail.Metadata.TagList title="Non-text · 1.4.11">
+            <PassTag text="UI 3:1" pass={report.ui} />
           </Detail.Metadata.TagList>
           <Detail.Metadata.Separator />
           <Detail.Metadata.Label title="APCA Lc" text={`${formatLc(report.lc)} (${polarityLabel(report.lc)})`} />
@@ -193,6 +197,12 @@ export default function ContrastResult(props: Props) {
                 />
               ))}
             </ActionPanel.Submenu>
+            <Action
+              title="Check Color Blindness"
+              icon={Icon.Eye}
+              shortcut={{ modifiers: ["cmd", "shift"], key: "b" }}
+              onAction={() => push(<VisionResult foreground={colors.foreground} background={colors.background} />)}
+            />
             <Action
               title="Edit Colors"
               icon={Icon.Pencil}

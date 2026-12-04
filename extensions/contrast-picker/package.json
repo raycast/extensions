@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "contrast-picker",
   "title": "Contrast Picker",
-  "description": "Pick two colors from anywhere on screen, check WCAG 2.2 and APCA contrast, and copy an accessible fix in one keystroke.",
+  "description": "Pick colors from anywhere on screen, check WCAG 2.2 and APCA contrast, test a whole palette and color blindness, and copy an accessible fix.",
   "icon": "icon.png",
   "author": "omegaskiller",
   "categories": [
@@ -16,7 +16,10 @@
     "accessibility",
     "a11y",
     "color",
-    "eyedropper"
+    "eyedropper",
+    "palette",
+    "color blindness",
+    "colorblind"
   ],
   "license": "MIT",
   "platforms": [
@@ -28,6 +31,13 @@
       "title": "Pick & Check Contrast",
       "subtitle": "Contrast Picker",
       "description": "Pick the text color, then the background color, and see the contrast result with fixes.",
+      "mode": "no-view"
+    },
+    {
+      "name": "check-region",
+      "title": "Check Region",
+      "subtitle": "Contrast Picker",
+      "description": "Drag a box around text on the screen. The text color and the background are found for you.",
       "mode": "no-view"
     },
     {
@@ -47,6 +57,70 @@
           "name": "background",
           "type": "text",
           "placeholder": "Background",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "pick-palette",
+      "title": "Pick Palette",
+      "subtitle": "Contrast Picker",
+      "description": "Pick colors from the screen one after another. Press Escape to see every pair in Palette Matrix.",
+      "mode": "no-view"
+    },
+    {
+      "name": "palette-matrix",
+      "title": "Palette Matrix",
+      "subtitle": "Contrast Picker",
+      "description": "Check the contrast of every pair in a palette of 2 to 10 colors.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "colors",
+          "type": "text",
+          "placeholder": "Colors",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "color-blindness",
+      "title": "Check Color Blindness",
+      "subtitle": "Contrast Picker",
+      "description": "See two colors as people with protanopia, deuteranopia, tritanopia and achromatopsia see them, with contrast for each.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "foreground",
+          "type": "text",
+          "placeholder": "Text Color",
+          "required": false
+        },
+        {
+          "name": "background",
+          "type": "text",
+          "placeholder": "Background",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "generate-palette",
+      "title": "Generate Accessible Palette",
+      "subtitle": "Contrast Picker",
+      "description": "Build a 50–950 palette around one color, see which steps pass on white and black, and copy it as Tailwind or CSS.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "color",
+          "type": "text",
+          "placeholder": "Base Color",
+          "required": false
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "placeholder": "Name",
           "required": false
         }
       ]
@@ -72,6 +146,10 @@
         {
           "title": "APCA",
           "value": "apca"
+        },
+        {
+          "title": "WCAG Non-text (3:1)",
+          "value": "ui"
         }
       ]
     },
@@ -104,7 +182,7 @@
     {
       "name": "useClipboard",
       "label": "Prefill from clipboard",
-      "description": "When Check Contrast opens without colors, use the last two copied colors.",
+      "description": "When a command opens without colors, use your last copied colors.",
       "type": "checkbox",
       "required": false,
       "default": true
