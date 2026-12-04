@@ -199,8 +199,7 @@ export function OutdatedList(props: OutdatedListProps) {
   // so a search change highlights the first row (the best match) for ⏎.
   const [highlight, setHighlight] = React.useState<RowHighlight>({ searchText: "" });
   const searchText = props.searchText ?? "";
-  const firstSection = sections.find((section) => section.items.length > 0);
-  const firstRowId = firstSection && selectionKey(firstSection.kind, firstSection.items[0].name);
+  const rowIds = sections.flatMap((section) => section.items.map((item) => selectionKey(section.kind, item.name)));
 
   return (
     <List
@@ -210,7 +209,7 @@ export function OutdatedList(props: OutdatedListProps) {
       isLoading={props.isLoading}
       onSearchTextChange={props.onSearchTextChange}
       filtering={!props.onSearchTextChange}
-      selectedItemId={props.onSearchTextChange ? highlightedRowId(highlight, searchText, firstRowId) : undefined}
+      selectedItemId={props.onSearchTextChange ? highlightedRowId(highlight, searchText, rowIds) : undefined}
       onSelectionChange={
         props.onSearchTextChange
           ? (id) => setHighlight((state) => reportHighlight(state, searchText, id ?? undefined))

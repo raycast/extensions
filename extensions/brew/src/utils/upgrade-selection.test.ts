@@ -515,6 +515,10 @@ describe("highlightedRowId / reportHighlight", () => {
   const typos = "formula:typos-cli";
   const opencode = "formula:opencode";
   const codex = "cask:codex";
+  // The rows each search shows, in list order (the hand test's packages)
+  const all = [curl, opencode, typos, codex];
+  const cli = [typos, curl];
+  const co = [codex, opencode, curl];
   /** Selection events as Raycast sends them: [search text at the time, row id] */
   const replay = (events: [string, string | undefined][]): RowHighlight =>
     events.reduce<RowHighlight>((state, [searchText, id]) => reportHighlight(state, searchText, id), {
@@ -524,7 +528,7 @@ describe("highlightedRowId / reportHighlight", () => {
   it("highlights the best match once the search text changes, though the old row is still listed", () => {
     // Raycast highlighted curl-impersonate on open; `cli` ranks typos-cli first
     expect(rankBySearchText([{ name: "curl-impersonate" }, { name: "typos-cli" }], "cli")[0].name).toBe("typos-cli");
-    expect(highlightedRowId(replay([["", curl]]), "cli", typos)).toBe(typos);
+    expect(highlightedRowId(replay([["", curl]]), "cli", cli)).toBe(typos);
   });
 
   it("ignores Raycast reporting the row it kept from before the change, in either order", () => {
@@ -534,7 +538,7 @@ describe("highlightedRowId / reportHighlight", () => {
       ["c", curl],
       ["co", curl],
     ]);
-    expect(highlightedRowId(kept, "co", codex)).toBe(codex);
+    expect(highlightedRowId(kept, "co", co)).toBe(codex);
     expect(
       highlightedRowId(
         replay([
@@ -544,7 +548,7 @@ describe("highlightedRowId / reportHighlight", () => {
           ["co", curl],
         ]),
         "co",
-        codex,
+        co,
       ),
     ).toBe(codex);
   });
@@ -555,15 +559,30 @@ describe("highlightedRowId / reportHighlight", () => {
       ["co", codex],
       ["co", opencode],
     ]);
-    expect(highlightedRowId(moved, "co", codex)).toBe(opencode);
+    expect(highlightedRowId(moved, "co", co)).toBe(opencode);
+    // A refresh that keeps the row, even in another place, keeps the highlight
+    expect(highlightedRowId(moved, "co", [opencode, codex])).toBe(opencode);
     // Every change counts, clearing the search too
-    expect(highlightedRowId(moved, "", curl)).toBe(curl);
-    expect(highlightedRowId(reportHighlight(moved, "", opencode), "", curl)).toBe(curl);
+    expect(highlightedRowId(moved, "", all)).toBe(curl);
+    expect(highlightedRowId(reportHighlight(moved, "", opencode), "", all)).toBe(curl);
+  });
+
+  it("highlights the first shown row once the row the user moved to is no longer shown", () => {
+    const moved = replay([
+      ["", curl],
+      ["co", codex],
+      ["co", opencode],
+    ]);
+    // The Casks filter hides the formula opencode; the search text is unchanged
+    expect(highlightedRowId(moved, "co", [codex])).toBe(codex);
+    // A refresh drops opencode (say, upgraded elsewhere), or every row
+    expect(highlightedRowId(moved, "co", [codex, curl])).toBe(codex);
+    expect(highlightedRowId(moved, "co", [])).toBeUndefined();
   });
 
   it("highlights the first row before any event, and nothing when no row matches", () => {
-    expect(highlightedRowId({ searchText: "" }, "", curl)).toBe(curl);
-    expect(highlightedRowId(replay([["zz", undefined]]), "zz", undefined)).toBeUndefined();
+    expect(highlightedRowId({ searchText: "" }, "", all)).toBe(curl);
+    expect(highlightedRowId(replay([["zz", undefined]]), "zz", [])).toBeUndefined();
   });
 });
 

@@ -328,14 +328,17 @@ export function reportHighlight(state: RowHighlight, searchText: string, id: str
 /**
  * The row a list doing its own search should highlight, so ⏎ acts on the best
  * match: the first row after each change of the search text, or a row
- * highlighted since then (see `reportHighlight`).
+ * highlighted since then (see `reportHighlight`) while the list still shows
+ * it. `rowIds` are the shown rows' ids in list order; none shown gives
+ * `undefined`.
  */
 export function highlightedRowId(
   state: RowHighlight,
   searchText: string,
-  firstRowId: string | undefined,
+  rowIds: readonly string[],
 ): string | undefined {
-  return state.searchText === searchText && state.moved !== undefined ? state.moved : firstRowId;
+  const moved = state.searchText === searchText ? state.moved : undefined;
+  return moved !== undefined && rowIds.includes(moved) ? moved : rowIds[0];
 }
 
 /**
