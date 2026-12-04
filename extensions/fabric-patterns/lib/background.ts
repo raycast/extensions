@@ -304,14 +304,19 @@ export function recentRuns(
   include: "all" | "background" = "all",
   /** Ids the caller already knows are running (the menu read them a moment ago), so they aren't read again. */
   skip: ReadonlySet<string> = new Set(),
+  /** History's retention: a finished run older than this is gone the moment History opens, so it isn't offered. */
+  now = new Date(),
+  maxAgeDays = 7,
 ): RunRecord[] {
+  const cutoff = now.getTime() - maxAgeDays * 86_400_000;
   const ids = runIds(runsDir).sort().reverse();
   const out: RunRecord[] = [];
   for (const id of ids) {
     if (out.length >= n) break;
     if (skip.has(id)) continue;
     const r = readOne(runsDir, id);
-    if (r && r.status !== "running" && (include === "all" || r.kind !== "foreground")) out.push(r);
+    if (!r || r.status === "running" || Date.parse(r.startedAt) < cutoff) continue;
+    if (include === "all" || r.kind !== "foreground") out.push(r);
   }
   return out.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
 }

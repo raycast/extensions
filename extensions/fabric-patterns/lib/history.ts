@@ -91,16 +91,21 @@ export function keepListNumbers(md: string): string {
     if (items.length === 1 && nums[0] !== 1 && prev?.trim() && !code[i - 1] && !ITEM.test(prev)) continue;
     if (nums.some((n, k) => n !== nums[0] + k) || nums[0] !== 1) for (const k of items) escaped.add(k);
   }
-  // A deeper line under an escaped item loses the list that held it, so it comes in to under four columns.
+  // A deeper line under an escaped item loses the list that held it, so the block comes in until its shallowest
+  // line sits under four columns; every line moves by the same amount, so code and nesting keep their shape.
   const shift = new Map<number, number>();
   for (const k of escaped) {
     const at = indentOf(lines[k]);
+    const block: number[] = [];
     for (let j = k + 1; j < lines.length; j++) {
       if (!lines[j].trim()) continue;
-      const d = indentOf(lines[j]);
-      if (d <= at) break;
-      if (!shift.has(j)) shift.set(j, at + Math.min(d - at, 3));
+      if (indentOf(lines[j]) <= at) break;
+      if (!shift.has(j)) block.push(j);
     }
+    if (!block.length) continue;
+    const least = Math.min(...block.map((j) => indentOf(lines[j])));
+    const by = least - (at + Math.min(least - at, 3));
+    for (const j of block) shift.set(j, indentOf(lines[j]) - by);
   }
   const out: string[] = [];
   lines.forEach((raw, k) => {
