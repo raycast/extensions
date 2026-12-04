@@ -68,6 +68,41 @@ describe("fetchArticles", () => {
     mockFeedServer();
   });
 
+  it("fetches one page for the card without shortening the command cache", async () => {
+    const { fetchArticles, loadArticles } = await import("../src/utils");
+    await fetchArticles();
+    const before = storage.get("cached_articles_v2");
+    httpsGet.mockClear();
+    const result = await loadArticles("headlines", true);
+    expect(httpsGet).toHaveBeenCalledTimes(1);
+    expect(result.articles).toHaveLength(12);
+    expect(storage.get("cached_articles_v2")).toBe(before);
+  });
+
+  it("returns dated stale widget headlines without opening a toast", async () => {
+    const { loadArticles } = await import("../src/utils");
+    const { showToast } = await import("@raycast/api");
+    const first = await loadArticles("headlines");
+    vi.mocked(showToast).mockClear();
+    httpsGet.mockImplementation(() => {
+      throw new Error("Offline");
+    });
+    const result = await loadArticles("headlines", true);
+    expect(result).toEqual({ ...first, stale: true });
+    expect(showToast).not.toHaveBeenCalled();
+  });
+
+  it("reports a cold widget timeout as a completed failure", async () => {
+    const { loadArticles } = await import("../src/utils");
+    httpsGet.mockImplementation(() => {
+      throw Object.assign(new Error("Aborted"), { name: "AbortError" });
+    });
+    await expect(loadArticles("headlines")).rejects.toMatchObject({
+      name: "Error",
+      message: "The feed request timed out",
+    });
+  });
+
   it("keeps paging when WordPress returns fewer items than requested", async () => {
     const { fetchArticles } = await import("../src/utils");
 

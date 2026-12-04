@@ -189,7 +189,7 @@
     ]
   },
   "dependencies": {
-    "@raycast/api": "2.3.1",
+    "@raycast/api": "2.15.1",
     "@raycast/utils": "2.3.1",
     "react": "19.3.0",
     "xml2js": "^0.6.2"
@@ -218,5 +218,13 @@
   },
   "platforms": [
     "macOS"
+  ],
+  "widgets": [
+    {
+      "name": "headlines",
+      "title": "Latest Headlines",
+      "description": "Read the newest Caschys Blog headlines and open an article.",
+      "interval": "15m"
+    }
   ]
 }
