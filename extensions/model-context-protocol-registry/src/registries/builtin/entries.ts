@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "mcp-ads",
+    title: "MCP Ads",
+    description:
+      "Run your marketing accounts from your AI assistant: Google Ads, Meta Ads, TikTok Ads, LinkedIn Ads, Microsoft Ads and Snapchat Ads, plus Google Analytics 4, Search Console, Tag Manager, WordPress and organic posting to Instagram, Facebook Pages, LinkedIn, Threads, X and TikTok. Audit wasted spend, mine search terms, build cross-platform reports, schedule social posts on a content calendar, and create campaigns, which are created paused. Write actions are proposed for your approval before they run. Official server run by MCP Ads. Hosted Streamable HTTP server at https://mcp-ads.com/mcp-slim with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with dynamic client registration, and each ad or social account is connected with a browser sign-in on the platform's own page. An MCP Ads account is required; new accounts get a 7-day free trial.",
+    icon: "https://mcp-ads.com/static/logo-512.png",
+    homepage: "https://mcp-ads.com/docs/quickstart",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp-ads.com/mcp-slim"],
+    },
+    remoteUrl: "https://mcp-ads.com/mcp-slim",
+  },
+  {
     name: "mailveri",
     title: "MailVeri",
     description:
