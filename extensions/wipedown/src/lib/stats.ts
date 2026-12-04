@@ -238,7 +238,7 @@ const RULES: Rule[] = [
     title: "Ritual",
     hint: "Clean in 4 weeks in a row.",
     icon: "🕯️",
-    test: (_s, all) => weeklyStreak(all, new Date()) >= 4,
+    test: (s, all) => weeklyStreak(all, new Date(s.start)) >= 4, // as of that clean, so it stays earned
   },
 ];
 
@@ -260,15 +260,20 @@ const ROWS = [
   ["`", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "delete"],
   ["tab", "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "[", "]", "\\"],
   ["caps", "A", "S", "D", "F", "G", "H", "J", "K", "L", ";", "'", "return"],
-  ["shift", "Z", "X", "C", "V", "B", "N", "M", ",", ".", "/", "shift"],
-  ["fn", "control", "option", "⌘", "space", "⌘", "option", "←", "↑", "↓", "→"],
+  ["shift", "Z", "X", "C", "V", "B", "N", "M", ",", ".", "/", "right shift"],
+  ["fn", "control", "option", "⌘", "space", "right ⌘", "right option", "←", "↑", "↓", "→"],
 ];
 
 /** Missed keys shown as ░ blocks so the gaps jump out. */
 export function keyboardMap(s: Session): string {
   const hit = new Set(s.hit ?? []);
   return ROWS.map((row) =>
-    row.map((k) => (hit.has(k) ? k : "░".repeat(Math.max(1, Math.min(k.length, 3))))).join(" "),
+    row
+      .map((id) => {
+        const k = id.replace(/^right /, ""); // the engine logs the right-hand modifiers as "right …"
+        return hit.has(id) ? k : "░".repeat(Math.max(1, Math.min(k.length, 3)));
+      })
+      .join(" "),
   ).join("\n");
 }
 

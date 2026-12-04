@@ -6,10 +6,10 @@
 // are identical in every theme; the scene around them, the words, the sounds and one signature
 // per-key effect are the theme's.
 //
-// Built on the user's own Mac by the Raycast extension (no prebuilt binary is shipped):
-//   swiftc -O -swift-version 5 wipedown.swift -o wipedown
+// Built by `ray build` through extensions-swift-tools. API.swift exposes it to TypeScript;
+// `runEngine` hands the arguments below to `engineMain`.
 //
-// Usage:
+// Arguments:
 //   wipedown --check                         exit 0 if the launching app has Accessibility access
 //   wipedown [--seconds 120] [--hold 2] [--lock all|keyboard|trackpad] [--overlay map|black|white]
 //            [--theme ID|surprise] [--pb SECONDS] [--sound] [--log FILE] [--pidfile FILE]
@@ -26,8 +26,8 @@ import Cocoa
 import ApplicationServices
 import IOKit.pwr_mgt
 
-// Top-level code initialises globals in file order. Everything the drawing / tap code reads is
-// declared before the code that runs it.
+// Globals initialise lazily, on first use. engineMain parses the arguments and builds the keyboard
+// before anything reads the globals that depend on them.
 
 // MARK: - options
 
@@ -54,7 +54,8 @@ func die(_ msg: String, _ code: Int32 = 2) -> Never {
     exit(code)
 }
 
-var argv = CommandLine.arguments.dropFirst().makeIterator()
+func parseArgs(_ args: [String]) {
+var argv = args.makeIterator()
 while let a = argv.next() {
     func value() -> String { guard let v = argv.next() else { die("\(a) needs a value") }; return v }
     switch a {
@@ -89,6 +90,7 @@ while let a = argv.next() {
         exit(0)
     default: die("unknown option \(a)")
     }
+}
 }
 
 let lockKeyboard = lockMode != .trackpad
@@ -159,7 +161,7 @@ func row(_ index: Int, _ y: CGFloat, _ h: CGFloat, _ items: [(String, [Int64], [
     }
 }
 
-do {
+func buildKeyboard() {
     var y: CGFloat = 0
     // function row: regular F-key codes + the special codes / media types Apple keyboards send
     row(0, y, fRowHeight, [
@@ -198,16 +200,16 @@ do {
     for (n, c, dx, dy) in [("←", Int64(123), CGFloat(0), CGFloat(0.5)), ("↑", 126, 1, 0), ("↓", 125, 1, 0.5), ("→", 124, 2, 0.5)] {
         keys.append(Key(name: n, codes: [c], media: [], rect: CGRect(x: ax + dx, y: y + dy, width: 1 - gap, height: half), row: 5, trackable: true))
     }
+    for (i, k) in keys.enumerated() {
+        for c in k.codes { codeToKey[c] = i }
+        for m in k.media { mediaToKey[m] = i }
+    }
 }
 let keyboardUnits = CGSize(width: 15, height: fRowHeight + 5)
 let trackableKeys = keys.indices.filter { keys[$0].trackable }
 
 var codeToKey: [Int64: Int] = [:]
 var mediaToKey: [Int: Int] = [:]
-for (i, k) in keys.enumerated() {
-    for c in k.codes { codeToKey[c] = i }
-    for m in k.media { mediaToKey[m] = i }
-}
 
 // MARK: - session state (main thread only)
 
@@ -1101,7 +1103,7 @@ final class MapView: NSView {
 
 // MARK: - preview (renders a sample frame for screenshots; locks nothing)
 
-if let out = previewPath {
+func renderPreview(to out: String) -> Never {
     started = Date().addingTimeInterval(-41)
     var rng = Seeded(42)
     for i in trackableKeys where previewCard || rng.d() < 0.82 || keys[i].row == 3 {
@@ -1117,7 +1119,7 @@ if let out = previewPath {
 
     let size = CGSize(width: 2000, height: 1250)
     let view = MapView(frame: CGRect(origin: .zero, size: size)); view.primary = true
-    view.statusText = "hold both ⌘ 2s to unlock  ·  double-tap both ⌥ to change world  ·  auto-unlock in 1m 19s"
+    view.statusText = "hold both ⌘ \(Int(holdSeconds))s to unlock  ·  double-tap both ⌥ to change world  ·  auto-unlock in 1m 19s"
     guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width), pixelsHigh: Int(size.height),
                                      bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
                                      colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { die("preview failed", 1) }
@@ -1196,33 +1198,42 @@ func eventMask() -> CGEventMask {
     return m
 }
 
-// one Wipedown at a time: a second launch (double-pressed hotkey, two commands) exits with 3
-let instanceLock = open((pidPath ?? NSTemporaryDirectory() + "wipedown") + ".lock", O_CREAT | O_RDWR, 0o644)
-if instanceLock < 0 || flock(instanceLock, LOCK_EX | LOCK_NB) != 0 { die("already running", 3) }
-
-if !browseMode {
-    guard let t = CGEvent.tapCreate(tap: .cghidEventTap, place: .headInsertEventTap, options: .defaultTap,
-                                    eventsOfInterest: eventMask(), callback: callback, userInfo: nil) else {
-        die("no Accessibility permission for the app that launched me (System Settings → Privacy & Security → Accessibility)", 1)
-    }
-    tap = t
-}
-
-// MARK: - lifecycle
-
-Thread.detachNewThread {                                        // watchdog: input always comes back
-    Thread.sleep(forTimeInterval: seconds + 5)
-    if let p = pidPath { unlink(p) }
-    exit(0)
-}
-
-if let p = pidPath, !browseMode { try? "\(getpid())".write(toFile: p, atomically: true, encoding: .utf8) }
-
+var instanceLock: Int32 = -1
 var sleepAssertion: IOPMAssertionID = 0
-IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
-                            IOPMAssertionLevel(kIOPMAssertionLevelOn), "Wipedown cleaning" as CFString, &sleepAssertion)
+
+func beginSession() {
+    // one Wipedown at a time: a second launch (double-pressed hotkey, two commands) exits with 3
+    instanceLock = open((pidPath ?? NSTemporaryDirectory() + "wipedown") + ".lock", O_CREAT | O_RDWR, 0o644)
+    if instanceLock < 0 || flock(instanceLock, LOCK_EX | LOCK_NB) != 0 { die("already running", 3) }
+
+    if !browseMode {
+        guard let t = CGEvent.tapCreate(tap: .cghidEventTap, place: .headInsertEventTap, options: .defaultTap,
+                                        eventsOfInterest: eventMask(), callback: callback, userInfo: nil) else {
+            die("no Accessibility permission for the app that launched me (System Settings → Privacy & Security → Accessibility)", 1)
+        }
+        tap = t
+    }
+
+    Thread.detachNewThread {                                    // watchdog: input always comes back
+        Thread.sleep(forTimeInterval: seconds + 5)
+        if let p = pidPath { unlink(p) }
+        exit(0)
+    }
+
+    if let p = pidPath, !browseMode { try? "\(getpid())".write(toFile: p, atomically: true, encoding: .utf8) }
+
+    IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
+                                IOPMAssertionLevel(kIOPMAssertionLevelOn), "Wipedown cleaning" as CFString, &sleepAssertion)
+}
 
 var overlays: [Overlay] = []
+
+/// The key's id in history. The right-hand shift, ⌘ and option carry a trailing space in their
+/// on-screen names; history names them "right shift" etc. so the two sides stay apart.
+func logID(_ name: String) -> String {
+    let trimmed = name.trimmingCharacters(in: .whitespaces)
+    return name.hasSuffix(" ") ? "right " + trimmed : trimmed
+}
 
 func writeLog(_ reason: String, _ r: Result) {
     guard let path = logPath else { return }
@@ -1236,8 +1247,8 @@ func writeLog(_ reason: String, _ r: Result) {
     if lockKeyboard {
         entry["keysHit"] = r.keysHit
         entry["keysTotal"] = trackableKeys.count
-        entry["hit"] = trackableKeys.filter { hit.contains($0) }.map { keys[$0].name.trimmingCharacters(in: .whitespaces) }
-        entry["missed"] = trackableKeys.filter { !hit.contains($0) }.map { keys[$0].name.trimmingCharacters(in: .whitespaces) }
+        entry["hit"] = trackableKeys.filter { hit.contains($0) }.map { logID(keys[$0].name) }
+        entry["missed"] = trackableKeys.filter { !hit.contains($0) }.map { logID(keys[$0].name) }
         entry["rowsCleared"] = rowsCleared.sorted().map { rowNames[$0] }
         entry["otherKeyPresses"] = otherKeyPresses
     }
@@ -1277,18 +1288,21 @@ func finish(_ reason: String) {
     DispatchQueue.main.asyncAfter(deadline: .now() + 3.3) { exit(0) }
 }
 
-signal(SIGTERM, SIG_IGN); signal(SIGINT, SIG_IGN)
-let sigSources = [SIGTERM, SIGINT].map { sig -> DispatchSourceSignal in
-    let s = DispatchSource.makeSignalSource(signal: sig, queue: .main)
-    s.setEventHandler { finish("stopped") }
-    s.resume()
-    return s
+var sigSources: [DispatchSourceSignal] = []
+
+func installSignalHandlers() {
+    signal(SIGTERM, SIG_IGN); signal(SIGINT, SIG_IGN)
+    sigSources = [SIGTERM, SIGINT].map { sig -> DispatchSourceSignal in
+        let s = DispatchSource.makeSignalSource(signal: sig, queue: .main)
+        s.setEventHandler { finish("stopped") }
+        s.resume()
+        return s
+    }
 }
 
 // MARK: - windows
 
 let app = NSApplication.shared
-app.setActivationPolicy(.accessory)
 
 final class ButtonTarget: NSObject {
     static let shared = ButtonTarget()
@@ -1328,17 +1342,20 @@ final class Overlay {
     }
 }
 
-let screens = NSScreen.screens
-let mainScreen = NSScreen.main ?? screens.first
-overlays = screens.map { Overlay(screen: $0, primary: $0 == mainScreen) }
+func openOverlays() {
+    app.setActivationPolicy(.accessory)
+    let screens = NSScreen.screens
+    let mainScreen = NSScreen.main ?? screens.first
+    overlays = screens.map { Overlay(screen: $0, primary: $0 == mainScreen) }
 
-if let t = tap {
-    CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(kCFAllocatorDefault, t, 0), .commonModes)
-    CGEvent.tapEnable(tap: t, enable: true)
+    if let t = tap {
+        CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(kCFAllocatorDefault, t, 0), .commonModes)
+        CGEvent.tapEnable(tap: t, enable: true)
+    }
+    sound(theme.sounds.start, volume: 0.6)
+    themesSeen = [theme.id]
+    introAt = Date()
 }
-sound(theme.sounds.start, volume: 0.6)
-themesSeen = [theme.id]
-introAt = Date()
 
 // browse: ← → flip through worlds, any other key lights up on the map, esc closes. nothing is locked.
 func stepTheme(_ d: Int) {
@@ -1348,7 +1365,7 @@ func stepTheme(_ d: Int) {
     sound(theme.sounds.start, volume: 0.5)
 }
 var browseMonitor: Any?
-if browseMode {
+func startBrowsing() {
     app.activate(ignoringOtherApps: true)
     overlays.first(where: { $0.view.primary })?.window.makeKeyAndOrderFront(nil)
     browseMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged, .mouseMoved, .scrollWheel]) { e in
@@ -1374,6 +1391,7 @@ if browseMode {
 func fmt(_ s: Int) -> String { s >= 60 ? "\(s / 60)m \(String(format: "%02d", s % 60))s" : "\(s)s" }
 
 let dt = 1.0 / 30
+func startFrameTimer() {
 Timer.scheduledTimer(withTimeInterval: dt, repeats: true) { _ in
     for k in particles.indices {                                 // fixed-step physics for confetti
         particles[k].life += dt
@@ -1406,6 +1424,21 @@ Timer.scheduledTimer(withTimeInterval: dt, repeats: true) { _ in
     }
     for o in overlays { o.view.statusText = line; o.view.needsDisplay = true }
 }
+}
 
-_ = sigSources
-app.run()
+// MARK: - entry
+
+/// Runs one Wipedown session (or a preview / the theme browser) with the arguments documented at the
+/// top of this file. Never returns: the session ends with exit().
+func engineMain(_ args: [String]) -> Never {
+    parseArgs(args)
+    buildKeyboard()
+    if let out = previewPath { renderPreview(to: out) }
+    beginSession()
+    installSignalHandlers()
+    openOverlays()
+    if browseMode { startBrowsing() }
+    startFrameTimer()
+    app.run()
+    exit(0)
+}

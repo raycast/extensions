@@ -1,16 +1,8 @@
-import {
-  Action,
-  ActionPanel,
-  Color,
-  environment,
-  Icon,
-  List,
-  LocalStorage,
-  openExtensionPreferences,
-} from "@raycast/api";
+import { Action, ActionPanel, Color, environment, Icon, List, openExtensionPreferences } from "@raycast/api";
+import { useLocalStorage } from "@raycast/utils";
 import { useEffect, useMemo, useState } from "react";
 import path from "node:path";
-import { browseThemes, CleanOptions, startCleanWithFeedback } from "./lib/engine";
+import { browseThemes, CleanOptions, holdLabel, startCleanWithFeedback } from "./lib/engine";
 import {
   achievements,
   bestSweep,
@@ -124,11 +116,10 @@ function sessionMarkdown(s: Session): string {
 
 export default function Command() {
   const [history, setHistory] = useState<Session[]>([]);
-  const [seen, setSeen] = useState<string[] | undefined>(undefined);
+  const { value: seen, setValue: setSeen, isLoading: seenLoading } = useLocalStorage<string[]>("seenAchievements", []);
 
   useEffect(() => {
     setHistory(readHistory());
-    LocalStorage.getItem<string>("seenAchievements").then((v) => setSeen(v ? JSON.parse(v) : []));
   }, []);
 
   const xp = totalXp(history);
@@ -137,12 +128,17 @@ export default function Command() {
   const pb = bestSweep(history);
   const badges = useMemo(() => achievements(history), [history]);
   const unlocked = badges.filter((b) => b.unlockedAt);
-  const fresh = seen ? unlocked.filter((b) => !seen.includes(b.id)).map((b) => b.id) : [];
+  // what had been seen when the list opened: new badges stay marked for this whole visit
+  const [seenAtOpen, setSeenAtOpen] = useState<string[] | undefined>(undefined);
+  useEffect(() => {
+    if (!seenLoading && seenAtOpen === undefined) setSeenAtOpen(seen ?? []);
+  }, [seenLoading]);
+  const fresh = seenAtOpen ? unlocked.filter((b) => !seenAtOpen.includes(b.id)).map((b) => b.id) : [];
 
   useEffect(() => {
-    // viewing the list counts as seeing new badges (the menu bar stops showing ✨)
-    if (seen && fresh.length) LocalStorage.setItem("seenAchievements", JSON.stringify(unlocked.map((b) => b.id)));
-  }, [seen, fresh.length]);
+    // viewing the list counts as seeing them, so the next visit won't mark them again
+    if (fresh.length) setSeen(unlocked.map((b) => b.id));
+  }, [fresh.length]);
 
   const profile = [
     `# Level ${lvl.level} · ${lvl.title}`,
@@ -163,9 +159,9 @@ export default function Command() {
     "",
     "## Things to try",
     "",
-    "- **Hold both ⌘** for 2 seconds to unlock early",
+    `- **Hold both ⌘** for ${holdLabel()} to unlock early`,
     "- **Browse Themes** to flip through every world live, with ← and →",
-    "- **Hold both ⌥** mid-clean to jump to another world",
+    "- **Double-tap both ⌥** mid-clean to jump to another world",
     "- **Wipe every key** for a full sweep: the clock is running, beat your best",
     "- **Black Out Screen** turns every display black so smudges show up; **Dust Check** goes white for specks",
     "- **Lock Keyboard Only** keeps the trackpad on, so you can click Done",

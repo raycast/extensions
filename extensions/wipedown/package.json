@@ -18,7 +18,7 @@
       "name": "start-wipedown",
       "title": "Start Wipedown",
       "subtitle": "Wipedown",
-      "description": "Lock the keyboard and trackpad and start cleaning. Hold left ⌘ + right ⌘ for 2 seconds to unlock.",
+      "description": "Lock the keyboard and trackpad and start cleaning. Hold left ⌘ + right ⌘ to unlock (2 seconds by default).",
       "mode": "no-view",
       "arguments": [
         {
@@ -205,7 +205,8 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.13.1"
+    "@raycast/api": "^2.13.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",

@@ -8,8 +8,8 @@ Lock your keyboard and trackpad so you can clean your Mac without setting off ev
 
 - **Locks everything.** Keys, media keys (volume, brightness, play), clicks, pointer movement, scrolling and gestures. A lock only, so the keyboard and trackpad are fully back the moment it ends.
 - **Shows what you've wiped.** A live map of the keyboard fills in as you press each key, and a trackpad grid fills in as you sweep across it. Missed keys stay outlined, so you can see the spots you skipped.
-- **Unlocks safely.** Hold **left ⌘ + right ⌘** together for 2 seconds, with no other key down. A cloth sweeping the bottom row also presses the space bar, so it won't unlock by accident. The lock also ends by itself when the timer runs out.
-- **Change worlds mid-clean.** Hold **left ⌥ + right ⌥** for under a second to jump to another theme, live.
+- **Unlocks safely.** Hold **left ⌘ + right ⌘** together for 2 seconds (you can change the hold time in preferences), with no other key down. A cloth sweeping the bottom row also presses the space bar, so it won't unlock by accident. The lock also ends by itself when the timer runs out.
+- **Change worlds mid-clean.** Double-tap **left ⌥ + right ⌥** together to jump to another theme, live.
 - **Can't trap you.** A separate watchdog thread ends the lock 5 seconds after the timer, whatever else happens. Quitting the process (`kill`) unlocks cleanly too.
 
 ## The game
@@ -24,7 +24,7 @@ Lock your keyboard and trackpad so you can clean your Mac without setting off ev
 
 ## Themes
 
-Same game, different world. The keyboard, the timer and the score never change; the world around them does. **Surprise Me** (the default) picks a new one every clean, and holding both ⌥ during a clean jumps to a world you haven't seen yet.
+Same game, different world. The keyboard, the timer and the score never change; the world around them does. **Surprise Me** (the default) picks a new one every clean, and double-tapping both ⌥ during a clean jumps to a world you haven't seen yet.
 
 | | |
 |---|---|
@@ -44,8 +44,7 @@ Plus an AI tool: "@wipedown lock my keyboard for a minute". Tip: give **Start Wi
 
 ## Setup
 
-1. **Accessibility:** System Settings → Privacy & Security → Accessibility → turn on **Raycast**. The extension opens this page for you if it's needed.
-2. **Command Line Tools:** the engine is a small Swift program that is **compiled on your Mac on first run** (about 20 seconds, once). No prebuilt binary is shipped, and the full source is in [`assets/wipedown.swift`](assets/wipedown.swift). If the tools are missing, run `xcode-select --install` once.
+**Accessibility:** System Settings → Privacy & Security → Accessibility → turn on **Raycast**. Wipedown needs it to hold back input during a clean, and offers to open this page for you the first time.
 
 ## Limits
 
@@ -56,13 +55,4 @@ Plus an AI tool: "@wipedown lock my keyboard for a minute". Tip: give **Start Wi
 
 ## How it works
 
-The engine installs a `CGEventTap` at the HID level that swallows input events and watches them for the unlock chord and the coverage map. It draws full-screen overlay windows on every display, holds a display-sleep assertion while running, and appends one JSON line per clean to `history.jsonl` in the extension's support folder. Everything stays on your Mac: no network, no analytics.
-
-## Develop
-
-```sh
-npm install
-npm run dev                                   # loads into Raycast
-swiftc -O -swift-version 5 assets/wipedown.swift -o /tmp/wipedown
-/tmp/wipedown --preview /tmp/frame.png --theme cosmos   # render a frame without locking anything
-```
+The engine is a small Swift program (in the `swift` folder). It installs a `CGEventTap` at the HID level that swallows input events and watches them for the unlock chord and the coverage map. It draws full-screen overlay windows on every display, holds a display-sleep assertion while running, and appends one JSON line per clean to `history.jsonl` in the extension's support folder. Everything stays on your Mac: no network, no analytics.

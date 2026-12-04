@@ -1,5 +1,5 @@
 import { Tool } from "@raycast/api";
-import { startClean } from "../lib/engine";
+import { DURATION_HINT, holdLabel, startClean } from "../lib/engine";
 
 type Input = {
   /** How long to lock input, in seconds (5 to 1800). Defaults to the user's preference. */
@@ -13,7 +13,7 @@ type Input = {
 };
 
 export const confirmation: Tool.Confirmation<Input> = async (input) => ({
-  message: "Lock input so you can clean? Hold left ⌘ + right ⌘ for 2 seconds to unlock early.",
+  message: `Lock input so you can clean? Hold left ⌘ + right ⌘ for ${holdLabel()} to unlock early.`,
   info: [
     {
       name: "Locks",
@@ -25,6 +25,9 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => ({
 
 /** Locks the keyboard and/or trackpad for cleaning. Returns once the lock has started. */
 export default async function tool(input: Input) {
+  if (input.seconds !== undefined && !(input.seconds >= 5 && input.seconds <= 1800)) {
+    throw new Error(`Invalid duration: ${input.seconds} seconds. ${DURATION_HINT}`);
+  }
   await startClean({
     seconds: input.seconds,
     lock: input.lock,

@@ -4,3 +4,7 @@ node_modules
 *.log
 .DS_Store
 raycast-env.d.ts
+.build
+.swiftpm
+Package.resolved
+compiled_raycast_swift
