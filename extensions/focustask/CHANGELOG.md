@@ -1,6 +1,6 @@
 # FocusTask Changelog
 
-## [Fix selected list on create] - {PR_MERGE_DATE}
+## [Fix selected list on create] - 2026-12-04
 
 - Honor the List picker when creating a task (the form stored `listId` but submitted `checklistId`, so every task landed in the default list)
 
