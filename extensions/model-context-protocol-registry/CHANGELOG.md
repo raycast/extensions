@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Trustline Sign MCP Server] - {PR_MERGE_DATE}
+
+- Add Trustline Sign to the official registry: e-signature for AI agents and people. Hosted Streamable HTTP server at https://trustline.app/api/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration) or an API key in the `Authorization` header, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add SocialMediaScraper MCP Server] - 2026-12-03
 
 - Add SocialMediaScraper hosted public social-data research and request planning with OAuth account linking, a direct HTTP connection in Raycast and an mcp-remote fallback for other clients; prepaid retrieval and per-page billing require explicit budget approval.
