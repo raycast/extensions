@@ -1,5 +1,34 @@
 # OmniFocus Changelog
 
+## [Polish and cleanup] - 2026-12-04
+
+### Added
+
+- Search Tasks: All Tasks, the new first option in the dropdown, lists every remaining task in the inbox and all projects, so you can find a task without knowing its perspective. It's the default unless you've set a Default Perspective, and it doesn't change the OmniFocus window
+- Search Tasks opens with the last loaded list while it refreshes, so it no longer waits for OmniFocus
+
+### Changed
+
+- Add Task puts a task with a project straight into that project. It used to stay in the inbox, with the project assigned, until the next Clean Up
+- Delete now asks for confirmation before deleting a task
+- Adding, completing and deleting tasks and cleaning up now show a progress toast ("Adding task…") until OmniFocus is done, and errors include the reason
+- Completing or deleting a task from its details view returns to the list instead of showing the old task
+- The "Submit" button in Add Task is now called "Add Task"
+- Defer, planned and due dates from Add Task now use the default times set in OmniFocus (Settings > Dates & Times) instead of midnight, so a task due today is no longer overdue as soon as it's added
+- Due dates use an alarm icon instead of a calculator
+- "OmniFocus" is spelled correctly in messages and actions
+- OmniFocus is detected by its app ID, so it's found whatever the app is called
+- README rewritten: it was duplicated and described the removed inbox command
+- Search Tasks: the dropdown now only picks the perspective, so it always shows which one you're in. Grouping moved to a Group By submenu in the actions (⌘G)
+- Search Tasks: Open in OmniFocus (⌘O) is now available directly in the list
+- Search Tasks: the details panel now shows each task's project (or Inbox), and Group By Project calls the section for tasks without a project "Inbox" instead of "No Project"
+- Projects show their folder, such as "Work › Single Action", in Add Task and in Search Tasks (details and Group By Project), so projects with the same name can be told apart
+- Commands renamed to follow Raycast's naming guidelines: "Add a Task" is now "Add Task", and "List the Tasks of Your Perspectives" is now "Search Tasks". Hotkeys, aliases and preferences are kept
+
+### Removed
+
+- Leftover code from the List Inbox command removed in 1.1.0
+
 ## [Faster task lists] - 2026-12-03
 
 ### Fixed
