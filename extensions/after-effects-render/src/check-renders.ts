@@ -1,4 +1,5 @@
 import { LaunchType, Toast, environment, showToast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 
 import { noticeText } from "./lib/present";
 import { claimNotice, listRenders, type Render } from "./lib/runner";
@@ -13,10 +14,13 @@ const RECENT_MS = 10 * 60 * 1000;
 export default async function CheckRenders() {
   try {
     await check();
-  } catch {
-    // Best effort, every few seconds: a failed check is retried on the next run. If showing a notice
-    // fails, that render's notice is lost, but it still shows in Manage Renders. There's no one to
-    // show an error to in the background.
+  } catch (error) {
+    // Run by hand: say what went wrong.
+    if (environment.launchType === LaunchType.UserInitiated) {
+      await showFailureToast(error, { title: "Couldn't check renders" });
+    }
+    // In the background it stays quiet: the next run tries again a few seconds later. If showing a
+    // notice failed, that render's notice is lost, but it still shows in Manage Renders.
   }
 }
 

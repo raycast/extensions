@@ -12,8 +12,20 @@
 // No Raycast imports here, so this can be tested with a fake aerender.
 
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  readSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { basename, join } from "node:path";
+import { StringDecoder } from "node:string_decoder";
 
 import { summarize, type LogSummary } from "./log";
 
@@ -125,10 +137,29 @@ const exitCodeIn = (dir: string) => {
   return text === null ? null : Number(text.trim());
 };
 
-// Logs only grow while a render runs and never change after it ends, so each one is read and parsed
-// again only when its size or modified time changes. Views poll every second or two, and a long
-// render writes a line per frame, so this keeps finished renders free and running ones cheap.
-const logCache = new Map<string, { size: number; mtimeMs: number; log: string; summary: LogSummary }>();
+// Logs only grow while a render runs and never change after it ends. Views poll every second or two,
+// and a long render writes a line per frame, so:
+// - a log whose size and modified time haven't changed (every finished render) isn't read again;
+// - a log that grew is read only from where the last read stopped, and the new text is appended.
+// The decoder keeps a character that's split between two reads (like aerender's “ quotes) whole.
+type CachedLog = { size: number; mtimeMs: number; log: string; summary: LogSummary; decoder: StringDecoder };
+const logCache = new Map<string, CachedLog>();
+
+function readBytes(path: string, from: number, to: number): Buffer {
+  const buf = Buffer.alloc(to - from);
+  const fd = openSync(path, "r");
+  try {
+    let done = 0;
+    while (done < buf.length) {
+      const n = readSync(fd, buf, done, buf.length - done, from + done);
+      if (n === 0) break;
+      done += n;
+    }
+    return buf.subarray(0, done);
+  } finally {
+    closeSync(fd);
+  }
+}
 
 function readLog(dir: string): { log: string; summary: LogSummary } {
   const path = join(dir, "log.txt");
@@ -141,8 +172,20 @@ function readLog(dir: string): { log: string; summary: LogSummary } {
   }
   const cached = logCache.get(dir);
   if (cached && cached.size === size && cached.mtimeMs === mtimeMs) return cached;
-  const log = size ? (read(path) ?? "") : "";
-  const entry = { size, mtimeMs, log, summary: summarize(log) };
+
+  // Only new bytes when the log grew; from the start when it's new or somehow got shorter.
+  const grew = cached && size >= cached.size;
+  const decoder = grew ? cached.decoder : new StringDecoder("utf8");
+  const from = grew ? cached.size : 0;
+  let added = "";
+  try {
+    added = size > from ? decoder.write(readBytes(path, from, size)) : "";
+  } catch {
+    // Unreadable right now: keep what we had and try again on the next poll.
+    if (cached) return cached;
+  }
+  const log = (grew ? cached.log : "") + added;
+  const entry = { size, mtimeMs, log, summary: summarize(log), decoder };
   logCache.set(dir, entry);
   return entry;
 }
