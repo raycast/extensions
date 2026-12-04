@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import type { EcoFlowCredentials } from "../api/types";
 import type { BatteryOverview } from "./battery-overview";
 
-const cache = new Cache({ namespace: "battery-overview-v1" });
+const cache = new Cache({ namespace: "battery-overview-v2" });
 
 export function batteryScope({ accessKey, secretKey }: EcoFlowCredentials) {
   return createHash("sha256")

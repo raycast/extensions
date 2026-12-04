@@ -12,7 +12,7 @@ import {
 import { useCallback, useRef } from "react";
 import { EcoFlowApiError } from "../api/client";
 import { batteryScope, forgetBatteryCache, readBatteryCache, saveBatteryCache } from "../devices/battery-cache";
-import { batteryOverview } from "../devices/battery-overview";
+import { batteryOverview, compactDeviceName } from "../devices/battery-overview";
 import { createEcoFlowService } from "../devices/runtime";
 import { useAsyncValue } from "../hooks/useAsyncValue";
 import { formatBatteryLevel, formatWatts } from "../utils/formatters";
@@ -47,7 +47,14 @@ function BatteryCard({ scope }: { scope: string }) {
   }, [scope]);
   const { data, error, isLoading, revalidate } = useAsyncValue(load);
   const overview = error ? undefined : data?.overview;
-  const first = overview?.gauges[0];
+  const { batteryDisplay, batteryDeviceFilter, batteryShowPower } = getPreferenceValues<Preferences>();
+  const filter = batteryDeviceFilter?.trim().toLowerCase() ?? "";
+  const gauges = (overview?.gauges ?? [])
+    .filter(
+      (gauge) => !filter || gauge.name.toLowerCase().includes(filter) || gauge.serial.toLowerCase().includes(filter),
+    )
+    .slice(0, 12);
+  const first = gauges[0];
   const empty = !scope
     ? "Set up Energy Console"
     : error
@@ -56,85 +63,103 @@ function BatteryCard({ scope }: { scope: string }) {
         ? "No devices found"
         : !overview.online
           ? "All devices offline"
-          : overview.failed
-            ? "Device readings unavailable"
-            : "No battery levels reported";
-  return (
-    <Widget.Gauges
-      isLoading={isLoading}
-      actions={
-        <ActionPanel>
-          {first && (
-            <Action
-              title="Open Lowest Reported Battery"
-              icon={Icon.Battery}
-              onAction={() =>
-                launchCommand({
-                  name: "device-detail",
-                  type: LaunchType.UserInitiated,
-                  arguments: { device: first.serial },
-                })
-              }
-            />
-          )}
-          {!scope && <Action title="Configure Credentials" icon={Icon.Gear} onAction={openExtensionPreferences} />}
-          <Action
-            title="View Devices"
-            icon={Icon.AppWindow}
-            onAction={() => launchCommand({ name: "list-devices", type: LaunchType.UserInitiated })}
-          />
-          {scope && (
-            <Action
-              title="Refresh Batteries"
-              icon={Icon.ArrowClockwise}
-              onAction={() => {
-                force.current = true;
-                return revalidate();
-              }}
-            />
-          )}
-          {scope && <Action title="Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />}
-        </ActionPanel>
-      }
-    >
-      <Widget.EmptyState
-        title={empty}
-        subtitle={
-          !scope
-            ? "Add both developer keys in preferences"
-            : error
-              ? "Check your connection and credentials"
-              : "View Devices for details"
-        }
+          : filter && overview.gauges.length && !first
+            ? "No matching battery readings"
+            : overview.failed
+              ? "Device readings unavailable"
+              : "No battery levels reported";
+  const actions = (
+    <ActionPanel>
+      {first && (
+        <Action
+          title={filter ? "Open Matching Battery" : "Open Lowest Reported Battery"}
+          icon={Icon.Battery}
+          onAction={() =>
+            launchCommand({
+              name: "device-detail",
+              type: LaunchType.UserInitiated,
+              arguments: { device: first.serial },
+            })
+          }
+        />
+      )}
+      {!scope && <Action title="Configure Credentials" icon={Icon.Gear} onAction={openExtensionPreferences} />}
+      <Action
+        title="View Devices"
+        icon={Icon.AppWindow}
+        onAction={() => launchCommand({ name: "list-devices", type: LaunchType.UserInitiated })}
       />
-      {overview?.gauges.map((gauge) => {
-        const detail = [
-          gauge.input === undefined ? "" : `${formatWatts(gauge.input)} in`,
-          gauge.output === undefined ? "" : `${formatWatts(gauge.output)} out`,
-        ]
-          .filter(Boolean)
-          .join(" · ");
-        const stamp = new Date(overview.checkedAt).toLocaleString();
-        const tooltip = [
-          detail,
-          data?.stale ? `Last successful check ${stamp}` : `Checked ${stamp}`,
-          overview.failed ? `${overview.failed} device readings unavailable` : "",
-        ]
-          .filter(Boolean)
-          .join(" · ");
-        return (
-          <Widget.Gauges.Item
-            key={gauge.serial}
-            title={gauge.name}
-            subtitle={detail}
-            fraction={gauge.level / 100}
-            value={formatBatteryLevel(gauge.level)}
-            color={gauge.level <= 20 ? Color.Orange : Color.Green}
-            isStale={Boolean(data?.stale)}
-            tooltip={tooltip}
-          />
-        );
-      })}
+      {scope && (
+        <Action
+          title="Refresh Batteries"
+          icon={Icon.ArrowClockwise}
+          onAction={() => {
+            force.current = true;
+            return revalidate();
+          }}
+        />
+      )}
+      {scope && <Action title="Widget Settings" icon={Icon.Gear} onAction={openExtensionPreferences} />}
+    </ActionPanel>
+  );
+  const placeholder = (
+    <Widget.EmptyState
+      title={empty}
+      subtitle={
+        !scope
+          ? "Add both developer keys in preferences"
+          : error
+            ? "Check your connection and credentials"
+            : "View Devices for details"
+      }
+    />
+  );
+  const items = gauges.map((gauge) => {
+    const detail =
+      batteryShowPower === false
+        ? ""
+        : [
+            gauge.input === undefined ? "" : `${formatWatts(gauge.input)} in`,
+            gauge.output === undefined ? "" : `${formatWatts(gauge.output)} out`,
+          ]
+            .filter(Boolean)
+            .join(" · ");
+    const stamp = new Date(overview!.checkedAt).toLocaleString();
+    const tooltip = [
+      gauge.name,
+      detail,
+      data?.stale ? `Last successful check ${stamp}` : `Checked ${stamp}`,
+      overview?.failed ? `${overview.failed} device readings unavailable` : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    const common = {
+      title: compactDeviceName(gauge.name),
+      value: formatBatteryLevel(gauge.level),
+      tooltip,
+      isStale: Boolean(data?.stale),
+    };
+    return batteryDisplay === "numbers" ? (
+      <Widget.Stats.Item key={gauge.serial} {...common} />
+    ) : (
+      <Widget.Gauges.Item
+        key={gauge.serial}
+        {...common}
+        subtitle={detail}
+        fraction={gauge.level / 100}
+        color={gauge.level <= 20 ? Color.Orange : Color.Green}
+      />
+    );
+  });
+  return batteryDisplay === "numbers" ? (
+    <Widget.Stats isLoading={isLoading} actions={actions}>
+      {placeholder}
+      {items}
+    </Widget.Stats>
+  ) : (
+    <Widget.Gauges variant={batteryDisplay === "dial" ? "dial" : "ring"} isLoading={isLoading} actions={actions}>
+      {placeholder}
+      {items}
     </Widget.Gauges>
   );
 }

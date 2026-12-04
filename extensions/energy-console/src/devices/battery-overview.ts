@@ -10,8 +10,7 @@ export function batteryOverview(devices: DeviceSnapshot[], checkedAt = Date.now(
         { name: device.name, serial: device.serialNumber, level, input: device.inputWatts, output: device.outputWatts },
       ];
     })
-    .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name) || a.serial.localeCompare(b.serial))
-    .slice(0, 12);
+    .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name) || a.serial.localeCompare(b.serial));
   return {
     checkedAt,
     gauges,
@@ -21,3 +20,8 @@ export function batteryOverview(devices: DeviceSnapshot[], checkedAt = Date.now(
   };
 }
 export type BatteryOverview = ReturnType<typeof batteryOverview>;
+
+export function compactDeviceName(name: string) {
+  const match = /^STREAM (Ultra X|Ultra|AC 5000|5000)-(\d{4})$/i.exec(name);
+  return match ? match[2] + " · " + match[1] : name;
+}
