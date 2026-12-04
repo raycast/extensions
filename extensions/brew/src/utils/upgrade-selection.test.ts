@@ -585,6 +585,17 @@ describe("highlightedRowId / reportHighlight", () => {
     }
   });
 
+  it("keeps a move to the row kept from before the change after a move to another row", () => {
+    // Open on curl-impersonate, type `co` (codex first), arrow down to opencode, then to curl-impersonate
+    const moved = replay([
+      ["", curl],
+      ["co", codex],
+      ["co", opencode],
+      ["co", curl],
+    ]);
+    expect(highlightedRowId(moved, "co", co)).toBe(curl);
+  });
+
   it("keeps a move back to the kept row when it is the first row, which Raycast doesn't report again", () => {
     // `c`, a move to codex, `co` (codex first, no selection event), down to opencode, back up to codex
     const typed = changeSearchText(
