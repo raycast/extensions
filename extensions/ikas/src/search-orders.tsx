@@ -287,7 +287,8 @@ function DateRangeForm({ onSubmit }: { onSubmit: (range: { from: number; to: num
     onSubmit(values) {
       if (!values.from || !values.to) return false;
       const from = startOf(values.from);
-      const to = new Date(startOf(values.to).getTime() + DAY_MS);
+      // The next calendar day's midnight, not +24 hours: a daylight saving day is 23 or 25 hours long.
+      const to = new Date(values.to.getFullYear(), values.to.getMonth(), values.to.getDate() + 1);
       if (from.getTime() >= to.getTime()) {
         showToast({ style: Toast.Style.Failure, title: "Başlangıç tarihi bitiş tarihinden önce olmalı" });
         return false;
