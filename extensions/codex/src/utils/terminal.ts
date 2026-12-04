@@ -9,6 +9,7 @@ const terminalAppTitles: Record<Preferences["terminalApp"], string> = {
   terminal: "Terminal",
   ghostty: "Ghostty",
   iterm: "iTerm2",
+  rex: "Rex",
 };
 
 export async function openTerminalAtPathWithCommand(
@@ -55,6 +56,13 @@ function buildTerminalScript(
           tell current session of newWindow
             write text ${quotedCommand}
           end tell
+        end tell
+      `;
+    case "rex":
+      return `
+        tell application id "com.superlogical.rex"
+          activate
+          run command ${quotedCommand} at ${quoteAppleScriptString(path)}
         end tell
       `;
     default:
