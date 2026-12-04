@@ -99,7 +99,8 @@
     "publish": "npx @raycast/api@latest publish"
   },
   "dependencies": {
-    "@raycast/api": "2.3.1",
+    "@raycast/api": "2.15.1",
+    "@raycast/utils": "2.3.1",
     "react": "19.3.0"
   },
   "devDependencies": {
@@ -113,5 +114,13 @@
   },
   "platforms": [
     "macOS"
+  ],
+  "widgets": [
+    {
+      "name": "power-flow",
+      "title": "Power Flow",
+      "description": "See solar production, grid power, household load, and battery charge.",
+      "interval": "5m"
+    }
   ]
 }
