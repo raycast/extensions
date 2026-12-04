@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add transcribe.so MCP Server] - {PR_MERGE_DATE}
+
+- Add transcribe.so to the official registry to find who said what and exactly when in a YouTube video, podcast or uploaded recording, with transcripts, chapters, cited answers, subtitles and chapter timestamps. Hosted Streamable HTTP server at https://transcribe.so/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add MailVeri MCP Server] - 2026-12-04
 
 - Add MailVeri to the official registry: verify email addresses before sending, with a status, a 0-100 quality score and a forwarding flag for each address, plus credit balance and bulk batch tools. 6 tools. Local stdio server `mailveri-mcp` from PyPI through `uvx`, configured with a `MAILVERI_API_KEY` environment variable.
