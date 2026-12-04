@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "roku-remote",
   "title": "Remo for Roku",
-  "description": "Control Roku TVs and players. Connect the Remo Mac app for smart playback, scenes, sleep timers, and private listening.",
+  "description": "Control Roku TVs and players locally and connect the Remo Mac app for smart playback, scenes, sleep timers, and private listening.",
   "icon": "icon.png",
   "author": "itsdanielsultan",
   "license": "MIT",
