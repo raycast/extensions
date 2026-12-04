@@ -138,7 +138,7 @@ function Editor({ store, initial }: { store: ScratchpadStore; initial: Scratchpa
       enableDrafts={false}
       actions={
         <ActionPanel>
-          <Action title="Save and Close" icon={Icon.Checkmark} onAction={close} />
+          <Action.SubmitForm title="Save and Close" icon={Icon.Checkmark} onSubmit={close} />
           <Action.CopyToClipboard title="Copy Scratchpad" content={text} />
           <Action
             title="Append Clipboard"
