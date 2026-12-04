@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Trilly MCP Server] - 2026-12-04
+
+- Add Trilly to the official registry: map your work with your AI, then find, add and use AI skills checked by Trilly, with your settings and brand saved once for every skill. Hosted Streamable HTTP server at https://trilly.io/api/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration and client ID metadata documents), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add SocialMediaScraper MCP Server] - 2026-12-03
 
 - Add SocialMediaScraper hosted public social-data research and request planning with OAuth account linking, a direct HTTP connection in Raycast and an mcp-remote fallback for other clients; prepaid retrieval and per-page billing require explicit budget approval.
