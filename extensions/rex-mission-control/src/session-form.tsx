@@ -28,11 +28,15 @@ export function SessionForm({ session, host = "", hosts }: Props) {
       if (busy.current) return;
       busy.current = true;
       const label = values.name.trim();
-      if (!session) {
-        pop();
-        return reveal(label || "a new session", values.host, { label: label || undefined });
-      }
       setLoading(true);
+      if (!session) {
+        // The form stays open with what was typed until the session exists
+        if (!(await reveal(label || "a new session", values.host, { label: label || undefined }, pop))) {
+          busy.current = false;
+          setLoading(false);
+        }
+        return;
+      }
       try {
         await call(session.host, session.id, "session.set_label", { label });
         pop();

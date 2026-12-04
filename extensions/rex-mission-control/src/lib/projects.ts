@@ -1,9 +1,8 @@
 import { getPreferenceValues } from "@raycast/api";
-import { showFailureToast, useCachedPromise, useCachedState } from "@raycast/utils";
+import { useCachedPromise, useCachedState, usePromise } from "@raycast/utils";
 import { readdirSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { useEffect, useRef, useState } from "react";
 import { Project } from "./model";
 import { script } from "./rex";
 
@@ -65,43 +64,43 @@ async function hostProjects(host: string): Promise<Project[]> {
   return [...new Set(paths)].map((path) => ({ path, name: path.split("/").pop() ?? path, host }));
 }
 
+type Listed = { host: string; projects?: Project[]; error?: string };
+
 /**
- * The projects on this Mac, and those on the given hosts as each of the live ones answers. What a
- * host said last time is shown until then, and a host that can't be listed is named in a toast.
+ * The projects on this Mac, and those on the given hosts once the live ones have answered. What a
+ * host said last time is shown until then. A host that can't be listed is returned in failed.
  */
 export function useProjects(hosts: string[], live: string[]) {
   const local = useCachedPromise(async () => localProjects(), []);
   const [remote, setRemote] = useCachedState<Record<string, Project[]>>("remote-projects", {});
-  const [pending, setPending] = useState(0);
-  const [attempt, setAttempt] = useState(0);
-  const asked = useRef(new Set<string>());
-  const reachable = live.join("\n");
-
-  // Each host is asked once, when it first answers, and again on a refresh
-  useEffect(() => {
-    for (const host of reachable ? reachable.split("\n") : []) {
-      if (asked.current.has(host)) continue;
-      asked.current.add(host);
-      setPending((n) => n + 1);
-      hostProjects(host)
-        .then(
-          (projects) => setRemote((all) => ({ ...all, [host]: projects })),
-          (error) => {
-            asked.current.delete(host);
-            showFailureToast(error, { title: `Couldn't List Projects on ${host}` });
-          },
-        )
-        .finally(() => setPending((n) => n - 1));
-    }
-  }, [reachable, attempt]);
+  // A reply to an older request, such as one from before a refresh, is dropped by usePromise
+  const listed = usePromise(
+    (reachable: string) =>
+      Promise.all(
+        (reachable ? reachable.split("\n") : []).map((host): Promise<Listed> =>
+          hostProjects(host).then(
+            (projects) => ({ host, projects }),
+            (error) => ({ host, error: error instanceof Error ? error.message : String(error) }),
+          ),
+        ),
+      ),
+    [live.join("\n")],
+    {
+      onData: (results) =>
+        setRemote((all) => ({
+          ...all,
+          ...Object.fromEntries(results.flatMap(({ host, projects }) => (projects ? [[host, projects]] : []))),
+        })),
+    },
+  );
 
   return {
     projects: [...(local.data ?? []), ...hosts.flatMap((host) => remote[host] ?? [])],
-    isLoading: local.isLoading || pending > 0,
+    isLoading: local.isLoading || listed.isLoading,
+    failed: (listed.data ?? []).filter((result) => result.error) as { host: string; error: string }[],
     refresh: () => {
       local.revalidate();
-      asked.current.clear();
-      setAttempt((n) => n + 1);
+      listed.revalidate();
     },
   };
 }

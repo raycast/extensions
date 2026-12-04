@@ -28,9 +28,13 @@ type Opened = {
   error?: string;
 };
 
-/** Opens the target on its host and shows it in this Mac's Rex app, launching the app if needed */
+/**
+ * Opens the target on its host and shows it in this Mac's Rex app, launching the app if needed.
+ * done runs once the target is open, and the result says whether it opened.
+ */
 export async function reveal(name: string, host: string, target: Target, done?: () => void) {
   const toast = await showToast({ style: Toast.Style.Animated, title: `Opening ${name}` });
+  let created = false;
   try {
     // Without this Mac's server, a host still tells this Mac's app by where it connects from
     const app = () => thisMacsApp().catch(() => undefined);
@@ -40,6 +44,7 @@ export async function reveal(name: string, host: string, target: Target, done?: 
     const running = await app();
     let opened = await attempt(target);
     done?.();
+    created = true;
     await openRexApp();
     // An app that was just launched takes a moment to connect, to this Mac's server first
     const deadline = Date.now() + LAUNCH_MS;
@@ -66,4 +71,5 @@ export async function reveal(name: string, host: string, target: Target, done?: 
     toast.title = `Couldn't Open ${name}`;
     toast.message = error instanceof Error ? error.message : String(error);
   }
+  return created;
 }
