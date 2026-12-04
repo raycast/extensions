@@ -307,9 +307,12 @@ export interface RowHighlight {
   searchText: string;
   /** The row Raycast reported last, under any search text. */
   reported?: string;
-  /** The row Raycast had highlighted when the search text last changed. */
+  /**
+   * The row Raycast had highlighted when the search text last changed, until
+   * Raycast reports it again.
+   */
   carried?: string;
-  /** The row highlighted since that change, other than `carried`. */
+  /** The row the user moved to since that change. */
   moved?: string;
 }
 
@@ -323,13 +326,25 @@ export function changeSearchText(state: RowHighlight, searchText: string): RowHi
 
 /**
  * Record a selection event. Raycast keeps its highlighted row while the rows
- * reorder and reports it again under the new search text, so an event naming
- * the row highlighted before the change is that kept row, not a move, and is
- * not recorded.
+ * reorder and reports it again under the new search text, so the first event
+ * naming the row highlighted before the change is that kept row, not a move,
+ * and is not recorded (unless it is the first row anyway). Later events
+ * naming it are moves. `rowIds` are the shown rows' ids in list order.
  */
-export function reportHighlight(state: RowHighlight, searchText: string, id: string | undefined): RowHighlight {
+export function reportHighlight(
+  state: RowHighlight,
+  searchText: string,
+  id: string | undefined,
+  rowIds: readonly string[],
+): RowHighlight {
   const current = changeSearchText(state, searchText);
-  return { ...current, reported: id, moved: id === current.carried ? current.moved : id };
+  const kept = id !== undefined && id === current.carried && id !== rowIds[0];
+  return {
+    ...current,
+    reported: id,
+    carried: id === current.carried ? undefined : current.carried,
+    moved: kept ? current.moved : id,
+  };
 }
 
 /**

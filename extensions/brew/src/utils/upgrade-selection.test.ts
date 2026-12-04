@@ -520,11 +520,14 @@ describe("highlightedRowId / reportHighlight", () => {
   const all = [curl, opencode, typos, codex];
   const cli = [typos, curl];
   const co = [codex, opencode, curl];
+  const c = [curl, opencode, typos, codex];
+  const shown: Record<string, string[]> = { "": all, c, cli, co, zz: [] };
   /** Selection events as Raycast sends them: [search text at the time, row id] */
-  const replay = (events: [string, string | undefined][]): RowHighlight =>
-    events.reduce<RowHighlight>((state, [searchText, id]) => reportHighlight(state, searchText, id), {
-      searchText: "",
-    });
+  const replay = (events: [string, string | undefined][], from: RowHighlight = { searchText: "" }): RowHighlight =>
+    events.reduce<RowHighlight>(
+      (state, [searchText, id]) => reportHighlight(state, searchText, id, shown[searchText]),
+      from,
+    );
 
   it("highlights the best match once the search text changes, though the old row is still listed", () => {
     // Raycast highlighted curl-impersonate on open; `cli` ranks typos-cli first
@@ -565,11 +568,44 @@ describe("highlightedRowId / reportHighlight", () => {
     expect(highlightedRowId(moved, "co", [opencode, codex])).toBe(opencode);
     // Every change counts, clearing the search too
     expect(highlightedRowId(moved, "", all)).toBe(curl);
-    expect(highlightedRowId(reportHighlight(moved, "", opencode), "", all)).toBe(curl);
+    expect(highlightedRowId(reportHighlight(moved, "", opencode, all), "", all)).toBe(curl);
+  });
+
+  it("keeps a move back to the row kept from before the change, once Raycast has reported that row", () => {
+    // Open on curl-impersonate, type `cli` (typos-cli first), then arrow back to curl-impersonate
+    for (const change of [
+      [["cli", curl]],
+      [
+        ["cli", typos],
+        ["cli", curl],
+      ],
+    ] as [string, string][][]) {
+      const moved = replay([["", curl], ...change, ["cli", curl]]);
+      expect(highlightedRowId(moved, "cli", cli)).toBe(curl);
+    }
+  });
+
+  it("keeps a move back to the kept row when it is the first row, which Raycast doesn't report again", () => {
+    // `c`, a move to codex, `co` (codex first, no selection event), down to opencode, back up to codex
+    const typed = changeSearchText(
+      replay([
+        ["", curl],
+        ["c", curl],
+        ["c", codex],
+      ]),
+      "co",
+    );
+    const back = replay(
+      [
+        ["co", opencode],
+        ["co", codex],
+      ],
+      typed,
+    );
+    expect(highlightedRowId(back, "co", co)).toBe(codex);
   });
 
   it("drops a row the user moved to once the search text changes, even with no selection event, and when the text comes back", () => {
-    const c = [curl, opencode, typos, codex];
     const moved = replay([
       ["", curl],
       ["c", curl],
@@ -583,9 +619,11 @@ describe("highlightedRowId / reportHighlight", () => {
     const back = changeSearchText(typed, "c");
     expect(highlightedRowId(back, "c", c)).toBe(curl);
     // Raycast reporting the row it kept (codex) is not a move
-    expect(highlightedRowId(reportHighlight(back, "c", codex), "c", c)).toBe(curl);
+    expect(highlightedRowId(reportHighlight(back, "c", codex, c), "c", c)).toBe(curl);
     // A selection event that already recorded the new text makes the search event a no-op
-    expect(changeSearchText(reportHighlight(moved, "co", codex), "co")).toEqual(reportHighlight(moved, "co", codex));
+    expect(changeSearchText(reportHighlight(moved, "co", codex, co), "co")).toEqual(
+      reportHighlight(moved, "co", codex, co),
+    );
   });
 
   it("highlights the first shown row once the row the user moved to is no longer shown", () => {

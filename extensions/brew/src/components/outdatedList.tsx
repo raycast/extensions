@@ -220,7 +220,7 @@ export function OutdatedList(props: OutdatedListProps) {
       selectedItemId={props.onSearchTextChange ? highlightedRowId(highlight, searchText, rowIds) : undefined}
       onSelectionChange={
         props.onSearchTextChange
-          ? (id) => setHighlight((state) => reportHighlight(state, searchText, id ?? undefined))
+          ? (id) => setHighlight((state) => reportHighlight(state, searchText, id ?? undefined, rowIds))
           : undefined
       }
     >
