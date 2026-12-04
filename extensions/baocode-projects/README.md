@@ -6,7 +6,7 @@ The extension code is MIT-licensed. The [BaoCode macOS app icon](https://github.
 
 ## Requirements
 
-- Install and launch BaoCode for macOS. To reopen SSH projects, use **BaoCode 2.0.13 or later**.
+- Install and launch BaoCode for macOS. To reopen SSH projects, use **BaoCode 2.0.13 or later**. The extension checks the installed version first and shows an update message instead of opening a wrong folder with an older build.
 - Open a project in BaoCode first so it appears in the saved project list. Raycast does not discover new SSH hosts or browse remote files.
 
 ## Usage
