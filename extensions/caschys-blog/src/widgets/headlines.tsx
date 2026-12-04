@@ -1,4 +1,13 @@
-import { Action, ActionPanel, Icon, LaunchType, Widget, launchCommand } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Icon,
+  LaunchType,
+  Widget,
+  getPreferenceValues,
+  launchCommand,
+  openExtensionPreferences,
+} from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useRef } from "react";
 import { htmlToPlainText, loadArticles, safeParseDate, type Article } from "../utils";
@@ -19,6 +28,9 @@ function headlineRows(articles: Article[]) {
 }
 
 export default function Headlines() {
+  const { headlineLayout, headlineCategory, headlineShowCategory, headlineShowDate } =
+    getPreferenceValues<Preferences>();
+  const category = headlineCategory?.trim().toLowerCase();
   const force = useRef(false);
   const { data, error, isLoading, revalidate } = usePromise(
     async () => {
@@ -29,11 +41,13 @@ export default function Headlines() {
     [],
     { onError: () => {} },
   );
-  const rows = headlineRows(data?.articles ?? []);
+  const rows = headlineRows(data?.articles ?? []).filter(
+    (row) => !category || row.categories?.some((c) => c.toLowerCase() === category),
+  );
   const cachedAt = data?.stale ? `Cached ${new Date(data.timestamp).toLocaleString()}` : undefined;
   return (
     <Widget.List
-      layout="rows"
+      layout={headlineLayout === "tiles" ? "tiles" : "rows"}
       isLoading={isLoading}
       actions={
         <ActionPanel>
@@ -50,30 +64,42 @@ export default function Headlines() {
               await revalidate();
             }}
           />
+          <Action title="Widget Settings" icon={Icon.Gear} onAction={openExtensionPreferences} />
         </ActionPanel>
       }
     >
       <Widget.EmptyState
-        title={error ? "Feed unavailable" : "No headlines"}
-        subtitle={error ? "Refresh to try again" : "Check again later"}
+        title={error ? "Feed unavailable" : category ? "No recent headlines in this category" : "No headlines"}
+        subtitle={
+          cachedAt ||
+          (error
+            ? "Refresh to try again"
+            : category
+              ? "Choose another category in widget settings"
+              : "Check again later")
+        }
       />
       {rows.map((article) => {
         const published = safeParseDate(article.pubDate);
-        const time = published
-          ? new Date(published).toLocaleString(undefined, {
-              month: "short",
-              day: "numeric",
-              hour: "2-digit",
-              minute: "2-digit",
-            })
-          : "";
-        const subtitle = [cachedAt, time, article.categories?.[0]].filter(Boolean).join(" · ");
+        const categoryText = headlineShowCategory !== false ? article.categories?.join(", ") : undefined;
+        const time = headlineShowDate !== false && published ? new Date(published).toLocaleString() : undefined;
+        const tooltip = [time, categoryText, cachedAt].filter(Boolean).join(" · ");
         return (
           <Widget.List.Item
             key={article.id}
             id={article.id}
             title={article.title}
-            subtitle={subtitle}
+            accessories={
+              tooltip
+                ? [
+                    {
+                      icon: cachedAt ? Icon.Clock : time ? Icon.Calendar : Icon.Tag,
+                      tooltip: [tooltip, article.title].join("\n"),
+                      ...(cachedAt ? { text: "Cached" } : {}),
+                    },
+                  ]
+                : []
+            }
             actions={
               <ActionPanel>
                 <Action.OpenInBrowser title="Open Article" url={article.link} />
