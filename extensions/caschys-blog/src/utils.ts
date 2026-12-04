@@ -24,7 +24,7 @@ interface FeedOptions {
   query?: string;
 }
 
-const FEED_URL = "https://www.stadt-bremerhaven.de/feed/";
+const FEED_URL = "https://stadt-bremerhaven.de/feed/";
 const CACHE_KEY = "cached_articles_v2";
 const HEADLINES_CACHE_KEY = "widget_headlines_v1";
 const LEGACY_CACHE_KEY = "cached_articles";
