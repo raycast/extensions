@@ -3,7 +3,7 @@
   "name": "bear-blog",
   "title": "Bear Blog",
   "private": true,
-  "description": "Browse posts, upload images, publish drafts, and ask Raycast AI about your blog. Requires an upgraded Bear Blog.",
+  "description": "Browse posts, upload images, publish drafts, and ask Raycast AI about your blog with an upgraded Bear Blog plan.",
   "icon": "bear-blog.png",
   "author": "narallee",
   "license": "MIT",
@@ -52,6 +52,7 @@
       "title": "API Key",
       "type": "password",
       "required": true,
+      "placeholder": "Paste your Bear Blog API key",
       "description": "The API key for this blog from Settings → API"
     }
   ],

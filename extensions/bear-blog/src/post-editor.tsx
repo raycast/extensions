@@ -327,7 +327,12 @@ export function PostEditor({
         </ActionPanel>
       }
     >
-      <Form.TextField {...field("title")} title="Title" autoFocus />
+      <Form.TextField
+        {...field("title")}
+        title="Title"
+        placeholder="A morning at Cathedral Lake"
+        autoFocus
+      />
       <Form.TextArea
         {...field("content")}
         title="Body"
@@ -378,9 +383,21 @@ export function PostEditor({
         label="Include in Bear’s discovery feed"
       />
       <Form.Separator />
-      <Form.TextField {...field("meta_description")} title="Meta Description" />
-      <Form.TextField {...field("meta_image")} title="Social Image URL" />
-      <Form.TextField {...field("canonical_url")} title="Canonical URL" />
+      <Form.TextField
+        {...field("meta_description")}
+        title="Meta Description"
+        placeholder="A short summary for search results"
+      />
+      <Form.TextField
+        {...field("meta_image")}
+        title="Social Image URL"
+        placeholder="https://example.com/cover.jpg"
+      />
+      <Form.TextField
+        {...field("canonical_url")}
+        title="Canonical URL"
+        placeholder="https://example.com/field-notes/"
+      />
       <Form.TextField
         {...field("alias")}
         title="URL Alias"
@@ -391,7 +408,11 @@ export function PostEditor({
         title="Language"
         placeholder="e.g. en or zh-CN"
       />
-      <Form.TextField {...field("class_name")} title="CSS Class" />
+      <Form.TextField
+        {...field("class_name")}
+        title="CSS Class"
+        placeholder="field-notes"
+      />
     </Form>
   );
 }
