@@ -15,8 +15,8 @@ import RaycastSwiftMacros
 
 /// Starts a clean (or the theme browser) in its own process. Returns -1 once it is running, or the
 /// engine's exit code if it stopped within 0.7 s (3 = another Wipedown is running, 1 = no access).
-@raycast func launchEngine(arguments: [String]) async throws -> Int {
-    let pid = try spawnSelf(["runEngine", json(arguments)])
+@raycast func launchEngine(args: [String]) async throws -> Int {
+    let pid = try spawnSelf(["runEngine", json(args)])
     for _ in 0..<14 {
         try? await Task.sleep(nanoseconds: 50_000_000)
         var status: Int32 = 0
@@ -32,9 +32,9 @@ import RaycastSwiftMacros
 /// The generated entry point calls this from a job on the main dispatch queue. Running the AppKit
 /// loop right there would block that queue, and the signal handlers and timers scheduled on it
 /// would never fire. A run-loop block starts the loop outside of any dispatch job instead.
-@raycast func runEngine(arguments: [String]) async {
+@raycast func runEngine(args: [String]) async {
     CFRunLoopPerformBlock(CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue) {
-        engineMain(arguments)
+        engineMain(args)
     }
     CFRunLoopWakeUp(CFRunLoopGetMain())
     while true {
