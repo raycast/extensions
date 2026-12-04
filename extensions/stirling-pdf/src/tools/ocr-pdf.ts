@@ -4,7 +4,7 @@ import { PDF_EXTENSIONS } from "../lib/finder";
 import { ocr } from "../lib/tools";
 
 type Input = {
-  /** Absolute paths (or paths starting with `~`) of the PDF files. Use get-finder-selection first when the user means the files selected in Finder. */
+  /** Absolute paths (or paths starting with `~`) of the PDF files. Use get-finder-selection first when the user means the selected files. */
   paths: string[];
   /** Tesseract language codes of the text in the document, e.g. `eng`, `fra`, `deu`, `spa`. Defaults to `fra` and `eng`. */
   languages?: string[];

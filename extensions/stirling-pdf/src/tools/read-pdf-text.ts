@@ -4,7 +4,7 @@ import { PDF_EXTENSIONS } from "../lib/finder";
 import { pdfToMarkdown } from "../lib/tools";
 
 type Input = {
-  /** Absolute path (or path starting with `~`) of the PDF file. Use get-finder-selection first when the user means the files selected in Finder. */
+  /** Absolute path (or path starting with `~`) of the PDF file. Use get-finder-selection first when the user means the selected files. */
   path: string;
 };
 

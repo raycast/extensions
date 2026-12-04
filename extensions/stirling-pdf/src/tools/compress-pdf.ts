@@ -4,7 +4,7 @@ import { PDF_EXTENSIONS } from "../lib/finder";
 import { compress } from "../lib/tools";
 
 type Input = {
-  /** Absolute paths (or paths starting with `~`) of the PDF files. Use get-finder-selection first when the user means the files selected in Finder. */
+  /** Absolute paths (or paths starting with `~`) of the PDF files. Use get-finder-selection first when the user means the selected files. */
   paths: string[];
   /** Compression level from 1 (lightest) to 9 (strongest). Defaults to 5. */
   level?: number;

@@ -1,9 +1,9 @@
 # Stirling PDF for Raycast
 
-Work on PDF files with [Stirling PDF](https://stirling.com) from the Finder selection,
-on Stirling Cloud or on your own server.
+Work on PDF files with [Stirling PDF](https://stirling.com) from the files selected in Finder
+or File Explorer, on Stirling Cloud or on your own server.
 
-> Status: v1, tested in Raycast with Stirling PDF 3.5.0, on a self-hosted server and on
+> Status: v1, tested in Raycast on macOS with Stirling PDF 3.5.0, on a self-hosted server and on
 > Stirling Cloud.
 
 This extension is not affiliated with or endorsed by Stirling PDF Inc.
@@ -12,7 +12,7 @@ This extension is not affiliated with or endorsed by Stirling PDF Inc.
 
 | Command              | What it does                                                               |
 | -------------------- | -------------------------------------------------------------------------- |
-| Compress PDF         | Compresses the PDF files selected in Finder, without a window              |
+| Compress PDF         | Compresses the selected PDF files, without a window                        |
 | Merge PDFs           | Orders several PDF files and merges them                                   |
 | Split PDF            | Splits after given pages, by size, by pages per file or by number of files |
 | OCR PDF              | Makes scanned PDF files searchable                                         |
@@ -33,7 +33,7 @@ ZIP file.
 
 Mention `@stirling-pdf` in Raycast AI to compress, merge, split, OCR, convert, organize or
 watermark PDF files in plain words, or to summarize a PDF and answer questions about it.
-When you refer to the selected files, the AI asks Raycast for the Finder selection first. With Stirling Cloud, the AI asks
+When you refer to the selected files, the AI asks Raycast for the Finder or File Explorer selection first. With Stirling Cloud, the AI asks
 for your confirmation before sending files.
 
 Redacting, passwords, sanitizing and signing stay in their commands, where you see every

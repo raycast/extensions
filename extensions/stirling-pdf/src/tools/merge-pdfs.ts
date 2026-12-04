@@ -6,7 +6,7 @@ import { merge } from "../lib/tools";
 type Input = {
   /**
    * Absolute paths (or paths starting with `~`) of the PDF files, in the order they must appear in the result.
-   * Needs at least two files. Use get-finder-selection first when the user means the files selected in Finder.
+   * Needs at least two files. Use get-finder-selection first when the user means the selected files.
    */
   paths: string[];
 };

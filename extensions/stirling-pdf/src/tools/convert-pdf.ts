@@ -6,7 +6,7 @@ import { pdfToImages, pdfToMarkdown, pdfToPdfa, pdfToText, pdfToWord, type ToolR
 const FORMATS = ["docx", "odt", "rtf", "txt", "md", "pdfa", "png", "jpg"] as const;
 
 type Input = {
-  /** Absolute paths (or paths starting with `~`) of the PDF files. Use get-finder-selection first when the user means the files selected in Finder. */
+  /** Absolute paths (or paths starting with `~`) of the PDF files. Use get-finder-selection first when the user means the selected files. */
   paths: string[];
   /** Target format: docx, odt, rtf, txt, md, pdfa, png or jpg. Images come as a ZIP with one image per page. */
   format: string;

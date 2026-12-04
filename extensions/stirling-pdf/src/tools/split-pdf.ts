@@ -5,7 +5,7 @@ import { splitAfterPages, splitBy } from "../lib/tools";
 import { isSize, isSplitPoints, sortSplitPoints } from "../lib/validation";
 
 type Input = {
-  /** Absolute path (or path starting with `~`) of the PDF file. Use get-finder-selection first when the user means the files selected in Finder. */
+  /** Absolute path (or path starting with `~`) of the PDF file. Use get-finder-selection first when the user means the selected files. */
   path: string;
   /** Page numbers after which to cut, comma-separated, e.g. `2,5` gives pages 1-2, 3-5 and 6 to the end. */
   afterPages?: string;

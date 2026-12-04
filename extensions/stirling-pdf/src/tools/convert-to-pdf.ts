@@ -9,7 +9,7 @@ const EXTENSIONS = [...OFFICE_EXTENSIONS, ...IMAGE_EXTENSIONS];
 type Input = {
   /**
    * Absolute paths (or paths starting with `~`) of Office documents (Word, Excel, PowerPoint, OpenDocument, RTF, text)
-   * or images. Use get-finder-selection first when the user means the files selected in Finder.
+   * or images. Use get-finder-selection first when the user means the selected files.
    */
   paths: string[];
 };

@@ -3,6 +3,7 @@ import { useForm, usePromise } from "@raycast/utils";
 import { useRef, useState } from "react";
 import { basename, dirname } from "node:path";
 import { filterFiles, getSelectedFiles, PDF_EXTENSIONS, sortByName } from "./lib/finder";
+import { FILE_MANAGER } from "./lib/platform";
 import { runRequests } from "./lib/run";
 import { merge } from "./lib/tools";
 
@@ -64,7 +65,7 @@ export default function Command() {
         <List.EmptyView
           icon={Icon.Document}
           title="No PDF to merge"
-          description="Select PDF files in Finder or add them here."
+          description={`Select PDF files in ${FILE_MANAGER} or add them here.`}
           actions={<ActionPanel>{addAction}</ActionPanel>}
         />
       )}
@@ -88,20 +89,20 @@ export default function Command() {
               <Action
                 title="Move up"
                 icon={Icon.ArrowUp}
-                shortcut={{ modifiers: ["cmd", "opt"], key: "arrowUp" }}
+                shortcut={Keyboard.Shortcut.Common.MoveUp}
                 onAction={() => move(index, -1)}
               />
               <Action
                 title="Move Down"
                 icon={Icon.ArrowDown}
-                shortcut={{ modifiers: ["cmd", "opt"], key: "arrowDown" }}
+                shortcut={Keyboard.Shortcut.Common.MoveDown}
                 onAction={() => move(index, 1)}
               />
               {addAction}
               <Action
                 title="Remove from List"
                 icon={Icon.Minus}
-                shortcut={{ modifiers: ["ctrl"], key: "x" }}
+                shortcut={Keyboard.Shortcut.Common.Remove}
                 onAction={() => setFiles(files.filter((path) => path !== file))}
               />
             </ActionPanel>

@@ -5,7 +5,7 @@ import { extractPages, rearrangePreset, removePages, rotate } from "../lib/tools
 import { isPageList } from "../lib/validation";
 
 type Input = {
-  /** Absolute path (or path starting with `~`) of the PDF file. Use get-finder-selection first when the user means the files selected in Finder. */
+  /** Absolute path (or path starting with `~`) of the PDF file. Use get-finder-selection first when the user means the selected files. */
   path: string;
   /**
    * What to do: `rotate` (all pages), `remove` (the given pages), `keep` (only the given pages, in the given order,

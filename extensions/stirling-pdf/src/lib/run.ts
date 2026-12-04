@@ -2,6 +2,7 @@ import { getPreferenceValues, open, openExtensionPreferences, showInFinder, show
 import { ConfigError, resolveBackend } from "./backend";
 import { runBatch, summarize } from "./batch";
 import { resolveOutputFolder } from "./output";
+import { FILE_MANAGER } from "./platform";
 import type { ToolRequest } from "./tools";
 
 /** Runs the requests with a progress toast, then shows what was saved and what failed. Returns true when all succeeded. */
@@ -12,7 +13,7 @@ export async function runRequests(title: string, requests: ToolRequest[]): Promi
     title,
     primaryAction: {
       title: "Cancel",
-      shortcut: { modifiers: ["cmd"], key: "." },
+      shortcut: { macOS: { modifiers: ["cmd"], key: "." }, Windows: { modifiers: ["ctrl"], key: "." } },
       onAction: () => cancellation.abort(),
     },
   });
@@ -48,7 +49,7 @@ function setActions(toast: Toast, resultPath: string | undefined, needsPreferenc
     actions.push({ title: "Open Extension Preferences", onAction: () => openExtensionPreferences() });
   }
   if (resultPath) {
-    actions.push({ title: "Show in Finder", onAction: () => showInFinder(resultPath) });
+    actions.push({ title: `Show in ${FILE_MANAGER}`, onAction: () => showInFinder(resultPath) });
     actions.push({ title: "Open", onAction: () => open(resultPath) });
   }
   [toast.primaryAction, toast.secondaryAction] = actions;

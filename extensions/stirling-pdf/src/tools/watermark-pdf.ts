@@ -4,7 +4,7 @@ import { PDF_EXTENSIONS } from "../lib/finder";
 import { watermarkText } from "../lib/tools";
 
 type Input = {
-  /** Absolute paths (or paths starting with `~`) of the PDF files. Use get-finder-selection first when the user means the files selected in Finder. */
+  /** Absolute paths (or paths starting with `~`) of the PDF files. Use get-finder-selection first when the user means the selected files. */
   paths: string[];
   /** The watermark text, e.g. `CONFIDENTIAL` or `DRAFT`. */
   text: string;

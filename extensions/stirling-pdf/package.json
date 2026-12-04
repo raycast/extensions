@@ -6,7 +6,8 @@
   "icon": "extension-icon.png",
   "author": "xjo_nd",
   "platforms": [
-    "macOS"
+    "macOS",
+    "Windows"
   ],
   "categories": [
     "Productivity"
@@ -30,7 +31,7 @@
       "name": "compress-pdf",
       "title": "Compress PDF",
       "subtitle": "Stirling PDF",
-      "description": "Compress the PDF files selected in Finder.",
+      "description": "Compress the PDF files selected in Finder or File Explorer.",
       "mode": "no-view",
       "preferences": [
         {
@@ -250,8 +251,8 @@
   "tools": [
     {
       "name": "get-finder-selection",
-      "title": "Get Finder Selection",
-      "description": "Get the paths of the files selected in Finder, to pass them to the other tools."
+      "title": "Get Selected Files",
+      "description": "Get the paths of the files selected in Finder or File Explorer, to pass them to the other tools."
     },
     {
       "name": "compress-pdf",
@@ -300,7 +301,7 @@
     }
   ],
   "ai": {
-    "instructions": "Stirling PDF processes PDF files on the user's Stirling server or on Stirling Cloud. Every tool that processes files takes explicit paths, absolute or starting with ~. When the user refers to the files selected in Finder, call get-finder-selection first and pass its paths; never guess paths. Tools never overwrite a file: results are saved next to the originals or in the folder chosen in the preferences, and the tool returns their paths in savedFiles. Report the saved file names and any problem field exactly; never claim a file was created when savedFiles is empty. To answer questions about a PDF or summarize it, call read-pdf-text and answer from its text instead of dumping it; if read-pdf-text returns a note that no text was found, the PDF is scanned: run ocr-pdf, then read-pdf-text on the OCR result. For merge-pdfs, keep the order the user asked for. For split-pdf, give exactly one of afterPages, pagesPerFile, numberOfFiles or maxSize. Redacting, adding or removing passwords, sanitizing and signing are not available as tools: tell the user to run the Redact PDF, Protect / Unlock PDF, Sanitize PDF or Sign PDF commands.",
+    "instructions": "Stirling PDF processes PDF files on the user's Stirling server or on Stirling Cloud. Every tool that processes files takes explicit paths, absolute or starting with ~. When the user refers to the selected files (in Finder or File Explorer), call get-finder-selection first and pass its paths; never guess paths. Tools never overwrite a file: results are saved next to the originals or in the folder chosen in the preferences, and the tool returns their paths in savedFiles. Report the saved file names and any problem field exactly; never claim a file was created when savedFiles is empty. To answer questions about a PDF or summarize it, call read-pdf-text and answer from its text instead of dumping it; if read-pdf-text returns a note that no text was found, the PDF is scanned: run ocr-pdf, then read-pdf-text on the OCR result. For merge-pdfs, keep the order the user asked for. For split-pdf, give exactly one of afterPages, pagesPerFile, numberOfFiles or maxSize. Redacting, adding or removing passwords, sanitizing and signing are not available as tools: tell the user to run the Redact PDF, Protect / Unlock PDF, Sanitize PDF or Sign PDF commands.",
     "evals": [
       {
         "input": "@stirling-pdf compress ~/Documents/report.pdf",

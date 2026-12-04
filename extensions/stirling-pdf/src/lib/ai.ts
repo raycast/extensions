@@ -7,6 +7,7 @@ import { resolveBackend, type Backend } from "./backend";
 import { runBatch, summarize } from "./batch";
 import { resolveOutputFolder } from "./output";
 import { assertToolAvailable, runTool } from "./client";
+import { FILE_MANAGER } from "./platform";
 import { RequestError } from "./errors";
 import type { ToolRequest } from "./tools";
 
@@ -24,7 +25,10 @@ export interface ResolvedFiles {
 export async function resolveFiles(paths: string[] | undefined, extensions: string[]): Promise<ResolvedFiles> {
   const named = (paths ?? []).map((path) => path.trim()).filter(Boolean);
   if (named.length === 0) {
-    return { files: [], problem: "No file given. Call get-finder-selection to get the files selected in Finder." };
+    return {
+      files: [],
+      problem: `No file given. Call get-finder-selection to get the files selected in ${FILE_MANAGER}.`,
+    };
   }
   const files = named.map(expandHome);
   const missing = files.filter((file) => !isAbsolute(file) || !existsSync(file) || !statSync(file).isFile());
@@ -36,8 +40,10 @@ export async function resolveFiles(paths: string[] | undefined, extensions: stri
   return { files };
 }
 
-function expandHome(path: string): string {
-  return path === "~" || path.startsWith("~/") ? join(homedir(), path.slice(1)) : path;
+/** Expands `~`, `~/…` and, on Windows, `~\…`. */
+export function expandHome(path: string): string {
+  if (path === "~") return homedir();
+  return /^~[/\\]/.test(path) ? join(homedir(), path.slice(2)) : path;
 }
 
 function currentBackend(): Backend | undefined {
@@ -48,7 +54,7 @@ function currentBackend(): Backend | undefined {
   }
 }
 
-/** Asks before sending files to Stirling Cloud, where they leave the Mac and use credits. */
+/** Asks before sending files to Stirling Cloud, where they leave the computer and use credits. */
 export async function cloudConfirmation(
   paths: string[] | undefined,
   extensions: string[],

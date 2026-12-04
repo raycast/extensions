@@ -10,6 +10,7 @@ import { RequestError } from "./errors";
 import type { ToolRequest } from "./tools";
 
 const SAFE_EXTENSION = /^\.[a-z0-9]{1,10}$/i;
+const WINDOWS_RESERVED_NAME = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\.|$)/i;
 
 const EXTENSION_BY_TYPE: Record<string, string> = {
   "application/pdf": ".pdf",
@@ -51,11 +52,14 @@ function servedFileName(header: string | undefined): string | undefined {
   const raw = (extended ?? plain?.[1] ?? plain?.[2])?.trim();
   if (!raw) return undefined;
   const name = decode(raw).split(/[/\\]/).pop() ?? "";
+  // Windows refuses these characters, trailing dots and spaces, and device names, even with an extension.
   const clean = name
-    .replace(/[\p{Cc}:]/gu, "")
+    .replace(/[\p{Cc}<>:"|?*]/gu, "")
     .replace(/^\.+/, "")
+    .replace(/[. ]+$/, "")
     .trim();
-  return clean || undefined;
+  if (!clean) return undefined;
+  return WINDOWS_RESERVED_NAME.test(clean) ? `_${clean}` : clean;
 }
 
 function decode(value: string): string {
