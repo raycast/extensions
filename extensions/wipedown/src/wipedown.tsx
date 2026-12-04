@@ -195,7 +195,7 @@ export default function Command() {
             icon={p.icon}
             detail={
               <List.Item.Detail
-                markdown={`# ${p.title}\n\n${p.subtitle}.\n\nUnlock any time: hold **left ⌘ + right ⌘** for 2 seconds.${p.opts.lock === "keyboard" ? " Or click **Done cleaning**." : ""}${p.opts.lock === "trackpad" ? " Or press **Esc**." : ""}`}
+                markdown={`# ${p.title}\n\n${p.subtitle}.\n\nUnlock any time: hold **left ⌘ + right ⌘** for ${holdLabel()}.${p.opts.lock === "keyboard" ? " Or click **Done cleaning**." : ""}${p.opts.lock === "trackpad" ? " Or press **Esc**." : ""}`}
               />
             }
             actions={
