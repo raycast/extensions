@@ -104,12 +104,27 @@ export function rememberEntry(title: string, content: string, tags: string[]): P
   });
 }
 
+const PAGE_SIZE = 100;
+const MAX_TODOS_PER_STATUS = 1000;
+
+async function listTodosByStatus(status: TodoStatus): Promise<Todo[]> {
+  const all: Todo[] = [];
+  for (let offset = 0; offset < MAX_TODOS_PER_STATUS; offset += PAGE_SIZE) {
+    const page = await mindRequest<TodoListResponse>(
+      "GET",
+      `/todos?status=${status}&limit=${PAGE_SIZE}&offset=${offset}`,
+    );
+    const todos = page.todos ?? [];
+    all.push(...todos);
+    const total = page.total ?? 0;
+    if (todos.length < PAGE_SIZE || all.length >= total) break;
+  }
+  return all;
+}
+
 export async function listOpenTodos(): Promise<Todo[]> {
-  const [open, inProgress] = await Promise.all([
-    mindRequest<TodoListResponse>("GET", "/todos?status=open&limit=100"),
-    mindRequest<TodoListResponse>("GET", "/todos?status=in_progress&limit=100"),
-  ]);
-  return [...(inProgress.todos ?? []), ...(open.todos ?? [])];
+  const [inProgress, open] = await Promise.all([listTodosByStatus("in_progress"), listTodosByStatus("open")]);
+  return [...inProgress, ...open];
 }
 
 export function transitionTodo(todoId: string, verb: "start" | "complete" | "reopen"): Promise<Todo> {
