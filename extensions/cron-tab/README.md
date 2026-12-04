@@ -10,22 +10,9 @@ To get started, open **Crontab** and paste `0 9 * * 1-5`. Set the schedule time 
 - Crontab reads clipboard text when you open **Paste from Clipboard History…**. It checks the current clipboard and up to five recent entries, displays only expressions it can parse, and does not save clipboard contents or expressions to disk.
 - Comparison time-zone preferences are stored locally by Raycast. Crontab previews schedules and never installs or runs cron jobs.
 
-To check the release locally, install the locked dependencies with `npm ci --ignore-scripts`, then run `npm run check`, `npm test`, and `npm run build -- --environment dist`. Run `npm audit` against the lockfile for known dependency advisories.
-
 ## Hướng dẫn tiếng Việt
 
 Mở Raycast, tìm **Crontab**, paste `0 9 * * 1-5`. Dòng đầu hiện **At 09:00, Monday through Friday**. Bên dưới là 5 lần chạy sắp tới, kèm ngày và UTC offset. Kết quả tự cập nhật khi sửa expression hoặc đổi timezone.
-
-## Chạy trên Mac
-
-Cài và mở Raycast. Dùng Node.js 22.22.2 trở lên cùng npm. Giải nén ZIP vào thư mục muốn giữ extension. Trong Terminal, mở thư mục chứa package.json rồi chạy:
-
-```sh
-npm ci
-npm run dev
-```
-
-Giữ Terminal mở trong lúc phát triển. Mở Raycast và tìm **Crontab**. Project đã có manifest và command để dùng trực tiếp. npm ci cần mạng lần đầu để lấy dependencies. Extension xử lý đầu vào ngay trên máy. Project không có backend, telemetry hoặc chức năng đăng lịch chạy thật.
 
 ## Dùng bằng bàn phím
 
@@ -43,19 +30,3 @@ Giữ Terminal mở trong lúc phát triển. Mở Raycast và tìm **Crontab**.
 ## Dialect
 
 Lịch gồm 5 trường phút, giờ, ngày trong tháng, tháng, thứ. Crontab có thể nhận thêm hậu tố múi giờ `UTC`, `GMT`, `SGT`, `ICT`, `JST`, `KST`, `HKT` hoặc tên IANA như `America/New_York`. Lịch hỗ trợ số, dấu sao, list, range, step và tên tiếng Anh 3 chữ của tháng hoặc thứ. Chủ nhật là 0 hoặc 7. Bản này giới hạn một trong hai trường ngày trong tháng hoặc thứ phải là dấu sao để tránh mô tả mơ hồ cho điều kiện ngày kết hợp. Không hỗ trợ macro, giây, Quartz, biến môi trường hay phần shell command của dòng crontab. Các mốc dự kiến dùng quy tắc timezone/DST của cron-parser. Với giờ bị lặp hoặc bỏ qua khi đổi giờ mùa hè, hành vi của scheduler thực tế có thể khác.
-
-## Source và kiểm tra
-
-- src/schedule.ts chứa validation cho dialect, chuyển cron sang tiếng Anh bằng cronstrue, tính lần chạy bằng cron-parser và tạo cron từ form.
-- src/cron-tab.tsx chứa màn hình chính, quy đổi múi giờ và clipboard actions. src/schedule-builder.tsx chứa trình soạn cron và form tạo lịch nhanh.
-- test/schedule.test.ts kiểm tra output bằng các mốc thời gian cố định. package-lock.json khóa phiên bản đã build.
-
-```sh
-npm run check
-npm test
-npm run build
-```
-
-**Smoke test trên Raycast macOS**. Paste `*/5 * * * *` rồi kiểm tra “Every 5 minutes” và 5 mốc cách nhau 5 phút. Dùng cả hai action copy rồi paste vào TextEdit. Thay đầu vào bằng `60 * * * *` để xác nhận danh sách cũ biến mất. Trong **Build Schedule**, sửa cron thành `5 4 * * *`, kiểm tra mô tả và lần chạy kế tiếp rồi nhấn Enter. Trong **Quick Schedule…**, chọn **Every weekday** và `08:30`, kiểm tra biểu thức `30 8 * * 1-5`. Chuyển giữa UTC và Asia/Ho_Chi_Minh rồi kiểm tra offset. Sau khi cài, có thể ngắt mạng và lặp lại các bước trên.
-
-Tham khảo [Raycast List](https://developers.raycast.com/api-reference/user-interface/list), [Raycast Actions](https://developers.raycast.com/api-reference/user-interface/actions), [cron-parser](https://github.com/harrisiirak/cron-parser) và [cRonstrue](https://github.com/bradymholt/cRonstrue).
