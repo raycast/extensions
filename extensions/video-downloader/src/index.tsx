@@ -280,7 +280,10 @@ export default function DownloadVideo() {
         const status = reconcileDownloadStatus(raw);
         if (status.warning) setWarning(status.warning);
 
-        if (status.state === "finalizing") {
+        if (status.cancelRequested && !isTerminalState(status.state)) {
+          toast.title = `Canceling ${medium}`;
+          toast.message = "Stopping…";
+        } else if (status.state === "finalizing") {
           toast.title = `Packaging ${medium}`;
           toast.message = "Finalizing...";
         } else if (status.state === "downloading" || status.state === "starting") {

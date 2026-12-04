@@ -5,6 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const REAL_DOWNLOAD_MARKER = "real-download: ";
+const TERMINAL_STATES = new Set(["completed", "failed", "cancelled", "interrupted"]);
 
 /** @param {string} statusPath @param {object} patch */
 function patchStatus(statusPath, patch) {
@@ -15,7 +16,27 @@ function patchStatus(statusPath, patch) {
     } catch {
       return;
     }
+    // A progress write must not drop a cancel or a finished state recorded while
+    // this update was being built. The cancel file is the durable signal.
+    try {
+      const latest = JSON.parse(fs.readFileSync(statusPath, "utf8"));
+      if (latest.cancelRequested) current.cancelRequested = true;
+      if (TERMINAL_STATES.has(latest.state) && !(patch.state && TERMINAL_STATES.has(patch.state))) {
+        current.state = latest.state;
+      }
+    } catch {
+      // keep the first read
+    }
     const next = { ...current, ...patch, updatedAt: new Date().toISOString() };
+    if (current.cancelRequested || next.cancelRequested) next.cancelRequested = true;
+    try {
+      if (fs.existsSync(statusPath.replace(/\.json$/, ".cancel"))) next.cancelRequested = true;
+    } catch {
+      // ignore
+    }
+    if (TERMINAL_STATES.has(current.state) && patch.state && !TERMINAL_STATES.has(patch.state)) {
+      next.state = current.state;
+    }
     if (patch.progress) {
       const prev = current.progress || {};
       const merged = { ...prev, ...patch.progress };
@@ -149,6 +170,16 @@ function run(payload) {
     if (cancelRequested) return true;
     try {
       if (fs.existsSync(payload.cancelPath)) {
+        cancelRequested = true;
+        return true;
+      }
+    } catch {
+      // ignore
+    }
+    // The cancel file can be removed while this flag remains. Either signal is enough.
+    try {
+      const status = JSON.parse(fs.readFileSync(payload.statusPath, "utf8"));
+      if (status.cancelRequested) {
         cancelRequested = true;
         return true;
       }

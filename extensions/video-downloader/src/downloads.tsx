@@ -14,6 +14,7 @@ import {
 import { isMac, launchVideoDownloaderCommand } from "./utils.js";
 
 function listIcon(status: DownloadStatus): Icon {
+  if (!isTerminalState(status.state) && status.cancelRequested) return Icon.XMarkCircle;
   switch (status.state) {
     case "completed":
       return Icon.CheckCircle;
@@ -43,8 +44,9 @@ function listIcon(status: DownloadStatus): Icon {
   }
 }
 
-function stateLabel(state: DownloadStatus["state"]): string {
-  switch (state) {
+function stateLabel(status: DownloadStatus): string {
+  if (!isTerminalState(status.state) && status.cancelRequested) return "Canceling";
+  switch (status.state) {
     case "starting":
       return "Starting";
     case "downloading":
@@ -60,7 +62,7 @@ function stateLabel(state: DownloadStatus["state"]): string {
     case "interrupted":
       return "Interrupted";
     default:
-      return state;
+      return status.state;
   }
 }
 
@@ -227,7 +229,7 @@ export default function Downloads() {
                   icon={listIcon(status)}
                   title={status.title}
                   subtitle={status.url}
-                  accessories={[{ text: stateLabel(status.state) }, { text: accessoryText(status) ?? "" }]}
+                  accessories={[{ text: stateLabel(status) }, { text: accessoryText(status) ?? "" }]}
                   actions={actions(status)}
                 />
               ))}
@@ -241,7 +243,7 @@ export default function Downloads() {
                   icon={listIcon(status)}
                   title={status.title}
                   subtitle={status.url}
-                  accessories={[{ text: stateLabel(status.state) }, { text: accessoryText(status) ?? "" }]}
+                  accessories={[{ text: stateLabel(status) }, { text: accessoryText(status) ?? "" }]}
                   actions={actions(status)}
                 />
               ))}

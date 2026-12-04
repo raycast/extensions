@@ -6,6 +6,8 @@
 - **Downloads** lists active and finished jobs with keyboard shortcuts to cancel (Ctrl+X), open the file or folder, copy paths, remove list entries, and clear finished downloads
 - macOS shows a system notification when a background download completes or fails; Windows downloads use the same background runner without notification fallback
 - Duplicate downloads targeting the same output file are blocked while one is already running; interrupted jobs are marked if the background process exits unexpectedly
+- Cancel keeps the download in the list until the background process has stopped, so clearing the list cannot leave the download running
+- On Windows, a download is not marked interrupted just because its heartbeat paused while the computer was asleep, as long as that process is still running
 
 ## [Fix] - 2026-10-31
 

@@ -3,6 +3,7 @@ import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { environment } from "@raycast/api";
+import { evaluateWindowsRunnerLiveness, RUNNER_HEARTBEAT_STALE_MS } from "./runner-liveness.js";
 
 export const REAL_DOWNLOAD_MARKER = "real-download: ";
 
@@ -43,10 +44,13 @@ export type DownloadStatus = {
   skippedDownloads?: number;
   skippedAll?: boolean;
   lastHeartbeatAt?: string;
+  cancelRequested?: boolean;
 };
 
 const TERMINAL_STATES = new Set<DownloadState>(["completed", "failed", "cancelled", "interrupted"]);
-const RUNNER_HEARTBEAT_STALE_MS = 30_000;
+const WIN_START_TIME_CACHE_MS = 5_000;
+const winStartTimeCache = new Map<number, { value: string | undefined; at: number }>();
+const heartbeatSuspectUptime = new Map<string, number>();
 
 export function isTerminalState(state: DownloadState): boolean {
   return TERMINAL_STATES.has(state);
@@ -97,7 +101,11 @@ export function listDownloadStatuses(): DownloadStatus[] {
   return statuses.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
 }
 
-export function removeDownloadStatus(id: string): void {
+export function removeDownloadStatus(id: string): boolean {
+  const current = readDownloadStatus(id);
+  // An in-flight job still owns its cancel file. Deleting that file is how a
+  // Windows cancel used to be lost while yt-dlp kept running.
+  if (current && !isTerminalState(current.state)) return false;
   const { statusPath, logPath, cancelPath } = pathsForId(id);
   for (const p of [statusPath, logPath, cancelPath]) {
     try {
@@ -106,26 +114,78 @@ export function removeDownloadStatus(id: string): void {
       // ignore
     }
   }
+  return true;
 }
 
 export function clearFinishedDownloadStatuses(): number {
   let removed = 0;
   for (const status of listDownloadStatuses()) {
-    if (isTerminalState(status.state)) {
-      removeDownloadStatus(status.id);
-      removed++;
-    }
+    if (isTerminalState(status.state) && removeDownloadStatus(status.id)) removed++;
   }
   return removed;
 }
 
-function getProcessStartTime(pid: number): string | undefined {
-  if (process.platform === "win32") return undefined;
+function queryProcessStartTime(pid: number): string | undefined {
+  if (!Number.isInteger(pid) || pid <= 0) return undefined;
   try {
-    return execFileSync("ps", ["-o", "lstart=", "-p", String(pid)], { encoding: "utf8" }).trim() || undefined;
+    if (process.platform === "win32") {
+      const output = execFileSync(
+        "powershell.exe",
+        [
+          "-NoProfile",
+          "-NonInteractive",
+          "-Command",
+          `(Get-Process -Id ${pid}).StartTime.ToUniversalTime().ToString('o')`,
+        ],
+        { encoding: "utf8", timeout: 4000, windowsHide: true },
+      );
+      const match = output.match(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})/);
+      return match?.[0];
+    }
+    return (
+      execFileSync("ps", ["-o", "lstart=", "-p", String(pid)], { encoding: "utf8", timeout: 4000 }).trim() || undefined
+    );
   } catch {
     return undefined;
   }
+}
+
+function getProcessStartTime(pid: number): string | undefined {
+  if (process.platform !== "win32") return queryProcessStartTime(pid);
+  const now = Date.now();
+  const cached = winStartTimeCache.get(pid);
+  const ttl = cached?.value === undefined ? 1_000 : WIN_START_TIME_CACHE_MS;
+  if (cached && now - cached.at < ttl) return cached.value;
+  const value = queryProcessStartTime(pid);
+  winStartTimeCache.set(pid, { value, at: now });
+  return value;
+}
+
+function heartbeatAgeMs(status: DownloadStatus): number {
+  const heartbeat = status.lastHeartbeatAt ?? status.updatedAt;
+  const parsed = Date.parse(heartbeat);
+  return Number.isNaN(parsed) ? Number.POSITIVE_INFINITY : Date.now() - parsed;
+}
+
+// True when this pid is still the process we spawned. False when it has exited
+// or the pid was reused. Undefined when the start time cannot be read.
+function windowsSameProcessAlive(status: DownloadStatus): boolean | undefined {
+  if (!status.runnerPid) return undefined;
+  try {
+    process.kill(status.runnerPid, 0);
+  } catch {
+    return false;
+  }
+  if (!status.runnerStartTime) return undefined;
+  const current = getProcessStartTime(status.runnerPid);
+  if (!current) return undefined;
+  return current === status.runnerStartTime;
+}
+
+function rememberLiveness(id: string, decision: { alive: boolean; suspectUptimeSec?: number }): boolean {
+  if (decision.suspectUptimeSec === undefined) heartbeatSuspectUptime.delete(id);
+  else heartbeatSuspectUptime.set(id, decision.suspectUptimeSec);
+  return decision.alive;
 }
 
 export function isProcessAlive(pid: number | undefined, expectedStartTime?: string): boolean {
@@ -142,14 +202,34 @@ export function isProcessAlive(pid: number | undefined, expectedStartTime?: stri
   return true;
 }
 
-/** On Windows, runner PID reuse makes signal 0 unreliable — use runner heartbeats instead. */
 function isDownloadRunnerAlive(status: DownloadStatus): boolean {
-  if (process.platform === "win32") {
-    const heartbeat = status.lastHeartbeatAt ?? status.updatedAt;
-    const age = Date.now() - Date.parse(heartbeat);
-    return age >= 0 && age < RUNNER_HEARTBEAT_STALE_MS;
+  if (process.platform !== "win32") {
+    return isProcessAlive(status.runnerPid, status.runnerStartTime);
   }
-  return isProcessAlive(status.runnerPid, status.runnerStartTime);
+  const age = heartbeatAgeMs(status);
+  return rememberLiveness(
+    status.id,
+    evaluateWindowsRunnerLiveness({
+      heartbeatAgeMs: age,
+      sameProcessAlive: age < RUNNER_HEARTBEAT_STALE_MS ? undefined : windowsSameProcessAlive(status),
+      suspectUptimeSec: heartbeatSuspectUptime.get(status.id),
+      nowUptimeSec: process.uptime(),
+    }),
+  );
+}
+
+function backfillRunnerStartTime(status: DownloadStatus): DownloadStatus {
+  if (process.platform !== "win32" || !status.runnerPid || status.runnerStartTime) return status;
+  if (heartbeatAgeMs(status) >= RUNNER_HEARTBEAT_STALE_MS) return status;
+  const runnerStartTime = getProcessStartTime(status.runnerPid);
+  if (!runnerStartTime) return status;
+  const next = { ...status, runnerStartTime };
+  try {
+    writeStatusAtomic(status.statusPath, next);
+  } catch {
+    return status;
+  }
+  return next;
 }
 
 export function killDownloadTree(runnerPid: number | undefined): void {
@@ -172,18 +252,28 @@ export function killDownloadTree(runnerPid: number | undefined): void {
 
 export function reconcileDownloadStatus(status: DownloadStatus): DownloadStatus {
   if (isTerminalState(status.state)) return status;
-  if (isDownloadRunnerAlive(status)) return status;
+  const current = backfillRunnerStartTime(status);
+  if (isTerminalState(current.state)) return current;
+  if (isDownloadRunnerAlive(current)) return current;
 
+  const latest = readDownloadStatus(current.id);
+  if (latest && latest.updatedAt !== current.updatedAt) {
+    const filled = backfillRunnerStartTime(latest);
+    if (isTerminalState(filled.state) || isDownloadRunnerAlive(filled)) return filled;
+  }
+
+  const basis = latest ?? current;
+  const canceled = Boolean(basis.cancelRequested);
   const next: DownloadStatus = {
-    ...status,
-    state: "interrupted",
+    ...basis,
+    state: canceled ? "cancelled" : "interrupted",
     updatedAt: new Date().toISOString(),
-    error: status.error ?? "Download process ended unexpectedly",
+    error: canceled ? null : (basis.error ?? "Download process ended unexpectedly"),
   };
-  if (status.outputPath && fs.existsSync(status.outputPath)) {
+  if (!canceled && basis.outputPath && fs.existsSync(basis.outputPath)) {
     next.error = "Process ended before reporting completion; output file may be complete";
   }
-  writeStatusAtomic(status.statusPath, next);
+  writeStatusAtomic(basis.statusPath, next);
   return next;
 }
 
@@ -357,17 +447,19 @@ export function cancelBackgroundDownload(id: string): void {
   } catch {
     // ignore
   }
-  // Write terminal state from the extension so the UI settles even if the runner is gone.
-  writeStatusAtomic(status.statusPath, {
-    ...status,
-    state: "cancelled",
-    error: null,
+  // Stay non-terminal until the runner exits. Marking cancelled here made Remove
+  // and Clear Finished delete the cancel file before a Windows runner could see it.
+  const latest = readDownloadStatus(id);
+  if (!latest || isTerminalState(latest.state)) return;
+  writeStatusAtomic(latest.statusPath, {
+    ...latest,
+    cancelRequested: true,
     updatedAt: new Date().toISOString(),
   });
   // On Windows the extension must not taskkill by stored runner PID (reuse). The runner
-  // watches the cancel file and kills its own yt-dlp tree.
+  // watches the cancel file and cancelRequested, then kills its own yt-dlp tree.
   if (process.platform !== "win32") {
-    killDownloadTree(status.runnerPid);
+    killDownloadTree(latest.runnerPid);
   }
 }
 
@@ -378,7 +470,7 @@ export function downloadListSignature(statuses: DownloadStatus[]): string {
       const percentKey = p && p.totalBytes > 0 ? String(Math.floor(p.percent)) : "";
       const mbKey =
         p && p.downloadedBytes > 0 && !(p.totalBytes > 0) ? (p.downloadedBytes / 1024 / 1024).toFixed(1) : "";
-      return `${s.id}:${s.state}:${percentKey}:${mbKey}:${p?.totalBytes ?? ""}`;
+      return `${s.id}:${s.state}:${s.cancelRequested ? 1 : 0}:${percentKey}:${mbKey}:${p?.totalBytes ?? ""}`;
     })
     .join("|");
 }
