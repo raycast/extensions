@@ -111,6 +111,14 @@ test("password labels mark inline and following OCR values as secrets", () => {
     ]),
     [true, true, true, true, true, false, false, true, false],
   );
+  assert.deepEqual(
+    detection.passwordSecretFlags(["Mot de passe :", "hunter2", "ordinary text"]),
+    [false, true, false],
+  );
+  assert.deepEqual(
+    detection.passwordSecretFlags(["Password :", "secret-value"]),
+    [false, true],
+  );
 });
 
 test("Windows classification pads, clamps, and merges regions like Swift", () => {

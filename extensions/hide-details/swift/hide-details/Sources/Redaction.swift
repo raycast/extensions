@@ -177,13 +177,13 @@ func passwordSecretFlags(_ lines: [String]) -> [Bool] {
   var redactNextValue = false
   return lines.map { text in
     let range = NSRange(text.startIndex..., in: text)
-    if passwordLabelExpression.firstMatch(in: text, range: range) != nil {
-      redactNextValue = false
-      return true
-    }
     if passwordLabelOnlyExpression.firstMatch(in: text, range: range) != nil {
       redactNextValue = true
       return false
+    }
+    if passwordLabelExpression.firstMatch(in: text, range: range) != nil {
+      redactNextValue = false
+      return true
     }
     let hasValue = !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     if redactNextValue, hasValue {

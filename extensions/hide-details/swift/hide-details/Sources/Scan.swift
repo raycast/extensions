@@ -112,10 +112,13 @@ func redact(_ configuration: Configuration, forReview: Bool = false) throws -> R
       (observation: observation, candidate: candidate)
     }
   }.sorted {
-    if $0.observation.boundingBox.maxY != $1.observation.boundingBox.maxY {
-      return $0.observation.boundingBox.maxY > $1.observation.boundingBox.maxY
+    let left = $0.observation.boundingBox
+    let right = $1.observation.boundingBox
+    let rowTolerance = max(left.height, right.height) * 0.5
+    if abs(left.midY - right.midY) <= rowTolerance {
+      return left.minX < right.minX
     }
-    return $0.observation.boundingBox.minX < $1.observation.boundingBox.minX
+    return left.maxY > right.maxY
   }
   let passwordSecrets = passwordSecretFlags(recognized.map { $0.candidate.string })
   for (index, item) in recognized.enumerated() {

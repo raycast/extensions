@@ -58,13 +58,13 @@ const passwordLabelOnly = /^\s*(?:password|passwort|mot\s+de\s+passe|passwd|pwd)
 export function passwordSecretFlags(lines: string[]): boolean[] {
   let redactNextValue = false;
   return lines.map((text) => {
-    if (passwordLabel.test(text)) {
-      redactNextValue = false;
-      return true;
-    }
     if (passwordLabelOnly.test(text)) {
       redactNextValue = true;
       return false;
+    }
+    if (passwordLabel.test(text)) {
+      redactNextValue = false;
+      return true;
     }
     if (redactNextValue && text.trim()) {
       redactNextValue = false;
