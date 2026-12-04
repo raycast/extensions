@@ -4,6 +4,14 @@
 
 - Add FinHot to the official registry: bilingual China and global financial market intelligence with clustered market-moving stories, hot topics, curated updates, daily and weekly briefs, and primary filing and financial wire search. 7 read-only tools. Hosted Streamable HTTP server at https://finhot.wangdada8208.xyz/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.
 
+## [Add MailVeri MCP Server] - 2026-12-04
+
+- Add MailVeri to the official registry: verify email addresses before sending, with a status, a 0-100 quality score and a forwarding flag for each address, plus credit balance and bulk batch tools. 6 tools. Local stdio server `mailveri-mcp` from PyPI through `uvx`, configured with a `MAILVERI_API_KEY` environment variable.
+
+## [Add anon.li MCP Server] - 2026-12-04
+
+- Add anon.li to the official registry: manage email aliases, recipients, end-to-end encrypted file drops and encrypted forms. Hosted Streamable HTTP server at https://anon.li/api/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Trilly MCP Server] - 2026-12-04
 
 - Add Trilly to the official registry: map your work with your AI, then find, add and use AI skills checked by Trilly, with your settings and brand saved once for every skill. Hosted Streamable HTTP server at https://trilly.io/api/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration and client ID metadata documents), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

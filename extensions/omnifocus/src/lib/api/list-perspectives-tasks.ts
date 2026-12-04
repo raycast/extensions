@@ -22,6 +22,19 @@ const ids = window.content.leaves.id().filter(Boolean);
 // (a few hundred tasks) exceeded the script timeout.
 function readTasks(ids) {
   const iso = (date) => (date ? date.toISOString() : null);
+  // The project's name with its folders, e.g. "Work › Single Action", so same-named projects stay apart.
+  const projectLabels = new Map();
+  const projectLabel = (project) => {
+    const key = project.id.primaryKey;
+    if (!projectLabels.has(key)) {
+      const names = [project.name];
+      for (let folder = project.parentFolder; folder; folder = folder.parent) {
+        names.unshift(folder.name);
+      }
+      projectLabels.set(key, names.join(" › "));
+    }
+    return projectLabels.get(key);
+  };
   const tasks = [];
   for (const id of ids) {
     const task = Task.byIdentifier(id);
@@ -52,7 +65,7 @@ function readTasks(ids) {
       tags: task.tags.map((tag) => tag.name),
       // Plain text, like AppleScript's "note". The "note" property can include link markup.
       note: task.noteText.string,
-      projectName: project ? project.name : null,
+      projectName: project ? projectLabel(project) : null,
     });
   }
   return JSON.stringify(tasks);
