@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "cotypist",
   "title": "Cotypist",
-  "description": "Read and control Cotypist default completions through its native Accessibility controls",
+  "description": "Read and control Cotypist default completions through its native Accessibility controls.",
   "icon": "icon.png",
   "author": "itsdanielsultan",
   "license": "MIT",
