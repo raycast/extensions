@@ -11,7 +11,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { useCachedPromise, useForm } from "@raycast/utils";
 import { useState } from "react";
 import * as bloop from "../lib/bloop";
 import { parseAddress, shortWhen, snoozeTimes } from "../lib/format";
@@ -34,14 +34,17 @@ export type OnChange = (change: Promise<unknown>, update?: (emails: Email[]) => 
  */
 export type Undo = "bloop" | { work: () => Promise<string>; update?: (emails: Email[]) => Email[] } | false;
 
-/** Runs a change with a toast that says what happened, with Undo where it can be taken back. */
+/**
+ * Runs a change with a toast that says what happened, with Undo where it can be taken back. Whether it
+ * worked: a screen closes only after a change that did, so nothing looks done that wasn't.
+ */
 export async function perform(
   title: string,
   work: () => Promise<string>,
   onChange: OnChange,
   update?: (emails: Email[]) => Email[],
   undo: Undo = "bloop",
-) {
+): Promise<boolean> {
   const toast = await showToast({ style: Toast.Style.Animated, title });
   try {
     const promise = work();
@@ -59,10 +62,12 @@ export async function perform(
             : perform("Undoing…", undo.work, onChange, undo.update, false),
       };
     }
+    return true;
   } catch (error) {
     toast.style = Toast.Style.Failure;
     toast.title = "Couldn't do that";
     toast.message = error instanceof Error ? error.message : String(error);
+    return false;
   }
 }
 
@@ -111,8 +116,7 @@ export function EmailActions({ email, onChange, group, inDetail, listActions }: 
   const ids = [email.id];
   const sender = parseAddress(email.from);
   const leaves = (title: string, work: () => Promise<string>) => async () => {
-    await perform(title, work, onChange, without(ids));
-    if (inDetail) pop();
+    if ((await perform(title, work, onChange, without(ids))) && inDetail) pop();
   };
 
   const siblings = group?.emails ?? [];
@@ -349,43 +353,46 @@ export function EmailActions({ email, onChange, group, inDetail, listActions }: 
 function SnoozeMenu({ ids, onChange, inDetail }: { ids: string[]; onChange: OnChange; inDetail?: boolean }) {
   const { pop } = useNavigation();
   const snooze = async (date: Date) => {
-    await perform("Snoozing…", () => bloop.snooze(date, ids), onChange, without(ids));
-    if (inDetail) pop();
+    const done = await perform("Snoozing…", () => bloop.snooze(date, ids), onChange, without(ids));
+    if (done && inDetail) pop();
+    return done;
   };
   return (
     <ActionPanel.Submenu title="Snooze…" icon={Icon.Clock} shortcut={shortcut("s", "cmd", "shift")}>
       {snoozeTimes().map(({ title, date }) => (
-        <Action key={title} title={`${title} · ${shortWhen(date.toISOString())}`} onAction={() => snooze(date)} />
+        <Action
+          key={title}
+          title={`${title} · ${shortWhen(date.toISOString())}`}
+          icon={Icon.Clock}
+          onAction={() => snooze(date)}
+        />
       ))}
       <Action.Push title="Pick a Date…" icon={Icon.Calendar} target={<SnoozeForm onPick={snooze} />} />
     </ActionPanel.Submenu>
   );
 }
 
-function SnoozeForm({ onPick }: { onPick: (date: Date) => Promise<void> }) {
+function SnoozeForm({ onPick }: { onPick: (date: Date) => Promise<boolean> }) {
   const { pop } = useNavigation();
-  const [date, setDate] = useState<Date | null>(null);
+  const { handleSubmit, itemProps } = useForm<{ until: Date | null }>({
+    validation: {
+      until: (value) => (!value || value.getTime() < Date.now() + 60_000 ? "Pick a time in the future" : undefined),
+    },
+    // Stays open, with the date picked, if the snooze doesn't go through.
+    onSubmit: async ({ until }) => {
+      if (until && (await onPick(until))) pop();
+    },
+  });
   return (
     <Form
       navigationTitle="Snooze Until"
       actions={
         <ActionPanel>
-          <Action.SubmitForm
-            title="Snooze"
-            icon={Icon.Clock}
-            onSubmit={async () => {
-              if (!date || date.getTime() < Date.now() + 60_000) {
-                await showToast({ style: Toast.Style.Failure, title: "Pick a time in the future" });
-                return;
-              }
-              pop();
-              await onPick(date);
-            }}
-          />
+          <Action.SubmitForm title="Snooze" icon={Icon.Clock} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
-      <Form.DatePicker id="until" title="Bring It Back" value={date} onChange={setDate} />
+      <Form.DatePicker title="Bring It Back" {...itemProps.until} />
     </Form>
   );
 }
@@ -420,8 +427,13 @@ function MoveMenu({ email, onChange, inDetail }: { email: Email; onChange: OnCha
           title={folder.name}
           icon={folder.kind === "folder" ? Icon.Folder : Icon.Tray}
           onAction={async () => {
-            await perform("Moving…", () => bloop.move(folder.name, [email.id]), onChange, without([email.id]));
-            if (inDetail) pop();
+            const done = await perform(
+              "Moving…",
+              () => bloop.move(folder.name, [email.id]),
+              onChange,
+              without([email.id]),
+            );
+            if (done && inDetail) pop();
           }}
         />
       ))}
@@ -451,7 +463,7 @@ function LabelMenu({ email, onChange }: { email: Email; onChange: OnChange }) {
             icon={remove ? Icon.CheckCircle : Icon.Circle}
             onAction={() =>
               perform(
-                remove ? "Removing label…" : "Labelling…",
+                remove ? "Removing label…" : "Labeling…",
                 () => bloop.label(name, [email.id], remove),
                 onChange,
                 patched([email.id], {

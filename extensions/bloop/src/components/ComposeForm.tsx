@@ -155,7 +155,10 @@ export function ComposeForm({
 
   return (
     <Form
-      navigationTitle={email ? `${titles[mode]}: ${email.subject || "(No Subject)"}` : titles[mode]}
+      // Opened from another screen, it says what it is; as a command of its own, Raycast shows the command's name.
+      navigationTitle={
+        onSent ? (email ? `${titles[mode]}: ${email.subject || "(No Subject)"}` : titles[mode]) : undefined
+      }
       isLoading={isNew && loadingAccounts}
       actions={
         <ActionPanel>
@@ -207,7 +210,7 @@ export function ComposeForm({
       {!isReply && <Form.TextField title="To" placeholder="ada@example.com, grace@example.com" {...itemProps.to} />}
       <Form.TextField title="Cc" placeholder="Optional" {...itemProps.cc} />
       <Form.TextField title="Bcc" placeholder="Optional" {...itemProps.bcc} />
-      {isNew && <Form.TextField title="Subject" {...itemProps.subject} />}
+      {isNew && <Form.TextField title="Subject" placeholder="What it's about" {...itemProps.subject} />}
       {isNew && templates && templates.templates.length > 0 && (
         <Form.Dropdown title="Template" {...itemProps.template}>
           <Form.Dropdown.Item value="" title="None" />

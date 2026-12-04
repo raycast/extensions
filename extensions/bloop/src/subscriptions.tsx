@@ -28,10 +28,13 @@ export default function Subscriptions() {
   const { data, isLoading, error, revalidate, mutate } = useCachedPromise(
     (show: string) => bloop.listSubscriptions(show === "rarely"),
     [show],
-    { keepPreviousData: true, onError: toastUnlessSetup("Couldn't load subscriptions") },
+    { keepPreviousData: true, onError: toastUnlessSetup("Couldn't load subscriptions", () => revalidate()) },
   );
 
-  if (needsSetup(error)) return <SetupNeeded error={error} onRetry={revalidate} />;
+  // Setup problems, and a failure with nothing to show, get a screen of their own rather than an empty list.
+  if (needsSetup(error) || (error && !data)) {
+    return <SetupNeeded error={error} onRetry={revalidate} title="Couldn't load subscriptions" />;
+  }
 
   const subscriptions = data ?? [];
   const active = subscriptions.filter((one) => !one.unsubscribed);
@@ -166,7 +169,11 @@ export default function Subscriptions() {
 function SenderEmails({ sender, name }: { sender: string; name: string }) {
   const { showPreview } = getPreferenceValues<Preferences>();
   const [filter, setFilter] = useState("");
-  const { data, isLoading, mutate } = useCachedPromise(bloop.searchEmails, [sender], { keepPreviousData: true });
+  const { data, isLoading, error, mutate, revalidate } = useCachedPromise(bloop.searchEmails, [sender], {
+    keepPreviousData: true,
+    onError: toastUnlessSetup("Couldn't load their emails", () => revalidate()),
+  });
+  if (error && !data) return <SetupNeeded error={error} onRetry={revalidate} title="Couldn't load their emails" />;
   return (
     <List
       isLoading={isLoading}

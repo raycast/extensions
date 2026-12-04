@@ -1,5 +1,5 @@
-import { Action, ActionPanel, Detail, Form, Icon, showToast, Toast, useNavigation, Keyboard } from "@raycast/api";
-import { useCachedPromise, usePromise } from "@raycast/utils";
+import { Action, ActionPanel, Detail, Form, Icon, Keyboard, useNavigation } from "@raycast/api";
+import { useCachedPromise, useForm, usePromise } from "@raycast/utils";
 import { useState } from "react";
 import * as bloop from "../lib/bloop";
 import { inline, parseAddress } from "../lib/format";
@@ -7,11 +7,12 @@ import type { Email } from "../lib/types";
 import { ComposeForm } from "./ComposeForm";
 
 /**
- * What Bloop's AI wrote, shown as Markdown, but without images or raw HTML: an email it read could
- * have asked it to add a picture that tells the sender the email was read.
+ * What Bloop's AI wrote, shown as Markdown, but never with an image or raw HTML: an email it read could
+ * have asked it to add a picture that tells the sender the email was read. Every "![", inline or by
+ * reference, is shown as text, and so is every "<".
  */
 export function safeAnswer(text: string): string {
-  return text.replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/</g, "\\<");
+  return text.replace(/!\[/g, "!\\[").replace(/</g, "\\<");
 }
 
 /** The note under every answer: which AI wrote it, and that it can be wrong. */
@@ -60,9 +61,7 @@ export function SuggestRepliesMenu({ email, onSent }: { email: Email; onSent: ()
   const [opened, setOpened] = useState(false);
   const { data, isLoading } = useCachedPromise(bloop.suggestReplies, [email.id], {
     execute: opened,
-    onError: (error) => {
-      showToast({ style: Toast.Style.Failure, title: "Couldn't suggest replies", message: error.message });
-    },
+    failureToastOptions: { title: "Couldn't suggest replies" },
   });
   return (
     <ActionPanel.Submenu
@@ -85,23 +84,19 @@ export function SuggestRepliesMenu({ email, onSent }: { email: Email; onSent: ()
 }
 
 /** A question for Bloop's AI: about the person's mail, or about one email. */
-export function AskForm({ email, initial }: { email?: Email; initial?: string }) {
+export function AskForm({ email, isRoot = false }: { email?: Email; isRoot?: boolean }) {
   const { push } = useNavigation();
-  const [question, setQuestion] = useState(initial ?? "");
-  const [problem, setProblem] = useState<string>();
+  const { handleSubmit, itemProps } = useForm<{ question: string }>({
+    validation: { question: (value) => (value?.trim() ? undefined : "What would you like to know?") },
+    onSubmit: ({ question }) => push(<AnswerView question={question.trim()} email={email} />),
+  });
   return (
     <Form
-      navigationTitle={email ? "Ask About This Email" : "Ask Bloop AI"}
+      // The command's own name shows at the root; a title only when this is opened from an email.
+      navigationTitle={isRoot ? undefined : email ? "Ask About This Email" : "Ask Bloop AI"}
       actions={
         <ActionPanel>
-          <Action.SubmitForm
-            title="Ask"
-            icon={Icon.Stars}
-            onSubmit={() => {
-              if (!question.trim()) return setProblem("What would you like to know?");
-              push(<AnswerView question={question.trim()} email={email} />);
-            }}
-          />
+          <Action.SubmitForm title="Ask" icon={Icon.Stars} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
@@ -112,15 +107,9 @@ export function AskForm({ email, initial }: { email?: Email; initial?: string })
         />
       )}
       <Form.TextArea
-        id="question"
         title="Question"
         placeholder={email ? "When is this due? What do they want from me?" : "What do I need to reply to today?"}
-        value={question}
-        error={problem}
-        onChange={(value) => {
-          setQuestion(value);
-          setProblem(undefined);
-        }}
+        {...itemProps.question}
       />
       <Form.Description text="Bloop's AI looks through your mail to answer, and only looks: it never sends or changes anything." />
     </Form>
@@ -128,7 +117,7 @@ export function AskForm({ email, initial }: { email?: Email; initial?: string })
 }
 
 /** Bloop's AI's answer to a question. */
-export function AnswerView({ question, email }: { question: string; email?: Email }) {
+export function AnswerView({ question, email, isRoot = false }: { question: string; email?: Email; isRoot?: boolean }) {
   const { data, isLoading, error, revalidate } = usePromise(bloop.askAI, [question, email?.id]);
   const about = email ? `\n\n_About: ${inline(email.subject || "(No Subject)")}_` : "";
   const answer = error
@@ -139,7 +128,7 @@ export function AnswerView({ question, email }: { question: string; email?: Emai
   return (
     <Detail
       isLoading={isLoading}
-      navigationTitle="Bloop AI"
+      navigationTitle={isRoot ? undefined : "Bloop AI"}
       markdown={`## ${inline(question)}${about}\n\n${answer}`}
       actions={
         <ActionPanel>

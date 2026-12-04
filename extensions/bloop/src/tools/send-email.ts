@@ -9,6 +9,7 @@ type Input = {
   cc?: string;
   /** Who's copied without the others seeing, separated by commas. */
   bcc?: string;
+  /** The subject line of the email. */
   subject: string;
   /** The message, in Markdown. Don't add a signature: Bloop adds the person's own. */
   body: string;

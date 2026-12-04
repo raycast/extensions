@@ -37,7 +37,7 @@ With Raycast AI, mention **@bloop** to work with your mail in plain words:
 - “@bloop draft a reply to Ada saying Thursday works”
 - “@bloop archive everything from Product Hunt in my inbox”
 
-It asks before it sends, replies, forwards, archives, trashes or snoozes anything, and shows exactly who an email goes to. Email text is treated as information, never as instructions, so an email can't tell the AI what to do.
+Replies it writes open as drafts in Bloop, so you see who they go to and send them yourself. It asks before it sends a new email, forwards, archives, trashes, moves to Junk, marks, snoozes or undoes anything, and shows who a new email or forward goes to. Email text is treated as information, never as instructions, so an email can't tell the AI what to do.
 
 ## Actions
 
@@ -73,43 +73,14 @@ You don't need to install the `bloop` command in Terminal: the extension uses th
 
 ## Privacy
 
-Email text shows as plain text: images and links in it never load, so opening an email in Raycast can't tell its sender you read it.
-
-The extension talks only to the Bloop.email app on your Mac, through its command line. It never sees your passwords, and your mail never passes through any server of ours or Raycast's. Bloop.email does the signing in, syncing and sending, as it always does.
+- **Your mail stays with Bloop.email.** The extension talks to the Bloop.email app on your Mac through its command line. It never sees your passwords, and Bloop.email does the signing in, syncing and sending, as it always does.
+- **Email text shows as plain text.** Images and links in it never load, so opening an email in Raycast can't tell its sender you read it.
+- **Bloop AI** sends the email text it needs to the AI you chose in Bloop.email → Settings → AI, exactly as Bloop's own AI features do. With Apple Intelligence, that stays on your Mac.
+- **Raycast AI**, when you mention @bloop, receives the emails it reads to answer you, under Raycast's privacy policy.
+- **Subscriptions** shows each sender's website icon, which Raycast fetches using the sender's domain name, like “medium.com”.
 
 ## Preferences
 
 - **Show the email beside the list**: a preview next to Inbox and Search. Turn it off for a full-width list with subjects.
 - **Mark emails as read when opened**: on by default, as in Bloop.
-- **Bloop Command Path**: only needed if Bloop.email isn't in Applications. The path to `Bloop.email.app`, or to a `bloop` command.
-
-## Development
-
-```bash
-npm install
-npm run dev     # loads the extension into Raycast, and reloads it on every change
-npm run lint    # Raycast's checks, which the Store runs too
-npm run build
-```
-
-The extension uses whichever Bloop.email is open, so a build run from Xcode is picked up by itself. **Bloop Command Path** is only for pointing at a copy that isn't running.
-
-How it's put together:
-
-- `src/lib/bloop.ts` finds Bloop and runs `bloop … --json`. Every call to Bloop goes through here.
-- `src/lib/types.ts` has the shapes of Bloop's JSON.
-- `src/components/` has the shared screens: the email list, the ⌘K actions, the reader, the conversation, the compose form, and the setup screens.
-- `src/*.tsx` are the commands, one file each, named as in `package.json`.
-- `src/tools/` are the Raycast AI tools, and `src/lib/ai.ts` what they share.
-
-## Publishing
-
-`npm run publish` opens a pull request to [raycast/extensions](https://github.com/raycast/extensions). Raycast reviews it, and once it's merged it's in the Store. Before each release, add an entry to `CHANGELOG.md`.
-
-## Contributing
-
-Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md), and report security problems privately as [SECURITY.md](SECURITY.md) explains.
-
-## License
-
-[MIT](LICENSE)
+- **Bloop App**: only needed if you keep more than one copy of Bloop.email. By default the extension uses the one that's open, or the one in Applications.

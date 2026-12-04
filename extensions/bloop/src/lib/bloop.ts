@@ -65,13 +65,9 @@ function fromApp(app: string): Command | undefined {
   if (existsSync(executable)) return { file: executable, prefix: ["--cli"] };
 }
 
-/** The Bloop Command Path preference, with ~ expanded and no trailing slash. */
+/** The copy of Bloop.email picked in preferences, if one is. */
 function customPath(): string | undefined {
-  const path = getPreferenceValues<Preferences>()
-    .customBloopPath?.trim()
-    .replace(/^~(?=\/)/, homedir())
-    .replace(/\/+$/, "");
-  return path || undefined;
+  return getPreferenceValues<Preferences>().bloopApp?.path?.replace(/\/+$/, "") || undefined;
 }
 
 /** The Bloop.email that's open, if one is: with a build from Xcode beside an installed copy, that's the one in use. */
@@ -88,7 +84,7 @@ function runningApp(): string | undefined {
 /** The Bloop to ask: the one named in preferences, else the one that's open, else the one installed. */
 function findBloop(): Command | undefined {
   const custom = customPath();
-  if (custom) return custom.endsWith(".app") ? fromApp(custom) : { file: custom, prefix: [] };
+  if (custom) return fromApp(custom);
   const running = runningApp();
   const command = running && fromApp(running);
   if (command) return command;
@@ -215,7 +211,7 @@ export async function listFollowUps(account?: string): Promise<FollowUp[] | { of
 export const listSubscriptions = (rarelyOpened = false) =>
   json<Subscription[]>(["subscriptions", "--limit=50", ...(rarelyOpened ? ["--rarely-opened"] : [])]);
 
-// Organising. Each takes ids and says what it did, like "Archived 3 emails."
+// Organizing. Each takes ids and says what it did, like "Archived 3 emails."
 
 type Ids = string[];
 
@@ -255,7 +251,7 @@ export function isBloopRunning(): Promise<boolean> {
 
 /** Brings Bloop forward: the copy the extension uses, when one is set in preferences. */
 export async function openBloop() {
-  const app = customPath()?.endsWith(".app") ? customPath() : runningApp();
+  const app = customPath() ?? runningApp();
   if (app) return open(app);
   await open("bloopemail://inbox");
 }

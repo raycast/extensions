@@ -22,10 +22,13 @@ function waited(since: string): string {
 export default function FollowUps() {
   const { data, isLoading, error, revalidate, mutate } = useCachedPromise(() => bloop.listFollowUps(), [], {
     keepPreviousData: true,
-    onError: toastUnlessSetup("Couldn't load follow-ups"),
+    onError: toastUnlessSetup("Couldn't load follow-ups", () => revalidate()),
   });
 
-  if (needsSetup(error)) return <SetupNeeded error={error} onRetry={revalidate} />;
+  // Setup problems, and a failure with nothing to show, get a screen of their own rather than an empty list.
+  if (needsSetup(error) || (error && !data)) {
+    return <SetupNeeded error={error} onRetry={revalidate} title="Couldn't load follow-ups" />;
+  }
 
   if (data && "off" in data) {
     return (

@@ -12,7 +12,7 @@ export default function Templates() {
   const [selected, setSelected] = useState<string | null>(null);
   const { data, isLoading, error, revalidate } = useCachedPromise(bloop.listTemplates, [], {
     keepPreviousData: true,
-    onError: toastUnlessSetup("Couldn't load templates"),
+    onError: toastUnlessSetup("Couldn't load templates", () => revalidate()),
   });
   // The whole text of the one you're looking at; the list only has the start of each.
   const { data: full, isLoading: loadingFull } = useCachedPromise(bloop.getTemplate, [selected ?? ""], {
@@ -20,7 +20,10 @@ export default function Templates() {
     onError: () => undefined,
   });
 
-  if (needsSetup(error)) return <SetupNeeded error={error} onRetry={revalidate} />;
+  // Setup problems, and a failure with nothing to show, get a screen of their own rather than an empty list.
+  if (needsSetup(error) || (error && !data)) {
+    return <SetupNeeded error={error} onRetry={revalidate} title="Couldn't load templates" />;
+  }
 
   const templates = data?.templates ?? [];
   const fields = data?.fields ?? [];

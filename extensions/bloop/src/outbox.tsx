@@ -12,8 +12,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
-import { useState } from "react";
+import { useCachedPromise, useForm } from "@raycast/utils";
 import { needsSetup, SetupNeeded, toastUnlessSetup } from "./components/SetupNeeded";
 import * as bloop from "./lib/bloop";
 import { asText, inline, longWhen, parseAddress, shortWhen } from "./lib/format";
@@ -33,13 +32,17 @@ const hasTime = (email: OutboxEmail) => new Date(email.send_at).getFullYear() < 
 export default function Outbox() {
   const { data, isLoading, error, revalidate, mutate } = useCachedPromise(bloop.listOutbox, [], {
     keepPreviousData: true,
-    onError: toastUnlessSetup("Couldn't load the Outbox"),
+    onError: toastUnlessSetup("Couldn't load the Outbox", () => revalidate()),
   });
 
-  if (needsSetup(error)) return <SetupNeeded error={error} onRetry={revalidate} />;
+  // Setup problems, and a failure with nothing to show, get a screen of their own rather than an empty list.
+  if (needsSetup(error) || (error && !data)) {
+    return <SetupNeeded error={error} onRetry={revalidate} title="Couldn't load the Outbox" />;
+  }
 
   const emails = data ?? [];
 
+  /** Runs a change with a toast; whether it worked. */
   async function act(title: string, work: () => Promise<string>, done: string, removes = false, id?: string) {
     const toast = await showToast({ style: Toast.Style.Animated, title });
     try {
@@ -49,10 +52,12 @@ export default function Outbox() {
       toast.style = Toast.Style.Success;
       toast.title = done;
       toast.message = said;
+      return true;
     } catch (error) {
       toast.style = Toast.Style.Failure;
       toast.title = "Couldn't do that";
       toast.message = error instanceof Error ? error.message : String(error);
+      return false;
     }
   }
 
@@ -167,38 +172,29 @@ export default function Outbox() {
   );
 }
 
-function RescheduleForm({ email, onPick }: { email: OutboxEmail; onPick: (when: Date) => Promise<void> }) {
+function RescheduleForm({ email, onPick }: { email: OutboxEmail; onPick: (when: Date) => Promise<boolean> }) {
   const { pop } = useNavigation();
-  const [when, setWhen] = useState<Date | null>(hasTime(email) ? new Date(email.send_at) : null);
-  const [problem, setProblem] = useState<string>();
+  const { handleSubmit, itemProps } = useForm<{ when: Date | null }>({
+    initialValues: { when: hasTime(email) ? new Date(email.send_at) : null },
+    validation: {
+      when: (value) => (!value || value.getTime() <= Date.now() ? "Pick a time in the future" : undefined),
+    },
+    // Stays open, with the time picked, if Bloop doesn't take the change.
+    onSubmit: async ({ when }) => {
+      if (when && (await onPick(when))) pop();
+    },
+  });
   return (
     <Form
       navigationTitle="Change Send Time"
       actions={
         <ActionPanel>
-          <Action.SubmitForm
-            title="Reschedule"
-            icon={Icon.Clock}
-            onSubmit={async () => {
-              if (!when || when.getTime() <= Date.now()) return setProblem("Pick a time in the future");
-              pop();
-              await onPick(when);
-            }}
-          />
+          <Action.SubmitForm title="Reschedule" icon={Icon.Clock} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
       <Form.Description title="Email" text={email.subject || "(No Subject)"} />
-      <Form.DatePicker
-        id="when"
-        title="Send At"
-        value={when}
-        error={problem}
-        onChange={(value) => {
-          setWhen(value);
-          setProblem(undefined);
-        }}
-      />
+      <Form.DatePicker title="Send At" {...itemProps.when} />
     </Form>
   );
 }

@@ -32,10 +32,13 @@ export default function BrowseMailbox(props: LaunchProps<{ launchContext?: { mai
   const { data, isLoading, error, revalidate, mutate } = useCachedPromise(
     (mailbox: string, account: string) => bloop.listEmails({ mailbox, account: account || undefined }),
     [mailbox, account],
-    { keepPreviousData: true, onError: toastUnlessSetup("Couldn't load that mailbox") },
+    { keepPreviousData: true, onError: toastUnlessSetup("Couldn't load that mailbox", () => revalidate()) },
   );
 
-  if (needsSetup(error)) return <SetupNeeded error={error} onRetry={revalidate} />;
+  // Setup problems, and a failure with nothing to show, get a screen of their own rather than an empty list.
+  if (needsSetup(error) || (error && !data)) {
+    return <SetupNeeded error={error} onRetry={revalidate} title="Couldn't load that mailbox" />;
+  }
 
   const current = mailboxes.find((one) => one.value === mailbox) ?? mailboxes[0];
   const emails = data ?? [];
@@ -55,7 +58,6 @@ export default function BrowseMailbox(props: LaunchProps<{ launchContext?: { mai
       filtering={false}
       searchText={filter}
       onSearchTextChange={setFilter}
-      navigationTitle={current.title}
       searchBarPlaceholder={`Filter ${current.title}…`}
       searchBarAccessory={
         <List.Dropdown

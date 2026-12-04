@@ -2,7 +2,7 @@ import { Tool } from "@raycast/api";
 import * as bloop from "../lib/bloop";
 
 type Input = {
-  /** The id of the email to reply to. */
+  /** The id of the email to reply to, from search-emails or list-emails. */
   id: string;
   /** The reply, in Markdown. Don't add a signature or quote the email: Bloop does both. */
   body: string;
@@ -12,25 +12,20 @@ type Input = {
 
 export const confirmation: Tool.Confirmation<Input> = async (input) => {
   const email = await bloop.readEmail(input.id);
-  // Bloop works out who a reply goes to: the sender, or the Reply-To address they set, and for Reply
-  // All everyone else on it too. Say all of that, so nobody approves a reply to people they didn't see.
-  const others = [...email.to, ...email.cc].join(", ");
   return {
-    message: input.replyAll ? "Reply to everyone on this email?" : "Send this reply?",
+    message: input.replyAll ? "Open a reply to everyone as a draft in Bloop?" : "Open this reply as a draft in Bloop?",
     info: [
       { name: "Replying To", value: `${email.subject} — from ${email.from}` },
-      {
-        name: "Goes To",
-        value: input.replyAll
-          ? `${email.from}, or the address they set for replies, and ${others || "nobody else"}`
-          : `${email.from}, or the address they set for replies`,
-      },
       { name: "Reply", value: input.body },
+      { name: "Sent", value: "No: it opens in Bloop, showing who it goes to, for you to check and send" },
     ],
   };
 };
 
-/** Replies to an email, to its sender or to everyone on it, from the account it came to. */
+/**
+ * Writes a reply to an email, to its sender or to everyone on it, and opens it as a draft in Bloop.
+ * Nothing is sent: the person sees exactly who it goes to there, and sends it themselves.
+ */
 export default async function tool(input: Input) {
-  return bloop.reply(input.id, input.replyAll ?? false, { body: input.body, markdown: true });
+  return bloop.draft({ body: input.body, markdown: true }, { id: input.id, all: input.replyAll ?? false });
 }

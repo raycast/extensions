@@ -15,4 +15,4 @@
 - Templates: preview, and write from one
 - Unread in Menu Bar
 - Bloop AI, with the AI chosen in Bloop and no Raycast Pro needed: Ask Bloop AI, and Summarize, Suggest Replies and Ask About This Email on every email
-- Raycast AI tools: search, read, summarize, draft, send, reply, forward and organize, asking first for anything that sends or changes mail
+- Raycast AI tools: search, read, summarize, draft, send, forward and organize, asking first for anything that sends or changes mail; replies open as drafts in Bloop to check and send

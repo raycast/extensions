@@ -75,10 +75,7 @@ export default function UnreadMenuBar() {
           />
         ))}
         {unread.length > shown && (
-          <MenuBarExtra.Item
-            title={`${unread.length - shown} more…`}
-            onAction={() => launchCommand({ name: "inbox", type: LaunchType.UserInitiated })}
-          />
+          <MenuBarExtra.Item title={`${unread.length - shown} more…`} onAction={() => launch("inbox")} />
         )}
       </MenuBarExtra.Section>
       <MenuBarExtra.Section>
@@ -86,13 +83,13 @@ export default function UnreadMenuBar() {
           title="Open Inbox in Raycast"
           icon={Icon.Tray}
           shortcut={{ modifiers: ["cmd"], key: "i" }}
-          onAction={() => launchCommand({ name: "inbox", type: LaunchType.UserInitiated })}
+          onAction={() => launch("inbox")}
         />
         <MenuBarExtra.Item
           title="Compose Email"
           icon={Icon.Pencil}
           shortcut={Keyboard.Shortcut.Common.New}
-          onAction={() => launchCommand({ name: "compose-email", type: LaunchType.UserInitiated })}
+          onAction={() => launch("compose-email")}
         />
         {unread.length > 0 && (
           <MenuBarExtra.Item
@@ -106,8 +103,12 @@ export default function UnreadMenuBar() {
           icon={Icon.ArrowClockwise}
           shortcut={Keyboard.Shortcut.Common.Refresh}
           onAction={async () => {
-            await bloop.sync().catch(() => undefined);
-            revalidate();
+            try {
+              await bloop.sync();
+              revalidate();
+            } catch (error) {
+              await showHUD(`Couldn't check for new mail: ${error instanceof Error ? error.message : error}`);
+            }
           }}
         />
       </MenuBarExtra.Section>
@@ -122,6 +123,15 @@ export default function UnreadMenuBar() {
       </MenuBarExtra.Section>
     </MenuBarExtra>
   );
+}
+
+/** Opens one of the extension's commands, saying so when it can't, as when it's turned off. */
+async function launch(name: string) {
+  try {
+    await launchCommand({ name, type: LaunchType.UserInitiated });
+  } catch (error) {
+    await showHUD(`Couldn't open it: ${error instanceof Error ? error.message : error}`);
+  }
 }
 
 /** Short enough for a menu, with an ellipsis when cut. */

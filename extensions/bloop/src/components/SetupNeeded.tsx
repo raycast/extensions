@@ -1,14 +1,19 @@
-import { Action, ActionPanel, Icon, List, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, Icon, List } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { BloopError, openBloop as bringBloopForward } from "../lib/bloop";
 
 const site = "https://bloop.email/";
 
-/** The screen for when Bloop can't be asked: what's wrong, and the one thing that fixes it. */
-export function SetupNeeded({ error, onRetry }: { error: BloopError; onRetry: () => void }) {
+/**
+ * The screen for when a list can't load: what's wrong, and the one thing that fixes it. `title` says
+ * what didn't load, for an error that isn't about setting Bloop up.
+ */
+export function SetupNeeded({ error, onRetry, title }: { error: Error; onRetry: () => void; title?: string }) {
   const retry = <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={onRetry} />;
   const openBloop = <Action title="Open Bloop.email" icon={Icon.AppWindow} onAction={bringBloopForward} />;
 
-  switch (error.problem) {
+  const problem = error instanceof BloopError ? error.problem : "failed";
+  switch (problem) {
     case "not-installed":
       return (
         <List>
@@ -73,12 +78,28 @@ export function SetupNeeded({ error, onRetry }: { error: BloopError; onRetry: ()
           />
         </List>
       );
-    default:
+    case "unreachable":
       return (
         <List>
           <List.EmptyView
             icon={Icon.Warning}
             title="Bloop.email isn't answering"
+            description={error.message}
+            actions={
+              <ActionPanel>
+                {retry}
+                {openBloop}
+              </ActionPanel>
+            }
+          />
+        </List>
+      );
+    default:
+      return (
+        <List>
+          <List.EmptyView
+            icon={Icon.Warning}
+            title={title ?? "Couldn't load this"}
             description={error.message}
             actions={
               <ActionPanel>
@@ -97,9 +118,12 @@ export function needsSetup(error: unknown): error is BloopError {
   return error instanceof BloopError && error.problem !== "failed";
 }
 
-/** For a list's `onError`: the setup screen shows setup problems, a toast everything else. */
-export function toastUnlessSetup(title: string) {
+/**
+ * For a list's `onError`: the setup screen shows setup problems; anything else gets a toast with Try
+ * Again, as the hooks' own toast has, for when a list that already shows mail fails to refresh.
+ */
+export function toastUnlessSetup(title: string, retry: () => void) {
   return (error: Error) => {
-    if (!needsSetup(error)) showToast({ style: Toast.Style.Failure, title, message: error.message });
+    if (!needsSetup(error)) showFailureToast(error, { title, primaryAction: { title: "Try Again", onAction: retry } });
   };
 }

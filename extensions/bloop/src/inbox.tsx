@@ -8,7 +8,7 @@ import {
   LaunchType,
   List,
 } from "@raycast/api";
-import { useCachedPromise, useCachedState } from "@raycast/utils";
+import { showFailureToast, useCachedPromise, useCachedState } from "@raycast/utils";
 import { useState } from "react";
 import { ComposeForm } from "./components/ComposeForm";
 import { changer, EmailSections, matches } from "./components/EmailList";
@@ -26,10 +26,13 @@ export default function Inbox() {
   const { data, isLoading, error, revalidate, mutate } = useCachedPromise(
     (account: string, unread: boolean) => bloop.listEmails({ account: account || undefined, unread }),
     [account, unreadOnly],
-    { keepPreviousData: true, onError: toastUnlessSetup("Couldn't load your inbox") },
+    { keepPreviousData: true, onError: toastUnlessSetup("Couldn't load your inbox", () => revalidate()) },
   );
 
-  if (needsSetup(error)) return <SetupNeeded error={error} onRetry={revalidate} />;
+  // Setup problems, and a failure with nothing to show, get a screen of their own rather than an empty list.
+  if (needsSetup(error) || (error && !data)) {
+    return <SetupNeeded error={error} onRetry={revalidate} title="Couldn't load your inbox" />;
+  }
 
   const emails = data ?? [];
   const listActions = (
@@ -51,8 +54,12 @@ export default function Inbox() {
         icon={Icon.ArrowClockwise}
         shortcut={{ modifiers: ["cmd", "opt"], key: "r" }}
         onAction={async () => {
-          await bloop.sync().catch(() => undefined);
-          revalidate();
+          try {
+            await bloop.sync();
+            revalidate();
+          } catch (error) {
+            await showFailureToast(error, { title: "Couldn't check for new mail" });
+          }
         }}
       />
     </>
@@ -66,7 +73,6 @@ export default function Inbox() {
       searchText={filter}
       onSearchTextChange={setFilter}
       searchBarPlaceholder={unreadOnly ? "Filter unread emails…" : "Filter emails…"}
-      navigationTitle={unreadOnly ? "Inbox · Unread" : "Inbox"}
       searchBarAccessory={
         <List.Dropdown
           tooltip="Show"
@@ -112,9 +118,17 @@ export default function Inbox() {
               <Action
                 title={`Search All Mail for “${filter}”`}
                 icon={Icon.MagnifyingGlass}
-                onAction={() =>
-                  launchCommand({ name: "search-mail", type: LaunchType.UserInitiated, arguments: { query: filter } })
-                }
+                onAction={async () => {
+                  try {
+                    await launchCommand({
+                      name: "search-mail",
+                      type: LaunchType.UserInitiated,
+                      arguments: { query: filter },
+                    });
+                  } catch (error) {
+                    await showFailureToast(error, { title: "Couldn't open Search Mail" });
+                  }
+                }}
               />
             )}
             {listActions}
