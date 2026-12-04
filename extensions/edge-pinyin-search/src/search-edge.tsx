@@ -1,14 +1,26 @@
-import { Action, ActionPanel, Color, Icon, List, Toast, closeMainWindow, environment, showToast } from "@raycast/api";
-import { getFavicon } from "@raycast/utils";
+import {
+  Action,
+  ActionPanel,
+  Color,
+  Icon,
+  Keyboard,
+  List,
+  Toast,
+  closeMainWindow,
+  environment,
+  showToast,
+} from "@raycast/api";
+import { getFavicon, showFailureToast, usePromise } from "@raycast/utils";
 import fs from "fs";
 import path from "path";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { closeEdgeTab, EdgeProfileInfo, focusEdgeTab, getEdgeBookmarks, getEdgeTabs, openInEdge } from "./edge";
-import { FaviconLookup, loadEdgeFavicons } from "./favicons";
+import { FaviconLookup, loadCachedFaviconsSync, loadEdgeFavicons } from "./favicons";
 import { prepareItem, search, SearchableItem } from "./pinyin-search";
 
 const MAX_RENDER = 100;
 const FILTER_STATE_PATH = path.join(environment.supportPath, "filter-state.json");
+const TABS_CACHE_PATH = path.join(environment.supportPath, "tabs-cache.json");
 
 function readSavedFilter(profiles: EdgeProfileInfo[]): string {
   try {
@@ -31,6 +43,25 @@ function saveFilter(val: string) {
   try {
     fs.mkdirSync(environment.supportPath, { recursive: true });
     fs.writeFileSync(FILTER_STATE_PATH, JSON.stringify({ filterValue: val }), "utf8");
+  } catch {
+    // Ignore write failures
+  }
+}
+
+function readCachedTabs(): SearchableItem[] {
+  try {
+    if (!fs.existsSync(TABS_CACHE_PATH)) return [];
+    const data = JSON.parse(fs.readFileSync(TABS_CACHE_PATH, "utf8")) as SearchableItem[];
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveCachedTabs(tabs: SearchableItem[]) {
+  try {
+    fs.mkdirSync(environment.supportPath, { recursive: true });
+    fs.writeFileSync(TABS_CACHE_PATH, JSON.stringify(tabs), "utf8");
   } catch {
     // Ignore write failures
   }
@@ -73,88 +104,119 @@ function itemIcon(item: SearchableItem, favicons: FaviconLookup | null) {
   return getFavicon(item.url, { fallback: icon });
 }
 
+interface LoadedData {
+  items: SearchableItem[];
+  profiles: EdgeProfileInfo[];
+  favicons: FaviconLookup | null;
+  tabsError?: string;
+}
+
 export default function Command() {
-  const initialBookmarks = useMemo(() => getEdgeBookmarks(), []);
+  // Read bookmarks, cached tabs, cached favicons, and saved filter once on mount
+  // to avoid duplicate startup reads and prevent Frame 0 icon/list flicker.
+  const initialData = useMemo(() => {
+    const { bookmarks, profiles } = getEdgeBookmarks();
+    const preparedBookmarks = bookmarks.map((it) => prepareItem(it));
+    const cachedTabs = readCachedTabs().map((it) => prepareItem(it));
+    const cachedFavicons = loadCachedFaviconsSync(environment.supportPath);
+    const savedFilter = readSavedFilter(profiles);
+    return { preparedBookmarks, profiles, cachedTabs, cachedFavicons, savedFilter };
+  }, []);
+
   const [searchText, setSearchText] = useState("");
-  const [filterValue, setFilterValue] = useState(() => readSavedFilter(initialBookmarks.profiles));
-  const [items, setItems] = useState<SearchableItem[]>(() => initialBookmarks.bookmarks.map((it) => prepareItem(it)));
-  const [profiles, setProfiles] = useState<EdgeProfileInfo[]>(initialBookmarks.profiles);
-  const [favicons, setFavicons] = useState<FaviconLookup | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [filterValue, setFilterValue] = useState(initialData.savedFilter);
+  const isFirstLoadRef = useRef(true);
 
   const handleFilterChange = useCallback((next: string) => {
     setFilterValue(next);
     saveFilter(next);
   }, []);
 
-  const loadAll = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const [{ tabs }, { bookmarks, profiles: detectedProfiles }] = await Promise.all([
-        getEdgeTabs(),
-        Promise.resolve(getEdgeBookmarks()),
-      ]);
-      setProfiles(detectedProfiles);
-      setItems([...tabs, ...bookmarks].map((it) => prepareItem(it)));
-      const lookup = await loadEdgeFavicons(
+  const { data, isLoading, revalidate } = usePromise(async (): Promise<LoadedData> => {
+    let preparedBookmarks = initialData.preparedBookmarks;
+    let detectedProfiles = initialData.profiles;
+
+    if (isFirstLoadRef.current) {
+      isFirstLoadRef.current = false;
+    } else {
+      const fresh = getEdgeBookmarks();
+      preparedBookmarks = fresh.bookmarks.map((it) => prepareItem(it));
+      detectedProfiles = fresh.profiles;
+    }
+
+    const [{ tabs, error: tabsError }, { lookup }] = await Promise.all([
+      getEdgeTabs(),
+      loadEdgeFavicons(
         detectedProfiles.map((p) => p.dir),
         environment.supportPath,
-      );
-      setFavicons(lookup);
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+      ),
+    ]);
 
-  useEffect(() => {
-    loadAll();
-  }, [loadAll]);
+    const preparedTabs = tabs.map((it) => prepareItem(it));
+    if (!tabsError) {
+      saveCachedTabs(tabs);
+    }
+
+    return {
+      items: [...preparedTabs, ...preparedBookmarks],
+      profiles: detectedProfiles,
+      favicons: lookup,
+      tabsError,
+    };
+  });
+
+  const activeItems = useMemo(() => {
+    if (data) return data.items;
+    if (initialData.cachedFavicons) {
+      return [...initialData.cachedTabs, ...initialData.preparedBookmarks];
+    }
+    return [];
+  }, [data, initialData]);
+
+  const activeProfiles = data?.profiles ?? initialData.profiles;
+  const activeFavicons = data?.favicons ?? initialData.cachedFavicons;
+  const tabsError = data?.tabsError;
 
   const { tabResults, bookmarkResults } = useMemo(() => {
-    let source = items;
+    let source = activeItems;
     let scope: "all" | "tab" | "bookmark" = "all";
 
     if (filterValue === "tab" || filterValue === "bookmark") {
       scope = filterValue;
     } else if (filterValue.startsWith("profile:")) {
       const targetDir = filterValue.slice("profile:".length);
-      source = items.filter((it) => it.type === "tab" || it.profileDir === targetDir);
+      source = activeItems.filter((it) => it.type === "tab" || it.profileDir === targetDir);
     }
 
     const matched = search(source, searchText, scope).slice(0, MAX_RENDER);
     const tabs = matched.filter((r) => r.item.type === "tab");
     const bms = matched.filter((r) => r.item.type === "bookmark");
     return { tabResults: tabs, bookmarkResults: bms };
-  }, [items, searchText, filterValue]);
+  }, [activeItems, searchText, filterValue]);
 
-  const showProfileTag = profiles.length > 1 && !filterValue.startsWith("profile:");
+  const showProfileTag = activeProfiles.length > 1 && !filterValue.startsWith("profile:");
+  const showTabsErrorEmptyView =
+    !isLoading && Boolean(tabsError) && tabResults.length === 0 && bookmarkResults.length === 0;
+  const showTabsErrorBanner = !isLoading && Boolean(tabsError) && filterValue !== "bookmark" && !showTabsErrorEmptyView;
 
   const handleFocusTab = async (item: SearchableItem) => {
-    if (item.windowId == null || item.tabIndex == null) return;
+    if (item.windowId == null || !item.tabId) return;
     try {
-      await focusEdgeTab(item.windowId, item.tabIndex);
+      await focusEdgeTab(item.windowId, item.tabId);
       await closeMainWindow();
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "切换标签页失败",
-        message: err instanceof Error ? err.message : String(err),
-      });
+      await showFailureToast(err, { title: "Could Not Switch Tab" });
     }
   };
 
   const handleCloseTab = async (item: SearchableItem) => {
-    if (item.windowId == null || item.tabIndex == null) return;
+    if (item.windowId == null || !item.tabId) return;
     try {
-      await closeEdgeTab(item.windowId, item.tabIndex);
-      await showToast({ style: Toast.Style.Success, title: "已关闭标签页" });
-      await loadAll();
+      await closeEdgeTab(item.windowId, item.tabId);
+      await showToast({ style: Toast.Style.Success, title: "Tab Closed" });
+      revalidate();
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "关闭标签页失败",
-        message: err instanceof Error ? err.message : String(err),
-      });
+      await showFailureToast(err, { title: "Could Not Close Tab" });
     }
   };
 
@@ -163,31 +225,29 @@ export default function Command() {
       await openInEdge(url, inCurrentTab);
       await closeMainWindow();
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "打开书签失败",
-        message: err instanceof Error ? err.message : String(err),
-      });
+      await showFailureToast(err, { title: "Could Not Open Bookmark" });
     }
   };
 
+  const listIsLoading = isLoading && !initialData.cachedFavicons;
+
   return (
     <List
-      isLoading={isLoading}
+      isLoading={listIsLoading}
       filtering={false}
       onSearchTextChange={setSearchText}
-      searchBarPlaceholder="搜索 Edge 标签页和书签"
+      searchBarPlaceholder="Search Edge tabs and bookmarks"
       searchBarAccessory={
-        <List.Dropdown tooltip="筛选范围" value={filterValue} onChange={handleFilterChange}>
-          <List.Dropdown.Item title="全部" value="all" icon={Icon.MagnifyingGlass} />
-          <List.Dropdown.Item title="仅标签页" value="tab" icon={Icon.Window} />
-          <List.Dropdown.Item title="仅书签" value="bookmark" icon={Icon.Bookmark} />
-          {profiles.length > 1 && (
-            <List.Dropdown.Section title="按 Edge 配置文件筛选">
-              {profiles.map((p) => (
+        <List.Dropdown tooltip="Filter Scope" value={filterValue} onChange={handleFilterChange}>
+          <List.Dropdown.Item title="All" value="all" icon={Icon.MagnifyingGlass} />
+          <List.Dropdown.Item title="Open Tabs" value="tab" icon={Icon.Window} />
+          <List.Dropdown.Item title="Bookmarks" value="bookmark" icon={Icon.Bookmark} />
+          {activeProfiles.length > 1 && (
+            <List.Dropdown.Section title="Filter by Edge Profile">
+              {activeProfiles.map((p) => (
                 <List.Dropdown.Item
                   key={p.dir}
-                  title={`配置文件：${p.name}`}
+                  title={`Profile: ${p.name}`}
                   value={`profile:${p.dir}`}
                   icon={Icon.Person}
                 />
@@ -197,53 +257,89 @@ export default function Command() {
         </List.Dropdown>
       }
     >
-      <List.EmptyView
-        icon={Icon.MagnifyingGlass}
-        title="未找到匹配的标签页或书签"
-        description="支持中文、全拼、首字母与任意前缀混拼"
-      />
+      {showTabsErrorEmptyView ? (
+        <List.EmptyView
+          icon={{ source: Icon.ExclamationMark, tintColor: Color.Red }}
+          title="Could Not Load Open Tabs"
+          description={`Grant Automation permission in System Settings → Privacy & Security → Automation → Raycast → Microsoft Edge.\n\n${tabsError}`}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        !listIsLoading && (
+          <List.EmptyView
+            icon={Icon.MagnifyingGlass}
+            title="No Matching Tabs or Bookmarks"
+            description="Search by English, Chinese, full Pinyin, initials, or mixed prefixes"
+          />
+        )
+      )}
+
+      {showTabsErrorBanner && (
+        <List.Section title="Open Tabs">
+          <List.Item
+            icon={{ source: Icon.ExclamationMark, tintColor: Color.Red }}
+            title="Could Not Load Microsoft Edge Tabs"
+            subtitle="Allow Automation for Raycast → Microsoft Edge in System Settings"
+            accessories={[{ tag: { value: "Permission Required", color: Color.Red } }]}
+            actions={
+              <ActionPanel>
+                <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              </ActionPanel>
+            }
+          />
+        </List.Section>
+      )}
 
       {tabResults.length > 0 && (
-        <List.Section title="已打开的标签页" subtitle={`${tabResults.length}`}>
+        <List.Section title="Open Tabs" subtitle={`${tabResults.length}`}>
           {tabResults.map(({ item }) => (
             <List.Item
               key={item.id}
-              icon={itemIcon(item, favicons)}
+              icon={itemIcon(item, activeFavicons)}
               title={item.title}
               subtitle={formatUrl(item.url)}
               accessories={[
                 {
                   tag: {
-                    value: item.active && item.currentWindow ? "当前标签" : item.currentWindow ? "标签页" : "其他窗口",
+                    value:
+                      item.active && item.currentWindow
+                        ? "Active Tab"
+                        : item.currentWindow
+                          ? "Open Tab"
+                          : "Other Window",
                     color: item.active && item.currentWindow ? Color.Blue : Color.SecondaryText,
                   },
                 },
               ]}
               actions={
                 <ActionPanel>
-                  <Action title="切换到该标签页" icon={Icon.Window} onAction={() => handleFocusTab(item)} />
+                  <Action title="Switch to Tab" icon={Icon.Window} onAction={() => handleFocusTab(item)} />
                   <Action.CopyToClipboard
-                    title="复制链接"
+                    title="Copy URL"
                     content={item.url}
-                    shortcut={{ modifiers: ["cmd"], key: "c" }}
+                    shortcut={Keyboard.Shortcut.Common.Copy}
                   />
                   <Action.CopyToClipboard
-                    title="复制标题和链接"
+                    title="Copy Title and URL"
                     content={`${item.title}\n${item.url}`}
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
+                    shortcut={Keyboard.Shortcut.Common.Copy}
                   />
                   <Action
-                    title="关闭该标签页"
+                    title="Close Tab"
                     icon={Icon.XMarkCircle}
                     style={Action.Style.Destructive}
                     shortcut={{ modifiers: ["cmd"], key: "backspace" }}
                     onAction={() => handleCloseTab(item)}
                   />
                   <Action
-                    title="刷新列表"
+                    title="Refresh"
                     icon={Icon.ArrowClockwise}
-                    shortcut={{ modifiers: ["cmd"], key: "r" }}
-                    onAction={loadAll}
+                    shortcut={Keyboard.Shortcut.Common.Refresh}
+                    onAction={revalidate}
                   />
                 </ActionPanel>
               }
@@ -253,45 +349,44 @@ export default function Command() {
       )}
 
       {bookmarkResults.length > 0 && (
-        <List.Section title="书签" subtitle={`${bookmarkResults.length}`}>
+        <List.Section title="Bookmarks" subtitle={`${bookmarkResults.length}`}>
           {bookmarkResults.map(({ item }) => {
-            const folderLabel = item.folderPath || "书签";
+            const folderLabel = item.folderPath || "Bookmarks";
             const badgeText = showProfileTag && item.profileName ? `${item.profileName} · ${folderLabel}` : folderLabel;
             return (
               <List.Item
                 key={item.id}
-                icon={itemIcon(item, favicons)}
+                icon={itemIcon(item, activeFavicons)}
                 title={item.title}
                 subtitle={formatUrl(item.url)}
                 accessories={[{ tag: badgeText }]}
                 actions={
                   <ActionPanel>
                     <Action
-                      title="在 Edge 新标签页打开"
+                      title="Open in New Tab"
                       icon={Icon.Globe}
                       onAction={() => handleOpenBookmark(item.url, false)}
                     />
                     <Action
-                      title="在 Edge 当前标签页打开"
+                      title="Open in Current Tab"
                       icon={Icon.ArrowRight}
-                      shortcut={{ modifiers: ["cmd"], key: "return" }}
                       onAction={() => handleOpenBookmark(item.url, true)}
                     />
                     <Action.CopyToClipboard
-                      title="复制链接"
+                      title="Copy URL"
                       content={item.url}
-                      shortcut={{ modifiers: ["cmd"], key: "c" }}
+                      shortcut={Keyboard.Shortcut.Common.Copy}
                     />
                     <Action.CopyToClipboard
-                      title="复制标题和链接"
+                      title="Copy Title and URL"
                       content={`${item.title}\n${item.url}`}
-                      shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
+                      shortcut={Keyboard.Shortcut.Common.Copy}
                     />
                     <Action
-                      title="刷新列表"
+                      title="Refresh"
                       icon={Icon.ArrowClockwise}
-                      shortcut={{ modifiers: ["cmd"], key: "r" }}
-                      onAction={loadAll}
+                      shortcut={Keyboard.Shortcut.Common.Refresh}
+                      onAction={revalidate}
                     />
                   </ActionPanel>
                 }

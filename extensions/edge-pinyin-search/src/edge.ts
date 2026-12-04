@@ -1,11 +1,8 @@
-import { execFile } from "child_process";
+import { runAppleScript } from "@raycast/utils";
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { promisify } from "util";
 import type { SearchableItem } from "./pinyin-search";
-
-const execFileAsync = promisify(execFile);
 
 const EDGE_BASE = path.join(os.homedir(), "Library", "Application Support", "Microsoft Edge");
 
@@ -15,10 +12,7 @@ export interface EdgeProfileInfo {
 }
 
 async function runJXA(script: string): Promise<string> {
-  const { stdout } = await execFileAsync("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], {
-    maxBuffer: 10 * 1024 * 1024,
-  });
-  return stdout.trim();
+  return (await runAppleScript(script, { language: "JavaScript" })).trim();
 }
 
 export async function getEdgeTabs(): Promise<{ tabs: SearchableItem[]; error?: string }> {
@@ -39,10 +33,11 @@ export async function getEdgeTabs(): Promise<{ tabs: SearchableItem[]; error?: s
           out.push({
             windowId: winId,
             windowIndex: wi,
+            tabId: String(t.id()),
             tabIndex: ti + 1,
             active: (ti + 1) === activeIdx,
             currentWindow: wi === 0,
-            title: t.title() || t.url() || "新标签页",
+            title: t.title() || t.url() || "New Tab",
             url: t.url() || ""
           });
         }
@@ -57,6 +52,7 @@ export async function getEdgeTabs(): Promise<{ tabs: SearchableItem[]; error?: s
     const parsed = JSON.parse(raw) as Array<{
       windowId: number;
       windowIndex: number;
+      tabId: string;
       tabIndex: number;
       active: boolean;
       currentWindow: boolean;
@@ -65,12 +61,13 @@ export async function getEdgeTabs(): Promise<{ tabs: SearchableItem[]; error?: s
     }>;
     const tabs: SearchableItem[] = parsed.map((t) => ({
       type: "tab",
-      id: `tab:${t.windowId}:${t.tabIndex}`,
+      id: `tab:${t.windowId}:${t.tabId}`,
       title: t.title,
       url: t.url,
       folderPath: "",
       windowId: t.windowId,
       windowIndex: t.windowIndex,
+      tabId: t.tabId,
       tabIndex: t.tabIndex,
       active: t.active,
       currentWindow: t.currentWindow,
@@ -175,22 +172,70 @@ export function getEdgeBookmarks(): { bookmarks: SearchableItem[]; profiles: Edg
   return { bookmarks, profiles };
 }
 
-export async function focusEdgeTab(windowId: number, tabIndex: number): Promise<void> {
+export async function focusEdgeTab(windowId: number, tabId: string): Promise<void> {
+  const safeTabId = JSON.stringify(tabId);
   const script = `
     const app = Application("Microsoft Edge");
+    if (!app.running()) {
+      throw new Error("Microsoft Edge is not running.");
+    }
+    const targetWinId = ${Number(windowId)};
+    const targetTabId = ${safeTabId};
+    const wins = app.windows();
+    let matchedWin = null;
+    let matchedIndex = -1;
+    for (let wi = 0; wi < wins.length; wi++) {
+      const w = wins[wi];
+      if (w.id() === targetWinId) {
+        const tabs = w.tabs();
+        for (let ti = 0; ti < tabs.length; ti++) {
+          if (String(tabs[ti].id()) === targetTabId) {
+            matchedWin = w;
+            matchedIndex = ti + 1;
+            break;
+          }
+        }
+        break;
+      }
+    }
+    if (!matchedWin || matchedIndex < 1) {
+      throw new Error("The selected tab is no longer open.");
+    }
     app.activate();
-    const w = app.windows.byId(${Number(windowId)});
-    w.activeTabIndex = ${Number(tabIndex)};
-    w.index = 1;
+    matchedWin.activeTabIndex = matchedIndex;
+    matchedWin.index = 1;
   `;
   await runJXA(script);
 }
 
-export async function closeEdgeTab(windowId: number, tabIndex: number): Promise<void> {
+export async function closeEdgeTab(windowId: number, tabId: string): Promise<void> {
+  const safeTabId = JSON.stringify(tabId);
   const script = `
     const app = Application("Microsoft Edge");
-    const w = app.windows.byId(${Number(windowId)});
-    w.tabs[${Number(tabIndex) - 1}].close();
+    if (!app.running()) {
+      throw new Error("Microsoft Edge is not running.");
+    }
+    const targetWinId = ${Number(windowId)};
+    const targetTabId = ${safeTabId};
+    const wins = app.windows();
+    let closed = false;
+    for (let wi = 0; wi < wins.length; wi++) {
+      const w = wins[wi];
+      if (w.id() === targetWinId) {
+        const tabs = w.tabs();
+        for (let ti = 0; ti < tabs.length; ti++) {
+          if (String(tabs[ti].id()) === targetTabId) {
+            tabs[ti].close();
+            closed = true;
+            break;
+          }
+        }
+        break;
+      }
+    }
+    if (!closed) {
+      throw new Error("The selected tab is no longer open.");
+    }
   `;
   await runJXA(script);
 }

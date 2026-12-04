@@ -8,6 +8,7 @@ export interface SearchableItem {
   profileName?: string;
   windowId?: number;
   windowIndex?: number;
+  tabId?: string;
   tabIndex?: number;
   currentWindow?: boolean;
   active?: boolean;
