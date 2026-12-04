@@ -10,6 +10,7 @@
 /extensions/2fas-authenticator                                      @LockeAG @MushuDG
 /extensions/40-questions                                            @dnnsmnstrr
 /extensions/42-api                                                  @maujogue
+/extensions/4pda                                                    @ooodnakov
 /extensions/5devs                                                   @gustavo-fior @guivictorr
 /extensions/8-divide                                                @pakliem
 /extensions/8ball                                                   @Gitsack @pernielsentikaer
@@ -1078,7 +1079,7 @@
 /extensions/focus-flow                                              @Ek2100
 /extensions/focus-modes                                             @Kikks
 /extensions/focus-stage                                             @mirkopoloni
-/extensions/focustask                                               @vojto @pernielsentikaer @xmok
+/extensions/focustask                                               @vojto @pernielsentikaer @xmok @radouane-tamouss
 /extensions/folder-cleaner                                          @StereoPT
 /extensions/folder-organizer                                        @madushanj @santoshmcode
 /extensions/folder-scope                                            @omeraydemir
@@ -3006,6 +3007,7 @@
 /extensions/sourcegraph-amp-dash-x                                  @jdorfman @pc-style
 /extensions/sourcetree                                              @i906 @xmok
 /extensions/sowiks                                                  @goliney-vasyl
+/extensions/space-messenger                                         @MariooC14
 /extensions/spacejump                                               @PhilippSchickling
 /extensions/spacepal                                                @TanKucukhas
 /extensions/spacer                                                  @jd-solanki

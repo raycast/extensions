@@ -21,6 +21,34 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://yellowstake.com/mcp",
   },
   {
+    name: "mailveri",
+    title: "MailVeri",
+    description:
+      "Verify email addresses before you send. Checks syntax, MX records and the mailbox, and flags disposable, role, catch-all and full-inbox addresses. Each result has a status (VALID, INVALID, DISPOSABLE, ROLE_ACCOUNT, CATCH_ALL, FULL_INBOX or UNKNOWN), a quality score from 0 to 100 and a forwarding flag. Also reads your credit balance and runs bulk batches (queue, check status, download results, delete). 6 tools. Local stdio server `mailveri-mcp` (MIT) from PyPI through `uvx`; needs a MailVeri API key set as `MAILVERI_API_KEY`. New accounts get 1,000 free credits, and UNKNOWN results use no credit.",
+    icon: "https://mailveri.com/apple-touch-icon.png",
+    homepage: "https://mailveri.com/docs/mcp",
+    configuration: {
+      command: "uvx",
+      args: ["mailveri-mcp"],
+      env: {
+        MAILVERI_API_KEY: "YOUR_MAILVERI_API_KEY",
+      },
+    },
+  },
+  {
+    name: "anon-li",
+    title: "anon.li",
+    description:
+      "Manage anon.li email aliases, recipients, end-to-end encrypted file drops and encrypted forms from your AI assistant. anon.li is an open-source (AGPL-3.0) privacy suite: aliases forward to your real inbox, and Drop files are encrypted in the browser. Hosted remote Streamable HTTP server with OAuth sign-in, no API key to paste. Free plan available.",
+    icon: "https://anon.li/android-chrome-512x512.png",
+    homepage: "https://anon.li/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://anon.li/api/mcp"],
+    },
+    remoteUrl: "https://anon.li/api/mcp",
+  },
+  {
     name: "trilly",
     title: "Trilly",
     description:
