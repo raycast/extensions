@@ -1,4 +1,5 @@
 import { getPreferenceValues, LaunchProps, openExtensionPreferences, showHUD, showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { requestCraftApi } from "./lib/aiTools";
 
 export default async function AddTask({ arguments: args }: LaunchProps<{ arguments: Arguments.AddTask }>) {
@@ -35,10 +36,8 @@ export default async function AddTask({ arguments: args }: LaunchProps<{ argumen
       throw new Error("Craft did not confirm that the task was created.");
     }
   } catch {
-    await showToast({
-      style: Toast.Style.Failure,
+    await showFailureToast(new Error("Check your connection’s task access and look in the Inbox before retrying."), {
       title: "Could Not Confirm the Craft Task",
-      message: "Check your connection’s task access and look in the Inbox before retrying.",
     });
     return;
   }

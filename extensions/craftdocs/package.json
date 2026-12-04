@@ -141,7 +141,7 @@
         {
           "name": "title",
           "type": "text",
-          "placeholder": "Task title",
+          "placeholder": "Task Title",
           "required": true
         }
       ]
@@ -156,6 +156,7 @@
   ],
   "dependencies": {
     "@raycast/api": "^1.104.11",
+    "@raycast/utils": "^2.3.3",
     "chrono-node": "^2.9.0"
   },
   "devDependencies": {
