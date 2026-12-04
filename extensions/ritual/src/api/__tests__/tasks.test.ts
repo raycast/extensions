@@ -54,16 +54,11 @@ describe("addArgs", () => {
       }),
     ).toEqual([
       "add",
-      "--notes",
-      "why",
-      "--deadline",
-      "2026-12-25",
-      "--project",
-      "Kitchen Reno",
-      "--tag",
-      "work",
-      "--tag",
-      "home",
+      "--notes=why",
+      "--deadline=2026-12-25",
+      "--project=Kitchen Reno",
+      "--tag=work",
+      "--tag=home",
       "--",
       "x",
     ]);
@@ -75,8 +70,7 @@ describe("updateArgs", () => {
     expect(updateArgs("abc", { title: "new" })).toEqual([
       "update",
       "abc",
-      "--title",
-      "new",
+      "--title=new",
     ]);
   });
 
@@ -84,8 +78,7 @@ describe("updateArgs", () => {
     expect(updateArgs("abc", { deadline: null })).toEqual([
       "update",
       "abc",
-      "--deadline",
-      "none",
+      "--deadline=none",
     ]);
   });
 
@@ -93,23 +86,21 @@ describe("updateArgs", () => {
     expect(updateArgs("abc", { project: null })).toEqual([
       "update",
       "abc",
-      "--project",
-      "none",
+      "--project=none",
     ]);
   });
 
   it("repeats --tag and --untag per name", () => {
     expect(
       updateArgs("abc", { addTags: ["a"], removeTags: ["b", "c"] }),
-    ).toEqual(["update", "abc", "--tag", "a", "--untag", "b", "--untag", "c"]);
+    ).toEqual(["update", "abc", "--tag=a", "--untag=b", "--untag=c"]);
   });
 
   it("trims notes, matching addArgs — otherwise a trailing newline reads as an edit", () => {
     expect(updateArgs("abc", { notes: "why \n" })).toEqual([
       "update",
       "abc",
-      "--notes",
-      "why",
+      "--notes=why",
     ]);
   });
 });
@@ -206,5 +197,31 @@ describe("addTask", () => {
     await expect(
       addTask(makeCli("/bin/ritual", run), { title: "x", when: "inbox" }),
     ).resolves.toBeUndefined();
+  });
+});
+
+describe("leading-dash values", () => {
+  /* The bug this `=` form exists for: swift-argument-parser refuses a SEPARATE
+     value that begins with a dash — it reads the next token as another flag and
+     reports "Missing value for '--notes'". A note opening with a bullet is the
+     ordinary way to hit it. */
+  it("binds a note that starts with a bullet to its own option", () => {
+    expect(addArgs({ title: "x", when: "inbox", notes: "- a bullet" })).toEqual(
+      ["add", "--notes=- a bullet", "--", "x"],
+    );
+  });
+
+  it("binds every other typed field the same way", () => {
+    expect(
+      addArgs({ title: "x", when: "inbox", project: "-odd", tags: ["-tag"] }),
+    ).toEqual(["add", "--project=-odd", "--tag=-tag", "--", "x"]);
+  });
+
+  it("keeps a dash-leading title behind the terminator", () => {
+    expect(addArgs({ title: "-x", when: "inbox" })).toEqual([
+      "add",
+      "--",
+      "-x",
+    ]);
   });
 });

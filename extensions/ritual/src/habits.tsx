@@ -8,6 +8,7 @@ import {
   showToast,
 } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
+import { freshnessLabel, useFetchedAt } from "./hooks/useFetchedAt";
 import { checkInHabit, listHabits } from "./api/habits";
 import type { RitualHabit } from "./api/types";
 import { EmptyState } from "./components/EmptyState";
@@ -32,6 +33,11 @@ export default function Habits() {
     },
   );
 
+  /// Same indicator as the task lists: `keepPreviousData` keeps yesterday's
+  /// rows on screen while today's are read.
+  const { fetchedAt, isStale } = useFetchedAt(isLoading);
+  const freshness = freshnessLabel(fetchedAt, isStale);
+
   async function checkIn(habit: RitualHabit) {
     try {
       const result = await checkInHabit(resolveCli(), habit.id, habit.slot);
@@ -53,7 +59,13 @@ export default function Habits() {
   }
 
   return (
-    <List isLoading={isLoading} searchBarPlaceholder="Filter today's habits">
+    <List
+      isLoading={isLoading}
+      searchBarPlaceholder="Filter today's habits"
+      // The extension reads the LOCAL store through the CLI, so this says when
+      // it was read from this Mac, not when it last reached the server.
+      navigationTitle={freshness ? `Habits · ${freshness}` : "Habits"}
+    >
       {SLOTS.map((slot) => {
         const rows = (data ?? []).filter((h) => h.slot === slot);
         if (rows.length === 0) return null;

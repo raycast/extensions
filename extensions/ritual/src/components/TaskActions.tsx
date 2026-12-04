@@ -51,6 +51,15 @@ export function TaskActions({
   const without = (id: string) => (tasks: RitualTask[]) =>
     tasks.filter((t) => t.id !== id);
 
+  /// The same list with one task shown as completed, in place.
+  const struck = (id: string) => (tasks: RitualTask[]) =>
+    tasks.map((t) => (t.id === id ? { ...t, completed: true } : t));
+
+  /// How long a completed row stays visible before it leaves. Long enough to
+  /// read as a confirmation, short enough not to be in the way of the next
+  /// keystroke.
+  const completedDwell = 700;
+
   // The CLI exits 0 for a no-op too, so `changed` is the only thing that
   // distinguishes a real completion from "it was already done" — and
   // offering Undo for the latter would uncomplete something the user never
@@ -60,7 +69,12 @@ export function TaskActions({
   // without routing through the generic failure toast in `TaskList`'s
   // `optimistic()`, which would show a "Ritual" toast instead of this one.
   async function complete() {
-    await optimistic(without(task.id), async () => {
+    // Strike it through and check it off, THEN let it go. Removing the row on
+    // the keystroke gave no sign the right task had been completed — it simply
+    // vanished, and the eye had nothing to follow. `struck` marks it done in
+    // place; `TaskListItem` already draws a completed task with a green check
+    // and a struck title, so this only has to say the task is done.
+    await optimistic(struck(task.id), async () => {
       const result = await completeTask(resolveCli(), task.id);
       if (!result.changed) {
         await showToast({
@@ -93,6 +107,12 @@ export function TaskActions({
         },
       });
     });
+
+    // …and now it goes. Awaited rather than fired and forgotten, so a second
+    // completion cannot start while this row is still on screen and race the
+    // list into an order neither transform expected.
+    await new Promise((resume) => setTimeout(resume, completedDwell));
+    await optimistic(without(task.id), async () => {});
   }
 
   /// The primary-slot counterpart to `complete` for a row that is already
@@ -261,6 +281,16 @@ export function TaskActions({
           icon={Icon.AppWindow}
           shortcut={{ modifiers: ["cmd"], key: "o" }}
           onAction={openInRitualBar}
+        />
+        {/* Nothing re-reads this list on its own: it is read when the command
+            opens, when the scope or query changes, and after an action here.
+            Leave it open while changing something on another device and it
+            will not notice. ⌘R is the way to ask. */}
+        <Action
+          title="Refresh"
+          icon={Icon.ArrowClockwise}
+          shortcut={{ modifiers: ["cmd"], key: "r" }}
+          onAction={onChanged}
         />
       </ActionPanel.Section>
 

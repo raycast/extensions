@@ -87,6 +87,16 @@ export function TaskListItem({
     } satisfies List.Item.Accessory;
   })();
 
+  // Raycast has no strikethrough for a list title, so the text carries it:
+  // U+0336 (combining long stroke overlay) after each character draws a line
+  // through the glyph it follows. Only for a completed task, and only for
+  // display — nothing downstream reads this back.
+  const displayTitle = task.completed
+    ? Array.from(task.title)
+        .map((c) => `${c}\u0336`)
+        .join("")
+    : task.title;
+
   if (showingDetail) {
     return (
       <List.Item
@@ -95,7 +105,7 @@ export function TaskListItem({
             ? { source: Icon.CheckCircle, tintColor: Color.Green }
             : Icon.Circle
         }
-        title={task.title}
+        title={displayTitle}
         accessories={deadline ? [deadline] : undefined}
         detail={detail}
         actions={actions}
@@ -156,7 +166,7 @@ export function TaskListItem({
           ? { source: Icon.CheckCircle, tintColor: Color.Green }
           : Icon.Circle
       }
-      title={task.title}
+      title={displayTitle}
       // The task's own words first — "I don't see the description" was the
       // complaint, and the project was occupying the only line that could
       // carry one.

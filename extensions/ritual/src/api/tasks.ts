@@ -22,6 +22,18 @@ export function listArgs(scope: Scope): string[] {
   return ["list", SCOPE_FLAGS[scope]];
 }
 
+/// `--name=value`, never `--name value`.
+///
+/// swift-argument-parser refuses a separate value that begins with a dash — it
+/// reads the next token as another flag and reports "Missing value for
+/// '--notes'". Any field a person types can start with one: a note that opens
+/// with a bullet, a project called "-", a title pasted from a list. The `=`
+/// form binds the value to its option explicitly, so the parser never has to
+/// guess.
+function opt(name: string, value: string): string {
+  return `${name}=${value}`;
+}
+
 /// A `--` terminator keeps a leading-dash title from being read as a flag.
 /// Flags must precede it: swift-argument-parser stops recognizing them past
 /// the terminator.
@@ -29,10 +41,10 @@ export function addArgs(draft: TaskDraft): string[] {
   const flags: string[] = [];
   if (draft.when === "today") flags.push("--today");
   if (draft.when === "evening") flags.push("--evening");
-  if (draft.notes?.trim()) flags.push("--notes", draft.notes.trim());
-  if (draft.deadline) flags.push("--deadline", draft.deadline);
-  if (draft.project) flags.push("--project", draft.project);
-  for (const tag of draft.tags ?? []) flags.push("--tag", tag);
+  if (draft.notes?.trim()) flags.push(opt("--notes", draft.notes.trim()));
+  if (draft.deadline) flags.push(opt("--deadline", draft.deadline));
+  if (draft.project) flags.push(opt("--project", draft.project));
+  for (const tag of draft.tags ?? []) flags.push(opt("--tag", tag));
   return ["add", ...flags, "--", draft.title];
 }
 
@@ -40,14 +52,14 @@ export function addArgs(draft: TaskDraft): string[] {
 /// string "none" — omitting the option would leave the field untouched instead.
 export function updateArgs(id: string, edits: TaskEdits): string[] {
   const args = ["update", id];
-  if (edits.title !== undefined) args.push("--title", edits.title);
-  if (edits.notes !== undefined) args.push("--notes", edits.notes.trim());
+  if (edits.title !== undefined) args.push(opt("--title", edits.title));
+  if (edits.notes !== undefined) args.push(opt("--notes", edits.notes.trim()));
   if (edits.deadline !== undefined)
-    args.push("--deadline", edits.deadline ?? "none");
+    args.push(opt("--deadline", edits.deadline ?? "none"));
   if (edits.project !== undefined)
-    args.push("--project", edits.project ?? "none");
-  for (const tag of edits.addTags ?? []) args.push("--tag", tag);
-  for (const tag of edits.removeTags ?? []) args.push("--untag", tag);
+    args.push(opt("--project", edits.project ?? "none"));
+  for (const tag of edits.addTags ?? []) args.push(opt("--tag", tag));
+  for (const tag of edits.removeTags ?? []) args.push(opt("--untag", tag));
   return args;
 }
 

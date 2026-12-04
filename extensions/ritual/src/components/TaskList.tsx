@@ -5,6 +5,7 @@ import { groupTasks } from "../api/grouping";
 import { listProjects } from "../api/tasks";
 import type { Scope } from "../api/types";
 import { useTasks } from "../hooks/useTasks";
+import { freshnessLabel, useFetchedAt } from "../hooks/useFetchedAt";
 import { resolveCli } from "../preferences";
 import { EmptyState } from "./EmptyState";
 import { TaskActions, type Optimistic } from "./TaskActions";
@@ -47,6 +48,10 @@ export function TaskList({ source }: { source: TaskListSource }) {
   const { tasks, isLoading, error, revalidate, mutate } = useTasks(
     isSearch ? { kind: "search", query } : { kind: "scope", scope },
   );
+  /// When this list was last read, and whether the rows on screen came from
+  /// that read. `keepPreviousData` means they may not have — see the hook.
+  const { fetchedAt, isStale } = useFetchedAt(isLoading);
+  const freshness = freshnessLabel(fetchedAt, isStale);
 
   /// Fetched once here, not per row — see the note on `TaskActions`.
   const { data: projects } = useCachedPromise(
@@ -89,6 +94,15 @@ export function TaskList({ source }: { source: TaskListSource }) {
   return (
     <List
       isLoading={isLoading}
+      // The one place a person can see it without acting. The extension reads
+      // the LOCAL store through the CLI, so "updated" means "read from this
+      // Mac", not "fetched from the server" — a task added on the phone a
+      // moment ago may not be here however recent this says.
+      navigationTitle={
+        freshness
+          ? `${SCOPE_TITLES[scope]} · ${freshness}`
+          : SCOPE_TITLES[scope]
+      }
       isShowingDetail={showingDetail}
       searchBarPlaceholder={
         isSearch
