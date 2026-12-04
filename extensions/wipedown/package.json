@@ -1,0 +1,226 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "wipedown",
+  "title": "Wipedown",
+  "description": "Lock your keyboard and trackpad to clean your Mac, with a live map of every key you've wiped, themes and achievements.",
+  "icon": "icon.png",
+  "author": "shubhamxb",
+  "categories": [
+    "System",
+    "Fun"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "start-wipedown",
+      "title": "Start Wipedown",
+      "subtitle": "Wipedown",
+      "description": "Lock the keyboard and trackpad and start cleaning. Hold left ⌘ + right ⌘ for 2 seconds to unlock.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "seconds",
+          "placeholder": "Seconds",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "theme",
+          "placeholder": "Theme",
+          "type": "dropdown",
+          "required": false,
+          "data": [
+            {
+              "title": "Surprise Me",
+              "value": "surprise"
+            },
+            {
+              "title": "Greenhouse",
+              "value": "greenhouse"
+            },
+            {
+              "title": "Neon Night",
+              "value": "neon"
+            },
+            {
+              "title": "Deep Sea",
+              "value": "deepsea"
+            },
+            {
+              "title": "Cosmos",
+              "value": "cosmos"
+            },
+            {
+              "title": "Museum",
+              "value": "museum"
+            },
+            {
+              "title": "Crime Scene",
+              "value": "crime"
+            },
+            {
+              "title": "Classic",
+              "value": "classic"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "browse-themes",
+      "title": "Browse Themes",
+      "subtitle": "Wipedown",
+      "description": "Flip through every Wipedown world live, full screen, with ← and →. Type to try it. Nothing is locked; Esc closes.",
+      "mode": "no-view"
+    },
+    {
+      "name": "wipedown",
+      "title": "Wipedown",
+      "subtitle": "Presets, Achievements, History",
+      "description": "Everything else: keyboard-only, trackpad-only, black-out and dust-check presets, your level, achievements and the history of every clean.",
+      "mode": "view"
+    }
+  ],
+  "tools": [
+    {
+      "name": "start-cleaning",
+      "title": "Start Cleaning",
+      "description": "Lock the user's keyboard and/or trackpad (or blank the screen) for a number of seconds so they can clean their Mac. Use when the user asks to clean, wipe or lock their keyboard, trackpad or screen."
+    }
+  ],
+  "preferences": [
+    {
+      "name": "defaultSeconds",
+      "title": "Default Duration",
+      "description": "How long a clean lasts before input unlocks by itself.",
+      "type": "dropdown",
+      "required": false,
+      "default": "120",
+      "data": [
+        {
+          "title": "30 seconds",
+          "value": "30"
+        },
+        {
+          "title": "1 minute",
+          "value": "60"
+        },
+        {
+          "title": "2 minutes",
+          "value": "120"
+        },
+        {
+          "title": "3 minutes",
+          "value": "180"
+        },
+        {
+          "title": "5 minutes",
+          "value": "300"
+        },
+        {
+          "title": "10 minutes",
+          "value": "600"
+        }
+      ]
+    },
+    {
+      "name": "theme",
+      "title": "Theme",
+      "description": "The world around the keyboard map. Surprise Me picks a new one every clean.",
+      "type": "dropdown",
+      "required": false,
+      "default": "surprise",
+      "data": [
+        {
+          "title": "Surprise Me",
+          "value": "surprise"
+        },
+        {
+          "title": "Greenhouse",
+          "value": "greenhouse"
+        },
+        {
+          "title": "Neon Night",
+          "value": "neon"
+        },
+        {
+          "title": "Deep Sea",
+          "value": "deepsea"
+        },
+        {
+          "title": "Cosmos",
+          "value": "cosmos"
+        },
+        {
+          "title": "Museum",
+          "value": "museum"
+        },
+        {
+          "title": "Crime Scene",
+          "value": "crime"
+        },
+        {
+          "title": "Classic",
+          "value": "classic"
+        }
+      ]
+    },
+    {
+      "name": "holdSeconds",
+      "title": "Unlock Hold",
+      "description": "How long to hold left ⌘ + right ⌘ to unlock.",
+      "type": "dropdown",
+      "required": false,
+      "default": "2",
+      "data": [
+        {
+          "title": "1 second",
+          "value": "1"
+        },
+        {
+          "title": "2 seconds",
+          "value": "2"
+        },
+        {
+          "title": "3 seconds",
+          "value": "3"
+        },
+        {
+          "title": "5 seconds",
+          "value": "5"
+        }
+      ]
+    },
+    {
+      "name": "sound",
+      "title": "Sounds",
+      "label": "Play theme sounds",
+      "description": "Sounds when the lock starts, when a key is wiped and when you finish.",
+      "type": "checkbox",
+      "required": false,
+      "default": true
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.13.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.39.0",
+    "prettier": "^3.6.2",
+    "typescript": "~5.9.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
