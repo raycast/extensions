@@ -38,10 +38,6 @@ function getRequestHeaders(): Record<string, string> {
   };
 }
 
-function getTimezone() {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-}
-
 function toFotmobUrl(pathOrUrl: string) {
   if (pathOrUrl.startsWith("http")) return pathOrUrl;
   return `${FOTMOB_BASE_URL}${pathOrUrl.startsWith("/") ? pathOrUrl : `/${pathOrUrl}`}`;
@@ -76,13 +72,6 @@ export async function fetchFotmobJson<T>(path: string, params?: Record<string, s
   return (await response.json()) as T;
 }
 
-export async function fetchMatchDayJson<T>(date: Date) {
-  return fetchFotmobJson<T>("/api/data/matches", {
-    date: formatFotmobDate(date),
-    timezone: getTimezone(),
-  });
-}
-
 // FotMob no longer exposes a usable public JSON API for these pages, so data is
 // read from the Next.js `__NEXT_DATA__` payload embedded in the page HTML.
 export async function fetchFotmobPageProps(pathOrUrl: string) {
@@ -93,7 +82,8 @@ export async function fetchFotmobPageProps(pathOrUrl: string) {
   }
 
   const html = await response.text();
-  const match = html.match(/<script id="__NEXT_DATA__" type="application\/json">(.*?)<\/script>/s);
+  // Match the tag by id only: FotMob adds attributes to it (crossorigin="anonymous" since late 2026).
+  const match = html.match(/<script[^>]*\bid="__NEXT_DATA__"[^>]*>(.*?)<\/script>/s);
 
   if (!match?.[1]) {
     throw new Error("FotMob page data was not found");
