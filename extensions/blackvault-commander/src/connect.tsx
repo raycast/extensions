@@ -22,7 +22,8 @@ export default function Connect() {
         if (!response.ok) return "Service returned HTTP " + response.status;
         const health = await response.json();
         if (health?.ok !== true) return "Service did not pass its health check";
-        if (health.productionReady !== true) return "Service is not marked production-ready";
+        if (health.productionReady !== true)
+          return "Service is not marked production-ready";
         return "Service reachable";
       } catch {
         return controller?.signal.aborted
