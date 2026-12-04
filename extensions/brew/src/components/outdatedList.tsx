@@ -12,7 +12,7 @@ import type { PackageState } from "../hooks/useBrewUpgrade";
 import { OutdatedActionPanel } from "./actionPanels";
 import { OutdatedErrorView } from "./outdatedErrorView";
 import { InstallableFilterType, placeholder } from "./filter";
-import { orderSectionsBySearchText, rankBySearchText } from "../utils/upgrade-selection";
+import { highlightedRowId, orderSectionsBySearchText, rankBySearchText } from "../utils/upgrade-selection";
 import { ERROR_ICON, IN_PROGRESS_ICON, STATUS_COLOR, UPDATE_AVAILABLE_ICON, UP_TO_DATE_ICON } from "./palette";
 
 /** Icon for a list item, e.g. an upgrade status indicator. Defaults to `PENDING_ICON`. */
@@ -188,6 +188,12 @@ export function OutdatedList(props: OutdatedListProps) {
     props.onSearchTextChange ? (props.searchText ?? "") : "",
   );
 
+  // Raycast keeps its highlighted row while our own search reorders the rows,
+  // so a search change highlights the first row (the best match) for ⏎.
+  const [lastSelection, setLastSelection] = React.useState<{ searchText: string; id?: string }>({ searchText: "" });
+  const searchText = props.searchText ?? "";
+  const firstRowId = sections.find((section) => section.items.length > 0)?.items[0].name;
+
   return (
     <List
       navigationTitle={props.navigationTitle}
@@ -196,6 +202,10 @@ export function OutdatedList(props: OutdatedListProps) {
       isLoading={props.isLoading}
       onSearchTextChange={props.onSearchTextChange}
       filtering={!props.onSearchTextChange}
+      selectedItemId={props.onSearchTextChange ? highlightedRowId(lastSelection, searchText, firstRowId) : undefined}
+      onSelectionChange={
+        props.onSearchTextChange ? (id) => setLastSelection({ searchText, id: id ?? undefined }) : undefined
+      }
     >
       {/* Failed fetch, with nothing cached to show instead */}
       {props.error && props.onRetry && !props.isLoading && !hasResults && (

@@ -24,6 +24,7 @@ import {
   applyPinOverrides,
   confirmedPinOverrides,
   defaultSelectionState,
+  highlightedRowId,
   mergeSelectionState,
   orderSectionsBySearchText,
   rankBySearchText,
@@ -504,6 +505,30 @@ describe("orderSectionsBySearchText", () => {
     expect(keys(orderSectionsBySearchText([formulae, casks], "e"))).toEqual(["formulae", "casks"]);
     expect(keys(orderSectionsBySearchText([casks, formulae], "e"))).toEqual(["casks", "formulae"]);
     expect(keys(orderSectionsBySearchText([pinned, formulae, casks], "  "))).toEqual(["pinned", "formulae", "casks"]);
+  });
+});
+
+describe("highlightedRowId", () => {
+  const rows = [{ name: "curl-impersonate" }, { name: "typos-cli" }];
+
+  it("highlights the best match once the search text changes, though the old row is still listed", () => {
+    // Raycast highlighted curl-impersonate on open; `cli` ranks typos-cli first
+    const firstRow = rankBySearchText(rows, "cli")[0].name;
+    expect(firstRow).toBe("typos-cli");
+    expect(highlightedRowId({ searchText: "", id: "curl-impersonate" }, "cli", firstRow)).toBe("typos-cli");
+    // Every change counts, clearing the search too
+    expect(highlightedRowId({ searchText: "cli", id: "typos-cli" }, "", "curl-impersonate")).toBe("curl-impersonate");
+  });
+
+  it("keeps the row the user moved to until the search text changes", () => {
+    expect(highlightedRowId({ searchText: "cli", id: "curl-impersonate" }, "cli", "typos-cli")).toBe(
+      "curl-impersonate",
+    );
+  });
+
+  it("leaves the highlight to Raycast before any search, and when nothing matches", () => {
+    expect(highlightedRowId({ searchText: "" }, "", "curl-impersonate")).toBeUndefined();
+    expect(highlightedRowId({ searchText: "cli", id: "typos-cli" }, "zz", undefined)).toBeUndefined();
   });
 });
 

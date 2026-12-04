@@ -299,6 +299,21 @@ export function orderSectionsBySearchText<S extends { items: readonly { name: st
 }
 
 /**
+ * The row a list doing its own search should highlight. Raycast keeps its
+ * highlighted row while the rows reorder, so ⏎ could act on a weaker match
+ * than the first row: once the search text changes, this is the first row
+ * (the best match), and a row the user then moves to stays highlighted until
+ * the next change. `undefined` leaves the highlight to Raycast.
+ */
+export function highlightedRowId(
+  lastSelection: { searchText: string; id?: string },
+  searchText: string,
+  firstRowId: string | undefined,
+): string | undefined {
+  return lastSelection.searchText === searchText ? lastSelection.id : firstRowId;
+}
+
+/**
  * The packages the review lists under its kind filter (`undefined` for both
  * kinds) and search text. A run takes its packages from these only, so a
  * package the filter hides is never upgraded behind it.
