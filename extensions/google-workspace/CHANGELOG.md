@@ -1,5 +1,9 @@
 # Google Workspace Changelog
 
+## [Fix Missing Drive Access] - {PR_MERGE_DATE}
+
+- Ask to sign in again when Google Drive access wasn't granted, instead of failing with "Request had insufficient authentication scopes" ([#31134](https://github.com/raycast/extensions/issues/31134), [#30135](https://github.com/raycast/extensions/issues/30135)).
+
 ## [Improve README] - {PR_MERGE_DATE}
 
 - Rewrite the README to explain what each command does.
