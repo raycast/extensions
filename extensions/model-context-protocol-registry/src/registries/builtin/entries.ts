@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "trustline-sign",
+    title: "Trustline Sign",
+    description:
+      "E-signature for AI agents and people: an agent creates and sends a contract over MCP, the signer signs on their phone or computer, and every envelope ends with a signed PDF and an audit certificate. Six tools split by effect (tl_create, tl_read, tl_send, tl_update, tl_delete, tl_help). Official server run by Versatly. Hosted Streamable HTTP server at https://trustline.app/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration), or an API key in the `Authorization` header. A Trustline account is required.",
+    icon: "https://trustline.app/icon.svg",
+    homepage: "https://trustline.app/docs/agents",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://trustline.app/api/mcp"],
+    },
+    remoteUrl: "https://trustline.app/api/mcp",
+  },
+  {
     name: "socialmediascraper",
     title: "SocialMediaScraper",
     description:
