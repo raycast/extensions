@@ -58,7 +58,7 @@ export default function SearchTickets() {
   }
 
   return (
-    <List isLoading={isLoading} pagination={pagination}>
+    <List isLoading={isLoading} pagination={pagination} searchBarPlaceholder="Search Invoices">
       {!isLoading && !invoices.length ? (
         <List.EmptyView title="No invoices yet" />
       ) : (

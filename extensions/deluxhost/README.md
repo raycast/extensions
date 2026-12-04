@@ -1,8 +1,8 @@
 <p align="center">
-    <img src="./assets/extension_icon.png" width="150" height="150" />
+    <img src="./media/logo.svg" height="150" />
 </p>
 
-# DeluxHost
+# DeluxHost Cloud
 
 This is a Raycast extension for [DeluxHost](https://deluxhost.net/) Cloud.
 

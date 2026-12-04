@@ -12,7 +12,7 @@ export default function SearchTickets() {
       const res = await deluxhost.tickets.list(options.page);
       return {
         data: res.items,
-        hasMore: options.page * PAGE_LIMIT < res.total,
+        hasMore: (options.page + 1) * PAGE_LIMIT < res.total,
       };
     },
     [],
@@ -22,7 +22,7 @@ export default function SearchTickets() {
   );
 
   return (
-    <List isLoading={isLoading} pagination={pagination}>
+    <List isLoading={isLoading} pagination={pagination} searchBarPlaceholder="Search Tickets">
       {!isLoading && !tickets.length ? (
         <List.EmptyView title="No tickets yet" />
       ) : (

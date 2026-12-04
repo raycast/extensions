@@ -15,7 +15,7 @@ export default function SearchOrders() {
   );
 
   return (
-    <List isLoading={isLoading}>
+    <List isLoading={isLoading} searchBarPlaceholder="Search Orders">
       {!isLoading && !orders.length ? (
         <List.EmptyView title="No orders yet" />
       ) : (

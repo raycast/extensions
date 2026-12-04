@@ -15,7 +15,7 @@ export default function SearchServices() {
   );
 
   return (
-    <List isLoading={isLoading}>
+    <List isLoading={isLoading} searchBarPlaceholder="Search Services">
       {!isLoading && !services.length ? (
         <List.EmptyView title="No services yet" />
       ) : (
