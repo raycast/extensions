@@ -45,7 +45,12 @@ import { safeLaunchCommand } from "./core/safe-launch";
 import { getActiveBrowserMediaTab, pauseBrowserTab } from "./macos/browser-bridge";
 import { ScannedTvApp } from "./protocols/adb/adb-scanner";
 import { RemoteActionName } from "./protocols/remote-v2/keycodes";
-import { AtvRemoteClient, LiveTvRemoteState, PairingRevokedError } from "./protocols/remote-v2/remote-client";
+import {
+  AtvRemoteClient,
+  CertMismatchError,
+  LiveTvRemoteState,
+  PairingRevokedError,
+} from "./protocols/remote-v2/remote-client";
 import { renderTouchpadHudMarkdown } from "./ui/touchpad-hud";
 
 const LOCAL_NETWORK_SETTINGS_URL = "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork";
@@ -341,10 +346,12 @@ export default function RemoteCommand() {
   /**
    * Room-safe interactive Power handler (used by `P`, `⌥P`, and the Power list row):
    * - Keeps saved `castSnap` status for display only.
-   * - Wakes immediately only when the already-connected target client reports live standby.
+   * - Wakes immediately when the already-connected target client reports live standby.
    * - Otherwise connects to `activeTv` first and inspects THAT target client's own `RemoteStart`
    *   telemetry after connecting: if standby (`confirmedOn === false`), wakes the target TV;
    *   if awake (`confirmedOn === true`), sends `power_toggle`; otherwise sends discrete `sleep`.
+   * - If connecting over Remote v2 fails because the TV is in deep sleep (not auth/cert/permission),
+   *   falls back to Wake-on-LAN & Cast HDMI-CEC (`sendKey("wakeup")`) so sleeping TVs can always wake.
    */
   const handlePowerAction = useCallback(async () => {
     const targetTv = activeTv;
@@ -358,8 +365,25 @@ export default function RemoteCommand() {
       return;
     }
 
+    let client: AtvRemoteClient;
     try {
-      const client = await ensureConnectedClient(targetTv);
+      client = await ensureConnectedClient(targetTv);
+    } catch (connectErr) {
+      const msg = connectErr instanceof Error ? connectErr.message : String(connectErr);
+      if (
+        connectErr instanceof PairingRevokedError ||
+        connectErr instanceof CertMismatchError ||
+        isLocalNetworkPermissionError(msg) ||
+        msg.includes("superseded")
+      ) {
+        await showFailureToast(connectErr, { title: "Power command failed" });
+        return;
+      }
+      await sendKey("wakeup");
+      return;
+    }
+
+    try {
       const confirmedOn = await client.waitForPowerState(450);
 
       if (confirmedOn === false) {
@@ -971,6 +995,7 @@ export default function RemoteCommand() {
                   icon={Icon.Power}
                   onAction={handlePowerAction}
                 />
+                <Action title="Wake TV (WoL / Cast CEC)" icon={Icon.Bolt} onAction={() => sendKey("wakeup")} />
                 {poweredOn && (
                   <Action title="Send Discrete Sleep Key" icon={Icon.Moon} onAction={() => sendKey("sleep")} />
                 )}

@@ -54,7 +54,11 @@ export default function MenuBarCommand() {
         <MenuBarExtra.Item
           title="Pair Android TV…"
           icon={Icon.Key}
-          onAction={() => safeLaunchCommand({ name: "manage-tvs", type: LaunchType.UserInitiated })}
+          onAction={() =>
+            safeLaunchCommand({ name: "manage-tvs", type: LaunchType.UserInitiated }, "Could not open TV pairing", {
+              useHud: true,
+            })
+          }
         />
       </MenuBarExtra>
     );
@@ -106,7 +110,11 @@ export default function MenuBarCommand() {
           title="Open Interactive Remote…"
           icon={Icon.GameController}
           shortcut={Keyboard.Shortcut.Common.Open}
-          onAction={() => safeLaunchCommand({ name: "remote", type: LaunchType.UserInitiated })}
+          onAction={() =>
+            safeLaunchCommand({ name: "remote", type: LaunchType.UserInitiated }, "Could not open Android TV Remote", {
+              useHud: true,
+            })
+          }
         />
       </MenuBarExtra.Section>
 
