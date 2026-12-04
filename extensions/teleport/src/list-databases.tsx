@@ -10,6 +10,7 @@ import {
   Color,
   useNavigation,
   getApplications,
+  Keyboard,
 } from "@raycast/api";
 import { runAppleScript } from "run-applescript";
 import {
@@ -65,7 +66,7 @@ async function open(
   database: string,
   environment: Environment | undefined,
   clientSettings: DatabaseClientSettings,
-  pop?: () => void
+  pop?: () => void,
 ) {
   const toast = await showToast({
     style: Toast.Style.Animated,
@@ -77,9 +78,9 @@ async function open(
 
   if (clientSettings.client === "terminal") {
     try {
-      pop && pop();
+      pop?.();
       await runAppleScript(
-        appleScriptTerminalCommand(prefs.terminal.name, databaseProxyCommand(name, prefs.username, database))
+        appleScriptTerminalCommand(prefs.terminal.name, databaseProxyCommand(name, prefs.username, database)),
       );
       toast.style = Toast.Style.Success;
       toast.title = "Proxy started in terminal";
@@ -100,7 +101,7 @@ async function open(
     }
 
     try {
-      pop && pop();
+      pop?.();
       connectToDatabaseWithDBeaver(name, prefs.username, database, driver);
       toast.style = Toast.Style.Success;
       toast.title = "Opening in DBeaver";
@@ -113,7 +114,7 @@ async function open(
   }
 
   try {
-    pop && pop();
+    pop?.();
     connectToDatabase(
       name,
       prefs.username,
@@ -121,11 +122,11 @@ async function open(
       database,
       windowMode,
       environment?.value ?? "",
-      environment?.color ?? ""
+      environment?.color ?? "",
     );
     toast.style = Toast.Style.Success;
     toast.title = "Success !";
-  } catch (err) {
+  } catch {
     toast.style = Toast.Style.Failure;
     toast.title = "Failure !";
   }
@@ -246,7 +247,7 @@ function SetupDefaultDatabaseForm(props: {
         props.setDefaults(props.name, values.database);
         toast.style = Toast.Style.Success;
         toast.title = "Success !";
-      } catch (err) {
+      } catch {
         toast.style = Toast.Style.Failure;
         toast.title = "Failure !";
       }
@@ -298,7 +299,7 @@ function SetupEnvironmentForm(props: {
         }
         toast.style = Toast.Style.Success;
         toast.title = "Success !";
-      } catch (err) {
+      } catch {
         toast.style = Toast.Style.Failure;
         toast.title = "Failure !";
       }
@@ -379,16 +380,16 @@ function DatabaseList(props: {
       }
 
       if (list.has(item.metadata.name)) {
-        acc["favorites"] ? acc["favorites"].push(item) : (acc["favorites"] = [item]);
+        (acc["favorites"] ??= []).push(item);
         return acc;
       }
 
       const protocol = item.spec.protocol;
-      acc[protocol] ? acc[protocol].push(item) : (acc[protocol] = [item]);
+      (acc[protocol] ??= []).push(item);
 
       return acc;
     },
-    {}
+    {},
   );
 
   return (
@@ -457,7 +458,7 @@ function DatabaseList(props: {
                             onAction={() => open(name, protocol, defaults.get(name) ?? "", environment, clientSettings)}
                           />
                           <Action.Push
-                            title="Open With Database"
+                            title="Open with Database"
                             icon={Icon.Terminal}
                             target={
                               <OpenWithDatabaseForm
@@ -492,7 +493,7 @@ function DatabaseList(props: {
                           />
                           <Action.Push
                             title="Change Database Client"
-                            shortcut={{ modifiers: ["cmd", "shift"], key: "o" }}
+                            shortcut={Keyboard.Shortcut.Common.OpenWith}
                             icon={Icon.AppWindow}
                             target={<DatabaseClientForm current={clientSettings} onSave={saveClient} popOnSave />}
                           />
@@ -502,7 +503,7 @@ function DatabaseList(props: {
                             icon={Icon.Star}
                             onAction={() => toggleFavorite(name)}
                           />
-                          <Action.CopyToClipboard content={name} shortcut={{ modifiers: ["cmd", "shift"], key: "c" }} />
+                          <Action.CopyToClipboard content={name} shortcut={Keyboard.Shortcut.Common.Copy} />
                         </ActionPanel>
                       }
                     />

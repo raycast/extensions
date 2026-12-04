@@ -16,7 +16,7 @@ function parse(raw: string | undefined): DatabaseClientSettings | undefined {
     if (CLIENTS.includes(value?.client)) {
       return { client: value.client };
     }
-  } catch (e) {
+  } catch {
     //
   }
   return undefined;

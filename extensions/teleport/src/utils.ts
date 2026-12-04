@@ -71,7 +71,7 @@ export function connectToDatabase(
   database: string,
   windowMode: string,
   environmentTag: string,
-  statusColor: string
+  statusColor: string,
 ) {
   return spawnSync(
     "sh",
@@ -85,7 +85,7 @@ export function connectToDatabase(
       environmentTag,
       statusColor,
     ],
-    { env: env(), timeout: 15000 }
+    { env: env(), timeout: 15000 },
   ).stdout.toString();
 }
 
@@ -105,7 +105,7 @@ export function connectToDatabaseWithDBeaver(connection: string, username: strin
   const result = spawnSync(
     "sh",
     [`${environment.assetsPath}/scripts/connect-database-dbeaver.sh`, connection, username, database, driver],
-    { env: env(), timeout: 30000, encoding: "utf-8" }
+    { env: env(), timeout: 30000, encoding: "utf-8" },
   );
 
   if (result.error) {
