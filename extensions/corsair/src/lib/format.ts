@@ -1,5 +1,8 @@
+import { open } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 
+import { hubLinks } from "./apps";
+import { NeedsRepoError } from "./mcp";
 import { SignInRequiredError } from "./oauth";
 
 const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
@@ -53,7 +56,14 @@ export function errorMessage(err: unknown): string {
   return String(err);
 }
 
-/** A failure toast with Raycast's standard actions; a lost sign-in says so in its title. */
+/** A failure toast with Raycast's standard actions; a lost sign-in or a missing repo says so in its title. */
 export async function showError(err: unknown, title = "Something went wrong"): Promise<void> {
+  if (err instanceof NeedsRepoError) {
+    await showFailureToast(err, {
+      title: "Connect a GitHub repo",
+      primaryAction: { title: "Open Corsair Home", onAction: () => open(hubLinks.home) },
+    });
+    return;
+  }
   await showFailureToast(err, { title: err instanceof SignInRequiredError ? "Signed out of Corsair" : title });
 }

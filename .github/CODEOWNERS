@@ -10,6 +10,7 @@
 /extensions/2fas-authenticator                                      @LockeAG @MushuDG
 /extensions/40-questions                                            @dnnsmnstrr
 /extensions/42-api                                                  @maujogue
+/extensions/4pda                                                    @ooodnakov
 /extensions/5devs                                                   @gustavo-fior @guivictorr
 /extensions/8-divide                                                @pakliem
 /extensions/8ball                                                   @Gitsack @pernielsentikaer
@@ -442,6 +443,7 @@
 /extensions/chinese-numbers                                         @raffeyang
 /extensions/chinese-traditional-colors                              @RaffeYang
 /extensions/chmod-lookup                                            @lupulus-taha
+/extensions/choco                                                   @gri-i
 /extensions/choose-a-license                                        @sandypockets @Aayush9029 @muhammadrizo-y
 /extensions/chords-and-tabs                                         @BossElijah
 /extensions/chrome-profile-links                                    @H-Tadashi
@@ -958,6 +960,7 @@
 /extensions/exif                                                    @j3lte
 /extensions/exivo                                                   @Michi-2142
 /extensions/expand-video-canvas                                     @BIAsia
+/extensions/expiration-reminder                                     @joseacta
 /extensions/explain-command                                         @maantje
 /extensions/explainshell                                            @benjaminkifle
 /extensions/expo                                                    @Patrick-web
@@ -1076,7 +1079,7 @@
 /extensions/focus-flow                                              @Ek2100
 /extensions/focus-modes                                             @Kikks
 /extensions/focus-stage                                             @mirkopoloni
-/extensions/focustask                                               @vojto @pernielsentikaer @xmok
+/extensions/focustask                                               @vojto @pernielsentikaer @xmok @radouane-tamouss
 /extensions/folder-cleaner                                          @StereoPT
 /extensions/folder-organizer                                        @madushanj @santoshmcode
 /extensions/folder-scope                                            @omeraydemir
@@ -1129,7 +1132,7 @@
 /extensions/fx-coding-agent                                         @0xdhrv
 /extensions/fxclaude                                                @maximkrouk
 /extensions/fxcodex                                                 @maximkrouk
-/extensions/g-cloud                                                 @ojowwalker77 @bselleslagh @MattAlp
+/extensions/g-cloud                                                 @ojowwalker77 @bselleslagh @MattAlp @gavin-burns-US
 /extensions/gadak                                                   @midagedev
 /extensions/gaffiot                                                 @pernielsentikaer
 /extensions/gamaliel                                                @cirne
@@ -1372,6 +1375,7 @@
 /extensions/hostloc                                                 @J3n5en
 /extensions/hotcorner                                               @Makiclin
 /extensions/hotel-manager                                           @yicone
+/extensions/hotkeys-map                                             @rogreyroom @0xdhrv
 /extensions/hotspot-meter                                           @yigitkonur
 /extensions/houdahspot-search                                       @blackspike @xmok
 /extensions/how-long-to-beat                                        @Cronos87 @whitespacecode @ridemountainpig @7splay @pernielsentikaer @Just-Me-22
@@ -1575,7 +1579,7 @@
 /extensions/keyraycast                                              @benostein @0xdhrv
 /extensions/kill-mcp                                                @baptitse-jn
 /extensions/kill-node-modules                                       @NicolasMontone @M-Subhan1 @ridemountainpig
-/extensions/kill-process                                            @rolandleth @crazyones110 @zhenpewu @Saafo @erics118 @xilopaint @validatedev @nmder @mateusbadalotti @jomifepe @0xdhrv @Just-Me-22 @Ghoul0718
+/extensions/kill-process                                            @rolandleth @crazyones110 @zhenpewu @Saafo @erics118 @xilopaint @validatedev @nmder @mateusbadalotti @jomifepe @0xdhrv @Just-Me-22 @Ghoul0718 @sth3no
 /extensions/kimai                                                   @marinsokol @codiini
 /extensions/kimai-parallel-timers                                   @krowaldek
 /extensions/kimi                                                    @degouville
@@ -1928,7 +1932,7 @@
 /extensions/mochi                                                   @kawamataryo
 /extensions/moco                                                    @eviscares @el-schneider @TheFRedFox
 /extensions/modbus-toolkit                                          @TwoMental
-/extensions/model-context-protocol-registry                         @thomaspaulmann @nagauta @pernielsentikaer @porenes @seifip @helena-good-outreach
+/extensions/model-context-protocol-registry                         @thomaspaulmann @nagauta @pernielsentikaer @porenes @aistudio12 @seifip @helena-good-outreach
 /extensions/modelflare                                              @magnus-minor
 /extensions/models-dev                                              @carlesandres
 /extensions/modify-hash                                             @tisfeng @0xdhrv
@@ -2193,6 +2197,7 @@
 /extensions/open-path                                               @koinzhang
 /extensions/open-props                                              @tmwrnr
 /extensions/open-slide                                              @ridemountainpig
+/extensions/open-symbols-search                                     @idiux
 /extensions/open-targets-raycast                                    @ireneisdoomed
 /extensions/open-with-app                                           @fturcheti @omarshahine @pernielsentikaer @Sheraff @errepuntopenco
 /extensions/openai-gpt                                              @simicvm @DorukAkinci @EvilMouth
@@ -2236,6 +2241,7 @@
 /extensions/ossinsight                                              @k8scat @pernielsentikaer
 /extensions/otp-auth                                                @neo773
 /extensions/otp-inbox                                               @chroxify
+/extensions/ots                                                     @nmassardot
 /extensions/otter                                                   @mrmartineau
 /extensions/ottomatic                                               @eluce2
 /extensions/otty                                                    @nightsu @chrismessina
@@ -2420,6 +2426,7 @@
 /extensions/portuguese-primeira-liga                                @danielsequeira
 /extensions/position-size-calculator                                @AkhileshDalvi
 /extensions/positron                                                @RRMaximiliano
+/extensions/posta                                                   @tarikkavaz
 /extensions/postey                                                  @Rahul12gaming
 /extensions/posthog                                                 @daibhin
 /extensions/postiz                                                  @xmok
@@ -2687,6 +2694,7 @@
 /extensions/rehooks                                                 @Pyr33x
 /extensions/reka-ui                                                 @jvxz
 /extensions/relagit                                                 @TheCommieAxolotl
+/extensions/remctl                                                  @viticci
 /extensions/remember-the-date                                       @pernielsentikaer @samuelkraft @ridemountainpig @aryan-thatte @0xdhrv @atzzCokeK
 /extensions/remember-this                                           @Ek2100 @ridemountainpig
 /extensions/remix-icon                                              @graf-semmel
@@ -2757,6 +2765,7 @@
 /extensions/rusbase                                                 @khlebobul
 /extensions/rust-docs                                               @Patrick-Ehimen @Faria22
 /extensions/rut-generator                                           @esteban03
+/extensions/rutracker                                               @ooodnakov
 /extensions/saasflow                                                @apeiniger
 /extensions/sabnzbd                                                 @jesse-c @xmok
 /extensions/sadaqah-box                                             @emircanerkul
@@ -2998,6 +3007,7 @@
 /extensions/sourcegraph-amp-dash-x                                  @jdorfman @pc-style
 /extensions/sourcetree                                              @i906 @xmok
 /extensions/sowiks                                                  @goliney-vasyl
+/extensions/space-messenger                                         @MariooC14
 /extensions/spacejump                                               @PhilippSchickling
 /extensions/spacepal                                                @TanKucukhas
 /extensions/spacer                                                  @jd-solanki
@@ -3690,7 +3700,7 @@
 /extensions/zefix                                                   @cimnine
 /extensions/zeitraum                                                @KennethWussmann
 /extensions/zemtu                                                   @kainbacher
-/extensions/zen-browser                                             @Keyruu @theherk @walker-tx @Jimmy-b36 @sdaza @elliothco @ridemountainpig @Davidferl @sjasct @pernielsentikaer @Zheckan @Diwanshumidha @vmrjnvc @MrGHPrice @Caffeine19
+/extensions/zen-browser                                             @theherk @walker-tx @Jimmy-b36 @sdaza @elliothco @ridemountainpig @Davidferl @sjasct @pernielsentikaer @Zheckan @Diwanshumidha @vmrjnvc @MrGHPrice @Caffeine19
 /extensions/zen-mode                                                @pradeepb28
 /extensions/zenblog                                                 @xmok
 /extensions/zendesk                                                 @cpenned @xmok

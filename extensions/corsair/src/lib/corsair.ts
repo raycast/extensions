@@ -1,4 +1,4 @@
-import { callTool } from "./mcp";
+import { callTool, CorsairError, NeedsRepoError } from "./mcp";
 
 export const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -116,10 +116,23 @@ export type Item = {
   status?: { kind?: string; who?: string; at?: string; text?: string } | null;
 };
 
-export const listItems = async () => (await callTool<{ items: Item[] }>("my_items", {}, "my items in Raycast")).items;
+// Without a connected repo these tools refuse in their own words; the person needs the one thing that fixes it.
+const NO_REPO = /no such open-source plugin|live in the person's repo/i;
+
+async function callRepoTool<T>(name: string, args: Record<string, unknown>, turn: string): Promise<T> {
+  try {
+    return await callTool<T>(name, args, turn);
+  } catch (err) {
+    if (err instanceof CorsairError && NO_REPO.test(err.message)) throw new NeedsRepoError();
+    throw err;
+  }
+}
+
+export const listItems = async () =>
+  (await callRepoTool<{ items: Item[] }>("my_items", {}, "my items in Raycast")).items;
 
 export const createItem = (title: string, records?: string[]) =>
-  callTool<{ id: string; title: string | null }>(
+  callRepoTool<{ id: string; title: string | null }>(
     "create_item",
     { title, ...(records?.length ? { records } : {}) },
     "add an item from Raycast",
@@ -128,7 +141,7 @@ export const createItem = (title: string, records?: string[]) =>
 // Corsair closes an item on a "done" report only from the agent holding its claim, so Raycast claims it first.
 // An item another agent is working on refuses the claim, and that refusal is what the person sees.
 export async function completeItem(id: string) {
-  await callTool<{ id: string }>("claim_item", { id, agent: "raycast" }, "complete an item in Raycast");
+  await callRepoTool<{ id: string }>("claim_item", { id, agent: "raycast" }, "complete an item in Raycast");
   return callTool<{ id: string }>(
     "report_result",
     { id, agent: "raycast", status: "done" },
@@ -243,7 +256,7 @@ export type RoutineReply = {
 };
 
 export const createRoutine = (intent: string) =>
-  callTool<RoutineReply>(
+  callRepoTool<RoutineReply>(
     "update_routine",
     { intent: `${intent.trim()} (My time zone is ${timeZone()}.)` },
     "create a routine from Raycast",
@@ -279,10 +292,11 @@ export const deleteMemory = (id: string) =>
 
 // ---- files ----
 
-export type SavedFile = { id: string; name: string; folder: string; media_type: string; size: number };
+/** Where an upload landed: in the person's repo when they have one (`path`), in Corsair Files otherwise (`id`). */
+export type SavedFile = { name: string; id?: string; path?: string };
 
 // upload_file with no file returns a short-lived link that takes a multipart POST of any size,
-// so files go straight from disk to Corsair Files instead of through a tool call.
+// so files go straight from disk to Corsair instead of through a tool call.
 export async function uploadFiles(paths: string[], folder?: string): Promise<SavedFile[]> {
   const { url } = await callTool<{ url?: string }>(
     "upload_file",
@@ -295,7 +309,15 @@ export async function uploadFiles(paths: string[], folder?: string): Promise<Sav
   const form = new FormData();
   for (const path of paths) form.append("file", await openAsBlob(path), basename(path));
   const res = await fetch(url, { method: "POST", headers: { accept: "application/json" }, body: form });
-  const body = (await res.json().catch(() => ({}))) as { files?: SavedFile[]; error?: string; message?: string };
+  const body = (await res.json().catch(() => ({}))) as {
+    files?: { id: string; name: string }[];
+    repo?: { name: string; path: string }[];
+    error?: string;
+    message?: string;
+  };
   if (!res.ok || !body.files) throw new Error(body.message ?? body.error ?? `Upload failed (${res.status}).`);
-  return body.files;
+  return [
+    ...(body.repo ?? []).map(({ name, path }) => ({ name, path })),
+    ...body.files.map(({ name, id }) => ({ name, id })),
+  ];
 }

@@ -1,5 +1,17 @@
 # Rex Mission Control Changelog
 
+## [Tab Icons, Status Preferences, and Fixes] - 2026-12-03
+
+- Show session tab process icons on the left in the theme's green, replacing the `↳` prefix with a one-space indent, and scale the OpenCode icon to match the others.
+- Add a Default View preference to open Rex Sessions with tabs shown.
+- Show cached session tabs straight away and update each session's tabs as it loads.
+- Stop session tabs briefly showing an old process when Rex Sessions refreshes.
+- Show the process icon on the left in Rex Activity with the status on the right, and add Status preferences to show the status icon, text, or both.
+- Harden Rex Activity live sync and speed up loading: search sessions by host name, time out stuck Rex CLI calls after 30 seconds, show an error with Try Again instead of an empty list when loading fails, and refresh less often while live updates are connected.
+- Open sessions on macOS when Rex is running with no window open by reopening Rex and retrying.
+- Replace the extension icon with a new Rex Mission Control design to avoid confusion with the Rex app.
+- Update all screenshots with new design and features.
+
 ## [Initial Version] - 2026-12-03
 
 - Find, search, create, rename, open, and close Rex sessions.

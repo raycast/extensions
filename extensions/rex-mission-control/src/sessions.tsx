@@ -5,6 +5,7 @@ import {
   closeMainWindow,
   Color,
   confirmAlert,
+  getPreferenceValues,
   Icon,
   Keyboard,
   List,
@@ -14,13 +15,13 @@ import {
   useNavigation,
 } from "@raycast/api";
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
-import { getProcessIcon } from "./lib/process-icons";
+import { getSessionTabIcon } from "./lib/process-icons";
+import { useSessionWindows } from "./lib/use-session-windows";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   destroySession,
   listSessions,
   loadRemoteSessions,
-  loadSessionWindows,
   renameSession,
   selectRemoteSession,
   selectSession,
@@ -33,7 +34,9 @@ import type { RexSession } from "./types";
 const MAX_UNAVAILABLE_HOSTS = 3;
 
 function sessionKey(session: RexSession): string {
-  const server = session.host ? (session.host.server ?? session.host.id) : "local";
+  // Local sessions gain their host details only once the remote list loads, so they always use
+  // "local" to keep one identity (and one cached tab list) before and after.
+  const server = session.host && !session.host.is_local ? (session.host.server ?? session.host.id) : "local";
 
   // Server-assigned session IDs can repeat across hosts, so host is part of the identity.
   return `${server}:${session.session_id}`;
@@ -41,7 +44,7 @@ function sessionKey(session: RexSession): string {
 
 export default function Sessions() {
   const { push } = useNavigation();
-  const [showTabs, setShowTabs] = useState(false);
+  const [showTabs, setShowTabs] = useState(() => getPreferenceValues<Preferences.Sessions>().showTabsByDefault);
   const { data, error, isLoading, revalidate } = useCachedPromise(listSessions, [], {
     keepPreviousData: true,
     failureToastOptions: { title: "Could Not Load Local Sessions" },
@@ -64,18 +67,11 @@ export default function Sessions() {
     return [...localSessions, ...(remoteData?.sessions ?? [])];
   }, [data, remoteData]);
   const {
-    data: sessionWindowsData,
+    windowsByKey,
+    failedSessions: failedSessionWindows,
     isLoading: areSessionWindowsLoading,
     revalidate: revalidateSessionWindows,
-  } = useCachedPromise(loadSessionWindows, [sessions], {
-    keepPreviousData: true,
-    execute: showTabs && sessions.length > 0,
-    failureToastOptions: { title: "Could Not Load Session Tabs" },
-  });
-  const windowsBySession = useMemo(
-    () => new Map((sessionWindowsData?.sessions ?? []).map(({ session, windows }) => [sessionKey(session), windows])),
-    [sessionWindowsData],
-  );
+  } = useSessionWindows(sessions, sessionKey, showTabs);
 
   // Toasts key off joined strings so they do not re-fire for an unchanged result.
   const unavailableHostsKey = (remoteData?.unavailableHosts ?? []).join("\n");
@@ -120,7 +116,7 @@ export default function Sessions() {
     };
   }, [unavailableHostsKey]);
 
-  const sessionWindowFailuresKey = (sessionWindowsData?.failedSessions ?? [])
+  const sessionWindowFailuresKey = failedSessionWindows
     .map((failure) => `${failure.session_label}: ${failure.message}`)
     .join("\n");
 
@@ -276,7 +272,7 @@ export default function Sessions() {
       ) : (
         sessions.flatMap((session) => {
           const key = sessionKey(session);
-          const windows = showTabs ? (windowsBySession.get(key) ?? []) : [];
+          const windows = showTabs ? (windowsByKey[key] ?? []) : [];
 
           return [
             <List.Item
@@ -331,15 +327,13 @@ export default function Sessions() {
             ...windows.map((window) => (
               <List.Item
                 key={`${key}:${window.window_id}`}
-                title={`↳ ${window.process_name ?? window.label}`}
+                // A non-breaking space, so Raycast keeps the one-space indent.
+                title={`\u00a0${window.process_name ?? window.label}`}
                 subtitle={window.directory}
-                accessories={[
-                  {
-                    icon: getProcessIcon(window.process_name ?? "", window.process_path),
-                    tooltip: window.process_name ?? window.label,
-                  },
-                ]}
-                icon={{ source: Icon.Window, tintColor: "rgba(0, 0, 0, 0)" }}
+                icon={{
+                  value: getSessionTabIcon(window.process_name ?? "", window.process_path),
+                  tooltip: window.process_name ?? window.label,
+                }}
                 keywords={[
                   session.label,
                   session.host?.label,

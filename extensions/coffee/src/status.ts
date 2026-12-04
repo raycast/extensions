@@ -114,11 +114,21 @@ async function handleScheduledCaffeinate(schedule: Schedule): Promise<boolean> {
 
   // Change isRunning to false when the schedule has finished its run
   if (isWithinSchedule === false && schedule.IsRunning === true) {
-    if (state.sessionId && state.reason?.kind === "schedule" && state.reason.day === schedule.day) {
+    const reason = state.reason;
+    if (
+      state.sessionId &&
+      reason?.kind === "schedule" &&
+      reason.day === schedule.day &&
+      // A session with other times may be a newer version's, so stop it only if the schedule is unchanged.
+      ((reason.from === schedule.from && reason.to === schedule.to) || (await isStillStored(schedule)))
+    ) {
       await stopCaffeinateIfMatches({ menubar: true, status: false }, state.sessionId);
     }
-    schedule.IsRunning = false;
-    await LocalStorage.setItem(schedule.day, JSON.stringify(schedule));
+    // LocalStorage has no compare-and-set; re-reading narrows, but can't close, the window for losing an edit.
+    if (await isStillStored(schedule)) {
+      schedule.IsRunning = false;
+      await LocalStorage.setItem(schedule.day, JSON.stringify(schedule));
+    }
     return false;
   }
 
@@ -135,6 +145,7 @@ async function handleScheduledCaffeinate(schedule: Schedule): Promise<boolean> {
       day: schedule.day,
       from: schedule.from,
       to: schedule.to,
+      endsAt: endTime.toISOString(),
     });
     // A delete or edit made during the start didn't see this session running, so it didn't stop it.
     if (!(await isStillStored(schedule))) {

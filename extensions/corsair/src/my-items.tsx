@@ -7,6 +7,7 @@ import { RecordDetail } from "./components/RecordDetail";
 import { appIcon, appName } from "./lib/apps";
 import { completeItem, listItems, type Item, type ItemChild } from "./lib/corsair";
 import { escapeMarkdown, fullDate, showError, toDate } from "./lib/format";
+import { NeedsRepoError } from "./lib/mcp";
 import { corsairAuth } from "./lib/oauth";
 import { shortcut } from "./lib/shortcuts";
 import { ErrorEmptyView } from "./components/ErrorView";
@@ -88,7 +89,10 @@ function MyItems() {
     revalidate,
   } = useCachedPromise(listItems, [], {
     keepPreviousData: true,
-    failureToastOptions: { title: "Couldn't load your items" },
+    // A missing repo is explained in the view, so it needs no toast.
+    onError: async (err) => {
+      if (!(err instanceof NeedsRepoError)) await showError(err, "Couldn't load your items");
+    },
   });
 
   async function markDone(item: Item) {
@@ -106,7 +110,9 @@ function MyItems() {
     }
   }
 
-  const all = items ?? [];
+  // Items cached before the repo was needed aren't reachable any more, so they don't show.
+  const needsRepo = error instanceof NeedsRepoError;
+  const all = needsRepo ? [] : (items ?? []);
   const needsYou = all.filter((i) => i.needsYou);
   const rest = all.filter((i) => !i.needsYou);
 
@@ -204,13 +210,13 @@ function MyItems() {
       isShowingDetail={showingDetail && all.length > 0}
       searchBarPlaceholder="Filter your items"
     >
-      {error && !items ? (
+      {error && (needsRepo || !items) ? (
         <ErrorEmptyView error={error} onRetry={revalidate} />
       ) : (
         <List.EmptyView
           icon={Icon.CheckCircle}
           title="Nothing needs doing"
-          description="Add an item with Add Item, or let Corsair sort to-dos out of your email and chat."
+          description="Add an item with Add Item, or ask your AI to add one through Corsair."
           actions={
             <ActionPanel>
               <Action.Push title="Add Item" icon={Icon.Plus} target={<AddItemForm onCreated={revalidate} />} />

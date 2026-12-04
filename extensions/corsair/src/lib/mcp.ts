@@ -18,6 +18,16 @@ export class CorsairError extends Error {
   }
 }
 
+/** The link has no GitHub repo connected, which is where Corsair keeps to-dos and routines. */
+export class NeedsRepoError extends CorsairError {
+  constructor() {
+    super(
+      "Corsair keeps your to-dos and routines in your GitHub repo. Connect one on your Corsair Home page, then try again.",
+    );
+    this.name = "NeedsRepoError";
+  }
+}
+
 const textOf = (content: { type: string; text?: string }[] | undefined) =>
   (content ?? [])
     .filter((c) => c.type === "text" && c.text)

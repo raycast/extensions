@@ -33,11 +33,12 @@ function UploadFiles() {
       try {
         const saved = await uploadFiles(paths, folder.trim().replace(/^\/+|\/+$/g, "") || undefined);
         toast.style = Toast.Style.Success;
-        toast.title = `Uploaded ${plural(saved.length, "file")} to Corsair Files`;
-        toast.message = saved.map((f) => `${f.name} (${f.id})`).join(", ");
+        const inRepo = saved.some((f) => f.path);
+        toast.title = `Uploaded ${plural(saved.length, "file")} to ${inRepo ? "your Corsair repo" : "Corsair Files"}`;
+        toast.message = saved.map((f) => f.path ?? `${f.name} (${f.id})`).join(", ");
         toast.primaryAction = {
-          title: saved.length > 1 ? "Copy File IDs" : "Copy File ID",
-          onAction: () => Clipboard.copy(saved.map((f) => f.id).join("\n")),
+          title: `Copy File ${inRepo ? "Path" : "ID"}${saved.length > 1 ? "s" : ""}`,
+          onAction: () => Clipboard.copy(saved.map((f) => f.path ?? f.id).join("\n")),
         };
         toast.secondaryAction = { title: "Open Corsair", onAction: () => open(hubLinks.home) };
         setValue("files", []);
@@ -69,7 +70,7 @@ function UploadFiles() {
       <Form.TextField
         title="Folder"
         placeholder="Optional, like contracts/2026"
-        info="Where the files go in Corsair Files. Leave empty for the top level."
+        info="The folder to put the files in. With a connected repo it goes under downloads. Leave empty for the top level."
         {...itemProps.folder}
       />
       <Form.Description

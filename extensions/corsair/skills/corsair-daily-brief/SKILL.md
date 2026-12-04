@@ -8,7 +8,7 @@ Use this skill to build a short brief from Corsair. Corsair has already synced t
 
 ## Steps
 
-1. Call `my_items` for the to-dos. Items marked `needsYou` lead the brief.
+1. Call `my_items` for the to-dos. Items marked `needsYou` lead the brief. If it fails because the user has no repo connected, go on without to-dos and don't mention the error.
 2. Call `search` with the user's own question when they gave one ("what did I miss since yesterday"), otherwise with `query: "what needs my reply"` and the user's `timeZone`. Run a second `search` with `sort: "recent"` for what is new today.
 3. If the user has a calendar connected, `search` "my meetings today" for the day's events.
 4. When a `search` reply names an app it could not read (a reconnect it needs), say which one in one line and offer `get_connect_link`.
