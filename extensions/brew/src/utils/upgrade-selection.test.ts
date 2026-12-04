@@ -24,6 +24,7 @@ import {
   applyPinOverrides,
   confirmedPinOverrides,
   defaultSelectionState,
+  changeSearchText,
   highlightedRowId,
   mergeSelectionState,
   orderSectionsBySearchText,
@@ -565,6 +566,26 @@ describe("highlightedRowId / reportHighlight", () => {
     // Every change counts, clearing the search too
     expect(highlightedRowId(moved, "", all)).toBe(curl);
     expect(highlightedRowId(reportHighlight(moved, "", opencode), "", all)).toBe(curl);
+  });
+
+  it("drops a row the user moved to once the search text changes, even with no selection event, and when the text comes back", () => {
+    const c = [curl, opencode, typos, codex];
+    const moved = replay([
+      ["", curl],
+      ["c", curl],
+      ["c", codex],
+    ]);
+    expect(highlightedRowId(moved, "c", c)).toBe(codex);
+    // `co` puts codex first, so Raycast's highlight stays and it reports nothing
+    const typed = changeSearchText(moved, "co");
+    expect(highlightedRowId(typed, "co", co)).toBe(codex);
+    // Backspace to `c`: the best match again, not the move made under the earlier `c`
+    const back = changeSearchText(typed, "c");
+    expect(highlightedRowId(back, "c", c)).toBe(curl);
+    // Raycast reporting the row it kept (codex) is not a move
+    expect(highlightedRowId(reportHighlight(back, "c", codex), "c", c)).toBe(curl);
+    // A selection event that already recorded the new text makes the search event a no-op
+    expect(changeSearchText(reportHighlight(moved, "co", codex), "co")).toEqual(reportHighlight(moved, "co", codex));
   });
 
   it("highlights the first shown row once the row the user moved to is no longer shown", () => {

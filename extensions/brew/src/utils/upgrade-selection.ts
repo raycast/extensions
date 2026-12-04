@@ -314,14 +314,21 @@ export interface RowHighlight {
 }
 
 /**
+ * Record a change of the search text: a row the user moved to belongs to the
+ * old text, so it is dropped, also when the text later comes back.
+ */
+export function changeSearchText(state: RowHighlight, searchText: string): RowHighlight {
+  return state.searchText === searchText ? state : { searchText, reported: state.reported, carried: state.reported };
+}
+
+/**
  * Record a selection event. Raycast keeps its highlighted row while the rows
  * reorder and reports it again under the new search text, so an event naming
  * the row highlighted before the change is that kept row, not a move, and is
  * not recorded.
  */
 export function reportHighlight(state: RowHighlight, searchText: string, id: string | undefined): RowHighlight {
-  const current =
-    state.searchText === searchText ? state : { searchText, reported: state.reported, carried: state.reported };
+  const current = changeSearchText(state, searchText);
   return { ...current, reported: id, moved: id === current.carried ? current.moved : id };
 }
 

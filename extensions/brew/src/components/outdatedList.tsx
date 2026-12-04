@@ -13,6 +13,7 @@ import { OutdatedActionPanel } from "./actionPanels";
 import { OutdatedErrorView } from "./outdatedErrorView";
 import { InstallableFilterType, placeholder } from "./filter";
 import {
+  changeSearchText,
   highlightedRowId,
   orderSectionsBySearchText,
   rankBySearchText,
@@ -207,7 +208,14 @@ export function OutdatedList(props: OutdatedListProps) {
       searchBarPlaceholder={searchBarPlaceholder}
       searchBarAccessory={props.searchBarAccessory}
       isLoading={props.isLoading}
-      onSearchTextChange={props.onSearchTextChange}
+      onSearchTextChange={
+        props.onSearchTextChange &&
+        ((text) => {
+          // A search that keeps the highlighted row sends no selection event
+          setHighlight((state) => changeSearchText(state, text));
+          props.onSearchTextChange?.(text);
+        })
+      }
       filtering={!props.onSearchTextChange}
       selectedItemId={props.onSearchTextChange ? highlightedRowId(highlight, searchText, rowIds) : undefined}
       onSelectionChange={
