@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "orbit-desktop",
   "title": "Orbit Desktop",
-  "description": "Search Orbit Desktop projects, tasks, and documents, create tasks and notes, and review dependency findings. Requires the Orbit Desktop app.",
+  "description": "Search projects, tasks, and documents, capture tasks and notes, and review dependency findings with the required Orbit Desktop app.",
   "icon": "orbit.png",
   "author": "capten_masin",
   "license": "MIT",
