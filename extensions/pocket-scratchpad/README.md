@@ -2,7 +2,7 @@
 
 A single editable scratchpad inside Raycast. Open it, type, close it, and resume the same text later. No title, account, save form, or note list is required.
 
-## What's new
+## Features
 
 - **Add to Scratchpad** — append a line straight from the Raycast search bar.
 - **Append Selected Text to Scratchpad** — capture a selection from any app.
