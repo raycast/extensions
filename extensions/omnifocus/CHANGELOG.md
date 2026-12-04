@@ -4,7 +4,6 @@
 
 ### Changed
 
-- Updated to Raycast API 2, the latest Raycast utilities, and ESLint 10
 - The "Clean Up" and "Group By" actions are now "Clean up" and "Group by", following Raycast's title case rules
 
 ## [Polish and cleanup] - 2026-12-04
