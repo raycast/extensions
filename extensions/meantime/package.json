@@ -1,0 +1,110 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "meantime",
+  "title": "Meantime",
+  "description": "Any time, timestamp or epoch, in every zone you care about. Meanwhile, in Tokyo…",
+  "icon": "meantime.png",
+  "author": "chezbrood",
+  "license": "MIT",
+  "categories": [
+    "Productivity",
+    "Developer Tools"
+  ],
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "convert-time",
+      "title": "Convert Time",
+      "subtitle": "Meantime",
+      "description": "A time, a timestamp or an epoch, in every zone you care about.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "input",
+          "type": "text",
+          "placeholder": "1700000000, 3pm IST",
+          "required": false
+        }
+      ],
+      "keywords": [
+        "time zone",
+        "timezone",
+        "world clock",
+        "epoch",
+        "unix",
+        "timestamp",
+        "utc",
+        "gmt",
+        "meeting"
+      ]
+    },
+    {
+      "name": "convert-selection",
+      "title": "Convert Selected Text",
+      "description": "Read the timestamp, epoch or log line you've selected in any app.",
+      "mode": "view",
+      "keywords": [
+        "epoch",
+        "timestamp",
+        "log",
+        "unix",
+        "selection"
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "order",
+      "title": "Order",
+      "description": "How your zones are listed. The zone you keep at top (⌘T) stays first either way.",
+      "type": "dropdown",
+      "required": false,
+      "default": "west",
+      "data": [
+        {
+          "title": "West to East",
+          "value": "west"
+        },
+        {
+          "title": "East to West",
+          "value": "east"
+        },
+        {
+          "title": "My Order",
+          "value": "mine"
+        }
+      ]
+    },
+    {
+      "name": "clock24",
+      "title": "Clock",
+      "label": "24-hour clock",
+      "description": "Show times as 15:30 instead of 3:30 PM.",
+      "type": "checkbox",
+      "default": false,
+      "required": false
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.13.1",
+    "luxon": "^3.7.2"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/luxon": "^3.7.1",
+    "@types/node": "^22.13.10",
+    "@types/react": "^19.0.10",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "test": "node --test src/*.test.ts"
+  }
+}

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><defs><linearGradient id="xbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#243052"/><stop offset="1" stop-color="#0f1426"/></linearGradient>
+<linearGradient id="xlit" x1="0" x2="1"><stop offset="0" stop-color="#34416a"/><stop offset="0.42" stop-color="#34416a"/><stop offset="0.58" stop-color="#f9e6a8"/><stop offset="1" stop-color="#f2c14b"/></linearGradient>
+<clipPath id="xglobe"><circle cx="256" cy="256" r="160"/></clipPath></defs>
+<rect x="16" y="16" width="480" height="480" rx="112" fill="url(#xbg)"/>
+<circle cx="256" cy="256" r="160" fill="url(#xlit)"/>
+<g clip-path="url(#xglobe)" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="6">
+<ellipse cx="256" cy="256" rx="160" ry="56"/><ellipse cx="256" cy="256" rx="160" ry="112"/><ellipse cx="256" cy="256" rx="84" ry="160"/></g>
+<line x1="256" y1="80" x2="256" y2="432" stroke="#ffffff" stroke-width="14" stroke-linecap="round"/>
+<circle cx="256" cy="256" r="160" fill="none" stroke="#ffffff" stroke-opacity="0.25" stroke-width="4"/></svg>
