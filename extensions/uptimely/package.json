@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "uptimely",
   "title": "Uptimely",
-  "description": "See what is down in Uptimely, search monitors and incidents, mute alerts, add monitors and ask AI. Requires an Uptimely account (Pro to add or mute).",
+  "description": "See what is down in Uptimely, search monitors and incidents, mute alerts, add monitors and ask AI with an Uptimely account (Pro to add or mute).",
   "icon": "icon.png",
   "author": "devinosolutions",
   "platforms": [
