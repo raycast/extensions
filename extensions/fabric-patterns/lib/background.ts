@@ -315,7 +315,10 @@ export function recentRuns(
     if (out.length >= n) break;
     if (skip.has(id)) continue;
     const r = readOne(runsDir, id);
-    if (!r || r.status === "running" || Date.parse(r.startedAt) < cutoff) continue;
+    if (!r || r.status === "running") continue;
+    // Ids start with their start time and are read newest first, so the first expired run means every older
+    // one is expired too: stop there rather than reread the whole history each minute (Greptile, #34323).
+    if (Date.parse(r.startedAt) < cutoff) break;
     if (include === "all" || r.kind !== "foreground") out.push(r);
   }
   return out.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
