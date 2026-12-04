@@ -1,7 +1,7 @@
 import { LaunchType, environment, launchCommand } from "@raycast/api";
 
 async function refreshCommand(name: string): Promise<void> {
-  if (environment.commandName === name) return;
+  if (environment.entryPointName === name) return;
   await launchCommand({ name, type: LaunchType.Background }).catch(() => undefined);
 }
 

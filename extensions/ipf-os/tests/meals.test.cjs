@@ -237,6 +237,16 @@ test("Plan My Meals refreshes its search subtitle and opens the planner with the
   assert.deepEqual(h.launched, []);
 });
 
+test("meal status refresh skips the current Raycast command", async () => {
+  const h = harness({}, { platform: "darwin" });
+  const { refreshMealsStatus } = h.load("src/lib/meals/status.ts");
+  h.native.environment.entryPointName = "meals-status";
+
+  await refreshMealsStatus();
+
+  assert.deepEqual(plain(h.launched), [{ name: "plan-my-meals", type: "background" }]);
+});
+
 test("Friday reminders skip closed and empty menus, then show only the latest due checkpoint", async () => {
   let now = Date.parse("2026-11-26T14:00:00+03:00");
   let offered = [];

@@ -64,7 +64,7 @@ export default async function MealReminders() {
     }
     return;
   }
-  const { desktopReminders } = getPreferenceValues<{ desktopReminders?: boolean }>();
+  const { desktopReminders } = getPreferenceValues<Preferences.MealReminders>();
   if (!isBackground) {
     if (desktopReminders) await showHUD("Meal reminders run Fridays from 09:00 EAT");
     else await openCommandPreferences();

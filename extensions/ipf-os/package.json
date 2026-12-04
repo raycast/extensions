@@ -168,7 +168,7 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.104.20",
+    "@raycast/api": "~2.9.0",
     "@raycast/utils": "^2.3.3",
     "zod": "^4.6.7"
   },
