@@ -123,7 +123,40 @@ export function SessionProvider(props: SessionProviderProps) {
     dispatch({ type: "logout" });
   }
 
+  /** Whether the biometric unlock feature is enabled and supported on this platform. */
+  function isBiometricUnlockAvailable(): boolean {
+    const { biometricUnlock } = getPreferenceValues<AllPreferences>();
+    return !!biometricUnlock && platform === "macos";
+  }
+
+  /**
+   * Runs a verification unlock. Both unlock methods clear the CLI wrapper's session
+   * token before invoking the CLI, so a failed verification (wrong password, dismissed
+   * Touch ID) must restore the previous token — otherwise later vault reads run without
+   * a session while the UI still shows the vault unlocked. On success the unlock
+   * listener has already adopted the rotated key, so there is nothing to restore.
+   */
+  async function verifyThroughUnlock(verify: () => Promise<{ error?: unknown }>): Promise<boolean> {
+    const previousToken = state.token;
+    try {
+      const { error } = await verify();
+      if (!error) return true;
+    } catch {
+      // Verification errors (wrong password, canceled prompt) surface as `false`.
+    }
+    if (previousToken) bitwarden.setSessionToken(previousToken);
+    return false;
+  }
+
   async function confirmMasterPassword(password: string): Promise<boolean> {
+    // An empty submit means "re-verify with Touch ID", mirroring the unlock form's
+    // primary action. It works in every session: biometric unlock stores a sentinel
+    // instead of a master password hash, so there is nothing to compare an empty
+    // password against anyway.
+    if (password.length === 0) {
+      if (!isBiometricUnlockAvailable()) return false;
+      return verifyThroughUnlock(() => bitwarden.unlockWithBiometrics());
+    }
     // Biometric unlock stores a sentinel instead of a master password hash — the master
     // password itself never passes through the extension, so there is nothing to compare
     // against. Verify the reprompt attempt by re-running `bw unlock` with the entered
@@ -131,15 +164,7 @@ export function SessionProvider(props: SessionProviderProps) {
     // rotates the session key, and the unlock listener adopts the new key plus a real
     // reprompt hash, so later reprompts compare hashes directly.
     if (state.passwordHash === BIOMETRIC_REPROMPT_HASH) {
-      try {
-        // An empty submit mirrors the unlock form's Touch ID primary action: re-verify
-        // through the desktop biometric prompt instead of asking for the password.
-        const { error } = await (password.length === 0 ? bitwarden.unlockWithBiometrics() : bitwarden.unlock(password));
-        if (error) return false;
-        return true;
-      } catch {
-        return false;
-      }
+      return verifyThroughUnlock(() => bitwarden.unlock(password));
     }
     const enteredPasswordHash = await hashMasterPasswordForReprompting(password);
     return enteredPasswordHash === state.passwordHash;

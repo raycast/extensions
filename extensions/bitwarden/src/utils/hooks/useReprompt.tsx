@@ -33,8 +33,9 @@ function useReprompt(action: () => void | Promise<void>, options?: UseRepromptOp
     const isPasswordCorrect = await session.confirmMasterPassword(password);
     if (!isPasswordCorrect) {
       if (password.length === 0) {
-        // Biometric re-verification failed (dismissed, timed out, unavailable).
-        await showToast(Toast.Style.Failure, "Touch ID verification failed", "Enter your master password to confirm");
+        // Biometric re-verification failed (dismissed, timed out, unavailable, or the
+        // feature is off and the empty submit was never a Touch ID attempt).
+        await showToast(Toast.Style.Failure, "Confirmation failed", "Enter your master password to confirm");
         await reopenWindow();
       } else {
         await showToast(Toast.Style.Failure, "Failed to unlock vault", "Check your credentials");
