@@ -1,7 +1,6 @@
 {
   "$schema": "https://json.schemastore.org/tsconfig",
   "include": ["src/**/*", "raycast-env.d.ts"],
-  "exclude": ["src/**/*.test.ts"],
   "compilerOptions": {
     "lib": ["ES2023"],
     "types": ["node"],
@@ -13,8 +12,6 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "jsx": "react-jsx",
-    "resolveJsonModule": true,
-    "allowImportingTsExtensions": true,
-    "noEmit": true
+    "resolveJsonModule": true
   }
 }

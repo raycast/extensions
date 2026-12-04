@@ -15,7 +15,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
-import { summarize } from "./log.ts";
+import { summarize, type LogSummary } from "./log";
 
 export type RenderMeta = {
   id: string;
@@ -38,6 +38,8 @@ export type Render = RenderMeta & {
   exitCode: number | null;
   endedAt: number | null;
   log: string;
+  /** What the log says, parsed once per change of the log (see readLog). */
+  summary: LogSummary;
 };
 
 const KEEP = 30;
@@ -118,16 +120,46 @@ function read(path: string) {
 
 const mtime = (path: string) => (existsSync(path) ? statSync(path).mtimeMs : null);
 
+const exitCodeIn = (dir: string) => {
+  const text = read(join(dir, "exit"));
+  return text === null ? null : Number(text.trim());
+};
+
+// Logs only grow while a render runs and never change after it ends, so each one is read and parsed
+// again only when its size or modified time changes. Views poll every second or two, and a long
+// render writes a line per frame, so this keeps finished renders free and running ones cheap.
+const logCache = new Map<string, { size: number; mtimeMs: number; log: string; summary: LogSummary }>();
+
+function readLog(dir: string): { log: string; summary: LogSummary } {
+  const path = join(dir, "log.txt");
+  let size = 0;
+  let mtimeMs = 0;
+  try {
+    ({ size, mtimeMs } = statSync(path));
+  } catch {
+    // No log yet: aerender hasn't written anything.
+  }
+  const cached = logCache.get(dir);
+  if (cached && cached.size === size && cached.mtimeMs === mtimeMs) return cached;
+  const log = size ? (read(path) ?? "") : "";
+  const entry = { size, mtimeMs, log, summary: summarize(log) };
+  logCache.set(dir, entry);
+  return entry;
+}
+
 export function getRender(base: string, id: string): Render | null {
   const dir = join(rendersDir(base), id);
   const metaText = read(join(dir, "meta.json"));
   if (!metaText) return null;
   const meta = JSON.parse(metaText) as RenderMeta;
 
-  const exitText = read(join(dir, "exit"));
-  const exitCode = exitText === null ? null : Number(exitText.trim());
+  let exitCode = exitCodeIn(dir);
   const stoppedAt = mtime(join(dir, "stopped"));
-  const log = read(join(dir, "log.txt")) ?? "";
+  const running = !stoppedAt && exitCode === null && isOurs(meta.pid, dir);
+  // The shell may have written the exit code and quit between the first read and the process check.
+  // Read it again so a render that just finished isn't taken for an interrupted one.
+  if (!stoppedAt && exitCode === null && !running) exitCode = exitCodeIn(dir);
+  const { log, summary } = readLog(dir);
 
   let status: RenderStatus;
   let endedAt: number | null = null;
@@ -136,9 +168,9 @@ export function getRender(base: string, id: string): Render | null {
     endedAt = stoppedAt;
   } else if (exitCode !== null) {
     // aerender can exit with 0 even when the render failed (missing footage, an export error), so the log decides too.
-    status = exitCode === 0 && !summarize(log).failed ? "done" : "failed";
+    status = exitCode === 0 && !summary.failed ? "done" : "failed";
     endedAt = mtime(join(dir, "exit"));
-  } else if (isOurs(meta.pid, dir)) {
+  } else if (running) {
     status = "running";
   } else {
     // No exit code and no process: the Mac restarted or aerender was killed some other way.
@@ -146,7 +178,7 @@ export function getRender(base: string, id: string): Render | null {
     endedAt = mtime(join(dir, "log.txt"));
   }
 
-  return { ...meta, dir, status, exitCode, endedAt, log };
+  return { ...meta, dir, status, exitCode, endedAt, log, summary };
 }
 
 /** Newest first. */
@@ -179,6 +211,7 @@ export function stopRender(render: Render): boolean {
 export function removeRender(render: Render) {
   if (render.status === "running") return;
   rmSync(render.dir, { recursive: true, force: true });
+  logCache.delete(render.dir);
 }
 
 /** Keeps the newest renders and anything still running. */

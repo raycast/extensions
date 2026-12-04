@@ -1,7 +1,6 @@
 import { existsSync } from "node:fs";
 import { Color, Icon, type Image } from "@raycast/api";
 
-import { summarize } from "./log";
 import { projectName, type Render, type RenderStatus } from "./runner";
 
 export const statusLabel: Record<RenderStatus, string> = {
@@ -45,7 +44,7 @@ export const elapsed = (render: Render) => (render.endedAt ?? Date.now()) - rend
 
 /** "Main Comp · frame 150 of 300" */
 export function progressText(render: Render) {
-  const { current, comps, error } = summarize(render.log);
+  const { current, comps, error } = render.summary;
   if (render.status === "failed" && error) return error;
   if (!current)
     return render.status === "running" ? `Starting aerender${render.comp ? ` for ${render.comp}` : ""}` : "";
@@ -59,7 +58,7 @@ export function progressText(render: Render) {
 export function noticeParts(render: Render): { title: string; message: string } {
   const message = render.comp ?? projectName(render);
   if (render.status === "done") return { title: `Rendered in ${formatDuration(elapsed(render))}`, message };
-  if (render.status === "failed") return { title: "Render failed", message: summarize(render.log).error ?? message };
+  if (render.status === "failed") return { title: "Render failed", message: render.summary.error ?? message };
   if (render.status === "lost") return { title: "Render interrupted", message };
   return { title: "Render stopped", message };
 }
@@ -69,7 +68,7 @@ export function noticeText(render: Render) {
   const name = render.comp ?? projectName(render);
   if (render.status === "done") return `${name} rendered in ${formatDuration(elapsed(render))}`;
   if (render.status === "failed") {
-    const { error } = summarize(render.log);
+    const { error } = render.summary;
     return error ? `${name} failed: ${error}` : `${name} failed`;
   }
   if (render.status === "lost") return `${name} was interrupted`;
@@ -78,7 +77,7 @@ export function noticeText(render: Render) {
 
 /** Where the renders went, from aerender's "Output To" lines. */
 export function outputPaths(render: Render) {
-  return summarize(render.log).comps.flatMap((c) => c.outputs);
+  return render.summary.comps.flatMap((c) => c.outputs);
 }
 
 /** Output files that were actually written. A failed render lists its output but never writes it. */

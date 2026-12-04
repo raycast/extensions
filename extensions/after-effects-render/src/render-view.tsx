@@ -1,7 +1,7 @@
 import { Detail, Toast, environment, showInFinder, showToast } from "@raycast/api";
 import { useEffect, useState } from "react";
 
-import { summarize, tail } from "./lib/log";
+import { tail } from "./lib/log";
 import {
   elapsed,
   formatDuration,
@@ -58,7 +58,7 @@ export function RenderView({ id }: { id: string }) {
 
   if (!render) return <Detail markdown="This render isn't in the list anymore." />;
 
-  const { current, comps, error } = summarize(render.log);
+  const { current, comps, error } = render.summary;
   const outputs = writtenOutputs(render);
   // The bar only means something while rendering or once it's done.
   const showBar = (render.status === "running" || render.status === "done") && current?.total;

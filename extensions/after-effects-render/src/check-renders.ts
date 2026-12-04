@@ -11,6 +11,16 @@ const RECENT_MS = 10 * 60 * 1000;
  * the toast shows as a HUD at the bottom of the screen.
  */
 export default async function CheckRenders() {
+  try {
+    await check();
+  } catch {
+    // Best effort, every few seconds: a failed check is retried on the next run. If showing a notice
+    // fails, that render's notice is lost, but it still shows in Manage Renders. There's no one to
+    // show an error to in the background.
+  }
+}
+
+async function check() {
   const renders = listRenders(environment.supportPath);
   const running = renders.filter((r) => r.status === "running");
 
