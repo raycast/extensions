@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Clipboard, Form, Icon, Toast, open, showToast } from "@raycast/api";
 import { FormValidation, useForm } from "@raycast/utils";
 import { randomUUID } from "node:crypto";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 
 import { dashboardUrl, getClient, showApiErrorToast } from "./lib/raycast";
 import {
@@ -60,6 +60,7 @@ export default function CreateMonitor() {
   // (for example after a timeout) gets a fresh key instead of a 422 reused-key error.
   const idem = useRef<{ body: string; key: string }>({ body: "", key: randomUUID() });
 
+  const [submitting, setSubmitting] = useState(false);
   const { handleSubmit, itemProps, values, reset } = useForm<Values>({
     initialValues: {
       monitorType: "Website",
@@ -91,6 +92,7 @@ export default function CreateMonitor() {
       },
     },
     async onSubmit(formValues) {
+      setSubmitting(true);
       const toast = await showToast({ style: Toast.Style.Animated, title: "Adding monitor" });
       const input = buildCreateInput(formValues);
       const body = JSON.stringify(input);
@@ -128,12 +130,15 @@ export default function CreateMonitor() {
             ? "The monitor may have been added. Check Search Monitors before retrying."
             : "Could not add monitor",
         );
+      } finally {
+        setSubmitting(false);
       }
     },
   });
 
   return (
     <Form
+      isLoading={submitting}
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Add Monitor" icon={Icon.Plus} onSubmit={handleSubmit} />

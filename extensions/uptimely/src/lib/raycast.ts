@@ -1,16 +1,17 @@
-import { Color, Icon, Image, Toast, getPreferenceValues, openExtensionPreferences, showToast } from "@raycast/api";
+import { Color, Icon, Image, getPreferenceValues, openExtensionPreferences } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
+import { createHash } from "node:crypto";
 
 import { classifyStatus, type StatusKind } from "./uptime";
 import { UptimelyApiError, UptimelyClient, describeError, type StatusRef } from "./uptimely-client";
 
-type ExtensionPreferences = {
-  apiKey: string;
-  projectSlug?: string;
-  showUptimeInList?: boolean;
-};
+export function getPreferences(): Preferences {
+  return getPreferenceValues<Preferences>();
+}
 
-export function getPreferences(): ExtensionPreferences {
-  return getPreferenceValues<ExtensionPreferences>();
+/** A non-secret id for the project behind the current key, so cached data never leaks across keys. */
+export function accountKey(): string {
+  return createHash("sha256").update(getPreferences().apiKey.trim()).digest("hex").slice(0, 16);
 }
 
 export function getClient(): UptimelyClient {
@@ -48,8 +49,7 @@ export function statusIcon(status: StatusRef | null | undefined): Image.ImageLik
 /** Error toast with a shortcut to fix the key when the key is the problem. */
 export async function showApiErrorToast(error: unknown, title = "Uptimely request failed"): Promise<void> {
   const isKeyProblem = error instanceof UptimelyApiError && (error.isAuthError || error.code === "insufficient_scope");
-  await showToast({
-    style: Toast.Style.Failure,
+  await showFailureToast(error, {
     title,
     message: describeError(error),
     primaryAction: isKeyProblem

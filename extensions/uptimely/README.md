@@ -2,14 +2,16 @@
 
 Check your [Uptimely](https://getuptimely.com) monitors without leaving the keyboard.
 
+You need an Uptimely account and a project API key. Reading works on the Free plan; adding monitors and muting alerts need Pro.
+
 ## Commands
 
-| Command | What it does |
-| --- | --- |
-| **Search Monitors** | Every monitor with its current status and 30-day uptime, grouped into Down, Degraded and Operational. Filter by status, open the details (recent status changes and the incidents that touched the monitor), open it in Uptimely, copy its URL, and mute or unmute its alerts. |
-| **Recent Incidents** | Your project's incidents, newest first, with state, severity and the monitors they affected. Filter to unresolved ones. |
-| **Monitor Status** | A menu bar item that shows how many monitors are down and lists them. It refreshes every hour in the background. |
-| **Add Monitor** | A form to add a Website, API, External Status Page, Ping, IP, Port, DNS, SSL Certificate or Domain monitor. |
+| Command              | What it does                                                                                                                                                                                                                                                                   |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Search Monitors**  | Every monitor with its current status and 30-day uptime, grouped into Down, Degraded and Operational. Filter by status, open the details (recent status changes and the incidents that touched the monitor), open it in Uptimely, copy its URL, and mute or unmute its alerts. |
+| **Recent Incidents** | Your project's incidents, newest first, with state, severity and the monitors they affected. Filter to unresolved ones.                                                                                                                                                        |
+| **Monitor Status**   | A menu bar item that shows how many monitors are down and lists them. It refreshes every hour in the background.                                                                                                                                                               |
+| **Add Monitor**      | A form to add a Website, API, External Status Page, Ping, IP, Port, DNS, SSL Certificate or Domain monitor.                                                                                                                                                                    |
 
 ### AI tools
 
@@ -46,25 +48,3 @@ Uptimely's API mutes a monitor's alerts: checks keep running and status pages st
 ## Privacy
 
 The extension talks only to `app.getuptimely.com` with your API key. It stores nothing outside Raycast's own preferences and cache.
-
-## Development
-
-```bash
-npm install
-npm run dev     # needs Raycast installed
-npm run lint
-npm run build
-npm test        # unit tests for the uptime and matching logic
-```
-
-<!--
-TODO(owner, before the raycast/extensions PR):
-- `author` and `owner` are set to "devino". `ray lint` checks both against raycast.com and fails until
-  a Raycast account with the handle "devino" and a Raycast organisation "devino" exist
-  (https://www.raycast.com/api/v1/users/devino and /organizations/devino are 404 on 2026-10-12).
-  `"access": "public"` makes the organisation-owned extension public in the Store.
-  If the organisation route is not wanted, delete "owner" and "access" and set "author" to the
-  publishing account's handle.
-- Capture 3 to 6 screenshots on macOS with Raycast's Window Capture ("Save to Metadata") into metadata/.
-- Delete this comment before opening the PR.
--->

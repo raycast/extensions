@@ -9,18 +9,16 @@ import {
   open,
   openExtensionPreferences,
 } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
 
-import { dashboardUrl, getClient, statusIcon } from "./lib/raycast";
+import { accountKey, dashboardUrl, getClient, statusIcon } from "./lib/raycast";
 import { classifyStatus } from "./lib/uptime";
 import { UptimelyApiError, describeError, type Monitor } from "./lib/uptimely-client";
 
-type Snapshot = { monitors: Monitor[]; checkedAt: string };
+type Snapshot = { monitors: Monitor[]; checkedAt: string; truncated: boolean };
 type Blocked = { until: number; code: string };
 
 const cache = new Cache();
-const SNAPSHOT_KEY = "snapshot";
-const BLOCKED_KEY = "blocked";
 const FRESH_MS = 5 * 60 * 1000;
 
 function readJson<T>(key: string): T | undefined {
@@ -33,7 +31,10 @@ function readJson<T>(key: string): T | undefined {
   }
 }
 
-async function loadSnapshot(): Promise<Snapshot> {
+async function loadSnapshot(account: string): Promise<Snapshot> {
+  // Keys are per project, so switching API keys never shows or blocks on another project's data.
+  const SNAPSHOT_KEY = `snapshot:${account}`;
+  const BLOCKED_KEY = `blocked:${account}`;
   // Opening the menu re-runs the command: reuse a recent snapshot instead of spending a request.
   const last = readJson<Snapshot>(SNAPSHOT_KEY);
   if (environment.launchType !== LaunchType.Background && last && Date.now() - Date.parse(last.checkedAt) < FRESH_MS) {
@@ -46,7 +47,12 @@ async function loadSnapshot(): Promise<Snapshot> {
   }
   try {
     const monitors = await getClient().listAllMonitors();
-    const snapshot: Snapshot = { monitors, checkedAt: new Date().toISOString() };
+    // Spread to a plain array: the cached value is JSON, which would drop the `truncated` flag.
+    const snapshot: Snapshot = {
+      monitors: [...monitors],
+      checkedAt: new Date().toISOString(),
+      truncated: monitors.truncated,
+    };
     cache.set(SNAPSHOT_KEY, JSON.stringify(snapshot));
     cache.remove(BLOCKED_KEY);
     return snapshot;
@@ -63,6 +69,14 @@ async function loadSnapshot(): Promise<Snapshot> {
   }
 }
 
+async function openCommand(name: string, title: string): Promise<void> {
+  try {
+    await launchCommand({ name, type: LaunchType.UserInitiated });
+  } catch (error) {
+    await showFailureToast(error, { title: `Could not open ${title}` });
+  }
+}
+
 function MonitorItem(props: { monitor: Monitor }) {
   return (
     <MenuBarExtra.Item
@@ -76,12 +90,14 @@ function MonitorItem(props: { monitor: Monitor }) {
 }
 
 export default function MonitorStatus() {
-  const { data, isLoading, error } = useCachedPromise(loadSnapshot, [], { keepPreviousData: true });
+  const { data, isLoading, error } = useCachedPromise(loadSnapshot, [accountKey()], { keepPreviousData: true });
 
   const monitors = data?.monitors ?? [];
   const down = monitors.filter((m) => classifyStatus(m.status) === "down");
   const degraded = monitors.filter((m) => classifyStatus(m.status) === "degraded");
   const up = monitors.filter((m) => classifyStatus(m.status) === "up");
+  const unknown = monitors.filter((m) => classifyStatus(m.status) === "unknown");
+  const partial = data?.truncated ? ` (first ${monitors.length} monitors only)` : "";
 
   const checkedDate = data ? new Date(data.checkedAt) : null;
   const checkedToday = checkedDate ? checkedDate.toDateString() === new Date().toDateString() : false;
@@ -103,10 +119,14 @@ export default function MonitorStatus() {
     icon = { source: Icon.Warning, tintColor: Color.Yellow };
     title = String(degraded.length);
     tooltip = `${degraded.length} Uptimely monitor${degraded.length === 1 ? "" : "s"} degraded`;
+  } else if (unknown.length > 0) {
+    icon = { source: Icon.QuestionMarkCircle, tintColor: Color.SecondaryText };
+    tooltip = `${unknown.length} Uptimely monitor${unknown.length === 1 ? "" : "s"} in maintenance or an unknown state`;
   } else {
     icon = { source: Icon.CheckCircle, tintColor: Color.Green };
     tooltip = data ? "All Uptimely monitors operational" : "Uptimely";
   }
+  if (data) tooltip += partial;
   if (stale && !(error && (!data || tooOld))) {
     tooltip += " (stale)";
   }
@@ -133,14 +153,19 @@ export default function MonitorStatus() {
           ))}
         </MenuBarExtra.Section>
       )}
+      {unknown.length > 0 && (
+        <MenuBarExtra.Section title={`Maintenance or Unknown (${unknown.length})`}>
+          {unknown.map((monitor) => (
+            <MonitorItem key={monitor.id} monitor={monitor} />
+          ))}
+        </MenuBarExtra.Section>
+      )}
       {data && (
         <MenuBarExtra.Section>
           <MenuBarExtra.Item
             icon={{ source: Icon.CheckCircle, tintColor: Color.Green }}
-            title={`${up.length} of ${monitors.length} operational`}
-            onAction={() =>
-              launchCommand({ name: "search-monitors", type: LaunchType.UserInitiated }).catch(() => undefined)
-            }
+            title={`${up.length} of ${monitors.length} operational${data.truncated ? " (partial list)" : ""}`}
+            onAction={() => openCommand("search-monitors", "Search Monitors")}
           />
           <MenuBarExtra.Item
             title={`Checked ${
@@ -155,16 +180,12 @@ export default function MonitorStatus() {
         <MenuBarExtra.Item
           title="Search Monitors"
           icon={Icon.MagnifyingGlass}
-          onAction={() =>
-            launchCommand({ name: "search-monitors", type: LaunchType.UserInitiated }).catch(() => undefined)
-          }
+          onAction={() => openCommand("search-monitors", "Search Monitors")}
         />
         <MenuBarExtra.Item
           title="Recent Incidents"
           icon={Icon.List}
-          onAction={() =>
-            launchCommand({ name: "recent-incidents", type: LaunchType.UserInitiated }).catch(() => undefined)
-          }
+          onAction={() => openCommand("recent-incidents", "Recent Incidents")}
         />
         <MenuBarExtra.Item title="Open Uptimely" icon={Icon.Globe} onAction={() => open(dashboardUrl())} />
       </MenuBarExtra.Section>

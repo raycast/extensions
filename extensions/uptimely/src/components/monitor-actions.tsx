@@ -94,11 +94,7 @@ export default function MonitorActions(props: {
             shortcut={Keyboard.Shortcut.Common.Copy}
           />
         )}
-        <Action.CopyToClipboard
-          title="Copy Uptimely Link"
-          content={link}
-          shortcut={Keyboard.Shortcut.Common.CopyDeeplink}
-        />
+        <Action.CopyToClipboard title="Copy Uptimely Link" content={link} />
         <Action.CopyToClipboard title="Copy Monitor ID" content={monitor.id} />
         {onRefresh && (
           <Action

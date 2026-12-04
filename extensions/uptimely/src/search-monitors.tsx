@@ -1,9 +1,17 @@
-import { Action, ActionPanel, Cache, Color, Icon, List, openExtensionPreferences } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { Action, ActionPanel, Color, Icon, List, openExtensionPreferences } from "@raycast/api";
+import { useCachedPromise, withCache } from "@raycast/utils";
 import { useState } from "react";
 
 import MonitorActions from "./components/monitor-actions";
-import { getClient, getPreferences, showApiErrorToast, statusColor, statusIcon } from "./lib/raycast";
+import {
+  accountKey,
+  dashboardUrl,
+  getClient,
+  getPreferences,
+  showApiErrorToast,
+  statusColor,
+  statusIcon,
+} from "./lib/raycast";
 import {
   buildTargetIndex,
   classifyStatus,
@@ -24,7 +32,11 @@ const SECTIONS: { kind: StatusKind; title: string }[] = [
   { kind: "unknown", title: "Unknown" },
 ];
 
-async function loadMonitors(): Promise<{ monitors: Monitor[]; targets: Record<string, string>; truncated: boolean }> {
+// `account` keys the cached result to the current API key's project.
+async function loadMonitors(
+  account: string,
+): Promise<{ monitors: Monitor[]; targets: Record<string, string>; truncated: boolean }> {
+  void account; // only keys the cache
   const client = getClient();
   const [monitors, config] = await Promise.all([
     client.listAllMonitors(),
@@ -39,28 +51,10 @@ async function loadMonitors(): Promise<{ monitors: Monitor[]; targets: Record<st
   };
 }
 
-const uptimeCache = new Cache();
-const UPTIME_KEY = "uptimes";
 const UPTIME_TTL_MS = 60 * 60 * 1000;
 
-type CachedUptimes = { at: number; values: Record<string, number | null> };
-
-function readCachedUptimes(): CachedUptimes | undefined {
-  const raw = uptimeCache.get(UPTIME_KEY);
-  if (!raw) return undefined;
-  try {
-    return JSON.parse(raw) as CachedUptimes;
-  } catch {
-    return undefined;
-  }
-}
-
-async function loadUptimes(monitorIds: string[]): Promise<Record<string, number | null>> {
-  // A 30-day figure barely moves within an hour: reuse it instead of one request per monitor per open.
-  const cached = readCachedUptimes();
-  if (cached && Date.now() - cached.at < UPTIME_TTL_MS && monitorIds.every((id) => id in cached.values)) {
-    return cached.values;
-  }
+async function fetchUptimes(account: string, monitorIds: string[]): Promise<Record<string, number | null>> {
+  void account; // only keys the cache
   const client = getClient();
   const values = await mapWithConcurrency(monitorIds, 4, async (id) => {
     try {
@@ -72,29 +66,31 @@ async function loadUptimes(monitorIds: string[]): Promise<Record<string, number 
       return null;
     }
   });
-  const result: Record<string, number | null> = Object.fromEntries(monitorIds.map((id, i) => [id, values[i]]));
-  uptimeCache.set(UPTIME_KEY, JSON.stringify({ at: Date.now(), values: result } satisfies CachedUptimes));
-  return result;
+  return Object.fromEntries(monitorIds.map((id, i) => [id, values[i]]));
 }
+
+// A 30-day figure barely moves within an hour: reuse it instead of one request per monitor per open.
+const loadUptimes = withCache(fetchUptimes, { maxAge: UPTIME_TTL_MS });
 
 export default function SearchMonitors() {
   const [filter, setFilter] = useState<Filter>("all");
   const [searchText, setSearchText] = useState("");
   const showUptime = getPreferences().showUptimeInList !== false;
 
-  const { data, isLoading, error, revalidate } = useCachedPromise(loadMonitors, [], {
+  const account = accountKey();
+  const { data, isLoading, error, revalidate } = useCachedPromise(loadMonitors, [account], {
     keepPreviousData: true,
     onError: (err) => showApiErrorToast(err, "Could not load monitors"),
   });
   const monitorIds = data?.monitors.map((m) => m.id) ?? [];
-  const uptimes = useCachedPromise(loadUptimes, [monitorIds], {
+  const uptimes = useCachedPromise(loadUptimes, [account, monitorIds], {
     execute: showUptime && monitorIds.length > 0,
     keepPreviousData: true,
   });
 
   const refresh = () => {
     // An explicit refresh skips the hour-long uptime cache.
-    uptimeCache.remove(UPTIME_KEY);
+    loadUptimes.clearCache();
     revalidate();
     if (showUptime) uptimes.revalidate();
   };
@@ -136,7 +132,6 @@ export default function SearchMonitors() {
       searchBarPlaceholder="Search monitors by name or target"
       filtering
       onSearchTextChange={setSearchText}
-      navigationTitle={data?.truncated ? `First ${data.monitors.length} Monitors` : undefined}
       searchBarAccessory={
         <List.Dropdown tooltip="Filter by status" value={filter} onChange={(value) => setFilter(value as Filter)}>
           <List.Dropdown.Item title="All Monitors" value="all" />
@@ -160,6 +155,20 @@ export default function SearchMonitors() {
         title={data?.monitors.length === 0 ? "No monitors yet" : "No matching monitors"}
         description={data?.monitors.length === 0 ? "Add one with the Add Monitor command." : undefined}
       />
+      {data?.truncated && (
+        <List.Section title="Partial List">
+          <List.Item
+            icon={{ source: Icon.Info, tintColor: Color.Orange }}
+            title={`Showing the first ${data.monitors.length} monitors`}
+            subtitle="Open Uptimely to see the rest"
+            actions={
+              <ActionPanel>
+                <Action.OpenInBrowser title="Open Uptimely" url={dashboardUrl()} />
+              </ActionPanel>
+            }
+          />
+        </List.Section>
+      )}
       {SECTIONS.map((section) => {
         const items = monitors.filter((m) => classifyStatus(m.status) === section.kind);
         if (items.length === 0) return null;
