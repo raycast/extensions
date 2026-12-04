@@ -22,6 +22,13 @@ This is a raycast extension with commands for the note taking and knowledge mana
 - [Custom Append Actions](https://github.com/KevinBatdorf/obsidian-raycast#custom-append-actions)
 - [Bookmarked Note](https://github.com/KevinBatdorf/obsidian-raycast#bookmarked-notes)
 - [Obsidian Menu Bar Item](https://github.com/KevinBatdorf/obsidian-raycast#obsidian-menu-bar-item)
+- [AI skills](#ai-skills)
+
+## AI skills
+
+Select **Obsidian Markdown** in Raycast AI Chat to draft or edit vault notes with wikilinks, properties, and callouts. Select **Obsidian Bases** or **JSON Canvas** to draft file contents you can save in Obsidian.
+
+Based on the [official Obsidian skills](https://github.com/obsidianmd/obsidian-skills).
 
 ## Search Note
 
@@ -198,7 +205,7 @@ Clicking it will reveal a list of your vaults. You can view your bookmarked note
 
 ### General settings
 
-- set path/paths to your preferred vault/vaults (comma separated).
+- set path/paths to your preferred vault/vaults (comma separated). A path may start with `~` for your home folder, e.g. `~/obsidian/Personal`.
   By default, vaults will be detected from `~/Library/Application Support/obsidian/obsidian.json`, which contains all vaults that have been opened with Obsidian before.
 - exclude folders, files and paths so they dont show up in the search (comma separated). Files and Folders that were excluded in Obsidian itself will also be excluded here.
 - hide YAML frontmatter in "Quick Look" and copy/paste

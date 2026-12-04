@@ -1,3 +1,5 @@
+import { appendFileSync } from "node:fs";
+
 const mode = process.argv[2];
 const args = process.argv.slice(3);
 const loginUrl = "https://account.proton.me/desktop/login?app=pass#payload=FAKE_PAYLOAD_TOKEN";
@@ -20,20 +22,75 @@ const expectedArgs = {
   "json:vaults-array": ["vault", "list", "--output", "json"],
   "json:vaults-wrapper": ["vault", "list", "--output", "json"],
   "json:vault-shares": ["share", "list", "--only-vaults", "true", "--output", "json"],
+  "json:item-shares": ["share", "list", "--only-items", "true", "--output", "json"],
   "json:vault-members": ["vault", "member", "list", "--share-id=vault-1", "--output", "json"],
   "json:items-full": ["item", "list", "--share-id=vault-1", "--output", "json", "--show-secrets"],
+  "json:folders": ["folder", "list", "--share-id=vault-1", "--output", "json"],
+  "json:folders-wrapper": ["folder", "list", "--share-id=vault-1", "--output", "json"],
   "json:item-view": ["item", "view", "--share-id=vault-1", "--item-id=item-login", "--output", "json"],
   "json:totps-wrapper": ["item", "totp", "--share-id=vault-1", "--item-id=item-1", "--output", "json"],
   "json:totps-flat": ["item", "totp", "--share-id=vault-1", "--item-id=item-1", "--output", "json"],
+  unlock: ["session", "unlock"],
+  "unlock-echo": ["session", "unlock"],
+  "unlock-not-locked": ["session", "unlock"],
+  "unlock-no-lock": ["session", "unlock"],
+  "unlock-logged-out": ["session", "unlock"],
+  "unlock-hang": ["session", "unlock"],
 };
+
+// pass-cli 2.7.1's messages: pass/src/macros.rs (assert_response!), pass-cli/src/main.rs and commands/session/unlock.rs.
+const LOCKED = "Session is locked. Please unlock your session and try again.";
+const LOCKED_ERROR = "Error: Could not perform operation. Reason: SessionLocked";
+const INVALIDATED = [
+  "Your session has been invalidated and you have been logged out automatically.",
+  "Please log in again with: pass login",
+];
+const LOCK_CODE = "example-123";
+const PROMPT_DELAY_MS = 100;
+
+/**
+ * Like pass-cli, which reads the code with rpassword: from the terminal only, with echo off unless `echo`. The code
+ * must come once the prompt shows: typed before, it would show on screen.
+ */
+function promptForCode({ echo = false } = {}) {
+  if (!process.stdin.isTTY) {
+    console.error(
+      "Error: Error reading lock code\n\nCaused by:\n    0: Error prompting for password\n    1: Device not configured (os error 6)",
+    );
+    process.exit(1);
+  }
+  if (!echo) process.stdin.setRawMode(true);
+  let prompted = false;
+  let typed = "";
+  return new Promise((resolve) => {
+    process.stdin.on("data", (chunk) => {
+      if (!prompted) {
+        console.error("Error: the code came before the prompt");
+        process.exit(1);
+      }
+      typed += chunk.toString("utf8");
+      const end = typed.search(/[\r\n]/);
+      if (end >= 0) resolve(typed.slice(0, end));
+    });
+    setTimeout(() => {
+      prompted = true;
+      process.stdout.write("Enter lock code: ");
+    }, PROMPT_DELAY_MS);
+  });
+}
+
+function wrongCode() {
+  console.error("Error: Error unlocking session\n\nCaused by:\n    Could not perform operation. Reason: InvalidValue");
+  process.exit(1);
+}
 
 if (mode in expectedArgs && JSON.stringify(args) !== JSON.stringify(expectedArgs[mode])) {
   console.error(`Unexpected arguments for ${mode}`);
   process.exit(3);
 }
 
-// Schema-derived subsets of pass-cli 2.3.3 JSON output (tag 2.3.3, commit 51a4c9b):
-// https://github.com/protonpass/pass-cli/tree/51a4c9b110a0ffe6e81f4f5d3877b9e5a0c24112/pass-cli/src/commands
+// Schema-derived subsets of pass-cli 2.5.1 JSON output (tag 2.5.1, commit 5d0cfbf):
+// https://github.com/protonpass/pass-cli/tree/5d0cfbf8b7875550ce2494dd322032c34a3a6a72/pass-cli/src/commands
 const fixtures = {
   "vaults-array": [{ share_id: "vault-1", name: "Personal", item_count: 3, role: "Owner" }],
   "vaults-wrapper": {
@@ -49,6 +106,12 @@ const fixtures = {
         share_type: "Vault",
         share_role: { Custom: { name: "4", permission: 2 } },
       },
+    ],
+  },
+  "item-shares": {
+    shares: [
+      { id: "item-share-1", name: "Streaming", share_type: "Item", share_role: "Viewer" },
+      { id: "item-share-2", name: "Door Code", share_type: "Item", share_role: "Editor" },
     ],
   },
   "vault-members": [
@@ -74,7 +137,9 @@ const fixtures = {
       {
         id: "item-login",
         state: "Active",
+        create_time: "2025-01-15T08:00:00",
         modify_time: "2025-06-01T12:34:56",
+        folder_id: "folder-cards",
         content: {
           title: "Example Login",
           content: {
@@ -95,6 +160,12 @@ const fixtures = {
       },
     ],
   },
+  // pass/src/domain/models/folder.rs: content is FolderData, whose only field is the name.
+  folders: [
+    { id: "folder-banking", share_id: "vault-1", parent_folder_id: null, content: { name: "Banking" } },
+    { id: "folder-cards", share_id: "vault-1", parent_folder_id: "folder-banking", content: { name: "Cards" } },
+  ],
+  "folders-wrapper": { folders: [{ folder_id: "folder-banking", folder_name: "Banking", parent_id: null }] },
   "item-view": {
     item: {
       id: "item-login",
@@ -111,11 +182,143 @@ const fixtures = {
     },
     attachments: [],
   },
+  // `item list` without `--show-secrets` (pass-cli 2.7.1's ItemSummary): no contents, only the type.
+  "items-summary": {
+    items: [
+      {
+        id: "item-login",
+        share_id: "vault-9",
+        vault_id: "vault-id-9",
+        state: "Active",
+        flags: [],
+        create_time: "2026-01-15T08:00:00",
+        modify_time: "2026-06-01T12:34:56",
+        last_use_time: null,
+        folder_id: "folder-team",
+        title: "Team Login",
+        item_type: "login",
+      },
+      {
+        id: "item-card",
+        share_id: "vault-9",
+        vault_id: "vault-id-9",
+        state: "Active",
+        flags: [],
+        create_time: "2026-01-15T08:00:00",
+        modify_time: "2026-01-15T08:00:00",
+        last_use_time: "2026-02-03T04:05:06",
+        title: "Company Card",
+        item_type: "credit_card",
+      },
+      {
+        id: "item-old",
+        share_id: "vault-9",
+        vault_id: "vault-id-9",
+        state: "Trashed",
+        flags: [],
+        create_time: "2026-01-15T08:00:00",
+        modify_time: "2026-01-15T08:00:00",
+        last_use_time: null,
+        title: "Old Note",
+        item_type: "note",
+      },
+    ],
+    folders: [{ folder_id: "folder-team", folder_name: "Team", parent_id: null }],
+  },
   "totps-wrapper": { totps: { totp: "123456", recovery: "654321" } },
   "totps-flat": { primary: "111222", secondary: "333444" },
 };
 
+if ((mode?.startsWith("unlock") || mode?.startsWith("session:")) && process.env.FAKE_PASS_CLI_LOG) {
+  appendFileSync(process.env.FAKE_PASS_CLI_LOG, `${JSON.stringify({ args, env: process.env })}\n`);
+}
+
+/**
+ * `info --output json`, then `session unlock` run without a terminal, for a session that has a lock code or not:
+ * locked, unlocked, without one (`no-lock`), or whose lock code was removed between the two (`lock-removed`). Or
+ * logged out (`logged-out`).
+ */
+async function sessionState(state) {
+  const command = args.join(" ");
+  if (state === "logged-out") {
+    console.error("Error: This operation requires an authenticated client");
+    process.exitCode = 1;
+  } else if (command === "info --output json") {
+    // pass-cli 2.7.1's InfoOutput, commands/info.rs.
+    const info = { release_track: "stable", id: "user-1", username: "alice", email: "alice@example.com" };
+    console.log(JSON.stringify({ ...info, session_has_lock: state !== "no-lock", session_lock_after_seconds: 300 }));
+  } else if (command !== "session unlock") {
+    console.error(`Unexpected arguments for ${mode}`);
+    process.exit(3);
+  } else if (state === "unlocked") {
+    console.log("Session is not locked");
+  } else if (state === "locked") {
+    // Without a terminal, the prompt fails, before any code is checked.
+    if (await promptForCode()) wrongCode();
+  } else {
+    console.error("Error: Session has no lock");
+    process.exitCode = 1;
+  }
+}
+
 switch (mode) {
+  case "session:locked":
+  case "session:unlocked":
+  case "session:no-lock":
+  case "session:lock-removed":
+  case "session:logged-out":
+    await sessionState(mode.slice("session:".length));
+    break;
+  // Any command, once the session has locked itself after a while unused.
+  case "locked":
+    console.error(LOCKED);
+    console.error(LOCKED_ERROR);
+    process.exitCode = 1;
+    break;
+  // Any command, once Proton has ended the session, e.g. after too many wrong lock codes.
+  case "session-invalidated":
+    for (const line of INVALIDATED) console.error(line);
+    process.exitCode = 1;
+    break;
+  case "unlock": {
+    const code = await promptForCode();
+    if (code !== LOCK_CODE) wrongCode();
+    process.stdout.write("\r\n");
+    console.log("Session unlocked successfully");
+    process.exit(0);
+    break;
+  }
+  // A terminal that shows what's typed: the code must not show up in the extension anyway.
+  case "unlock-echo":
+    await promptForCode({ echo: true });
+    wrongCode();
+    break;
+  case "unlock-not-locked":
+    console.log("Session is not locked");
+    break;
+  case "unlock-no-lock":
+    console.error("Error: Session has no lock");
+    process.exitCode = 1;
+    break;
+  case "unlock-logged-out":
+    for (const line of INVALIDATED) console.error(line);
+    process.exitCode = 1;
+    break;
+  case "unlock-hang":
+    process.on("SIGHUP", () => process.exit(1));
+    setInterval(() => {}, 1_000);
+    break;
+  // A vault shared with a flag that hides its items' contents: pass-cli 2.7.1 refuses them ("not allowed by policy"),
+  // and still lists the items' names. FAKE_PASS_CLI_LOG, when set, gets each command's arguments.
+  case "policy-hidden":
+    if (process.env.FAKE_PASS_CLI_LOG) appendFileSync(process.env.FAKE_PASS_CLI_LOG, `${args.join(" ")}\n`);
+    if (args[1] === "view" || args.includes("--show-secrets")) {
+      console.error("Error: Viewing the contents of this item is not allowed by policy");
+      process.exitCode = 1;
+    } else {
+      console.log(JSON.stringify(fixtures["items-summary"]));
+    }
+    break;
   case "echo-args":
     console.log(JSON.stringify(args));
     break;
@@ -168,6 +371,25 @@ switch (mode) {
     process.on("SIGTERM", () => process.exit(0));
     setInterval(() => {}, 1_000);
     break;
+  // pass-cli 2.7.1 says it differently once the browser login is done.
+  case "login-finishing-2.7.1":
+    console.log(
+      `Please open the following URL in your browser:\n${loginUrl}\nWaiting for authentication to complete...`,
+    );
+    setTimeout(() => console.log("Web authentication succeeded. Pulling your data, this may take a moment..."), 50);
+    process.on("SIGTERM", () => process.exit(0));
+    setInterval(() => {}, 1_000);
+    break;
+  case "login-finishing-2.7.1-fail":
+    console.log(
+      `Please open the following URL in your browser:\n${loginUrl}\nWaiting for authentication to complete...`,
+    );
+    console.log("Web authentication succeeded. Pulling your data, this may take a moment...");
+    setTimeout(() => {
+      console.error("Error: Something unexpected");
+      process.exitCode = 1;
+    }, 50);
+    break;
   case "login-url-fail":
     console.log(
       `Please open the following URL in your browser:\n${loginUrl}\nWaiting for authentication to complete...`,
@@ -189,8 +411,21 @@ switch (mode) {
   case "malformed-json":
     console.log("{not json");
     break;
+  case "version-silent":
+    break;
+  case "version-hang":
+    setInterval(() => {}, 1_000);
+    break;
   default:
-    if (mode?.startsWith("json:")) {
+    // As pass-cli 2.5.1 prints `pass-cli --version`, with the version after the colon.
+    if (mode?.startsWith("version:")) {
+      if (JSON.stringify(args) === JSON.stringify(["--version"])) {
+        console.log(`pass-cli ${mode.slice(8)} (0123abc)`);
+      } else {
+        console.error(`Unexpected arguments for ${mode}`);
+        process.exitCode = 3;
+      }
+    } else if (mode?.startsWith("json:")) {
       const fixture = fixtures[mode.slice(5)];
       if (fixture === undefined) {
         console.error(`Unknown fixture: ${mode.slice(5)}`);
