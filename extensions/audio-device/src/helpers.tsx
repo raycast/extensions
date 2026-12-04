@@ -49,11 +49,13 @@ import { createDeepLink, deviceUidKey, findDeviceByUid } from "./utils";
 
 type DeviceListProps = {
   ioType: IOType;
-  deviceId?: string;
+  // Comes from a deeplink's `context` JSON, so it can be a number when the link was written by hand.
+  deviceId?: string | number;
   deviceName?: string;
 };
 
-export function DeviceList({ ioType, deviceId, deviceName }: DeviceListProps) {
+export function DeviceList({ ioType, deviceId: rawDeviceId, deviceName }: DeviceListProps) {
+  const deviceId = rawDeviceId == null || rawDeviceId === "" ? undefined : String(rawDeviceId);
   const { isLoading, data, revalidateDevices } = useAudioDevices(ioType);
   const [currentOverride, setCurrentOverride] = useState<string | null>(null);
   const [volumeOverrides, setVolumeOverrides] = useState<Record<string, Partial<VolumeInfo>>>({});
@@ -270,6 +272,8 @@ function DeviceActions({
 }
 
 const deviceCache = new Cache();
+// v2: device IDs are strings. Lists cached by earlier versions stored them as numbers.
+const devicesCacheKey = (type: IOType) => `devices_v2_${type}`;
 
 type DeviceData = { devices: AudioDevice[]; current: AudioDevice; volumes: Record<string, VolumeInfo> };
 
@@ -286,7 +290,7 @@ function readCached<T>(key: string): T | undefined {
 function useAudioDevices(type: IOType) {
   type DeviceInfo = { devices: AudioDevice[]; current: AudioDevice };
 
-  const [cachedDevices] = useState(() => readCached<DeviceInfo>(`devices_${type}`));
+  const [cachedDevices] = useState(() => readCached<DeviceInfo>(devicesCacheKey(type)));
   const [cachedVolumes] = useState(
     () => readCached<Record<string, { volume?: number; muted?: boolean }>>(`volumes_${type}`) ?? {},
   );
@@ -297,7 +301,7 @@ function useAudioDevices(type: IOType) {
         ioType === "input" ? getInputDevices() : getOutputDevices(),
         ioType === "input" ? getDefaultInputDevice() : getDefaultOutputDevice(),
       ]);
-      deviceCache.set(`devices_${ioType}`, JSON.stringify({ devices, current }));
+      deviceCache.set(devicesCacheKey(ioType), JSON.stringify({ devices, current }));
       return { devices, current };
     },
     [type],

@@ -14,6 +14,26 @@ export const github = OAuthService.github({
   scope: "read:user",
 });
 
+// Writing is a second sign-in, asked for only when the viewer lets the extension commit their setup:
+// public repositories (the profile repository is public, or GitHub does not show it) and their
+// workflow files. A token in the preferences writes instead, when it is allowed to.
+const writer = OAuthService.github({
+  providerId: "github-write",
+  description: "Let Glancecard commit its workflow and your card to your profile repository",
+  scope: "public_repo workflow",
+});
+
+/** Whether writing uses the preferences' token rather than the write sign-in. */
+export const writesWithToken = Boolean(preferences.personalAccessToken?.trim());
+
+/** A token that can write: the preferences' own, or the write sign-in, asked for now when missing. */
+export async function writeToken(): Promise<string> {
+  return writesWithToken ? (preferences.personalAccessToken ?? "").trim() : writer.authorize();
+}
+
+/** Forgets the write sign-in, so the next commit asks for it again. */
+export const forgetWriteToken = () => writer.client.removeTokens();
+
 let client: Client | null = null;
 let viewer: Promise<string> | null = null;
 

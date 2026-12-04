@@ -17,7 +17,8 @@
     "jomifepe",
     "0xdhrv",
     "just_me",
-    "ryan_el_ghoul"
+    "ryan_el_ghoul",
+    "Stheno"
   ],
   "platforms": [
     "macOS",
@@ -46,7 +47,7 @@
     {
       "name": "killall-process",
       "title": "(Force) Kill All Processes by Name",
-      "description": "Terminates all processes matching a given name using killall (macOS) or taskkill /IM (Windows). Force kill requires enabling sudo authentication with touchID on macOS, admin rights on Windows."
+      "description": "Terminates all processes with a given name, using killall on macOS and an exact name match on Windows. Force kill requires enabling sudo authentication with touchID on macOS, admin rights on Windows."
     }
   ],
   "ai": {
