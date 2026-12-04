@@ -1,6 +1,6 @@
 # Remove Paywall Changelog
 
-## [Search Browser support] - 2026-12-04
+## [Search Browser support] - {PR_MERGE_DATE}
 
 - Added Search Browser support for "Remove Paywall from Current Tab" (AppleScript via `com.officecommun.search`)
 
