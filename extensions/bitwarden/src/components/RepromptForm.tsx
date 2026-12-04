@@ -60,7 +60,10 @@ const RepromptForm = (props: RepromptFormProps) => {
             ) : (
               <Action.SubmitForm
                 title="Confirm"
-                onSubmit={(values) => handleConfirm(values.password)}
+                // Submit the controlled state, not the form values: the field id swaps to
+                // `plainPassword` when the password is visible, so `values.password`
+                // would be undefined.
+                onSubmit={() => handleConfirm(password)}
                 shortcut={{ key: "return", modifiers: [] }}
               />
             )}
