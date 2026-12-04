@@ -78,7 +78,14 @@ export default function Command() {
   }
 
   function placeItem(place: TrailPlace) {
-    const host = place.kind === "page" && place.url ? new URL(place.url).hostname.replace(/^www\./, "") : undefined;
+    let host: string | undefined;
+    if (place.kind === "page" && place.url) {
+      try {
+        host = new URL(place.url).hostname.replace(/^www\./, "");
+      } catch {
+        host = undefined;
+      }
+    }
     return (
       <List.Item
         key={place.key}
@@ -149,14 +156,16 @@ export default function Command() {
                 <Action
                   key={choice.title}
                   title={choice.title}
-                  onAction={() =>
+                  onAction={() => {
+                    // Work the time out now, not when the list rendered.
+                    const until = laterChoices().find((c) => c.title === choice.title)?.until ?? choice.until;
                     sendToCuewake(
                       "later",
                       undefined,
-                      { id: cue.id, until: String(Math.floor(choice.until.getTime() / 1000)) },
+                      { id: cue.id, until: String(Math.floor(until.getTime() / 1000)) },
                       `Later · ${choice.title}`,
-                    )
-                  }
+                    );
+                  }}
                 />
               ))}
             </ActionPanel.Submenu>

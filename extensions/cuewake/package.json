@@ -92,26 +92,6 @@
       "mode": "no-view"
     }
   ],
-  "preferences": [
-    {
-      "name": "app",
-      "title": "App",
-      "description": "Which Cuewake app receives your cues.",
-      "type": "dropdown",
-      "required": false,
-      "default": "cuewake",
-      "data": [
-        {
-          "title": "Cuewake",
-          "value": "cuewake"
-        },
-        {
-          "title": "Cuewake Sandbox (testing)",
-          "value": "cuewake-sandbox"
-        }
-      ]
-    }
-  ],
   "dependencies": {
     "@raycast/api": "^1.104.0",
     "@raycast/utils": "^2.3.3"

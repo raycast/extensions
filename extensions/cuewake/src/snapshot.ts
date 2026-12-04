@@ -28,12 +28,24 @@ export function snapshotPath(): string {
   return join(homedir(), "Library", "Application Support", folder, "Integrations", "cues-v1.json");
 }
 
+/** undefined only when the file isn't there (no app, or nothing written yet); anything unreadable reads as empty. */
 export async function readSnapshot(): Promise<Snapshot | undefined> {
+  let raw: string;
   try {
-    const parsed = JSON.parse(await readFile(snapshotPath(), "utf8")) as Snapshot;
-    return parsed.version === 1 && Array.isArray(parsed.cues) ? parsed : undefined;
+    raw = await readFile(snapshotPath(), "utf8");
   } catch {
     return undefined;
+  }
+  const empty: Snapshot = { version: 1, updatedAt: "", cues: [] };
+  try {
+    const parsed = JSON.parse(raw) as Snapshot;
+    if (parsed.version !== 1 || !Array.isArray(parsed.cues)) return empty;
+    const cues = parsed.cues
+      .filter((cue) => typeof cue?.text === "string" && typeof cue.place?.name === "string")
+      .map((cue) => ({ ...cue, id: String(cue.id) }));
+    return { ...empty, updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : "", cues };
+  } catch {
+    return empty;
   }
 }
 
@@ -110,13 +122,33 @@ export type TrailPlace = {
 };
 export type Trail = { version: number; updatedAt: string; current?: string; places: TrailPlace[] };
 
+/** undefined only when the file isn't there; anything unreadable reads as empty. */
 export async function readTrail(): Promise<Trail | undefined> {
+  let raw: string;
   try {
-    const path = snapshotPath().replace(/cues-v1\.json$/, "trail-v1.json");
-    const parsed = JSON.parse(await readFile(path, "utf8")) as Trail;
-    return parsed.version === 1 && Array.isArray(parsed.places) ? parsed : undefined;
+    raw = await readFile(snapshotPath().replace(/cues-v1\.json$/, "trail-v1.json"), "utf8");
   } catch {
     return undefined;
+  }
+  const empty: Trail = { version: 1, updatedAt: "", places: [] };
+  try {
+    const parsed = JSON.parse(raw) as Trail;
+    if (parsed.version !== 1 || !Array.isArray(parsed.places)) return empty;
+    const places = parsed.places
+      .filter((place) => typeof place?.key === "string" && typeof place?.name === "string")
+      .map((place) => ({
+        ...place,
+        score: Number(place.score) || 0,
+        url: typeof place.url === "string" ? place.url : undefined,
+      }));
+    return {
+      ...empty,
+      updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : "",
+      current: typeof parsed.current === "string" ? parsed.current : undefined,
+      places,
+    };
+  } catch {
+    return empty;
   }
 }
 

@@ -8,7 +8,7 @@ import {
   List,
   useNavigation,
 } from "@raycast/api";
-import { getFavicon } from "@raycast/utils";
+import { getFavicon, usePromise } from "@raycast/utils";
 import { useEffect, useMemo, useState } from "react";
 import { sendToCuewake } from "./link";
 import { App, cueFor, namesItsPlace, Place, rankPlaces } from "./place";
@@ -21,28 +21,28 @@ function iconFor(place: Place) {
     : getFavicon(`https://${place.host}`, { fallback: Icon.Globe });
 }
 
-function useApps() {
-  const [apps, setApps] = useState<App[]>([]);
+function useHere() {
   const [here, setHere] = useState<App>();
   useEffect(() => {
     getFrontmostApplication()
       .then(setHere)
       .catch(() => undefined);
-    getApplications().then((all) =>
-      setApps(all.filter((app) => app.path.endsWith(".app") && !ignored.has(app.bundleId ?? ""))),
-    );
   }, []);
-  return { apps, here };
+  return here;
 }
 
 /** Step 2: where should it wait? Enter right away keeps it here; type and the app or site shows with its icon. */
-function ChoosePlace({ cue, apps, here }: { cue: string; apps: App[]; here?: App }) {
+function ChoosePlace({ cue, here }: { cue: string; here?: App }) {
   const [typed, setTyped] = useState("");
+  const { data: apps = [], isLoading } = usePromise(async () =>
+    (await getApplications()).filter((app) => app.path.endsWith(".app") && !ignored.has(app.bundleId ?? "")),
+  );
   const places = useMemo(() => rankPlaces(typed, apps), [typed, apps]);
   const leave = (place?: Place | string) => sendToCuewake("leave", cueFor(cue, place));
 
   return (
     <List
+      isLoading={isLoading}
       filtering={false}
       onSearchTextChange={setTyped}
       navigationTitle={cue}
@@ -93,7 +93,7 @@ function ChoosePlace({ cue, apps, here }: { cue: string; apps: App[]; here?: App
 /** Step 1, like the notch: what should be here when you come back? */
 export default function Command(props: LaunchProps) {
   const { push } = useNavigation();
-  const { apps, here } = useApps();
+  const here = useHere();
   const [text, setText] = useState(props.fallbackText ?? "");
   const cue = text.trim();
   const direct = namesItsPlace(cue);
@@ -124,7 +124,7 @@ export default function Command(props: LaunchProps) {
                 <Action
                   title="Choose Where"
                   icon={Icon.ArrowRight}
-                  onAction={() => push(<ChoosePlace cue={cue} apps={apps} here={here} />)}
+                  onAction={() => push(<ChoosePlace cue={cue} here={here} />)}
                 />
               )}
               <Action

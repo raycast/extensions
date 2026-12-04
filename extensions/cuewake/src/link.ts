@@ -1,13 +1,13 @@
-import { closeMainWindow, getPreferenceValues, open, showHUD } from "@raycast/api";
+import { closeMainWindow, open, showHUD } from "@raycast/api";
 
 type Action = "leave" | "library" | "search" | "done" | "later" | "show";
 
 /** Where people without the app get it; the ref shows which sales came from Raycast. */
 export const GET_CUEWAKE_URL = "https://cuewake.app/?ref=raycast";
 
-/** "cuewake-sandbox" for the Sandbox app, "cuewake" for the released app. */
+/** The released app's URL scheme. A local build can point this at "cuewake-sandbox" to test against the Sandbox app. */
 export function cuewakeScheme(): string {
-  return getPreferenceValues<{ app: string }>().app;
+  return "cuewake";
 }
 
 function link(action: Action, params: Record<string, string>): string {

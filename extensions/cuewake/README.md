@@ -6,7 +6,7 @@ This extension needs the [Cuewake](https://cuewake.app) Mac app.
 
 ## Commands
 
-- **Where Was I**: everything you left, with the app you're in on top, then reminders due today, then everything waiting elsewhere, then Later. Enter opens the place; ⌘D marks it Done; ⌘L sets it for later.
+- **Where Was I**: the places you were working in and left, with what took you away, then reminders due today, then the cues waiting elsewhere, then Later. Enter opens the place; ⌘D marks it Done; ⌘L sets it for later.
   The places you were working in appear once you turn on “Remember where I was working” in Cuewake Settings → Privacy. They stay on your Mac.
 - **Leave Cue**: write your next step and press Enter, then choose where it waits. Enter again keeps it here. Type "x" or "yt" and the site appears with its logo; type "fig" and Figma appears with its icon. If you already wrote "when I open Figma, …", the first Enter leaves it. Add it to your fallback commands and anything you type in Raycast can become a cue.
 - **Remind Me**: write the reminder, pick when.

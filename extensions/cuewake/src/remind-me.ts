@@ -6,6 +6,6 @@ export function reminderText(text: string, when: string): string {
   return `Remind me ${when} to ${text.trim().replace(/^to\s+/i, "")}`;
 }
 
-export default async function Command(props: LaunchProps<{ arguments: { text: string; when: string } }>) {
+export default async function Command(props: LaunchProps<{ arguments: Arguments.RemindMe }>) {
   await sendToCuewake("leave", reminderText(props.arguments.text, props.arguments.when || "in 1 hour"));
 }
