@@ -1,6 +1,6 @@
 # Changelog
 
-## [Initial Release] - {PR_MERGE_DATE}
+## [Initial Release] - 2026-12-04
 
 - Sign in with a Webex account through OAuth.
 - Browse direct and group spaces, read recent messages, or open a chat in the Webex desktop app.
