@@ -124,9 +124,23 @@ export function SessionProvider(props: SessionProviderProps) {
   }
 
   async function confirmMasterPassword(password: string): Promise<boolean> {
-    // Biometric unlock stores a sentinel instead of a master password hash;
-    // there is no master password to re-verify, so reprompt checks pass.
-    if (state.passwordHash === BIOMETRIC_REPROMPT_HASH) return true;
+    // Biometric unlock stores a sentinel instead of a master password hash — the master
+    // password itself never passes through the extension, so there is nothing to compare
+    // against. Verify the reprompt attempt by re-running `bw unlock` with the entered
+    // password: the CLI accepts it only when it is correct. A successful verification
+    // rotates the session key, and the unlock listener adopts the new key plus a real
+    // reprompt hash, so later reprompts compare hashes directly.
+    if (state.passwordHash === BIOMETRIC_REPROMPT_HASH) {
+      try {
+        // An empty submit mirrors the unlock form's Touch ID primary action: re-verify
+        // through the desktop biometric prompt instead of asking for the password.
+        const { error } = await (password.length === 0 ? bitwarden.unlockWithBiometrics() : bitwarden.unlock(password));
+        if (error) return false;
+        return true;
+      } catch {
+        return false;
+      }
+    }
     const enteredPasswordHash = await hashMasterPasswordForReprompting(password);
     return enteredPasswordHash === state.passwordHash;
   }

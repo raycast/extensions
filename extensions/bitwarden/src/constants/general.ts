@@ -9,7 +9,8 @@ export const SENSITIVE_VALUE_PLACEHOLDER = "HIDDEN-VALUE";
 
 /**
  * Stored instead of a master password hash when the vault was unlocked with biometrics.
- * There is no master password to re-verify, so reprompt checks pass while this is set.
+ * Reprompt attempts in such sessions verify the entered password through the CLI (see
+ * `confirmMasterPassword`), which upgrades the session to a real hash on success.
  */
 export const BIOMETRIC_REPROMPT_HASH = "__biometric_unlock__";
 
