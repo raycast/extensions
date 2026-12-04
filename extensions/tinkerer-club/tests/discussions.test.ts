@@ -19,8 +19,21 @@ describe("discussion widget", () => {
     );
     expect(discussionRows(posts)).toEqual([
       { id: "a", title: "First line", author: "Ada", replies: 3, url: undefined },
-      { id: "b", title: "A title", author: "Tinkerer", replies: undefined, url: origin + "/posts/b" },
+      { id: "b", title: "A title", author: undefined, replies: undefined, url: origin + "/posts/b" },
     ]);
+  });
+  it("keeps supplied titles intact and uses the first paragraph of an untitled discussion", () => {
+    const title = "A long heading ".repeat(10).trim();
+    const { posts } = parseFeedPage(
+      {
+        items: [
+          { id: "a", type: "SHORT", title, content: "Body" },
+          { id: "b", type: "SHORT", content: "<h2>First thought</h2><p>More context</p>" },
+        ],
+      },
+      origin,
+    );
+    expect(discussionRows(posts).map((post) => post.title)).toEqual([title, "First thought"]);
   });
   it("shows a verified zero and leaves an omitted reply count blank", () => {
     const { posts } = parseFeedPage(
