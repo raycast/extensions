@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add MCP Ads MCP Server] - {PR_MERGE_DATE}
+
+- Add MCP Ads to the official registry: run Google Ads, Meta Ads, TikTok, LinkedIn, Microsoft and Snapchat Ads, GA4, Search Console, Tag Manager, WordPress and organic social posting from your AI assistant, with write actions approved before they run. Hosted Streamable HTTP server at https://mcp-ads.com/mcp-slim with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add MailVeri MCP Server] - 2026-12-04
 
 - Add MailVeri to the official registry: verify email addresses before sending, with a status, a 0-100 quality score and a forwarding flag for each address, plus credit balance and bulk batch tools. 6 tools. Local stdio server `mailveri-mcp` from PyPI through `uvx`, configured with a `MAILVERI_API_KEY` environment variable.
