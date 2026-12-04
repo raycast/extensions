@@ -134,9 +134,8 @@ function findWindowsBinary(name: string, env: NodeJS.ProcessEnv): string {
 
 /**
  * Resolve the path to a CLI binary. Precedence: the user-configured preference
- * path if it exists on disk; else, for an extension-managed binary, the file
- * inside `managedDir`; else a search across well-known install locations on
- * the current platform; else a stable fallback so the Installer view has a
+ * path if it exists on disk; else a search across well-known install locations
+ * on the current platform; else a stable fallback so the Installer view has a
  * path to surface in its "not installed" error.
  */
 function isDirectory(p: string): boolean {
@@ -147,7 +146,7 @@ function isDirectory(p: string): boolean {
   }
 }
 
-export function resolveBinary(name: string, preferencePath?: string, managedDir?: string): string {
+export function resolveBinary(name: string, preferencePath?: string): string {
   const platform = process.platform;
   const pref = platform === "win32" ? preferencePath?.replace(/[\r\n]/g, "").trim() : preferencePath;
   if (pref && fs.existsSync(pref)) {
@@ -156,12 +155,6 @@ export function resolveBinary(name: string, preferencePath?: string, managedDir?
     const inside = path.join(pref, platform === "win32" ? `${name}.exe` : name);
     if (fs.existsSync(inside) && !isDirectory(inside)) return inside;
   }
-  // `path.posix.join` keeps test output deterministic across host platforms
-  // (a Mac-mocking test running on Windows would otherwise see `\` separators).
-  // Node accepts forward slashes in paths on Windows, so this also works in
-  // production when `managedDir` is `environment.supportPath` (a Windows path).
-  const managedPath = managedDir ? path.posix.join(managedDir, platform === "win32" ? `${name}.exe` : name) : undefined;
-  if (managedPath && fs.existsSync(managedPath)) return managedPath;
   if (platform === "darwin") {
     const found = findInDirs(name, macSearchDirs(os.homedir(), process.env));
     if (found) return found;
@@ -171,7 +164,6 @@ export function resolveBinary(name: string, preferencePath?: string, managedDir?
     const fromWellKnown = findWindowsBinary(name, process.env);
     if (fromWellKnown) return fromWellKnown;
   }
-  if (managedPath) return managedPath;
   return defaultBinaryFallback(name, platform);
 }
 

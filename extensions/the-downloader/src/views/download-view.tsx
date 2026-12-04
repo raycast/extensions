@@ -197,7 +197,7 @@ export function DownloadView({ session }: { session: DownloadSession }) {
               shortcut={HISTORY_SHORTCUT}
               target={<DownloadHistory />}
             />
-            {canChat(s.kind) && <ChatAboutLinkAction url={s.url} />}
+            {canChat(s.url) && <ChatAboutLinkAction url={s.url} />}
             <Action.OpenInBrowser title="Open Original" url={s.url} shortcut={Keyboard.Shortcut.Common.Open} />
             <Action.CopyToClipboard title="Copy Original URL" content={s.url} />
           </ActionPanel.Section>

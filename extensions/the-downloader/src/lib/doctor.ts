@@ -16,7 +16,7 @@ export type ToolCheck = {
   version?: string;
   /** True when a path preference points at it, rather than the extension finding it. */
   fromPreference: boolean;
-  /** Its version is still being asked for (spotDL's bundled program takes a while to start). */
+  /** Its version is still being asked for. */
   checking?: boolean;
 };
 

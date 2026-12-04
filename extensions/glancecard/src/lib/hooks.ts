@@ -2,7 +2,8 @@ import { Toast, showToast } from "@raycast/api";
 import { useCachedPromise, useCachedState, usePromise } from "@raycast/utils";
 import { useMemo } from "react";
 import { DEFAULT_OPTIONS, isStale, keptCard, readCard, targetTitle, type CardOptions, type Target } from "./cards";
-import { gh } from "./github";
+import { gh, timeZone } from "./github";
+import { readSetupStatus } from "./setup";
 
 /**
  * A card: the one kept from the last read at once, then read again from GitHub when it is
@@ -57,4 +58,12 @@ export function useMyRepositories() {
     [],
     { initialData: [] as MyRepository[], keepPreviousData: true },
   );
+}
+
+/** What glancecard has on the viewer's GitHub; every view that shows it shares one cache. */
+export function useSetupStatus(options: { execute?: boolean } = {}) {
+  return useCachedPromise(readSetupStatus, [timeZone()], {
+    ...options,
+    failureToastOptions: { title: "Could not read your GitHub" },
+  });
 }

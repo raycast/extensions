@@ -40,7 +40,25 @@ function parseStdout({ stdout, stderr }: { stderr: string; stdout: string }) {
   return JSON.parse(stdout);
 }
 
+// audio-devices prints HAL device IDs as JSON numbers, but the rest of the extension treats
+// AudioDevice.id as a string (e.g. `id.startsWith("bt:")`), so convert them when parsing.
+function toDevice(device: AudioDevice): AudioDevice {
+  return { ...device, id: String(device.id) };
+}
+
+function parseDevice(result: { stderr: string; stdout: string }): AudioDevice {
+  return toDevice(parseStdout(result));
+}
+
+function parseDevices(result: { stderr: string; stdout: string }): AudioDevice[] {
+  return (parseStdout(result) as AudioDevice[]).map(toDevice);
+}
+
 const BT_ID_PREFIX = "bt:";
+
+// IDs can still arrive as numbers from device lists cached by earlier versions, so don't
+// assume a string here.
+const isBtId = (deviceId: string) => String(deviceId).startsWith(BT_ID_PREFIX);
 
 type BtDevice = { name: string; address: string; connected: boolean; hasMic: boolean };
 
@@ -71,11 +89,12 @@ async function mergeBtAudioDevices(devices: AudioDevice[]): Promise<AudioDevice[
   return [...devices, ...phantoms];
 }
 
-async function resolveDeviceId(deviceId: string, type: IOType): Promise<string> {
-  if (!deviceId.startsWith(BT_ID_PREFIX)) return deviceId;
+async function resolveDeviceId(rawDeviceId: string, type: IOType): Promise<string> {
+  const deviceId = String(rawDeviceId);
+  if (!isBtId(deviceId)) return deviceId;
   await ensureBinary();
   const addr = normalizeAddress(deviceId.slice(BT_ID_PREFIX.length));
-  const all = parseStdout(await execa(binary, ["list", "--json"])) as AudioDevice[];
+  const all = parseDevices(await execa(binary, ["list", "--json"]));
   // Bluetooth devices register as separate ":input" and ":output" HAL objects.
   const existing = all.find((d) => btAddressFromUid(d.uid) === addr && (type === "input" ? d.isInput : d.isOutput));
   if (existing) return existing.id;
@@ -126,34 +145,34 @@ async function toggleMute(deviceId: string, type: IOType): Promise<boolean> {
 export const macosAudioAPI: PlatformAudioAPI = {
   async getAllDevices(): Promise<AudioDevice[]> {
     await ensureBinary();
-    return mergeBtAudioDevices(parseStdout(await execa(binary, ["list", "--json"])));
+    return mergeBtAudioDevices(parseDevices(await execa(binary, ["list", "--json"])));
   },
 
   async getInputDevices(): Promise<AudioDevice[]> {
     await ensureBinary();
-    const devices = parseStdout(await execa(binary, ["list", "--input", "--json"])) as AudioDevice[];
+    const devices = parseDevices(await execa(binary, ["list", "--input", "--json"]));
     return (await mergeBtAudioDevices(devices)).filter((d) => d.isInput);
   },
 
   async getOutputDevices(): Promise<AudioDevice[]> {
     await ensureBinary();
-    const devices = parseStdout(await execa(binary, ["list", "--output", "--json"])) as AudioDevice[];
+    const devices = parseDevices(await execa(binary, ["list", "--output", "--json"]));
     return (await mergeBtAudioDevices(devices)).filter((d) => d.isOutput);
   },
 
   async getDefaultOutputDevice(): Promise<AudioDevice> {
     await ensureBinary();
-    return parseStdout(await execa(binary, ["output", "get", "--json"]));
+    return parseDevice(await execa(binary, ["output", "get", "--json"]));
   },
 
   async getDefaultInputDevice(): Promise<AudioDevice> {
     await ensureBinary();
-    return parseStdout(await execa(binary, ["input", "get", "--json"]));
+    return parseDevice(await execa(binary, ["input", "get", "--json"]));
   },
 
   async getDefaultSystemDevice(): Promise<AudioDevice> {
     await ensureBinary();
-    return parseStdout(await execa(binary, ["system", "get", "--json"]));
+    return parseDevice(await execa(binary, ["system", "get", "--json"]));
   },
 
   async setDefaultOutputDevice(deviceId: string) {
@@ -230,7 +249,7 @@ export const macosAudioAPI: PlatformAudioAPI = {
   ): Promise<AudioDevice> {
     await ensureBinary();
     const ids = await Promise.all([mainDeviceId, ...(otherDeviceIds || [])].map((d) => resolveDeviceId(d, "output")));
-    return parseStdout(
+    return parseDevice(
       await execa(
         binary,
         ["aggregate", "create", "--json", options?.multiOutput ? "--multi-output" : "", name, ...ids].filter(Boolean),

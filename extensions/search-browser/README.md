@@ -6,10 +6,11 @@ Control and search [Search Browser](https://searchbrowser.app/) (by Office Commu
 
 ### Browse & Search
 
-- **Search All** — Unified search across open tabs, iCloud tabs from other devices, pinned tabs, bookmarks, and browsing history, with a category filter and instant web search / URL fallback.
-- **Search Tabs** — Switch directly to open tabs across windows and spaces (falling back to your last saved session when Search isn't running), plus pinned tabs and iCloud synced tabs.
+- **Search All** — Unified search across open tabs, iCloud tabs from other devices, pinned tabs, bookmarks, and browsing history, with a category filter, instant web search / URL fallback, and `⌃X` to close open tabs.
+- **Search Tabs** — Switch directly to open tabs across windows and spaces (falling back to your last saved session when Search isn't running), close tabs via `⌘K` (`⌃X`), and browse pinned and iCloud synced tabs.
+- **Close Tabs** — List all open tabs in Search Browser and press `Return` to close the selected tab right away in the background (requires Accessibility and Automation permissions; secondary or minimized windows fall back to briefly activating Search and returning to Raycast).
 - **Search Bookmarks** — Search your saved bookmarks across folders with folder filtering.
-- **Search History** — Browse and search your browsing history grouped by date (*Today*, *Yesterday*, *This Week*, *This Month*, *Older*) with visit counts and timestamps.
+- **Search History** — Browse and search your browsing history grouped by date (_Today_, _Yesterday_, _This Week_, _This Month_, _Older_) with visit counts and timestamps.
 
 ### Quick Actions
 
@@ -32,12 +33,12 @@ Use `@search-browser` in Raycast AI to query open tabs, active tab, history, and
 
 ## Setup & Permissions
 
-- **Automation Permission**: Reading live open tabs and the active tab uses Search Browser's built-in read-only AppleScript dictionary (`Search.sdef`). macOS will prompt once to allow Raycast to control Search (*System Settings → Privacy & Security → Automation*). Private tabs are never exposed by Search Browser.
+- **Automation Permission**: Reading live open tabs and the active tab uses Search Browser's built-in read-only AppleScript dictionary (`Search.sdef`). Closing tabs and menu-driven actions also automate **System Events**. macOS will prompt once per app to allow Raycast (_System Settings → Privacy & Security → Automation_). Private tabs are never exposed by Search Browser.
 - **Recommended Search Browser Settings (Fastest Tab Switching)**:
   In **Search → Settings → Browsing**:
   1. Turn off **Open links from other apps in a small window** (so URLs from Raycast open directly as a tab in your existing Search window).
   2. Turn on **Go to a tab that has the page** (enables instant native tab switching across all windows and spaces with zero Accessibility permission required).
-- **Accessibility Permission**: Required only for menu-driven actions (**New Tab** without query, **New Window**, **New Private Tab**, **Reopen Closed Tab**) and fallback tab switching when *Go to a tab that has the page* is disabled (*System Settings → Privacy & Security → Accessibility*).
+- **Accessibility Permission**: Required for closing tabs (**Close Tabs** and the `⌃X` **Close Tab** action), menu-driven actions (**New Tab** without query, **New Window**, **New Private Tab**, **Reopen Closed Tab**), and fallback tab switching when _Go to a tab that has the page_ is disabled (_System Settings → Privacy & Security → Accessibility_).
 
 ## Privacy
 

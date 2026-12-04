@@ -138,7 +138,7 @@ export function truncateToTokens(text: string, tokens: number): string {
 export class LinkLoadError extends Error {
   constructor(
     message: string,
-    readonly fix?: "preferences" | "archive" | "download" | "login",
+    readonly fix?: "preferences" | "archive" | "login",
     options?: ErrorOptions,
   ) {
     super(message, options);

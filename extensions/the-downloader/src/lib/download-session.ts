@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { YtdlpEvent } from "./progress.js";
 
 /** What is being downloaded; decides the stages, the counter wording and the accent color. */
-export type DownloadKind = "video" | "audio" | "gallery" | "spotify" | "website" | "transcript" | "thumbnail";
+export type DownloadKind = "video" | "audio" | "gallery" | "website" | "transcript" | "thumbnail";
 
 export type DownloadStatus = "running" | "done" | "failed" | "cancelled";
 
@@ -54,7 +54,7 @@ export type DownloadSnapshot = DownloadInit & {
   finishedBytes?: number;
   /** A clip is being cut: ffmpeg fetches it and reports no progress until it's done. */
   cutting?: boolean;
-  /** Files or tracks saved so far (gallery-dl, spotDL), or the videos a playlist saved. */
+  /** Files saved so far (gallery-dl), or the videos a playlist saved. */
   items: number;
   /** Cumulative `items`, sampled over time. */
   itemSamples: number[];
@@ -246,7 +246,7 @@ export class DownloadSession {
     }
   }
 
-  /** Feed a file/track counter (gallery-dl, spotDL). */
+  /** Feed a file counter (gallery-dl). */
   count(items: number, now = Date.now()) {
     const patch: Partial<DownloadSnapshot> = { items, stage: "download" };
     if (now - this.lastSampleAt >= SAMPLE_INTERVAL_MS) {
