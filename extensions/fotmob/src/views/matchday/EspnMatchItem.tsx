@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Image } from "@raycast/api";
 import { Action, ActionPanel, Color, Icon, Keyboard, List, Toast, open, showToast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import type { EspnMatch, EspnTeam } from "@/types/match-day";
 import { prettyDate } from "@/utils/date";
 import { resolveFotmobMatch } from "@/utils/fotmob-bridge";
@@ -55,11 +56,7 @@ async function withFotmobMatch(
     await use({ matchId: ref.matchId, teamId });
   } catch (error) {
     // The progress toast may already be hidden, so show a new one.
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Couldn't open this on FotMob",
-      message: error instanceof Error ? error.message : String(error),
-    });
+    await showFailureToast(error, { title: "Couldn't open this on FotMob" });
   }
 }
 
