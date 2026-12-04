@@ -3,7 +3,7 @@
 Work on PDF files with [Stirling PDF](https://stirling.com) from the files selected in Finder
 or File Explorer, on Stirling Cloud or on your own server.
 
-> Status: v1, tested in Raycast on macOS with Stirling PDF 3.5.0, on a self-hosted server and on
+> Status: v1, tested in Raycast with Stirling PDF 3.5.0, on a self-hosted server and on
 > Stirling Cloud.
 
 This extension is not affiliated with or endorsed by Stirling PDF Inc.
