@@ -28,7 +28,9 @@ import {
   mergeSelectionState,
   orderSectionsBySearchText,
   rankBySearchText,
+  reportHighlight,
   restrictToSelection,
+  type RowHighlight,
   searchRank,
   selectedKeys,
   selectedPackages,
@@ -508,27 +510,60 @@ describe("orderSectionsBySearchText", () => {
   });
 });
 
-describe("highlightedRowId", () => {
-  const rows = [{ name: "curl-impersonate" }, { name: "typos-cli" }];
+describe("highlightedRowId / reportHighlight", () => {
+  const curl = "formula:curl-impersonate";
+  const typos = "formula:typos-cli";
+  const opencode = "formula:opencode";
+  const codex = "cask:codex";
+  /** Selection events as Raycast sends them: [search text at the time, row id] */
+  const replay = (events: [string, string | undefined][]): RowHighlight =>
+    events.reduce<RowHighlight>((state, [searchText, id]) => reportHighlight(state, searchText, id), {
+      searchText: "",
+    });
 
   it("highlights the best match once the search text changes, though the old row is still listed", () => {
     // Raycast highlighted curl-impersonate on open; `cli` ranks typos-cli first
-    const firstRow = rankBySearchText(rows, "cli")[0].name;
-    expect(firstRow).toBe("typos-cli");
-    expect(highlightedRowId({ searchText: "", id: "curl-impersonate" }, "cli", firstRow)).toBe("typos-cli");
+    expect(rankBySearchText([{ name: "curl-impersonate" }, { name: "typos-cli" }], "cli")[0].name).toBe("typos-cli");
+    expect(highlightedRowId(replay([["", curl]]), "cli", typos)).toBe(typos);
+  });
+
+  it("ignores Raycast reporting the row it kept from before the change, in either order", () => {
+    // The hand test: open, type `c` (curl-impersonate is the first row), then `o` (codex is)
+    const kept = replay([
+      ["", curl],
+      ["c", curl],
+      ["co", curl],
+    ]);
+    expect(highlightedRowId(kept, "co", codex)).toBe(codex);
+    expect(
+      highlightedRowId(
+        replay([
+          ["", curl],
+          ["c", curl],
+          ["co", codex],
+          ["co", curl],
+        ]),
+        "co",
+        codex,
+      ),
+    ).toBe(codex);
+  });
+
+  it("keeps a row the user moves to until the search text changes", () => {
+    const moved = replay([
+      ["", curl],
+      ["co", codex],
+      ["co", opencode],
+    ]);
+    expect(highlightedRowId(moved, "co", codex)).toBe(opencode);
     // Every change counts, clearing the search too
-    expect(highlightedRowId({ searchText: "cli", id: "typos-cli" }, "", "curl-impersonate")).toBe("curl-impersonate");
+    expect(highlightedRowId(moved, "", curl)).toBe(curl);
+    expect(highlightedRowId(reportHighlight(moved, "", opencode), "", curl)).toBe(curl);
   });
 
-  it("keeps the row the user moved to until the search text changes", () => {
-    expect(highlightedRowId({ searchText: "cli", id: "curl-impersonate" }, "cli", "typos-cli")).toBe(
-      "curl-impersonate",
-    );
-  });
-
-  it("leaves the highlight to Raycast before any search, and when nothing matches", () => {
-    expect(highlightedRowId({ searchText: "" }, "", "curl-impersonate")).toBeUndefined();
-    expect(highlightedRowId({ searchText: "cli", id: "typos-cli" }, "zz", undefined)).toBeUndefined();
+  it("highlights the first row before any event, and nothing when no row matches", () => {
+    expect(highlightedRowId({ searchText: "" }, "", curl)).toBe(curl);
+    expect(highlightedRowId(replay([["zz", undefined]]), "zz", undefined)).toBeUndefined();
   });
 });
 

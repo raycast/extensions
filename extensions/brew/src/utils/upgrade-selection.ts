@@ -299,18 +299,43 @@ export function orderSectionsBySearchText<S extends { items: readonly { name: st
 }
 
 /**
- * The row a list doing its own search should highlight. Raycast keeps its
- * highlighted row while the rows reorder, so ⏎ could act on a weaker match
- * than the first row: once the search text changes, this is the first row
- * (the best match), and a row the user then moves to stays highlighted until
- * the next change. `undefined` leaves the highlight to Raycast.
+ * What a list doing its own search knows about its highlighted row, from
+ * Raycast's selection events (`reportHighlight`).
+ */
+export interface RowHighlight {
+  /** The search text `carried` and `moved` belong to. */
+  searchText: string;
+  /** The row Raycast reported last, under any search text. */
+  reported?: string;
+  /** The row Raycast had highlighted when the search text last changed. */
+  carried?: string;
+  /** The row highlighted since that change, other than `carried`. */
+  moved?: string;
+}
+
+/**
+ * Record a selection event. Raycast keeps its highlighted row while the rows
+ * reorder and reports it again under the new search text, so an event naming
+ * the row highlighted before the change is that kept row, not a move, and is
+ * not recorded.
+ */
+export function reportHighlight(state: RowHighlight, searchText: string, id: string | undefined): RowHighlight {
+  const current =
+    state.searchText === searchText ? state : { searchText, reported: state.reported, carried: state.reported };
+  return { ...current, reported: id, moved: id === current.carried ? current.moved : id };
+}
+
+/**
+ * The row a list doing its own search should highlight, so ⏎ acts on the best
+ * match: the first row after each change of the search text, or a row
+ * highlighted since then (see `reportHighlight`).
  */
 export function highlightedRowId(
-  lastSelection: { searchText: string; id?: string },
+  state: RowHighlight,
   searchText: string,
   firstRowId: string | undefined,
 ): string | undefined {
-  return lastSelection.searchText === searchText ? lastSelection.id : firstRowId;
+  return state.searchText === searchText && state.moved !== undefined ? state.moved : firstRowId;
 }
 
 /**

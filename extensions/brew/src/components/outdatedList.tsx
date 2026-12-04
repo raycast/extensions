@@ -12,7 +12,14 @@ import type { PackageState } from "../hooks/useBrewUpgrade";
 import { OutdatedActionPanel } from "./actionPanels";
 import { OutdatedErrorView } from "./outdatedErrorView";
 import { InstallableFilterType, placeholder } from "./filter";
-import { highlightedRowId, orderSectionsBySearchText, rankBySearchText } from "../utils/upgrade-selection";
+import {
+  highlightedRowId,
+  orderSectionsBySearchText,
+  rankBySearchText,
+  reportHighlight,
+  selectionKey,
+  type RowHighlight,
+} from "../utils/upgrade-selection";
 import { ERROR_ICON, IN_PROGRESS_ICON, STATUS_COLOR, UPDATE_AVAILABLE_ICON, UP_TO_DATE_ICON } from "./palette";
 
 /** Icon for a list item, e.g. an upgrade status indicator. Defaults to `PENDING_ICON`. */
@@ -176,12 +183,12 @@ export function OutdatedList(props: OutdatedListProps) {
   // While the list does its own search, the section holding the best match
   // comes first; ties keep the usual order.
   const pinned = [
-    { key: "pinned-formulae", items: pinnedFormulae, element: pinnedFormulaeSection },
-    { key: "pinned-casks", items: pinnedCasks, element: pinnedCasksSection },
+    { key: "pinned-formulae", kind: "formula" as const, items: pinnedFormulae, element: pinnedFormulaeSection },
+    { key: "pinned-casks", kind: "cask" as const, items: pinnedCasks, element: pinnedCasksSection },
   ];
   const unpinned = [
-    { key: "formulae", items: formulae, element: formulaeSection },
-    { key: "casks", items: unpinnedCasks, element: casksSection },
+    { key: "formulae", kind: "formula" as const, items: formulae, element: formulaeSection },
+    { key: "casks", kind: "cask" as const, items: unpinnedCasks, element: casksSection },
   ];
   const sections = orderSectionsBySearchText(
     preferences.pinnedFirst ? [...pinned, ...unpinned] : [...unpinned, ...pinned],
@@ -190,9 +197,10 @@ export function OutdatedList(props: OutdatedListProps) {
 
   // Raycast keeps its highlighted row while our own search reorders the rows,
   // so a search change highlights the first row (the best match) for ⏎.
-  const [lastSelection, setLastSelection] = React.useState<{ searchText: string; id?: string }>({ searchText: "" });
+  const [highlight, setHighlight] = React.useState<RowHighlight>({ searchText: "" });
   const searchText = props.searchText ?? "";
-  const firstRowId = sections.find((section) => section.items.length > 0)?.items[0].name;
+  const firstSection = sections.find((section) => section.items.length > 0);
+  const firstRowId = firstSection && selectionKey(firstSection.kind, firstSection.items[0].name);
 
   return (
     <List
@@ -202,9 +210,11 @@ export function OutdatedList(props: OutdatedListProps) {
       isLoading={props.isLoading}
       onSearchTextChange={props.onSearchTextChange}
       filtering={!props.onSearchTextChange}
-      selectedItemId={props.onSearchTextChange ? highlightedRowId(lastSelection, searchText, firstRowId) : undefined}
+      selectedItemId={props.onSearchTextChange ? highlightedRowId(highlight, searchText, firstRowId) : undefined}
       onSelectionChange={
-        props.onSearchTextChange ? (id) => setLastSelection({ searchText, id: id ?? undefined }) : undefined
+        props.onSearchTextChange
+          ? (id) => setHighlight((state) => reportHighlight(state, searchText, id ?? undefined))
+          : undefined
       }
     >
       {/* Failed fetch, with nothing cached to show instead */}
@@ -249,7 +259,7 @@ function OutdatedCaskListItem(props: OutdatedListItemProps & { outdated: Outdate
 
   return (
     <List.Item
-      id={outdated.name}
+      id={selectionKey("cask", outdated.name)}
       title={outdated.name}
       accessories={[...(outdated.pinned ? [{ icon: Icon.Tack, tooltip: "Pinned" }] : []), { text: version }]}
       icon={props.icon?.(outdated, true) ?? PENDING_ICON}
@@ -277,7 +287,7 @@ function OutdatedFormulaeListItem(props: OutdatedListItemProps & { outdated: Out
 
   return (
     <List.Item
-      id={outdated.name}
+      id={selectionKey("formula", outdated.name)}
       title={outdated.name}
       accessories={[
         // The tack sits with the version rather than as a subtitle: it is a
