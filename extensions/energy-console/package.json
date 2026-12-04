@@ -276,7 +276,7 @@
     ]
   },
   "dependencies": {
-    "@raycast/api": "2.3.1",
+    "@raycast/api": "2.15.1",
     "react": "19.3.0"
   },
   "devDependencies": {
@@ -292,6 +292,15 @@
     "dev": "ray develop",
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
-    "publish": "npx @raycast/api@latest publish"
-  }
+    "publish": "npx @raycast/api@latest publish",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs"
+  },
+  "widgets": [
+    {
+      "name": "battery-levels",
+      "title": "Battery Levels",
+      "description": "Check the lowest reported battery levels across your online devices.",
+      "interval": "5m"
+    }
+  ]
 }
