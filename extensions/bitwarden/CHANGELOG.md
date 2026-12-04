@@ -5,8 +5,8 @@
 - Unlock the vault with Touch ID: press Enter on an empty password field (or ⌘↵) to show the system fingerprint prompt via the Bitwarden desktop app — the master password and key material never pass through the extension
 - Update the bundled Bitwarden CLI from 2026.4.2 to 2026.11.1, which adds the desktop biometric integration (no custom CLI path needed); if you override the CLI Path, your CLI must be 2026.11.1+ and the server must deliver the `biometrics-sdk-ipc` feature flag
 - Master password reprompts are verified again instead of accepting any input: typed passwords go through the CLI (`bw unlock`), and an empty password re-triggers Touch ID in any session, matching the unlock form's shortcuts and prompts; a failed verification leaves the current session intact
-- The window hides while the fingerprint prompt is shown and is restored when it completes; a dismissed prompt returns to the unlock form with the reason, and typing a password still unlocks the classic way
-- Add an "Unlock with Touch ID" preference (on by default on macOS) and a "Reopen Vault" no-view command that restores the window after the fingerprint handoff
+- The window stays visible while the fingerprint prompt is shown; a dismissed or timed-out prompt closes the window — reopen Raycast to try again — and typing a password still unlocks the classic way
+- Add an "Unlock with Touch ID" preference (on by default on macOS)
 
 ## [Unlock Form Improvements] - 2026-10-19
 

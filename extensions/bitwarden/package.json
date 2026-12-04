@@ -223,13 +223,6 @@
       "mode": "view"
     },
     {
-      "name": "open-vault",
-      "title": "Reopen Vault",
-      "description": "Reopen the vault search window (used after Touch ID unlock).",
-      "icon": "search.png",
-      "mode": "no-view"
-    },
-    {
       "name": "lock-vault",
       "title": "Lock Vault",
       "subtitle": "Bitwarden",

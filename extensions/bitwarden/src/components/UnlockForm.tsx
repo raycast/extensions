@@ -2,18 +2,13 @@ import {
   Action,
   ActionPanel,
   Clipboard,
-  environment,
   Form,
   getPreferenceValues,
   Icon,
-  LaunchType,
-  launchCommand,
   LocalStorage,
-  showHUD,
   showToast,
   Toast,
 } from "@raycast/api";
-import { execa } from "execa";
 import { useState } from "react";
 import { DebuggingBugReportingActionSection } from "~/components/actions";
 import { LOCAL_STORAGE_KEY } from "~/constants/general";
@@ -108,48 +103,21 @@ const UnlockForm = ({ pendingAction = Promise.resolve() }: UnlockFormProps) => {
     }
   }
 
-  /** Best-effort: bring the Raycast window back after the Touch ID handoff hid it. */
-  async function relaunchCommand() {
-    try {
-      // Raycast forbids a command from launching itself, so bounce through the no-view
-      // "open-vault" command, which re-launches this command and summons the window.
-      // Commands with manifest arguments (e.g. receive-send) snapshot them on launch so
-      // an in-progress Send isn't lost across the unlock.
-      const snapshotRaw = await LocalStorage.getItem<string>(LOCAL_STORAGE_KEY.LAST_LAUNCH_ARGS);
-      const snapshot = snapshotRaw ? JSON.parse<{ commandName: string; url?: string }>(snapshotRaw) : undefined;
-      const sendUrl = snapshot?.commandName === environment.commandName ? snapshot.url : undefined;
-
-      await launchCommand({
-        name: "open-vault",
-        type: LaunchType.UserInitiated,
-        context: sendUrl
-          ? { target: environment.commandName, arguments: { url: sendUrl } }
-          : { target: environment.commandName },
-      });
-    } catch (error) {
-      captureException("Failed to reopen the window via open-vault", error);
-      // Last resort: activate the Raycast app so at least the panel comes back.
-      try {
-        await execa("open", ["-b", "com.raycast.macos"]);
-      } catch (openError) {
-        captureException("Failed to activate Raycast after biometric unlock", openError);
-      }
-    }
-  }
-
   async function onSubmitBiometric() {
-    let showedHud = false;
+    // Animated toasts persist until explicitly hidden and survive the window hiding —
+    // always close the "Validating..." spinner when the flow ends, no matter how.
+    let validatingToast: Toast | undefined;
     try {
       setLoading(true);
       setUnlockError(undefined);
 
       await pendingAction;
 
-      const toast = await showToast({
+      const toast = (validatingToast = await showToast({
         title: "Validating...",
         message: "Please wait",
         style: Toast.Style.Animated,
-      });
+      }));
 
       if (!(await ensureAuthenticated(toast))) return;
 
@@ -158,37 +126,27 @@ const UnlockForm = ({ pendingAction = Promise.resolve() }: UnlockFormProps) => {
       const { error: availabilityError } = await bitwarden.ensureBiometricsAvailable();
       if (availabilityError) throw availabilityError;
 
-      // The system Touch ID dialog takes key focus, which makes Raycast hide — so show a
-      // HUD first: it hides the main window deliberately and stays on screen across the
-      // handoff, then reports the outcome.
-      await showHUD("Touch ID…");
-      showedHud = true;
-
+      // The password field stays mounted while the dialog is up, so the window remains
+      // visible during the fingerprint prompt.
       const { error: biometricError } = await bitwarden.unlockWithBiometrics();
       if (biometricError) throw biometricError;
 
       await clearLockReason();
-      // One-use continuation so the relaunched command doesn't immediately re-lock the
-      // fresh session (see bootstrapSession).
+      // One-use continuation so a relaunch within the grace window doesn't immediately
+      // re-lock the fresh session (see bootstrapSession).
       await LocalStorage.setItem(LOCAL_STORAGE_KEY.BIOMETRIC_FRESH_UNLOCK, String(Date.now()));
-      await showHUD("Vault unlocked");
-      await relaunchCommand();
+      await validatingToast?.hide();
+      // The window never hid, so there is nothing to bring back — the session state
+      // update swaps this form for the vault list directly.
     } catch (error) {
+      // Hide the spinner before showing any outcome: Raycast keeps a single toast, and
+      // hiding the spinner handle afterwards would take the outcome toast down with it.
+      await validatingToast?.hide();
       const guidance = error instanceof BiometricUnlockError ? error.message : "Unlock with your master password below";
-      if (error instanceof BiometricTimeoutError) {
-        // Timed out: the user has likely moved on, don't summon the window back.
-        await showHUD("Touch ID timed out — reopen Raycast to try again");
-      } else if (showedHud) {
-        // Recoverable failure (dismissed, unavailable): reopen the form with the reason.
-        await LocalStorage.setItem(LOCAL_STORAGE_KEY.VAULT_LOCK_REASON, `Touch ID unlock failed — ${guidance}`);
-        await showHUD("Touch ID unlock failed — reopening…");
-        await relaunchCommand();
-      } else {
-        await handleUnlockError(error, {
-          title: "Touch ID unlock failed",
-          fallbackMessage: guidance,
-        });
-      }
+      await handleUnlockError(error, {
+        title: error instanceof BiometricTimeoutError ? "Touch ID timed out" : "Touch ID unlock failed",
+        fallbackMessage: guidance,
+      });
     } finally {
       setLoading(false);
     }
@@ -281,33 +239,30 @@ const UnlockForm = ({ pendingAction = Promise.resolve() }: UnlockFormProps) => {
     >
       {shouldShowServer && <Form.Description title="Server URL" text={serverMessage} />}
       <Form.Description title="Vault Status" text={userMessage} />
-      {isLoading ? (
-        // Form fields have no `disabled` prop, so swap the input for read-only text to lock the form.
-        // The password stays in state and the field comes back (refocused) if unlocking fails.
-        <Form.Description title="Master Password" text="⏳ Unlocking your vault, please wait" />
-      ) : (
-        <>
-          <PasswordField
-            id={passwordFieldId}
-            title="Master Password"
-            value={password}
-            onChange={setPassword}
-            ref={(field) => field?.focus()}
-          />
-          <Form.Description
-            title=""
-            text={
-              biometricsAvailable
-                ? password.length === 0
-                  ? `Press ↵ to unlock with Touch ID — Raycast hides while you confirm. ${
-                      platform === "macos" ? "⌥" : "Alt"
-                    }+E toggles the password`
-                  : "Press ↵ to submit the password, or ⌘↵ to unlock with Touch ID"
-                : `Press ${platform === "macos" ? "⌥" : "Alt"}+E to ${showPassword ? "hide" : "show"} password`
-            }
-          />
-        </>
-      )}
+      {/* The field stays mounted even while unlocking: unmounting the focused input
+      makes Raycast hide as soon as the system Touch ID dialog takes focus. The password
+      stays in state and the hint text doubles as the loading indicator. */}
+      <PasswordField
+        id={passwordFieldId}
+        title="Master Password"
+        value={password}
+        onChange={setPassword}
+        ref={(field) => field?.focus()}
+      />
+      <Form.Description
+        title=""
+        text={
+          isLoading
+            ? "⏳ Unlocking your vault, please wait"
+            : biometricsAvailable
+            ? password.length === 0
+              ? `Press ↵ to unlock with Touch ID — the window stays visible while you confirm. ${
+                  platform === "macos" ? "⌥" : "Alt"
+                }+E toggles the password`
+              : "Press ↵ to submit the password, or ⌘↵ to unlock with Touch ID"
+            : `Press ${platform === "macos" ? "⌥" : "Alt"}+E to ${showPassword ? "hide" : "show"} password`
+        }
+      />
       {!!lockReason && (
         <>
           <Form.Description title="ℹ️" text={lockReason} />
