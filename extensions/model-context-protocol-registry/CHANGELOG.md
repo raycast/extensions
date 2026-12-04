@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Emisar MCP Server] - {PR_MERGE_DATE}
+
+- Add the official Emisar MCP server with OAuth sign-in and a direct connection in Raycast. Emisar provides policy-scoped infrastructure tools through self-hosted runners, with approval gates and an audit trail.
+
 ## [Add MailVeri MCP Server] - 2026-12-04
 
 - Add MailVeri to the official registry: verify email addresses before sending, with a status, a 0-100 quality score and a forwarding flag for each address, plus credit balance and bulk batch tools. 6 tools. Local stdio server `mailveri-mcp` from PyPI through `uvx`, configured with a `MAILVERI_API_KEY` environment variable.
