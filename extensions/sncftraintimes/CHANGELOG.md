@@ -1,6 +1,6 @@
 # SncfTrainTimes Changelog
 
-## [Redesign and menu bar] - {PR_MERGE_DATE}
+## [Redesign and menu bar] - 2026-12-04
 
 - Follow specific trains and see the next one in a new "Followed Trains" menu bar command
 - Home screen with followed trains and the next departure of each journey
