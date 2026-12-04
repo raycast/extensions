@@ -1,4 +1,5 @@
 import { getPreferenceValues } from "@raycast/api";
+import { createHash } from "node:crypto";
 import type { Priority } from "./quick-add-parse";
 
 export type { Priority };
@@ -72,6 +73,12 @@ async function toError(res: Response): Promise<KombineError> {
     message = `Rate limited, try again in ${res.headers.get("Retry-After") ?? "a few"} seconds`;
   else message = problem.detail || problem.title || `Request failed (${res.status} ${res.statusText})`;
   return new KombineError(message, res.status);
+}
+
+/** Identifies the server + token in cache keys without storing the token itself. */
+export function accountKey(): string {
+  const { token, apiUrl } = getPreferenceValues<Preferences>();
+  return `${apiUrl || DEFAULT_API_URL}#${createHash("sha256").update(token).digest("hex").slice(0, 16)}`;
 }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {

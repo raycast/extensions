@@ -61,12 +61,12 @@ export function dueFromPicker(date: Date | null | undefined, fullDay: boolean): 
   return { due_date: date.toISOString(), due_date_has_time: true };
 }
 
-/** Date picker value for a task: a date-only due date becomes local midnight of its calendar date. */
+/** Date picker value for a task: a date-only due date becomes local midnight of its calendar date, with Raycast's full-day mark (1 ms). */
 export function pickerValue(task: DueFields): Date | null {
   if (!task.due_date) return null;
   if (task.due_date_has_time) return new Date(task.due_date);
   const [y, m, d] = dueDayKey(task.due_date, false).split("-").map(Number);
-  return new Date(y, m - 1, d);
+  return new Date(y, m - 1, d, 0, 0, 0, 1);
 }
 
 export function formatDue(task: DueFields, now = new Date()): string {

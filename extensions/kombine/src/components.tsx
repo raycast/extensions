@@ -15,10 +15,11 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { showFailureToast, useCachedPromise } from "@raycast/utils";
+import { showFailureToast, useCachedPromise, useForm } from "@raycast/utils";
 import { randomUUID } from "node:crypto";
 import { useState } from "react";
 import {
+  accountKey,
   createTask,
   deleteTask,
   Energy,
@@ -89,14 +90,20 @@ function inFilter(bucket: Bucket, filter: Filter): boolean {
 export function TaskList({ mode }: { mode: "today" | "search" }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
-  const { data, isLoading, error, mutate, revalidate } = useCachedPromise(fetchAllTasks, [], {
-    keepPreviousData: true,
-    onError: (e) => {
-      if (!isAuthError(e)) showFailureToast(e, { title: "Could not load tasks" });
+  // Keyed by server + token so switching accounts never shows the previous account's cached tasks.
+  const { data, isLoading, error, mutate, revalidate } = useCachedPromise(
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the argument only keys the cache
+    (_account: string) => fetchAllTasks(),
+    [accountKey()],
+    {
+      onError: (e) => {
+        if (!isAuthError(e)) showFailureToast(e, { title: "Could not load tasks" });
+      },
     },
-  });
+  );
 
   if (isAuthError(error)) return <AuthErrorView message={errorMessage(error)} />;
+  if (error && !data) return <LoadErrorView message={errorMessage(error)} onRetry={revalidate} />;
 
   const now = new Date();
   const tasks = (data ?? [])
@@ -129,7 +136,6 @@ export function TaskList({ mode }: { mode: "today" | "search" }) {
         <Action
           title="Complete"
           icon={Icon.CheckCircle}
-          shortcut={{ modifiers: ["cmd"], key: "return" }}
           onAction={() => update(task, "Completed", { status: "DONE" })}
         />
         {isSkippable(task) && (
@@ -150,7 +156,7 @@ export function TaskList({ mode }: { mode: "today" | "search" }) {
           onAction={() => update(task, "Postponed to tomorrow", postponeToTomorrow(task))}
         />
         <ActionPanel.Submenu
-          title="Set Priority…"
+          title="Set Priority"
           icon={Icon.Exclamationmark}
           shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
         >
@@ -168,7 +174,7 @@ export function TaskList({ mode }: { mode: "today" | "search" }) {
             onAction={() => update(task, "Priority cleared", { priority: null })}
           />
         </ActionPanel.Submenu>
-        <ActionPanel.Submenu title="Set Energy…" icon={Icon.Bolt} shortcut={{ modifiers: ["cmd", "shift"], key: "e" }}>
+        <ActionPanel.Submenu title="Set Energy" icon={Icon.Bolt} shortcut={{ modifiers: ["cmd", "shift"], key: "e" }}>
           {ENERGIES.map((e) => (
             <Action
               key={e.value}
@@ -290,6 +296,24 @@ function AuthErrorView({ message }: { message: string }) {
   );
 }
 
+function LoadErrorView({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <List>
+      <List.EmptyView
+        icon={Icon.Warning}
+        title="Could not load tasks"
+        description={message}
+        actions={
+          <ActionPanel>
+            <Action title="Retry" icon={Icon.ArrowClockwise} onAction={onRetry} />
+            <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+          </ActionPanel>
+        }
+      />
+    </List>
+  );
+}
+
 interface FormValues {
   title: string;
   priority: string;
@@ -310,14 +334,22 @@ const parseTags = (s: string) => [
 /** Create a task, or edit one when `task` is given (sending only the changed fields). */
 export function TaskForm({ task, onSaved }: { task?: Task; onSaved?: () => void }) {
   const { pop } = useNavigation();
-  const [titleError, setTitleError] = useState<string>();
+  const { handleSubmit, itemProps } = useForm<FormValues>({
+    onSubmit: submit,
+    initialValues: {
+      title: task?.title ?? "",
+      priority: task?.priority ?? "",
+      energy: task?.energy_level ?? "",
+      due: task ? pickerValue(task) : null,
+      tags: (task?.tags ?? []).join(", "),
+    },
+    validation: {
+      title: (v) => (v?.trim() ? undefined : "Title is required"),
+    },
+  });
 
   async function submit(values: FormValues) {
     const title = values.title.trim();
-    if (!title) {
-      setTitleError("Title is required");
-      return;
-    }
     const priority = (values.priority || null) as Priority | null;
     const energy = (values.energy || null) as Energy | null;
     const due = dueFromPicker(values.due, Form.DatePicker.isFullDay(values.due));
@@ -361,45 +393,32 @@ export function TaskForm({ task, onSaved }: { task?: Task; onSaved?: () => void 
 
   return (
     <Form
-      navigationTitle={task ? "Edit Task" : "Create Task"}
+      navigationTitle={task ? "Edit Task" : undefined}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title={task ? "Save Task" : "Create Task"} icon={Icon.Check} onSubmit={submit} />
+          <Action.SubmitForm title={task ? "Save Task" : "Create Task"} icon={Icon.Check} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
-      <Form.TextField
-        id="title"
-        title="Title"
-        placeholder="What needs doing?"
-        defaultValue={task?.title}
-        error={titleError}
-        onChange={() => setTitleError(undefined)}
-      />
-      <Form.Dropdown id="priority" title="Priority" defaultValue={task?.priority ?? ""}>
+      <Form.TextField title="Title" placeholder="What needs doing?" {...itemProps.title} />
+      <Form.Dropdown title="Priority" {...itemProps.priority}>
         <Form.Dropdown.Item value="" title="None" />
         {PRIORITIES.map((p) => (
           <Form.Dropdown.Item key={p.value} value={p.value} title={p.title} />
         ))}
       </Form.Dropdown>
-      <Form.Dropdown id="energy" title="Energy" defaultValue={task?.energy_level ?? ""}>
+      <Form.Dropdown title="Energy" {...itemProps.energy}>
         <Form.Dropdown.Item value="" title="None" />
         {ENERGIES.map((e) => (
           <Form.Dropdown.Item key={e.value} value={e.value} title={e.title} />
         ))}
       </Form.Dropdown>
-      <Form.DatePicker
-        id="due"
-        title="Due Date"
-        type={Form.DatePicker.Type.DateTime}
-        defaultValue={task ? pickerValue(task) : undefined}
-      />
+      <Form.DatePicker title="Due Date" type={Form.DatePicker.Type.DateTime} {...itemProps.due} />
       <Form.TextField
-        id="tags"
         title="Tags"
         placeholder="work, home"
         info="Separate tags with commas or spaces"
-        defaultValue={(task?.tags ?? []).join(", ")}
+        {...itemProps.tags}
       />
     </Form>
   );

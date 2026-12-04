@@ -16,7 +16,7 @@ Tasks from [Kombine](https://kombine.dev) in Raycast. v1 covers tasks only; ther
 | Quick Add Task | Adds a task from one line.                                                  |
 | Create Task    | Form with title, priority, energy, due date and tags.                       |
 
-Task actions: Complete (⌘↵), Skip (only for tasks due today or overdue), Postpone to Tomorrow, Set Priority, Set Energy, Edit Task, Open in Kombine, Delete.
+Task actions: Complete (↵), Skip (only for tasks due today or overdue), Postpone to Tomorrow, Set Priority, Set Energy, Edit Task, Open in Kombine, Delete.
 
 ### Search
 
@@ -30,12 +30,3 @@ Matches title, description and tag names, ignoring case and accents (`zolw` find
 - `!high` / `!med` / `!low` (or `!1` / `!2` / `!3`) sets priority
 - `today` or `tomorrow` as the last word sets a due date
 
-## Development
-
-```sh
-npm install
-npm run dev    # ray develop
-npm test       # unit tests for the pure modules
-npm run lint
-npm run build
-```
