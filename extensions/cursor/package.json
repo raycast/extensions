@@ -5,6 +5,9 @@
   "description": "Search the Grok Build AI code editor documentation and open the matching docs page.",
   "icon": "cursor-icon.png",
   "author": "degouville",
+  "contributors": [
+    "Hadi04"
+  ],
   "categories": [
     "Applications",
     "Developer Tools",
