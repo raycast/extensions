@@ -29,7 +29,6 @@ const uriForType: Record<ContextTypes, string> = {
 export async function play({ id, type, contextUri, uris }: PlayProps = {}) {
   // After the moves to another device asked for so far, so it plays where they leave playback.
   await transfersSettled();
-  const { spotifyClient } = getSpotifyClient();
   let isSpotifyInstalled = false;
 
   try {
@@ -53,8 +52,9 @@ export async function play({ id, type, contextUri, uris }: PlayProps = {}) {
     const activeDevice = devices?.find((device) => device.is_active);
 
     if (!activeDevice && isSpotifyInstalled) {
-      // For uris array, launch Spotify and play those tracks using Web API
-      if (uris && uris.length > 0) {
+      // For uris array, launch Spotify and play those tracks using Web API.
+      // On Windows, opening a URI in Spotify only shows it, so play everything through the Web API there.
+      if ((uris && uris.length > 0) || process.platform === "win32") {
         // We can start spotify by starting script pause
         await runSpotifyScript(SpotifyScriptType.Pause, false);
 
@@ -72,12 +72,7 @@ export async function play({ id, type, contextUri, uris }: PlayProps = {}) {
               // Start playback using Web API
               // If Spotify is not fully launched yet, this may throw an error,
               // so we catch it and retry (unless it's a permanent error)
-              await spotifyClient.putMePlayerPlay(
-                { uris },
-                {
-                  deviceId,
-                },
-              );
+              await startPlayback({ id, type, contextUri, uris }, deviceId);
             } catch (err) {
               if (err instanceof HttpError) {
                 const errorData = JSON.parse(err.data);
