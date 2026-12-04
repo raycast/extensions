@@ -7,6 +7,7 @@ enum FirefoxHelper {
     let id: String
     let title: String
     let url: String
+    var workspace: String? = nil
   }
 
   struct BrowserWindowOutput: Encodable {
@@ -15,6 +16,7 @@ enum FirefoxHelper {
     let tabs: [BrowserTabOutput]
     let space: Int?
     var tabListUnavailable = false
+    var workspaceTabs: [BrowserTabOutput]? = nil
     var activeTabUrl: String? = nil
     var browserProcess: BrowserProcessIdentity? = nil
     var isLastFocused: Bool? = nil
@@ -214,6 +216,11 @@ enum FirefoxHelper {
     return id > 0 ? id : nil
   }
 
+  static func addZenSpaceTabs(to output: inout BrowserWindowOutput, window: AXUIElement, id: CGWindowID) {
+    let url = output.activeTabUrl ?? output.tabs.first(where: { !$0.url.isEmpty })?.url ?? ""
+    output.workspaceTabs = ZenSpaceAccessibility.list(window: window, windowID: id, references: tabReferences, activeURL: url)
+  }
+
   static func handleList(args: [String]) throws {
     guard AXIsProcessTrusted() else {
       throw NSError(
@@ -276,8 +283,12 @@ enum FirefoxHelper {
     var focusedAfter: [Int32: CGWindowID] = [:]
     for pid in pids { focusedAfter[pid] = focusedWindowId(pid: pid) }
     for index in results.indices {
-      guard let id = UInt32(results[index].id), let owner = owners[id],
-        browserProcessIdentity(owner.pid) == owner else { continue }
+      guard let id = UInt32(results[index].id) else { continue }
+      if appName == "Zen", args.dropFirst(2).first == "zen-spaces", let window = axWindowsByWid[id] {
+        addZenSpaceTabs(to: &results[index], window: window, id: id)
+      }
+      // Verified companion process identity is optional for a window discovered directly through AX.
+      guard let owner = owners[id], browserProcessIdentity(owner.pid) == owner else { continue }
       results[index].browserProcess = owner
       if let focused = focusedBefore[owner.pid], focusedAfter[owner.pid] == focused {
         results[index].isLastFocused = id == focused
@@ -339,6 +350,13 @@ enum FirefoxHelper {
 
     guard let targetWindow = foundWindow else {
       throw NSError(domain: "FirefoxAX", code: 5, userInfo: [NSLocalizedDescriptionKey: "Browser window no longer exists"])
+    }
+
+    if appName == "Zen", args.dropFirst(4).first == "zen-spaces" {
+      try focusWindow(targetWindow, pid: ownerPid, windowId: targetWid, unhide: false)
+      try ZenSpaceAccessibility.focus(window: targetWindow, windowID: targetWid, tabID: tabIdStr, references: tabReferences)
+      print("ok")
+      return
     }
 
     let content = inspectBrowserWindow(targetWindow)
