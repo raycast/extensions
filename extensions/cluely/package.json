@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "cluely",
   "title": "Cluely",
-  "description": "Browse Cluely meetings and copy summaries and transcripts. Requires the official Cluely CLI and a signed-in Cluely account.",
+  "description": "Browse Cluely meetings and copy summaries and transcripts using the official Cluely CLI and a signed-in Cluely account.",
   "icon": "icon.png",
   "author": "itsdanielsultan",
   "license": "MIT",
