@@ -73,6 +73,7 @@
       "name": "authorizationUrl",
       "type": "password",
       "title": "Raycast Proxy Authorization URL",
+      "placeholder": "https://oauth.raycast.com/v1/authorize/...",
       "description": "Authorization URL generated at oauth.raycast.com using your approved Brightspace application.",
       "required": false
     },
@@ -80,6 +81,7 @@
       "name": "tokenUrl",
       "type": "password",
       "title": "Raycast Proxy Token URL",
+      "placeholder": "https://oauth.raycast.com/v1/token/...",
       "description": "Token URL generated at oauth.raycast.com. Keep the encoded URL private.",
       "required": false
     },
@@ -87,6 +89,7 @@
       "name": "refreshUrl",
       "type": "password",
       "title": "Raycast Proxy Refresh URL",
+      "placeholder": "https://oauth.raycast.com/v1/refresh-token/...",
       "description": "Refresh-token URL generated at oauth.raycast.com using the same approved Brightspace app.",
       "required": false
     },
@@ -94,6 +97,7 @@
       "name": "accessToken",
       "type": "password",
       "title": "OAuth Access Token",
+      "placeholder": "Your user-authorized OAuth access token",
       "description": "For Access Token mode: a user-authorized token with enrollment:own_enrollment:read and dropbox:folders:read. Never paste browser cookies.",
       "required": false
     },
@@ -117,7 +121,8 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.15.1"
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.1.1",

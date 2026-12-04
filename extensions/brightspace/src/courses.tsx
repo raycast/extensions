@@ -1,39 +1,43 @@
 import { Action, ActionPanel, Icon, List, Keyboard } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { AssignmentList } from "./components/assignment-list";
 import { ErrorState } from "./components/error-state";
 import { Course } from "./lib/api";
 import { accessToken } from "./lib/auth";
 import { api } from "./lib/config";
-import { useLoad } from "./lib/use-load";
 
 function CourseWork({ course }: { course: Course }) {
-  const { data, error, isLoading, refresh } = useLoad(
-    async () => api(await accessToken()).coursework(course),
-    course.id,
+  const { data, error, isLoading, revalidate } = usePromise(
+    async (selectedCourse: Course) => api(await accessToken()).coursework(selectedCourse),
+    [course],
+    { onError: () => undefined },
   );
   return (
     <AssignmentList
       title={course.name}
-      items={data ?? []}
+      items={error ? [] : (data ?? [])}
       isLoading={isLoading}
-      refresh={refresh}
-      errorView={
-        error ? <ErrorState message={error} refresh={refresh} /> : undefined
-      }
+      refresh={revalidate}
+      errorView={!isLoading && error ? <ErrorState message={error.message} refresh={revalidate} /> : undefined}
     />
   );
 }
 
 export default function Courses() {
   const [state, setState] = useState("active");
-  const { data, error, isLoading, refresh } = useLoad(
-    async () => api(await accessToken()).courses(state === "active"),
-    state,
+  const { data, error, isLoading, revalidate } = usePromise(
+    async (courseState: string) => ({
+      courseState,
+      courses: await api(await accessToken()).courses(courseState === "active"),
+    }),
+    [state],
+    { onError: () => undefined },
   );
+  const courses = !error && data?.courseState === state ? data.courses : [];
   return (
     <List
-      isLoading={isLoading}
+      isLoading={isLoading || (data !== undefined && data.courseState !== state)}
       searchBarPlaceholder="Search your courses…"
       searchBarAccessory={
         <List.Dropdown tooltip="Course State" onChange={setState}>
@@ -42,8 +46,8 @@ export default function Courses() {
         </List.Dropdown>
       }
     >
-      {error ? (
-        <ErrorState message={error} refresh={refresh} />
+      {!isLoading && error ? (
+        <ErrorState message={error.message} refresh={revalidate} />
       ) : (
         <List.EmptyView
           title="No Courses"
@@ -53,47 +57,33 @@ export default function Courses() {
               <Action
                 title="Refresh"
                 icon={Icon.ArrowClockwise}
-                onAction={refresh}
+                onAction={revalidate}
                 shortcut={Keyboard.Shortcut.Common.Refresh}
               />
             </ActionPanel>
           }
         />
       )}
-      {(data ?? []).map((course) => (
+      {courses.map((course) => (
         <List.Item
           key={course.id}
           title={course.name}
           subtitle={course.code}
           icon={Icon.Book}
-          accessories={
-            course.pinned
-              ? [{ icon: Icon.Pin, tooltip: "Pinned in Brightspace" }]
-              : []
-          }
+          accessories={course.pinned ? [{ icon: Icon.Pin, tooltip: "Pinned in Brightspace" }] : []}
           actions={
             <ActionPanel>
               <Action.Push
                 title="Browse Assignments"
                 icon={Icon.Document}
-                target={<CourseWork course={course} />}
+                target={<CourseWork key={course.id} course={course} />}
               />
-              {course.url && (
-                <Action.OpenInBrowser
-                  title="Open Course in Brightspace"
-                  url={course.url}
-                />
-              )}
-              {course.url && (
-                <Action.CopyToClipboard
-                  title="Copy Course Link"
-                  content={course.url}
-                />
-              )}
+              {course.url && <Action.OpenInBrowser title="Open Course in Brightspace" url={course.url} />}
+              {course.url && <Action.CopyToClipboard title="Copy Course Link" content={course.url} />}
               <Action
                 title="Refresh"
                 icon={Icon.ArrowClockwise}
-                onAction={refresh}
+                onAction={revalidate}
                 shortcut={Keyboard.Shortcut.Common.Refresh}
               />
             </ActionPanel>

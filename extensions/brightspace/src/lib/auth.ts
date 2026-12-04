@@ -15,10 +15,7 @@ function client(site: string, clientId: string) {
   });
 }
 
-async function exchange(
-  endpoint: string,
-  body: Record<string, string>,
-): Promise<OAuth.TokenResponse> {
+async function exchange(endpoint: string, body: Record<string, string>): Promise<OAuth.TokenResponse> {
   // The Raycast proxy accepts JSON, then sends form-encoded data to Brightspace.
   const response = await fetch(endpoint, {
     method: "POST",
@@ -32,8 +29,7 @@ async function exchange(
       `Brightspace sign-in failed (${response.status}). Check the institution OAuth registration and Raycast proxy configuration, then reconnect.`,
     );
   const tokens = (await response.json()) as OAuth.TokenResponse;
-  if (!tokens.access_token)
-    throw new Error("Brightspace did not return an access token.");
+  if (!tokens.access_token) throw new Error("Brightspace did not return an access token.");
   return tokens;
 }
 
@@ -42,9 +38,7 @@ async function authorize(interactive: boolean) {
   const site = siteOrigin(prefs.siteUrl ?? "");
   if (prefs.authMode === "token") {
     if (!prefs.accessToken?.trim())
-      throw new Error(
-        "Add a user-authorized OAuth access token in Extension Preferences. Do not use browser cookies.",
-      );
+      throw new Error("Add a user-authorized OAuth access token in Extension Preferences. Do not use browser cookies.");
     return prefs.accessToken.trim();
   }
   const clientId = prefs.clientId?.trim();
@@ -67,9 +61,7 @@ async function authorize(interactive: boolean) {
       await oauth.setTokens(tokens);
       return tokens.access_token;
     }
-    throw new Error(
-      "Run Connect Brightspace to sign in before browsing your courses.",
-    );
+    throw new Error("Run Connect Brightspace to sign in before browsing your courses.");
   }
   const authorization = proxyUrl(prefs.authorizationUrl, "authorize");
   const token = proxyUrl(prefs.tokenUrl, "token");

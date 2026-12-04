@@ -1,23 +1,26 @@
+import { usePromise } from "@raycast/utils";
 import { AssignmentList } from "./components/assignment-list";
 import { ErrorState } from "./components/error-state";
 import { accessToken } from "./lib/auth";
 import { api } from "./lib/config";
-import { useLoad } from "./lib/use-load";
 
 export default function Assignments() {
-  const { data, error, isLoading, refresh } = useLoad(async () => {
-    const client = api(await accessToken());
-    return client.assignments(await client.courses());
-  }, "assignments");
+  const { data, error, isLoading, revalidate } = usePromise(
+    async () => {
+      const client = api(await accessToken());
+      return client.assignments(await client.courses());
+    },
+    [],
+    { onError: () => undefined },
+  );
+  const assignments = error ? undefined : data;
   return (
     <AssignmentList
-      items={data?.items ?? []}
-      failures={data?.failures}
+      items={assignments?.items ?? []}
+      failures={assignments?.failures}
       isLoading={isLoading}
-      refresh={refresh}
-      errorView={
-        error ? <ErrorState message={error} refresh={refresh} /> : undefined
-      }
+      refresh={revalidate}
+      errorView={!isLoading && error ? <ErrorState message={error.message} refresh={revalidate} /> : undefined}
     />
   );
 }

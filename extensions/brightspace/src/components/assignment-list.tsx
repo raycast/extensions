@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Color, Icon, List, Keyboard } from "@raycast/api";
 import { useState } from "react";
-import { Assignment, dueDate } from "../lib/api";
+import { Assignment, CourseFailure, dueDate } from "../lib/api";
 
 export function AssignmentList({
   items,
@@ -11,9 +11,9 @@ export function AssignmentList({
   title,
 }: {
   items: Assignment[];
-  failures?: { course: string; message: string }[];
+  failures?: CourseFailure[];
   isLoading: boolean;
-  refresh: () => Promise<void>;
+  refresh: () => void;
   errorView?: React.ReactNode;
   title?: string;
 }) {
@@ -31,8 +31,7 @@ export function AssignmentList({
     })
     .sort(
       (a, b) =>
-        (dueDate(a)?.getTime() ?? Infinity) -
-          (dueDate(b)?.getTime() ?? Infinity) || a.title.localeCompare(b.title),
+        (dueDate(a)?.getTime() ?? Infinity) - (dueDate(b)?.getTime() ?? Infinity) || a.title.localeCompare(b.title),
     );
   return (
     <List
@@ -69,27 +68,20 @@ export function AssignmentList({
         <List.Section title="Some Courses Could Not Be Loaded">
           {failures.map((failure) => (
             <List.Item
-              key={failure.course}
+              key={failure.courseId}
               title={failure.course}
               icon={{ source: Icon.ExclamationMark, tintColor: Color.Orange }}
               detail={<List.Item.Detail markdown={failure.message} />}
               actions={
                 <ActionPanel>
-                  <Action
-                    title="Retry Loading Courses"
-                    icon={Icon.ArrowClockwise}
-                    onAction={refresh}
-                  />
+                  <Action title="Retry Loading Courses" icon={Icon.ArrowClockwise} onAction={refresh} />
                 </ActionPanel>
               }
             />
           ))}
         </List.Section>
       )}
-      <List.Section
-        title="Assignments"
-        subtitle="Course due dates · open Brightspace to check submission status"
-      >
+      <List.Section title="Assignments" subtitle="Course due dates · open Brightspace to check submission status">
         {filtered.map((item) => {
           const due = dueDate(item);
           return (
@@ -104,40 +96,21 @@ export function AssignmentList({
                   markdown={item.description || "No description provided."}
                   metadata={
                     <List.Item.Detail.Metadata>
-                      <List.Item.Detail.Metadata.Label
-                        title="Course"
-                        text={item.courseName}
-                      />
+                      <List.Item.Detail.Metadata.Label title="Course" text={item.courseName} />
                       <List.Item.Detail.Metadata.Label
                         title="Course Due Date"
                         text={due?.toLocaleString() ?? "No due date"}
                       />
-                      <List.Item.Detail.Metadata.Label
-                        title="Your Deadline and Submission"
-                        text="Check Brightspace"
-                      />
+                      <List.Item.Detail.Metadata.Label title="Your Deadline and Submission" text="Check Brightspace" />
                     </List.Item.Detail.Metadata>
                   }
                 />
               }
               actions={
                 <ActionPanel>
-                  {item.courseUrl && (
-                    <Action.OpenInBrowser
-                      title="Open Course in Brightspace"
-                      url={item.courseUrl}
-                    />
-                  )}
-                  {item.courseUrl && (
-                    <Action.CopyToClipboard
-                      title="Copy Course Link"
-                      content={item.courseUrl}
-                    />
-                  )}
-                  <Action.CopyToClipboard
-                    title="Copy Assignment Title"
-                    content={item.title}
-                  />
+                  {item.courseUrl && <Action.OpenInBrowser title="Open Course in Brightspace" url={item.courseUrl} />}
+                  {item.courseUrl && <Action.CopyToClipboard title="Copy Course Link" content={item.courseUrl} />}
+                  <Action.CopyToClipboard title="Copy Assignment Title" content={item.title} />
                   <Action
                     title="Refresh"
                     icon={Icon.ArrowClockwise}
