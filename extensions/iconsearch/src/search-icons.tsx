@@ -20,6 +20,7 @@ import {
   getCachedAccess,
   getSessionToken,
   refreshAccess,
+  reopenSignIn,
   resumeSignIn,
   signOut,
 } from "./auth";
@@ -575,7 +576,7 @@ export default function Command() {
         navigationTitle="IconSearch"
         isLoading={isLoading || isConnecting}
         searchBarPlaceholder="Sign in or create a free IconSearch account"
-        actions={<AuthActions connect={connect} />}
+        actions={<AuthActions connect={connect} isConnecting={isConnecting} />}
       >
         <List.EmptyView
           icon={Icon.PersonCircle}
@@ -587,10 +588,12 @@ export default function Command() {
           description={
             error ||
             (isConnecting
-              ? "Approve the connection in your browser, then return to Raycast."
+              ? "Approve the connection in your browser. If you closed the tab, use Reopen Approval Link."
               : `Connect a free IconSearch account to search ${SEARCHABLE_ICON_COUNT.toLocaleString("en-US")} icons.`)
           }
-          actions={<AuthActions connect={connect} />}
+          actions={
+            <AuthActions connect={connect} isConnecting={isConnecting} />
+          }
         />
       </List>
     );
@@ -702,14 +705,38 @@ export default function Command() {
   );
 }
 
-function AuthActions({ connect }: { connect: () => Promise<void> }) {
+function AuthActions({
+  connect,
+  isConnecting,
+}: {
+  connect: () => Promise<void>;
+  isConnecting: boolean;
+}) {
   return (
     <ActionPanel>
-      <Action
-        title="Sign in or Create Account"
-        icon={Icon.Key}
-        onAction={() => void connect()}
-      />
+      {isConnecting ? (
+        <Action
+          title="Reopen Approval Link"
+          icon={Icon.ArrowClockwise}
+          onAction={async () => {
+            try {
+              await reopenSignIn();
+            } catch (error) {
+              await showToast({
+                style: Toast.Style.Failure,
+                title: "Could not reopen approval link",
+                message: error instanceof Error ? error.message : undefined,
+              });
+            }
+          }}
+        />
+      ) : (
+        <Action
+          title="Sign in or Create Account"
+          icon={Icon.Key}
+          onAction={() => void connect()}
+        />
+      )}
       <Action.OpenInBrowser title="Open IconSearch" url={API_BASE} />
     </ActionPanel>
   );

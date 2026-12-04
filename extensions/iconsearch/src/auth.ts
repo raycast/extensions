@@ -1,6 +1,7 @@
 import { LocalStorage, Toast, open, showToast } from "@raycast/api";
 import {
   ACCESS_CACHE_KEY,
+  API_BASE,
   AUTH_API_URL,
   PENDING_SIGN_IN_KEY,
   PRODUCT,
@@ -11,7 +12,6 @@ import { readJson, writeJson } from "./storage";
 
 type DeviceStartResponse = {
   deviceCode?: unknown;
-  verificationUriComplete?: unknown;
   expiresIn?: unknown;
   interval?: unknown;
   error?: unknown;
@@ -31,6 +31,7 @@ type PendingSignIn = {
 };
 
 type ApprovedSession = { token: string; access: ExtensionAccess };
+const DEVICE_CODE_PATTERN = /^[A-Za-z0-9_-]{16,256}$/;
 let approvalPoll: Promise<ApprovedSession> | undefined;
 
 export async function getSessionToken(): Promise<string> {
@@ -103,8 +104,7 @@ export async function beginSignIn(): Promise<ApprovedSession> {
       );
 
     const deviceCode = stringFrom(startPayload.deviceCode);
-    const verificationUrl = stringFrom(startPayload.verificationUriComplete);
-    if (!deviceCode || !verificationUrl)
+    if (!DEVICE_CODE_PATTERN.test(deviceCode))
       throw new Error("The sign-in response was incomplete.");
 
     const expiresIn = numberFrom(startPayload.expiresIn, 600);
@@ -119,7 +119,7 @@ export async function beginSignIn(): Promise<ApprovedSession> {
     toast.message =
       "Finish sign-in in your browser. Raycast will update automatically.";
 
-    await open(verificationUrl);
+    await openApprovalLink(deviceCode);
     const session = await pollApproval(pending);
     toast.style = Toast.Style.Success;
     toast.title = "IconSearch connected";
@@ -141,6 +141,27 @@ export async function resumeSignIn(): Promise<ApprovedSession | undefined> {
   );
   if (!pending) return;
   return pollApproval(pending);
+}
+
+export async function reopenSignIn(): Promise<void> {
+  const pending = await readJson<PendingSignIn | undefined>(
+    PENDING_SIGN_IN_KEY,
+    undefined,
+  );
+  if (!pending || !DEVICE_CODE_PATTERN.test(pending.deviceCode)) {
+    throw new Error("The approval link isn’t ready. Try again in a moment.");
+  }
+  if (Date.now() >= pending.deadline) {
+    throw new Error("The approval link has expired. Start sign-in again.");
+  }
+  await openApprovalLink(pending.deviceCode);
+}
+
+function openApprovalLink(deviceCode: string) {
+  const url = new URL("/connect", API_BASE);
+  url.searchParams.set("product", PRODUCT);
+  url.searchParams.set("code", deviceCode);
+  return open(url.toString());
 }
 
 function pollApproval(pending: PendingSignIn): Promise<ApprovedSession> {
