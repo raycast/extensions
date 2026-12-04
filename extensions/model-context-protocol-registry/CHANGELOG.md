@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add anon.li MCP Server] - {PR_MERGE_DATE}
+## [Add anon.li MCP Server] - 2026-12-04
 
 - Add anon.li to the official registry: manage email aliases, recipients, end-to-end encrypted file drops and encrypted forms. Hosted Streamable HTTP server at https://anon.li/api/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
