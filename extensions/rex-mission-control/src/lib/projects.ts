@@ -3,6 +3,7 @@ import { useCachedPromise, useCachedState, usePromise } from "@raycast/utils";
 import { readdirSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { useRef } from "react";
 import { Project } from "./model";
 import { script } from "./rex";
 
@@ -67,31 +68,32 @@ async function hostProjects(host: string): Promise<Project[]> {
 type Listed = { host: string; projects?: Project[]; error?: string };
 
 /**
- * The projects on this Mac, and those on the given hosts once the live ones have answered. What a
+ * The projects on this Mac, and those on the given hosts as each of the live ones answers. What a
  * host said last time is shown until then. A host that can't be listed is returned in failed.
  */
 export function useProjects(hosts: string[], live: string[]) {
   const local = useCachedPromise(async () => localProjects(), []);
   const [remote, setRemote] = useCachedState<Record<string, Project[]>>("remote-projects", {});
-  // A reply to an older request, such as one from before a refresh, is dropped by usePromise
+  // A newer request, such as a refresh, aborts the one before, so an older reply can't replace a newer list
+  const abortable = useRef<AbortController>(null);
   const listed = usePromise(
-    (reachable: string) =>
-      Promise.all(
+    (reachable: string) => {
+      const signal = abortable.current?.signal;
+      return Promise.all(
         (reachable ? reachable.split("\n") : []).map((host): Promise<Listed> =>
           hostProjects(host).then(
-            (projects) => ({ host, projects }),
+            // Each host's projects are shown as soon as it answers, without waiting on the others
+            (projects) => {
+              if (!signal?.aborted) setRemote((all) => ({ ...all, [host]: projects }));
+              return { host, projects };
+            },
             (error) => ({ host, error: error instanceof Error ? error.message : String(error) }),
           ),
         ),
-      ),
-    [live.join("\n")],
-    {
-      onData: (results) =>
-        setRemote((all) => ({
-          ...all,
-          ...Object.fromEntries(results.flatMap(({ host, projects }) => (projects ? [[host, projects]] : []))),
-        })),
+      );
     },
+    [live.join("\n")],
+    { abortable },
   );
 
   return {
