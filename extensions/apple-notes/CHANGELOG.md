@@ -1,5 +1,9 @@
 # Apple Notes Changelog
 
+## [Large Library Fix] - {PR_MERGE_DATE}
+
+- Fix "Search Notes" running out of memory with large note libraries by memoizing and indexing note data and only querying shared-note invitations (#29078)
+
 ## [Meeting Notes to Actions Skill] - 2026-09-24
 
 - Update to Raycast API 2.5.0 for public bundled-skill support.
