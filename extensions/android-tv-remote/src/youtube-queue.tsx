@@ -159,6 +159,7 @@ export default function YouTubeQueueCommand() {
 
   return (
     <List
+      filtering={false}
       isLoading={isLoading}
       searchText={query}
       onSearchTextChange={setQuery}

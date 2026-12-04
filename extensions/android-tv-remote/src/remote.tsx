@@ -340,18 +340,18 @@ export default function RemoteCommand() {
 
   /**
    * Room-safe interactive Power handler (used by `P`, `⌥P`, and the Power list row):
-   * - Wakes ONLY when the currently selected `activeTv` is already confirmed in standby.
+   * - Keeps saved `castSnap` status for display only.
+   * - Wakes immediately only when the already-connected target client reports live standby.
    * - Otherwise connects to `activeTv` first and inspects THAT target client's own `RemoteStart`
-   *   telemetry after connecting: if the new room's TV reports standby (`confirmedOn === false`),
-   *   does nothing instead of sending `power_toggle` from a previous room's stale state.
+   *   telemetry after connecting: if standby (`confirmedOn === false`), wakes the target TV;
+   *   if awake (`confirmedOn === true`), sends `power_toggle`; otherwise sends discrete `sleep`.
    */
   const handlePowerAction = useCallback(async () => {
     const targetTv = activeTv;
     if (!targetTv) return;
 
     const knownStandbyForTarget =
-      (connectedTvIdRef.current === targetTv.id && Boolean(liveState?.powerStateKnown) && !liveState?.poweredOn) ||
-      (!liveState && castSnap?.tvId === targetTv.id && castSnap.poweredOn === false);
+      connectedTvIdRef.current === targetTv.id && Boolean(liveState?.powerStateKnown) && !liveState?.poweredOn;
 
     if (knownStandbyForTarget) {
       await sendKey("wakeup");
@@ -363,9 +363,10 @@ export default function RemoteCommand() {
       const confirmedOn = await client.waitForPowerState(450);
 
       if (confirmedOn === false) {
-        // Target TV reported it is already in standby — never toggle it back on!
+        // Target TV confirmed live standby — update local state and wake it instead of toggling off/on blindly
         setLiveState({ ...client.state });
         setCastSnap((prev) => (prev && prev.tvId === targetTv.id ? { ...prev, poweredOn: false } : prev));
+        await sendKey("wakeup");
         return;
       }
 
@@ -382,7 +383,7 @@ export default function RemoteCommand() {
     } catch (err) {
       await showFailureToast(err, { title: "Power command failed" });
     }
-  }, [activeTv, castSnap, ensureConnectedClient, flashHudFeedback, liveState, sendKey]);
+  }, [activeTv, ensureConnectedClient, flashHudFeedback, liveState, sendKey]);
 
   useEffect(() => {
     if (mode !== "remote" || !searchText) return;

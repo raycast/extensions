@@ -1,5 +1,5 @@
 import { Icon, Keyboard, LaunchType, MenuBarExtra, showHUD } from "@raycast/api";
-import { showFailureToast, useCachedPromise } from "@raycast/utils";
+import { useCachedPromise } from "@raycast/utils";
 import { CURATED_TV_APPS } from "./core/app-catalog";
 import {
   getActiveTvSync,
@@ -15,6 +15,11 @@ import { CastV2Client } from "./protocols/cast-v2/cast-client";
 const QUICK_MENU_APPS = CURATED_TV_APPS.filter((a) =>
   ["youtube", "netflix", "prime-video", "disney-plus", "spotify", "plex"].includes(a.id)
 );
+
+async function showMenuBarFailure(title: string, err: unknown): Promise<void> {
+  const detail = err instanceof Error ? err.message : String(err);
+  await showHUD(detail ? `${title}: ${detail}` : title);
+}
 
 export default function MenuBarCommand() {
   const syncTv = getActiveTvSync();
@@ -71,7 +76,7 @@ export default function MenuBarCommand() {
       await showHUD(`${activeTv.name}: Volume ${percent}%`);
       revalidate();
     } catch (err) {
-      await showFailureToast(err, { title: "Failed to set TV volume" });
+      await showMenuBarFailure("Failed to set TV volume", err);
     } finally {
       cast.disconnect();
     }
@@ -116,7 +121,7 @@ export default function MenuBarCommand() {
                   await dispatchQuickRemoteAction("play_pause", activeTv);
                   revalidate();
                 } catch (err) {
-                  await showFailureToast(err, { title: "Playback command failed" });
+                  await showMenuBarFailure("Playback command failed", err);
                 }
               }}
             />
@@ -128,7 +133,7 @@ export default function MenuBarCommand() {
                   await dispatchQuickRemoteAction("mute", activeTv);
                   revalidate();
                 } catch (err) {
-                  await showFailureToast(err, { title: "Mute command failed" });
+                  await showMenuBarFailure("Mute command failed", err);
                 }
               }}
             />
@@ -144,7 +149,7 @@ export default function MenuBarCommand() {
                     try {
                       await dispatchQuickRemoteAction("volume_up", activeTv);
                     } catch (err) {
-                      await showFailureToast(err, { title: "Volume Up failed" });
+                      await showMenuBarFailure("Volume Up failed", err);
                     }
                   }}
                 />
@@ -155,7 +160,7 @@ export default function MenuBarCommand() {
                     try {
                       await dispatchQuickRemoteAction("volume_down", activeTv);
                     } catch (err) {
-                      await showFailureToast(err, { title: "Volume Down failed" });
+                      await showMenuBarFailure("Volume Down failed", err);
                     }
                   }}
                 />
@@ -180,7 +185,7 @@ export default function MenuBarCommand() {
                     await launchTvApp(app, activeTv);
                     await showHUD(`Launched ${app.name} on ${activeTv.name}`);
                   } catch (err) {
-                    await showFailureToast(err, { title: `Failed to launch ${app.name}` });
+                    await showMenuBarFailure(`Failed to launch ${app.name}`, err);
                   }
                 }}
               />
@@ -195,7 +200,7 @@ export default function MenuBarCommand() {
                 try {
                   await dispatchQuickRemoteAction("settings", activeTv);
                 } catch (err) {
-                  await showFailureToast(err, { title: "Failed to open TV Settings" });
+                  await showMenuBarFailure("Failed to open TV Settings", err);
                 }
               }}
             />
@@ -208,7 +213,7 @@ export default function MenuBarCommand() {
                   await showHUD(`Woke ${activeTv.name}`);
                   revalidate();
                 } catch (err) {
-                  await showFailureToast(err, { title: "Wake failed" });
+                  await showMenuBarFailure("Wake failed", err);
                 }
               }}
             />
@@ -221,7 +226,7 @@ export default function MenuBarCommand() {
                   await showHUD(`${activeTv.name} sleeping`);
                   revalidate();
                 } catch (err) {
-                  await showFailureToast(err, { title: "Sleep failed" });
+                  await showMenuBarFailure("Sleep failed", err);
                 }
               }}
             />
