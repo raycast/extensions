@@ -14,6 +14,8 @@ export type ContrastContext = {
   flow?: PickFlow;
   /** Palette Matrix colors. A matrix pick adds to this list. */
   colors?: string[];
+  /** Palette generator only: the palette name, kept while you pick a new base color. */
+  name?: string;
   /** Matrix only: keep picking colors until Escape. */
   repeat?: boolean;
 };

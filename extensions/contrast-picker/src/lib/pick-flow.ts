@@ -22,7 +22,7 @@ export async function runPickFlow(context: ContrastContext) {
 async function pickPair(context: ContrastContext) {
   const flow = context.flow ?? "contrast";
   const pick = context.pick ?? "both";
-  const kept: ContrastContext = { foreground: context.foreground, background: context.background };
+  const kept: ContrastContext = { foreground: context.foreground, background: context.background, name: context.name };
   let { foreground, background } = kept;
 
   if (pick !== "background") {
@@ -39,7 +39,7 @@ async function pickPair(context: ContrastContext) {
     background = picked;
   }
 
-  await openResult({ foreground, background }, flow);
+  await openResult({ foreground, background, name: context.name }, flow);
 }
 
 /** Escape during a single re-pick goes back to the result with the old colors. Escape in a full pick just stops. */

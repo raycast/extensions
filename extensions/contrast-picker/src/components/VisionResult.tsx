@@ -113,7 +113,12 @@ export default function VisionResult(props: Props) {
               icon={Icon.Eye}
               onAction={() => push(<ContrastResult foreground={colors.foreground} background={colors.background} />)}
             />
-            <Action.CopyToClipboard title="Copy Report" content={report} shortcut={Keyboard.Shortcut.Common.Copy} />
+            <Action.CopyToClipboard
+              icon={Icon.Clipboard}
+              title="Copy Report"
+              content={report}
+              shortcut={Keyboard.Shortcut.Common.Copy}
+            />
           </ActionPanel.Section>
           <ActionPanel.Section title="Pick">
             <Action
@@ -146,6 +151,7 @@ export default function VisionResult(props: Props) {
               .filter((row) => row.vision !== "normal")
               .map((row) => (
                 <Action.CopyToClipboard
+                  icon={Icon.Clipboard}
                   key={row.vision}
                   title={`Copy ${row.title} Colors`}
                   content={`${toHex(row.fg)} on ${toHex(row.bg)}`}

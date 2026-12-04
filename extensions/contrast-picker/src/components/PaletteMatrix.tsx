@@ -1,11 +1,12 @@
 import { Action, ActionPanel, Color, Detail, Icon, Keyboard, useNavigation } from "@raycast/api";
-import { showFailureToast, useLocalStorage } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { useMemo, useState } from "react";
 import { RGB, nearestTailwind, toHex } from "../lib/color";
 import { formatLc, formatRatio } from "../lib/contrast";
 import { VISIONS, Vision, simulate } from "../lib/cvd";
 import { pickForMatrix } from "../lib/launch";
 import { LEVEL_LABEL, MAX_COLORS, MatrixCell, buildMatrix, levelCounts, rankedPairs, solidColor } from "../lib/matrix";
+import { savePalette } from "../lib/palette-store";
 import { matrixImage } from "../lib/preview";
 import ContrastResult from "./ContrastResult";
 import PaletteForm from "./PaletteForm";
@@ -17,13 +18,24 @@ const BEST_PAIRS = 12;
 /** A grid of every text and background pair in a palette, with the WCAG level of each pair. */
 export default function PaletteMatrix(props: Props) {
   const { push } = useNavigation();
-  const saved = useLocalStorage<string[]>("matrix-colors", []);
   const [colors, setColorsState] = useState(props.colors);
   const [vision, setVision] = useState<Vision>("normal");
 
-  function setColors(next: string[]) {
-    setColorsState(next);
-    saved.setValue(next).catch(() => undefined);
+  // Remember every palette that opens here (typed, picked or from the clipboard) for the next launch.
+  usePromise(savePalette, [props.colors], {
+    onError: (error) => {
+      showFailureToast(error, { title: "Could not save the palette" });
+    },
+  });
+
+  /** Changes the palette only after it is saved. */
+  async function setColors(next: string[]) {
+    try {
+      await savePalette(next);
+      setColorsState(next);
+    } catch (error) {
+      await showFailureToast(error, { title: "Could not save the palette" });
+    }
   }
 
   const result = useMemo(() => {
@@ -121,6 +133,7 @@ export default function PaletteMatrix(props: Props) {
               ))}
             </ActionPanel.Submenu>
             <Action.CopyToClipboard
+              icon={Icon.Clipboard}
               title="Copy Passing Pairs"
               content={passingReport}
               shortcut={Keyboard.Shortcut.Common.Copy}
@@ -179,8 +192,8 @@ export default function PaletteMatrix(props: Props) {
             </ActionPanel.Submenu>
           </ActionPanel.Section>
           <ActionPanel.Section title="Copy">
-            <Action.CopyToClipboard title="Copy Matrix as Markdown" content={markdownTable} />
-            <Action.CopyToClipboard title="Copy Colors" content={solid.map(toHex).join("\n")} />
+            <Action.CopyToClipboard icon={Icon.Clipboard} title="Copy Matrix as Markdown" content={markdownTable} />
+            <Action.CopyToClipboard icon={Icon.Clipboard} title="Copy Colors" content={solid.map(toHex).join("\n")} />
           </ActionPanel.Section>
         </ActionPanel>
       }

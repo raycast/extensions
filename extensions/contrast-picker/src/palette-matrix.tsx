@@ -1,9 +1,10 @@
 import { Clipboard, Detail, LaunchProps } from "@raycast/api";
-import { useLocalStorage, usePromise } from "@raycast/utils";
+import { usePromise } from "@raycast/utils";
 import PaletteForm from "./components/PaletteForm";
 import PaletteMatrix from "./components/PaletteMatrix";
 import { extractColors } from "./lib/extract";
 import { uniqueColors } from "./lib/matrix";
+import { loadPalette } from "./lib/palette-store";
 import { getPreferences } from "./lib/settings";
 import { ContrastContext } from "./lib/types";
 
@@ -20,22 +21,22 @@ async function readClipboardPalette(): Promise<string[]> {
 }
 
 /**
- * Colors come from, in order: a pick, the argument, the last palette, the clipboard.
- * Two or more colors open the matrix. Fewer open a form.
+ * Colors come from a pick or the argument. When there are none, the last palette is used, then the clipboard.
+ * Two or more colors open the matrix. Fewer open a form, so a picked color is never lost.
  */
 export default function Command(props: Props) {
   const { useClipboard } = getPreferences();
-  const saved = useLocalStorage<string[]>("matrix-colors", []);
   const given = uniqueColors(props.launchContext?.colors ?? extractColors(props.arguments.colors));
-  const needsSaved = given.length < 2;
-  const needsClipboard = useClipboard && needsSaved && !saved.isLoading && (saved.value ?? []).length < 2;
+  const needsFallback = given.length === 0;
+
+  const saved = usePromise(loadPalette, [], { execute: needsFallback });
+  const savedColors = uniqueColors(saved.data ?? []);
+  const needsClipboard = useClipboard && needsFallback && !saved.isLoading && savedColors.length < 2;
   const clipboard = usePromise(readClipboardPalette, [], { execute: needsClipboard });
 
-  if (needsSaved && (saved.isLoading || (needsClipboard && clipboard.isLoading))) return <Detail isLoading />;
+  if (needsFallback && (saved.isLoading || (needsClipboard && clipboard.isLoading))) return <Detail isLoading />;
 
-  const fromSaved = uniqueColors(saved.value ?? []);
-  const colors =
-    given.length >= 2 ? given : fromSaved.length >= 2 ? fromSaved : uniqueColors([...given, ...(clipboard.data ?? [])]);
+  const colors = !needsFallback ? given : savedColors.length >= 2 ? savedColors : (clipboard.data ?? []);
 
   if (colors.length >= 2) return <PaletteMatrix colors={colors} />;
   return <PaletteForm colors={colors} />;

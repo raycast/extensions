@@ -11,7 +11,11 @@ const RESULT_COMMAND: Record<PickFlow, string> = {
 /** Opens the result command of a flow with the given colors. */
 export function openResult(context: ContrastContext, flow: PickFlow = "contrast") {
   const data: ContrastContext =
-    flow === "matrix" ? { colors: context.colors } : { foreground: context.foreground, background: context.background };
+    flow === "matrix"
+      ? { colors: context.colors }
+      : flow === "palette"
+        ? { foreground: context.foreground, name: context.name }
+        : { foreground: context.foreground, background: context.background };
   return launchCommand({ name: RESULT_COMMAND[flow], type: LaunchType.UserInitiated, context: data });
 }
 
@@ -24,6 +28,15 @@ export function pickAgain(pick: PickTarget, current: ContrastContext, flow: Pick
     name: "pick-and-check",
     type: LaunchType.UserInitiated,
     context: { foreground: current.foreground, background: current.background, pick, flow } satisfies ContrastContext,
+  });
+}
+
+/** Picks a new base color for the palette generator. The name comes back with the color. */
+export function pickBaseColor(color: string | undefined, name: string | undefined) {
+  return launchCommand({
+    name: "pick-and-check",
+    type: LaunchType.UserInitiated,
+    context: { foreground: color, name, pick: "foreground", flow: "palette" } satisfies ContrastContext,
   });
 }
 

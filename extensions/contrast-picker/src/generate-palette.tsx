@@ -23,6 +23,7 @@ export default function Command(props: Props) {
   if (needsClipboard && clipboard.isLoading) return <Detail isLoading />;
 
   const color = given ?? clipboard.data;
-  if (color) return <PaletteGenerator color={color} name={props.arguments.name} />;
-  return <GeneratorForm name={props.arguments.name} />;
+  const name = props.launchContext?.name ?? props.arguments.name;
+  if (color) return <PaletteGenerator color={color} name={name} />;
+  return <GeneratorForm name={name} />;
 }

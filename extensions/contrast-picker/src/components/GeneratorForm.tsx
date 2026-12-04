@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Form, Icon, useNavigation } from "@raycast/api";
 import { showFailureToast, useForm } from "@raycast/utils";
 import { parseColor } from "../lib/color";
-import { pickAgain } from "../lib/launch";
+import { pickBaseColor } from "../lib/launch";
 import PaletteGenerator from "./PaletteGenerator";
 
 type Values = { color: string; name: string };
@@ -45,9 +45,7 @@ export default function GeneratorForm(props: Props) {
             title="Pick Base Color"
             icon={Icon.EyeDropper}
             shortcut={{ modifiers: ["cmd"], key: "f" }}
-            onAction={() =>
-              pickAgain("foreground", { foreground: values.color }, "palette").catch((error) => showFailureToast(error))
-            }
+            onAction={() => pickBaseColor(values.color, values.name).catch((error) => showFailureToast(error))}
           />
         </ActionPanel>
       }

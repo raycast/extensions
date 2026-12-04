@@ -3,7 +3,7 @@ import { showFailureToast } from "@raycast/utils";
 import { useMemo, useState } from "react";
 import { parseColor, resolvePair, toHex, toOklchString } from "../lib/color";
 import { formatRatio } from "../lib/contrast";
-import { pickAgain } from "../lib/launch";
+import { pickBaseColor } from "../lib/launch";
 import { LEVEL_LABEL, PairLevel } from "../lib/matrix";
 import { PaletteFormat, formatPalette, generatePalette, innerPairs, paletteName, textSteps } from "../lib/palette";
 import { paletteImage } from "../lib/preview";
@@ -96,6 +96,7 @@ export default function PaletteGenerator(props: Props) {
           <ActionPanel.Section>
             {FORMATS.map(({ format, title }, i) => (
               <Action.CopyToClipboard
+                icon={Icon.Clipboard}
                 key={format}
                 title={title}
                 content={formatPalette(swatches, name, format)}
@@ -150,11 +151,7 @@ export default function PaletteGenerator(props: Props) {
               title="Pick Base Color"
               icon={Icon.EyeDropper}
               shortcut={{ modifiers: ["cmd"], key: "f" }}
-              onAction={() =>
-                pickAgain("foreground", { foreground: input.color }, "palette").catch((error) =>
-                  showFailureToast(error),
-                )
-              }
+              onAction={() => pickBaseColor(input.color, name).catch((error) => showFailureToast(error))}
             />
             <Action
               title="Edit Color and Name"

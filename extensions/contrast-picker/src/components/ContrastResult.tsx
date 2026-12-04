@@ -126,6 +126,7 @@ export default function ContrastResult(props: Props) {
                 if (content === undefined) return null;
                 return (
                   <Action.CopyToClipboard
+                    icon={Icon.Clipboard}
                     key={format}
                     title={`Copy Fix as ${title}`}
                     content={content}
@@ -142,8 +143,16 @@ export default function ContrastResult(props: Props) {
             </ActionPanel.Section>
           ) : (
             <ActionPanel.Section title="Colors">
-              <Action.CopyToClipboard title="Copy Text Color" content={formatColor(fg, preferences.copyFormat)} />
-              <Action.CopyToClipboard title="Copy Background Color" content={formatColor(bg, preferences.copyFormat)} />
+              <Action.CopyToClipboard
+                icon={Icon.Clipboard}
+                title="Copy Text Color"
+                content={formatColor(fg, preferences.copyFormat)}
+              />
+              <Action.CopyToClipboard
+                icon={Icon.Clipboard}
+                title="Copy Background Color"
+                content={formatColor(bg, preferences.copyFormat)}
+              />
             </ActionPanel.Section>
           )}
           <ActionPanel.Section title="Pick">
@@ -232,6 +241,7 @@ export default function ContrastResult(props: Props) {
                     "";
                   return (
                     <Action.CopyToClipboard
+                      icon={Icon.Clipboard}
                       key={`${fix.target}-${fix.mode}`}
                       title={`${fixTitle(fix)} — ${content.split("\n")[0]}`}
                       content={content}
@@ -241,11 +251,13 @@ export default function ContrastResult(props: Props) {
               </ActionPanel.Submenu>
             )}
             <Action.CopyToClipboard
+              icon={Icon.Clipboard}
               title="Copy Report"
               shortcut={Keyboard.Shortcut.Common.Copy}
               content={plainReport(fg, bg, report, font.sizePx, font.weight, primary)}
             />
             <Action.CopyToClipboard
+              icon={Icon.Clipboard}
               title="Copy Original Colors"
               content={`${formatColor(fg, preferences.copyFormat)} on ${formatColor(bg, preferences.copyFormat)}`}
             />
