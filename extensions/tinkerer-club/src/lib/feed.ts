@@ -169,6 +169,14 @@ function collection(value: JsonValue, keys: readonly string[]): JsonValue[] {
   return [];
 }
 
+export function reportedCommentCount(value: JsonValue): number | undefined {
+  const payload = unwrapPayload(value);
+  const post = isJsonObject(payload) && isJsonObject(payload.post) ? payload.post : payload;
+  if (!isJsonObject(post)) return undefined;
+
+  return optionalNumber(post, ["commentCount", "commentsCount", "replyCount"]);
+}
+
 export function parseFeedPage(value: JsonValue, baseUrl: string): FeedPage {
   const payload = unwrapPayload(value);
   const items = collection(payload, ["items", "posts", "results"]);
