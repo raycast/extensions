@@ -10,13 +10,14 @@ WorldRouter is an OpenAI-compatible gateway: one API key reaches Claude, GPT, Ge
 3. Install this extension.
 4. Select WorldRouter in Raycast's model picker and allow its models.
 5. Enter your WorldRouter API key when Raycast requests it.
-6. Select a model, for example `claude-sonnet-5-5`.
+6. Select a model, for example `claude-opus-5-5:value-lite`.
 
 WorldRouter charges your balance for requests. Raycast Pro does not pay for WorldRouter usage.
 
 ## Capabilities
 
-The extension reads the chat models available to your key from WorldRouter's `/v1/models` endpoint and lists Claude models first.
+The extension reads the chat models available to your key from WorldRouter's `/v1/models` endpoint and lists `claude-opus-5-5:value-lite` and `claude-sonnet-4-6:value-lite` first.
+A suffix such as `:value-lite` selects one of WorldRouter's pricing routes for the same model; the [model pages](https://router.worldclaw.ai/models) list each route's price.
 It sends text, images, and tool results through WorldRouter's Chat Completions endpoint and streams the reply.
 Raycast executes tools and sends their results on the next turn.
 Image attachments are enabled for Claude, GPT, and Gemini models.

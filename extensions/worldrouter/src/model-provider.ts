@@ -10,7 +10,7 @@ const nonChatModel =
   /image|dall-e|embed|tts|whisper|transcri|speech|audio|rerank|moderation|video|veo|sora|kling|seedance/i;
 const visionModel = /^(claude|gpt|gemini|o\d)/i;
 // Show the recommended models first, then Claude and the other families in a stable order.
-const pinned = ["claude-sonnet-5-5", "claude-opus-5-5"];
+const pinned = ["claude-opus-5-5:value-lite", "claude-sonnet-4-6:value-lite"];
 const familyOrder = ["claude", "gpt", "gemini", "deepseek"];
 
 const catalogSchema = z.object({
