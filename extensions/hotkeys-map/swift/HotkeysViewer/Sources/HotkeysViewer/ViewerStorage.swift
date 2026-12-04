@@ -1,15 +1,11 @@
 import Foundation
-import Security
 
 enum ViewerError: LocalizedError {
     case invalid(String)
-    case keychain(OSStatus)
 
     var errorDescription: String? {
         switch self {
         case .invalid(let message): return message
-        case .keychain(let status):
-            return "Keychain: " + ((SecCopyErrorMessageString(status, nil) as String?) ?? String(status))
         }
     }
 }
@@ -83,47 +79,5 @@ enum ViewerStorage {
         try file.write(contentsOf: data)
         try file.close()
         guard rename(path, url.path) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
-    }
-}
-
-enum MCPToken {
-    private static var query: [String: Any] {
-        [kSecClass as String: kSecClassGenericPassword,
-         kSecAttrService as String: "com.raycast.extensions.hotkeys-map.mcp",
-         kSecAttrAccount as String: "bearer-token"]
-    }
-
-    static func read() throws -> String? {
-        var lookup = query
-        lookup[kSecReturnData as String] = true
-        var result: CFTypeRef?
-        let status = SecItemCopyMatching(lookup as CFDictionary, &result)
-        if status == errSecItemNotFound { return nil }
-        guard status == errSecSuccess else { throw ViewerError.keychain(status) }
-        guard let data = result as? Data, let token = String(data: data, encoding: .utf8) else {
-            throw ViewerError.invalid("Invalid token in Keychain.")
-        }
-        return token
-    }
-
-    static func set(_ token: String) throws {
-        guard !token.isEmpty, token.utf8.count <= 8192,
-              token.utf8.allSatisfy({ (33...126).contains($0) }) else {
-            throw ViewerError.invalid("Enter a bearer token of at most 8192 ASCII characters without spaces.")
-        }
-        let attributes = [kSecValueData as String: Data(token.utf8)]
-        var status = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
-        if status == errSecItemNotFound {
-            var item = query
-            item[kSecValueData as String] = Data(token.utf8)
-            item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-            status = SecItemAdd(item as CFDictionary, nil)
-        }
-        guard status == errSecSuccess else { throw ViewerError.keychain(status) }
-    }
-
-    static func clear() throws {
-        let status = SecItemDelete(query as CFDictionary)
-        guard status == errSecSuccess || status == errSecItemNotFound else { throw ViewerError.keychain(status) }
     }
 }

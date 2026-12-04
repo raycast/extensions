@@ -1408,11 +1408,10 @@
     </div>
     <p class="panel-meta">Optionally connect to your local <strong>Raycast MCP Server</strong> (<code>http://127.0.0.1:8267/mcp</code>, requires Raycast Pro) to pull live hotkeys, aliases, and Hyper Key settings—and apply rebinds directly. On Raycast Free, you can edit, rebind, and use <strong>JSON Import / Export</strong> without MCP.</p>
     <input id="mcpUrlInput" class="search-input" style="width:100%; padding-left:12px" value="http://127.0.0.1:8267/mcp" placeholder="MCP Endpoint URL" />
-    <input id="mcpTokenInput" class="search-input" type="password" style="width:100%; padding-left:12px" autocomplete="off" placeholder="Paste your Raycast MCP bearer token…" />
+    <p id="mcpTokenStatus" class="panel-meta">Set <strong>MCP Bearer Token</strong> under Raycast Settings → Extensions → Raycast Hotkeys Map → Open Hotkeys Map. Quit and reopen the viewer after changing it.</p>
     <div id="mcpStatus" class="panel-meta" style="min-height:18px"></div>
     <div class="modal-actions">
       <a id="openMcpSettingsBtn" href="raycast://settings/mcp" class="btn">Open Raycast MCP Settings</a>
-      <button id="clearMcpTokenBtn" class="btn" style="display:none">Forget Token</button>
       <button id="runMcpSyncBtn" class="btn active">Sync Now</button>
     </div>
   </div>
@@ -2569,7 +2568,7 @@ function renderConflictsModal(conflicts = findConflicts()) {
   const copyBtn = document.getElementById("copyRebindsBtn");
   const aiBtn = document.getElementById("applyViaAiBtn");
   const mcpBtn = document.getElementById("applyViaMcpBtn");
-  const hasMcpToken = hasSavedToken || !!mcpTokenInput.value.trim();
+  const hasMcpToken = hasConfiguredToken;
   copyBtn.style.display = rebinds.length ? "inline-block" : "none";
   aiBtn.style.display = rebinds.length ? "inline-block" : "none";
   mcpBtn.style.display = (rebinds.length && hasMcpToken) ? "inline-block" : "none";
@@ -3050,17 +3049,8 @@ function parseMcpResponse(text) {
 const MCP_CFG_KEY = "raycast_mcp_cfg_v1";
 const mcpModal = document.getElementById("mcpModal");
 const mcpUrlInput = document.getElementById("mcpUrlInput");
-const mcpTokenInput = document.getElementById("mcpTokenInput");
-const clearMcpTokenBtn = document.getElementById("clearMcpTokenBtn");
 const mcpEndpoints = ["http://localhost:8267/mcp", "http://127.0.0.1:8267/mcp", "http://[::1]:8267/mcp"];
-let hasSavedToken = false;
-
-function updateTokenStatus(saved) {
-  hasSavedToken = saved;
-  clearMcpTokenBtn.style.display = saved ? "inline-flex" : "none";
-  mcpTokenInput.placeholder = saved ? "Token saved in Keychain. Paste to replace…" : "Paste your Raycast MCP bearer token…";
-  renderConflictsModal();
-}
+let hasConfiguredToken = false;
 
 function showMcpError(error) {
   const status = document.getElementById("mcpStatus");
@@ -3073,28 +3063,20 @@ async function loadMcpSettings() {
   let saved;
   try { saved = JSON.parse(raw); } catch { localStorage.removeItem(MCP_CFG_KEY); }
   if (typeof saved?.url === "string") mcpUrlInput.value = saved.url;
-  const bridge = window.webkit?.messageHandlers;
   if (saved && Object.hasOwn(saved, "token")) {
-    // Keep the old copy until Keychain confirms the migration, so a locked Keychain can be retried.
-    if (saved.token) {
-      if (!bridge?.mcpTokenSet) throw new Error("Open the Raycast viewer and enter your MCP token again.");
-      await bridge.mcpTokenSet.postMessage({ token: saved.token });
-    }
+    // Discard the legacy plaintext copy; users re-enter it in Raycast preferences.
     localStorage.setItem(MCP_CFG_KEY, JSON.stringify({ url: mcpUrlInput.value }));
   }
-  if (bridge?.mcpTokenExists) updateTokenStatus(await bridge.mcpTokenExists.postMessage({}));
+  const bridge = window.webkit?.messageHandlers?.mcpTokenExists;
+  if (bridge && await bridge.postMessage({})) {
+    hasConfiguredToken = true;
+    document.getElementById("mcpTokenStatus").textContent =
+      "Token configured in Raycast. To change or clear it, update the extension preference, then quit and reopen the viewer.";
+    renderConflictsModal();
+  }
 }
 
 const mcpSettingsReady = loadMcpSettings().catch(showMcpError);
-clearMcpTokenBtn.onclick = async () => {
-  try {
-    await window.webkit.messageHandlers.mcpTokenClear.postMessage({});
-    mcpTokenInput.value = "";
-    updateTokenStatus(false);
-    document.getElementById("mcpStatus").textContent = "Token removed from Keychain.";
-    document.getElementById("mcpStatusPill").style.display = "none";
-  } catch (error) { showMcpError(error); }
-};
 document.getElementById("mcpSyncBtn").onclick = () => mcpModal.classList.add("open");
 document.getElementById("closeMcpBtn").onclick = () => mcpModal.classList.remove("open");
 
@@ -3208,14 +3190,9 @@ async function mcpConnect() {
   if (!mcpEndpoints.includes(url)) {
     throw new Error("Use http://localhost:8267/mcp, http://127.0.0.1:8267/mcp, or http://[::1]:8267/mcp.");
   }
-  if (mcpTokenInput.value.trim()) {
-    const bridge = window.webkit?.messageHandlers?.mcpTokenSet;
-    if (!bridge) throw new Error("Open the Hotkeys Map viewer in Raycast to save your token.");
-    await bridge.postMessage({ token: mcpTokenInput.value.trim() });
-    mcpTokenInput.value = "";
-    updateTokenStatus(true);
+  if (!hasConfiguredToken) {
+    throw new Error("Set the MCP Bearer Token in Raycast extension settings, then reopen the viewer.");
   }
-  if (!hasSavedToken) throw new Error("Paste your Raycast MCP bearer token first.");
   localStorage.setItem(MCP_CFG_KEY, JSON.stringify({ url }));
   const initHeaders = { "Content-Type": "application/json", "Accept": "application/json, text/event-stream" };
   const initRes = await mcpHttpPost(url, initHeaders, {
@@ -3372,7 +3349,7 @@ async function runMcpSync({ silent = false } = {}) {
 document.getElementById("runMcpSyncBtn").onclick = () => runMcpSync({ silent: false });
 document.getElementById("mcpStatusPill").onclick = () => runMcpSync({ silent: true });
 mcpSettingsReady.then(() => {
-  if (hasSavedToken) runMcpSync({ silent: true });
+  if (hasConfiguredToken) runMcpSync({ silent: true });
 });
 
 async function applyRebindsViaMcp(triggerBtn) {

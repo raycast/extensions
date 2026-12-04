@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     var window: NSWindow!
     var webView: WKWebView!
     let pageURL: URL
+    private let mcpToken: String?
     var isCapturingKey = false
     var captureStartedAt: TimeInterval = 0
 
@@ -20,7 +21,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         123:"ArrowLeft",124:"ArrowRight",125:"ArrowDown",126:"ArrowUp"
     ]
 
-    init(filePath: String) {
+    init(filePath: String, mcpToken: String?) {
+        self.mcpToken = mcpToken
         self.pageURL = URL(fileURLWithPath: filePath).standardizedFileURL.resolvingSymlinksInPath()
     }
 
@@ -100,7 +102,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                      "listRunningApps", "scanAppShortcuts", "scanMacosShortcuts"] {
             config.userContentController.add(self, name: name)
         }
-        for name in ["mcpFetch", "mcpTokenExists", "mcpTokenSet", "mcpTokenClear"] {
+        for name in ["mcpFetch", "mcpTokenExists"] {
             config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: name)
         }
         webView = WKWebView(frame: window.contentView!.bounds, configuration: config)
@@ -243,19 +245,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         do {
             switch message.name {
             case "mcpTokenExists" where body.isEmpty:
-                replyHandler(try MCPToken.read() != nil, nil)
-            case "mcpTokenSet":
-                guard body.count == 1, let token = body["token"] as? String else {
-                    throw ViewerError.invalid("Expected a bearer token.")
-                }
-                try MCPToken.set(token)
-                replyHandler(true, nil)
-            case "mcpTokenClear" where body.isEmpty:
-                try MCPToken.clear()
-                replyHandler(true, nil)
+                replyHandler(mcpToken != nil, nil)
             case "mcpFetch":
                 var request = try MCPTransport.request(body)
-                guard let token = try MCPToken.read() else { throw ViewerError.invalid("Enter your Raycast MCP bearer token.") }
+                guard let token = mcpToken else { throw ViewerError.invalid("Set the MCP Bearer Token in Raycast extension settings, then reopen the viewer.") }
                 request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
                 Task {
                     do {
@@ -418,7 +411,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 nonisolated(unsafe) private var activeDelegate: AppDelegate?
 
 @raycast
-func runViewer(htmlPath: String) {
+func runViewer(htmlPath: String, tokenSocketPath: String) {
     let startApp: @MainActor () -> Void = {
         let currentPID = ProcessInfo.processInfo.processIdentifier
         for running in NSWorkspace.shared.runningApplications {
@@ -430,7 +423,7 @@ func runViewer(htmlPath: String) {
         }
         let app = NSApplication.shared
         app.setActivationPolicy(.regular)
-        let delegate = AppDelegate(filePath: htmlPath)
+        let delegate = AppDelegate(filePath: htmlPath, mcpToken: ViewerToken.read(from: tokenSocketPath))
         activeDelegate = delegate
         app.delegate = delegate
         app.run()

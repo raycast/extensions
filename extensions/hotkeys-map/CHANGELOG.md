@@ -2,7 +2,7 @@
 
 ## [Security and stability improvements] - {PR_MERGE_DATE}
 
-- Store the MCP bearer token in macOS Keychain and restrict sync to the local Raycast MCP server.
+- Store the MCP bearer token in a Raycast password preference and restrict sync to the local Raycast MCP server.
 - Validate saved data and exports, protect local snapshot files, and restrict which links the viewer can open.
 
 ## [Initial Version] - 2026-12-03
