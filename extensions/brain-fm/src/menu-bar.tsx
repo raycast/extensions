@@ -49,7 +49,6 @@ export default function BrainFmMenuBar() {
               title={data.title || "Brain.fm"}
               subtitle={[data.state, data.timer].filter(Boolean).join(" · ")}
               icon={Icon.Music}
-              onAction={openPlayer}
             />
           </MenuBarExtra.Section>
           {data.state === "playing" || data.state === "paused" ? (

@@ -51,12 +51,7 @@ export default function Command() {
               />
               {data.canSkip ? <Action title="Skip Track" icon={Icon.Forward} onAction={() => control("skip")} /> : null}
               {data.canPrevious ? (
-                <Action
-                  title="Previous Track"
-                  icon={Icon.Rewind}
-                  shortcut={{ modifiers: ["cmd"], key: "arrowLeft" }}
-                  onAction={() => control("previous")}
-                />
+                <Action title="Previous Track" icon={Icon.Rewind} onAction={() => control("previous")} />
               ) : null}
             </ActionPanel.Section>
           ) : null}
@@ -67,13 +62,15 @@ export default function Command() {
               shortcut={Keyboard.Shortcut.Common.Refresh}
               onAction={revalidate}
             />
-            <Action
-              title="Open Brain.fm"
-              icon={Icon.Globe}
-              onAction={() =>
-                openBrainFm().catch((error) => showFailureToast(error, { title: "Couldn't open Brain.fm" }))
-              }
-            />
+            {!data && error ? (
+              <Action
+                title="Open Brain.fm"
+                icon={Icon.Globe}
+                onAction={() =>
+                  openBrainFm().catch((error) => showFailureToast(error, { title: "Couldn't open Brain.fm" }))
+                }
+              />
+            ) : null}
             <Action title="Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
           </ActionPanel.Section>
         </ActionPanel>
