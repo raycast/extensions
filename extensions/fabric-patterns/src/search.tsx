@@ -10,7 +10,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { createDeeplink, usePromise } from "@raycast/utils";
+import { createDeeplink, usePromise, showFailureToast } from "@raycast/utils";
 import { type ReactElement, useEffect, useMemo, useRef, useState } from "react";
 import type { Input, RunSpec } from "../lib/argv";
 import {
@@ -31,7 +31,7 @@ import { existsSync } from "node:fs";
 import { ConfigureRun, recheckChain } from "./configure";
 import { canReadTabs, raycastReaders } from "./input-source";
 import { runOnTabAction } from "./tab-run";
-import { isRaycastAI } from "../lib/models";
+import { isRaycastAI, runModel } from "../lib/models";
 import { canUseRaycastAI } from "./raycast-ai";
 import { startRun } from "./start-run";
 import type { ModelPins } from "../lib/models";
@@ -202,8 +202,7 @@ export default function Command({
     try {
       runInput = got.source === "finder" ? classifyFile(got.paths[0]) : classifyText(got.text);
     } catch (err) {
-      return showToast({
-        style: Toast.Style.Failure,
+      return showFailureToast(err, {
         title: "Can't run on that file",
         message: errorText(err),
       });
@@ -220,17 +219,25 @@ export default function Command({
         title: `Running on the first of ${got.paths.length} files`,
         message: got.paths[0].split("/").pop(),
       });
+    const background = isLong(runInput) && p.longInputs === "background";
+    // The pin, else the Default Model where Raycast AI can take the run, else fabric's default (ISC-141).
+    const model = runModel(pin, {
+      defaultModel: p.defaultModel,
+      aiAvailable: canUseRaycastAI(),
+      input: runInput,
+      background,
+    });
     await startRun(
       push,
       {
         fabricPath: p.fabricPath,
         spec: workflow
           ? { workflow, input: runInput }
-          : { pattern: e.name, input: runInput, model: pin?.model, vendor: pin?.vendor },
+          : { pattern: e.name, input: runInput, model: model?.model, vendor: model?.vendor },
         inputLabel: sourceLabel(got),
         output: p.defaultOutput,
         target: got.app,
-        background: isLong(runInput) && p.longInputs === "background",
+        background,
         outputFolder: p.outputFolder,
       },
       () => countRun(store, e.id, setUsage),

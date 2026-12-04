@@ -6,7 +6,7 @@ import { isPlainName } from "./argv";
 /** What the deeplink's `context` carries. One key, so a future field can't be mistaken for it. */
 export type PatternLaunchContext = { pattern: string };
 
-export type PatternLaunch =
+type PatternLaunch =
   /** No context: an ordinary launch from root search. */
   | { kind: "none" }
   | { kind: "pattern"; name: string }

@@ -1,4 +1,5 @@
 import { Action, Icon, showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import type { ReactElement } from "react";
 import type { Resolved } from "../lib/input";
 import { type BrowserTab, chooseTab, readTab } from "../lib/tab";
@@ -27,7 +28,7 @@ export async function runOnCurrentTab(pattern: string, push: (el: ReactElement) 
       got = { ...read, app };
       pinned = pin;
     } catch (err) {
-      return showToast({ style: Toast.Style.Failure, title: "Couldn't read the tab", message: errorText(err) });
+      return showFailureToast(err, { title: "Couldn't read the tab", message: errorText(err) });
     }
     push(<ConfigureRun pattern={pattern} pinned={pinned} resolved={got} onRun={onRun} />);
   };
@@ -35,7 +36,7 @@ export async function runOnCurrentTab(pattern: string, push: (el: ReactElement) 
   try {
     choice = chooseTab(await tabReaders.tabs());
   } catch (err) {
-    return showToast({ style: Toast.Style.Failure, title: "Couldn't reach the browser", message: errorText(err) });
+    return showFailureToast(err, { title: "Couldn't reach the browser", message: errorText(err) });
   }
   if (choice.kind === "none")
     return showToast({

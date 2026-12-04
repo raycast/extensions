@@ -1,4 +1,5 @@
 import { Clipboard, closeMainWindow, environment, type Keyboard, showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { execFile } from "node:child_process";
 import { join } from "node:path";
 import type { App } from "../lib/input";
@@ -14,9 +15,15 @@ import { refusedFolders, scrubHome, tildify, writeNewFile } from "../lib/paths";
 // HOME first: Bun's homedir() ignores a HOME set at runtime, which the render tests rely on.
 export const shownPath = (path: string) => tildify(path, process.env.HOME || homedir());
 
-/** "Dec 2, 9:41 AM": when a background run started or a draft was kept. */
+/** "Dec 2, 09:41": when a run started or a draft was kept, in 24-hour time like History's rows (ISC-139.4). */
 export const shortTime = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  new Date(iso).toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
 
 /** Text a toast or view shows that may quote a path (fabric's stderr, an error): home becomes `~`. */
 export const shownText = (text: string) => scrubHome(text, process.env.HOME || homedir());
@@ -85,8 +92,7 @@ export async function deliverAnswer(
       opts.keepOpen,
     );
   } catch (e) {
-    await showToast({
-      style: Toast.Style.Failure,
+    await showFailureToast(e, {
       title: "Couldn't deliver the answer",
       message: errorText(e),
     });

@@ -1,12 +1,12 @@
 import type { Tool } from "@raycast/api";
 import { createHash } from "node:crypto";
 import { buildArgv, isPlainName } from "../../lib/argv";
-import { isRaycastAI } from "../../lib/models";
+import { isRaycastAI, runModel } from "../../lib/models";
 import { listNames } from "../../lib/loaders";
 import type { ModelPair } from "../../lib/models";
 import { runFabric } from "../../lib/runner";
 import { modelLabel as pairLabel } from "../../lib/workflow";
-import { runRaycastAI } from "../raycast-ai";
+import { canUseRaycastAI, runRaycastAI } from "../raycast-ai";
 import { modelPinFor, prefs } from "../storage";
 
 type Input = {
@@ -22,6 +22,15 @@ export const MAX_TOOL_OUTPUT = 100_000;
 export const toolLimits = { timeoutMs: 120_000 };
 
 const modelLabel = (pin: ModelPair | undefined) => (pin ? pairLabel(pin.model, pin.vendor) : "fabric default");
+/** The model a chat run uses: its pin, else the Default Model (a chat run is text, in Raycast; ISC-141.2). */
+const chatModel = async (pattern: string) =>
+  runModel(await modelPinFor(pattern), {
+    defaultModel: prefs().defaultModel,
+    aiAvailable: canUseRaycastAI(),
+    input: { kind: "text" },
+    background: false,
+  });
+
 /** A digest, not the text: a declined confirmation of 200,000 characters isn't kept for the session. */
 const askKey = (i: Input) => createHash("sha256").update(`${i.pattern}\u0000${i.input}`).digest("hex");
 /** What each confirmation showed (the last 20), so the run can refuse a model that changed since. */
@@ -35,7 +44,7 @@ let running = false;
 
 /** Raycast runs this before the tool: every run spends model tokens, so it always asks. */
 export const confirmation: Tool.Confirmation<Input> = async (input) => {
-  const pin = await modelPinFor(input.pattern);
+  const pin = await chatModel(input.pattern);
   remember(askKey(input), modelLabel(pin));
   const text = input.input ?? "";
   return {
@@ -51,7 +60,7 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
 
 /**
  * Raycast AI tool (ISC-126): runs one fabric pattern on the given text and returns the answer. The
- * pattern runs on its pinned model, else fabric's default: the user's own fabric setup. Checked again
+ * pattern runs on its pinned model, else the Default Model preference (chatModel). Checked again
  * here (confirmation is not validation); one run at a time, at most two minutes and 100,000 characters.
  */
 export default async function tool(input: Input): Promise<string> {
@@ -67,7 +76,7 @@ export default async function tool(input: Input): Promise<string> {
   // Raycast asks before it runs a tool. This record only backs the model re-check: Raycast may run the
   // confirmation in another instance, or skip it once the user chose Always Allow, so none recorded is no refusal.
   const shown = confirmed.get(askKey(input));
-  const pin = await modelPinFor(pattern);
+  const pin = await chatModel(pattern);
   if (shown !== undefined && modelLabel(pin) !== shown)
     throw new Error(`The model changed since you confirmed (now ${modelLabel(pin)}). Ask again.`);
   if (running) throw new Error("A pattern is already running from chat. Wait for it to finish.");

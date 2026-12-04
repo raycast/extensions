@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { type Input, isPlainName, isThinking, type RunSpec } from "../lib/argv";
 import { classifyFile, classifyText, describeInput, isLong } from "../lib/classify";
 import { dict } from "../lib/dict";
-import { type Resolved, sourceLabel } from "../lib/input";
+import { type Resolved, savedLabel, sourceLabel, tabSite } from "../lib/input";
 import { loadContexts, loadProfiles, loadStrategies, loadTranscriptionModels, orEmpty } from "../lib/loaders";
 import { groupByVendor, type ModelPair, pairKey, parsePairKey } from "../lib/models";
 import { OUTPUT_LABEL, type OutputMode } from "../lib/output";
@@ -20,7 +20,7 @@ import { errorText, PROFILES_DIR } from "./deliver";
 import { startRun } from "./start-run";
 import { pickerSeed, prefs, systemPromptFor } from "./storage";
 import { useModelRows } from "./use-model-rows";
-import { RAYCAST_AI } from "../lib/models";
+import { RAYCAST_AI, runModel } from "../lib/models";
 import { canUseRaycastAI } from "./raycast-ai";
 
 const AI_KEY = pairKey(RAYCAST_AI);
@@ -91,12 +91,16 @@ export function ConfigureRun({
   // ISC-125: Raycast AI answers a pattern's prompt. Never a chain (its preview is only the last step)
   // or a session (fabric keeps the conversation, Raycast AI can't add to it).
   const aiAvailable = useMemo(() => mode === "pattern" && canUseRaycastAI(), []);
+  // The run form's "Let fabric choose" stands for the Default Model when that is Raycast AI (ISC-141.3).
+  const defaultIsAI = aiAvailable && p.defaultModel === "raycast-ai";
   const onRaycastAI = model === AI_KEY;
   const [vendor, setVendor] = useState("");
   const [thinking, setThinking] = useState("");
   const [thinkingTokens, setThinkingTokens] = useState("");
   const [search, setSearch] = useState(false);
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
+  /** What a Model change clears: every refusal tied to the model (ISC-138.1). */
+  const clearModelErrors = () => setErrors((e) => ({ ...e, model: undefined, file: undefined, session: undefined }));
   // Each error key's field, so a failed Run can move the cursor to the first one.
   const fields = useRef<Record<string, Form.ItemReference | null>>({});
   const fieldRef = (key: string) => (r: Form.ItemReference | null) => {
@@ -149,8 +153,10 @@ export function ConfigureRun({
     if (!text.trim()) return { kind: "none" };
     // Page text from Run on Current Tab is never fetched: a page whose text is one URL stays text.
     // A YouTube tab hands over its URL (text === url), which is classified as before.
-    if (resolved.source === "tab" && text === startText && text !== resolved.url) return { kind: "text", text };
-    return classifyText(text);
+    const asTab = resolved.source === "tab" && text === startText && text !== resolved.url;
+    const input: Input = asTab ? { kind: "text", text } : classifyText(text);
+    // A tab's saved answer is named by its site, never the page's first words, often its title (ISC-142.8).
+    return resolved.source === "tab" && input.kind === "text" ? { ...input, subject: tabSite(resolved.url) } : input;
   }, [text]);
   const { input, fileError } = fromFile ?? { input: fromText };
 
@@ -187,6 +193,7 @@ export function ConfigureRun({
     for (const v of variables) if (!vars[v]?.trim()) e[`var:${v}`] = "fabric needs a value for this";
     if (mode !== "workflow" && session && !isPlainName(session)) e.session = "Letters, digits, _ . - only";
     if (thinking === "tokens" && !isThinking(thinkingTokens.trim())) e.thinking = "A whole number from 1 to 999999";
+    const chosen = profiles.find((x) => x.name === profile);
     if (onRaycastAI) {
       // Each of these would be dropped without a word on Raycast AI, so it is refused instead.
       if (!canUseRaycastAI()) e.model = "Raycast AI isn't available on this account: pick another model";
@@ -194,8 +201,9 @@ export function ConfigureRun({
       if (session) e.session = "Raycast AI can't continue a fabric session";
       if (thinking) e.model = "Raycast AI has no Thinking setting: set Thinking to Model default";
       else if (search) e.model = "Raycast AI can't search the web: untick Web Search";
-      else if (profiles.find((x) => x.name === profile)?.model)
-        e.model = "The chosen Config's model would replace Raycast AI";
+      else if (chosen?.model) e.model = "The chosen Config's model would replace Raycast AI";
+      else if (chosen?.aiDropped?.length)
+        e.model = `Raycast AI would ignore the chosen Config's ${chosen.aiDropped.join(" and ")}: pick another Config or model`;
     }
     setErrors(e);
     const bad = Object.keys(e).filter((k) => e[k]);
@@ -218,8 +226,21 @@ export function ConfigureRun({
     if (input.kind === "youtube") finalInput = { ...input, timestamps: ytMode === "timestamps", comments, metadata };
     if (input.kind === "media" && transcribeModel) finalInput = { ...input, transcribeModel };
     const prof = profiles.find((x) => x.name === profile);
-    // The vendor goes only with a chosen model: the Vendor dropdown alone just narrows the list.
-    const pair = parsePairKey(model);
+    // The vendor goes only with a chosen model: the Vendor dropdown alone just narrows the list. With no model
+    // picked here or in the Config, the Default Model applies where Raycast AI can take the run (ISC-141).
+    const pair =
+      parsePairKey(model) ??
+      (prof?.model
+        ? undefined
+        : runModel(undefined, {
+            defaultModel: mode === "pattern" ? p.defaultModel : undefined,
+            aiAvailable,
+            input: finalInput,
+            background,
+            // A Config whose settings Raycast AI would drop is refused when Raycast AI is picked; as a default it
+            // just isn't used (ISC-141.1).
+            needsFabric: !!(session || thinking || search || prof?.aiDropped?.length),
+          }));
     return {
       input: finalInput,
       pattern: workflow ? undefined : pattern,
@@ -256,7 +277,7 @@ export function ConfigureRun({
     const label = files[0]
       ? `File: ${files[0].split("/").pop()}`
       : untouched
-        ? sourceLabel(resolved)
+        ? savedLabel(resolved)
         : "Typed in the run form";
     await startRun(
       push,
@@ -416,7 +437,15 @@ export function ConfigureRun({
       <Form.Checkbox id="advanced" label="Show Advanced Options" value={advanced} onChange={setAdvanced} />
       {advanced && (
         <>
-          <Form.Dropdown id="profile" title="Config" value={profile} onChange={setProfile}>
+          <Form.Dropdown
+            id="profile"
+            title="Config"
+            value={profile}
+            onChange={(v) => {
+              setProfile(v);
+              setErrors((e) => ({ ...e, model: undefined }));
+            }}
+          >
             <Form.Dropdown.Item value="" title="None" />
             {profiles.map((x) => (
               <Form.Dropdown.Item key={x.name} value={x.name} title={x.name} />
@@ -454,8 +483,13 @@ export function ConfigureRun({
             value={vendor}
             onChange={(v) => {
               setVendor(v);
-              // A model under another vendor would no longer be in the list.
-              if (v && parsePairKey(model)?.vendor !== v) setModel("");
+              // A model under another vendor would no longer be in the list. Resetting it is a Model change,
+              // so it clears what a Model change clears (ISC-138.1).
+              // Raycast AI sits outside the vendor list, so a vendor choice leaves it in place (ISC-140.4).
+              if (v && model !== AI_KEY && parsePairKey(model)?.vendor !== v) {
+                setModel("");
+                clearModelErrors();
+              }
             }}
             info="Narrows the Model list. Sent only with a model."
           >
@@ -472,15 +506,17 @@ export function ConfigureRun({
             error={errors.model}
             onChange={(v) => {
               setModel(v);
-              setErrors((e) => ({ ...e, model: undefined }));
+              // Raycast skips onSubmit while any field shows an error, so a refusal tied to the model
+              // (Raycast AI's image and session ones included) goes with the change; Run re-checks.
+              clearModelErrors();
             }}
             info={
               workflow
                 ? "Used by steps that set no model of their own; a step's model wins. A config's model wins over this."
-                : `${pinned ? `Pinned for ${pattern}: ${pinned.model} (${pinned.vendor}). ` : ""}A config's model wins over this. "Let fabric choose" uses fabric's per-pattern setting, else its default.`
+                : `${pinned ? `Pinned for ${pattern}: ${pinned.model} (${pinned.vendor}). ` : ""}A config's model wins over this. ${defaultIsAI ? '"Default: Raycast AI" uses Raycast AI where it can take the run, else fabric\'s default.' : '"Let fabric choose" uses fabric\'s per-pattern setting, else its default.'}`
             }
           >
-            <Form.Dropdown.Item value="" title="Let fabric choose" />
+            <Form.Dropdown.Item value="" title={defaultIsAI ? "Default: Raycast AI" : "Let fabric choose"} />
             {/* The pin is an item until the list holds it: while `-L` loads (up to ~1 s) and when fabric no
                 longer lists it. A value with no matching item could be reset by Raycast (review, 2026-10-19). */}
             {(aiAvailable || (pinned && pairKey(pinned) === AI_KEY)) && (
@@ -508,7 +544,8 @@ export function ConfigureRun({
             value={thinking}
             onChange={(v) => {
               setThinking(v);
-              setErrors((e) => ({ ...e, thinking: undefined }));
+              // Raycast AI's Thinking refusal sits on Model, so it clears here too.
+              setErrors((e) => ({ ...e, thinking: undefined, model: undefined }));
             }}
             info="How hard the model reasons. A token count works for Anthropic and Gemini models."
           >
@@ -537,7 +574,10 @@ export function ConfigureRun({
             title="Web Search"
             label="Let the model search the web"
             value={search}
-            onChange={setSearch}
+            onChange={(v) => {
+              setSearch(v);
+              setErrors((e) => ({ ...e, model: undefined }));
+            }}
             info="Anthropic, OpenAI, Gemini and Grok models only."
           />
         </>

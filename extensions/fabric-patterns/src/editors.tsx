@@ -11,13 +11,14 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { usePromise, showFailureToast } from "@raycast/utils";
 import { join } from "node:path";
 import { useMemo, useRef, useState } from "react";
 import {
   CONTEXTS_DIR,
   listNames,
   orEmpty,
+  isYamlTrue,
   profileKey,
   readStrategy,
   readText,
@@ -47,8 +48,7 @@ async function savedAndListed(name: string, flag: string, what: string) {
   try {
     names = await listNames(prefs().fabricPath, flag);
   } catch (e) {
-    await showToast({
-      style: Toast.Style.Failure,
+    await showFailureToast(e, {
       title: "Saved, but fabric didn't answer",
       message: errorText(e),
     });
@@ -65,8 +65,7 @@ async function savedAndListed(name: string, flag: string, what: string) {
 }
 
 /** A save error also shows on Name, the first field, which a long body scrolls out of view. */
-export const saveFailed = (e: unknown) =>
-  showToast({ style: Toast.Style.Failure, title: "Couldn't save", message: errorText(e) });
+export const saveFailed = (e: unknown) => showFailureToast(e, { title: "Couldn't save", message: errorText(e) });
 
 /**
  * `fn` saves (and moves a renamed item's pin) before `onSaved` re-lists, re-reads pins and selects
@@ -230,7 +229,7 @@ function readProfile(name?: string) {
     vendor: profileKey(yaml, "vendor") ?? "",
     temperature: profileKey(yaml, "temperature") ?? "",
     topp: profileKey(yaml, "topp") ?? "",
-    suppressThink: profileKey(yaml, "suppressThink") === "true",
+    suppressThink: isYamlTrue(profileKey(yaml, "suppressThink")),
   };
 }
 

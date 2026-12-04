@@ -38,7 +38,7 @@ export function runRaycastAI(
   const done = (async (): Promise<RunResult> => {
     const r = await preview.done;
     if (stopped || r.aborted || r.code !== 0) return { ...r, stdout: "", aborted: r.aborted || stopped };
-    const rendered = raycastPrompt(r.stdout);
+    const rendered = raycastPrompt(r.stdout, stdinFor(spec.input));
     if (!rendered.ok) return { code: 1, stdout: "", stderr: rendered.error, aborted: false };
     asking = true;
     let text = "";

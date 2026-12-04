@@ -106,6 +106,10 @@ The Terminal is an app where you type commands instead of clicking. Type a line,
 
 - Each run costs a little money, billed to that company's account. Long pages and long videos cost more, because more text goes to the AI.
 
+- With Raycast AI as the model (picked, pinned, or your Default Model), the prompt goes to Raycast AI instead, under Raycast's terms. History's Model row shows which model each run used.
+
+- Fabric History is on for every run that finishes, in Raycast or in the background (runs from AI Chat aren't kept). For 7 days it keeps the answer, which can quote your input; the pattern, model and start time; a short label of where the input came from (for a browser tab, the site's name, never the page title); and where the answer was saved. A saved answer's file name starts with the input's first few words (for a browser tab, the site's name). Beyond those, it never keeps the input itself. Delete Run (⌃X) and Clear History (⌃⇧X) remove records at once.
+
 - Web links also go to Jina AI, an outside service fabric uses to turn a page into text. See [lesson 5](https://michaelhixon.com/guides/fabric/web-and-video/).
 
 - A model you run on your own Mac with [Ollama](https://ollama.com) costs nothing per run, after a one-time setup. It is weaker. See [lesson 8](https://michaelhixon.com/guides/fabric/models/).
@@ -128,18 +132,18 @@ The Terminal is an app where you type commands instead of clicking. Type a line,
 
 - **Update Fabric Patterns**: download the newest built-in patterns (the same as `fabric -U` in the Terminal). Type its name in Raycast and press ↵. It shows "Fabric patterns updated" when done. If it fails, a message says why, and offers a fix when there is one. Manage Fabric's ⌘K menu has the same action.
 
-- **Show Background Runs**: see runs started in the background, copy or paste a finished answer, or stop a run.
+- **Fabric History**: the runs that finished in the last 7 days, whether you watched them in Raycast or they ran in the background (a run you close before it finishes, and runs from AI Chat, aren't kept). Copy or paste a finished answer, or stop a background run. Runs are grouped by day; each row is named by the start of its answer and shows its start time in 24-hour form (13:33); the pattern, model, input and where it ran are in the detail, and search finds a run by its input or the words of its answer. The dropdown beside the search box shows All Runs, In the Background or In Raycast, and remembers your choice. Delete Run (⌃X) removes one finished run and Clear History (⌃⇧X) removes them all; answers saved to your Save Folder stay.
 
-- **Fabric Runs**: an optional menu bar item that appears only while a background run is going, with a count. Click a run to open it in Show Background Runs, or choose Stop to stop it there (it still asks first). Open Fabric Runs once from Raycast to switch it on; it stays hidden on days nothing is running.
+- **Fabric Runs**: an optional menu bar item that lists background runs. While runs are going it shows their count; below them, Recent lists your most recent finished runs the way Fabric History does: by the start of each answer, with the same done, failed or stopped mark, followed by its start time (13:33); hover one for its pattern, input and where it ran. Two settings, Menu Bar: Recent Runs Shown and Menu Bar: Recent Runs Include, set how many it lists and which. To hide it, turn off Show in Menu Bar on its row in Raycast Settings. Click any run to open it in Fabric History, or choose Stop to stop a running one there (it still asks first). Open Fabric Runs once from Raycast to switch it on.
 
 **With Raycast AI (optional).** If your Raycast plan includes Raycast AI, two extras appear; without it, nothing changes and every run uses your own fabric setup.
 
 - **Raycast AI as a model**: pick Raycast AI in the run form's Model list or in Pin Model. fabric still builds the prompt (pattern, strategy, context, a YouTube transcript), and Raycast AI answers it instead of your own provider. It runs in Raycast, not in the background, and not for chains or sessions.
-- **@fabric-patterns in AI Chat**: ask Raycast AI to run a pattern on some text. It asks you to confirm first, showing the pattern, the model and a preview of the text. The pattern runs on its pinned model, or else fabric's default.
+- **@fabric-patterns in AI Chat**: ask Raycast AI to run a pattern on some text. It asks you to confirm first, showing the pattern, the model and a preview of the text. The pattern runs on its pinned model, else your Default Model.
 
 Web page, YouTube, audio and video runs go to the background by default, so they keep going if you close Raycast. A notification tells you when one finishes. A background run saves its answer to the Save Folder instead of copying it. A run kept in Raycast stops if you leave its answer screen (Esc, or Raycast closing) before it's done, and a notification says so.
 
-The extension's macOS notifications (a background run's "Done" or "Failed", and "Copied, not pasted") are sent through a small built-in macOS helper, which macOS lists as Script Editor. If they never show up, allow notifications in System Settings › Notifications › Script Editor, and check that no Focus mode is hiding them. Either way, a finished background run is still in Show Background Runs, and an answer that couldn't be pasted is on the clipboard.
+The extension's macOS notifications (a background run's "Done" or "Failed", and "Copied, not pasted") are sent through a small built-in macOS helper, which macOS lists as Script Editor. If they never show up, allow notifications in System Settings › Notifications › Script Editor, and check that no Focus mode is hiding them. Either way, a finished background run is still in Fabric History, and an answer that couldn't be pasted is on the clipboard.
 
 On a finished answer:
 
@@ -165,15 +169,20 @@ Raycast calls these Preferences.
 
 - **Save Folder**: where saved answers and background-run answers go. Defaults to `~/Documents/Fabric`; a blank field works the same, and the folder is created the first time something is saved there.
 
+- **Default Model**: the model for a pattern that isn't pinned to one: fabric's default (the default) or Raycast AI. With Raycast AI, runs it can't take (images, background runs, chains, sessions, Thinking or Web Search) use fabric's default instead, and a pinned model, one you pick in the run form, or a chosen Config's model always wins. fabric's own per-pattern model settings aren't visible to the extension, so pin the pattern to keep one.
 - **Long Runs (Web Pages, YouTube, Audio, Video)**: run them in the background (the default), or keep Raycast open.
 
 - **Custom Patterns Folder**: fabric's Custom Patterns folder. It must match fabric's own setting (`fabric --setup` › Custom Patterns).
+
+- **Menu Bar: Recent Runs Shown**: how many finished runs the Fabric Runs menu lists under Recent: 5 (the default), 10 or 20.
+
+- **Menu Bar: Recent Runs Include**: every run (the default), or only the ones that ran in the background.
 
 ## Where it keeps things
 
 - Your patterns, strategies, contexts and sessions live where fabric keeps them, so fabric in the Terminal sees the same ones.
 
-- Configs, chains and background-run records live in the extension's own folder, `~/Library/Application Support/com.raycast.macos/extensions/fabric-patterns/`. Back that folder up to keep them.
+- Configs, chains and Fabric History's run records live in the extension's own folder, `~/Library/Application Support/com.raycast.macos/extensions/fabric-patterns/`. Back that folder up to keep them.
 
 ## What it won't touch
 
@@ -183,7 +192,7 @@ Raycast calls these Preferences.
 
 - It never overwrites a saved answer; a name that's taken gets a `-2`.
 
-- Background-run records are removed once they're over 7 days old, the next time you open Show Background Runs. Answers saved to your Save Folder are kept.
+- Every run's record and answer, including runs you watched in Raycast, is kept for 7 days and removed the next time you open Fabric History after that. Delete Run and Clear History remove them sooner. Your input text is never stored, apart from the first few words that start a saved answer's file name (a browser tab uses its site's name). Answers saved to your Save Folder are kept.
 
 ## License
 

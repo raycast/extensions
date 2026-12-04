@@ -1,4 +1,5 @@
 import { LocalStorage } from "@raycast/api";
+import { useLocalStorage } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 
 // Drafts for long-text forms (ISC-124). Raycast's own `Form` `enableDrafts` doesn't apply: it skips
@@ -7,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 // its own, and cleared only after a successful save.
 
 export const DRAFT_MAX_BYTES = 256 * 1024;
-export const DRAFT_MAX_AGE_MS = 7 * 86_400_000;
+const DRAFT_MAX_AGE_MS = 7 * 86_400_000;
 const WRITE_DELAY_MS = 500;
 
 export interface Draft<V> {
@@ -33,22 +34,19 @@ export function useDraft<V extends Record<string, string>>(key: string, current:
       () => undefined,
     );
 
+  // The stored draft is read once per key through Raycast's hook; writes stay below, debounced.
+  // Runs when the read lands (isLoading flips once), so the offer is made once, never after dismiss().
+  const stored = useLocalStorage<Draft<V>>(key);
   useEffect(() => {
-    LocalStorage.getItem<string>(key).then(
-      (raw) => {
-        if (!raw) return;
-        let d: Draft<V> | undefined;
-        try {
-          d = JSON.parse(raw) as Draft<V>;
-        } catch {
-          d = undefined;
-        }
-        const fresh = d && Date.now() - Date.parse(d.savedAt) <= DRAFT_MAX_AGE_MS;
-        if (!d || !fresh) return void LocalStorage.removeItem(key);
-        if (!same(d.values, baseline)) setDraft(d);
-      },
-      () => undefined,
-    );
+    if (stored.isLoading) return;
+    const d = stored.value;
+    if (!d) return;
+    const fresh = typeof d.savedAt === "string" && Date.now() - Date.parse(d.savedAt) <= DRAFT_MAX_AGE_MS;
+    if (!fresh || !d.values) return void LocalStorage.removeItem(key).catch(() => undefined);
+    if (!same(d.values, baseline)) setDraft(d);
+  }, [stored.isLoading]);
+
+  useEffect(() => {
     // Raycast closing mid-pause: write what is pending rather than lose it.
     return () => {
       if (!pending.current) return;

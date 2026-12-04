@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Detail, Form, Icon, Keyboard, showToast, Toast, useNavigation } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { join } from "node:path";
 import { useRef, useState } from "react";
 import { listNames, readText } from "../lib/loaders";
@@ -64,8 +65,7 @@ export function EditPattern({
       names = await listNames(p.fabricPath, "--listpatterns");
     } catch (e) {
       // fabric itself failed, so "it can't see your folder" would be the wrong advice.
-      await showToast({
-        style: Toast.Style.Failure,
+      await showFailureToast(e, {
         title: "Saved, but fabric didn't answer",
         message: errorText(e),
       });

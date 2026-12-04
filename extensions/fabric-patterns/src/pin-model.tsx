@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Color, Icon, List, showToast, Toast, useNavigation } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useEffect, useMemo, useState } from "react";
 import { groupByVendor, type ModelPair, type ModelRow, pairKey } from "../lib/models";
 import { errorText } from "./deliver";
@@ -74,7 +75,7 @@ export function PinModel({ pattern, rows: given }: { pattern: string; rows?: Mod
     try {
       await what();
     } catch (e) {
-      await showToast({ style: Toast.Style.Failure, title: "Couldn't save the pin", message: errorText(e) });
+      await showFailureToast(e, { title: "Couldn't save the pin", message: errorText(e) });
       return;
     }
     await showToast({ style: Toast.Style.Success, title: done });

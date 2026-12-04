@@ -3,7 +3,9 @@
 ## [Current tab, menu bar, Quicklinks and Raycast AI] - {PR_MERGE_DATE}
 
 - Run on Current Tab (⌘T): run a pattern on the page in your browser's front tab. The page opens in the run form first, so you see what will be sent.
-- Fabric Runs: an optional menu bar item that shows while a background run is going.
+- Fabric History (was Show Background Runs): every run from the last 7 days, including the ones you run in Raycast, with a filter for where each one ran. Each run is named by the start of its answer, so runs of one pattern are easy to tell apart. Answers of runs in Raycast are now kept for 7 days too; Delete Run and Clear History remove them sooner.
+- Times show in 24-hour form (13:33), in Fabric History's rows and details and in Edit Pattern's drafts.
+- Fabric Runs: an optional menu bar item that lists running background runs and your recent finished ones (5, 10 or 20, all runs or background only).
 - Create Quicklink: save one pattern as a Quicklink, then give it a hotkey in Raycast.
 - Paste and Keep Open (⇧⌘V): paste an answer and keep Raycast open to paste it again.
 - Edit Pattern keeps what you type as a draft; Restore Draft (⇧⌘R) brings it back after Raycast closes.

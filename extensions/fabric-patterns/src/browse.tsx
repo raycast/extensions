@@ -12,7 +12,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { usePromise, showFailureToast } from "@raycast/utils";
 import { existsSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
@@ -249,7 +249,7 @@ export default function Command() {
     }
   };
 
-  const fail = (title: string, e: unknown) => showToast({ style: Toast.Style.Failure, title, message: errorText(e) });
+  const fail = (title: string, e: unknown) => showFailureToast(e, { title, message: errorText(e) });
 
   async function continueSession(it: Item) {
     const got = await readInput();

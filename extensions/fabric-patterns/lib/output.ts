@@ -69,7 +69,7 @@ export async function deliver(
 export function inputSubject(input: Input): string | undefined {
   switch (input.kind) {
     case "text":
-      return input.text.trim().split("\n")[0].split(/\s+/).slice(0, 8).join(" ");
+      return input.subject ?? input.text.trim().split("\n")[0].split(/\s+/).slice(0, 8).join(" ");
     case "youtube": {
       const u = new URL(input.url);
       const id = u.hostname === "youtu.be" ? u.pathname.slice(1) : (u.searchParams.get("v") ?? "");
