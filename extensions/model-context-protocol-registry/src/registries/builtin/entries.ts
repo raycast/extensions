@@ -13,7 +13,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
         description: "Verify certificates, validate Open Badges, and issue Ed25519-signed digital credentials.",
       icon: "https://badgebeacon.com/logos/badgebeacon-avatar-512.png",
       homepage: "https://badgebeacon.com",
-        configuration: { command: "npx", args: ["-y", "@badgebeacon/mcp"]},
+        configuration: { command: "npx", args: ["-y", "@badgebeacon/mcp"] },
       remoteUrl: "https://api.badgebeacon.com/api/mcp",
   },
     {
