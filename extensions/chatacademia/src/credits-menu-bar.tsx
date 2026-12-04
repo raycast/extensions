@@ -1,5 +1,5 @@
 import { Clipboard, Icon, LaunchType, MenuBarExtra, launchCommand, open, openExtensionPreferences } from "@raycast/api";
-import { showFailureToast, useCachedPromise } from "@raycast/utils";
+import { useCachedPromise } from "@raycast/utils";
 import { getCreditBalance } from "./lib/api";
 import { isSignedIn } from "./lib/auth";
 import { formatCitation } from "./lib/citation";
@@ -7,16 +7,18 @@ import { APP_ORIGIN } from "./lib/config";
 import { getRecentSearches, getSavedPapers } from "./lib/storage";
 import { preferredStyle } from "./components/paper-actions";
 import { truncate } from "./lib/markdown";
+import { showFailure } from "./lib/notify";
 
 // A disabled or missing target command rejects launchCommand: say which
-// command could not open and how to fix it.
+// command could not open and how to fix it. Menu bar commands run in the
+// background, where toasts throw, so failures show as a HUD.
 async function launch(name: string, title: string, context?: Record<string, string>) {
   try {
     await launchCommand({ name, type: LaunchType.UserInitiated, context });
   } catch (error) {
-    await showFailureToast(error, {
+    await showFailure(error, {
       title: `Could not open ${title}`,
-      message: `Check that "${title}" is enabled in Raycast Settings → Extensions → ChatAcademia.`,
+      message: `Enable "${title}" in Raycast Settings → Extensions → ChatAcademia`,
     });
   }
 }
@@ -25,7 +27,7 @@ async function run(title: string, action: () => Promise<unknown>) {
   try {
     await action();
   } catch (error) {
-    await showFailureToast(error, { title });
+    await showFailure(error, { title });
   }
 }
 
@@ -40,7 +42,11 @@ export default function CreditsMenuBar() {
       return { signedIn, credits, recent: recent.slice(0, 5), saved: saved.slice(0, 5) };
     },
     [],
-    { keepPreviousData: true },
+    {
+      keepPreviousData: true,
+      // The hook's default failure toast throws in a menu bar command.
+      onError: (error) => showFailure(error, { title: "Could not load ChatAcademia" }),
+    },
   );
 
   const available = data?.credits?.availableCredits;
