@@ -20,6 +20,7 @@ export function ErrorView({ error, onReconnected }: { error: Error; onReconnecte
               onAction={() =>
                 push(
                   <ConnectForm
+                    navigationTitle="ikas Mağazasını Yeniden Bağla"
                     onConnected={() => {
                       pop();
                       onReconnected();

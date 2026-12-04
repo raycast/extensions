@@ -7,13 +7,13 @@ import {
   Icon,
   Keyboard,
   List,
-  openCommandPreferences,
+  openExtensionPreferences,
   showToast,
   Toast,
   useNavigation,
   type LaunchProps,
 } from "@raycast/api";
-import { useCachedPromise, useCachedState } from "@raycast/utils";
+import { FormValidation, useCachedPromise, useCachedState, useForm } from "@raycast/utils";
 import { useState, type ReactNode } from "react";
 import { DisconnectAction, RequireConnection } from "./components/connect";
 import { OrderWriteActions } from "./components/order-actions";
@@ -276,40 +276,38 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 function DateRangeForm({ onSubmit }: { onSubmit: (range: { from: number; to: number }) => void }) {
   const { pop } = useNavigation();
   const today = new Date();
+  const startOf = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
+
+  const { handleSubmit, itemProps } = useForm<{ from: Date | null; to: Date | null }>({
+    initialValues: { from: new Date(today.getTime() - 6 * DAY_MS), to: today },
+    validation: {
+      from: FormValidation.Required,
+      to: FormValidation.Required,
+    },
+    onSubmit(values) {
+      if (!values.from || !values.to) return false;
+      const from = startOf(values.from);
+      const to = new Date(startOf(values.to).getTime() + DAY_MS);
+      if (from.getTime() >= to.getTime()) {
+        showToast({ style: Toast.Style.Failure, title: "Başlangıç tarihi bitiş tarihinden önce olmalı" });
+        return false;
+      }
+      onSubmit({ from: from.getTime(), to: to.getTime() });
+      pop();
+    },
+  });
 
   return (
     <Form
       navigationTitle="Özel Tarih Aralığı"
       actions={
         <ActionPanel>
-          <Action.SubmitForm
-            title="Filtreyi Uygula"
-            icon={Icon.Calendar}
-            onSubmit={async (values: { from: Date | null; to: Date | null }) => {
-              if (!values.from || !values.to) {
-                await showToast({ style: Toast.Style.Failure, title: "İki tarihi de seç" });
-                return;
-              }
-              const from = new Date(values.from.getFullYear(), values.from.getMonth(), values.from.getDate());
-              const to = new Date(values.to.getFullYear(), values.to.getMonth(), values.to.getDate() + 1);
-              if (from.getTime() >= to.getTime()) {
-                await showToast({ style: Toast.Style.Failure, title: "Başlangıç tarihi bitiş tarihinden önce olmalı" });
-                return;
-              }
-              onSubmit({ from: from.getTime(), to: to.getTime() });
-              pop();
-            }}
-          />
+          <Action.SubmitForm title="Filtreyi Uygula" icon={Icon.Calendar} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
-      <Form.DatePicker
-        id="from"
-        title="Başlangıç"
-        type={Form.DatePicker.Type.Date}
-        defaultValue={new Date(today.getTime() - 6 * DAY_MS)}
-      />
-      <Form.DatePicker id="to" title="Bitiş" type={Form.DatePicker.Type.Date} defaultValue={today} />
+      <Form.DatePicker title="Başlangıç" type={Form.DatePicker.Type.Date} {...itemProps.from} />
+      <Form.DatePicker title="Bitiş" type={Form.DatePicker.Type.Date} {...itemProps.to} />
     </Form>
   );
 }
@@ -376,7 +374,7 @@ function OrderItem({
               shortcut={Keyboard.Shortcut.Common.ToggleQuickLook}
               onAction={toggleDetail}
             />
-            <Action title="Paneldeki Alanları Seç" icon={Icon.Gear} onAction={openCommandPreferences} />
+            <Action title="Paneldeki Alanları Seç" icon={Icon.Gear} onAction={openExtensionPreferences} />
           </ActionPanel.Section>
           <OrderActions order={order} storeName={storeName} />
           <OrderWriteActions order={order} onChanged={onChanged} />
@@ -400,19 +398,22 @@ function OrderActions({ order, storeName }: { order: Order; storeName: string | 
       <ActionPanel.Section>
         <Action.CopyToClipboard
           title="Sipariş Numarasını Kopyala"
+          icon={Icon.Clipboard}
           content={order.orderNumber ?? ""}
           shortcut={Keyboard.Shortcut.Common.Copy}
         />
         {tracking[0] && (
           <Action.CopyToClipboard
             title="Takip Numarasını Kopyala"
+            icon={Icon.Clipboard}
             content={tracking[0].trackingNumber ?? ""}
-            shortcut={Keyboard.Shortcut.Common.Copy}
+            shortcut={{ modifiers: ["cmd", "opt"], key: "k" }}
           />
         )}
         {tracking[0]?.trackingLink && (
           <Action.OpenInBrowser
             title="Kargo Takip Sayfasını Aç"
+            icon={Icon.Airplane}
             url={tracking[0].trackingLink}
             shortcut={{ modifiers: ["cmd", "shift"], key: "k" }}
           />
@@ -422,6 +423,7 @@ function OrderActions({ order, storeName }: { order: Order; storeName: string | 
         {order.shippingAddress && (
           <Action.CopyToClipboard
             title="Teslimat Adresini Kopyala"
+            icon={Icon.Pin}
             content={formatAddress(order.shippingAddress)}
             shortcut={{ modifiers: ["cmd", "shift"], key: "a" }}
           />
@@ -429,6 +431,7 @@ function OrderActions({ order, storeName }: { order: Order; storeName: string | 
         {phone && (
           <Action.CopyToClipboard
             title="Telefonu Kopyala"
+            icon={Icon.Phone}
             content={phone}
             shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
           />
@@ -436,6 +439,7 @@ function OrderActions({ order, storeName }: { order: Order; storeName: string | 
         {order.customer?.email && (
           <Action.CopyToClipboard
             title="E-postayı Kopyala"
+            icon={Icon.Envelope}
             content={order.customer.email}
             shortcut={{ modifiers: ["cmd", "shift"], key: "e" }}
           />
@@ -455,11 +459,13 @@ function OrderActions({ order, storeName }: { order: Order; storeName: string | 
   );
 }
 
-/** Gray label on the left, value on the right. Used by the list panel and the full order view. */
-/** The list panel. Which rows it shows is chosen in the command's preferences. */
+/**
+ * The list panel. Which rows it shows is chosen in the extension's preferences, not the
+ * command's, because Search Customers opens this list too.
+ */
 function OrderSummary({ order }: { order: Order }) {
   const M = Detail.Metadata;
-  const show = getPreferenceValues<Preferences.SearchOrders>();
+  const show = getPreferenceValues<Preferences>();
   const units = order.orderLineItems.filter((item) => !item.deleted).reduce((sum, item) => sum + item.quantity, 0);
   const phone = order.customer?.phone || order.shippingAddress?.phone;
   const address = order.shippingAddress;

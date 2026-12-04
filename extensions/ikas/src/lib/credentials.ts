@@ -1,4 +1,4 @@
-import { LocalStorage } from "@raycast/api";
+import { Cache, LocalStorage } from "@raycast/api";
 
 const CREDENTIALS_KEY = "ikas-credentials";
 export const TOKEN_KEY = "ikas-token";
@@ -22,13 +22,30 @@ export async function getCredentials(): Promise<Credentials | undefined> {
   return undefined;
 }
 
+/** What notifications have already announced; see notify.ts. */
+export const SEEN_KEY = "ikas-seen";
+
+/**
+ * Forgets everything that belongs to the previous store: the cached lists, totals and filter
+ * options behind useCachedPromise, and what notifications have already announced. Without this
+ * another store's orders would show for a moment after reconnecting. The token cache already
+ * checks the Client ID, so it can stay.
+ */
+async function forgetStoreData(): Promise<void> {
+  new Cache().clear();
+  await LocalStorage.removeItem(SEEN_KEY);
+}
+
 export async function saveCredentials(credentials: Credentials): Promise<void> {
+  const previous = await getCredentials();
+  if (previous?.clientId !== credentials.clientId) await forgetStoreData();
   await LocalStorage.setItem(CREDENTIALS_KEY, JSON.stringify(credentials));
 }
 
 export async function clearCredentials(): Promise<void> {
   await LocalStorage.removeItem(CREDENTIALS_KEY);
   await LocalStorage.removeItem(TOKEN_KEY);
+  await forgetStoreData();
 }
 
 /**

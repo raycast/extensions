@@ -12,7 +12,7 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { useForm, usePromise } from "@raycast/utils";
 import { useState, type ReactNode } from "react";
 import { clearCredentials, getCredentials, parseStoreName, privateAppsUrl, saveCredentials } from "../lib/credentials";
 import { verifyCredentials } from "../lib/ikas";
@@ -34,57 +34,64 @@ export function RequireConnection({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-export function ConnectForm({ onConnected }: { onConnected: () => void }) {
-  const [storeInput, setStoreInput] = useState("");
-  const [storeError, setStoreError] = useState<string>();
+interface ConnectValues {
+  storeName: string;
+  clientId: string;
+  clientSecret: string;
+}
+
+/**
+ * navigationTitle is only for the pushed reconnect form; shown as the command's first screen the
+ * form keeps the command's own title.
+ */
+export function ConnectForm({ onConnected, navigationTitle }: { onConnected: () => void; navigationTitle?: string }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const storeName = parseStoreName(storeInput);
+  const { handleSubmit, itemProps, values, setValidationError } = useForm<ConnectValues>({
+    validation: {
+      storeName: (value) =>
+        parseStoreName(value ?? "") ? undefined : "magazam ya da magazam.myikas.com gibi bir mağaza adı yaz",
+      clientId: (value) => (value?.trim() ? undefined : "ikas'taki Client ID'yi yapıştır"),
+      clientSecret: (value) => (value?.trim() ? undefined : "ikas'taki Client Secret'ı yapıştır"),
+    },
+    async onSubmit(form) {
+      const store = parseStoreName(form.storeName) ?? "";
+      const clientId = form.clientId.trim();
+      const clientSecret = form.clientSecret.trim();
+
+      setIsSubmitting(true);
+      const toast = await showToast({ style: Toast.Style.Animated, title: "ikas'a bağlanılıyor…" });
+      try {
+        const reportedStore = await verifyCredentials({ storeName: store, clientId, clientSecret });
+        await saveCredentials({ storeName: reportedStore || store, clientId, clientSecret });
+        toast.style = Toast.Style.Success;
+        toast.title = `${reportedStore || store} bağlandı`;
+        onConnected();
+      } catch (error) {
+        toast.style = Toast.Style.Failure;
+        toast.title = "Bağlanılamadı";
+        toast.message = error instanceof Error ? error.message : String(error);
+      } finally {
+        setIsSubmitting(false);
+      }
+    },
+  });
 
   function openPrivateApps() {
+    const storeName = parseStoreName(values.storeName ?? "");
     if (!storeName) {
-      setStoreError("Önce mağaza adını yaz");
+      setValidationError("storeName", "Önce mağaza adını yaz");
       return;
     }
     open(privateAppsUrl(storeName));
   }
 
-  async function connect(values: { storeName: string; clientId: string; clientSecret: string }) {
-    const store = parseStoreName(values.storeName);
-    if (!store) {
-      setStoreError("magazam ya da magazam.myikas.com gibi bir mağaza adı yaz");
-      return;
-    }
-    const clientId = values.clientId.trim();
-    const clientSecret = values.clientSecret.trim();
-    if (!clientId || !clientSecret) {
-      await showToast({ style: Toast.Style.Failure, title: "Client ID ve Client Secret'ın ikisini de yapıştır" });
-      return;
-    }
-
-    setIsSubmitting(true);
-    const toast = await showToast({ style: Toast.Style.Animated, title: "ikas'a bağlanılıyor…" });
-    try {
-      const reportedStore = await verifyCredentials({ storeName: store, clientId, clientSecret });
-      await saveCredentials({ storeName: reportedStore || store, clientId, clientSecret });
-      toast.style = Toast.Style.Success;
-      toast.title = `${reportedStore || store} bağlandı`;
-      onConnected();
-    } catch (error) {
-      toast.style = Toast.Style.Failure;
-      toast.title = "Bağlanılamadı";
-      toast.message = error instanceof Error ? error.message : String(error);
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
-
   return (
     <Form
       isLoading={isSubmitting}
-      navigationTitle="ikas Mağazasını Bağla"
+      navigationTitle={navigationTitle}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Bağlan" icon={Icon.Plug} onSubmit={connect} />
+          <Action.SubmitForm title="Bağlan" icon={Icon.Plug} onSubmit={handleSubmit} />
           <Action
             title="ikas'ta Özel Uygulamaları Aç"
             icon={Icon.Globe}
@@ -96,20 +103,14 @@ export function ConnectForm({ onConnected }: { onConnected: () => void }) {
     >
       <Form.Description title="Kurulum" text={STEPS} />
       <Form.TextField
-        id="storeName"
         title="Mağaza Adı"
         placeholder="magazam ya da magazam.myikas.com"
-        value={storeInput}
-        error={storeError}
-        onChange={(value) => {
-          setStoreInput(value);
-          setStoreError(undefined);
-        }}
         info="Panel adresinde .myikas.com'dan önceki kısım."
+        {...itemProps.storeName}
       />
       <Form.Separator />
-      <Form.TextField id="clientId" title="Client ID" placeholder="ikas'tan yapıştır" />
-      <Form.PasswordField id="clientSecret" title="Client Secret" placeholder="ikas'tan yapıştır" />
+      <Form.TextField title="Client ID" placeholder="ikas'tan yapıştır" {...itemProps.clientId} />
+      <Form.PasswordField title="Client Secret" placeholder="ikas'tan yapıştır" {...itemProps.clientSecret} />
     </Form>
   );
 }

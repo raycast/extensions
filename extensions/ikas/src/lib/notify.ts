@@ -1,10 +1,9 @@
 import { getPreferenceValues, LocalStorage } from "@raycast/api";
 import { runAppleScript } from "@raycast/utils";
 import type { TodaySummary } from "./api";
+import { SEEN_KEY } from "./credentials";
 import { formatMoney, customerName } from "./format";
 import { PACKAGE_STATUSES } from "./filters";
-
-const SEEN_KEY = "ikas-seen";
 
 interface Seen {
   /** orderedAt of the newest order already announced. */
@@ -13,10 +12,18 @@ interface Seen {
   requestIds: string[];
 }
 
-/** macOS notification through AppleScript; Raycast has no notification API of its own. */
+/**
+ * macOS notification through AppleScript; Raycast has no notification API of its own.
+ * Order and customer text comes from ikas, so it is passed as arguments, never put into the script.
+ */
+const NOTIFY_SCRIPT = `
+on run argv
+  display notification (item 2 of argv) with title (item 1 of argv) sound name "Glass"
+end run
+`;
+
 async function notify(title: string, message: string) {
-  const quote = (text: string) => JSON.stringify(text);
-  await runAppleScript(`display notification ${quote(message)} with title ${quote(title)} sound name "Glass"`);
+  await runAppleScript(NOTIFY_SCRIPT, [title, message]);
 }
 
 /**

@@ -96,10 +96,12 @@ async function loadReport(): Promise<Report> {
       if (line.deleted) continue;
       const values = (line.variant.variantValues ?? []).map((v) => v.variantValueName).filter(Boolean);
       const name = line.variant.name + (values.length ? ` (${values.join(" / ")})` : "");
-      const entry = products.get(name) ?? { name, quantity: 0, revenue: 0, currency: order.currencyCode };
+      // One row per product and currency, so lira and euro sales are never added together.
+      const key = `${name}\u0000${order.currencyCode}`;
+      const entry = products.get(key) ?? { name, quantity: 0, revenue: 0, currency: order.currencyCode };
       entry.quantity += line.quantity;
       entry.revenue += line.finalPrice ?? 0;
-      products.set(name, entry);
+      products.set(key, entry);
     }
   }
   const topProducts = [...products.values()].sort((a, b) => b.quantity - a.quantity).slice(0, TOP_PRODUCTS);
@@ -179,7 +181,7 @@ function SalesReport() {
         <List.Section title="Bu Ayın En Çok Satanları">
           {report.topProducts.map((product, index) => (
             <List.Item
-              key={product.name}
+              key={`${product.name}-${product.currency}`}
               title={product.name}
               icon={{ source: Icon.Trophy, tintColor: index < 3 ? Color.Yellow : Color.SecondaryText }}
               accessories={[

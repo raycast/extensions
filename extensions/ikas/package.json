@@ -33,98 +33,7 @@
       "title": "Sipariş Ara",
       "subtitle": "ikas",
       "description": "Siparişi numarası, müşteri adı ya da e-postasıyla bul; takip numarasını, adresi ya da telefonu kopyala.",
-      "mode": "view",
-      "preferences": [
-        {
-          "name": "showCustomer",
-          "type": "checkbox",
-          "required": false,
-          "label": "Müşteri",
-          "default": true,
-          "description": "Sipariş panelinde gösterilsin.",
-          "title": "Sipariş Paneli"
-        },
-        {
-          "name": "showTotal",
-          "type": "checkbox",
-          "required": false,
-          "label": "Toplam",
-          "default": true,
-          "description": "Sipariş panelinde gösterilsin."
-        },
-        {
-          "name": "showItems",
-          "type": "checkbox",
-          "required": false,
-          "label": "Ürün Adedi",
-          "default": true,
-          "description": "Sipariş panelinde gösterilsin."
-        },
-        {
-          "name": "showStatus",
-          "type": "checkbox",
-          "required": false,
-          "label": "Durum",
-          "default": true,
-          "description": "Sipariş panelinde gösterilsin."
-        },
-        {
-          "name": "showPayment",
-          "type": "checkbox",
-          "required": false,
-          "label": "Ödeme",
-          "default": true,
-          "description": "Sipariş panelinde gösterilsin."
-        },
-        {
-          "name": "showOrdered",
-          "type": "checkbox",
-          "required": false,
-          "label": "Sipariş Tarihi",
-          "default": true,
-          "description": "Sipariş panelinde gösterilsin."
-        },
-        {
-          "name": "showPhone",
-          "type": "checkbox",
-          "required": false,
-          "label": "Telefon",
-          "default": false,
-          "description": "Sipariş panelinde gösterilsin."
-        },
-        {
-          "name": "showEmail",
-          "type": "checkbox",
-          "required": false,
-          "label": "E-posta",
-          "default": false,
-          "description": "Sipariş panelinde gösterilsin."
-        },
-        {
-          "name": "showCity",
-          "type": "checkbox",
-          "required": false,
-          "label": "Şehir",
-          "default": false,
-          "description": "Sipariş panelinde gösterilsin."
-        },
-        {
-          "name": "showTracking",
-          "type": "checkbox",
-          "required": false,
-          "label": "Kargo Takibi",
-          "default": false,
-          "description": "Sipariş panelinde gösterilsin."
-        },
-        {
-          "name": "showSalesChannel",
-          "type": "checkbox",
-          "required": false,
-          "label": "Satış Kanalı",
-          "default": false,
-          "description": "Sipariş panelinde gösterilsin."
-        }
-      ]
+      "mode": "view"
     },
     {
       "name": "search-products",
@@ -139,7 +48,8 @@
           "required": false,
           "title": "Az Stok Sınırı",
           "description": "Bu adet ve altındaki ürünler Az Stoklu filtresinde görünür.",
-          "default": "5"
+          "default": "5",
+          "placeholder": "5"
         }
       ]
     },
@@ -183,6 +93,97 @@
           "description": "Yeni iptal ya da iade talebi gelince bildirir."
         }
       ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "showCustomer",
+      "type": "checkbox",
+      "required": false,
+      "label": "Müşteri",
+      "default": true,
+      "description": "Sipariş panelinde gösterilsin.",
+      "title": "Sipariş Paneli"
+    },
+    {
+      "name": "showTotal",
+      "type": "checkbox",
+      "required": false,
+      "label": "Toplam",
+      "default": true,
+      "description": "Sipariş panelinde gösterilsin."
+    },
+    {
+      "name": "showItems",
+      "type": "checkbox",
+      "required": false,
+      "label": "Ürün Adedi",
+      "default": true,
+      "description": "Sipariş panelinde gösterilsin."
+    },
+    {
+      "name": "showStatus",
+      "type": "checkbox",
+      "required": false,
+      "label": "Durum",
+      "default": true,
+      "description": "Sipariş panelinde gösterilsin."
+    },
+    {
+      "name": "showPayment",
+      "type": "checkbox",
+      "required": false,
+      "label": "Ödeme",
+      "default": true,
+      "description": "Sipariş panelinde gösterilsin."
+    },
+    {
+      "name": "showOrdered",
+      "type": "checkbox",
+      "required": false,
+      "label": "Sipariş Tarihi",
+      "default": true,
+      "description": "Sipariş panelinde gösterilsin."
+    },
+    {
+      "name": "showPhone",
+      "type": "checkbox",
+      "required": false,
+      "label": "Telefon",
+      "default": false,
+      "description": "Sipariş panelinde gösterilsin."
+    },
+    {
+      "name": "showEmail",
+      "type": "checkbox",
+      "required": false,
+      "label": "E-posta",
+      "default": false,
+      "description": "Sipariş panelinde gösterilsin."
+    },
+    {
+      "name": "showCity",
+      "type": "checkbox",
+      "required": false,
+      "label": "Şehir",
+      "default": false,
+      "description": "Sipariş panelinde gösterilsin."
+    },
+    {
+      "name": "showTracking",
+      "type": "checkbox",
+      "required": false,
+      "label": "Kargo Takibi",
+      "default": false,
+      "description": "Sipariş panelinde gösterilsin."
+    },
+    {
+      "name": "showSalesChannel",
+      "type": "checkbox",
+      "required": false,
+      "label": "Satış Kanalı",
+      "default": false,
+      "description": "Sipariş panelinde gösterilsin."
     }
   ],
   "dependencies": {

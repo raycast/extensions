@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
-import { useState } from "react";
+import { useForm } from "@raycast/utils";
 import type { Product, StockLocation, Variant } from "../lib/api";
 import { savePrice, saveStock } from "../lib/actions";
 import { variantLabel } from "../lib/format";
@@ -40,16 +40,11 @@ async function save(title: string, done: string, task: () => Promise<void>): Pro
 
 function VariantDropdown({
   variants,
-  value,
-  onChange,
-}: {
-  variants: Variant[];
-  value: string;
-  onChange: (id: string) => void;
-}) {
+  ...props
+}: { variants: Variant[] } & Partial<Form.Dropdown.Props> & { id: string }) {
   if (variants.length < 2) return null;
   return (
-    <Form.Dropdown id="variantId" title="Varyant" value={value} onChange={onChange}>
+    <Form.Dropdown title="Varyant" {...props}>
       {variants.map((variant) => (
         <Form.Dropdown.Item
           key={variant.id}
@@ -59,6 +54,12 @@ function VariantDropdown({
       ))}
     </Form.Dropdown>
   );
+}
+
+interface StockValues {
+  variantId: string;
+  locationId: string;
+  count: string;
 }
 
 export function StockForm({
@@ -72,148 +73,144 @@ export function StockForm({
 }) {
   const { pop } = useNavigation();
   const variants = liveVariants(product);
-  const [variantId, setVariantId] = useState(variants[0]?.id ?? "");
-  const [locationId, setLocationId] = useState(locations[0]?.id ?? "");
-  const variant = variants.find((item) => item.id === variantId);
-  const [count, setCount] = useState(String(stockAt(variant, locationId)));
-  const [error, setError] = useState<string>();
-
-  // A new variant or location starts from what ikas has for it.
-  const select = (nextVariant: string, nextLocation: string) => {
-    setVariantId(nextVariant);
-    setLocationId(nextLocation);
-    setCount(
-      String(
-        stockAt(
-          variants.find((item) => item.id === nextVariant),
-          nextLocation,
-        ),
+  const firstVariant = variants[0]?.id ?? "";
+  const firstLocation = locations[0]?.id ?? "";
+  const countFor = (variantId: string, locationId: string) =>
+    String(
+      stockAt(
+        variants.find((item) => item.id === variantId),
+        locationId,
       ),
     );
-    setError(undefined);
-  };
 
-  async function submit() {
-    const value = parseNumber(count);
-    if (value === undefined || value < 0 || !Number.isInteger(value)) {
-      setError("0 ya da daha büyük bir tam sayı yaz");
-      return;
-    }
-    if (!variantId || !locationId) {
-      await showToast({ style: Toast.Style.Failure, title: "Varyant ve stok konumu seç" });
-      return;
-    }
-    const ok = await save("Stok kaydediliyor…", `Stok ${value} olarak kaydedildi`, () =>
-      saveStock(product, variantId, locationId, value),
-    );
-    if (ok) {
-      onChanged();
-      pop();
-    }
-  }
+  const { handleSubmit, itemProps, values, setValue } = useForm<StockValues>({
+    initialValues: { variantId: firstVariant, locationId: firstLocation, count: countFor(firstVariant, firstLocation) },
+    validation: {
+      variantId: (value) => (value ? undefined : "Varyant seç"),
+      locationId: (value) => (value ? undefined : "Stok konumu seç"),
+      count: (value) => {
+        const count = parseNumber(value ?? "");
+        return count !== undefined && count >= 0 && Number.isInteger(count)
+          ? undefined
+          : "0 ya da daha büyük bir tam sayı yaz";
+      },
+    },
+    async onSubmit(form) {
+      const count = parseNumber(form.count) ?? 0;
+      const ok = await save("Stok kaydediliyor…", `Stok ${count} olarak kaydedildi`, () =>
+        saveStock(product, form.variantId, form.locationId, count),
+      );
+      if (ok) {
+        onChanged();
+        pop();
+      }
+    },
+  });
+
+  // A new variant or location starts from what ikas has for it.
+  const select = (variantId: string, locationId: string) => {
+    setValue("variantId", variantId);
+    setValue("locationId", locationId);
+    setValue("count", countFor(variantId, locationId));
+  };
 
   return (
     <Form
       navigationTitle={`${product.name} · Stok`}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Stoğu Kaydet" icon={Icon.Box} onSubmit={submit} />
+          <Action.SubmitForm title="Stoğu Kaydet" icon={Icon.Box} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
       <Form.Description title="Ürün" text={product.name} />
-      <VariantDropdown variants={variants} value={variantId} onChange={(id) => select(id, locationId)} />
-      <Form.Dropdown id="locationId" title="Stok Konumu" value={locationId} onChange={(id) => select(variantId, id)}>
+      <VariantDropdown variants={variants} {...itemProps.variantId} onChange={(id) => select(id, values.locationId)} />
+      <Form.Dropdown title="Stok Konumu" {...itemProps.locationId} onChange={(id) => select(values.variantId, id)}>
         {locations.map((location) => (
           <Form.Dropdown.Item key={location.id} value={location.id} title={location.name} />
         ))}
       </Form.Dropdown>
       <Form.TextField
-        id="count"
         title="Stok Adedi"
-        value={count}
-        error={error}
-        onChange={(text) => {
-          setCount(text);
-          setError(undefined);
-        }}
-        info={`Şu anki stok: ${stockAt(variant, locationId)}`}
+        placeholder="0"
+        info={`Şu anki stok: ${countFor(values.variantId, values.locationId)}`}
+        {...itemProps.count}
       />
     </Form>
   );
 }
 
+interface PriceValues {
+  variantId: string;
+  sell: string;
+  discount: string;
+}
+
+function priceFields(variant: Variant | undefined) {
+  const price = basePrice(variant);
+  return {
+    sell: price ? String(price.sellPrice) : "",
+    discount: price?.discountPrice != null ? String(price.discountPrice) : "",
+  };
+}
+
 export function PriceForm({ product, onChanged }: { product: Product; onChanged: () => void }) {
   const { pop } = useNavigation();
   const variants = liveVariants(product);
-  const [variantId, setVariantId] = useState(variants[0]?.id ?? "");
-  const initial = basePrice(variants[0]);
-  const [sell, setSell] = useState(initial ? String(initial.sellPrice) : "");
-  const [discount, setDiscount] = useState(initial?.discountPrice != null ? String(initial.discountPrice) : "");
-  const [sellError, setSellError] = useState<string>();
-  const [discountError, setDiscountError] = useState<string>();
-  const currency = basePrice(variants.find((item) => item.id === variantId))?.currencyCode ?? "TRY";
+  const firstVariant = variants[0]?.id ?? "";
+
+  const { handleSubmit, itemProps, values, setValue } = useForm<PriceValues>({
+    initialValues: { variantId: firstVariant, ...priceFields(variants[0]) },
+    validation: {
+      sell: (value) => {
+        const price = parseNumber(value ?? "");
+        return price !== undefined && price > 0 ? undefined : "Geçerli bir fiyat yaz";
+      },
+      discount: (value) => {
+        if (!value?.trim()) return undefined;
+        const discount = parseNumber(value);
+        const sell = parseNumber(values.sell);
+        if (discount === undefined || discount <= 0) return "Geçerli bir fiyat yaz ya da boş bırak";
+        return sell !== undefined && discount >= sell ? "İndirimli fiyat satış fiyatından düşük olmalı" : undefined;
+      },
+    },
+    async onSubmit(form) {
+      const sellPrice = parseNumber(form.sell) ?? 0;
+      const discountPrice = form.discount.trim() ? (parseNumber(form.discount) ?? null) : null;
+      const ok = await save("Fiyat kaydediliyor…", "Fiyat kaydedildi", () =>
+        savePrice(product, form.variantId, sellPrice, discountPrice),
+      );
+      if (ok) {
+        onChanged();
+        pop();
+      }
+    },
+  });
+  const currency = basePrice(variants.find((item) => item.id === values.variantId))?.currencyCode ?? "TRY";
 
   const select = (id: string) => {
-    const price = basePrice(variants.find((item) => item.id === id));
-    setVariantId(id);
-    setSell(price ? String(price.sellPrice) : "");
-    setDiscount(price?.discountPrice != null ? String(price.discountPrice) : "");
-    setSellError(undefined);
-    setDiscountError(undefined);
+    const fields = priceFields(variants.find((item) => item.id === id));
+    setValue("variantId", id);
+    setValue("sell", fields.sell);
+    setValue("discount", fields.discount);
   };
-
-  async function submit() {
-    const sellPrice = parseNumber(sell);
-    const discountPrice = discount.trim() ? parseNumber(discount) : null;
-    if (sellPrice === undefined || sellPrice <= 0) {
-      setSellError("Geçerli bir fiyat yaz");
-      return;
-    }
-    if (discountPrice === undefined || (discountPrice !== null && (discountPrice <= 0 || discountPrice >= sellPrice))) {
-      setDiscountError("İndirimli fiyat satış fiyatından düşük olmalı ya da boş kalmalı");
-      return;
-    }
-    const ok = await save("Fiyat kaydediliyor…", "Fiyat kaydedildi", () =>
-      savePrice(product, variantId, sellPrice, discountPrice),
-    );
-    if (ok) {
-      onChanged();
-      pop();
-    }
-  }
 
   return (
     <Form
       navigationTitle={`${product.name} · Fiyat`}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Fiyatı Kaydet" icon={Icon.Coins} onSubmit={submit} />
+          <Action.SubmitForm title="Fiyatı Kaydet" icon={Icon.Coins} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
       <Form.Description title="Ürün" text={product.name} />
-      <VariantDropdown variants={variants} value={variantId} onChange={select} />
+      <VariantDropdown variants={variants} {...itemProps.variantId} onChange={select} />
+      <Form.TextField title={`Satış Fiyatı (${currency})`} placeholder="149,90" {...itemProps.sell} />
       <Form.TextField
-        id="sell"
-        title={`Satış Fiyatı (${currency})`}
-        value={sell}
-        error={sellError}
-        onChange={(text) => {
-          setSell(text);
-          setSellError(undefined);
-        }}
-      />
-      <Form.TextField
-        id="discount"
         title={`İndirimli Fiyat (${currency})`}
         placeholder="İndirim yoksa boş bırak"
-        value={discount}
-        error={discountError}
-        onChange={(text) => {
-          setDiscount(text);
-          setDiscountError(undefined);
-        }}
+        {...itemProps.discount}
       />
       <Form.Description text="Ana fiyat listesindeki fiyat değişir. Diğer fiyat listeleri olduğu gibi kalır." />
     </Form>

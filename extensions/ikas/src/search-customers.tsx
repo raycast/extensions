@@ -111,6 +111,7 @@ function CustomerItem({ customer }: { customer: Customer }) {
           {customer.phone && (
             <Action.CopyToClipboard
               title="Telefonu Kopyala"
+              icon={Icon.Phone}
               content={customer.phone}
               shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
             />
@@ -118,11 +119,17 @@ function CustomerItem({ customer }: { customer: Customer }) {
           {customer.email && (
             <Action.CopyToClipboard
               title="E-postayı Kopyala"
+              icon={Icon.Envelope}
               content={customer.email}
               shortcut={{ modifiers: ["cmd", "shift"], key: "e" }}
             />
           )}
-          <Action.CopyToClipboard title="Adını Kopyala" content={name} shortcut={Keyboard.Shortcut.Common.Copy} />
+          <Action.CopyToClipboard
+            title="Adını Kopyala"
+            icon={Icon.Clipboard}
+            content={name}
+            shortcut={Keyboard.Shortcut.Common.Copy}
+          />
           <ActionPanel.Section>
             <DisconnectAction />
           </ActionPanel.Section>

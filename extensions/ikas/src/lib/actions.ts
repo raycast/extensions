@@ -37,6 +37,29 @@ const UPDATE_VARIANT_PRICES = `
 
 type Package = NonNullable<Order["orderPackages"]>[number];
 
+/**
+ * Thrown when a change made of several requests stops halfway: some packages already moved in
+ * ikas. The order the caller holds is stale then, so it has to be reloaded before trying again.
+ */
+export class PartialChangeError extends Error {
+  constructor(cause: unknown) {
+    const reason = cause instanceof Error ? cause.message : String(cause);
+    super(`İşlemin bir kısmı yapıldı, kalanı yapılamadı: ${reason} Sipariş yenilendi, kontrol edip tekrar dene.`);
+    this.name = "PartialChangeError";
+  }
+}
+
+/** Runs the requests one by one and reports a failure after the first one as a partial change. */
+async function inSteps(steps: (() => Promise<unknown>)[]): Promise<void> {
+  for (const [index, step] of steps.entries()) {
+    try {
+      await step();
+    } catch (error) {
+      throw index === 0 ? error : new PartialChangeError(error);
+    }
+  }
+}
+
 /** Lines that are not in any package yet. */
 function unpackedLines(order: Order) {
   return order.orderLineItems.filter((line) => !line.deleted && line.status === "UNFULFILLED");
@@ -63,22 +86,27 @@ export function shipmentState(order: Order) {
 /** Marks the order Ready for Shipment: packs the remaining lines and moves waiting packages on. */
 export async function prepareShipment(order: Order): Promise<void> {
   const lines = unpackedLines(order);
-  if (lines.length) {
-    await ikasQuery(
-      FULFILL_ORDER,
-      {
-        input: {
-          orderId: order.id,
-          lines: lines.map((line) => ({ orderLineItemId: line.id, quantity: line.quantity })),
-          markAsReadyForShipment: true,
-        },
-      },
-      "write_orders",
-    );
-  }
-  for (const pkg of livePackages(order, ["WAITING_FOR_PACKAGING"])) {
-    await setPackageStatus(order.id, pkg.id, "READY_FOR_SHIPMENT");
-  }
+  await inSteps([
+    ...(lines.length
+      ? [
+          () =>
+            ikasQuery(
+              FULFILL_ORDER,
+              {
+                input: {
+                  orderId: order.id,
+                  lines: lines.map((line) => ({ orderLineItemId: line.id, quantity: line.quantity })),
+                  markAsReadyForShipment: true,
+                },
+              },
+              "write_orders",
+            ),
+        ]
+      : []),
+    ...livePackages(order, ["WAITING_FOR_PACKAGING"]).map(
+      (pkg) => () => setPackageStatus(order.id, pkg.id, "READY_FOR_SHIPMENT"),
+    ),
+  ]);
 }
 
 export interface TrackingInput {
@@ -97,31 +125,34 @@ export async function shipOrder(order: Order, tracking: TrackingInput): Promise<
     trackingLink: tracking.trackingLink || undefined,
     isSendNotification: tracking.notifyCustomer,
   };
-  for (const pkg of livePackages(order, ["WAITING_FOR_PACKAGING", "READY_FOR_SHIPMENT"])) {
-    await setPackageStatus(order.id, pkg.id, "FULFILLED", trackingInfo);
-  }
   const lines = unpackedLines(order);
-  if (lines.length) {
-    await ikasQuery(
-      FULFILL_ORDER,
-      {
-        input: {
-          orderId: order.id,
-          lines: lines.map((line) => ({ orderLineItemId: line.id, quantity: line.quantity })),
-          markAsReadyForShipment: false,
-          sendNotificationToCustomer: tracking.notifyCustomer,
-          trackingInfoDetail: trackingInfo,
-        },
-      },
-      "write_orders",
-    );
-  }
+  await inSteps([
+    ...livePackages(order, ["WAITING_FOR_PACKAGING", "READY_FOR_SHIPMENT"]).map(
+      (pkg) => () => setPackageStatus(order.id, pkg.id, "FULFILLED", trackingInfo),
+    ),
+    ...(lines.length
+      ? [
+          () =>
+            ikasQuery(
+              FULFILL_ORDER,
+              {
+                input: {
+                  orderId: order.id,
+                  lines: lines.map((line) => ({ orderLineItemId: line.id, quantity: line.quantity })),
+                  markAsReadyForShipment: false,
+                  sendNotificationToCustomer: tracking.notifyCustomer,
+                  trackingInfoDetail: trackingInfo,
+                },
+              },
+              "write_orders",
+            ),
+        ]
+      : []),
+  ]);
 }
 
 export async function markDelivered(order: Order): Promise<void> {
-  for (const pkg of livePackages(order, ["FULFILLED"])) {
-    await setPackageStatus(order.id, pkg.id, "DELIVERED");
-  }
+  await inSteps(livePackages(order, ["FULFILLED"]).map((pkg) => () => setPackageStatus(order.id, pkg.id, "DELIVERED")));
 }
 
 async function setPackageStatus(orderId: string, packageId: string, status: string, trackingInfo?: object) {

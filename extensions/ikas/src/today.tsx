@@ -31,11 +31,20 @@ async function loadSummary() {
   return summary;
 }
 
-function launch(
-  name: "search-orders" | "search-products" | "search-customers" | "sales-report",
-  context?: OrdersLaunchContext,
-) {
-  return launchCommand({ name, type: LaunchType.UserInitiated, context });
+const COMMAND_TITLES = {
+  "search-orders": "Sipariş Ara",
+  "search-products": "Ürün Ara",
+  "search-customers": "Müşteri Ara",
+  "sales-report": "Satış Raporu",
+} as const;
+
+/** Opens another command. It fails when the user has disabled that command, so say which one. */
+async function launch(name: keyof typeof COMMAND_TITLES, context?: OrdersLaunchContext) {
+  try {
+    await launchCommand({ name, type: LaunchType.UserInitiated, context });
+  } catch {
+    await showHUD(`"${COMMAND_TITLES[name]}" açılamadı. Raycast ayarlarında komutun açık olduğundan emin ol.`);
+  }
 }
 
 export default function Today() {
@@ -126,13 +135,13 @@ export default function Today() {
         <MenuBarExtra.Item
           title="Satış Raporu"
           icon={Icon.BarChart}
-          shortcut={Keyboard.Shortcut.Common.Refresh}
+          shortcut={{ modifiers: ["cmd", "shift"], key: "r" }}
           onAction={() => launch("sales-report")}
         />
         <MenuBarExtra.Item
           title="Müşteri Ara"
           icon={Icon.PersonCircle}
-          shortcut={Keyboard.Shortcut.Common.Copy}
+          shortcut={{ modifiers: ["cmd", "shift"], key: "m" }}
           onAction={() => launch("search-customers")}
         />
         <MenuBarExtra.Item
@@ -155,7 +164,7 @@ export default function Today() {
           <MenuBarExtra.Item
             title="Mağazayı Aç"
             icon={Icon.House}
-            shortcut={Keyboard.Shortcut.Common.OpenWith}
+            shortcut={{ modifiers: ["cmd", "opt"], key: "o" }}
             onAction={() => open(storefrontUrl)}
           />
         )}

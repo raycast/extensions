@@ -6,7 +6,7 @@
 
 ## Komutlar
 
-- **Sipariş Ara**: siparişi numarası, müşteri adı ya da e-postasıyla bul. Durum, ödeme, tarih, etiket ve satış kanalına göre filtrele. Takip numarasını, teslimat adresini, telefonu ya da e-postayı kopyala, kargo takip sayfasını aç. Siparişi kargoya hazır ya da gönderildi olarak işaretle, takip numarası gir, teslim edildi yap, zaman akışına not ekle. Listedeki siparişleri adres ve ürünleriyle tek seferde kopyala. Sağ panelde hangi bilgilerin görüneceğini komutun ayarlarından seçebilirsin.
+- **Sipariş Ara**: siparişi numarası, müşteri adı ya da e-postasıyla bul. Durum, ödeme, tarih, etiket ve satış kanalına göre filtrele. Takip numarasını, teslimat adresini, telefonu ya da e-postayı kopyala, kargo takip sayfasını aç. Siparişi kargoya hazır ya da gönderildi olarak işaretle, takip numarası gir, teslim edildi yap, zaman akışına not ekle. Listedeki siparişleri adres ve ürünleriyle tek seferde kopyala. Sağ panelde hangi bilgilerin görüneceğini eklentinin ayarlarından seçebilirsin.
 - **Ürün Ara**: ad, SKU ya da barkodla ara; her varyantın fiyatını ve stok konumlarına göre stoğunu gör, ürün sayfasını aç. Az stoklu ve stokta olmayan ürünleri listele, varyantın stoğunu ve fiyatını güncelle.
 - **Müşteri Ara**: müşteriyi adı, e-postası ya da telefonuyla bul; sipariş sayısı, toplam harcama, ortalama sepet ve tüm siparişleri.
 - **Satış Raporu**: bugün, bu hafta ve bu ayın cirosu, sipariş sayısı ve ortalama sepeti, önceki dönemin aynı süresine göre değişimle. Ayın en çok satan ürünleri.

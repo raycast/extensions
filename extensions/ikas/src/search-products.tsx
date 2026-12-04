@@ -156,10 +156,11 @@ function ProductItem({
       detail={<List.Item.Detail markdown={productMarkdown(product, merchantId, locationNames)} />}
       actions={
         <ActionPanel>
-          {productUrl && <Action.OpenInBrowser title="Ürün Sayfasını Aç" url={productUrl} />}
+          {productUrl && <Action.OpenInBrowser title="Ürün Sayfasını Aç" icon={Icon.Globe} url={productUrl} />}
           {productUrl && (
             <Action.CopyToClipboard
               title="Ürün Linkini Kopyala"
+              icon={Icon.Link}
               content={productUrl}
               shortcut={{ modifiers: ["cmd", "shift"], key: "l" }}
             />
@@ -167,12 +168,18 @@ function ProductItem({
           {firstPrice && (
             <Action.CopyToClipboard
               title="Fiyatı Kopyala"
+              icon={Icon.Coins}
               content={formatMoney(firstPrice.price, firstPrice.currency)}
             />
           )}
-          <Action.CopyToClipboard title="Ürün Adını Kopyala" content={product.name} />
+          <Action.CopyToClipboard title="Ürün Adını Kopyala" icon={Icon.Clipboard} content={product.name} />
           {sku && (
-            <Action.CopyToClipboard title="SKU'yu Kopyala" content={sku} shortcut={Keyboard.Shortcut.Common.Copy} />
+            <Action.CopyToClipboard
+              title="SKU'yu Kopyala"
+              icon={Icon.BarCode}
+              content={sku}
+              shortcut={Keyboard.Shortcut.Common.Copy}
+            />
           )}
           {admin && (
             <Action.OpenInBrowser
@@ -186,7 +193,7 @@ function ProductItem({
             <Action.Push
               title="Stok Güncelle"
               icon={Icon.Box}
-              shortcut={Keyboard.Shortcut.Common.Duplicate}
+              shortcut={{ modifiers: ["cmd", "opt"], key: "s" }}
               target={<StockForm product={product} locations={locations} onChanged={onChanged} />}
             />
             <Action.Push
