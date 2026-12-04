@@ -7,7 +7,7 @@ import type { BridgeDeps, BridgeOutcome } from "./voyager/bridge.ts";
 import { resolveAddress, resolveChannel } from "./voyager/address.ts";
 import type { VoyagerAddress } from "./voyager/address.ts";
 
-// Development builds read this file in the extension support folder to connect to another installed Voyager.
+// Development builds read this file in the extension support folder to connect to an internal Voyager build.
 const CHANNEL_OVERRIDE_FILE = "voyager-channel";
 
 function readChannelOverride(): string | undefined {

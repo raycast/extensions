@@ -34,11 +34,11 @@ const CHANNELS: Record<VoyagerChannel, ChannelSpec> = {
   },
 };
 
-/** Store builds always use prod. A development build uses dev unless the override names another channel. */
+/** Every build uses prod. Only a development build can switch to an internal channel named by the override. */
 export function resolveChannel(isDevelopment: boolean, override: string | undefined): VoyagerChannel {
   if (!isDevelopment) return "prod";
   const value = override?.trim();
-  return value === "prod" || value === "proddebug" ? value : "dev";
+  return value === "dev" || value === "proddebug" ? value : "prod";
 }
 
 export function resolveAddress(channel: VoyagerChannel, homeDir: string): VoyagerAddress {

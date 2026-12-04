@@ -117,7 +117,8 @@ export async function renderThumbnail(
     if (!source) return null;
     await source.close();
     output = await mkdtemp(join(tmpdir(), "voyager-preview-"));
-    await run("/usr/bin/qlmanage", ["-t", "-s", String(maxPixel), "-o", output, path], THUMBNAIL_PROCESS_OPTIONS);
+    // -x asks quicklookd, which draws text documents as a light page like Finder. The local renderer follows dark mode and draws an unreadable dark page.
+    await run("/usr/bin/qlmanage", ["-t", "-x", "-s", String(maxPixel), "-o", output, path], THUMBNAIL_PROCESS_OPTIONS);
     const pngPath = join(output, `${basename(path)}.png`);
     const png = await readPrefix(pngPath, MAX_THUMBNAIL_BYTES + 1);
     if (!png?.length) return null;

@@ -194,6 +194,7 @@ export const SharedActionPanel = ({
               key="trash"
               title="Move to Trash"
               icon={Icon.Trash}
+              style={Action.Style.Destructive}
               shortcut={{ modifiers: ["ctrl", "cmd"], key: "backspace" }}
               onAction={() => void mutate({ kind: "trash" })}
             />
