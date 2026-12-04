@@ -1,5 +1,12 @@
 # Teleport Changelog
 
+## [Database Clients] - {PR_MERGE_DATE}
+
+- Ask which application opens databases on first use: TablePlus, DBeaver, or Terminal (starts the `tsh proxy db` tunnel in the configured terminal for any other client)
+- Add a "Change Database Client" action (`⌘⇧O`) to switch application later
+- DBeaver opens a temporary connection through the Teleport tunnel and a SQL console; supported protocols are PostgreSQL, CockroachDB, MySQL and SQL Server
+- Label the "Window Behavior" preference as TablePlus only (DBeaver and Terminal ignore it)
+
 ## [Window Behavior and Environment Colors] - 2026-07-30
 
 - Add a "Window Behavior" preference to open database connections in a tab of the current window instead of a new window; opening in a new window stays the default

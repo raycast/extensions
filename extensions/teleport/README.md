@@ -1,7 +1,7 @@
 # Teleport extension for Raycast
 
 Interact with [Teleport](https://goteleport.com/) from Raycast.
-Open a database connection directly in your default database client or connect to a server via SSH in your preferred terminal.
+Open a database connection directly in TablePlus or DBeaver (chosen the first time you run List Databases, or start the Teleport proxy in your terminal for any other client) or connect to a server via SSH in your preferred terminal.
 List your Kubernetes clusters and pods and open your applications in the browser.
 
 ## Requirements

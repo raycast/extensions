@@ -9,12 +9,23 @@ import {
   Icon,
   Color,
   useNavigation,
+  getApplications,
 } from "@raycast/api";
-import { databasesList, connectToDatabase, capitalize } from "./utils";
+import { runAppleScript } from "run-applescript";
+import {
+  databasesList,
+  connectToDatabase,
+  connectToDatabaseWithDBeaver,
+  dbeaverDriver,
+  databaseProxyCommand,
+  appleScriptTerminalCommand,
+  capitalize,
+} from "./utils";
 import { useMemo, useState } from "react";
 import { useFavorite } from "./hooks/use-favorite";
 import { usePreferences } from "./hooks/use-preferences";
-import { FormValidation, useForm } from "@raycast/utils";
+import { FormValidation, useForm, usePromise } from "@raycast/utils";
+import { DatabaseClient, DatabaseClientSettings, useDatabaseClient } from "./hooks/use-database-client";
 
 interface Environment {
   value: string;
@@ -53,6 +64,7 @@ async function open(
   protocol: string,
   database: string,
   environment: Environment | undefined,
+  clientSettings: DatabaseClientSettings,
   pop?: () => void
 ) {
   const toast = await showToast({
@@ -62,6 +74,43 @@ async function open(
 
   const prefs = getPreferenceValues();
   const windowMode = prefs.openInNewWindow ? "isolated" : "tabbed";
+
+  if (clientSettings.client === "terminal") {
+    try {
+      pop && pop();
+      await runAppleScript(
+        appleScriptTerminalCommand(prefs.terminal.name, databaseProxyCommand(name, prefs.username, database))
+      );
+      toast.style = Toast.Style.Success;
+      toast.title = "Proxy started in terminal";
+    } catch (err) {
+      toast.style = Toast.Style.Failure;
+      toast.title = "Failure !";
+      toast.message = err instanceof Error ? err.message : String(err);
+    }
+    return;
+  }
+
+  if (clientSettings.client === "dbeaver") {
+    const driver = dbeaverDriver(protocol);
+    if (!driver) {
+      toast.style = Toast.Style.Failure;
+      toast.title = `${capitalize(protocol)} is not supported in DBeaver`;
+      return;
+    }
+
+    try {
+      pop && pop();
+      connectToDatabaseWithDBeaver(name, prefs.username, database, driver);
+      toast.style = Toast.Style.Success;
+      toast.title = "Opening in DBeaver";
+    } catch (err) {
+      toast.style = Toast.Style.Failure;
+      toast.title = "Failure !";
+      toast.message = err instanceof Error ? err.message : String(err);
+    }
+    return;
+  }
 
   try {
     pop && pop();
@@ -82,11 +131,16 @@ async function open(
   }
 }
 
-function OpenWithDatabaseForm(props: { name: string; protocol: string; environment?: Environment }) {
+function OpenWithDatabaseForm(props: {
+  name: string;
+  protocol: string;
+  environment?: Environment;
+  clientSettings: DatabaseClientSettings;
+}) {
   const { pop } = useNavigation();
   const { handleSubmit, itemProps } = useForm<SetupDefaultDatabaseFormValues>({
     async onSubmit(values) {
-      await open(props.name, props.protocol, values.database, props.environment, pop);
+      await open(props.name, props.protocol, values.database, props.environment, props.clientSettings, pop);
     },
     validation: {
       database: FormValidation.Required,
@@ -102,6 +156,69 @@ function OpenWithDatabaseForm(props: { name: string; protocol: string; environme
       }
     >
       <Form.TextField title="Database" {...itemProps.database} />
+    </Form>
+  );
+}
+
+const CLIENT_OPTIONS: { value: DatabaseClient; title: string; bundleId?: string }[] = [
+  { value: "tableplus", title: "TablePlus", bundleId: "com.tinyapp.TablePlus" },
+  { value: "dbeaver", title: "DBeaver", bundleId: "org.jkiss.dbeaver.core.product" },
+  { value: "terminal", title: "Terminal (proxy only)" },
+];
+
+interface DatabaseClientFormValues {
+  client: string;
+}
+
+function DatabaseClientForm(props: {
+  current?: DatabaseClientSettings;
+  onSave: (settings: DatabaseClientSettings) => Promise<void>;
+  popOnSave?: boolean;
+}) {
+  const { pop } = useNavigation();
+  const { data: applications, isLoading } = usePromise(getApplications);
+  const installed = new Set((applications ?? []).map((app) => app.bundleId));
+  const isInstalled = (option: (typeof CLIENT_OPTIONS)[number]) => !option.bundleId || installed.has(option.bundleId);
+  const [client, setClient] = useState<string>(props.current?.client ?? "");
+
+  // Preselect the first installed app on first use, once applications are known.
+  const fallback = CLIENT_OPTIONS.find(isInstalled)?.value ?? "terminal";
+  const selected = client || fallback;
+
+  async function handleSubmit(values: DatabaseClientFormValues) {
+    await props.onSave({ client: values.client as DatabaseClient });
+    if (props.popOnSave) {
+      pop();
+    }
+    await showToast({ style: Toast.Style.Success, title: "Database client saved" });
+  }
+
+  return (
+    <Form
+      isLoading={isLoading}
+      navigationTitle="Database Client"
+      actions={
+        <ActionPanel>
+          <Action.SubmitForm title="Save" onSubmit={handleSubmit} />
+        </ActionPanel>
+      }
+    >
+      <Form.Description text="Choose the application used to open Teleport databases. You can change it later with the Change Database Client action." />
+      {!isLoading && (
+        <Form.Dropdown id="client" title="Open With" value={selected} onChange={setClient}>
+          {CLIENT_OPTIONS.map((option) => (
+            <Form.Dropdown.Item
+              key={option.value}
+              value={option.value}
+              title={isInstalled(option) ? option.title : `${option.title} (not installed)`}
+              icon={option.bundleId ? Icon.AppWindow : Icon.Terminal}
+            />
+          ))}
+        </Form.Dropdown>
+      )}
+      {!isLoading && selected === "terminal" && (
+        <Form.Description text="Starts the Teleport proxy in the terminal set in the extension preferences; connect your own client to the printed address." />
+      )}
     </Form>
   );
 }
@@ -225,6 +342,24 @@ interface Item {
 }
 
 export default function Command() {
+  const { settings: clientSettings, isLoading: isClientLoading, save: saveClient } = useDatabaseClient();
+
+  if (isClientLoading) {
+    return <List isLoading />;
+  }
+
+  if (!clientSettings) {
+    return <DatabaseClientForm onSave={saveClient} />;
+  }
+
+  return <DatabaseList clientSettings={clientSettings} saveClient={saveClient} />;
+}
+
+function DatabaseList(props: {
+  clientSettings: DatabaseClientSettings;
+  saveClient: (settings: DatabaseClientSettings) => Promise<void>;
+}) {
+  const { clientSettings, saveClient } = props;
   const { data, isLoading } = databasesList();
   const [searchText, setSearchText] = useState("");
   const { list, toggleFavorite } = useFavorite<string>("databases");
@@ -319,12 +454,19 @@ export default function Command() {
                           <Action
                             title="Open"
                             icon={Icon.Terminal}
-                            onAction={() => open(name, protocol, defaults.get(name) ?? "", environment)}
+                            onAction={() => open(name, protocol, defaults.get(name) ?? "", environment, clientSettings)}
                           />
                           <Action.Push
                             title="Open With Database"
                             icon={Icon.Terminal}
-                            target={<OpenWithDatabaseForm name={name} protocol={protocol} environment={environment} />}
+                            target={
+                              <OpenWithDatabaseForm
+                                name={name}
+                                protocol={protocol}
+                                environment={environment}
+                                clientSettings={clientSettings}
+                              />
+                            }
                           />
                           <Action.Push
                             title="Setup Default Database"
@@ -347,6 +489,12 @@ export default function Command() {
                                 unsetEnvironment={unsetEnvironment}
                               />
                             }
+                          />
+                          <Action.Push
+                            title="Change Database Client"
+                            shortcut={{ modifiers: ["cmd", "shift"], key: "o" }}
+                            icon={Icon.AppWindow}
+                            target={<DatabaseClientForm current={clientSettings} onSave={saveClient} popOnSave />}
                           />
                           <Action
                             title={list.has(name) ? "Unfavorite" : "Favorite"}

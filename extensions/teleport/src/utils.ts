@@ -89,6 +89,41 @@ export function connectToDatabase(
   ).stdout.toString();
 }
 
+// DBeaver driver id (`<provider>:<driver>`) for each Teleport database protocol.
+const DBEAVER_DRIVERS: Record<string, string> = {
+  postgres: "postgresql:postgres-jdbc",
+  cockroachdb: "postgresql:postgres-cockroach-jdbc",
+  mysql: "mysql:mysql8",
+  sqlserver: "sqlserver:microsoft",
+};
+
+export function dbeaverDriver(protocol: string): string | undefined {
+  return DBEAVER_DRIVERS[protocol];
+}
+
+export function connectToDatabaseWithDBeaver(connection: string, username: string, database: string, driver: string) {
+  const result = spawnSync(
+    "sh",
+    [`${environment.assetsPath}/scripts/connect-database-dbeaver.sh`, connection, username, database, driver],
+    { env: env(), timeout: 30000, encoding: "utf-8" }
+  );
+
+  if (result.error) {
+    throw result.error;
+  }
+
+  if (result.status !== 0) {
+    throw new Error(`${result.stderr ?? ""}`.trim() || `DBeaver launch exited with status ${result.status}`);
+  }
+}
+
+// Command that keeps a Teleport database proxy open in a terminal; tsh picks a
+// free port and prints the address to connect to.
+export function databaseProxyCommand(connection: string, username: string, database: string) {
+  const databaseFlag = database ? ` --db-name=${database}` : "";
+  return `tsh proxy db --tunnel --db-user=${username}${databaseFlag} ${connection}`;
+}
+
 export function connectToApplication(application: string) {
   return spawnSync("sh", [`${environment.assetsPath}/scripts/connect-application.sh`, application], {
     env: env(),
