@@ -1,14 +1,4 @@
-import {
-  Action,
-  ActionPanel,
-  Clipboard,
-  Form,
-  getPreferenceValues,
-  Icon,
-  LocalStorage,
-  showToast,
-  Toast,
-} from "@raycast/api";
+import { Action, ActionPanel, Clipboard, Form, getPreferenceValues, Icon, showToast, Toast } from "@raycast/api";
 import { useState } from "react";
 import { DebuggingBugReportingActionSection } from "~/components/actions";
 import { LOCAL_STORAGE_KEY } from "~/constants/general";
@@ -132,9 +122,6 @@ const UnlockForm = ({ pendingAction = Promise.resolve() }: UnlockFormProps) => {
       if (biometricError) throw biometricError;
 
       await clearLockReason();
-      // One-use continuation so a relaunch within the grace window doesn't immediately
-      // re-lock the fresh session (see bootstrapSession).
-      await LocalStorage.setItem(LOCAL_STORAGE_KEY.BIOMETRIC_FRESH_UNLOCK, String(Date.now()));
       await validatingToast?.hide();
       // The window never hid, so there is nothing to bring back — the session state
       // update swaps this form for the vault list directly.

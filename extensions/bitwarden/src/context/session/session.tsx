@@ -60,16 +60,6 @@ export function SessionProvider(props: SessionProviderProps) {
       if (lastVaultStatus === "locked") throw new LockVaultError();
       if (lastVaultStatus === "unauthenticated") throw new LogoutVaultError();
 
-      // One-use continuation for the biometric unlock flow: it summons the hidden window
-      // by restarting the command, and the restart must not immediately re-lock a vault
-      // that was just unlocked (e.g. with the "Immediately" vault timeout).
-      const freshUnlockAt = Number((await LocalStorage.getItem(LOCAL_STORAGE_KEY.BIOMETRIC_FRESH_UNLOCK)) ?? 0);
-      await LocalStorage.removeItem(LOCAL_STORAGE_KEY.BIOMETRIC_FRESH_UNLOCK);
-      if (freshUnlockAt && Date.now() - freshUnlockAt < BIOMETRIC_FRESH_UNLOCK_GRACE_MS) {
-        dispatch({ type: "finishLoadingSavedState" });
-        return;
-      }
-
       if (lastActivityTimeString) {
         const lastActivityTime = new Date(lastActivityTimeString);
 
@@ -223,6 +213,3 @@ class LogoutVaultError extends Error {
     super(lockReason);
   }
 }
-
-/** How long a biometric unlock is considered "just completed" by a relaunched command */
-const BIOMETRIC_FRESH_UNLOCK_GRACE_MS = 10_000;
