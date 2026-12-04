@@ -80,7 +80,8 @@
       "title": "Plan My Meals",
       "subtitle": "iPF OS",
       "description": "Choose weekly meals, preview recent or popular choices, and review before submitting.",
-      "mode": "view",
+      "mode": "no-view",
+      "interval": "30m",
       "keywords": [
         "lunch",
         "food",
@@ -94,7 +95,7 @@
       "name": "meals-status",
       "title": "Meals Status",
       "subtitle": "iPF OS",
-      "description": "Optional macOS menu bar view of today’s meal and the current selection window.",
+      "description": "See today’s meal and the planning status in the macOS menu bar and Raycast search.",
       "mode": "menu-bar",
       "interval": "30m",
       "keywords": [
@@ -104,6 +105,31 @@
         "meal"
       ],
       "disabledByDefault": true
+    },
+    {
+      "name": "meal-reminders",
+      "title": "Meal Reminders",
+      "subtitle": "iPF OS",
+      "description": "Get optional Friday desktop reminders on macOS to submit your weekly meal plan.",
+      "mode": "no-view",
+      "interval": "10m",
+      "preferences": [
+        {
+          "name": "desktopReminders",
+          "title": "Desktop Reminders",
+          "label": "Show Friday meal reminders on this Mac",
+          "description": "Remind me around 09:00, 14:00, and 16:00 EAT while my meal plan is outstanding.",
+          "type": "checkbox",
+          "required": false,
+          "default": false
+        }
+      ],
+      "keywords": [
+        "meal",
+        "plan",
+        "reminder",
+        "deadline"
+      ]
     }
   ],
   "preferences": [

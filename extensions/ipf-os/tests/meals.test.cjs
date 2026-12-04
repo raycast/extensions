@@ -7,24 +7,29 @@ const ts = require("typescript");
 
 const root = path.resolve(__dirname, "..");
 const reference = Date.parse("2026-11-26T09:00:00+03:00");
-class Clock extends Date {
-  constructor(...args) {
-    super(...(args.length ? args : [reference]));
-  }
-  static now() {
-    return reference;
-  }
-}
 
-function harness(overrides = {}) {
+function harness(overrides = {}, { now = () => reference, platform = process.platform } = {}) {
+  class Clock extends Date {
+    constructor(...args) {
+      super(...(args.length ? args : [now()]));
+    }
+    static now() {
+      return now();
+    }
+  }
   const cache = new Map();
   const storage = new Map();
   const launched = [];
   const native = {
     Action: { Style: { Regular: "regular", Destructive: "destructive" } },
     environment: { launchType: "user" },
+    Icon: { Calendar: "calendar" },
     LaunchType: { Background: "background", UserInitiated: "user" },
-    getPreferenceValues: () => ({ baseUrl: "https://gateway.test/api/v1", webAppUrl: "https://web.test" }),
+    getPreferenceValues: () => ({
+      baseUrl: "https://gateway.test/api/v1",
+      webAppUrl: "https://web.test",
+      desktopReminders: true,
+    }),
     LocalStorage: {
       getItem: async (key) => storage.get(key),
       setItem: async (key, value) => storage.set(key, value),
@@ -38,9 +43,11 @@ function harness(overrides = {}) {
   };
   const mocks = {
     "@raycast/api": native,
+    "@raycast/utils": { showFailureToast: async () => {} },
     "src/lib/auth/index.ts": {
       getAuthProvider: () => ({
         getSession: async () => ({ subject: "employee-1" }),
+        getCachedSession: async () => ({ subject: "employee-1" }),
         getAccessToken: async () => "test-token",
         invalidateAccessToken: async () => undefined,
       }),
@@ -63,7 +70,7 @@ function harness(overrides = {}) {
         Date: Clock,
         URL,
         console,
-        process,
+        process: platform === process.platform ? process : { ...process, platform },
         fetch:
           overrides.fetch ??
           (() => {
@@ -84,7 +91,7 @@ function harness(overrides = {}) {
     );
     return exports;
   }
-  return { load, storage, launched };
+  return { load, storage, launched, native };
 }
 
 const options = [
@@ -155,6 +162,214 @@ function completeDraft(planning, selection = null) {
 function plain(value) {
   return JSON.parse(JSON.stringify(value));
 }
+
+test("meal planning status uses the target menu, account draft and authoritative submission", async () => {
+  let offered = [];
+  const reads = [];
+  const h = harness({
+    "src/lib/api/meals.ts": api({ getMealOptions: async (planId) => (reads.push(planId), offered) }),
+  });
+  const { loadMealPlanningState } = h.load("src/lib/meals/service.ts");
+  const { writeMealDraft } = h.load("src/lib/meals/drafts.ts");
+  const draft = completeDraft(h.load("src/lib/meals/planning.ts"));
+  const account = "production|employee-1";
+  await writeMealDraft(account, draft);
+
+  assert.equal(await loadMealPlanningState({ ...dashboard(), nextWeekPlan: null }, account), "waiting");
+  assert.equal(await loadMealPlanningState(dashboard(), account), "waiting");
+  offered = options;
+  assert.equal(await loadMealPlanningState(dashboard(), "production|employee-2"), "ready");
+  assert.equal(await loadMealPlanningState(dashboard(), account), "draft");
+  assert.equal(await loadMealPlanningState(dashboard(saved), account), "submitted");
+  assert.deepEqual(reads, [target.id, target.id, target.id]);
+});
+
+test("Plan My Meals refreshes its search subtitle and opens the planner with the review context", async () => {
+  let current = { ...dashboard(), nextWeekPlan: null };
+  let connected = true;
+  let offline = false;
+  const h = harness({
+    "src/lib/auth/index.ts": {
+      getAuthProvider: () => ({ getCachedSession: async () => (connected ? { subject: "employee-1" } : undefined) }),
+    },
+    "src/lib/api/meals.ts": api({
+      getMealsDashboard: async () => {
+        if (offline) throw new Error("Offline");
+        return current;
+      },
+    }),
+  });
+  const subtitles = [];
+  h.native.updateCommandMetadata = async ({ subtitle }) => subtitles.push(subtitle);
+  const plan = h.load("src/plan-my-meals.ts").default;
+
+  await plan({ launchContext: { review: true } });
+  assert.deepEqual(plain(h.launched), [{ name: "my-meals", type: "user", context: { planner: true, review: true } }]);
+  assert.deepEqual(subtitles, []);
+  h.launched.length = 0;
+
+  h.native.environment.launchType = "background";
+  await plan({});
+  current = { ...dashboard(), windowStatus: { ...window, phase: "CLOSED", canSubmit: false } };
+  await plan({});
+  current = dashboard();
+  await plan({});
+  const draft = completeDraft(h.load("src/lib/meals/planning.ts"));
+  const { mealsAccountKey, writeMealDraft } = h.load("src/lib/meals/drafts.ts");
+  await writeMealDraft(mealsAccountKey("employee-1"), draft);
+  await plan({});
+  current = dashboard(saved);
+  await plan({});
+  offline = true;
+  await plan({});
+  connected = false;
+  await plan({});
+
+  assert.deepEqual(subtitles, [
+    "Waiting for menu",
+    "Menu ready · Opens Fri 07:00 EAT",
+    "Ready to plan",
+    "Draft saved",
+    "Submitted",
+    "Status unavailable",
+    null,
+  ]);
+  assert.deepEqual(h.launched, []);
+});
+
+test("Friday reminders skip closed and empty menus, then show only the latest due checkpoint", async () => {
+  let now = Date.parse("2026-11-26T14:00:00+03:00");
+  let offered = [];
+  let submitted = null;
+  let dashboardReads = 0;
+  const h = harness(
+    {
+      "src/lib/api/meals.ts": api({
+        getMealsDashboard: async () => (dashboardReads++, dashboard(submitted)),
+        getMealOptions: async () => offered,
+      }),
+    },
+    { now: () => now, platform: "darwin" },
+  );
+  h.native.environment.launchType = "background";
+  h.native.confirmAlert = async () => assert.fail("Raycast alerts must run in a foreground command");
+  const reminders = h.load("src/meal-reminders.ts").default;
+  const runAt = async (time) => {
+    now = Date.parse(`2026-11-27T${time}:00+03:00`);
+    await reminders({});
+  };
+
+  await reminders({});
+  await runAt("08:59");
+  assert.equal(dashboardReads, 0);
+
+  await runAt("09:19");
+  assert.equal(h.launched.length, 0);
+  offered = options;
+  await runAt("14:19");
+  await runAt("14:29");
+  assert.equal(h.launched.length, 1);
+  assert.equal(h.launched[0].name, "plan-my-meals");
+  assert.equal(h.launched[0].type, "user");
+  assert.equal(h.launched[0].context.reminder.hasDraft, false);
+  assert.equal(h.launched[0].context.reminder.snoozeUntil, "16:00");
+
+  const draft = completeDraft(h.load("src/lib/meals/planning.ts"));
+  const { mealsAccountKey, writeMealDraft } = h.load("src/lib/meals/drafts.ts");
+  await writeMealDraft(mealsAccountKey("employee-1"), draft);
+  submitted = saved;
+  await runAt("16:10");
+  assert.equal(h.launched.length, 1);
+
+  submitted = null;
+  await runAt("16:20");
+  await runAt("16:45");
+  await runAt("17:00");
+  assert.equal(h.launched.length, 2);
+  assert.equal(h.launched[1].context.reminder.hasDraft, true);
+  assert.equal(h.launched[1].context.reminder.snoozeUntil, undefined);
+
+  const plan = h.load("src/plan-my-meals.ts").default;
+  h.native.environment.launchType = "user";
+  h.native.confirmAlert = async (alert) => {
+    assert.equal(alert.primaryAction.title, "Plan My Meals");
+    assert.equal(alert.dismissAction.title, "Remind Me at 16:00");
+    return false;
+  };
+  await plan({ launchContext: h.launched[0].context });
+  assert.equal(h.launched.length, 2);
+
+  h.native.confirmAlert = async (alert) => {
+    assert.equal(alert.primaryAction.title, "Resume Draft");
+    assert.equal(alert.dismissAction.title, "Dismiss");
+    return true;
+  };
+  await plan({ launchContext: h.launched[1].context });
+  assert.deepEqual(plain(h.launched[2]), { name: "my-meals", type: "user", context: { planner: true } });
+});
+
+test("Friday reminders honor opt-out, availability and an earlier special deadline", async () => {
+  let now = Date.parse("2026-11-27T09:00:00+03:00");
+  let desktopReminders = false;
+  let optedIn = false;
+  let available = true;
+  let dashboardReads = 0;
+  const special = {
+    ...window,
+    overrideActive: true,
+    override: { reason: "Office schedule", opens_at: window.opensAt, closes_at: "2026-11-27T13:00:00+03:00" },
+  };
+  const h = harness(
+    {
+      "src/lib/api/meals.ts": api({
+        getMealsDashboard: async () => {
+          dashboardReads++;
+          return { ...dashboard(), windowStatus: { ...special, userAvailable: available } };
+        },
+        getMealsProfile: async () => ({ reminders: optedIn }),
+      }),
+    },
+    { now: () => now, platform: "darwin" },
+  );
+  h.native.environment.launchType = "background";
+  const preferences = h.native.getPreferenceValues;
+  h.native.getPreferenceValues = () => ({ ...preferences(), desktopReminders });
+  const remind = h.load("src/meal-reminders.ts").default;
+  await remind({});
+  assert.equal(dashboardReads, 0);
+  desktopReminders = true;
+  await remind({});
+  optedIn = true;
+  available = false;
+  await remind({});
+  assert.equal(h.launched.length, 0);
+
+  available = true;
+  await remind({});
+  assert.equal(h.launched[0].context.reminder.snoozeUntil, undefined);
+  assert.equal(h.launched[0].context.reminder.deadline, "2026-11-27T13:00:00+03:00");
+  now = Date.parse("2026-11-27T14:10:00+03:00");
+  await remind({});
+  assert.equal(h.launched.length, 1);
+});
+
+test("development preview opens directly without launching itself or touching reminder history", async () => {
+  const h = harness({}, { platform: "darwin" });
+  h.native.environment.isDevelopment = true;
+  let preview;
+  h.native.confirmAlert = async (alert) => {
+    preview = alert;
+    return false;
+  };
+  const remind = h.load("src/meal-reminders.ts").default;
+  await remind();
+  assert.equal(preview.dismissAction.title, "Remind Me at 14:00");
+  assert.deepEqual(h.launched, []);
+  h.native.confirmAlert = async () => true;
+  await remind();
+  assert.deepEqual(plain(h.launched), [{ name: "plan-my-meals", type: "user" }]);
+  assert.equal(h.storage.size, 0);
+});
 
 test("Meals decodes plain production-shaped responses without changing ticket envelopes", async () => {
   const calls = [];
@@ -531,7 +746,7 @@ function uiHarness(file, exportName, props, apiOverrides = {}, confirm = true, c
       }),
     },
     "src/lib/api/meals.ts": api(apiOverrides),
-    "src/lib/meals/status.ts": { refreshMealsStatus: async () => {} },
+    "src/lib/meals/status.ts": { refreshMealPlanningStatus: async () => {}, refreshMealsStatus: async () => {} },
     ...moduleOverrides,
   });
   const component = h.load(file)[exportName];
@@ -553,6 +768,21 @@ function uiNodes(node) {
 }
 const formControl = (tree, id) => uiNodes(tree).find((node) => node.props.id === id)?.props;
 const formSubmit = (tree) => uiNodes(tree).find((node) => node.type === "SubmitForm").props.onSubmit;
+
+test("My Meals opens the overview by default and routes planner launches to the requested view", () => {
+  const overrides = { "src/lib/hooks/use-session.ts": { useSession: () => ({ session: { subject: "employee-1" } }) } };
+  const props = {};
+  const ui = uiHarness("src/my-meals.tsx", "default", props, {}, true, {}, overrides);
+  assert.equal(ui.render().type.name, "MyMeals");
+
+  props.launchContext = { planner: true };
+  assert.equal(ui.render().type.name, "MealPlanner");
+  assert.equal(ui.render().props.reviewOnOpen, false);
+
+  props.launchContext.review = true;
+  assert.equal(ui.render().props.reviewOnOpen, true);
+  assert.match(ui.render().props.account, /\|employee-1$/);
+});
 
 test("day editor clears a stale side when a complete main is selected and only applies locally", async () => {
   const applied = [];
@@ -841,6 +1071,12 @@ test("week labels distinguish years and deadlines use server grace times", () =>
   assert.equal(p.weekLabel("2026-11-30"), "30 Nov–4 Dec 2026");
   assert.equal(p.weekLabel("2025-12-29"), "29 Dec 2025–2 Jan 2026");
   assert.match(p.windowLabel({ ...window, graceClosesAt: "2026-11-27T18:00:00+03:00" }), /18:00 EAT/);
+  const closed = { ...window, phase: "CLOSED", canSubmit: false };
+  assert.match(p.windowLabel(closed, target.week_start), /Selection opens Fri 27 Nov/);
+  assert.equal(
+    p.windowLabel({ ...closed, nextWindowOpen: "2026-12-04T07:00:00+03:00" }, target.week_start),
+    "Selection window closed",
+  );
 });
 
 test("an existing absence notice is visible and cannot be submitted as a replacement", () => {
