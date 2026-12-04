@@ -132,6 +132,21 @@
       "mode": "view"
     },
     {
+      "name": "addTask",
+      "title": "Quick Add Task",
+      "subtitle": "Craft",
+      "description": "Add a task to your Craft Inbox using your Craft API connection.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "title",
+          "type": "text",
+          "placeholder": "Task title",
+          "required": true
+        }
+      ]
+    },
+    {
       "name": "manageSpaces",
       "title": "Manage Spaces",
       "subtitle": "Craft",

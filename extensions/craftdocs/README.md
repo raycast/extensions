@@ -105,6 +105,7 @@ Raycast AI asks for confirmation before any tool changes your content.
 | **Search Blocks**     | Search indexed Craft content and create Documents |
 | **Daily Notes**       | Open Daily Notes in a selected Space              |
 | **Add to Daily Note** | Copy, append, or open today's Daily Note          |
+| **Quick Add Task**    | Add a task to the connected Craft Inbox           |
 | **Manage Spaces**     | Rename Spaces and control their visibility        |
 
 ## Configuration
@@ -133,6 +134,8 @@ Craft's URL Scheme can only create Documents and add content. To let Raycast AI 
 1. In Craft, open the **Imagine** tab and create an API connection (space-level access gives the AI access to all Documents)
 2. Copy the API URL (`https://connect.craft.do/links/.../api/v1`) into **Craft API URL** in the extension preferences
 3. If the connection uses an API key, paste it into **Craft API Key**
+
+**Quick Add Task** uses the same connection. Give the connection access to Tasks, then run the command, enter a title, and press Return to add it to the Inbox for that connection.
 
 ### Space Management
 

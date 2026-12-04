@@ -155,3 +155,38 @@ export const buildCraftApiUrl = (apiUrl: string, path: string, query?: string) =
 
   return url;
 };
+
+type CraftApiRequest = {
+  method: "GET" | "POST" | "PUT" | "DELETE";
+  path: string;
+  query?: string;
+  body?: string;
+  signal?: AbortSignal;
+};
+
+export const requestCraftApi = async (
+  input: CraftApiRequest,
+  { apiUrl, apiKey }: Pick<Preferences, "apiUrl" | "apiKey"> = getPreferenceValues<Preferences>(),
+) => {
+  if (!apiUrl) {
+    throw new Error("The Craft API is not configured. Add the Craft API URL in the extension preferences.");
+  }
+
+  const url = buildCraftApiUrl(apiUrl, input.path, input.query);
+  const response = await fetch(url, {
+    method: input.method,
+    headers: {
+      "Content-Type": "application/json",
+      ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
+    },
+    body: input.method === "GET" ? undefined : input.body,
+    signal: input.signal,
+  });
+  const text = await response.text();
+
+  if (!response.ok) {
+    throw new Error(`Craft API ${response.status}: ${text}`);
+  }
+
+  return text;
+};
