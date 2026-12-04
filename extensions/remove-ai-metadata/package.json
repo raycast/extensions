@@ -1,8 +1,8 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "remove-ai-metadata",
-  "title": "Remove AI Metadata",
-  "description": "Remove common AI generation metadata from selected Finder images and save cleaned copies.",
+  "title": "AI Metadata Remover",
+  "description": "Remove AI prompts, generation settings, and Content Credentials from PNG, JPEG, and WebP images in Finder, and save cleaned copies.",
   "icon": "icon.png",
   "author": "yyamandevrim",
   "license": "MIT",
@@ -17,12 +17,11 @@
     {
       "name": "remove-ai-metadata",
       "title": "Remove AI Metadata",
-      "description": "Clean selected PNG, JPEG, or WebP images in Finder",
+      "description": "Remove AI metadata from images selected in Finder and save cleaned copies.",
       "mode": "no-view"
     }
   ],
   "scripts": {
-    "prepare": "node scripts/prepare-assets.mjs",
     "build": "ray build -e dist",
     "dev": "ray develop",
     "lint": "ray lint",
@@ -38,7 +37,6 @@
     "@raycast/eslint-config": "2.2.0",
     "@types/node": "22.20.7",
     "eslint": "10.16.0",
-    "exiftool-vendored.pl": "13.65.0",
     "prettier": "3.10.2",
     "typescript": "5.9.3"
   },

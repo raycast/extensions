@@ -1,4 +1,4 @@
-# Remove AI Metadata Changelog
+# AI Metadata Remover Changelog
 
 ## [Initial Version] - {PR_MERGE_DATE}
 

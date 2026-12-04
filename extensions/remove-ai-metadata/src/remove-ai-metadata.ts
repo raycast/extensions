@@ -1,6 +1,7 @@
 import { environment, getSelectedFinderItems, showHUD, showToast, Toast } from "@raycast/api";
-import { basename } from "node:path";
-import { cleanImage } from "./clean-image";
+import { basename, join } from "node:path";
+import { cleanImage, type Tools } from "./clean-image";
+import { ensureExifTool } from "./exiftool";
 
 export default async function command() {
   let selection;
@@ -16,6 +17,19 @@ export default async function command() {
   }
 
   const toast = await showToast({ style: Toast.Style.Animated, title: "Checking image metadata…" });
+  let tools: Tools;
+  try {
+    const exiftool = await ensureExifTool(environment.supportPath, () => {
+      toast.title = "Downloading ExifTool…";
+    });
+    tools = { exiftool, config: join(environment.assetsPath, "generation.config") };
+  } catch (error) {
+    toast.style = Toast.Style.Failure;
+    toast.title = "ExifTool is unavailable";
+    toast.message = error instanceof Error ? error.message : String(error);
+    return;
+  }
+  toast.title = "Checking image metadata…";
   const saved: string[] = [];
   let unchanged = 0;
   let unsupported = 0;
@@ -23,7 +37,7 @@ export default async function command() {
   for (const { path } of selection) {
     toast.message = basename(path);
     try {
-      const result = await cleanImage(environment.assetsPath, path);
+      const result = await cleanImage(tools, path);
       if (result.status === "saved") saved.push(basename(result.path));
       if (result.status === "unchanged") unchanged++;
       if (result.status === "unsupported") unsupported++;

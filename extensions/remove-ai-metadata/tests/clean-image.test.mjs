@@ -1,13 +1,25 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { cleanImage } from "../src/clean-image.ts";
+import { ensureExifTool } from "../src/exiftool.ts";
 
-const assets = fileURLToPath(new URL("../assets", import.meta.url));
+const config = fileURLToPath(new URL("../assets/generation.config", import.meta.url));
+const support = await mkdtemp(join(tmpdir(), "metadata-support-"));
+const tools = { exiftool: await ensureExifTool(support), config };
+test.after(() => rm(support, { recursive: true, force: true }));
+
+test("reuses the verified ExifTool download", async () => {
+  let downloads = 0;
+  const before = await stat(tools.exiftool);
+  assert.equal(await ensureExifTool(support, () => downloads++), tools.exiftool);
+  assert.equal(downloads, 0);
+  assert.equal((await stat(tools.exiftool)).mtimeMs, before.mtimeMs);
+});
 const images = {
   png: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACAQMAAABIeJ9nAAAAA1BMVEX/pQDKkkGbAAAADElEQVQI12NgYGAAAAAEAAEnNCcKAAAAAElFTkSuQmCC",
   jpg: "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/2wBDAQMDAwQDBAgEBAgQCwkLEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBD/wAARCAACAAIDAREAAhEBAxEB/8QAFAABAAAAAAAAAAAAAAAAAAAAB//EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAVAQEBAAAAAAAAAAAAAAAAAAAICf/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AHhPom3/2Q==",
@@ -15,11 +27,7 @@ const images = {
 };
 
 function metadata(...args) {
-  return execFileSync(
-    "/usr/bin/perl",
-    [join(assets, "exiftool/exiftool"), "-config", join(assets, "generation.config"), ...args],
-    { encoding: "utf8" },
-  );
+  return execFileSync("/usr/bin/perl", [tools.exiftool, "-config", tools.config, ...args], { encoding: "utf8" });
 }
 
 for (const [format, bytes] of Object.entries(images)) {
@@ -38,7 +46,7 @@ for (const [format, bytes] of Object.entries(images)) {
     const previous = join(dir, `two pixels-clean.${format}`);
     await writeFile(previous, "previous copy");
 
-    const result = await cleanImage(assets, file);
+    const result = await cleanImage(tools, file);
     assert.equal(result.status, "saved");
     assert.equal(result.path, join(dir, `two pixels-clean 2.${format}`));
     assert.deepEqual(await readFile(file), original);
@@ -47,7 +55,7 @@ for (const [format, bytes] of Object.entries(images)) {
       metadata("-j", "-Creator", "-UserComment", "-Generation*", "-AISystemUsed", result.path),
     );
     assert.deepEqual(remaining, { SourceFile: result.path, Creator: "Someone" });
-    assert.equal((await cleanImage(assets, result.path)).status, "unchanged");
+    assert.equal((await cleanImage(tools, result.path)).status, "unchanged");
     assert.equal((await readdir(dir)).length, 3);
   });
 }

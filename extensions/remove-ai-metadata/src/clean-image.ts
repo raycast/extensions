@@ -29,13 +29,13 @@ const readTags = [
   "XMP-dcterms:Provenance",
 ];
 
-async function exiftool(assets: string, args: string[]) {
+export type Tools = { exiftool: string; config: string };
+
+async function exiftool(tools: Tools, args: string[]) {
   try {
-    const result = await execFileAsync(
-      "/usr/bin/perl",
-      [join(assets, "exiftool", "exiftool"), "-config", join(assets, "generation.config"), ...args],
-      { maxBuffer: 32 * 1024 * 1024 },
-    );
+    const result = await execFileAsync("/usr/bin/perl", [tools.exiftool, "-config", tools.config, ...args], {
+      maxBuffer: 32 * 1024 * 1024,
+    });
     return result.stdout;
   } catch (error) {
     const detail = (error as { stderr?: string }).stderr?.trim().split("\n")[0];
@@ -43,9 +43,9 @@ async function exiftool(assets: string, args: string[]) {
   }
 }
 
-async function inspect(assets: string, file: string) {
+async function inspect(tools: Tools, file: string) {
   // Family 4 keeps duplicate C2PA assertions visible when a file has several manifests.
-  const json = await exiftool(assets, ["-j", "-G1:4", "-a", "-n", ...readTags.map((tag) => `-${tag}`), file]);
+  const json = await exiftool(tools, ["-j", "-G1:4", "-a", "-n", ...readTags.map((tag) => `-${tag}`), file]);
   const [metadata] = JSON.parse(json) as Record<string, unknown>[];
   if (metadata["ExifTool:Error"]) throw new Error(String(metadata["ExifTool:Error"]));
   if (!supportedTypes.has(String(metadata["File:MIMEType"]))) throw new Error("Unsupported image format.");
@@ -92,18 +92,18 @@ async function saveCopy(cleaned: string, original: string) {
   }
 }
 
-export async function cleanImage(assets: string, file: string) {
+export async function cleanImage(tools: Tools, file: string) {
   if (!/\.(?:png|jpe?g|webp)$/i.test(file)) return { status: "unsupported" } as const;
   const info = await stat(file);
   if (!info.isFile()) return { status: "unsupported" } as const;
-  const tags = await inspect(assets, file);
+  const tags = await inspect(tools, file);
   if (!tags.size) return { status: "unchanged" } as const;
 
   const temporary = await mkdtemp(join(tmpdir(), "raycast-metadata-"));
   try {
     const cleaned = join(temporary, basename(file));
-    await exiftool(assets, [...Array.from(tags, (tag) => `-${tag}=`), "-o", cleaned, file]);
-    if ((await inspect(assets, cleaned)).size) throw new Error("Some recognized AI metadata could not be removed.");
+    await exiftool(tools, [...Array.from(tags, (tag) => `-${tag}=`), "-o", cleaned, file]);
+    if ((await inspect(tools, cleaned)).size) throw new Error("Some recognized AI metadata could not be removed.");
     await chmod(cleaned, info.mode & 0o777);
     return { status: "saved", path: await saveCopy(cleaned, file) } as const;
   } finally {

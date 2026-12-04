@@ -1,16 +1,24 @@
-# Remove AI Metadata for Raycast
+# AI Metadata Remover
 
-Select one or more PNG, JPEG, or WebP images in Finder, open Raycast, and run **Remove AI Metadata**. The command saves each cleaned copy alongside its original, for example `portrait-clean.png`. If that name is taken, it tries `portrait-clean 2.png`. Images with no recognized AI fields are skipped.
+Remove the AI generation metadata that image tools embed in their files, such as prompts, seeds, model names, and whole ComfyUI workflows, before you share an image.
 
-The command runs locally and edits embedded metadata without re-encoding the image. It recognizes common Stable Diffusion, ComfyUI, InvokeAI, and NovelAI fields, standard IPTC AI fields, and embedded Content Credentials that declare generative AI use. For such credentials it removes the whole signed manifest store from the copy. Pixel-based watermarks fall outside its scope.
+## Usage
 
-## Install from source
+1. Select one or more PNG, JPEG, or WebP images in Finder.
+2. Open Raycast and run **Remove AI Metadata**.
 
-With Raycast for macOS and Node.js 22.22.2 or newer installed, run these commands from this folder.
+Each cleaned image is saved next to its original as `photo-clean.png`. If that name is taken, it becomes `photo-clean 2.png`, and so on. Originals are never changed. Images with no recognized AI metadata are skipped.
 
-```sh
-npm ci
-npm run dev
-```
+## What it removes
 
-Once Raycast registers the command, press Ctrl+C to stop the development watcher. The command stays installed. The build bundles ExifTool and runs it with the system Perl.
+- Stable Diffusion (AUTOMATIC1111) generation parameters and EXIF comments that hold generation settings
+- ComfyUI prompts and workflows, InvokeAI metadata, and NovelAI fields
+- `Software` and `CreatorTool` values that name a known AI generator
+- IPTC AI fields, such as AI System Used, AI Prompt Information, and an AI digital source type
+- Embedded C2PA Content Credentials, but only when they declare generative AI use
+
+Other metadata is kept, including camera EXIF, color profile, and orientation. Only the metadata is edited. The image data is never re-encoded, so the pixels stay identical. Watermarks embedded in the pixels themselves are out of scope.
+
+## ExifTool
+
+The extension edits metadata with [ExifTool](https://exiftool.org) by Phil Harvey and runs it with macOS's built-in Perl. The first time you run the command, it downloads ExifTool 13.65.0 (about 6 MB) from the npm registry ([`exiftool-vendored.pl`](https://www.npmjs.com/package/exiftool-vendored.pl)). It then checks the download against a pinned SHA-512 hash and stores it in the extension's support folder. After that, everything runs locally and no image data ever leaves your Mac.
