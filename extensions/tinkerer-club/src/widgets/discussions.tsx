@@ -10,13 +10,12 @@ import {
 } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { createHash } from "node:crypto";
-import { TinkererApiError } from "../api/client";
+import { TinkererApiClient, TinkererApiError } from "../api/client";
 import { TinkererCommunity } from "../api/community";
-import { getApiClient } from "../api/preferences";
 import { discussionRows } from "../lib/discussions";
 
-async function readDiscussions() {
-  const community = new TinkererCommunity(getApiClient());
+async function readDiscussions(baseUrl: string, apiKey: string) {
+  const community = new TinkererCommunity(new TinkererApiClient({ baseUrl, apiKey }));
   return discussionRows((await community.feed(8)).posts);
 }
 
@@ -26,27 +25,27 @@ function openFeed() {
 
 export default function Discussions() {
   const { baseUrl, authorizationValue, demoMode } = getPreferenceValues<Preferences>();
+  const apiKey = authorizationValue?.trim() ?? "";
   const scope = createHash("sha256")
-    .update(JSON.stringify([baseUrl, demoMode ? "demo" : authorizationValue, Boolean(demoMode)]))
+    .update(JSON.stringify([baseUrl, apiKey, Boolean(demoMode)]))
     .digest("hex");
-  return (
-    <DiscussionCard key={scope} configured={Boolean(demoMode || authorizationValue?.trim())} demo={Boolean(demoMode)} />
-  );
+  return <DiscussionCard key={scope} baseUrl={baseUrl} apiKey={apiKey} demoMode={Boolean(demoMode)} />;
 }
 
-function DiscussionCard({ configured, demo }: { configured: boolean; demo: boolean }) {
-  const { data, error, isLoading, revalidate } = usePromise(readDiscussions, [], {
+function DiscussionCard({ baseUrl, apiKey, demoMode }: { baseUrl: string; apiKey: string; demoMode: boolean }) {
+  const configured = Boolean(apiKey) && !demoMode;
+  const { data, error, isLoading, revalidate } = usePromise(readDiscussions, [baseUrl, apiKey], {
     execute: configured,
     onError: () => {},
   });
   const denied = error instanceof TinkererApiError && (error.status === 401 || error.status === 403);
   const setup = !configured || denied;
-  const empty = setup
-    ? "Check your club API key"
-    : error
-      ? "Club feed unavailable"
-      : demo
-        ? "No demo discussions"
+  const empty = demoMode
+    ? "Screenshot Demo Mode is on"
+    : setup
+      ? "Check your club API key"
+      : error
+        ? "Club feed unavailable"
         : "No recent discussions";
   return (
     <Widget.List
@@ -55,7 +54,7 @@ function DiscussionCard({ configured, demo }: { configured: boolean; demo: boole
       actions={
         <ActionPanel>
           {setup && <Action title="Configure Club Access" icon={Icon.Gear} onAction={openExtensionPreferences} />}
-          <Action title="Browse Feed" icon={Icon.List} onAction={openFeed} />
+          {!demoMode && <Action title="Browse Feed" icon={Icon.List} onAction={openFeed} />}
           {configured && <Action title="Refresh Discussions" icon={Icon.ArrowClockwise} onAction={revalidate} />}
         </ActionPanel>
       }
@@ -63,7 +62,13 @@ function DiscussionCard({ configured, demo }: { configured: boolean; demo: boole
       <Widget.EmptyState
         title={empty}
         subtitle={
-          setup ? "Open extension preferences" : error ? "Refresh to try again" : "Browse Feed for other updates"
+          demoMode
+            ? "Turn it off to see live discussions"
+            : setup
+              ? "Open extension preferences"
+              : error
+                ? "Refresh to try again"
+                : "Browse Feed for other updates"
         }
       />
       {configured &&
@@ -73,7 +78,7 @@ function DiscussionCard({ configured, demo }: { configured: boolean; demo: boole
             key={row.id}
             id={row.id}
             title={row.title}
-            subtitle={demo ? `Demo · ${row.author}` : row.author}
+            subtitle={row.author}
             accessories={
               row.replies !== undefined
                 ? [{ text: String(row.replies), icon: Icon.SpeechBubble, tooltip: "Replies" }]
@@ -81,7 +86,7 @@ function DiscussionCard({ configured, demo }: { configured: boolean; demo: boole
             }
             actions={
               <ActionPanel>
-                {row.url && !demo ? (
+                {row.url ? (
                   <Action.OpenInBrowser title="Open Discussion" url={row.url} />
                 ) : (
                   <Action title="Browse Feed" icon={Icon.List} onAction={openFeed} />
