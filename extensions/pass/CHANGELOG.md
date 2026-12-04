@@ -1,5 +1,9 @@
 # Pass Changelog
 
+## [Fix PATH Being Overwritten] - {PR_MERGE_DATE}
+
+- Fix: `pass` not found when installed via Homebrew, because the inherited `PATH` overwrote the one that adds the Homebrew path.
+
 ## [1.2.1] - 2026-03-04
 
 - Fix: Selected row value is no longer truncated at the first colon when copied or shown.
