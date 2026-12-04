@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "telo-health",
+    title: "Telo Health by BlynkAI",
+    description:
+      "Query Apple Health sleep, activity, and workouts synced to Telo, along with Telo readiness scores and health log entries. The hosted server uses OAuth pairing through Telo on iPhone. Raycast connects directly over HTTP, with an mcp-remote fallback for other clients.",
+    icon: "https://telo.blynkai.app/assets/icon.png",
+    homepage: "https://telo.blynkai.app/apple-health-mcp/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.incubator.blynkai.app/v1/health/mcp"],
+    },
+    remoteUrl: "https://api.incubator.blynkai.app/v1/health/mcp",
+  },
+  {
     name: "mailveri",
     title: "MailVeri",
     description:
