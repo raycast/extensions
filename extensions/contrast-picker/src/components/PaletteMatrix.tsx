@@ -23,9 +23,7 @@ export default function PaletteMatrix(props: Props) {
 
   // Remember every palette that opens here (typed, picked or from the clipboard) for the next launch.
   usePromise(savePalette, [props.colors], {
-    onError: (error) => {
-      showFailureToast(error, { title: "Could not save the palette" });
-    },
+    failureToastOptions: { title: "Could not save the palette" },
   });
 
   /** Changes the palette only after it is saved. */
