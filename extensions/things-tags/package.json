@@ -1,0 +1,55 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "things-tags",
+  "title": "Manage Tags in Things",
+  "description": "List, create, rename, reparent, merge and delete Things 3 tags, and find unused ones.",
+  "icon": "icon.png",
+  "author": "danielhaven",
+  "categories": [
+    "Productivity"
+  ],
+  "keywords": [
+    "things",
+    "things 3",
+    "tags",
+    "todo",
+    "gtd"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "view-tags",
+      "title": "View Tags",
+      "description": "Browse, edit, merge and clean up Things tags.",
+      "mode": "view"
+    },
+    {
+      "name": "create-tag",
+      "title": "Create Tag",
+      "description": "Create a Things tag, optionally under a parent tag.",
+      "mode": "view"
+    }
+  ],
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "2.14.0",
+    "@raycast/utils": "2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "10.15.0",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3"
+  }
+}

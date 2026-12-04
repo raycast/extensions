@@ -1,0 +1,241 @@
+import {
+  Action,
+  ActionPanel,
+  Alert,
+  confirmAlert,
+  Icon,
+  Keyboard,
+  List,
+  showToast,
+  Toast,
+  useNavigation,
+} from "@raycast/api";
+import { showFailureToast, useCachedState } from "@raycast/utils";
+import { MergePicker } from "./merge-picker";
+import { TagForm } from "./tag-form";
+import { openAutomationSettings, READ_ERROR_HINT, READ_ERROR_TITLE, useTags } from "./use-tags";
+import { deleteTagTree } from "./things";
+import {
+  countItemsWithAny,
+  countViaDescendants,
+  descendantIds,
+  filterRows,
+  pathOf,
+  plural,
+  sortRows,
+  withAncestors,
+  type Filter,
+  type Sort,
+  type TagRow,
+} from "./tags";
+
+const FILTER_TITLES: Record<Filter, string> = {
+  all: "All",
+  used: "Used",
+  unused: "Unused",
+  root: "Root Level",
+  leaf: "No Children",
+};
+
+const SORTS: { value: Sort; title: string }[] = [
+  { value: "name", title: "Name" },
+  { value: "things", title: "Things Order" },
+  { value: "usage", title: "Usage" },
+];
+
+export default function Command() {
+  return <TagList />;
+}
+
+// The whole list, or with `scopeId` only that tag's descendants (Show Child Tags).
+// Each instance fetches through useTags (one shared cache), so a change in a pushed list shows up in the root one too.
+function TagList({ scopeId }: { scopeId?: string }) {
+  const [filter, setFilter] = useCachedState<Filter>("filter", "all");
+  const [sort, setSort] = useCachedState<Sort>("sort", "name");
+  const { data, isLoading, error, revalidate } = useTags();
+  const { pop } = useNavigation();
+
+  const tags = data?.tags ?? [];
+  const items = data?.items ?? [];
+  const all = withAncestors(tags);
+  const via = countViaDescendants(tags, items);
+  const scope = scopeId ? all.find((t) => t.id === scopeId) : undefined;
+  const inScope = scopeId ? descendantIds(tags, scopeId) : undefined;
+  const scoped = all.filter((r) => !inScope || inScope.has(r.id));
+  const rows = sortRows(filterRows(scoped, filter, via, scopeId ?? null), sort);
+  const countFor = (f: Filter) => filterRows(scoped, f, via, scopeId ?? null).length;
+
+  // Inside Show Child Tags: ⌘← mirrors ⌘→ and goes back to the list it was opened from (Esc does too).
+  const backAction = scope && (
+    <Action
+      title={scope.parentId ? "Back to Parent Tag" : "Back to All Tags"}
+      icon={Icon.ChevronLeft}
+      shortcut={{ modifiers: ["cmd"], key: "arrowLeft" }}
+      onAction={pop}
+    />
+  );
+
+  async function remove(row: TagRow) {
+    const subtree = all.filter((t) => t.id === row.id || descendantIds(tags, row.id).has(t.id));
+    const affected = countItemsWithAny(items, new Set(subtree.map((t) => t.name)));
+    const others = subtree.filter((t) => t.id !== row.id).map((t) => pathOf(t).join(" > "));
+    const message = others.length
+      ? `Also deletes ${plural(others.length, "child tag")}:\n${others.join("\n")}\n\nThese tags will be removed from ${plural(affected, "item")}.`
+      : `It will be removed from ${plural(affected, "item")}.`;
+    const confirmed = await confirmAlert({
+      title: others.length ? `Delete "${row.name}" and its child tags?` : `Delete "${row.name}"?`,
+      message,
+      icon: Icon.Trash,
+      primaryAction: { title: "Delete", style: Alert.ActionStyle.Destructive },
+    });
+    if (!confirmed) return;
+    const toast = await showToast({ style: Toast.Style.Animated, title: "Deleting tag" });
+    try {
+      await deleteTagTree(row.id);
+      toast.style = Toast.Style.Success;
+      toast.title = `Deleted "${row.name}"`;
+    } catch (error) {
+      await showFailureToast(error, { title: "Couldn't delete tag" });
+    }
+    revalidate();
+  }
+
+  return (
+    <List
+      isLoading={isLoading}
+      navigationTitle={scope ? pathOf(scope).join(" > ") : undefined}
+      searchBarPlaceholder={scope ? `Search tags in ${scope.name}` : "Search tags"}
+      searchBarAccessory={
+        <List.Dropdown tooltip="Filter" value={filter} onChange={(v) => setFilter(v as Filter)}>
+          <List.Dropdown.Item title={`${FILTER_TITLES.all} (${countFor("all")})`} value="all" />
+          <List.Dropdown.Section title="Usage">
+            <List.Dropdown.Item title={`${FILTER_TITLES.used} (${countFor("used")})`} value="used" />
+            <List.Dropdown.Item title={`${FILTER_TITLES.unused} (${countFor("unused")})`} value="unused" />
+          </List.Dropdown.Section>
+          <List.Dropdown.Section title="Structure">
+            <List.Dropdown.Item title={`${FILTER_TITLES.root} (${countFor("root")})`} value="root" />
+            <List.Dropdown.Item title={`${FILTER_TITLES.leaf} (${countFor("leaf")})`} value="leaf" />
+          </List.Dropdown.Section>
+        </List.Dropdown>
+      }
+    >
+      {error ? (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title={READ_ERROR_TITLE}
+          description={READ_ERROR_HINT}
+          actions={
+            <ActionPanel>
+              <Action title="Open Automation Settings" icon={Icon.Gear} onAction={openAutomationSettings} />
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <List.EmptyView
+          icon={Icon.Tag}
+          title={tags.length ? "No matching tags" : "No tags in Things"}
+          description={
+            tags.length && filter !== "all"
+              ? `The ${FILTER_TITLES[filter]} filter is on.`
+              : tags.length
+                ? undefined
+                : "Create one with the Create Tag command."
+          }
+          actions={backAction && <ActionPanel>{backAction}</ActionPanel>}
+        />
+      )}
+      {rows.map((row) => (
+        <List.Item
+          key={row.id}
+          icon={Icon.Tag}
+          title={row.name}
+          subtitle={row.ancestors.join(" > ")}
+          keywords={row.ancestors}
+          accessories={[
+            ...(row.childCount
+              ? [
+                  { icon: Icon.Tag, text: plural(row.childCount, "child tag"), tooltip: "Child tags" },
+                  {
+                    icon: Icon.CheckCircle,
+                    text: plural(row.count, "direct item"),
+                    tooltip: `Tagged "${row.name}" itself`,
+                  },
+                  {
+                    icon: Icon.CheckCircle,
+                    text: `${plural(via.get(row.id) ?? 0, "item")} via child tags`,
+                    tooltip: "Tagged with any child tag, at any depth; each item counted once",
+                  },
+                ]
+              : [
+                  {
+                    icon: Icon.CheckCircle,
+                    text: plural(row.count, "item"),
+                    tooltip: `Used by ${plural(row.count, "item")}`,
+                  },
+                ]),
+          ]}
+          actions={
+            <ActionPanel>
+              <ActionPanel.Section>
+                <Action.Push
+                  title="Edit Tag"
+                  icon={Icon.Pencil}
+                  shortcut={Keyboard.Shortcut.Common.Edit}
+                  target={<TagForm tags={tags} tag={row} onSaved={revalidate} />}
+                />
+                <Action.Open title="Open in Things" target={`things:///show?id=${row.id}`} icon={Icon.AppWindow} />
+                {row.childCount > 0 && (
+                  <Action.Push
+                    title="Show Child Tags"
+                    icon={Icon.ChevronRight}
+                    shortcut={{ modifiers: ["cmd"], key: "arrowRight" }}
+                    target={<TagList scopeId={row.id} />}
+                  />
+                )}
+                {backAction}
+              </ActionPanel.Section>
+              <ActionPanel.Section>
+                <ActionPanel.Submenu
+                  title="Sort by…"
+                  icon={Icon.ArrowUp}
+                  shortcut={{ modifiers: ["opt", "cmd"], key: "s" }}
+                >
+                  {SORTS.map((s) => (
+                    <Action
+                      key={s.value}
+                      title={s.title}
+                      icon={s.value === sort ? Icon.Checkmark : Icon.Circle}
+                      onAction={() => setSort(s.value)}
+                    />
+                  ))}
+                </ActionPanel.Submenu>
+                <Action
+                  title="Refresh"
+                  icon={Icon.ArrowClockwise}
+                  shortcut={Keyboard.Shortcut.Common.Refresh}
+                  onAction={revalidate}
+                />
+              </ActionPanel.Section>
+              <ActionPanel.Section>
+                <Action.Push
+                  title="Merge into…"
+                  icon={Icon.Shuffle}
+                  shortcut={{ modifiers: ["cmd", "shift"], key: "m" }}
+                  target={<MergePicker source={row} tags={tags} onMerged={revalidate} />}
+                />
+                <Action
+                  title="Delete Tag"
+                  icon={Icon.Trash}
+                  style={Action.Style.Destructive}
+                  shortcut={Keyboard.Shortcut.Common.Remove}
+                  onAction={() => remove(row)}
+                />
+              </ActionPanel.Section>
+            </ActionPanel>
+          }
+        />
+      ))}
+    </List>
+  );
+}
