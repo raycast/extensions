@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://github.com/dqhieu/compresto-raycast/blob/main/assets/compresto-icon.png?raw=true" width="128">
+  <img src="media/compresto-icon.png" width="128">
   <h1 align="center">Compresto</h1>
 </p>
 
@@ -9,9 +9,9 @@ Compress files easily, with up to 90% file size reduction with [Compresto](https
 
 Compresto needs to be installed in order to use this extension. Both the direct download and the Setapp version work.
 
-<img src="https://github.com/dqhieu/compresto-raycast/blob/main/metadata/screenshot-1.png?raw=true" width="500">
-<img src="https://github.com/dqhieu/compresto-raycast/blob/main/metadata/screenshot-2.png?raw=true" width="500">
-<img src="https://github.com/dqhieu/compresto-raycast/blob/main/metadata/screenshot-3.png?raw=true" width="500">
+<img src="media/screenshot-1.png" width="500">
+<img src="media/screenshot-2.png" width="500">
+<img src="media/screenshot-3.png" width="500">
 
 ## Commands
 
