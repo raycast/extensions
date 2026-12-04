@@ -59,7 +59,7 @@ export default function Command() {
             key={item.id}
             title={item.text.replace(/\s+/g, " ").slice(0, 120)}
             keywords={[...new Set(item.text.toLowerCase().split(/\s+/).filter(Boolean))]}
-            accessories={[...(note ? [{ tag: note }] : []), { date: when, tooltip: when.toLocaleString() }]}
+            accessories={[{ date: when, tooltip: when.toLocaleString() }]}
             detail={
               <List.Item.Detail
                 markdown={literal(item.text)}
