@@ -1,5 +1,15 @@
 # Changelog
 
+## [Connection and icon preview fixes] - {PR_MERGE_DATE}
+
+- Connect directly to the canonical IconSearch domain for account approval and authenticated search.
+- Resume pending browser approval when Raycast reopens and keep valid sessions when an icon search fails.
+- Restore previews and SVG output for affected Tabler icons, including saved favorites and recent icons.
+- Remove duplicate icons from the results list.
+- Show result counts and load more icons by scrolling or using the Actions menu.
+- Make the inline preview more compact and show the active style in the filter dropdown.
+- Validate React snippet metadata and require explicit export permission before copying or exporting icons.
+
 ## [Initial Release] - 2026-09-25
 
 - Search more than 350,000 SVG icons across upstream icon sets.
