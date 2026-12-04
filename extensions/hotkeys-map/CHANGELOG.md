@@ -1,6 +1,11 @@
 # Raycast Hotkeys Map Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Security and stability improvements] - {PR_MERGE_DATE}
+
+- Store the MCP bearer token in macOS Keychain and restrict sync to the local Raycast MCP server.
+- Validate saved data and exports, protect local snapshot files, and restrict which links the viewer can open.
+
+## [Initial Version] - 2026-12-03
 
 - Interactive macOS keyboard visualizer (ANSI & ISO layouts; MacBook, TKL, and Full Numpad profiles) with color-coded groups and exact modifier filtering
 - Hyper Key support (`⌃⌥⌘` / `⌃⌥⇧⌘`) with distinct visual highlights for the mapped Hyper Key vs. underlying base modifiers

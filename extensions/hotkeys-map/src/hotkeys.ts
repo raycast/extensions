@@ -114,13 +114,17 @@ function parseSnapshot(raw: unknown, isBundled: boolean) {
 
 export async function loadHotkeys(folder = directory) {
   for (const name of ["user-state.json", "hotkeys.json"]) {
+    let json: string;
     try {
-      return parseSnapshot(
-        JSON.parse(await readFile(join(folder, name), "utf8")),
-        false,
-      );
+      json = await readFile(join(folder, name), "utf8");
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
+      throw error;
+    }
+    try {
+      return parseSnapshot(JSON.parse(json), false);
+    } catch {
+      console.warn(`Ignoring invalid ${name}`);
     }
   }
   return parseSnapshot(starter, true);

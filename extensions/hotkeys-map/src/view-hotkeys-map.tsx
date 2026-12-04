@@ -55,7 +55,7 @@ function EditorAction() {
 }
 
 function svgImage(options: Parameters<typeof renderKeyboardSvg>[0]) {
-  const svg = renderKeyboardSvg({ ...options, theme: environment.theme });
+  const svg = renderKeyboardSvg({ ...options, theme: environment.appearance });
   return `![${MODE_NAMES[options.mode]}](data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")})`;
 }
 
@@ -68,11 +68,13 @@ function ShortcutList({
   layout,
   profile,
   initialId,
+  pushed,
 }: {
   data: Snapshot;
   layout: Layout;
   profile: Profile;
   initialId?: string;
+  pushed?: boolean;
 }) {
   const rows = useMemo(() => shortcutRows(data), [data]);
   const [id, setId] = useState<string | null>(
@@ -125,7 +127,11 @@ function ShortcutList({
     <List
       isShowingDetail
       navigationTitle={
-        data.starter ? "Find Shortcut · Starter Map" : "Find Shortcut"
+        pushed
+          ? data.starter
+            ? "Find Shortcut · Starter Map"
+            : "Find Shortcut"
+          : undefined
       }
       searchBarPlaceholder="Search by name, alias, or combo (e.g. cmd+shift+v)…"
       searchText={query}
@@ -277,7 +283,7 @@ export default function Command({
       data.starter ? "Starter map" : "Saved map",
       filterLabel,
       "`⌥1–3` Switch view",
-      "`⌥M` Filter",
+      "`⇧⌘M` Filter",
     ].join(" · "),
     ...(mode === "free" ? ["A dot marks each free key."] : []),
     ...(mode === "heatmap"
@@ -294,7 +300,6 @@ export default function Command({
   ].join("\n\n");
   return (
     <Detail
-      navigationTitle="View Hotkeys Map"
       markdown={markdown}
       isLoading={isLoading}
       actions={
@@ -303,7 +308,12 @@ export default function Command({
             title="Find Shortcut"
             icon={Icon.MagnifyingGlass}
             target={
-              <ShortcutList data={data} layout={layout} profile={profile} />
+              <ShortcutList
+                data={data}
+                layout={layout}
+                profile={profile}
+                pushed
+              />
             }
           />
           <EditorAction />
@@ -324,13 +334,13 @@ export default function Command({
               value={modifier}
               onChange={setModifier}
               choices={filters}
-              shortcut={{ modifiers: ["opt"], key: "m" }}
+              shortcut={{ modifiers: ["cmd", "shift"], key: "m" }}
             />
             {modifier !== "all" && (
               <Action
                 title="Clear Modifier Filter"
                 icon={Icon.Eraser}
-                shortcut={{ modifiers: ["opt"], key: "0" }}
+                shortcut={{ modifiers: ["cmd", "shift"], key: "0" }}
                 onAction={() => setModifier("all")}
               />
             )}

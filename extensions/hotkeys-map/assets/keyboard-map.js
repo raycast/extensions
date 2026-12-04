@@ -499,16 +499,20 @@ const keyboardMap = (() => {
   }) {
     const light = theme === "light";
     const neutral = (darkL, lightL) => svgColor(light ? lightL : darkL, 0.012, 255);
-    const board = neutral(0.205, 0.945);
-    const cap = neutral(0.285, 0.99);
-    const edge = neutral(0.39, 0.78);
-    const ink = neutral(0.965, 0.225);
-    const secondary = neutral(0.8, 0.425);
-    const warning = svgColor(light ? 0.33 : 0.89, 0.12, 78);
+    const board = neutral(0.165, 0.955);
+    const boardEdge = neutral(0.28, 0.85);
+    const capTop = neutral(0.295, 0.995);
+    const capBottom = neutral(0.245, 0.96);
+    const capShadow = neutral(0.11, 0.82);
+    const edge = neutral(0.36, 0.8);
+    const ink = neutral(0.97, 0.21);
+    const secondary = neutral(0.76, 0.44);
+    const warning = svgColor(light ? 0.45 : 0.84, 0.16, 72);
     function accent(hue, chroma) {
       return {
-        fill: svgColor(light ? 0.9 : 0.35, Math.min(chroma, light ? 0.05 : 0.065), hue),
-        mark: svgColor(light ? 0.44 : 0.79, Math.min(chroma, 0.15), hue),
+        fill: svgColor(light ? 0.915 : 0.31, Math.min(chroma, light ? 0.055 : 0.085), hue),
+        border: svgColor(light ? 0.68 : 0.56, Math.min(chroma, light ? 0.11 : 0.14), hue),
+        mark: svgColor(light ? 0.46 : 0.78, Math.min(chroma, 0.17), hue),
       };
     }
     const groupPaint = new Map();
@@ -534,26 +538,28 @@ const keyboardMap = (() => {
     const conflicts = new Set(conflictKeys);
     const layerColors = new Map(overlays.map((h) => [h.key, h.color]));
     const maxCount = Math.max(1, ...Array.from(byKey.values(), (entries) => entries.length));
-    const available = accent(158, 0.14),
-      modifier = accent(287, 0.15);
+    const available = accent(160, 0.15),
+      modifier = accent(287, 0.16);
     const baseRows = layout === "ISO" ? ROWS_ISO : ROWS_ANSI;
     const functionRow = profile !== "macbook";
-    const gap = 6,
-      pad = compact ? 12 : 22,
-      rowHeight = 56,
-      boardWidth = 1020,
-      padUnit = 53;
+    const gap = 7,
+      pad = compact ? 10 : 18,
+      rowHeight = 64,
+      boardWidth = 1040,
+      padUnit = 54;
     const width = boardWidth + 2 * pad + (profile === "full" ? 18 + 4 * padUnit + 3 * gap : 0);
-    const top = compact ? pad : 62;
-    const mainTop = top + (functionRow ? 38 + 12 : 0);
+    const top = compact ? pad : 56;
+    const mainTop = top + (functionRow ? 40 + 12 : 0);
     const keysBottom = mainTop + baseRows.length * (rowHeight + gap) - gap;
     const legend = mode === "map" && !compact ? Object.keys(groups).filter((id) => visibleGroups.has(id)) : [];
     const columns = Math.max(1, Math.floor((width - 2 * pad) / 195));
     const legendRows = Math.ceil(legend.length / columns);
-    const height = keysBottom + pad + (legendRows ? 12 + 26 * legendRows : 0);
+    const height = keysBottom + pad + (legendRows ? 14 + 28 * legendRows : 0);
+    const gradId = light ? "capGradLight" : "capGradDark";
     const summary = `${layout} · ${PROFILE_NAMES[profile]} · ${count} ${count === 1 ? "shortcut" : "shortcuts"}`;
+    const description = escapeXml(`${MODE_NAMES[mode]} · ${summary}`);
     const parts = [
-      `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${MODE_NAMES[mode]} · ${summary}"><title>${MODE_NAMES[mode]} · ${summary}</title><rect width="100%" height="100%" rx="16" fill="${board}"/><g font-family="Helvetica Neue,Arial,sans-serif" fill="${ink}">`,
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${description}"><title>${description}</title><defs><linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${capTop}"/><stop offset="100%" stop-color="${capBottom}"/></linearGradient></defs><rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="18" fill="${board}" stroke="${boardEdge}" stroke-width="1"/><g font-family="-apple-system,BlinkMacSystemFont,Helvetica Neue,Arial,sans-serif" fill="${ink}">`,
     ];
     function text(x, y, value, size, attrs = "") {
       parts.push(
@@ -563,22 +569,46 @@ const keyboardMap = (() => {
     function drawKey(key, x, y, w, h) {
       const entries = byKey.get(key.id) || [];
       const free = mode === "free" && !used.has(key.id) && !NON_BINDABLE.has(key.id);
+      const dimmed = mode === "free" && !free && !held.primary.includes(key.id) && !held.base.includes(key.id);
       const selected = key.id === selectedKey;
       const primary = held.primary.includes(key.id);
       const base = !primary && held.base.includes(key.id);
       const swatches = [...new Set(entries.map((entry) => paint(groups[entry.group]?.color).mark))];
-      let fill = cap;
+      let fill = `url(#${gradId})`;
+      let stroke = edge;
+      let strokeWidth = 1.1;
       if (mode === "map") {
-        if (entries.length) fill = paint(groups[entries[0].group]?.color).fill;
-        else if (layerColors.has(key.id)) fill = paint(layerColors.get(key.id)).fill;
-      } else if (free) fill = available.fill;
-      else if (mode === "heatmap" && entries.length) {
+        if (entries.length) {
+          const p = paint(groups[entries[0].group]?.color);
+          fill = p.fill;
+          stroke = p.border;
+          strokeWidth = 1.4;
+        } else if (layerColors.has(key.id)) {
+          const p = paint(layerColors.get(key.id));
+          fill = p.fill;
+          stroke = p.border;
+          strokeWidth = 1.25;
+        }
+      } else if (free) {
+        fill = available.fill;
+        stroke = available.border;
+        strokeWidth = 1.4;
+      } else if (mode === "heatmap" && entries.length) {
         const density = entries.length / maxCount;
-        fill = svgColor(light ? 0.94 - 0.21 * density : 0.3 + 0.17 * density, 0.045 + 0.075 * density, 45);
+        fill = svgColor(light ? 0.93 - 0.24 * density : 0.31 + 0.21 * density, 0.08 + 0.13 * density, 22);
+        stroke = svgColor(light ? 0.66 - 0.14 * density : 0.54 + 0.16 * density, 0.13 + 0.09 * density, 22);
+        strokeWidth = 1.45;
       }
-      if (primary || base) fill = modifier.fill;
-      if (selected) fill = ink;
-      const stroke = primary || base ? modifier.mark : edge;
+      if (primary || base) {
+        fill = modifier.fill;
+        stroke = modifier.mark;
+        strokeWidth = 2.4;
+      }
+      if (selected) {
+        fill = ink;
+        stroke = ink;
+        strokeWidth = 2;
+      }
       const keyInk = selected ? board : ink;
       const marker = [
         entries.length > 1 || (mode === "heatmap" && entries.length) ? entries.length : "",
@@ -586,7 +616,8 @@ const keyboardMap = (() => {
       ].join("");
       const label = key.id === "Caps" ? "⇪" : key.label;
       const short = h < rowHeight;
-      const size = h < 30 ? 19 : short ? 17 : compact ? 26 : 23;
+      const rx = short ? 6 : 9;
+      const size = h < 32 ? 19 : short ? 18 : compact ? 27 : 24;
       const title = [
         key.label,
         ...(entries.length > 1 ? [entries.length + " shortcuts"] : []),
@@ -594,40 +625,55 @@ const keyboardMap = (() => {
         ...(free ? ["Free"] : []),
         ...(conflicts.has(key.id) ? ["Shortcut conflict"] : []),
       ].join(" · ");
+      parts.push(`<g data-key="${escapeXml(key.id)}"${dimmed ? ' opacity="0.42"' : ""}><title>${escapeXml(title)}</title>`);
+      if (!selected && !short) {
+        parts.push(
+          `<rect x="${x.toFixed(1)}" y="${(y + 2).toFixed(1)}" width="${w.toFixed(1)}" height="${h}" rx="${rx}" fill="${capShadow}"/>`,
+        );
+      }
       parts.push(
-        `<g data-key="${escapeXml(key.id)}"><title>${escapeXml(title)}</title><rect x="${x.toFixed(1)}" y="${y}" width="${w.toFixed(1)}" height="${h}" rx="${short ? 5 : 7}" fill="${fill}" stroke="${selected ? ink : stroke}" stroke-width="${primary || base ? 2.5 : 1}"${base ? ' stroke-dasharray="4 3"' : ""}/>`,
+        `<rect x="${x.toFixed(1)}" y="${y}" width="${w.toFixed(1)}" height="${h}" rx="${rx}" fill="${fill}" stroke="${stroke}" stroke-width="${strokeWidth}"${base ? ' stroke-dasharray="4 3"' : ""}/>`,
       );
       const inlineBadge = short && marker;
       const labelX = x + w / 2 - (inlineBadge ? 8 : 0);
-      text(labelX, y + h / 2 + size * 0.34, label, size, `text-anchor="middle" font-weight="600" fill="${keyInk}"`);
+      const labelOffsetY = !short && ((mode === "map" && swatches.length) || free) ? -2 : 0;
+      text(
+        labelX,
+        y + h / 2 + size * 0.34 + labelOffsetY,
+        label,
+        size,
+        `text-anchor="middle" font-weight="600" fill="${keyInk}"`,
+      );
       if (marker) {
         text(
-          x + w - 4,
-          y + (short ? h / 2 + 4 : 13),
+          x + w - (short ? 5 : 7),
+          y + (short ? h / 2 + 4.5 : 16),
           marker,
-          12,
+          short ? 12 : 13,
           `text-anchor="end" font-weight="700" fill="${selected ? board : conflicts.has(key.id) ? warning : ink}"`,
         );
       }
       if (mode === "map" && !selected && swatches.length) {
-        const span = Math.min(w - 16, short ? 15 : 26);
-        const step = span / swatches.length;
-        swatches.forEach((color, i) =>
-          parts.push(
-            `<rect x="${(x + (w - span) / 2 + i * step).toFixed(1)}" y="${y + h - (short ? 3.5 : 8)}" width="${(step * 0.96).toFixed(2)}" height="${short ? 2 : 3}" fill="${color}"/>`,
-          ),
+        const dotR = short ? 2.2 : 3.3;
+        const dotGap = short ? 6.5 : 10;
+        const visible = swatches.slice(0, Math.max(1, Math.floor((w - 14) / dotGap)));
+        const totalW = (visible.length - 1) * dotGap;
+        const startX = x + w / 2 - totalW / 2;
+        const dotY = y + h - (short ? 4.5 : 10);
+        visible.forEach((color, i) =>
+          parts.push(`<circle cx="${(startX + i * dotGap).toFixed(1)}" cy="${dotY.toFixed(1)}" r="${dotR}" fill="${color}"/>`),
         );
       } else if (free && !selected) {
         parts.push(
-          `<circle cx="${(short ? x + 5 : x + w / 2).toFixed(1)}" cy="${short ? y + 5 : y + h - 7}" r="2.5" fill="${available.mark}"/>`,
+          `<circle cx="${(short ? x + 6 : x + w / 2).toFixed(1)}" cy="${(short ? y + 6 : y + h - 10).toFixed(1)}" r="${short ? 2.4 : 3.2}" fill="${available.mark}"/>`,
         );
       }
       parts.push("</g>");
     }
 
     if (!compact) {
-      text(pad, 39, MODE_NAMES[mode], 26, 'font-weight="700"');
-      text(width - pad, 38, summary, 17, `text-anchor="end" fill="${secondary}"`);
+      text(pad, 36, MODE_NAMES[mode], 25, 'font-weight="700"');
+      text(width - pad, 35, summary, 16, `text-anchor="end" fill="${secondary}"`);
     }
     function drawRow(row, y, height) {
       const units = (key) => (key.type === "arrows" ? 3 : key.w || 1);
@@ -645,7 +691,7 @@ const keyboardMap = (() => {
         x += w + gap;
       }
     }
-    if (functionRow) drawRow(FN_ROW, top, 38);
+    if (functionRow) drawRow(FN_ROW, top, 40);
     baseRows.forEach((row, r) => drawRow(row, mainTop + r * (rowHeight + gap), rowHeight));
     if (profile === "full") {
       for (const key of NUMPAD_KEYS)
@@ -661,7 +707,7 @@ const keyboardMap = (() => {
     legend.forEach((id, i) => {
       const group = groups[id],
         x = pad + (i % columns) * cell,
-        y = keysBottom + 30 + Math.floor(i / columns) * 26;
+        y = keysBottom + 32 + Math.floor(i / columns) * 28;
       const name = String(group.name);
       // Reserve the full name in exported SVGs even if its legend cell is narrow.
       const length = Math.floor((cell - 24) / 16);
@@ -671,9 +717,9 @@ const keyboardMap = (() => {
           ? name
           : chars.slice(0, length - 1).join("") + "…";
       parts.push(
-        `<g><title>${escapeXml(name)}</title><circle cx="${x + 5}" cy="${y - 5}" r="5" fill="${paint(group.color).mark}"/>`,
+        `<g><title>${escapeXml(name)}</title><circle cx="${x + 6}" cy="${y - 5}" r="5.5" fill="${paint(group.color).mark}"/>`,
       );
-      text(x + 18, y, label, 16, `fill="${secondary}"`);
+      text(x + 20, y, label, 16, `fill="${secondary}"`);
       parts.push("</g>");
     });
     parts.push("</g></svg>");
