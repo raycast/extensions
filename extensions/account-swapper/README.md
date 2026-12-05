@@ -1,6 +1,6 @@
 # Account Swapper
 
-Use these commands with Account Swapper Desktop to switch the account in the Microsoft Teams desktop app. Add your signed-in Teams accounts, grant macOS Accessibility, and turn on **Allow launcher commands** in Account Swapper Desktop.
+Follow the [Account Swapper Desktop build and setup instructions](https://github.com/ForITLLC/AccountSwapper/blob/main/README.md) to install the companion app. Add your signed-in Teams accounts, grant macOS Accessibility, and turn on **Allow launcher commands** in Account Swapper Desktop.
 
 - **Switch to Next Account** chooses the next account in your saved order inside the Teams desktop app.
 - **List Accounts** opens the list in Account Swapper so you can choose an account.
