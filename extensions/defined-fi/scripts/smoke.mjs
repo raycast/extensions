@@ -43,6 +43,7 @@ const FILTER_TOKENS_QUERY = `
       phrase: $phrase
       filters: $filters
       rankings: [{ attribute: volume24, direction: DESC }]
+      useAggregatedStats: true
       limit: $limit
     ) {
       results {
