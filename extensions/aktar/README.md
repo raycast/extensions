@@ -31,6 +31,10 @@ Prefer to set it up by hand? Turn on **Allow local connections** in Aktar > Sett
 
 Destinations can also be a WebDAV server (Aktar for Mac 0.23.0 or Aktar for Windows 0.17.0 and later) or an SFTP server, when your Aktar has them. Browse Buckets shows each destination's kind next to its provider. These servers have no temporary links and can't delete files after a while, so Browse Buckets leaves out the temporary link actions for them, Upload File leaves out Delete After, and the AI doesn't make temporary links there. If Aktar turns a request down because the destination can't do it, the message says so.
 
+## Custom Uploaders
+
+A destination can also be a custom uploader, when your Aktar has them: an HTTP server, like the ones ShareX uploads to, that names each file and sends back its link. Its files have no keys or folders, so Browse Buckets has nothing to browse for it and offers Upload Files instead, Upload File leaves out Folder and Delete After, and Search Uploads leaves out Copy Key, Show in Bucket, and Replace File for its uploads. Delete Upload is there only when the server gave Aktar a deletion link. Short links work as usual. The AI doesn't list files or make temporary links there.
+
 ## QR Codes
 
 **Show QR Code** (⌘⇧Q, Ctrl+Shift+Q on Windows) in Search Uploads or Browse Buckets shows a QR code for the file's link, to open it on your phone or put it on a slide. Copy the QR code image to paste it anywhere, or save it as a PNG in your Downloads folder. In Browse Buckets you can also show a QR code for a temporary link (1 hour, 1 day, or 7 days), which works even for private buckets. **Create New Link** (⌘R on Mac) makes a fresh one when it has expired.

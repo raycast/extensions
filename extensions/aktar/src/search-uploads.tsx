@@ -37,7 +37,8 @@ import { destinationIcon, FORMAT_TITLES, formatBytes, isImageUpload, parentPrefi
 import { escapeMarkdown, markdownURL } from "./lib/markdown";
 import { primaryShortcut } from "./lib/platform";
 import { resolveFormat } from "./lib/output";
-import { formatClicks, shareLink } from "./lib/short-links";
+import { hasKeys } from "./lib/kinds";
+import { canMakeShortLink, formatClicks, shareLink } from "./lib/short-links";
 import { thumbnailIcon, thumbnailMarkdown, useDetailThumbnail, useThumbnailIcons } from "./lib/thumbnails";
 
 const ALL_DESTINATIONS = "all";
@@ -182,6 +183,8 @@ export default function Command() {
       )}
       {visible.map((upload) => {
         const destination = destinations?.find((candidate) => candidate.id === upload.destinationId);
+        // A custom uploader's file has no key: its server named it, so it can't be shown in a bucket or replaced.
+        const keyed = !destination || hasKeys(destination);
         return (
           <List.Item
             key={upload.id}
@@ -209,6 +212,7 @@ export default function Command() {
             detail={
               <UploadDetail
                 upload={upload}
+                keyed={keyed}
                 preview={upload.id === selected?.id ? preview : undefined}
                 shortLink={
                   shortLink && upload.id === selected?.id && shortLink.shortUrl === upload.shortUrl
@@ -247,14 +251,14 @@ export default function Command() {
                       />
                       <Action.CopyToClipboard title="Copy Original Link" icon={Icon.Link} content={upload.url} />
                     </>
-                  ) : (
+                  ) : canMakeShortLink(destination) ? (
                     <Action
                       title="Create Short Link"
                       icon={Icon.Link}
                       shortcut={primaryShortcut("l", "shift")}
                       onAction={() => shorten(upload)}
                     />
-                  )}
+                  ) : null}
                   {(Object.keys(FORMAT_TITLES) as OutputFormat[])
                     .filter((candidate) => candidate !== format && showsFormat(candidate))
                     .map((candidate) => (
@@ -264,14 +268,16 @@ export default function Command() {
                         content={upload.formats[candidate]}
                       />
                     ))}
-                  <Action.CopyToClipboard
-                    title="Copy Key"
-                    content={upload.objectKey}
-                    shortcut={Keyboard.Shortcut.Common.CopyName}
-                  />
+                  {keyed && (
+                    <Action.CopyToClipboard
+                      title="Copy Key"
+                      content={upload.objectKey}
+                      shortcut={Keyboard.Shortcut.Common.CopyName}
+                    />
+                  )}
                 </ActionPanel.Section>
                 <ActionPanel.Section>
-                  {destination && (
+                  {destination && keyed && (
                     <Action.Push
                       title="Show in Bucket"
                       icon={Icon.Folder}
@@ -291,17 +297,19 @@ export default function Command() {
                     shortcut={primaryShortcut("u")}
                     target={<UploadForm onUploaded={revalidate} />}
                   />
-                  <Action.Push
-                    title="Replace File"
-                    icon={Icon.Repeat}
-                    shortcut={primaryShortcut("r", "shift")}
-                    target={
-                      <ReplaceForm
-                        target={{ kind: "upload", id: upload.id, name: upload.filename }}
-                        onReplaced={revalidate}
-                      />
-                    }
-                  />
+                  {keyed && (
+                    <Action.Push
+                      title="Replace File"
+                      icon={Icon.Repeat}
+                      shortcut={primaryShortcut("r", "shift")}
+                      target={
+                        <ReplaceForm
+                          target={{ kind: "upload", id: upload.id, name: upload.filename }}
+                          onReplaced={revalidate}
+                        />
+                      }
+                    />
+                  )}
                   <Action
                     title="Refresh"
                     icon={Icon.ArrowClockwise}
@@ -309,15 +317,18 @@ export default function Command() {
                     onAction={refresh}
                   />
                 </ActionPanel.Section>
-                <ActionPanel.Section>
-                  <Action
-                    title="Delete Upload"
-                    icon={Icon.Trash}
-                    style={Action.Style.Destructive}
-                    shortcut={Keyboard.Shortcut.Common.Remove}
-                    onAction={() => remove(upload)}
-                  />
-                </ActionPanel.Section>
+                {/* A custom uploader's upload without a deletion link can't be deleted from Aktar. */}
+                {upload.deletable !== false && (
+                  <ActionPanel.Section>
+                    <Action
+                      title="Delete Upload"
+                      icon={Icon.Trash}
+                      style={Action.Style.Destructive}
+                      shortcut={Keyboard.Shortcut.Common.Remove}
+                      onAction={() => remove(upload)}
+                    />
+                  </ActionPanel.Section>
+                )}
               </ActionPanel>
             }
           />
@@ -335,12 +346,15 @@ function showsFormat(format: OutputFormat) {
 
 /** `preview`: the thumbnail of a video, PDF or document, for files that aren't images. */
 /** `shortLink`: the selected upload's short link with its clicks, once fetched. */
+/** `keyed`: false for a custom uploader's file, whose key is only its link's path. */
 function UploadDetail({
   upload,
+  keyed,
   preview,
   shortLink,
 }: {
   upload: Upload;
+  keyed: boolean;
   preview?: string | null;
   shortLink?: ShortLink;
 }) {
@@ -357,7 +371,7 @@ function UploadDetail({
       metadata={
         <List.Item.Detail.Metadata>
           <List.Item.Detail.Metadata.Label title="File" text={upload.filename} />
-          <List.Item.Detail.Metadata.Label title="Key" text={upload.objectKey} />
+          {keyed && <List.Item.Detail.Metadata.Label title="Key" text={upload.objectKey} />}
           <List.Item.Detail.Metadata.Label title="Size" text={formatBytes(upload.size)} />
           <List.Item.Detail.Metadata.Label title="Type" text={upload.mimeType} />
           <List.Item.Detail.Metadata.Label title="Uploaded" text={new Date(upload.createdAt).toLocaleString()} />

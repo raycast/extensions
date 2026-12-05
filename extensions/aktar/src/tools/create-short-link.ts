@@ -1,8 +1,9 @@
 import { Tool } from "@raycast/api";
-import { createShortLink, listUploads } from "../api/client";
+import { createShortLink, listDestinations, listUploads } from "../api/client";
 import type { Upload } from "../api/types";
 import { findDestination } from "../lib/destinations";
 import { cleanText } from "../lib/markdown";
+import { canMakeShortLink } from "../lib/short-links";
 
 type Input = {
   /** The exact key of a file uploaded with Aktar, as search-uploads returns it, e.g. "2026/10/report.pdf". */
@@ -26,10 +27,17 @@ async function findUpload(input: Input): Promise<Upload> {
   return uploads[0];
 }
 
+/** True when Aktar says the upload's destination has no link shortener; older Aktar versions don't say. */
+async function hasNoShortener(upload: Upload) {
+  const destination = (await listDestinations()).find((candidate) => candidate.id === upload.destinationId);
+  return !canMakeShortLink(destination);
+}
+
 /** The link shortener (often a hosted service) sees the file's link and its clicks, so the user confirms it first. */
 export const confirmation: Tool.Confirmation<Input> = async (input) => {
   const upload = await findUpload(input);
-  if (upload.shortUrl) return undefined;
+  // Nothing goes to a shortener without one: the tool itself says so.
+  if (upload.shortUrl || (await hasNoShortener(upload))) return undefined;
   return {
     message: "Make a short link for this file with the destination's link shortener?",
     info: [
@@ -47,6 +55,11 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
  */
 export default async function tool(input: Input) {
   const upload = await findUpload(input);
+  if (!upload.shortUrl && (await hasNoShortener(upload))) {
+    throw new Error(
+      `${upload.destinationName} has no link shortener, so Aktar can't make a short link for this file. Link shorteners are set up per destination in Aktar.`,
+    );
+  }
   const { shortLink, upload: updated } = await createShortLink(upload.id);
   return {
     key: upload.objectKey,
