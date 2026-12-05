@@ -30,10 +30,39 @@ export const execTail = async (
     let buffer = "";
     let settled = false;
     let timedOut = false;
-    const timeoutTimer: ReturnType<typeof setTimeout>;
-    const failSafeTimer: ReturnType<typeof setTimeout>;
 
     const timeoutErrorMessage = `${file} timed out after ${timeoutMs}ms`;
+
+    // Initialized at declaration (not assigned later): the bare `const`
+    // declarations without an initializer did not compile, and `let` was
+    // flagged by prefer-const. Neither callback references the other
+    // timer; the only cross-reference is settleResolve/settleReject
+    // clearing both timers, which are defined below and only called
+    // after both timers exist.
+    const timeoutTimer = setTimeout(() => {
+      timedOut = true;
+      try {
+        proc.kill("SIGKILL");
+      } catch {
+        // Ignore kill errors
+      }
+    }, timeoutMs);
+
+    const failSafeTimer = setTimeout(() => {
+      if (settled) return;
+      timedOut = true;
+      try {
+        proc.kill("SIGKILL");
+      } catch {
+        // Ignore kill errors
+      }
+      try {
+        proc.stdout.destroy();
+      } catch {
+        // Ignore destroy errors
+      }
+      settleReject(new Error(timeoutErrorMessage));
+    }, timeoutMs + 5000);
 
     const settleResolve = (value: string) => {
       if (settled) return;
@@ -50,31 +79,6 @@ export const execTail = async (
       clearTimeout(failSafeTimer);
       reject(error);
     };
-
-    timeoutTimer = setTimeout(() => {
-      timedOut = true;
-      try {
-        proc.kill("SIGKILL");
-      } catch {
-        // Ignore kill errors
-      }
-    }, timeoutMs);
-
-    failSafeTimer = setTimeout(() => {
-      if (settled) return;
-      timedOut = true;
-      try {
-        proc.kill("SIGKILL");
-      } catch {
-        // Ignore kill errors
-      }
-      try {
-        proc.stdout.destroy();
-      } catch {
-        // Ignore destroy errors
-      }
-      settleReject(new Error(timeoutErrorMessage));
-    }, timeoutMs + 5000);
 
     proc.stdout.on("data", (chunk: Buffer) => {
       buffer += chunk.toString();
