@@ -8,7 +8,7 @@ Read DeFi numbers and crypto prices without leaving Raycast.
 | --- | --- |
 | **Search DeFi Protocols** | Every protocol DefiLlama tracks (6,000+ with a reported TVL), sorted by total value locked. Search by name, category or chain, and filter to weekly gainers or losers. Each row carries the protocol's logo, TVL, 7-day change and chain count. |
 | **Top Chains** | Chains ranked by total value locked, with each chain's share of all DeFi TVL and its logo. |
-| **Protocol Fees & Revenue** | Protocols ranked by fees over the last 24 hours, with 7-day fees and weekly change — the fastest way to see which protocols actually earn. |
+| **Protocol Fees** | Protocols ranked by fees over the last 24 hours, with 7-day fees and weekly change — the fees users pay, which is not the same as protocol revenue. |
 | **Live Prices** | Spot prices for the top 250 coins, with 24-hour change, market cap and volume. Refreshes every 20 seconds while the window is open. |
 
 Pressing `↵` on any row opens an in-app detail view; `⌘ O` (or `Ctrl O` on Windows) opens

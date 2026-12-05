@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Detail, Icon, List } from "@raycast/api";
+import { Action, ActionPanel, Detail, Icon, List, Keyboard } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { chainIconUrl, chainPageUrl, formatUsd, getChains, getProtocols, Protocol, clearCache } from "./api";
 
@@ -55,7 +55,7 @@ export default function TopChains() {
                     <Action
                       title="Refresh"
                       icon={Icon.ArrowClockwise}
-                      shortcut={{ modifiers: ["cmd"], key: "r" }}
+                      shortcut={Keyboard.Shortcut.Common.Refresh}
                       onAction={async () => {
                         clearCache();
                         await revalidate();
@@ -92,8 +92,9 @@ function ChainDetail({
     `**${formatUsd(tvl)}** total value locked · ${share.toFixed(1)}% of all DeFi TVL`,
     ``,
     symbol ? `Native token: **${symbol}**` : "",
-    protocols.length > 0 ? `### Top protocols on ${name}` : "",
-    protocols.length > 0 ? `| Protocol | TVL | Category |` : "",
+    protocols.length > 0 ? `### Top protocols active on ${name}` : "",
+    protocols.length > 0 ? `*TVL shown is protocol-wide, across every chain it runs on.*` : "",
+    protocols.length > 0 ? `| Protocol | TVL (all chains) | Category |` : "",
     protocols.length > 0 ? `| --- | --- | --- |` : "",
     ...protocols.map((p) => `| ${p.name} | ${formatUsd(p.tvl)} | ${p.category} |`),
   ]

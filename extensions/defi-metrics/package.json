@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "defi-metrics",
   "title": "DeFi Metrics",
-  "description": "Explore DeFi protocols, chains and fees from DefiLlama, plus live crypto prices from CoinGecko. No API key needed.",
+  "description": "Explore DeFi protocols, chains and fees from DefiLlama plus live crypto prices from CoinGecko, with no API key needed.",
   "icon": "icon.png",
   "author": "cruzlxyz",
   "categories": [
@@ -44,9 +44,9 @@
     },
     {
       "name": "fees",
-      "title": "Protocol Fees & Revenue",
+      "title": "Protocol Fees",
       "subtitle": "DefiLlama",
-      "description": "See which protocols earn the most in fees over 24 hours and 7 days.",
+      "description": "See which protocols earn the most in fees over the last 24 hours and 7 days, with weekly change.",
       "mode": "view",
       "keywords": [
         "fees",

@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, List, Keyboard } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useMemo, useState } from "react";
 import { formatChange, formatUsd, getProtocols, protocolPageUrl, Protocol, clearCache } from "./api";
@@ -108,7 +108,7 @@ function ProtocolItem({ protocol, onRefresh }: { protocol: Protocol; onRefresh: 
           <Action
             title="Refresh Data"
             icon={Icon.ArrowClockwise}
-            shortcut={{ modifiers: ["cmd"], key: "r" }}
+            shortcut={Keyboard.Shortcut.Common.Refresh}
             onAction={onRefresh}
           />
         </ActionPanel>

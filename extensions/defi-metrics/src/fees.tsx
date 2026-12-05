@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Color, Detail, Icon, List } from "@raycast/api";
+import { Action, ActionPanel, Color, Detail, Icon, List, Keyboard } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { feesPageUrl, formatChange, formatUsd, getFeeProtocols, FeeProtocol, clearCache } from "./api";
 
@@ -34,12 +34,13 @@ export default function ProtocolFees() {
           }
         />
       ) : (
-        <List.Section title={`${protocols.length} protocols`} subtitle="fees and revenue, DefiLlama">
+        <List.Section title={`${protocols.length} protocols`} subtitle="fees, DefiLlama">
           {protocols.map((protocol) => (
             <List.Item
               key={protocol.slug}
               title={protocol.name}
               subtitle={protocol.category}
+              keywords={[protocol.category]}
               icon={
                 protocol.logo
                   ? { source: protocol.logo, fallback: Icon.Coins }
@@ -62,7 +63,7 @@ export default function ProtocolFees() {
                   <Action
                     title="Refresh"
                     icon={Icon.ArrowClockwise}
-                    shortcut={{ modifiers: ["cmd"], key: "r" }}
+                    shortcut={Keyboard.Shortcut.Common.Refresh}
                     onAction={async () => {
                       clearCache();
                       await revalidate();

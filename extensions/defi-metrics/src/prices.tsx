@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Color, Detail, Icon, List } from "@raycast/api";
+import { Action, ActionPanel, Color, Detail, Icon, List, Keyboard } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useEffect } from "react";
 import { clearCache, coinPageUrl, formatChange, formatPrice, formatUsd, getLivePrices, LiveCoin } from "./api";
@@ -69,7 +69,7 @@ export default function LivePrices() {
                     <Action
                       title="Refresh"
                       icon={Icon.ArrowClockwise}
-                      shortcut={{ modifiers: ["cmd"], key: "r" }}
+                      shortcut={Keyboard.Shortcut.Common.Refresh}
                       onAction={async () => {
                         clearCache();
                         await revalidate();

@@ -193,7 +193,7 @@ export function formatChange(value: number | null | undefined): string {
 
 /** Drop every cached payload so the next read hits the network (Refresh action). */
 export function clearCache(): void {
-  for (const key of [CACHE_KEY, CHAINS_CACHE, FEES_CACHE]) cache.remove(key);
+  for (const key of [CACHE_KEY, CHAINS_CACHE, FEES_CACHE, PRICES_KEY]) cache.remove(key);
 }
 
 export function protocolPageUrl(slug: string): string {
