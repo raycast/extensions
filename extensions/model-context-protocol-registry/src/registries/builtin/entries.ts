@@ -5601,7 +5601,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     title: "HappyHorse",
     description:
       "Generate and edit videos using prompts, images or reference media, then retrieve the finished clips. Sign in with an Ace Data Cloud account. Usage is billed to that account.",
-    icon: "https://cdn.acedata.cloud/2841e8c719.png",
+    icon: "https://img.alicdn.com/imgextra/i1/O1CN01HtmeRD1ubFJYSMwQf_!!6000000006055-2-tps-160-160.png",
     homepage: "https://github.com/AceDataCloud/HappyHorseMCP",
     configuration: {
       command: "npx",
