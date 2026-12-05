@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "realtimer",
+    title: "Realtimer",
+    description:
+      "Read your saved Realtimer calls from your AI app: search past calls, open full transcripts and AI summaries, and ask for a follow-up email or the next steps agreed. Realtimer is a desktop app for Mac and Windows that answers the other person's questions from your own files during Zoom, Google Meet, Teams and WhatsApp calls; on Pro, every call is saved with a title, an AI summary and a transcript with timestamps. Two read-only tools, list_calls and get_call: nothing can be changed or deleted, and nothing is sent on your behalf. Official server run by Realtimer. Hosted Streamable HTTP server at https://realtimer.ai/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with dynamic client registration, no API key. Saved calls need Realtimer Pro (7-day free trial).",
+    icon: "https://realtimer.ai/logo.png",
+    homepage: "https://realtimer.ai/help/claude/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://realtimer.ai/api/mcp"],
+    },
+    remoteUrl: "https://realtimer.ai/api/mcp",
+  },
+  {
     name: "mailveri",
     title: "MailVeri",
     description:
