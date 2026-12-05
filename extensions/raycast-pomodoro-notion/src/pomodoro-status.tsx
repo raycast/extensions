@@ -39,7 +39,6 @@ import {
   saveSession,
   snoozeHardStopDeadline,
   snoozeHardStopMs,
-  snoozeRepeatIndex,
   type PomodoroSession,
 } from "./lib/pomodoro-state";
 import {
@@ -48,7 +47,7 @@ import {
   getWorkSessionTypes,
   type PomodoroConfig,
 } from "./lib/preferences";
-import { cancelTimerScheduler, claimSnoozeIndex, syncTimerScheduler } from "./lib/timer-scheduler";
+import { cancelTimerScheduler, syncTimerScheduler } from "./lib/timer-scheduler";
 
 function formatDateTime(iso: string): string {
   return new Date(iso).toLocaleString("en-US", { hour12: false });
@@ -64,7 +63,6 @@ export default function PomodoroStatusCommand() {
   const lastTickRef = useRef<number>(Date.now());
   const awaitingHandledSessionIdRef = useRef<string | null>(null);
   const hardStopHandledSessionIdRef = useRef<string | null>(null);
-  const lastPlayedSnoozeIndexRef = useRef<{ sessionId: string; index: number } | null>(null);
 
   useEffect(() => {
     async function initialize() {
@@ -126,7 +124,6 @@ export default function PomodoroStatusCommand() {
       await stopLoopingAudio();
       await playAlarmForSession(activeSession.id, config);
       awaitingHandledSessionIdRef.current = activeSession.id;
-      lastPlayedSnoozeIndexRef.current = { sessionId: activeSession.id, index: 0 };
       await syncTimerScheduler(activeSession);
     }
 
@@ -134,47 +131,13 @@ export default function PomodoroStatusCommand() {
   }, [config, snapshot, session]);
 
   useEffect(() => {
-    async function handleSnoozeWhileStatusOpen() {
-      if (!session || !snapshot) {
-        lastPlayedSnoozeIndexRef.current = null;
-        return;
-      }
-
-      if (snapshot.displayStatus !== "awaiting_confirmation") {
-        return;
-      }
-
-      if (isSnoozeHardStopReached(session, tick)) {
-        return;
-      }
-
-      if (isWorkLogFormBlockingLoopAudio()) {
-        return;
-      }
-
-      const index = snoozeRepeatIndex(snapshot.overtimeMs, config);
-      if (index <= 0) {
-        return;
-      }
-
-      const last = lastPlayedSnoozeIndexRef.current;
-      if (last?.sessionId === session.id && last.index >= index) {
-        return;
-      }
-
-      if (!(await claimSnoozeIndex(session.id, index))) {
-        lastPlayedSnoozeIndexRef.current = { sessionId: session.id, index };
-        return;
-      }
-
-      lastPlayedSnoozeIndexRef.current = { sessionId: session.id, index };
-      await stopLoopingAudio();
-      await playAlarmForSession(session.id, config, { force: true });
-      await syncTimerScheduler(session);
+    // Status を開いている間もスヌーズ予定だけ維持する。鐘は timer-elapsed 側だけが鳴らす。
+    if (!session || snapshot?.displayStatus !== "awaiting_confirmation") {
+      return;
     }
 
-    void handleSnoozeWhileStatusOpen();
-  }, [config, session, snapshot, tick]);
+    void syncTimerScheduler(session);
+  }, [session, snapshot?.displayStatus]);
 
   async function applySessionUpdate(updated: PomodoroSession | null) {
     if (updated) {
@@ -224,6 +187,13 @@ export default function PomodoroStatusCommand() {
       }
 
       if (hardStopHandledSessionIdRef.current === session.id) {
+        return;
+      }
+
+      // 既に作業ログ入力中なら上書きしない（下書き二重保存を防ぐ）
+      if (isWorkLogFormBlockingLoopAudio()) {
+        hardStopHandledSessionIdRef.current = session.id;
+        await cancelTimerScheduler();
         return;
       }
 

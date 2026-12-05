@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "raycast-pomodoro-notion",
   "title": "PomoNotion Raycast Extension",
-  "description": "Run a Pomodoro timer on your Mac with work and break music and alarms, and log each work session to a Notion database.",
+  "description": "A Raycast Pomodoro timer with Notion logging, ambient audio, and active-minute tracking.",
   "icon": "icon.png",
   "author": "hk_raycast",
   "license": "MIT",
@@ -144,7 +144,7 @@
       "title": "Snooze Interval (minutes)",
       "description": "After planned end, repeat the alarm at this interval until you finish (1–60). Hard stop opens the finish UI after 60 minutes of overtime. Default is 15.",
       "type": "textfield",
-      "required": true,
+      "required": false,
       "default": "15",
       "placeholder": "15"
     },

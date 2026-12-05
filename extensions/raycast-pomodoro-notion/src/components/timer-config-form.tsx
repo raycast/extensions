@@ -112,6 +112,7 @@ export function TimerConfigForm(props: TimerConfigFormProps) {
       <Form.TextField
         id="snoozeMinutes"
         title="Snooze Interval (minutes)"
+        placeholder="15"
         defaultValue={String(currentConfig.snoozeMinutes)}
         info={`After planned end, repeat the alarm every N minutes until you finish (${SNOOZE_MINUTES_MIN}–${SNOOZE_MINUTES_MAX}, default ${SNOOZE_MINUTES_DEFAULT}). Hard stop opens the finish UI after ${SNOOZE_HARD_STOP_MINUTES} minutes of overtime.`}
       />

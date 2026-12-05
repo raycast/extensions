@@ -1,4 +1,4 @@
-import { LaunchType, launchCommand } from "@raycast/api";
+import { LaunchType, Toast, launchCommand, showToast } from "@raycast/api";
 
 import { playAlarmForSession, stopLoopingAudio } from "./lib/audio";
 import { getSessionSnapshot, isSnoozeHardStopReached, loadSession, snoozeRepeatIndex } from "./lib/pomodoro-state";
@@ -6,6 +6,7 @@ import { getPomodoroConfig } from "./lib/preferences";
 import {
   cancelTimerScheduler,
   claimSnoozeIndex,
+  clearHardStopNotified,
   hasHardStopBeenNotified,
   hasTimerElapsedBeenNotified,
   markHardStopNotified,
@@ -16,18 +17,38 @@ import {
 const POMODORO_STATUS_COMMAND = "pomodoro-status";
 const FINISH_CURRENT_SESSION_COMMAND = "finish-current-session";
 
-async function openPomodoroStatus(): Promise<void> {
-  await launchCommand({
-    name: POMODORO_STATUS_COMMAND,
-    type: LaunchType.UserInitiated,
-  });
+async function openPomodoroStatus(): Promise<boolean> {
+  try {
+    await launchCommand({
+      name: POMODORO_STATUS_COMMAND,
+      type: LaunchType.UserInitiated,
+    });
+    return true;
+  } catch (error) {
+    await showToast({
+      style: Toast.Style.Failure,
+      title: "Could not open Pomodoro Status",
+      message: error instanceof Error ? error.message : String(error),
+    });
+    return false;
+  }
 }
 
-async function openFinishCurrentSession(): Promise<void> {
-  await launchCommand({
-    name: FINISH_CURRENT_SESSION_COMMAND,
-    type: LaunchType.UserInitiated,
-  });
+async function openFinishCurrentSession(): Promise<boolean> {
+  try {
+    await launchCommand({
+      name: FINISH_CURRENT_SESSION_COMMAND,
+      type: LaunchType.UserInitiated,
+    });
+    return true;
+  } catch (error) {
+    await showToast({
+      style: Toast.Style.Failure,
+      title: "Could not open Finish Current Session",
+      message: error instanceof Error ? error.message : String(error),
+    });
+    return false;
+  }
 }
 
 export default async function Command() {
@@ -58,11 +79,17 @@ export default async function Command() {
       return;
     }
 
-    await markHardStopNotified(loaded.id);
     await stopLoopingAudio();
     await cancelTimerScheduler();
     await playAlarmForSession(loaded.id, config, { force: true });
-    await openFinishCurrentSession();
+
+    const opened = await openFinishCurrentSession();
+    if (opened) {
+      await markHardStopNotified(loaded.id);
+    } else {
+      await clearHardStopNotified();
+      await syncTimerScheduler(loaded);
+    }
     return;
   }
 

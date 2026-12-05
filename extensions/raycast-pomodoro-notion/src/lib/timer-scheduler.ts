@@ -91,16 +91,6 @@ export async function markSnoozeIndexNotified(sessionId: string, index: number):
   await LocalStorage.setItem(SNOOZE_NOTIFIED_KEY, `${sessionId}:${index}`);
 }
 
-/** 同じスヌーズ回数を Status と timer-elapsed が二重に鳴らさないための予約。成功した側だけ鳴らす。 */
-export async function claimSnoozeIndex(sessionId: string, index: number): Promise<boolean> {
-  if (await hasSnoozeIndexBeenNotified(sessionId, index)) {
-    return false;
-  }
-
-  await markSnoozeIndexNotified(sessionId, index);
-  return true;
-}
-
 export async function hasHardStopBeenNotified(sessionId: string): Promise<boolean> {
   const notifiedSessionId = await LocalStorage.getItem<string>(HARD_STOP_NOTIFIED_KEY);
   return notifiedSessionId === sessionId;
@@ -108,6 +98,32 @@ export async function hasHardStopBeenNotified(sessionId: string): Promise<boolea
 
 export async function markHardStopNotified(sessionId: string): Promise<void> {
   await LocalStorage.setItem(HARD_STOP_NOTIFIED_KEY, sessionId);
+}
+
+export async function clearHardStopNotified(): Promise<void> {
+  await LocalStorage.removeItem(HARD_STOP_NOTIFIED_KEY);
+}
+
+/** Serialize claim + related LocalStorage reads within one Raycast process. */
+let snoozeClaimChain: Promise<unknown> = Promise.resolve();
+
+/** 同じスヌーズ回数を二重に鳴らさないための予約。成功した側だけ鳴らす。 */
+export async function claimSnoozeIndex(sessionId: string, index: number): Promise<boolean> {
+  const run = snoozeClaimChain.then(async () => {
+    if (await hasSnoozeIndexBeenNotified(sessionId, index)) {
+      return false;
+    }
+
+    await markSnoozeIndexNotified(sessionId, index);
+    return true;
+  });
+
+  snoozeClaimChain = run.then(
+    () => undefined,
+    () => undefined,
+  );
+
+  return run;
 }
 
 export async function cancelTimerScheduler(): Promise<void> {
