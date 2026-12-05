@@ -49,7 +49,7 @@ export function buildDictionaryDetailMarkdown(item: SearchResult): string {
   } else {
     lines.push(
       "",
-      "_No inline meaning is provided by Naver's autocomplete API for this entry. Press Enter to view full definitions on Naver Dictionary._",
+      "_No inline meaning is provided by Naver's autocomplete API for this entry. Use Open in Browser to view full definitions on Naver Dictionary._",
     );
   }
 

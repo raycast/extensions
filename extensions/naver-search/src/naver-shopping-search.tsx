@@ -37,14 +37,14 @@ export default function Command() {
                     />
 
                     <Action.CopyToClipboard
-                      title="Copy Suggestion to Clipboard"
-                      content={item.query}
-                      shortcut={Keyboard.Shortcut.Common.Copy}
-                    />
-                    <Action.CopyToClipboard
                       title="Copy URL to Clipboard"
                       content={item.url}
                       shortcut={Keyboard.Shortcut.Common.CopyPath}
+                    />
+                    <Action.CopyToClipboard
+                      title="Copy Suggestion to Clipboard"
+                      content={item.query}
+                      shortcut={Keyboard.Shortcut.Common.Copy}
                     />
                   </ActionPanel.Section>
 

@@ -16,6 +16,8 @@ export function useSearch(searchType: SearchType = "GENERAL") {
   const [autoResults, setAutoResults] = useState<SearchResult[]>([]);
   const [results, setResults] = useState<SearchResult[]>([]);
   const [searchText, setSearchText] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
   const cancelRef = useRef<AbortController | null>(null);
   const isDict = SearchTypeDict[searchType].isDict;
 
@@ -61,6 +63,7 @@ export function useSearch(searchType: SearchType = "GENERAL") {
     if (!trimmed) {
       cancelRef.current = null;
       setAutoResults([]);
+      setError(null);
       setIsLoading(false);
       return;
     }
@@ -70,24 +73,28 @@ export function useSearch(searchType: SearchType = "GENERAL") {
 
     async function fetchQuery() {
       try {
+        setError(null);
         setIsLoading(true);
         const autoSearchResult = await getAutoSearchResults(trimmed, searchType, controller.signal);
         if (!controller.signal.aborted) {
           setAutoResults(autoSearchResult);
+          setError(null);
           setIsLoading(false);
         }
-      } catch (error) {
-        if (isAbortError(error, controller.signal)) {
+      } catch (err) {
+        if (isAbortError(err, controller.signal)) {
           return;
         }
 
-        console.error("Search error", error);
+        const message = err instanceof Error ? err.message : String(err);
+        console.error("Search error", err);
         setAutoResults([]);
+        setError(message);
         setIsLoading(false);
         await showToast({
           style: Toast.Style.Failure,
           title: "Could not perform search",
-          message: error instanceof Error ? error.message : String(error),
+          message,
         });
       }
     }
@@ -97,7 +104,7 @@ export function useSearch(searchType: SearchType = "GENERAL") {
     return () => {
       controller.abort();
     };
-  }, [searchText, searchType]);
+  }, [searchText, searchType, retryCount]);
 
   useEffect(() => {
     const combinedResults = isDict
@@ -163,8 +170,14 @@ export function useSearch(searchType: SearchType = "GENERAL") {
     setSearchText(query);
   }
 
+  function retry() {
+    setRetryCount((count) => count + 1);
+  }
+
   return {
     isLoading,
+    error,
+    retry,
     results,
     autoResults,
     staticResults,

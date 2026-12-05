@@ -15,6 +15,8 @@ export function DictionarySearchList({ searchType }: DictionarySearchListProps) 
 
   const {
     isLoading,
+    error,
+    retry,
     autoResults,
     staticResults,
     historyResults,
@@ -39,6 +41,7 @@ export function DictionarySearchList({ searchType }: DictionarySearchListProps) 
     : history;
 
   const showDirectSearchSection =
+    !error &&
     Boolean(trimmedSearch && directSearchItem) &&
     ((autoResults.length > 0 && !shownQueries.has(trimmedSearch.toLowerCase())) ||
       (autoResults.length === 0 && visibleHistory.length > 0));
@@ -187,51 +190,79 @@ export function DictionarySearchList({ searchType }: DictionarySearchListProps) 
       isShowingDetail={isShowingDetail}
     >
       {trimmedSearch ? (
-        <>
-          {matchItems.length > 0 && (
-            <List.Section title="Words" subtitle={String(matchItems.length)}>
-              {matchItems.map((item) => renderItem(item, "Word"))}
-            </List.Section>
-          )}
+        error && !isLoading && directSearchItem ? (
+          <List.EmptyView
+            icon={Icon.ExclamationMark}
+            title="Could Not Load Dictionary Results"
+            description={`${error}. Retry or search '${trimmedSearch}' directly on ${dictConfig.name}.`}
+            actions={
+              <ActionPanel>
+                <Action
+                  title="Retry Search"
+                  icon={Icon.ArrowClockwise}
+                  shortcut={Keyboard.Shortcut.Common.Refresh}
+                  onAction={retry}
+                />
+                <Action
+                  title={`Search '${trimmedSearch}' in Browser`}
+                  icon={Icon.Globe}
+                  onAction={() => openInBrowser(directSearchItem)}
+                />
+                <Action.CopyToClipboard
+                  title="Copy URL"
+                  content={directSearchItem.url}
+                  shortcut={Keyboard.Shortcut.Common.CopyPath}
+                />
+              </ActionPanel>
+            }
+          />
+        ) : (
+          <>
+            {matchItems.length > 0 && (
+              <List.Section title="Words" subtitle={String(matchItems.length)}>
+                {matchItems.map((item) => renderItem(item, "Word"))}
+              </List.Section>
+            )}
 
-          {relatedItems.length > 0 && (
-            <List.Section title="Related Expressions" subtitle={String(relatedItems.length)}>
-              {relatedItems.map((item) => renderItem(item, "Related Expression"))}
-            </List.Section>
-          )}
+            {relatedItems.length > 0 && (
+              <List.Section title="Related Expressions" subtitle={String(relatedItems.length)}>
+                {relatedItems.map((item) => renderItem(item, "Related Expression"))}
+              </List.Section>
+            )}
 
-          {showDirectSearchSection && directSearchItem && (
-            <List.Section title="Direct Search">{renderItem(directSearchItem, "Direct Search")}</List.Section>
-          )}
+            {showDirectSearchSection && directSearchItem && (
+              <List.Section title="Direct Search">{renderItem(directSearchItem, "Direct Search")}</List.Section>
+            )}
 
-          {visibleHistory.length > 0 && (
-            <List.Section title="History" subtitle={String(visibleHistory.length)}>
-              {visibleHistory.map((item) => renderItem(item, "History"))}
-            </List.Section>
-          )}
+            {visibleHistory.length > 0 && (
+              <List.Section title="History" subtitle={String(visibleHistory.length)}>
+                {visibleHistory.map((item) => renderItem(item, "History"))}
+              </List.Section>
+            )}
 
-          {!isLoading && directSearchItem && (
-            <List.EmptyView
-              icon={Icon.MagnifyingGlass}
-              title="No Dictionary Results"
-              description={`Press Enter to search '${trimmedSearch}' on ${dictConfig.name}.`}
-              actions={
-                <ActionPanel>
-                  <Action
-                    title={`Search '${trimmedSearch}' in Browser`}
-                    icon={Icon.Globe}
-                    onAction={() => openInBrowser(directSearchItem)}
-                  />
-                  <Action.CopyToClipboard
-                    title="Copy URL"
-                    content={directSearchItem.url}
-                    shortcut={Keyboard.Shortcut.Common.CopyPath}
-                  />
-                </ActionPanel>
-              }
-            />
-          )}
-        </>
+            {!isLoading && directSearchItem && (
+              <List.EmptyView
+                icon={Icon.MagnifyingGlass}
+                title="No Dictionary Results"
+                description={`Press Enter to search '${trimmedSearch}' on ${dictConfig.name}.`}
+                actions={
+                  <ActionPanel>
+                    <Action
+                      title={`Search '${trimmedSearch}' in Browser`}
+                      icon={Icon.Globe}
+                      onAction={() => openInBrowser(directSearchItem)}
+                    />
+                    <Action.CopyToClipboard
+                      title="Copy URL"
+                      content={directSearchItem.url}
+                      shortcut={Keyboard.Shortcut.Common.CopyPath}
+                    />
+                  </ActionPanel>
+                }
+              />
+            )}
+          </>
+        )
       ) : (
         <>
           {visibleHistory.length > 0 && (
