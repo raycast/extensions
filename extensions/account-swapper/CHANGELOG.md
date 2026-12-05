@@ -2,5 +2,5 @@
 
 ## [Initial Version] - {PR_MERGE_DATE}
 
-- Open the next configured account.
+- Switch the Teams desktop app to the next configured account.
 - Open the account list in Account Swapper.

@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "account-swapper",
   "title": "Account Swapper",
-  "description": "Open or list the Microsoft Teams web accounts you configured in the Account Swapper Mac app.",
+  "description": "Switch or list the Microsoft Teams desktop accounts you configured in Account Swapper Desktop.",
   "icon": "icon.png",
   "author": "BenThomas",
   "categories": ["Productivity"],
@@ -11,16 +11,16 @@
   "commands": [
     {
       "name": "open-next-account",
-      "title": "Open Next Account",
+      "title": "Switch to Next Account",
       "subtitle": "Account Swapper",
-      "description": "Open the next account in Account Swapper.",
+      "description": "Switch the Teams desktop app to the next account in Account Swapper Desktop.",
       "mode": "no-view"
     },
     {
       "name": "list-accounts",
       "title": "List Accounts",
       "subtitle": "Account Swapper",
-      "description": "Show the account list in Account Swapper.",
+      "description": "Show the Teams account list in Account Swapper Desktop.",
       "mode": "no-view"
     }
   ],
