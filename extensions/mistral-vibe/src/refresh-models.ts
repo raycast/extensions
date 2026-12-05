@@ -1,4 +1,5 @@
-import { AI, getPreferenceValues, openExtensionPreferences, showHUD, showToast, Toast } from "@raycast/api";
+import { AI, getPreferenceValues, openExtensionPreferences, showHUD } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { apiKeyFrom } from "./vibe";
 
 export default async function Command() {
@@ -12,10 +13,8 @@ export default async function Command() {
     await AI.refreshModels();
     await showHUD("Refreshed Mistral Vibe models");
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
+    await showFailureToast(error, {
       title: "Could not refresh Mistral Vibe models",
-      message: error instanceof Error ? error.message : String(error),
       primaryAction: { title: "Open Extension Preferences", onAction: () => openExtensionPreferences() },
     });
   }

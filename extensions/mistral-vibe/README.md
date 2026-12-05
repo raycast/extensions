@@ -17,16 +17,7 @@ Run **Refresh Models** to update the picker after your plan or Mistral's catalog
 
 Mistral bills requests against the key's scope:
 
-- **Vibe API keys** use your Mistral Vibe plan's allowance (Vibe Pro, Team, or Student). Each model reads _Included in your Mistral Vibe subscription_.
-- **Mistral API keys** from the [developer console](https://console.mistral.ai) also work, but requests are billed to that API workspace. Their models say so in the model picker.
+- **Vibe API keys** use your Mistral Vibe plan's allowance (Vibe Pro, Team, or Student).
+- **Mistral API keys** from the [developer console](https://console.mistral.ai) also work, but requests are billed to that API workspace instead of your Vibe plan.
 
 Using models provided by extensions requires Raycast Pro.
-
-## Development
-
-```sh
-npm install
-npm run dev
-```
-
-`npm run dev` loads the extension into Raycast. Enter your Vibe API key when prompted, then pick a Mistral Vibe model in AI Chat or Quick AI.

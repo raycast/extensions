@@ -3,8 +3,6 @@ import { z } from "zod";
 export const API_BASE = "https://api.mistral.ai/v1";
 // The catalog Mistral Vibe itself reads: only the models the subscription serves.
 const CATALOG_URL = `${API_BASE}/model-catalog?surface=vibe-code`;
-// Reports what the key is billed against. Undocumented, so a failure only loses the billing hint.
-const WHOAMI_URL = "https://console.mistral.ai/api/vibe/whoami";
 
 export const USER_AGENT = "Raycast-MistralVibe/1.0";
 export const KEY_URL = "https://chat.mistral.ai/code/extensions?focus=key";
@@ -36,11 +34,6 @@ const CatalogModel = z.object({
 });
 
 const Catalog = z.object({ models: z.array(CatalogModel) });
-
-const WhoAmI = z.object({ plan_type: z.string(), plan_name: z.string().nullish() });
-
-/** What the key is billed against: `chat` is a Vibe key on a Mistral Vibe plan, `api` a developer console workspace key. */
-export type Plan = { type: "chat" | "api" | "mistral_code" | "unknown"; name?: string };
 
 export type VibeModel = {
   id: string;
@@ -86,38 +79,7 @@ export async function loadModels(apiKey: string): Promise<VibeModel[]> {
     }));
 }
 
-export async function loadPlan(apiKey: string): Promise<Plan> {
-  try {
-    const response = await fetch(WHOAMI_URL, {
-      headers: { Authorization: `Bearer ${apiKey}`, "User-Agent": USER_AGENT },
-      signal: AbortSignal.timeout(3_000),
-    });
-    if (!response.ok) return { type: "unknown" };
-    const whoami = WhoAmI.parse(await response.json());
-    const type = whoami.plan_type.toLowerCase();
-    return {
-      type: type === "chat" || type === "api" || type === "mistral_code" ? type : "unknown",
-      name: whoami.plan_name ?? undefined,
-    };
-  } catch {
-    return { type: "unknown" };
-  }
-}
-
 // Vibe defaults its own models to high reasoning; fall back to the strongest level offered.
 export function defaultEffort(efforts: string[]) {
   return efforts.includes("high") ? "high" : efforts[efforts.length - 1];
-}
-
-export function billingNote(plan: Plan) {
-  switch (plan.type) {
-    case "chat":
-      return "Included in your Mistral Vibe subscription";
-    case "api":
-      return "Billed to your Mistral API workspace, not Vibe. Use a Vibe API key to use your subscription.";
-    case "mistral_code":
-      return "Billed to your Mistral Code plan";
-    default:
-      return undefined;
-  }
 }

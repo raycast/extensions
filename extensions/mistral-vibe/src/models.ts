@@ -1,17 +1,16 @@
 import { getPreferenceValues, type AI } from "@raycast/api";
 import { stream } from "./completion";
-import { apiKeyFrom, billingNote, defaultEffort, loadModels, loadPlan, MISSING_KEY, VibeError } from "./vibe";
+import { apiKeyFrom, defaultEffort, loadModels, MISSING_KEY, VibeError } from "./vibe";
 
 export const getModels: AI.GetModels = async () => {
   const apiKey = apiKeyFrom(getPreferenceValues<Preferences>());
   // Without a key there is nothing to list yet; Refresh Models opens the preferences to add one.
   if (!apiKey) return [];
-  const [models, plan] = await Promise.all([loadModels(apiKey), loadPlan(apiKey)]);
-  const note = billingNote(plan);
+  const models = await loadModels(apiKey);
   return models.map((model): AI.RegisteredModel => ({
     id: model.id,
     title: model.title,
-    description: note ?? model.description,
+    description: model.description,
     icon: "extension-icon.png",
     contextWindow: model.contextWindow,
     capabilities: {
