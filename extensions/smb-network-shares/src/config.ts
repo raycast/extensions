@@ -91,8 +91,12 @@ export async function loadConfig(): Promise<SmbConfig> {
     // Seed a newly selected sync folder once. Never overwrite an existing file
     // that failed validation; it may contain recoverable user data.
     if (configFolder && !existsSync(configPath(configFolder))) {
-      mkdirSync(configFolder, { recursive: true });
-      writeFileSync(configPath(configFolder), JSON.stringify(localConfig, null, 2), "utf8");
+      try {
+        mkdirSync(configFolder, { recursive: true });
+        writeFileSync(configPath(configFolder), JSON.stringify(localConfig, null, 2), { encoding: "utf8", flag: "wx" });
+      } catch (error) {
+        console.error("Could not initialize the config folder:", error);
+      }
     }
     return localConfig;
   }
@@ -138,15 +142,9 @@ export function connectionHostCandidates(host: string, altHosts: string[] = []):
   return listHostCandidates(host, altHosts);
 }
 
-/** Include legacy display-name mount hints so existing volumes remain recognizable. */
+/** Match mounts only against configured connection addresses. */
 export function mountHostHintsForServer(server: SmbServer): string[] {
-  const hints = hostsForServer(server);
-  const label = (server.label || "").trim();
-  if (label && !/\s/.test(label)) {
-    hints.push(label);
-    if (!label.includes(".")) hints.push(`${label}.local`);
-  }
-  return [...new Set(hints)];
+  return hostsForServer(server);
 }
 
 /** SMB address candidates, preserving primary-first order. */

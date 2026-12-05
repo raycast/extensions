@@ -95,15 +95,97 @@ function ClearSavedSetupAction() {
   );
 }
 
+function ManualServerForm() {
+  const { draft, setDraft } = useWizard();
+  const { pop } = useNavigation();
+  const [manualLabel, setManualLabel] = useState("");
+  const [manualHost, setManualHost] = useState("");
+  const [manualAlt, setManualAlt] = useState("");
+  async function submitManual(values: { label?: string; host?: string; alt?: string }) {
+    const host = (values.host || manualHost).trim();
+    const alt = (values.alt || manualAlt).trim();
+    const label = (values.label || manualLabel).trim() || host;
+    if (!host) {
+      await showToast({ style: Toast.Style.Failure, title: "Primary address is required" });
+      return;
+    }
+    const primary = host;
+    const altHost = alt;
+    const candidate = { label, host: primary };
+
+    const match = findMatchingServer(candidate, draft.servers);
+    if (match) {
+      const updateExisting = await confirmAlert({
+        title: "Server already in list",
+        message: `"${match.label}" (${match.host}) matches this entry. Update the existing server, or keep both as separate entries?`,
+        primaryAction: { title: "Update Existing", style: Alert.ActionStyle.Default },
+        dismissAction: { title: "Keep Both" },
+      });
+      if (updateExisting) {
+        setDraft((d) => ({
+          ...d,
+          servers: d.servers.map((s) =>
+            s.id === match.id ? { ...s, label, host: primary, seenOnLan: s.seenOnLan } : s,
+          ),
+          selectedIds: d.selectedIds.includes(match.id) ? d.selectedIds : [...d.selectedIds, match.id],
+          altHosts: altHost ? { ...d.altHosts, [match.id]: altHost } : d.altHosts,
+        }));
+        pop();
+        return;
+      }
+    }
+
+    const id = newServerId();
+    setDraft((d) => ({
+      ...d,
+      servers: [...d.servers, { id, label, host: primary, origin: "manual" as const }],
+      selectedIds: [...d.selectedIds, id],
+      altHosts: altHost ? { ...d.altHosts, [id]: altHost } : d.altHosts,
+    }));
+    pop();
+  }
+
+  return (
+    <Form
+      navigationTitle="Add Server Manually"
+      actions={
+        <ActionPanel>
+          <Action.SubmitForm title="Add Server" icon={Icon.Plus} onSubmit={submitManual} />
+          <Action title="Cancel" icon={Icon.XMarkCircle} onAction={pop} />
+        </ActionPanel>
+      }
+    >
+      <Form.Description text="Display name is for Raycast. Primary address is tried first; Alternate is tried if it cannot reach the server. Use a hostname or IP address for either." />
+      <Form.TextField
+        id="label"
+        title="Display name"
+        placeholder="NAS1"
+        value={manualLabel}
+        onChange={setManualLabel}
+      />
+      <Form.TextField
+        id="host"
+        title="Primary address"
+        placeholder="nas.local or 100.64.0.10"
+        value={manualHost}
+        onChange={setManualHost}
+      />
+      <Form.TextField
+        id="alt"
+        title="Alternate address (optional)"
+        placeholder="nas.example.net or 100.64.0.10"
+        value={manualAlt}
+        onChange={setManualAlt}
+      />
+    </Form>
+  );
+}
+
 function DiscoverStep({ resumeTo }: { resumeTo?: WizardStep } = {}) {
   const { draft, setDraft } = useWizard();
   const { push } = useNavigation();
   const [browsing, setBrowsing] = useState(true);
   const [browseNonce, setBrowseNonce] = useState(0);
-  const [manualLabel, setManualLabel] = useState("");
-  const [manualHost, setManualHost] = useState("");
-  const [manualAlt, setManualAlt] = useState("");
-  const [showManual, setShowManual] = useState(false);
   const [addressRefreshNonce, setAddressRefreshNonce] = useState(0);
   const [addressResults, setAddressResults] = useState<Record<string, AddressResult>>({});
   const tailscaleLookup = useRef<ReturnType<typeof listTailscalePeers> | null>(null);
@@ -381,93 +463,6 @@ function DiscoverStep({ resumeTo }: { resumeTo?: WizardStep } = {}) {
     push(<ConfigureStep />);
   }
 
-  async function submitManual(values: { label?: string; host?: string; alt?: string }) {
-    const host = (values.host || manualHost).trim();
-    const alt = (values.alt || manualAlt).trim();
-    const label = (values.label || manualLabel).trim() || host;
-    if (!host) {
-      await showToast({ style: Toast.Style.Failure, title: "Primary address is required" });
-      return;
-    }
-    const primary = host;
-    const altHost = alt;
-    const candidate = { label, host: primary };
-
-    const match = findMatchingServer(candidate, draft.servers);
-    if (match) {
-      const updateExisting = await confirmAlert({
-        title: "Server already in list",
-        message: `"${match.label}" (${match.host}) matches this entry. Update the existing server, or keep both as separate entries?`,
-        primaryAction: { title: "Update Existing", style: Alert.ActionStyle.Default },
-        dismissAction: { title: "Keep Both" },
-      });
-      if (updateExisting) {
-        setDraft((d) => ({
-          ...d,
-          servers: d.servers.map((s) =>
-            s.id === match.id ? { ...s, label, host: primary, seenOnLan: s.seenOnLan } : s,
-          ),
-          selectedIds: d.selectedIds.includes(match.id) ? d.selectedIds : [...d.selectedIds, match.id],
-          altHosts: altHost ? { ...d.altHosts, [match.id]: altHost } : d.altHosts,
-        }));
-        setManualLabel("");
-        setManualHost("");
-        setManualAlt("");
-        setShowManual(false);
-        return;
-      }
-    }
-
-    const id = newServerId();
-    setDraft((d) => ({
-      ...d,
-      servers: [...d.servers, { id, label, host: primary, origin: "manual" as const }],
-      selectedIds: [...d.selectedIds, id],
-      altHosts: altHost ? { ...d.altHosts, [id]: altHost } : d.altHosts,
-    }));
-    setManualLabel("");
-    setManualHost("");
-    setManualAlt("");
-    setShowManual(false);
-  }
-
-  if (showManual) {
-    return (
-      <Form
-        navigationTitle="Add Server Manually"
-        actions={
-          <ActionPanel>
-            <Action.SubmitForm title="Add Server" icon={Icon.Plus} onSubmit={submitManual} />
-            <Action title="Cancel" icon={Icon.XMarkCircle} onAction={() => setShowManual(false)} />
-          </ActionPanel>
-        }
-      >
-        <Form.Description text="Display name is for Raycast. Primary address is tried first; Alternate is tried if it cannot reach the server. Use a hostname or IP address for either." />
-        <Form.TextField
-          id="label"
-          title="Display name"
-          placeholder="NAS1"
-          value={manualLabel}
-          onChange={setManualLabel}
-        />
-        <Form.TextField
-          id="host"
-          title="Primary address"
-          placeholder="nas.local or 100.64.0.10"
-          value={manualHost}
-          onChange={setManualHost}
-        />
-        <Form.TextField
-          id="alt"
-          title="Alternate address (optional)"
-          placeholder="nas.example.net or 100.64.0.10"
-          value={manualAlt}
-          onChange={setManualAlt}
-        />
-      </Form>
-    );
-  }
-
   const configured = draft.servers.filter((s) => s.origin === "configured");
   const discovered = draft.servers.filter((s) => s.origin === "discovered");
   const manual = draft.servers.filter((s) => s.origin === "manual");
@@ -506,7 +501,7 @@ function DiscoverStep({ resumeTo }: { resumeTo?: WizardStep } = {}) {
               onAction={refreshAddresses}
             />
             <Action title="Edit Server" icon={Icon.Pencil} onAction={() => editServer(s)} />
-            <Action title="Add Server Manually" icon={Icon.Plus} onAction={() => setShowManual(true)} />
+            <Action title="Add Server Manually" icon={Icon.Plus} onAction={() => push(<ManualServerForm />)} />
             <Action
               title="Refresh Bonjour"
               icon={Icon.ArrowClockwise}
@@ -555,7 +550,7 @@ function DiscoverStep({ resumeTo }: { resumeTo?: WizardStep } = {}) {
           actions={
             <ActionPanel>
               <Action title="Refresh Bonjour" icon={Icon.ArrowClockwise} onAction={refreshBonjour} />
-              <Action title="Add Server Manually" icon={Icon.Plus} onAction={() => setShowManual(true)} />
+              <Action title="Add Server Manually" icon={Icon.Plus} onAction={() => push(<ManualServerForm />)} />
               <ClearSavedSetupAction />
             </ActionPanel>
           }
@@ -572,7 +567,7 @@ function DiscoverStep({ resumeTo }: { resumeTo?: WizardStep } = {}) {
         </List.Section>
       )}
       {manual.length > 0 && <List.Section title="Added manually">{manual.map(renderServerItem)}</List.Section>}
-      {draft.servers.length > 0 && (
+      {(draft.servers.length > 0 || draft.removedConfiguredIds.length > 0) && (
         <List.Item
           title="Next: Configure"
           icon={Icon.ArrowRight}
@@ -583,7 +578,7 @@ function DiscoverStep({ resumeTo }: { resumeTo?: WizardStep } = {}) {
             <ActionPanel>
               <Action title="Next: Configure" icon={Icon.ArrowRight} onAction={goNext} />
               <Action title="Refresh Addresses" icon={Icon.MagnifyingGlass} onAction={refreshAddresses} />
-              <Action title="Add Server Manually" icon={Icon.Plus} onAction={() => setShowManual(true)} />
+              <Action title="Add Server Manually" icon={Icon.Plus} onAction={() => push(<ManualServerForm />)} />
               <Action title="Refresh Bonjour" icon={Icon.ArrowClockwise} onAction={refreshBonjour} />
               <ClearSavedSetupAction />
               <DiscardSetupAction />

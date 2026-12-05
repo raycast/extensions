@@ -19,6 +19,10 @@ function run(
     child.stderr.on("data", (d) => {
       stderr += d.toString();
     });
+    child.on("error", (error) => {
+      clearTimeout(timer);
+      resolve({ stdout, stderr: error.message, code: 1 });
+    });
     child.on("close", (code) => {
       clearTimeout(timer);
       resolve({ stdout, stderr, code: code ?? 1 });

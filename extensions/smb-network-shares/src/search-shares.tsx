@@ -51,32 +51,46 @@ export default function Command() {
     data: rows = [],
     isLoading: loading,
     revalidate: refresh,
+    error,
   } = usePromise(loadRows, [], {
     failureToastOptions: { title: "Could not load configured shares" },
   });
 
   return (
     <List isLoading={loading} searchBarPlaceholder="Filter shares — e.g. Movies">
-      {rows.length === 0 && !loading && (
+      {error && !loading ? (
         <List.EmptyView
-          title="No shares configured"
-          description="Run Setup Network Shares first"
+          title="Could not load shares"
+          description={error.message}
           actions={
             <ActionPanel>
-              <Action
-                title="Open Setup"
-                icon={Icon.Gear}
-                onAction={async () => {
-                  try {
-                    await launchCommand({ name: "setup-network-shares", type: LaunchType.UserInitiated });
-                  } catch (error) {
-                    await showFailureToast(error, { title: "Could not open Setup" });
-                  }
-                }}
-              />
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={refresh} />
             </ActionPanel>
           }
         />
+      ) : (
+        rows.length === 0 &&
+        !loading && (
+          <List.EmptyView
+            title="No shares configured"
+            description="Run Setup Network Shares first"
+            actions={
+              <ActionPanel>
+                <Action
+                  title="Open Setup"
+                  icon={Icon.Gear}
+                  onAction={async () => {
+                    try {
+                      await launchCommand({ name: "setup-network-shares", type: LaunchType.UserInitiated });
+                    } catch (error) {
+                      await showFailureToast(error, { title: "Could not open Setup" });
+                    }
+                  }}
+                />
+              </ActionPanel>
+            }
+          />
+        )
       )}
       {rows.map((row) => (
         <List.Item
@@ -94,7 +108,6 @@ export default function Command() {
                 color: row.mounted ? Color.Green : Color.SecondaryText,
               },
             },
-            ...(row.volumePath ? [{ text: row.volumePath }] : []),
           ]}
           actions={
             <ActionPanel>

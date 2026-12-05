@@ -18,7 +18,7 @@ func mountSMB(urlString: String, username: String) throws -> String {
     throw NSError(
       domain: "NetworkShares.NetFS",
       code: Int(status),
-      userInfo: [NSLocalizedDescriptionKey: "macOS could not mount this SMB share (NetFS status \\(status))."]
+      userInfo: [NSLocalizedDescriptionKey: "macOS could not mount this SMB share (NetFS status \(status))."]
     )
   }
   return "Mounted successfully"
