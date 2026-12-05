@@ -58,6 +58,8 @@ Use this to dislike the current song.
 
 Use this to add the current song to a playlist of your choice.
 
+The picker checks the selected playlist to offer Add or Remove and checks Spotify's playlist version before reusing that result when you run the action. Changed playlists are scanned again with progress feedback. If membership changed, the picker refreshes and asks you to choose the updated action. Raycast selects the first playlist when the picker opens, so that first check starts automatically. The **Check for duplicate songs in Quicklinks** preference applies only when adding directly through a Quicklink. Full playlist contents are no longer cached, so there is no cache refresh setting.
+
 ### Remove Playing Song from Playlist
 
 Use this to remove the current song from the playlist it's in.
@@ -116,7 +118,7 @@ Use this to copy the artist and track title of the current song/episode.
 
 ### Find Lyrics
 
-Use this to find and display lyrics for the currently playing song. The lyrics are fetched and displayed directly within Raycast. Includes options to copy the lyrics or song information.
+Use this to find and display time-synced lyrics (with plain text fallback) for the currently playing song. Synced lyrics follow Spotify playback in real time, let you seek to any line by selecting it and pressing Return (**Seek to …**), control playback, or copy the lyrics and song information.
 
 ### Just Play (💸)
 

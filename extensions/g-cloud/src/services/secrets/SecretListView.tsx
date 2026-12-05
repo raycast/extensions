@@ -11,11 +11,13 @@ import {
   Alert,
   useNavigation,
   Clipboard,
+  Keyboard,
 } from "@raycast/api";
 import { SecretManagerService, Secret } from "./SecretManagerService";
 import SecretDetailView from "./SecretDetailView";
 import CreateSecretForm from "./components/CreateSecretForm";
-import { QuickProjectSwitcher } from "../../utils/QuickProjectSwitcher";
+import { ServiceViewBar } from "../../utils/ServiceViewBar";
+import { CacheManager } from "../../utils/CacheManager";
 import { useStreamerMode } from "../../utils/useStreamerMode";
 import { StreamerModeAction } from "../../components/StreamerModeAction";
 import { CloudShellAction } from "../../components/CloudShellAction";
@@ -172,6 +174,14 @@ export default function SecretListView({ projectId, gcloudPath, onProjectChange 
     });
 
     if (confirmed) {
+      CacheManager.saveRecentResource({
+        id: secretId,
+        type: "secrets",
+        name: secretId,
+        projectId,
+        accessedAt: Date.now(),
+        consoleUrl: `https://console.cloud.google.com/security/secret-manager/secret/${secretId}/versions?project=${projectId}`,
+      });
       const loadingToast = showToast({
         style: Toast.Style.Animated,
         title: "Accessing secret...",
@@ -220,6 +230,14 @@ export default function SecretListView({ projectId, gcloudPath, onProjectChange 
 
   const handleViewDetails = (secret: Secret) => {
     const secretId = SecretManagerService.extractSecretId(secret.name);
+    CacheManager.saveRecentResource({
+      id: secretId,
+      type: "secrets",
+      name: secretId,
+      projectId,
+      accessedAt: Date.now(),
+      consoleUrl: `https://console.cloud.google.com/security/secret-manager/secret/${secretId}/versions?project=${projectId}`,
+    });
     push(<SecretDetailView secretId={secretId} projectId={projectId} gcloudPath={gcloudPath} />);
   };
 
@@ -290,7 +308,14 @@ export default function SecretListView({ projectId, gcloudPath, onProjectChange 
       searchText={searchText}
       onSearchTextChange={setSearchText}
       searchBarPlaceholder="Search secrets by name or labels..."
-      searchBarAccessory={<QuickProjectSwitcher gcloudPath={gcloudPath} onProjectSelect={onProjectChange} />}
+      searchBarAccessory={
+        <ServiceViewBar
+          projectId={projectId}
+          gcloudPath={gcloudPath}
+          serviceName="secrets"
+          onProjectChange={onProjectChange}
+        />
+      }
       actions={
         <ActionPanel>
           <Action title="Create Secret" icon={Icon.Plus} onAction={handleCreateSecret} />
@@ -350,13 +375,13 @@ export default function SecretListView({ projectId, gcloudPath, onProjectChange 
                       title="Create New Secret"
                       icon={Icon.Plus}
                       onAction={handleCreateSecret}
-                      shortcut={{ modifiers: ["cmd"], key: "n" }}
+                      shortcut={Keyboard.Shortcut.Common.New}
                     />
                     <Action
                       title="Refresh"
                       icon={Icon.ArrowClockwise}
                       onAction={refreshSecrets}
-                      shortcut={{ modifiers: ["cmd"], key: "r" }}
+                      shortcut={Keyboard.Shortcut.Common.Refresh}
                     />
                   </ActionPanel.Section>
                   <ActionPanel.Section title="Danger Zone">

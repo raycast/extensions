@@ -1,9 +1,9 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "linkinize",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "title": "Linkinize",
-  "description": "AI Bookmark Manager For Teams",
+  "description": "Search your Linkinize team bookmarks, switch organizations and workspaces, and sync workspace bookmarks.",
   "icon": "icon.png",
   "access": "public",
   "author": "nader_ikladious",

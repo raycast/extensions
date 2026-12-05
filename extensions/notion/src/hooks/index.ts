@@ -6,8 +6,8 @@ import {
   fetchDatabaseProperties,
   fetchUsers,
   fetchDatabases,
-  queryDatabase,
-  search,
+  queryRelationPages,
+  searchAllPages,
   fetchPage,
   fetchDatabase,
   isType,
@@ -15,6 +15,7 @@ import {
   type DatabaseProperty,
 } from "../utils/notion";
 import { DatabaseView } from "../utils/types";
+import { showNotionError } from "../utils/notion/errors";
 
 export function useUsers() {
   const value = useCachedPromise(() => fetchUsers());
@@ -25,16 +26,14 @@ export function useUsers() {
 export function useRelations(properties: DatabaseProperty[]) {
   return useCachedPromise(
     async (properties: DatabaseProperty[]) => {
-      const relationPages: Record<string, Page[]> = {};
+      const relationPages: Record<string, { pages: Page[]; hasMore: boolean }> = {};
 
       await Promise.all(
         properties.map(async (property) => {
           if (!isType(property, "relation")) return null;
           const relationId = property.config.data_source_id || property.config.database_id;
           if (!relationId) return null;
-          const pages = await queryDatabase(relationId, undefined);
-          relationPages[relationId] = pages;
-          return pages;
+          relationPages[relationId] = await queryRelationPages(relationId);
         }),
       );
 
@@ -282,7 +281,8 @@ export function usePinnedPages() {
 }
 
 export function useSearchPages(query: string) {
-  return useCachedPromise(search, [query], {
+  return useCachedPromise(searchAllPages, [query], {
     keepPreviousData: true,
+    onError: (error) => void showNotionError(error, "Failed to search Notion"),
   });
 }

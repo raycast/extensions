@@ -61,7 +61,8 @@ const validateResults = (processes: Process[], searchTerms?: string[]): void => 
  * Throws an error if no processes are found matching the search terms
  */
 export default async function listProcesses(input?: Input): Promise<Process[]> {
-  const processes = await fetchRunningProcesses();
+  // The creation time token only matters to this extension's own kill code.
+  const processes = (await fetchRunningProcesses()).map((item) => ({ ...item, startedAt: undefined }));
 
   const filteredProcesses = filterProcessesBySearchTerm(processes, input?.searchTerm);
   validateResults(filteredProcesses, input?.searchTerm);

@@ -1,5 +1,51 @@
 # Home Assistant Changelog
 
+## [Fix Assist pipeline selection, errors and conversation memory] - 2026-11-30
+
+- Assist now opens on Home Assistant's preferred pipeline instead of the first one in the list, and remembers the pipeline you pick
+- Fix "invalid agent ID" for pipelines saved with the legacy `homeassistant` conversation agent id, by sending `conversation.home_assistant` instead
+- Show Home Assistant's error message instead of "unknown error" when a WebSocket request is rejected
+- Send the `conversation_id` back with each request, so the agent remembers earlier turns of the conversation. It resets on Clear Conversation and when the pipeline changes
+- Clear the search field and show the request as soon as it is sent, ignore a second send while one is in flight, and put the text back in the field on an error
+- Show the selected message in full in a detail pane while the search field is empty
+
+## [Fix controls for non-editable helpers] - 2026-11-11
+
+- Show Toggle, Turn On and Turn Off actions for `input_boolean` entities that are defined in YAML (or otherwise not editable in the UI). The `editable` attribute only says whether the helper's config can be edited, not whether it can be controlled
+- Show Start, Pause and Cancel actions for non-editable `timer` entities for the same reason
+
+## [AC Menu] - 2026-10-13
+
+- Add a menu bar command for cooling-capable climate entities with power, temperature, mode, fan, swing, and preset controls, plus a command to toggle menu visibility
+- Refresh device state after controls and manual refresh to keep the menu status in sync with Home Assistant integrations
+
+## [Fix crash on unpressed input buttons] - 2026-10-08
+
+- Fix "Invalid time value" crash in entity lists when an `input_button` has never been pressed or is unavailable
+
+## [Fix Quicklink search filtering] - 2026-09-25
+
+- Fix "Save as Quicklink" opening entity list commands (including Cameras and Zones) without applying the entity filter, requiring an extra keystroke before the intended entity showed up
+
+## [Entity Customization] - 2026-08-29
+
+- Add local rename, hide, and favorite actions for entities in list commands
+- Add Entity Settings command to manage hidden entities, custom display names, and favorites
+- Add Save as Quicklink action to create Raycast quicklinks for entity list commands
+
+## [Add contributor] - 2026-08-10
+
+- Add mattiacolombomc to the contributors list
+
+## [Fix .local resolution picking unbracketed IPv6] - 2026-08-10
+
+- Prefer mDNS A records (IPv4) when resolving `.local` hostnames, falling back to an AAAA record only if no A record arrives before the timeout
+- Wrap IPv6 literals in brackets before substituting them into the instance URL, fixing "Invalid URL: ws://fd6c:…:8123/api/websocket" on IPv6-enabled networks
+
+## [Update] - 2026-08-03
+
+- Show multiple zones for person entities
+
 ## [Update] - 2026-04-20
 
 - Add custom headers on all request

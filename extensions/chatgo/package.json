@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "chatgo",
   "title": "ChatGo",
-  "description": "A chatGPT AI Tool",
+  "description": "Chat with ChatGPT through ChatGo: ask questions, keep conversations and history, generate AI images and use prompt templates. Requires a ChatGo account.",
   "icon": "command-icon.png",
   "author": "DDDDesign",
   "categories": [
@@ -100,7 +100,7 @@
     "cross-fetch": "^3.1.5",
     "lodash": "^4.17.23",
     "say": "^0.16.0",
-    "uuid": "^9.0.0"
+    "uuid": "^11.1.1"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.1.1",

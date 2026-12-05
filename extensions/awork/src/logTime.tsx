@@ -10,9 +10,10 @@ import {
   useNavigation,
 } from "@raycast/api";
 import { FormValidation, showFailureToast, useCachedPromise, useForm, usePromise } from "@raycast/utils";
-import { useEffect } from "react";
-import { getProjects, getTasks, getTypesOfWork, task } from "./composables/FetchData";
+import { useEffect, useRef, useState } from "react";
+import { getProject, getProjects, getTimeEntryTasks, getTypesOfWork, project, task } from "./composables/FetchData";
 import { fetchWithTimeout } from "./composables/HttpClient";
+import { readTaskApiError } from "./composables/TaskApi";
 import { convertDurationsToSeconds, validateDuration } from "./composables/ValidateDuration";
 import { baseURI, getTokens, onTokenChange } from "./composables/WebClient";
 
@@ -28,50 +29,88 @@ interface FormValues {
 }
 
 export const logTime = async (token: string, values: FormValues, tasks: task[] | string) => {
-  values.date = values.date ? values.date : new Date();
   if (!Array.isArray(tasks)) {
     return false;
   }
-  const task = tasks.filter((value) => value.id === values.taskId)[0];
-  const body = JSON.stringify({
-    note: values.note,
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    typeOfWorkId: values.typeOfWorkId,
-    userId: (await LocalStorage.getItem<string>("userId"))?.valueOf(),
-    projectId: values.projectId !== "none" ? values.projectId : task.projectId,
-    taskId: values.taskId !== "none" ? values.taskId : undefined,
-    StartDateLocal: `${values.date?.getFullYear()}-${String(values.date?.getMonth() + 1).padStart(2, "0")}-${String(values.date?.getDate()).padStart(2, "0")}`,
-    StartTimeLocal: values.startTime
-      ? values.startTime.includes("now")
-        ? new Date().toLocaleTimeString("de-DE")
-        : values.startTime
-      : undefined,
-    Duration: convertDurationsToSeconds(values.duration),
-    isBillable: values.isBillable,
-  });
+  const date = values.date ?? new Date();
+  const task = tasks.find((value) => value.id === values.taskId);
+  const hasProject = values.projectId && values.projectId !== "none";
+  if (values.taskId && values.taskId !== "none" && !task) {
+    showFailureToast(new Error("The selected task is unavailable. Please select it again."), {
+      title: "Couldn't log time",
+    });
+    return false;
+  }
+  if (hasProject && task && task.projectId !== values.projectId) {
+    showFailureToast(new Error("The selected task does not belong to the selected project."), {
+      title: "Couldn't log time",
+    });
+    return false;
+  }
+  if (!hasProject && !task) {
+    showFailureToast(new Error("Please select a project or a task"), { title: "Couldn't log time" });
+    return false;
+  }
 
   try {
+    const body = {
+      note: values.note,
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      typeOfWorkId: values.typeOfWorkId,
+      userId: (await LocalStorage.getItem<string>("userId"))?.valueOf(),
+      projectId: hasProject ? values.projectId : task?.projectId,
+      taskId: task?.id,
+      StartDateLocal: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`,
+      StartTimeLocal: values.startTime
+        ? values.startTime.trim().toLowerCase() === "now"
+          ? new Date().toLocaleTimeString("de-DE")
+          : values.startTime
+        : undefined,
+      Duration: convertDurationsToSeconds(values.duration),
+      isBillable: values.isBillable,
+    };
+
     const response = await fetchWithTimeout(`${baseURI}/timeentries`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${token}`,
       },
-      body: body,
+      body: JSON.stringify(body),
       redirect: "follow",
     });
     if (!response.ok) {
-      showFailureToast("Couldn't log time");
+      const { message } = await readTaskApiError(response);
+      // awork can require a project for time tracking ("Prevent tracking time without a project
+      // selected" in the workday settings). Regular users then can't book on private tasks.
+      const hint = body.projectId
+        ? ""
+        : " If your workspace requires a project for time tracking, private tasks can't be booked.";
+      showFailureToast(new Error(`${message}${hint}`), { title: "Couldn't log time" });
       return false;
     } else {
       await showHUD("Successfully logged time");
       return true;
     }
   } catch (error) {
-    showFailureToast(error as Error);
+    showFailureToast(error, { title: "Couldn't log time" });
     console.error(error);
     return false;
   }
+};
+
+/**
+ * Log Time opened for a task must not silently fall back to a project-only entry
+ * while that task is still loading or could not be loaded.
+ */
+export const getUnresolvedLaunchedTaskError = (
+  initialTaskId: string | undefined,
+  isResolved: boolean,
+  taskId: string | undefined,
+) => {
+  if (!initialTaskId || initialTaskId === "none" || isResolved) return;
+  if (taskId && taskId !== "none") return;
+  return "The task couldn't be loaded. Select a task to continue.";
 };
 
 export default function Command(props: LaunchProps) {
@@ -82,11 +121,38 @@ export default function Command(props: LaunchProps) {
   }, [revalidateToken]);
   const { pop } = useNavigation();
 
+  const initialTaskId = props.draftValues?.taskId ?? props.launchContext?.taskId;
+  const initialProjectId = props.draftValues?.projectId ?? props.launchContext?.projectId;
+  const restoredTask = useRef(false);
+  const restoredProject = useRef(false);
+  const needsProjectBillableDefault = useRef(
+    typeof props.launchContext?.isBillable !== "boolean" && typeof props.draftValues?.isBillable !== "boolean",
+  );
+
+  // Request number of a pending billable-default lookup; submission waits for it.
+  const billableLookup = useRef<number | undefined>(undefined);
+  const [isLoadingBillable, setIsLoadingBillable] = useState(false);
+  // Called whenever the billable value is set by the user or by a newer default, so
+  // neither a pending lookup nor the pending launch default can overwrite it later.
+  const endBillableLookup = () => {
+    needsProjectBillableDefault.current = false;
+    billableLookup.current = undefined;
+    setIsLoadingBillable(false);
+  };
+
   const { handleSubmit, itemProps, setValidationError, setValue, values } = useForm<FormValues>({
     onSubmit: async (values) => {
+      if (billableLookup.current || (needsProjectBillableDefault.current && props.launchContext?.projectId)) {
+        showFailureToast(new Error("The project's billable default isn't known yet. Wait or set Billable yourself."), {
+          title: "Couldn't log time",
+        });
+        return;
+      }
       if (Array.isArray(tasks)) {
-        await logTime(token?.accessToken as string, values, tasks);
-        pop();
+        const success = await logTime(token?.accessToken as string, values, tasks);
+        if (success) {
+          pop();
+        }
       } else {
         showToast({
           title: "Failed to log time",
@@ -97,15 +163,16 @@ export default function Command(props: LaunchProps) {
     },
     initialValues: {
       date: new Date(),
-      isBillable: true,
+      isBillable: props.launchContext?.isBillable ?? true,
       ...props.draftValues,
     },
     validation: {
       projectId: (value) => {
-        if ((!value || value === "none") && values.taskId === "none") {
+        if ((!value || value === "none") && (!values.taskId || values.taskId === "none")) {
           return "Please select a project";
         }
       },
+      taskId: (value) => getUnresolvedLaunchedTaskError(initialTaskId, restoredTask.current, value),
       typeOfWorkId: FormValidation.Required,
       date: FormValidation.Required,
       duration: validateDuration,
@@ -121,37 +188,75 @@ export default function Command(props: LaunchProps) {
       },
     },
   });
+  // Sets the billable default of a project, loading it by ID when it is not in the list
+  // (e.g. closed projects). A newer default or a manual checkbox edit wins over a pending lookup.
+  const billableRequest = useRef(0);
+  const applyBillableDefault = (projectId: string | undefined, loadedProjects: project[] | undefined) => {
+    const request = ++billableRequest.current;
+    endBillableLookup();
+    if (!projectId || projectId === "none") return setValue("isBillable", false);
+
+    const loadedProject = loadedProjects?.find((value) => value.id === projectId);
+    if (loadedProject) return setValue("isBillable", loadedProject.isBillableByDefault);
+
+    billableLookup.current = request;
+    setIsLoadingBillable(true);
+    getProject(token?.accessToken as string, projectId)
+      .then((value) => {
+        if (billableRequest.current === request) setValue("isBillable", value.isBillableByDefault);
+      })
+      .then(() => {
+        if (billableLookup.current === request) endBillableLookup();
+      })
+      .catch((error) => {
+        if (billableRequest.current !== request) return;
+        // The lookup stays open, so submission waits for an explicit Billable choice.
+        setIsLoadingBillable(false);
+        showFailureToast(error, { title: "Couldn't load the billable default. Please set Billable yourself." });
+      });
+  };
+
   const { data: projects, isLoading: isLoadingProjects } = useCachedPromise(
     getProjects,
     [token?.accessToken as string, "", 1000],
     {
       execute: !!token?.accessToken && !token.isExpired(),
-      onData: () => {
-        if (props.launchContext?.projectId) {
-          setValue("projectId", props.launchContext.projectId);
+      onData: (projects) => {
+        // Only the first load restores the project, so reloads keep the user's selection.
+        if (!restoredProject.current) {
+          restoredProject.current = true;
+          if (initialProjectId) setValue("projectId", initialProjectId);
         }
-        if (props.draftValues?.projectId) {
-          setValue("projectId", props.draftValues.projectId);
+        // Launched without a known billable default: take it from the launched project once.
+        if (needsProjectBillableDefault.current && props.launchContext?.projectId) {
+          needsProjectBillableDefault.current = false;
+          applyBillableDefault(props.launchContext.projectId, projects);
         }
       },
     },
   );
   const { data: tasks, isLoading: isLoadingTasks } = useCachedPromise(
-    getTasks,
-    [token?.accessToken as string, "", 1000, values.projectId === "none" ? undefined : values.projectId],
+    getTimeEntryTasks,
+    [token?.accessToken as string, values.projectId === "none" ? undefined : values.projectId, initialTaskId],
     {
       execute: !!token?.accessToken && !token.isExpired(),
-      onData: () => {
-        if (props.launchContext?.taskId) {
-          setValue("taskId", props.launchContext.taskId);
-        }
-        if (props.draftValues?.taskId) {
-          setValue("taskId", props.draftValues.taskId);
+      onData: (tasks) => {
+        if (
+          !restoredTask.current &&
+          tasks.some(
+            (task) =>
+              task.id === initialTaskId &&
+              (!values.projectId || values.projectId === "none" || task.projectId === values.projectId),
+          )
+        ) {
+          restoredTask.current = true;
+          setValue("taskId", initialTaskId);
+          setValidationError("taskId", undefined);
         }
       },
     },
   );
-  const { data: typesOfWork, isLoading: isLoadingTypesOwWork } = useCachedPromise(
+  const { data: typesOfWork, isLoading: isLoadingTypesOfWork } = useCachedPromise(
     getTypesOfWork,
     [token?.accessToken as string],
     {
@@ -170,7 +275,7 @@ export default function Command(props: LaunchProps) {
   return (
     <Form
       enableDrafts={true}
-      isLoading={isLoadingTypesOwWork || isLoadingProjects || isLoadingTasks}
+      isLoading={isLoadingTypesOfWork || isLoadingProjects || isLoadingTasks || isLoadingBillable}
       actions={
         <ActionPanel>
           <Action.SubmitForm onSubmit={handleSubmit} />
@@ -183,16 +288,31 @@ export default function Command(props: LaunchProps) {
         {...itemProps.projectId}
         onChange={(projectId) => {
           setValidationError("projectId", undefined);
-          if (projectId && Array.isArray(projects)) {
-            setValue("projectId", projectId);
-            const project = projects.filter((value) => value.id === projectId)[0];
-            if (typeof project?.isBillableByDefault === "boolean") {
-              setValue("isBillable", project.isBillableByDefault);
+          if (!projectId || projectId === values.projectId) return;
+
+          // Choosing another project than the one the form was opened with abandons the launched task.
+          if (values.projectId && projectId !== initialProjectId) {
+            restoredTask.current = true;
+            setValidationError("taskId", undefined);
+          }
+
+          if (values.taskId && values.taskId !== "none") {
+            const selectedTask = tasks?.find((task) => task.id === values.taskId);
+            if (!selectedTask || (selectedTask.projectId ?? "none") !== projectId) {
+              setValue("taskId", "none");
+              restoredTask.current = true;
             }
+          }
+          setValue("projectId", projectId);
+          const project = projects?.find((value) => value.id === projectId);
+          if (typeof project?.isBillableByDefault === "boolean") {
+            billableRequest.current++;
+            endBillableLookup();
+            setValue("isBillable", project.isBillableByDefault);
           }
         }}
       >
-        <Form.Dropdown.Item key={"none"} title={"No Project"} value={"none"} />
+        <Form.Dropdown.Item key={"none"} title={"No project"} value={"none"} />
         {projects &&
           Array.isArray(projects) &&
           projects.map((project) => (
@@ -210,27 +330,37 @@ export default function Command(props: LaunchProps) {
         onChange={(taskId) => {
           if (taskId && Array.isArray(tasks)) {
             setValue("taskId", taskId);
-            const task = tasks.filter((value) => taskId === value.id)[0];
-            setValue("projectId", task?.projectId || "");
-            setValidationError("projectId", undefined);
-            if (task?.typeOfWorkId) {
-              setValue("typeOfWorkId", task.typeOfWorkId);
-            }
-            if (typeof task?.project.isBillableByDefault === "boolean") {
-              setValue("isBillable", task.project.isBillableByDefault);
+            const task = tasks.find((value) => taskId === value.id);
+            if (task) {
+              // An explicit choice replaces the task and project the form was opened with.
+              restoredTask.current = true;
+              restoredProject.current = true;
+              setValidationError("taskId", undefined);
+              setValue("projectId", task.projectId ?? "none");
+              setValidationError("projectId", undefined);
+              if (task.typeOfWorkId) {
+                setValue("typeOfWorkId", task.typeOfWorkId);
+              }
+              if (task.project) {
+                billableRequest.current++;
+                endBillableLookup();
+                setValue("isBillable", task.project.isBillableByDefault);
+              } else {
+                applyBillableDefault(task.projectId, projects);
+              }
             }
           }
         }}
       >
-        <Form.Dropdown.Item key={"none"} title={"No Task"} value={"none"} />
+        <Form.Dropdown.Item key={"none"} title={"No task"} value={"none"} />
         {tasks &&
           Array.isArray(tasks) &&
           tasks
             .filter(
               (task) =>
-                !itemProps.projectId ||
+                !itemProps.projectId.value ||
                 itemProps.projectId.value === "none" ||
-                task.projectId.includes(itemProps.projectId.value || ""),
+                task.projectId === itemProps.projectId.value,
             )
             .map((task) => (
               <Form.Dropdown.Item
@@ -248,7 +378,7 @@ export default function Command(props: LaunchProps) {
             <Form.Dropdown.Item key={typeOfWork.id} title={typeOfWork.name} value={typeOfWork.id} />
           ))}
       </Form.Dropdown>
-      <Form.DatePicker type={Form.DatePicker.Type.Date} {...itemProps.date} />
+      <Form.DatePicker title="Date" type={Form.DatePicker.Type.Date} {...itemProps.date} />
       <Form.TextField
         title={"Start time"}
         {...itemProps.startTime}
@@ -256,7 +386,15 @@ export default function Command(props: LaunchProps) {
         placeholder={new Date().toLocaleTimeString("de-DE").slice(0, 5)}
       />
       <Form.TextField title={"Duration"} {...itemProps.duration} placeholder="1h 30m" />
-      <Form.Checkbox {...itemProps.isBillable} label={"Billable"} />
+      <Form.Checkbox
+        {...itemProps.isBillable}
+        label={"Billable"}
+        onChange={(isBillable) => {
+          billableRequest.current++;
+          endBillableLookup();
+          setValue("isBillable", isBillable);
+        }}
+      />
     </Form>
   );
 }

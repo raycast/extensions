@@ -1,4 +1,4 @@
-import { ActionPanel, Action, Icon, Keyboard } from "@raycast/api";
+import { Action, ActionPanel, Icon, Keyboard } from "@raycast/api";
 
 interface NotReadableActionsProps {
   url: string;
@@ -9,18 +9,13 @@ interface NotReadableActionsProps {
 export function NotReadableActions({ url, onRetryWithoutCheck, onTryPaywallHopper }: NotReadableActionsProps) {
   return (
     <ActionPanel>
-      <Action
-        title="Try Anyway"
-        icon={Icon.ArrowRight}
-        onAction={onRetryWithoutCheck}
-        shortcut={{ modifiers: ["cmd", "shift"], key: "enter" }}
-      />
+      <Action title="Try Anyway" icon={Icon.ArrowRight} onAction={onRetryWithoutCheck} />
       {onTryPaywallHopper && (
         <Action
           title="Try Paywall Hopper"
           icon={Icon.LockUnlocked}
           onAction={onTryPaywallHopper}
-          shortcut={{ modifiers: ["cmd"], key: "p" }}
+          shortcut={{ macOS: { modifiers: ["cmd"], key: "p" }, Windows: { modifiers: ["ctrl"], key: "p" } }}
         />
       )}
       <Action.OpenInBrowser

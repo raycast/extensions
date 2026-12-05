@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "wrap-unwrap",
   "title": "Wrap Unwrap",
-  "description": "Wrap and unwrap text using Markdown-aware reflow.",
+  "description": "Wrap selected or clipboard text at a set column width, or unwrap it into paragraphs, while keeping Markdown structure.",
   "license": "MIT",
   "author": "chrismessina",
   "icon": "extension-icon.png",
@@ -126,7 +126,7 @@
         {
           "name": "hyphenation",
           "title": "Hyphenation",
-          "description": "When joining lines, remove a trailing hyphen if it appears to be a soft line-break hyphen (e.g., `inter-` + `esting` becomes `interesting`).",
+          "description": "When joining lines, remove a trailing soft hyphen (U+00AD), the invisible character used to mark an optional line break. A regular hyphen is always kept, so compounds like `well-known` stay intact.",
           "type": "checkbox",
           "required": false,
           "default": true,

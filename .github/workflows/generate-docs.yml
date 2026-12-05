@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 2
           sparse-checkout: |
@@ -21,12 +21,12 @@ jobs:
             scripts/
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 20.15.1
+          node-version-file: .node-version
 
       - name: Setup git
-        uses: raycast/github-actions/setup-git@master
+        uses: raycast/github-actions/setup-git@v1.18.0
 
       - name: Fetch the latest types
         run: |
@@ -57,7 +57,7 @@ jobs:
 
       - name: Notify Failure to Slack
         if: failure()
-        uses: raycast/github-actions/slack-send@master
+        uses: raycast/github-actions/slack-send@v1.18.0
         with:
           webhook: ${{ secrets.SLACK_RELEASE_CHANNEL_WEBHOOK_URL }}
           color: "danger"

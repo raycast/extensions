@@ -26,6 +26,7 @@ import {
   Remote,
   RemoteProvider,
   Preferences,
+  Worktree,
 } from "./types";
 import { useGitRemotes } from "./hooks/useGitRemotes";
 import RemotesView from "./components/views/RemotesView";
@@ -34,6 +35,8 @@ import { useGitSubmodules } from "./hooks/useGitSubmodules";
 import { GitManager } from "./utils/git-manager";
 import { useGitTags } from "./hooks/useGitTags";
 import SubmodulesView from "./components/views/SubmodulesView";
+import { useGitWorktrees } from "./hooks/useGitWorktrees";
+import WorktreesView from "./components/views/WorktreesView";
 
 interface Arguments {
   path: string;
@@ -73,10 +76,12 @@ export type RepositoryContext = {
     data: Commit[];
     selectedBranch?: SelectedBranch;
     filter: BranchFilter;
+    searchText: string;
     isLoading: boolean;
     error: Error | undefined;
     pagination: ListPagination | undefined;
     setFilter: (filter: BranchFilter) => void;
+    setSearchText: (text: string) => void;
     revalidate: () => void;
   };
   stashes: {
@@ -97,6 +102,16 @@ export type RepositoryContext = {
     error: Error | undefined;
     revalidate: () => void;
   };
+  worktrees: {
+    data: Worktree[];
+    isLoading: boolean;
+    error: Error | undefined;
+    revalidate: () => void;
+    /** Whether the worktree is the one opened in this command. */
+    isOpened: (worktree: Worktree) => boolean;
+    /** Returns the worktree the given branch is checked out in, excluding the opened one. */
+    attachedTo: (branchName: string) => Worktree | undefined;
+  };
 };
 
 export type NavigationContext = {
@@ -105,15 +120,35 @@ export type NavigationContext = {
   switchTo: (repositoryPath: string) => void;
 };
 
+/** Views the command can render. A cached value from an older version may not be one of them. */
+const GIT_VIEWS: GitView[] = [
+  "branches",
+  "status",
+  "commits",
+  "files",
+  "stashes",
+  "remotes",
+  "submodules",
+  "tags",
+  "worktrees",
+];
+
 export default function OpenRepository({ arguments: args }: { arguments: Arguments }) {
   const preferences = getPreferenceValues<Preferences>();
-  const [currentView, setCurrentView] = args.currentView
+  const [storedView, setCurrentView] = args.currentView
     ? useState<GitView>(args.currentView)
     : preferences.initialTab === "recent"
       ? useCachedState<GitView>("git-current-view", "branches")
       : useState<GitView>(preferences.initialTab as GitView);
 
-  const [repositoryPath, setRepositoryPath] = useState<string>(args.path);
+  // Normalize an unknown cached view here, so the dropdown always has a matching item
+  const currentView = GIT_VIEWS.includes(storedView) ? storedView : "branches";
+
+  // The parent resolves the last visited repository after the stored list loads, so the path must
+  // follow `args.path` instead of being captured once on mount. A repository picked inside the view
+  // overrides it until the command closes.
+  const [switchedPath, setSwitchedPath] = useState<string | null>(null);
+  const repositoryPath = switchedPath ?? args.path;
 
   // Hook for working with a Git repository (synchronous validation)
   const { gitManager, error } = useGitRepository(repositoryPath);
@@ -141,6 +176,33 @@ export default function OpenRepository({ arguments: args }: { arguments: Argumen
     );
   }
 
+  // The data hooks live in a child component. The path can change after mount, so keeping them here
+  // would change the hook count when an invalid path is replaced by a valid one.
+  return (
+    <RepositoryView
+      gitManager={gitManager}
+      currentView={currentView}
+      navigateTo={setCurrentView}
+      switchTo={setSwitchedPath}
+    />
+  );
+}
+
+/**
+ * Renders the selected view for a validated repository.
+ * Mounted only once a repository is valid, so the data hooks always run the same number of times.
+ */
+function RepositoryView({
+  gitManager,
+  currentView,
+  navigateTo,
+  switchTo,
+}: {
+  gitManager: GitManager;
+  currentView: GitView;
+  navigateTo: (destination: GitView) => void;
+  switchTo: (repositoryPath: string) => void;
+}) {
   // Shared data hooks lifted to the top-level to persist across view switches
   const remotesContext = useGitRemotes(gitManager);
   const submodulesContext = useGitSubmodules(gitManager);
@@ -149,19 +211,21 @@ export default function OpenRepository({ arguments: args }: { arguments: Argumen
   const commitsContext = useGitCommits(gitManager, branchesContext.data);
   const stashesContext = useGitStash(gitManager);
   const statusContext = useGitStatus(gitManager);
+  const worktreesContext = useGitWorktrees(gitManager);
 
   const rootContext: RepositoryContext & NavigationContext = {
     gitManager,
     remotes: remotesContext,
     submodules: submodulesContext,
+    worktrees: worktreesContext,
     branches: branchesContext,
     commits: commitsContext,
     stashes: stashesContext,
     status: statusContext,
     tags: tagsContext,
     currentView,
-    navigateTo: setCurrentView,
-    switchTo: setRepositoryPath,
+    navigateTo,
+    switchTo,
   };
 
   // Render the corresponding view
@@ -178,11 +242,14 @@ export default function OpenRepository({ arguments: args }: { arguments: Argumen
       return <RemotesView {...rootContext} />;
     case "submodules":
       return <SubmodulesView {...rootContext} />;
+    case "worktrees":
+      return <WorktreesView {...rootContext} />;
     case "stashes":
       return <StashesView {...rootContext} />;
     case "files":
       return <FilesView {...rootContext} />;
     default:
-      setCurrentView("branches");
+      // Unreachable: the parent normalizes the view. Kept so the switch always returns a view.
+      return <BranchesView {...rootContext} />;
   }
 }

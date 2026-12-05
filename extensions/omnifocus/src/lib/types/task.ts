@@ -4,10 +4,12 @@ export type OmniFocusTask = {
   completed: boolean;
   flagged: boolean;
   note?: string;
-  deferDate?: Date;
-  dueDate?: Date;
+  deferDate?: string;
+  plannedDate?: string;
+  dueDate?: string;
   dropped: boolean;
   tags: string[];
+  /** The project's name with its folders, e.g. "Work › Single Action". */
   projectName?: string;
 };
 
@@ -16,7 +18,8 @@ export type CreateOmniFocusTaskOptions = {
   flagged?: boolean;
   note?: string;
   deferDate?: Date | null;
+  plannedDate?: Date | null;
   dueDate?: Date | null;
-  projectName?: string;
+  projectId?: string;
   tags: string[];
 };

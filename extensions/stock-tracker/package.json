@@ -2,13 +2,14 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "stock-tracker",
   "title": "Stock Tracker",
-  "description": "Shows stock market data for individual stocks or your portfolio by using Yahoo Finance.",
+  "description": "Look up stock prices and market data from Yahoo Finance, track favorite stocks, and show live prices in the Mac menu bar.",
   "icon": "extension-icon.png",
   "author": "hmarr",
   "contributors": [
     "ericchernuka",
     "kristoffermelen",
-    "vinayh"
+    "vinayh",
+    "ridemountainpig"
   ],
   "categories": [
     "Finance"
@@ -20,6 +21,13 @@
       "title": "View Stocks",
       "description": "Look up stocks by symbol",
       "mode": "view"
+    },
+    {
+      "name": "menubar",
+      "title": "Menu Bar Stocks",
+      "description": "Show live prices for your selected stocks in the menu bar",
+      "mode": "menu-bar",
+      "interval": "1m"
     }
   ],
   "dependencies": {

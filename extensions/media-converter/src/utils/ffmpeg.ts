@@ -1,17 +1,80 @@
 import fs from "fs";
 import os from "os";
+import path from "path";
 import { LocalStorage, environment, getPreferenceValues } from "@raycast/api";
-import { execPromise } from "./exec";
+import { runProcess } from "./process";
 import * as ffmpegStatic from "./ffmpeg-static";
+
+export const MIN_FFMPEG_HEIC_INPUT_VERSION = 7.0;
+
+type FFmpegInfo = { path: string; version: number };
+
+let cachedFFmpeg: { key: string; info: FFmpegInfo } | null = null;
+let inFlightFFmpegLookup: { key: string; promise: Promise<FFmpegInfo | null> } | null = null;
+
+export function clearFFmpegCache(): void {
+  cachedFFmpeg = null;
+  inFlightFFmpegLookup = null;
+}
+
+/**
+ * macOS can decode HEIC via `sips`; Windows and Linux can decode tiled HEIC
+ * directly once FFmpeg 7.0+ is available.
+ */
+export function supportsHeicInput(
+  ffmpegVersion: number | null | undefined,
+  platform: NodeJS.Platform = process.platform,
+): boolean {
+  if (platform === "darwin") return true;
+  return typeof ffmpegVersion === "number" && ffmpegVersion >= MIN_FFMPEG_HEIC_INPUT_VERSION;
+}
+
+export function findWinGetFFmpegPaths(localAppData: string): string[] {
+  const results: string[] = [];
+  const linksCandidate = path.join(localAppData, "Microsoft", "WinGet", "Links", "ffmpeg.exe");
+  if (fs.existsSync(linksCandidate)) results.push(linksCandidate);
+
+  const packagesDir = path.join(localAppData, "Microsoft", "WinGet", "Packages");
+  if (!fs.existsSync(packagesDir)) return results;
+
+  try {
+    for (const pkg of fs.readdirSync(packagesDir)) {
+      if (!pkg.toLowerCase().includes("ffmpeg")) continue;
+      const pkgDir = path.join(packagesDir, pkg);
+      const directBin = path.join(pkgDir, "bin", "ffmpeg.exe");
+      if (fs.existsSync(directBin)) results.push(directBin);
+      const directExe = path.join(pkgDir, "ffmpeg.exe");
+      if (fs.existsSync(directExe)) results.push(directExe);
+      try {
+        for (const sub of fs.readdirSync(pkgDir)) {
+          const nestedBin = path.join(pkgDir, sub, "bin", "ffmpeg.exe");
+          if (fs.existsSync(nestedBin)) results.push(nestedBin);
+          const nestedExe = path.join(pkgDir, sub, "ffmpeg.exe");
+          if (fs.existsSync(nestedExe)) results.push(nestedExe);
+        }
+      } catch {
+        // Ignore unreadable subdirectories
+      }
+    }
+  } catch {
+    // Ignore unreadable packages directory
+  }
+  return results;
+}
 
 export async function checkFFmpegVersion(ffmpegPath: string): Promise<number | null> {
   try {
-    const { stdout } = await execPromise(`"${ffmpegPath}" -version`);
-    const versionMatch = stdout.match(/ffmpeg version (\d+)\.(\d+)/);
+    const { stdout, stderr } = await runProcess({ command: ffmpegPath, args: ["-version"] });
+    const output = `${stdout}\n${stderr}`;
+    const versionMatch = output.match(/ffmpeg version (\d+)\.(\d+)/);
     if (versionMatch) {
       const major = parseInt(versionMatch[1], 10);
       const minor = parseInt(versionMatch[2], 10);
       return major + minor / 10; // Convert to decimal format like 6.1
+    }
+    // Support FFmpeg git master builds (e.g. "ffmpeg version N-128251-g6d1bfd7609-20261031" or "git-2026-...")
+    if (/ffmpeg version (?:N-\d+|git-)/i.test(output)) {
+      return 99.0;
     }
     return null;
   } catch (error) {
@@ -20,19 +83,58 @@ export async function checkFFmpegVersion(ffmpegPath: string): Promise<number | n
   }
 }
 
-export async function findFFmpegPath(minimumVersion = 6.0): Promise<{ path: string; version: number } | null> {
+export async function findFFmpegPath(minimumVersion = 6.0): Promise<FFmpegInfo | null> {
+  let customPath: unknown;
   try {
-    // First, check if there's a custom path in preferences
-    const preferences = getPreferenceValues();
-    const customPath = preferences.ffmpeg_path;
+    customPath = getPreferenceValues<Preferences>().ffmpeg_path;
+  } catch {
+    customPath = undefined;
+  }
+  const environmentPath = process.env.FFMPEG_BIN;
+  const preferredPath =
+    typeof customPath === "string" && customPath.trim()
+      ? customPath.trim()
+      : typeof environmentPath === "string" && environmentPath.trim()
+        ? environmentPath.trim()
+        : undefined;
+  const cacheKey = `${preferredPath ?? ""}`;
 
-    if (customPath && customPath.trim() && fs.existsSync(customPath)) {
-      const version = await checkFFmpegVersion(customPath);
+  if (
+    cachedFFmpeg &&
+    cachedFFmpeg.key === cacheKey &&
+    cachedFFmpeg.info.version >= minimumVersion &&
+    fs.existsSync(cachedFFmpeg.info.path)
+  ) {
+    return cachedFFmpeg.info;
+  }
+
+  const lookupKey = `${cacheKey}|${minimumVersion}`;
+  if (inFlightFFmpegLookup && inFlightFFmpegLookup.key === lookupKey) {
+    return inFlightFFmpegLookup.promise;
+  }
+
+  const promise = detectFFmpegPath(preferredPath, minimumVersion).then((result) => {
+    if (result) {
+      cachedFFmpeg = { key: cacheKey, info: result };
+    }
+    if (inFlightFFmpegLookup?.promise === promise) {
+      inFlightFFmpegLookup = null;
+    }
+    return result;
+  });
+  inFlightFFmpegLookup = { key: lookupKey, promise };
+  return promise;
+}
+
+async function detectFFmpegPath(preferredPath: string | undefined, minimumVersion: number): Promise<FFmpegInfo | null> {
+  try {
+    if (preferredPath && fs.existsSync(preferredPath)) {
+      const version = await checkFFmpegVersion(preferredPath);
       if (version && version >= minimumVersion) {
         // Store the valid custom path
-        await LocalStorage.setItem("ffmpeg-path", customPath);
-        console.log(`Found custom FFmpeg at: ${customPath} with version: ${version}`);
-        return { path: customPath, version };
+        await LocalStorage.setItem("ffmpeg-path", preferredPath);
+        console.log(`Found custom FFmpeg at: ${preferredPath} with version: ${version}`);
+        return { path: preferredPath, version };
       }
     }
 
@@ -45,34 +147,30 @@ export async function findFFmpegPath(minimumVersion = 6.0): Promise<{ path: stri
       }
     }
 
+    // Check FFmpeg on system PATH first (e.g. WinGet / Homebrew / apt)
+    try {
+      const locator = os.platform() === "win32" ? "where.exe" : "which";
+      const { stdout } = await runProcess({ command: locator, args: ["ffmpeg"] });
+      for (const candidate of stdout
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean)) {
+        if (fs.existsSync(candidate)) {
+          const version = await checkFFmpegVersion(candidate);
+          if (version && version >= minimumVersion) {
+            await LocalStorage.setItem("ffmpeg-path", candidate);
+            console.log(`Found FFmpeg on PATH at: ${candidate} with version: ${version}`);
+            return { path: candidate, version };
+          }
+        }
+      }
+    } catch {
+      // Not on PATH; continue checking common installation paths
+    }
+
     // Check common system installation paths directly
     const platform = os.platform();
     const commonPaths = [];
-
-    // On MacOS, the which command is not included in the minimal shell environment that Node.js has access to,
-    // so this feature is on hold for now.
-    /* try {
-      const command = platform === "win32" ? "where ffmpeg" : "which ffmpeg";
-      console.log(`Executing command: ${command}`);
-
-      const { stdout } = await execPromise(command);
-      console.log(`Command output (raw): "${stdout}"`);
-      console.log(`Command output (trimmed): "${stdout.trim()}"`);
-
-      const systemPath = stdout.trim().split("\n")[0];
-      console.log(`Found ffmpeg in system PATH: ${systemPath}`);
-
-      if (systemPath && fs.existsSync(systemPath)) {
-        console.log(`Path exists, adding to commonPaths: ${systemPath}`);
-        commonPaths.push(systemPath);
-      } else {
-        console.log(
-          `Path validation failed - systemPath: "${systemPath}", exists: ${systemPath ? fs.existsSync(systemPath) : false}`,
-        );
-      }
-    } catch (error) {
-      console.log(`Command failed with error:`, error);
-    } */
 
     // Note: the following common paths were generated by Claude Sonnet 4, I did not verify them all, but they are likely to be correct.
     // Even if they aren't, the user will be able to specify their custom path in the extension preferences.
@@ -111,10 +209,16 @@ export async function findFFmpegPath(minimumVersion = 6.0): Promise<{ path: stri
       // Windows common paths
       const programFiles = process.env.ProgramFiles || "C:\\Program Files";
       const programFilesX86 = process.env["ProgramFiles(x86)"] || "C:\\Program Files (x86)";
-      const userProfile = process.env.USERPROFILE || "C:\\Users\\%USERNAME%";
-      const localAppData = process.env.LOCALAPPDATA || `${userProfile}\\AppData\\Local`;
+      const userProfile = os.homedir() || process.env.USERPROFILE || "";
+      // Under Windows MSIX (Raycast), LOCALAPPDATA may point to LocalCache\Local instead of the real AppData\Local.
+      const realLocalAppData = userProfile ? path.join(userProfile, "AppData", "Local") : "";
+      const envLocalAppData = process.env.LOCALAPPDATA || "";
+      const localAppDataDirs = Array.from(new Set([realLocalAppData, envLocalAppData].filter(Boolean)));
+      const winGetCandidates = localAppDataDirs.flatMap((dir) => findWinGetFFmpegPaths(dir));
 
       commonPaths.push(
+        // WinGet (scans real AppData\Local and env LOCALAPPDATA for Links and Packages\*ffmpeg*\*\bin\ffmpeg.exe)
+        ...winGetCandidates,
         // Standard installation paths
         `${programFiles}\\ffmpeg\\bin\\ffmpeg.exe`,
         `${programFilesX86}\\ffmpeg\\bin\\ffmpeg.exe`,
@@ -126,8 +230,6 @@ export async function findFFmpegPath(minimumVersion = 6.0): Promise<{ path: stri
         // Scoop
         `${userProfile}\\scoop\\apps\\ffmpeg\\current\\bin\\ffmpeg.exe`,
         `${userProfile}\\scoop\\shims\\ffmpeg.exe`,
-        // winget
-        `${localAppData}\\Microsoft\\WinGet\\Packages\\Gyan.FFmpeg_Microsoft.Winget.Source_*\\ffmpeg-*\\bin\\ffmpeg.exe`,
         // Conda/Miniconda/Anaconda
         `${userProfile}\\miniconda3\\Scripts\\ffmpeg.exe`,
         `${userProfile}\\anaconda3\\Scripts\\ffmpeg.exe`,
@@ -141,7 +243,7 @@ export async function findFFmpegPath(minimumVersion = 6.0): Promise<{ path: stri
         // User local installations
         `${userProfile}\\bin\\ffmpeg.exe`,
         `${userProfile}\\Tools\\ffmpeg\\bin\\ffmpeg.exe`,
-        `${localAppData}\\Programs\\ffmpeg\\bin\\ffmpeg.exe`,
+        ...localAppDataDirs.map((dir) => path.join(dir, "Programs", "ffmpeg", "bin", "ffmpeg.exe")),
       );
     } else {
       // Linux & Unix common paths
@@ -231,7 +333,7 @@ export async function installFFmpegBinary(onProgress?: (progress: number) => voi
     if (!needsInstallation) {
       try {
         console.log("FFmpeg binary exists, verifying it works...");
-        const { stdout } = await execPromise(`"${ffmpegPath}" -version`);
+        const { stdout } = await runProcess({ command: ffmpegPath, args: ["-version"] });
         if (!stdout.includes("ffmpeg version")) {
           console.log("Existing FFmpeg binary is not working properly, will reinstall");
           needsInstallation = true;
@@ -278,14 +380,15 @@ export async function installFFmpegBinary(onProgress?: (progress: number) => voi
 
     // Final verification that the binary works (only if we just installed it)
     if (needsInstallation) {
-      const { stdout } = await execPromise(`"${ffmpegPath}" -version`);
+      const { stdout } = await runProcess({ command: ffmpegPath, args: ["-version"] });
       if (!stdout.includes("ffmpeg version")) {
         throw new Error("FFmpeg binary installation verification failed");
       }
     }
 
-    // Store the path
+    // Store the path and clear in-memory cache so the newly installed binary is picked up immediately
     await LocalStorage.setItem("ffmpeg-path", ffmpegPath);
+    clearFFmpegCache();
     console.log(`FFmpeg successfully installed to: ${ffmpegPath}`);
   } catch (error) {
     console.error("Error installing FFmpeg:", error);

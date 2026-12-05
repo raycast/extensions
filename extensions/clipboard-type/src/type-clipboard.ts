@@ -1,54 +1,86 @@
-import { Clipboard, closeMainWindow, getPreferenceValues } from "@raycast/api";
-import { runAppleScript, showFailureToast } from "@raycast/utils";
+import { Clipboard, closeMainWindow, getPreferenceValues, open, showToast, Toast } from "@raycast/api";
+import { normalizeNewlines, planKeystrokes } from "./lib/keystrokes";
+import { getPermissionDetails, PermissionError } from "./lib/permissions";
+import { createProgressToast, formatCharacterCount, formatProgressTitle } from "./lib/progress-toast";
+import { releaseShift, startTyping, type TypingSession } from "./lib/typing-script";
+import { getTypingSpeed } from "./lib/typing-speed";
+
+const permissionToastTimeoutMs = 30_000;
 
 export default async function Command() {
-  const latestClipboardItem = await Clipboard.readText();
+  const clipboardText = await Clipboard.readText();
 
-  // If clipboard is empty show Toast and return
-  if (!latestClipboardItem) {
-    await showFailureToast("Clipboard is empty");
+  if (!clipboardText) {
+    await showToast({ style: Toast.Style.Failure, title: "Clipboard is empty" });
     return;
   }
+
+  const preferences = getPreferenceValues<Preferences>();
+  const keystrokes = planKeystrokes(normalizeNewlines(clipboardText), { softNewlines: preferences.softNewlines });
+  const total = keystrokes.length;
+
   await closeMainWindow();
-  const { humanCadence, humanCadenceSpeed, softNewlines } = getPreferenceValues<Preferences>();
 
-  const humanCadenceSpeeds = {
-    "very-slow": { min: 0.1, max: 0.3 },
-    slow: { min: 0.05, max: 0.15 },
-    average: { min: 0.02, max: 0.1 },
-    fast: { min: 0.01, max: 0.05 },
-    "very-fast": { min: 0.005, max: 0.02 },
-    "super-human": { min: 0.001, max: 0.0 },
-  };
+  let session: TypingSession | undefined;
+  const toast = await showToast({
+    style: Toast.Style.Animated,
+    title: formatProgressTitle(total),
+    message: "Press Esc to stop",
+    primaryAction: { title: "Stop", onAction: () => session?.stop("button") },
+  });
+  const progressToast = createProgressToast(toast);
+  let permissionToastClosed: Promise<void> | undefined;
 
-  const humanCadenceRange = humanCadenceSpeeds[humanCadenceSpeed];
-
-  const delayString = `(random number from ${humanCadenceRange.min} to ${humanCadenceRange.max})`;
-
-  const appleScriptContent = `
-set theText to the clipboard as text
-delay 0.2
-tell application "System Events"
-  repeat with ch in characters of theText
-    set c to contents of ch
-    if c is return or c is linefeed then
-      key code 36${softNewlines ? " using shift down" : ""}
-    else if c is tab then
-      key code 48
-    else
-      keystroke c
-    end if
-    ${humanCadence ? `delay ${delayString}` : ""}
-  end repeat
-end tell
-`;
-
-  // Execute the AppleScript using osascript directly
   try {
-    await runAppleScript(appleScriptContent, {
-      timeout: 0, // runAppleScript defaults to 10s: typing long text + human cadence can exceed that
-    });
+    session = startTyping({ keystrokes, ...getTypingSpeed(preferences), initialDelay: 0.3 }, (remaining) =>
+      progressToast.update(remaining),
+    );
+    const { stopReason, remaining } = await session.result;
+    progressToast.finish();
+    toast.primaryAction = undefined;
+
+    if (stopReason) {
+      toast.style = stopReason === "app-switch" ? Toast.Style.Failure : Toast.Style.Success;
+      toast.title = `Stopped after ${total - remaining} of ${formatCharacterCount(total)}`;
+      toast.message = stopReason === "app-switch" ? "The frontmost app changed" : undefined;
+    } else {
+      toast.style = Toast.Style.Success;
+      toast.title = `Typed ${formatCharacterCount(total)}`;
+      toast.message = undefined;
+    }
   } catch (error) {
-    await showFailureToast(error);
+    progressToast.finish();
+    toast.primaryAction = undefined;
+    toast.style = Toast.Style.Failure;
+    if (error instanceof PermissionError) {
+      const { title, message, settingsUrl } = getPermissionDetails(error.permission);
+      toast.title = title;
+      toast.message = message;
+      permissionToastClosed = new Promise((resolve) => {
+        toast.primaryAction = {
+          title: "Open Privacy Settings",
+          onAction: async () => {
+            await open(settingsUrl);
+            await toast.hide();
+            resolve();
+          },
+        };
+      });
+    } else {
+      toast.title = "Failed to type clipboard";
+      toast.message = error instanceof Error ? error.message : String(error);
+    }
+  } finally {
+    await releaseShift().catch(() => undefined);
+  }
+
+  // Raycast unloads a no-view command once it returns, which would leave the toast's action with nothing to run.
+  if (permissionToastClosed) {
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      permissionToastClosed,
+      new Promise((resolve) => (timeout = setTimeout(resolve, permissionToastTimeoutMs))),
+    ]);
+    clearTimeout(timeout);
   }
 }

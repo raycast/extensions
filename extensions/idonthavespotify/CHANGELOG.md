@@ -1,5 +1,16 @@
 # I Don't Have Spotify Changelog
 
+## [Clear Error for Blocked Public Instance] - 2026-11-21
+
+- Show a clear message when the public instance blocks the request (HTTP 403, Cloudflare challenge): set a `Self-Hosted Instance URL` in the extension preferences. Before, the extension said the service was temporarily unavailable.
+
+## [Self-Hosted Instances & Error Handling] - 2026-08-03
+
+- Add `Self-Hosted Instance URL` preference to point at your own I Don't Have Spotify instance.
+- Show clearer error messages for rate limits, network failures, and service outages.
+- Add error empty view with Retry, Open Website, and Open Extension Preferences actions.
+- Cancel in-flight conversion requests when the search text changes.
+
 ## [New Adapters] - 2026-03-01
 
 - Add support for Qobuz, Bandcamp, and Pandora adapters.

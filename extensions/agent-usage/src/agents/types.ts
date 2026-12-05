@@ -1,19 +1,27 @@
 import type { Image } from "@raycast/api";
 
 export type AgentId =
+  | "aihubmix"
   | "amp"
   | "claude"
+  | "clinepass"
   | "codex"
   | "copilot"
   | "cursor"
+  | "deepseek"
   | "droid"
   | "gemini"
+  | "grok"
   | "kimi"
   | "synthetic"
   | "antigravity"
   | "zai"
   | "minimax"
-  | "opencode-go";
+  | "minimaxcn"
+  | "mistral"
+  | "opencode-go"
+  | "openrouter"
+  | "raycast";
 
 export interface AgentDefinition {
   id: AgentId;
@@ -25,16 +33,42 @@ export interface AgentDefinition {
 }
 
 export interface UsageState<TUsage, TError> {
+  credentialStatus?: "unverified";
   isLoading: boolean;
   usage: TUsage | null;
   error: TError | null;
   revalidate: () => Promise<void>;
+  lastFetchedAt?: number;
 }
 
 export interface Accessory {
   text: string;
   tooltip?: string;
   icon?: Image.ImageLike;
+}
+
+export interface AgentVisibilityPreferences {
+  showAihubmix: boolean;
+  showAmp: boolean;
+  showAntigravity: boolean;
+  showClaude: boolean;
+  showClinePass: boolean;
+  showCodex: boolean;
+  showCopilot: boolean;
+  showCursor: boolean;
+  showDeepSeek: boolean;
+  showDroid: boolean;
+  showGemini: boolean;
+  showGrok: boolean;
+  showKimi: boolean;
+  showMinimax: boolean;
+  showMinimaxCN: boolean;
+  showMistral: boolean;
+  showOpencodeGo: boolean;
+  showOpenRouter: boolean;
+  showRaycast: boolean;
+  showSynthetic: boolean;
+  showZai: boolean;
 }
 
 /** Extended accessory with OpenCode active indicator */

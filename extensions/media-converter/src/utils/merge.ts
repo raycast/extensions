@@ -2,8 +2,9 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { findFFmpegPath } from "./ffmpeg";
-import { execPromise } from "./exec";
 import { runFFmpegWithProgress, probeDurationSec, type ProgressInfo } from "./ffmpegRun";
+import { formatProcessForDisplay, runProcess } from "./process";
+import { recordMergeHistory } from "./historyRecording";
 import { AllOutputExtension, OutputVideoExtension, OutputAudioExtension, getOutputCategory } from "../types/media";
 
 export type MergeOptions = {
@@ -14,6 +15,7 @@ export type MergeOptions = {
   outputFileName?: string;
   /** When true, skip stream-copy detection and always re-encode. */
   forceReencode?: boolean;
+  signal?: AbortSignal;
 };
 
 export type StreamInfo = {
@@ -21,6 +23,8 @@ export type StreamInfo = {
   videoWidth?: number;
   videoHeight?: number;
   videoFps?: number;
+  /** Display rotation of the video stream in degrees (0, 90, 180 or 270). */
+  videoRotation?: number;
   audioCodec?: string;
   audioSampleRate?: number;
   audioChannels?: number;
@@ -34,7 +38,7 @@ export type StreamInfo = {
 export async function probeStreamInfo(ffmpegPath: string, filePath: string): Promise<StreamInfo> {
   let stderr = "";
   try {
-    await execPromise(`"${ffmpegPath}" -hide_banner -i "${filePath}"`);
+    await runProcess({ command: ffmpegPath, args: ["-hide_banner", "-i", filePath] });
   } catch (err: unknown) {
     // ffmpeg with only -i exits non-zero; the useful info is in stderr
     const s =
@@ -55,9 +59,13 @@ export function parseStreamInfo(stderr: string): StreamInfo {
     info.durationSec = Number(durMatch[1]) * 3600 + Number(durMatch[2]) * 60 + Number(durMatch[3]);
   }
 
-  // Video line: "Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, bt709), 1920x1080 [...], 2396 kb/s, 30 fps, ..."
+  // Video line examples:
+  //   "Stream #0:0(und): Video: h264 (High), yuv420p, 1920x1080 [...], 30 fps"
+  //   "Stream #0:0(und): Video: h264 (High), yuv420p(tv, bt709), 1920x1080 [...], 30 fps"
+  // The pix_fmt field may contain commas inside parentheses (e.g. "tv, bt709"),
+  // so match lazily up to the first ",\s*WxH" rather than counting commas.
   const vMatch = stderr.match(
-    /Stream #\d+:\d+(?:\[[^\]]+\])?(?:\(\w+\))?: Video:\s*(\w+)[^,]*,[^,]*,\s*(\d+)x(\d+)[^\n]*?(\d+(?:\.\d+)?)\s*fps/,
+    /Stream #\d+:\d+(?:\[[^\]]+\])?(?:\(\w+\))?: Video:\s*(\w+)[^\n]*?,\s*(\d+)x(\d+)[^\n]*?(\d+(?:\.\d+)?)\s*fps/,
   );
   if (vMatch) {
     info.videoCodec = vMatch[1];
@@ -67,6 +75,27 @@ export function parseStreamInfo(stderr: string): StreamInfo {
   } else {
     const vCodec = stderr.match(/Stream #\d+:\d+[^:]*: Video:\s*(\w+)/);
     if (vCodec) info.videoCodec = vCodec[1];
+  }
+
+  // Portrait videos stored with a 90- or 270-degree rotation (common on phones)
+  // have their encoded dimensions as landscape (e.g. 1920x1080) while FFmpeg
+  // processes them in portrait orientation (1080x1920).  Swap W/H so the scale
+  // filter targets the correct display dimensions.
+  // FFmpeg 7+ prints "Display Matrix: rotation of 90.00 degrees", older
+  // versions "displaymatrix: rotation of -90.00 degrees" or a "rotate" tag.
+  // Only read the block of the video stream the dimensions came from.
+  if (vMatch && vMatch.index != null) {
+    const rest = stderr.slice(vMatch.index + vMatch[0].length);
+    const nextStream = rest.search(/\n\s*Stream #/);
+    const block = nextStream === -1 ? rest : rest.slice(0, nextStream);
+    const dispMatrixMatch = block.match(/display\s?matrix: rotation of\s*(-?\d+(?:\.\d+)?)\s*degrees/i);
+    const rotateTagMatch = block.match(/rotate\s*:\s*(-?\d+)/);
+    const rawDeg = dispMatrixMatch ? Number(dispMatrixMatch[1]) : rotateTagMatch ? Number(rotateTagMatch[1]) : 0;
+    const normDeg = Math.round(((rawDeg % 360) + 360) % 360);
+    info.videoRotation = normDeg;
+    if (normDeg === 90 || normDeg === 270) {
+      [info.videoWidth, info.videoHeight] = [info.videoHeight, info.videoWidth];
+    }
   }
 
   // Audio line: "Stream #0:1[0x2](und): Audio: aac (LC) (mp4a / 0x6134706D), 48000 Hz, stereo, fltp, 128 kb/s"
@@ -100,6 +129,9 @@ export function canStreamCopy(streams: StreamInfo[]): boolean {
       if (!s.videoWidth || s.videoWidth !== first.videoWidth) return false;
       if (!s.videoHeight || s.videoHeight !== first.videoHeight) return false;
       if (!s.videoFps || Math.abs(s.videoFps - (first.videoFps ?? 0)) > 0.1) return false;
+      // Stream copy keeps each file's rotation, so the same display size can
+      // still mean different stored frames.
+      if ((s.videoRotation ?? 0) !== (first.videoRotation ?? 0)) return false;
     } else if (s.videoCodec) {
       // First input has no video but this one does — incompatible.
       return false;
@@ -116,25 +148,47 @@ export function buildReencodeConcatGraph(
   inputCount: number,
   outCategory: ReturnType<typeof getOutputCategory>,
   streams: StreamInfo[] = [],
-): { filter: string; mapArgs: string } {
+): { filter: string; mapArgs: string[] } {
   if (outCategory === "audio") {
     const filterParts: string[] = [];
     for (let i = 0; i < inputCount; i++) filterParts.push(`[${i}:a:0]`);
     return {
       filter: `${filterParts.join("")}concat=n=${inputCount}:v=0:a=1[a]`,
-      mapArgs: ` -map "[a]"`,
+      mapArgs: ["-map", "[a]"],
     };
   }
 
   const includeAudio = streams.length === inputCount && streams.every((s) => Boolean(s.audioCodec));
-  const filterParts: string[] = [];
+
+  // Insert scale filters when inputs have different dimensions so FFmpeg's
+  // concat filter doesn't abort with a parameter-mismatch error.  Only
+  // activate when every stream carries full dimension info; inputs without
+  // that info pass through unchanged and let FFmpeg report the mismatch.
+  const allHaveDims =
+    streams.length === inputCount && streams.every((s) => s.videoWidth != null && s.videoHeight != null);
+  const targetW = allHaveDims ? streams[0].videoWidth : undefined;
+  const targetH = allHaveDims ? streams[0].videoHeight : undefined;
+  const needsScale = allHaveDims && streams.some((s) => s.videoWidth !== targetW || s.videoHeight !== targetH);
+
+  const scaleFilters: string[] = [];
+  const concatParts: string[] = [];
   for (let i = 0; i < inputCount; i++) {
-    filterParts.push(includeAudio ? `[${i}:v:0][${i}:a:0]` : `[${i}:v:0]`);
+    if (needsScale && targetW != null && targetH != null) {
+      // Fit inside the target and pad the rest, so a portrait clip next to a
+      // landscape one is letterboxed instead of stretched.
+      scaleFilters.push(
+        `[${i}:v:0]scale=${targetW}:${targetH}:force_original_aspect_ratio=decrease,pad=${targetW}:${targetH}:(ow-iw)/2:(oh-ih)/2,setsar=1[sv${i}]`,
+      );
+    }
+    const vPad = needsScale ? `[sv${i}]` : `[${i}:v:0]`;
+    concatParts.push(includeAudio ? `${vPad}[${i}:a:0]` : vPad);
   }
+  const concatFilter = `${concatParts.join("")}concat=n=${inputCount}:v=1:a=${includeAudio ? 1 : 0}${includeAudio ? "[v][a]" : "[v]"}`;
+  const filter = scaleFilters.length > 0 ? `${scaleFilters.join(";")};${concatFilter}` : concatFilter;
 
   return {
-    filter: `${filterParts.join("")}concat=n=${inputCount}:v=1:a=${includeAudio ? 1 : 0}${includeAudio ? "[v][a]" : "[v]"}`,
-    mapArgs: includeAudio ? ` -map "[v]" -map "[a]"` : ` -map "[v]"`,
+    filter,
+    mapArgs: includeAudio ? ["-map", "[v]", "-map", "[a]"] : ["-map", "[v]"],
   };
 }
 
@@ -152,38 +206,76 @@ function getUniqueMergePath(dir: string, baseName: string, ext: string): string 
   return candidate;
 }
 
-function buildCodecArgs(outputFormat: AllOutputExtension): string {
+export function normaliseMergeBaseName(value: string | undefined, outputFormat: AllOutputExtension): string {
+  const requested = value?.trim() || "merged";
+  if (requested === "." || requested === ".." || path.basename(requested) !== requested) {
+    throw new Error("Output filename must be a bare filename without folders.");
+  }
+  const withoutExtension = requested.toLowerCase().endsWith(outputFormat.toLowerCase())
+    ? requested.slice(0, -outputFormat.length)
+    : requested;
+  if (!withoutExtension) throw new Error("Output filename is required.");
+  return withoutExtension;
+}
+
+function buildCodecArgs(outputFormat: AllOutputExtension): string[] {
   const category = getOutputCategory(outputFormat);
   if (category === "audio") {
     switch (outputFormat as OutputAudioExtension) {
       case ".mp3":
-        return " -c:a libmp3lame -b:a 192k";
+        return ["-c:a", "libmp3lame", "-b:a", "192k"];
       case ".aac":
       case ".m4a":
-        return " -c:a aac -b:a 192k";
+        return ["-c:a", "aac", "-b:a", "192k"];
       case ".wav":
-        return " -c:a pcm_s16le -ar 44100";
+        return ["-c:a", "pcm_s16le", "-ar", "44100"];
       case ".flac":
-        return " -c:a flac";
+        return ["-c:a", "flac"];
     }
   }
   if (category === "video") {
     switch (outputFormat as OutputVideoExtension) {
       case ".mp4":
-        return " -c:v libx264 -preset medium -crf 23 -c:a aac -b:a 192k -pix_fmt yuv420p";
+        return [
+          "-c:v",
+          "libx264",
+          "-preset",
+          "medium",
+          "-crf",
+          "23",
+          "-c:a",
+          "aac",
+          "-b:a",
+          "192k",
+          "-pix_fmt",
+          "yuv420p",
+        ];
       case ".mkv":
-        return " -c:v libx265 -preset medium -crf 28 -c:a aac -b:a 192k -pix_fmt yuv420p";
+        return [
+          "-c:v",
+          "libx265",
+          "-preset",
+          "medium",
+          "-crf",
+          "28",
+          "-c:a",
+          "aac",
+          "-b:a",
+          "192k",
+          "-pix_fmt",
+          "yuv420p",
+        ];
       case ".mov":
-        return " -c:v prores -profile:v 2 -c:a pcm_s16le";
+        return ["-c:v", "prores", "-profile:v", "2", "-c:a", "pcm_s16le"];
       case ".webm":
-        return " -c:v libvpx-vp9 -b:v 0 -crf 30 -c:a libopus -b:a 128k";
+        return ["-c:v", "libvpx-vp9", "-b:v", "0", "-crf", "30", "-c:a", "libopus", "-b:a", "128k"];
       case ".avi":
-        return " -c:v libxvid -q:v 6 -c:a mp3";
+        return ["-c:v", "mpeg4", "-q:v", "6", "-c:a", "mp3"];
       case ".mpg":
-        return " -c:v mpeg2video -q:v 6 -c:a mp3";
+        return ["-c:v", "mpeg2video", "-q:v", "6", "-c:a", "mp3"];
     }
   }
-  return "";
+  return [];
 }
 
 export type MergeStrategy = "stream-copy" | "reencode";
@@ -203,6 +295,7 @@ export async function mergeMedia(
   outputFormat: AllOutputExtension,
   opts: MergeOptions = {},
 ): Promise<MergeResult> {
+  const startedAt = Date.now();
   if (inputs.length < 2) {
     throw new Error("At least 2 files are required to merge.");
   }
@@ -213,9 +306,9 @@ export async function mergeMedia(
   }
 
   const outputDir = opts.outputDir && opts.outputDir.length > 0 ? opts.outputDir : path.dirname(inputs[0]);
-  const baseName = (opts.outputFileName && opts.outputFileName.trim()) || "merged";
+  const baseName = normaliseMergeBaseName(opts.outputFileName, outputFormat);
   const outputPath = getUniqueMergePath(outputDir, baseName, outputFormat);
-  const metadataFlag = opts.stripMetadata ? " -map_metadata -1" : "";
+  const metadataArgs = opts.stripMetadata ? ["-map_metadata", "-1"] : [];
 
   // Decide strategy
   let strategy: MergeStrategy = "reencode";
@@ -238,13 +331,20 @@ export async function mergeMedia(
     const listContents = inputs.map((p) => `file '${p.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`).join("\n");
     try {
       fs.writeFileSync(listFile, listContents);
-      const cmd = `"${ffmpegPath.path}" -f concat -safe 0 -i "${listFile}" -c copy${metadataFlag} -y "${outputPath}"`;
+      const spec = {
+        command: ffmpegPath.path,
+        args: ["-f", "concat", "-safe", "0", "-i", listFile, "-c", "copy", ...metadataArgs, "-y", outputPath],
+      };
       const total = await sumDurations(ffmpegPath.path, inputs);
-      console.log(`Executing FFmpeg stream-copy merge: ${cmd}`);
+      console.log(`Executing FFmpeg stream-copy merge: ${formatProcessForDisplay(spec)}`);
       if (opts.onProgress) {
-        await runFFmpegWithProgress(cmd, { totalDurationSec: total, onProgress: opts.onProgress });
+        await runFFmpegWithProgress(spec, {
+          totalDurationSec: total,
+          onProgress: opts.onProgress,
+          signal: opts.signal,
+        });
       } else {
-        await execPromise(cmd);
+        await runProcess(spec, opts.signal);
       }
     } finally {
       try {
@@ -253,6 +353,7 @@ export async function mergeMedia(
         /* ignore */
       }
     }
+    await recordMergeBestEffort(inputs, outputPath, outputFormat, opts, startedAt);
     return { outputPath, strategy };
   }
 
@@ -260,19 +361,48 @@ export async function mergeMedia(
   // listed in its pattern must actually have a stream of that type, so we
   // tailor the graph to the output category (audio-only vs video+audio).
   const n = inputs.length;
-  const inputsArg = inputs.map((p) => `-i "${p}"`).join(" ");
+  const inputArgs = inputs.flatMap((p) => ["-i", p]);
   const outCategory = getOutputCategory(outputFormat);
   const { filter, mapArgs } = buildReencodeConcatGraph(n, outCategory, streams);
   const codecArgs = buildCodecArgs(outputFormat);
-  const cmd = `"${ffmpegPath.path}" ${inputsArg} -filter_complex "${filter}"${mapArgs}${codecArgs}${metadataFlag} -y "${outputPath}"`;
+  const spec = {
+    command: ffmpegPath.path,
+    args: [...inputArgs, "-filter_complex", filter, ...mapArgs, ...codecArgs, ...metadataArgs, "-y", outputPath],
+  };
   const total = await sumDurations(ffmpegPath.path, inputs);
-  console.log(`Executing FFmpeg re-encode merge: ${cmd}`);
+  console.log(`Executing FFmpeg re-encode merge: ${formatProcessForDisplay(spec)}`);
   if (opts.onProgress) {
-    await runFFmpegWithProgress(cmd, { totalDurationSec: total, onProgress: opts.onProgress });
+    await runFFmpegWithProgress(spec, {
+      totalDurationSec: total,
+      onProgress: opts.onProgress,
+      signal: opts.signal,
+    });
   } else {
-    await execPromise(cmd);
+    await runProcess(spec, opts.signal);
   }
+  await recordMergeBestEffort(inputs, outputPath, outputFormat, opts, startedAt);
   return { outputPath, strategy };
+}
+
+async function recordMergeBestEffort(
+  inputs: string[],
+  output: string,
+  outputFormat: AllOutputExtension,
+  opts: MergeOptions,
+  startedAt: number,
+): Promise<void> {
+  try {
+    await recordMergeHistory({
+      inputs,
+      output,
+      outputFormat,
+      stripMetadata: opts.stripMetadata,
+      outputDir: opts.outputDir,
+      durationMs: Date.now() - startedAt,
+    });
+  } catch (error) {
+    console.warn("Failed to write merge history:", error);
+  }
 }
 
 async function sumDurations(ffmpegPath: string, inputs: string[]): Promise<number | undefined> {
