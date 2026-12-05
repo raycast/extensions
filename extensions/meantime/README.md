@@ -19,7 +19,7 @@ Nothing selected shows now instead. Selections are cut at 500 characters.
 The main command, with an optional argument, so it works straight from root search
 (`Convert Time`, Tab, `1700000000`) and as a Raycast fallback command.
 
-It reads (`src/reader.ts`, with about a hundred cases in `src/reader.test.ts`):
+It reads:
 
 - **Epochs and their cousins:** Unix seconds, milliseconds, microseconds and
   nanoseconds; Windows FILETIME (LDAP, Active Directory); WebKit / Chrome time;
