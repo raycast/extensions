@@ -248,18 +248,18 @@ export async function syncTimerScheduler(session: PomodoroSession | null): Promi
       }
 
       const retryAt = new Date(now + HARD_STOP_RETRY_MS).toISOString();
-      if (
-        current &&
-        current.sessionId === session.id &&
-        current.fireAt === retryAt &&
-        isPidAlive(current.pid)
-      ) {
+      if (current && current.sessionId === session.id && current.fireAt === retryAt && isPidAlive(current.pid)) {
         return;
       }
 
       if (current && current.sessionId === session.id) {
         const fireMs = new Date(current.fireAt).getTime();
-        if (Number.isFinite(fireMs) && fireMs > now && fireMs <= now + HARD_STOP_RETRY_MS + 1_000 && isPidAlive(current.pid)) {
+        if (
+          Number.isFinite(fireMs) &&
+          fireMs > now &&
+          fireMs <= now + HARD_STOP_RETRY_MS + 1_000 &&
+          isPidAlive(current.pid)
+        ) {
           return;
         }
       }
