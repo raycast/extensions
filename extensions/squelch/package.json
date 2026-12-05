@@ -1,0 +1,41 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "squelch",
+  "title": "Squelch Mute",
+  "description": "Toggle mute with Squelch, the macOS menu bar app for Microsoft Teams calls and your default microphone.",
+  "icon": "squelch.png",
+  "author": "BenThomas",
+  "categories": [
+    "Communication",
+    "Productivity"
+  ],
+  "platforms": [
+    "macOS"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "toggle-mute",
+      "title": "Toggle Mute",
+      "subtitle": "Squelch",
+      "description": "Ask Squelch to mute or unmute with its current input route.",
+      "mode": "no-view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "2.15.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "2.2.0",
+    "@types/node": "22.20.7",
+    "@types/react": "19.3.3",
+    "eslint": "9.39.5",
+    "typescript": "5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
