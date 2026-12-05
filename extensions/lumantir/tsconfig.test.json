@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "rootDir": "src",
+    "outDir": "out",
+    "types": []
+  },
+  "include": ["src/lumantir.ts", "src/format.ts"]
+}

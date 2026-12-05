@@ -1,0 +1,60 @@
+{
+  "estado_do_mundo": {
+    "resposta": "Risk 3 of 5: elevated. Shipping slows near two straits. Slightly more war in 3 months (58%).",
+    "porque": ["Food prices: level 7 of 10", "Sea traffic: level 6 of 10", "Watch the Red Sea crossings this week"],
+    "atualizado_em": "2026-12-05T09:00:00Z",
+    "risco": {"nivel": 3, "nome": "elevated", "de": 5},
+    "niveis_da_vida": {"itens": [
+      {"id": "food", "nivel": 7, "rotulo": "high", "onde": "world"},
+      {"id": "sea", "nivel": 6, "rotulo": "above normal", "onde": "Red Sea"},
+      {"id": "power", "nivel": 3, "rotulo": "normal", "onde": "Europe"}
+    ]},
+    "resumo_do_dia": {"data": "2026-12-05", "titulo": "Shipping slows near two straits", "texto": "A calm day on land, a busier one at sea.",
+      "o_que_observar": ["Red Sea crossings", "Oil above its 3-month range"],
+      "previsoes": [{"area": "markets", "pergunta": "Will oil close the month above 80?", "chance_pct": 41, "vence_em": "2026-12-31"}]},
+    "guerra_no_mundo_3_meses": {"seta": "mais", "chance_pct": 58},
+    "fonte": ["SHOULD NEVER BE SHOWN"]
+  },
+  "guerras": {
+    "resposta": "Slightly more war in 3 months (58%). More: Alpha, Beta. Less: Gamma.",
+    "pontos_quentes": [
+      {"iso3": "AAA", "nome": "Alpha", "seta_3m": "mais", "chance_3m_pct": 64},
+      {"iso3": "BBB", "nome": "Beta", "seta_3m": "mais", "chance_3m_pct": 55},
+      {"iso3": "CCC", "nome": "Gamma", "seta_3m": "menos", "chance_3m_pct": 61}
+    ],
+    "fonte": ["SHOULD NEVER BE SHOWN"]
+  },
+  "guerras_pais": {
+    "resposta": "Taiwan: flat in 3 months (70%). 0 deaths last month, 3 events in 24 hours.",
+    "pais": {"iso3": "TWN", "nome": "Taiwan"},
+    "eventos_24h": {"principais": [{"lugar": "Taipei", "quando": "08:10"}]}
+  },
+  "guerras_sem": {"resposta": "No conflict profile for this place."},
+  "mercados": {
+    "resposta": "Gold: up in 1 month (62%). Oil: down (57%). Not investment advice.",
+    "itens": [
+      {"nome": "Gold", "setas": {"1m": {"seta": "sobe", "chance_subir_pct": 62}}},
+      {"nome": "Oil", "setas": {"1m": {"seta": "desce", "chance_subir_pct": 43}}}
+    ]
+  },
+  "mercados_vazio": {"resposta": "No market matches.", "itens": []},
+  "previsoes": {
+    "resposta": "2 open forecasts. Will oil close the month above 80? 59% chance of no, due Dec 31, 2026.",
+    "previsoes": [
+      {"pergunta": "Will oil close the month above 80?", "area": "mercados", "vence_em": "2026-12-31", "chance_oraculo_pct": 41},
+      {"pergunta": "Will shipping through the strait drop by half?", "area": "guerras", "vence_em": "2027-01-15", "chance_oraculo_pct": 22}
+    ]
+  },
+  "previsoes_vazio": {"resposta": "No open forecast matches.", "previsoes": []},
+  "placar": {"resposta": "12 forecasts scored so far: the Oracle 0.180, the market 0.210 (lower is better)."},
+  "eventos": {
+    "resposta": "4 events in 24 hours. Latest: Port closed by storm at 07:40.",
+    "eventos": [
+      {"quando": "07:40", "titulo": "Port closed by storm", "lugar": "Coastal city", "pais": "AA", "nivel": "laranja"},
+      {"quando": "05:15", "titulo": "Internet outage", "lugar": "Inland", "pais": "AA", "nivel": "amarelo"}
+    ]
+  },
+  "ceu": {"resposta": "Over the area: 42 aircraft, 2 military, none in emergency.", "area": {"nome": "Hormuz"}},
+  "navios": {"resposta": "Hormuz: 118 ships, 31 stopped, 22 tankers.", "area": {"nome": "Hormuz"}},
+  "tensao": {"resposta": "Persian Gulf: tension (64 of 100): GPS jammed and ships dark.", "regiao": {"id": "golfo_persico", "nivel": "tensao"}, "como_ler": "Score from 0 to 100."}
+}
