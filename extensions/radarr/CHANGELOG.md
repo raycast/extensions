@@ -5,12 +5,7 @@
 ### Added
 
 - AI Extension: mention `@radarr` in Raycast AI to browse the library, look up and add movies, check the download queue, upcoming releases, missing movies and instance health
-- Adding a movie through AI asks for confirmation and reuses the quality profile, monitoring and search options remembered by the Search Movies command
-
-### Changed
-
-- Updated `@raycast/api`, `@raycast/utils`, ESLint, Prettier and TypeScript (6.0) to the latest versions supported by Raycast
-- Removed security overrides that are no longer needed
+- Adding a movie through AI asks for confirmation first, showing the quality profile, root folder, monitoring and search options
 
 ## [Windows Support] - 2026-08-20
 

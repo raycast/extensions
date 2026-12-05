@@ -2,18 +2,18 @@ import { Tool } from "@raycast/api";
 import { radarrRequest, resolveInstance } from "@/lib/api/radarr-client";
 import type { RadarrInstance } from "@/lib/types/config";
 import type { Movie, MovieLookup } from "@/lib/types/movie";
-import { buildAddMoviePayload, loadRememberedAddMovieOptions } from "@/lib/utils/add-movie-options";
+import { buildAddMoviePayload } from "@/lib/utils/add-movie-options";
 
 type Input = {
   /** TMDB id of the movie to add. Get it from the lookup-movies tool. */
   tmdbId: number;
-  /** Name of the quality profile to use (e.g. "HD-1080p"). Omit to use the last profile used in the extension, or the first profile. */
+  /** Name of the quality profile to use (e.g. "HD-1080p"). Omit to use the first profile configured in Radarr. */
   qualityProfile?: string;
   /** Root folder path where the movie will be stored. Omit to use the first root folder configured in Radarr. */
   rootFolder?: string;
-  /** Whether Radarr should monitor the movie. Omit to reuse the last choice made in the extension (defaults to true). */
+  /** Whether Radarr should monitor the movie. Defaults to true. */
   monitored?: boolean;
-  /** Whether Radarr should immediately search for a release. Omit to reuse the last choice made in the extension (defaults to true). */
+  /** Whether Radarr should immediately search for a release. Defaults to true. */
   searchForMovie?: boolean;
   /** Name of the Radarr instance to use. Omit to use the active instance from the extension preferences. */
   instance?: string;
@@ -36,17 +36,17 @@ function findByName<T>(items: T[], getName: (item: T) => string, requested: stri
 
 /**
  * Resolves the movie, quality profile, root folder and options to use.
- * Raycast runs the confirmation and the tool separately, so this runs once for each.
+ * Raycast runs the confirmation and the tool separately, so this runs once for each. The result depends only on the
+ * input and the Radarr configuration (never on locally remembered choices) so the tool adds exactly what was confirmed.
  */
 async function prepareAddMovie(input: Input): Promise<AddMoviePlan> {
   const instance = resolveInstance(input.instance);
 
-  const [movie, existing, profiles, rootFolders, remembered] = await Promise.all([
+  const [movie, existing, profiles, rootFolders] = await Promise.all([
     radarrRequest<MovieLookup>(instance, "/movie/lookup/tmdb", { params: { tmdbId: input.tmdbId } }),
     radarrRequest<Movie[]>(instance, "/movie", { params: { tmdbId: input.tmdbId } }),
     radarrRequest<Array<{ id: number; name: string }>>(instance, "/qualityprofile"),
     radarrRequest<Array<{ id: number; path: string }>>(instance, "/rootfolder"),
-    loadRememberedAddMovieOptions(),
   ]);
 
   if (existing.some(movie => movie.tmdbId === input.tmdbId)) {
@@ -64,8 +64,6 @@ async function prepareAddMovie(input: Input): Promise<AddMoviePlan> {
       throw new Error(`Unknown quality profile "${input.qualityProfile}". Available profiles: ${available}`);
     }
     qualityProfile = requested;
-  } else {
-    qualityProfile = findByName(profiles, profile => profile.name, remembered?.qualityProfileName) ?? qualityProfile;
   }
 
   let rootFolderPath = rootFolders[0].path;
@@ -87,8 +85,8 @@ async function prepareAddMovie(input: Input): Promise<AddMoviePlan> {
     movie,
     qualityProfile,
     rootFolderPath,
-    monitored: input.monitored ?? remembered?.monitored ?? true,
-    searchForMovie: input.searchForMovie ?? remembered?.searchOnAdd ?? true,
+    monitored: input.monitored ?? true,
+    searchForMovie: input.searchForMovie ?? true,
   };
 }
 

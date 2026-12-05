@@ -87,7 +87,7 @@ Mention `@radarr` in Raycast AI Chat or Quick AI to manage your library in natur
 | **Get Missing Movies**    | List monitored movies without a file, flagged as missing or upcoming     |
 | **Get Instance Status**   | Check that your instances are online and report health issues            |
 
-Every tool uses the active instance by default; name another instance in your prompt to target it.
+Tools use the active instance by default, except Get Instance Status, which checks all configured instances. Name an instance in your prompt to target it.
 
 ## Development
 

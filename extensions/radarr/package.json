@@ -311,6 +311,42 @@
         ]
       },
       {
+        "input": "@radarr which movies am I missing?",
+        "mocks": {
+          "get-missing-movies": {
+            "instance": "Main",
+            "totalMissing": 2,
+            "returned": 2,
+            "movies": [
+              {
+                "id": 5,
+                "title": "Interstellar",
+                "year": 2014,
+                "monitored": true,
+                "downloaded": false,
+                "availability": "missing"
+              },
+              {
+                "id": 9,
+                "title": "The Batman Part II",
+                "year": 2027,
+                "monitored": true,
+                "downloaded": false,
+                "availability": "upcoming"
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-missing-movies"
+          },
+          {
+            "includes": "Interstellar"
+          }
+        ]
+      },
+      {
         "input": "@radarr is my server healthy?",
         "mocks": {
           "get-instance-status": {
