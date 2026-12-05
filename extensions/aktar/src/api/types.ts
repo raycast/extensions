@@ -12,28 +12,37 @@ export type Status = {
 };
 
 /**
- * The kind of storage: S3-compatible, WebDAV, or SFTP. Aktar for Mac 0.23.0
+ * The kind of storage: S3-compatible, WebDAV, SFTP, or "http", a custom
+ * uploader whose server names the file and returns its link (no bucket,
+ * keys or folders). Aktar for Mac 0.23.0
  * and Aktar for Windows 0.17.0 send it; the client fills in "s3" for older
  * versions, which only had S3. Left open for kinds a newer Aktar adds.
  */
-export type DestinationKind = "s3" | "webdav" | "sftp" | (string & {});
+export type DestinationKind = "s3" | "webdav" | "sftp" | "http" | (string & {});
 
 export type Destination = {
   id: string;
   name: string;
   kind: DestinationKind;
-  /** Aktar's preset ID, e.g. "cloudflareR2", "amazonS3", "webdav" or "sftp". */
+  /** Aktar's preset ID, e.g. "cloudflareR2", "amazonS3", "webdav", "sftp" or "customHTTP". */
   provider: string;
   providerName: string;
-  /** Empty for WebDAV; the base folder on the server for SFTP. */
+  /** Empty for WebDAV and custom uploaders; the base folder on the server for SFTP. */
   bucket: string;
   publicBaseURL: string;
   isDefault: boolean;
+  /**
+   * Whether a link shortener is set up, so Aktar can make short links for
+   * this destination's uploads. Missing (older Aktar) means unknown: the
+   * extension still offers short links, and Aktar answers 409 if there's none.
+   */
+  hasShortener?: boolean;
 };
 
 export type Upload = {
   id: string;
   filename: string;
+  /** For a custom uploader, only the link's path: use `url` for the file. */
   objectKey: string;
   url: string;
   destinationId: string;
@@ -56,6 +65,11 @@ export type Upload = {
    * file was already in that destination, and Aktar reused its existing link.
    */
   reused?: boolean;
+  /**
+   * Whether Aktar can delete the file: false for a custom uploader's upload
+   * without a deletion link. Missing (older Aktar) means it can.
+   */
+  deletable?: boolean;
 };
 
 /** An upload's active short link is "active"; "unknown" means updating where it points failed. */

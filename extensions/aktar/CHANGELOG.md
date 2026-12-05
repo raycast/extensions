@@ -1,5 +1,14 @@
 # Aktar Changelog
 
+## [Custom Uploaders] - {PR_MERGE_DATE}
+
+- Destinations can be custom uploaders, when your Aktar has them: an HTTP server, like the ones ShareX uploads to, that names each file and sends back its link. Browse Buckets and Upload File show them with their own icon, and you can search destinations by "Custom Uploader"
+- A custom uploader's files have no keys or folders, so Browse Buckets offers Upload Files instead of browsing it, Upload File hides Folder and Delete After when one is picked, and Search Uploads leaves out Copy Key, Show in Bucket, and Replace File for its uploads
+- Delete Upload only shows for uploads Aktar can delete: a custom uploader's upload needs a deletion link from its server
+- Create Short Link only shows for uploads whose destination has a link shortener, and Upload File hides Short Link for a destination without one. The AI tool says so instead of asking first. Aktar versions that don't tell keep offering it
+- When Aktar turns a request down because a custom uploader can't do it, the toast says "Not Available for This Destination" with Aktar's message
+- The AI tools tell custom uploaders apart, and the AI doesn't list their files or make temporary links for them
+
 ## [More Delete After Durations] - 2026-12-01
 
 - Delete After offers 3, 60, 90, 180 and 365 days next to 1, 7, 14 and 30, in the Upload File form and the Delete After preference. The new durations need Aktar for Mac 0.25.0 or Aktar for Windows 0.19.0; an earlier version turns them down with its own message
