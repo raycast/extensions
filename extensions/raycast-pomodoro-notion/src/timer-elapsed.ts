@@ -1,12 +1,7 @@
 import { LaunchType, launchCommand } from "@raycast/api";
 
 import { playAlarmForSession, stopLoopingAudio } from "./lib/audio";
-import {
-  getSessionSnapshot,
-  isSnoozeHardStopReached,
-  loadSession,
-  snoozeRepeatIndex,
-} from "./lib/pomodoro-state";
+import { getSessionSnapshot, isSnoozeHardStopReached, loadSession, snoozeRepeatIndex } from "./lib/pomodoro-state";
 import { getPomodoroConfig } from "./lib/preferences";
 import {
   cancelTimerScheduler,

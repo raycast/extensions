@@ -3,10 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import {
-  SNOOZE_MINUTES_DEFAULT,
-  clampedSnoozeMinutes,
-} from "./snooze-config";
+import { SNOOZE_MINUTES_DEFAULT, clampedSnoozeMinutes } from "./snooze-config";
 
 export {
   SNOOZE_HARD_STOP_MINUTES,
@@ -33,10 +30,7 @@ export type PomodoroConfig = {
 };
 
 type PomodoroConfigOverrides = Partial<
-  Pick<
-    PomodoroConfig,
-    "workMinutes" | "shortBreakMinutes" | "longBreakMinutes" | "longBreakEvery" | "snoozeMinutes"
-  >
+  Pick<PomodoroConfig, "workMinutes" | "shortBreakMinutes" | "longBreakMinutes" | "longBreakEvery" | "snoozeMinutes">
 >;
 
 const POMODORO_CONFIG_OVERRIDES_FILE = join(environment.supportPath, "pomodoro-config-overrides.json");

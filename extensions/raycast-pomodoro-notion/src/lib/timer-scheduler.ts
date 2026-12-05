@@ -2,11 +2,7 @@ import { LocalStorage, environment } from "@raycast/api";
 import { spawn } from "node:child_process";
 
 import type { PomodoroSession } from "./pomodoro-machine";
-import {
-  getSessionSnapshot,
-  nextSnoozeFireDate,
-  shouldScheduleTimerElapsed,
-} from "./pomodoro-machine";
+import { getSessionSnapshot, nextSnoozeFireDate, shouldScheduleTimerElapsed } from "./pomodoro-machine";
 import { getPomodoroConfig } from "./preferences";
 
 const TIMER_SCHEDULER_KEY = "timer-scheduler-state";
@@ -133,11 +129,7 @@ export async function cancelTimerScheduler(): Promise<void> {
   await clearTimerSchedulerState();
 }
 
-async function scheduleOpenAt(
-  session: PomodoroSession,
-  fireAtIso: string,
-  kind: TimerSchedulerKind,
-): Promise<void> {
+async function scheduleOpenAt(session: PomodoroSession, fireAtIso: string, kind: TimerSchedulerKind): Promise<void> {
   const delaySeconds = Math.max(0, Math.ceil((new Date(fireAtIso).getTime() - Date.now()) / 1000));
   const deeplink = buildCommandDeeplink(TIMER_ELAPSED_COMMAND, "background");
   const command =

@@ -251,8 +251,6 @@ export default function PomodoroStatusCommand() {
     }
 
     void handleHardStop();
-    // openStartSessionForm / push are stable enough for this one-shot hard-stop path
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config, session, snapshot, tick]);
 
   async function handlePause() {
