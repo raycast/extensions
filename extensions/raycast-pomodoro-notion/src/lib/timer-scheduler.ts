@@ -201,6 +201,17 @@ export async function syncTimerScheduler(session: PomodoroSession | null): Promi
 
   const snapshot = getSessionSnapshot(session, now);
   if (snapshot.displayStatus === "awaiting_confirmation") {
+    const current = await getTimerSchedulerState();
+    // Due/in-flight reminder must stay until timer-elapsed claims it.
+    // nextSnoozeFireDate already advances past a crossed deadline; canceling
+    // here would skip that alarm while Status is open and syncing.
+    if (current && current.sessionId === session.id) {
+      const currentFireMs = new Date(current.fireAt).getTime();
+      if (Number.isFinite(currentFireMs) && currentFireMs <= now + 1500) {
+        return;
+      }
+    }
+
     const next = nextSnoozeFireDate(session, config, now);
     if (!next) {
       await cancelTimerScheduler();
@@ -208,7 +219,6 @@ export async function syncTimerScheduler(session: PomodoroSession | null): Promi
     }
 
     const fireAt = next.toISOString();
-    const current = await getTimerSchedulerState();
     if (current && current.sessionId === session.id && current.fireAt === fireAt) {
       return;
     }

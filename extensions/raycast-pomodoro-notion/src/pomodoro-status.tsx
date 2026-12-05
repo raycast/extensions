@@ -116,8 +116,8 @@ export default function PomodoroStatusCommand() {
       const activeSession = session;
 
       if (awaitingHandledSessionIdRef.current === activeSession.id) {
-        // Status を開いたままでもスヌーズ予定は維持する（ここで cancel すると二度と鳴らない）
-        await syncTimerScheduler(activeSession);
+        // 鐘は初回のみ。以降のスヌーズは timer-elapsed が鳴らす。
+        // 毎ティックで sync すると期限直後に次枠へ進めて現在の sleep を cancel する。
         return;
       }
 
@@ -131,7 +131,7 @@ export default function PomodoroStatusCommand() {
   }, [config, snapshot, session]);
 
   useEffect(() => {
-    // Status を開いている間もスヌーズ予定だけ維持する。鐘は timer-elapsed 側だけが鳴らす。
+    // awaiting に入ったときだけ次のスヌーズを組む。鐘は timer-elapsed 側。
     if (!session || snapshot?.displayStatus !== "awaiting_confirmation") {
       return;
     }

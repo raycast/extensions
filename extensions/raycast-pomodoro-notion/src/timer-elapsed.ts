@@ -1,4 +1,5 @@
-import { LaunchType, Toast, launchCommand, showToast } from "@raycast/api";
+import { LaunchType, launchCommand } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 
 import { playAlarmForSession, stopLoopingAudio } from "./lib/audio";
 import { getSessionSnapshot, isSnoozeHardStopReached, loadSession, snoozeRepeatIndex } from "./lib/pomodoro-state";
@@ -25,11 +26,7 @@ async function openPomodoroStatus(): Promise<boolean> {
     });
     return true;
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Could not open Pomodoro Status",
-      message: error instanceof Error ? error.message : String(error),
-    });
+    await showFailureToast(error, { title: "Could not open Pomodoro Status" });
     return false;
   }
 }
@@ -42,11 +39,7 @@ async function openFinishCurrentSession(): Promise<boolean> {
     });
     return true;
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Could not open Finish Current Session",
-      message: error instanceof Error ? error.message : String(error),
-    });
+    await showFailureToast(error, { title: "Could not open Finish Current Session" });
     return false;
   }
 }
@@ -87,6 +80,7 @@ export default async function Command() {
     if (opened) {
       await markHardStopNotified(loaded.id);
     } else {
+      // Leave retry path: clear notified flag and reschedule hard-stop wake.
       await clearHardStopNotified();
       await syncTimerScheduler(loaded);
     }
