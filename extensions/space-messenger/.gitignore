@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.raycast/
+raycast-env.d.ts
+oauth-config.json
+oauth-config.*.json
+.DS_Store
