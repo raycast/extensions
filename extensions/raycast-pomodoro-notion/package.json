@@ -140,6 +140,15 @@
       "placeholder": "4"
     },
     {
+      "name": "snoozeMinutes",
+      "title": "Snooze Interval (minutes)",
+      "description": "After planned end, repeat the alarm at this interval until you finish (1–60). Hard stop opens the finish UI after 60 minutes of overtime. Default is 15.",
+      "type": "textfield",
+      "required": true,
+      "default": "15",
+      "placeholder": "15"
+    },
+    {
       "name": "workSoundFile",
       "title": "Work Sound File",
       "description": "Optional audio file to loop during work sessions.",

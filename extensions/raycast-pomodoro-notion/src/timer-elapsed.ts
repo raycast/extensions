@@ -1,20 +1,36 @@
 import { LaunchType, launchCommand } from "@raycast/api";
 
 import { playAlarmForSession, stopLoopingAudio } from "./lib/audio";
-import { getSessionSnapshot, loadSession } from "./lib/pomodoro-state";
+import {
+  getSessionSnapshot,
+  isSnoozeHardStopReached,
+  loadSession,
+  snoozeRepeatIndex,
+} from "./lib/pomodoro-state";
 import { getPomodoroConfig } from "./lib/preferences";
 import {
   cancelTimerScheduler,
+  claimSnoozeIndex,
+  hasHardStopBeenNotified,
   hasTimerElapsedBeenNotified,
+  markHardStopNotified,
   markTimerElapsedNotified,
   syncTimerScheduler,
 } from "./lib/timer-scheduler";
 
 const POMODORO_STATUS_COMMAND = "pomodoro-status";
+const FINISH_CURRENT_SESSION_COMMAND = "finish-current-session";
 
 async function openPomodoroStatus(): Promise<void> {
   await launchCommand({
     name: POMODORO_STATUS_COMMAND,
+    type: LaunchType.UserInitiated,
+  });
+}
+
+async function openFinishCurrentSession(): Promise<void> {
+  await launchCommand({
+    name: FINISH_CURRENT_SESSION_COMMAND,
     type: LaunchType.UserInitiated,
   });
 }
@@ -28,27 +44,57 @@ export default async function Command() {
     return;
   }
 
-  if (loaded.status !== "running") {
-    await syncTimerScheduler(loaded);
+  if (loaded.status === "paused") {
+    await cancelTimerScheduler();
     return;
   }
 
-  const snapshot = getSessionSnapshot(loaded, Date.now());
+  const now = Date.now();
+  const snapshot = getSessionSnapshot(loaded, now);
+
   if (snapshot.displayStatus !== "awaiting_confirmation") {
     await syncTimerScheduler(loaded);
     return;
   }
 
-  if (await hasTimerElapsedBeenNotified(loaded.id)) {
+  if (isSnoozeHardStopReached(loaded, now)) {
+    if (await hasHardStopBeenNotified(loaded.id)) {
+      await cancelTimerScheduler();
+      return;
+    }
+
+    await markHardStopNotified(loaded.id);
+    await stopLoopingAudio();
     await cancelTimerScheduler();
+    await playAlarmForSession(loaded.id, config, { force: true });
+    await openFinishCurrentSession();
     return;
   }
 
-  await markTimerElapsedNotified(loaded.id);
+  if (!(await hasTimerElapsedBeenNotified(loaded.id))) {
+    await markTimerElapsedNotified(loaded.id);
+    await stopLoopingAudio();
+    await cancelTimerScheduler();
+    await playAlarmForSession(loaded.id, config);
+    await openPomodoroStatus();
+    await syncTimerScheduler(loaded);
+    return;
+  }
 
-  // Stop ambient loop audio before the alarm while keeping the session running for overtime tracking.
+  const index = snoozeRepeatIndex(snapshot.overtimeMs, config);
+  if (index <= 0) {
+    await syncTimerScheduler(loaded);
+    return;
+  }
+
+  if (!(await claimSnoozeIndex(loaded.id, index))) {
+    await syncTimerScheduler(loaded);
+    return;
+  }
+
   await stopLoopingAudio();
   await cancelTimerScheduler();
-  await playAlarmForSession(loaded.id, config);
-  await openPomodoroStatus();
+  await playAlarmForSession(loaded.id, config, { force: true });
+  // スヌーズは鐘だけで足りる。Status を開き直すと remount で再発火しやすいので開かない。
+  await syncTimerScheduler(loaded);
 }

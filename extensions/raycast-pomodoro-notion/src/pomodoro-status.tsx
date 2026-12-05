@@ -30,15 +30,25 @@ import {
   formatDuration,
   getKindLabel,
   getSessionSnapshot,
+  isSnoozeHardStopReached,
   loadSession,
+  nextSnoozeFireDate,
   normalizeRestoredSession,
   pauseSession,
   resumeSession,
   saveSession,
+  snoozeHardStopDeadline,
+  snoozeHardStopMs,
+  snoozeRepeatIndex,
   type PomodoroSession,
 } from "./lib/pomodoro-state";
-import { getPomodoroConfig, getWorkSessionTypes, type PomodoroConfig } from "./lib/preferences";
-import { cancelTimerScheduler, syncTimerScheduler } from "./lib/timer-scheduler";
+import {
+  SNOOZE_HARD_STOP_MINUTES,
+  getPomodoroConfig,
+  getWorkSessionTypes,
+  type PomodoroConfig,
+} from "./lib/preferences";
+import { cancelTimerScheduler, claimSnoozeIndex, syncTimerScheduler } from "./lib/timer-scheduler";
 
 function formatDateTime(iso: string): string {
   return new Date(iso).toLocaleString("en-US", { hour12: false });
@@ -53,6 +63,8 @@ export default function PomodoroStatusCommand() {
   const [workSessionTypes, setWorkSessionTypes] = useState<string[]>(() => getWorkSessionTypes());
   const lastTickRef = useRef<number>(Date.now());
   const awaitingHandledSessionIdRef = useRef<string | null>(null);
+  const hardStopHandledSessionIdRef = useRef<string | null>(null);
+  const lastPlayedSnoozeIndexRef = useRef<{ sessionId: string; index: number } | null>(null);
 
   useEffect(() => {
     async function initialize() {
@@ -106,17 +118,63 @@ export default function PomodoroStatusCommand() {
       const activeSession = session;
 
       if (awaitingHandledSessionIdRef.current === activeSession.id) {
+        // Status を開いたままでもスヌーズ予定は維持する（ここで cancel すると二度と鳴らない）
+        await syncTimerScheduler(activeSession);
         return;
       }
 
       await stopLoopingAudio();
-      await cancelTimerScheduler();
       await playAlarmForSession(activeSession.id, config);
       awaitingHandledSessionIdRef.current = activeSession.id;
+      lastPlayedSnoozeIndexRef.current = { sessionId: activeSession.id, index: 0 };
+      await syncTimerScheduler(activeSession);
     }
 
     void handleAwaitingConfirmation();
   }, [config, snapshot, session]);
+
+  useEffect(() => {
+    async function handleSnoozeWhileStatusOpen() {
+      if (!session || !snapshot) {
+        lastPlayedSnoozeIndexRef.current = null;
+        return;
+      }
+
+      if (snapshot.displayStatus !== "awaiting_confirmation") {
+        return;
+      }
+
+      if (isSnoozeHardStopReached(session, tick)) {
+        return;
+      }
+
+      if (isWorkLogFormBlockingLoopAudio()) {
+        return;
+      }
+
+      const index = snoozeRepeatIndex(snapshot.overtimeMs, config);
+      if (index <= 0) {
+        return;
+      }
+
+      const last = lastPlayedSnoozeIndexRef.current;
+      if (last?.sessionId === session.id && last.index >= index) {
+        return;
+      }
+
+      if (!(await claimSnoozeIndex(session.id, index))) {
+        lastPlayedSnoozeIndexRef.current = { sessionId: session.id, index };
+        return;
+      }
+
+      lastPlayedSnoozeIndexRef.current = { sessionId: session.id, index };
+      await stopLoopingAudio();
+      await playAlarmForSession(session.id, config, { force: true });
+      await syncTimerScheduler(session);
+    }
+
+    void handleSnoozeWhileStatusOpen();
+  }, [config, session, snapshot, tick]);
 
   async function applySessionUpdate(updated: PomodoroSession | null) {
     if (updated) {
@@ -153,6 +211,49 @@ export default function PomodoroStatusCommand() {
       />,
     );
   }
+
+  useEffect(() => {
+    async function handleHardStop() {
+      if (!session || !snapshot) {
+        hardStopHandledSessionIdRef.current = null;
+        return;
+      }
+
+      if (!isSnoozeHardStopReached(session, tick)) {
+        return;
+      }
+
+      if (hardStopHandledSessionIdRef.current === session.id) {
+        return;
+      }
+
+      hardStopHandledSessionIdRef.current = session.id;
+      await stopLoopingAudio();
+      await cancelTimerScheduler();
+      await playAlarmForSession(session.id, config, { force: true });
+
+      if (session.kind === "work") {
+        push(
+          <WorkLogForm
+            session={session}
+            config={config}
+            onCompleted={async (nextSession) => {
+              setSession(nextSession);
+              await syncTimerScheduler(nextSession);
+              await syncAudioForSession(nextSession, config, { force: true });
+            }}
+          />,
+        );
+        return;
+      }
+
+      openStartSessionForm(session.completedWorkSessions);
+    }
+
+    void handleHardStop();
+    // openStartSessionForm / push are stable enough for this one-shot hard-stop path
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [config, session, snapshot, tick]);
 
   async function handlePause() {
     if (!session) {
@@ -281,6 +382,7 @@ export default function PomodoroStatusCommand() {
         `- Short break: ${config.shortBreakMinutes} min`,
         `- Long break: ${config.longBreakMinutes} min`,
         `- Long break every: ${config.longBreakEvery} work sessions`,
+        `- Snooze interval: ${config.snoozeMinutes} min (hard stop at ${SNOOZE_HARD_STOP_MINUTES} min overtime)`,
         "",
         "## Session Types",
         "",
@@ -339,6 +441,18 @@ export default function PomodoroStatusCommand() {
 
     if (snapshot.displayStatus === "awaiting_confirmation") {
       lines.push(`- Overtime: ${formatDuration(snapshot.overtimeMs)}`);
+      const untilHardStop = Math.max(snoozeHardStopMs() - snapshot.overtimeMs, 0);
+      const nextSnooze = nextSnoozeFireDate(session, config, tick);
+      const hardStopAt = snoozeHardStopDeadline(session);
+      if (nextSnooze && Math.abs(nextSnooze.getTime() - hardStopAt.getTime()) < 500) {
+        lines.push(`- Next: hard stop in ${formatDuration(untilHardStop)} (opens finish UI)`);
+      } else if (nextSnooze) {
+        lines.push(
+          `- Next snooze: ${formatDuration(Math.max(nextSnooze.getTime() - tick, 0))} (every ${config.snoozeMinutes} min; hard stop in ${formatDuration(untilHardStop)})`,
+        );
+      } else {
+        lines.push(`- Hard stop reached — finish the session`);
+      }
     } else if (session.status === "paused") {
       lines.push("- Remaining time is frozen while paused");
     } else {

@@ -2,16 +2,27 @@ import { LocalStorage, environment } from "@raycast/api";
 import { spawn } from "node:child_process";
 
 import type { PomodoroSession } from "./pomodoro-machine";
-import { shouldScheduleTimerElapsed } from "./pomodoro-machine";
+import {
+  getSessionSnapshot,
+  nextSnoozeFireDate,
+  shouldScheduleTimerElapsed,
+} from "./pomodoro-machine";
+import { getPomodoroConfig } from "./preferences";
 
 const TIMER_SCHEDULER_KEY = "timer-scheduler-state";
 const TIMER_ELAPSED_NOTIFIED_KEY = "timer-elapsed-notified-session-id";
+const SNOOZE_NOTIFIED_KEY = "timer-snooze-notified";
+const HARD_STOP_NOTIFIED_KEY = "timer-hard-stop-notified-session-id";
 const TIMER_ELAPSED_COMMAND = "timer-elapsed";
+
+type TimerSchedulerKind = "elapsed" | "snooze";
 
 type TimerSchedulerState = {
   pid: number;
   sessionId: string;
   plannedEndAt: string;
+  fireAt: string;
+  kind: TimerSchedulerKind;
 };
 
 function escapeShellArgument(value: string): string {
@@ -51,6 +62,8 @@ async function clearTimerSchedulerState(): Promise<void> {
 
 export async function clearTimerElapsedNotification(): Promise<void> {
   await LocalStorage.removeItem(TIMER_ELAPSED_NOTIFIED_KEY);
+  await LocalStorage.removeItem(SNOOZE_NOTIFIED_KEY);
+  await LocalStorage.removeItem(HARD_STOP_NOTIFIED_KEY);
 }
 
 export async function hasTimerElapsedBeenNotified(sessionId: string): Promise<boolean> {
@@ -60,6 +73,45 @@ export async function hasTimerElapsedBeenNotified(sessionId: string): Promise<bo
 
 export async function markTimerElapsedNotified(sessionId: string): Promise<void> {
   await LocalStorage.setItem(TIMER_ELAPSED_NOTIFIED_KEY, sessionId);
+}
+
+export async function hasSnoozeIndexBeenNotified(sessionId: string, index: number): Promise<boolean> {
+  const raw = await LocalStorage.getItem<string>(SNOOZE_NOTIFIED_KEY);
+  if (!raw) {
+    return false;
+  }
+
+  const separator = raw.lastIndexOf(":");
+  if (separator <= 0) {
+    return raw === `${sessionId}:${index}`;
+  }
+
+  const storedSessionId = raw.slice(0, separator);
+  const storedIndex = Number.parseInt(raw.slice(separator + 1), 10);
+  return storedSessionId === sessionId && Number.isFinite(storedIndex) && storedIndex >= index;
+}
+
+export async function markSnoozeIndexNotified(sessionId: string, index: number): Promise<void> {
+  await LocalStorage.setItem(SNOOZE_NOTIFIED_KEY, `${sessionId}:${index}`);
+}
+
+/** 同じスヌーズ回数を Status と timer-elapsed が二重に鳴らさないための予約。成功した側だけ鳴らす。 */
+export async function claimSnoozeIndex(sessionId: string, index: number): Promise<boolean> {
+  if (await hasSnoozeIndexBeenNotified(sessionId, index)) {
+    return false;
+  }
+
+  await markSnoozeIndexNotified(sessionId, index);
+  return true;
+}
+
+export async function hasHardStopBeenNotified(sessionId: string): Promise<boolean> {
+  const notifiedSessionId = await LocalStorage.getItem<string>(HARD_STOP_NOTIFIED_KEY);
+  return notifiedSessionId === sessionId;
+}
+
+export async function markHardStopNotified(sessionId: string): Promise<void> {
+  await LocalStorage.setItem(HARD_STOP_NOTIFIED_KEY, sessionId);
 }
 
 export async function cancelTimerScheduler(): Promise<void> {
@@ -81,8 +133,12 @@ export async function cancelTimerScheduler(): Promise<void> {
   await clearTimerSchedulerState();
 }
 
-async function scheduleTimerElapsed(session: PomodoroSession): Promise<void> {
-  const delaySeconds = Math.max(0, Math.ceil((new Date(session.plannedEndAt).getTime() - Date.now()) / 1000));
+async function scheduleOpenAt(
+  session: PomodoroSession,
+  fireAtIso: string,
+  kind: TimerSchedulerKind,
+): Promise<void> {
+  const delaySeconds = Math.max(0, Math.ceil((new Date(fireAtIso).getTime() - Date.now()) / 1000));
   const deeplink = buildCommandDeeplink(TIMER_ELAPSED_COMMAND, "background");
   const command =
     delaySeconds > 0
@@ -103,26 +159,56 @@ async function scheduleTimerElapsed(session: PomodoroSession): Promise<void> {
     pid: child.pid,
     sessionId: session.id,
     plannedEndAt: session.plannedEndAt,
+    fireAt: fireAtIso,
+    kind,
   });
 }
 
 export async function syncTimerScheduler(session: PomodoroSession | null): Promise<void> {
-  if (!session || session.status !== "running") {
+  if (!session) {
     await cancelTimerScheduler();
     await clearTimerElapsedNotification();
     return;
   }
 
-  if (!shouldScheduleTimerElapsed(session)) {
+  if (session.status === "paused") {
     await cancelTimerScheduler();
     return;
   }
 
-  const current = await getTimerSchedulerState();
-  if (current && current.sessionId === session.id && current.plannedEndAt === session.plannedEndAt) {
+  const now = Date.now();
+  const config = getPomodoroConfig();
+
+  if (shouldScheduleTimerElapsed(session, now)) {
+    const fireAt = session.plannedEndAt;
+    const current = await getTimerSchedulerState();
+    if (current && current.sessionId === session.id && current.fireAt === fireAt) {
+      return;
+    }
+
+    await cancelTimerScheduler();
+    await scheduleOpenAt(session, fireAt, "elapsed");
+    return;
+  }
+
+  const snapshot = getSessionSnapshot(session, now);
+  if (snapshot.displayStatus === "awaiting_confirmation") {
+    const next = nextSnoozeFireDate(session, config, now);
+    if (!next) {
+      await cancelTimerScheduler();
+      return;
+    }
+
+    const fireAt = next.toISOString();
+    const current = await getTimerSchedulerState();
+    if (current && current.sessionId === session.id && current.fireAt === fireAt) {
+      return;
+    }
+
+    await cancelTimerScheduler();
+    await scheduleOpenAt(session, fireAt, "snooze");
     return;
   }
 
   await cancelTimerScheduler();
-  await scheduleTimerElapsed(session);
 }
