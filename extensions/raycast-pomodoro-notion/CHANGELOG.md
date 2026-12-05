@@ -6,7 +6,7 @@
 - Force the finish UI after 60 minutes of overtime
 - Keep author display as **khndmkt** (Store author ID remains `hk_raycast`)
 
-## [1.0.1] - 2026-07-12
+## [1.0.1] - {PR_MERGE_DATE}
 
 - Fix looping work/break BGM not stopping on pause, break transition, or session end (especially Store installs)
 - Open **Start Pomodoro** directly on the session type chooser instead of an intermediate detail screen
