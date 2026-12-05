@@ -26,11 +26,11 @@ For example: `is:favourite collection:"Record Stores" #amsterdam wax`. You can a
 
 ### Add Link
 
-Open a form to add a link with a title, description, collection, tags, favorite and for later. The URL is prefilled from the active browser tab, or from the clipboard if it holds a URL. Title and description are filled in from the page. Prefilling from the active tab requires the [Raycast Browser Extension](https://www.raycast.com/browser-extension). Without it, paste the URL yourself or copy it before running the command.
+Open a form to add a link with a title, description, collection, tags, favorite and for later. The URL is prefilled from the active browser tab, or from the clipboard if it holds a URL. Title and description are filled in from the page. Prefilling from the active tab requires the [Raycast Browser Extension](https://www.raycast.com/browser-extension), which is available on macOS only. Without it, paste the URL yourself or copy it before running the command.
 
 ### Quick Add Link
 
-Save the active browser tab instantly, without a form. The title and description are taken from the page. Requires the [Raycast Browser Extension](https://www.raycast.com/browser-extension).
+Save the active browser tab instantly, without a form. The title and description are taken from the page. Reading the active tab requires the [Raycast Browser Extension](https://www.raycast.com/browser-extension), which is available on macOS only. Without it, for example on Windows, Quick Add Link saves the URL from your clipboard instead.
 
 ### Go to Dashboard
 

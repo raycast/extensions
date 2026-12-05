@@ -1,7 +1,6 @@
 import {
   Action,
   ActionPanel,
-  Clipboard,
   Form,
   getPreferenceValues,
   Icon,
@@ -26,7 +25,12 @@ import {
   showApiErrorToast,
   updateLink,
 } from "./api";
-import { getActiveTab, getTabMetadata, isHttpUrl } from "./page-metadata";
+import {
+  getActiveTab,
+  getClipboardUrl,
+  getTabMetadata,
+  isHttpUrl,
+} from "./page-metadata";
 
 const NO_COLLECTION = "none";
 const NEW_COLLECTION = "new";
@@ -292,9 +296,4 @@ export function LinkForm({
       <Form.Checkbox label="For Later" {...itemProps.forLater} />
     </Form>
   );
-}
-
-async function getClipboardUrl() {
-  const text = (await Clipboard.readText())?.trim();
-  return text && isHttpUrl(text) ? text : undefined;
 }

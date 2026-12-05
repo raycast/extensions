@@ -1,4 +1,4 @@
-import { BrowserExtension, environment } from "@raycast/api";
+import { BrowserExtension, Clipboard, environment } from "@raycast/api";
 import { LinkMetadata } from "./api";
 
 // Mirrors the limits of FetchMetadata in api/internal/link/service.go.
@@ -87,4 +87,9 @@ export async function getActiveTab() {
   } catch {
     return undefined;
   }
+}
+
+export async function getClipboardUrl() {
+  const text = (await Clipboard.readText())?.trim();
+  return text && isHttpUrl(text) ? text : undefined;
 }

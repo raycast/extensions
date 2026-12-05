@@ -6,7 +6,12 @@ import {
   Toast,
 } from "@raycast/api";
 import { createLink, fetchMetadata, showApiErrorToast } from "./api";
-import { getActiveTab, getTabMetadata, isHttpUrl } from "./page-metadata";
+import {
+  getActiveTab,
+  getClipboardUrl,
+  getTabMetadata,
+  isHttpUrl,
+} from "./page-metadata";
 
 const BROWSER_EXTENSION_URL = "https://www.raycast.com/browser-extension";
 const TITLE_MAX = 255;
@@ -14,25 +19,31 @@ const TITLE_MAX = 255;
 export default async function Command() {
   const preferences = getPreferenceValues<Preferences>();
   const tab = await getActiveTab();
-  if (!tab) {
+  const url = tab?.url ?? (await getClipboardUrl());
+  if (!url) {
     await showToast({
       style: Toast.Style.Failure,
-      title: "Browser Extension required",
+      title: "No URL to add",
       message:
-        "Quick Add reads the active tab through the Raycast Browser Extension.",
-      primaryAction: {
-        title: "Install Browser Extension",
-        onAction: () => open(BROWSER_EXTENSION_URL),
-      },
+        process.platform === "darwin"
+          ? "Install the Raycast Browser Extension to add the active tab, or copy a URL first."
+          : "Copy a URL, then run Quick Add Link again.",
+      primaryAction:
+        process.platform === "darwin"
+          ? {
+              title: "Install Browser Extension",
+              onAction: () => open(BROWSER_EXTENSION_URL),
+            }
+          : undefined,
     });
     return;
   }
 
-  if (!isHttpUrl(tab.url)) {
+  if (!isHttpUrl(url)) {
     await showToast({
       style: Toast.Style.Failure,
       title: "The active tab isn't a web page",
-      message: tab.url,
+      message: url,
     });
     return;
   }
@@ -43,17 +54,19 @@ export default async function Command() {
   });
 
   try {
-    let { title, description } = await getTabMetadata(tab);
+    let { title, description } = tab
+      ? await getTabMetadata(tab)
+      : { title: "", description: "" };
     if (!title || !description) {
-      const metadata = await fetchMetadata(tab.url).catch(() => undefined);
+      const metadata = await fetchMetadata(url).catch(() => undefined);
       title ||= metadata?.title ?? "";
       description ||= metadata?.description ?? "";
     }
 
     await createLink({
-      url: tab.url,
+      url,
       // The API requires a title, so fall back to the URL itself.
-      title: title || [...tab.url].slice(0, TITLE_MAX).join(""),
+      title: title || [...url].slice(0, TITLE_MAX).join(""),
       description,
       tags: [],
       favourite: preferences.favouriteByDefault,
