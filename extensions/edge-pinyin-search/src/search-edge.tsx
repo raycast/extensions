@@ -132,7 +132,12 @@ export default function Command() {
     saveFilter(next);
   }, []);
 
-  const { data, isLoading, revalidate } = usePromise(async (): Promise<LoadedData> => {
+  const {
+    data,
+    error: loadError,
+    isLoading,
+    revalidate,
+  } = usePromise(async (): Promise<LoadedData> => {
     let preparedBookmarks = initialData.preparedBookmarks;
     let detectedProfiles = initialData.profiles;
 
@@ -144,12 +149,12 @@ export default function Command() {
       detectedProfiles = fresh.profiles;
     }
 
-    const [{ tabs, error: tabsError }, { lookup }] = await Promise.all([
+    const [{ tabs, error: tabsError }, faviconRes] = await Promise.all([
       getEdgeTabs(),
       loadEdgeFavicons(
         detectedProfiles.map((p) => p.dir),
         environment.supportPath,
-      ),
+      ).catch(() => ({ lookup: initialData.cachedFavicons, changed: false })),
     ]);
 
     const preparedTabs = tabs.map((it) => prepareItem(it));
@@ -160,22 +165,19 @@ export default function Command() {
     return {
       items: [...preparedTabs, ...preparedBookmarks],
       profiles: detectedProfiles,
-      favicons: lookup,
+      favicons: faviconRes.lookup,
       tabsError,
     };
   });
 
   const activeItems = useMemo(() => {
     if (data) return data.items;
-    if (initialData.cachedFavicons) {
-      return [...initialData.cachedTabs, ...initialData.preparedBookmarks];
-    }
-    return [];
+    return [...initialData.cachedTabs, ...initialData.preparedBookmarks];
   }, [data, initialData]);
 
   const activeProfiles = data?.profiles ?? initialData.profiles;
   const activeFavicons = data?.favicons ?? initialData.cachedFavicons;
-  const tabsError = data?.tabsError;
+  const tabsError = data?.tabsError ?? (loadError ? loadError.message : undefined);
 
   const { tabResults, bookmarkResults } = useMemo(() => {
     let source = activeItems;
@@ -229,11 +231,9 @@ export default function Command() {
     }
   };
 
-  const listIsLoading = isLoading && !initialData.cachedFavicons;
-
   return (
     <List
-      isLoading={listIsLoading}
+      isLoading={isLoading}
       filtering={false}
       onSearchTextChange={setSearchText}
       searchBarPlaceholder="Search Edge tabs and bookmarks"
@@ -269,7 +269,7 @@ export default function Command() {
           }
         />
       ) : (
-        !listIsLoading && (
+        !isLoading && (
           <List.EmptyView
             icon={Icon.MagnifyingGlass}
             title="No Matching Tabs or Bookmarks"
@@ -326,7 +326,7 @@ export default function Command() {
                   <Action.CopyToClipboard
                     title="Copy Title and URL"
                     content={`${item.title}\n${item.url}`}
-                    shortcut={Keyboard.Shortcut.Common.Copy}
+                    shortcut={Keyboard.Shortcut.Common.CopyName}
                   />
                   <Action
                     title="Close Tab"
@@ -380,7 +380,7 @@ export default function Command() {
                     <Action.CopyToClipboard
                       title="Copy Title and URL"
                       content={`${item.title}\n${item.url}`}
-                      shortcut={Keyboard.Shortcut.Common.Copy}
+                      shortcut={Keyboard.Shortcut.Common.CopyName}
                     />
                     <Action
                       title="Refresh"

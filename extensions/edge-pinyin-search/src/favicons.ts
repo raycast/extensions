@@ -148,11 +148,6 @@ async function syncProfileFavicons(
           // Ignore individual write errors
         }
       }
-      try {
-        fs.writeFileSync(metaPath, JSON.stringify({ mtimeMs: stat.mtimeMs }));
-      } catch {
-        // Ignore metadata write error
-      }
     }
 
     const mappings = await executeSQL<MappingRow>(
@@ -181,8 +176,20 @@ async function syncProfileFavicons(
         if (parts.host && !index.host[parts.host]) index.host[parts.host] = filePath;
       }
     }
+
+    // Only persist mtime after both bitmap export and mapping queries succeed.
+    if (needExport) {
+      try {
+        fs.writeFileSync(metaPath, JSON.stringify({ mtimeMs: stat.mtimeMs }));
+      } catch {
+        // Ignore metadata write error
+      }
+    }
+
+    return { index, changed: true };
   } catch {
-    // Gracefully fall back if DB is unreadable
+    // Do not cache failed loads; preserve previous index if present and retry next time.
+    return { index: empty, changed: false };
   } finally {
     try {
       if (fs.existsSync(snapshotPath)) fs.unlinkSync(snapshotPath);
@@ -190,8 +197,6 @@ async function syncProfileFavicons(
       // Ignore cleanup error
     }
   }
-
-  return { index, changed: true };
 }
 
 export async function loadEdgeFavicons(
@@ -227,7 +232,7 @@ export async function loadEdgeFavicons(
     }
   }
 
-  if (anyChanged || !fs.existsSync(indexPath)) {
+  if (anyChanged) {
     try {
       fs.writeFileSync(indexPath, JSON.stringify(serialized), "utf8");
     } catch {
