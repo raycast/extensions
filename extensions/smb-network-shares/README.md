@@ -38,22 +38,15 @@ Network Shares checks saved server addresses to determine reachability and uses 
 - **Remote connection fails:** Confirm the VPN is connected and permits SMB traffic to the server's address.
 - **Configuration does not appear on another Mac:** Check the **Config Folder** preference and confirm the folder has finished syncing. Passwords are not included in the synced config.
 
-## Development
+## Commands
 
-Requirements: macOS, Node.js 22.22.2 or newer, and Raycast.
-
-```bash
-npm install
-npm run dev
-```
-
-The native mount helper is built from `native/netfs-mount.c` with Apple's NetFS framework. Rebuild it on macOS with Xcode Command Line Tools:
-
-```bash
-npm run build:native
-```
-
-Run `npm run lint` and `npm run build` before submitting changes.
+- **Setup Network Shares:** Discover servers and choose the shares to save.
+- **Mount All Shares:** Mount every configured share.
+- **Mount Shares:** Choose a server and mount its shares.
+- **Search Shares:** Find, mount, unmount, or browse a configured share.
+- **Shares Status:** Check server reachability, mounted shares, and available space.
+- **Unmount All Shares:** Unmount configured shares.
+- **Menu Bar:** Quickly manage configured shares from the macOS menu bar.
 
 ## License
 

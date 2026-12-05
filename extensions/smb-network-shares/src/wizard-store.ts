@@ -10,12 +10,8 @@ const SESSION_KEY = "smb-network-shares-wizard-session";
 const DEFAULT_SESSION_MINUTES = 5;
 const MAX_SESSION_MINUTES = 30 * 24 * 60;
 
-type WizardPreferences = {
-  draftResumeMinutes?: string;
-};
-
 function sessionMaxAgeMs(): number {
-  const raw = getPreferenceValues<WizardPreferences>().draftResumeMinutes;
+  const raw = getPreferenceValues<Preferences>().draftResumeMinutes;
   const value = raw == null || raw.trim() === "" ? DEFAULT_SESSION_MINUTES : Number(raw);
   const minutes =
     Number.isInteger(value) && value >= 0 ? Math.min(value, MAX_SESSION_MINUTES) : DEFAULT_SESSION_MINUTES;

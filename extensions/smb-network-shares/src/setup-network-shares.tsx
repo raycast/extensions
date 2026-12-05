@@ -50,6 +50,13 @@ function DiscardSetupAction() {
       style={Action.Style.Destructive}
       icon={Icon.XMarkCircle}
       onAction={async () => {
+        const confirmed = await confirmAlert({
+          title: "Discard setup draft?",
+          message: "Your unfinished server and share selections will be removed.",
+          primaryAction: { title: "Discard Draft", style: Alert.ActionStyle.Destructive },
+          dismissAction: { title: "Keep Editing" },
+        });
+        if (!confirmed) return;
         resetWizardDraft();
         await clearWizardSession();
         await showToast({
@@ -349,6 +356,20 @@ function DiscoverStep({ resumeTo }: { resumeTo?: WizardStep } = {}) {
 
   function goNext() {
     if (draft.selectedIds.length === 0) {
+      if (draft.removedConfiguredIds.length > 0) {
+        void (async () => {
+          const config = await loadConfig();
+          const removed = new Set(draft.removedConfiguredIds);
+          await saveConfig({ servers: config.servers.filter((server) => !removed.has(server.id)) });
+          resetWizardDraft();
+          await clearWizardSession();
+          await showToast({ style: Toast.Style.Success, title: "Server changes saved" });
+          await popToRoot();
+        })().catch((error) =>
+          showToast({ style: Toast.Style.Failure, title: "Could not save server changes", message: String(error) }),
+        );
+        return;
+      }
       showToast({ style: Toast.Style.Failure, title: "Select at least one server" });
       return;
     }
@@ -417,7 +438,7 @@ function DiscoverStep({ resumeTo }: { resumeTo?: WizardStep } = {}) {
         actions={
           <ActionPanel>
             <Action.SubmitForm title="Add Server" icon={Icon.Plus} onSubmit={submitManual} />
-            <Action title="Cancel" onAction={() => setShowManual(false)} />
+            <Action title="Cancel" icon={Icon.XMarkCircle} onAction={() => setShowManual(false)} />
           </ActionPanel>
         }
       >
@@ -477,12 +498,7 @@ function DiscoverStep({ resumeTo }: { resumeTo?: WizardStep } = {}) {
               shortcut={{ modifiers: [], key: "space" }}
               onAction={() => toggle(s.id)}
             />
-            <Action
-              title="Next: Configure"
-              icon={Icon.ArrowRight}
-              shortcut={{ modifiers: ["cmd"], key: "return" }}
-              onAction={goNext}
-            />
+            <Action title="Next: Configure" icon={Icon.ArrowRight} onAction={goNext} />
             <Action
               title="Refresh Addresses"
               icon={Icon.MagnifyingGlass}

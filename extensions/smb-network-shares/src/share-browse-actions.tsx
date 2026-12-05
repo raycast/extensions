@@ -1,26 +1,17 @@
 import { Action, ActionPanel, Icon } from "@raycast/api";
-import { ReactNode, useEffect, useState } from "react";
+import { usePromise } from "@raycast/utils";
+import { ReactNode } from "react";
 import { BrowseFolder } from "./browse-folder";
 import { BrowseIntent } from "./menu-bar-snapshot";
-import { ShareDirEntry, listShareDirectory } from "./share-dir-listing";
+import { listShareDirectory } from "./share-dir-listing";
 
 /** In-app browse actions for List command action panels (dropdown). */
 export function ShareBrowseActions({ intent }: { intent: BrowseIntent }) {
-  const [folders, setFolders] = useState<ShareDirEntry[]>([]);
-
-  useEffect(() => {
-    let cancelled = false;
-    void listShareDirectory(intent.volumePath)
-      .then((entries) => {
-        if (!cancelled) setFolders(entries.filter((e) => e.isDirectory));
-      })
-      .catch(() => {
-        if (!cancelled) setFolders([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [intent.volumePath]);
+  const { data: folders = [] } = usePromise(
+    async (volumePath: string) => (await listShareDirectory(volumePath)).filter((entry) => entry.isDirectory),
+    [intent.volumePath],
+    { failureToastOptions: { title: "Could not read share folders" } },
+  );
 
   const rootIntent: BrowseIntent = { ...intent, relativePath: "" };
 

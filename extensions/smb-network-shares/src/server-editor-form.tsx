@@ -53,7 +53,7 @@ export function ServerEditorForm({
               pop();
             }}
           />
-          <Action title="Cancel" onAction={pop} />
+          <Action title="Cancel" icon={Icon.XMarkCircle} onAction={pop} />
         </ActionPanel>
       }
     >

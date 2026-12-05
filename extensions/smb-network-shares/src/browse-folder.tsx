@@ -11,9 +11,8 @@ import {
   useNavigation,
   Keyboard,
 } from "@raycast/api";
-import { useLocalStorage } from "@raycast/utils";
+import { showFailureToast, useLocalStorage, usePromise } from "@raycast/utils";
 import { join } from "path";
-import { useCallback, useEffect, useState } from "react";
 import { BrowseIntent } from "./menu-bar-snapshot";
 import { ShareDirEntry, ShareSortMode, listShareDirectory } from "./share-dir-listing";
 import { smbUrl, unixPath } from "./share-urls";
@@ -24,7 +23,6 @@ function commonBrowseActions(intent: BrowseIntent, absRoot: string, entry: Share
       <Action
         title="Copy Smb URL"
         icon={Icon.Link}
-        shortcut={{ modifiers: ["cmd"], key: "return" }}
         onAction={async () => {
           await Clipboard.copy(smbUrl(intent.hostForUrl, intent.share, entry.relativePath));
           await showToast({ style: Toast.Style.Success, title: "Copied SMB URL" });
@@ -60,9 +58,6 @@ function commonBrowseActions(intent: BrowseIntent, absRoot: string, entry: Share
 
 export function BrowseFolder({ intent, initialSort = "name" }: { intent: BrowseIntent; initialSort?: ShareSortMode }) {
   const { push, pop } = useNavigation();
-  const [entries, setEntries] = useState<ShareDirEntry[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [readMs, setReadMs] = useState(0);
   const {
     value: savedSort,
     setValue: setSavedSort,
@@ -71,30 +66,26 @@ export function BrowseFolder({ intent, initialSort = "name" }: { intent: BrowseI
   const sortMode = savedSort ?? initialSort;
 
   const absRoot = intent.relativePath ? join(intent.volumePath, intent.relativePath) : intent.volumePath;
-
-  const refresh = useCallback(
-    async (sort: ShareSortMode = sortMode) => {
-      setLoading(true);
-      const t0 = Date.now();
+  const {
+    data: listing,
+    isLoading: loading,
+    revalidate: refresh,
+  } = usePromise(
+    async (volumePath: string, relativePath: string, sort: ShareSortMode) => {
+      const startedAt = Date.now();
       try {
-        setEntries(await listShareDirectory(intent.volumePath, intent.relativePath, sort));
-      } catch (e) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Could not read folder",
-          message: e instanceof Error ? e.message : String(e),
-        });
-        setEntries([]);
+        const entries = await listShareDirectory(volumePath, relativePath, sort);
+        return { entries, readMs: Date.now() - startedAt };
+      } catch (error) {
+        await showFailureToast(error, { title: "Could not read folder" });
+        return { entries: [] as ShareDirEntry[], readMs: Date.now() - startedAt };
       }
-      setReadMs(Date.now() - t0);
-      setLoading(false);
     },
     [intent.volumePath, intent.relativePath, sortMode],
+    { execute: !sortLoading },
   );
-
-  useEffect(() => {
-    if (!sortLoading) void refresh();
-  }, [refresh, sortLoading]);
+  const entries = listing?.entries ?? [];
+  const readMs = listing?.readMs ?? 0;
 
   const crumb = intent.relativePath ? `${intent.share}/${intent.relativePath}` : intent.share;
 
@@ -141,7 +132,7 @@ export function BrowseFolder({ intent, initialSort = "name" }: { intent: BrowseI
                 path={absRoot}
                 shortcut={{ modifiers: ["cmd", "shift"], key: "f" }}
               />
-              {intent.relativePath ? <Action title="Back" onAction={pop} /> : null}
+              {intent.relativePath ? <Action title="Back" icon={Icon.ArrowLeft} onAction={pop} /> : null}
               <Action
                 title="Refresh"
                 icon={Icon.ArrowClockwise}

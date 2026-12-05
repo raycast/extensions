@@ -79,6 +79,7 @@ export function ConfigureStep() {
     mounted: 0,
   });
   const busyRef = useRef(false);
+  const loadRequestRef = useRef(0);
   const selected = selectedServers(draft);
   const currentIndex = Math.max(
     0,
@@ -121,6 +122,7 @@ export function ConfigureStep() {
   }, [selected, draft.configureServerId, setDraft]);
 
   function updateCredentials(id: string, value: string) {
+    loadRequestRef.current += 1;
     setDraft((current) => {
       const previous = current.creds[id] || { username: "" };
       if (previous.username === value) return current;
@@ -135,25 +137,27 @@ export function ConfigureStep() {
 
   async function loadShares() {
     if (busyRef.current || !currentServer) return;
+    const requestId = ++loadRequestRef.current;
+    const server = currentServer;
+    const username = draft.creds[server.id]?.username?.trim();
+    const primaryHost = server.host;
+    const alternateText = draft.altHosts[server.id] || "";
     busyRef.current = true;
     setBusy(true);
-    const toast = await showToast({ style: Toast.Style.Animated, title: `Checking ${currentServer.label}` });
+    const toast = await showToast({ style: Toast.Style.Animated, title: `Checking ${server.label}` });
     try {
-      const username = draft.creds[currentServer.id]?.username?.trim();
       if (!username) {
         toast.style = Toast.Style.Failure;
-        toast.title = `${currentServer.label}: enter a username`;
+        toast.title = `${server.label}: enter a username`;
         toast.message = "The username tells macOS which SMB account to use.";
         return;
       }
-      const candidates = connectionHostCandidates(
-        currentServer.host,
-        splitAlternates(draft.altHosts[currentServer.id] || ""),
-      );
+      const candidates = connectionHostCandidates(primaryHost, splitAlternates(alternateText));
       let reachable = await orderedReachableHosts(candidates);
+      if (requestId !== loadRequestRef.current) return;
       if (!reachable.length) {
         toast.style = Toast.Style.Failure;
-        toast.title = `${currentServer.label} is unreachable`;
+        toast.title = `${server.label} is unreachable`;
         toast.message = "Check the network or edit the server addresses, then retry.";
         setRouteStatus({ checking: false, reachable: false, mounted: 0 });
         return;
@@ -161,51 +165,61 @@ export function ConfigureStep() {
 
       let result = await listSharesWithFallback(reachable, username);
       if (!result.shares.length && result.error) {
-        toast.message = `Sign in to ${currentServer.label} with macOS`;
-        const knownShare = currentChosen[0] || currentShares[0];
+        toast.message = `Sign in to ${server.label} with macOS`;
+        const knownShare = draft.selectedShares[server.id]?.[0] || draft.availableShares[server.id]?.[0];
         const auth = await mountShare(username, reachable[0], knownShare);
+        if (requestId !== loadRequestRef.current) return;
         if (!auth.ok) {
           toast.style = Toast.Style.Failure;
-          toast.title = `Could not connect to ${currentServer.label}`;
+          toast.title = `Could not connect to ${server.label}`;
           toast.message = auth.error;
           return;
         }
 
         toast.message = "Loading shares after macOS sign-in…";
         reachable = await orderedReachableHosts(candidates);
+        if (requestId !== loadRequestRef.current) return;
         result = await listSharesWithFallback(reachable.length ? reachable : candidates, username);
       }
+      if (requestId !== loadRequestRef.current) return;
 
       if (result.error && !result.shares.length) {
         toast.style = Toast.Style.Failure;
-        toast.title = `Could not load ${currentServer.label} shares`;
+        toast.title = `Could not load ${server.label} shares`;
         toast.message = result.error;
         return;
       }
 
       const mounts = await listSmbMounts();
+      if (requestId !== loadRequestRef.current) return;
       const mountedShares = result.shares.filter((share) => isShareMounted(mounts, candidates, share));
       setDraft((current) => {
-        const previous = (current.selectedShares[currentServer.id] || []).filter((share) =>
-          result.shares.includes(share),
-        );
-        const hadShareList = Boolean(current.availableShares[currentServer.id]?.length);
+        if (
+          current.configureServerId !== server.id ||
+          current.creds[server.id]?.username?.trim() !== username ||
+          current.servers.find((item) => item.id === server.id)?.host !== primaryHost ||
+          (current.altHosts[server.id] || "") !== alternateText
+        )
+          return current;
+        const previous = (current.selectedShares[server.id] || []).filter((share) => result.shares.includes(share));
+        const hadShareList = Boolean(current.availableShares[server.id]?.length);
         return {
           ...current,
-          availableShares: { ...current.availableShares, [currentServer.id]: result.shares },
+          availableShares: { ...current.availableShares, [server.id]: result.shares },
           selectedShares: {
             ...current.selectedShares,
-            [currentServer.id]: hadShareList ? previous : mountedShares.length ? mountedShares : result.shares,
+            [server.id]: hadShareList ? previous : mountedShares.length ? mountedShares : result.shares,
           },
         };
       });
       toast.style = Toast.Style.Success;
-      toast.title = `${currentServer.label} is ready`;
+      toast.title = `${server.label} is ready`;
       toast.message = `${result.shares.length} shares loaded${mountedShares.length ? ` · ${mountedShares.length} already mounted` : ""}. ${isLastServer ? "Review setup when ready." : "Choose shares, then continue to the next server."}`;
       setRouteStatus({ checking: false, reachable: true, mounted: mountedShares.length });
     } catch (error) {
       toast.style = Toast.Style.Failure;
-      toast.title = `Could not load ${currentServer.label} shares`;
+      if (requestId !== loadRequestRef.current) return;
+      toast.title = `Could not load ${server.label} shares`;
       toast.message = error instanceof Error ? error.message : String(error);
     } finally {
       busyRef.current = false;
@@ -215,7 +229,10 @@ export function ConfigureStep() {
 
   function changeServer(offset: number) {
     const next = selected[currentIndex + offset];
-    if (next) setDraft((current) => ({ ...current, configureServerId: next.id }));
+    if (next) {
+      loadRequestRef.current += 1;
+      setDraft((current) => ({ ...current, configureServerId: next.id }));
+    }
   }
 
   async function save(mountAfter: boolean) {
@@ -297,6 +314,13 @@ export function ConfigureStep() {
   }
 
   async function discard() {
+    const confirmed = await confirmAlert({
+      title: "Discard setup draft?",
+      message: "Your unfinished server and share selections will be removed.",
+      primaryAction: { title: "Discard Draft", style: Alert.ActionStyle.Destructive },
+      dismissAction: { title: "Keep Editing" },
+    });
+    if (!confirmed) return;
     resetWizardDraft();
     await clearWizardSession();
     await showToast({ style: Toast.Style.Success, title: "Setup draft discarded" });
@@ -379,12 +403,13 @@ export function ConfigureStep() {
           id={`shares_${currentServer.id}`}
           title="Shares"
           value={currentChosen}
-          onChange={(value) =>
+          onChange={(value) => {
+            loadRequestRef.current += 1;
             setDraft((current) => ({
               ...current,
               selectedShares: { ...current.selectedShares, [currentServer.id]: value },
-            }))
-          }
+            }));
+          }}
         >
           {currentShares.map((share) => (
             <Form.TagPicker.Item key={share} value={share} title={share} />
@@ -402,7 +427,8 @@ export function ConfigureStep() {
           title="Alternate address"
           placeholder="100.64.0.10 or nas.example.net"
           value={draft.altHosts[currentServer.id] || ""}
-          onChange={(value) =>
+          onChange={(value) => {
+            loadRequestRef.current += 1;
             setDraft((current) => ({
               ...current,
               altHosts: { ...current.altHosts, [currentServer.id]: value },
@@ -411,8 +437,8 @@ export function ConfigureStep() {
                 : !current.altHosts[currentServer.id]?.trim() || current.clearedAlternateIds.includes(currentServer.id)
                   ? current.clearedAlternateIds
                   : [...current.clearedAlternateIds, currentServer.id],
-            }))
-          }
+            }));
+          }}
         />
       )}
     </Form>

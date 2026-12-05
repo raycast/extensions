@@ -1,7 +1,6 @@
 import { spawn } from "child_process";
-import { environment } from "@raycast/api";
-import { join } from "path";
 import { hostMatchesHint } from "./server-match";
+import { mountSMB } from "swift:../swift";
 
 function execFile(
   cmd: string,
@@ -19,15 +18,18 @@ function execFile(
     child.stderr.on("data", (d) => {
       stderr += d.toString();
     });
-    child.on("close", (code) => {
+    let settled = false;
+    const finish = (result: { stdout: string; stderr: string; code: number }) => {
+      if (settled) return;
+      settled = true;
       clearTimeout(timer);
-      resolve({ stdout, stderr, code: code ?? 1 });
+      resolve(result);
+    };
+    child.on("error", (error) => finish({ stdout, stderr: error.message, code: 1 }));
+    child.on("close", (code) => {
+      finish({ stdout, stderr, code: code ?? 1 });
     });
   });
-}
-
-function escapeRegex(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 const SKIP_SHARES = new Set([
@@ -55,7 +57,7 @@ export function isUserDiskShare(name: string): boolean {
 function parseDiskShares(stdout: string): string[] {
   const shares: string[] = [];
   for (const line of stdout.split("\n")) {
-    const m = line.match(/^(\S+)\s+Disk(?:\s|$)/i);
+    const m = line.match(/^(.+?)\s{2,}Disk(?:\s|$)/i);
     if (!m) continue;
     const name = m[1];
     if (isUserDiskShare(name)) shares.push(name);
@@ -116,18 +118,23 @@ export type MountRecord = {
 };
 
 function shareNameFromVolumePath(volumePath: string): string {
-  return volumePath.replace(/^\/Volumes\//, "").replace(/-\d+$/, "");
+  return volumePath.replace(/^\/Volumes\//, "");
 }
 
 function shareNamesMatch(mount: MountRecord, share: string): boolean {
   const want = share.toLowerCase();
-  const fromVol = shareNameFromVolumePath(mount.volumePath).toLowerCase();
-  if (fromVol === want) return true;
-  // macOS duplicate mount points only: Share-1, Share-2 (not Media vs Media-Backup)
-  if (new RegExp(`^${escapeRegex(want)}-\\d+$`).test(fromVol)) return true;
-  const src = decodeURIComponent(mount.source).toLowerCase();
-  const pathShare = src.split("/").pop() || "";
-  return pathShare === want;
+  const sourceShare = mount.source.split("/").pop() || "";
+  if (sourceShare) return sourceShare.toLowerCase() === want;
+  return shareNameFromVolumePath(mount.volumePath).toLowerCase() === want;
+}
+
+function decodeMountSource(source: string): string {
+  try {
+    return decodeURIComponent(source);
+  } catch {
+    // mount output can contain literal percent signs that are not URL escapes.
+    return source;
+  }
 }
 
 export async function listSmbMounts(): Promise<MountRecord[]> {
@@ -138,7 +145,7 @@ export async function listSmbMounts(): Promise<MountRecord[]> {
     if (line.includes("/.timemachine/")) continue;
     const m = line.match(/^(\S+)\s+on\s+(\/Volumes\/.+?)\s+\(smbfs/);
     if (!m) continue;
-    const source = decodeURIComponent(m[1]);
+    const source = decodeMountSource(m[1]);
     const volumePath = m[2];
     const share = shareNameFromVolumePath(volumePath);
     let hostHint = "";
@@ -167,17 +174,11 @@ export async function mountShare(
 ): Promise<{ ok: boolean; error?: string }> {
   const path = share ? `/${encodeURIComponent(share)}` : "";
   const url = `smb://${host}${path}`;
-  const helper = join(environment.assetsPath, "netfs-mount");
-  const { stderr, stdout, code } = await execFile(helper, [url, username], 180000);
-
-  if (code !== 0) {
-    let helperMessage = stdout.trim();
-    try {
-      helperMessage = JSON.parse(stdout).message || helperMessage;
-    } catch {
-      // Keep the raw helper output for launch failures or malformed responses.
-    }
-    const err = (stderr || helperMessage || "").trim();
+  try {
+    await mountSMB(url, username);
+    return { ok: true };
+  } catch (error) {
+    const err = error instanceof Error ? error.message : String(error);
     const low = err.toLowerCase();
     if (low.includes("auth") || low.includes("password") || low.includes("login") || low.includes("user canceled")) {
       return {
@@ -188,8 +189,6 @@ export async function mountShare(
     }
     return { ok: false, error: err.slice(0, 120) || "mount failed" };
   }
-
-  return { ok: true };
 }
 
 export async function unmountVolume(volumePath: string): Promise<boolean> {

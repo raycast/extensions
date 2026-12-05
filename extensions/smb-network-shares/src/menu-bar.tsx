@@ -30,10 +30,18 @@ type BusyState = {
   total: number;
 };
 
+async function launchSafely(options: Parameters<typeof launchCommand>[0], title: string) {
+  try {
+    await launchCommand(options);
+  } catch (error) {
+    await showToast({ style: Toast.Style.Failure, title, message: String(error) });
+  }
+}
+
 export default function Command() {
   const cached = loadCachedSnapshot();
   const [snapshot, setSnapshot] = useState<MenuSnapshot | null>(cached);
-  const [isLoading, setIsLoading] = useState(!cached);
+  const [isLoading, setIsLoading] = useState(true);
   const [busy, setBusy] = useState<BusyState | null>(null);
   const isBackground = environment.launchType === LaunchType.Background;
 
@@ -45,11 +53,22 @@ export default function Command() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const snap = await buildMenuSnapshot();
-      if (cancelled) return;
-      setSnapshot(snap);
-      setIsLoading(false);
-      console.log(`[menu-bar] snapshot ${snap.buildMs}ms · ${snap.servers.length} servers · bg=${isBackground}`);
+      try {
+        const snap = await buildMenuSnapshot();
+        if (cancelled) return;
+        setSnapshot(snap);
+        console.log(`[menu-bar] snapshot ${snap.buildMs}ms · ${snap.servers.length} servers · bg=${isBackground}`);
+      } catch (error) {
+        if (!cancelled) {
+          await showToast({
+            style: Toast.Style.Failure,
+            title: "Could not refresh share status",
+            message: String(error),
+          });
+        }
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
     })();
     return () => {
       cancelled = true;
@@ -96,7 +115,9 @@ export default function Command() {
         <MenuBarExtra.Item
           title="Open Setup…"
           icon={Icon.Gear}
-          onAction={() => launchCommand({ name: "setup-network-shares", type: LaunchType.UserInitiated })}
+          onAction={() =>
+            launchSafely({ name: "setup-network-shares", type: LaunchType.UserInitiated }, "Could not open Setup")
+          }
         />
       </MenuBarExtra>
     );
@@ -149,11 +170,14 @@ export default function Command() {
               title={`Edit Server ${server.label}…`}
               icon={Icon.Pencil}
               onAction={() =>
-                launchCommand({
-                  name: "shares-status",
-                  type: LaunchType.UserInitiated,
-                  context: { editServerId: server.id },
-                })
+                launchSafely(
+                  {
+                    name: "shares-status",
+                    type: LaunchType.UserInitiated,
+                    context: { editServerId: server.id },
+                  },
+                  "Could not open Shares Status",
+                )
               }
             />
             {server.shares.map((share) => {
@@ -181,7 +205,10 @@ export default function Command() {
                             volumePath: share.volumePath!,
                             relativePath: "",
                           });
-                          await launchCommand({ name: "browse-share", type: LaunchType.UserInitiated });
+                          await launchSafely(
+                            { name: "browse-share", type: LaunchType.UserInitiated },
+                            "Could not open Browse Share",
+                          );
                         }}
                       />
                       <MenuBarExtra.Item
@@ -254,7 +281,9 @@ export default function Command() {
         <MenuBarExtra.Item
           title="Search Shares…"
           icon={Icon.MagnifyingGlass}
-          onAction={() => launchCommand({ name: "search-shares", type: LaunchType.UserInitiated })}
+          onAction={() =>
+            launchSafely({ name: "search-shares", type: LaunchType.UserInitiated }, "Could not open Search Shares")
+          }
         />
         <MenuBarExtra.Item
           title="Mount All"
@@ -273,12 +302,16 @@ export default function Command() {
         <MenuBarExtra.Item
           title="Open Shares Status…"
           icon={Icon.AppWindowList}
-          onAction={() => launchCommand({ name: "shares-status", type: LaunchType.UserInitiated })}
+          onAction={() =>
+            launchSafely({ name: "shares-status", type: LaunchType.UserInitiated }, "Could not open Shares Status")
+          }
         />
         <MenuBarExtra.Item
           title="Setup…"
           icon={Icon.Gear}
-          onAction={() => launchCommand({ name: "setup-network-shares", type: LaunchType.UserInitiated })}
+          onAction={() =>
+            launchSafely({ name: "setup-network-shares", type: LaunchType.UserInitiated }, "Could not open Setup")
+          }
         />
       </MenuBarExtra.Section>
     </MenuBarExtra>

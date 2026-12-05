@@ -11,7 +11,8 @@ import {
   open,
   showToast,
 } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { usePromise } from "@raycast/utils";
+import { showFailureToast } from "@raycast/utils";
 import { loadConfig, mountHostHintsForServer } from "./config";
 import { runMountShare } from "./mount-runner";
 import { ShareBrowseActionsWithExtras } from "./share-browse-actions";
@@ -29,37 +30,33 @@ type Row = {
   hostForUrl: string;
 };
 
-export default function Command() {
-  const [rows, setRows] = useState<Row[]>([]);
-  const [loading, setLoading] = useState(true);
+async function loadRows(): Promise<Row[]> {
+  const cfg = await loadConfig();
+  const mounts = await listSmbMounts();
+  const next: Row[] = [];
+  for (const server of cfg.servers) {
+    const reach = await serverReachability(server);
+    const hosts = mountHostHintsForServer(server);
+    const hostForUrl = reach.hostUsed || server.host;
+    for (const share of server.shares) {
+      const hit = isShareMounted(mounts, hosts, share);
+      next.push({ server, share, mounted: !!hit, volumePath: hit?.volumePath, hostForUrl });
+    }
+  }
+  return next;
+}
 
-  useEffect(() => {
-    (async () => {
-      const cfg = await loadConfig();
-      const mounts = await listSmbMounts();
-      const next: Row[] = [];
-      for (const server of cfg.servers) {
-        const reach = await serverReachability(server);
-        const hosts = mountHostHintsForServer(server);
-        const hostForUrl = reach.hostUsed || server.host;
-        for (const share of server.shares) {
-          const hit = isShareMounted(mounts, hosts, share);
-          next.push({
-            server,
-            share,
-            mounted: !!hit,
-            volumePath: hit?.volumePath,
-            hostForUrl,
-          });
-        }
-      }
-      setRows(next);
-      setLoading(false);
-    })();
-  }, []);
+export default function Command() {
+  const {
+    data: rows = [],
+    isLoading: loading,
+    revalidate: refresh,
+  } = usePromise(loadRows, [], {
+    failureToastOptions: { title: "Could not load configured shares" },
+  });
 
   return (
-    <List isLoading={loading} navigationTitle="Search Shares" searchBarPlaceholder="Filter shares — e.g. Movies">
+    <List isLoading={loading} searchBarPlaceholder="Filter shares — e.g. Movies">
       {rows.length === 0 && !loading && (
         <List.EmptyView
           title="No shares configured"
@@ -69,7 +66,13 @@ export default function Command() {
               <Action
                 title="Open Setup"
                 icon={Icon.Gear}
-                onAction={() => launchCommand({ name: "setup-network-shares", type: LaunchType.UserInitiated })}
+                onAction={async () => {
+                  try {
+                    await launchCommand({ name: "setup-network-shares", type: LaunchType.UserInitiated });
+                  } catch (error) {
+                    await showFailureToast(error, { title: "Could not open Setup" });
+                  }
+                }}
               />
             </ActionPanel>
           }
@@ -117,6 +120,7 @@ export default function Command() {
                         title: r.ok ? `Unmounted ${row.share}` : "Unmount failed",
                         message: r.error,
                       });
+                      await refresh();
                     }}
                   />
                   <Action title="Reveal in Finder" icon={Icon.Finder} onAction={() => open(row.volumePath!)} />
@@ -125,7 +129,10 @@ export default function Command() {
                 <Action
                   title="Mount Share"
                   icon={Icon.Download}
-                  onAction={() => runMountShare(row.server, row.share)}
+                  onAction={async () => {
+                    await runMountShare(row.server, row.share);
+                    await refresh();
+                  }}
                 />
               )}
               <Action

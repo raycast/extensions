@@ -1,21 +1,15 @@
 import { Action, ActionPanel, Color, Icon, List, Toast, showToast } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { usePromise } from "@raycast/utils";
 import { loadConfig } from "./config";
 import { runMountAll } from "./mount-runner";
-import { SmbServer } from "./types";
 
 export default function Command() {
-  const [servers, setServers] = useState<SmbServer[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    loadConfig()
-      .then((c) => setServers(c.servers))
-      .finally(() => setLoading(false));
-  }, []);
+  const { data: servers = [], isLoading: loading } = usePromise(async () => (await loadConfig()).servers, [], {
+    failureToastOptions: { title: "Could not load saved servers" },
+  });
 
   return (
-    <List isLoading={loading} searchBarPlaceholder="Pick a server to mount" navigationTitle="Mount Shares">
+    <List isLoading={loading} searchBarPlaceholder="Pick a server to mount">
       {servers.length === 0 && (
         <List.EmptyView
           title="No servers configured"

@@ -24,15 +24,9 @@ export function hostBase(host: string): string {
 export function hostMatchesHint(hostHint: string, candidates: string[]): boolean {
   if (!hostHint) return false;
   const hint = normalizeMountHost(hostHint);
-  const hintBase = hostBase(hostHint);
   return candidates.some((c) => {
     const cand = normalizeMountHost(c);
-    if (!cand) return false;
-    if (hint === cand) return true;
-    if (isIpLiteral(hint) || isIpLiteral(cand)) return hint === cand;
-    if (hint.startsWith(cand + ".") || cand.startsWith(hint + ".")) return true;
-    const candBase = hostBase(c);
-    return Boolean(hintBase && candBase && hintBase === candBase);
+    return Boolean(cand && hint === cand);
   });
 }
 
@@ -41,13 +35,9 @@ export function serverIdentityMatch(
   b: { id?: string; label: string; host: string },
 ): boolean {
   if (a.id && b.id && a.id === b.id) return true;
-  if (normalizeMountHost(a.host) === normalizeMountHost(b.host)) return true;
-  if (a.label.trim().toLowerCase() === b.label.trim().toLowerCase()) return true;
-  const ab = hostBase(a.host);
-  const bb = hostBase(b.host);
-  if (ab && bb && !isIpLiteral(a.host) && !isIpLiteral(b.host) && ab === bb) return true;
-  const al = hostBase(a.label);
-  if (al && !isIpLiteral(a.label) && (al === bb || al === hostBase(b.label))) return true;
+  const hostA = normalizeMountHost(a.host);
+  const hostB = normalizeMountHost(b.host);
+  if (hostA && hostA === hostB) return true;
   return false;
 }
 

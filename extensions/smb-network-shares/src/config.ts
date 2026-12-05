@@ -5,27 +5,38 @@ import { SmbConfig, SmbServer } from "./types";
 
 const STORAGE_KEY = "smb-network-shares-config";
 
-type Prefs = {
-  configFolder?: string;
-  useAlternateAddresses?: boolean;
-};
-
-function emptyConfig(): SmbConfig {
-  return { servers: [], updatedAt: new Date().toISOString() };
-}
-
 function configPath(folder: string): string {
   return join(folder, "config.json");
 }
 
 function parseConfig(raw: string): SmbConfig {
-  const data = JSON.parse(raw) as SmbConfig;
-  if (!data || !Array.isArray(data.servers)) {
-    return emptyConfig();
+  const data: unknown = JSON.parse(raw);
+  if (!data || typeof data !== "object" || !Array.isArray((data as SmbConfig).servers)) {
+    throw new Error("Invalid Network Shares config shape");
+  }
+  const candidate = data as SmbConfig;
+  if (candidate.updatedAt !== undefined && typeof candidate.updatedAt !== "string") {
+    throw new Error("Invalid Network Shares config timestamp");
+  }
+  const validServers = candidate.servers.every(
+    (server) =>
+      server &&
+      typeof server === "object" &&
+      typeof server.id === "string" &&
+      typeof server.host === "string" &&
+      (server.label === undefined || typeof server.label === "string") &&
+      (server.username === undefined || typeof server.username === "string") &&
+      (server.altHosts === undefined ||
+        (Array.isArray(server.altHosts) && server.altHosts.every((host) => typeof host === "string"))) &&
+      (server.shares === undefined ||
+        (Array.isArray(server.shares) && server.shares.every((share) => typeof share === "string"))),
+  );
+  if (!validServers) {
+    throw new Error("Invalid Network Shares server entry");
   }
   return {
-    updatedAt: data.updatedAt,
-    servers: data.servers.map((s: SmbServer) => ({
+    updatedAt: candidate.updatedAt,
+    servers: candidate.servers.map((s: SmbServer) => ({
       id: s.id,
       label: s.label || s.host,
       host: s.host,
@@ -46,7 +57,7 @@ function configUpdatedMs(cfg: SmbConfig): number {
 }
 
 export async function loadConfig(): Promise<SmbConfig> {
-  const { configFolder } = getPreferenceValues<Prefs>();
+  const { configFolder } = getPreferenceValues<Preferences>();
   let fileConfig: SmbConfig | null = null;
 
   if (configFolder && existsSync(configPath(configFolder))) {
@@ -77,9 +88,15 @@ export async function loadConfig(): Promise<SmbConfig> {
     return fileConfig;
   }
   if (localConfig) {
+    // Seed a newly selected sync folder once. Never overwrite an existing file
+    // that failed validation; it may contain recoverable user data.
+    if (configFolder && !existsSync(configPath(configFolder))) {
+      mkdirSync(configFolder, { recursive: true });
+      writeFileSync(configPath(configFolder), JSON.stringify(localConfig, null, 2), "utf8");
+    }
     return localConfig;
   }
-  return emptyConfig();
+  return { servers: [], updatedAt: new Date().toISOString() };
 }
 
 export async function saveConfig(config: SmbConfig): Promise<void> {
@@ -95,7 +112,7 @@ export async function saveConfig(config: SmbConfig): Promise<void> {
   const json = JSON.stringify(next, null, 2);
   await LocalStorage.setItem(STORAGE_KEY, json);
 
-  const { configFolder } = getPreferenceValues<Prefs>();
+  const { configFolder } = getPreferenceValues<Preferences>();
   if (configFolder) {
     mkdirSync(configFolder, { recursive: true });
     writeFileSync(configPath(configFolder), json, "utf8");
@@ -110,13 +127,13 @@ export function hostsForServer(server: SmbServer): string[] {
 
 /** Addresses that network operations may try, honoring the user's global preference. */
 export function connectionHostsForServer(server: SmbServer): string[] {
-  const { useAlternateAddresses } = getPreferenceValues<Prefs>();
+  const { useAlternateAddresses } = getPreferenceValues<Preferences>();
   if (useAlternateAddresses === false) return [server.host.trim()].filter(Boolean);
   return hostsForServer(server);
 }
 
 export function connectionHostCandidates(host: string, altHosts: string[] = []): string[] {
-  const { useAlternateAddresses } = getPreferenceValues<Prefs>();
+  const { useAlternateAddresses } = getPreferenceValues<Preferences>();
   if (useAlternateAddresses === false) return [host.trim()].filter(Boolean);
   return listHostCandidates(host, altHosts);
 }

@@ -160,8 +160,12 @@ export async function runMountAll(servers?: SmbServer[], onShareProgress?: (p: S
       message: "Run Setup Network Shares first",
       primaryAction: {
         title: "Open Setup",
-        onAction: () => {
-          void launchCommand({ name: "setup-network-shares", type: LaunchType.UserInitiated });
+        onAction: async () => {
+          try {
+            await launchCommand({ name: "setup-network-shares", type: LaunchType.UserInitiated });
+          } catch (error) {
+            await showToast({ style: Toast.Style.Failure, title: "Could not open Setup", message: String(error) });
+          }
         },
       },
     });

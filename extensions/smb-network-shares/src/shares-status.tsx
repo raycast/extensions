@@ -48,7 +48,9 @@ type DiscoveredRow = {
 };
 
 function openSetup() {
-  void launchCommand({ name: "setup-network-shares", type: LaunchType.UserInitiated });
+  void launchCommand({ name: "setup-network-shares", type: LaunchType.UserInitiated }).catch((error) =>
+    showToast({ style: Toast.Style.Failure, title: "Could not open Setup", message: String(error) }),
+  );
 }
 
 function ServerSharesView({
@@ -404,11 +406,7 @@ export default function Command({ launchContext }: LaunchProps) {
   }
 
   return (
-    <List
-      isLoading={loading}
-      navigationTitle="Shares Status"
-      searchBarPlaceholder="Filter servers — status of shares and volumes"
-    >
+    <List isLoading={loading} searchBarPlaceholder="Filter servers — status of shares and volumes">
       {configured.length === 0 && discovered.length === 0 && !loading && (
         <List.EmptyView
           title="No servers yet"
