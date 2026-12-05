@@ -12,7 +12,7 @@
 </p>
 
 ```text
-╭─ Lumantir · the world now ───────────────────────────────┬─────────────────────────────╮
+╭─ World Now ──────────────────────────────────────────────┬─────────────────────────────╮
 │  ◉ L U M A N T I R · the world now                       │  Risk      [ 3/5 elevated ] │
 │                                                          │  world     7/10 high        │
 │  🟠🟠🟠⚫⚫  Risk 3/5 elevated                              │  Red Sea   6/10 above normal│
@@ -45,30 +45,16 @@
 | Command | What you get |
 |---|---|
 | **World Now** | The world right now: risk from 1 to 5, the day's headline, live levels, what to watch and the Oracle's next calls. |
-| **Watch a Region** `region` | A region in one screen: tension, conflict, sky, sea and the last 24 hours. Try `hormuz`, `black sea`, `taiwan`, `red sea`, `baltic`, `europe`. |
-| **Ask the World** `question` | Ask in plain words. `what if Hormuz closes for 14 days` runs a what-if, `should I worry about oil` checks forecasts, markets and conflict, a region name like `red sea` watches it. Anything else is treated as a topic to worry about. |
+| **Watch Region** `region` | A region in one screen: tension, conflict, sky, sea and the last 24 hours. Try `hormuz`, `black sea`, `taiwan`, `red sea`, `baltic`, `europe`. |
+| **Ask World** `question` | Ask in plain words. `what if Hormuz closes for 14 days` runs a what-if, `should I worry about oil` checks forecasts, markets and conflict, a region name like `red sea` watches it. Anything else is treated as a topic to worry about. |
 
-Every screen has **Refresh** (⌘R), **Copy as Markdown**, **Open Lumantir** and **Get a Key**.
+Every screen has **Refresh** (⌘R on macOS, Ctrl+R on Windows), **Copy as Markdown**, **Open Lumantir** and **Get a Key**.
 
 Some sections (sky, sea, tension) come with the Agents plan. On other plans they show a 🔒 line and the rest of the answer still works.
 
 ## How it works
 
 Every call goes to `https://lumantir.com/mcp` over HTTPS with your key. Nothing else is collected. Usage counts against your plan's daily requests (the entry plan allows 50 a day and 5 a minute), so identical answers are reused for 10 minutes; **Refresh** asks again.
-
-## Development
-
-```bash
-npm install
-npm run dev         # opens the extension in Raycast
-npm run typecheck   # tsc on everything
-npm test            # compiles the client and the markdown helpers, then runs node:test
-npm run lint
-```
-
-The tests run against a local fake server; no key needed. `src/lumantir.ts` is a small single-file client with no dependencies; `src/format.ts` turns answers into markdown and routes questions, tested without Raycast.
-
-Publishing to the Raycast Store goes through a pull request to `raycast/extensions`, opened with `npm run publish`.
 
 ## License
 

@@ -2,10 +2,14 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "lumantir",
   "title": "Lumantir",
-  "description": "The whole world, live: risk from 1 to 5, regions, forecasts and what-ifs, one keystroke away.",
+  "description": "View world risk, watch regions, and explore forecasts and what-if scenarios with Lumantir. Requires a Lumantir account and API key.",
   "icon": "icon.png",
   "author": "lumantir",
   "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
   "categories": [
     "News",
     "Data"
@@ -29,14 +33,14 @@
     },
     {
       "name": "watch",
-      "title": "Watch a Region",
+      "title": "Watch Region",
       "subtitle": "Lumantir",
       "description": "A region in one screen: tension, conflict, sky, sea and the last 24 hours.",
       "mode": "view",
       "arguments": [
         {
           "name": "region",
-          "placeholder": "hormuz, black sea, taiwan",
+          "placeholder": "Hormuz, Black Sea, Taiwan",
           "type": "text",
           "required": true
         }
@@ -44,14 +48,14 @@
     },
     {
       "name": "ask",
-      "title": "Ask the World",
+      "title": "Ask World",
       "subtitle": "Lumantir",
       "description": "Ask in plain words: \"what if Hormuz closes\", \"should I worry about oil\", \"red sea\".",
       "mode": "view",
       "arguments": [
         {
           "name": "question",
-          "placeholder": "what if Hormuz closes",
+          "placeholder": "What If Hormuz Closes",
           "type": "text",
           "required": true
         }
@@ -75,8 +79,7 @@
     "lint": "ray lint",
     "prepublishOnly": "echo \"Publish to the Raycast Store with npm run publish, not to npm.\" && exit 1",
     "publish": "npx @raycast/api@latest publish",
-    "typecheck": "tsc --noEmit",
-    "test": "tsc -p tsconfig.test.json && node --test \"test/*.test.mjs\""
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@raycast/api": "^2.15.1",

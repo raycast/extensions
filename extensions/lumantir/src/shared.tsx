@@ -1,7 +1,6 @@
 import {
   Action,
   ActionPanel,
-  Cache,
   Color,
   Detail,
   Icon,
@@ -9,59 +8,67 @@ import {
   getPreferenceValues,
   openExtensionPreferences,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
-import { useState } from "react";
+import { usePromise, withCache } from "@raycast/utils";
+import { createHash } from "node:crypto";
 import { KEY_URL, Lumantir, Report, World, arrow, levelName, levelPlace } from "./lumantir";
-import { ACCENT, LIVE, errorToMarkdown, reportToMarkdown, riskColor, worldToMarkdown } from "./format";
+import {
+  ACCENT,
+  LIVE,
+  Query,
+  errorToMarkdown,
+  loadingMarkdown,
+  queryLabel,
+  reportToMarkdown,
+  riskColor,
+  worldToMarkdown,
+} from "./format";
 
-const cache = new Cache({ namespace: "lumantir" });
 /** Identical answers are reused for 10 minutes: the entry plan allows 50 requests a day and 5 a minute. */
-const TTL_MS = 10 * 60_000;
+const MAX_AGE_MS = 10 * 60_000;
 
-interface Preferences {
-  apiKey: string;
+function apiKey(): string {
+  return getPreferenceValues<Preferences>().apiKey;
+}
+
+/** A short, non-secret tag of the current key (first 8 hex chars of its SHA-256), so cached answers never cross keys. */
+function keyTag(): string {
+  return createHash("sha256").update(apiKey()).digest("hex").slice(0, 8);
 }
 
 export function client(): Lumantir {
-  const { apiKey } = getPreferenceValues<Preferences>();
-  return new Lumantir({ apiKey, userAgent: "raycast-lumantir/0.1.0", cacheTtlMs: 0 });
+  return new Lumantir({ apiKey: apiKey(), userAgent: "raycast-lumantir/0.1.0", cacheTtlMs: 0 });
 }
 
 type Answer = { type: "world"; world: World } | { type: "report"; report: Report };
 
-/** Run once, or reuse the stored answer when it is younger than 10 minutes. */
-async function cached(key: string, fresh: boolean, run: () => Promise<Answer>): Promise<Answer> {
-  if (!fresh) {
-    const hit = cache.get(key);
-    if (hit) {
-      try {
-        const { at, answer } = JSON.parse(hit) as { at: number; answer: Answer };
-        if (Date.now() - at < TTL_MS) return answer;
-      } catch {
-        // stale or broken entry: ask again
-      }
-    }
-  }
-  const answer = await run();
-  cache.set(key, JSON.stringify({ at: Date.now(), answer }));
-  return answer;
-}
+/**
+ * Ask Lumantir. The cache key is built from the arguments only: kind, arg and the key tag (never the key itself).
+ * The key is read from the preferences inside, so it is not stored.
+ */
+const answer = withCache(
+  async ({ kind, arg }: { kind: Query["kind"]; arg: string; keyTag: string }): Promise<Answer> => {
+    const lm = client();
+    if (kind === "now") return { type: "world", world: await lm.now() };
+    if (kind === "whatif") return { type: "report", report: await lm.whatif(arg) };
+    if (kind === "watch") return { type: "report", report: await lm.watch(arg) };
+    return { type: "report", report: await lm.worry(arg) };
+  },
+  { maxAge: MAX_AGE_MS },
+);
 
-export function AnswerView(props: {
-  cacheKey: string;
-  run: (lm: Lumantir) => Promise<Answer>;
-  navigationTitle: string;
-}) {
-  const [fresh, setFresh] = useState(false);
+export function AnswerView(props: { query: Query }) {
+  const { kind } = props.query;
+  const arg = props.query.kind === "now" ? "" : props.query.arg;
+  const label = queryLabel(props.query);
   const { isLoading, data, error, revalidate } = usePromise(
-    (key: string, f: boolean) => cached(key, f, () => props.run(client())),
-    [props.cacheKey, fresh],
+    (k: Query["kind"], a: string, tag: string) => answer({ kind: k, arg: a, keyTag: tag }),
+    [kind, arg, keyTag()],
   );
 
   const markdown = error
-    ? errorToMarkdown(error.message)
+    ? errorToMarkdown(error.message, label)
     : !data
-      ? ""
+      ? loadingMarkdown(label)
       : data.type === "world"
         ? worldToMarkdown(data.world)
         : reportToMarkdown(data.report);
@@ -98,7 +105,6 @@ export function AnswerView(props: {
   return (
     <Detail
       isLoading={isLoading}
-      navigationTitle={props.navigationTitle}
       markdown={markdown}
       metadata={metadata}
       actions={
@@ -112,7 +118,11 @@ export function AnswerView(props: {
             title="Refresh"
             icon={Icon.ArrowClockwise}
             shortcut={Keyboard.Shortcut.Common.Refresh}
-            onAction={() => (fresh ? revalidate() : setFresh(true))}
+            onAction={() => {
+              // Skip the 10-minute reuse: drop the stored answers and ask again.
+              answer.clearCache();
+              revalidate();
+            }}
           />
           {markdown ? <Action.CopyToClipboard title="Copy as Markdown" content={markdown} /> : null}
           <Action.OpenInBrowser title="Get a Key" url={KEY_URL} icon={{ source: Icon.Key, tintColor: Color.Orange }} />

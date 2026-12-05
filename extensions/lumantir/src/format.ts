@@ -101,10 +101,23 @@ export function reportToMarkdown(r: Report): string {
   return parts.join("\n\n");
 }
 
+/** What a screen answers: the world now, or a routed region/question. */
+export type Query = { kind: "now" } | Route;
+
+/** The line that names what was asked, shown at the top of every screen (also while loading and on errors). */
+export function queryLabel(q: Query): string {
+  return q.kind === "now" ? "the world now" : `${EYEBROW[q.kind]} · ${q.arg}`;
+}
+
+/** Markdown shown while the answer is on its way. */
+export function loadingMarkdown(label: string): string {
+  return header(label);
+}
+
 /** Markdown for an error, with the key link when the error is about the key or the plan. */
-export function errorToMarkdown(message: string): string {
+export function errorToMarkdown(message: string, asked?: string): string {
   const link = message.includes(KEY_URL) ? "" : `\n\n[Get your key](${KEY_URL})`;
-  return `${header("could not answer")}\n\n## ${md(message)}${link}`;
+  return `${header(asked ? `could not answer · ${asked}` : "could not answer")}\n\n## ${md(message)}${link}`;
 }
 
 function footer(updatedAt: string | null): string {

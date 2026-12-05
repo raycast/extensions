@@ -2,4 +2,4 @@
 
 ## [Initial Version] - {PR_MERGE_DATE}
 
-- World Now, Watch a Region and Ask the World commands.
+- World Now, Watch Region and Ask World commands.
