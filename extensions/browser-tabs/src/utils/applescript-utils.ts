@@ -75,7 +75,11 @@ const jumpToChromeTab = async (browser: string, tab: Tab) => {
 
 export const jumpToBrowserTab = async (browser: Application, tab: Tab) => {
   if (browser.bundleId === ARC_BUNDLE_ID || browser.bundleId === DIA_BUNDLE_ID) {
-    return await runAppleScriptOnArcAndDiaTab(browser, tab, "select", true);
+    const ret = await runAppleScriptOnArcAndDiaTab(browser, tab, "select", true);
+    if (isEmpty(ret)) {
+      return ret;
+    }
+    return await open(tab.url, browser);
   } else {
     const webKitRet = await jumpToWebkitTab(browser.name, tab);
     if (isEmpty(webKitRet)) {
@@ -92,18 +96,24 @@ export const jumpToBrowserTab = async (browser: Application, tab: Tab) => {
 };
 
 function scriptOnArcAndDia(browser: Application, tab: Tab, action: string, activate = false) {
+  const escapedUrl = tab.url.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
   return `
 tell application "${browser.name}"
     if (count of windows) is 0 then
         make new window
     end if
     set foundTab to false
-    repeat with aTab in every tab of first window
-        set currentURL to URL of aTab
-        if currentURL is equal to "${tab.url}" then
-            set foundTab to true
-            tell aTab to ${action}
-            exit repeat 
+    repeat with aWindow in every window
+        repeat with aTab in every tab of aWindow
+            set currentURL to URL of aTab
+            if currentURL is equal to "${escapedUrl}" then
+                set foundTab to true
+                tell aTab to ${action}
+                exit repeat
+            end if
+        end repeat
+        if foundTab is true then
+            exit repeat
         end if
     end repeat
     if foundTab is false then
