@@ -1,5 +1,10 @@
 # Installed Extensions Changelog
 
+## [Add Ask AI Support] - {PR_MERGE_DATE}
+
+- Add Ask Installed Extensions to answer questions about installed extensions, command counts, and update dates.
+- Add YAML evals for listing installed extensions, identifying the most recently updated extension, and handling an empty list.
+
 ## [Improve README] - {PR_MERGE_DATE}
 
 - Rewrite the README to explain what each command does.
