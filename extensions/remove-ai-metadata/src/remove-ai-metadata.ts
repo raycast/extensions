@@ -1,4 +1,5 @@
 import { environment, getSelectedFinderItems, showHUD, showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { basename, join } from "node:path";
 import { cleanImage, type Tools } from "./clean-image";
 import { ensureExifTool } from "./exiftool";
@@ -7,8 +8,8 @@ export default async function command() {
   let selection;
   try {
     selection = await getSelectedFinderItems();
-  } catch {
-    await showToast({ style: Toast.Style.Failure, title: "Open Finder and select one or more images" });
+  } catch (error) {
+    await showFailureToast(error, { title: "Open Finder and select one or more images" });
     return;
   }
   if (!selection.length) {
@@ -24,9 +25,8 @@ export default async function command() {
     });
     tools = { exiftool, config: join(environment.assetsPath, "generation.config") };
   } catch (error) {
-    toast.style = Toast.Style.Failure;
-    toast.title = "ExifTool is unavailable";
-    toast.message = error instanceof Error ? error.message : String(error);
+    await toast.hide();
+    await showFailureToast(error, { title: "ExifTool is unavailable" });
     return;
   }
   toast.title = "Checking image metadata…";
