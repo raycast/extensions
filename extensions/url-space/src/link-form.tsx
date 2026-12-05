@@ -80,13 +80,13 @@ export function LinkForm({
         url: (value) =>
           isHttpUrl(value?.trim() ?? "") ? undefined : "Enter a valid URL",
         title: (value) => {
-          const length = value?.trim().length ?? 0;
+          const length = [...(value?.trim() ?? "")].length;
           return length < 3 || length > 255
             ? "Title must be between 3 and 255 characters"
             : undefined;
         },
         description: (value) =>
-          (value?.trim().length ?? 0) > 512
+          [...(value?.trim() ?? "")].length > 512
             ? "Description must be at most 512 characters"
             : undefined,
         tags: (value) =>
@@ -288,7 +288,7 @@ export function LinkForm({
         ))}
       </Form.TagPicker>
       <Form.Separator />
-      <Form.Checkbox label="Favourite" {...itemProps.favourite} />
+      <Form.Checkbox label="Favorite" {...itemProps.favourite} />
       <Form.Checkbox label="For Later" {...itemProps.forLater} />
     </Form>
   );

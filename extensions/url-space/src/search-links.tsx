@@ -7,12 +7,14 @@ import {
   Keyboard,
   LaunchProps,
   List,
+  openExtensionPreferences,
   showToast,
   Toast,
 } from "@raycast/api";
 import { useCachedPromise, useCachedState } from "@raycast/utils";
 import { useState } from "react";
 import {
+  ApiError,
   deleteLink,
   Link,
   listCollections,
@@ -42,32 +44,34 @@ export default function Command(
   const tags = useCachedPromise(listTags, [], { onError });
   const collections = useCachedPromise(listCollections, [], { onError });
 
-  const { data, isLoading, pagination, mutate, revalidate } = useCachedPromise(
-    (searchText: string) =>
-      async ({ page }: { page: number }) => {
-        const { text, ...filters } = parseSearchQuery(
-          searchText,
-          tags.data ?? [],
-          collections.data ?? [],
-        );
-        const { data, pagination } = await listLinks({
-          query: text,
-          page: page + 1,
-          pageSize: PAGE_SIZE,
-          ...filters,
-        });
-        return {
-          data,
-          hasMore: pagination.currentPage < pagination.totalPages,
-        };
-      },
-    [debouncedSearchText],
-    {
-      keepPreviousData: true,
-      execute: tags.data !== undefined && collections.data !== undefined,
-      onError,
-    },
+  const query = parseSearchQuery(
+    debouncedSearchText,
+    tags.data ?? [],
+    collections.data ?? [],
   );
+
+  const { data, error, isLoading, pagination, mutate, revalidate } =
+    useCachedPromise(
+      ({ text, ...filters }: ReturnType<typeof parseSearchQuery>) =>
+        async ({ page }: { page: number }) => {
+          const { data, pagination } = await listLinks({
+            query: text,
+            page: page + 1,
+            pageSize: PAGE_SIZE,
+            ...filters,
+          });
+          return {
+            data,
+            hasMore: pagination.currentPage < pagination.totalPages,
+          };
+        },
+      [query],
+      {
+        keepPreviousData: true,
+        execute: tags.data !== undefined && collections.data !== undefined,
+        onError,
+      },
+    );
 
   const addFilter = (token: string) =>
     setSearchText((current) => addToken(current, token));
@@ -122,11 +126,12 @@ export default function Command(
     }
   }
 
-  const onSaved = () => {
+  const reload = () => {
     revalidate();
     tags.revalidate();
     collections.revalidate();
   };
+  const loadError = error ?? tags.error ?? collections.error;
 
   const [isShowingDetail, setIsShowingDetail] = useCachedState(
     "is-showing-detail",
@@ -144,7 +149,31 @@ export default function Command(
       pagination={pagination}
       filtering={false}
     >
-      <List.EmptyView icon={Icon.Link} title="No links found" />
+      {loadError ? (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Could not load links"
+          description={loadError.message}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Retry"
+                icon={Icon.ArrowClockwise}
+                onAction={reload}
+              />
+              {loadError instanceof ApiError && loadError.status === 401 && (
+                <Action
+                  title="Open Extension Preferences"
+                  icon={Icon.Gear}
+                  onAction={openExtensionPreferences}
+                />
+              )}
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <List.EmptyView icon={Icon.Link} title="No links found" />
+      )}
       {data?.map((link) => (
         <LinkItem
           key={link.id}
@@ -152,7 +181,7 @@ export default function Command(
           onAddFilter={addFilter}
           onSetFlags={setFlags}
           onDelete={remove}
-          onSaved={onSaved}
+          onSaved={reload}
           isShowingDetail={isShowingDetail}
           onToggleDetail={toggleDetail}
         />
@@ -184,7 +213,7 @@ function LinkItem({
 }) {
   const accessories: List.Item.Accessory[] = [
     ...(link.forLater ? [{ icon: Icon.Mug, tooltip: "For later" }] : []),
-    ...(link.favourite ? [{ icon: Icon.Heart, tooltip: "Favourite" }] : []),
+    ...(link.favourite ? [{ icon: Icon.Heart, tooltip: "Favorite" }] : []),
   ];
 
   return (
@@ -215,7 +244,7 @@ function LinkItem({
           <ActionPanel.Section>
             <Action
               title={
-                link.favourite ? "Remove from Favourites" : "Add to Favourites"
+                link.favourite ? "Remove from Favorites" : "Add to Favorites"
               }
               icon={Icon.Heart}
               shortcut={{
@@ -227,8 +256,8 @@ function LinkItem({
                   link,
                   { favourite: !link.favourite },
                   link.favourite
-                    ? "Removed from favourites"
-                    : "Added to favourites",
+                    ? "Removed from favorites"
+                    : "Added to favorites",
                 )
               }
             />
@@ -309,7 +338,7 @@ function LinkDetail({ link }: { link: Link }) {
           )}
           <List.Item.Detail.Metadata.Separator />
           <List.Item.Detail.Metadata.Label
-            title="Favourite"
+            title="Favorite"
             text={String(link.favourite)}
             icon={link.favourite ? Icon.Heart : undefined}
           />
