@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add WarpSearch MCP Server] - {PR_MERGE_DATE}
+
+- Add WarpSearch to the official registry: serverless full-text, vector and hybrid search for apps, RAG and agents. Hosted Streamable HTTP server at https://api.warpsearch.io/mcp with a Bearer API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add MailVeri MCP Server] - 2026-12-04
 
 - Add MailVeri to the official registry: verify email addresses before sending, with a status, a 0-100 quality score and a forwarding flag for each address, plus credit balance and bulk batch tools. 6 tools. Local stdio server `mailveri-mcp` from PyPI through `uvx`, configured with a `MAILVERI_API_KEY` environment variable.
