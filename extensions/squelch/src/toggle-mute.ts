@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ForIT LLC
+// SPDX-License-Identifier: MIT
+
 import { getApplications, open, showHUD } from "@raycast/api";
 
 export default async function Command() {
