@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { callMemberTool, type Json, ORIGIN } from "./lib/api";
 import { signOut } from "./lib/auth";
@@ -25,7 +25,8 @@ export default function Command() {
   const [strategy, setStrategy] = useState("");
   // Signed out from here: show that, rather than asking to sign in again at once.
   const [signedOut, setSignedOut] = useState(false);
-  const { data, isLoading, error, revalidate, pagination } = useCachedPromise(
+  // Not cached between runs: a member's saved addresses must not outlive a sign-out.
+  const { data, isLoading, error, revalidate, pagination } = usePromise(
     (q: string, s: string) => async (options: { page: number }) => {
       const args: Json = { limit: PAGE, offset: options.page * PAGE };
       if (q.trim()) args.query = q.trim();
@@ -34,7 +35,7 @@ export default function Command() {
       return { data: reply.checks ?? [], hasMore: reply.more === true };
     },
     [query, strategy],
-    { keepPreviousData: true, execute: !signedOut },
+    { execute: !signedOut },
   );
 
   return (

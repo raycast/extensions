@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
+import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
 import { callOpenTool, type Json, ToolError } from "./lib/api";
@@ -122,11 +122,7 @@ export default function Command() {
                 actions={
                   <ActionPanel>
                     <Action.OpenInBrowser title="Open Deal" url={deal.url} />
-                    <Action.OpenInBrowser
-                      title="Open Deal Directory"
-                      url={data.page}
-                      shortcut={Keyboard.Shortcut.Common.OpenWith}
-                    />
+                    <Action.OpenInBrowser title="Open Deal Directory" url={data.page} />
                     <Action.CopyToClipboard title="Copy Link" content={deal.url} />
                   </ActionPanel>
                 }

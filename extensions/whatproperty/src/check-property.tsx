@@ -14,6 +14,7 @@ import {
   useNavigation,
 } from "@raycast/api";
 import { useEffect, useRef, useState } from "react";
+import { usePromise } from "@raycast/utils";
 import { randomUUID } from "node:crypto";
 import { callMemberTool, ORIGIN, type Json } from "./lib/api";
 import { checkMarkdown, CheckMetadata } from "./lib/check-view";
@@ -168,16 +169,20 @@ function stoppedStage(sc: Json, facts: Facts): Stage {
   };
 }
 
-function CheckRunner({ facts, force = false }: { facts: Facts; force?: boolean }) {
+/**
+ * Runs one check. `nested`: pushed from another view, so it may name itself; run straight from
+ * the command with a link, it keeps Raycast's title.
+ */
+function CheckRunner({ facts, force = false, nested = false }: { facts: Facts; force?: boolean; nested?: boolean }) {
   const [stage, setStage] = useState<Stage>({ kind: "asking" });
   const started = useRef(false);
+  // One key for the whole check, so running it again after a sign-in never takes a second credit.
+  const key = useRef(`raycast-${randomUUID()}`).current;
   const { push } = useNavigation();
   const what = describe(facts);
 
-  useEffect(() => {
-    if (started.current) return;
-    started.current = true;
-    void (async () => {
+  async function run(confirm: boolean) {
+    if (confirm) {
       const ok = await confirmAlert({
         title: force ? "Check this property again?" : "Check this property?",
         message: `${what}\n\nA check uses 1 credit. A home you checked in the last 7 days comes back free.`,
@@ -185,39 +190,44 @@ function CheckRunner({ facts, force = false }: { facts: Facts; force?: boolean }
         primaryAction: { title: "Check · 1 Credit", style: Alert.ActionStyle.Default },
       });
       if (!ok) return setStage({ kind: "cancelled" });
-
-      const startedAt = Date.now();
-      const key = `raycast-${randomUUID()}`;
-      try {
-        let args: Json = { ...facts, idempotencyKey: key, image: false, ...(force ? { force: true } : {}) };
-        for (;;) {
-          const sc = await callMemberTool("run_check", args);
-          const status = str(sc.status);
-          if (status === "running") {
-            if (Date.now() - startedAt > WAIT_LIMIT_MS) return setStage({ kind: "slow" });
-            const rows = Object.values(obj(sc.progress))
-              .map((r) => str(obj(r).text))
-              .filter(Boolean);
-            setStage({ kind: "running", rows, seconds: Math.round((Date.now() - startedAt) / 1000) });
-            args = { idempotencyKey: key, image: false };
-            continue;
-          }
-          if (status === "created" || status === "already_checked") {
-            return setStage({ kind: "done", check: sc, repeat: status === "already_checked" });
-          }
-          return setStage(stoppedStage(sc, facts));
+    }
+    setStage({ kind: "running", rows: [], seconds: 0 });
+    const startedAt = Date.now();
+    try {
+      let args: Json = { ...facts, idempotencyKey: key, image: false, ...(force ? { force: true } : {}) };
+      for (;;) {
+        const sc = await callMemberTool("run_check", args);
+        const status = str(sc.status);
+        if (status === "running") {
+          if (Date.now() - startedAt > WAIT_LIMIT_MS) return setStage({ kind: "slow" });
+          const rows = Object.values(obj(sc.progress))
+            .map((r) => str(obj(r).text))
+            .filter(Boolean);
+          setStage({ kind: "running", rows, seconds: Math.round((Date.now() - startedAt) / 1000) });
+          args = { idempotencyKey: key, image: false };
+          continue;
         }
-      } catch (error) {
-        setStage({ kind: "failed", error: error as Error });
+        if (status === "created" || status === "already_checked") {
+          return setStage({ kind: "done", check: sc, repeat: status === "already_checked" });
+        }
+        return setStage(stoppedStage(sc, facts));
       }
-    })();
+    } catch (error) {
+      setStage({ kind: "failed", error: error as Error });
+    }
+  }
+
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    void run(true);
   }, []);
 
-  if (stage.kind === "failed") return <ErrorDetail error={stage.error} />;
+  if (stage.kind === "failed") return <ErrorDetail error={stage.error} onRetry={() => void run(false)} />;
   if (stage.kind === "needs") return <CheckForm facts={stage.facts} ask={stage.ask} />;
   if (stage.kind === "choose") {
     return (
-      <List navigationTitle="Which Home?">
+      <List navigationTitle={nested ? "Which Home?" : undefined}>
         <List.Section title="No home at that postcode has that address. Did you mean one of these? No credit has been used.">
           {stage.matches.map((m) => (
             <List.Item
@@ -227,7 +237,11 @@ function CheckRunner({ facts, force = false }: { facts: Facts; force?: boolean }
               subtitle={m.postcode}
               actions={
                 <ActionPanel>
-                  <Action title="Check This Home" icon={Icon.House} onAction={() => push(<CheckRunner facts={m} />)} />
+                  <Action
+                    title="Check This Home"
+                    icon={Icon.House}
+                    onAction={() => push(<CheckRunner facts={m} nested />)}
+                  />
                 </ActionPanel>
               }
             />
@@ -243,7 +257,7 @@ function CheckRunner({ facts, force = false }: { facts: Facts; force?: boolean }
       : checkMarkdown(check);
     return (
       <Detail
-        navigationTitle={str(check.address) || "Check"}
+        navigationTitle={nested ? str(check.address) || "Check" : undefined}
         markdown={markdown}
         metadata={<CheckMetadata check={check} />}
         actions={
@@ -253,7 +267,7 @@ function CheckRunner({ facts, force = false }: { facts: Facts; force?: boolean }
               <Action
                 title="Check Again · 1 Credit"
                 icon={Icon.ArrowClockwise}
-                onAction={() => push(<CheckRunner facts={facts} force />)}
+                onAction={() => push(<CheckRunner facts={facts} force nested />)}
               />
             ) : null}
             {str(check.address) ? (
@@ -302,7 +316,7 @@ function CheckRunner({ facts, force = false }: { facts: Facts; force?: boolean }
   return (
     <Detail
       isLoading={stage.kind === "running"}
-      navigationTitle="Checking"
+      navigationTitle={nested ? "Checking" : undefined}
       markdown={
         stage.kind === "asking"
           ? `# ${what}`
@@ -336,17 +350,18 @@ type FormValues = {
 function CheckForm({ facts = {}, ask }: { facts?: Facts; ask?: Ask }) {
   const { push } = useNavigation();
   const [error, setError] = useState<string | undefined>();
+  const [priceError, setPriceError] = useState<string | undefined>();
   const asks = new Set(ask?.fields ?? []);
   const suggested = ask?.suggested ?? {};
 
   function submit(values: FormValues) {
     const url = values.listingUrl?.trim() ?? "";
     if (url) {
-      if (asUrl(url)) return push(<CheckRunner facts={{ listingUrl: url }} />);
+      if (asUrl(url)) return push(<CheckRunner facts={{ listingUrl: url }} nested />);
       // An address pasted in the link's place: check it by its address.
       const address = asAddress(url);
       if (!address?.addressLine1) return setError("Paste a link to one home for sale, or give its address below.");
-      return push(<CheckRunner facts={address} />);
+      return push(<CheckRunner facts={address} nested />);
     }
     const postcode = values.postcode.trim().toUpperCase();
     const addressLine1 = values.addressLine1.trim();
@@ -356,17 +371,24 @@ function CheckForm({ facts = {}, ask }: { facts?: Facts; ask?: Ask }) {
       );
     }
     const price = Number(values.askingPrice.replace(/[£,\s]/g, ""));
-    if (asks.has("askingPrice") && !(price > 0)) return setError("Give an asking price, or what it is worth.");
+    if (asks.has("askingPrice") && !(price > 0)) return setPriceError("Give an asking price, or what it is worth.");
     const bedrooms = Number(values.bedrooms ?? "");
+    // Type and bedrooms an earlier answer gave carry on when this form does not ask for them again.
+    const kept: Facts = {
+      ...(facts.propertyType ? { propertyType: facts.propertyType } : {}),
+      ...(facts.bedrooms != null ? { bedrooms: facts.bedrooms } : {}),
+    };
     push(
       <CheckRunner
         facts={{
+          ...kept,
           postcode,
           addressLine1,
           ...(Number.isFinite(price) && price > 0 ? { askingPrice: Math.round(price) } : {}),
           ...(values.propertyType ? { propertyType: values.propertyType } : {}),
           ...(values.bedrooms && Number.isInteger(bedrooms) && bedrooms >= 0 ? { bedrooms } : {}),
         }}
+        nested
       />,
     );
   }
@@ -396,7 +418,13 @@ function CheckForm({ facts = {}, ask }: { facts?: Facts; ask?: Ask }) {
           <Form.Description text="Or check it by its address" />
         </>
       )}
-      <Form.TextField id="postcode" title="Postcode" placeholder="NE11 0HD" defaultValue={facts.postcode} />
+      <Form.TextField
+        id="postcode"
+        title="Postcode"
+        placeholder="NE11 0HD"
+        defaultValue={facts.postcode}
+        onChange={() => setError(undefined)}
+      />
       <Form.TextField
         id="addressLine1"
         title="First Line"
@@ -410,6 +438,8 @@ function CheckForm({ facts = {}, ask }: { facts?: Facts; ask?: Ask }) {
         title="Asking Price"
         placeholder={asks.has("askingPrice") ? "In pounds" : "Optional, in pounds"}
         defaultValue={facts.askingPrice ? String(facts.askingPrice) : undefined}
+        error={priceError}
+        onChange={() => setPriceError(undefined)}
       />
       {asks.has("propertyType") ? (
         <Form.Dropdown
@@ -442,14 +472,10 @@ function CheckForm({ facts = {}, ask }: { facts?: Facts; ask?: Ask }) {
 
 export default function Command(props: LaunchProps<{ arguments: Arguments.CheckProperty }>) {
   const given = props.arguments.listing?.trim() ?? "";
-  const [nearby, setNearby] = useState<string | null>(given ? given : null);
-
-  useEffect(() => {
-    if (!given) void listingNearby().then(setNearby);
-  }, []);
+  const { data: nearby, isLoading } = usePromise(listingNearby, [], { execute: !given });
 
   if (given && asUrl(given)) return <CheckRunner facts={{ listingUrl: given }} />;
   if (given) return <CheckForm facts={asAddress(given) ?? {}} />;
-  if (nearby === null) return <Form isLoading />;
+  if (isLoading || nearby === undefined) return <Form isLoading />;
   return <CheckForm facts={{ listingUrl: nearby || undefined }} />;
 }

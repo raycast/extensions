@@ -92,7 +92,8 @@ function areaMarkdown(a: Json): string {
     .join("\n\n");
 }
 
-function AreaDetail({ place }: { place: string }) {
+/** `nested`: pushed from a choice of places, so it may name itself; the command's root keeps Raycast's title. */
+function AreaDetail({ place, nested = false }: { place: string; nested?: boolean }) {
   const { data, isLoading, error, revalidate } = usePromise(
     (p: string) => callOpenTool("area_market", { place: p }),
     [place],
@@ -101,7 +102,7 @@ function AreaDetail({ place }: { place: string }) {
   const choices = arr(data?.choices).map(obj);
   if (data && choices.length) {
     return (
-      <List navigationTitle={`Which ${place}?`}>
+      <List navigationTitle={nested ? `Which ${place}?` : undefined}>
         {choices.map((c) => {
           const name = str(c.town) || str(c.council);
           // The council, which the server resolves by itself: the town's name would bring this list back.
@@ -114,7 +115,7 @@ function AreaDetail({ place }: { place: string }) {
               subtitle={str(c.town) ? str(c.council) : undefined}
               actions={
                 <ActionPanel>
-                  <Action.Push title="Show Area" target={<AreaDetail place={target} />} />
+                  <Action.Push title="Show Area" target={<AreaDetail place={target} nested />} />
                 </ActionPanel>
               }
             />
