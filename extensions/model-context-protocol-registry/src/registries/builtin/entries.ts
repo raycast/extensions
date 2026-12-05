@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "valuedge-stock-analysis",
+    title: "Stock Analysis by ValuEdge",
+    description:
+      "Hosted stock research with ticker lookup, fundamentals, valuation, and stock comparisons. Ticker lookup is available without sign-in; expanded research uses ValuEdge OAuth and account allowances.",
+    icon: "https://raw.githubusercontent.com/kkfir13/valuedge-mcp/main/assets/valuedge-400.png",
+    homepage: "https://valuedge.app/connect/stock-analysis-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://valuedge.app/mcp/stock-analysis"],
+    },
+    remoteUrl: "https://valuedge.app/mcp/stock-analysis",
+  },
+  {
     name: "mailveri",
     title: "MailVeri",
     description:

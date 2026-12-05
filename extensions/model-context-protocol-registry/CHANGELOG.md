@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Stock Analysis by ValuEdge MCP Server] - {PR_MERGE_DATE}
+
+- Add Stock Analysis by ValuEdge to the official registry for ticker lookup, fundamentals, valuation, and stock comparisons. Ticker lookup is available without signing in; expanded research uses ValuEdge OAuth and account allowances. Hosted Streamable HTTP with a direct Raycast connection option and an `mcp-remote` fallback.
+
 ## [Add MailVeri MCP Server] - 2026-12-04
 
 - Add MailVeri to the official registry: verify email addresses before sending, with a status, a 0-100 quality score and a forwarding flag for each address, plus credit balance and bulk batch tools. 6 tools. Local stdio server `mailveri-mcp` from PyPI through `uvx`, configured with a `MAILVERI_API_KEY` environment variable.
