@@ -14,6 +14,7 @@ import {
   Keyboard,
 } from "@raycast/api";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { usePromise } from "@raycast/utils";
 import { listTailscalePeers, matchingTailscalePeers } from "./address-discovery";
 import { browseSmbServersStream } from "./bonjour";
 import { connectionHostsForServer, loadConfig, mountHostHintsForServer, saveConfig } from "./config";
@@ -27,7 +28,7 @@ import {
   serverReachability,
   volumeDiskUsage,
 } from "./share-status";
-import { MountRecord, isShareMounted, listSmbMounts, listSharesWithFallback } from "./smb";
+import { isShareMounted, listSmbMounts, listSharesWithFallback } from "./smb";
 import { ServerEditorForm } from "./server-editor-form";
 import { DraftServer, SmbServer } from "./types";
 import { unmountShare, unmountServerShares } from "./unmount-runner";
@@ -63,40 +64,39 @@ function ServerSharesView({
   onChanged: () => void;
 }) {
   const { pop } = useNavigation();
-  const [mounts, setMounts] = useState<MountRecord[]>([]);
-  const [usage, setUsage] = useState<Record<string, string>>({});
-  const [availableCount, setAvailableCount] = useState<number | undefined>();
-  const [loading, setLoading] = useState(true);
-
-  const refresh = useCallback(async () => {
-    setLoading(true);
-    const m = await listSmbMounts();
-    setMounts(m);
-    const hosts = connectionHostsForServer(server);
-    const mountHints = mountHostHintsForServer(server);
-    const nextUsage: Record<string, string> = {};
-    for (const share of server.shares) {
-      const hit = isShareMounted(m, mountHints, share);
-      if (hit) {
-        const disk = await volumeDiskUsage(hit.volumePath);
-        nextUsage[share] = disk ? formatDiskUsage(disk) : "—";
+  const {
+    data,
+    isLoading: loading,
+    revalidate: refresh,
+  } = usePromise(
+    async (server: SmbServer, reach: ServerReachability) => {
+      const m = await listSmbMounts();
+      const hosts = connectionHostsForServer(server);
+      const mountHints = mountHostHintsForServer(server);
+      const nextUsage: Record<string, string> = {};
+      for (const share of server.shares) {
+        const hit = isShareMounted(m, mountHints, share);
+        if (hit) {
+          const disk = await volumeDiskUsage(hit.volumePath);
+          nextUsage[share] = disk ? formatDiskUsage(disk) : "—";
+        }
       }
-    }
-    setUsage(nextUsage);
-
-    if (reach.online && server.username) {
-      const orderedHosts = reach.hostUsed
-        ? [reach.hostUsed, ...hosts.filter((host) => host !== reach.hostUsed)]
-        : hosts;
-      const listed = await listSharesWithFallback(orderedHosts, server.username);
-      if (listed.shares.length) setAvailableCount(listed.shares.length);
-    }
-    setLoading(false);
-  }, [server, reach.online]);
-
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
+      let availableCount: number | undefined;
+      if (reach.online && server.username) {
+        const orderedHosts = reach.hostUsed
+          ? [reach.hostUsed, ...hosts.filter((host) => host !== reach.hostUsed)]
+          : hosts;
+        const listed = await listSharesWithFallback(orderedHosts, server.username);
+        if (listed.shares.length) availableCount = listed.shares.length;
+      }
+      return { mounts: m, usage: nextUsage, availableCount };
+    },
+    [server, reach],
+    { failureToastOptions: { title: "Could not load share status" } },
+  );
+  const mounts = data?.mounts ?? [];
+  const usage = data?.usage ?? {};
+  const availableCount = data?.availableCount;
 
   const mountHints = mountHostHintsForServer(server);
 
@@ -219,27 +219,39 @@ export default function Command({ launchContext }: LaunchProps) {
     typeof launchContext?.editServerId === "string" ? launchContext.editServerId : undefined;
   const editScreenPushed = useRef(false);
 
-  const refreshConfigured = useCallback(async () => {
-    const cfg = await loadConfig();
-    configuredServersRef.current = cfg.servers;
-    const [mounts, tailscale] = await Promise.all([listSmbMounts(), listTailscalePeers()]);
-    const rows: ConfiguredRow[] = [];
-    for (const server of cfg.servers) {
-      const reach = await serverReachability(server);
-      const counts = mountedShareCounts(server, mounts);
-      const peers = matchingTailscalePeers(server.host, tailscale.peers);
-      rows.push({
-        server,
-        reach,
-        alternateAddress: server.altHosts.find(Boolean) || (peers.length === 1 ? peers[0].ip : undefined),
-        seenOnLan: false,
-        mounted: counts.mounted,
-        total: counts.total,
-      });
-    }
-    setConfigured(rows);
-    return rows;
-  }, []);
+  const { isLoading: configuredLoading, revalidate: refreshConfigured } = usePromise(
+    async () => {
+      const cfg = await loadConfig();
+      configuredServersRef.current = cfg.servers;
+      const [mounts, tailscale] = await Promise.all([listSmbMounts(), listTailscalePeers()]);
+      const rows: ConfiguredRow[] = [];
+      for (const server of cfg.servers) {
+        const reach = await serverReachability(server);
+        const counts = mountedShareCounts(server, mounts);
+        const peers = matchingTailscalePeers(server.host, tailscale.peers);
+        rows.push({
+          server,
+          reach,
+          alternateAddress: server.altHosts.find(Boolean) || (peers.length === 1 ? peers[0].ip : undefined),
+          seenOnLan: false,
+          mounted: counts.mounted,
+          total: counts.total,
+        });
+      }
+      return rows;
+    },
+    [],
+    {
+      failureToastOptions: { title: "Could not load server status" },
+      onData: (rows) =>
+        setConfigured((previous) =>
+          rows.map((row) => ({
+            ...row,
+            seenOnLan: previous.find((item) => item.server.id === row.server.id)?.seenOnLan ?? false,
+          })),
+        ),
+    },
+  );
 
   const reloadAll = useCallback(async () => {
     setLoading(true);
@@ -249,11 +261,7 @@ export default function Command({ launchContext }: LaunchProps) {
   }, [refreshConfigured]);
 
   useEffect(() => {
-    void refreshConfigured().finally(() => setLoading(false));
-  }, [refreshConfigured]);
-
-  useEffect(() => {
-    if (!editRequestedServerId || loading || editScreenPushed.current) return;
+    if (!editRequestedServerId || loading || configuredLoading || editScreenPushed.current) return;
     const row = configured.find((entry) => entry.server.id === editRequestedServerId);
     if (!row) return;
     editScreenPushed.current = true;
@@ -275,7 +283,7 @@ export default function Command({ launchContext }: LaunchProps) {
         }}
       />,
     );
-  }, [configured, editRequestedServerId, loading, push, refreshConfigured]);
+  }, [configured, editRequestedServerId, loading, configuredLoading, push, refreshConfigured]);
 
   useEffect(() => {
     const ac = new AbortController();
@@ -406,7 +414,7 @@ export default function Command({ launchContext }: LaunchProps) {
   }
 
   return (
-    <List isLoading={loading} searchBarPlaceholder="Filter servers — status of shares and volumes">
+    <List isLoading={loading || configuredLoading} searchBarPlaceholder="Filter servers — status of shares and volumes">
       {configured.length === 0 && discovered.length === 0 && !loading && (
         <List.EmptyView
           title="No servers yet"

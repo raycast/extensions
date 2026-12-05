@@ -592,6 +592,7 @@ function DiscoverStep({ resumeTo }: { resumeTo?: WizardStep } = {}) {
 
 export default function Command() {
   const { hydrateFromConfig } = useWizard();
+  const { push } = useNavigation();
   const [ready, setReady] = useState(false);
   const [resumeTo, setResumeTo] = useState<WizardStep | undefined>();
   const [showWelcome, setShowWelcome] = useState(false);
@@ -646,7 +647,7 @@ export default function Command() {
               icon={Icon.Gear}
               onAction={async () => {
                 await LocalStorage.setItem("network-shares-welcome-seen", true);
-                setShowWelcome(false);
+                push(<DiscoverStep />);
               }}
             />
           </ActionPanel>
