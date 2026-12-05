@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "propheus-digital-atlas",
+    title: "Propheus Digital Atlas",
+    description:
+      "Real-world US location intelligence for AI agents across all 50 states: demographics, household spending, livability scores, H3-9 spatial economics, places, drive/walk trade areas, lookalike area similarity, and site scorecards across 20 tools. Hosted remote Streamable HTTP server with OAuth 2.1 sign-in (or optional Bearer API key); new accounts include 1,000 free trial credits.",
+    icon: "https://propheus.com/icon-512.png",
+    homepage: "https://propheus.com/digital-atlas/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.propheus.com/mcp"],
+    },
+    remoteUrl: "https://mcp.propheus.com/mcp",
+  },
+  {
     name: "mailveri",
     title: "MailVeri",
     description:
