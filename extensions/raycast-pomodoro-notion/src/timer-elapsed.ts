@@ -18,29 +18,14 @@ import {
 const POMODORO_STATUS_COMMAND = "pomodoro-status";
 const FINISH_CURRENT_SESSION_COMMAND = "finish-current-session";
 
-async function openPomodoroStatus(): Promise<boolean> {
+async function openPomodoroStatus(): Promise<void> {
   try {
     await launchCommand({
       name: POMODORO_STATUS_COMMAND,
       type: LaunchType.UserInitiated,
     });
-    return true;
   } catch (error) {
     await showFailureToast(error, { title: "Could not open Pomodoro Status" });
-    return false;
-  }
-}
-
-async function openFinishCurrentSession(): Promise<boolean> {
-  try {
-    await launchCommand({
-      name: FINISH_CURRENT_SESSION_COMMAND,
-      type: LaunchType.UserInitiated,
-    });
-    return true;
-  } catch (error) {
-    await showFailureToast(error, { title: "Could not open Finish Current Session" });
-    return false;
   }
 }
 
@@ -73,15 +58,19 @@ export default async function Command() {
     }
 
     await stopLoopingAudio();
-    await cancelTimerScheduler();
     await playAlarmForSession(loaded.id, config, { force: true });
 
-    const opened = await openFinishCurrentSession();
-    if (opened) {
+    try {
+      await launchCommand({
+        name: FINISH_CURRENT_SESSION_COMMAND,
+        type: LaunchType.UserInitiated,
+      });
       await markHardStopNotified(loaded.id);
-    } else {
-      // Leave retry path: clear notified flag and reschedule hard-stop wake.
+      await cancelTimerScheduler();
+    } catch (error) {
+      await showFailureToast(error, { title: "Could not open Finish Current Session" });
       await clearHardStopNotified();
+      // Reschedule a hard-stop retry wake (sync schedules even when next snooze is null).
       await syncTimerScheduler(loaded);
     }
     return;

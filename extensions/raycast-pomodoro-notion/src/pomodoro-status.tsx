@@ -39,6 +39,7 @@ import {
   saveSession,
   snoozeHardStopDeadline,
   snoozeHardStopMs,
+  snoozeRepeatIndex,
   type PomodoroSession,
 } from "./lib/pomodoro-state";
 import {
@@ -47,7 +48,7 @@ import {
   getWorkSessionTypes,
   type PomodoroConfig,
 } from "./lib/preferences";
-import { cancelTimerScheduler, syncTimerScheduler } from "./lib/timer-scheduler";
+import { cancelTimerScheduler, claimSnoozeIndex, syncTimerScheduler } from "./lib/timer-scheduler";
 
 function formatDateTime(iso: string): string {
   return new Date(iso).toLocaleString("en-US", { hour12: false });
@@ -116,8 +117,24 @@ export default function PomodoroStatusCommand() {
       const activeSession = session;
 
       if (awaitingHandledSessionIdRef.current === activeSession.id) {
-        // 鐘は初回のみ。以降のスヌーズは timer-elapsed が鳴らす。
-        // 毎ティックで sync すると期限直後に次枠へ進めて現在の sleep を cancel する。
+        // Status を開いたままのときのフォールバック。due の鐘だけ claim して鳴らし、
+        // 毎ティックの sync / cancel はしない（shell sleep を潰さない）。
+        if (isSnoozeHardStopReached(activeSession, tick)) {
+          return;
+        }
+
+        const overtimeMs = snapshot?.overtimeMs ?? 0;
+        const index = snoozeRepeatIndex(overtimeMs, config);
+        if (index <= 0) {
+          return;
+        }
+
+        if (!(await claimSnoozeIndex(activeSession.id, index))) {
+          return;
+        }
+
+        await playAlarmForSession(activeSession.id, config, { force: true });
+        await syncTimerScheduler(activeSession);
         return;
       }
 
@@ -128,16 +145,7 @@ export default function PomodoroStatusCommand() {
     }
 
     void handleAwaitingConfirmation();
-  }, [config, snapshot, session]);
-
-  useEffect(() => {
-    // awaiting に入ったときだけ次のスヌーズを組む。鐘は timer-elapsed 側。
-    if (!session || snapshot?.displayStatus !== "awaiting_confirmation") {
-      return;
-    }
-
-    void syncTimerScheduler(session);
-  }, [session, snapshot?.displayStatus]);
+  }, [config, snapshot, session, tick]);
 
   async function applySessionUpdate(updated: PomodoroSession | null) {
     if (updated) {

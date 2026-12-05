@@ -10,6 +10,10 @@ const TIMER_ELAPSED_NOTIFIED_KEY = "timer-elapsed-notified-session-id";
 const SNOOZE_NOTIFIED_KEY = "timer-snooze-notified";
 const HARD_STOP_NOTIFIED_KEY = "timer-hard-stop-notified-session-id";
 const TIMER_ELAPSED_COMMAND = "timer-elapsed";
+/** Keep a due sleep only while its process is still alive and the deadline is recent. */
+const BRIEF_PENDING_GRACE_MS = 5_000;
+/** When hard-stop finish UI fails to open, wake timer-elapsed again after this delay. */
+const HARD_STOP_RETRY_MS = 10_000;
 
 type TimerSchedulerKind = "elapsed" | "snooze";
 
@@ -23,6 +27,33 @@ type TimerSchedulerState = {
 
 function escapeShellArgument(value: string): string {
   return `'${value.replace(/'/g, `'\\''`)}'`;
+}
+
+function isPidAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** True when fireAt just crossed and the shell sleep is still running (ceil rounding). */
+function isBrieflyPendingLive(current: TimerSchedulerState, now: number): boolean {
+  const fireMs = new Date(current.fireAt).getTime();
+  if (!Number.isFinite(fireMs)) {
+    return false;
+  }
+
+  if (fireMs > now + 1_500) {
+    return false;
+  }
+
+  if (fireMs <= now - BRIEF_PENDING_GRACE_MS) {
+    return false;
+  }
+
+  return isPidAlive(current.pid);
 }
 
 export function buildCommandDeeplink(
@@ -202,24 +233,44 @@ export async function syncTimerScheduler(session: PomodoroSession | null): Promi
   const snapshot = getSessionSnapshot(session, now);
   if (snapshot.displayStatus === "awaiting_confirmation") {
     const current = await getTimerSchedulerState();
-    // Due/in-flight reminder must stay until timer-elapsed claims it.
-    // nextSnoozeFireDate already advances past a crossed deadline; canceling
-    // here would skip that alarm while Status is open and syncing.
-    if (current && current.sessionId === session.id) {
-      const currentFireMs = new Date(current.fireAt).getTime();
-      if (Number.isFinite(currentFireMs) && currentFireMs <= now + 1500) {
-        return;
-      }
+    // Keep a briefly-due live sleep so Status sync does not cancel it mid-fire.
+    // After restart the pid is dead — replace that stale state instead of keeping it forever.
+    if (current && current.sessionId === session.id && isBrieflyPendingLive(current, now)) {
+      return;
     }
 
     const next = nextSnoozeFireDate(session, config, now);
     if (!next) {
+      // Hard stop already reached: keep waking until finish UI opens successfully.
+      if (await hasHardStopBeenNotified(session.id)) {
+        await cancelTimerScheduler();
+        return;
+      }
+
+      const retryAt = new Date(now + HARD_STOP_RETRY_MS).toISOString();
+      if (
+        current &&
+        current.sessionId === session.id &&
+        current.fireAt === retryAt &&
+        isPidAlive(current.pid)
+      ) {
+        return;
+      }
+
+      if (current && current.sessionId === session.id) {
+        const fireMs = new Date(current.fireAt).getTime();
+        if (Number.isFinite(fireMs) && fireMs > now && fireMs <= now + HARD_STOP_RETRY_MS + 1_000 && isPidAlive(current.pid)) {
+          return;
+        }
+      }
+
       await cancelTimerScheduler();
+      await scheduleOpenAt(session, retryAt, "snooze");
       return;
     }
 
     const fireAt = next.toISOString();
-    if (current && current.sessionId === session.id && current.fireAt === fireAt) {
+    if (current && current.sessionId === session.id && current.fireAt === fireAt && isPidAlive(current.pid)) {
       return;
     }
 
