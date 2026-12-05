@@ -1,0 +1,115 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "smb-network-shares",
+  "title": "Network Shares",
+  "description": "Discover SMB servers, save shares, and mount, unmount, or browse them with alternate network addresses.",
+  "icon": "icon.png",
+  "author": "kevinvla",
+  "categories": [
+    "Productivity",
+    "System"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "menu-bar",
+      "title": "Menu Bar",
+      "description": "Menu bar pulse for configured network shares; browse mounted folders",
+      "mode": "menu-bar",
+      "interval": "5m",
+      "icon": "icon.png"
+    },
+    {
+      "name": "shares-status",
+      "title": "Shares Status",
+      "description": "Online/offline, IPs, mounted paths, and free space for configured and discovered share servers",
+      "mode": "view"
+    },
+    {
+      "name": "search-shares",
+      "title": "Search Shares",
+      "description": "Filter configured shares by name and mount, open, unmount, or copy URL",
+      "mode": "view"
+    },
+    {
+      "name": "browse-share",
+      "title": "Browse Share",
+      "description": "Browse a mounted share folder in Raycast (opened from Menu Bar or Search)",
+      "mode": "view"
+    },
+    {
+      "name": "setup-network-shares",
+      "title": "Setup Network Shares",
+      "description": "Choose servers, sign in with macOS, select shares, and save your setup",
+      "mode": "view"
+    },
+    {
+      "name": "mount-all-shares",
+      "title": "Mount All Shares",
+      "description": "Mount every share on every saved server with live progress",
+      "mode": "no-view"
+    },
+    {
+      "name": "mount-shares",
+      "title": "Mount Shares",
+      "description": "Pick a saved server and mount its shares",
+      "mode": "view"
+    },
+    {
+      "name": "unmount-managed-shares",
+      "title": "Unmount All Shares",
+      "description": "Unmount every configured share from all saved servers",
+      "mode": "no-view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "useAlternateAddresses",
+      "label": "Use Alternate Addresses",
+      "title": "Try Alternate Addresses",
+      "description": "When enabled, try saved alternate addresses after the primary address is unreachable.",
+      "type": "checkbox",
+      "required": false,
+      "default": true
+    },
+    {
+      "name": "draftResumeMinutes",
+      "title": "Setup Draft Duration",
+      "description": "Minutes to keep an unfinished Setup draft. Set to 0 to disable draft saving and resume.",
+      "type": "textfield",
+      "required": false,
+      "default": "5",
+      "placeholder": "5"
+    },
+    {
+      "name": "configFolder",
+      "title": "Config Folder",
+      "description": "Optional folder for config.json sync (Dropbox, iCloud, etc.). Passwords are handled by macOS.",
+      "type": "directory",
+      "required": false
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.13.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "eslint": "^10.16.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\n  If you want to publish to the Raycast Store, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
