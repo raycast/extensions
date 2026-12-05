@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Taskade MCP Server] - {PR_MERGE_DATE}
+
+- Add Taskade to the official registry: manage Taskade projects, tasks, AI agents and automations from your AI assistant. Hosted Streamable HTTP server at https://www.taskade.com/mcp with OAuth sign-in (PKCE, dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Node4 MCP Server] - 2026-12-08
 
 - Add Node4 to the official registry: ask about a Node4 proxy account (connection limits, bandwidth, proxies and logins, health checks, renewals and invoices) and get connection strings with targeting. Hosted Streamable HTTP server at https://node4.io/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
