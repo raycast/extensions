@@ -7,10 +7,13 @@ import { promisify } from "node:util";
 const execFileAsync = promisify(execFile);
 
 // ExifTool by Phil Harvey (https://exiftool.org), as published on npm by
-// photostructure/exiftool-vendored.pl. Published npm versions are immutable,
-// and the integrity value matches the one npm records in package-lock.json.
+// photostructure/exiftool-vendored.pl. Published npm versions are immutable, so
+// the author cannot change this tarball. The download must match both pinned
+// hashes: SHA256 is the tarball's SHA-256 digest, and INTEGRITY is the SHA-512
+// value npm publishes for this version (`npm view exiftool-vendored.pl@13.65.0 dist.integrity`).
 export const EXIFTOOL_VERSION = "13.65.0";
 const TARBALL = `https://registry.npmjs.org/exiftool-vendored.pl/-/exiftool-vendored.pl-${EXIFTOOL_VERSION}.tgz`;
+const SHA256 = "7d9e7ba967b5e06c39a8f56ff2c895eb18e75a37b621bf0c7b0ff9ec12084d0d";
 const INTEGRITY = "sha512-EtW2o8ZoysjzHdk/Ag9d1zmuUuHD7YOjB+s30VUpq8PXdCuMZ7iKUJN5eqhOETfUhu3naIhbsvdeT58CTz0LdQ==";
 
 async function exists(path: string) {
@@ -40,8 +43,11 @@ export async function ensureExifTool(directory: string, onDownload?: () => void)
   }
   if (!response.ok) throw new Error(`Could not download ExifTool (HTTP ${response.status}).`);
   const archive = Buffer.from(await response.arrayBuffer());
-  const digest = `sha512-${createHash("sha512").update(archive).digest("base64")}`;
-  if (digest !== INTEGRITY) throw new Error("The downloaded ExifTool failed its integrity check.");
+  const sha256 = createHash("sha256").update(archive).digest("hex");
+  const sha512 = `sha512-${createHash("sha512").update(archive).digest("base64")}`;
+  if (sha256 !== SHA256 || sha512 !== INTEGRITY) {
+    throw new Error("The downloaded ExifTool failed its integrity check.");
+  }
 
   await mkdir(directory, { recursive: true });
   const staging = await mkdtemp(join(directory, ".exiftool-"));
