@@ -1,5 +1,9 @@
 # Terminal Finder Changelog
 
+## [Add Rex Support] - {PR_MERGE_DATE}
+
+- Added support for [Rex](https://www.superlogical.com/rex) by Superlogical
+
 ## [Add Tern Support] - 2026-10-14
 
 - Added support for [Tern](https://stencil.so/tern)
