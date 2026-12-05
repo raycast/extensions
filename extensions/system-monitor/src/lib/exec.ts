@@ -30,8 +30,8 @@ export const execTail = async (
     let buffer = "";
     let settled = false;
     let timedOut = false;
-    let timeoutTimer: ReturnType<typeof setTimeout>;
-    let failSafeTimer: ReturnType<typeof setTimeout>;
+    const timeoutTimer: ReturnType<typeof setTimeout>;
+    const failSafeTimer: ReturnType<typeof setTimeout>;
 
     const timeoutErrorMessage = `${file} timed out after ${timeoutMs}ms`;
 
