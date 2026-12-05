@@ -2,7 +2,7 @@
 
 ## [Microsoft Store Link] - {PR_MERGE_DATE}
 
-- Added a link to Leaf Calendar on the Microsoft Store to the README.
+- Added a link to Leaf Calendar on the Microsoft Store to the README and the extension description.
 
 ## [Initial Version] - 2026-10-29
 
