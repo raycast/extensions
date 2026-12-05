@@ -285,6 +285,22 @@ describe("searchTokens, getNetworks, validateKey", () => {
     expect(capturedVariables?.phrase).toBe("$PEPE");
   });
 
+  it("asks Codex for volume summed across all of a token's pools", async () => {
+    let capturedQuery: string | undefined;
+    fetchMock.mockImplementation(async (_url: string, init: RequestInit) => {
+      const body = JSON.parse(init.body as string);
+      if (body.query.includes("GetNetworks")) {
+        return jsonResponse(200, { data: { getNetworks: [] } });
+      }
+      capturedQuery = body.query;
+      return jsonResponse(200, { data: { filterTokens: { results: [] } } });
+    });
+
+    const { searchTokens } = await import("./codex");
+    await searchTokens("key", "pepe");
+    expect(capturedQuery).toMatch(/\buseAggregatedStats:\s*true\b/);
+  });
+
   it("only includes a network filter when networkId is set", async () => {
     const capturedVariables: Record<string, unknown>[] = [];
     fetchMock.mockImplementation(async (_url: string, init: RequestInit) => {
