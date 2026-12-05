@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "meantime",
   "title": "Meantime",
-  "description": "Any time, timestamp or epoch, in every zone you care about. Meanwhile, in Tokyo…",
+  "description": "Convert times, timestamps, epochs and log lines across your time zones, with each zone's day drawn from real sunrise and sunset.",
   "icon": "meantime.png",
   "author": "chezbrood",
   "license": "MIT",
@@ -89,6 +89,7 @@
   ],
   "dependencies": {
     "@raycast/api": "^2.13.1",
+    "@raycast/utils": "^2.3.3",
     "luxon": "^3.7.2"
   },
   "devDependencies": {
@@ -104,7 +105,6 @@
     "build": "ray build",
     "dev": "ray develop",
     "lint": "ray lint",
-    "fix-lint": "ray lint --fix",
-    "test": "node --test src/*.test.ts"
+    "fix-lint": "ray lint --fix"
   }
 }

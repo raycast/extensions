@@ -1,4 +1,5 @@
-import { List, Toast, getSelectedText, showToast } from "@raycast/api";
+import { List, getSelectedText } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useEffect, useState } from "react";
 
 import { ConvertTime } from "./convert-time";
@@ -14,9 +15,11 @@ export default function Command() {
   useEffect(() => {
     getSelectedText()
       .then((selected) => setText(selected.trim().slice(0, MAX)))
-      .catch(async () => {
+      .catch(async (error: unknown) => {
+        // Keep going with now; the toast carries the real reason (nothing selected,
+        // no Accessibility permission, an app that won't share its selection).
         setText("");
-        await showToast({ style: Toast.Style.Failure, title: "No text selected", message: "Showing now instead." });
+        await showFailureToast(error, { title: "Couldn't read the selection, showing now" });
       });
   }, []);
 

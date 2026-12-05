@@ -6,11 +6,11 @@ import {
   Keyboard,
   LaunchProps,
   List,
-  LocalStorage,
   environment,
   getPreferenceValues,
 } from "@raycast/api";
 import { DateTime } from "luxon";
+import { useLocalStorage } from "@raycast/utils";
 import { useEffect, useMemo, useState } from "react";
 
 import { readAll } from "./reader";
@@ -34,7 +34,7 @@ import {
 
 const PINS_KEY = "pins";
 const DEFAULT_PINS = ["local", "UTC"];
-const TOP_KEY = "top";
+const TOP_KEY = "top-zone"; // JSON, as useLocalStorage keeps it
 const DEFAULT_TOP = "local"; // Local starts on top; "" means nothing is kept there
 
 type Row = Zone & { pinned: boolean };
@@ -53,42 +53,32 @@ function shortcut(modifiers: Keyboard.KeyModifier[], key: Keyboard.KeyEquivalent
   return { modifiers, key };
 }
 
-export default function Command(props: LaunchProps<{ arguments: { input?: string } }>) {
+export default function Command(props: LaunchProps<{ arguments: Arguments.ConvertTime }>) {
   return <ConvertTime initial={props.fallbackText ?? props.arguments.input ?? ""} />;
 }
 
 // The whole view, starting from some text: typed, a fallback search, or a selection.
 export function ConvertTime(props: { initial: string }) {
-  const { clock24, order = "west" } = getPreferenceValues<{ clock24: boolean; order?: "west" | "east" | "mine" }>();
+  const { clock24, order = "west" } = getPreferenceValues<Preferences>();
   const [search, setSearch] = useState(props.initial);
   const [shift, setShift] = useState(0); // minutes moved with the keys
   const [choice, setChoice] = useState(0); // which reading, when there's more than one
-  const [pins, setPins] = useState<string[]>(DEFAULT_PINS);
-  const [top, setTop] = useState<string>(DEFAULT_TOP); // the zone kept first, whatever the order
+  // Saved before the view changes; a failed save shows its own failure toast.
+  const stored = useLocalStorage<string[]>(PINS_KEY, DEFAULT_PINS);
+  const pins = Array.isArray(stored.value) ? stored.value : DEFAULT_PINS;
+  const storedTop = useLocalStorage<string>(TOP_KEY, DEFAULT_TOP); // the zone kept first, whatever the order
+  const top = storedTop.value ?? DEFAULT_TOP;
   const [tick, setTick] = useState(0);
   const [selected, setSelected] = useState<string | null>(null); // the row whose panel shows
 
   useEffect(() => {
-    LocalStorage.getItem<string>(PINS_KEY).then((saved) => setPins(savedPins(saved)));
-    LocalStorage.getItem<string>(TOP_KEY).then((saved) => {
-      if (saved !== undefined) setTop(saved);
-    });
     const timer = setInterval(() => setTick((n) => n + 1), 30_000);
     return () => clearInterval(timer);
   }, []);
 
-  const changePins = (change: (current: string[]) => string[]) => {
-    setPins((current) => {
-      const next = change(current);
-      void LocalStorage.setItem(PINS_KEY, JSON.stringify(next));
-      return next;
-    });
-  };
+  const changePins = (change: (current: string[]) => string[]) => stored.setValue(change(pins));
   const pinZone = (iana: string) => changePins((current) => (current.includes(iana) ? current : [...current, iana]));
-  const keepAtTop = (id: string) => {
-    setTop(id);
-    void LocalStorage.setItem(TOP_KEY, id);
-  };
+  const keepAtTop = (id: string) => storedTop.setValue(id);
   // My Order: move a pinned zone one place up or down in the saved list.
   const move = (row: Row, by: -1 | 1) =>
     changePins((current) => {
@@ -380,18 +370,6 @@ export function ConvertTime(props: { initial: string }) {
       </List.Section>
     </List>
   );
-}
-
-// Saved pins, or the defaults when there are none or they can't be read.
-function savedPins(saved: string | undefined): string[] {
-  if (!saved) return DEFAULT_PINS;
-  try {
-    const pins: unknown = JSON.parse(saved);
-    if (Array.isArray(pins) && pins.every((id) => typeof id === "string")) return pins;
-  } catch {
-    // fall through to the defaults
-  }
-  return DEFAULT_PINS;
 }
 
 // "1h", "45m", "1d 2h"

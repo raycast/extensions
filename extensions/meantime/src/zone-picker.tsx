@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Icon, List, Toast, showToast, useNavigation } from "@raycast/api";
+import { Action, ActionPanel, Icon, List, useNavigation } from "@raycast/api";
 import { DateTime } from "luxon";
 import { useMemo, useState } from "react";
 
@@ -9,7 +9,7 @@ type PickerZone = { iana: string; label: string; keywords: string[] };
 // Every zone, searchable by city, IANA name, abbreviation (IST) or spoken name
 // (Pacific). Enter pins it. When the search names a zone outright (IST, Pacific,
 // UTC+5:30), that zone comes first.
-export function ZonePicker(props: { pinned: string[]; clock24: boolean; onPin: (iana: string) => void }) {
+export function ZonePicker(props: { pinned: string[]; clock24: boolean; onPin: (iana: string) => Promise<void> }) {
   const { pop } = useNavigation();
   const [search, setSearch] = useState("");
   const now = DateTime.utc();
@@ -48,8 +48,9 @@ export function ZonePicker(props: { pinned: string[]; clock24: boolean; onPin: (
                 title={`Pin ${zone.label}`}
                 icon={Icon.Pin}
                 onAction={async () => {
-                  props.onPin(zone.iana);
-                  await showToast({ style: Toast.Style.Success, title: `Pinned ${zone.label}` });
+                  // The pinned zone showing in the list is the confirmation; a failed
+                  // save shows its own failure toast.
+                  await props.onPin(zone.iana);
                   pop();
                 }}
               />

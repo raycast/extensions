@@ -230,7 +230,8 @@ function machine(text: string, now: DateTime): Reading[] {
   // Kubernetes klog: I1124 14:00:00.123456
   const klog = text.match(/^[IWEF](\d{2})(\d{2}) (\d{2}):(\d{2}):(\d{2})(\.\d+)?/);
   if (klog) {
-    let moment = DateTime.utc(now.year, +klog[1], +klog[2], +klog[3], +klog[4], +klog[5]);
+    const ms = klog[6] ? Math.floor(Number(`0${klog[6]}`) * 1000) : 0;
+    let moment = DateTime.utc(now.year, +klog[1], +klog[2], +klog[3], +klog[4], +klog[5], ms);
     if (moment.isValid) {
       if (moment > now.plus({ days: 1 })) moment = moment.minus({ years: 1 });
       return withLocal({ moment, how: "Kubernetes klog, read as UTC" }, moment, "Kubernetes klog");
@@ -748,7 +749,8 @@ function clockText(c: Clock): string {
 // ---------- A timestamp inside a log line ----------
 
 const IN_LINE: RegExp[] = [
-  /\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?(?:Z|[+-]\d{2}:?\d{2})?/,
+  // Keep the offset in every form the reader knows: Z, -08, -0800, -08:00, and Go's " -0800".
+  /\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?(?:Z|\s?[+-]\d{2}(?::?\d{2})?(?![\d:]))?/,
   /\d{1,2}\/[A-Za-z]{3}\/\d{4}:\d{2}:\d{2}:\d{2} [+-]\d{4}/,
   /[A-Z][a-z]{2},? \d{1,2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} (?:[+-]\d{4}|GMT|UTC)/,
   /(?:[A-Z][a-z]{2} )?[A-Z][a-z]{2} +\d{1,2} \d{2}:\d{2}:\d{2}(?: \d{4})?/,
