@@ -50,7 +50,7 @@ export default function TopChains() {
                         <ChainDetail name={chain.name} tvl={chain.tvl} share={share} symbol={chain.tokenSymbol} />
                       }
                     />
-                    <Action.OpenInBrowser title="Open in Defillama" url={chainPageUrl(chain.name)} />
+                    <Action.OpenInBrowser title="Open in DefiLlama" url={chainPageUrl(chain.name)} />
                     <Action.CopyToClipboard title="Copy Chain Name" content={chain.name} />
                     <Action
                       title="Refresh"
@@ -108,7 +108,7 @@ function ChainDetail({
       navigationTitle={name}
       actions={
         <ActionPanel>
-          <Action.OpenInBrowser title="Open in Defillama" url={chainPageUrl(name)} />
+          <Action.OpenInBrowser title="Open in DefiLlama" url={chainPageUrl(name)} />
           <Action.CopyToClipboard title="Copy Chain Name" content={name} />
           <Action.CopyToClipboard title="Copy Tvl" content={formatUsd(tvl)} />
         </ActionPanel>

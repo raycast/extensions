@@ -64,7 +64,7 @@ export default function LivePrices() {
                 actions={
                   <ActionPanel>
                     <Action.Push title="Show Details" icon={Icon.Sidebar} target={<CoinDetail coin={coin} />} />
-                    <Action.OpenInBrowser title="Open in Coingecko" url={coinPageUrl(coin.id)} />
+                    <Action.OpenInBrowser title="Open in CoinGecko" url={coinPageUrl(coin.id)} />
                     <Action.CopyToClipboard title="Copy Price" content={formatPrice(coin.price)} />
                     <Action
                       title="Refresh"
@@ -117,7 +117,7 @@ function CoinDetail({ coin }: { coin: LiveCoin }) {
       }
       actions={
         <ActionPanel>
-          <Action.OpenInBrowser title="Open in Coingecko" url={coinPageUrl(coin.id)} />
+          <Action.OpenInBrowser title="Open in CoinGecko" url={coinPageUrl(coin.id)} />
           <Action.CopyToClipboard title="Copy Price" content={formatPrice(coin.price)} />
           <Action.CopyToClipboard title="Copy Symbol" content={coin.symbol} />
         </ActionPanel>

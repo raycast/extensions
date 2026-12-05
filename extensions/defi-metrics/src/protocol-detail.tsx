@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Color, Detail, Icon } from "@raycast/api";
+import { Action, ActionPanel, Color, Detail, Icon, Keyboard } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { formatChange, formatUsd, getProtocolDetail, protocolPageUrl, Protocol } from "./api";
 
@@ -78,14 +78,14 @@ export default function ProtocolDetail({ protocol }: { protocol: Protocol }) {
       }
       actions={
         <ActionPanel>
-          <Action.OpenInBrowser title="Open in Defillama" url={protocolPageUrl(protocol.slug)} />
+          <Action.OpenInBrowser title="Open in DefiLlama" url={protocolPageUrl(protocol.slug)} />
           {protocol.url ? <Action.OpenInBrowser title="Open Website" url={protocol.url} /> : null}
           <Action.CopyToClipboard title="Copy Protocol Slug" content={protocol.slug} />
           <Action.CopyToClipboard title="Copy Tvl" content={formatUsd(data?.tvl ?? protocol.tvl)} />
           <Action
             title="Refresh"
             icon={Icon.ArrowClockwise}
-            shortcut={{ modifiers: ["cmd"], key: "r" }}
+            shortcut={Keyboard.Shortcut.Common.Refresh}
             onAction={revalidate}
           />
         </ActionPanel>

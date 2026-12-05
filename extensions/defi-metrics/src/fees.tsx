@@ -57,7 +57,7 @@ export default function ProtocolFees() {
               actions={
                 <ActionPanel>
                   <Action.Push title="Show Details" icon={Icon.Sidebar} target={<FeeDetail protocol={protocol} />} />
-                  <Action.OpenInBrowser title="Open in Defillama" url={feesPageUrl(protocol.slug)} />
+                  <Action.OpenInBrowser title="Open in DefiLlama" url={feesPageUrl(protocol.slug)} />
                   <Action.CopyToClipboard title="Copy Protocol Slug" content={protocol.slug} />
                   <Action.CopyToClipboard title="Copy 24h Fees" content={formatUsd(protocol.fees24h)} />
                   <Action
@@ -115,7 +115,7 @@ function FeeDetail({ protocol }: { protocol: FeeProtocol }) {
       }
       actions={
         <ActionPanel>
-          <Action.OpenInBrowser title="Open in Defillama" url={feesPageUrl(protocol.slug)} />
+          <Action.OpenInBrowser title="Open in DefiLlama" url={feesPageUrl(protocol.slug)} />
           <Action.CopyToClipboard title="Copy Protocol Slug" content={protocol.slug} />
           <Action.CopyToClipboard title="Copy 24h Fees" content={formatUsd(protocol.fees24h)} />
         </ActionPanel>

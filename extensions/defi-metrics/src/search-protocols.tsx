@@ -103,7 +103,7 @@ function ProtocolItem({ protocol, onRefresh }: { protocol: Protocol; onRefresh: 
       actions={
         <ActionPanel>
           <Action.Push title="Show Details" icon={Icon.Sidebar} target={<ProtocolDetail protocol={protocol} />} />
-          <Action.OpenInBrowser title="Open in Defillama" url={protocolPageUrl(protocol.slug)} />
+          <Action.OpenInBrowser title="Open in DefiLlama" url={protocolPageUrl(protocol.slug)} />
           <Action.CopyToClipboard title="Copy Slug" content={protocol.slug} />
           <Action
             title="Refresh Data"
