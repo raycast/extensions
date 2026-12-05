@@ -373,60 +373,79 @@ export default function CodexThreadsCommand() {
     displayedThreads.some((thread) => thread.id === selectedThreadId)
       ? selectedThreadId
       : (displayedThreads[0]?.id ?? null);
-  const previewAbortable = useRef<AbortController>(undefined);
   const [previewMemory] = useState(
     () => new Map<string, CodexThreadLatestMessages>(),
   );
+  const readThreadPreview = useMemo(() => {
+    const pending = new Map<string, Promise<CodexThreadLatestMessages>>();
+    return (threadId: string) => {
+      const existing = pending.get(threadId);
+      if (existing) return existing;
+
+      const read = readLatestThreadMessages(
+        threadId,
+        unmountSignal,
+        sharedSession,
+      )
+        .then((messages) => {
+          previewMemory.set(threadId, messages);
+          return messages;
+        })
+        .finally(() => pending.delete(threadId));
+      pending.set(threadId, read);
+      return read;
+    };
+  }, [previewMemory, sharedSession, unmountSignal]);
   const {
     data: latestSelectedThreadMessages,
     error: latestSelectedThreadMessagesError,
     isLoading: isLatestSelectedThreadMessagesLoading,
     revalidate: revalidateLatestSelectedThreadMessages,
   } = usePromise(
-    async (threadId: string) => {
-      const signal = previewAbortable.current?.signal;
-      const messages = await readLatestThreadMessages(
-        threadId,
-        signal,
-        sharedSession,
-      );
-      previewMemory.set(threadId, messages);
-      return { threadId, ...messages };
-    },
+    async (threadId: string) => ({
+      threadId,
+      ...(await readThreadPreview(threadId)),
+    }),
     [effectiveSelectedThreadId ?? ""],
     {
-      execute: isShowingDetail && Boolean(effectiveSelectedThreadId),
-      abortable: previewAbortable,
+      execute:
+        isShowingDetail && Boolean(effectiveSelectedThreadId && sharedSession),
     },
   );
   // Reading nearby threads ahead keeps arrowing through the list instant.
   useEffect(() => {
-    if (!isShowingDetail || !effectiveSelectedThreadId || !sharedSession) {
+    if (
+      !isShowingDetail ||
+      latestSelectedThreadMessages?.threadId !== effectiveSelectedThreadId
+    ) {
       return;
     }
     const index = displayedThreads.findIndex(
       (thread) => thread.id === effectiveSelectedThreadId,
     );
-    for (const thread of displayedThreads.slice(
-      Math.max(0, index - 3),
-      index + 4,
-    )) {
-      if (
-        thread.id === effectiveSelectedThreadId ||
-        previewMemory.has(thread.id)
-      )
-        continue;
-      void readLatestThreadMessages(thread.id, undefined, sharedSession).then(
-        (messages) => previewMemory.set(thread.id, messages),
-        () => undefined,
-      );
+    let cancelled = false;
+    async function prefetchNearby() {
+      for (const thread of displayedThreads.slice(
+        Math.max(0, index - 3),
+        index + 4,
+      )) {
+        if (cancelled) return;
+        if (previewMemory.has(thread.id)) continue;
+        // An unreadable neighbor must not interrupt loading the other previews.
+        await readThreadPreview(thread.id).catch(() => undefined);
+      }
     }
+    void prefetchNearby();
+    return () => {
+      cancelled = true;
+    };
   }, [
     displayedThreads,
     effectiveSelectedThreadId,
     isShowingDetail,
+    latestSelectedThreadMessages?.threadId,
     previewMemory,
-    sharedSession,
+    readThreadPreview,
   ]);
   const matchesAbortable = useRef<AbortController>(undefined);
   const { data: selectedThreadMatches } = usePromise(
@@ -494,7 +513,7 @@ export default function CodexThreadsCommand() {
       <Action
         title={showChildThreads ? "Hide Child Threads" : "Show Child Threads"}
         icon={showChildThreads ? Icon.EyeDisabled : subagentIcon}
-        shortcut={Keyboard.Shortcut.Common.Duplicate}
+        shortcut={{ modifiers: ["cmd", "shift"], key: "." }}
         onAction={() => setShowChildThreads(!showChildThreads)}
       />
       <Action
