@@ -101,12 +101,13 @@ function comparePaths(a: string[], b: string[]): number {
   return a.length - b.length; // parent before its children
 }
 
-export function sortRows(rows: TagRow[], sort: Sort): TagRow[] {
+export function sortRows(rows: TagRow[], sort: Sort, via = new Map<string, number>()): TagRow[] {
   const byPath = (a: TagRow, b: TagRow) => comparePaths(pathOf(a), pathOf(b));
   const byName = (a: TagRow, b: TagRow) => collator.compare(a.name, b.name) || byPath(a, b);
   const sorted = [...rows];
   if (sort === "things") return sorted.sort((a, b) => a.order - b.order);
-  if (sort === "usage") return sorted.sort((a, b) => b.count - a.count || byName(a, b));
+  if (sort === "usage")
+    return sorted.sort((a, b) => b.count + (via.get(b.id) ?? 0) - (a.count + (via.get(a.id) ?? 0)) || byName(a, b));
   if (sort === "path") return sorted.sort(byPath);
   return sorted.sort(byName); // also catches a stale cached "path" from before Name existed
 }

@@ -23,12 +23,14 @@
     {
       "name": "view-tags",
       "title": "View Tags",
+      "subtitle": "Things",
       "description": "Browse, edit, merge and clean up Things tags.",
       "mode": "view"
     },
     {
       "name": "create-tag",
       "title": "Create Tag",
+      "subtitle": "Things",
       "description": "Create a Things tag, optionally under a parent tag.",
       "mode": "view"
     }

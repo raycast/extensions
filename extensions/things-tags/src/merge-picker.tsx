@@ -45,7 +45,12 @@ export function MergePicker({ source, tags, onMerged }: { source: TagRow; tags: 
           accessories={[{ icon: Icon.CheckCircle, text: plural(t.count, "item") }]}
           actions={
             <ActionPanel>
-              <Action title={`Merge into ${t.name}`} icon={Icon.Shuffle} onAction={() => merge(t)} />
+              <Action
+                title={`Merge into ${t.name}`}
+                icon={Icon.Shuffle}
+                style={Action.Style.Destructive}
+                onAction={() => merge(t)}
+              />
             </ActionPanel>
           }
         />
