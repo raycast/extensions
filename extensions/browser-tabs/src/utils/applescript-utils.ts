@@ -96,39 +96,38 @@ export const jumpToBrowserTab = async (browser: Application, tab: Tab) => {
 };
 
 function scriptOnArcAndDia(browser: Application, tab: Tab, action: string, activate = false) {
-  const escapedUrl = tab.url.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  const windowTarget = tab.windowId ? `first window where id is ${tab.windowId}` : "front window";
   return `
-tell application "${browser.name}"
-    if (count of windows) is 0 then
-        make new window
-    end if
-    set foundTab to false
-    repeat with aWindow in every window
-        repeat with aTab in every tab of aWindow
+on run argv
+    set targetURL to item 1 of argv
+    tell application "${browser.name}"
+        if (count of windows) is 0 then
+            make new window
+        end if
+        set foundTab to false
+        set targetWindow to ${windowTarget}
+        repeat with aTab in every tab of targetWindow
             set currentURL to URL of aTab
-            if currentURL is equal to "${escapedUrl}" then
+            if currentURL is equal to targetURL then
                 set foundTab to true
                 tell aTab to ${action}
                 exit repeat
             end if
         end repeat
-        if foundTab is true then
-            exit repeat
+        if foundTab is false then
+            error "Tab not found"
         end if
-    end repeat
-    if foundTab is false then
-        error "Tab not found"
-    end if
-    if ${activate} then
-        activate
-    end if
-end tell
+        if ${activate} then
+            activate
+        end if
+    end tell
+end run
     `;
 }
 
 const runAppleScriptOnArcAndDiaTab = async (browser: Application, tab: Tab, action: string, activate = false) => {
   try {
-    return await runAppleScript(scriptOnArcAndDia(browser, tab, action, activate));
+    return await runAppleScript(scriptOnArcAndDia(browser, tab, action, activate), [tab.url]);
   } catch (e) {
     console.error(`Error runAppleScriptOnArcAndDiaTab for ${browser.name}`);
     return String(e);
