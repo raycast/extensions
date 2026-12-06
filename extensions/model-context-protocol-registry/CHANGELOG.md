@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Cloche MCP Server] - {PR_MERGE_DATE}
+
+- Add Cloche to the official registry: publish a client-side app and share it with a link. Hosted Streamable HTTP server at https://mcp.cloche.dev/mcp with OAuth sign-in in the browser, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add FinHot MCP Server] - 2026-12-06
 
 - Add FinHot to the official registry: bilingual China and global financial market intelligence with clustered market-moving stories, hot topics, curated updates, daily and weekly briefs, and primary filing and financial wire search. 7 read-only tools. Hosted Streamable HTTP server at https://finhot.wangdada8208.xyz/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.
