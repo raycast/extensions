@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Invited MCP Server] - 2026-12-06
+
+- Add Invited to the official registry: your AI profile, which you create once and connect to any assistant or agent for answers personalised to you. Four read-only tools return the profile fragments you chose to share. Hosted Streamable HTTP server at https://invited.you/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration and client ID metadata documents), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add MailVeri MCP Server] - 2026-12-04
 
 - Add MailVeri to the official registry: verify email addresses before sending, with a status, a 0-100 quality score and a forwarding flag for each address, plus credit balance and bulk batch tools. 6 tools. Local stdio server `mailveri-mcp` from PyPI through `uvx`, configured with a `MAILVERI_API_KEY` environment variable.
