@@ -1,180 +1,69 @@
-import {
-  Action,
-  ActionPanel,
-  closeMainWindow,
-  Icon,
-  Keyboard,
-  launchCommand,
-  LaunchType,
-  List,
-  popToRoot,
-  showToast,
-  Toast,
-} from "@raycast/api";
-import { getFavicon, showFailureToast, useCachedPromise } from "@raycast/utils";
+import { Icon, List } from "@raycast/api";
 import { useState } from "react";
-import { activateTab, ChromeTab, closeTabs, listTabs } from "./lib/chrome";
-import { saveGroup } from "./lib/storage";
-import { hostname, matches, plural } from "./lib/text";
+import { useBookmarks } from "./sources/bookmarks";
+import { useOpenTabs } from "./sources/open-tabs";
+import { useSavedTabs } from "./sources/saved-tabs";
+
+type Filter = "all" | "open" | "saved" | "bookmarks";
+
+const PLACEHOLDERS: Record<Filter, string> = {
+  all: "Search tabs, saved tabs, and bookmarks...",
+  open: "Search open tabs...",
+  saved: "Search saved tabs...",
+  bookmarks: "Search bookmarks...",
+};
 
 export default function Command() {
-  const { data, isLoading, error, revalidate } = useCachedPromise(listTabs, [], {
-    failureToastOptions: { title: "Failed to load tabs" },
-  });
-  const tabs = data?.tabs ?? [];
-  const skippedWindowCount = data?.skippedWindowCount ?? 0;
+  // ドロップダウンは storeValue で前回の選択を覚える。最初の描画では "all" になる
+  const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
+  const show = (f: Filter) => filter === "all" || filter === f;
 
-  // Filter by matching title and url across space-separated query words
-  const visible = tabs.filter((tab) => matches(query, tab.title, tab.url));
+  const saved = useSavedTabs({ enabled: show("saved"), query });
+  const open = useOpenTabs({
+    enabled: show("open"),
+    query,
+    onShowSaved: () => setFilter("saved"),
+    onSavedChange: saved.revalidate,
+  });
+  const bookmarks = useBookmarks({ enabled: show("bookmarks"), query });
 
-  async function onSwitch(tab: ChromeTab) {
-    try {
-      await activateTab(tab.id);
-      await closeMainWindow();
-      await popToRoot({ clearSearchBar: true });
-    } catch (error) {
-      await showFailureToast(error, { title: "Failed to switch tab" });
-      revalidate();
-    }
-  }
+  const sources = { open, saved, bookmarks };
+  const active = filter === "all" ? [open, saved, bookmarks] : [sources[filter]];
+  const isLoading = active.some((s) => s.isLoading);
+  const matched = active.reduce((sum, s) => sum + s.matched, 0);
 
-  async function run(task: () => Promise<string>, failureTitle: string) {
-    try {
-      await showToast({ style: Toast.Style.Success, title: await task() });
-    } catch (error) {
-      await showFailureToast(error, { title: failureTitle });
-    } finally {
-      revalidate();
-    }
-  }
-
-  // 表示中の一覧はキャッシュで古いことがあるので、保管や閉じる前に読み直す。
-  // 読み直した URL を保管するので、表示後に別のページへ移っていても、閉じるページと保管するページがずれない
-  async function freshTabs() {
-    return (await listTabs()).tabs;
-  }
-
-  const onClose = (tab: ChromeTab, save: boolean) =>
-    run(async () => {
-      const current = (await freshTabs()).find((t) => t.id === tab.id);
-      if (!current) throw new Error("Tab not found (it may have been closed)");
-      if (save) await saveGroup([current]);
-      await closeTabs([current.id]);
-      return save ? "Saved and closed tab" : "Closed tab";
-    }, "Failed to close tab");
-
-  // 選んだタブのウィンドウを丸ごと保管して閉じる。ウィンドウは新しいタブ 1 枚で残す
-  const onSaveWindow = (tab: ChromeTab) =>
-    run(async () => {
-      const current = await freshTabs();
-      const windowId = current.find((t) => t.id === tab.id)?.windowId;
-      if (!windowId) throw new Error("Tab not found (it may have been closed)");
-      const windowTabs = current.filter((t) => t.windowId === windowId);
-      const saved = await saveGroup(windowTabs);
-      await closeTabs(
-        windowTabs.map((t) => t.id),
-        { keepWindowId: windowId },
-      );
-      return saved > 0 ? `Saved ${plural(saved, "tab")}` : "Nothing to save";
-    }, "Failed to save tabs");
-
-  // 選んだタブ以外の、同じウィンドウのタブを保管してから閉じる
-  const onCloseOthers = (tab: ChromeTab) =>
-    run(async () => {
-      const current = await freshTabs();
-      const windowId = current.find((t) => t.id === tab.id)?.windowId;
-      if (!windowId) throw new Error("Tab not found (it may have been closed)");
-      const others = current.filter((t) => t.windowId === windowId && t.id !== tab.id);
-      if (others.length === 0) return "No other tabs";
-      await saveGroup(others);
-      const closed = await closeTabs(others.map((t) => t.id));
-      return `Closed ${plural(closed, "tab")} (saved)`;
-    }, "Failed to close tabs");
-
-  const retryAction = <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />;
-  const skippedTitle = "Some Tabs Could Not Be Loaded";
-  const skippedDetail = `${skippedWindowCount} ${skippedWindowCount === 1 ? "window" : "windows"} changed while loading`;
+  // 1 種類だけならその画面を出す。All では、読み込めなかったものがあればその理由を優先して出す
+  const emptyView =
+    filter !== "all"
+      ? sources[filter].emptyView
+      : isLoading
+        ? null
+        : (active.find((s) => s.failed)?.emptyView ?? (
+            <List.EmptyView icon={Icon.MagnifyingGlass} title="No Results" />
+          ));
 
   return (
-    <List isLoading={isLoading} filtering={false} onSearchTextChange={setQuery} searchBarPlaceholder="Search tabs...">
-      {!isLoading && error && tabs.length === 0 ? (
-        <List.EmptyView
-          icon={Icon.Warning}
-          title="Failed to Load Tabs"
-          description={error.message || "Please check Raycast automation permissions for Google Chrome."}
-          actions={<ActionPanel>{retryAction}</ActionPanel>}
-        />
-      ) : !isLoading && skippedWindowCount > 0 ? (
-        <List.EmptyView
-          icon={Icon.Warning}
-          title={tabs.length === 0 ? skippedTitle : "No matching tabs"}
-          description={tabs.length === 0 ? skippedDetail : `${skippedDetail}. The tab may be in one of them.`}
-          actions={<ActionPanel>{retryAction}</ActionPanel>}
-        />
-      ) : !isLoading ? (
-        <List.EmptyView icon={Icon.MagnifyingGlass} title={tabs.length === 0 ? "No open tabs" : "No matching tabs"} />
-      ) : null}
-      {/* 警告を選択できる行にすると Enter がタブ切り替えではなく Retry になるので、Section の見出しに出す */}
-      <List.Section
-        title={skippedWindowCount > 0 ? skippedTitle : undefined}
-        subtitle={skippedWindowCount > 0 ? `${skippedDetail} · ⌘↵ to retry` : undefined}
-      >
-        {visible.map((tab) => (
-          <List.Item
-            key={tab.id}
-            title={tab.title || tab.url}
-            subtitle={hostname(tab.url)}
-            icon={getFavicon(tab.url, { fallback: Icon.Globe })}
-            accessories={[{ text: `Window ${tab.windowNumber}` }]}
-            actions={
-              <ActionPanel>
-                <Action title="Switch to Tab" icon={Icon.Switch} onAction={() => onSwitch(tab)} />
-                {/* 2 番目のアクションが ⌘↵ になる。見出しの「⌘↵ to retry」と合わせる */}
-                {retryAction}
-                <Action
-                  title="Save and Close Tab"
-                  icon={Icon.SaveDocument}
-                  shortcut={Keyboard.Shortcut.Common.Save}
-                  onAction={() => onClose(tab, true)}
-                />
-                <Action
-                  title="Close Tab"
-                  icon={Icon.XMarkCircle}
-                  style={Action.Style.Destructive}
-                  shortcut={{ modifiers: ["ctrl"], key: "x" }}
-                  onAction={() => onClose(tab, false)}
-                />
-                <Action
-                  title="Save and Close Window"
-                  icon={Icon.SaveDocument}
-                  shortcut={{ modifiers: ["cmd", "opt"], key: "s" }}
-                  onAction={() => onSaveWindow(tab)}
-                />
-                <Action
-                  title="Close Other Tabs"
-                  icon={Icon.XMarkCircle}
-                  style={Action.Style.Destructive}
-                  shortcut={{ modifiers: ["ctrl", "shift"], key: "x" }}
-                  onAction={() => onCloseOthers(tab)}
-                />
-                <Action
-                  title="Open Saved Tabs"
-                  icon={Icon.Tray}
-                  shortcut={{ modifiers: ["cmd", "shift"], key: "t" }}
-                  onAction={async () => {
-                    try {
-                      await launchCommand({ name: "saved-tabs", type: LaunchType.UserInitiated });
-                    } catch (error) {
-                      await showFailureToast(error, { title: "Failed to open saved tabs" });
-                    }
-                  }}
-                />
-              </ActionPanel>
-            }
-          />
-        ))}
-      </List.Section>
+    <List
+      isLoading={isLoading}
+      filtering={false}
+      onSearchTextChange={setQuery}
+      searchBarPlaceholder={PLACEHOLDERS[filter]}
+      searchBarAccessory={
+        <List.Dropdown tooltip="Filter" storeValue value={filter} onChange={(value) => setFilter(value as Filter)}>
+          <List.Dropdown.Item title="All" value="all" icon={Icon.BulletPoints} />
+          <List.Dropdown.Section>
+            <List.Dropdown.Item title="Open Tabs" value="open" icon={Icon.AppWindow} />
+            <List.Dropdown.Item title="Saved Tabs" value="saved" icon={Icon.Tray} />
+            <List.Dropdown.Item title="Bookmarks" value="bookmarks" icon={Icon.Bookmark} />
+          </List.Dropdown.Section>
+        </List.Dropdown>
+      }
+    >
+      {matched === 0 ? emptyView : null}
+      {show("open") ? open.sections : null}
+      {show("saved") ? saved.sections : null}
+      {show("bookmarks") ? bookmarks.sections : null}
     </List>
   );
 }

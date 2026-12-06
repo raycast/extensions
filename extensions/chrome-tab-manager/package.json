@@ -17,38 +17,26 @@
   "commands": [
     {
       "name": "search-tabs",
-      "title": "Search Chrome Tabs",
-      "description": "Search open tabs across all Chrome windows and switch to them",
+      "title": "Search Chrome",
+      "description": "Search open tabs, saved tabs, and bookmarks in one list, filtered from the dropdown",
       "mode": "view"
-    },
-    {
-      "name": "search-bookmarks",
-      "title": "Search Chrome Bookmarks",
-      "description": "Search bookmarks in every Chrome profile and open them",
-      "mode": "view"
-    },
-    {
-      "name": "save-and-close-tabs",
-      "title": "Save and Close Tabs",
-      "description": "Save all tabs in the front Chrome window and close them",
-      "mode": "no-view"
-    },
-    {
-      "name": "saved-tabs",
-      "title": "Search Saved Tabs",
-      "description": "Search saved tabs and open them again",
-      "mode": "view"
-    },
-    {
-      "name": "close-other-tabs",
-      "title": "Close Other Tabs",
-      "description": "Close every tab except the active one in the front Chrome window (closed tabs are saved)",
-      "mode": "no-view"
     },
     {
       "name": "close-duplicate-tabs",
       "title": "Close Duplicate Tabs",
       "description": "Close tabs that have the same URL across all Chrome windows, keeping one",
+      "mode": "no-view"
+    },
+    {
+      "name": "save-and-close-other-tabs",
+      "title": "Save and Close Other Tabs",
+      "description": "Save every Chrome tab except the current one, then close them",
+      "mode": "no-view"
+    },
+    {
+      "name": "save-and-close-all-tabs",
+      "title": "Save and Close All Tabs",
+      "description": "Save every Chrome tab, then close them and leave one new tab",
       "mode": "no-view"
     }
   ],
