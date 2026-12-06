@@ -29,7 +29,16 @@ async function logOut() {
 /** The logged-in session, for any view opened from inside <Authenticated>. */
 export function useAuth(): Auth {
   const [session, setSession] = useState(current);
-  useEffect(() => onSessionChange((s) => s && setSession(s)), []);
+  // A cleared login (Log out, or an expired token) closes every pushed view: they sit outside <Authenticated>,
+  // so they'd keep the old token. Back at the root, <Authenticated> shows the OTP form.
+  useEffect(
+    () =>
+      onSessionChange((s) => {
+        if (s) setSession(s);
+        else void popToRoot({ clearSearchBar: true });
+      }),
+    [],
+  );
   if (!session) throw new Error("Not logged in");
   return { session, logOut };
 }

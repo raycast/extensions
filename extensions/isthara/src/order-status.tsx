@@ -1,4 +1,5 @@
-import { Color, Icon, Keyboard, LaunchType, MenuBarExtra, launchCommand } from "@raycast/api";
+import { Color, Icon, Keyboard, MenuBarExtra } from "@raycast/api";
+import { openCommand } from "./lib/errors";
 import { useCachedPromise } from "@raycast/utils";
 import { getOrders, getPoints } from "./lib/api";
 import { rupees } from "./lib/format";
@@ -17,7 +18,7 @@ async function load(): Promise<{ active: ParsedOrder[]; points?: number }> {
   return { active: orders, points };
 }
 
-const go = (name: string) => () => launchCommand({ name, type: LaunchType.UserInitiated });
+const go = (name: string) => () => openCommand(name);
 
 export default function Command() {
   // Runs every 2 minutes in the background: a failed refresh keeps the last result instead of toasting each time.

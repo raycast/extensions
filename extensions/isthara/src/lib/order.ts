@@ -1,7 +1,7 @@
 import { Alert, Icon, LaunchType, Toast, confirmAlert, launchCommand, open, showToast } from "@raycast/api";
 import { getCart, getFoodCourt, getMenu, getPoints, orderTypeTitle, placeOrderWithPoints } from "./api";
 import { cartFingerprint, cartTotal, changeCart, cartFoodCourtConflict, findLine, lineName, orderNote } from "./cart";
-import { showError } from "./errors";
+import { openCommand, showError } from "./errors";
 import { friendlyCourtName } from "./foodcourts";
 import { availability, clean, rupees } from "./format";
 import { ParsedOrder } from "./orders";
@@ -13,7 +13,7 @@ import { closedSet, getVendors } from "./vendors";
 /** What the toast's View Cart button does. Views pass a push to their own cart screen, so ⎋ comes back. */
 export type ViewCart = () => void;
 
-const launchCart: ViewCart = () => void launchCommand({ name: "cart", type: LaunchType.UserInitiated });
+const launchCart: ViewCart = () => void openCommand("cart");
 
 /**
  * Adds one of an item, with the options picked for it. If the cart is from another food court, asks before

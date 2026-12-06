@@ -139,7 +139,7 @@ function OrderFood({ initialSearch }: { initialSearch: string }) {
     );
   }
 
-  const cartScreen = <CartView />;
+  const cartScreen = <CartView navigationTitle="Cart" />;
   const chooseAction = all.length ? (
     <Action.Push
       title="Choose Food Courts"
@@ -171,7 +171,7 @@ function OrderFood({ initialSearch }: { initialSearch: string }) {
   // Actions every row has, dishes included.
   const accountActions = (
     <ActionPanel.Section>
-      <Action.Push title="My Orders" icon={Icon.Receipt} target={<OrdersView />} />
+      <Action.Push title="My Orders" icon={Icon.Receipt} target={<OrdersView navigationTitle="My Orders" />} />
       {chooseAction}
       <LogOutAction />
     </ActionPanel.Section>

@@ -93,7 +93,7 @@ export function MenuList({ vendorId, vendorName, foodCourtId }: Props) {
       title="View Cart"
       icon={Icon.Cart}
       shortcut={{ modifiers: ["cmd"], key: "b" }}
-      target={<CartView />}
+      target={<CartView navigationTitle="Cart" />}
       onPop={cart.revalidate}
     />
   );
@@ -154,7 +154,9 @@ export function MenuList({ vendorId, vendorName, foodCourtId }: Props) {
               showVendor={!vendorId}
               showingDetail={showingDetail}
               onAdd={async (options) => {
-                await addToCart(session, foodCourtId, item, options, () => push(<CartView />, cart.revalidate));
+                await addToCart(session, foodCourtId, item, options, () =>
+                  push(<CartView navigationTitle="Cart" />, cart.revalidate),
+                );
                 cart.revalidate();
               }}
               onToggleDetail={() => setShowingDetail((v) => !v)}

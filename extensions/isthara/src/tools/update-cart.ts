@@ -1,8 +1,9 @@
-import { changeCart } from "../lib/cart";
+import { Action, Tool } from "@raycast/api";
+import { changeCart, lineName } from "../lib/cart";
 import { cartSummary } from "../lib/cart-view";
-import { withSession } from "../lib/ai";
+import { requireSession, withSession } from "../lib/ai";
 import { lineId } from "../lib/options";
-import { OrderType, getCart, getFoodCourt, orderTypesOf, setOrderType } from "../lib/api";
+import { OrderType, getCart, getFoodCourt, orderTypeTitle, orderTypesOf, setOrderType } from "../lib/api";
 
 type Input = {
   /**
@@ -25,6 +26,33 @@ type Input = {
    * Eat there ("DINE_IN") or take it away ("PICK_UP"). Only one of the cart's `availableOrderTypes`.
    */
   orderType?: OrderType;
+};
+
+/** Names the change and the dish before the cart is touched. Emptying the cart or removing a dish is marked destructive. */
+export const confirmation: Tool.Confirmation<Input> = async (input) => {
+  const session = await requireSession();
+  const cart = await getCart(session.token, session.userId);
+  if (!cart?.itemsList.length) return undefined; // Nothing to change; the tool says so.
+  if (input.clearAll)
+    return {
+      style: Action.Style.Destructive,
+      message: "Empty your Isthara cart?",
+      info: [{ name: "Removes", value: cart.itemsList.map((l) => `${l.itemQuantity} × ${lineName(l)}`).join(", ") }],
+    };
+  const line = input.lineId ? cart.itemsList.find((l) => lineId(l) === input.lineId) : undefined;
+  const info = [
+    ...(input.orderType ? [{ name: "Order Type", value: orderTypeTitle(input.orderType) }] : []),
+    ...(line && typeof input.quantity === "number"
+      ? [{ name: lineName(line), value: `${line.itemQuantity} → ${Math.max(0, Math.floor(input.quantity))}` }]
+      : []),
+  ];
+  if (!info.length) return undefined; // Nothing valid to change; the tool explains.
+  const removing = line && input.quantity === 0;
+  return {
+    style: removing ? Action.Style.Destructive : Action.Style.Regular,
+    message: removing ? `Remove ${lineName(line)} from your cart?` : "Change your Isthara cart?",
+    info,
+  };
 };
 
 /**

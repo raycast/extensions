@@ -107,7 +107,17 @@ export function lineName(line: CartItem): string {
  * Reads the server cart, applies one change and writes it back.
  * A cart holds items from one food court, so adding from another one replaces it (the caller confirms first).
  */
-export async function changeCart(session: Session, foodCourtId: string, change: CartChange): Promise<Cart> {
+export function changeCart(session: Session, foodCourtId: string, change: CartChange): Promise<Cart> {
+  // Each change reads the whole cart and writes it back, so two at once (Add pressed twice) would lose one.
+  // Run them one after another instead.
+  const run = queue.then(() => applyChange(session, foodCourtId, change));
+  queue = run.catch(() => undefined);
+  return run;
+}
+
+let queue: Promise<unknown> = Promise.resolve();
+
+async function applyChange(session: Session, foodCourtId: string, change: CartChange): Promise<Cart> {
   const current = (await getCart(session.token, session.userId)) ?? emptyCart(session, foodCourtId);
   let cart: Cart = { ...current, itemsList: [...current.itemsList] };
 
@@ -161,5 +171,6 @@ export function cartFingerprint(cart: Cart): string {
   const lines = cart.itemsList
     .map((l) => `${l.itemId}[${choicesKey(l.orderedItemCustomizations)}]x${l.itemQuantity}`)
     .sort();
-  return `${cart.foodCourtId}|${lines.join(",")}|${cartTotal(cart)}`;
+  const type = cart.orderType === "PICK_UP" ? "PICK_UP" : "DINE_IN";
+  return `${cart.foodCourtId}|${type}|${lines.join(",")}|${cartTotal(cart)}`;
 }

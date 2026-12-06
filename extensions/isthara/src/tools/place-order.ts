@@ -1,6 +1,6 @@
 import { LaunchType, Tool, launchCommand, open } from "@raycast/api";
 import { getCart, getPoints, orderTypeTitle, placeOrderWithPoints } from "../lib/api";
-import { cartTotal, lineName, orderNote } from "../lib/cart";
+import { cartFingerprint, cartTotal, lineName, orderNote } from "../lib/cart";
 import { choicesKey } from "../lib/options";
 import { requireSession, withSession } from "../lib/ai";
 import { friendlyCourtName } from "../lib/foodcourts";
@@ -11,10 +11,11 @@ import { Cart } from "../lib/types";
 
 type Input = {
   /**
-   * The cart `total` from the last `get-cart` or `add-to-cart` result. The order is refused if the cart no longer
-   * costs this, so nothing the user didn't see gets ordered.
+   * The `cartVersion` from the last `get-cart`, `add-to-cart` or `update-cart` result. The order is refused if the
+   * cart's dishes, choices, quantities, food court, order type or total changed since, so nothing the user didn't
+   * see gets ordered.
    */
-  expectedTotal: number;
+  cartVersion: string;
 };
 
 // An order made only of dishes the user said to order without asking skips the confirmation, up to this much.
@@ -29,14 +30,15 @@ function lines(cart: Cart): string {
  * Always confirms, except for an order paid with points that holds only dishes the user told the AI to order
  * without asking (`remember-preference` with `orderWithoutAsking`), at most 2 of each and ₹400 in all.
  */
-export const confirmation: Tool.Confirmation<Input> = async () => {
+export const confirmation: Tool.Confirmation<Input> = async (input) => {
   const session = await requireSession();
   const [cart, points, auto] = await Promise.all([
     getCart(session.token, session.userId),
     getPoints(session.token, session.userId),
     autoOrderItemIds(),
   ]);
-  if (!cart?.itemsList.length) return undefined; // Nothing to order; the tool says so.
+  // Nothing to order, or not the cart the user was shown: the tool refuses either way.
+  if (!cart?.itemsList.length || cartFingerprint(cart) !== input.cartVersion) return undefined;
   const total = cartTotal(cart);
   const where = friendlyCourtName(cart.foodCourtName) ?? "Isthara";
 
@@ -84,9 +86,9 @@ export default async function (input: Input) {
     ]);
     if (!cart?.itemsList.length) throw new Error("The cart is empty. Add dishes with add-to-cart first.");
     const total = cartTotal(cart);
-    if (Math.abs(total - input.expectedTotal) > 0.5)
+    if (cartFingerprint(cart) !== input.cartVersion)
       throw new Error(
-        `The cart now costs ${rupees(total)}, not ${rupees(input.expectedTotal)}. Nothing was ordered. Show the user the cart again.`,
+        "The cart changed since it was shown. Nothing was ordered. Call get-cart and show the user the cart again.",
       );
 
     if (points + 0.01 < total) {

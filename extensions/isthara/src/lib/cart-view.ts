@@ -1,5 +1,5 @@
 import { getCart, getFoodCourt, getPoints, orderTypesOf } from "./api";
-import { cartTotal } from "./cart";
+import { cartFingerprint, cartTotal } from "./cart";
 import { friendlyCourtName } from "./foodcourts";
 import { clean } from "./format";
 import { choicesLabel, lineId } from "./options";
@@ -33,5 +33,7 @@ export async function cartSummary(session: Session, cart?: Cart | null) {
     total,
     points,
     paidWith: items.length === 0 ? undefined : points + 0.01 >= total ? "points" : "website",
+    /** Pass to `place-order`, which orders only if the cart is still exactly this. */
+    cartVersion: items.length && c ? cartFingerprint(c) : undefined,
   };
 }

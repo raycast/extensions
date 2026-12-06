@@ -1,7 +1,7 @@
-import { Action, ActionPanel, Icon, Keyboard, LaunchType, List, launchCommand, useNavigation } from "@raycast/api";
+import { Action, ActionPanel, Icon, Keyboard, List, useNavigation } from "@raycast/api";
 import { useCachedState, usePromise } from "@raycast/utils";
 import { getOrders } from "../lib/api";
-import { showError } from "../lib/errors";
+import { openCommand, showError } from "../lib/errors";
 import { plural, rupees } from "../lib/format";
 import { orderAgain } from "../lib/order";
 import {
@@ -29,7 +29,8 @@ function dayGroup(d: Date | undefined, now = new Date()): string {
   return d.toLocaleDateString("en-US", { month: "long", year: "numeric" });
 }
 
-export function OrdersView() {
+/** `navigationTitle` only where My Orders is pushed: at the root of the command, Raycast shows its title. */
+export function OrdersView({ navigationTitle }: { navigationTitle?: string }) {
   const { session } = useAuth();
   const [showingDetail, setShowingDetail] = useCachedState("ordersShowingDetail", true);
   // Older orders load page by page as you scroll, like Raycast's own long lists.
@@ -58,7 +59,7 @@ export function OrdersView() {
       isLoading={orders.isLoading}
       isShowingDetail={detailShown}
       pagination={orders.pagination}
-      navigationTitle="My Orders"
+      navigationTitle={navigationTitle}
       searchBarPlaceholder="Search by item, restaurant or order number"
     >
       <List.EmptyView
@@ -74,17 +75,13 @@ export function OrdersView() {
               onAction={orders.revalidate}
             />
             {orders.error ? null : (
-              <Action
-                title="Order Food"
-                icon={Icon.MagnifyingGlass}
-                onAction={() => launchCommand({ name: "order-food", type: LaunchType.UserInitiated })}
-              />
+              <Action title="Order Food" icon={Icon.MagnifyingGlass} onAction={() => openCommand("order-food")} />
             )}
             <Action.Push
               title="View Cart"
               icon={Icon.Cart}
               shortcut={{ modifiers: ["cmd"], key: "b" }}
-              target={<CartView />}
+              target={<CartView navigationTitle="Cart" />}
             />
             <ActionPanel.Section>
               <LogOutAction />
@@ -119,7 +116,7 @@ function OrderRow({ order: o, showingDetail, onToggleDetail, onRefresh }: RowPro
     restaurants.length > 1 ? `${restaurants[0]} + ${restaurants.length - 1} more` : (restaurants[0] ?? "Order");
   const multi = o.vendors.length > 1;
   const count = o.vendors.reduce((n, v) => n + v.items.reduce((m, i) => m + i.qty, 0), 0);
-  const viewCart = () => push(<CartView />);
+  const viewCart = () => push(<CartView navigationTitle="Cart" />);
 
   const markdown = [
     ...o.vendors.map((v) =>
@@ -172,7 +169,7 @@ function OrderRow({ order: o, showingDetail, onToggleDetail, onRefresh }: RowPro
               title="View Cart"
               icon={Icon.Cart}
               shortcut={{ modifiers: ["cmd"], key: "b" }}
-              target={<CartView />}
+              target={<CartView navigationTitle="Cart" />}
             />
             <Action
               title={showingDetail ? "Hide Details" : "Show Details"}

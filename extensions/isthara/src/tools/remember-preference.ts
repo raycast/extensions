@@ -63,6 +63,7 @@ export default async function (input: Input) {
   let restaurant: string | undefined;
   let optionsKey: string | undefined;
   let options: string | undefined;
+  let optionIds: string[] | undefined;
   if (input.itemId && input.foodCourtId) {
     const item = await findMenuItem(input.foodCourtId, input.itemId);
     dish = clean(item.name);
@@ -71,6 +72,7 @@ export default async function (input: Input) {
       const picked = resolveChoices(item, input.optionIds ?? []);
       optionsKey = choicesKey(picked);
       options = choicesLabel(picked) || undefined;
+      optionIds = picked.length ? (input.optionIds ?? []) : undefined;
     }
   }
   return addMemory({
@@ -79,6 +81,7 @@ export default async function (input: Input) {
     restaurant,
     options,
     optionsKey,
+    optionIds,
     itemId: input.itemId,
     foodCourtId: input.foodCourtId,
     orderWithoutAsking: Boolean(input.orderWithoutAsking),

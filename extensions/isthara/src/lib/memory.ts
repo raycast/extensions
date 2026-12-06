@@ -19,6 +19,8 @@ export type Memory = {
   optionsKey?: string;
   /** The same options, readable: "Salted, 150Gm". */
   options?: string;
+  /** The `optionId`s picked, to pass to `add-to-cart` again. */
+  optionIds?: string[];
   /** The user said to order this dish straight away, without confirming. */
   orderWithoutAsking?: boolean;
   savedAt: string;

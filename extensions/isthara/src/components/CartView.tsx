@@ -10,8 +10,6 @@ import {
   Toast,
   confirmAlert,
   showToast,
-  launchCommand,
-  LaunchType,
   useNavigation,
 } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
@@ -19,7 +17,7 @@ import { useRef } from "react";
 import { OrderType, getCart, getFoodCourt, getPoints, orderTypeTitle, orderTypesOf, setOrderType } from "../lib/api";
 import { cartTotal, changeCart, withQuantity } from "../lib/cart";
 import { friendlyCourtName } from "../lib/foodcourts";
-import { showError } from "../lib/errors";
+import { openCommand, showError } from "../lib/errors";
 import { clean, rupees } from "../lib/format";
 import { useVendors } from "../lib/hooks";
 import { closedSet } from "../lib/vendors";
@@ -45,7 +43,8 @@ async function loadCart(session: Session): Promise<CartData> {
 
 const ORDER_TYPE_ICON: Record<OrderType, Icon> = { DINE_IN: Icon.MugSteam, PICK_UP: Icon.Box };
 
-export function CartView() {
+/** `navigationTitle` only where the cart is pushed: at the root of View Cart, Raycast shows the command's title. */
+export function CartView({ navigationTitle }: { navigationTitle?: string }) {
   const { push } = useNavigation();
   const { session: s } = useAuth();
   const data = usePromise(loadCart, [s], {
@@ -65,8 +64,9 @@ export function CartView() {
   const vendors = useVendors(cart?.foodCourtId && items.length ? [cart.foodCourtId] : []);
   const closed = closedSet(vendors.data);
 
-  async function setNote(line: CartItem, note: string) {
-    if (!cart?.foodCourtId) return;
+  /** Whether the instruction was saved, so the form stays open with the text when it wasn't. */
+  async function setNote(line: CartItem, note: string): Promise<boolean> {
+    if (!cart?.foodCourtId) return false;
     try {
       await data.mutate(
         changeCart(s, cart.foodCourtId, { kind: "note", lineId: lineId(line), note }).then((c) => ({
@@ -79,8 +79,10 @@ export function CartView() {
         style: Toast.Style.Success,
         title: note.trim() ? "Saved cooking instruction" : "Removed cooking instruction",
       });
+      return true;
     } catch (e) {
       await showError("Couldn't save the cooking instruction", e);
+      return false;
     }
   }
 
@@ -167,7 +169,7 @@ export function CartView() {
     try {
       const placed = await placeOrder(s);
       await data.revalidate();
-      if (placed) push(<OrdersView />);
+      if (placed) push(<OrdersView navigationTitle="My Orders" />);
     } finally {
       ordering.current = false;
     }
@@ -186,7 +188,7 @@ export function CartView() {
   const commonSection = (withSwitch: boolean) => (
     <ActionPanel.Section>
       {withSwitch ? switchOrderType : null}
-      <Action.Push title="My Orders" icon={Icon.Receipt} target={<OrdersView />} />
+      <Action.Push title="My Orders" icon={Icon.Receipt} target={<OrdersView navigationTitle="My Orders" />} />
       <Action
         title="Refresh"
         icon={Icon.ArrowClockwise}
@@ -215,7 +217,7 @@ export function CartView() {
   }
 
   return (
-    <List isLoading={data.isLoading} navigationTitle="Cart" searchBarPlaceholder="Search your cart">
+    <List isLoading={data.isLoading} navigationTitle={navigationTitle} searchBarPlaceholder="Search your cart">
       {data.error ? (
         <List.EmptyView
           icon={Icon.Wifi}
@@ -240,11 +242,7 @@ export function CartView() {
           description={`${rupees(points)} in points`}
           actions={
             <ActionPanel>
-              <Action
-                title="Order Food"
-                icon={Icon.MagnifyingGlass}
-                onAction={() => launchCommand({ name: "order-food", type: LaunchType.UserInitiated })}
-              />
+              <Action title="Order Food" icon={Icon.MagnifyingGlass} onAction={() => openCommand("order-food")} />
               {common}
             </ActionPanel>
           }
@@ -375,7 +373,7 @@ function humanize(key: string): string {
 }
 
 /** A note to the kitchen for one dish, sent with the order the way Isthara's website sends it. */
-function CookingInstructionForm({ line, onSave }: { line: CartItem; onSave: (note: string) => Promise<void> }) {
+function CookingInstructionForm({ line, onSave }: { line: CartItem; onSave: (note: string) => Promise<boolean> }) {
   const { pop } = useNavigation();
   return (
     <Form
@@ -386,8 +384,7 @@ function CookingInstructionForm({ line, onSave }: { line: CartItem; onSave: (not
             title="Save Instruction"
             icon={Icon.Checkmark}
             onSubmit={async (v: { note: string }) => {
-              await onSave(v.note);
-              pop();
+              if (await onSave(v.note)) pop();
             }}
           />
         </ActionPanel>
