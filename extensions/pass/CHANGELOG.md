@@ -1,6 +1,6 @@
 # Pass Changelog
 
-## [Fix PATH Being Overwritten] - {PR_MERGE_DATE}
+## [Fix PATH Being Overwritten] - 2026-12-06
 
 - Fix: `pass` not found when installed via Homebrew, because the inherited `PATH` overwrote the one that adds the Homebrew path.
 
