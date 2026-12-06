@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="dino" x1="0.1" y1="1" x2="0.9" y2="0">
+      <stop offset="0" stop-color="#8E6BFF"/>
+      <stop offset="0.5" stop-color="#FF5F8F"/>
+      <stop offset="1" stop-color="#FFB24A"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.62" cy="0.38" r="0.75">
+      <stop offset="0" stop-color="#2B2130"/>
+      <stop offset="1" stop-color="#141416"/>
+    </radialGradient>
+    <clipPath id="tile"><rect width="512" height="512" rx="116"/></clipPath>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#glow)"/>
+  <!-- rays -->
+  <g clip-path="url(#tile)" stroke="#FF6363" stroke-width="22" stroke-linecap="round" fill="none">
+    <path d="M-10 398 L124 532" opacity="0.95"/>
+    <path d="M-10 330 L192 532" opacity="0.7"/>
+    <path d="M-10 262 L260 532" opacity="0.45"/>
+  </g>
+  <!-- spikes -->
+  <g fill="url(#dino)">
+    <circle cx="150" cy="262" r="30"/>
+    <circle cx="172" cy="204" r="30"/>
+    <circle cx="214" cy="160" r="30"/>
+    <circle cx="270" cy="134" r="30"/>
+  </g>
+  <!-- head -->
+  <path fill="url(#dino)" d="M160 300 C156 196 236 122 330 130 C410 138 452 196 444 250 C438 290 408 308 366 312 L318 314 C306 360 276 398 228 400 C184 400 162 356 160 300 Z"/>
+  <!-- face: the prompt -->
+  <g stroke="#1A1620" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M286 196 L326 222 L286 248"/>
+    <path d="M350 262 L404 262"/>
+  </g>
+</svg>
