@@ -1,6 +1,6 @@
 # MacSync Changelog
 
-## [New Icon] - {PR_MERGE_DATE}
+## [New Icon] - 2026-12-06
 
 - The extension now uses MacSync's current app icon.
 
