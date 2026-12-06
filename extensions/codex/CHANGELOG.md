@@ -1,6 +1,6 @@
 # Codex Changelog
 
-## [Streaming Search, Search Projects, and Bug Fixes] - {PR_MERGE_DATE}
+## [Streaming Search, Search Projects, and Bug Fixes] - 2026-12-06
 
 - Transcript search streams results on Codex CLI 0.171 or later. Show Matches lists all message matches and opens them in context. Results refresh after archiving or renaming a thread
 - Search Threads hides Guardian approval reviews by default. Use Show Guardian Reviews to include them
