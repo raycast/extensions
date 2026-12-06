@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Taskade MCP Server] - {PR_MERGE_DATE}
+
+- Add Taskade to the official registry: manage Taskade projects, tasks, AI agents and automations from your AI assistant. Hosted Streamable HTTP server at https://www.taskade.com/mcp with OAuth sign-in (PKCE, dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add MailVeri MCP Server] - 2026-12-04
 
 - Add MailVeri to the official registry: verify email addresses before sending, with a status, a 0-100 quality score and a forwarding flag for each address, plus credit balance and bulk batch tools. 6 tools. Local stdio server `mailveri-mcp` from PyPI through `uvx`, configured with a `MAILVERI_API_KEY` environment variable.
