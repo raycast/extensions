@@ -12,7 +12,6 @@ export const raycastLocalStorageMock = {
   allItems: () => Promise.resolve(Object.fromEntries(localItems)),
 };
 interface RaycastApiMockOverrides {
-  getPreferenceValues?: () => unknown;
   oauthClient?: new (...args: unknown[]) => unknown;
 }
 
@@ -22,7 +21,6 @@ export const createRaycastApiMock = (
 ) => ({
   environment: { isDevelopment },
   LocalStorage: raycastLocalStorageMock,
-  getPreferenceValues: overrides.getPreferenceValues ?? (() => ({})),
   OAuth: {
     PKCEClient: overrides.oauthClient ?? class {},
     RedirectMethod: { App: "app", AppURI: "appURI", Web: "web" },

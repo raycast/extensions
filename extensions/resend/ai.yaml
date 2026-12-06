@@ -10,6 +10,9 @@ instructions: |
   For inbound email, use list-received-emails first. Retrieve the selected message before summarizing its full contents. To obtain a downloadable attachment URL, list that message's attachments and retrieve the selected attachment.
   Use get-email-metrics for aggregate delivery and engagement reporting. To investigate API failures, use list-logs and then retrieve the relevant failed request before explaining its request and response bodies.
   Use list-domains, list-templates, and list-broadcasts before retrieving a named resource. Use list-topics and list-webhooks for account configuration questions.
+  For inboxes, use list-inboxes to resolve a named inbox unless the user gives its email address, which works anywhere an inbox is required. Use list-inbox-threads to browse and search-inbox-threads when the user describes a sender, recipient, topic, attachment, or date. Retrieve the thread before summarizing it or replying. Reply to the latest inbound email in the thread unless the user names another one, use replyAll only when asked, and give each reply a unique idempotencyKey.
+  Use get-usage for plan limits, quotas, and how much of them the account has used. Use list-suppressions when an address is not receiving email. Add or remove a suppression only when explicitly requested.
+  Use list-automations to resolve a named automation, then list-automation-runs for its runs. Cancel only a run whose status is running, and only when explicitly requested.
   Create or remove an API key only when explicitly requested. Prefer sending_access over full_access when sending is the only requirement, restrict it to the requested domain when possible, and treat returned key material as sensitive.
   Careers concerns jobs at Resend, not the user's company. Use list-positions to find a role and retrieve-position to inspect its exact questions and option values before applying. Never invent position IDs or answer paths. Ask which role the user means if multiple positions match.
   Call apply-to-position only when the user explicitly asks to submit an application and provides their own name, email, local resume path, and all required answers. Do not infer identity from sender preferences or contacts, invent eligibility answers, or apply while merely browsing. Ask for missing information without calling apply-to-position. The tool provides the final confirmation; do not request redundant chat approval. Do not claim submission succeeded until the tool succeeds. Never automatically retry an application after an uncertain response. Unsupported form fields must be completed on the Resend careers website.
@@ -449,6 +452,192 @@ evals:
     expected:
       - callsTool: "list-webhooks"
       - includes: "https://api.acme.app/resend/webhook"
+
+  - input: "@resend Search the support@acme.app inbox for threads about refunds."
+    mocks:
+      search-inbox-threads:
+        object: "list"
+        has_more: false
+        data:
+          - id: "thread-refund"
+            subject: "Refund for order 1042"
+            from: "maria@customer.app"
+            to: ["support@acme.app"]
+            email_count: 2
+            read: false
+            folder: "inbox"
+            received_at: "2026-11-28T10:00:00.000Z"
+            matched_email_id: "inbox-email-2"
+    expected:
+      - callsTool:
+          name: "search-inbox-threads"
+          arguments:
+            inbox: "support@acme.app"
+            query:
+              includes: "refund"
+      - includes: "Refund for order 1042"
+
+  - input: "@resend Reply to the latest thread in support@acme.app saying Thanks, we are looking into it."
+    mocks:
+      list-inbox-threads:
+        object: "list"
+        has_more: false
+        data:
+          - id: "thread-refund"
+            subject: "Refund for order 1042"
+            from: "maria@customer.app"
+            read: false
+            folder: "inbox"
+            received_at: "2026-11-28T10:00:00.000Z"
+      retrieve-inbox-thread:
+        object: "inbox_thread"
+        id: "thread-refund"
+        subject: "Refund for order 1042"
+        emails:
+          - id: "inbox-email-1"
+            direction: "inbound"
+            from: "maria@customer.app"
+            to: ["support@acme.app"]
+            text: "Can I get a refund for order 1042?"
+            received_at: "2026-11-28T10:00:00.000Z"
+      reply-to-inbox-email:
+        id: "reply-1"
+    expected:
+      - callsTool: "list-inbox-threads"
+      - callsTool:
+          name: "retrieve-inbox-thread"
+          arguments:
+            threadId: "thread-refund"
+      - callsTool:
+          name: "reply-to-inbox-email"
+          arguments:
+            threadId: "thread-refund"
+            emailId: "inbox-email-1"
+            text:
+              includes: "looking into it"
+
+  - input: "@resend How many unread threads are in my Support inbox?"
+    mocks:
+      list-inboxes:
+        object: "list"
+        has_more: false
+        data:
+          - id: "inbox-support"
+            name: "Support"
+            email_address: "support@acme.app"
+            unread: 7
+            last_received: "2026-11-30T16:00:00.000Z"
+          - id: "inbox-sales"
+            name: "Sales"
+            email_address: "sales@acme.app"
+            unread: 2
+            last_received: "2026-11-29T12:00:00.000Z"
+    expected:
+      - callsTool: "list-inboxes"
+      - includes: "7"
+
+  - input: "@resend Why is bob@acme.app not getting my emails?"
+    mocks:
+      list-suppressions:
+        object: "list"
+        has_more: false
+        data:
+          - id: "suppression-bob"
+            email: "bob@acme.app"
+            origin: "bounce"
+            source_id: "email-bounced-1"
+            created_at: "2026-11-20T08:00:00.000Z"
+    expected:
+      - callsTool: "list-suppressions"
+      - includes: "bounce"
+      - not:
+          callsTool: "remove-suppression"
+
+  - input: "@resend Remove the suppression for bob@acme.app so he gets email again."
+    mocks:
+      remove-suppression:
+        object: "suppression"
+        id: "suppression-bob"
+        deleted: true
+    expected:
+      - callsTool:
+          name: "remove-suppression"
+          arguments:
+            suppression: "bob@acme.app"
+
+  - input: "@resend How close am I to my monthly email limit?"
+    mocks:
+      get-usage:
+        object: "usage"
+        emails:
+          monthly:
+            used: 41200
+            limit: 50000
+            sent: 40000
+            received: 1200
+            resets_at: "2026-12-01T00:00:00.000Z"
+    expected:
+      - callsTool: "get-usage"
+      - includes: "41"
+
+  - input: "@resend Stop sending email to trap@acme.app."
+    mocks:
+      add-suppression:
+        object: "suppression"
+        id: "suppression-trap"
+    expected:
+      - callsTool:
+          name: "add-suppression"
+          arguments:
+            email: "trap@acme.app"
+
+  - input: "@resend Cancel the running run of my Onboarding automation."
+    mocks:
+      list-automations:
+        object: "list"
+        has_more: false
+        data:
+          - id: "automation-onboarding"
+            name: "Onboarding"
+            status: "enabled"
+      list-automation-runs:
+        object: "list"
+        has_more: false
+        data:
+          - id: "run-active"
+            status: "running"
+            created_at: "2026-11-30T09:00:00.000Z"
+          - id: "run-done"
+            status: "completed"
+            created_at: "2026-11-29T09:00:00.000Z"
+      cancel-automation-run:
+        object: "automation_run"
+        id: "run-active"
+    expected:
+      - callsTool: "list-automations"
+      - callsTool:
+          name: "list-automation-runs"
+          arguments:
+            automationId: "automation-onboarding"
+      - callsTool:
+          name: "cancel-automation-run"
+          arguments:
+            automationId: "automation-onboarding"
+            runId: "run-active"
+
+  - input: "@resend Show emails received by support@acme.app since 2026-11-01."
+    mocks:
+      list-received-emails:
+        object: "list"
+        has_more: false
+        data: []
+    expected:
+      - callsTool:
+          name: "list-received-emails"
+          arguments:
+            to: ["support@acme.app"]
+            startDate:
+              includes: "2026-11-01"
 
   - input: "@resend Why did my most recent failed API request fail?"
     mocks:

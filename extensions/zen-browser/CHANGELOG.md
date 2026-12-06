@@ -5,6 +5,10 @@
 - Fixed Open Workspace showing "Zen Browser is not installed" on Zen 1.24 and later, which no longer writes `zen-keyboard-shortcuts.json`. Workspace shortcuts now fall back to Zen's defaults (Ctrl+1 to Ctrl+0) plus any changes made in `about:keyboard`.
 - Fixed shortcuts using the `accel` modifier being sent as Fn instead of Command.
 
+## [Update Maintainer Status] - 2026-12-03
+
+- Marked Keyruu as a past contributor to opt out of automatic maintainer notifications.
+
 ## [Fix Search With Quotes and Wildcards] - 2026-11-07
 
 - Fixed history and bookmark search failing with an SQL error when the search text contains an apostrophe, and `%` and `_` in the search text now match literally.

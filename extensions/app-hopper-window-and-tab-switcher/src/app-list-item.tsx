@@ -4,6 +4,7 @@ import { getAppRow, type AppRowData, type AppRowTarget } from "./app-row";
 import { BrowserWindowsView } from "./browser-windows";
 import { FirefoxIntegrationAction } from "./firefox-integration";
 import { remainingSearch } from "./helpers/search";
+import { RemoveBrowserIntegrationsAction } from "./manage-zen-integration";
 import { RefreshWindowsAction, type WindowActions } from "./window-actions";
 import type { AppGroup } from "./windows";
 
@@ -98,8 +99,12 @@ export function AppListItem({
             <AppPrimaryAction app={app} target={row.target} actions={actions} searchText={carriedSearch} />
             <RefreshWindowsAction onRefresh={actions.refresh} />
             {row.browser?.engine === "firefox" && (
-              <FirefoxIntegrationAction browserId={row.browser.id === "zen" ? "zen" : "firefox"} />
+              <FirefoxIntegrationAction
+                browserId={row.browser.id === "zen" ? "zen" : "firefox"}
+                appPath={row.browser.appPath}
+              />
             )}
+            <RemoveBrowserIntegrationsAction />
           </ActionPanel>
         ) : undefined
       }
