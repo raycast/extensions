@@ -1,6 +1,6 @@
 # Tunnelblick Changelog
 
-## [Live Connection Status] - {PR_MERGE_DATE}
+## [Live Connection Status] - 2026-12-06
 
 - Show Raycast's loading indicator and the current Tunnelblick stage while a configuration is connecting or disconnecting
 - Show the configurations right away while their states load
