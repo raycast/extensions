@@ -10,6 +10,17 @@ import { Num } from "./num";
 import { hasFloat, recognize } from "./solve";
 import { isDimless, lookupNspire } from "./units";
 
+/**
+ * CAS functions (factor, limit, taylor, …) that turn their arguments into an expression. Registered by cas.ts so
+ * the algebra layer can use them inside larger expressions; `keepForm` results are shown as built (2+1/3,
+ * (x-1)*(x+1)) rather than re-simplified.
+ */
+export interface SymbolicFunction {
+  fn: (args: Node[], env: Env) => Node;
+  keepForm: boolean;
+}
+export const SYMBOLIC_FUNCTIONS = new Map<string, SymbolicFunction>();
+
 type Factors = Map<string, Num>; // atom key -> positive rational exponent
 interface Mono {
   c: Num;
@@ -179,8 +190,45 @@ export class Algebra {
   }
 
   /** Cancels common monomial factors and constant denominators. */
+  /** The imaginary unit as an atom: i, unless i is a variable or a symbol being solved for. */
+  private get imaginary(): boolean {
+    return !this.symbols.has("i") && !lookupVar("i", this.env);
+  }
+
+  /** i² = -1 in every monomial. */
+  private reduceI(p: Poly): Poly {
+    let found = false;
+    p.forEach((m) => {
+      const e = m.f.get("i");
+      if (e && e.e && e.d === 1n && (e.n >= 2n || e.n < 0n)) found = true;
+    });
+    if (!found) return p;
+    const r: Poly = new Map();
+    p.forEach((m) => {
+      const e = m.f.get("i");
+      if (!e || !e.e || e.d !== 1n) return addMono(r, m);
+      const k = ((e.n % 4n) + 4n) % 4n;
+      const f = new Map(m.f);
+      if (k % 2n === 0n) f.delete("i");
+      else f.set("i", N.ONE);
+      addMono(r, { c: k >= 2n ? N.neg(m.c) : m.c, f });
+    });
+    return r;
+  }
+
   norm(fr: Frac): Frac {
     let { n, d } = fr;
+    if (this.imaginary && this.atoms.has("i")) {
+      n = this.reduceI(n);
+      d = this.reduceI(d);
+      // A denominator a+b·i becomes real: multiply through by its conjugate a-b·i.
+      if ([...d.values()].some((m) => m.f.has("i"))) {
+        const conj: Poly = new Map();
+        d.forEach((m) => addMono(conj, m.f.has("i") ? { c: N.neg(m.c), f: m.f } : m));
+        n = this.reduceI(pMul(n, conj));
+        d = this.reduceI(pMul(d, conj));
+      }
+    }
     if (n.size === 0) return { n: new Map(), d: ONE_POLY() };
     // Common monomial factor of every term in n and d.
     const all = [...n.values(), ...d.values()];
@@ -251,6 +299,20 @@ export class Algebra {
     return { n, d };
   }
 
+  /** Real and imaginary parts, taking every other atom as real. */
+  splitComplex(fr: Frac): { re: Frac; im: Frac } {
+    const f = this.norm(fr);
+    const re: Poly = new Map(),
+      im: Poly = new Map();
+    f.n.forEach((m) => {
+      if (!m.f.has("i")) return addMono(re, m);
+      const g = new Map(m.f);
+      g.delete("i");
+      addMono(im, { c: m.c, f: g });
+    });
+    return { re: this.norm({ n: re, d: f.d }), im: this.norm({ n: im, d: f.d }) };
+  }
+
   // ------------------------------------------------------------ atoms
 
   private atomFrac(node: Node, exp: Num = N.ONE): Frac {
@@ -314,6 +376,16 @@ export class Algebra {
       const ex = recognize(v.num.v);
       if (ex && ex.type === "num") return constFrac(ex.value);
       if (ex) return this.atomFrac(ex);
+      // An exact input with no simple exact value stays symbolic, like the Nspire: ln(3)+x, not 1.09861+x.
+      if (node.type === "call" && Number.isFinite(v.num.v)) {
+        // abs of a constant is the constant or its negative: ln(abs(2+√5)) = ln(2+√5).
+        if (node.name === "abs" && node.args.length === 1) {
+          const inner = evaluate(node.args[0], this.env);
+          const negative = inner.k === "q" && N.sign(inner.num) < 0;
+          return negative ? this.neg(this.from(node.args[0])) : this.from(node.args[0]);
+        }
+        return this.atomFrac({ ...node, args: node.args.map((a) => this.simplifyNode(a)) });
+      }
     }
     return this.from(valueToNode(v, { ...this.env.settings, mode: "exact" }));
   }
@@ -376,7 +448,50 @@ export class Algebra {
     }
     const bc = pConst(base.n);
     if (bc && N.isZero(bc)) return constFrac(N.ZERO);
+    if (baseNode.type === "const" && baseNode.name === "e") return this.expOf(expNode);
     return this.atomFrac({ type: "pow", l: this.toNode(base), r: this.simplifyNode(expNode) });
+  }
+
+  /**
+   * e^u with u = c0 + c1·m1 + … split into e^c0 · (e^m1)^c1 · …, so exponentials multiply and cancel:
+   * e^x·e^(-x) = 1, e^(2x)/e^x = e^x.
+   */
+  private expOf(expNode: Node): Frac {
+    const E: Node = { type: "const", name: "e" };
+    let u: Frac;
+    try {
+      u = this.from(expNode);
+    } catch {
+      return this.atomFrac({ type: "pow", l: E, r: expNode });
+    }
+    const dc = pConst(u.d);
+    if (dc === null) return this.atomFrac({ type: "pow", l: E, r: this.toNode(u) });
+    let out = constFrac(N.ONE);
+    for (const m of pScale(u.n, N.div(N.ONE, dc)).values()) {
+      const c = m.c;
+      if (!c.e) {
+        // A decimal coefficient stays inside the exponent.
+        if (!m.f.size) out = this.mul(out, constFrac(N.fl(Math.exp(c.v))));
+        else {
+          const p: Poly = new Map();
+          addMono(p, m);
+          out = this.mul(out, this.atomFrac({ type: "pow", l: E, r: this.polyNode(p) }));
+        }
+        continue;
+      }
+      let atom: Frac;
+      if (!m.f.size) atom = this.atomFrac(E);
+      else {
+        const p: Poly = new Map();
+        addMono(p, { c: N.ONE, f: m.f });
+        atom = this.atomFrac({ type: "pow", l: E, r: this.polyNode(p) });
+      }
+      const negative = c.n < 0n;
+      const k = negative ? N.neg(c) : c;
+      const powered = k.e && k.d === 1n && k.n <= 24n ? this.powInt(atom, Number(k.n)) : this.powRational(atom, k);
+      out = negative ? this.div(out, powered) : this.mul(out, powered);
+    }
+    return out;
   }
 
   /**
@@ -385,6 +500,7 @@ export class Algebra {
    */
   powRational(base: Frac, r: Num, signFree = false): Frac {
     if (r.e && r.d === 1n && r.n >= -24n && r.n <= 24n) return this.powInt(base, Number(r.n));
+    if (isZeroFrac(base) && N.sign(r) > 0) return constFrac(N.ZERO);
     if (N.sign(r) < 0) return this.div(constFrac(N.ONE), this.powRational(base, N.neg(r), signFree));
     const monoPow = (p: Poly): Frac | null => {
       if (p.size !== 1) return null;
@@ -474,6 +590,23 @@ export class Algebra {
       if (k && k.e) return this.powRational(this.from(node.args[0]), N.div(N.ONE, k));
     }
     if (node.name === "expand" && node.args.length >= 1) return this.from(node.args[0]);
+    const sf = SYMBOLIC_FUNCTIONS.get(node.name);
+    if (sf) return this.from(sf.fn(node.args, this.env));
+    if (node.name === "approx" && node.args.length === 1) {
+      // approx of a CAS result that has become a number: its decimal value.
+      const inner = this.simplifyNode(node.args[0]);
+      if (this.isNumeric(inner)) {
+        const v = evaluate(inner, this.env);
+        if (v.k === "q") return constFrac(N.toFloat(v.num));
+      }
+    }
+    if (["real", "imag", "conj"].includes(node.name) && node.args.length === 1 && this.imaginary) {
+      // Unknowns are taken as real, like the Nspire: real(x+i*y) = x.
+      const { re, im } = this.splitComplex(this.from(node.args[0]));
+      if (node.name === "real") return re;
+      if (node.name === "imag") return im;
+      return this.sub(re, this.mul(im, this.from({ type: "var", name: "i" })));
+    }
     if (node.name === "d" || node.name === "derivative") {
       const [expr, v, k] = node.args;
       if (!v || v.type !== "var") throw new EvalError("d(expression, variable) needs a variable");
@@ -484,9 +617,12 @@ export class Algebra {
     }
     const nf = this.numericFrac(node);
     if (nf) return nf;
-    if (node.name === "exp" && node.args.length === 1)
-      return this.atomFrac({ type: "pow", l: { type: "const", name: "e" }, r: this.simplifyNode(node.args[0]) });
-    return this.atomFrac({ ...node, args: node.args.map((a) => this.simplifyNode(a)) });
+    if (node.name === "exp" && node.args.length === 1) return this.expOf(node.args[0]);
+    const simplified = { ...node, args: node.args.map((a) => this.simplifyNode(a)) };
+    // cos(a·0) → cos(0) → 1 once the arguments have simplified to numbers.
+    const nf2 = this.numericFrac(simplified);
+    if (nf2) return nf2;
+    return this.atomFrac(simplified);
   }
 
   simplifyNode(n: Node): Node {
@@ -522,6 +658,17 @@ export class Algebra {
   private factorNode(key: string, e: Num): Node {
     const atom = this.atoms.get(key)!.node;
     if (N.cmp(e, N.ONE) === 0) return atom;
+    // (e^x)^2 is shown as e^(2·x).
+    if (atom.type === "pow" && atom.l.type === "const" && atom.l.name === "e" && e.e) {
+      const k: Node = { type: "num", value: N.rat(e.n) };
+      const scaled: Node =
+        e.n === 1n ? atom.r : e.n === -1n ? { type: "neg", arg: atom.r } : { type: "mul", l: k, r: atom.r };
+      return {
+        type: "pow",
+        l: atom.l,
+        r: e.d === 1n ? scaled : { type: "div", l: scaled, r: { type: "num", value: N.rat(e.d) } },
+      };
+    }
     if (e.e && e.n === 1n && e.d === 2n) return { type: "call", name: "sqrt", args: [atom] };
     const en: Node =
       e.e && e.d !== 1n
@@ -536,7 +683,32 @@ export class Algebra {
         sb = this.atoms.get(b)!.sort;
       return sa < sb ? -1 : sa > sb ? 1 : 0;
     });
-    return keys.map((k) => this.factorNode(k, m.f.get(k)!));
+    const nodes = keys.map((k) => this.factorNode(k, m.f.get(k)!));
+    // ℯ·ℯ^x is shown as ℯ^(x+1).
+    const isE = (n: Node) =>
+      (n.type === "const" && n.name === "e") || (n.type === "pow" && n.l.type === "const" && n.l.name === "e");
+    const es = nodes.filter(isE);
+    if (es.length < 2) return nodes;
+    const exps = es.map((n) => (n.type === "pow" ? n.r : ({ type: "num", value: N.ONE } as Node)));
+    let sum: Node = exps.slice(1).reduce((a, b) => ({ type: "add", l: a, r: b }), exps[0]);
+    try {
+      const alg = new Algebra(this.env, this.symbols);
+      sum = alg.toTermsNode(alg.from(sum));
+    } catch {
+      // keep the plain sum
+    }
+    const merged: Node = { type: "pow", l: { type: "const", name: "e" }, r: sum };
+    const firstE = nodes.findIndex(isE);
+    return [...nodes.slice(0, firstE).filter((n) => !isE(n)), merged, ...nodes.slice(firstE).filter((n) => !isE(n))];
+  }
+
+  private isExpAtom(key: string): boolean {
+    const node = this.atoms.get(key)?.node;
+    return (
+      !!node &&
+      ((node.type === "const" && node.name === "e") ||
+        (node.type === "pow" && node.l.type === "const" && node.l.name === "e"))
+    );
   }
 
   private chain(xs: Node[]): Node {
@@ -581,9 +753,33 @@ export class Algebra {
     return out!;
   }
 
+  /** Like toNode, but a polynomial with fractional coefficients stays a sum of terms (x^3/3+x^2/2). */
+  toTermsNode(fr: Frac): Node {
+    const dc = pConst(fr.d);
+    if (dc === null) return this.toNode(fr);
+    return this.polyNode(pScale(fr.n, N.div(N.ONE, dc)));
+  }
+
   toNode(fr: Frac): Node {
     let n = fr.n,
       d = fr.d;
+    // A denominator that is only exponentials becomes negative exponents: c1/ℯ^x → c1·ℯ^(-x).
+    if (d.size === 1) {
+      const dm = [...d.values()][0];
+      if (dm.f.size && [...dm.f.keys()].every((k) => this.isExpAtom(k))) {
+        const out: Poly = new Map();
+        n.forEach((m) => {
+          const f = new Map(m.f);
+          dm.f.forEach((e, k) => {
+            const s = N.sub(f.get(k) ?? N.ZERO, e);
+            if (N.isZero(s)) f.delete(k);
+            else f.set(k, s);
+          });
+          addMono(out, { c: N.div(m.c, dm.c), f });
+        });
+        return this.polyNode(out);
+      }
+    }
     if (n.size > 1) {
       let L = 1n;
       n.forEach((m) => {
@@ -686,6 +882,8 @@ export function substitute(n: Node, map: Map<string, Node>): Node {
         return { ...x, args: x.args.map(rec) };
       case "list":
         return { ...x, items: x.items.map(rec) };
+      case "matrix":
+        return { ...x, rows: x.rows.map((row) => row.map(rec)) };
       default:
         return x;
     }
@@ -696,6 +894,11 @@ export function substitute(n: Node, map: Map<string, Node>): Node {
 export function expandUser(n: Node, env: Env, depth = 0): Node {
   if (depth > 32) return n;
   const rec = (x: Node) => expandUser(x, env, depth + 1);
+  // A stored expression (a:=x+1) is written out, so d(a^2,x) sees the x in it.
+  if (n.type === "var") {
+    const v = lookupVar(n.name, env);
+    return v?.k === "expr" ? rec(v.node) : n;
+  }
   if (n.type === "call") {
     const args = n.args.map(rec);
     const uf = env.funcs.get(n.name);
@@ -769,8 +972,10 @@ export function derivative(n: Node, x: string, angle: AngleMode = "rad"): Node {
       const k = angleFactor(angle);
       // Forward trig: d/dx f(k·u) = k·f'(k·u)·u', unless u carries its own angle unit (sin(x*_°)).
       // Inverse trig always returns angles in the mode, whatever its argument: divide by k.
-      const du = ["sin", "cos", "tan"].includes(n.name) && k && !hasAngleUnit(u) ? mul(k, D(u)) : D(u);
-      const dinv = (e: Node) => (["arcsin", "arccos", "arctan"].includes(n.name) && k ? div(e, k) : e);
+      const du =
+        ["sin", "cos", "tan", "sec", "csc", "cot"].includes(n.name) && k && !hasAngleUnit(u) ? mul(k, D(u)) : D(u);
+      const dinv = (e: Node) =>
+        ["arcsin", "arccos", "arctan", "arcsec", "arccsc", "arccot"].includes(n.name) && k ? div(e, k) : e;
       switch (n.name) {
         case "sin":
           return mul(call("cos", u), du);
@@ -802,6 +1007,30 @@ export function derivative(n: Node, x: string, angle: AngleMode = "rad"): Node {
           return div(du, pw(call("cosh", u), num(2)));
         case "abs":
           return mul(call("sign", u), du);
+        case "sec":
+          return mul(mul(call("sec", u), call("tan", u)), du);
+        case "csc":
+          return { type: "neg", arg: mul(mul(call("csc", u), call("cot", u)), du) };
+        case "cot":
+          return { type: "neg", arg: div(du, pw(call("sin", u), num(2))) };
+        case "arcsec":
+          return dinv(div(du, mul(call("abs", u), call("sqrt", sub(pw(u, num(2)), num(1))))));
+        case "arccsc":
+          return dinv({ type: "neg", arg: div(du, mul(call("abs", u), call("sqrt", sub(pw(u, num(2)), num(1))))) });
+        case "arccot":
+          return dinv({ type: "neg", arg: div(du, add(num(1), pw(u, num(2)))) });
+        case "arcsinh":
+          return div(du, call("sqrt", add(pw(u, num(2)), num(1))));
+        case "arccosh":
+          return div(du, call("sqrt", sub(pw(u, num(2)), num(1))));
+        case "arctanh":
+          return div(du, sub(num(1), pw(u, num(2))));
+        case "sech":
+          return { type: "neg", arg: mul(mul(call("sech", u), call("tanh", u)), du) };
+        case "csch":
+          return { type: "neg", arg: mul(mul(call("csch", u), call("coth", u)), du) };
+        case "coth":
+          return { type: "neg", arg: div(du, pw(call("sinh", u), num(2))) };
       }
       throw new EvalError(`Cannot differentiate ${n.name}()`);
     }

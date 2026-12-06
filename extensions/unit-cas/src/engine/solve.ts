@@ -21,7 +21,7 @@ import { BASE_COUNT, Dim, lookupNspire } from "./units";
 type Call = Extract<Node, { type: "call" }>;
 
 /** A real root: its float value and the node used to display it (exact when possible). */
-interface Root {
+export interface Root {
   v: number;
   node: Node;
 }
@@ -101,6 +101,17 @@ export function recognize(v: number): Node | null {
     if (rp.d !== 1n) node = { type: "div", l: node, r: numNode(N.rat(rp.d)) };
     return rp.n < 0n ? { type: "neg", arg: node } : node;
   }
+  // k·e
+  const re1 = N.toRat(v / Math.E, 12, 1e-12);
+  if (re1 && re1.e && re1.n !== 0n) {
+    const absN = re1.n < 0n ? -re1.n : re1.n;
+    let node: Node =
+      absN === 1n
+        ? { type: "const", name: "e" }
+        : { type: "mul", l: numNode(N.rat(absN)), r: { type: "const", name: "e" } };
+    if (re1.d !== 1n) node = { type: "div", l: node, r: numNode(N.rat(re1.d)) };
+    return re1.n < 0n ? { type: "neg", arg: node } : node;
+  }
   // k/π, e.g. 180/π from degree-mode inverse trig derivatives.
   const ip = N.toRat(v * Math.PI, 24, 1e-10);
   if (ip && ip.e && ip.d === 1n) {
@@ -115,7 +126,8 @@ export function recognize(v: number): Node | null {
     const node: Node = { type: "call", name: "root", args: [numNode(neg ? N.neg(r3) : r3), numNode(N.int(3))] };
     return neg ? { type: "neg", arg: node } : node;
   }
-  const re = N.toRat(Math.exp(v), 100, 1e-10);
+  // ln(p/q): only for moderate values, where fractions with small denominators are sparse enough to mean something.
+  const re = Math.abs(v) < 7 ? N.toRat(Math.exp(v), 100, 1e-10) : null;
   if (re && re.e && re.n > 0n && !(re.n === 1n && re.d === 1n))
     return { type: "call", name: "ln", args: [numNode(re)] };
   return null;
@@ -165,6 +177,8 @@ function substitute(n: Node, map: Map<string, Node>): Node {
       return { ...n, args: n.args.map((a) => substitute(a, map)) };
     case "list":
       return { ...n, items: n.items.map((a) => substitute(a, map)) };
+    case "matrix":
+      return { ...n, rows: n.rows.map((row) => row.map((a) => substitute(a, map))) };
     default:
       return n;
   }
@@ -206,6 +220,8 @@ function mapChildren(n: Node, f: (x: Node) => Node): Node {
       return { ...n, arg: f(n.arg) } as Node;
     case "list":
       return { ...n, items: n.items.map(f) };
+    case "matrix":
+      return { ...n, rows: n.rows.map((row) => row.map(f)) };
     case "call":
       return { ...n, args: n.args.map(f) };
     default:
@@ -222,6 +238,7 @@ const BINDING_FUNCS = new Set(["d", "nderiv", "nint", "integral", "seq", "fmin",
 export function freeVars(n: Node, env: Env): string[] {
   const out: string[] = [];
   const bound = new Set<string>();
+  const seen = new Set<string>();
   const visit = (x: Node) => {
     if (x.type === "with") {
       for (const c of conjuncts(x.r)) if (c.type === "rel" && c.op === "=" && c.l.type === "var") bound.add(c.l.name);
@@ -230,7 +247,18 @@ export function freeVars(n: Node, env: Env): string[] {
       for (const c of conjuncts(x.r)) if (c.type === "rel" && c.op === "=" && c.l.type === "var") visit(c.r);
       return;
     }
-    if (x.type === "call" && ["solve", "csolve", "nsolve", "zeros"].includes(x.name)) return;
+    if (
+      x.type === "call" &&
+      ["solve", "csolve", "nsolve", "zeros", "czeros", "linsolve", "desolve", "euler", "rk23"].includes(x.name)
+    )
+      return;
+    // constructMat(expr, row, col, rows, cols): row and col are bound in expr.
+    if (x.type === "call" && x.name === "constructmat" && x.args.length === 5) {
+      const bnd = new Set(x.args.slice(1, 3).flatMap((a) => (a.type === "var" ? [a.name] : [])));
+      const inner = freeVars({ type: "list", items: [x.args[0], ...x.args.slice(3)] }, env).filter((n) => !bnd.has(n));
+      for (const n of inner) if (!out.includes(n) && !bound.has(n)) out.push(n);
+      return;
+    }
     if (x.type === "call" && BINDING_FUNCS.has(x.name) && x.args.length >= 2) {
       const v =
         x.args[1].type === "var"
@@ -244,8 +272,15 @@ export function freeVars(n: Node, env: Env): string[] {
       return;
     }
     if (x.type === "var") {
-      if (!bound.has(x.name) && !RESERVED.has(x.name) && !lookupVar(x.name, env) && !out.includes(x.name))
-        out.push(x.name);
+      if (bound.has(x.name) || RESERVED.has(x.name)) return;
+      const v = lookupVar(x.name, env);
+      if (!v) {
+        if (!out.includes(x.name)) out.push(x.name);
+      } else if (v.k === "expr" && !seen.has(x.name)) {
+        // A stored expression (a:=x+1) brings its own unknowns.
+        seen.add(x.name);
+        visit(v.node);
+      }
       return;
     }
     if (x.type === "call") {
@@ -443,7 +478,7 @@ function ratOf(g: Node, x: string, env: Env): RatFn | null {
 }
 
 /** Real roots of a float polynomial via derivative bracketing (handles multiple roots). */
-function floatPolyRoots(c: number[]): number[] {
+export function floatPolyRoots(c: number[]): number[] {
   while (c.length > 1 && c[c.length - 1] === 0) c = c.slice(0, -1);
   const n = c.length - 1;
   if (n <= 0) return [];
@@ -524,7 +559,7 @@ function deflate(p: Poly, r: Num): Poly {
 }
 
 /** Real roots of a polynomial with exact rational coefficients, exact where possible. */
-function exactPolyRoots(p: Poly): Root[] {
+export function exactPolyRoots(p: Poly): Root[] {
   p = pTrim(p);
   const roots: Root[] = [];
   while (p.length > 1 && N.isZero(p[0])) {
@@ -777,10 +812,19 @@ export function hasFloat(n: Node, env: Env): boolean {
     if (x.type === "unit" && !lookupNspire(x.name)?.factor.e && !lookupNspire(x.name)?.angle) found = true;
     if (x.type === "var") {
       const v = lookupVar(x.name, env);
-      if (v?.k === "q" && !v.num.e) found = true;
+      if (v && valueHasFloat(v)) found = true;
     }
   });
   return found;
+}
+
+/** Whether a stored value holds a decimal (in a list or matrix too). */
+function valueHasFloat(v: Value): boolean {
+  if (v.k === "q") return !v.num.e;
+  if (v.k === "c") return !v.re.e || !v.im.e;
+  if (v.k === "list") return v.items.some(valueHasFloat);
+  if (v.k === "mat") return v.rows.some((r) => r.some(valueHasFloat));
+  return false;
 }
 
 function makeF(g: Node, vars: string[], dims: Dim[], env: Env): (xs: number[]) => number {
@@ -967,7 +1011,7 @@ function eqNode(x: string, r: Root, dim: Dim): Node {
 
 // ---------------------------------------------------------------- inequalities
 
-function solveInequality(rel: Extract<Node, { type: "rel" }>, x: string, dim: Dim, env: Env): Node {
+export function solveInequality(rel: Extract<Node, { type: "rel" }>, x: string, dim: Dim, env: Env): Node {
   const g = difference(rel);
   const exact = env.settings.mode !== "approx" && !hasFloat(g, env);
   const f1 = makeF(g, [x], [dim], env);
@@ -1568,7 +1612,7 @@ function solveSymbolic(eqs: Extract<Node, { type: "rel" }>[], vars: string[], en
 }
 
 /** Roots of one equation in x with symbolic coefficients; `true` if every x works. */
-function symbolicRoots(alg: Algebra, rel: Extract<Node, { type: "rel" }>, x: string): Node[] | true {
+export function symbolicRoots(alg: Algebra, rel: Extract<Node, { type: "rel" }>, x: string): Node[] | true {
   const fr = alg.from(difference(rel));
   if (isZeroFrac(fr)) return true;
   const out: Node[] = [];

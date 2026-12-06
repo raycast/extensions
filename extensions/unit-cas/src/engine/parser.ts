@@ -1,5 +1,5 @@
 import { Node, RelOp } from "./ast";
-import { canonicalFunc } from "./builtins";
+import { UNSUPPORTED_COMMANDS, UNSUPPORTED_FUNCS, canonicalFunc } from "./builtins";
 import { fl, neg as numNeg, parseDecimal } from "./num";
 import { lookupNspire, lookupTex } from "./units";
 
@@ -9,7 +9,8 @@ type Tok =
   | { t: "num"; s: string }
   | { t: "id"; s: string; fn?: boolean }
   | { t: "unit"; s: string }
-  | { t: "op"; s: string }
+  /** `ws`: whitespace came right before it (m[1] indexes, m [1] multiplies). */
+  | { t: "op"; s: string; ws?: boolean; env?: boolean }
   | { t: "kw"; s: "and" | "or" | "xor" | "not" }
   | { t: "cmd"; s: string }
   | { t: "raw"; cmd: string; args: string[] }
@@ -89,6 +90,7 @@ const LATEX_FUNCS = new Set([
   "max",
   "min",
   "gcd",
+  "det",
 ]);
 
 const SKIP_CMDS = new Set([
@@ -186,6 +188,8 @@ const CMD_OPS: Record<string, string> = {
   degree: "°",
   textdegree: "°",
   coloneqq: ":=",
+  top: "ᵀ",
+  intercal: "ᵀ",
 };
 
 const CMD_KW: Record<string, "and" | "or" | "not"> = {
@@ -313,6 +317,8 @@ export function normalizeInput(s: string): string {
     .replace(/÷/g, "/")
     .replace(/[▶►▸]/g, "►")
     .replace(/@>/g, "►")
+    // The Nspire's ASCII transpose mark: m@t.
+    .replace(/@t/g, "ᵀ")
     .replace(/ᴇ/g, "E")
     // TI-Nspire copies the ⁻¹ superscript (sin⁻¹, x⁻¹) as the private-use character U+F005.
     .replace(/\uF005/g, "⁻¹")
@@ -388,7 +394,7 @@ function normalizeSub(s: string): string {
     .replace(/[{}\s]/g, "");
 }
 
-const isLetter = (c: string) => /\p{L}/u.test(c) && c !== "π" && c !== "ℯ";
+const isLetter = (c: string) => /\p{L}/u.test(c) && !"πℯᵍʳᵀ".includes(c);
 const isIdChar = (c: string) => isLetter(c) || /[0-9_]/.test(c);
 
 function lex(src: string, latex: boolean): Tok[] {
@@ -397,7 +403,7 @@ function lex(src: string, latex: boolean): Tok[] {
   let i = 0;
   const push = (...t: Tok[]) => out.push(...t);
   const envs: string[] = [];
-  const MATRIX_ENVS = new Set(["pmatrix", "bmatrix", "vmatrix", "Bmatrix", "matrix", "smallmatrix"]);
+  const MATRIX_ENVS = new Set(["pmatrix", "bmatrix", "vmatrix", "Bmatrix", "Vmatrix", "matrix", "smallmatrix"]);
 
   while (i < s.length) {
     const c = s[i];
@@ -429,6 +435,14 @@ function lex(src: string, latex: boolean): Tok[] {
       }
       // Bare words "and"/"or" in LaTeX text are only recognized when separated by spaces.
       i++;
+      continue;
+    }
+
+    // Nspire binary and hexadecimal integers: 0b1010, 0hFF
+    const based = latex ? null : /^0([bh])([0-9A-Fa-f]+)\b/.exec(s.slice(i));
+    if (based && (based[1] === "h" || /^[01]+$/.test(based[2]))) {
+      push({ t: "num", s: BigInt((based[1] === "b" ? "0b" : "0x") + based[2]).toString() });
+      i += based[0].length;
       continue;
     }
 
@@ -499,7 +513,17 @@ function lex(src: string, latex: boolean): Tok[] {
           continue;
         }
         if (MATRIX_ENVS.has(env)) {
-          push({ t: "op", s: name === "begin" ? "[" : "]" });
+          // |a b; c d| is the determinant.
+          const det = env === "vmatrix" || env === "Vmatrix";
+          if (name === "begin") {
+            if (det) push({ t: "id", s: "det", fn: true }, { t: "op", s: "(" });
+            // Never glued to what comes before: A\begin{pmatrix}…\end{pmatrix} multiplies.
+            // `env`: always a matrix, even with one element (\begin{bmatrix}2\end{bmatrix} is [[2]]).
+            push({ t: "op", s: "[", ws: true, env: true });
+          } else {
+            push({ t: "op", s: "]" });
+            if (det) push({ t: "op", s: ")" });
+          }
           continue;
         }
         if (
@@ -513,6 +537,21 @@ function lex(src: string, latex: boolean): Tok[] {
           push({ t: "op", s: name === "begin" ? "{" : "}" });
         }
         continue;
+      }
+      // A line break inside a matrix starts a new row.
+      if ((name === "\\" || name === "cr" || name === "newline") && MATRIX_ENVS.has(envs[envs.length - 1])) {
+        push({ t: "op", s: ";" });
+        continue;
+      }
+      // \mathbin{.*}: the Nspire's elementwise operators as we write them in LaTeX.
+      if (name === "mathbin") {
+        const [content, j] = readArg(s, i);
+        const op = content.replace(/\\hat\s*(\{\s*\})?|\\wedge|\\land/g, "^").replace(/\s+/g, "");
+        if (DOT_OPS.has(op)) {
+          push({ t: "op", s: op });
+          i = j;
+          continue;
+        }
       }
       if (name in CMD_OPS) {
         push({ t: "op", s: CMD_OPS[name] });
@@ -592,6 +631,7 @@ function lex(src: string, latex: boolean): Tok[] {
         name === "sqrt" ||
         name === "binom" ||
         name === "int" ||
+        name === "lim" ||
         name === "sum" ||
         name === "prod"
       ) {
@@ -615,6 +655,11 @@ function lex(src: string, latex: boolean): Tok[] {
           if (/^(and|or|xor|not)$/.test(run) && /[\s}]/.test(before) && /[\s{\\]/.test(after)) {
             push({ t: "kw", s: run as "and" | "or" | "xor" | "not" });
             i += run.length;
+            continue;
+          }
+          if (/^define/i.test(run) && /[\s\\]/.test(s[i + 6] ?? " ") && !out.length) {
+            push({ t: "id", s: "Define" });
+            i += 6;
             continue;
           }
           const word = FUNC_WORDS.find(
@@ -643,6 +688,12 @@ function lex(src: string, latex: boolean): Tok[] {
       if (s.startsWith("⁻¹", i) && canonicalFunc(id + "⁻¹")) {
         id = id + "⁻¹";
         i += 2;
+      }
+      // list►mat, mat►list: one name, not a conversion.
+      const arrow = /^►(mat|list)(?![\p{L}\p{N}_])/iu.exec(s.slice(i));
+      if (arrow && /^(list|mat)$/i.test(id) && canonicalFunc(`${id}►${arrow[1]}`)) {
+        id = `${id}►${arrow[1]}`;
+        i += arrow[0].length;
       }
       push({ t: "id", s: id });
       continue;
@@ -689,11 +740,63 @@ function lex(src: string, latex: boolean): Tok[] {
       i++;
       continue;
     }
+    // Nspire angle markers after a value: 100ᵍ (gradians), 1.2ʳ (radians); 30°15'10" (degrees, minutes, seconds).
+    if (c === "ᵍ" || c === "ʳ") {
+      push({ t: "unit", s: c === "ᵍ" ? "grad" : "r" });
+      i++;
+      continue;
+    }
+    const prevTok = out[out.length - 1];
+    const dmsBefore = (k: number) => {
+      const before = out[out.length - 2];
+      return (
+        prevTok?.t === "num" &&
+        before &&
+        (k === 1 ? before.t === "op" && before.s === "°" : before.t === "unit" && before.s === "'")
+      );
+    };
+    if ((c === "'" || c === "′") && dmsBefore(1)) {
+      push({ t: "unit", s: "'" });
+      i++;
+      continue;
+    }
+    if ((c === '"' || c === "″") && dmsBefore(2)) {
+      push({ t: "unit", s: '"' });
+      i++;
+      continue;
+    }
+    // y' and y'': derivatives of a function y in deSolve(); the primes become part of the name.
+    if ((c === "'" || c === "′") && prevTok?.t === "id") {
+      let j = i;
+      while (s[j] === "'" || s[j] === "′") j++;
+      if (j - i <= 2) {
+        out[out.length - 1] = { t: "id", s: prevTok.s + "'".repeat(j - i) };
+        i = j;
+        continue;
+      }
+    }
     if (c === "'" || c === "′") {
-      throw new ParseError("Derivative notation (') is not supported");
+      throw new ParseError("Derivative notation (') is only supported as y' or y'' in deSolve()");
+    }
+    // Elementwise operators: m1 .* m2, m .^ 2 (after a number, "2.*3" is 2. times 3).
+    if (c === "." && DOT_OPS.has(s.slice(i, i + 2)) && prevTok?.t !== "num") {
+      push({ t: "op", s: s.slice(i, i + 2) });
+      i += 2;
+      continue;
+    }
+    // Rows of a matrix: [1,2;3,4]
+    if (c === ";" && !latex) {
+      push({ t: "op", s: ";" });
+      i++;
+      continue;
+    }
+    if (c === "ᵀ") {
+      push({ t: "op", s: "ᵀ" });
+      i++;
+      continue;
     }
     if ("+-*/^()[]{},=<>!%°≠→►√π∞ℯ∫".includes(c)) {
-      push({ t: "op", s: c });
+      push(c === "[" && /\s/.test(s[i - 1] ?? "") ? { t: "op", s: c, ws: true } : { t: "op", s: c });
       i++;
       continue;
     }
@@ -706,6 +809,9 @@ function lex(src: string, latex: boolean): Tok[] {
 }
 
 const UNIT_SPACERS = new Set([" ", ",", ";", ":"]);
+
+/** The Nspire's elementwise operators. */
+const DOT_OPS = new Set([".+", ".-", ".*", "./", ".^"]);
 
 /** A unit group may follow a number, or a closing bracket of a numeric expression ("(1+2)\ kg"). */
 function unitPositionBefore(out: Tok[]): boolean {
@@ -876,13 +982,76 @@ class Parser {
 
   parseTop(): Node {
     if (this.tok.t === "eof") throw new ParseError("Empty input");
+    const store = this.storeCommand();
+    if (store) return store;
+    // Statement commands like DelVar a or OneVar {1,2}; a name followed by an operator (Text:=5) stays a variable.
+    const next = this.peek();
+    if (
+      this.tok.t === "id" &&
+      UNSUPPORTED_COMMANDS.has(this.tok.s.toLowerCase()) &&
+      next.t !== "eof" &&
+      (next.t !== "op" || next.s === "{" || next.s === "[")
+    )
+      throw new ParseError(`The ${this.tok.s} command is not supported`);
     const n = this.parseStatement();
     const rest = this.toks[this.i];
     if (rest.t !== "eof") throw new ParseError(`Unexpected ${describe(rest)}`);
     return n;
   }
 
+  /** LU matrix, lMat, uMat, pMat and QR matrix, qMat, rMat: decompositions stored in variables. */
+  private storeCommand(): Node | null {
+    const t = this.tok;
+    const kind =
+      t.t === "id"
+        ? t.s.toLowerCase()
+        : t.t === "raw" && t.cmd === "operatorname"
+          ? t.args[0].trim().toLowerCase()
+          : "";
+    if (kind !== "lu" && kind !== "qr") return null;
+    const next = this.peek();
+    if (next.t === "eof" || (next.t === "op" && !["[", "(", "{"].includes(next.s))) return null;
+    this.i++;
+    const m = this.parseWith();
+    const names: Node[] = [];
+    while (this.eat(",")) {
+      const name = defName(this.tok);
+      if (!name) throw new ParseError(`Expected a variable name in ${kind.toUpperCase()}`);
+      names.push({ type: "var", name });
+      this.i++;
+    }
+    const count = kind === "lu" ? 3 : 2;
+    if (names.length !== count)
+      throw new ParseError(
+        kind === "lu" ? "Usage: LU matrix, lMatrix, uMatrix, permMatrix" : "Usage: QR matrix, qMatrix, rMatrix",
+      );
+    if (this.tok.t !== "eof") throw new ParseError(`Unexpected ${describe(this.tok)}`);
+    return { type: "call", name: `#${kind}`, args: [m, ...names] };
+  }
+
   private parseStatement(): Node {
+    // Nspire's Define f(x)=body / Define a=body, the same as f(x):=body / a:=body.
+    if (isDefineTok(this.tok)) {
+      this.i++;
+      const name = defName(this.tok);
+      if (!name) throw new ParseError("Expected a name after Define");
+      this.i++;
+      let params: string[] | undefined;
+      if (this.eat("(")) {
+        params = [];
+        while (!this.isOp(")")) {
+          const param = defName(this.tok);
+          if (!param) throw new ParseError("Expected a parameter name in Define");
+          params.push(param);
+          this.i++;
+          if (!this.eat(",")) break;
+        }
+        this.expect(")");
+      }
+      if (!this.eat("=") && !this.eat(":=")) throw new ParseError(`Expected "=" after Define ${name}`);
+      const body = this.parseWith();
+      return params ? { type: "assign", name, params, body } : { type: "assign", name, body };
+    }
     // f(x):=body, also LaTeX \mathit{myf}\left(x\right):=… as we export multi-letter names
     const headName = defName(this.tok);
     if (headName && this.isOp("(", this.peek())) {
@@ -935,8 +1104,9 @@ class Parser {
   private parseOr(): Node {
     let l = this.parseAnd();
     while (this.tok.t === "kw" && (this.tok.s === "or" || this.tok.s === "xor")) {
+      const xor = this.tok.s === "xor";
       this.i++;
-      l = { type: "or", l, r: this.parseAnd() };
+      l = xor ? { type: "or", l, r: this.parseAnd(), xor } : { type: "or", l, r: this.parseAnd() };
     }
     return l;
   }
@@ -984,8 +1154,15 @@ class Parser {
     for (;;) {
       if (this.eat("+")) l = { type: "add", l, r: this.parseMul() };
       else if (this.eat("-")) l = { type: "sub", l, r: this.parseMul() };
+      else if (this.isOp(".+") || this.isOp(".-")) l = this.dotOp(l, () => this.parseMul());
       else return l;
     }
+  }
+
+  private dotOp(l: Node, right: () => Node): Node {
+    const op = (this.tok as { s: string }).s;
+    this.i++;
+    return { type: "call", name: op, args: [l, right()] };
   }
 
   private isDifferential(k = 0): boolean {
@@ -1018,6 +1195,7 @@ class Parser {
     for (;;) {
       if (this.eat("*")) l = { type: "mul", l, r: this.parseUnary() };
       else if (this.eat("/")) l = { type: "div", l, r: this.parseUnary() };
+      else if (this.isOp(".*") || this.isOp("./")) l = this.dotOp(l, () => this.parseUnary());
       else if (this.startsPrimary()) l = { type: "mul", l, r: this.parsePow(), implicit: true };
       else return l;
     }
@@ -1034,8 +1212,13 @@ class Parser {
 
   private parsePow(): Node {
     let base = this.parsePostfix(this.parsePrimary());
+    if (this.isOp(".^"))
+      return this.dotOp(base, () =>
+        this.isOp("-") ? (this.i++, this.negate(this.parsePowOperand())) : this.parsePowOperand(),
+      );
     if (this.isOp("^")) {
       this.i++;
+      if (this.transposeMark(base)) return this.parsePostfix({ type: "call", name: "transpose", args: [base] });
       // x^{\circ} -> degrees (and ^{\circ}C -> Celsius)
       if (this.isOp("°") || (this.isOp("{") && this.isOp("°", this.peek()) && this.isOp("}", this.peek(2)))) {
         this.i += this.isOp("°") ? 1 : 3;
@@ -1046,6 +1229,26 @@ class Parser {
       base = this.parsePostfix(base);
     }
     return base;
+  }
+
+  /**
+   * After ^: a transpose mark (A^{\mathsf{T}}, A^\top, and A^T on a matrix written out), which it consumes. A^T on a
+   * name stays a power: it is read as the transpose when A turns out to be a matrix and T has no value.
+   */
+  private transposeMark(base: Node): boolean {
+    const isT = (t: Tok) =>
+      (t.t === "op" && t.s === "ᵀ") ||
+      (t.t === "raw" && ["mathsf", "mathrm", "text", "rm", "textsf"].includes(t.cmd) && t.args[0].trim() === "T") ||
+      (t.t === "id" && t.s === "T" && base.type === "matrix");
+    if (isT(this.tok)) {
+      this.i++;
+      return true;
+    }
+    if (this.isOp("{") && isT(this.peek()) && this.isOp("}", this.peek(2))) {
+      this.i += 3;
+      return true;
+    }
+    return false;
   }
 
   private negate(n: Node): Node {
@@ -1073,10 +1276,64 @@ class Parser {
   private parsePostfix(n: Node): Node {
     for (;;) {
       if (this.eat("!")) n = { type: "fact", arg: n };
-      else if (this.eat("%")) n = { type: "pct", arg: n };
-      else if (this.eat("°")) n = { type: "mul", l: n, r: this.degreeUnit() };
-      else return n;
+      else if (this.eat("ᵀ")) n = { type: "call", name: "transpose", args: [n] };
+      else if (this.tok.t === "op" && this.tok.s === "[" && !this.tok.ws && (n.type === "var" || this.isIndexable(n))) {
+        // m[2,1] is an element, m[2] a row (l[2] an element of a list).
+        this.i++;
+        n = { type: "call", name: "#index", args: [n, ...this.parseArgs("]")] };
+      } else if (this.eat("%")) n = { type: "pct", arg: n };
+      else if (this.eat("°")) {
+        n = { type: "mul", l: n, r: this.degreeUnit() };
+        // 30°15'10": the minutes and seconds add to the degrees.
+        for (const mark of ["'", '"']) {
+          const next = this.peek();
+          if (this.tok.t === "num" && next.t === "unit" && next.s === mark) {
+            const part: Node = { type: "mul", l: this.parsePrimary(), r: { type: "unit", name: mark } };
+            this.i++;
+            n = { type: "add", l: n, r: part };
+          }
+        }
+      } else return n;
     }
+  }
+
+  private isIndexable(n: Node): boolean {
+    if (n.type === "list" || n.type === "matrix") return !this.latex;
+    return n.type === "call" && (n.name === "#index" || n.name === "transpose");
+  }
+
+  /** The rows of a matrix after its "[": [[1,2][3,4]], [[1,2],[3,4]], [1,2;3,4] or [1,2,3]. */
+  private parseMatrix(env = false): Node {
+    const rows: Node[][] = [];
+    if (this.isOp("[")) {
+      while (this.eat("[")) {
+        rows.push(this.parseArgs("]"));
+        this.eat(",");
+      }
+      this.expect("]");
+    } else {
+      if (this.isOp("]")) throw new ParseError("Empty matrix");
+      rows.push([]);
+      for (;;) {
+        rows[rows.length - 1].push(this.parseWith());
+        if (this.eat(",")) continue;
+        if (this.eat(";")) {
+          // A trailing \\ before \end{pmatrix}
+          if (this.eat("]")) break;
+          rows.push([]);
+          continue;
+        }
+        this.expect("]");
+        break;
+      }
+      // [x] is a bracket, as in \left[x+1\right]^2.
+      if (rows.length === 1 && rows[0].length === 1 && !env) return rows[0][0];
+    }
+    if (!rows.length || rows.some((r) => !r.length)) throw new ParseError("Empty matrix row");
+    if (rows.some((r) => r.length !== rows[0].length)) throw new ParseError("Matrix rows must have the same length");
+    if (rows.some((r) => r.some((x) => x.type === "matrix" || x.type === "list")))
+      throw new ParseError("A matrix element must be a single value");
+    return { type: "matrix", rows };
   }
 
   private parseArgs(close: string): Node[] {
@@ -1128,6 +1385,8 @@ class Parser {
           this.i++;
           return this.makeCall(t.s, this.parseArgs(")"));
         }
+        if (this.isOp("(") && UNSUPPORTED_FUNCS.has(t.s.toLowerCase()))
+          throw new ParseError(`${t.s}() is not supported yet`);
         if (t.s === "e") return { type: "const", name: "e" };
         if (t.s === "pi") return { type: "const", name: "π" };
         return { type: "var", name: t.s };
@@ -1159,10 +1418,8 @@ class Parser {
         this.expect(")");
         return n;
       }
-      case "[": {
-        const items = this.parseArgs("]");
-        return items.length === 1 ? items[0] : { type: "list", items };
-      }
+      case "[":
+        return this.parseMatrix(t.t === "op" && !!t.env);
       case "{": {
         const items = this.parseArgs("}");
         if (items.length === 1 && this.latex) return items[0];
@@ -1212,6 +1469,48 @@ class Parser {
       }
       return { type: "div", l: a, r: b };
     }
+    if (name === "lim") {
+      // \lim_{x\to a} f, \lim_{x\to a^{+}} f (one-sided)
+      if (!this.eat("_") || !this.eat("{")) throw new ParseError("\\lim needs _{x\\to a}");
+      const v = this.tok;
+      if (v.t !== "id") throw new ParseError("\\lim needs _{x\\to a}");
+      this.i++;
+      if (!this.eat("→")) throw new ParseError("\\lim needs _{x\\to a}");
+      // A trailing ^+ / ^{+} / ^- marks the side; take it off before reading the point.
+      let depth = 0,
+        end = this.i;
+      for (; end < this.toks.length; end++) {
+        const t = this.toks[end];
+        if (t.t === "op" && t.s === "{") depth++;
+        if (t.t === "op" && t.s === "}") {
+          if (depth === 0) break;
+          depth--;
+        }
+      }
+      let dir = 0;
+      const tail = this.toks.slice(this.i, end);
+      const sign = (t: Tok | undefined) => (t?.t === "op" && (t.s === "+" || t.s === "-") ? t.s : null);
+      const n = tail.length;
+      if (n >= 2 && tail[n - 2].t === "op" && (tail[n - 2] as { s: string }).s === "^" && sign(tail[n - 1])) {
+        dir = sign(tail[n - 1]) === "+" ? 1 : -1;
+        this.toks.splice(end - 2, 2);
+      } else if (
+        n >= 4 &&
+        (tail[n - 4] as { s?: string }).s === "^" &&
+        (tail[n - 3] as { s?: string }).s === "{" &&
+        sign(tail[n - 2]) &&
+        (tail[n - 1] as { s?: string }).s === "}"
+      ) {
+        dir = sign(tail[n - 2]) === "+" ? 1 : -1;
+        this.toks.splice(end - 4, 4);
+      }
+      const point = this.parseWith();
+      this.expect("}");
+      const body = this.parseMul();
+      const args: Node[] = [body, { type: "var", name: v.s }, point];
+      if (dir) args.push({ type: "num", value: parseDecimal(String(dir)) });
+      return { type: "call", name: "limit", args };
+    }
     if (name === "int" || name === "sum" || name === "prod") {
       let lo: Node | undefined, hi: Node | undefined;
       for (let k = 0; k < 2; k++) {
@@ -1228,7 +1527,7 @@ class Parser {
         this.i++;
         const x: Node = { type: "var", name: v.s };
         if (!lo || !hi) return { type: "call", name: "integral", args: [body, x] };
-        return { type: "call", name: "nint", args: [body, x, lo, hi] };
+        return { type: "call", name: "integral", args: [body, x, lo, hi] };
       }
       if (!lo || !hi || lo.type !== "rel" || lo.l.type !== "var") throw new ParseError(`\\${name} needs _{k=a}^{b}`);
       const body = this.parseMul();
@@ -1248,7 +1547,7 @@ class Parser {
       return { type: "call", name: "sqrt", args: [this.parseGroupArg()] };
     }
     // Function command: \sin, \log_{b}, \sin^{-1}, \sin^2 x
-    let fname = name === "lg" ? "log" : name === "coth" ? "cot" : name;
+    let fname = name === "lg" ? "log" : name;
     let power: Node | undefined;
     let base: Node | undefined;
     for (;;) {
@@ -1278,8 +1577,10 @@ class Parser {
       }
       args = [a];
     }
-    if (fname === "log") {
-      if (base) args = [args[0], base];
+    if (fname === "log" && base) {
+      // \log_{b}() has no argument to pair with the base.
+      if (args.length !== 1) throw new ParseError("log() takes 1 argument besides the base");
+      args = [args[0], base];
     }
     let call = this.makeCall(fname, args);
     if (power) call = { type: "pow", l: call, r: power };
@@ -1324,6 +1625,15 @@ class Parser {
     }
     throw new ParseError(`Unknown unit "${content}"`);
   }
+}
+
+/** The Define keyword: Nspire text in any case, or LaTeX \text{Define} / \mathrm{Define} / \operatorname{Define}. */
+function isDefineTok(t: Tok): boolean {
+  if (t.t === "id") return t.s.toLowerCase() === "define";
+  if (t.t === "raw" && ["text", "mathrm", "operatorname", "textrm", "mathit"].includes(t.cmd)) {
+    return t.args[0]?.trim().toLowerCase() === "define";
+  }
+  return false;
 }
 
 /** A name in a definition header: a plain identifier, or LaTeX \mathit{name} / \operatorname{name}. */
