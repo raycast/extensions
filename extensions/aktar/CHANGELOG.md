@@ -8,6 +8,7 @@
 - Create Short Link only shows for uploads whose destination has a link shortener, and Upload File hides Short Link for a destination without one. The AI tool says so instead of asking first. Aktar versions that don't tell keep offering it
 - When Aktar turns a request down because a custom uploader can't do it, the toast says "Not Available for This Destination" with Aktar's message
 - The AI tools tell custom uploaders apart, and the AI doesn't list their files or make temporary links for them
+- The AI's short link tool takes the file's link as well as its key, so it shortens the right file when two custom uploader files share a key
 
 ## [More Delete After Durations] - 2026-12-01
 
