@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Realtimer MCP Server] - 2026-12-05
+## [Add Realtimer MCP Server] - {PR_MERGE_DATE}
 
 - Add Realtimer to the official registry: read your saved Realtimer calls (search past calls, open full transcripts and AI summaries) with two read-only tools. Hosted Streamable HTTP server at https://realtimer.ai/api/mcp with OAuth 2.1 sign-in (dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
