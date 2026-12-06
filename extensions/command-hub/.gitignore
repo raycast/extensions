@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+.DS_Store
+*.log
+raycast-env.d.ts
+.env
+.env.*
+
+# Local user data and generated exports
+*.command-hub.json
+command-hub-export*.json
+exports/
+backups/
+*.bak
+*.backup
