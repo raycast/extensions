@@ -165,6 +165,21 @@ describe("language session helpers", () => {
     expect(onSelect.mock.calls).toEqual([[deFr], [enUk]]);
   });
 
+  it("keeps a newer selection on screen when an older one's save fails", async () => {
+    let rejectFirst: (error: Error) => void = () => {};
+    vi.mocked(LocalStorage.setItem).mockImplementationOnce(
+      () => new Promise<void>((_, reject) => (rejectFirst = reject)),
+    );
+    const onSelect = vi.fn();
+
+    const first = setActiveLanguagePairValue("de-fr", { onSelect, current: enUk });
+    await expect(setActiveLanguagePairValue("en-pl", { onSelect, current: deFr })).resolves.toEqual(enPl);
+    rejectFirst(new Error("disk full"));
+
+    await expect(first).rejects.toThrow("disk full");
+    expect(onSelect.mock.calls).toEqual([[deFr], [enPl]]);
+  });
+
   it("persists a concrete language pair", async () => {
     await setActiveLanguagePair(deFr);
     expect(await LocalStorage.getItem("vocabuilder-active-language-pair")).toBe("de-fr");
