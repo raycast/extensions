@@ -1,0 +1,47 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "aivideowatch",
+  "title": "AIVideoWatch",
+  "description": "Live verified AI video output-second pricing ($/sec) across 90 platforms and 32 models including Seedance 2.5 and HappyWan (Wan 4.0), with anti-deception billing audits.",
+  "icon": "command-icon.png",
+  "author": "watchingyourback1",
+  "categories": [
+    "Developer Tools",
+    "Data"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "compare-models",
+      "title": "Compare AI Video Models",
+      "description": "Compare live verified $/sec pricing across 32 AI video models including Seedance 2.5 and HappyWan (Wan 4.0).",
+      "mode": "view"
+    },
+    {
+      "name": "search-platforms",
+      "title": "Search AI Video Platforms",
+      "description": "Search and audit 90 AI video platforms by Value Score, 1080p $/sec, API rate, and entry-tier lock flags.",
+      "mode": "view"
+    },
+    {
+      "name": "clip-calculator",
+      "title": "Clip Cost Calculator",
+      "description": "Estimate exact USD clip and batch budgets across verified providers for any model, duration, and resolution.",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.93.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "react": "^19.0.0",
+    "typescript": "^5.7.3"
+  },
+  "scripts": {
+    "build": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/live-api.test.mjs"
+  }
+}
