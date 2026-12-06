@@ -1,5 +1,9 @@
 # Changelog
 
+## [Fix large JSON freezing View Result] - {PR_MERGE_DATE}
+
+- Fix: "View Result" in Format JSON and Format Array of JSON to JSONLines no longer freezes Raycast on large JSON. Both now use the same viewer as Format Selected JSON and Show, which shows the first "Max Initial Lines" lines and loads the rest with ⌘ + L.
+
 ## [Improve README] - {PR_MERGE_DATE}
 
 - Rewrite the README to explain what each command does.
