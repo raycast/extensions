@@ -1,0 +1,113 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "ai-gateway-pulse",
+  "title": "AI Gateway Pulse",
+  "description": "Probe OpenAI-compatible gateways, inspect available models, and compare costs with paid and free high-context OpenRouter models.",
+  "icon": "extension-icon.png",
+  "author": "uncaughtape",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "Developer Tools",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "gateway-status",
+      "title": "Gateway Status",
+      "subtitle": "AI Gateway Pulse",
+      "description": "Probe your sub2api, new-api, or LiteLLM gateway /v1/models latency and inspect live available models",
+      "mode": "view"
+    },
+    {
+      "name": "cost-router",
+      "title": "Cost-Optimal Model Router",
+      "subtitle": "AI Gateway Pulse",
+      "description": "Compare flagship API spend vs low-cost and free high-context OpenRouter models, then copy companion MCP config",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "gatewayType",
+      "title": "Gateway Type",
+      "description": "Select the OpenAI-compatible gateway flavor you operate",
+      "type": "dropdown",
+      "required": false,
+      "default": "sub2api",
+      "data": [
+        {
+          "title": "sub2api",
+          "value": "sub2api"
+        },
+        {
+          "title": "new-api / one-api",
+          "value": "new-api"
+        },
+        {
+          "title": "LiteLLM Proxy",
+          "value": "litellm"
+        },
+        {
+          "title": "Custom OpenAI-Compatible",
+          "value": "custom"
+        }
+      ]
+    },
+    {
+      "name": "gatewayBaseUrl",
+      "title": "Gateway Base URL",
+      "description": "Root URL or /v1 endpoint of your sub2api, new-api, or LiteLLM proxy",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "http://127.0.0.1:8080"
+    },
+    {
+      "name": "gatewayApiKey",
+      "title": "Gateway API Key",
+      "description": "Stored securely in Raycast Preferences; sent only as Bearer header to your gateway /v1/models endpoint",
+      "type": "password",
+      "required": false,
+      "placeholder": "sk-..."
+    },
+    {
+      "name": "defaultBaselineModel",
+      "title": "Default Baseline Model",
+      "description": "OpenRouter model ID used as your baseline spend benchmark",
+      "type": "textfield",
+      "required": false,
+      "default": "anthropic/claude-sonnet-4.5",
+      "placeholder": "anthropic/claude-sonnet-4.5"
+    },
+    {
+      "name": "mcpProLicenseKey",
+      "title": "Companion MCP License Key (Optional)",
+      "description": "Optional MCR1 or Payhip license key injected when copying companion MCP client JSON",
+      "type": "password",
+      "required": false,
+      "placeholder": "MCR1...."
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "2.9.0",
+    "@raycast/utils": "^2.2.7",
+    "react": "19.2.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "22.19.17",
+    "@types/react": "19.0.10",
+    "eslint": "^9.39.0",
+    "prettier": "^3.8.5",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint"
+  }
+}
