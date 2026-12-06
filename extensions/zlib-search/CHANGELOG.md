@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [File Format Filter] - {PR_MERGE_DATE}
+## [File Format Filter] - 2026-12-06
 
 ### Added
 
