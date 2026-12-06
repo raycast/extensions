@@ -1,6 +1,6 @@
 # Glancecard Changelog
 
-## [Always the latest glancecard] - {PR_MERGE_DATE}
+## [Always the latest glancecard] - 2026-12-06
 
 - From glancecard 1.0.0 the workflow is written with `gfazioli/glancecard@v1`, the tag glancecard moves to every 1.x release: the cards are drawn by the latest release from the next run on, with nothing to merge.
 - A workflow on `@v1` counts as up to date. One on an older tag gets *Update to v1 for Me*; one pinned to a commit SHA keeps its pin, moved to the latest release's commit.
