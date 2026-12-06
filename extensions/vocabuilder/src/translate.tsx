@@ -400,7 +400,7 @@ export default function Translate() {
   // the active pair's history.
   async function switchToResultPair(pair: LanguagePair, input: string, controller: AbortController) {
     if (storageKeyPrefix(pair) === lookupScope.pairPrefix) return true;
-    const switched = await langResult.selectPairValue(languagePairValue(pair));
+    const switched = await langResult.selectPairValue(languagePairValue(pair), controller.signal);
     if (!switched || controller.signal.aborted) return false;
     void showToast({
       style: Toast.Style.Success,

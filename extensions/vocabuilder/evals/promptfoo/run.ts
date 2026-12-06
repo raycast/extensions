@@ -327,6 +327,21 @@ async function runPromptfoo(args: string[], env: NodeJS.ProcessEnv): Promise<num
  * replace each other. The code state is read before Promptfoo starts, because
  * the prompt may be edited while a long run is still going.
  */
+// Run names are unique only to the second, so two runs of the same commit and
+// candidates can collide; creating the directory exclusively keeps both.
+function createRunDir(parent: string, name: string): string {
+  mkdirSync(parent, { recursive: true });
+  for (let attempt = 1; ; attempt++) {
+    const dir = path.join(parent, attempt === 1 ? name : `${name}-${attempt}`);
+    try {
+      mkdirSync(dir);
+      return dir;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    }
+  }
+}
+
 async function runEval(args: string[], env: NodeJS.ProcessEnv, resultsDir: string): Promise<number> {
   const plan = parseEvalArgs(args);
   checkCandidateEnvironment(plan.candidates, env);
@@ -334,12 +349,10 @@ async function runEval(args: string[], env: NodeJS.ProcessEnv, resultsDir: strin
   const filter = `^(?:${plan.candidates.map((candidate) => escapeRegExp(candidateLabel(candidate))).join("|")})$`;
 
   const context = { recordedAt: new Date(), code: readCodeState(), suiteSha256: suiteSha256() };
-  const runDir = path.join(
-    resultsDir,
-    "runs",
+  const runDir = createRunDir(
+    path.join(resultsDir, "runs"),
     runDirName(context.recordedAt, context.code, resultSlug(plan.candidates)),
   );
-  mkdirSync(runDir, { recursive: true });
   if (context.code.diff) writeFileSync(path.join(runDir, "changes.patch"), context.code.diff);
   const output = path.join(runDir, "promptfoo.json");
   const summary = path.join(runDir, "summary.md");
@@ -401,6 +414,24 @@ if (import.meta.vitest) {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  describe("createRunDir", () => {
+    it("gives a run that starts in the same second as another its own directory", () => {
+      const parent = path.join(mkdtempSync(path.join(tmpdir(), "vocabuilder-runs-")), "runs");
+      try {
+        const name = "2026-12-06T15-42-07Z-a5cd494-anthropic-default";
+        const first = createRunDir(parent, name);
+        writeFileSync(path.join(first, "promptfoo.json"), "first");
+
+        const second = createRunDir(parent, name);
+
+        expect(second).toBe(path.join(parent, `${name}-2`));
+        expect(readFileSync(path.join(first, "promptfoo.json"), "utf8")).toBe("first");
+      } finally {
+        rmSync(path.dirname(parent), { recursive: true, force: true });
+      }
+    });
   });
 
   describe("parseEvalArgs", () => {

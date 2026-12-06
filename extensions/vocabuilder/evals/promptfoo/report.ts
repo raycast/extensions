@@ -184,11 +184,11 @@ function buildEvaluationReport(document: unknown, generatedAt = new Date()): str
       "",
       "## Failures and provider errors",
       "",
-      "| Case | Pair | Category | Kind | Reason |",
-      "| --- | --- | --- | --- | --- |",
+      "| Case | Candidate | Pair | Category | Kind | Reason |",
+      "| --- | --- | --- | --- | --- | --- |",
       ...unsuccessful.map(
         (row) =>
-          `| ${escapeCell(row.description)} | ${escapeCell(row.metadata.pair ?? "unclassified")} | ${escapeCell(row.metadata.category ?? "unclassified")} | ${row.error ? "error" : "failure"} | ${escapeCell(row.reason)} |`,
+          `| ${escapeCell(row.description)} | ${escapeCell(row.metadata.provider ?? "unknown")} | ${escapeCell(row.metadata.pair ?? "unclassified")} | ${escapeCell(row.metadata.category ?? "unclassified")} | ${row.error ? "error" : "failure"} | ${escapeCell(row.reason)} |`,
       ),
     );
   }
@@ -293,6 +293,22 @@ if (import.meta.vitest) {
       expect(report).toContain("## By category");
       expect(report).not.toContain("## By difficulty");
       expect(report).not.toContain("## By tier");
+    });
+
+    it("names the candidate behind each failure when several were compared", () => {
+      const failure = (label: string) => ({
+        success: false,
+        description: "bread",
+        provider: { id: "file://promptfoo/provider.ts", label },
+        vars: { sourceLanguageCode: "en", targetLanguageCode: "uk" },
+        metadata: { category: "baseline" },
+      });
+      const report = buildEvaluationReport({
+        results: { results: [failure("vocabuilder-gemini"), failure("vocabuilder-openai")] },
+      });
+
+      expect(report).toContain("| bread | vocabuilder-gemini | en->uk | baseline | failure |");
+      expect(report).toContain("| bread | vocabuilder-openai | en->uk | baseline | failure |");
     });
 
     it("classifies Promptfoo assertion reasons as failures rather than provider errors", () => {

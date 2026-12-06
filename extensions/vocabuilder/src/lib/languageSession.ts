@@ -243,9 +243,15 @@ export async function setActiveLanguagePair(pair: LanguagePair): Promise<void> {
   await touchRecentLanguagePair(pair);
 }
 
-export async function setActiveLanguagePairValue(value: string): Promise<LanguagePair | null> {
+// onSelect runs in the same tick as the abort check: a lookup cancelled while
+// the pair is being saved must not switch the visible pair afterwards.
+export async function setActiveLanguagePairValue(
+  value: string,
+  options: { signal?: AbortSignal; onSelect?: (pair: LanguagePair) => void } = {},
+): Promise<LanguagePair | null> {
   const pair = parseLanguagePairValue(value);
-  if (!pair) return null;
+  if (!pair || options.signal?.aborted) return null;
+  options.onSelect?.(pair);
   await setActiveLanguagePair(pair);
   return pair;
 }
