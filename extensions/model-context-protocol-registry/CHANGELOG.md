@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Keenable MCP Server] - {PR_MERGE_DATE}
+
+- Add Keenable to the official registry: web search with ranked results and page fetch as clean markdown for AI agents. Hosted Streamable HTTP server at https://api.keenable.ai/mcp with an `X-API-Key` header, a direct HTTP connection in Raycast and the official `@keenable/mcp` stdio bridge for other clients. A shared keyless tier is also available.
+
 ## [Add MailVeri MCP Server] - 2026-12-04
 
 - Add MailVeri to the official registry: verify email addresses before sending, with a status, a 0-100 quality score and a forwarding flag for each address, plus credit balance and bulk batch tools. 6 tools. Local stdio server `mailveri-mcp` from PyPI through `uvx`, configured with a `MAILVERI_API_KEY` environment variable.
