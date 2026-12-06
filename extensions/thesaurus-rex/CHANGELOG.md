@@ -1,6 +1,6 @@
 # Thesaurus Rex Changelog
 
-## [Fix Dictionary Download] - {PR_MERGE_DATE}
+## [Fix Dictionary Download] - 2026-12-06
 
 - Download Open English WordNet from its GitHub release, since en-word.net stopped responding and the download hung at 0 MB.
 - Pressing Download again while a download runs joins it instead of failing.
