@@ -1,6 +1,6 @@
 # Compresto Changelog
 
-## [New commands and compression options] - {PR_MERGE_DATE}
+## [New commands and compression options] - 2026-12-06
 
 - Add Quick Compress Files, which compresses the Finder selection with the options you last used
 - Add Compress Clipboard, which compresses copied files or a copied image and, with the latest Compresto, puts the result back on the clipboard
