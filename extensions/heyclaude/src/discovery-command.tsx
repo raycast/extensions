@@ -5,31 +5,39 @@ import {
   Clipboard,
   Color,
   Icon,
+  Keyboard,
   List,
   LocalStorage,
   PopToRootType,
   Toast,
+  getPreferenceValues,
   showHUD,
   showToast,
 } from "@raycast/api";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   FAVORITES_KEY,
-  FEED_URL,
   absoluteDataUrl,
   attachDiscoveryEntries,
   buildContributeEntryUrl,
   buildEntrySummary,
   buildSuggestChangeUrl,
   categoryLabel,
+  entryHasConfigSnippet,
+  entryHasInstallCommand,
   entryKey,
   filterDiscoveryEntries,
   parseFavoriteKeys,
+  resolveConfiguredFeedUrl,
   serializeFavoriteKeys,
   sortedCategoryOptions,
   type RaycastDiscoveryEntry,
   type RaycastEntry,
 } from "./feed";
+import {
+  CreateConfigSnippetAction,
+  CreateInstallSnippetAction,
+} from "./create-snippet-actions";
 import {
   fetchFreshFeed,
   fetchFreshRecentUpdates,
@@ -40,7 +48,7 @@ import {
   loadEntryDetail,
 } from "./runtime";
 import { markdownLink, withRaycastUtm } from "./links";
-import { entryDetailMetadata, entrySnippetKeyword } from "./raycast-ui";
+import { entryDetailMetadata } from "./raycast-ui";
 
 const cache = new Cache();
 
@@ -66,7 +74,11 @@ const categoryIcons: Record<string, Icon> = {
 };
 
 function getConfiguredFeed() {
-  return { feedUrl: FEED_URL };
+  return {
+    feedUrl: resolveConfiguredFeedUrl(
+      getPreferenceValues<{ feedUrlOverride?: string }>(),
+    ),
+  };
 }
 
 function loadCachedFeed(feedUrl: string) {
@@ -334,6 +346,54 @@ export function createDiscoveryCommand(options: DiscoveryCommandOptions) {
       }
     }
 
+    async function copyInstallCommand(entry: RaycastDiscoveryEntry) {
+      try {
+        const detail = await loadEntryDetail({
+          entry,
+          cache,
+          feedUrl: configuredFeed.feedUrl,
+        });
+        const installCommand = detail.installCommand || entry.installCommand;
+        if (!installCommand.trim()) {
+          throw new Error("No install command is available for this entry.");
+        }
+        await Clipboard.copy(installCommand);
+        await showHUD(`Copied ${entry.title} install command`, {
+          popToRootType: PopToRootType.Immediate,
+        });
+      } catch (error) {
+        await showToast({
+          style: Toast.Style.Failure,
+          title: "Could not copy install command",
+          message: error instanceof Error ? error.message : "Unknown error",
+        });
+      }
+    }
+
+    async function copyConfigSnippet(entry: RaycastDiscoveryEntry) {
+      try {
+        const detail = await loadEntryDetail({
+          entry,
+          cache,
+          feedUrl: configuredFeed.feedUrl,
+        });
+        const configSnippet = detail.configSnippet || entry.configSnippet;
+        if (!configSnippet.trim()) {
+          throw new Error("No config snippet is available for this entry.");
+        }
+        await Clipboard.copy(configSnippet);
+        await showHUD(`Copied ${entry.title} config`, {
+          popToRootType: PopToRootType.Immediate,
+        });
+      } catch (error) {
+        await showToast({
+          style: Toast.Style.Failure,
+          title: "Could not copy config",
+          message: error instanceof Error ? error.message : "Unknown error",
+        });
+      }
+    }
+
     async function toggleFavorite(entry: RaycastDiscoveryEntry) {
       const key = entryKey(entry);
       const next = new Set(favorites);
@@ -381,8 +441,8 @@ export function createDiscoveryCommand(options: DiscoveryCommandOptions) {
       >
         {displayedEntries.map((entry) => {
           const isFavorite = favorites.has(entryKey(entry));
-          const hasInstallCommand = Boolean(entry.installCommand.trim());
-          const hasConfig = Boolean(entry.configSnippet.trim());
+          const hasInstallCommand = entryHasInstallCommand(entry);
+          const hasConfig = entryHasConfigSnippet(entry);
           const webUrl = withRaycastUtm(entry.webUrl, options.kind);
 
           return (
@@ -423,23 +483,25 @@ export function createDiscoveryCommand(options: DiscoveryCommandOptions) {
                       onAction={() => void pasteFullAsset(entry)}
                     />
                     {hasInstallCommand ? (
-                      <Action.CopyToClipboard
+                      <Action
                         title="Copy Install Command"
-                        content={entry.installCommand}
+                        icon={Icon.Terminal}
                         shortcut={{ modifiers: ["cmd"], key: "i" }}
+                        onAction={() => void copyInstallCommand(entry)}
                       />
                     ) : null}
                     {hasConfig ? (
-                      <Action.CopyToClipboard
+                      <Action
                         title="Copy Config"
-                        content={entry.configSnippet}
-                        shortcut={{ modifiers: ["cmd"], key: "." }}
+                        icon={Icon.Code}
+                        shortcut={Keyboard.Shortcut.Common.Copy}
+                        onAction={() => void copyConfigSnippet(entry)}
                       />
                     ) : null}
                     <Action.OpenInBrowser
                       title="Open on HeyClaude"
                       url={webUrl}
-                      shortcut={{ modifiers: ["cmd"], key: "o" }}
+                      shortcut={Keyboard.Shortcut.Common.Open}
                     />
                     {entry.documentationUrl ? (
                       <Action.OpenInBrowser
@@ -484,26 +546,17 @@ export function createDiscoveryCommand(options: DiscoveryCommandOptions) {
                       }}
                     />
                     {hasInstallCommand ? (
-                      <Action.CreateSnippet
-                        title="Create Install Snippet"
-                        snippet={{
-                          name: `${entry.title} install`,
-                          text: entry.installCommand,
-                          keyword: entrySnippetKeyword(entry),
-                        }}
+                      <CreateInstallSnippetAction
+                        entry={entry}
+                        cache={cache}
+                        feedUrl={configuredFeed.feedUrl}
                       />
                     ) : null}
                     {hasConfig ? (
-                      <Action.CreateSnippet
-                        title="Create Config Snippet"
-                        snippet={{
-                          name: `${entry.title} config`,
-                          text: entry.configSnippet,
-                          keyword: `${entrySnippetKeyword(entry)}-config`.slice(
-                            0,
-                            40,
-                          ),
-                        }}
+                      <CreateConfigSnippetAction
+                        entry={entry}
+                        cache={cache}
+                        feedUrl={configuredFeed.feedUrl}
                       />
                     ) : null}
                   </ActionPanel.Section>
@@ -511,7 +564,7 @@ export function createDiscoveryCommand(options: DiscoveryCommandOptions) {
                     <Action
                       title={isFavorite ? "Remove Favorite" : "Add Favorite"}
                       icon={isFavorite ? Icon.StarDisabled : Icon.Star}
-                      shortcut={{ modifiers: ["cmd"], key: "f" }}
+                      shortcut={Keyboard.Shortcut.Common.Pin}
                       onAction={() => void toggleFavorite(entry)}
                     />
                   </ActionPanel.Section>
@@ -536,7 +589,7 @@ export function createDiscoveryCommand(options: DiscoveryCommandOptions) {
                     <Action
                       title={`Refresh ${options.title}`}
                       icon={Icon.ArrowClockwise}
-                      shortcut={{ modifiers: ["cmd"], key: "r" }}
+                      shortcut={Keyboard.Shortcut.Common.Refresh}
                       onAction={() => void refreshEntries(true)}
                     />
                   </ActionPanel.Section>
