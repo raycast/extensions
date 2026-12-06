@@ -1,5 +1,16 @@
 # Changelog
 
+## [Faster Window Switching] - {PR_MERGE_DATE}
+
+### Changed
+
+- **Native Helper**: Window listing, switching and other window actions now use a small C# helper instead of starting PowerShell and compiling code on every call. Only the helper's source ships with the extension (`assets/ww-helper.cs`); it is compiled once on first use with the C# compiler that comes with Windows (.NET Framework 4). Switching a window drops from about 0.7 s to about 50 ms.
+- **No Blocking Refreshes**: The window list refreshes in the background, monitors are read once per session, and app icons are extracted in the background, so the list no longer freezes while it updates.
+
+### Fixed
+
+- **Window Focus**: Switching uses `AttachThreadInput` with a fallback, so the chosen window comes to the front instead of only flashing in the taskbar.
+
 ## [Fixes] - 2026-02-27
 
 ### Fixed
