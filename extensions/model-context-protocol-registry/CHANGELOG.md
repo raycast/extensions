@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add efile.technology Sandbox MCP Server] - 2026-12-06
+
+- Add the efile.technology sandbox to the community registry: a sandbox modeled on IRS Modernized e-File for Forms 941, 941-X, 944 and 7004. Local stdio server `mcp-efile-mock` (MIT) through `npx`. Test data only; it never connects to the IRS. Not affiliated with the IRS.
+
 ## [Add MailVeri MCP Server] - 2026-12-04
 
 - Add MailVeri to the official registry: verify email addresses before sending, with a status, a 0-100 quality score and a forwarding flag for each address, plus credit balance and bulk batch tools. 6 tools. Local stdio server `mailveri-mcp` from PyPI through `uvx`, configured with a `MAILVERI_API_KEY` environment variable.
