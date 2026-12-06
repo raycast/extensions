@@ -8,6 +8,16 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "badgebeacon",
+    title: "BadgeBeacon",
+    description:
+      "Verify certificates, validate Open Badges, and issue Ed25519-signed digital credentials. Hosted remote MCP server at `https://api.badgebeacon.com/api/mcp` with a direct HTTP connection in Raycast and an `@badgebeacon/mcp` (npx) fallback for other clients. Free 14-day trial (10 certificates, no credit card); Starter $99/year (200/year); Core $19/month (200/month); no free tier.",
+    icon: "https://badgebeacon.com/logos/badgebeacon-avatar-512.png",
+    homepage: "https://badgebeacon.com",
+    configuration: { command: "npx", args: ["-y", "@badgebeacon/mcp"] },
+    remoteUrl: "https://api.badgebeacon.com/api/mcp",
+  },
+  {
     name: "mailveri",
     title: "MailVeri",
     description:
