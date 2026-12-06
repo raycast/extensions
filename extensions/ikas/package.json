@@ -1,0 +1,209 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "ikas",
+  "title": "ikas",
+  "description": "ikas mağazanın siparişlerini ve ürünlerini ara, bugünün satışlarını menü çubuğundan takip et. Resmi değildir, ikas ile bağlantılı değildir.",
+  "icon": "icon.png",
+  "author": "merttopuz",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity",
+    "Finance"
+  ],
+  "keywords": [
+    "e-commerce",
+    "ikas",
+    "kargo",
+    "müşteri",
+    "orders",
+    "rapor",
+    "satış",
+    "shop",
+    "sipariş",
+    "stok",
+    "store",
+    "ürün"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "search-orders",
+      "title": "Sipariş Ara",
+      "subtitle": "ikas",
+      "description": "Siparişi numarası, müşteri adı ya da e-postasıyla bul; takip numarasını, adresi ya da telefonu kopyala.",
+      "mode": "view"
+    },
+    {
+      "name": "search-products",
+      "title": "Ürün Ara",
+      "subtitle": "ikas",
+      "description": "Bir ürünün ve varyantlarının fiyatını ve stok konumlarına göre stoğunu gör.",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "lowStockThreshold",
+          "type": "textfield",
+          "required": false,
+          "title": "Az Stok Sınırı",
+          "description": "Bu adet ve altındaki ürünler Az Stoklu filtresinde görünür.",
+          "default": "5",
+          "placeholder": "5"
+        }
+      ]
+    },
+    {
+      "name": "search-customers",
+      "title": "Müşteri Ara",
+      "subtitle": "ikas",
+      "description": "Müşteriyi adı, e-postası ya da telefonuyla bul; sipariş sayısını, harcamasını ve siparişlerini gör.",
+      "mode": "view"
+    },
+    {
+      "name": "sales-report",
+      "title": "Satış Raporu",
+      "subtitle": "ikas",
+      "description": "Bugün, bu hafta ve bu ayın cirosu, sipariş sayısı ve ortalama sepeti; önceki dönemle kıyaslı. Ayın en çok satanları.",
+      "mode": "view"
+    },
+    {
+      "name": "today",
+      "title": "Bugünün Satışları",
+      "subtitle": "ikas",
+      "description": "Bugünkü sipariş sayısını ve ciroyu menü çubuğunda gösterir; son siparişler ve kargo bekleyenlerle birlikte.",
+      "mode": "menu-bar",
+      "interval": "10m",
+      "preferences": [
+        {
+          "name": "notifyNewOrders",
+          "type": "checkbox",
+          "required": false,
+          "title": "Bildirimler",
+          "label": "Yeni sipariş gelince bildir",
+          "default": true,
+          "description": "Menü çubuğu her yenilendiğinde yeni siparişleri bildirir."
+        },
+        {
+          "name": "notifyRequests",
+          "type": "checkbox",
+          "required": false,
+          "label": "İptal ve iade taleplerini bildir",
+          "default": true,
+          "description": "Yeni iptal ya da iade talebi gelince bildirir."
+        }
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "showCustomer",
+      "type": "checkbox",
+      "required": false,
+      "label": "Müşteri",
+      "default": true,
+      "description": "Sipariş panelinde gösterilsin.",
+      "title": "Sipariş Paneli"
+    },
+    {
+      "name": "showTotal",
+      "type": "checkbox",
+      "required": false,
+      "label": "Toplam",
+      "default": true,
+      "description": "Sipariş panelinde gösterilsin."
+    },
+    {
+      "name": "showItems",
+      "type": "checkbox",
+      "required": false,
+      "label": "Ürün Adedi",
+      "default": true,
+      "description": "Sipariş panelinde gösterilsin."
+    },
+    {
+      "name": "showStatus",
+      "type": "checkbox",
+      "required": false,
+      "label": "Durum",
+      "default": true,
+      "description": "Sipariş panelinde gösterilsin."
+    },
+    {
+      "name": "showPayment",
+      "type": "checkbox",
+      "required": false,
+      "label": "Ödeme",
+      "default": true,
+      "description": "Sipariş panelinde gösterilsin."
+    },
+    {
+      "name": "showOrdered",
+      "type": "checkbox",
+      "required": false,
+      "label": "Sipariş Tarihi",
+      "default": true,
+      "description": "Sipariş panelinde gösterilsin."
+    },
+    {
+      "name": "showPhone",
+      "type": "checkbox",
+      "required": false,
+      "label": "Telefon",
+      "default": false,
+      "description": "Sipariş panelinde gösterilsin."
+    },
+    {
+      "name": "showEmail",
+      "type": "checkbox",
+      "required": false,
+      "label": "E-posta",
+      "default": false,
+      "description": "Sipariş panelinde gösterilsin."
+    },
+    {
+      "name": "showCity",
+      "type": "checkbox",
+      "required": false,
+      "label": "Şehir",
+      "default": false,
+      "description": "Sipariş panelinde gösterilsin."
+    },
+    {
+      "name": "showTracking",
+      "type": "checkbox",
+      "required": false,
+      "label": "Kargo Takibi",
+      "default": false,
+      "description": "Sipariş panelinde gösterilsin."
+    },
+    {
+      "name": "showSalesChannel",
+      "type": "checkbox",
+      "required": false,
+      "label": "Satış Kanalı",
+      "default": false,
+      "description": "Sipariş panelinde gösterilsin."
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.39.0",
+    "prettier": "^3.10.2",
+    "typescript": "^5.9.0"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
