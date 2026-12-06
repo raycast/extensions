@@ -1,0 +1,125 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "herdr-app",
+  "title": "Herdr App",
+  "description": "Browse terminals, create spaces, recover Revive sessions and monitor agents in the menu bar with the required Herdr App and Herdr Core apps.",
+  "icon": "herdr-app-raycast.png",
+  "author": "Devrim",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Developer Tools",
+    "Productivity"
+  ],
+  "commands": [
+    {
+      "name": "revive-sessions",
+      "title": "Revive Sessions",
+      "description": "Recover remembered sessions and manage automatic recovery using the installed Revive mod",
+      "mode": "view",
+      "subtitle": "Herdr App"
+    },
+    {
+      "name": "dashboard",
+      "title": "Dashboard",
+      "description": "Browse spaces, tabs and terminals in Herdr App",
+      "mode": "view",
+      "subtitle": "Herdr App"
+    },
+    {
+      "name": "create-space",
+      "title": "Create Space",
+      "description": "Create a named Herdr App space in a project folder",
+      "mode": "view",
+      "subtitle": "Herdr App"
+    },
+    {
+      "name": "menu-bar",
+      "title": "Agent Status in Menu Bar",
+      "description": "Monitor agents and focus them in Herdr App",
+      "mode": "menu-bar",
+      "interval": "1m",
+      "subtitle": "Herdr App"
+    },
+    {
+      "name": "open-herdr-app",
+      "title": "Open Herdr App",
+      "description": "Open the native Herdr desktop window",
+      "mode": "no-view",
+      "subtitle": "Herdr App"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "revivePath",
+      "title": "Revive Engine",
+      "description": "Optional absolute path to the installed revive.mjs. Auto-detects Revive mods in the selected Herdr App home.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "~/.config/herdr-app/mods/revive/revive.mjs"
+    },
+    {
+      "name": "nodePath",
+      "title": "Node Binary",
+      "description": "Optional absolute path to Node.js 20+ for running the installed Revive engine. Leave empty to auto-detect.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "/opt/homebrew/bin/node"
+    },
+    {
+      "name": "appPath",
+      "title": "Herdr App Binary",
+      "description": "Optional absolute path to herdr-app. Auto-detects PATH, ~/.local/bin and Homebrew.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "~/.local/bin/herdr-app"
+    },
+    {
+      "name": "corePath",
+      "title": "Herdr Core Binary",
+      "description": "Optional absolute path to hc, used for reading output and sending messages.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "~/.local/bin/hc"
+    },
+    {
+      "name": "appHome",
+      "title": "Herdr App Home",
+      "description": "Optional HERDR_APP_HOME for a separate app window. Empty uses ~/.config/herdr-app.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "~/.config/herdr-app"
+    },
+    {
+      "name": "coreSession",
+      "title": "Herdr Core Session",
+      "description": "HC_SESSION for terminal operations. Leave empty for the default core; match the selected app window's core.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "default"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.104.25",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "dev": "ray develop",
+    "build": "ray build",
+    "lint": "eslint src --max-warnings=0 && prettier --check package.json tsconfig.json eslint.config.js src",
+    "lint:store": "ray lint",
+    "typecheck": "tsc --noEmit",
+    "check": "npm run build && npm run typecheck && npm run lint",
+    "publish": "npx @raycast/api@1.104.25 publish"
+  }
+}
