@@ -1,25 +1,12 @@
-import {
-  closeMainWindow,
-  getPreferenceValues,
-  launchCommand,
-  LaunchProps,
-  LaunchType,
-  showHUD,
-  showToast,
-  Toast,
-} from "@raycast/api";
+import { closeMainWindow, getPreferenceValues, launchCommand, LaunchProps, LaunchType, showHUD } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { log } from "./lib/log";
 import { findRexProject } from "./lib/rex";
 import { openRexProject, rexClient } from "./lib/rex-open";
 
-interface Preferences {
-  rexPath?: string;
-  autoStart: boolean;
-}
-
-export default async function Command(props: LaunchProps<{ arguments: { project: string } }>) {
+export default async function Command(props: LaunchProps<{ arguments: Arguments.OpenProject }>) {
   const query = props.arguments.project?.trim() ?? "";
-  const prefs = getPreferenceValues<Preferences>();
+  const prefs = getPreferenceValues<Preferences.OpenProject>();
   log("open-project", { query });
 
   try {
@@ -42,10 +29,6 @@ export default async function Command(props: LaunchProps<{ arguments: { project:
     else await showHUD(`rex: ${project.displayName} is not running`);
   } catch (error) {
     log(`open-project failed for ${query}`, error);
-    await showToast({
-      style: Toast.Style.Failure,
-      title: `Could not open ${query}`,
-      message: error instanceof Error ? error.message : String(error),
-    });
+    await showFailureToast(error, { title: `Could not open ${query}` });
   }
 }

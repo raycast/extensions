@@ -18,14 +18,8 @@ export function isExecutable(path: string): boolean {
 }
 
 /** First executable among `preferred` (if set) and the fallback candidates. */
-export function resolveBinary(
-  name: string,
-  preferred: string | undefined,
-  candidates: string[],
-): string {
-  const ordered = [preferred?.trim(), ...candidates]
-    .filter((c): c is string => !!c)
-    .map(expandHome);
+export function resolveBinary(name: string, preferred: string | undefined, candidates: string[]): string {
+  const ordered = [preferred?.trim(), ...candidates].filter((c): c is string => !!c).map(expandHome);
   for (const candidate of ordered) {
     if (isExecutable(candidate)) return candidate;
   }

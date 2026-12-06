@@ -74,12 +74,3 @@ extension falls back to `rex -C <app> do session.select`, which only works with
 The `rex` binary is auto-detected at `/opt/homebrew/bin/rex`, then inside `Rex.app`;
 override it in the extension preferences. Failures are logged to
 `~/Library/Logs/rexinator-raycast.log`.
-
-## Development
-
-```sh
-npm install
-npm run dev      # imports the extension into Raycast and rebuilds on change
-npm test
-npm run lint
-```

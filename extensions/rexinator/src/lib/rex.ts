@@ -56,10 +56,7 @@ export function parseSessions(json: string): RexSession[] {
 }
 
 /** The session a project is running in, if any. Sessions are labelled with the action name. */
-export function findProjectSession(
-  project: RexProject,
-  sessions: RexSession[],
-): RexSession | undefined {
+export function findProjectSession(project: RexProject, sessions: RexSession[]): RexSession | undefined {
   return sessions.find((s) => s.label === project.name);
 }
 
@@ -73,8 +70,9 @@ export function findRexProject(projects: RexProject[], query: string): RexProjec
   const q = norm(query);
   if (!q) return undefined;
   const names = (p: RexProject) => [norm(p.name), norm(p.displayName)];
-  const exact = projects.find((p) => names(p).includes(q));
-  if (exact) return exact;
+  const exact = projects.filter((p) => names(p).includes(q));
+  if (exact.length === 1) return exact[0];
+  if (exact.length > 1) return undefined;
   const prefix = projects.filter((p) => names(p).some((n) => n.startsWith(q)));
   if (prefix.length === 1) return prefix[0];
   if (prefix.length > 1) return undefined;
@@ -124,28 +122,6 @@ export class RexClient {
   async selectSession(clientId: string, sessionId: string): Promise<void> {
     await this.run(["-C", clientId, "do", "session.select", `session_id=${sessionId}`]);
   }
-}
-
-const SHOW_SCRIPT = `on run argv
-  tell application id "${REX_BUNDLE_ID}"
-    show (first session whose name is (item 1 of argv))
-    activate
-  end tell
-end run`;
-
-/**
- * Show the session in Rex and bring Rex to the front, through Rex's AppleScript dictionary.
- * Launches Rex if needed. macOS asks once to let Raycast control Rex.
- *
- * `show` alone switches the session but does not reliably raise the app, and when the
- * Raycast window closes macOS hands focus back to whichever app was in front before.
- * So activate in the same script, then once more after that hand-back has landed.
- */
-export async function showSessionByName(label: string): Promise<void> {
-  await execFileAsync("/usr/bin/osascript", ["-e", SHOW_SCRIPT, label], { timeout: 20_000 });
-  await activateRexApp();
-  await new Promise((resolve) => setTimeout(resolve, 300));
-  await activateRexApp();
 }
 
 export async function activateRexApp(): Promise<void> {

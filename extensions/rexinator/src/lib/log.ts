@@ -12,10 +12,7 @@ export function log(message: string, detail?: unknown): void {
     const extra =
       detail === undefined
         ? ""
-        : " " +
-          (detail instanceof Error
-            ? `${detail.message}\n${detail.stack ?? ""}`
-            : JSON.stringify(detail));
+        : " " + (detail instanceof Error ? `${detail.message}\n${detail.stack ?? ""}` : JSON.stringify(detail));
     appendFileSync(LOG_FILE, `${new Date().toISOString()} ${message}${extra}\n`);
   } catch {
     // Logging must never break the command.

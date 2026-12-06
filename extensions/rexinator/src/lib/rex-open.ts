@@ -1,13 +1,7 @@
+import { runAppleScript } from "@raycast/utils";
 import { log } from "./log";
 import { REX_CANDIDATES, resolveBinary } from "./paths";
-import {
-  activateRexApp,
-  findProjectSession,
-  RexClient,
-  showSessionByName,
-  type RexProject,
-  type RexSession,
-} from "./rex";
+import { activateRexApp, findProjectSession, REX_BUNDLE_ID, RexClient, type RexProject, type RexSession } from "./rex";
 
 export interface RexOpenOptions {
   rexPath?: string;
@@ -15,9 +9,30 @@ export interface RexOpenOptions {
 }
 
 export type RexOpenOutcome =
-  | { kind: "focused"; sessionId: string }
-  | { kind: "started"; sessionId?: string }
-  | { kind: "not-running" };
+  { kind: "focused"; sessionId: string } | { kind: "started"; sessionId?: string } | { kind: "not-running" };
+
+// AppleScript session ids are "<host id>/<session id>"; the CLI gives only the session id.
+const SHOW_SCRIPT = `on run argv
+  tell application id "${REX_BUNDLE_ID}"
+    show (first session whose id ends with ("/" & (item 1 of argv)))
+    activate
+  end tell
+end run`;
+
+/**
+ * Show the session in Rex and bring Rex to the front, through Rex's AppleScript dictionary.
+ * Launches Rex if needed. macOS asks once to let Raycast control Rex.
+ *
+ * `show` alone switches the session but does not reliably raise the app, and when the
+ * Raycast window closes macOS hands focus back to whichever app was in front before.
+ * So activate in the same script, then once more after that hand-back has landed.
+ */
+export async function showSessionById(sessionId: string): Promise<void> {
+  await runAppleScript(SHOW_SCRIPT, [sessionId], { timeout: 20_000 });
+  await activateRexApp();
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  await activateRexApp();
+}
 
 export function rexClient(rexPath?: string): RexClient {
   return new RexClient(resolveBinary("rex", rexPath, REX_CANDIDATES));
@@ -37,7 +52,7 @@ async function showSession(rex: RexClient, session: RexSession): Promise<void> {
   // A session made a moment ago can take a beat to reach the app's list.
   for (let attempt = 0; attempt < 4; attempt++) {
     try {
-      await showSessionByName(session.label);
+      await showSessionById(session.id);
       return;
     } catch (error) {
       scriptError = error;
