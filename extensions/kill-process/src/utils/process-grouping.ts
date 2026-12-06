@@ -72,6 +72,14 @@ function aggregateAppProcesses(bundlePath: string, processes: Process[]): Proces
     appName,
     childProcessCount: childProcesses.length,
     childProcessIds: childProcesses.map((process) => process.id),
+    // An app is frozen when any of its windows is, whichever of its processes owns it.
+    isNotResponding: processes.some((process) => process.isNotResponding) || undefined,
+    gpu: processes.some((process) => process.gpu !== undefined)
+      ? Math.min(
+          100,
+          processes.reduce((total, process) => total + (process.gpu ?? 0), 0),
+        )
+      : undefined,
   };
 }
 
