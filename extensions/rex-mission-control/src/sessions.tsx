@@ -2,394 +2,341 @@ import {
   Action,
   ActionPanel,
   Alert,
-  closeMainWindow,
   Color,
-  confirmAlert,
-  getPreferenceValues,
   Icon,
   Keyboard,
   List,
-  PopToRootType,
-  showToast,
-  Toast,
-  useNavigation,
+  confirmAlert,
+  getPreferenceValues,
+  openExtensionPreferences,
 } from "@raycast/api";
-import { showFailureToast, useCachedPromise } from "@raycast/utils";
-import { getSessionTabIcon } from "./lib/process-icons";
-import { useSessionWindows } from "./lib/use-session-windows";
-import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  destroySession,
-  listSessions,
-  loadRemoteSessions,
-  renameSession,
-  selectRemoteSession,
-  selectSession,
-} from "./lib/rex";
-import { NewSessionForm } from "./new-session-form";
-import { type RenameSessionHandler, RenameSessionForm } from "./rename-session-form";
-import type { RexSession } from "./types";
+import { showFailureToast, useCachedState } from "@raycast/utils";
+import { programIcon } from "./lib/icons";
+import { Session, State, STATES, statusTitle, Tab, tilde } from "./lib/model";
+import { reveal } from "./lib/open";
+import { call, openRexApp } from "./lib/rex";
+import { useSessions } from "./lib/sessions";
+import { SessionForm } from "./session-form";
 
-// Keeps the warning toast readable when several hosts are offline at once.
-const MAX_UNAVAILABLE_HOSTS = 3;
+const LOOKS: Record<State, { icon: Icon; color: Color }> = {
+  blocked: { icon: Icon.ExclamationMark, color: Color.Orange },
+  error: { icon: Icon.XMarkCircle, color: Color.Red },
+  working: { icon: Icon.CircleProgress50, color: Color.Blue },
+  done: { icon: Icon.CheckCircle, color: Color.Green },
+};
 
-function sessionKey(session: RexSession): string {
-  // Local sessions gain their host details only once the remote list loads, so they always use
-  // "local" to keep one identity (and one cached tab list) before and after.
-  const server = session.host && !session.host.is_local ? (session.host.server ?? session.host.id) : "local";
-
-  // Server-assigned session IDs can repeat across hosts, so host is part of the identity.
-  return `${server}:${session.session_id}`;
+function matches(filter: string, session: Session, tab?: Tab) {
+  if (filter.startsWith("state:")) return tab?.status?.state === filter.slice(6);
+  if (filter.startsWith("host:")) return session.host === filter.slice(5);
+  return true;
 }
 
-export default function Sessions() {
-  const { push } = useNavigation();
-  const [showTabs, setShowTabs] = useState(() => getPreferenceValues<Preferences.Sessions>().showTabsByDefault);
-  const { data, error, isLoading, revalidate } = useCachedPromise(listSessions, [], {
-    keepPreviousData: true,
-    failureToastOptions: { title: "Could Not Load Local Sessions" },
+// Asks first, as closing ends every program running inside
+async function close(what: string, name: string, session: Session, method: string, args?: object) {
+  const confirmed = await confirmAlert({
+    title: `Close “${name}”?`,
+    message: "Every program running in it stops.",
+    primaryAction: { title: `Close ${what}`, style: Alert.ActionStyle.Destructive },
   });
-  // Remote hosts load separately so a slow or offline host never delays the local list.
-  const {
-    data: remoteData,
-    error: remoteError,
-    isLoading: isRemoteLoading,
-    revalidate: revalidateRemote,
-  } = useCachedPromise(loadRemoteSessions, [], {
-    keepPreviousData: true,
-    failureToastOptions: { title: "Could Not Load Remote Sessions" },
-  });
+  if (!confirmed) return;
+  try {
+    await call(session.host, session.id, method, args);
+  } catch (error) {
+    await showFailureToast(error, { title: `Couldn't Close the ${what}` });
+  }
+}
 
-  const sessions = useMemo(() => {
-    const localHost = remoteData?.localHost;
-    const localSessions = (data ?? []).map((session) => (localHost ? { ...session, host: localHost } : session));
+export default function Command() {
+  const { command } = getPreferenceValues<Preferences>();
+  const run = command?.trim() || undefined;
+  const { hosts, isLoading, retry } = useSessions();
+  const [chosen, setFilter] = useCachedState("filter", "all");
+  const [showDetail, setShowDetail] = useCachedState("detail", false);
 
-    return [...localSessions, ...(remoteData?.sessions ?? [])];
-  }, [data, remoteData]);
-  const {
-    windowsByKey,
-    failedSessions: failedSessionWindows,
-    isLoading: areSessionWindowsLoading,
-    revalidate: revalidateSessionWindows,
-  } = useSessionWindows(sessions, sessionKey, showTabs);
+  const sessions = hosts.flatMap((h) => h.sessions);
+  const remote = hosts.filter((h) => h.host && !h.error).map((h) => h.host);
+  // What went wrong last time isn't news until the host says so again
+  const down = hosts.filter((h) => h.error && h.live);
+  // A host that was filtered on last time may be gone
+  const filter = chosen.startsWith("host:") && ![...remote, ""].includes(chosen.slice(5)) ? "all" : chosen;
+  const count = (state: State) => sessions.flatMap((s) => s.tabs).filter((t) => t.status?.state === state).length;
 
-  // Toasts key off joined strings so they do not re-fire for an unchanged result.
-  const unavailableHostsKey = (remoteData?.unavailableHosts ?? []).join("\n");
-  const hasSessions = sessions.length > 0;
-  const unavailableHostsToast = useRef<Toast | undefined>(undefined);
-
-  useEffect(() => {
-    let active = true;
-    const previousToast = unavailableHostsToast.current;
-    unavailableHostsToast.current = undefined;
-    void previousToast?.hide();
-
-    if (!unavailableHostsKey) {
-      return () => {
-        active = false;
-      };
-    }
-
-    const hosts = unavailableHostsKey.split("\n");
-    const lines = hosts.slice(0, MAX_UNAVAILABLE_HOSTS).map((host) => `Could not list sessions on ${host}.`);
-
-    if (hosts.length > MAX_UNAVAILABLE_HOSTS) {
-      lines.push(`…and ${hosts.length - MAX_UNAVAILABLE_HOSTS} more hosts.`);
-    }
-
-    void showToast({
-      style: Toast.Style.Failure,
-      title: "Some Remote Sessions Could Not Load",
-      message: lines.join("\n"),
-    }).then((toast) => {
-      if (active) {
-        unavailableHostsToast.current = toast;
-      } else {
-        void toast.hide();
-      }
-    });
-
-    return () => {
-      active = false;
-      void unavailableHostsToast.current?.hide();
-      unavailableHostsToast.current = undefined;
-    };
-  }, [unavailableHostsKey]);
-
-  const sessionWindowFailuresKey = failedSessionWindows
-    .map((failure) => `${failure.session_label}: ${failure.message}`)
-    .join("\n");
-
-  useEffect(() => {
-    if (!showTabs || !sessionWindowFailuresKey) {
-      return;
-    }
-
-    showToast({
-      style: Toast.Style.Failure,
-      title: "Some Session Tabs Could Not Load",
-      message: sessionWindowFailuresKey,
-    });
-  }, [showTabs, sessionWindowFailuresKey]);
-
-  // Settle independently so one failed query still refreshes the other list.
-  const refresh = async () => {
-    await Promise.allSettled([revalidate(), revalidateRemote(), ...(showTabs ? [revalidateSessionWindows()] : [])]);
+  const actions = (session?: Session, tab?: Tab) => {
+    const where = session?.host ? `${session.label} on ${session.host}` : session?.label;
+    // Opens beside the selected tab, in its folder
+    const newTab = (title: string, typed?: string, shell = false) =>
+      session && (
+        <Action
+          title={title}
+          icon={shell ? Icon.Terminal : Icon.Plus}
+          shortcut={shell ? { modifiers: ["cmd"], key: "t" } : Keyboard.Shortcut.Common.New}
+          onAction={() => {
+            const before = session.tabs[session.tabs.findIndex((t) => t.id === tab?.id) + 1]?.id;
+            reveal(`a tab in ${where}`, session.host, {
+              session_id: session.id,
+              path: tab?.cwd,
+              command: typed,
+              before: tab && before,
+            });
+          }}
+        />
+      );
+    return (
+      <ActionPanel title={where}>
+        {session && tab && (
+          <Action
+            title="Go to Tab"
+            icon={Icon.AppWindow}
+            onAction={() =>
+              reveal(tab.name, session.host, {
+                session_id: session.id,
+                window_id: tab.id,
+                // In a split tab, the pane the status is about
+                block_id: tab.panes > 1 ? tab.status?.block : undefined,
+              })
+            }
+          />
+        )}
+        {session && !tab && (
+          <Action
+            title="Go to Session"
+            icon={Icon.AppWindow}
+            onAction={() => reveal(session.label, session.host, { session_id: session.id, tab: false })}
+          />
+        )}
+        {newTab(run ? `New Tab with ${run}` : "New Tab", run)}
+        {run && newTab("New Shell Tab", undefined, true)}
+        {session && tab && (
+          <Action
+            title="Close Tab"
+            icon={Icon.XMarkCircle}
+            style={Action.Style.Destructive}
+            shortcut={Keyboard.Shortcut.Common.Remove}
+            onAction={() => close("Tab", tab.name, session, "session.close_window", { window_id: tab.id })}
+          />
+        )}
+        <ActionPanel.Section title="Session">
+          {session && (
+            <Action.Push
+              title="Rename Session"
+              icon={Icon.Pencil}
+              shortcut={Keyboard.Shortcut.Common.Edit}
+              target={<SessionForm session={session} hosts={remote} />}
+            />
+          )}
+          <Action.Push
+            title="New Session"
+            icon={Icon.PlusTopRightSquare}
+            shortcut={{ modifiers: ["cmd", "shift"], key: "n" }}
+            target={<SessionForm host={session?.host} hosts={remote} />}
+          />
+          {session && (
+            <Action
+              title="Close Session"
+              icon={Icon.Trash}
+              style={Action.Style.Destructive}
+              shortcut={Keyboard.Shortcut.Common.RemoveAll}
+              onAction={() => close("Session", session.label, session, "session.destroy")}
+            />
+          )}
+        </ActionPanel.Section>
+        {session && (
+          <ActionPanel.Section title="Copy">
+            {tab && (
+              <Action.CopyToClipboard
+                title="Copy Tab Name"
+                content={tab.name}
+                shortcut={Keyboard.Shortcut.Common.CopyName}
+              />
+            )}
+            {tab?.cwd && (
+              <Action.CopyToClipboard
+                title="Copy Folder"
+                content={tab.cwd}
+                shortcut={Keyboard.Shortcut.Common.CopyPath}
+              />
+            )}
+            <Action.CopyToClipboard
+              title="Copy Session Name"
+              content={session.label}
+              shortcut={Keyboard.Shortcut.Common.Copy}
+            />
+          </ActionPanel.Section>
+        )}
+        <ActionPanel.Section>
+          <Action
+            title="Refresh"
+            icon={Icon.ArrowClockwise}
+            shortcut={Keyboard.Shortcut.Common.Refresh}
+            onAction={retry}
+          />
+          <Action
+            title={showDetail ? "Hide Details" : "Show Details"}
+            icon={Icon.Sidebar}
+            shortcut={{ modifiers: ["cmd", "shift"], key: "i" }}
+            onAction={() => setShowDetail(!showDetail)}
+          />
+          <Action title="Configure Extension" icon={Icon.Gear} onAction={openExtensionPreferences} />
+        </ActionPanel.Section>
+      </ActionPanel>
+    );
   };
 
-  const openSession = async (session: RexSession) => {
-    try {
-      if (session.host && !session.host.is_local) {
-        await selectRemoteSession(session.host, session.session_id);
-      } else {
-        await selectSession(undefined, session.session_id);
-      }
-
-      await closeMainWindow({ popToRootType: PopToRootType.Immediate });
-    } catch (openError) {
-      await showFailureToast(openError, { title: "Could Not Open Session" });
-    }
-  };
-
-  const openWindow = async (session: RexSession, windowId: string) => {
-    try {
-      if (session.host && !session.host.is_local) {
-        await selectRemoteSession(session.host, session.session_id, windowId);
-      } else {
-        await selectSession(undefined, session.session_id, windowId);
-      }
-
-      await closeMainWindow({ popToRootType: PopToRootType.Immediate });
-    } catch (openError) {
-      await showFailureToast(openError, { title: "Could Not Open Tab" });
-    }
-  };
-
-  const closeSession = async (session: RexSession) => {
-    const confirmed = await confirmAlert({
-      icon: { source: Icon.Trash, tintColor: Color.Red },
-      title: `Close “${session.label}”?`,
-      message:
-        "This destroys the session and closes all of its terminal blocks, terminating any programs running in them.",
-      primaryAction: {
-        title: "Close Session",
-        style: Alert.ActionStyle.Destructive,
-      },
-    });
-
-    if (!confirmed) {
-      return;
-    }
-
-    try {
-      await destroySession(session.session_id, session.host);
-      await refresh();
-    } catch (closeError) {
-      await showFailureToast(closeError, { title: "Could Not Close Session" });
-    }
-  };
-
-  const newSession = () => {
-    push(<NewSessionForm onSessionCreated={refresh} />);
-  };
-
-  const startRenameSession = (session: RexSession) => {
-    const onRename: RenameSessionHandler = (label) => renameSession(session.session_id, label, session.host);
-    push(<RenameSessionForm currentLabel={session.label} onRename={onRename} onSessionRenamed={refresh} />);
-  };
-
-  const toggleTabsAction = (
-    <Action
-      title="Toggle Tabs"
-      icon={Icon.AppWindow}
-      shortcut={{
-        macOS: { modifiers: ["cmd", "shift"], key: "t" },
-        Windows: { modifiers: ["ctrl", "shift"], key: "t" },
-      }}
-      onAction={() => setShowTabs((value) => !value)}
-    />
-  );
-
-  const newSessionAction = (
-    <Action
-      title="New Session"
-      icon={Icon.Plus}
-      shortcut={{
-        macOS: { modifiers: ["cmd", "shift"], key: "n" },
-        Windows: { modifiers: ["ctrl", "shift"], key: "n" },
-      }}
-      onAction={newSession}
-    />
-  );
-
-  const emptyViewActions = (
-    <ActionPanel>
-      {newSessionAction}
-      <Action
-        title="Refresh Sessions"
-        icon={Icon.ArrowClockwise}
-        shortcut={Keyboard.Shortcut.Common.Refresh}
-        onAction={refresh}
+  const item = (session: Session, tab: Tab) => {
+    const status = tab.status && { ...LOOKS[tab.status.state], title: statusTitle(tab.status), ...tab.status };
+    const folder = tab.cwd && tilde(tab.cwd, tab.home);
+    const updated = status?.updated ? new Date(status.updated) : undefined;
+    return (
+      <List.Item
+        key={`${session.host}:${tab.id}`}
+        title={tab.name}
+        subtitle={showDetail ? undefined : (status?.msg ?? folder)}
+        icon={{ value: programIcon(tab, !session.host), tooltip: tab.program ?? "No program" }}
+        keywords={[session.label, session.host, tab.program, status?.app, status?.title, tab.cwd]
+          .flatMap((words) => words?.split(/\s+/) ?? [])
+          .filter(Boolean)}
+        accessories={
+          !status
+            ? undefined
+            : showDetail
+              ? [{ icon: { source: status.icon, tintColor: status.color }, tooltip: status.title }]
+              : [
+                  ...(updated ? [{ date: updated, tooltip: `Reported ${updated.toLocaleString()}` }] : []),
+                  { tag: { value: status.title, color: status.color }, icon: status.icon },
+                ]
+        }
+        detail={
+          <List.Item.Detail
+            metadata={
+              <List.Item.Detail.Metadata>
+                {status && (
+                  <List.Item.Detail.Metadata.TagList title="Status">
+                    <List.Item.Detail.Metadata.TagList.Item text={status.title} color={status.color} />
+                  </List.Item.Detail.Metadata.TagList>
+                )}
+                {status?.msg && <List.Item.Detail.Metadata.Label title="Message" text={status.msg} />}
+                {updated && <List.Item.Detail.Metadata.Label title="Reported" text={updated.toLocaleString()} />}
+                <List.Item.Detail.Metadata.Label title="Session" text={session.label} />
+                <List.Item.Detail.Metadata.Label title="Host" text={session.host || "This Mac"} />
+                {tab.program && <List.Item.Detail.Metadata.Label title="Program" text={tab.program} />}
+                {tab.exit !== undefined && (
+                  <List.Item.Detail.Metadata.TagList title="Exit Code">
+                    <List.Item.Detail.Metadata.TagList.Item
+                      text={String(tab.exit)}
+                      color={tab.exit === 0 ? undefined : Color.Red}
+                    />
+                  </List.Item.Detail.Metadata.TagList>
+                )}
+                {folder && <List.Item.Detail.Metadata.Label title="Folder" text={folder} />}
+                {tab.panes > 1 && <List.Item.Detail.Metadata.Label title="Panes" text={String(tab.panes)} />}
+              </List.Item.Detail.Metadata>
+            }
+          />
+        }
+        actions={actions(session, tab)}
       />
-      <ActionPanel.Section title="View">{toggleTabsAction}</ActionPanel.Section>
-    </ActionPanel>
-  );
+    );
+  };
 
-  // With no rows to show, any failed source means the list is unknown, not empty.
-  const loadFailures = [
-    error && `Local: ${error.message}`,
-    remoteError && `Remote: ${remoteError.message}`,
-    ...(remoteData?.unavailableHosts ?? []).map((host) => `Could not list sessions on ${host}.`),
-  ].filter((line): line is string => Boolean(line));
-
-  const isInitialLoad =
-    isLoading || (isRemoteLoading && sessions.length === 0) || (showTabs && areSessionWindowsLoading);
-
-  return (
-    <List
-      isLoading={isInitialLoad}
-      searchBarPlaceholder={showTabs ? "Filter Rex Sessions and Tabs..." : "Filter Rex sessions"}
-    >
-      {loadFailures.length > 0 && !hasSessions && !isLoading && !isRemoteLoading ? (
+  // With nothing to show, a failure is the whole story; otherwise it is a row among the sessions
+  const failed = sessions.length === 0 && down.find((h) => !h.host);
+  if (failed) {
+    return (
+      <List>
         <List.EmptyView
           icon={Icon.Warning}
-          title="Could Not Load Rex Sessions"
-          description={loadFailures.join("\n")}
+          title="Couldn't List Sessions"
+          description={failed.error}
           actions={
             <ActionPanel>
-              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={refresh} />
-              <ActionPanel.Section>{newSessionAction}</ActionPanel.Section>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={retry} />
+              <Action
+                title="Open Rex"
+                icon={Icon.AppWindow}
+                onAction={() => openRexApp().catch((error) => showFailureToast(error, { title: "Couldn't Open Rex" }))}
+              />
+              <Action title="Configure Extension" icon={Icon.Gear} onAction={openExtensionPreferences} />
             </ActionPanel>
           }
         />
-      ) : sessions.length === 0 && !isRemoteLoading ? (
-        <List.EmptyView
-          icon={Icon.Terminal}
-          title="No Rex Sessions"
-          description="Create a session to get started."
-          actions={emptyViewActions}
-        />
-      ) : (
-        sessions.flatMap((session) => {
-          const key = sessionKey(session);
-          const windows = showTabs ? (windowsByKey[key] ?? []) : [];
+      </List>
+    );
+  }
 
-          return [
-            <List.Item
-              key={key}
+  return (
+    <List
+      isLoading={isLoading}
+      isShowingDetail={showDetail}
+      searchBarPlaceholder="Search tabs and sessions"
+      searchBarAccessory={
+        <List.Dropdown tooltip="Filter" value={filter} onChange={setFilter}>
+          <List.Dropdown.Item title="All Tabs" value="all" icon={Icon.List} />
+          <List.Dropdown.Section title="Status">
+            {(Object.keys(STATES) as State[]).map((state) => (
+              <List.Dropdown.Item
+                key={state}
+                title={count(state) > 0 ? `${STATES[state]} (${count(state)})` : STATES[state]}
+                value={`state:${state}`}
+                icon={{ source: LOOKS[state].icon, tintColor: LOOKS[state].color }}
+              />
+            ))}
+          </List.Dropdown.Section>
+          {remote.length > 0 && (
+            <List.Dropdown.Section title="Host">
+              <List.Dropdown.Item title="This Mac" value="host:" icon={Icon.Monitor} />
+              {remote.map((host) => (
+                <List.Dropdown.Item key={host} title={host} value={`host:${host}`} icon={Icon.Network} />
+              ))}
+            </List.Dropdown.Section>
+          )}
+        </List.Dropdown>
+      }
+    >
+      <List.EmptyView
+        icon={filter === "all" ? Icon.Terminal : Icon.CheckCircle}
+        title={isLoading ? "Looking for Sessions…" : filter === "all" ? "No Sessions" : "Nothing Matches This Filter"}
+        actions={actions()}
+      />
+      {sessions.map((session) => {
+        const tabs = session.tabs.filter((tab) => matches(filter, session, tab));
+        // A session whose last tab was moved away still has to be reachable
+        const empty = session.tabs.length === 0 && matches(filter, session);
+        return (
+          (tabs.length > 0 || empty) && (
+            <List.Section
+              key={`${session.host}:${session.id}`}
               title={session.label}
-              keywords={session.host?.label ? [session.host.label] : []}
-              accessories={
-                session.host?.label ? [{ text: { value: session.host.label, color: Color.SecondaryText } }] : undefined
-              }
-              icon={{ source: "rex-session.svg", tintColor: Color.PrimaryText }}
+              subtitle={session.host || (remote.length > 0 ? "This Mac" : undefined)}
+            >
+              {tabs.map((tab) => item(session, tab))}
+              {empty && (
+                <List.Item
+                  title="No Tabs"
+                  icon={{ source: Icon.Minus, tintColor: Color.SecondaryText }}
+                  keywords={[session.label, session.host]}
+                  actions={actions(session)}
+                />
+              )}
+            </List.Section>
+          )
+        );
+      })}
+      {!filter.startsWith("state:") && (
+        <List.Section title="Not Connected">
+          {down.map(({ host, error }) => (
+            <List.Item
+              key={host}
+              title={host || "This Mac"}
+              subtitle={error}
+              icon={{ source: Icon.Warning, tintColor: Color.Yellow }}
               actions={
                 <ActionPanel>
-                  <Action title="Open Session" icon={Icon.ArrowRight} onAction={() => openSession(session)} />
-                  <ActionPanel.Section>
-                    <Action
-                      title="Rename Session"
-                      icon={Icon.Pencil}
-                      shortcut={{
-                        macOS: { modifiers: ["cmd", "shift"], key: "e" },
-                        Windows: { modifiers: ["ctrl", "shift"], key: "e" },
-                      }}
-                      onAction={() => startRenameSession(session)}
-                    />
-                    {newSessionAction}
-                    <Action
-                      title="Refresh Sessions"
-                      icon={Icon.ArrowClockwise}
-                      shortcut={Keyboard.Shortcut.Common.Refresh}
-                      onAction={refresh}
-                    />
-                  </ActionPanel.Section>
-                  <ActionPanel.Section title="View">{toggleTabsAction}</ActionPanel.Section>
-                  <ActionPanel.Section title="Copy">
-                    <Action.CopyToClipboard
-                      title="Copy Session Name"
-                      content={session.label}
-                      shortcut={Keyboard.Shortcut.Common.CopyName}
-                    />
-                  </ActionPanel.Section>
-                  <ActionPanel.Section>
-                    <Action
-                      title="Close Session"
-                      icon={Icon.Trash}
-                      style={Action.Style.Destructive}
-                      shortcut={Keyboard.Shortcut.Common.Remove}
-                      onAction={() => closeSession(session)}
-                    />
-                  </ActionPanel.Section>
+                  <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={retry} />
                 </ActionPanel>
               }
-            />,
-            ...windows.map((window) => (
-              <List.Item
-                key={`${key}:${window.window_id}`}
-                // A non-breaking space, so Raycast keeps the one-space indent.
-                title={`\u00a0${window.process_name ?? window.label}`}
-                subtitle={window.directory}
-                icon={{
-                  value: getSessionTabIcon(window.process_name ?? "", window.process_path),
-                  tooltip: window.process_name ?? window.label,
-                }}
-                keywords={[
-                  session.label,
-                  session.host?.label,
-                  window.label,
-                  window.process_name,
-                  window.directory,
-                  window.cwd,
-                ].filter((keyword): keyword is string => Boolean(keyword))}
-                actions={
-                  <ActionPanel>
-                    <Action
-                      title="Open Tab"
-                      icon={Icon.ArrowRight}
-                      onAction={() => openWindow(session, window.window_id)}
-                    />
-                    <ActionPanel.Section>
-                      <Action
-                        title="Refresh Sessions"
-                        icon={Icon.ArrowClockwise}
-                        shortcut={Keyboard.Shortcut.Common.Refresh}
-                        onAction={refresh}
-                      />
-                    </ActionPanel.Section>
-                    <ActionPanel.Section title="View">{toggleTabsAction}</ActionPanel.Section>
-                    <ActionPanel.Section title="Copy">
-                      <Action.CopyToClipboard
-                        title="Copy Tab Name"
-                        content={[window.process_name ?? window.label, window.directory]
-                          .filter((part): part is string => Boolean(part))
-                          .join(" ")}
-                        shortcut={Keyboard.Shortcut.Common.CopyName}
-                      />
-                      {window.cwd && (
-                        <Action.CopyToClipboard
-                          title="Copy Path"
-                          content={window.cwd}
-                          shortcut={{
-                            macOS: { modifiers: ["ctrl", "cmd"], key: "c" },
-                            Windows: { modifiers: ["ctrl"], key: "c" },
-                          }}
-                        />
-                      )}
-                      {window.process_name && (
-                        <Action.CopyToClipboard
-                          title="Copy Process"
-                          content={window.process_name}
-                          shortcut={Keyboard.Shortcut.Common.Copy}
-                        />
-                      )}
-                    </ActionPanel.Section>
-                  </ActionPanel>
-                }
-              />
-            )),
-          ];
-        })
+            />
+          ))}
+        </List.Section>
       )}
     </List>
   );

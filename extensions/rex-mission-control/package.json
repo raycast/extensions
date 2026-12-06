@@ -2,9 +2,12 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "rex-mission-control",
   "title": "Rex Mission Control",
-  "description": "Search and manage your Rex terminal sessions, monitor their activity and pilot your agents.",
+  "description": "See every Rex session and tab with its status, jump to the one that needs you, and open projects in their sessions.",
   "icon": "icon.png",
   "author": "jasonshanks",
+  "contributors": [
+    "marckohlbrugge"
+  ],
   "categories": [
     "Developer Tools"
   ],
@@ -12,9 +15,26 @@
     {
       "name": "cliPath",
       "title": "Rex CLI Path",
-      "description": "Path to the rex executable. Overrides PATH lookup.",
+      "description": "Path to the rex executable. Leave empty to find the one Rex installs.",
       "type": "file",
       "required": false
+    },
+    {
+      "name": "command",
+      "title": "New Tab Command",
+      "description": "Typed into each new tab, such as claude or nvim. Leave empty for a plain shell.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "claude"
+    },
+    {
+      "name": "otherHosts",
+      "title": "Other Hosts",
+      "label": "Include sessions and projects on other Rex hosts",
+      "description": "Also list what is on the other hosts Rex knows, and open it in this Mac's Rex app.",
+      "type": "checkbox",
+      "required": false,
+      "default": true
     }
   ],
   "license": "MIT",
@@ -22,42 +42,22 @@
     {
       "name": "sessions",
       "title": "Rex Sessions",
-      "description": "Filter Rex terminal sessions and open the selected one",
-      "mode": "view",
-      "preferences": [
-        {
-          "name": "showTabsByDefault",
-          "title": "Default View",
-          "description": "Show each session's tabs when Rex Sessions opens.",
-          "type": "checkbox",
-          "label": "Toggle Tabs",
-          "default": false,
-          "required": false
-        }
-      ]
+      "description": "See every session and tab with its status, go to the one that needs you, and manage sessions on this Mac and other hosts.",
+      "mode": "view"
     },
     {
-      "name": "activity",
-      "title": "Rex Activity",
-      "description": "See current activity across Rex panes and jump to a pane",
+      "name": "projects",
+      "title": "Rex Projects",
+      "description": "Find a project and open a new tab in its Rex session, creating the session if needed.",
       "mode": "view",
       "preferences": [
         {
-          "name": "showStatusIcon",
-          "title": "Status",
-          "description": "Show the status icon on each activity row.",
-          "type": "checkbox",
-          "label": "Icon",
-          "default": true,
-          "required": false
-        },
-        {
-          "name": "showStatusText",
-          "description": "Show the status text on each activity row.",
-          "type": "checkbox",
-          "label": "Text",
-          "default": true,
-          "required": false
+          "name": "projectFolders",
+          "title": "Projects Folders",
+          "description": "Comma-separated folders whose git repos are your projects. Leave empty to use whichever of ~/Code, ~/Projects, ~/Developer, ~/dev, ~/src, ~/repos, ~/git, ~/GitHub, ~/Documents/GitHub and ~/workspace exist.",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "~/Code, ~/Projects"
         }
       ]
     }

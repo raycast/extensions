@@ -1,5 +1,17 @@
 # Rex Mission Control Changelog
 
+## [One Live View of Sessions and Tabs] - {PR_MERGE_DATE}
+
+- Rex Sessions now lists every session with its tabs beneath, like Rex's sidebar, with each tab's program icon and status: Needs you, Working, Done or Error. It replaces Rex Activity, whose status filter and details moved into it.
+- The list updates live from Rex's events, on this Mac and other hosts.
+- Add tab actions: go to a tab, open a new tab beside it, close it. New sessions can be created on any host.
+- Add Rex Projects: find a git repo in your projects folders and open a tab in its Rex session, creating the session if needed, on this Mac or another host.
+- Sessions on another host open in this Mac's Rex app, also when several Rex apps are connected to that host.
+- Never start a Rex server in the background; say so when Rex isn't running.
+- Rex Activity is now part of Rex Sessions: a hotkey or alias set on Rex Activity needs to be reassigned to Rex Sessions.
+- Changed shortcuts: `⌃X` now closes the selected tab and Close Session is `⌃⇧X`. Rename Session is `⌘E` (was `⌘⇧E`). Copy Session Name is `⌘⇧C` (was `⌘⇧.`, now Copy Tab Name only) and Copy Folder is `⌘⇧,` (was Copy Path on `⌃⌘C`). `⌘↵` on a tab is New Tab (was Refresh, still on `⌘R`). Toggle Tabs and Copy Process are gone, as are the Default View and Status preferences, since tabs and their status always show.
+- macOS only.
+
 ## [Tab Icons, Status Preferences, and Fixes] - 2026-12-03
 
 - Show session tab process icons on the left in the theme's green, replacing the `↳` prefix with a one-space indent, and scale the OpenCode icon to match the others.
