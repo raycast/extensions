@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "skillfiles",
+    title: "Skillfiles",
+    description:
+      "A private library of reusable skills for coding agents, served over MCP with OAuth. Official server run by Skillfiles. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration); a Skillfiles account is required. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://skillfiles.dev/icon-512.png",
+    homepage: "https://skillfiles.dev",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.skillfiles.dev/mcp"],
+    },
+    remoteUrl: "https://app.skillfiles.dev/mcp",
+  },
+  {
     name: "234-native",
     title: "234 Native",
     description:
