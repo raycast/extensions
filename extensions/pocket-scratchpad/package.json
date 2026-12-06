@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "pocket-scratchpad",
   "title": "Pocket Scratchpad",
-  "description": "An instantly editable scratchpad that saves as you type and resumes where you left off.",
+  "description": "Write in a local scratchpad that saves as you type, append text from other apps, and pick up where you left off.",
   "icon": "icon.png",
   "author": "itsdanielsultan",
   "license": "MIT",

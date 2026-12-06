@@ -175,14 +175,13 @@ function Editor({ store, initial }: { store: ScratchpadStore; initial: Scratchpa
         onChange={save}
         autoFocus
         enableMarkdown={markdown}
-        error={saveError}
         ref={textArea}
       />
       <Form.Description
         title=""
         text={
           saveError
-            ? "Not saved — copy your text before closing."
+            ? `⚠️ Not saved: ${saveError} Copy your text, then try ⌘↩ again.`
             : `${countWords(text)} words · ${text.length} characters · Saved as you type. ⌘↩ saves and closes.`
         }
       />
