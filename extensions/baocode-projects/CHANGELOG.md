@@ -1,6 +1,6 @@
 # BaoCode Projects Changelog
 
-## [Raycast 1.x Compatibility] - {PR_MERGE_DATE}
+## [Raycast 1.x Compatibility] - 2026-12-06
 
 - Lower the `@raycast/api` dependency to `1.104.25` so the extension can be installed on Raycast 1.104.25+ in addition to Raycast 2.x.
 
