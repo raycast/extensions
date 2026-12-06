@@ -7,6 +7,13 @@ export const DEFAULT_SERVER_URL = "https://bitwarden.com";
 
 export const SENSITIVE_VALUE_PLACEHOLDER = "HIDDEN-VALUE";
 
+/**
+ * Stored instead of a master password hash when the vault was unlocked with biometrics.
+ * Reprompt attempts in such sessions verify the entered password through the CLI (see
+ * `confirmMasterPassword`), which upgrades the session to a real hash on success.
+ */
+export const BIOMETRIC_REPROMPT_HASH = "__biometric_unlock__";
+
 export const LOCAL_STORAGE_KEY = {
   PASSWORD_OPTIONS: "bw-generate-password-options",
   PASSWORD_ONE_TIME_WARNING: "bw-generate-password-warning-accepted",

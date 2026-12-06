@@ -85,6 +85,20 @@ export class SendInvalidPasswordError extends ManuallyThrownError {
   }
 }
 
+export class BiometricUnlockError extends DisplayableError {
+  constructor(message?: string, stack?: string) {
+    super(message ?? "Failed to unlock with biometrics", stack);
+    this.name = "BiometricUnlockError";
+  }
+}
+
+export class BiometricTimeoutError extends BiometricUnlockError {
+  constructor(message?: string, stack?: string) {
+    super(message ?? "Biometric unlock timed out", stack);
+    this.name = "BiometricTimeoutError";
+  }
+}
+
 /* -- error utils below -- */
 
 export function tryExec<T>(fn: () => T): T extends void ? T : T | undefined;

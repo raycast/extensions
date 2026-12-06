@@ -20,7 +20,8 @@
     "naokiiida",
     "mabraithwaite",
     "edobry",
-    "just_me"
+    "just_me",
+    "shoyuf"
   ],
   "pastContributors": [
     "pomdtr",
@@ -394,6 +395,15 @@
           "value": "-1"
         }
       ]
+    },
+    {
+      "name": "biometricUnlock",
+      "type": "checkbox",
+      "required": false,
+      "default": true,
+      "title": "Biometric Unlock",
+      "label": "Unlock with Touch ID",
+      "description": "Unlock the vault with Touch ID via the Bitwarden desktop app instead of the master password. Requires the desktop app running with biometric unlock enabled (the server must enable the biometrics-sdk-ipc flag). If you use a custom Bitwarden CLI, it must be 2026.11.1 or newer."
     },
     {
       "name": "windowActionOnCopy",
