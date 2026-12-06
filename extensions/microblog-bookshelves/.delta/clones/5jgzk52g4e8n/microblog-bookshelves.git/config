@@ -1,0 +1,19 @@
+[core]
+	repositoryformatversion = 0
+	filemode = true
+	bare = false
+	logallrefupdates = true
+	ignorecase = true
+	precomposeunicode = true
+	alternateRefsCommand = : \"$@\"
+	worktree = /Users/vluther/work/personal/bookshelf/.delta/worktrees/5jgzk52g4e8n/microblog-bookshelves
+[remote "origin"]
+	url = git@github.com:vidluther/microblog-bookshelves.git
+	fetch = +refs/heads/*:refs/remotes/origin/*
+[branch "main"]
+	remote = origin
+	merge = refs/heads/main
+[remote "local"]
+	url = /Users/vluther/work/personal/bookshelf/.git
+	fetch = +refs/heads/*:refs/remotes/local/*
+	receivepack = git -c receive.denyCurrentBranch=updateInstead receive-pack
