@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "nohead",
   "title": "Nohead",
-  "description": "Search, read and publish your Nohead records, paste and upload assets, or work with them in Raycast AI.",
+  "description": "Search, read and publish the records in your Nohead account, paste and upload its assets, or work with them in Raycast AI.",
   "icon": "icon.png",
   "author": "enstyled",
   "owner": "nohead",
@@ -849,16 +849,14 @@
     "@types/react": "19.3.0",
     "eslint": "^10.16.0",
     "prettier": "^3.10.2",
-    "typescript": "~6.0.3",
-    "vitest": "^5.1.2"
+    "typescript": "~6.0.3"
   },
   "scripts": {
     "build": "ray build",
-    "dev": "node scripts/develop.mjs && ray develop",
+    "dev": "ray develop",
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
     "publish": "npx @raycast/api@latest publish"
   }
 }

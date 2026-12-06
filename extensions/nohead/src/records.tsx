@@ -1,26 +1,10 @@
 import type { Collection } from "@nohead/sdk"
-import {
-  Action,
-  ActionPanel,
-  Icon,
-  Keyboard,
-  List,
-  type LaunchProps,
-} from "@raycast/api"
+import { Action, ActionPanel, Icon, Keyboard, List, type LaunchProps } from "@raycast/api"
 import { withAccessToken } from "@raycast/utils"
 import { useState } from "react"
-import {
-  CollectionQuicklink,
-  QuicklinkProject,
-  type QuicklinkContext,
-} from "./components/quicklink"
+import { CollectionQuicklink, QuicklinkProject, type QuicklinkContext } from "./components/quicklink"
 import { CollectionActions } from "./components/record-actions"
-import {
-  CollectionRecords,
-  RecordItem,
-  useRecords,
-  useShowingDetail,
-} from "./components/record-list"
+import { CollectionRecords, RecordItem, useRecords, useShowingDetail } from "./components/record-list"
 import { ProjectsOr } from "./components/projects"
 import { Failure } from "./components/problem"
 import { SignOutAction } from "./components/sign-out-action"
@@ -59,9 +43,7 @@ function ProjectRecords(props: {
 
   const byId = new Map(collections.map((c) => [c.id, c]))
   const words = query.trim().toLowerCase()
-  const shownCollections = searching
-    ? collections.filter((c) => c.name.toLowerCase().includes(words))
-    : collections
+  const shownCollections = searching ? collections.filter((c) => c.name.toLowerCase().includes(words)) : collections
   const shownRecords = searching ? records : []
   const failure = collectionsError ?? (searching ? error : undefined)
   const canMake = mayInNohead("schema:write", project)
@@ -77,12 +59,7 @@ function ProjectRecords(props: {
       throttle
     >
       {failure ? (
-        <Failure
-          title={
-            searching ? "Couldn’t search records" : "Couldn’t load collections"
-          }
-          error={failure}
-        />
+        <Failure title={searching ? "Couldn’t search records" : "Couldn’t load collections"} error={failure} />
       ) : searching || !loadingCollections ? (
         <List.EmptyView
           icon={searching ? Icon.MagnifyingGlass : Icon.Folder}
@@ -97,9 +74,7 @@ function ProjectRecords(props: {
           actions={
             <ActionPanel>
               <Action.OpenInBrowser
-                title={
-                  canMake ? "Create Collection in Nohead" : "Open in Nohead"
-                }
+                title={canMake ? "Create Collection in Nohead" : "Open in Nohead"}
                 icon={canMake ? Icon.NewFolder : Icon.Globe}
                 url={projectUrl(web(), projectId)}
               />
@@ -150,29 +125,16 @@ function CollectionItem(props: {
       icon={Icon.Folder}
       title={collection.name}
       subtitle={collection.description ?? undefined}
-      detail={
-        <List.Item.Detail
-          markdown={`# ${collection.name}\n\n${collection.description ?? ""}`}
-        />
-      }
+      detail={<List.Item.Detail markdown={`# ${collection.name}\n\n${collection.description ?? ""}`} />}
       actions={
         <ActionPanel title={collection.name}>
           <ActionPanel.Section>
             <Action.Push
               title="Show Records"
               icon={Icon.List}
-              target={
-                <CollectionRecords
-                  project={project}
-                  collection={collection}
-                  collections={collections}
-                />
-              }
+              target={<CollectionRecords project={project} collection={collection} collections={collections} />}
             />
-            <Action.OpenInBrowser
-              title="Open in Nohead"
-              url={collectionUrl(web(), projectId, collection.id)}
-            />
+            <Action.OpenInBrowser title="Open in Nohead" url={collectionUrl(web(), projectId, collection.id)} />
             {mayInNohead("schema:write", project) && (
               <Action.OpenInBrowser
                 title="Create Collection in Nohead"
@@ -181,12 +143,7 @@ function CollectionItem(props: {
               />
             )}
           </ActionPanel.Section>
-          <CollectionActions
-            project={project}
-            collection={collection}
-            collections={collections}
-            withOpen={false}
-          />
+          <CollectionActions project={project} collection={collection} collections={collections} withOpen={false} />
           <ActionPanel.Section>
             <Action
               title="Refresh"
@@ -203,16 +160,12 @@ function CollectionItem(props: {
 }
 
 /** The projects, or the collection a quicklink opens. */
-function Command(
-  props: LaunchProps<{ launchContext?: Partial<QuicklinkContext> }>
-) {
+function Command(props: LaunchProps<{ launchContext?: Partial<QuicklinkContext> }>) {
   const { projectId, collectionId } = props.launchContext ?? {}
   if (projectId && collectionId)
     return (
       <QuicklinkProject projectId={projectId} loading={<List isLoading />}>
-        {(project) => (
-          <CollectionQuicklink project={project} collectionId={collectionId} />
-        )}
+        {(project) => <CollectionQuicklink project={project} collectionId={collectionId} />}
       </QuicklinkProject>
     )
   return (

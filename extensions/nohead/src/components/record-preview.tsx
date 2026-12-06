@@ -28,35 +28,21 @@ export function RecordPreview(props: {
   } = useCachedPromise(
     async (projectId: string, id: string, expand: string[]) =>
       nohead(projectId).records.get(id, { rich_text: "markdown", expand }),
-    [
-      projectId,
-      props.record.id,
-      expandable(collection?.fields ?? [], collections),
-    ],
+    [projectId, props.record.id, expandable(collection?.fields ?? [], collections)],
     { initialData: props.record, keepPreviousData: true }
   )
-  const { data: schedule, revalidate: reloadSchedule } = useCachedPromise(
-    scheduleOf,
-    [projectId, props.record.id],
-    { onError: () => {} }
-  )
+  const { data: schedule, revalidate: reloadSchedule } = useCachedPromise(scheduleOf, [projectId, props.record.id], {
+    onError: () => {},
+  })
   const scheduled = scheduleSummary(schedule)
-  const { markdown, labels } = recordPreview(
-    collection?.fields ?? [],
-    record,
-    namesOf(record, collections)
-  )
+  const { markdown, labels } = recordPreview(collection?.fields ?? [], record, namesOf(record, collections))
 
   return (
     <Detail
       isLoading={isLoading}
-      navigationTitle={
-        collection ? `${project.name} / ${collection.name}` : project.name
-      }
+      navigationTitle={collection ? `${project.name} / ${collection.name}` : project.name}
       markdown={markdown}
-      metadata={
-        <RecordMetadata record={record} labels={labels} scheduled={scheduled} />
-      }
+      metadata={<RecordMetadata record={record} labels={labels} scheduled={scheduled} />}
       actions={
         <RecordActions
           project={project}

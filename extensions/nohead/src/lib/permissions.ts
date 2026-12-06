@@ -16,11 +16,7 @@ export function allows(scopes: string | undefined, wanted: string): boolean {
  * records:write covers it. Without the role's permissions, as when they
  * couldn't load, the scopes decide.
  */
-export function permits(
-  change: Change,
-  scopes: string | undefined,
-  role: string[] | undefined
-): boolean {
+export function permits(change: Change, scopes: string | undefined, role: string[] | undefined): boolean {
   const scope = change === "records:publish" ? "records:write" : change
   return allows(scopes, scope) && roleAllows(role, change)
 }
@@ -29,9 +25,6 @@ export function permits(
  * Whether a role's permissions include one; without them, as when they
  * couldn't load, it's assumed to, and Nohead decides.
  */
-export function roleAllows(
-  role: string[] | undefined,
-  permission: string
-): boolean {
+export function roleAllows(role: string[] | undefined, permission: string): boolean {
   return !role || role.includes(permission)
 }

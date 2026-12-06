@@ -12,12 +12,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api"
-import {
-  createDeeplink,
-  useCachedPromise,
-  useCachedState,
-  useForm,
-} from "@raycast/utils"
+import { createDeeplink, useCachedPromise, useCachedState, useForm } from "@raycast/utils"
 import { useRef, useState } from "react"
 import type { QuicklinkContext } from "./quicklink"
 import { Failure } from "./problem"
@@ -59,10 +54,7 @@ export function Assets(props: {
   const { project } = props
   const projectId = project.id
   const [query, setQuery] = useState("")
-  const [kind, setKind] = useCachedState<AssetKind | "all">(
-    "assets-kind",
-    "all"
-  )
+  const [kind, setKind] = useCachedState<AssetKind | "all">("assets-kind", "all")
   const abortable = useRef<AbortController>(null)
 
   const {
@@ -106,18 +98,9 @@ export function Assets(props: {
       onSearchTextChange={setQuery}
       throttle
       searchBarAccessory={
-        <Grid.Dropdown
-          tooltip="Kind"
-          value={kind}
-          onChange={(value) => setKind(value as AssetKind | "all")}
-        >
+        <Grid.Dropdown tooltip="Kind" value={kind} onChange={(value) => setKind(value as AssetKind | "all")}>
           {KINDS.map((k) => (
-            <Grid.Dropdown.Item
-              key={k.value}
-              value={k.value}
-              title={k.title}
-              icon={k.icon}
-            />
+            <Grid.Dropdown.Item key={k.value} value={k.value} title={k.title} icon={k.icon} />
           ))}
         </Grid.Dropdown>
       }
@@ -148,13 +131,7 @@ export function Assets(props: {
           }
           title={asset.filename}
           subtitle={formatBytes(asset.byte_size)}
-          actions={
-            <AssetActions
-              asset={asset}
-              project={project}
-              onChange={revalidate}
-            />
-          }
+          actions={<AssetActions asset={asset} project={project} onChange={revalidate} />}
         />
       ))}
     </Grid>
@@ -164,9 +141,7 @@ export function Assets(props: {
 /** An asset as an icon: a square of its image, else its kind of file. */
 export function assetIcon(asset: Asset): Image.ImageLike {
   const url = thumbnailUrl(asset)
-  return url
-    ? { source: url, mask: Image.Mask.RoundedRectangle }
-    : kindIcon(asset)
+  return url ? { source: url, mask: Image.Mask.RoundedRectangle } : kindIcon(asset)
 }
 
 /** An asset's kind of file, for one with no preview. */
@@ -175,8 +150,7 @@ function kindIcon(asset: Asset): Icon {
   if (type.startsWith("image/")) return Icon.Image
   if (type.startsWith("video/")) return Icon.Video
   if (type.startsWith("audio/")) return Icon.Music
-  if (type === "application/pdf" || type.startsWith("text/"))
-    return Icon.Document
+  if (type === "application/pdf" || type.startsWith("text/")) return Icon.Document
   return Icon.Paperclip
 }
 
@@ -199,21 +173,12 @@ function AssetPreview(props: AssetProps) {
       metadata={
         <Detail.Metadata>
           <Detail.Metadata.Label title="Type" text={asset.content_type} />
-          <Detail.Metadata.Label
-            title="Size"
-            text={formatBytes(asset.byte_size)}
-          />
+          <Detail.Metadata.Label title="Size" text={formatBytes(asset.byte_size)} />
           {asset.width && asset.height ? (
-            <Detail.Metadata.Label
-              title="Dimensions"
-              text={`${asset.width} × ${asset.height} px`}
-            />
+            <Detail.Metadata.Label title="Dimensions" text={`${asset.width} × ${asset.height} px`} />
           ) : null}
           <Detail.Metadata.Label title="Alt Text" text={asset.alt || "None"} />
-          <Detail.Metadata.Label
-            title="Uploaded"
-            text={dateTime(asset.uploaded_at ?? asset.created_at)}
-          />
+          <Detail.Metadata.Label title="Uploaded" text={dateTime(asset.uploaded_at ?? asset.created_at)} />
           {url && <Detail.Metadata.Link title="URL" text="Open" target={url} />}
           <Detail.Metadata.Label title="ID" text={asset.id} />
         </Detail.Metadata>
@@ -255,13 +220,7 @@ function AssetActions(props: AssetProps & { inPreview?: boolean }) {
   return (
     <ActionPanel title={asset.filename}>
       <ActionPanel.Section>
-        {!props.inPreview && (
-          <Action.Push
-            title="Show Asset"
-            icon={Icon.Eye}
-            target={<AssetPreview {...props} />}
-          />
-        )}
+        {!props.inPreview && <Action.Push title="Show Asset" icon={Icon.Eye} target={<AssetPreview {...props} />} />}
         {url && (
           <>
             {/* ⌘↵ pastes in the grid and the preview alike; ↵ in the
@@ -285,28 +244,16 @@ function AssetActions(props: AssetProps & { inPreview?: boolean }) {
               />
             )}
             {asset.image_url && (
-              <ActionPanel.Submenu
-                title="Copy Resized URL…"
-                icon={Icon.Maximize}
-                shortcut={shortcut("r", "shift")}
-              >
+              <ActionPanel.Submenu title="Copy Resized URL…" icon={Icon.Maximize} shortcut={shortcut("r", "shift")}>
                 {resizeWidths(asset).map((width) => {
                   const resized = resizedUrl(asset, width)
                   return resized ? (
-                    <Action.CopyToClipboard
-                      key={width}
-                      title={`${width} Pixels Wide`}
-                      content={resized}
-                    />
+                    <Action.CopyToClipboard key={width} title={`${width} Pixels Wide`} content={resized} />
                   ) : null
                 })}
               </ActionPanel.Submenu>
             )}
-            <Action.OpenInBrowser
-              title="Open URL"
-              url={url}
-              shortcut={Keyboard.Shortcut.Common.Open}
-            />
+            <Action.OpenInBrowser title="Open URL" url={url} shortcut={Keyboard.Shortcut.Common.Open} />
           </>
         )}
       </ActionPanel.Section>
@@ -316,29 +263,16 @@ function AssetActions(props: AssetProps & { inPreview?: boolean }) {
           url={assetsUrl(web(), project.id)}
           shortcut={Keyboard.Shortcut.Common.OpenWith}
         />
-        <Action.CopyToClipboard
-          title="Copy ID"
-          content={asset.id}
-          shortcut={shortcut(".")}
-        />
+        <Action.CopyToClipboard title="Copy ID" content={asset.id} shortcut={shortcut(".")} />
         {may("assets:write", project) && (
           <Action.Push
             title="Edit Alt Text"
             icon={Icon.Pencil}
             shortcut={Keyboard.Shortcut.Common.Edit}
-            target={
-              <AltTextForm
-                asset={asset}
-                projectId={project.id}
-                onSaved={(saved) => props.onChange(saved)}
-              />
-            }
+            target={<AltTextForm asset={asset} projectId={project.id} onSaved={(saved) => props.onChange(saved)} />}
           />
         )}
-        <UploadAction
-          project={project}
-          onUploaded={() => props.onChange(asset)}
-        />
+        <UploadAction project={project} onUploaded={() => props.onChange(asset)} />
         <AssetsQuicklinkAction project={project} />
         {may("assets:write", project) && (
           <Action
@@ -380,29 +314,17 @@ function AssetsQuicklinkAction(props: { project: Project }) {
 
 function UploadAction(props: { project: Project; onUploaded: () => void }) {
   return (
-    <Action.Push
-      title="Upload Asset"
-      icon={Icon.Upload}
-      shortcut={shortcut("u")}
-      target={<UploadForm {...props} />}
-    />
+    <Action.Push title="Upload Asset" icon={Icon.Upload} shortcut={shortcut("u")} target={<UploadForm {...props} />} />
   )
 }
 
-function AltTextForm(props: {
-  asset: Asset
-  projectId: string
-  onSaved: (asset: Asset) => void
-}) {
+function AltTextForm(props: { asset: Asset; projectId: string; onSaved: (asset: Asset) => void }) {
   const { pop } = useNavigation()
   const { handleSubmit, itemProps } = useForm<{ alt: string }>({
     initialValues: { alt: props.asset.alt ?? "" },
     async onSubmit({ alt }) {
       try {
-        const saved = await nohead(props.projectId).assets.update(
-          props.asset.id,
-          { alt: alt.trim() || null }
-        )
+        const saved = await nohead(props.projectId).assets.update(props.asset.id, { alt: alt.trim() || null })
         await showToast({ style: Toast.Style.Success, title: "Saved alt text" })
         props.onSaved(saved)
         pop()
@@ -416,11 +338,7 @@ function AltTextForm(props: {
       navigationTitle={props.asset.filename}
       actions={
         <ActionPanel>
-          <Action.SubmitForm
-            title="Save Alt Text"
-            icon={Icon.Check}
-            onSubmit={handleSubmit}
-          />
+          <Action.SubmitForm title="Save Alt Text" icon={Icon.Check} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >

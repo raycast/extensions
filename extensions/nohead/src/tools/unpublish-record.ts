@@ -1,11 +1,6 @@
 import type { Tool } from "@raycast/api"
 import { nohead } from "../lib/nohead"
-import {
-  collectionsOf,
-  projectAllowing,
-  recordSummary,
-  recordToConfirm,
-} from "../lib/tools"
+import { collectionsOf, projectAllowing, recordSummary, recordToConfirm } from "../lib/tools"
 import { explain } from "../lib/tool-values"
 
 type Input = {
@@ -16,11 +11,9 @@ type Input = {
 }
 
 export const confirmation: Tool.Confirmation<Input> = async (input) => {
-  const { collection, title } = await recordToConfirm(
-    input.projectId,
-    input.recordId,
-    { allowing: ["records:publish"] }
-  )
+  const { collection, title } = await recordToConfirm(input.projectId, input.recordId, {
+    allowing: ["records:publish"],
+  })
   return {
     message: `Unpublish “${title}”?`,
     info: [
@@ -34,10 +27,9 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
 export default async function tool(input: Input) {
   await projectAllowing(input.projectId, ["records:publish"])
   try {
-    const record = await nohead(input.projectId).records.unpublish(
-      input.recordId
-    )
+    // Before the change, so a failed lookup can't hide a change that was made.
     const collections = await collectionsOf(input.projectId)
+    const record = await nohead(input.projectId).records.unpublish(input.recordId)
     return recordSummary(
       record,
       collections.find((c) => c.id === record.collection_id)

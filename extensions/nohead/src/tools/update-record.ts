@@ -3,12 +3,7 @@ import type { Tool } from "@raycast/api"
 import { liveFields } from "../lib/fields"
 import type { Change } from "../lib/permissions"
 import { nohead } from "../lib/nohead"
-import {
-  collectionsOf,
-  projectAllowing,
-  recordSummary,
-  recordToConfirm,
-} from "../lib/tools"
+import { collectionsOf, projectAllowing, recordSummary, recordToConfirm } from "../lib/tools"
 import { explain, parseData, shorten } from "../lib/tool-values"
 
 type Input = {
@@ -28,19 +23,17 @@ type Input = {
   publish?: boolean
 }
 
-const allowing = (input: Input): Change[] =>
-  input.publish ? ["records:write", "records:publish"] : ["records:write"]
+const allowing = (input: Input): Change[] => (input.publish ? ["records:write", "records:publish"] : ["records:write"])
 
 export const confirmation: Tool.Confirmation<Input> = async (input) => {
   const data = parseData(input.data)
   const changes = Object.keys(data).length > 0
   // Nothing to change or publish: nothing to confirm.
   if (!changes && !input.publish) return undefined
-  const { record, fields, title } = await recordToConfirm(
-    input.projectId,
-    input.recordId,
-    { allowing: allowing(input), rich_text: "markdown" }
-  )
+  const { record, fields, title } = await recordToConfirm(input.projectId, input.recordId, {
+    allowing: allowing(input),
+    rich_text: "markdown",
+  })
   const names = new Map(liveFields(fields).map((f) => [f.key, f.name]))
   return {
     message: !changes
@@ -78,13 +71,9 @@ export default async function tool(input: Input) {
   const records = nohead(input.projectId).records
   const changes = Object.keys(data).length > 0
   try {
-    let record = changes
-      ? await records.update(
-          input.recordId,
-          { data },
-          { ifMatch: input.revision }
-        )
-      : undefined
+    // Before the change, so a failed lookup can't hide a change that was made.
+    const collections = await collectionsOf(input.projectId)
+    let record = changes ? await records.update(input.recordId, { data }, { ifMatch: input.revision }) : undefined
     if (input.publish) {
       // The revision just saved, or, publishing alone, the one the AI read.
       const saved = record
@@ -100,7 +89,6 @@ export default async function tool(input: Input) {
         })
     }
     record ??= await records.get(input.recordId)
-    const collections = await collectionsOf(input.projectId)
     return recordSummary(
       record,
       collections.find((c) => c.id === record.collection_id)

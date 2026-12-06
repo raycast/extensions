@@ -15,14 +15,7 @@ function UploadAsset() {
   if (error) return <NoProject error={error} />
   const project = projects.find((p) => p.id === lastProjectId) ?? projects[0]
   if (!project) return isLoading ? <Form isLoading /> : <NoProject />
-  return (
-    <UploadForm
-      root
-      project={project}
-      projects={projects}
-      onProjectChange={setLastProjectId}
-    />
-  )
+  return <UploadForm root project={project} projects={projects} onProjectChange={setLastProjectId} />
 }
 
 export default withAccessToken({ authorize })(UploadAsset)

@@ -40,17 +40,8 @@ export function useRecords(
         const page = !collectionId
           ? await client.search(q, params, request)
           : q
-            ? await client.records.search(
-                collectionId,
-                q,
-                { ...params, expand },
-                request
-              )
-            : await client.records.list(
-                collectionId,
-                { ...params, expand, sort: "-updated_at" },
-                request
-              )
+            ? await client.records.search(collectionId, q, { ...params, expand }, request)
+            : await client.records.list(collectionId, { ...params, expand, sort: "-updated_at" }, request)
         return {
           data: page.data,
           hasMore: page.meta.has_more,
@@ -118,10 +109,7 @@ export function CollectionRecords(props: {
         : [coverField(collection.fields)?.key ?? []].flat(),
     },
   })
-  const { schedules, revalidate: reloadSchedules } = useSchedules(
-    projectId,
-    collection.id
-  )
+  const { schedules, revalidate: reloadSchedules } = useSchedules(projectId, collection.id)
 
   return (
     <List
@@ -202,9 +190,7 @@ export function RecordItem(props: {
           ? undefined
           : [
               // Before the status, so the badges and dates line up.
-              ...(scheduled
-                ? [{ icon: Icon.Calendar, tooltip: scheduled }]
-                : []),
+              ...(scheduled ? [{ icon: Icon.Calendar, tooltip: scheduled }] : []),
               record.published_at
                 ? { tag: { value: "Published", color: Color.Green } }
                 : { tag: { value: "Unpublished", color: Color.SecondaryText } },
@@ -246,9 +232,7 @@ function RecordDetail(props: {
   const { record } = props
   const names = namesOf(record, props.collections)
   // Every field, each a line at most, as the panel is narrow.
-  const labels = liveFields(props.collection?.fields ?? []).map((field) =>
-    fieldLabel(field, record, names, 200)
-  )
+  const labels = liveFields(props.collection?.fields ?? []).map((field) => fieldLabel(field, record, names, 200))
   return (
     <List.Item.Detail
       metadata={
@@ -256,11 +240,7 @@ function RecordDetail(props: {
           record={record}
           labels={labels}
           scheduled={props.scheduled}
-          collection={
-            props.showCollection
-              ? (props.collection?.name ?? record.collection_id)
-              : undefined
-          }
+          collection={props.showCollection ? (props.collection?.name ?? record.collection_id) : undefined}
         />
       }
     />

@@ -11,16 +11,14 @@ const DECIMAL = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/
 
 /** Lists typed as text: text one per line, numbers and dates by commas. */
-export const listSeparator = (field: Field) =>
-  field.type === "text" ? "\n" : ","
+export const listSeparator = (field: Field) => (field.type === "text" ? "\n" : ",")
 
 /**
  * Whether the form can edit a field's value: a list of text is typed one
  * per line, so it can't hold a value with a line break of its own.
  */
 export function editable(field: Field, value: unknown): boolean {
-  if (field.type !== "text" || !field.multiple || !Array.isArray(value))
-    return true
+  if (field.type !== "text" || !field.multiple || !Array.isArray(value)) return true
   return !value.some((item) => typeof item === "string" && item.includes("\n"))
 }
 
@@ -33,14 +31,8 @@ const FORMAT_EXAMPLES = {
 
 /** An example of one value: a text format's, or a number's range. */
 function example(field: Field): string | undefined {
-  if (field.type === "text")
-    return field.configuration.format
-      ? FORMAT_EXAMPLES[field.configuration.format]
-      : undefined
-  if (field.type === "date")
-    return field.configuration.include_time
-      ? "2026-12-05T09:00:00Z"
-      : "2026-12-05"
+  if (field.type === "text") return field.configuration.format ? FORMAT_EXAMPLES[field.configuration.format] : undefined
+  if (field.type === "date") return field.configuration.include_time ? "2026-12-05T09:00:00Z" : "2026-12-05"
   if (field.type !== "integer" && field.type !== "decimal") return
   const { min, max } = field.configuration
   if (min != null && max != null) return `${min} to ${max}`
@@ -50,18 +42,18 @@ function example(field: Field): string | undefined {
 }
 
 /**
- * What an empty form item shows, as in Nohead's editor: an example of the
- * value, how a list is typed, or what a picker searches.
+ * What an empty form item shows: an example of the value, how a list is
+ * typed, what a picker searches, or, with nothing better, the field's name.
+ * Choices, checkboxes and date pickers show none.
  */
 export function placeholder(field: Field): string | undefined {
   if (field.type === "relation") return "Search records…"
   if (field.type === "asset") return "Search assets…"
-  if (
-    ["enum", "boolean", "rich_text", "long_text", "json"].includes(field.type)
-  )
-    return
+  if (field.type === "rich_text") return "Markdown"
+  if (field.type === "json") return "JSON"
+  if (["enum", "boolean"].includes(field.type)) return
   const one = example(field)
-  if (!field.multiple) return field.type === "date" ? undefined : one
+  if (!field.multiple) return field.type === "date" ? undefined : (one ?? field.name)
   const lines = listSeparator(field) === "\n"
   if (!one) return lines ? "One per line" : "Separated by commas"
   return `${one}, ${lines ? "one per line" : "separated by commas"}`
@@ -70,8 +62,7 @@ export function placeholder(field: Field): string | undefined {
 const pad = (n: number) => String(n).padStart(2, "0")
 
 /** A date-only value is the calendar day picked, wherever the person is. */
-const dayOf = (date: Date) =>
-  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+const dayOf = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 
 function dateOf(field: Field, value: string): Date {
   const day = DAY.exec(value)
@@ -86,41 +77,31 @@ export function toFormValue(field: Field, value: unknown): FormValue {
     case "boolean":
       return value === true
     case "json":
-      return value === null || value === undefined
-        ? ""
-        : JSON.stringify(value, null, 2)
+      return value === null || value === undefined ? "" : JSON.stringify(value, null, 2)
     case "enum":
     case "relation":
     case "asset":
       if (field.multiple) return Array.isArray(value) ? value.map(String) : []
       return typeof value === "string" ? value : ""
     case "date":
-      if (!field.multiple)
-        return typeof value === "string" ? dateOf(field, value) : null
+      if (!field.multiple) return typeof value === "string" ? dateOf(field, value) : null
   }
-  if (field.multiple)
-    return Array.isArray(value)
-      ? value.join(field.type === "text" ? "\n" : ", ")
-      : ""
+  if (field.multiple) return Array.isArray(value) ? value.join(field.type === "text" ? "\n" : ", ") : ""
   return value === null || value === undefined ? "" : String(value)
 }
 
 function number(field: Field, text: string): Converted {
   const whole = field.type === "integer"
-  if (!(whole ? INTEGER : DECIMAL).test(text))
-    return { error: whole ? "Enter a whole number" : "Enter a number" }
+  if (!(whole ? INTEGER : DECIMAL).test(text)) return { error: whole ? "Enter a whole number" : "Enter a number" }
   return { value: Number(text) }
 }
 
 function date(field: Field, input: Date | string): Converted {
   const withTime = field.type === "date" && field.configuration.include_time
-  if (typeof input !== "string")
-    return { value: withTime ? input.toISOString() : dayOf(input) }
+  if (typeof input !== "string") return { value: withTime ? input.toISOString() : dayOf(input) }
   if (withTime ? Number.isNaN(Date.parse(input)) : !DAY.test(input))
     return {
-      error: withTime
-        ? "Enter dates and times as 2026-12-05T09:00:00Z"
-        : "Enter dates as 2026-12-05",
+      error: withTime ? "Enter dates and times as 2026-12-05T09:00:00Z" : "Enter dates as 2026-12-05",
     }
   // A time is sent as the instant read, in the form the API gives back.
   return { value: withTime ? new Date(input).toISOString() : input }
@@ -128,8 +109,7 @@ function date(field: Field, input: Date | string): Converted {
 
 /** One typed value of a field that holds text, numbers or dates. */
 function scalar(field: Field, text: string): Converted {
-  if (field.type === "integer" || field.type === "decimal")
-    return number(field, text)
+  if (field.type === "integer" || field.type === "decimal") return number(field, text)
   if (field.type === "date") return date(field, text)
   return { value: text }
 }
@@ -153,8 +133,7 @@ export function fromFormValue(field: Field, input: FormValue): Converted {
   }
   if (input.trim() === "") return { value: null }
   // Text keeps its spaces; numbers and dates are read without them.
-  if (!field.multiple)
-    return scalar(field, field.type === "text" ? input : input.trim())
+  if (!field.multiple) return scalar(field, field.type === "text" ? input : input.trim())
   const values: unknown[] = []
   for (const part of input.split(listSeparator(field))) {
     const text = part.trim()
@@ -167,8 +146,7 @@ export function fromFormValue(field: Field, input: FormValue): Converted {
 }
 
 /** The data to write, or the message for each field that can't be. */
-export type Written =
-  { data: RecordData; errors?: undefined } | { errors: Record<string, string> }
+export type Written = { data: RecordData; errors?: undefined } | { errors: Record<string, string> }
 
 /**
  * The form's values as record data: with `original` (an edit), only the

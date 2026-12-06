@@ -3,12 +3,7 @@ import { useCachedPromise, useCachedState } from "@raycast/utils"
 import type { ReactNode } from "react"
 import { rememberRoles } from "../lib/auth"
 import { messageOf } from "../lib/data"
-import {
-  listOrganizations,
-  listProjects,
-  web,
-  type Project,
-} from "../lib/nohead"
+import { listOrganizations, listProjects, web, type Project } from "../lib/nohead"
 import { byOrganization } from "../lib/projects"
 import { projectUrl } from "../lib/urls"
 import { Failure, Problem } from "./problem"
@@ -50,9 +45,7 @@ export function NoProject(props: { error?: Error }) {
       icon={props.error ? Icon.Warning : Icon.Folder}
       title={props.error ? "Couldn’t load projects" : "No projects"}
       description={
-        props.error
-          ? messageOf(props.error)
-          : "Sign out and sign in again to choose the projects Raycast may use."
+        props.error ? messageOf(props.error) : "Sign out and sign in again to choose the projects Raycast may use."
       }
     />
   )
@@ -119,10 +112,7 @@ export function ProjectsOr(props: {
                       target={props.children(project, false)}
                       onPush={() => setLastProjectId(project.id)}
                     />
-                    <Action.OpenInBrowser
-                      title="Open in Nohead"
-                      url={projectUrl(web(), project.id)}
-                    />
+                    <Action.OpenInBrowser title="Open in Nohead" url={projectUrl(web(), project.id)} />
                     <SignOutAction />
                   </ActionPanel>
                 }

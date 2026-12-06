@@ -43,10 +43,10 @@ export default async function tool(input: Input) {
   const file = localFile(input.path)
   await projectAllowing(input.projectId, ["assets:write"])
   try {
-    const asset = await nohead(input.projectId).assets.upload(
-      await openAsBlob(file.path),
-      { filename: file.name, alt: input.alt?.trim() || undefined }
-    )
+    const asset = await nohead(input.projectId).assets.upload(await openAsBlob(file.path), {
+      filename: file.name,
+      alt: input.alt?.trim() || undefined,
+    })
     return assetSummary(asset)
   } catch (error) {
     throw explain(error)

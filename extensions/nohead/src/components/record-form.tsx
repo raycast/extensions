@@ -6,30 +6,14 @@ import {
   type Field,
   type NoheadRecord,
 } from "@nohead/sdk"
-import {
-  Action,
-  ActionPanel,
-  Form,
-  Icon,
-  open,
-  showToast,
-  Toast,
-  useNavigation,
-  type Image,
-} from "@raycast/api"
+import { Action, ActionPanel, Form, Icon, open, showToast, Toast, useNavigation, type Image } from "@raycast/api"
 import { useCachedPromise, usePromise } from "@raycast/utils"
 import { useRef, useState } from "react"
 import { accepts } from "../lib/assets"
 import { may } from "../lib/auth"
 import { showFailure } from "../lib/data"
 import { coverField, liveFields, recordTitle } from "../lib/fields"
-import {
-  editable,
-  placeholder,
-  toFormValue,
-  writtenData,
-  type FormValue,
-} from "../lib/form-values"
+import { editable, placeholder, toFormValue, writtenData, type FormValue } from "../lib/form-values"
 import { nohead, type Project } from "../lib/nohead"
 import { picturesOf } from "../lib/preview"
 import { assetIcon } from "./assets"
@@ -63,17 +47,11 @@ export function RecordForm(props: FormProps) {
       <Form
         actions={
           <ActionPanel>
-            <Action.OpenInBrowser
-              title="Open in Nohead"
-              url={record!.editor_url}
-            />
+            <Action.OpenInBrowser title="Open in Nohead" url={record!.editor_url} />
           </ActionPanel>
         }
       >
-        <Form.Description
-          title="Couldn’t load the record"
-          text={error.message}
-        />
+        <Form.Description title="Couldn’t load the record" text={error.message} />
       </Form>
     )
   if (isLoading || data === undefined) return <Form isLoading />
@@ -91,16 +69,10 @@ function RecordFields(props: FormProps) {
   // starts from what was saved.
   const [base, setBase] = useState(() => ({
     record,
-    original: record
-      ? Object.fromEntries(
-          fields.map((f) => [f.key, toFormValue(f, record.data[f.key])])
-        )
-      : undefined,
+    original: record ? Object.fromEntries(fields.map((f) => [f.key, toFormValue(f, record.data[f.key])])) : undefined,
   }))
   const [values, setValues] = useState<Record<string, FormValue>>(
-    () =>
-      base.original ??
-      Object.fromEntries(fields.map((f) => [f.key, toFormValue(f, null)]))
+    () => base.original ?? Object.fromEntries(fields.map((f) => [f.key, toFormValue(f, null)]))
   )
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
@@ -134,11 +106,7 @@ function RecordFields(props: FormProps) {
       else {
         saved = current
         if (changed) {
-          saved = await records.update(
-            current.id,
-            { data: written.data },
-            { ifMatch: current.revision }
-          )
+          saved = await records.update(current.id, { data: written.data }, { ifMatch: current.revision })
           setBase({ record: saved, original: values })
         }
         if (publish) {
@@ -164,29 +132,20 @@ function RecordFields(props: FormProps) {
       // An edit saved before publishing failed stays saved.
       const savedFirst = step === "publish" && saved !== current
       if (savedFirst) props.onSaved()
-      if (step === "publish")
-        await showFailure(
-          savedFirst ? "Saved, but couldn’t publish" : "Couldn’t publish",
-          error
-        )
+      if (step === "publish") await showFailure(savedFirst ? "Saved, but couldn’t publish" : "Couldn’t publish", error)
       else if (error instanceof PreconditionFailedError)
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Changed since you opened it",
-          message:
-            "Close the form and edit the record again to start from the latest.",
-        })
-      else
-        await showFailure(current ? "Couldn’t save" : "Couldn’t create", error)
+        await showFailure(
+          "Changed since you opened it",
+          new Error("Close the form and edit the record again to start from the latest.")
+        )
+      else await showFailure(current ? "Couldn’t save" : "Couldn’t create", error)
     } finally {
       busy.current = false
       setSaving(false)
     }
   }
 
-  const title = record
-    ? `Edit ${recordTitle(collection.fields, record)}`
-    : `New Record in ${collection.name}`
+  const title = record ? `Edit ${recordTitle(collection.fields, record)}` : `New Record in ${collection.name}`
   return (
     <Form
       navigationTitle={title}
@@ -245,8 +204,7 @@ interface Choice {
 }
 
 /** The fields picked from records or assets. */
-const pickable = (fields: Field[]) =>
-  liveFields(fields).filter((f) => f.type === "relation" || f.type === "asset")
+const pickable = (fields: Field[]) => liveFields(fields).filter((f) => f.type === "relation" || f.type === "asset")
 
 /**
  * What relation and asset fields offer: the newest records of the
@@ -258,42 +216,22 @@ function useChoices(props: FormProps, values: Record<string, FormValue>) {
   const { project, collection, collections } = props
   // What each field opened with; picks made in the form come from the choices.
   const [held] = useState(() =>
-    Object.fromEntries(
-      pickable(collection.fields).map((f) => [
-        f.key,
-        [values[f.key] ?? []].flat().map(String),
-      ])
-    )
+    Object.fromEntries(pickable(collection.fields).map((f) => [f.key, [values[f.key] ?? []].flat().map(String)]))
   )
   return useCachedPromise(
-    async (
-      projectId: string,
-      collectionId: string,
-      held: Record<string, string[]>
-    ) => {
+    async (projectId: string, collectionId: string, held: Record<string, string[]>) => {
       const client = nohead(projectId)
-      const fields = pickable(
-        collections.find((c) => c.id === collectionId)?.fields ?? []
-      )
+      const fields = pickable(collections.find((c) => c.id === collectionId)?.fields ?? [])
       const targetOf = (field: Field) =>
         field.type === "relation"
-          ? collections.find(
-              (c) => c.id === field.configuration.target_collection_id
-            )
+          ? collections.find((c) => c.id === field.configuration.target_collection_id)
           : undefined
-      const targets = [
-        ...new Set(
-          fields.map((f) => targetOf(f)).filter((c) => c !== undefined)
-        ),
-      ]
+      const targets = [...new Set(fields.map((f) => targetOf(f)).filter((c) => c !== undefined))]
       // Each record with its cover, as the lists show it.
-      const expandOf = (target: Collection) =>
-        [coverField(target.fields)?.key ?? []].flat()
+      const expandOf = (target: Collection) => [coverField(target.fields)?.key ?? []].flat()
       // Each list once, however many fields offer it.
       const [assets, newest] = await Promise.all([
-        fields.some((f) => f.type === "asset")
-          ? client.assets.list({ limit: CHOICES }).then((page) => page.data)
-          : [],
+        fields.some((f) => f.type === "asset") ? client.assets.list({ limit: CHOICES }).then((page) => page.data) : [],
         Promise.all(
           targets.map((target) =>
             client.records
@@ -311,13 +249,9 @@ function useChoices(props: FormProps, values: Record<string, FormValue>) {
         fields.map(async (field) => {
           const ids = held[field.key] ?? []
           if (field.type === "asset") {
-            const offered = assets.filter((a) =>
-              accepts(field.configuration.accepted_types, a.content_type)
-            )
+            const offered = assets.filter((a) => accepts(field.configuration.accepted_types, a.content_type))
             const extra = await Promise.all(
-              ids
-                .filter((id) => !offered.some((a) => a.id === id))
-                .map((id) => client.assets.get(id).catch(() => null))
+              ids.filter((id) => !offered.some((a) => a.id === id)).map((id) => client.assets.get(id).catch(() => null))
             )
             return [
               field.key,
@@ -337,11 +271,7 @@ function useChoices(props: FormProps, values: Record<string, FormValue>) {
           const extra = await Promise.all(
             ids
               .filter((id) => !offered.some((r) => r.id === id))
-              .map((id) =>
-                client.records
-                  .get(id, { expand: expandOf(target) })
-                  .catch(() => null)
-              )
+              .map((id) => client.records.get(id, { expand: expandOf(target) }).catch(() => null))
           )
           return [
             field.key,
@@ -401,11 +331,7 @@ function FieldItem(props: {
             title={field.name}
             error={error}
             info={common.info}
-            type={
-              field.configuration.include_time
-                ? Form.DatePicker.Type.DateTime
-                : Form.DatePicker.Type.Date
-            }
+            type={field.configuration.include_time ? Form.DatePicker.Type.DateTime : Form.DatePicker.Type.Date}
             value={value instanceof Date ? value : null}
             onChange={onChange}
           />
@@ -415,39 +341,24 @@ function FieldItem(props: {
     case "relation":
     case "asset": {
       const offered: Choice[] =
-        field.type === "enum"
-          ? field.configuration.options.map((o) => ({ value: o, title: o }))
-          : props.choices
+        field.type === "enum" ? field.configuration.options.map((o) => ({ value: o, title: o })) : props.choices
       // What the field holds is always an item, by its ID until the
       // choices load or if it's gone: a value matching none would be
       // reset to the first item, and saved as cleared.
       const held = [value]
         .flat()
-        .filter(
-          (v): v is string =>
-            typeof v === "string" &&
-            v !== "" &&
-            !offered.some((o) => o.value === v)
-        )
+        .filter((v): v is string => typeof v === "string" && v !== "" && !offered.some((o) => o.value === v))
       const options = [...held.map((v) => ({ value: v, title: v })), ...offered]
       if (field.multiple)
         return (
-          <Form.TagPicker
-            {...common}
-            value={Array.isArray(value) ? value : []}
-            onChange={onChange}
-          >
+          <Form.TagPicker {...common} value={Array.isArray(value) ? value : []} onChange={onChange}>
             {options.map((o) => (
               <Form.TagPicker.Item key={o.value} {...o} />
             ))}
           </Form.TagPicker>
         )
       return (
-        <Form.Dropdown
-          {...common}
-          value={typeof value === "string" ? value : ""}
-          onChange={onChange}
-        >
+        <Form.Dropdown {...common} value={typeof value === "string" ? value : ""} onChange={onChange}>
           <Form.Dropdown.Item value="" title="None" />
           {options.map((o) => (
             <Form.Dropdown.Item key={o.value} {...o} />
@@ -457,19 +368,11 @@ function FieldItem(props: {
     }
     case "rich_text":
       return (
-        <Form.TextArea
-          {...common}
-          enableMarkdown
-          value={typeof value === "string" ? value : ""}
-          onChange={onChange}
-        />
+        <Form.TextArea {...common} enableMarkdown value={typeof value === "string" ? value : ""} onChange={onChange} />
       )
   }
   const text = typeof value === "string" ? value : ""
-  const long =
-    field.type === "long_text" ||
-    field.type === "json" ||
-    (field.multiple && field.type === "text")
+  const long = field.type === "long_text" || field.type === "json" || (field.multiple && field.type === "text")
   return long ? (
     <Form.TextArea {...common} value={text} onChange={onChange} />
   ) : (
@@ -479,12 +382,7 @@ function FieldItem(props: {
 
 /** The field's description, and how to type rich text or JSON. */
 function hint(field: Field): string | undefined {
-  const how =
-    field.type === "rich_text"
-      ? "Formatted with Markdown."
-      : field.type === "json"
-        ? "JSON."
-        : undefined
+  const how = field.type === "rich_text" ? "Formatted with Markdown." : field.type === "json" ? "JSON." : undefined
   const parts = [field.configuration.description, how].filter(Boolean)
   return parts.length ? parts.join(" ") : undefined
 }

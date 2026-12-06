@@ -26,14 +26,7 @@ export function QuicklinkProject(props: {
   const project = projects.find((p) => p.id === props.projectId)
   // As last loaded, when a refresh fails.
   if (project) return props.children(project)
-  if (error)
-    return (
-      <Problem
-        icon={Icon.Warning}
-        title="Couldn’t load the project"
-        description={messageOf(error)}
-      />
-    )
+  if (error) return <Problem icon={Icon.Warning} title="Couldn’t load the project" description={messageOf(error)} />
   if (isLoading) return props.loading
   return (
     <Problem
@@ -45,19 +38,9 @@ export function QuicklinkProject(props: {
 }
 
 /** A collection's records, from a quicklink. */
-export function CollectionQuicklink(props: {
-  project: Project
-  collectionId: string
-}) {
+export function CollectionQuicklink(props: { project: Project; collectionId: string }) {
   const { data: collections, error } = useCollections(props.project.id)
-  if (error)
-    return (
-      <Problem
-        icon={Icon.Warning}
-        title="Couldn’t load the collection"
-        description={messageOf(error)}
-      />
-    )
+  if (error) return <Problem icon={Icon.Warning} title="Couldn’t load the collection" description={messageOf(error)} />
   if (!collections) return <List isLoading />
   const collection = collections.find((c) => c.id === props.collectionId)
   if (!collection)
@@ -69,12 +52,5 @@ export function CollectionQuicklink(props: {
         action={<Action.OpenInBrowser title="Open Nohead" url={web()} />}
       />
     )
-  return (
-    <CollectionRecords
-      root
-      project={props.project}
-      collection={collection}
-      collections={collections}
-    />
-  )
+  return <CollectionRecords root project={props.project} collection={collection} collections={collections} />
 }

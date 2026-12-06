@@ -8,8 +8,7 @@ import { environment } from "@raycast/api"
  * tokens are for: Nohead's, or in development the one
  * `NOHEAD_API_URL=… npm run dev` names, whose sign-in is kept apart.
  */
-export const API: string =
-  (environment.isDevelopment && developmentApi()) || DEFAULT_BASE_URL
+export const API: string = (environment.isDevelopment && developmentApi()) || DEFAULT_BASE_URL
 
 /** The API `npm run dev` left among the build's assets, if any. */
 function developmentApi(): string | undefined {

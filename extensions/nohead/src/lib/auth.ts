@@ -8,20 +8,12 @@ import { allows, permits, roleAllows, type Change } from "./permissions"
 import { API, CLIENT } from "./api"
 import { providerId } from "./urls"
 
-const SCOPES = [
-  "records:read",
-  "schema:read",
-  "assets:read",
-  "search:read",
-  "records:write",
-  "assets:write",
-]
+const SCOPES = ["records:read", "schema:read", "assets:read", "search:read", "records:write", "assets:write"]
 
 // Refreshed when it expires within this long.
 const MARGIN_MS = 60_000
 
-let pkce:
-  OAuth.PKCEClient<OAuth.RedirectMethod.ClientIdMetadataDocument> | undefined
+let pkce: OAuth.PKCEClient<OAuth.RedirectMethod.ClientIdMetadataDocument> | undefined
 
 // The tokens are kept per API, so a local API's never go to Nohead's. One
 // client: the tokens are stored with the client ID its authorization
@@ -51,10 +43,7 @@ const rolesKey = () => `roles:${providerId(API)}`
  * Whether a change in a project will succeed: the consent page lets the
  * person allow reading only, and their role may allow no more.
  */
-export function may(
-  change: Change,
-  project: { organization_id: string }
-): boolean {
+export function may(change: Change, project: { organization_id: string }): boolean {
   return permits(change, cache.get(scopesKey()), roleIn(project))
 }
 
@@ -62,19 +51,13 @@ export function may(
  * Whether the person's role lets them do something in Nohead's own editor,
  * where Raycast's sign-in doesn't limit them.
  */
-export function mayInNohead(
-  permission: string,
-  project: { organization_id: string }
-): boolean {
+export function mayInNohead(permission: string, project: { organization_id: string }): boolean {
   return roleAllows(roleIn(project), permission)
 }
 
 /** The permissions of the person's role in a project's organization. */
 function roleIn(project: { organization_id: string }): string[] | undefined {
-  const roles = JSON.parse(cache.get(rolesKey()) ?? "{}") as Record<
-    string,
-    string[]
-  >
+  const roles = JSON.parse(cache.get(rolesKey()) ?? "{}") as Record<string, string[]>
   return roles[project.organization_id]
 }
 
@@ -84,15 +67,8 @@ export function signInAllows(scope: string): boolean {
 }
 
 /** Keeps what the person's role allows in each organization, for `may`. */
-export function rememberRoles(
-  organizations: { id: string; permissions: string[] }[]
-) {
-  cache.set(
-    rolesKey(),
-    JSON.stringify(
-      Object.fromEntries(organizations.map((o) => [o.id, o.permissions]))
-    )
-  )
+export function rememberRoles(organizations: { id: string; permissions: string[] }[]) {
+  cache.set(rolesKey(), JSON.stringify(Object.fromEntries(organizations.map((o) => [o.id, o.permissions]))))
 }
 
 interface TokenResponse {
@@ -105,9 +81,7 @@ interface TokenResponse {
 /** Nohead refused the sign-in itself, as opposed to failing to answer. */
 class SignInError extends Error {}
 
-async function tokenRequest(
-  params: Record<string, string>
-): Promise<TokenResponse> {
+async function tokenRequest(params: Record<string, string>): Promise<TokenResponse> {
   const response = await fetch(`${API}/oauth/token`, {
     method: "POST",
     headers: { "Nohead-Client": CLIENT },
@@ -117,14 +91,10 @@ async function tokenRequest(
   const body = (await response.json().catch(() => null)) as
     (TokenResponse & { error?: string; error_description?: string }) | null
   if (!response.ok || !body?.access_token) {
-    const message =
-      body?.error_description ??
-      `Nohead refused the sign-in (${response.status})`
+    const message = body?.error_description ?? `Nohead refused the sign-in (${response.status})`
     // An OAuth error (a revoked or used-up grant) ends the connection; an
     // outage or a deploy answers otherwise, and is worth trying again.
-    const refused =
-      (response.status === 400 || response.status === 401) &&
-      typeof body?.error === "string"
+    const refused = (response.status === 400 || response.status === 401) && typeof body?.error === "string"
     throw refused ? new SignInError(message) : new Error(message)
   }
   await client().setTokens(body)

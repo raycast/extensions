@@ -22,13 +22,7 @@ export function RecordMetadata(props: {
   const published = Boolean(record.published_at)
   return (
     <Metadata>
-      {props.collection && (
-        <Metadata.Label
-          title="Collection"
-          text={props.collection}
-          icon={Icon.Folder}
-        />
-      )}
+      {props.collection && <Metadata.Label title="Collection" text={props.collection} icon={Icon.Folder} />}
       {props.labels.map((label, index) =>
         label.tags ? (
           <Metadata.TagList key={index} title={label.title}>
@@ -42,12 +36,7 @@ export function RecordMetadata(props: {
             ))}
           </Metadata.TagList>
         ) : label.link ? (
-          <Metadata.Link
-            key={index}
-            title={label.title}
-            text={label.text}
-            target={label.link}
-          />
+          <Metadata.Link key={index} title={label.title} text={label.text} target={label.link} />
         ) : (
           <Metadata.Label key={index} title={label.title} text={label.text} />
         )
@@ -58,13 +47,7 @@ export function RecordMetadata(props: {
           color={published ? Color.Green : Color.SecondaryText}
         />
       </Metadata.TagList>
-      {props.scheduled && (
-        <Metadata.Label
-          title="Schedule"
-          text={props.scheduled}
-          icon={Icon.Calendar}
-        />
-      )}
+      {props.scheduled && <Metadata.Label title="Schedule" text={props.scheduled} icon={Icon.Calendar} />}
       <Metadata.Label title="Updated" text={dateTime(record.updated_at)} />
       <Metadata.Label title="ID" text={record.id} />
     </Metadata>

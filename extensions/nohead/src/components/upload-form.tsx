@@ -77,9 +77,7 @@ interface UploadProps {
  * upload.
  */
 export function UploadForm(props: UploadProps) {
-  const projects = (props.projects ?? [props.project]).filter((p) =>
-    may("assets:write", p)
-  )
+  const projects = (props.projects ?? [props.project]).filter((p) => may("assets:write", p))
   const [first] = projects
   return first ? (
     <UploadFields {...props} projects={projects} first={first} />
@@ -98,15 +96,11 @@ export function UploadForm(props: UploadProps) {
   )
 }
 
-function UploadFields(
-  props: UploadProps & { projects: Project[]; first: Project }
-) {
+function UploadFields(props: UploadProps & { projects: Project[]; first: Project }) {
   const { pop } = useNavigation()
   const { projects } = props
   const [projectId, setProjectId] = useState(
-    projects.some((p) => p.id === props.project.id)
-      ? props.project.id
-      : props.first.id
+    projects.some((p) => p.id === props.project.id) ? props.project.id : props.first.id
   )
   const project = projects.find((p) => p.id === projectId) ?? props.first
   // Once at a time: a second ⌘↵ mid-upload would upload the files again.
@@ -116,11 +110,7 @@ function UploadFields(
     initialValues: { files: [], alt: "" },
     validation: {
       files: (value) =>
-        !value || value.length === 0
-          ? "Choose a file"
-          : value.every(isFile)
-            ? undefined
-            : "Choose files, not folders",
+        !value || value.length === 0 ? "Choose a file" : value.every(isFile) ? undefined : "Choose files, not folders",
     },
     async onSubmit(values) {
       if (busy.current) return false
@@ -144,10 +134,7 @@ function UploadFields(
     const uploaded: Asset[] = []
     try {
       for (const [index, path] of files.entries()) {
-        toast.title =
-          files.length > 1
-            ? `Uploading ${index + 1} of ${files.length}`
-            : "Uploading"
+        toast.title = files.length > 1 ? `Uploading ${index + 1} of ${files.length}` : "Uploading"
         toast.message = basename(path)
         uploaded.push(
           await client.assets.upload(await openAsBlob(path), {
@@ -158,10 +145,7 @@ function UploadFields(
       }
     } catch (error) {
       toast.style = Toast.Style.Failure
-      toast.title =
-        uploaded.length > 0
-          ? `Uploaded ${uploaded.length} of ${files.length}`
-          : "Couldn’t upload"
+      toast.title = uploaded.length > 0 ? `Uploaded ${uploaded.length} of ${files.length}` : "Couldn’t upload"
       toast.message = messageOf(error)
       if (uploaded.length > 0) {
         // What's left, so uploading again doesn't repeat what's done.
@@ -173,8 +157,7 @@ function UploadFields(
     const last = uploaded[uploaded.length - 1]
     const url = last ? assetUrl(last) : null
     toast.style = Toast.Style.Success
-    toast.title =
-      uploaded.length > 1 ? `Uploaded ${uploaded.length} files` : "Uploaded"
+    toast.title = uploaded.length > 1 ? `Uploaded ${uploaded.length} files` : "Uploaded"
     toast.message = uploaded.length === 1 ? last?.filename : undefined
     if (url && uploaded.length === 1)
       toast.primaryAction = {
@@ -207,11 +190,7 @@ function UploadFields(
       navigationTitle={props.root ? undefined : `Upload to ${project.name}`}
       actions={
         <ActionPanel>
-          <Action.SubmitForm
-            title="Upload"
-            icon={Icon.Upload}
-            onSubmit={handleSubmit}
-          />
+          <Action.SubmitForm title="Upload" icon={Icon.Upload} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
@@ -226,12 +205,7 @@ function UploadFields(
           }}
         >
           {projects.map((p) => (
-            <Form.Dropdown.Item
-              key={p.id}
-              value={p.id}
-              title={p.name}
-              icon={PROJECT_ICON}
-            />
+            <Form.Dropdown.Item key={p.id} value={p.id} title={p.name} icon={PROJECT_ICON} />
           ))}
         </Form.Dropdown>
       )}

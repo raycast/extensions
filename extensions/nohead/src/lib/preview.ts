@@ -1,10 +1,4 @@
-import type {
-  Asset,
-  Collection,
-  Field,
-  NoheadRecord,
-  RecordData,
-} from "@nohead/sdk"
+import type { Asset, Collection, Field, NoheadRecord, RecordData } from "@nohead/sdk"
 import { dateValue, numberValue } from "./format"
 import { coverField, liveFields, recordTitle, titleField } from "./fields"
 
@@ -19,23 +13,14 @@ const MAX_EXPAND = 5
  * its cover first, and, while there's room, the covers of the records they
  * point at.
  */
-export function expandable(
-  fields: Field[],
-  collections: Collection[] = []
-): string[] {
+export function expandable(fields: Field[], collections: Collection[] = []): string[] {
   const cover = coverField(fields)
-  const pointers = liveFields(fields).filter(
-    (f) => f.type === "relation" || f.type === "asset"
-  )
-  const chosen = (
-    cover ? [cover, ...pointers.filter((f) => f.id !== cover.id)] : pointers
-  ).slice(0, MAX_EXPAND)
+  const pointers = liveFields(fields).filter((f) => f.type === "relation" || f.type === "asset")
+  const chosen = (cover ? [cover, ...pointers.filter((f) => f.id !== cover.id)] : pointers).slice(0, MAX_EXPAND)
   let room = MAX_EXPAND - chosen.length
   return chosen.map((field) => {
     if (field.type !== "relation" || room === 0) return field.key
-    const target = collections.find(
-      (c) => c.id === field.configuration.target_collection_id
-    )
+    const target = collections.find((c) => c.id === field.configuration.target_collection_id)
     const cover = coverField(target?.fields)
     if (!cover) return field.key
     room -= 1
@@ -51,18 +36,14 @@ function isAsset(value: unknown): value is Asset {
  * What a relation or asset field's read embedded, each pictured where it
  * can be: an asset, or a related record by its cover.
  */
-export function picturesOf(
-  record: { expanded?: unknown },
-  field: Field
-): { id: string; asset?: Asset }[] {
+export function picturesOf(record: { expanded?: unknown }, field: Field): { id: string; asset?: Asset }[] {
   if (field.type !== "asset" && field.type !== "relation") return []
   const expanded = record.expanded as Record<string, unknown> | undefined
   const value = expanded?.[field.key]
   return (Array.isArray(value) ? value : [value]).flatMap((item) => {
     if (!item || typeof item !== "object" || !("id" in item)) return []
     const id = String(item.id)
-    if (field.type === "asset")
-      return [isAsset(item) ? { id, asset: item } : { id }]
+    if (field.type === "asset") return [isAsset(item) ? { id, asset: item } : { id }]
     // A related record's read embeds only its cover.
     const nested = (item as { expanded?: Record<string, unknown> }).expanded
     const cover = Object.values(nested ?? {}).find(isAsset)
@@ -74,10 +55,7 @@ export function picturesOf(
  * The names of what a record points at, from what its read expanded:
  * related records by title, assets by alt text or filename.
  */
-export function namesOf(
-  record: NoheadRecord,
-  collections: Collection[]
-): Map<string, string> {
+export function namesOf(record: NoheadRecord, collections: Collection[]): Map<string, string> {
   const names = new Map<string, string>()
   for (const value of Object.values(record.expanded ?? {})) {
     for (const item of Array.isArray(value) ? value : [value]) {
@@ -86,9 +64,7 @@ export function namesOf(
         names.set(item.id, item.alt || item.filename)
       } else {
         const related = item as NoheadRecord
-        const fields = collections.find(
-          (c) => c.id === related.collection_id
-        )?.fields
+        const fields = collections.find((c) => c.id === related.collection_id)?.fields
         names.set(related.id, recordTitle(fields, related))
       }
     }
@@ -139,9 +115,7 @@ export function linkOf(field: Field, value: unknown): string | undefined {
  * marks escaped, and each line kept.
  */
 function plainText(text: string): string {
-  return text
-    .replace(/[\\`*_{}[\]()#+\-.!|<>~]/g, "\\$&")
-    .replace(/\n/g, "  \n")
+  return text.replace(/[\\`*_{}[\]()#+\-.!|<>~]/g, "\\$&").replace(/\n/g, "  \n")
 }
 
 /** Fields read as a body rather than a line. */
@@ -167,12 +141,8 @@ const POINTERS = new Set(["relation", "asset"])
  */
 function tagNames(field: Field, value: unknown): string[] | undefined {
   if (!field.multiple && !POINTERS.has(field.type)) return undefined
-  const values = [value]
-    .flat()
-    .filter((item) => item !== null && item !== undefined && item !== "")
-  return values.length > 0
-    ? values.map((item) => shorten(formatValue(item), TAG_LENGTH))
-    : undefined
+  const values = [value].flat().filter((item) => item !== null && item !== undefined && item !== "")
+  return values.length > 0 ? values.map((item) => shorten(formatValue(item), TAG_LENGTH)) : undefined
 }
 
 /**
@@ -235,27 +205,19 @@ export function fieldLabel(
  * A field's value as it reads: dates and numbers written out, related
  * records and assets by name where `names` has them.
  */
-function shownValue(
-  field: Field,
-  value: unknown,
-  names: Map<string, string> = new Map()
-) {
+function shownValue(field: Field, value: unknown, names: Map<string, string> = new Map()) {
   if (value === null || value === undefined || value === "") return value
   if (field.type === "date") {
     const { time_zone } = field.configuration as { time_zone?: string | null }
-    const write = (item: unknown) =>
-      typeof item === "string" ? dateValue(item, time_zone ?? undefined) : item
+    const write = (item: unknown) => (typeof item === "string" ? dateValue(item, time_zone ?? undefined) : item)
     return Array.isArray(value) ? value.map(write) : write(value)
   }
   if (NUMBERS.has(field.type)) {
-    const write = (item: unknown) =>
-      typeof item === "number" ? numberValue(item) : item
+    const write = (item: unknown) => (typeof item === "number" ? numberValue(item) : item)
     return Array.isArray(value) ? value.map(write) : write(value)
   }
   if (!POINTERS.has(field.type)) return value
-  return [value]
-    .flat()
-    .map((id) => (typeof id === "string" ? (names.get(id) ?? id) : id))
+  return [value].flat().map((id) => (typeof id === "string" ? (names.get(id) ?? id) : id))
 }
 
 /** Tags a field shows, its picture loaded for each; the rest are counted. */
@@ -276,9 +238,7 @@ function fieldTags(
   if (!tags) return undefined
   const pictured = picturesOf(record, field)
   // As tagNames lists them, without empty items.
-  const ids = [value]
-    .flat()
-    .filter((item) => item !== null && item !== undefined && item !== "")
+  const ids = [value].flat().filter((item) => item !== null && item !== undefined && item !== "")
   const shown: Tag[] = tags.slice(0, MAX_TAGS).map((name, i) => {
     const asset = pictured.find((p) => p.id === ids[i])?.asset
     const link = linkOf(field, ids[i])

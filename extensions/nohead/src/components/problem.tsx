@@ -37,11 +37,5 @@ export function Problem(props: Notice) {
 
 /** A list's or grid's empty view when loading it fails: why, in the API's words. */
 export function Failure(props: { title: string; error: unknown }) {
-  return (
-    <Notice
-      icon={Icon.Warning}
-      title={props.title}
-      description={messageOf(props.error)}
-    />
-  )
+  return <Notice icon={Icon.Warning} title={props.title} description={messageOf(props.error)} />
 }

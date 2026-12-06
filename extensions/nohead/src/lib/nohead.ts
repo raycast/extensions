@@ -1,10 +1,4 @@
-import {
-  Nohead,
-  NotFoundError,
-  type Organization,
-  type Project,
-  type RecordSchedule,
-} from "@nohead/sdk"
+import { Nohead, NotFoundError, type Organization, type Project, type RecordSchedule } from "@nohead/sdk"
 import { accessToken } from "./auth"
 import { API, CLIENT } from "./api"
 import { webOrigin } from "./urls"
@@ -48,10 +42,7 @@ export function web(): string {
 }
 
 /** A record's schedule, or null when it has none, which Nohead says with a 404. */
-export function scheduleOf(
-  projectId: string,
-  recordId: string
-): Promise<RecordSchedule | null> {
+export function scheduleOf(projectId: string, recordId: string): Promise<RecordSchedule | null> {
   return nohead(projectId)
     .records.getSchedule(recordId)
     .catch((error: unknown) => {

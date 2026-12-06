@@ -29,13 +29,9 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
     }),
     scheduleOf(input.projectId, input.recordId),
   ])
-  const next = scheduleSummary(
-    nextSchedule(current, input, Boolean(record.published_at))
-  )
+  const next = scheduleSummary(nextSchedule(current, input, Boolean(record.published_at)))
   return {
-    message: next
-      ? `Schedule “${title}”?`
-      : `Cancel the schedule of “${title}”?`,
+    message: next ? `Schedule “${title}”?` : `Cancel the schedule of “${title}”?`,
     info: [
       { name: "Record", value: title },
       { name: "Now", value: scheduleSummary(current) ?? "Not scheduled" },

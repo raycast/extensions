@@ -28,19 +28,6 @@ The first command you run opens Nohead in your browser, where you choose the pro
 
 You need a Nohead account: [sign up at nohead.io](https://nohead.io).
 
-## Development
-
-```bash
-npm install
-npm run dev        # loads the extension into Raycast, reloading on changes
-npm test           # unit tests (Vitest)
-npm run lint && npm run typecheck && npm run build
-```
-
-To try it against a local Nohead, start it with the local API's URL, `NOHEAD_API_URL=http://localhost:3000 npm run dev`; its web app is expected on port 5173, and its sign-in is kept apart from Nohead's. Only development builds read it.
-
-Releases go to the Raycast Store with `npm run publish`, which opens a pull request in [raycast/extensions](https://github.com/raycast/extensions). Changes made there by others come back with `npx @raycast/api@latest pull-contributions`.
-
 ## License
 
 MIT

@@ -22,16 +22,11 @@ export function schedulesOf(changes: ScheduledChange[]): Map<string, Schedule> {
 }
 
 /** "Publishes tomorrow at 9:00 · Unpublishes Dec 20 at 18:00", as Nohead says it. */
-export function scheduleSummary(
-  schedule: Schedule | null | undefined,
-  now = Date.now()
-): string | null {
+export function scheduleSummary(schedule: Schedule | null | undefined, now = Date.now()): string | null {
   if (!schedule) return null
   const parts = [
-    schedule.publish_at &&
-      `Publishes ${scheduledTime(schedule.publish_at, now)}`,
-    schedule.unpublish_at &&
-      `Unpublishes ${scheduledTime(schedule.unpublish_at, now)}`,
+    schedule.publish_at && `Publishes ${scheduledTime(schedule.publish_at, now)}`,
+    schedule.unpublish_at && `Unpublishes ${scheduledTime(schedule.unpublish_at, now)}`,
   ].filter(Boolean)
   return parts.length ? parts.join(" · ") : null
 }
@@ -42,8 +37,7 @@ const dayThisYear = new Intl.DateTimeFormat(undefined, {
   day: "numeric",
 })
 const dayOtherYear = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" })
-const startOfDay = (date: Date) =>
-  new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
+const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
 
 /** "today at 9:00", "tomorrow at …", "Dec 20 at …", in the person's time. */
 function scheduledTime(iso: string, now: number): string {
@@ -56,10 +50,7 @@ function scheduledTime(iso: string, now: number): string {
       ? "today"
       : days === 1
         ? "tomorrow"
-        : (at.getFullYear() === today.getFullYear()
-            ? dayThisYear
-            : dayOtherYear
-          ).format(at)
+        : (at.getFullYear() === today.getFullYear() ? dayThisYear : dayOtherYear).format(at)
   return `${day} at ${clock.format(at)}`
 }
 
@@ -86,11 +77,8 @@ export function initialTimes(
   const at = (iso: string | null | undefined) => (iso ? new Date(iso) : null)
   const scheduled = Boolean(schedule?.publish_at || schedule?.unpublish_at)
   return {
-    publishAt: published
-      ? null
-      : (at(schedule?.publish_at) ?? (scheduled ? null : nextHour(now))),
-    unpublishAt:
-      at(schedule?.unpublish_at) ?? (published ? nextHour(now) : null),
+    publishAt: published ? null : (at(schedule?.publish_at) ?? (scheduled ? null : nextHour(now))),
+    unpublishAt: at(schedule?.unpublish_at) ?? (published ? nextHour(now) : null),
   }
 }
 

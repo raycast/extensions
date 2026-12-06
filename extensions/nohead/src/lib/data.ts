@@ -7,8 +7,7 @@ export function useCollections(projectId: string) {
   return useCachedPromise(
     async (id: string) => {
       const collections: Collection[] = []
-      for await (const collection of nohead(id).collections.list())
-        collections.push(collection)
+      for await (const collection of nohead(id).collections.list()) collections.push(collection)
       return collections
     },
     [projectId]

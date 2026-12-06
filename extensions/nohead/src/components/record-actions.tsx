@@ -1,14 +1,5 @@
 import type { Collection, NoheadRecord } from "@nohead/sdk"
-import {
-  Action,
-  ActionPanel,
-  Clipboard,
-  Icon,
-  Keyboard,
-  showHUD,
-  showToast,
-  Toast,
-} from "@raycast/api"
+import { Action, ActionPanel, Clipboard, Icon, Keyboard, showHUD, showToast, Toast } from "@raycast/api"
 import { createDeeplink } from "@raycast/utils"
 import { may } from "../lib/auth"
 import { showFailure } from "../lib/data"
@@ -79,10 +70,7 @@ export function RecordActions(props: {
       props.onChange()
     } catch (error) {
       await toast.hide()
-      await showFailure(
-        publish ? "Couldn’t publish" : "Couldn’t unpublish",
-        error
-      )
+      await showFailure(publish ? "Couldn’t publish" : "Couldn’t unpublish", error)
     }
   }
 
@@ -161,22 +149,14 @@ export function RecordActions(props: {
         )}
       </ActionPanel.Section>
       <ActionPanel.Section>
-        <Action.CopyToClipboard
-          title="Copy ID"
-          content={record.id}
-          shortcut={shortcut(".")}
-        />
+        <Action.CopyToClipboard title="Copy ID" content={record.id} shortcut={shortcut(".")} />
         <Action
           title="Copy JSON"
           icon={Icon.CopyClipboard}
           shortcut={Keyboard.Shortcut.Common.Copy}
           onAction={() => void copyJson()}
         />
-        <Action.CopyToClipboard
-          title="Copy Link"
-          content={record.editor_url}
-          shortcut={shortcut(".", "shift")}
-        />
+        <Action.CopyToClipboard title="Copy Link" content={record.editor_url} shortcut={shortcut(".", "shift")} />
       </ActionPanel.Section>
       <ActionPanel.Section>
         {canPublish && (
@@ -192,14 +172,7 @@ export function RecordActions(props: {
             title="Schedule"
             icon={Icon.Calendar}
             shortcut={shortcut("s", "opt")}
-            target={
-              <ScheduleForm
-                projectId={projectId}
-                record={record}
-                title={title}
-                onChange={props.onChange}
-              />
-            }
+            target={<ScheduleForm projectId={projectId} record={record} title={title} onChange={props.onChange} />}
           />
         )}
         {canChange && (
@@ -292,10 +265,7 @@ export function CollectionActions(props: {
         />
       )}
       {withOpen && (
-        <Action.OpenInBrowser
-          title="Open Collection in Nohead"
-          url={collectionUrl(web(), projectId, collection.id)}
-        />
+        <Action.OpenInBrowser title="Open Collection in Nohead" url={collectionUrl(web(), projectId, collection.id)} />
       )}
     </ActionPanel.Section>
   )

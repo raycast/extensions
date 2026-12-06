@@ -26,19 +26,11 @@ export function projectUrl(web: string, projectId: string): string {
   return `${web}/projects/${projectId}`
 }
 
-export function collectionUrl(
-  web: string,
-  projectId: string,
-  collectionId: string
-): string {
+export function collectionUrl(web: string, projectId: string, collectionId: string): string {
   return `${projectUrl(web, projectId)}/collections/${collectionId}`
 }
 
-export function newRecordUrl(
-  web: string,
-  projectId: string,
-  collectionId: string
-): string {
+export function newRecordUrl(web: string, projectId: string, collectionId: string): string {
   return `${collectionUrl(web, projectId, collectionId)}/records/new`
 }
 

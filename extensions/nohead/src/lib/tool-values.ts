@@ -43,8 +43,7 @@ export function describeField(field: Field) {
 }
 
 /** The fields of a collection still in use, described. */
-export const describeFields = (fields: Field[]) =>
-  liveFields(fields).map(describeField)
+export const describeFields = (fields: Field[]) => liveFields(fields).map(describeField)
 
 /** Record data written by the AI as a JSON object, keyed by field key. */
 export function parseData(text: string | undefined): RecordData {
@@ -75,9 +74,7 @@ export function shorten(value: unknown, length = SHORT): string {
 
 /** A record's data with long values cut, as a list carries many. */
 export function shortData(data: RecordData): Record<string, string> {
-  return Object.fromEntries(
-    Object.entries(data).map(([key, value]) => [key, shorten(value)])
-  )
+  return Object.fromEntries(Object.entries(data).map(([key, value]) => [key, shorten(value)]))
 }
 
 /**
@@ -95,25 +92,19 @@ export function explain(error: unknown): Error {
 }
 
 /** An ISO 8601 date and time, to the minute at least, with or without an offset. */
-const DATE_TIME =
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/
+const DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/
 
 /**
  * A time the AI wrote: an ISO 8601 date and time, read in the person's time
  * zone without an offset; "none" for no time; left out, undefined. A date
  * alone isn't one: JavaScript would read it as midnight in UTC.
  */
-export function parseTime(
-  text: string | undefined,
-  name: string
-): string | null | undefined {
+export function parseTime(text: string | undefined, name: string): string | null | undefined {
   if (text === undefined || text.trim() === "") return undefined
   if (text.trim().toLowerCase() === "none") return null
   const at = new Date(text.trim())
   if (!DATE_TIME.test(text.trim()) || Number.isNaN(at.getTime()))
-    throw new Error(
-      `\`${name}\` must be a date and time like 2026-12-08T09:00, or "none".`
-    )
+    throw new Error(`\`${name}\` must be a date and time like 2026-12-08T09:00, or "none".`)
   return at.toISOString()
 }
 
@@ -129,16 +120,12 @@ export function nextSchedule(
   const publish = parseTime(times.publishAt, "publishAt")
   const unpublish = parseTime(times.unpublishAt, "unpublishAt")
   if (publish === undefined && unpublish === undefined)
-    throw new Error(
-      'Give `publishAt` or `unpublishAt`; "none" for both cancels the schedule.'
-    )
+    throw new Error('Give `publishAt` or `unpublishAt`; "none" for both cancels the schedule.')
   // As Nohead's Schedule dialog offers only unpublishing a live record.
-  if (published && publish)
-    throw new Error("It's published already: give only `unpublishAt`.")
+  if (published && publish) throw new Error("It's published already: give only `unpublishAt`.")
   return {
     publish_at: publish === undefined ? (current?.publish_at ?? null) : publish,
-    unpublish_at:
-      unpublish === undefined ? (current?.unpublish_at ?? null) : unpublish,
+    unpublish_at: unpublish === undefined ? (current?.unpublish_at ?? null) : unpublish,
   }
 }
 
@@ -153,9 +140,7 @@ function offLimits(path: string): boolean {
   const lower = path.toLowerCase()
   return (
     path.split(sep).some((part) => part.startsWith(".")) ||
-    APP_FOLDERS.some((folder) =>
-      lower.startsWith(join(homedir(), folder).toLowerCase() + sep)
-    )
+    APP_FOLDERS.some((folder) => lower.startsWith(join(homedir(), folder).toLowerCase() + sep))
   )
 }
 
@@ -178,11 +163,8 @@ export function localFile(text: string): {
     : trimmed.startsWith("~/")
       ? join(homedir(), trimmed.slice(2))
       : trimmed
-  if (!isAbsolute(path))
-    throw new Error("`path` must be a file's absolute path on this computer.")
-  const refused = new Error(
-    "Hidden files, and files in hidden folders, ~/Library or ~/AppData, aren't uploaded."
-  )
+  if (!isAbsolute(path)) throw new Error("`path` must be a file's absolute path on this computer.")
+  const refused = new Error("Hidden files, and files in hidden folders, ~/Library or ~/AppData, aren't uploaded.")
   if (offLimits(path)) throw refused
   let real: string
   let size: number

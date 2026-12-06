@@ -9,9 +9,7 @@ import { authorize } from "./lib/auth"
  * A project's assets: the only one's, the one a quicklink names, or the
  * one you pick.
  */
-function SearchAssets(
-  props: LaunchProps<{ launchContext?: Partial<QuicklinkContext> }>
-) {
+function SearchAssets(props: LaunchProps<{ launchContext?: Partial<QuicklinkContext> }>) {
   const { projectId } = props.launchContext ?? {}
   if (projectId)
     return (
@@ -20,9 +18,7 @@ function SearchAssets(
       </QuicklinkProject>
     )
   return (
-    <ProjectsOr actionTitle="Show Assets">
-      {(project, root) => <Assets project={project} root={root} />}
-    </ProjectsOr>
+    <ProjectsOr actionTitle="Show Assets">{(project, root) => <Assets project={project} root={root} />}</ProjectsOr>
   )
 }
 

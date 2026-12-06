@@ -4,13 +4,7 @@ import type { Asset, Collection, NoheadRecord } from "@nohead/sdk"
 import { assetUrl } from "./assets"
 import { authorize, may, rememberRoles, signInAllows } from "./auth"
 import { recordTitle } from "./fields"
-import {
-  listOrganizations,
-  listProjects,
-  nohead,
-  type Organization,
-  type Project,
-} from "./nohead"
+import { listOrganizations, listProjects, nohead, type Organization, type Project } from "./nohead"
 import type { Change } from "./permissions"
 
 /** A tool may be the first use of Nohead: it signs in, as a command would. */
@@ -22,25 +16,16 @@ export async function reachable(): Promise<{
   organizations: Organization[]
 }> {
   await signIn()
-  const [projects, organizations] = await Promise.all([
-    listProjects(),
-    listOrganizations(),
-  ])
+  const [projects, organizations] = await Promise.all([listProjects(), listOrganizations()])
   rememberRoles(organizations)
   return { projects, organizations }
 }
 
 /** A project to change, once the sign-in and the role allow the changes. */
-export async function projectAllowing(
-  projectId: string,
-  changes: Change[]
-): Promise<Project> {
+export async function projectAllowing(projectId: string, changes: Change[]): Promise<Project> {
   const { projects } = await reachable()
   const project = projects.find((p) => p.id === projectId)
-  if (!project)
-    throw new Error(
-      `Raycast can't reach the project ${projectId}; get-projects lists those it can.`
-    )
+  if (!project) throw new Error(`Raycast can't reach the project ${projectId}; get-projects lists those it can.`)
   for (const change of changes)
     if (!may(change, project))
       throw new Error(
@@ -54,16 +39,12 @@ export async function projectAllowing(
 /** Every collection of a project. */
 export async function collectionsOf(projectId: string): Promise<Collection[]> {
   const all: Collection[] = []
-  for await (const collection of nohead(projectId).collections.list())
-    all.push(collection)
+  for await (const collection of nohead(projectId).collections.list()) all.push(collection)
   return all
 }
 
 /** A record as the tools report it: what it is, where, and its link. */
-export function recordSummary(
-  record: NoheadRecord,
-  collection: Collection | undefined
-) {
+export function recordSummary(record: NoheadRecord, collection: Collection | undefined) {
   return {
     id: record.id,
     title: recordTitle(collection?.fields, record),

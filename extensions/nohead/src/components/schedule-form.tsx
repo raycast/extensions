@@ -1,17 +1,5 @@
-import {
-  ValidationError,
-  type NoheadRecord,
-  type RecordSchedule,
-} from "@nohead/sdk"
-import {
-  Action,
-  ActionPanel,
-  Form,
-  Icon,
-  showToast,
-  Toast,
-  useNavigation,
-} from "@raycast/api"
+import { ValidationError, type NoheadRecord, type RecordSchedule } from "@nohead/sdk"
+import { Action, ActionPanel, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api"
 import { usePromise } from "@raycast/utils"
 import { useRef, useState } from "react"
 import { showFailure } from "../lib/data"
@@ -33,20 +21,13 @@ interface Props {
 export function ScheduleForm(props: Props) {
   // The record too: whether it's live now decides what can be scheduled.
   const { data, isLoading, error } = usePromise(
-    (projectId: string, id: string) =>
-      Promise.all([
-        nohead(projectId).records.get(id),
-        scheduleOf(projectId, id),
-      ]),
+    (projectId: string, id: string) => Promise.all([nohead(projectId).records.get(id), scheduleOf(projectId, id)]),
     [props.projectId, props.record.id]
   )
   if (error)
     return (
       <Form>
-        <Form.Description
-          title="Couldn’t load the schedule"
-          text={error.message}
-        />
+        <Form.Description title="Couldn’t load the schedule" text={error.message} />
       </Form>
     )
   if (isLoading || data === undefined) return <Form isLoading />
@@ -64,12 +45,7 @@ function ScheduleFields(props: Props & { schedule: RecordSchedule | null }) {
   const busy = useRef(false)
   const records = nohead(props.projectId).records
 
-  async function change(
-    run: () => Promise<unknown>,
-    doing: string,
-    done: string,
-    failed: string
-  ) {
+  async function change(run: () => Promise<unknown>, doing: string, done: string, failed: string) {
     if (busy.current) return
     busy.current = true
     setSaving(true)
@@ -92,7 +68,7 @@ function ScheduleFields(props: Props & { schedule: RecordSchedule | null }) {
   }
 
   const save = () =>
-    // No times: nothing to schedule, so the schedule is cancelled.
+    // No times: nothing to schedule, so the schedule is canceled.
     !times.publishAt && !times.unpublishAt
       ? scheduled
         ? cancel()
@@ -111,8 +87,8 @@ function ScheduleFields(props: Props & { schedule: RecordSchedule | null }) {
   const cancel = () =>
     change(
       () => records.unschedule(record.id),
-      "Cancelling schedule",
-      "Schedule cancelled",
+      "Canceling schedule",
+      "Schedule canceled",
       "Couldn’t cancel the schedule"
     )
 
@@ -134,11 +110,7 @@ function ScheduleFields(props: Props & { schedule: RecordSchedule | null }) {
       isLoading={saving}
       actions={
         <ActionPanel>
-          <Action.SubmitForm
-            title="Save Schedule"
-            icon={Icon.Check}
-            onSubmit={() => void save()}
-          />
+          <Action.SubmitForm title="Save Schedule" icon={Icon.Check} onSubmit={() => void save()} />
           {scheduled && (
             <Action
               title="Cancel Schedule"
@@ -179,11 +151,7 @@ function ScheduleFields(props: Props & { schedule: RecordSchedule | null }) {
         type={Form.DatePicker.Type.DateTime}
         value={times.unpublishAt}
         error={errors.unpublish_at}
-        info={
-          published
-            ? "Clear it to keep it published."
-            : "Leave empty to keep it published."
-        }
+        info={published ? "Clear it to keep it published." : "Leave empty to keep it published."}
         onChange={set("unpublishAt", "unpublish_at")}
       />
     </Form>

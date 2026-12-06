@@ -25,9 +25,7 @@ export function assetMarkdown(asset: Asset): string | null {
  */
 export function previewMarkdown(asset: Asset): string {
   const text = linkText(asset)
-  const src = asset.image_url
-    ? (resizedUrl(asset, 1600) ?? asset.image_url)
-    : asset.preview_url
+  const src = asset.image_url ? (resizedUrl(asset, 1600) ?? asset.image_url) : asset.preview_url
   return src ? `![${text}](${src})` : `# ${asset.filename}`
 }
 
@@ -44,10 +42,7 @@ export function resizeWidths(asset: Asset): number[] {
 }
 
 /** An image URL transformed, or null where the helper can't transform it. */
-function transformed(
-  url: string,
-  options: Parameters<typeof imageUrl>[1]
-): string | null {
+function transformed(url: string, options: Parameters<typeof imageUrl>[1]): string | null {
   try {
     return imageUrl(url, options)
   } catch {
@@ -95,14 +90,7 @@ export function formatBytes(bytes: number): string {
  * Whether an asset field takes a file of this type: its `accepted_types`
  * name MIME types or `type/*` wildcards, and none means any file.
  */
-export function accepts(
-  types: string[] | undefined,
-  contentType: string
-): boolean {
+export function accepts(types: string[] | undefined, contentType: string): boolean {
   if (!types?.length) return true
-  return types.some((type) =>
-    type.endsWith("/*")
-      ? contentType.startsWith(type.slice(0, -1))
-      : type === contentType
-  )
+  return types.some((type) => (type.endsWith("/*") ? contentType.startsWith(type.slice(0, -1)) : type === contentType))
 }

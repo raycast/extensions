@@ -2,9 +2,7 @@ import type { Field, RecordData } from "@nohead/sdk"
 
 /** The collection's fields, without deleted ones, in its order. */
 export function liveFields(fields: Field[]): Field[] {
-  return fields
-    .filter((f) => !f.deleted_at)
-    .sort((a, b) => a.position - b.position)
+  return fields.filter((f) => !f.deleted_at).sort((a, b) => a.position - b.position)
 }
 
 /**
@@ -21,10 +19,7 @@ export function titleField(fields: Field[] | undefined): Field | undefined {
 }
 
 /** A human label for a record: its title field, or its ID. */
-export function recordTitle(
-  fields: Field[] | undefined,
-  record: { id: string; data: RecordData }
-): string {
+export function recordTitle(fields: Field[] | undefined, record: { id: string; data: RecordData }): string {
   const field = titleField(fields)
   const value = field ? record.data[field.key] : undefined
   return typeof value === "string" && value.trim() ? value : record.id

@@ -20,16 +20,13 @@ type Input = {
   publish?: boolean
 }
 
-const allowing = (input: Input): Change[] =>
-  input.publish ? ["records:write", "records:publish"] : ["records:write"]
+const allowing = (input: Input): Change[] => (input.publish ? ["records:write", "records:publish"] : ["records:write"])
 
 export const confirmation: Tool.Confirmation<Input> = async (input) => {
   const data = parseData(input.data)
   // Before asking: a sign-in or role that can't create it says so instead.
   await projectAllowing(input.projectId, allowing(input))
-  const collection = (await collectionsOf(input.projectId)).find(
-    (c) => c.id === input.collectionId
-  )
+  const collection = (await collectionsOf(input.projectId)).find((c) => c.id === input.collectionId)
   const fields = collection?.fields ?? []
   const names = new Map(liveFields(fields).map((f) => [f.key, f.name]))
   const what = collection ? `this ${collection.name} record` : "this record"
@@ -57,13 +54,12 @@ export default async function tool(input: Input) {
   const data = parseData(input.data)
   const client = nohead(input.projectId)
   try {
-    const [record, collections] = await Promise.all([
-      client.records.create(input.collectionId, {
-        data,
-        publish: input.publish ?? false,
-      }),
-      collectionsOf(input.projectId),
-    ])
+    // Before the change, so a failed lookup can't hide a change that was made.
+    const collections = await collectionsOf(input.projectId)
+    const record = await client.records.create(input.collectionId, {
+      data,
+      publish: input.publish ?? false,
+    })
     return recordSummary(
       record,
       collections.find((c) => c.id === record.collection_id)

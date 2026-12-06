@@ -24,8 +24,7 @@ const LIMIT = 20
 export default async function tool(input: Input) {
   await signIn()
   const query = input.query?.trim()
-  if (!query && !input.collectionId)
-    throw new Error("Give a query, a collectionId, or both.")
+  if (!query && !input.collectionId) throw new Error("Give a query, a collectionId, or both.")
   const client = nohead(input.projectId)
   const params = { limit: LIMIT, rich_text: "text" as const }
   const [page, collections] = await Promise.all([
