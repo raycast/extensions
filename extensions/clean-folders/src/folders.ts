@@ -14,6 +14,12 @@ export type FolderInspection =
       path: string;
       label: string;
       status: "missing";
+    }
+  | {
+      path: string;
+      label: string;
+      status: "error";
+      message: string;
     };
 
 const ignoredEntries = new Set([".DS_Store", ".localized"]);
@@ -72,6 +78,7 @@ export async function inspectFolder(path: string): Promise<FolderInspection> {
       return { path, label, status: "missing" };
     }
 
-    throw error;
+    const message = error instanceof Error ? error.message : "Unable to read folder";
+    return { path, label, status: "error", message };
   }
 }
