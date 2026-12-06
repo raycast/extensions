@@ -9,9 +9,9 @@ import {
   LaunchType,
   List,
 } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { mkdirSync, unlinkSync, writeFileSync } from "node:fs";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { HEARTBEAT_FILE, highlightDisplay, killStrayOverlays, stopHighlight } from "./lib/highlight";
 import { enumerateScreens, Screen, sortScreens } from "./lib/screens";
 import { screenshotFlowErrorMessage } from "./lib/screenshot-flow";
@@ -24,11 +24,15 @@ function ignoreFileSystemError(action: () => void): void {
   }
 }
 
+async function loadDisplays(): Promise<Screen[]> {
+  await killStrayOverlays();
+  return enumerateScreens();
+}
+
 export default function Command() {
-  const { displayOrder, builtInLast } = getPreferenceValues<Preferences>();
-  const [screens, setScreens] = useState<Screen[]>();
-  const [loadError, setLoadError] = useState<string>();
+  const { displayOrder = "arrangement", builtInLast = true } = getPreferenceValues<Preferences>();
   const isMounted = useRef(true);
+  const singleCaptureStarted = useRef(false);
   const lastHighlightedDisplay = useRef<number | undefined>(undefined);
   const heartbeatInterval = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
 
@@ -77,6 +81,26 @@ export default function Command() {
     [startHeartbeat, stopHeartbeat],
   );
 
+  const {
+    data: rawScreens,
+    error: loadError,
+    isLoading,
+  } = usePromise(loadDisplays, [], {
+    onError: (error) => {
+      const message = screenshotFlowErrorMessage(error);
+      void showFailureToast(new Error(message), { title: "Failed to Find Displays" });
+    },
+  });
+
+  const screens = useMemo(() => {
+    if (!rawScreens || rawScreens.length <= 1) {
+      return undefined;
+    }
+
+    const order = displayOrder === "system" ? "system" : "arrangement";
+    return sortScreens(rawScreens, order, builtInLast);
+  }, [rawScreens, displayOrder, builtInLast]);
+
   useEffect(() => {
     isMounted.current = true;
     startHeartbeat();
@@ -88,33 +112,11 @@ export default function Command() {
   }, [startHeartbeat, stopHeartbeat]);
 
   useEffect(() => {
-    let active = true;
-
-    killStrayOverlays()
-      .then(() => enumerateScreens())
-      .then((items) => {
-        if (!active) {
-          return;
-        }
-
-        if (items.length === 1) {
-          void runCapture(items[0], 1);
-        } else {
-          setScreens(sortScreens(items, displayOrder, builtInLast));
-        }
-      })
-      .catch((error) => {
-        if (active) {
-          const message = screenshotFlowErrorMessage(error);
-          setLoadError(message);
-          void showFailureToast(new Error(message), { title: "Failed to Find Displays" });
-        }
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [builtInLast, displayOrder, runCapture]);
+    if (rawScreens?.length === 1 && !singleCaptureStarted.current) {
+      singleCaptureStarted.current = true;
+      void runCapture(rawScreens[0], 1);
+    }
+  }, [rawScreens, runCapture]);
 
   useEffect(() => {
     const displayNumber = screens?.[0]?.displayNumber;
@@ -131,14 +133,16 @@ export default function Command() {
     };
   }, []);
 
-  if (!screens) {
-    return <Detail isLoading={!loadError} markdown={loadError} />;
+  if (loadError) {
+    return <Detail markdown={screenshotFlowErrorMessage(loadError)} />;
   }
 
   return (
     <List
+      isLoading={isLoading || !screens}
+      searchBarPlaceholder="Search displays..."
       onSelectionChange={(id) => {
-        if (id === null) {
+        if (!screens || id === null) {
           lastHighlightedDisplay.current = undefined;
           stopHighlight();
           return;
@@ -152,7 +156,7 @@ export default function Command() {
         }
       }}
     >
-      {screens.map((screen, index) => (
+      {screens?.map((screen, index) => (
         <List.Item
           id={String(screen.displayNumber)}
           key={screen.displayNumber}

@@ -12,6 +12,8 @@ export type ScreenshotPreferences = {
   captureDelayMs: number;
 };
 
+const DEFAULT_SCREENSHOT_DIRECTORY = "~/Pictures/RaycastScreenshots";
+
 function expandHome(directory: string): string {
   if (directory === "~") {
     return homedir();
@@ -31,12 +33,15 @@ function parseCaptureDelay(value: string): number {
 
 export function getScreenshotPreferences(): ScreenshotPreferences {
   const preferences = getPreferenceValues<Preferences>();
+  const screenshotDirectory = preferences.screenshotDirectory?.trim() || DEFAULT_SCREENSHOT_DIRECTORY;
+  const pasteMode: PasteMode = preferences.pasteMode === "image" ? "image" : "file";
+  const afterPaste: AfterPaste = preferences.afterPaste === "discard" ? "discard" : "save";
 
   return {
-    screenshotDirectory: expandHome(preferences.screenshotDirectory),
-    pasteMode: preferences.pasteMode,
-    afterPaste: preferences.afterPaste,
-    captureDelayMs: parseCaptureDelay(preferences.captureDelayMs),
+    screenshotDirectory: expandHome(screenshotDirectory),
+    pasteMode,
+    afterPaste,
+    captureDelayMs: parseCaptureDelay(preferences.captureDelayMs ?? "200"),
   };
 }
 

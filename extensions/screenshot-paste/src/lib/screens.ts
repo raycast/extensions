@@ -1,7 +1,4 @@
-import { execFile as execFileCallback } from "node:child_process";
-import { promisify } from "node:util";
-
-const execFile = promisify(execFileCallback);
+import { runAppleScript } from "@raycast/utils";
 
 export type Screen = {
   displayNumber: number;
@@ -78,7 +75,10 @@ function isScreen(value: unknown): value is Screen {
 }
 
 export async function enumerateScreens(): Promise<Screen[]> {
-  const { stdout } = await execFile("/usr/bin/osascript", ["-l", "JavaScript", "-e", SCREEN_ENUMERATION_JXA]);
+  const stdout = await runAppleScript(SCREEN_ENUMERATION_JXA, [], {
+    language: "JavaScript",
+    humanReadableOutput: false,
+  });
   const screens: unknown = JSON.parse(stdout.trim());
 
   if (!Array.isArray(screens) || screens.length === 0 || !screens.every(isScreen)) {

@@ -16,12 +16,14 @@
     {
       "name": "capture-and-paste",
       "title": "Paste New Screenshot: Screen Under Cursor",
+      "subtitle": "Screenshot Paste",
       "description": "Capture the display under the mouse pointer and paste it where you are typing",
       "mode": "no-view"
     },
     {
       "name": "capture-display-and-paste",
       "title": "Paste New Screenshot: Choose Screen",
+      "subtitle": "Screenshot Paste",
       "description": "Pick a display from a list (the real screen lights up), then capture it and paste it where you are typing",
       "mode": "view"
     }
@@ -31,8 +33,8 @@
       "name": "screenshotDirectory",
       "title": "Screenshot Directory",
       "description": "Directory where screenshots are stored",
-      "type": "textfield",
-      "required": true,
+      "type": "directory",
+      "required": false,
       "default": "~/Pictures/RaycastScreenshots"
     },
     {
@@ -40,7 +42,7 @@
       "title": "Paste As",
       "description": "File: the clipboard holds the PNG file, like dragging it from Finder - works in Slack, Cursor, Teams, Mail, Messages. Image: the clipboard holds pixel data, like Cmd-Shift-Ctrl-4 - for apps that reject files; needs Accessibility permission for Raycast.",
       "type": "dropdown",
-      "required": true,
+      "required": false,
       "default": "file",
       "data": [
         {
@@ -58,7 +60,7 @@
       "title": "After Pasting",
       "description": "Save the pasted screenshot to the screenshot folder, or discard it",
       "type": "dropdown",
-      "required": true,
+      "required": false,
       "default": "save",
       "data": [
         {
@@ -76,7 +78,8 @@
       "title": "Capture Delay",
       "description": "Milliseconds to wait after closing Raycast before capturing",
       "type": "textfield",
-      "required": true,
+      "required": false,
+      "placeholder": "200",
       "default": "200"
     },
     {
@@ -84,7 +87,7 @@
       "title": "Display Order",
       "description": "Order of displays in Choose Screen. Reading order goes row by row, top to bottom, and left to right within a row, following the arrangement in System Settings → Displays, so it stays the same no matter in which order the displays were connected.",
       "type": "dropdown",
-      "required": true,
+      "required": false,
       "default": "arrangement",
       "data": [
         {
