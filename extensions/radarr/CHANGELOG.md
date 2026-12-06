@@ -1,6 +1,6 @@
 # Radarr Changelog
 
-## [AI Extension] - {PR_MERGE_DATE}
+## [AI Extension] - 2026-12-06
 
 ### Added
 
