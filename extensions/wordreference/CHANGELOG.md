@@ -1,6 +1,6 @@
 # WordReference Dictionary Translation Changelog
 
-## [Preview Pane and Raycast AI] - {PR_MERGE_DATE}
+## [Preview Pane and Raycast AI] - 2026-12-06
 
 - Show a translation preview beside the results and recent searches, toggled with ⌘Y
 - Add a Translate Word AI tool, so you can ask Raycast AI for a translation with `@wordreference`
