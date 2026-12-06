@@ -110,18 +110,14 @@ async function runEsSearchWithRetry(esExePath: string | undefined, args: string[
     if (csvDataLines(csv).length > 0) {
       return csv;
     }
-
-    // Header-only / empty export: retry once in case IPC was stale after sleep.
-    await delay(150);
-    return await exportCsvWithEs(esExePath, args);
   } catch (error) {
     if (!isRetryableEsError(error)) {
       throw error;
     }
-
-    await delay(150);
-    return await exportCsvWithEs(esExePath, args);
   }
+
+  await delay(150);
+  return exportCsvWithEs(esExePath, args);
 }
 
 export async function searchFilesWithCLI(searchText: string, preferences: Preferences): Promise<FileInfo[]> {
