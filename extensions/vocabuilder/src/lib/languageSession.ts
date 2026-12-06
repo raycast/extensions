@@ -244,15 +244,21 @@ export async function setActiveLanguagePair(pair: LanguagePair): Promise<void> {
 }
 
 // onSelect runs in the same tick as the abort check: a lookup cancelled while
-// the pair is being saved must not switch the visible pair afterwards.
+// the pair is being saved must not switch the visible pair afterwards. If the
+// save fails, onSelect gets `current` back so the screen matches storage.
 export async function setActiveLanguagePairValue(
   value: string,
-  options: { signal?: AbortSignal; onSelect?: (pair: LanguagePair) => void } = {},
+  options: { signal?: AbortSignal; onSelect?: (pair: LanguagePair) => void; current?: LanguagePair | null } = {},
 ): Promise<LanguagePair | null> {
   const pair = parseLanguagePairValue(value);
   if (!pair || options.signal?.aborted) return null;
   options.onSelect?.(pair);
-  await setActiveLanguagePair(pair);
+  try {
+    await setActiveLanguagePair(pair);
+  } catch (error) {
+    if (options.current) options.onSelect?.(options.current);
+    throw error;
+  }
   return pair;
 }
 

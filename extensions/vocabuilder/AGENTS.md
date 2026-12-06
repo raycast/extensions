@@ -13,15 +13,21 @@ Every word sense carries two example sentences. In the provider-neutral word-res
 
 # Raycast Store Publishing
 
+Store releases follow the `raycast-extension-release` skill (`.agents/skills/raycast-extension-release/`).
+
 ## Validate before publishing
 
 Run `npm run build` to verify the extension compiles without errors.
 
 ## Changelog convention
 
-- Use exactly one changelog section per PR or release date.
-- Format the section header as `## [Title] - {PR_MERGE_DATE}`.
-- Group all user-visible changes from the PR under that single header as bullets; do not create multiple same-date sections for individual sub-features.
+A Store release is one PR to `raycast/extensions` and gets exactly one changelog section, headed `## [Title] - {PR_MERGE_DATE}`. Every PR in this repository between two releases adds its bullets to that one pending section at the top; Raycast's merge job gives every `{PR_MERGE_DATE}` in the file the same date.
+
+The placeholder is replaced only in the Store's copy, so a section that already shipped still reads `{PR_MERGE_DATE}` here. Before adding bullets, check the top section against the [published changelog](https://raw.githubusercontent.com/raycast/extensions/main/extensions/vocabuilder/CHANGELOG.md): if it shipped, give it the Store's date and start a new section above it.
+
+## README and the Store payload
+
+`README.md` is the Store's About page: features, setup, preferences, shortcuts and limitations. Developer instructions go in `docs/`, which `.gitignore` keeps out of Store submissions; a new file there needs `git add -f`. The Store's review bot flags developer sections in the README and any new repo-only file in the submission.
 
 ## Lockfile and the npm version trap
 
@@ -41,7 +47,7 @@ After the PR is opened, running `npm run publish` again pushes additional commit
 
 ## Pulling maintainer contributions
 
-If a Raycast maintainer pushes commits to the PR branch (they can do this because "Allow edits from maintainers" is enabled), or you make edits directly on GitHub, `npm run publish` will fail until you run:
+Raycast staff also commit to `extensions/vocabuilder` on the monorepo's `main` between releases (Store description rewrites, dependency and security bumps), so every release starts with this step. If a Raycast maintainer pushes commits to the PR branch (they can do this because "Allow edits from maintainers" is enabled), or you make edits directly on GitHub, `npm run publish` will fail until you run:
 
 ```bash
 npx @raycast/api@latest pull-contributions

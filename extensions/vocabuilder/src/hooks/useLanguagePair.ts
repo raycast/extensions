@@ -73,8 +73,8 @@ export function useLanguagePair(initialPair?: LanguagePair): Result {
 
   const selectPairValue = useCallback(
     (value: string, signal?: AbortSignal): Promise<LanguagePair | null> =>
-      setActiveLanguagePairValue(value, { signal, onSelect: setPair }),
-    [],
+      setActiveLanguagePairValue(value, { signal, onSelect: setPair, current: pair }),
+    [pair],
   );
 
   if (!preferenceResult.pair || !pair) {
