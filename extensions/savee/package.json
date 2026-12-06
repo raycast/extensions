@@ -1,0 +1,243 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "savee",
+  "title": "Savee",
+  "description": "Browse Savee saves, feed and boards, search the public library, and copy or download media with an active Savee subscription.",
+  "icon": "extension-icon.png",
+  "author": "peduarte",
+  "categories": [
+    "Design Tools",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "commands": [
+    {
+      "name": "search-saves",
+      "title": "Search Saves",
+      "subtitle": "Savee",
+      "description": "Browse and filter your saves and home feed",
+      "mode": "view",
+      "keywords": [
+        "savee",
+        "saves",
+        "inspiration",
+        "feed",
+        "images"
+      ]
+    },
+    {
+      "name": "search-boards",
+      "title": "Search Boards",
+      "subtitle": "Savee",
+      "description": "Browse your boards and the saves on them",
+      "mode": "view",
+      "keywords": [
+        "savee",
+        "boards",
+        "moodboards",
+        "collections"
+      ]
+    },
+    {
+      "name": "search-library",
+      "title": "Search Library",
+      "subtitle": "Savee",
+      "description": "Search Savee's public library for references",
+      "mode": "view",
+      "keywords": [
+        "savee",
+        "search",
+        "references",
+        "inspiration",
+        "library"
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "search-saves",
+      "title": "Search Saves",
+      "description": "Find the user's own Savee saves or home feed items by title, source, color or visual description"
+    },
+    {
+      "name": "get-save",
+      "title": "Get Save",
+      "description": "Fetch one Savee save by its savee.com link, short id or id"
+    },
+    {
+      "name": "list-boards",
+      "title": "List Boards",
+      "description": "List the user's Savee boards and sub boards with their ids and save counts"
+    },
+    {
+      "name": "list-board-saves",
+      "title": "List Board Saves",
+      "description": "List the saves on one Savee board"
+    },
+    {
+      "name": "search-library",
+      "title": "Search Library",
+      "description": "Search Savee's public library for references the user hasn't saved yet. Limited to 200 searches a week"
+    }
+  ],
+  "ai": {
+    "instructions": "Savee is a visual inspiration library. Use search-saves for the user's own saves or feed, and search-library only when they want references they haven't saved, because library searches are limited to 200 a week. When citing a save, include its source URL so the user can find the original work. The Savee API is read-only: you can't save, edit or delete anything.",
+    "evals": [
+      {
+        "input": "@savee find monochrome posters in my own saves",
+        "mocks": {
+          "search-saves": {
+            "results": [
+              {
+                "id": "save_demo",
+                "title": "Monochrome poster study",
+                "url": "https://example.com/monochrome"
+              }
+            ],
+            "scanned": 1,
+            "reachedEndOfLibrary": true
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "search-saves",
+              "arguments": {
+                "query": {
+                  "includes": "monochrome"
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@savee search the public library for new monochrome poster references I have not saved",
+        "mocks": {
+          "search-library": {
+            "results": [
+              {
+                "id": "save_demo",
+                "title": "Monochrome poster study",
+                "url": "https://example.com/monochrome"
+              }
+            ],
+            "searchesLeftThisWeek": 199
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "search-library",
+              "arguments": {
+                "query": {
+                  "includes": "monochrome"
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@savee show me details for https://savee.com/i/Abc1234/",
+        "mocks": {
+          "get-save": {
+            "id": "save_demo",
+            "title": "Monochrome poster study",
+            "url": "https://example.com/monochrome"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-save",
+              "arguments": {
+                "save": {
+                  "includes": "Abc1234"
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@savee list my boards including team boards",
+        "mocks": {
+          "list-boards": {
+            "boards": [
+              {
+                "id": "board_demo",
+                "title": "Posters",
+                "savesCount": 1
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "list-boards"
+          }
+        ]
+      },
+      {
+        "input": "@savee list the saves on the board with ID board_demo",
+        "mocks": {
+          "list-board-saves": {
+            "results": [
+              {
+                "id": "save_demo",
+                "title": "Monochrome poster study",
+                "url": "https://example.com/monochrome"
+              }
+            ],
+            "hasMore": false
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "list-board-saves",
+              "arguments": {
+                "boardId": "board_demo"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "preferences": [
+    {
+      "name": "personalAccessToken",
+      "title": "Personal Access Token",
+      "description": "Your Savee personal access token. Generate one in Savee → Settings → Developers. Needs an active Savee subscription.",
+      "type": "password",
+      "required": true,
+      "placeholder": "sv_live_…"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.11.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.14.0",
+    "prettier": "^3.9.10",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
