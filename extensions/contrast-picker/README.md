@@ -2,8 +2,13 @@
 
 # Contrast Picker
 
-A [Raycast](https://raycast.com) extension that checks the contrast of two colors and suggests an accessible fix.
-Pick both colors from anywhere on screen with the native macOS eyedropper. No copy and paste.
+A [Raycast](https://raycast.com) accessibility toolkit that starts from the screen.
+Pick colors with the native macOS eyedropper, or drag a box around text. No copy and paste.
+
+- Check one pair of colors with WCAG 2.2, APCA and WCAG 1.4.11, and get a fix that keeps the hue.
+- Check every pair of a palette in one matrix.
+- See your colors as people with color blindness see them.
+- Build an accessible 50–950 palette from one color.
 
 ## Commands
 
@@ -33,6 +38,8 @@ Pick both colors from anywhere on screen with the native macOS eyedropper. No co
 - Open any pair in the full contrast result to get a fix (`⌘O`).
 - Show the whole matrix as seen with color blindness (`⌘⇧B`).
 - Add colors from the screen (`⌘N`, or `⌘⇧N` to pick until Esc), edit (`⌘E`) or remove (`⌃X`) colors.
+- Type or paste the colors as an argument, for example `#0f172a, #f8fafc, rgb(37, 99, 235)`. Spaces, commas and semicolons separate colors.
+- With no colors, it opens your last palette, or your last copied colors.
 - Copy the passing pairs (`⌘⇧C`), the matrix as a Markdown table, or the colors.
 
 ## Color blindness check
