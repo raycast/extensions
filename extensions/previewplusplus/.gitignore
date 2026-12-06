@@ -1,0 +1,6 @@
+node_modules/
+dist/
+/open-workspace-or-group.js
+/open-workspace.js
+/open-group.js
+.DS_Store
