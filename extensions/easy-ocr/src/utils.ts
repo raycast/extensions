@@ -24,8 +24,9 @@ const isTesseractInstalled = async () => {
   return fs.existsSync(getPreferenceValues<Preferences>().tesseract_path);
 };
 
+// Tesseract reads several languages at once when their codes are joined with "+", e.g. "jpn+eng".
 const isValidLanguage = (lang: string) => {
-  return lang in languages;
+  return lang.split("+").every((code) => code in languages);
 };
 
 const getInstalledLanguages = async () => {

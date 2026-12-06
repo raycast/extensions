@@ -50,11 +50,14 @@ export default async function main() {
 
     const autodetectLanguage = await autoDetectedLanguage(text);
 
+    // The first pass already read every configured language, so only read again
+    // for a detected language outside that set: reading again in one of them
+    // would drop the others from mixed text.
     if (
       autodetectLanguage?.languageCode &&
       utils.isValidLanguage(autodetectLanguage?.languageCode) &&
       (await utils.isInstalledLanguage(autodetectLanguage?.languageCode)) &&
-      autodetectLanguage?.languageCode !== defaultLangCode
+      !defaultLangCode.split("+").includes(autodetectLanguage?.languageCode)
     ) {
       try {
         text = await tesseractOcr(filePath, autodetectLanguage?.languageCode);
