@@ -1,6 +1,6 @@
 # Voyager Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-06
 
 - Browse Entries: browse Voyager locations, pinned folders, and pinned collections in a list or grid.
 - Preview files, and copy, move, or trash them with Raycast's file permissions.
