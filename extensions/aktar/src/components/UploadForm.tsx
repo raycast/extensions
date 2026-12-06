@@ -53,9 +53,9 @@ export function UploadForm({ destinationId, prefix, initialFiles, onUploaded }: 
   const defaultDestination = destinationId ?? (destinations ? AUTOMATIC : undefined);
   const [chosenId, setChosenId] = useState<string | undefined>(destinationId);
   const chosen = (destinations ?? []).find((destination) => destination.id === (chosenId ?? defaultDestination));
-  // WebDAV, SFTP and custom uploader destinations can't delete files after a while, so the choice is hidden for them.
+  // Only destinations with lifecycle rules (S3) can delete files after a while, so the choice is hidden for the others.
   const deleteAfterAvailable = !chosen || canDeleteAfter(chosen);
-  // A custom uploader's server names the file, so there's no folder to pick.
+  // A custom uploader's or Immich's server names the file, so there's no folder to pick.
   const folderAvailable = !chosen || hasKeys(chosen);
   // Without a link shortener there's no short link to make, so the choice is hidden.
   const shortLinkAvailable = canMakeShortLink(chosen);
@@ -153,7 +153,7 @@ export function UploadForm({ destinationId, prefix, initialFiles, onUploaded }: 
             value={destination.id}
             title={destination.isDefault ? `${destination.name} (Default)` : destination.name}
             icon={destinationIcon(destination)}
-            keywords={[destination.providerName, kindName(destination.kind)]}
+            keywords={[destination.providerName, kindName(destination)]}
           />
         ))}
       </Form.Dropdown>
@@ -161,14 +161,14 @@ export function UploadForm({ destinationId, prefix, initialFiles, onUploaded }: 
         <Form.TextField
           title="Folder"
           placeholder="Optional, e.g. screenshots/2026"
-          info="Leave empty to name files with the destination's path template, like a file dropped on Aktar. With a folder (or / for the bucket root), files keep their own names and are numbered instead of overwritten when a name is taken. Can't be combined with Delete After. Custom uploaders don't have it: their server names the files."
+          info="Leave empty to name files with the destination's path template, like a file dropped on Aktar. With a folder (or / for the bucket root), files keep their own names and are numbered instead of overwritten when a name is taken. Can't be combined with Delete After. Custom uploaders and Immich don't have it: their server names the files."
           {...itemProps.folder}
         />
       )}
       {deleteAfterAvailable && (
         <Form.Dropdown
           title="Delete After"
-          info="Aktar deletes the files from your bucket after this time. Only works without a folder, and needs Aktar 0.5.0 for Mac or 0.1.2 for Windows with auto-delete set up for the destination (Delete after in Aktar's menu bar or tray panel). 3, 60, 90, 180, and 365 days need Aktar 0.25.0 for Mac or 0.19.0 for Windows. WebDAV, SFTP, and custom uploader destinations don't have it."
+          info="Aktar deletes the files from your bucket after this time. Only works without a folder, and needs Aktar 0.5.0 for Mac or 0.1.2 for Windows with auto-delete set up for the destination (Delete after in Aktar's menu bar or tray panel). 3, 60, 90, 180, and 365 days need Aktar 0.25.0 for Mac or 0.19.0 for Windows. Only S3 destinations have it."
           {...itemProps.deleteAfter}
         >
           {DELETE_AFTER_OPTIONS.map((option) => (

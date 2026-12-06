@@ -24,6 +24,7 @@ import {
   isConnectionError,
   listDestinations,
   listUploads,
+  setStarred,
 } from "./api/client";
 import type { OutputFormat, ShortLink, Upload } from "./api/types";
 import { BucketBrowser } from "./components/BucketBrowser";
@@ -37,7 +38,7 @@ import { destinationIcon, FORMAT_TITLES, formatBytes, isImageUpload, parentPrefi
 import { escapeMarkdown, markdownURL } from "./lib/markdown";
 import { primaryShortcut } from "./lib/platform";
 import { resolveFormat } from "./lib/output";
-import { hasKeys } from "./lib/kinds";
+import { canBrowse, hasKeys, isOnThisDevice } from "./lib/kinds";
 import { canMakeShortLink, formatClicks, shareLink } from "./lib/short-links";
 import { thumbnailIcon, thumbnailMarkdown, useDetailThumbnail, useThumbnailIcons } from "./lib/thumbnails";
 
@@ -109,6 +110,21 @@ export default function Command() {
       toast.title = `Deleted ${upload.filename}`;
     } catch (error) {
       await showAktarFailure(error, "Couldn't delete the upload");
+    }
+  }
+
+  async function toggleStar(upload: Upload) {
+    const starred = !upload.starred;
+    const toast = await showToast({ style: Toast.Style.Animated, title: starred ? "Starring" : "Removing star" });
+    try {
+      await mutate(setStarred(upload.id, starred), {
+        optimisticUpdate: (current) =>
+          current?.map((candidate) => (candidate.id === upload.id ? { ...candidate, starred } : candidate)),
+      });
+      toast.style = Toast.Style.Success;
+      toast.title = starred ? `Starred ${upload.filename}` : `Removed star from ${upload.filename}`;
+    } catch (error) {
+      await showAktarFailure(error, starred ? "Couldn't star the upload" : "Couldn't remove the star");
     }
   }
 
@@ -185,17 +201,39 @@ export default function Command() {
         const destination = destinations?.find((candidate) => candidate.id === upload.destinationId);
         // A custom uploader's file has no key: its server named it, so it can't be shown in a bucket or replaced.
         const keyed = !destination || hasKeys(destination);
+        // Synced from another device whose destination isn't on this one: it can't be replaced or deleted here.
+        const here = isOnThisDevice(upload);
+        const browsable = destination !== undefined && here && canBrowse(destination);
+        // Aktar for Mac 0.28.0 / Windows 0.22.0 send `starred`; older versions can't star.
+        const starrable = upload.starred !== undefined;
         return (
           <List.Item
             key={upload.id}
             id={upload.id}
             icon={thumbnailIcon(icons[upload.id], upload.filename, upload.url)}
             title={upload.filename}
-            keywords={[upload.objectKey, upload.destinationName, ...(upload.shortUrl ? [upload.shortUrl] : [])]}
+            keywords={[
+              upload.objectKey,
+              upload.destinationName,
+              ...(upload.shortUrl ? [upload.shortUrl] : []),
+              ...(upload.tags ?? []),
+            ]}
             accessories={
               isShowingDetail
                 ? undefined
                 : [
+                    ...(upload.starred
+                      ? [{ icon: { source: Icon.Star, tintColor: Color.Yellow }, tooltip: "Starred" }]
+                      : []),
+                    ...(upload.tags ?? []).slice(0, 3).map((tag) => ({ tag: tag, tooltip: `Tag: ${tag}` })),
+                    ...(here
+                      ? []
+                      : [
+                          {
+                            icon: Icon.Devices,
+                            tooltip: `From ${upload.origin || "another device"}: its destination isn't on this device`,
+                          },
+                        ]),
                     ...(upload.expiresAt
                       ? [
                           {
@@ -277,12 +315,20 @@ export default function Command() {
                   )}
                 </ActionPanel.Section>
                 <ActionPanel.Section>
-                  {destination && keyed && (
+                  {destination && browsable && (
                     <Action.Push
                       title="Show in Bucket"
                       icon={Icon.Folder}
                       shortcut={Keyboard.Shortcut.Common.Open}
                       target={<BucketBrowser destination={destination} prefix={parentPrefix(upload.objectKey)} />}
+                    />
+                  )}
+                  {starrable && (
+                    <Action
+                      title={upload.starred ? "Unstar" : "Star"}
+                      icon={upload.starred ? Icon.StarDisabled : Icon.Star}
+                      shortcut={primaryShortcut("s", "shift")}
+                      onAction={() => toggleStar(upload)}
                     />
                   )}
                   <Action
@@ -297,7 +343,7 @@ export default function Command() {
                     shortcut={primaryShortcut("u")}
                     target={<UploadForm onUploaded={revalidate} />}
                   />
-                  {keyed && (
+                  {keyed && here && (
                     <Action.Push
                       title="Replace File"
                       icon={Icon.Repeat}
@@ -317,8 +363,8 @@ export default function Command() {
                     onAction={refresh}
                   />
                 </ActionPanel.Section>
-                {/* A custom uploader's upload without a deletion link can't be deleted from Aktar. */}
-                {upload.deletable !== false && (
+                {/* A custom uploader's upload without a deletion link, or one from another device, can't be deleted here. */}
+                {upload.deletable !== false && here && (
                   <ActionPanel.Section>
                     <Action
                       title="Delete Upload"
@@ -378,6 +424,21 @@ function UploadDetail({
           {upload.replacedAt && (
             <List.Item.Detail.Metadata.Label title="Replaced" text={new Date(upload.replacedAt).toLocaleString()} />
           )}
+          {upload.starred && <List.Item.Detail.Metadata.Label title="Starred" icon={Icon.Star} />}
+          {upload.tags && upload.tags.length > 0 && (
+            <List.Item.Detail.Metadata.TagList title="Tags">
+              {upload.tags.map((tag) => (
+                <List.Item.Detail.Metadata.TagList.Item key={tag} text={tag} />
+              ))}
+            </List.Item.Detail.Metadata.TagList>
+          )}
+          {upload.collections && upload.collections.length > 0 && (
+            <List.Item.Detail.Metadata.Label
+              title="Collections"
+              text={upload.collections.map((collection) => collection.name).join(", ")}
+            />
+          )}
+          {upload.note && <List.Item.Detail.Metadata.Label title="Note" text={upload.note} />}
           {upload.expiresAt && (
             <List.Item.Detail.Metadata.TagList title="Deletes">
               <List.Item.Detail.Metadata.TagList.Item
@@ -388,6 +449,16 @@ function UploadDetail({
           )}
           <List.Item.Detail.Metadata.Separator />
           <List.Item.Detail.Metadata.Label title="Destination" text={upload.destinationName} />
+          {(upload.origin || !isOnThisDevice(upload)) && (
+            <List.Item.Detail.Metadata.Label
+              title="From"
+              text={
+                isOnThisDevice(upload)
+                  ? (upload.origin ?? "")
+                  : `${upload.origin || "Another device"} (destination not on this device)`
+              }
+            />
+          )}
           <List.Item.Detail.Metadata.Link title="Link" text={upload.url} target={upload.url} />
           {upload.shortUrl && (
             <List.Item.Detail.Metadata.Link title="Short Link" text={upload.shortUrl} target={upload.shortUrl} />
