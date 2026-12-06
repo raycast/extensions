@@ -4,9 +4,21 @@
 
 - Add Neattrim to the official registry: video, audio and image tools (trim, compress, convert, GIFs, subtitles, transcription, translation, background removal, shorts). 31 tools that run on Neattrim's servers. Hosted Streamable HTTP server at https://api.neattrim.com/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
+## [Add FinHot MCP Server] - 2026-12-06
+
+- Add FinHot to the official registry: bilingual China and global financial market intelligence with clustered market-moving stories, hot topics, curated updates, daily and weekly briefs, and primary filing and financial wire search. 7 read-only tools. Hosted Streamable HTTP server at https://finhot.wangdada8208.xyz/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.
+
 ## [Add MailVeri MCP Server] - 2026-12-04
 
 - Add MailVeri to the official registry: verify email addresses before sending, with a status, a 0-100 quality score and a forwarding flag for each address, plus credit balance and bulk batch tools. 6 tools. Local stdio server `mailveri-mcp` from PyPI through `uvx`, configured with a `MAILVERI_API_KEY` environment variable.
+
+## [Add efile.technology Sandbox MCP Server] - 2026-12-06
+
+- Add the efile.technology sandbox to the community registry: a sandbox modeled on IRS Modernized e-File for Forms 941, 941-X, 944 and 7004. Local stdio server `mcp-efile-mock` (MIT) through `npx`. Test data only; it never connects to the IRS. Not affiliated with the IRS.
+
+## [Add 234 Native MCP Server] - 2026-12-06
+
+- Add 234 Native to the official registry: design guidance for native iOS apps beyond Apple's Human Interface Guidelines, with screenshots from real apps and notes for SwiftUI and UIKit. Hosted Streamable HTTP server at https://234native.com/api/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
 ## [Add anon.li MCP Server] - 2026-12-04
 

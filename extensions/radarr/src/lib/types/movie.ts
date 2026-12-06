@@ -20,6 +20,7 @@ export interface Movie {
   qualityProfileId: number;
   rootFolderPath: string;
   folder?: string;
+  path?: string;
   images: MovieImage[];
   ratings?: {
     imdb?: { value: number; votes: number };

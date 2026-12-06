@@ -1,0 +1,300 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "android-tv-remote",
+  "title": "Android TV Remote",
+  "description": "Control Android TV and Google TV, launch apps, beam videos and browser tabs, type text, and use global hotkeys or AI tools.",
+  "icon": "extension-icon.png",
+  "author": "adventures92",
+  "categories": [
+    "Media",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "remote",
+      "title": "Android TV Remote",
+      "subtitle": "Android TV",
+      "description": "Open the interactive visual remote with instant keyboard navigation, volume, and media controls.",
+      "mode": "view"
+    },
+    {
+      "name": "apps",
+      "title": "Launch TV App",
+      "subtitle": "Android TV",
+      "description": "Browse and launch streaming apps on your Android TV or save favorite apps as Raycast Quicklinks.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "appId",
+          "placeholder": "Optional App ID for direct Quicklink launch",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "play-url",
+      "title": "Play URL or Video on TV",
+      "subtitle": "Android TV",
+      "description": "Open any YouTube video, playlist, search query, or streaming deep link directly on your Android TV.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "urlOrQuery",
+          "placeholder": "YouTube URL, Deep Link, or Search Query (uses Clipboard if empty)",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "youtube-queue",
+      "title": "Play or Search YouTube on TV",
+      "subtitle": "Android TV",
+      "description": "Open YouTube videos at timestamps, playlists, clipboard links, or search queries directly on your Android TV or SmartTube.",
+      "mode": "view"
+    },
+    {
+      "name": "send-browser-tab",
+      "title": "Send Browser Tab to TV",
+      "subtitle": "Android TV",
+      "description": "Hand off the active Chrome, Arc, Brave, Edge, Safari, or Firefox video tab to your TV at the exact playback timestamp.",
+      "mode": "no-view"
+    },
+    {
+      "name": "type-text",
+      "title": "Type or Paste Text on TV",
+      "subtitle": "Android TV",
+      "description": "Send text into focused TV search/login fields or paste passwords from your Mac clipboard.",
+      "mode": "view"
+    },
+    {
+      "name": "manage-tvs",
+      "title": "Pair & Manage Android TVs",
+      "subtitle": "Android TV",
+      "description": "Discover Android TV and Google TV devices on your network, pair with a 6-digit PIN, switch active rooms, or wake sleeping TVs.",
+      "mode": "view"
+    },
+    {
+      "name": "menu-bar",
+      "title": "Android TV Menu Bar",
+      "subtitle": "Android TV",
+      "description": "View Now Playing media, switch active TVs, and control playback or volume from the macOS menu bar.",
+      "mode": "menu-bar",
+      "interval": "1m",
+      "disabledByDefault": true
+    },
+    {
+      "name": "wake-tv",
+      "title": "Wake Android TV",
+      "subtitle": "Android TV",
+      "description": "Wake the active Android TV from standby using Wake-on-LAN, Cast HDMI-CEC, and Remote wakeup.",
+      "mode": "no-view",
+      "disabledByDefault": true
+    },
+    {
+      "name": "sleep-tv",
+      "title": "Sleep Android TV",
+      "subtitle": "Android TV",
+      "description": "Put the active Android TV into standby mode.",
+      "mode": "no-view",
+      "disabledByDefault": true
+    },
+    {
+      "name": "toggle-play-pause",
+      "title": "Toggle Play / Pause",
+      "subtitle": "Android TV",
+      "description": "Play or pause media on the active Android TV.",
+      "mode": "no-view",
+      "disabledByDefault": true
+    },
+    {
+      "name": "volume-up",
+      "title": "Increase Volume",
+      "subtitle": "Android TV",
+      "description": "Increase volume on the active Android TV (supports rapid burst taps).",
+      "mode": "no-view",
+      "disabledByDefault": true
+    },
+    {
+      "name": "volume-down",
+      "title": "Decrease Volume",
+      "subtitle": "Android TV",
+      "description": "Decrease volume on the active Android TV (supports rapid burst taps).",
+      "mode": "no-view",
+      "disabledByDefault": true
+    },
+    {
+      "name": "toggle-mute",
+      "title": "Toggle Mute",
+      "subtitle": "Android TV",
+      "description": "Mute or unmute audio on the active Android TV.",
+      "mode": "no-view",
+      "disabledByDefault": true
+    },
+    {
+      "name": "paste-clipboard",
+      "title": "Paste Clipboard to TV",
+      "subtitle": "Android TV",
+      "description": "Paste your current Mac clipboard text into the focused text field on the active Android TV.",
+      "mode": "no-view",
+      "disabledByDefault": true
+    }
+  ],
+  "tools": [
+    {
+      "name": "get-tv-status",
+      "title": "Get Android TV Status",
+      "description": "Check paired Android TVs, active room TV, power state, volume/mute level, active app, and Now Playing media."
+    },
+    {
+      "name": "control-tv",
+      "title": "Control Android TV",
+      "description": "Send navigation, playback (play, pause, skip, rewind, fast-forward, captions), volume, mute, or power commands to an Android TV."
+    },
+    {
+      "name": "launch-media-or-app",
+      "title": "Launch App or Media on Android TV",
+      "description": "Launch a streaming app by name, open a deep-link URL, or play/search YouTube on an Android TV."
+    },
+    {
+      "name": "send-text-to-tv",
+      "title": "Send Text to Android TV",
+      "description": "Enter text or a search query into the currently focused input field on an Android TV."
+    }
+  ],
+  "ai": {
+    "evals": [
+      {
+        "input": "@android-tv-remote what is currently playing on the Bedroom TV?",
+        "mocks": {
+          "get-tv-status": "{\"activeTv\":{\"id\":\"tv-2\",\"name\":\"Bedroom TV\",\"online\":true,\"poweredOn\":true,\"activeApp\":\"YouTube\"}}"
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-tv-status",
+              "arguments": {
+                "tvName": {
+                  "includes": "Bedroom"
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@android-tv-remote mute the living room TV",
+        "mocks": {
+          "get-tv-status": "{\"activeTv\":{\"id\":\"tv-1\",\"name\":\"Living Room TV\",\"muted\":false}}",
+          "control-tv": "{\"ok\":true,\"action\":\"mute\",\"tvName\":\"Living Room TV\"}"
+        },
+        "expected": [
+          {
+            "callsTool": "control-tv"
+          }
+        ]
+      },
+      {
+        "input": "@android-tv-remote open Netflix on the TV",
+        "mocks": {
+          "launch-media-or-app": "{\"ok\":true,\"launched\":\"Netflix\"}"
+        },
+        "expected": [
+          {
+            "callsTool": "launch-media-or-app"
+          }
+        ]
+      },
+      {
+        "input": "@android-tv-remote send the text Interstellar into the Living Room TV",
+        "mocks": {
+          "send-text-to-tv": "{\"ok\":true,\"tvName\":\"Living Room TV\",\"deliveryMethod\":\"TV Keyboard Sync (IME)\"}"
+        },
+        "expected": [
+          {
+            "callsTool": "send-text-to-tv"
+          }
+        ]
+      }
+    ]
+  },
+  "preferences": [
+    {
+      "name": "keyLayout",
+      "type": "dropdown",
+      "required": true,
+      "default": "wasd",
+      "title": "Remote Key Layout",
+      "description": "Primary single-key directional layout inside the Remote view (Option + Arrow keys always work).",
+      "data": [
+        {
+          "title": "WASD + Space / B / H / M (Standard)",
+          "value": "wasd"
+        },
+        {
+          "title": "HJKL + Space / B / G / M (Vim)",
+          "value": "hjkl"
+        }
+      ]
+    },
+    {
+      "name": "youtubeClient",
+      "type": "dropdown",
+      "required": true,
+      "default": "official",
+      "title": "Preferred YouTube App",
+      "description": "Target client when opening YouTube videos or queues on your TV.",
+      "data": [
+        {
+          "title": "YouTube (Official)",
+          "value": "official"
+        },
+        {
+          "title": "SmartTube",
+          "value": "smarttube"
+        }
+      ]
+    },
+    {
+      "name": "showKeyHud",
+      "type": "checkbox",
+      "required": false,
+      "default": true,
+      "label": "Show HUD toast on global hotkey actions",
+      "title": "Hotkey HUD Feedback",
+      "description": "Display a subtle macOS HUD confirmation when triggering no-view volume, mute, or playback hotkeys."
+    },
+    {
+      "name": "adbPath",
+      "type": "textfield",
+      "required": false,
+      "title": "Custom ADB Binary Path (Optional)",
+      "placeholder": "~/Library/Android/sdk/platform-tools/adb",
+      "description": "Optional override for scanning installed TV apps via Wireless Debugging (auto-detected from Android SDK & Homebrew by default)."
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.94.0",
+    "@raycast/utils": "^1.19.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.0",
+    "@types/node": "22.x",
+    "@types/react": "19.0.10",
+    "eslint": "^9.21.0",
+    "prettier": "^3.5.0",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

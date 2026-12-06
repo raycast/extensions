@@ -21,6 +21,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://api.neattrim.com/mcp",
   },
   {
+    name: "234-native",
+    title: "234 Native",
+    description:
+      "Design guidance for native iOS apps beyond Apple's Human Interface Guidelines: when to use each component and pattern, why and how, with screenshots from real apps in light and dark mode and notes for SwiftUI and UIKit. Search the articles, read them in full, find example screenshots by UI element, type of screen or app, and look up iPhone, iPad and Apple Watch screen sizes and iOS font sizes. Read-only tools. Official server run by 234 Native. Hosted Streamable HTTP server at https://234native.com/api/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A 234 Native account is required; a free account gets the free articles, screen sizes and font sizes, and Pro every article.",
+    icon: "https://234native.com/mcp-icon.png",
+    homepage: "https://234native.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://234native.com/api/mcp"],
+    },
+    remoteUrl: "https://234native.com/api/mcp",
+  },
+  {
     name: "mailveri",
     title: "MailVeri",
     description:
@@ -164,6 +177,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://public-api.wsmartsender.com/mcp"],
     },
     remoteUrl: "https://public-api.wsmartsender.com/mcp",
+  },
+  {
+    name: "finhot",
+    title: "FinHot",
+    description:
+      "Bilingual China and global financial market intelligence. Read clustered market-moving stories, hot topics, curated updates, daily and weekly briefs, and search primary filings and financial wires. 7 read-only tools. Official hosted Streamable HTTP server at https://finhot.wangdada8208.xyz/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key. English and Chinese output.",
+    icon: "https://finhot.wangdada8208.xyz/icon.png",
+    homepage: "https://finhot.wangdada8208.xyz/en",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://finhot.wangdada8208.xyz/api/mcp"],
+    },
+    remoteUrl: "https://finhot.wangdada8208.xyz/api/mcp",
   },
   {
     name: "sonnaru",
@@ -7131,5 +7157,17 @@ export const COMMUNITY_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://termal.in/mcp"],
     },
     remoteUrl: "https://termal.in/mcp",
+  },
+  {
+    name: "efile-mcp-mock",
+    title: "efile.technology Sandbox",
+    description:
+      "Sandbox modeled on IRS Modernized e-File for Forms 941, 941-X, 944 and 7004: build and check return XML, submit returns and read sandbox acknowledgements. 5 tools. Local stdio server from npm (MIT); needs Node.js. No network calls, no account and no API key. Test data only; it never connects to the IRS and cannot file anything. Not affiliated with the IRS.",
+    icon: "https://efile.technology/icon/512",
+    homepage: "https://efile.technology/docs",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-efile-mock"],
+    },
   },
 ];

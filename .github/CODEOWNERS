@@ -96,6 +96,7 @@
 /extensions/android                                                 @MohamedISoliman @3llomi
 /extensions/android-adb-input                                       @STAR-ZERO
 /extensions/android-screen-capture                                  @Leaking
+/extensions/android-tv-remote                                       @adventures92
 /extensions/android-versions                                        @bruce3x
 /extensions/android-weekly                                          @MohamedISoliman
 /extensions/andromeld                                               @heruoxin
@@ -222,6 +223,7 @@
 /extensions/banca-d-italia-currency-converter                       @FezVrasta
 /extensions/bang-dream-screenshot-search                            @LukeWei
 /extensions/bangumi                                                 @maxchang3
+/extensions/baocode-projects                                        @DedSecer
 /extensions/barassistant                                            @zhdenny
 /extensions/barcuts-companion                                       @czottmann
 /extensions/bark                                                    @koinzhang
@@ -738,6 +740,7 @@
 /extensions/delivery-tracker                                        @halprin @chrismessina
 /extensions/delphi-tools-raycast-extension                          @abeldebruijn
 /extensions/delta                                                   @lbvdev
+/extensions/deluxhost                                               @xmok
 /extensions/demo-flow                                               @1weiho
 /extensions/deno-deploy                                             @j3lte @pernielsentikaer
 /extensions/deployhq                                                @MelvinBrem @olafvanmidden
@@ -893,6 +896,7 @@
 /extensions/ebird                                                   @OozyGrub
 /extensions/echo-media-player-history                               @theodorejharding
 /extensions/ecosia-search                                           @MFCo
+/extensions/edge-pinyin-search                                      @iguohui
 /extensions/edgestore-raycast                                       @perfectbase
 /extensions/edits-by-instagram                                      @0xdhrv
 /extensions/effect-docs                                             @rvaccone
@@ -2226,6 +2230,7 @@
 /extensions/opsgenie                                                @ricoberger @xmok
 /extensions/opslevel                                                @DuckyC
 /extensions/orbit                                                   @michaelheckmann
+/extensions/orbit-desktop                                           @captenmasin
 /extensions/orbita                                                  @tcelestino
 /extensions/orbstack                                                @nicholasq @darklabs9
 /extensions/orc-pictures                                            @TheOrcDev
@@ -2878,6 +2883,7 @@
 /extensions/shadcn-vue                                              @selemondev @ridemountainpig
 /extensions/shakespearify                                           @Binary-Bytes
 /extensions/shape-calendar                                          @samuelkraft
+/extensions/shapelessai                                             @FirstClassTree
 /extensions/sharding-tools                                          @kevinwang0224
 /extensions/share-a-quote                                           @alexi-build
 /extensions/share-my-code                                           @jairaume
@@ -3344,7 +3350,7 @@
 /extensions/tuck                                                    @coderhoades
 /extensions/tududi                                                  @ariedov @jaredcat
 /extensions/tuneblade                                               @KibbeWater
-/extensions/tunnelblick                                             @SamuelNitsche @vkhitrin
+/extensions/tunnelblick                                             @SamuelNitsche @vkhitrin @PanMisza
 /extensions/tuple                                                   @stephendolan
 /extensions/turso                                                   @Spioune
 /extensions/tutti                                                   @BarryBarrywu
@@ -3512,6 +3518,7 @@
 /extensions/voicenotes                                              @ParzivalWins
 /extensions/volumio-control                                         @riclib
 /extensions/vortex                                                  @stackingsaunter
+/extensions/voyager                                                 @paakjong
 /extensions/vps-explorer                                            @Abdullah-Dev115
 /extensions/vue-router-docs                                         @jeffnawroth
 /extensions/vuejobs                                                 @abusiraj84
