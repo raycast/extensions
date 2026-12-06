@@ -12,6 +12,7 @@ import {
   WebAction,
 } from "./components/library";
 import { QuickSaveAction } from "./save-bookmark";
+import type { Bookmark } from "./types";
 
 type FirstPage = Awaited<ReturnType<typeof loadFirstBookmarkPage>>;
 
@@ -32,16 +33,18 @@ export function BookmarkList({ account, group, name }: { account: string; group?
   const first = bookmarks.data;
   const current = first?.search === query && first.collection === collection;
   const remainderAbort = useRef<AbortController | null>(null);
-  // Keep the cached first page visible while the hook fetches the rest.
+  const [progress, setProgress] = useState<{ loadId: string; bookmarks: Bookmark[] }>();
+  // Keep successful pages visible even if a later page cannot be fetched.
   const remaining = usePromise(
     async (key: string, page: FirstPage | undefined) => {
       const signal = remainderAbort.current?.signal;
       if (!page || !signal) return;
       const loaded = new Map(page.bookmarks.map((bookmark) => [bookmark.id, bookmark]));
       for await (const batch of loadRemainingBookmarkPages(key, page, signal)) {
+        if (signal.aborted) return;
         for (const bookmark of batch) loaded.set(bookmark.id, bookmark);
+        setProgress({ loadId: page.loadId, bookmarks: [...loaded.values()] });
       }
-      return { loadId: page.loadId, bookmarks: [...loaded.values()] };
     },
     [account, first],
     {
@@ -51,8 +54,7 @@ export function BookmarkList({ account, group, name }: { account: string; group?
     },
   );
 
-  const loaded =
-    remaining.data?.loadId === first?.loadId && remaining.data ? remaining.data.bookmarks : first?.bookmarks;
+  const loaded = progress?.loadId === first?.loadId && progress ? progress.bookmarks : first?.bookmarks;
   const visible = useMemo(() => {
     if (current) return loaded ?? [];
     const needle = query.toLocaleLowerCase();

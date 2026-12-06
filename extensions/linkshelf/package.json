@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "linkshelf",
   "title": "LinkShelf",
-  "description": "Search bookmarks, browse collections, and save links from Raycast. Requires a free LinkShelf account.",
+  "description": "Search bookmarks, browse collections, and save links with a free LinkShelf account.",
   "icon": "linkshelf-rounded.png",
   "author": "btwitskaif69",
   "categories": [
