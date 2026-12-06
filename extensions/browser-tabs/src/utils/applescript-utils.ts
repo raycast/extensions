@@ -75,7 +75,9 @@ const jumpToChromeTab = async (browser: string, tab: Tab) => {
 
 export const jumpToBrowserTab = async (browser: Application, tab: Tab) => {
   if (browser.bundleId === ARC_BUNDLE_ID || browser.bundleId === DIA_BUNDLE_ID) {
-    return await runAppleScriptOnArcAndDiaTab(browser, tab, "select", true);
+    // Arc selects a tab with `select`; Dia's scripting dictionary uses `focus` instead.
+    const action = browser.bundleId === DIA_BUNDLE_ID ? "focus" : "select";
+    return await runAppleScriptOnArcAndDiaTab(browser, tab, action, true);
   } else {
     const webKitRet = await jumpToWebkitTab(browser.name, tab);
     if (isEmpty(webKitRet)) {
@@ -91,20 +93,31 @@ export const jumpToBrowserTab = async (browser: Application, tab: Tab) => {
   }
 };
 
-function scriptOnArcAndDia(browser: Application, tab: Tab, action: string, activate = false) {
+// The tab's URL and window id come from the browser, so they are passed as arguments
+// instead of being written into the script source.
+function scriptOnArcAndDia(browser: Application, action: string, activate = false) {
   return `
-tell application "${browser.name}"
+on run argv
+  set targetURL to item 1 of argv
+  set targetWindowId to item 2 of argv
+  tell application "${browser.name}"
     if (count of windows) is 0 then
         make new window
     end if
     set foundTab to false
-    repeat with aTab in every tab of first window
-        set currentURL to URL of aTab
-        if currentURL is equal to "${tab.url}" then
-            set foundTab to true
-            tell aTab to ${action}
-            exit repeat 
+    repeat with aWindow in every window
+        -- Only look in the tab's own window so a duplicate URL elsewhere isn't focused or closed.
+        if targetWindowId is "" or ((id of aWindow) as text) is targetWindowId then
+            repeat with aTab in every tab of aWindow
+                set currentURL to URL of aTab
+                if currentURL is equal to targetURL then
+                    set foundTab to true
+                    tell aTab to ${action}
+                    exit repeat
+                end if
+            end repeat
         end if
+        if foundTab then exit repeat
     end repeat
     if foundTab is false then
         error "Tab not found"
@@ -112,13 +125,14 @@ tell application "${browser.name}"
     if ${activate} then
         activate
     end if
-end tell
+  end tell
+end run
     `;
 }
 
 const runAppleScriptOnArcAndDiaTab = async (browser: Application, tab: Tab, action: string, activate = false) => {
   try {
-    return await runAppleScript(scriptOnArcAndDia(browser, tab, action, activate));
+    return await runAppleScript(scriptOnArcAndDia(browser, action, activate), [tab.url, tab.windowId]);
   } catch (e) {
     console.error(`Error runAppleScriptOnArcAndDiaTab for ${browser.name}`);
     return String(e);
