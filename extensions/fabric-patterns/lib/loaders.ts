@@ -2,7 +2,7 @@
 // (plain -x/-X print "No Contexts"/"No Sessions" lines that would parse as
 // items). Descriptions and counts are read from fabric's own files.
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { type ModelRow, parseModels } from "./models";
@@ -68,6 +68,20 @@ export async function listNames(fabricPath: string, flag: string, env?: NodeJS.P
 
 /** A list load that fails open: dropdowns and checks get `[]` instead of an error. */
 export const orEmpty = <T>(p: Promise<T[]>): Promise<T[]> => p.catch(() => []);
+
+/** The first `bytes` of a file (a run's lead needs only its first prose line); undefined when unreadable. */
+export function readHead(path: string, bytes = 4096): string | undefined {
+  let fd: number | undefined;
+  try {
+    fd = openSync(path, "r");
+    const buf = Buffer.alloc(bytes);
+    return buf.subarray(0, readSync(fd, buf, 0, bytes, 0)).toString("utf8");
+  } catch {
+    return undefined;
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+  }
+}
 
 export function readText(path: string): string | undefined {
   try {
@@ -160,6 +174,9 @@ export function readStrategy(name: string, dir = STRATEGIES_DIR): Strategy | und
   }
 }
 
+/** Whether a profile value is YAML true: true, True or TRUE, quoted or not (profileKey strips quotes and comments). */
+export const isYamlTrue = (v: string | undefined) => v?.trim().toLowerCase() === "true";
+
 /** One top-level `key: value` from a run-profile YAML: quotes and a trailing `# comment` stripped; empty → undefined. */
 export function profileKey(yaml: string, k: string): string | undefined {
   const m = new RegExp(`^${k}:[ \\t]*(?:"([^"\\n]*)"|'([^'\\n]*)'|([^#\\n]*?))[ \\t]*(?:#.*)?$`, "m").exec(yaml);
@@ -190,6 +207,8 @@ export interface ProfileItem {
   path: string;
   model?: string;
   vendor?: string;
+  /** The settings it holds that Raycast AI can't apply, by their form titles (ISC-138.3). */
+  aiDropped?: string[];
 }
 
 /** Run profiles are `--config` YAML files in the extension's support folder. */
@@ -207,6 +226,10 @@ export function loadProfiles(dir: string): ProfileItem[] {
       path: join(dir, f),
       model: profileKey(yaml, "model"),
       vendor: profileKey(yaml, "vendor"),
+      aiDropped: [
+        ...(profileKey(yaml, "topp") ? ["Top P"] : []),
+        ...(isYamlTrue(profileKey(yaml, "suppressThink")) ? ["Strip <think> tags"] : []),
+      ],
     };
   });
 }
