@@ -1,6 +1,6 @@
 # OmniFocus Changelog
 
-## [Raycast API 2] - {PR_MERGE_DATE}
+## [Raycast API 2] - 2026-12-06
 
 ### Changed
 
