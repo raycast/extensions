@@ -75,10 +75,7 @@ function isScreen(value: unknown): value is Screen {
 }
 
 export async function enumerateScreens(): Promise<Screen[]> {
-  const stdout = await runAppleScript(SCREEN_ENUMERATION_JXA, [], {
-    language: "JavaScript",
-    humanReadableOutput: false,
-  });
+  const stdout = await runAppleScript(SCREEN_ENUMERATION_JXA, { language: "JavaScript" });
   const screens: unknown = JSON.parse(stdout.trim());
 
   if (!Array.isArray(screens) || screens.length === 0 || !screens.every(isScreen)) {

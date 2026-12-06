@@ -30,7 +30,7 @@ async function copyPngImage(file: string): Promise<void> {
 async function pastePngImage(file: string): Promise<void> {
   await copyPngImage(file);
   try {
-    await runAppleScript(CMD_V_JXA, [], { language: "JavaScript" });
+    await runAppleScript(CMD_V_JXA, { language: "JavaScript" });
   } catch {
     throw new Error(
       "Pressing Cmd-V failed. Allow Raycast in System Settings > Privacy & Security > Accessibility (required by the Image paste mode).",
