@@ -4,8 +4,9 @@ import { apiKeyFrom, defaultEffort, loadModels, MISSING_KEY, VibeError } from ".
 
 export const getModels: AI.GetModels = async () => {
   const apiKey = apiKeyFrom(getPreferenceValues<Preferences>());
-  // Without a key there is nothing to list yet; Refresh Models opens the preferences to add one.
-  if (!apiKey) return [];
+  // Fail instead of returning no models: Raycast keeps the models it already had when a refresh fails,
+  // so clearing the key doesn't remove the models selected in existing chats.
+  if (!apiKey) throw new VibeError(MISSING_KEY);
   const models = await loadModels(apiKey);
   return models.map((model): AI.RegisteredModel => ({
     id: model.id,

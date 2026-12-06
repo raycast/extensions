@@ -47,7 +47,7 @@ export type VibeModel = {
 
 export class VibeError extends Error {}
 
-export const MISSING_KEY = "Add your Mistral Vibe API key in the extension preferences, then run Refresh Models.";
+export const MISSING_KEY = "Add your Mistral API key in the extension preferences.";
 
 export function apiKeyFrom(preferences: { apiKey?: string }) {
   return preferences.apiKey?.trim() || undefined;
