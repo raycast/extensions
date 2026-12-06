@@ -2,6 +2,11 @@
 
 Search and open your **Preview++** workspaces, workspace groups (`Workspace >> Group`), and independent groups.
 
+## Choose Your Branch
+
+- **Raycast**: Use the [`main` branch](https://github.com/CptChangotra/raycast-previewplusplus/tree/main) (or install directly from the Raycast Store).
+- **Tinycast**: Use the [`tinycast` branch](https://github.com/CptChangotra/raycast-previewplusplus/tree/tinycast) for the zero-dependency Tinycast build and installer.
+
 ## Requirements
 
 - **macOS**
@@ -10,11 +15,11 @@ Search and open your **Preview++** workspaces, workspace groups (`Workspace >> G
 
 ## Commands
 
-| Command | Description |
-| --- | --- |
+| Command                     | Description                                                                                                                                                                           |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Open Workspace or Group** | Unified searchable launcher across Workspaces, Workspace Groups, and Independent Groups, with a type filter dropdown and drill-down into each workspace's groups and saved open tabs. |
-| **Open Workspace** | Browse and open saved Preview++ workspaces, reveal workspace folders in Finder, or copy folder paths and IDs. |
-| **Open Group** | Browse Workspace Groups and Independent Groups, with a scope filter dropdown (`All Groups`, `Workspace Groups`, `Independent Groups`) and quick opening of the parent workspace. |
+| **Open Workspace**          | Browse and open saved Preview++ workspaces, reveal workspace folders in Finder, or copy folder paths and IDs.                                                                         |
+| **Open Group**              | Browse Workspace Groups and Independent Groups, with a scope filter dropdown (`All Groups`, `Workspace Groups`, `Independent Groups`) and quick opening of the parent workspace.      |
 
 ## Keyboard Shortcuts
 

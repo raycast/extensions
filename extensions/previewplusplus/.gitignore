@@ -5,3 +5,5 @@ tinycast-dist/
 /open-workspace.js
 /open-group.js
 .DS_Store
+.agents/hooks.json
+.cursor/hooks.json
