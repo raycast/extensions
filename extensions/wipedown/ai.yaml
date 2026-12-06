@@ -1,0 +1,50 @@
+instructions: |
+  Wipedown locks the user's keyboard and/or trackpad so they can clean their Mac.
+  - `seconds` is how long input stays locked, from 5 to 1800. Convert minutes to seconds ("2 minutes" = 120). Leave it out when the user names no duration.
+  - `lock` is "keyboard" or "trackpad" only when the user names just one of them; otherwise leave it out (both are locked).
+  - Set `screen` to true only when the user wants to clean the screen or display.
+  - Pass `theme` only when the user names one: greenhouse, neon, deepsea, cosmos, museum, crime or classic.
+  - After it starts, tell the user that input unlocks by itself when the time runs out, or early by holding left ⌘ + right ⌘.
+evals:
+  - input: "@wipedown lock my keyboard for a minute so I can clean it"
+    mocks:
+      start-cleaning: "Cleaning mode started. Input unlocks on its own when the time runs out."
+    expected:
+      - callsTool:
+          name: start-cleaning
+          arguments:
+            seconds: 60
+            lock: keyboard
+  - input: "@wipedown I want to wipe my keyboard and trackpad for 2 minutes"
+    mocks:
+      start-cleaning: "Cleaning mode started. Input unlocks on its own when the time runs out."
+    expected:
+      - callsTool:
+          name: start-cleaning
+          arguments:
+            seconds: 120
+  - input: "@wipedown clean my trackpad"
+    mocks:
+      start-cleaning: "Cleaning mode started. Input unlocks on its own when the time runs out."
+    expected:
+      - callsTool:
+          name: start-cleaning
+          arguments:
+            lock: trackpad
+  - input: "@wipedown black out the screen for 30 seconds, I need to clean the display"
+    mocks:
+      start-cleaning: "Cleaning mode started. Input unlocks on its own when the time runs out."
+    expected:
+      - callsTool:
+          name: start-cleaning
+          arguments:
+            seconds: 30
+            screen: true
+  - input: "@wipedown start a clean in the deep sea theme"
+    mocks:
+      start-cleaning: "Cleaning mode started. Input unlocks on its own when the time runs out."
+    expected:
+      - callsTool:
+          name: start-cleaning
+          arguments:
+            theme: deepsea
