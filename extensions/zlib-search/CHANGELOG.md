@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [File Format Filter] - {PR_MERGE_DATE}
+
+### Added
+
+- **File Formats** preference: set it to `epub` (or a list such as `epub, pdf`) and Search Books only shows books in those formats. Leave it blank to show all formats
+- The search bar shows which formats are active, and the "Search on the Z-Library website" row applies the same formats
+
 ## [Install Docs Update] - 2026-11-25
 
 ### Changed
