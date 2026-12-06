@@ -1,7 +1,9 @@
 import { LocalStorage, Toast, open, showToast } from "@raycast/api";
 import {
   ACCESS_CACHE_KEY,
+  API_BASE,
   AUTH_API_URL,
+  PENDING_SIGN_IN_KEY,
   PRODUCT,
   SESSION_TOKEN_KEY,
 } from "./constants";
@@ -10,7 +12,6 @@ import { readJson, writeJson } from "./storage";
 
 type DeviceStartResponse = {
   deviceCode?: unknown;
-  verificationUriComplete?: unknown;
   expiresIn?: unknown;
   interval?: unknown;
   error?: unknown;
@@ -23,6 +24,16 @@ type DeviceStatusResponse = {
   error?: unknown;
 };
 
+type PendingSignIn = {
+  deviceCode: string;
+  deadline: number;
+  interval: number;
+};
+
+type ApprovedSession = { token: string; access: ExtensionAccess };
+const DEVICE_CODE_PATTERN = /^[A-Za-z0-9_-]{16,256}$/;
+let approvalPoll: Promise<ApprovedSession> | undefined;
+
 export async function getSessionToken(): Promise<string> {
   return (await LocalStorage.getItem<string>(SESSION_TOKEN_KEY)) || "";
 }
@@ -31,23 +42,23 @@ export async function getCachedAccess(): Promise<ExtensionAccess | undefined> {
   return readJson<ExtensionAccess | undefined>(ACCESS_CACHE_KEY, undefined);
 }
 
-export async function refreshAccess(): Promise<{
+export async function refreshAccess(token: string): Promise<{
   token: string;
   access?: ExtensionAccess;
 }> {
-  const token = await getSessionToken();
   if (!token) return { token: "" };
 
   try {
     const response = await fetch(`${AUTH_API_URL}/entitlements/me`, {
+      redirect: "error",
       headers: {
         accept: "application/json",
         authorization: `Bearer ${token}`,
       },
     });
 
-    if (response.status === 401 || response.status === 403) {
-      await clearSession();
+    if (response.status === 401) {
+      await clearSession(token);
       return { token: "" };
     }
 
@@ -57,17 +68,16 @@ export async function refreshAccess(): Promise<{
 
     const payload = (await response.json()) as Record<string, unknown>;
     const access = normalizeAccess(payload.access);
-    if (access) await writeJson(ACCESS_CACHE_KEY, access);
+    if (access && (await getSessionToken()) === token) {
+      await writeJson(ACCESS_CACHE_KEY, access);
+    }
     return { token, access };
   } catch {
     return { token, access: await getCachedAccess() };
   }
 }
 
-export async function beginSignIn(): Promise<{
-  token: string;
-  access: ExtensionAccess;
-}> {
+export async function beginSignIn(): Promise<ApprovedSession> {
   const toast = await showToast({
     style: Toast.Style.Animated,
     title: "Opening IconSearch sign-in",
@@ -77,6 +87,7 @@ export async function beginSignIn(): Promise<{
   try {
     const startResponse = await fetch(`${AUTH_API_URL}/device/start`, {
       method: "POST",
+      redirect: "error",
       headers: {
         "Content-Type": "application/json",
         accept: "application/json",
@@ -93,57 +104,27 @@ export async function beginSignIn(): Promise<{
       );
 
     const deviceCode = stringFrom(startPayload.deviceCode);
-    const verificationUrl = stringFrom(startPayload.verificationUriComplete);
-    if (!deviceCode || !verificationUrl)
+    if (!DEVICE_CODE_PATTERN.test(deviceCode))
       throw new Error("The sign-in response was incomplete.");
-
-    await open(verificationUrl);
 
     const expiresIn = numberFrom(startPayload.expiresIn, 600);
     const interval = Math.max(2, numberFrom(startPayload.interval, 3));
-    const deadline = Date.now() + expiresIn * 1000;
+    const pending = {
+      deviceCode,
+      deadline: Date.now() + expiresIn * 1000,
+      interval,
+    };
+    await writeJson(PENDING_SIGN_IN_KEY, pending);
     toast.title = "Waiting for approval";
     toast.message =
       "Finish sign-in in your browser. Raycast will update automatically.";
 
-    while (Date.now() < deadline) {
-      await delay(interval * 1000);
-
-      const statusResponse = await fetch(`${AUTH_API_URL}/device/status`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          accept: "application/json",
-        },
-        body: JSON.stringify({ deviceCode }),
-      });
-      const statusPayload =
-        (await statusResponse.json()) as DeviceStatusResponse;
-      const status = stringFrom(statusPayload.status);
-
-      if (status === "pending") continue;
-      if (status === "authorized") {
-        const token = stringFrom(statusPayload.token);
-        const access = normalizeAccess(statusPayload.access);
-        if (!token || !access)
-          throw new Error("The approved session was incomplete.");
-
-        await LocalStorage.setItem(SESSION_TOKEN_KEY, token);
-        await writeJson(ACCESS_CACHE_KEY, access);
-
-        toast.style = Toast.Style.Success;
-        toast.title = "IconSearch connected";
-        toast.message = formatAccessLabel(access);
-        return { token, access };
-      }
-
-      throw new Error(
-        stringFrom(statusPayload.error) ||
-          "The sign-in link expired. Please try again.",
-      );
-    }
-
-    throw new Error("The sign-in link expired. Please try again.");
+    await openApprovalLink(deviceCode);
+    const session = await pollApproval(pending);
+    toast.style = Toast.Style.Success;
+    toast.title = "IconSearch connected";
+    toast.message = formatAccessLabel(session.access);
+    return session;
   } catch (error) {
     toast.style = Toast.Style.Failure;
     toast.title = "Could not connect IconSearch";
@@ -153,12 +134,98 @@ export async function beginSignIn(): Promise<{
   }
 }
 
+export async function resumeSignIn(): Promise<ApprovedSession | undefined> {
+  const pending = await readJson<PendingSignIn | undefined>(
+    PENDING_SIGN_IN_KEY,
+    undefined,
+  );
+  if (!pending) return;
+  return pollApproval(pending);
+}
+
+export async function reopenSignIn(): Promise<void> {
+  const pending = await readJson<PendingSignIn | undefined>(
+    PENDING_SIGN_IN_KEY,
+    undefined,
+  );
+  if (!pending || !DEVICE_CODE_PATTERN.test(pending.deviceCode)) {
+    throw new Error("The approval link isn’t ready. Try again in a moment.");
+  }
+  if (Date.now() >= pending.deadline) {
+    throw new Error("The approval link has expired. Start sign-in again.");
+  }
+  await openApprovalLink(pending.deviceCode);
+}
+
+function openApprovalLink(deviceCode: string) {
+  const url = new URL("/connect", API_BASE);
+  url.searchParams.set("product", PRODUCT);
+  url.searchParams.set("code", deviceCode);
+  return open(url.toString());
+}
+
+function pollApproval(pending: PendingSignIn): Promise<ApprovedSession> {
+  approvalPoll ??= waitForApproval(pending).finally(() => {
+    approvalPoll = undefined;
+  });
+  return approvalPoll;
+}
+
+async function waitForApproval({
+  deviceCode,
+  deadline,
+  interval,
+}: PendingSignIn): Promise<ApprovedSession> {
+  while (Date.now() < deadline) {
+    const statusResponse = await fetch(`${AUTH_API_URL}/device/status`, {
+      method: "POST",
+      redirect: "error",
+      headers: {
+        "Content-Type": "application/json",
+        accept: "application/json",
+      },
+      body: JSON.stringify({ deviceCode }),
+    });
+    const statusPayload = (await statusResponse.json()) as DeviceStatusResponse;
+    const status = stringFrom(statusPayload.status);
+
+    if (status === "pending") {
+      await delay(interval * 1000);
+      continue;
+    }
+    if (status === "authorized") {
+      const token = stringFrom(statusPayload.token);
+      const access = normalizeAccess(statusPayload.access);
+      if (!token || !access)
+        throw new Error("The approved session was incomplete.");
+
+      await writeJson(ACCESS_CACHE_KEY, access);
+      await LocalStorage.setItem(SESSION_TOKEN_KEY, token);
+      await LocalStorage.removeItem(PENDING_SIGN_IN_KEY);
+      return { token, access };
+    }
+
+    if (status === "expired" || status === "invalid" || status === "consumed") {
+      await LocalStorage.removeItem(PENDING_SIGN_IN_KEY);
+    }
+    throw new Error(
+      stringFrom(statusPayload.error) ||
+        (status === "consumed"
+          ? "This sign-in link was already used. Start sign-in again."
+          : "Could not finish account approval. Try connecting again."),
+    );
+  }
+  await LocalStorage.removeItem(PENDING_SIGN_IN_KEY);
+  throw new Error("The sign-in link expired. Please try again.");
+}
+
 export async function signOut(): Promise<void> {
   const token = await getSessionToken();
   if (token) {
     try {
       await fetch(`${AUTH_API_URL}/device/revoke`, {
         method: "POST",
+        redirect: "error",
         headers: { authorization: `Bearer ${token}` },
       });
     } catch {
@@ -166,14 +233,16 @@ export async function signOut(): Promise<void> {
     }
   }
 
-  await clearSession();
+  await clearSession(token);
+  await LocalStorage.removeItem(PENDING_SIGN_IN_KEY);
   await showToast({
     style: Toast.Style.Success,
     title: "Signed out of IconSearch",
   });
 }
 
-export async function clearSession(): Promise<void> {
+async function clearSession(expectedToken: string): Promise<void> {
+  if ((await getSessionToken()) !== expectedToken) return;
   await LocalStorage.removeItem(SESSION_TOKEN_KEY);
   await LocalStorage.removeItem(ACCESS_CACHE_KEY);
 }
