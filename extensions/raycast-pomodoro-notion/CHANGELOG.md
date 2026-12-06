@@ -1,6 +1,6 @@
 # PomoNotion Raycast Extension Changelog
 
-## [1.1.0] - {PR_MERGE_DATE}
+## [1.1.0] - 2026-12-06
 
 - Add repeating snooze alarms after planned end (default every 15 minutes; configurable 1–60)
 - Force the finish UI after 60 minutes of overtime
