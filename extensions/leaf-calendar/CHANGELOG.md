@@ -1,6 +1,6 @@
 # Leaf Calendar Changelog
 
-## [Microsoft Store Link] - {PR_MERGE_DATE}
+## [Microsoft Store Link] - 2026-12-06
 
 - Added a link to Leaf Calendar on the Microsoft Store to the README.
 
