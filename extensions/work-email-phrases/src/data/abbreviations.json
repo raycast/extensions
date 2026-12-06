@@ -1,0 +1,2060 @@
+[
+  {
+    "slug": "eod",
+    "abbr": "EOD",
+    "standsFor": "End of day",
+    "group": "Deadlines and timing",
+    "answer": "EOD means \"end of day\". In a work email it usually means by the end of the recipient's working day, not midnight, so \"I'll send it EOD\" means you can expect it before people log off.",
+    "use": [
+      "EOD is a soft deadline. When a colleague writes \"can you review this by EOD?\", they mean before you finish work today. Most people read that as somewhere between 5 and 7 pm, though a few treat it as \"before I check my inbox tomorrow morning\".",
+      "The catch is time zones. If you're in New York and your manager is in London, \"EOD\" could be 6 pm your time or 6 pm theirs, and those are five hours apart. Teams that work across regions usually stop using EOD for real deadlines and write \"by 5 pm GMT\" instead.",
+      "Next to COB and EOB, EOD is the most casual. COB and EOB point at the end of business hours specifically; EOD is looser and more common in chat and tech teams."
+    ],
+    "examples": [
+      "I'll have the revised deck to you by EOD.",
+      "Can you confirm the numbers EOD Thursday? Finance closes the month on Friday morning.",
+      "Not urgent, EOD tomorrow is fine."
+    ],
+    "skip": "Skip it when a missed deadline actually costs something, when the reader is in another time zone, or when you're writing to a client who may not know the term. Also skip it in anything medical: on prescriptions and care notes, EOD traditionally means \"every other day\".",
+    "instead": ["\"By 5 pm ET today\"", "\"Before you log off today\"", "\"By the end of Thursday, your time\""]
+  },
+  {
+    "slug": "cob",
+    "abbr": "COB",
+    "standsFor": "Close of business",
+    "group": "Deadlines and timing",
+    "answer": "COB means \"close of business\": the end of the business day, usually 5 pm in the office's local time. \"Please reply by COB Friday\" means before the office shuts on Friday.",
+    "use": [
+      "COB is the more formal cousin of EOD. You'll see it a lot in banking, government, law and procurement, where the end of business hours is when things like payments and filings actually cut off.",
+      "Because it refers to business hours, COB has a firmer edge than EOD. \"COB\" quietly says the office's hours, often 5 pm, while EOD can stretch into the evening for someone working late.",
+      "The same time zone problem applies. \"COB\" is the close of business wherever the writer is unless they say otherwise, and a supplier in another country may reasonably read it as their own."
+    ],
+    "examples": [
+      "Signed copies need to reach us by COB on the 28th.",
+      "We'll confirm the allocation by COB today.",
+      "If we don't hear back by COB, we'll assume the dates work."
+    ],
+    "skip": "Skip it in casual internal chat (it can sound stiff) and anywhere the reader works different hours, like a shift team or a contractor abroad. For contracts and payment deadlines, give the exact date, time and time zone.",
+    "instead": ["\"By 5 pm Eastern on Friday 28 March\"", "\"Before the office closes today\""]
+  },
+  {
+    "slug": "eob",
+    "abbr": "EOB",
+    "standsFor": "End of business",
+    "group": "Deadlines and timing",
+    "answer": "EOB means \"end of business\", the end of the working day, and it's interchangeable with COB. One warning: in US health insurance, an EOB is an \"explanation of benefits\" statement, so context matters.",
+    "use": [
+      "EOB works exactly like COB: it sets a deadline at the end of the working day. You'll see it most in large corporate offices and in emails from global teams, where \"please share by EOB\" is a standard way to close a request.",
+      "It's a little less familiar to American readers than COB or EOD, partly because \"EOB\" means something else in their lives. Anyone who has dealt with US health insurance knows an EOB as the statement that explains what a claim paid."
+    ],
+    "examples": [
+      "Please share the updated tracker by EOB.",
+      "Approvals are due EOB Wednesday.",
+      "I'll be in workshops all day but will reply before EOB."
+    ],
+    "skip": "Avoid it with US clients, anyone in healthcare or insurance, and for any deadline with consequences. COB is the more widely recognised version if you want an abbreviation at all.",
+    "instead": ["\"By the end of the working day\"", "\"By 6 pm today (GMT)\""]
+  },
+  {
+    "slug": "asap",
+    "abbr": "ASAP",
+    "standsFor": "As soon as possible",
+    "group": "Deadlines and timing",
+    "answer": "ASAP means \"as soon as possible\". It signals urgency without giving a deadline, which is exactly why it often backfires: the sender thinks \"within the hour\" and the reader thinks \"this week\".",
+    "use": [
+      "People say it both ways: as letters (A-S-A-P) or as a word (\"ay-sap\"). In writing it's usually capitals.",
+      "ASAP carries more pressure than it looks like it does. Sent to a peer, it reads as urgent. Sent to someone more senior, or to a supplier you need a favour from, it can come across as an order. And if every request is ASAP, none of them is.",
+      "The real weakness is that it contains no time. If you need something by 3 pm, \"ASAP\" leaves the reader to guess whether 3 pm counts, and it gives them nothing to plan around."
+    ],
+    "examples": [
+      "Can you send me the signed copy ASAP? The courier comes at 4.",
+      "Let me know ASAP if the venue falls through.",
+      "I'll get back to you ASAP, probably tomorrow morning."
+    ],
+    "skip": "Skip it with clients, senior people and anyone outside your team. Skip it in subject lines too, where \"URGENT\" and \"ASAP\" tend to get skimmed past or resented.",
+    "instead": [
+      "\"Could you send this by 3 pm? We're presenting at 4.\"",
+      "\"Whenever you get a moment today\"",
+      "\"This is time-sensitive because…\" followed by the reason"
+    ]
+  },
+  {
+    "slug": "eta",
+    "abbr": "ETA",
+    "standsFor": "Estimated time of arrival",
+    "group": "Deadlines and timing",
+    "answer": "ETA means \"estimated time of arrival\". At work it has stretched to mean when anything is expected, so \"what's the ETA on the report?\" means \"when will the report be ready?\"",
+    "use": [
+      "ETA started with travel and shipping, and you'll still see it that way: a courier's ETA, a flight's ETA. In office email it's become a quick way to ask when something will be done.",
+      "Asking \"any ETA?\" is fine with colleagues, but on its own it can feel like a nudge. Adding context helps: \"any ETA? I'm planning the week\" tells the person why you're asking and that you aren't chasing them.",
+      "When you give an ETA, make it an actual time and say how sure you are. \"ETA Thursday afternoon, maybe Friday if legal has comments\" is far more useful than \"ETA soon\"."
+    ],
+    "examples": [
+      "Do you have an ETA for the design files?",
+      "Shipment left Rotterdam this morning, ETA at the warehouse is Tuesday.",
+      "ETA on the fix is about an hour. I'll update this thread when it's live."
+    ],
+    "skip": "With customers, \"when do you expect…\" sounds warmer than \"ETA?\". And if you're planning travel to the UK or Canada, note that ETA also means an Electronic Travel Authorisation, the visa-style permit.",
+    "instead": ["\"When do you think this will be ready?\"", "\"Expected Thursday afternoon\""]
+  },
+  {
+    "slug": "pfa",
+    "abbr": "PFA",
+    "standsFor": "Please find attached",
+    "group": "Sending, replying and forwarding",
+    "answer": "PFA means \"please find attached\": there's a file with the email. If it landed in your inbox, it most likely came from a colleague, supplier or offshore team in South Asia, where it's standard office shorthand. Most American and British readers never use it.",
+    "use": [
+      "If you work with an outsourced team, a supplier in India or a global shared-services centre, you've probably had emails that say \"PFA the report\" and nothing else. Over there it's so common it barely counts as an abbreviation, and nobody means it curtly.",
+      "In the US and UK it doesn't travel well. Plenty of people genuinely don't know what it means, and even those who do may read a bare \"PFA\" as curt. The full phrase, \"please find attached\", is understood everywhere but sounds old-fashioned to many British and American readers, who'd more naturally write \"I've attached\".",
+      "Grammatically, \"PFA the invoice\" and \"please find attached the invoice\" are both fine. \"Please find the attached invoice\" is fine too. What matters more is saying what the file is and what you want the reader to do with it."
+    ],
+    "examples": [
+      "PFA the signed agreement for your records.",
+      "Hi Sarah, PFA the October timesheet. Let me know if anything needs changing.",
+      "PFA. (On its own, this is the version that feels abrupt.)"
+    ],
+    "skip": "Skip it with international clients, in a first email to someone new and in job applications. In all three, a short sentence that names the file does a better job.",
+    "instead": [
+      "\"I've attached the October invoice.\"",
+      "\"Attached is the signed agreement.\"",
+      "\"Here's the deck from today's call.\""
+    ]
+  },
+  {
+    "slug": "re",
+    "abbr": "Re:",
+    "standsFor": "Regarding (in reply to)",
+    "group": "Sending, replying and forwarding",
+    "answer": "\"Re:\" at the start of a subject line means the email is a reply. Your email app adds it when you press Reply. In the body of an email, \"re\" on its own means \"regarding\" or \"about\".",
+    "use": [
+      "Most people assume Re: stands for \"reply\". It doesn't quite. It comes from the Latin \"in re\", meaning \"in the matter of\". The email standard, RFC 5322, describes exactly this: a reply's subject can start with \"Re: \" followed by the original subject.",
+      "You'll also see \"re\" in the body of emails and letters as a short way to say \"about\": \"Quick question re the invoice\". That's fine in internal email and reads as slightly clipped in formal writing.",
+      "Replies to replies don't need \"Re: Re: Re:\". Most email apps collapse it to one, and if yours doesn't, you can delete the extras."
+    ],
+    "examples": [
+      "Re: Contract renewal for 2027",
+      "Quick question re Friday's offsite: is it still in person?",
+      "Following up re the refund I requested on 3 October."
+    ],
+    "skip": "Don't start a brand new email with \"Re:\" to make it look like a reply. People notice, and spam filters treat it as a warning sign. In formal writing, \"regarding\" or \"about\" reads better than \"re\" in a sentence.",
+    "instead": ["\"Regarding the invoice…\"", "\"About Friday's offsite…\""]
+  },
+  {
+    "slug": "fwd",
+    "abbr": "Fwd:",
+    "standsFor": "Forwarded",
+    "group": "Sending, replying and forwarding",
+    "answer": "\"Fwd:\" or \"FW:\" at the start of a subject line means the email was forwarded: someone received it and passed it on to you. Gmail and Apple Mail use \"Fwd:\"; Outlook uses \"FW:\".",
+    "use": [
+      "The prefix is added automatically when you press Forward. The difference between \"Fwd:\" and \"FW:\" is only about which app sent it: Outlook writes \"FW:\", while Gmail and Apple Mail write \"Fwd:\".",
+      "The thing people get wrong isn't the prefix, it's forwarding with no note. A forwarded thread with nothing on top makes the reader dig through it to find out what you want. One line (\"Can you answer Emma's question at the bottom?\") saves them that."
+    ],
+    "examples": [
+      "Fwd: Invoice #4471 from Northline Printing",
+      "FW: Updated travel policy",
+      "Forwarding this so you have the background. The question for you is in the last message."
+    ],
+    "skip": "Think twice before forwarding a long thread. Earlier messages may include things the new reader shouldn't see, like pricing, comments about them or personal details. Sometimes it's better to write a fresh email that summarises the point.",
+    "instead": ["A fresh email with a one-paragraph summary", "Forward, but start with a line saying what you need"]
+  },
+  {
+    "slug": "cc",
+    "abbr": "CC",
+    "standsFor": "Carbon copy",
+    "group": "Sending, replying and forwarding",
+    "answer": "CC means \"carbon copy\". People in the CC field get a copy of the email and everyone can see they were included. By convention, the people in To are expected to act; the people in CC are just being kept in the loop.",
+    "use": [
+      "The name goes back to typewriters, when a sheet of carbon paper made a second copy of a letter. Email kept the idea, and the email standard (RFC 5322) still describes the Cc field as \"Carbon Copy\".",
+      "The unwritten rule: To is for people who need to do something, CC is for people who need to know. If you CC someone, don't expect a reply from them. If you're CC'd, you usually don't need to answer.",
+      "CC can also send a message by itself. Copying someone's manager into a request can read as pressure, even if you didn't mean it that way. If that's the reason, it's often kinder to ask the person directly first."
+    ],
+    "examples": [
+      "I've cc'd Laura, who handles billing, so she can confirm the amount.",
+      "CC: Finance team",
+      "Moving Tom to cc, since he only needs to stay informed from here."
+    ],
+    "skip": "Don't CC large groups who don't know each other: everyone's address is visible, and one \"Reply All\" fills twenty inboxes. Use BCC for that.",
+    "instead": ["Put people who must act in To", "Use BCC for big lists of outside contacts"]
+  },
+  {
+    "slug": "bcc",
+    "abbr": "BCC",
+    "standsFor": "Blind carbon copy",
+    "group": "Sending, replying and forwarding",
+    "answer": "BCC means \"blind carbon copy\". People you add to BCC get the email, but nobody else can see they were included. It's mainly used to email a group without sharing everyone's address.",
+    "use": [
+      "The best use of BCC is protecting addresses. If you're emailing forty customers or event guests who don't know each other, put them all in BCC so no one can see, copy or reply-all to the list.",
+      "A common habit: when someone introduces you, you reply and move them to BCC with a line like \"moving Sam to BCC to spare their inbox\". That's polite, and it lets them see you followed up.",
+      "The awkward use is quietly copying in your boss or a lawyer on a tense conversation. It works until the BCC'd person hits Reply All, which reveals they were there all along."
+    ],
+    "examples": [
+      "Thanks for the intro, Sam! Moving you to BCC.",
+      "All 60 attendees were BCC'd on the venue update.",
+      "BCC: me (so I keep a copy in my own inbox)"
+    ],
+    "skip": "Skip it when hiding a recipient would feel deceptive if it came out. If someone ought to be part of the conversation, CC them openly. If you're BCC'd, reply only to the sender.",
+    "instead": ["CC openly when it's fair for everyone to know", "A mailing tool for big lists you email often"]
+  },
+  {
+    "slug": "attn",
+    "abbr": "Attn",
+    "standsFor": "Attention",
+    "group": "Sending, replying and forwarding",
+    "answer": "Attn means \"attention\" and is used to say who an email or letter is meant for, as in \"Attn: Accounts Payable\". It routes a message sent to a shared inbox or a company to the right person or team.",
+    "use": [
+      "Attn comes from letters and parcels, where \"Attn: Ms Patel\" on the envelope made sure the post room delivered it to the right desk. In email, it still earns its place when you're writing to a shared address like accounts@ or support@ and want the right person to pick it up.",
+      "It usually goes at the start of the subject line or the first line of the email. \"Attn: Accounts Payable, Invoice 2291 overdue\" tells the inbox triage person exactly where to send it."
+    ],
+    "examples": [
+      "Attn: Accounts Payable, Invoice 2291 for September",
+      "Attn: Hiring Manager, Product Designer application",
+      "Attn Legal: please review clause 7 before Thursday."
+    ],
+    "skip": "Don't use it for an email sent straight to one person's own address. It's already reached them, and \"Attn: John\" in John's inbox reads as oddly formal or a bit bossy.",
+    "instead": ["A greeting with their name: \"Hi John,\"", "\"For the attention of\" in very formal letters"]
+  },
+  {
+    "slug": "fyi",
+    "abbr": "FYI",
+    "standsFor": "For your information",
+    "group": "Sharing information and opinions",
+    "answer": "FYI means \"for your information\". It tells the reader the email is something to know about, not something to act on. Used carelessly, it can also sound pointed, as in \"FYI, this was due yesterday\".",
+    "use": [
+      "The most common use is a forwarded email with \"FYI\" on top. It's a quick way to say \"you should know this, but you don't need to do anything\". Many people never reply to an FYI, and that's the point.",
+      "Tone is the tricky part. \"FYI, the client loved it\" is friendly. \"FYI, the client noticed the typo\" can feel like a telling-off, because FYI on a criticism makes it sound like you're keeping a record.",
+      "If you do want the reader to do something, FYI is the wrong label. Say what you need instead, or they'll file it with every other FYI."
+    ],
+    "examples": [
+      "FYI, the office is closed on Monday for the public holiday.",
+      "FYI below. No action needed, just context for Thursday's call.",
+      "Just FYI, the venue changed to the second floor."
+    ],
+    "skip": "Skip it when you're pointing out a mistake (say it directly and kindly), and when you actually need a response.",
+    "instead": [
+      "\"Sharing this so you have the background.\"",
+      "\"No action needed. Just keeping you posted.\"",
+      "\"Heads up:\" for something they'll want to plan around"
+    ]
+  },
+  {
+    "slug": "fwiw",
+    "abbr": "FWIW",
+    "standsFor": "For what it's worth",
+    "group": "Sharing information and opinions",
+    "answer": "FWIW means \"for what it's worth\". It introduces an opinion or a piece of information you're offering lightly, with no pressure for the reader to act on it.",
+    "use": [
+      "FWIW softens what follows. \"FWIW, I think the shorter version is stronger\" offers a view while signalling you won't mind if they ignore it.",
+      "It's common in tech and startup teams, in Slack and in code reviews. In more formal settings it can look too breezy, and a few people find it a little self-deprecating or even passive. Context and tone decide which way it lands."
+    ],
+    "examples": [
+      "FWIW, the last vendor we used took three weeks to onboard.",
+      "Your call, but FWIW I'd send it after the holiday.",
+      "FWIW, I had the same error and clearing the cache fixed it."
+    ],
+    "skip": "Avoid it with clients and senior leaders, and when your input actually matters. If your view is important, say it plainly rather than hedging.",
+    "instead": ["\"In case it helps…\"", "\"One thought:\"", "\"My view is…\" when you want it taken seriously"]
+  },
+  {
+    "slug": "imo",
+    "abbr": "IMO",
+    "standsFor": "In my opinion",
+    "group": "Sharing information and opinions",
+    "answer": "IMO means \"in my opinion\". IMHO adds \"humble\": \"in my humble opinion\". Both mark a statement as a personal view rather than a fact.",
+    "use": [
+      "IMO is handy when you're giving a view in a discussion and want it clear that it's yours. \"IMO the launch should wait a week\" invites disagreement in a way that \"The launch should wait a week\" doesn't.",
+      "IMHO is trickier. The \"humble\" is often read as ironic, the way people say \"with respect\" before saying something blunt. In a work thread it can make you sound smug, even if you meant it modestly.",
+      "In most emails you can drop both. Opinions in an email are obviously the sender's unless they say otherwise."
+    ],
+    "examples": [
+      "IMO the second option is cleaner, but I can live with either.",
+      "Option B is easier to explain to customers, IMO.",
+      "IMHO this needs another round of testing. (This is the version people may read as pointed.)"
+    ],
+    "skip": "Skip both in formal writing, client emails and anything that might be read by someone senior. \"I think\" does the same job and nobody misreads it.",
+    "instead": ["\"I think…\"", "\"My view is…\"", "\"I'd lean towards…\""]
+  },
+  {
+    "slug": "iirc",
+    "abbr": "IIRC",
+    "standsFor": "If I recall correctly",
+    "group": "Sharing information and opinions",
+    "answer": "IIRC means \"if I recall correctly\" (or \"if I remember correctly\"). It flags that what follows comes from memory and might be slightly off.",
+    "use": [
+      "IIRC is an honest hedge. \"IIRC, we agreed to revisit pricing in Q2\" shares what you remember while admitting you haven't checked the notes.",
+      "It's a habit that came from forums and developer culture, so engineers use it constantly and plenty of other people have never seen it. That alone is a reason to write it out for a wider audience."
+    ],
+    "examples": [
+      "IIRC, the contract renews automatically in March.",
+      "They were on the old plan last year, IIRC.",
+      "IIRC this bug came up before. Let me find the ticket."
+    ],
+    "skip": "If the fact matters (a date in a contract, a figure in a report), check it rather than hedging. And skip the abbreviation with anyone outside a tech context.",
+    "instead": ["\"If I remember rightly…\"", "\"I think it was March, but let me check.\""]
+  },
+  {
+    "slug": "afaik",
+    "abbr": "AFAIK",
+    "standsFor": "As far as I know",
+    "group": "Sharing information and opinions",
+    "answer": "AFAIK means \"as far as I know\". It says you believe something is true but you're not completely certain, which lets the reader decide whether to double-check.",
+    "use": [
+      "AFAIK limits your claim to what you know right now: \"AFAIK nobody's booked the room\" means you haven't seen a booking, not that you've confirmed there isn't one.",
+      "It sits close to IIRC, with a small difference. IIRC hedges your memory of something that happened; AFAIK hedges how complete your knowledge is."
+    ],
+    "examples": [
+      "AFAIK the API limits haven't changed.",
+      "Nobody from their side has signed yet, AFAIK.",
+      "AFAIK we don't ship to Norway, but I'll check with logistics."
+    ],
+    "skip": "Skip it when someone's about to act on your answer. Either check first or say clearly that you're not sure. Spell it out for anyone outside your immediate team.",
+    "instead": ["\"As far as I know…\"", "\"I don't think so, but I'll confirm.\""]
+  },
+  {
+    "slug": "tldr",
+    "abbr": "TL;DR",
+    "standsFor": "Too long; didn't read",
+    "group": "Sharing information and opinions",
+    "answer": "TL;DR stands for \"too long; didn't read\". In work email it's used as a label for a short summary, usually at the top: \"TL;DR: we're moving the launch to May.\"",
+    "use": [
+      "It started online as a slightly rude reply to long posts. It has since turned into something useful: writers now put \"TL;DR\" in front of their own one-line summary so busy readers can stop there.",
+      "In a long update, a TL;DR at the top is a kindness. It tells people the outcome first and lets the curious read the detail. Putting it at the bottom defeats the point."
+    ],
+    "examples": [
+      "TL;DR: we hit target, but churn is up in Europe. Details below.",
+      "TL;DR, no action needed from your team this week.",
+      "Long one, sorry. TL;DR at the top."
+    ],
+    "skip": "With clients, senior executives or people who may not know internet slang, \"In short\" or \"Summary\" says the same thing and looks more polished.",
+    "instead": ["\"Summary:\"", "\"In short:\"", "\"The short version:\""]
+  },
+  {
+    "slug": "nb",
+    "abbr": "NB",
+    "standsFor": "Nota bene (note well)",
+    "group": "Sharing information and opinions",
+    "answer": "NB stands for the Latin \"nota bene\", meaning \"note well\". It flags something the reader shouldn't miss, like a changed time or a condition, usually near the end of a message.",
+    "use": [
+      "NB is common in British and academic writing and less so in the US. You'll see it in exam papers, assignment briefs and office notices: \"NB: late submissions will not be accepted.\"",
+      "In an email it works best for one critical detail that might otherwise get lost, like \"NB: the meeting is in Building C, not B\". Unlike a PS, which adds something extra, NB points at something important."
+    ],
+    "examples": [
+      "NB: parking isn't available on site, so please use the public car park.",
+      "Forms are due Friday. NB, the portal closes at noon, not midnight.",
+      "NB the new figures exclude VAT."
+    ],
+    "skip": "Skip it for American readers who may not know it, and in casual messages where it looks stiff. If the detail is that important, it might belong at the top instead.",
+    "instead": ["\"Please note:\"", "\"Important:\"", "\"Heads up:\""]
+  },
+  {
+    "slug": "ps",
+    "abbr": "PS",
+    "standsFor": "Postscript",
+    "group": "Sharing information and opinions",
+    "answer": "PS means \"postscript\", from the Latin \"post scriptum\", \"written after\". It adds a note after your sign-off. In email it's often used on purpose, to make a final point stand out.",
+    "use": [
+      "In handwritten letters, a PS was a fix: you'd forgotten something and couldn't edit the page. In email you can always edit, so a PS is a choice, and that's why it works. Readers' eyes tend to go to the start and the end of a message, and a PS sits right at the end.",
+      "It's great for a friendly personal touch after a business email (\"PS: hope the move went well!\") or a final reminder. A second afterthought is a PPS, though by then the reader may wonder why it wasn't in the email."
+    ],
+    "examples": [
+      "PS: congratulations on the new role!",
+      "PS. The early-bird price ends on Friday.",
+      "P.S. I've booked the room for 30 minutes, not an hour."
+    ],
+    "skip": "Skip it for anything the reader has to act on. Put that in the body, where it won't look like an afterthought.",
+    "instead": ["Put must-read points in the body", "\"One more thing:\" just before your sign-off"]
+  },
+  {
+    "slug": "lmk",
+    "abbr": "LMK",
+    "standsFor": "Let me know",
+    "group": "Sharing information and opinions",
+    "answer": "LMK means \"let me know\". It asks the reader to reply with an answer or an update, and it's casual: fine with teammates, out of place in a formal email.",
+    "use": [
+      "LMK closes plenty of quick work messages: \"LMK if Tuesday works\". It's friendly and fast, and in Slack or Teams nobody blinks.",
+      "In email, it's more noticeable. To a client or someone senior it can read as texting-style shorthand. The full \"let me know\" is fine nearly everywhere, though \"let me know\" with no deadline can leave a request hanging. Pair it with a time when it matters."
+    ],
+    "examples": [
+      "LMK if you need anything else from me.",
+      "Draft's attached. LMK what you think by Wednesday?",
+      "LMK when you're back and we'll pick a time."
+    ],
+    "skip": "Skip it in formal emails, first contact with someone, and job applications. If you need a definite answer, ask a direct question instead.",
+    "instead": [
+      "\"Let me know if Tuesday works.\"",
+      "\"Could you confirm by Wednesday?\"",
+      "\"I'd appreciate your thoughts when you have a moment.\""
+    ]
+  },
+  {
+    "slug": "tbd",
+    "abbr": "TBD",
+    "standsFor": "To be determined",
+    "group": "Plans and status",
+    "answer": "TBD means \"to be determined\" (or \"to be decided\"). It marks something that hasn't been decided yet, like a venue, a date or a budget. It's different from TBC, which means a decision exists but isn't confirmed.",
+    "use": [
+      "TBD is a placeholder for an open question. \"Venue: TBD\" means nobody has picked one. Nothing has been chosen, and the answer could still be anything.",
+      "People mix it up with TBC all the time, but the difference is useful. TBC means there's a likely answer waiting for sign-off: \"Venue: The Grand, TBC\" means it's probably The Grand. TBA, \"to be announced\", means the decision may already be made but isn't public yet.",
+      "TBD is more common in American English; British writers reach for TBC more often, sometimes even when TBD would be more accurate."
+    ],
+    "examples": [
+      "Date: early March, exact day TBD.",
+      "Speaker: TBD (we're waiting on two replies).",
+      "Budget is still TBD until finance closes Q3."
+    ],
+    "skip": "Avoid leaving TBD in anything final, like an invitation or a contract. And if you know when it will be decided, say so; \"TBD by Friday\" is much more useful than \"TBD\".",
+    "instead": ["\"Not decided yet; we'll confirm by Friday\"", "\"Date to follow\""]
+  },
+  {
+    "slug": "tbc",
+    "abbr": "TBC",
+    "standsFor": "To be confirmed",
+    "group": "Plans and status",
+    "answer": "TBC means \"to be confirmed\". It marks something that has a likely answer but isn't final yet, as in \"Thursday 2 pm, TBC\". In British English it's far more common than TBD.",
+    "use": [
+      "TBC sits on top of a tentative answer. \"Flight: BA 117, TBC\" tells everyone the plan without promising it. That makes it more useful than TBD when you've got a best guess you want people to plan around.",
+      "In the UK, Ireland and Australia, TBC is the default and often stands in for TBD too. Americans recognise it but tend to use TBD.",
+      "Outside work email, TBC has another meaning. At the end of an episode or a long post, \"TBC\" means \"to be continued\"."
+    ],
+    "examples": [
+      "Kick-off call Thursday 10 am, TBC once Rachel's back.",
+      "Hotel: Novotel near the station (TBC).",
+      "Final numbers TBC next week."
+    ],
+    "skip": "Don't leave TBC hanging. Once the detail is confirmed, send the update. A schedule full of TBCs a day before the event makes people nervous.",
+    "instead": ["\"Pencilled in for Thursday 10 am\"", "\"Provisionally booked; I'll confirm by Monday\""]
+  },
+  {
+    "slug": "wip",
+    "abbr": "WIP",
+    "standsFor": "Work in progress",
+    "group": "Plans and status",
+    "answer": "WIP means \"work in progress\": something started but not finished. Labelling a draft \"WIP\" tells reviewers not to judge it as final.",
+    "use": [
+      "Putting WIP on a file or subject line (\"WIP: Q4 plan\") sets expectations. It says \"the structure is here, the polish isn't\", which saves reviewers from pointing out typos when you wanted feedback on the idea.",
+      "It helps to say what kind of feedback you want: \"WIP, mainly checking the flow, ignore the wording\". Otherwise people still comment on everything.",
+      "In accounting and manufacturing, WIP has a specific meaning: partly finished goods or unbilled work, which shows up on a balance sheet. If you're writing to finance, they may read it that way."
+    ],
+    "examples": [
+      "WIP: draft agenda for the offsite, comments welcome.",
+      "Sharing a WIP version so you can see the direction.",
+      "Still WIP, should be ready by Thursday."
+    ],
+    "skip": "Skip it for anything sent to a client unless you've agreed to share drafts. If the work is behind schedule, \"WIP\" isn't a status update; give a date.",
+    "instead": ["\"Draft:\" in the subject line", "\"Early version, not final\""]
+  },
+  {
+    "slug": "na",
+    "abbr": "N/A",
+    "standsFor": "Not applicable (or not available)",
+    "group": "Plans and status",
+    "answer": "N/A usually means \"not applicable\": the question or field doesn't apply to you. It can also mean \"not available\", so if the difference matters, write which one.",
+    "use": [
+      "You'll mostly meet N/A in forms and tables. Writing \"N/A\" in a \"Spouse's name\" field says you've read the question and it doesn't apply, which is clearer than leaving it blank.",
+      "The ambiguity shows up in reports. \"Revenue: N/A\" could mean there was no revenue, the figure isn't available yet or the measure doesn't apply to that product. A short note avoids three different readings."
+    ],
+    "examples": [
+      "Previous employer: N/A (this is my first job).",
+      "Q3 figures for the new region: N/A, launched in October.",
+      "Dietary requirements: N/A"
+    ],
+    "skip": "Don't use it as a polite way to say no in an email (\"Attendance: N/A\"). If you can't make it or can't do something, say so in words.",
+    "instead": ["\"Doesn't apply\"", "\"Not available yet\"", "\"None\""]
+  },
+  {
+    "slug": "rsvp",
+    "abbr": "RSVP",
+    "standsFor": "Répondez s'il vous plaît (please reply)",
+    "group": "Plans and status",
+    "answer": "RSVP comes from the French \"répondez s'il vous plaît\", meaning \"please reply\". On an invitation it asks you to say whether you're coming, whether the answer is yes or no.",
+    "use": [
+      "A lot of people think you only RSVP if you're attending. You're meant to reply either way. The organiser is counting chairs, food and name badges, and silence doesn't help them.",
+      "\"Please RSVP\" is technically redundant (it means \"please please reply\"), but it's so widely used that nobody will mark you down for it. In English, RSVP also works as a verb: \"Have you RSVP'd?\"",
+      "Workplace invites usually include a date: \"RSVP by 10 November\". Calendar invitations do the same job with Accept and Decline buttons."
+    ],
+    "examples": [
+      "Team dinner on the 14th. Please RSVP by Friday so we can book.",
+      "Thanks for the invite! RSVPing yes for two.",
+      "Sorry, I can't make it this time. Thanks for including me."
+    ],
+    "skip": "For small internal meetings, a calendar invite is clearer than an email asking people to RSVP. Save RSVP for events with a headcount.",
+    "instead": ["\"Please let me know if you can come by Friday.\"", "\"Can you confirm whether you'll join?\""]
+  },
+  {
+    "slug": "aob",
+    "abbr": "AOB",
+    "standsFor": "Any other business",
+    "group": "Plans and status",
+    "answer": "AOB means \"any other business\". It's the last item on a meeting agenda, where people can raise topics that weren't listed. It's standard in British and Commonwealth meetings and rarer in the US.",
+    "use": [
+      "If you've sat through a British, Irish or Australian board or committee meeting, AOB is the bit at the end where the chair asks \"any other business?\" and someone always has one more thing.",
+      "Good practice is to flag AOB items before the meeting, so the chair can manage time. Something big shouldn't wait for AOB; it deserves its own slot on the agenda.",
+      "American agendas rarely say AOB. They tend to use \"Other business\", \"Open floor\" or \"New business\"."
+    ],
+    "examples": [
+      "Agenda: 1. Minutes 2. Budget update 3. Hiring 4. AOB",
+      "I'd like to raise the parking issue under AOB, if there's time.",
+      "No AOB this week, so we finished early."
+    ],
+    "skip": "Skip it with American colleagues who may not recognise it, and don't save important or controversial items for AOB. Springing them at the end feels like an ambush.",
+    "instead": ["\"Other business\"", "\"Open floor\""]
+  },
+  {
+    "slug": "ooo",
+    "abbr": "OOO",
+    "standsFor": "Out of office",
+    "group": "Work, leave and business terms",
+    "answer": "OOO means \"out of office\". It tells people you're away and not reading email, usually through an automatic reply and in your calendar.",
+    "use": [
+      "The most common place you'll see OOO is a calendar block (\"OOO, back Monday\") or the subject of an auto-reply. Outlook calls the feature \"Automatic Replies\" and Gmail calls it \"vacation responder\", but people say \"OOO\" for both.",
+      "A useful out-of-office message answers three things: when you're back, whether anyone is covering, and how to reach them for anything urgent. You don't need to explain why you're away.",
+      "OOO isn't only for holidays. People use it for training days, conferences and sick days too. PTO is specifically paid leave."
+    ],
+    "examples": [
+      "OOO until 4 November with limited access to email.",
+      "I'll be OOO Friday. Mike is covering client calls.",
+      "Calendar: OOO, dentist, back at 2."
+    ],
+    "skip": "In an auto-reply going to clients, write the words. \"I'm out of the office until Monday\" reads warmer than \"OOO until Monday\".",
+    "instead": [
+      "\"I'm away until Monday 4 November.\"",
+      "\"I'm out of the office today with limited access to email.\""
+    ]
+  },
+  {
+    "slug": "pto",
+    "abbr": "PTO",
+    "standsFor": "Paid time off",
+    "group": "Work, leave and business terms",
+    "answer": "PTO means \"paid time off\": days off work that you're still paid for. It's mainly an American term. In the UK people say \"annual leave\" or \"holiday\".",
+    "use": [
+      "In US companies, PTO is often one pot of days that covers holiday, personal days and sometimes sick days. \"I'm taking PTO next week\" simply means you'll be on paid leave.",
+      "If you work with people in other countries, the term may not land. British colleagues will say \"annual leave\" or \"holiday\", and most of Europe says \"holiday\" or \"vacation\". Everyone understands \"time off\".",
+      "On paper forms in the UK, PTO has long meant something completely different: \"please turn over\", written at the bottom of a page."
+    ],
+    "examples": [
+      "I'll be on PTO from the 23rd to the 2nd.",
+      "Requesting two days of PTO for my sister's wedding.",
+      "How much PTO do you have left this year?"
+    ],
+    "skip": "With international teams, \"time off\" or \"annual leave\" is clearer. In leave requests to HR, use whatever term your company's policy uses.",
+    "instead": ["\"I'll be on annual leave\"", "\"I'm taking time off next week\""]
+  },
+  {
+    "slug": "wfh",
+    "abbr": "WFH",
+    "standsFor": "Working from home",
+    "group": "Work, leave and business terms",
+    "answer": "WFH means \"working from home\" (or \"work from home\"). Writing \"WFH today\" tells your team you're working as normal, just not in the office.",
+    "use": [
+      "WFH became everyday vocabulary in 2020. Now it's mostly used in quick updates and calendar entries: \"WFH Friday\" or a status in Teams.",
+      "The important difference from OOO: WFH means you're available. If you're working from home but won't be reachable, say so, or people will expect quick replies.",
+      "You'll also see WFA (work from anywhere) and \"hybrid\", for a mix of office and home days."
+    ],
+    "examples": [
+      "WFH today, waiting in for a delivery. Reachable on Teams.",
+      "I'm WFH Mondays and Fridays from next month.",
+      "Is the team WFH tomorrow because of the strike?"
+    ],
+    "skip": "In formal requests to HR or a manager, \"work from home\" written out looks more considered. If you're ill, say you're off sick rather than WFH, so people don't expect you online.",
+    "instead": ["\"I'm working from home today.\"", "\"I'll be remote on Friday.\""]
+  },
+  {
+    "slug": "nda",
+    "abbr": "NDA",
+    "standsFor": "Non-disclosure agreement",
+    "group": "Work, leave and business terms",
+    "answer": "NDA means \"non-disclosure agreement\": a contract that stops one or both parties from sharing confidential information. \"We'll send over an NDA\" means they want that in place before talking specifics.",
+    "use": [
+      "NDAs usually turn up before a sensitive conversation: a partnership, an acquisition talk, a product demo, sometimes a job interview. One party sends a template; the other reads and signs it, often electronically.",
+      "A mutual NDA protects both sides. A one-way (unilateral) NDA protects only the side sharing information. If you're both sharing, ask for mutual.",
+      "In US healthcare and pharma, \"NDA\" can also mean a New Drug Application, the request to the FDA to approve a new medicine. In a business email, context makes it clear."
+    ],
+    "examples": [
+      "Before we share the roadmap, could you sign the attached NDA?",
+      "Happy to sign a mutual NDA. Can you send your template?",
+      "The NDA is signed, so we can talk numbers on Thursday."
+    ],
+    "skip": "NDA itself is fine almost everywhere in business. Just don't sign one because the email makes it sound routine. Check what counts as confidential and how long it lasts, and ask a lawyer if it's unusual.",
+    "instead": ["\"Confidentiality agreement\" (same thing, a little softer)"]
+  },
+  {
+    "slug": "kpi",
+    "abbr": "KPI",
+    "standsFor": "Key performance indicator",
+    "group": "Work, leave and business terms",
+    "answer": "KPI means \"key performance indicator\": a number a team or business tracks to judge whether it's hitting its goals, like monthly revenue, response time or customer churn.",
+    "use": [
+      "The \"key\" matters. A business tracks hundreds of metrics, but only a handful are KPIs: the ones leadership watches and that tie to a goal. \"Website visits\" is a metric; \"trial sign-ups per week\" might be a KPI.",
+      "In email, KPI is safe with almost anyone in business. It gets fuzzier when people use it loosely. \"Let's improve our KPIs\" means nothing until you name which ones.",
+      "You'll often see KPIs alongside OKRs (objectives and key results). OKRs are the goals; KPIs are the ongoing measures."
+    ],
+    "examples": [
+      "Our main KPI this quarter is first-response time under four hours.",
+      "Attached is the monthly KPI dashboard.",
+      "Which KPIs will this campaign be judged on?"
+    ],
+    "skip": "Skip it with people outside business settings, and don't use it as a vague stand-in for \"results\". Name the actual measure.",
+    "instead": ["The actual metric: \"trial sign-ups\", \"churn\"", "\"Target\" when you mean a goal"]
+  },
+  {
+    "slug": "roi",
+    "abbr": "ROI",
+    "standsFor": "Return on investment",
+    "group": "Work, leave and business terms",
+    "answer": "ROI means \"return on investment\": how much you get back compared with what you put in, usually as a percentage. Spending £1,000 to earn £1,500 in profit is a 50% ROI.",
+    "use": [
+      "The basic formula is (gain minus cost) divided by cost. Spend £1,000 on an ad campaign that brings in £1,500 of extra profit: that's £500 gained, divided by £1,000, so a 50% ROI.",
+      "In everyday email, ROI is often used loosely to mean \"is this worth it?\": \"What's the ROI on the new tool?\" That's fine, but in a proposal it's better to show the actual numbers and the time frame, since an ROI over three years looks very different from one over three months."
+    ],
+    "examples": [
+      "The pilot paid for itself in two months, roughly a 140% ROI.",
+      "Can we estimate the ROI before we commit to the annual plan?",
+      "Training has a slow ROI, but churn dropped after the last round."
+    ],
+    "skip": "Skip vague ROI claims. Without the cost, the return and the period, \"great ROI\" doesn't persuade anyone, especially finance.",
+    "instead": ["\"It cost £1,000 and brought in £1,500 in the first quarter.\"", "\"Is this worth the cost?\""]
+  },
+  {
+    "slug": "yoy",
+    "abbr": "YoY",
+    "standsFor": "Year over year",
+    "group": "Work, leave and business terms",
+    "answer": "YoY means \"year over year\" (British English says \"year on year\"). It compares a figure with the same period a year earlier, like this October against last October.",
+    "use": [
+      "YoY strips out seasonal swings. Comparing December sales with November will always look good for a shop; comparing this December with last December tells you whether the business grew.",
+      "The working: (this year minus last year) divided by last year. If revenue was £40,000 last October and £50,000 this October, that's £10,000 more, divided by £40,000, so up 25% YoY.",
+      "Its relatives are MoM (month over month) and QoQ (quarter over quarter). People usually capitalise them as YoY, MoM and QoQ, but YOY is also seen."
+    ],
+    "examples": [
+      "Revenue is up 18% YoY.",
+      "Support tickets fell 12% year on year after the redesign.",
+      "Traffic is flat MoM but up 40% YoY."
+    ],
+    "skip": "Write it out for readers outside business and finance, and always say which period you're comparing. \"Up 18% YoY\" is clearer as \"up 18% on October last year\".",
+    "instead": ["\"Compared with October last year\"", "\"Year on year\" (British English)"]
+  },
+  {
+    "slug": "poc",
+    "abbr": "POC",
+    "standsFor": "Proof of concept, or point of contact",
+    "group": "Work, leave and business terms",
+    "answer": "POC usually means \"proof of concept\" (a small trial to show something works) or \"point of contact\" (the person to talk to). Which one depends on the context, so it's worth spelling out the first time.",
+    "use": [
+      "\"Let's run a two-week POC\" is about a proof of concept: a small, time-boxed trial to check whether an idea, product or integration actually works before a bigger commitment. It's standard in software sales and engineering.",
+      "\"Jess is your POC for billing\" means point of contact, the person you go to with questions. This is common in operations, events and client onboarding.",
+      "Outside work it has a third common meaning, \"person of colour\". In a business email the context nearly always makes it obvious, but writing the words out the first time removes all doubt."
+    ],
+    "examples": [
+      "We'd like to start with a four-week POC on one team.",
+      "Your POC during the event will be Daniel. His number is below.",
+      "The POC proved the integration works; next step is a security review."
+    ],
+    "skip": "Skip the abbreviation in a first email to someone new, or anywhere both meanings could fit, such as a project kickoff where you're also naming contacts.",
+    "instead": [
+      "\"Pilot\" or \"trial\" for proof of concept",
+      "\"Your contact\" or \"main contact\" for point of contact"
+    ]
+  },
+  {
+    "slug": "eg",
+    "abbr": "e.g.",
+    "standsFor": "Exempli gratia (for example)",
+    "group": "Latin and writing shorthand",
+    "answer": "e.g. stands for the Latin \"exempli gratia\", meaning \"for example\". Use it before one or more examples from a bigger group: \"bring something to share, e.g. snacks or drinks\".",
+    "use": [
+      "The test: if you could swap in \"for example\", use e.g. If you could swap in \"that is\" or \"in other words\", use i.e. instead. \"Bring a dish, e.g. a salad\" offers one option among many. \"Bring your manager, i.e. Sam\" names the only one.",
+      "Don't end a list after e.g. with \"etc.\". The e.g. already says the list isn't complete.",
+      "Punctuation varies. American style guides usually want a comma after it (\"e.g., snacks\"), British writing often leaves it out (\"e.g. snacks\"). Both use the full stops, though some people write \"eg\"."
+    ],
+    "examples": [
+      "We can meet somewhere central, e.g. near Liverpool Street.",
+      "Please bring ID (e.g., a passport or driving licence).",
+      "Add any blockers, e.g. missing access or unclear specs."
+    ],
+    "skip": "At the start of a sentence, write \"For example\". In very casual messages, \"like\" often sounds more natural.",
+    "instead": ["\"For example,\"", "\"such as\"", "\"like\" in casual writing"]
+  },
+  {
+    "slug": "ie",
+    "abbr": "i.e.",
+    "standsFor": "Id est (that is)",
+    "group": "Latin and writing shorthand",
+    "answer": "i.e. stands for the Latin \"id est\", meaning \"that is\". Use it to restate or pin down what you just said: \"the deadline is end of quarter, i.e. 31 December\".",
+    "use": [
+      "i.e. narrows things down to one specific meaning. \"Send it to the person who approved it, i.e. Dan\" leaves no room for guessing. Compare e.g., which offers examples rather than a definition.",
+      "It's especially useful in work email for turning a vague phrase into a firm one: \"next week, i.e. Monday the 10th\" or \"the usual format, i.e. PDF\".",
+      "The same comma question applies: American style tends to want \"i.e.,\" with a comma, British style often doesn't."
+    ],
+    "examples": [
+      "Prices are in local currency, i.e. euros for the Berlin office.",
+      "We need sign-off from the budget holder (i.e., Claire).",
+      "The new policy applies from next quarter, i.e. 1 January."
+    ],
+    "skip": "If people mix up i.e. and e.g. where you work, or you're writing for readers in a second language, \"that is\" or \"meaning\" is clearer.",
+    "instead": ["\"that is,\"", "\"in other words,\"", "\"meaning\""]
+  },
+  {
+    "slug": "eom",
+    "abbr": "EOM",
+    "standsFor": "End of message (or end of month)",
+    "group": "Deadlines and timing",
+    "answer": "EOM has two meanings. At the end of an email subject line, it means \"end of message\": the whole email is in the subject, so there's no need to open it. In invoices and finance, EOM means \"end of month\", as in payment due at the end of the month.",
+    "use": [
+      "The subject-line version is a small courtesy. \"Lunch moved to 1 pm EOM\" tells the reader everything without making them open an empty email. Some teams use it heavily for quick updates; others have never seen it, so it's best inside a team that knows the convention.",
+      "In finance, EOM is about dates. An invoice with \"net 30 EOM\" usually means payment is due 30 days after the end of the month the invoice was issued in, not 30 days after the invoice date. That difference can be worth weeks, so check the exact wording in the contract.",
+      "Context almost always tells you which is meant: in a subject line it's \"end of message\"; next to a date, a deadline or an invoice it's \"end of month\"."
+    ],
+    "examples": [
+      "Subject: Standup cancelled today EOM",
+      "Please submit expenses by EOM so they're paid in this cycle.",
+      "Payment terms: net 30 EOM."
+    ],
+    "skip": "Skip the subject-line EOM with clients or anyone outside your team, who may open the email expecting more. For payment terms, spell out the actual date if there's any chance of confusion.",
+    "instead": [
+      "\"Subject: Standup cancelled today (no message)\"",
+      "\"By the last working day of the month\"",
+      "\"Payment due by 31 March\""
+    ]
+  },
+  {
+    "slug": "eow",
+    "abbr": "EOW",
+    "standsFor": "End of week",
+    "group": "Deadlines and timing",
+    "answer": "EOW means \"end of week\". In a work email it usually means by the end of the working week, so Friday afternoon, not Sunday night. \"I'll have it to you EOW\" means you can expect it before people log off on Friday.",
+    "use": [
+      "EOW is the weekly cousin of EOD. It sets a soft deadline: before the week ends. Most people read that as Friday afternoon, but a few will treat it as \"before Monday morning\", which matters if you're planning to review the work on Friday.",
+      "It gets messier with teams that don't share a working week. A colleague in Dubai or Tel Aviv may finish their week on Thursday, and anyone in a different time zone will read \"Friday\" in their own hours."
+    ],
+    "examples": [
+      "Can you send the final figures by EOW?",
+      "Design review is due EOW, so Thursday would be ideal.",
+      "Not urgent, EOW next week is fine."
+    ],
+    "skip": "Skip it when the deadline really matters or the reader is in another country. A day and a time (\"by 3 pm Friday, UK time\") removes the guesswork.",
+    "instead": ["\"By Friday at 3 pm ET\"", "\"Before you log off on Friday\""]
+  },
+  {
+    "slug": "etd",
+    "abbr": "ETD",
+    "standsFor": "Estimated time of departure",
+    "group": "Deadlines and timing",
+    "answer": "ETD means \"estimated time of departure\": when a shipment, vehicle or person is expected to leave. It's the partner of ETA (estimated time of arrival) and turns up most in logistics, travel and supply-chain emails.",
+    "use": [
+      "In shipping, ETD is when the vessel, truck or flight is scheduled to leave the origin; ETA is when it's expected to arrive. A freight update might give both: \"ETD Rotterdam 4 March, ETA New York 16 March.\"",
+      "Both are estimates, and departures slip. If a customer is planning around a delivery, the ETA is usually the number they care about; the ETD is useful for tracking whether things are on schedule."
+    ],
+    "examples": [
+      "ETD from the warehouse is Thursday, so delivery should be early next week.",
+      "Vessel ETD Felixstowe 12 May, ETA Newark 24 May.",
+      "My ETD from the office is 4 pm, so call before then."
+    ],
+    "skip": "With customers who aren't in logistics, \"ships on Thursday\" is clearer than \"ETD Thursday\".",
+    "instead": ["\"Ships on Thursday\"", "\"Leaves the warehouse on Thursday\""]
+  },
+  {
+    "slug": "fyr",
+    "abbr": "FYR",
+    "standsFor": "For your reference",
+    "group": "Sharing information and opinions",
+    "answer": "FYR means \"for your reference\". It labels something the reader may want to keep or look back at, like a document, a link or a past decision, without needing to act on it now.",
+    "use": [
+      "FYR sits close to FYI, with a small difference. FYI means \"you should know this now\". FYR means \"keep this handy for later\": the slide deck from last quarter, a policy document, the notes from a call.",
+      "It's much less common than FYI, and plenty of American and British readers won't recognise it straight away. It turns up more in emails from global companies and shared-services teams."
+    ],
+    "examples": [
+      "Attaching last year's contract FYR before Thursday's renewal call.",
+      "FYR, the brand guidelines are linked below.",
+      "Sharing the original brief FYR, no action needed."
+    ],
+    "skip": "Skip it with readers who may not know it. \"For reference\" or \"in case it's useful\" says the same thing in plain words.",
+    "instead": ["\"For reference, here's last year's contract.\"", "\"In case it's useful later:\""]
+  },
+  {
+    "slug": "icymi",
+    "abbr": "ICYMI",
+    "standsFor": "In case you missed it",
+    "group": "Sharing information and opinions",
+    "answer": "ICYMI means \"in case you missed it\". It's used to reshare something people might have overlooked, like an announcement, an article or a message buried in a busy channel.",
+    "use": [
+      "ICYMI started on social media and has moved into internal newsletters and team channels. It's a friendly way to bring something back without implying anyone ignored it.",
+      "Tone depends on who it's aimed at. Posted to a whole team, it's neutral. Sent to one person about a message they didn't answer, it can read as a pointed nudge, much like \"per my last email\"."
+    ],
+    "examples": [
+      "ICYMI: the office is closed on Monday for the bank holiday.",
+      "ICYMI, here's the recording of yesterday's all-hands.",
+      "Weekly roundup: ICYMI, three posts worth reading."
+    ],
+    "skip": "Skip it with clients and in formal emails, and don't use it to chase one person for a reply; ask them directly instead.",
+    "instead": ["\"In case you missed it:\"", "\"Resharing this:\"", "\"A reminder that…\""]
+  },
+  {
+    "slug": "wdyt",
+    "abbr": "WDYT",
+    "standsFor": "What do you think?",
+    "group": "Sharing information and opinions",
+    "answer": "WDYT means \"what do you think?\". It asks for someone's opinion, usually after sharing a draft or an idea, and it's casual: common in Slack and tech teams, out of place in formal email.",
+    "use": [
+      "WDYT is a quick way to invite input: share a mock-up, add \"WDYT?\", and move on. It's especially common in engineering and product teams and in code review comments.",
+      "Its weakness is that it's open-ended. \"WDYT?\" can get anything from a thumbs-up to an essay. If you want specific feedback, ask a specific question."
+    ],
+    "examples": [
+      "Rough draft of the launch email below. WDYT?",
+      "Thinking of moving standup to 10. WDYT?",
+      "Two options for the logo, attached. WDYT, A or B?"
+    ],
+    "skip": "Skip it with clients, senior people outside your team, and anyone who may not know chat shorthand. Write the question out and make it specific.",
+    "instead": [
+      "\"What do you think?\"",
+      "\"Does the second paragraph work for you?\"",
+      "\"Which do you prefer, A or B?\""
+    ]
+  },
+  {
+    "slug": "tia",
+    "abbr": "TIA",
+    "standsFor": "Thanks in advance",
+    "group": "Sharing information and opinions",
+    "answer": "TIA means \"thanks in advance\". It thanks someone for help they haven't given yet. It's meant to be polite, but many readers find it presumptuous, because it assumes the answer is yes.",
+    "use": [
+      "TIA started on forums and mailing lists, where people asking strangers for help would sign off with it. In work email it's usually a sign-off on a request: \"Could you send me the login details? TIA.\"",
+      "The problem is the assumption baked into it. Thanking someone before they've agreed can feel like pressure, especially from someone they don't report to. Written out, \"Thanks in advance\" has the same issue, which is why it appears on most lists of sign-offs to avoid."
+    ],
+    "examples": [
+      "Could someone share the Q3 deck? TIA!",
+      "Any tips for setting up the VPN on a Mac? TIA.",
+      "Please review by Friday. TIA."
+    ],
+    "skip": "Skip it with clients, senior people and anyone you're asking a real favour of. A plain \"Thanks,\" or \"Thanks for considering this\" is warmer and doesn't presume.",
+    "instead": ["\"Thanks,\"", "\"Thanks for considering this.\"", "\"I'd really appreciate your help with this.\""]
+  },
+  {
+    "slug": "tba",
+    "abbr": "TBA",
+    "standsFor": "To be announced",
+    "group": "Plans and status",
+    "answer": "TBA means \"to be announced\". It marks a detail that will be shared later, often because it's decided but not public yet, like a speaker, a venue or a release date. It's different from TBD (not decided) and TBC (not confirmed).",
+    "use": [
+      "TBA is the most public-facing of the three. On an event page or an agenda, \"Keynote speaker: TBA\" tells people a name is coming. It doesn't say whether the decision has been made, only that it hasn't been shared.",
+      "Compare it with TBD, which means nobody has decided yet, and TBC, which means there's a likely answer waiting for confirmation. In practice people mix them up, but picking the right one tells readers exactly where things stand.",
+      "In some industries, especially shipping and travel, TBA can also mean \"to be advised\", which works the same way."
+    ],
+    "examples": [
+      "Venue: London, exact location TBA.",
+      "Release date TBA, likely early next quarter.",
+      "Two more speakers TBA next week."
+    ],
+    "skip": "Don't leave TBA in a final invitation or a contract, and if you know when it will be announced, say so: \"Venue announced by 1 May.\"",
+    "instead": ["\"Details to follow\"", "\"We'll share the venue by 1 May.\""]
+  },
+  {
+    "slug": "bau",
+    "abbr": "BAU",
+    "standsFor": "Business as usual",
+    "group": "Work, leave and business terms",
+    "answer": "BAU means \"business as usual\". At work it describes routine, ongoing work as opposed to projects or one-off changes, as in \"this goes back to BAU once the migration is done\". It's especially common in British corporate English.",
+    "use": [
+      "In large organisations, work is often split into \"projects\" (new things with an end date) and \"BAU\" (the everyday running of the business). A system \"moves to BAU\" when the project team hands it over to whoever keeps it running day to day.",
+      "You'll also hear \"BAU\" used as shorthand for \"nothing special\": \"It's BAU this week, no big launches.\" In crisis communications, \"business as usual\" reassures customers that services are running normally.",
+      "BAU is much more common in UK, Australian and European corporate settings than in American ones, where people tend to say \"day-to-day work\" or \"run the business\"."
+    ],
+    "examples": [
+      "Once the new CRM is live, support moves to BAU with the service desk.",
+      "This request is BAU, not a project, so it doesn't need a business case.",
+      "Despite the office move, it's business as usual for customers."
+    ],
+    "skip": "Skip it with American readers who may not know it, and with customers, where \"everything is running as normal\" is clearer.",
+    "instead": ["\"Day-to-day work\"", "\"Routine work\"", "\"Everything is running as normal.\""]
+  },
+  {
+    "slug": "sme",
+    "abbr": "SME",
+    "standsFor": "Subject-matter expert (or small and medium-sized enterprise)",
+    "group": "Work, leave and business terms",
+    "answer": "SME has two common business meanings. In US offices it usually means \"subject-matter expert\", the person who knows a topic best. In the UK and Europe it more often means \"small and medium-sized enterprise\", a smaller business.",
+    "use": [
+      "\"We need an SME on pricing\" means you need the person who knows pricing inside out. Subject-matter experts are often pulled into projects, reviews and training to check that the details are right. Americans often say each letter (S-M-E), and some say \"smee\".",
+      "In British and European business, policy and banking writing, SMEs are small and medium-sized businesses: \"funding for SMEs\", \"SME customers\". The EU even has a formal definition based on staff numbers and turnover.",
+      "If both meanings could fit, as in a sales or partnerships team, write the words out the first time."
+    ],
+    "examples": [
+      "Can we get a security SME to review the proposal?",
+      "Our SME customers mostly pay monthly.",
+      "Lisa is the SME for anything payroll-related."
+    ],
+    "skip": "Skip the abbreviation in a first email, in anything that crosses the Atlantic, or anywhere both meanings could apply.",
+    "instead": ["\"Our payroll expert\"", "\"Small businesses\"", "\"Someone who knows security well\""]
+  },
+  {
+    "slug": "rfp",
+    "abbr": "RFP",
+    "standsFor": "Request for proposal",
+    "group": "Work, leave and business terms",
+    "answer": "RFP means \"request for proposal\": a formal document a company or public body sends out to invite suppliers to bid for a project. \"We're responding to an RFP\" means the team is writing a bid.",
+    "use": [
+      "An RFP sets out what the buyer needs, how bids will be judged, and the deadline. Suppliers reply with a proposal covering their approach, team and price. In sales teams, \"RFP season\" can take over whole months.",
+      "It's one of a family. An RFI (request for information) gathers background before a buyer knows exactly what they want. An RFQ (request for quotation) is mainly about price for a clearly defined product. An RFP sits in between: the need is clear, but the solution and price are open.",
+      "In the UK public sector, the same idea is often called an ITT, an invitation to tender, and the process \"tendering\"."
+    ],
+    "examples": [
+      "The RFP deadline is 5 pm on the 14th, so drafts are due on the 10th.",
+      "We've been invited to respond to their RFP for managed IT services.",
+      "Can you send me the RFP document and the scoring criteria?"
+    ],
+    "skip": "RFP is standard in business, so it's fine almost everywhere. Just make sure everyone agrees whether a document is an RFP, RFI or RFQ, because the expected response is different.",
+    "instead": [
+      "\"Invitation to tender (ITT)\" in the UK public sector",
+      "\"Request for quotation (RFQ)\" when it's mainly about price"
+    ]
+  },
+  {
+    "slug": "sla",
+    "abbr": "SLA",
+    "standsFor": "Service-level agreement",
+    "group": "Work, leave and business terms",
+    "answer": "SLA means \"service-level agreement\": the agreed standard for a service, such as how fast support replies or how much uptime a system guarantees. \"We're within SLA\" means a target is being met.",
+    "use": [
+      "An SLA turns \"good service\" into numbers. Common examples are first response within four business hours, 99.9% uptime per month, or a fix for critical issues within a day. Many contracts also say what happens if the targets are missed, such as service credits.",
+      "Internally, teams use the term loosely: \"That ticket is about to breach SLA\" means it's close to missing its response target. Internal targets between teams are sometimes called OLAs (operational-level agreements)."
+    ],
+    "examples": [
+      "Our SLA for priority one incidents is a response within 30 minutes.",
+      "Three tickets breached SLA this week because of the outage.",
+      "Can you check whether the new supplier's SLA covers weekends?"
+    ],
+    "skip": "With customers, quote the actual commitment (\"we reply within four business hours\") rather than \"per our SLA\", which can sound like hiding behind a contract.",
+    "instead": ["\"We reply within four business hours.\"", "\"Our uptime commitment is 99.9% a month.\""]
+  },
+  {
+    "slug": "wc",
+    "abbr": "w/c",
+    "standsFor": "Week commencing",
+    "group": "Deadlines and timing",
+    "answer": "w/c means \"week commencing\". It's followed by a date, normally a Monday, and refers to the working week that starts on that day, so \"w/c 9 November\" means the week of Monday 9 November.",
+    "use": [
+      "w/c pins a task to a week rather than a day. \"Training is w/c 16 November\" tells the team the session falls somewhere in the five working days from Monday 16 November, and that the exact day is either in the calendar invite or still to be fixed. You'll find it on rotas, delivery schedules, project plans and agendas, nearly always with the date straight after it, because without a date it means nothing.",
+      "The date after w/c should be the Monday. If someone writes \"w/c Wednesday 18th\", they probably mean the week that contains the 18th, but it's a slip that makes readers stop and count on their fingers. Leaving the date out is no better: \"w/c next week\" says nothing that \"next week\" doesn't already say.",
+      "American colleagues tend to write \"the week of November 16\", and plenty of them have never come across w/c. It also has a second, unrelated meaning: Wiktionary lists w/c as shorthand for wheelchair, which you'll meet on hospital, travel-assistance and care paperwork. In a scheduling email the date that follows settles it, but in a message about a visitor or a patient it's worth writing the words."
+    ],
+    "examples": [
+      "The site visit is booked for w/c 9 November; I'll confirm the day once the client replies.",
+      "Can we aim to sign off the copy w/c 23 November?",
+      "Rota for w/c 30 November attached. Hannah is covering Friday."
+    ],
+    "skip": "Skip it when the exact day matters, like a payment date, an interview or a delivery that needs someone on site. Skip it with American or international readers who may not know it, and in anything about patients, guests or accessibility, where w/c can mean wheelchair.",
+    "instead": [
+      "\"The week of 9 November\"",
+      "\"Monday 9 to Friday 13 November\"",
+      "\"Some time between Monday 9 and Friday 13 November; I'll confirm the day\""
+    ]
+  },
+  {
+    "slug": "we",
+    "abbr": "w/e",
+    "standsFor": "Week ending",
+    "group": "Deadlines and timing",
+    "answer": "w/e means \"week ending\". It names a week by its last day, usually a Friday or Sunday, so \"timesheet for w/e 15 November\" covers the week that finishes on Sunday 15 November. In a casual chat, w/e can also mean \"whatever\", which reads very differently.",
+    "use": [
+      "Week ending is the language of anything that gets added up after the week is over: timesheets, payroll runs, sales figures, stock counts, mileage claims. \"Hours for w/e 15 November\" asks for everything worked up to and including Sunday the 15th. Because those numbers can't exist until the week has closed, naming the week by its last day makes sense.",
+      "Which day counts as the end depends on the system. Payroll and agency timesheets often run to Sunday, while a team's weekly report may close on Friday. If a w/e date lands on a Friday and you worked on Saturday, check where those hours belong before you leave them off or squeeze them in.",
+      "Outside work, w/e has a second life. Wiktionary lists it as text-speak for \"whatever\" (and \"whenever\"), and also as shorthand for weekend. In a report with a date after it, nobody will misread it. In chat, though, a bare \"w/e\" reply to a suggestion comes across as a shrug, and possibly a brush-off."
+    ],
+    "examples": [
+      "Please submit timesheets for w/e 15 November by 10 am Monday.",
+      "Sales for w/e 13 Nov came in at £48,200, about £3,000 above plan.",
+      "Mileage claim attached for w/e Sunday 22 November."
+    ],
+    "skip": "Don't use it as a deadline; \"send it w/e Friday\" is muddled when you mean \"by Friday\". And in Slack, Teams or text replies, avoid a bare \"w/e\" altogether unless you're happy for it to be read as \"whatever\".",
+    "instead": [
+      "\"Week ending Friday 13 November\"",
+      "\"For the week of 9 to 13 November\"",
+      "\"Hours worked Monday 9 to Sunday 15 November\""
+    ]
+  },
+  {
+    "slug": "eoq",
+    "abbr": "EOQ",
+    "standsFor": "End of quarter",
+    "group": "Deadlines and timing",
+    "answer": "EOQ means \"end of quarter\": the last day of the current three-month reporting period. For most companies that's 31 March, 30 June, 30 September or 31 December, but firms on a 52/53-week year close their quarters on a fixed weekday instead.",
+    "use": [
+      "EOQ appears wherever work is measured in quarters: sales targets, board reporting, budget spend, OKRs. When a salesperson asks \"can we get this signed by EOQ?\", it usually means the deal only counts toward this quarter's number if the contract lands before the quarter closes. That's why EOQ requests often arrive with more urgency than the task itself seems to need.",
+      "The date is usually easy; the label is where people trip. A company whose year starts on 1 July calls October to December its Q2, while a calendar-year company calls the same months Q4. If both say \"EOQ\" in November, they mean 31 December. If they say \"end of Q2\", they could be six months apart.",
+      "Some businesses don't end their quarters on a month-end at all. The IRS allows a 52/53-week tax year that doesn't have to finish on the last day of a month, and companies that use one close each quarter on the same weekday, so EOQ is a particular Saturday that moves a little from year to year. If the exact day matters, ask for it."
+    ],
+    "examples": [
+      "We need the purchase order by EOQ for this to count toward Q4.",
+      "Marketing still has £12,000 to spend before EOQ.",
+      "The forecast review moved to the Monday after EOQ so the numbers are final."
+    ],
+    "skip": "Skip it with people outside your company, who may run a different financial calendar, and in any contract or invoice, where a dated deadline like \"by 31 December 2026\" is the only version that holds up. Skip it in purchasing and operations teams too, where EOQ is a stock-ordering formula.",
+    "instead": [
+      "\"By Thursday 31 December\"",
+      "\"Before our quarter closes on 31 December\"",
+      "\"By the end of Q4 (our year runs January to December)\""
+    ]
+  },
+  {
+    "slug": "eoy",
+    "abbr": "EOY",
+    "standsFor": "End of year",
+    "group": "Deadlines and timing",
+    "answer": "EOY means \"end of year\". In most work emails it means the end of the calendar year, 31 December, but in finance or education it can mean the end of the financial or academic year, which may fall in March, June or July.",
+    "use": [
+      "Wiktionary tags EOY as business and education jargon, and those are exactly the two places it causes trouble. In a team planning thread, \"let's ship it by EOY\" nearly always means before the Christmas break. In a finance email from a company whose year ends on 31 March, \"EOY close\" means the spring.",
+      "Schools and universities use EOY for the end of the academic year, so \"EOY reports\" in a British school newsletter arrive in July, not December. If you work in education and write to suppliers or parents, a month name avoids the mismatch.",
+      "December deadlines are also softer than they look. Many offices in the US, UK and Germany run on skeleton staff between Christmas and New Year, so \"by EOY\" in practice means the last full working week of December. If you need something before people leave, give the date; if 31 December really is the cutoff, say that instead."
+    ],
+    "examples": [
+      "The goal is 500 paying customers by EOY.",
+      "Please use your remaining holiday before EOY; only five days carry over.",
+      "EOY review forms are due back to HR by 11 December."
+    ],
+    "skip": "Skip it when your reader works to a different year-end than you, such as a supplier on an April-to-March year, and in contracts or legal notices. With customers, \"the end of the year\" is clearer, since they'll otherwise wonder whose year you mean.",
+    "instead": [
+      "\"By Friday 18 December\"",
+      "\"Before the Christmas break\"",
+      "\"By the end of our financial year on 31 March\""
+    ]
+  },
+  {
+    "slug": "ytd",
+    "abbr": "YTD",
+    "standsFor": "Year to date",
+    "group": "Work, leave and business terms",
+    "answer": "YTD means \"year to date\": the period from the start of the year up to today, or up to the end of the last reporting period. \"YTD sales are £1.2m\" means total sales so far this year.",
+    "use": [
+      "YTD is a running total. Every week or month the number grows, and it resets when the new year starts. That's why it pairs naturally with targets: \"£1.2m YTD against a £1.5m full-year target\" tells the reader how far there is still to go.",
+      "The catch is which year. Wiktionary defines year to date as the period from the beginning of a fiscal year to the end of a reporting period, and that's how most finance teams use it. A British company on an April-to-March year reports YTD from 1 April, while a calendar-year firm counts from 1 January. If you're combining figures from two companies or two systems, check they start counting on the same day.",
+      "YTD also turns up on payslips, next to pay, tax and pension lines. On a UK payslip it means the total since the tax year began on 6 April; on an American pay stub, the total since 1 January. Comparing a YTD figure with last year's full-year total is a common trap: ten months against twelve will always look like a fall."
+    ],
+    "examples": [
+      "Revenue YTD is £1.2m, about 80% of the full-year target.",
+      "Holiday taken YTD: 14 of 25 days.",
+      "YTD churn is 4.1%, against 5.3% at this point last year."
+    ],
+    "skip": "Don't quote a YTD number without the start date if your audience mixes calendar and financial years. And in slides for people outside finance, \"so far this year\" is friendlier than an abbreviation they might skip over.",
+    "instead": [
+      "\"So far this year (since 1 January)\"",
+      "\"Since the start of our financial year on 1 April\"",
+      "\"Total from April to October\""
+    ]
+  },
+  {
+    "slug": "mtd",
+    "abbr": "MTD",
+    "standsFor": "Month to date",
+    "group": "Work, leave and business terms",
+    "answer": "MTD means \"month to date\": everything from the first day of the current month up to now, so \"MTD sign-ups: 340\" is the running total since the 1st. In UK tax and accounting emails, though, MTD usually means Making Tax Digital, HMRC's digital record-keeping scheme.",
+    "use": [
+      "MTD figures are early warnings. Halfway through November, MTD revenue tells a sales lead whether the month is on track while there's still time to act. They're most useful next to a pro-rata target: \"£41,000 MTD against £40,000 expected by the 15th\" says more than either number alone.",
+      "Watch partial-month comparisons. MTD on the 10th covers ten days, while last month's final figure covers thirty. Good reports compare MTD with the same number of days last month or last year, and say that they're doing so.",
+      "If you deal with UK accountants, bookkeepers or HMRC, MTD almost certainly means Making Tax Digital. From 6 April 2026, sole traders and landlords whose qualifying income is over £50,000 must keep digital records and send quarterly updates to HMRC through compatible software. An email saying \"we need to get you set up for MTD\" is about that, not a sales figure."
+    ],
+    "examples": [
+      "MTD sign-ups: 340, roughly on pace for 700 by month-end.",
+      "We're at £41k MTD, slightly ahead of plan.",
+      "Your bookkeeping software is MTD-compatible, so quarterly updates can go straight to HMRC."
+    ],
+    "skip": "Skip it in emails to UK clients or accountants where both meanings could fit, like a finance update to a sole trader: write \"month to date\" or \"Making Tax Digital\". Skip it in board summaries too, where readers want the closed month, not a partial one.",
+    "instead": [
+      "\"So far this month (1 to 15 November)\"",
+      "\"Since 1 November\"",
+      "\"Making Tax Digital for Income Tax\", spelled out the first time"
+    ]
+  },
+  {
+    "slug": "fy",
+    "abbr": "FY",
+    "standsFor": "Fiscal year (US) or financial year (UK)",
+    "group": "Work, leave and business terms",
+    "answer": "FY means \"fiscal year\" in American English and \"financial year\" in British English: the twelve-month period an organisation uses for its accounts and budgets. It doesn't have to match the calendar year, so \"FY27\" can start in April, July or October depending on who wrote it.",
+    "use": [
+      "Wiktionary lists both expansions, fiscal year and financial year, and defines a fiscal year as an accounting period of one year \"not necessarily coinciding with the calendar year\". That last clause is the whole story. Every organisation picks its own, so FY on its own tells you the length of the period but not its dates.",
+      "Some years you'll meet often. The US federal government's fiscal year runs from 1 October to 30 September and is named after the year it ends in, which is why FY2027 began on 1 October 2026. In the UK, personal tax years run from 6 April to 5 April, and the government's financial year, used for Corporation Tax rates, runs from 1 April to 31 March. Companies choose their own: the IRS accepts a calendar year, a twelve-month year ending on the last day of any other month, or a 52/53-week year.",
+      "So \"FY27 budget\" can mean three different periods in one thread between a US agency, a British supplier and a German parent company. Writing the dates once at the top, as in \"FY27 (our year, 1 April 2026 to 31 March 2027)\", saves everyone working it out, and saves the awkward call when an invoice lands in the wrong year."
+    ],
+    "examples": [
+      "Budget requests for FY28 open in February.",
+      "Headcount is frozen until the new FY starts in April.",
+      "Our FY runs July to June, so Q1 is July to September."
+    ],
+    "skip": "Skip the bare abbreviation with anyone outside your organisation, because they'll map it onto their own year. And never write only \"FY27\" in a contract, quote or purchase order; put the start and end dates in full.",
+    "instead": [
+      "\"Our financial year 2026/27 (1 April 2026 to 31 March 2027)\"",
+      "\"US federal FY2027 (1 October 2026 to 30 September 2027)\"",
+      "\"The year ending 30 June 2027\""
+    ]
+  },
+  {
+    "slug": "qoq",
+    "abbr": "QoQ",
+    "standsFor": "Quarter over quarter (quarter on quarter)",
+    "group": "Work, leave and business terms",
+    "answer": "QoQ means \"quarter over quarter\", also written \"quarter on quarter\": a comparison between one quarter and the one immediately before it. \"Revenue up 6% QoQ\" means revenue rose 6% on the previous three months.",
+    "use": [
+      "QoQ is the short-term trend line. It answers \"are we growing right now?\" by putting this quarter next to the one that just ended: Q3 against Q2, or Q1 against the Q4 before it. Wiktionary lists both \"quarter-over-quarter\" and \"quarter-on-quarter\" as expansions, along with QOQ in capitals as an alternative form.",
+      "Its weakness is seasonality. A garden centre will nearly always look worse in Q4 than in Q3, and a toy shop better, without anything having changed underneath. That's why many reports print QoQ next to YoY, which compares the same quarter a year apart so the seasons cancel out.",
+      "Be clear about what changed. \"Up 6% QoQ\" on revenue is a percentage change. \"Up 2 points QoQ\" on a margin is a change in percentage points. Mixing the two is an easy way for a QoQ line to mislead, especially when the metric is itself a percentage, like conversion or churn. Giving the before and after values in brackets, as in \"(3.0% to 3.2%)\", settles it for every reader."
+    ],
+    "examples": [
+      "Active users grew 6% QoQ, from 42,000 to 44,500.",
+      "Gross margin fell 1.5 points QoQ because of the freight surcharge.",
+      "Q4 is always weaker QoQ for us, so look at the YoY line too."
+    ],
+    "skip": "Don't lead with QoQ for a seasonal business without the YoY figure beside it. And when writing for people outside finance, put the comparison in words the first time; plenty of readers won't know the abbreviation.",
+    "instead": [
+      "\"Up 6% on last quarter\"",
+      "\"Compared with Q2, Q3 revenue rose 6%\"",
+      "\"Up 6% on the previous three months\""
+    ]
+  },
+  {
+    "slug": "nrn",
+    "abbr": "NRN",
+    "standsFor": "No reply needed",
+    "group": "Sending, replying and forwarding",
+    "answer": "NRN means \"no reply needed\". Senders put it in the subject line or at the end of a message to say the email is for information only and the reader doesn't have to answer.",
+    "use": [
+      "NRN is a small courtesy to busy readers. Putting it in the subject, as in \"Slides from today (NRN)\", lets people file the email without opening it, or at least without feeling they owe you a \"thanks, got it\". In teams that trade dozens of internal emails a day, cutting those polite replies is the whole point.",
+      "It only works when it's true. If you write NRN and then expect the reader to have acted on something in the email, you've given them permission to skim past it. For anything that needs a decision, a check or a date, ask for it directly and drop the NRN. One email that mixes news with a request is better split into two: one tagged NRN, one with the question in the subject line.",
+      "Wiktionary lists two meanings for nrn: \"no reply needed\" and, as Internet slang, \"not right now\". In a work email the first is almost always meant. In a chat reply to \"can you look at this?\", though, a lone \"nrn\" is far more likely to be the second, and it means you'll have to ask again later."
+    ],
+    "examples": [
+      "Subject: Updated parking rota (NRN)",
+      "Just confirming I've booked the room for 2 pm. NRN.",
+      "Minutes from today attached for your records. NRN unless something's wrong."
+    ],
+    "skip": "Skip it with clients and senior people outside your team, where an abbreviation in the subject line can look casual. And don't put it on an email that contains a question, even a small one, because readers will take you at your word and not answer. Some people also set mail rules that file anything tagged NRN into a folder, so it may not be read the day you send it.",
+    "instead": [
+      "\"No need to reply.\"",
+      "\"Just for your records, no reply needed.\"",
+      "\"Nothing to do here, just keeping you in the loop.\""
+    ]
+  },
+  {
+    "slug": "nntr",
+    "abbr": "NNTR",
+    "standsFor": "No need to reply",
+    "group": "Sending, replying and forwarding",
+    "answer": "NNTR means \"no need to reply\". The sender is telling you the message doesn't need an answer: read it, use it if it's relevant, and move on.",
+    "use": [
+      "NNTR usually sits at the very end of an email, often on its own line, after the useful part: \"Updated invoice attached, the VAT line was wrong. NNTR.\" It says \"I know you're busy, and I'm not starting a thread.\" It suits small fixes, confirmations and thank-yous, where the only natural reply would be \"great, thanks\".",
+      "Its mailing-list roots show in the tone. On busy lists and newsgroups, NNTR told hundreds of readers that a message was rhetorical or closing a topic, so nobody should pile in. In a one-to-one work email it can still carry a faint \"and that's the end of that\" if the subject is touchy, so it's best kept for neutral news.",
+      "Some teams put it in square brackets in the subject line so whole categories of email can be filtered: \"[NNTR] Server maintenance Sunday 6 to 8 am GMT\". If your team does that, use the tag consistently; a mail rule only helps if everyone writes it the same way."
+    ],
+    "examples": [
+      "Fixed the typo on page 3 and re-uploaded. NNTR.",
+      "[NNTR] Office closed Friday 25 December and Monday 28 December.",
+      "Thanks for covering yesterday, much appreciated. NNTR."
+    ],
+    "skip": "Skip it in replies to a complaint or a disagreement, where it can read as shutting the conversation down. Skip it with external contacts who may not know it, and in anything that actually needs a decision from the reader.",
+    "instead": [
+      "\"No need to reply to this one.\"",
+      "\"Nothing needed from you, just keeping you posted.\"",
+      "\"Just so you know, no action needed.\""
+    ]
+  },
+  {
+    "slug": "fao",
+    "abbr": "FAO",
+    "standsFor": "For the attention of",
+    "group": "Sending, replying and forwarding",
+    "answer": "FAO means \"for the attention of\". It names the person who should receive a letter, parcel or email sent to an organisation, as in \"FAO Hannah Clarke, Accounts\". It's mainly British; Americans write \"Attn\" for the same thing.",
+    "use": [
+      "Wiktionary describes FAO as used on an address or label to name the individual a document should be delivered to, usually when the address belongs to an organisation. That's still its main job. An invoice posted to a company's main address with \"FAO Accounts Payable\" on it, or a parcel marked \"FAO Dr James Hughes, Radiology\", gets to the right desk faster.",
+      "In email, FAO earns its place when you're writing to a shared inbox like info@, hr@ or accounts@. Putting \"FAO Sophie Turner\" at the top of the email, or in the subject line, tells whoever sorts the inbox where to route it. Sent to someone's own address, it adds nothing, since the email already reaches them.",
+      "You'll see it written in capitals (FAO), lower case (fao) or with full stops (F.A.O.). All three are understood. On a posted letter it usually sits on its own line just above or below the company name, which is where post rooms look for it."
+    ],
+    "examples": [
+      "FAO Accounts Payable: invoice 4471 for October.",
+      "Subject: FAO Hannah Clarke, contract renewal",
+      "Please mark the parcel \"FAO Sophie Turner, Reception\"."
+    ],
+    "skip": "Skip it when you're emailing the person directly, since \"Hi Hannah\" does the job. With American recipients, \"Attn\" is more familiar, so use that or simply name the person in the first line.",
+    "instead": [
+      "\"Attn: Hannah Clarke\" (US style)",
+      "\"For Hannah Clarke in Accounts\" in the subject line",
+      "\"Hi Hannah,\" when it's her own inbox"
+    ]
+  },
+  {
+    "slug": "encl",
+    "abbr": "Encl.",
+    "standsFor": "Enclosure, enclosed",
+    "group": "Sending, replying and forwarding",
+    "answer": "Encl. is short for \"enclosure\" or \"enclosed\". At the bottom of a letter it tells the reader that other documents came with it, often with a list: \"Encl. CV, references\". In a plain email it's rarely needed, because attachments show themselves.",
+    "use": [
+      "Encl. belongs to the printed business letter. It goes below the signature block, on the left, so that whoever opens the envelope (or a records clerk years later) can check that every document arrived. \"Encl. (2)\" says there are two; \"Encl. Invoice 4471, delivery note\" names them, which is more useful.",
+      "It still earns its place in letters that are printed and posted, or saved as PDFs that someone will print: job offers, legal notices, tenancy paperwork, tax correspondence. Some writers use \"Enc.\" or \"Encs.\" when there are several items; all are understood, so pick one and keep it the same across your templates.",
+      "In an ordinary email, the paperclip icon already does what Encl. used to. Typing \"Encl.\" under your name in Outlook looks like a letter template nobody updated. If you're emailing a letter as a PDF, though, keep the Encl. line inside the letter itself so the document stands on its own when it's printed or forwarded."
+    ],
+    "examples": [
+      "Encl. Signed tenancy agreement, inventory",
+      "Encl. (3)",
+      "I enclose a copy of my passport and two recent utility bills."
+    ],
+    "skip": "Skip it in plain emails, where \"I've attached\" in the body is clearer. And never list something under Encl. that isn't in the envelope; a missing enclosure in a formal letter usually costs a whole extra round of post.",
+    "instead": [
+      "\"I've attached the signed agreement.\"",
+      "\"Attachments: invoice 4471, delivery note\" at the foot of a PDF letter",
+      "\"Enclosed are the signed originals.\" as a sentence in the letter body"
+    ]
+  },
+  {
+    "slug": "kr",
+    "abbr": "KR",
+    "standsFor": "Kind regards",
+    "group": "Sending, replying and forwarding",
+    "answer": "KR is short for \"kind regards\", a polite email sign-off. People type it to save a few keystrokes, but the abbreviation can read as rushed, so it's best kept for quick replies to colleagues who know you.",
+    "use": [
+      "Kind regards is a standard business sign-off: polite, neutral and safe with strangers. KR is the same thing with the effort taken out, and that's the problem. A sign-off is a small courtesy, and abbreviating it hints that you couldn't spare two words.",
+      "Where KR works is in quick back-and-forth with people who know you, where any sign-off is almost optional. \"Done. KR, Ben\" in the fifth reply of an internal thread reads fine. In a first email, to a customer, or after a complaint, write the words out.",
+      "KR also isn't a dictionary abbreviation for the sign-off. Wiktionary lists \"kind regards\" as an idiomatic closing for a letter, but its entry for KR covers things like the country code for South Korea. Someone who has never met it in an email may be puzzled for a second, which defeats the purpose of a closing line."
+    ],
+    "examples": ["Thanks, that's all I needed. KR, Dan", "Will do. KR", "Attached as promised. KR, Olivia"],
+    "skip": "Skip it in first emails, with clients and senior people, in job applications and anywhere tone matters, such as a delay or an apology. Writing \"Kind regards\" in full takes two seconds, and a text expander makes it none, so the saving is never worth the risk.",
+    "instead": ["\"Kind regards,\"", "\"Best,\"", "\"Thanks,\" when you've asked for something"]
+  },
+  {
+    "slug": "rgds",
+    "abbr": "Rgds",
+    "standsFor": "Regards",
+    "group": "Sending, replying and forwarding",
+    "answer": "Rgds is short for \"regards\", used as an email sign-off. It's the barest member of the regards family, and it tends to read as brisk and businesslike rather than warm.",
+    "use": [
+      "\"Regards\" on its own is already the neutral end of the sign-off scale; Wiktionary lists warmer versions such as kind regards, warm regards and best regards as derived terms. Rgds strips out the vowels too, so it's about as quick a closing as you can write without leaving it off altogether. On a phone, where every letter is a tap, that's a big part of its appeal.",
+      "You'll often see Rgds in fast, transactional email: freight bookings, purchase orders, field-service updates, trading desks. Messages there are short and frequent, and nobody expects warmth from a booking confirmation, so Rgds is normal rather than rude.",
+      "Outside those settings it can sound curt, and it lands worst after bad news. \"Your refund has been declined. Rgds\" reads very differently from the same news with an explanation and a full sign-off. When the content is hard to hear, give the closing a few more letters and the message a sentence of explanation."
+    ],
+    "examples": [
+      "Container booked for the 24th, ETA Felixstowe 26 November. Rgds, Jonas",
+      "PO 88231 received, will ship Monday. Rgds",
+      "Updated price list attached. Rgds, Katrin"
+    ],
+    "skip": "Skip it with new contacts, customers, anything sensitive and any email about a job. Also skip it when the other person writes warmly; matching their tone matters more than saving six letters.",
+    "instead": ["\"Regards,\"", "\"Kind regards,\"", "\"Thanks,\""]
+  },
+  {
+    "slug": "thx",
+    "abbr": "Thx",
+    "standsFor": "Thanks",
+    "group": "Sending, replying and forwarding",
+    "answer": "Thx is short for \"thanks\". It's a casual way to say thank you in chat, texts and quick emails between colleagues, and it can come across as offhand in anything more formal.",
+    "use": [
+      "Thx comes from texting and chat, and Wiktionary labels it exactly that way: Internet slang and text messaging. It's the thanks you send when the thanks itself is incidental, like confirming you got a file or closing a quick exchange in Teams.",
+      "The trouble is that saying thanks is often the whole point of the message. If someone stayed late to fix your spreadsheet, \"thx\" undersells it, however quickly you meant to reply. The more effort they put in, the more words your thanks deserves; \"Thanks so much for sorting this last night, it saved the client call\" takes ten seconds to type.",
+      "As an email sign-off between colleagues, \"Thx, Dan\" is common and usually harmless. It gets riskier with people who don't know you, people more senior than you, and anyone who writes formally themselves. Mirror the other person's style and you'll rarely go wrong. Mixing shortcuts, as in \"thx in advance\", reads as doubly rushed; if you want to thank someone ahead of time, \"Thanks in advance\" in full works better."
+    ],
+    "examples": ["Got it, thx!", "Thx for the quick turnaround on this.", "Can you resend the link? Thx"],
+    "skip": "Skip it with clients, in first contacts, after someone has done you a real favour and in anything apologetic. Also steer clear of \"kthxbye\", which Wiktionary lists as a derived term; in a work message it reads as impatient or sarcastic.",
+    "instead": [
+      "\"Thanks,\" as a sign-off",
+      "\"Thanks for turning this round so fast.\"",
+      "\"Thank you, that's really helpful.\""
+    ]
+  },
+  {
+    "slug": "pls",
+    "abbr": "Pls",
+    "standsFor": "Please",
+    "group": "Sending, replying and forwarding",
+    "answer": "Pls is short for \"please\". It's common in chat and quick internal emails, but it can make a request sound more like an order, especially when there's nothing else around it.",
+    "use": [
+      "Please is there to soften a request. The odd thing about pls is that shortening the softener weakens it: \"Send the file pls\" reads more like a command than \"Could you send the file, please?\" The word is still there, but the effort it signals has gone. Adding \"could you\" in front often does more for the tone than the please itself, and costs only two short words.",
+      "Pls is fine in the flow of a chat with people you work with every day, or in a short internal note like \"Pls review by 3\". Wiktionary labels it Internet slang and texting, and that's the register it carries. It causes friction in a first request to someone, a request that adds to their workload, or a message that's already a chase.",
+      "Watch the variants. Wiktionary lists \"plz\" as a slang alternative, and it reads even more casual. In capitals, \"PLS\" can look like shouting, which is the last thing a request needs, and \"pls pls pls\" is begging, which is fine with a friend and odd with anyone else."
+    ],
+    "examples": [
+      "Pls review the draft by 3 pm.",
+      "Can someone pls restart the build?",
+      "Pls note the office is closed on Friday 25 December."
+    ],
+    "skip": "Skip it in requests to clients, people senior to you, teams you rarely work with, and any second or third chase. If you're asking for something that takes real time, ask in a full sentence, and say when you need it and why; both make a yes more likely.",
+    "instead": [
+      "\"Could you send the file when you get a chance?\"",
+      "\"Would you mind reviewing this by 3 pm?\"",
+      "\"Please note the office is closed on Friday 25 December.\""
+    ]
+  },
+  {
+    "slug": "pp",
+    "abbr": "p.p.",
+    "standsFor": "Per procurationem (signed on behalf of)",
+    "group": "Latin and writing shorthand",
+    "answer": "p.p. stands for the Latin \"per procurationem\", meaning \"by the agency of\". It shows that someone signed a letter for another person: Emma's signature followed by \"p.p. Mark Davies\" means Emma signed on Mark's behalf. In references and citations, pp. also means \"pages\".",
+    "use": [
+      "When a manager is away and a letter has to go out, an assistant or colleague signs it with \"p.p.\" to make clear they aren't the named sender. Wiktionary gives two senses: a legal one, acting by someone's agency, especially when signing a letter in their place, and an informal \"on behalf of\".",
+      "The order is where people disagree. Because the Latin means \"through the agency of\", p.p. was originally placed before the name of the person actually signing. In everyday office use it's now more often put before the name of the person who didn't sign, so it reads as \"on behalf of\": Emma's signature, then \"p.p. Mark Davies, Finance Director\". The safest layout names both people in full so nobody has to decode it.",
+      "Signing p.p. only makes sense if you're allowed to. On anything with legal weight, such as a contract, a notice or a reference, check that you have the person's permission and ideally keep it in writing. In email, which nobody physically signs, people usually write \"on behalf of\" or \"sent for\" instead."
+    ],
+    "examples": [
+      "Yours sincerely, [signature] Emma Clarke, p.p. Mark Davies, Finance Director",
+      "The letter was signed p.p. by his assistant while he was on leave.",
+      "See Smith (2019), pp. 45-52."
+    ],
+    "skip": "Skip it in ordinary email, where \"Sending this on Mark's behalf\" is clearer and doesn't imply a legal signature. And never use p.p. to sign something you haven't been authorised to sign.",
+    "instead": [
+      "\"Emma Clarke, on behalf of Mark Davies\"",
+      "\"Signed for Mark Davies, who is away this week\"",
+      "\"Sending this on Mark's behalf\""
+    ]
+  },
+  {
+    "slug": "ack",
+    "abbr": "ACK",
+    "standsFor": "Acknowledged",
+    "group": "Sending, replying and forwarding",
+    "answer": "ACK means \"acknowledged\": the sender has seen your message and is confirming receipt. It says nothing about agreeing or acting, only that the message arrived and was read.",
+    "use": [
+      "ACK is the shortest possible \"got it\". An on-call engineer posts that the payment service is throwing errors, a teammate replies \"ack\", and everyone in the channel now knows a second person has seen the alert. That's its whole job. It doesn't mean \"I'll fix it\" and it doesn't mean \"I agree\"; it means the message landed on a human.",
+      "The word comes straight out of data communications, where a receiving machine sends an ACK back to say a packet arrived, and a NAK when something went wrong. People who spend their day around that vocabulary carried it into email and chat. You'll see it as \"ack\", \"ACK\" or \"acked\", and as a verb: \"can someone ack the ticket?\" On some review tools it's literally a button: Chromium's contributor guide says reviewer comments should be addressed or \"at least acknowledged with the ACK button\".",
+      "Open-source mailing lists give it a slightly stronger meaning. In the Linux kernel, an Acked-by: line on a patch records that a maintainer or stakeholder has looked at it and accepts it, though the kernel docs say it's less formal than a full Reviewed-by:. So in those circles \"ack\" leans toward approval. In a sales or finance team, nobody will read it that way."
+    ],
+    "examples": [
+      "Ack, looking at the 502s on checkout now.",
+      "Acked. I'll pick this up after standup, around 10 am ET.",
+      "Can someone ack the pager alert so it stops escalating to Dan?"
+    ],
+    "skip": "Skip it with clients, with anyone outside an engineering or operations team, and whenever the other person needs to know what you're going to do next. To a reader who doesn't know the term, a reply of \"ack\" can look like a typo or a grunt of disgust. And never use it when you actually mean yes: if Hannah asks \"can we move the launch to Thursday?\" and you write \"ack\", she can't tell whether you've agreed.",
+    "instead": [
+      "\"Got it, thanks.\"",
+      "\"Seen. I'll look at it this afternoon.\"",
+      "\"Received, and I agree with moving it to Thursday.\""
+    ]
+  },
+  {
+    "slug": "ptal",
+    "abbr": "PTAL",
+    "standsFor": "Please take a look",
+    "group": "Sending, replying and forwarding",
+    "answer": "PTAL means \"please take a look\". It's a request for someone to review a change, usually code or a document, and give feedback. It comes from software code review and is common in engineering Slack channels and pull requests.",
+    "use": [
+      "PTAL is the polite nudge that starts or restarts a review. A developer opens a pull request, tags two reviewers and writes \"PTAL\". After the reviewers leave comments, the author fixes them and writes \"PTAL\" again, meaning \"I've addressed your notes, please look once more\". That second use is the one that confuses newcomers: it doesn't mean the change is new, only that it's ready for another pass.",
+      "Wiktionary files it under software engineering: a request for colleagues to assess a proposed change to a codebase and give feedback. It has spread a little beyond code. Product and design teams who share a channel with engineers sometimes write \"PTAL\" on a spec doc or a Figma link, and the meaning carries over: look at this and tell me what you think.",
+      "What PTAL doesn't include is a deadline or a scope. \"PTAL\" on a 2,000-line change could mean \"skim the approach\" or \"check every line\". Good authors add the missing part: \"PTAL at the retry logic in payments.ts, no rush before Thursday.\" Without that, reviewers guess, and in teams spread across time zones a vague PTAL can sit for a full day."
+    ],
+    "examples": [
+      "PTAL when you get a chance, Olivia. Just the API changes, the tests are boilerplate.",
+      "Addressed all comments, PTAL.",
+      "PTAL at the pricing table on page 3 before I send this to finance."
+    ],
+    "skip": "Skip it with clients, executives outside engineering and anyone who'll have to look it up. It's also a poor fit for a big ask: if you need someone to spend an hour on something, say so in words and say why it's them.",
+    "instead": [
+      "\"Could you review this by Thursday? The retry logic is the part I'm least sure about.\"",
+      "\"Have a look when you can and let me know what you think.\"",
+      "\"I've made the changes you suggested. Could you check it again?\""
+    ]
+  },
+  {
+    "slug": "lgtm",
+    "abbr": "LGTM",
+    "standsFor": "Looks good to me",
+    "group": "Sharing information and opinions",
+    "answer": "LGTM means \"looks good to me\". It's an approval, most often a reviewer signing off on a code change, and in many teams it's the formal go-ahead to merge or ship.",
+    "use": [
+      "In an engineering team, LGTM carries more weight than its casual letters suggest. Google's own published review guidance says reviewers should spend enough time that they're certain their \"LGTM\" means the code is acceptable, because at Google it is the approval that lets a change go in. Writing it is putting your name on the change. If something breaks, your LGTM is in the history.",
+      "There's a softer version too: \"LGTM with comments\" or \"LGTM with nits\". It means \"approved, but please fix these small things before you merge, and you don't need to send it back to me\". The same Google guidance suggests it's especially useful when author and reviewer are in different time zones, so the author isn't stuck waiting a whole day for a second round.",
+      "Outside code, LGTM has crept into general office chat as a quick yes to a draft, a plan or a slide. That's fine among colleagues who use it, but notice the hedge built into the words: \"to me\". It's one person's view. If the decision needs legal, finance or a client to agree, an LGTM from you doesn't speak for them."
+    ],
+    "examples": [
+      "LGTM, ship it.",
+      "LGTM with one nit: rename tmp to retryCount before you merge.",
+      "Deck LGTM. Slide 7 numbers match what finance sent on Monday."
+    ],
+    "skip": "Skip it when you haven't properly looked (a rubber-stamp LGTM is how bugs get through), when you're approving something with money or legal weight, and in replies to clients, who'll want a plain \"approved\" or \"yes, go ahead\". It also reads oddly to anyone who doesn't work near software.",
+    "instead": [
+      "\"Approved. Go ahead and merge.\"",
+      "\"This looks good to me. One small fix on slide 7, then it's ready to send.\"",
+      "\"Yes, that's fine from my side; Laura still needs to sign off on the budget.\""
+    ]
+  },
+  {
+    "slug": "dm",
+    "abbr": "DM",
+    "standsFor": "Direct message",
+    "group": "Sending, replying and forwarding",
+    "answer": "DM means \"direct message\": a private message to one person or a small group, rather than a post in a shared channel. At work it usually refers to Slack or Teams, and it's also a verb: \"DM me\".",
+    "use": [
+      "At work, a DM is a message that only you and the recipient (or a handful of people) can see. Slack's own guide describes its DMs list as conversations with individuals or small groups, for one-off exchanges that don't need a whole channel to weigh in. When someone writes \"DM me\" under a channel post, they're asking to take the detail out of public view.",
+      "Used well, \"let's take this to DM\" keeps a busy channel readable and gives sensitive things privacy: a pay question, a personal reason for leave, feedback on someone's work. Used badly, it hides decisions. If six people need to know the outcome and you settle it in a DM, the other four find out late or never. A useful habit is to post a one-line summary back in the channel once the DM conversation is done.",
+      "DM works as a verb in every tense: \"I'll DM you\", \"she DMed me\", \"DM'd the link\". Wiktionary dates the verb sense in its citations to 2021 and the noun to 2012, both from social media. Some older colleagues still say \"PM\" (private message) for the same thing, a leftover from web forums."
+    ],
+    "examples": [
+      "DM me the client's number and I'll call them this afternoon.",
+      "Moving this to DM so we don't spam the channel.",
+      "I DMed Hannah about the leave dates, she's fine with it."
+    ],
+    "skip": "Skip \"DM me\" when the answer would help others in the channel, when you're making a decision that a team should see, or when you're in an email to a client, where \"message me directly\" or \"email me\" is clearer. And think twice before DMing a senior person you've never spoken to with a big ask and no context.",
+    "instead": [
+      "\"Send me a direct message on Slack.\"",
+      "\"Email me the details and I'll take it from there.\"",
+      "\"Happy to talk this through one-to-one. When suits you?\""
+    ]
+  },
+  {
+    "slug": "pps",
+    "abbr": "P.P.S.",
+    "standsFor": "Post-postscript (post post scriptum)",
+    "group": "Latin and writing shorthand",
+    "answer": "P.P.S. means \"post-postscript\", from the Latin \"post post scriptum\". It's a second afterthought added below a P.S., so it only makes sense when there's already a P.S. above it.",
+    "use": [
+      "Order matters with P.P.S. You write your email, sign off, add a P.S. with one extra point, and then, if a second point occurs to you, a P.P.S. below that. A P.P.S. without a P.S. above it is a mistake, not a style choice. Keep each one to a sentence or two.",
+      "In a handwritten letter, a P.P.S. made sense: you couldn't go back and insert a paragraph. In email you can, which is why a P.P.S. in a work message tends to look disorganised. The Business Writing Blog's advice is that a second postscript is legitimate when you genuinely have a second afterthought, but if you use them often, your email needs reorganising before you hit send.",
+      "Where P.P.S. still earns its place is in writing that's deliberately chatty: a team newsletter, a thank-you note, a marketing email where the postscript is a known attention trick. Readers skim to the bottom, so a short P.P.S. with a deadline or a link gets seen. In those settings it's a choice, not a slip."
+    ],
+    "examples": [
+      "P.S. The kitchen is closed Friday. P.P.S. So is the car park.",
+      "PPS: early-bird pricing ends on 31 October at midnight GMT.",
+      "P.P.S. Thanks again to Katrin for the photos."
+    ],
+    "skip": "Skip it in formal emails, complaints, anything legal and most messages to clients. If your second afterthought matters, move it into the body. If it doesn't, delete it. And don't go further: P.P.P.S. reads as a joke, which is fine only when you mean it as one.",
+    "instead": [
+      "Add the point to the body: \"One more thing before I forget: …\"",
+      "A short final paragraph starting \"Also,\"",
+      "A separate email if the second point is about something else entirely."
+    ]
+  },
+  {
+    "slug": "tbh",
+    "abbr": "TBH",
+    "standsFor": "To be honest",
+    "group": "Sharing information and opinions",
+    "answer": "TBH means \"to be honest\". It flags that the writer is giving a frank opinion, often one the reader may not want to hear, and is common in chat and casual email.",
+    "use": [
+      "TBH does two opposite jobs. Sometimes it softens: \"tbh I'm not sure the second option works\" warns the reader that a bit of pushback is coming. Sometimes it sharpens: \"tbh this is the third time we've missed the deadline\" signals the writer has run out of patience. You can usually tell which from what follows, but in a short message the tone is easy to misread.",
+      "It also often admits something small: \"tbh I haven't read the full report yet.\" Used that way it's disarming and fine among colleagues. It's an old piece of internet shorthand; Wiktionary's earliest citation is a Usenet post from 1991.",
+      "The awkward part in work writing is the implication. \"To be honest\" can suggest your other messages weren't, which is why many people avoid it in email to senior managers or clients. You don't need to announce honesty in a work message; you can just say the thing, politely and with a reason attached."
+    ],
+    "examples": [
+      "TBH I think we should push the launch a week.",
+      "Tbh I didn't follow the last part of the call. Can you recap the budget bit?",
+      "Not a fan of the new logo tbh, but happy to go with the majority."
+    ],
+    "skip": "Skip it in performance feedback, in anything written to a client and in email that might be forwarded. Written criticism gets reread, and \"tbh\" in front of it can make it sound more personal than you intended. It's also worth avoiding in a reply to someone senior who asked for your view, where it can sound like you're bracing for a fight.",
+    "instead": [
+      "\"My view is that we should push the launch a week, because QA hasn't signed off.\"",
+      "\"I'll be straight with you: I don't think the current plan works.\"",
+      "\"I haven't read the full report yet, so take this as a first impression.\""
+    ]
+  },
+  {
+    "slug": "btw",
+    "abbr": "BTW",
+    "standsFor": "By the way",
+    "group": "Sharing information and opinions",
+    "answer": "BTW means \"by the way\". It introduces a side point that isn't the main reason for the message, like a reminder, a heads-up or a bit of news.",
+    "use": [
+      "BTW tells the reader \"this next bit is extra\". It's for things that are genuinely secondary: \"btw, the coffee machine on 2 is fixed\", \"btw, Emma's back on Monday\". It can go at the start of a message (\"BTW, did you see the new rota?\") or tacked on at the end, and it's one of the oldest pieces of online shorthand. Wiktionary's earliest citation is a Usenet post from June 1981.",
+      "The trap is putting something important behind it. \"Thanks for the update! Btw, the contract needs your signature by tomorrow\" makes a deadline look like an aside, and plenty of readers stop reading after the thank-you. If the reader has to act, the request belongs in the first line, not after a btw.",
+      "There's also a passive-aggressive version people recognise instantly: \"btw, this was due Friday.\" The casual frame around a pointed remark often lands worse than saying it plainly. If something is a problem, name it as one."
+    ],
+    "examples": [
+      "BTW, I'm out Friday afternoon, so send anything urgent before lunch.",
+      "Great call today. Btw, the client mentioned they're moving offices in January.",
+      "btw the Zoom link changed, new one is in the invite."
+    ],
+    "skip": "Skip it in formal email, in anything to a client you don't know well and in front of any point that needs action. In those cases, either promote the point to its own sentence or use \"Also\" or \"One more thing\".",
+    "instead": [
+      "\"Also, I'm out on Friday afternoon.\"",
+      "\"One more thing: the Zoom link has changed.\"",
+      "\"Separately, the client mentioned they're moving offices in January.\""
+    ]
+  },
+  {
+    "slug": "imho",
+    "abbr": "IMHO",
+    "standsFor": "In my humble opinion",
+    "group": "Sharing information and opinions",
+    "answer": "IMHO means \"in my humble opinion\" (sometimes read as \"in my honest opinion\"). It marks a personal view, but the \"humble\" is often ironic, so it can come across as anything but.",
+    "use": [
+      "IMHO adds one word to IMO, and that word changes the tone. In theory \"humble\" softens the opinion: \"IMHO the second layout is easier to read.\" In practice it's often used with a wink, ahead of a view the writer holds quite firmly. Regular readers of tech forums know IMHO as the prelude to a strong opinion, not a modest one.",
+      "Wiktionary records two readings: \"in my humble opinion\", which appears to be the original and dates back to 1986, and \"in my honest opinion\", which shows up from about 1994. It notes some suggest the honest version came from confusion with TBH, or from the observation that the opinions offered under IMHO often aren't very humble. Either way, the writer is marking a personal view.",
+      "At work, the question is whether the irony comes through. To a colleague who knows you, \"IMHO we're overthinking this\" sounds friendly. To a client or a senior stakeholder, the abbreviation itself looks casual, and if they read the \"humble\" as sarcasm, the opinion lands harder than you wanted."
+    ],
+    "examples": [
+      "IMHO the shorter subject line will get more opens.",
+      "Option B is cleaner IMHO, but I can live with either.",
+      "IMHO we should wait for the Q3 numbers before deciding."
+    ],
+    "skip": "Skip it in emails to clients, in formal recommendations and anywhere irony could be misread. If your opinion is the point of the email, own it plainly; you don't need to call it humble.",
+    "instead": [
+      "\"I'd go with option B, because it's easier to read on mobile.\"",
+      "\"My recommendation is to wait for the Q3 numbers.\"",
+      "\"For what it's worth, I think the shorter subject line is stronger.\""
+    ]
+  },
+  {
+    "slug": "wrt",
+    "abbr": "WRT",
+    "standsFor": "With respect to (with regard to)",
+    "group": "Latin and writing shorthand",
+    "answer": "WRT means \"with respect to\" or \"with regard to\". It introduces the topic you're about to address, as in \"wrt the budget, we're still waiting on finance.\"",
+    "use": [
+      "WRT is a topic marker. It tells the reader which part of a longer conversation you're answering: \"wrt your second question, yes, the price includes VAT.\" It's handy in replies that cover several points, and in meeting notes where each line picks up a different item.",
+      "Wiktionary lists it as \"with respect to\", \"with regard to\" or \"with reference to\", and gives the spellings wrt, w.r.t. and w/r/t. The slashed form, w/r/t, is mostly American. In maths and engineering, \"wrt\" has a precise job: \"differentiate f wrt x\" means take the derivative with respect to the variable x. People from those fields sometimes bring the habit into ordinary email.",
+      "The weakness is that WRT is invisible to many readers. A lot of office workers have never seen it, and on a phone screen \"wrt\" can look like a typo for \"write\". In a reply that matters, the plain words \"on\" or \"about\" do the same job with fewer letters than the full phrase."
+    ],
+    "examples": [
+      "WRT the Q4 forecast, finance needs another week.",
+      "Notes: wrt hiring, two offers out, one accepted.",
+      "Any update w.r.t. the Berlin office lease?"
+    ],
+    "skip": "Skip it with clients, with anyone outside your immediate team and in anything formal. \"With respect to\" spelled out is also a bit stiff for everyday email; \"about\" or \"on\" usually reads better. And be careful with \"with respect\" on its own: in British English, \"with respect, …\" at the start of a sentence is a polite way of disagreeing, which is not what WRT means.",
+    "instead": [
+      "\"On the Q4 forecast, finance needs another week.\"",
+      "\"About the Berlin lease: any update?\"",
+      "\"Regarding your second question, yes, the price includes VAT.\""
+    ]
+  },
+  {
+    "slug": "aka",
+    "abbr": "AKA",
+    "standsFor": "Also known as",
+    "group": "Latin and writing shorthand",
+    "answer": "AKA means \"also known as\". It introduces another name for the same person, product or thing, like a nickname, a code name or a former name.",
+    "use": [
+      "At work, AKA is most useful for things that have two names. Projects have code names (\"Project Atlas, aka the new billing system\"), teams get renamed, customers trade under brand names that aren't their legal names, and internal tools have nicknames nobody outside the team knows. A quick \"aka\" saves a reader from wondering whether you mean two different things.",
+      "There's a second, newer use that Wiktionary records as informal: AKA as \"in other words\", often in brackets. \"We're moving to quarterly reviews (aka fewer meetings)\" isn't giving another name, it's rephrasing with a little spin. It's common in magazines and chat, and fine in a light internal email, but it carries a hint of commentary that doesn't suit a formal message.",
+      "Spelling is flexible. Wiktionary lists AKA, aka, a.k.a., A.K.A. and a/k/a. The slashed a/k/a mostly turns up in American legal documents. In email, \"aka\" in lowercase is the most relaxed and the most common."
+    ],
+    "examples": [
+      "Project Atlas (aka the new billing system) goes live on 3 November.",
+      "Please send it to Northwind Ltd, aka Northwind Coffee on their website.",
+      "We're moving the stand-up to 9:15 (aka after everyone's had coffee)."
+    ],
+    "skip": "Skip the jokey \"in other words\" use with clients and in anything formal, where it can sound sarcastic. In contracts and official documents, follow the house style; legal writing often has set phrasing like \"also known as\" or \"trading as\".",
+    "instead": ["\"also known as\"", "\"also called\"", "\"(formerly called)\" when it's an old name"]
+  },
+  {
+    "slug": "idk",
+    "abbr": "IDK",
+    "standsFor": "I don't know",
+    "group": "Sharing information and opinions",
+    "answer": "IDK means \"I don't know\". It's chat shorthand for not having the answer, and at work it's best paired with who might know or when you'll find out.",
+    "use": [
+      "IDK is honest and quick, and among colleagues on chat it's completely normal: \"idk, maybe ask Laura?\" It's often a hedge rather than a flat answer. \"Idk, I think Tuesday works\" means \"I'm not sure, but probably\". Context and the words after it do most of the work.",
+      "On its own, though, \"idk\" can come across badly. If someone asked you a question because it's your area, three lowercase letters can read as \"not my problem\". The fix is easy and costs one more sentence: say who would know, or when you'll find out. \"No idea, but Chris owns the pricing sheet\" is just as honest and actually useful.",
+      "IDK has a whole family of stronger forms that Wiktionary lists, like IDEK (\"I don't even know\"), and some of them include swearing. Those stay out of work channels. The plain IDK is the only one that belongs in a team chat."
+    ],
+    "examples": [
+      "Idk if the client got the invoice, let me check with finance.",
+      "IDK, maybe ask Laura? She ran the last event.",
+      "idk tbh, I wasn't on that call."
+    ],
+    "skip": "Skip it in email, with clients, with senior managers and in reply to anything that's your responsibility. \"I don't know\" written out with a next step sounds much more professional than the abbreviation, and admitting you don't know is fine at work when you say how you'll find out.",
+    "instead": [
+      "\"I'm not sure. I'll check with finance and get back to you by 3 pm.\"",
+      "\"I don't know, but Chris owns the pricing sheet and will.\"",
+      "\"Good question. Let me find out.\""
+    ]
+  },
+  {
+    "slug": "atm",
+    "abbr": "ATM",
+    "standsFor": "At the moment",
+    "group": "Deadlines and timing",
+    "answer": "In a message, ATM usually means \"at the moment\", as in \"I'm on a call atm\". Outside chat, ATM most often means a cash machine (automated teller machine), so context decides.",
+    "use": [
+      "In a chat, ATM is a status word. \"Swamped atm\" means busy right now. \"No update atm\" means nothing new yet, but there might be later. That second meaning is useful: it signals the situation is temporary, which \"no update\" alone doesn't. It's usually written lowercase in chat, which also helps separate it from the banking sense.",
+      "The trouble is that ATM has a very strong everyday meaning: the cash machine. Wiktionary lists more than a dozen senses for the capital letters, from \"automated teller machine\" to \"asynchronous transfer mode\" in networking, and gives \"at the moment\" as the text-messaging sense. In a sentence like \"the ATM is down\", nobody hesitates. In \"can't talk, at the ATM\" versus \"can't talk atm\", one word changes what you're saying.",
+      "Because it signals \"for now\", ATM is also a quiet way to set expectations. \"We're not hiring atm\" leaves the door open in a way that \"we're not hiring\" doesn't. If that nuance matters, though, it's clearer to give a time: \"not until January\"."
+    ],
+    "examples": [
+      "On a call atm, can I ring you back in 20 minutes?",
+      "No news from legal atm, I'll chase them Thursday.",
+      "We're fully booked atm, but December looks clearer."
+    ],
+    "skip": "Skip it in email to clients and in anything finance-related, where ATM really could mean a cash machine or (in investor writing) an at-the-market share offering. And when \"for now\" matters to the reader, give them a date instead of a vague \"atm\".",
+    "instead": [
+      "\"I'm on a call right now, back in 20 minutes.\"",
+      "\"There's no update yet. I'll chase legal on Thursday.\"",
+      "\"We're fully booked until the end of November.\""
+    ]
+  },
+  {
+    "slug": "wfo",
+    "abbr": "WFO",
+    "standsFor": "Work from office",
+    "group": "Work, leave and business terms",
+    "answer": "WFO means \"work from office\": working at your employer's premises rather than from home. It's the counterpart to WFH and shows up most in hybrid-work rotas and calendar statuses.",
+    "use": [
+      "WFO exists because WFH does. Once teams split the week between home and office, they needed a short label for the office days: \"Tue/Thu WFO\", \"WFO this week for the client visit\". You'll see it on shared rotas, in calendar working-location fields and in quick chat messages about who's where.",
+      "It's much less established than WFH. Wiktionary has a full entry for WFH, with citations from The Guardian and others, and a \"return to office\" sense for RTO, but none for WFO, and the dictionaries we checked don't list it either. It's common in some companies and regions and almost unknown in others. If your team hasn't used it before, the first few times you write it, write it out in full.",
+      "Many policies talk about \"office days\" or \"anchor days\" instead. Wipro's hybrid policy, for example, is reported as requiring at least six hours in the office on each designated \"work-from-office day\". Whatever your company calls them, the useful thing in a message is the specific days and location, not the label."
+    ],
+    "examples": [
+      "WFO Tuesday and Thursday this week, WFH the rest.",
+      "I'm WFO tomorrow if you want to go through the slides in person.",
+      "Team WFO day moves to Wednesday from November."
+    ],
+    "skip": "Skip it with clients, in policy documents and with anyone who might not know it, which in many US and UK offices is most people. In formal writing about hybrid working, \"office days\" or \"in the office\" is clearer.",
+    "instead": [
+      "\"I'm in the office on Tuesday and Thursday.\"",
+      "\"I'll be at the London office tomorrow.\"",
+      "\"Our team office day is Wednesday.\""
+    ]
+  },
+  {
+    "slug": "ooto",
+    "abbr": "OOTO",
+    "standsFor": "Out of the office",
+    "group": "Work, leave and business terms",
+    "answer": "OOTO means \"out of the office\": the person is away and may not reply quickly. It's a longer variant of OOO, used in auto-replies, calendars and chat statuses.",
+    "use": [
+      "OOTO and OOO mean the same thing. OOTO just keeps the \"the\". Some people prefer it because OOO looks like a typo or a row of zeros, and because OOO collides with other meanings (Wiktionary also lists it as a philosophy term). You'll see OOTO as a calendar block title, a Slack status or the opening of an auto-reply.",
+      "What OOTO doesn't tell anyone is the part they actually need: when you're back, whether you're reachable, and who's covering. A calendar block saying \"OOTO\" is fine; an email or status that says only \"OOTO\" leaves people guessing whether you're at a conference answering email at night or on a beach with your phone off. German site GIGA makes the same point from the reader's side: when you see it in an auto-reply, don't expect a quick answer.",
+      "It also doesn't say why you're away, and that's often a feature. OOTO covers holiday, sick days, training, a client site visit or a conference without anyone needing the details. If you're actually working from somewhere else and still answering, say that instead, because OOTO implies you're not available."
+    ],
+    "examples": [
+      "OOTO Mon 3 to Fri 7 Nov, back Monday 10th.",
+      "Heads-up: I'm OOTO tomorrow afternoon for a dentist appointment.",
+      "Auto-reply subject: OOTO until 2 January. For urgent issues contact James."
+    ],
+    "skip": "Skip the bare abbreviation in your external auto-reply, where clients may not know it. A full sentence like \"I'm out of the office until Monday 10 November\" costs nothing and is understood by everyone.",
+    "instead": [
+      "\"I'm out of the office until Monday 10 November, with limited access to email.\"",
+      "\"Away until 2 January. For anything urgent, please contact James Carter.\"",
+      "\"Off this afternoon, back online tomorrow at 9 am GMT.\""
+    ]
+  },
+  {
+    "slug": "dri",
+    "abbr": "DRI",
+    "standsFor": "Directly responsible individual",
+    "group": "Work, leave and business terms",
+    "answer": "DRI means \"directly responsible individual\": the one named person who owns a task, project or decision and is answerable for getting it done. The term is associated with Apple's internal management style.",
+    "use": [
+      "The point of a DRI is that it's one person. Not a team, not \"marketing\", not \"Emma and Dan\". When something slips, everyone knows whose name was next to it. A 2011 Fortune article on how Apple works described exactly this: effective Apple meetings end with an action list, and next to each action item is the DRI, so nobody is confused about who's responsible for what.",
+      "The DRI doesn't have to do all the work. They make sure it gets done: chasing other people, making the call when there's a disagreement, raising the alarm when it's off track. That's why \"who's the DRI?\" is often the most useful question in a meeting where everyone agrees something should happen and nobody has said who will make it happen.",
+      "The term has spread from Apple to many tech companies, and you'll see it in project trackers and launch plans. Outside that world, it's jargon, and the plain words \"owner\" or \"lead\" do the same job. If you introduce it, explain it once."
+    ],
+    "examples": [
+      "DRI for the pricing page: Laura. Launch date: 12 November.",
+      "Who's the DRI on the vendor contract? Legal and procurement both think it's the other.",
+      "Action items: 1) fix export bug (DRI Ben, Thu); 2) update FAQ (DRI Sophie, Fri)."
+    ],
+    "skip": "Skip it with clients and with teams that don't use it; to them it's an unknown three-letter code. Also avoid naming someone DRI in a message they haven't seen coming. Ownership given by surprise in a group email tends to cause friction.",
+    "instead": [
+      "\"Laura owns the pricing page and will make the final call.\"",
+      "\"Who's responsible for getting the vendor contract signed?\"",
+      "\"Lead: Ben. Due: Thursday.\""
+    ]
+  },
+  {
+    "slug": "raci",
+    "abbr": "RACI",
+    "standsFor": "Responsible, Accountable, Consulted, Informed",
+    "group": "Work, leave and business terms",
+    "answer": "RACI stands for \"Responsible, Accountable, Consulted, Informed\". It's a chart that lists, for each task, who does the work, who is answerable for it, whose input is needed and who just needs updates.",
+    "use": [
+      "The four letters split involvement into roles. Responsible: the people who do the work. Accountable: the one person ultimately answerable for it being done right, who signs off. Consulted: people whose opinion is sought before decisions, usually experts, in two-way conversation. Informed: people kept up to date, often only when it's finished. A RACI chart (or RACI matrix) lists tasks down one side and people across the top, with a letter in each cell.",
+      "The rule that makes RACI work is that each task has exactly one A. The Wikipedia article on responsibility assignment matrices notes that some project-management approaches insist on only one accountable person per task, and in practice that's the line people argue about. Two As means nobody is really accountable. Lots of Rs is fine.",
+      "In email, RACI shows up in two ways. Someone shares the chart (\"RACI attached, please check your rows\"), or someone uses the letters as shorthand for your role: \"you're C on this, so we need your input by Friday\" or \"keeping you as I, no action needed\". Being told you're I is a polite way of saying you'll get updates but you're not expected to weigh in."
+    ],
+    "examples": [
+      "Updated RACI attached. Emma is now A for the data migration.",
+      "You're C on the vendor choice, so we'd like your view by Thursday.",
+      "Adding finance as I so they see the final numbers."
+    ],
+    "skip": "Skip the letters as shorthand (\"you're C\") with anyone who hasn't seen the chart. Don't build a RACI for small pieces of work either: a five-person, two-week task with a 20-row matrix creates more admin than clarity. A named owner and a date often do the job.",
+    "instead": [
+      "\"Emma will sign off on the migration; Ben and Dan are doing the work.\"",
+      "\"We'd value your input on the vendor choice before Thursday.\"",
+      "\"No action needed from you. We'll send the final numbers once agreed.\""
+    ]
+  },
+  {
+    "slug": "okr",
+    "abbr": "OKR",
+    "standsFor": "Objectives and key results",
+    "group": "Work, leave and business terms",
+    "answer": "OKR stands for \"objectives and key results\", a goal-setting method. An objective says what you want to achieve; the key results are the measurable checks that tell you whether you got there.",
+    "use": [
+      "An OKR has two parts. The objective is qualitative and a bit ambitious: \"Make onboarding painless for new customers.\" Underneath sit a few key results, each measurable: \"Cut average setup time from 5 days to 2\", \"Raise the onboarding satisfaction score from 6.8 to 8\". The OKR site What Matters suggests a template: \"I will (objective) as measured by (key results)\", typically with three to five key results per objective.",
+      "Scoring is where OKRs differ from ordinary targets. Google's re:Work guide says OKRs are usually graded from 0.0 to 1.0, and that the sweet spot is around 60 to 70%. Hitting 1.0 every time suggests the goals weren't ambitious enough. That surprises people the first time: an email saying \"we scored 0.7 on the onboarding OKR\" can be good news. The same guide says OKRs are public, so everyone can see what others are working on, and that they are not the same thing as a performance evaluation.",
+      "In email, OKR mostly appears around planning cycles: \"please draft your Q1 OKRs by 15 December\", \"does this project ladder up to an OKR?\" The second question is a polite way of asking whether something is a priority. If it doesn't connect to any team's key results, expect it to get less time."
+    ],
+    "examples": [
+      "Draft Q1 OKRs are in the shared doc, comments by Friday please.",
+      "We closed the quarter at 0.6 on the retention OKR, details below.",
+      "Which OKR does this request support? Trying to prioritise the backlog."
+    ],
+    "skip": "Skip the abbreviation with clients and with colleagues in companies that don't use OKRs, where it'll sound like consultancy jargon. And don't call any goal an OKR: a single target with no objective above it is just a target, or a KPI.",
+    "instead": [
+      "\"Our goal this quarter is faster onboarding, measured by setup time and satisfaction.\"",
+      "\"Our priorities for Q1\"",
+      "\"Which of this quarter's goals does this support?\""
+    ]
+  },
+  {
+    "slug": "sow",
+    "abbr": "SOW",
+    "standsFor": "Statement of work",
+    "group": "Work, leave and business terms",
+    "answer": "SOW means \"statement of work\": the document that spells out what a supplier will deliver on one project, by when and for how much. If an email asks you to \"sign the SOW\", it's usually the project-specific piece that sits under a bigger contract such as an MSA.",
+    "use": [
+      "You'll mostly see SOW in emails between a client and an agency, consultancy or IT supplier. A typical statement of work lists the deliverables, the schedule, where the work happens, how the finished result will be accepted and how payment is staged. When someone writes \"I'll send the SOW over today\", they mean that document, not a quick summary of the call.",
+      "SOWs usually come paired with an MSA. The master agreement holds the terms that don't change from job to job (liability, confidentiality, how disputes are handled), and each new piece of work gets its own SOW. So \"SOW 3 under the MSA\" means the third project with the same supplier, signed against the same umbrella terms. A signed SOW is often binding in its own right, so treat a request to sign one as a contract step. If you're not sure who in your company may sign it, check with your legal or procurement team.",
+      "Listen for the word \"scope\" around it. People say \"that's out of scope\" or \"we'd need to amend the SOW\" when a request goes beyond what was written down. That phrase usually means extra cost or a new date is coming, so ask exactly which part falls outside before you agree to anything on a call."
+    ],
+    "examples": [
+      "Attached is the draft SOW for the website rebuild. Could you check the milestones in section 4?",
+      "The analytics dashboard isn't in the SOW, so we'd need a change request to add it.",
+      "Once the SOW is countersigned, finance can raise the PO."
+    ],
+    "skip": "Spell it out the first time when you write to someone outside procurement, legal or project work, such as a new client contact or a colleague in another department. A reader skimming the capitals may just see the word \"sow\", and Wiktionary also lists a military sense (\"standoff weapon\").",
+    "instead": [
+      "\"statement of work\" on first mention",
+      "\"the project scope document\"",
+      "\"the work order for phase 2\""
+    ]
+  },
+  {
+    "slug": "msa",
+    "abbr": "MSA",
+    "standsFor": "Master service agreement",
+    "group": "Work, leave and business terms",
+    "answer": "In a work email, MSA usually means \"master service agreement\" (also written \"master services agreement\"): the umbrella contract that sets the general terms between two companies, so each later project only needs a short statement of work.",
+    "use": [
+      "An MSA is the contract two companies sign once, before any particular project, when they expect to work together more than once. It holds the terms that apply every time: liability and indemnities, confidentiality, how invoices get paid, which country's law applies. After that, each job is agreed in a shorter SOW that refers back to it, so nobody renegotiates the whole contract for every project.",
+      "In email, MSA tends to appear at the start of a supplier relationship. \"Legal is still reviewing the MSA\" is one of the most common reasons a project can't kick off yet. Once it's signed, people mention it as a reference point: \"per section 9 of the MSA\", or \"this falls under the existing MSA, so we only need a new SOW\". Some companies call the same kind of document a framework agreement.",
+      "Don't assume every reader thinks of a contract. Wiktionary lists more than a dozen meanings, from \"metropolitan statistical area\" in US census data to \"motorway service area\" on British roads. In a thread about vendors or legal review it's almost always the agreement; in a report about US housing markets, it probably isn't. None of this is legal advice: if you're asked to agree to or sign an MSA, check with your legal team first."
+    ],
+    "examples": [
+      "We already have an MSA with them from 2024, so this only needs a new SOW.",
+      "Legal flagged the liability cap in the MSA. They want it raised to twice the annual fees.",
+      "Could you send your standard MSA so procurement can start their review?"
+    ],
+    "skip": "Spell it out for anyone outside legal, procurement or account management, and on first mention with a new client. In US real estate or market-sizing emails, write \"master service agreement\" in full, because readers there may think of metropolitan statistical areas first.",
+    "instead": [
+      "\"master service agreement\" on first mention",
+      "\"our framework agreement with them\"",
+      "\"the main contract (MSA)\""
+    ]
+  },
+  {
+    "slug": "sop",
+    "abbr": "SOP",
+    "standsFor": "Standard operating procedure",
+    "group": "Work, leave and business terms",
+    "answer": "SOP means \"standard operating procedure\": a written, step-by-step description of how a routine task is done in an organisation. In an email, \"follow the SOP\" means use the documented process rather than your own method.",
+    "use": [
+      "An SOP is a written procedure for a task that has to be done the same way every time: issuing a refund, onboarding a new starter, cleaning a lab instrument, releasing a software build. In regulated work such as clinical research, the definition is strict. The International Council for Harmonisation, quoted on Wikipedia, describes SOPs as \"detailed, written instructions to achieve uniformity of the performance of a specific function.\"",
+      "In everyday office email it's looser. \"Can you write an SOP for this?\" means \"write the steps down so someone else can do it\". \"Per the SOP\" points someone to the agreed process, often after something went wrong. And \"that's just SOP\" in conversation means \"that's what we normally do\", sometimes with a sigh; Wikipedia notes the term is also used facetiously for unhelpful habits that have become the norm.",
+      "When you send someone to an SOP, link the document and name the step. \"Follow the SOP\" on its own assumes the reader knows which of your forty procedures you mean and where it's saved, and new starters usually don't. If you notice an SOP is out of date while you're using it, tell its owner; stale procedures are a common reason people stop trusting them."
+    ],
+    "examples": [
+      "Refunds over £500 need a second approver; see the finance SOP, step 6.",
+      "Could you turn today's notes into an SOP so the night team can run it?",
+      "We updated the incident SOP after Tuesday's outage. Please read it before your next on-call shift."
+    ],
+    "skip": "Leave it out of customer emails. Customers don't care about your internal procedures and may read \"per our SOP\" as a brush-off. Be careful with \"that's just SOP\" when someone is raising a problem, because it can sound dismissive. And spell it out with new contacts: Wiktionary lists a few slang senses of SOP that have nothing to do with work.",
+    "instead": ["\"the documented refund process (linked)\"", "\"our usual procedure\"", "\"the step-by-step guide\""]
+  },
+  {
+    "slug": "po",
+    "abbr": "PO",
+    "standsFor": "Purchase order",
+    "group": "Work, leave and business terms",
+    "answer": "In a work email PO usually means \"purchase order\": the official order a buyer sends a supplier, with a PO number the supplier then quotes on the invoice. \"Can you send a PO?\" means \"please raise the order so we can bill you.\"",
+    "use": [
+      "A purchase order is the buyer's side of a purchase. It lists what's being bought, how many, the agreed price, payment terms and delivery details. Inside the buying company, raising a PO usually also means the spend has been approved against a budget. That's why suppliers ask for one before they ship or start work: it's their evidence the order is real.",
+      "The PO number is the part that matters most in email. Many finance teams match each invoice to its purchase order before paying, and some run a \"no PO, no pay\" rule, sending back any invoice without a valid PO number. Wikipedia names the City of London Corporation as one public body that works this way. If you're a supplier and an invoice is stuck, a missing or wrong PO number is the first thing to check.",
+      "PO is also a short code with plenty of other jobs. Wiktionary lists post office (as in \"PO Box\"), police officer, probation officer and petty officer, and in medicine \"PO\" means by mouth. In a finance or supplier thread, purchase order is the safe reading; anywhere else, look at the context before you reply."
+    ],
+    "examples": [
+      "Could you send the PO number so I can add it to the invoice?",
+      "PO 4500123 covers the first 200 units; we'll raise a second PO for the rest in January.",
+      "We can't start until the PO is approved. Finance says Thursday."
+    ],
+    "skip": "Write \"purchase order\" in full for freelancers and small suppliers who may never have dealt with a procurement department, and in any email where PO could also mean the post office, such as delivery instructions.",
+    "instead": ["\"purchase order number\"", "\"order reference\"", "\"the approved order\""]
+  },
+  {
+    "slug": "toil",
+    "abbr": "TOIL",
+    "standsFor": "Time off in lieu",
+    "group": "Work, leave and business terms",
+    "answer": "TOIL means \"time off in lieu\": paid time off you get instead of overtime pay for extra hours you've worked. It's a British workplace term; Americans usually call the same idea \"comp time\".",
+    "use": [
+      "If you work a Saturday event or a late release night and your manager says \"take it as TOIL\", they mean you can have the same time off later, on full pay, instead of being paid extra for the hours. GOV.UK puts it simply: some employers give time off instead of paying for overtime, and the employer and worker agree the terms, such as when the time off can be taken.",
+      "Because it's agreed locally, the rules vary a lot between employers. Some give hour for hour, some give more for weekend or bank holiday work, some cap how much you can bank, and many say extra hours only count as TOIL if they were agreed beforehand. Acas points out there's no automatic legal right to overtime pay in the first place, and lists \"time off instead of overtime pay\" as one thing employers might offer. Your contract or staff handbook holds your actual rules; if they're unclear, ask HR before you rely on them.",
+      "In email, TOIL mostly turns up in three places: asking to take it (\"Could I take Friday afternoon as TOIL?\"), recording it (\"logging 3.5 hours of TOIL from the conference\") and in out-of-office notes. People also write it in lower case as \"toil\", which can look odd to anyone who only knows the ordinary word meaning hard work."
+    ],
+    "examples": [
+      "I worked the Saturday launch, so I'll take Monday morning as TOIL.",
+      "Please log any TOIL in the HR system by the end of the month, or it won't carry over.",
+      "Out on Friday (TOIL), back Monday."
+    ],
+    "skip": "Skip it with US colleagues and clients, who mostly say comp time and may not recognise TOIL at all. In an out-of-office reply to external contacts, \"I'm out of the office on Friday\" is enough; nobody outside your team needs to know why.",
+    "instead": [
+      "\"time off in lieu\"",
+      "\"time off for the extra hours I worked on Saturday\"",
+      "\"comp time\" (for American readers)"
+    ]
+  },
+  {
+    "slug": "al",
+    "abbr": "AL",
+    "standsFor": "Annual leave",
+    "group": "Work, leave and business terms",
+    "answer": "In British workplace email, rotas and calendars, AL means \"annual leave\": paid holiday taken from your yearly allowance. \"On AL until Monday\" means the person is on holiday and back on Monday.",
+    "use": [
+      "AL is shorthand you'll mostly see in UK offices, hospitals, schools and the public sector: on shift rotas (\"Mon: AL\"), shared calendars, timesheets and short internal emails (\"I'm on AL next week\"). It just means booked holiday. People rarely say \"AL\" out loud; they say \"I'm on leave\" or \"I'm off\".",
+      "The allowance behind it has a legal floor in the UK. GOV.UK says almost all workers are entitled to 5.6 weeks' paid holiday a year, which is 28 days for someone working five days a week, and that employers can count bank holidays as part of it. Many employers give more. If you get 28 days, GOV.UK says you can carry over a maximum of 8 into the next leave year, and anything above 28 depends on your employer's rules.",
+      "Notice is where AL emails usually come from. Under the default rules on GOV.UK, a worker gives notice at least twice as long as the leave plus one day (three days' notice for one day off), and an employer who refuses or cancels leave must give as much notice as the leave requested plus one day. A contract can set different notice periods, and an employer can refuse leave at a particular time but can't refuse to let you take it at all."
+    ],
+    "examples": [
+      "I'm on AL 22 to 26 September; Katrin is covering the supplier inbox.",
+      "Rota for week 42: Hannah AL Tuesday, swap with Ben?",
+      "I have four days of AL left to book before March."
+    ],
+    "skip": "Don't use AL with clients, American colleagues or anyone outside the UK. Wiktionary lists it next to Alabama, the American League and assembly language, so to an outsider it can look like a typo. In out-of-office replies, write \"I'm on annual leave\" or \"I'm away\".",
+    "instead": ["\"on annual leave\"", "\"on holiday until Monday\"", "\"on vacation\" (for American readers)"]
+  },
+  {
+    "slug": "fte",
+    "abbr": "FTE",
+    "standsFor": "Full-time equivalent",
+    "group": "Work, leave and business terms",
+    "answer": "FTE means \"full-time equivalent\": a way of counting work in units of one full-time person. 1.0 FTE is a full-time role, 0.5 FTE is half that, so \"two FTEs\" can mean two full-timers or four people working half-time.",
+    "use": [
+      "FTE turns people into a number you can add up. A full-time role is 1.0; someone on half the full-time hours is 0.5. Wikipedia's UK example is a person working 20 hours in a standard 40-hour week, which makes them 0.5 FTE. That's why a budget can say \"the team is 7.4 FTE\" when nine people actually work in it.",
+      "In job ads it tells you the hours. \"0.6 FTE\" on a five-day week means three days, and the salary is usually quoted either as the full-time figure \"pro rata\" or as the actual amount for those hours, so check which one you're looking at before you compare offers. In resourcing emails, \"we need another 2 FTE on this\" means two people's worth of time, which could come from four part-timers or from borrowing half of someone else's week.",
+      "FTE also has a precise legal meaning in some places. In the US, the IRS uses full-time equivalents to decide whether an employer counts as an \"applicable large employer\" under the Affordable Care Act: a full-time employee averages at least 30 hours a week (or 130 hours in a month), and part-timers' monthly hours are added up, capped at 120 per person, and divided by 120. If an email about FTEs is really about benefits or tax thresholds, bring in your HR or finance team rather than doing the maths yourself."
+    ],
+    "examples": [
+      "The role is 0.8 FTE, so four days a week, with Fridays off.",
+      "We're budgeted for 12 FTE next year but only have 10.5 in post.",
+      "Can you spare 0.2 FTE of an analyst for the pricing review?"
+    ],
+    "skip": "Avoid it when you're talking about actual people. \"We're cutting 3 FTE\" can read as cold to the team affected; say \"three roles\" or name what's changing. And with candidates, spell out days and hours next to the FTE figure, since not everyone knows that 0.6 means three days.",
+    "instead": [
+      "\"three days a week (0.6 FTE)\"",
+      "\"the equivalent of two full-time people\"",
+      "\"two roles' worth of time\""
+    ]
+  },
+  {
+    "slug": "p-and-l",
+    "abbr": "P&L",
+    "standsFor": "Profit and loss",
+    "group": "Work, leave and business terms",
+    "answer": "P&L means \"profit and loss\", usually short for the profit and loss statement: the report that shows a business's income and costs over a period and whether it made a profit or a loss. \"She owns the P&L\" means she's accountable for that unit's results.",
+    "use": [
+      "The P&L is the financial statement that starts with revenue, takes away the costs of running the business over a period, and ends with profit or loss. Americans more often call it the income statement; British companies traditionally call it the profit and loss account. When someone writes \"the October P&L is in the shared folder\", they mean that month's version of the report.",
+      "In email, P&L also stands for responsibility. \"P&L owner\" or \"she runs a $40m P&L\" means someone is accountable for a business unit's revenue and costs, not just one budget line. Job ads use \"P&L responsibility\" to signal a senior role where you'll be judged on profit. And \"what's the P&L impact?\" asks how a decision changes reported profit, which isn't always the same as how it changes cash.",
+      "The term appears in official forms, too. In the UK, GOV.UK says small companies can choose whether to send their profit and loss account to Companies House along with their accounts. In the US, the IRS form sole proprietors use is Schedule C, \"Profit or Loss from Business\". If a P&L email touches tax, filings or what counts as revenue in a given month, check with your finance team before you quote figures outside it."
+    ],
+    "examples": [
+      "The Q3 P&L shows margin down two points, mostly from freight costs.",
+      "What's the P&L impact if we move the launch to January?",
+      "Katrin owns the EMEA P&L, so she'll need to sign off the discount."
+    ],
+    "skip": "Spell it out when writing to people outside finance or leadership, and in anything a customer might read. The ampersand can also break in some systems: in subject lines, file names and form fields, \"PnL\" or \"P and L\" is safer than a stray \"&amp;\".",
+    "instead": [
+      "\"profit and loss statement\"",
+      "\"income statement\" (for American finance readers)",
+      "\"effect on profit this year\""
+    ]
+  },
+  {
+    "slug": "b2b",
+    "abbr": "B2B",
+    "standsFor": "Business-to-business",
+    "group": "Work, leave and business terms",
+    "answer": "B2B means \"business-to-business\": selling to other companies rather than to individual consumers. \"We're a B2B company\" means its customers are businesses, and \"B2B sales\" usually involves contracts, procurement teams and longer decisions.",
+    "use": [
+      "B2B describes who the customer is. A company selling payroll software, industrial parts or consulting to other companies is B2B. Wikipedia describes it as trade where a business treats other businesses as its customer base, whether it's supplying materials for production, services for operations or goods for resale.",
+      "In email, B2B usually carries assumptions about how selling works. B2B deals tend to involve several people on the buying side (procurement, finance, the actual users, sometimes legal), so \"it's a B2B sale\" often means expect an RFP, a contract and a longer timeline than a shop checkout. Both sides usually have professional staff and comparable negotiating power, which is why B2B terms get negotiated rather than accepted as they are.",
+      "Tax rules can depend on it as well. In the UK, HMRC's VAT guidance on where services are supplied treats B2B and B2C supplies differently: B2B services are generally taxed where the customer belongs, B2C where the supplier belongs. If an email asks whether a sale is \"B2B or B2C\" for invoicing, it's probably about VAT, and your finance team should make that call."
+    ],
+    "examples": [
+      "We're B2B only, so we don't sell to individuals through the website.",
+      "B2B buyers in this sector usually want a pilot before signing an annual contract.",
+      "Is the Hamburg distributor B2B for VAT, or are they buying for private use?"
+    ],
+    "skip": "Fine in internal and industry email. In copy aimed at customers, say who you serve in plain words (\"for finance teams\", \"for small manufacturers\"); nobody describes themselves as a B2B buyer.",
+    "instead": [
+      "\"we sell to businesses\"",
+      "\"for companies, not individual customers\"",
+      "\"trade customers\" (common in UK retail)"
+    ]
+  },
+  {
+    "slug": "b2c",
+    "abbr": "B2C",
+    "standsFor": "Business-to-consumer",
+    "group": "Work, leave and business terms",
+    "answer": "B2C means \"business-to-consumer\": selling directly to individual people rather than to other companies. A shop, a streaming service or a consumer app is B2C, and so is the part of any business that serves the public.",
+    "use": [
+      "B2C is the label for anything sold to the general public: clothing, phone contracts, meal kits, consumer apps. Compared with B2B, B2C purchases are typically smaller and far more frequent, and the buyer is usually one person deciding quickly rather than a committee.",
+      "The distinction matters most when rules depend on who the buyer is. In the UK, GOV.UK tells businesses selling online or at a distance that customers can cancel their order up to 14 days after delivery without giving a reason, and that if the seller never mentions this right, the window extends to 12 months. Those consumer rules are a big part of why emails ask \"is this channel B2C?\" before anyone launches a webshop. Your legal team should confirm exactly which rules apply to your sales.",
+      "In marketing email, B2C shapes tone and timing: shorter messages, a clear CTA, and send times chosen around when people read personal email rather than office hours. People also use B2C loosely to mean \"the consumer side of the business\", as in \"the B2C team\" next to an enterprise team."
+    ],
+    "examples": [
+      "Our B2C sales grew 18% year over year, mostly through the app.",
+      "Can the B2C site handle 14-day returns, or does it need a new workflow?",
+      "This campaign is B2C only, so no business pricing in the emails."
+    ],
+    "skip": "Don't use B2C in anything a customer reads; to them it's jargon about themselves. In strategy documents, say whether you mean selling through retailers or directly to people, because B2C covers both and the economics are very different.",
+    "instead": ["\"selling directly to customers\"", "\"our consumer business\"", "\"retail customers\""]
+  },
+  {
+    "slug": "cta",
+    "abbr": "CTA",
+    "standsFor": "Call to action",
+    "group": "Work, leave and business terms",
+    "answer": "CTA means \"call to action\": the line, link or button that tells a reader what to do next, such as \"Book a demo\" or \"Download the guide\". In a work email, \"the CTA isn't clear\" means the reader can't tell what you want them to do.",
+    "use": [
+      "A CTA is the bit of a page, ad or email that asks for the response. Wikipedia describes it as marketing text meant to prompt an immediate response, usually built on an imperative verb: \"Find out more\", \"Start your free trial\", \"Reserve your seat\". On websites it's often a button, and teams measure it by how many people click.",
+      "Inside companies you'll see CTA in feedback on drafts. \"Move the CTA above the fold\" means put the button where people see it without scrolling. \"Too many CTAs\" means the email asks the reader to do five things and they'll probably do none. \"Soften the CTA\" means swap \"Buy now\" for something lower-pressure, like \"See how it works\". Marketers often A/B test two versions of a CTA to see which one gets more clicks.",
+      "The idea is useful outside marketing too. Any work email that needs a response has a call to action, even if nobody calls it that: \"Can you approve this by Thursday?\" is one. If a colleague says your email \"needs a clearer CTA\", put the request in one sentence, near the top, with a date."
+    ],
+    "examples": [
+      "The CTA should go to the pricing page, not the homepage.",
+      "Let's test \"Book a demo\" against \"See it in action\" as the CTA.",
+      "Good draft, but there's no CTA. What do we want them to do after reading?"
+    ],
+    "skip": "Fine with marketers, designers and web teams. With finance, legal or clients outside marketing, say \"the button\" or \"what we're asking them to do\". And watch the other meanings: Wiktionary lists the Chicago Transit Authority and a medical scan (CT angiography), and in finance CTA can mean commodity trading adviser.",
+    "instead": ["\"the sign-up button\"", "\"the main ask\"", "\"what we want readers to do next\""]
+  },
+  {
+    "slug": "eoi",
+    "abbr": "EOI",
+    "standsFor": "Expression of interest",
+    "group": "Work, leave and business terms",
+    "answer": "EOI means \"expression of interest\": a short, early response saying you'd like to be considered for something, such as a contract, a project or an internal role. It isn't a bid or an application in full; it puts your name forward for the next stage.",
+    "use": [
+      "An EOI is the step before a full proposal. A buyer, funder or employer asks who's interested, and people reply with a short statement: who they are, why they're suitable, sometimes a few qualifying details. The NSW Government's procurement guidance describes an EOI as seeking an indication of interest from potential service providers able to carry out specific work, and its templates include an evaluation plan and letters for successful and unsuccessful applicants.",
+      "From the buyer's side, an EOI helps size the job. A Department for Education template for schools in England (published in 2016 and since withdrawn for review) explained that an EOI process lets a school gauge interest in its contract and estimate how much time it will need to evaluate bids. If you get \"please submit an EOI by 30 November\", read the instructions carefully, especially the required format and where to send it; a strong response sent to the wrong place can simply be missed.",
+      "Inside organisations, EOI is also used for internal opportunities: a secondment, a working group, a new project team. \"Send your EOI to Laura by Friday\" usually means a short email saying you're interested and why, not a full CV. When in doubt, ask how long it should be."
+    ],
+    "examples": [
+      "EOIs for the facilities management contract are due by 12:00 GMT on 30 November.",
+      "If you'd like to join the AI working group, send a short EOI to Hannah by Friday.",
+      "We've submitted an EOI and should hear in two weeks whether we're shortlisted."
+    ],
+    "skip": "Spell it out in any email to someone who might not know procurement language, especially job applicants and small suppliers. And don't call your full proposal an EOI; mixing up the stages makes it look like you haven't read the instructions.",
+    "instead": ["\"expression of interest\"", "\"a short note saying you're interested\"", "\"register your interest\""]
+  },
+  {
+    "slug": "loi",
+    "abbr": "LOI",
+    "standsFor": "Letter of intent",
+    "group": "Work, leave and business terms",
+    "answer": "LOI means \"letter of intent\": a document in which two or more parties set out the main terms of a deal they intend to finalise later. It's usually not binding as a whole, but some clauses in it often are, so treat a request to sign one as a legal step.",
+    "use": [
+      "An LOI records what two sides have agreed in principle before the real contract is written. Wikipedia lists the typical settings: mergers and acquisitions, joint ventures and property leases. It lets both sides check they agree on the big points (price, timing, structure) before they spend money on lawyers, due diligence or approvals. In email you'll see it as \"can we get an LOI signed this month?\" or \"the LOI expires on Friday\".",
+      "The tricky part is how binding it is. Wikipedia says an LOI generally isn't binding in its entirety, but it often contains clauses that are, such as confidentiality, governing law, exclusivity or a duty to negotiate in good faith. A court may even treat the whole thing as binding if it reads like a full contract and lacks a clear disclaimer. So \"it's only an LOI\" is a risky thing to say about a document you haven't had checked. Before you sign or send one, check with your legal team.",
+      "Construction is where LOIs cause the most trouble in the UK. Wikipedia notes that a significant part of the UK construction industry runs projects on letters of intent instead of clear, signed contracts, which often leads to liability disputes. In Ampleforth Abbey Trust v Turner &amp; Townsend (2012), a project manager was held liable after engaging a contractor on a series of letters of intent that left the client without proper contractual protection. If someone suggests \"we'll start on an LOI while the contract is finalised\", that's worth flagging."
+    ],
+    "examples": [
+      "We signed the LOI on Friday, so due diligence starts next week.",
+      "Could you send the LOI back with the exclusivity period changed to 60 days?",
+      "The landlord wants an LOI before they'll take the unit off the market."
+    ],
+    "skip": "Don't call an enthusiastic email an LOI; the term suggests a formal document with legal weight. And write \"letter of intent\" in full in anything a non-specialist will read: Wiktionary also lists \"lunar orbit insertion\", NASA's term for a spacecraft manoeuvre, which at least shows how far the letters travel.",
+    "instead": ["\"letter of intent\"", "\"a summary of the proposed terms\"", "\"heads of agreement\""]
+  },
+  {
+    "slug": "etc",
+    "abbr": "etc.",
+    "standsFor": "Et cetera (and so on)",
+    "group": "Latin and writing shorthand",
+    "answer": "etc. is short for the Latin \"et cetera\", meaning \"and the other things\" or \"and so on\". Put it at the end of a list to show there are more items of the same kind: \"pens, paper, staplers, etc.\"",
+    "use": [
+      "Use etc. when the reader can easily guess what else belongs in the list. \"Bring your laptop, charger, etc.\" works, because everyone can fill in the rest. \"Please send the contract, the invoice, etc.\" doesn't: the reader has to guess which other documents you mean, and they'll either ask or guess wrong. When the missing items matter, list them.",
+      "Punctuation trips people up more than the meaning. Wiktionary and Wikipedia agree that if etc. ends a sentence, its full stop also ends the sentence; you don't add a second one. Grammarist notes that inside brackets the sentence's own full stop goes after the closing bracket, as in \"(snow, ice, etc.).\" A comma usually comes before etc. in a list, and Grammarist says the comma that used to follow it mid-sentence is now optional.",
+      "Two pairings to avoid. Don't follow e.g. with etc.: e.g. already says the list is incomplete, and both the Chicago Manual of Style's blog and the GOV.UK style guide say not to combine them. And don't use etc. for people. Wiktionary notes that et cetera refers to things, so for people you write et al. or \"and others\", though many people ignore the distinction in casual writing."
+    ],
+    "examples": [
+      "We'll cover flights, hotel, meals, etc. for the offsite.",
+      "Please update the logos, colours, fonts, etc. on the old sales slides.",
+      "Bring the usual things (laptop, badge, charger, etc.)."
+    ],
+    "skip": "Skip it in instructions, contracts and anything where \"what else is included?\" has a real answer. GOV.UK's style guide says etc. can usually be avoided by writing \"for example\", \"such as\", \"like\" or \"including\" before a short list. In legal or commercial documents, a vague etc. can leave it unclear what's covered, so check with your legal team rather than relying on it.",
+    "instead": ["\"and so on\"", "\"such as flights and hotels\" (no etc. needed)", "\"and anything similar\""]
+  },
+  {
+    "slug": "et-al",
+    "abbr": "et al.",
+    "standsFor": "Et alii (and others)",
+    "group": "Latin and writing shorthand",
+    "answer": "et al. is short for the Latin \"et alii\" (also \"et aliae\" or \"et alia\"), meaning \"and others\". It shortens a list of people, most often authors: \"Chen et al. (2024)\" means Chen and their co-authors.",
+    "use": [
+      "You'll see et al. most when someone cites research: \"Chen et al. found that four-day weeks reduced sick leave.\" It means the paper has more authors than the one named. In APA style, the 7th edition uses et al. for any source with three or more authors, starting from the very first citation, so \"(Chen et al., 2024)\" is correct even the first time.",
+      "The full stop goes after \"al\" only, because \"al.\" is the abbreviated word and \"et\" is a complete Latin word meaning \"and\". APA's guidance makes the same point. So the common variants \"et. al.\", \"et. al\" and \"et all\" are all wrong. Some British house styles drop full stops from abbreviations altogether and write \"et al\", which is consistent within those styles, but \"et. al.\" with a stop after et is wrong everywhere.",
+      "In work email it sometimes turns up as a greeting: \"Hi Mark et al.\" It's understood, and some people use it with a wink, but it can feel stiff or slightly dismissive to the \"al.\" in question, who don't get named. \"Hi Mark, hi all\" or just \"Hi all\" is friendlier. Use et al. for people and etc. for things; Wiktionary notes the distinction is often ignored casually but still expected in lists of authors."
+    ],
+    "examples": [
+      "Chen et al. (2024) is the study I mentioned on the call; link below.",
+      "The 2023 survey by Fischer et al. covered 1,200 firms in Germany and Austria.",
+      "Hi Laura et al., quick update on the launch date."
+    ],
+    "skip": "Leave it out of emails to customers and anything aimed at a general reader. The GOV.UK style guide tells writers to use \"and others\", not \"et al\", even in references. In everyday business email, naming people or writing \"and colleagues\" is clearer.",
+    "instead": ["\"and others\"", "\"and colleagues\"", "\"Chen and two co-authors\""]
+  },
+  {
+    "slug": "cf",
+    "abbr": "cf.",
+    "standsFor": "Confer (compare)",
+    "group": "Latin and writing shorthand",
+    "answer": "cf. is short for the Latin \"confer\", meaning \"compare\". It points the reader to something worth comparing with what you've just said: \"Sales rose 4% this year (cf. 11% last year).\" Strictly, it doesn't mean \"see\".",
+    "use": [
+      "cf. sets up a comparison. \"Churn fell to 3% in Q3 (cf. 5% in Q2)\" asks the reader to hold the two numbers side by side. It works best in brackets, notes and tables, where a single word has to do the job of a sentence like \"compare this with last quarter's figure\".",
+      "The common mistake is using cf. to mean \"see\" or \"for more detail, look here\". Wiktionary marks the \"see / see also\" sense as nonstandard, and according to Wikipedia's summary, the Chicago Manual of Style recommends cf. only for comparisons, with \"see\" used to point to a source. APA's older guidance went further, keeping cf. for contrasting information and \"see also\" for similar material. In legal citation, Wikipedia adds, Cornell's Wex describes a \"cf.\" source as one supporting a different but analogous point, not the same claim. So \"cf. the attached deck\" is understood, but \"see the attached deck\" is what you mean.",
+      "In ordinary business email cf. is rare and can look academic. Most readers outside research, law and publishing will either skip it or wonder whether it's a typo for cc. If you use it, people read it aloud as \"compare\" or say the letters, \"see eff\"."
+    ],
+    "examples": [
+      "Conversion was 2.4% on the new page (cf. 1.9% on the old one).",
+      "Our delivery times are similar to last year's; cf. the Q4 2025 report, table 3.",
+      "Margins in Germany held steady (cf. a two-point drop in the UK)."
+    ],
+    "skip": "Skip it in most work email. If you mean \"compare\", write \"compare\" or \"against\"; if you mean \"go and look at\", write \"see\". In emails to clients or anyone outside academia, cf. adds a small puzzle for no gain.",
+    "instead": ["\"compare\"", "\"against 11% last year\"", "\"see\" (when you just mean go and look)"]
+  },
+  {
+    "slug": "viz",
+    "abbr": "viz.",
+    "standsFor": "Videlicet (namely)",
+    "group": "Latin and writing shorthand",
+    "answer": "viz. is short for the Latin \"videlicet\", meaning \"namely\" or \"that is to say\". It introduces the specific items you've just referred to: \"Two offices stay open over Christmas, viz. London and Munich.\"",
+    "use": [
+      "viz. names exactly what you just mentioned in general terms. \"We need two approvals, viz. finance and legal\" spells out which two. Wiktionary draws the useful line: unlike e.g., viz. implies a complete or nearly complete list, not a sample; unlike i.e., it elaborates rather than restating the same idea in other words.",
+      "Punctuation: Grammarist recommends commas before and after it and always a full stop, as in \"The fruits are, viz., apples, oranges and bananas.\" In practice many writers drop the comma after it, and a colon before the list works too. When you read it aloud, say \"namely\"; Wiktionary notes that is the usual reading, though some people pronounce it as written, \"viz\".",
+      "In modern business email, viz. is rare and reads as formal, legal or slightly old-fashioned. You're most likely to meet it in contracts, older policy documents and writing by lawyers or academics. If you use it in an ordinary email, some readers won't know it; \"namely\", \"specifically\" or a colon does the same job without the Latin."
+    ],
+    "examples": [
+      "Two items remain open, viz. the data processing addendum and the insurance certificate.",
+      "The policy applies to three groups, viz., employees, contractors and interns.",
+      "Only one office missed its target, viz. Hamburg."
+    ],
+    "skip": "Skip it in almost all everyday email, in anything for customers, and anywhere a reader might be using a translation tool. A colon or \"namely\" is clearer, and nobody will think less of you for not writing Latin.",
+    "instead": [
+      "\"namely\"",
+      "\"specifically\"",
+      "a colon: \"Two items remain open: the addendum and the certificate.\""
+    ]
+  },
+  {
+    "slug": "pa",
+    "abbr": "p.a.",
+    "standsFor": "Per annum (per year)",
+    "group": "Latin and writing shorthand",
+    "answer": "p.a. means \"per annum\", Latin for \"per year\": \"£42,000 p.a.\" is a salary of £42,000 a year. Written in capitals, PA usually means something else, most often a personal assistant, as in \"I'm Mark's PA\".",
+    "use": [
+      "You'll see p.a. after money: salaries in British job ads (\"£42,000 p.a.\"), annual fees in contracts, and interest rates. It just means the figure is for a whole year. With salaries, check whether it's before or after tax; job ads and offer letters usually quote the gross figure, and if they don't say, it's fair to ask.",
+      "With interest rates it does extra work. German Wiktionary notes that p.a. is typically placed after an annual interest rate to distinguish it from rates for other periods, and gives a neat example: 1% a month compounds to an effective 12.68% p.a. So \"3% p.a.\" on a savings account or loan tells you the yearly rate, not a monthly one. When the period matters, look for p.a. or ask.",
+      "The capital-letter PA is a different abbreviation altogether. Wiktionary lists personal assistant, public address (system), production assistant, physician assistant and physician associate in medicine, and the US postal code for Pennsylvania, among many others. In an email signature, \"PA to the CEO\" means the person manages the chief executive's diary and correspondence. Case usually tells you which one you have: lower case with full stops for the year, capitals for the person."
+    ],
+    "examples": [
+      "Salary: £42,000 p.a. plus 8% pension contribution.",
+      "The licence costs €1,200 p.a., billed annually in advance.",
+      "Hi James, I'm Sophie, Mark's PA. I'm writing to arrange a time for next week."
+    ],
+    "skip": "In US emails, \"a year\" or \"per year\" is more natural; p.a. reads British or financial. And when a number could be monthly or yearly, don't rely on two letters in small print: write \"£3,500 a month\" or \"£42,000 a year\" in full.",
+    "instead": ["\"a year\"", "\"per year\"", "\"annually\""]
+  }
+]
