@@ -17,33 +17,25 @@
   ],
   "preferences": [
     {
-      "name": "coinbasePassphrase",
+      "name": "coinbaseApiKey",
       "type": "password",
       "required": true,
-      "title": "Coinbase Passphrase",
-      "description": "Your Coinbase Passphrase. You can find this when you generate a new API key at https://pro.coinbase.com/profile/api",
-      "placeholder": "Enter your Coinbase Passphrase"
+      "title": "CDP API Key Name",
+      "description": "The key name, in the form organizations/.../apiKeys/..., from https://portal.cdp.coinbase.com/access/api",
+      "placeholder": "organizations/{org_id}/apiKeys/{key_id}"
     },
     {
       "name": "coinbaseSecret",
       "type": "password",
       "required": true,
-      "title": "Coinbase Secret",
-      "description": "Your Coinbase Secret. You can find this when you generate a new API key at https://pro.coinbase.com/profile/api",
-      "placeholder": "Enter your Coinbase Secret"
-    },
-    {
-      "name": "coinbaseApiKey",
-      "type": "password",
-      "required": true,
-      "title": "Coinbase API Key",
-      "description": "Your Coinbase API Key. You can find this once you generate a new API key at https://pro.coinbase.com/profile/api",
-      "placeholder": "Enter your Coinbase API Key"
+      "title": "CDP API Private Key",
+      "description": "The private key of your Coinbase CDP API key (view permission only). Create one at https://portal.cdp.coinbase.com/access/api",
+      "placeholder": "-----BEGIN EC PRIVATE KEY-----..."
     }
   ],
   "dependencies": {
     "@raycast/api": "^1.25.3",
-    "crypto": "^1.0.1",
+    "coinbase-api": "1.3.2",
     "node-fetch": "^3.0.0"
   },
   "devDependencies": {

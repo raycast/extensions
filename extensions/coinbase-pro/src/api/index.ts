@@ -1,47 +1,41 @@
-import crypto from "crypto";
 import fetch from "node-fetch";
+import { CBAdvancedTradeClient } from "coinbase-api";
 import { preferences } from "@raycast/api";
-import { ENDPOINTS, COINBASE_API_BASE_URL, COINBASE_EXCHANGE_API_BASE_URL } from "../enums";
+import { ENDPOINTS, COINBASE_API_BASE_URL } from "../enums";
 import { formatAccounts } from "../utils";
 
-const generateFetchOptions = (path: string, data?: object) => {
-  const coinbaseAccessTimestamp = Date.now() / 1000; // in ms
-  const coinbaseAccessPassphrase = preferences.coinbasePassphrase.value as string;
-  const coinbaseSecret = preferences.coinbaseSecret.value as string;
-  const requestPath = path;
-  const method = data ? "POST" : "GET";
-  const body = data ? JSON.stringify(data) : "";
-  // create the prehash string by concatenating required parts
-  const message = coinbaseAccessTimestamp + method + requestPath + body;
-  // decode the base64 secret
-  const key = Buffer.from(coinbaseSecret, "base64");
-  // create a sha256 hmac with the secret
-  const hmac = crypto.createHmac("sha256", key);
-  // sign the require message with the hmac
-  // and finally base64 encode the result
-  const coinbaseAccessSign = hmac.update(message).digest("base64");
-
-  return {
-    method,
-    headers: {
-      Accept: "application/json",
-      "cb-access-key": preferences.coinbaseApiKey.value as string,
-      "cb-access-passphrase": coinbaseAccessPassphrase,
-      "cb-access-sign": coinbaseAccessSign,
-      "cb-access-timestamp": `${coinbaseAccessTimestamp}`,
-    },
-    body: body || undefined,
-  };
-};
+// Coinbase Pro API keys can no longer be created. Coinbase App / Advanced Trade
+// uses CDP API keys (key name + private key); coinbase-api builds the signed JWT
+// for each request (ECDSA and Ed25519 keys).
+const getClient = () =>
+  new CBAdvancedTradeClient({
+    apiKey: preferences.coinbaseApiKey.value as string,
+    // Allow a private key pasted on one line with literal "\n".
+    apiSecret: (preferences.coinbaseSecret.value as string).replace(/\\n/g, "\n"),
+  });
 
 export const getAccounts = async () => {
-  const options = generateFetchOptions(ENDPOINTS.ACCOUNTS);
-  const response = await fetch(COINBASE_EXCHANGE_API_BASE_URL + ENDPOINTS.ACCOUNTS, options);
-  const json = (await response.json()) as any;
+  const client = getClient();
+  const accounts = [];
+  let cursor: string | undefined;
+  try {
+    do {
+      const page = await client.getAccounts({ limit: 250, cursor });
+      accounts.push(...page.accounts);
+      cursor = page.has_next ? page.cursor : undefined;
+    } while (cursor);
+  } catch (error) {
+    const { message } = (error ?? {}) as { message?: string };
+    throw message || "Could not load accounts. Check your CDP API key.";
+  }
 
-  if (json.message) throw json.message;
-
-  return formatAccounts(json as Array<any>);
+  return formatAccounts(
+    accounts.map(({ uuid, currency, available_balance }) => ({
+      id: uuid,
+      currency,
+      available: Number(available_balance.value),
+    }))
+  );
 };
 
 export const getPrice = async ({ baseCurrency, cryptoSymbol }: { baseCurrency: string; cryptoSymbol: string }) => {
