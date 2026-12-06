@@ -343,18 +343,39 @@ unsafe fn icon_to_png(icon: HICON, out_png: &str) -> Result<bool, String> {
         &mut bi,
         DIB_RGB_COLORS,
     );
+
+    // Old-style icons have no alpha channel: their transparency is in the AND mask,
+    // where a set (white) pixel means transparent. Read it as 32-bit rows too.
+    let has_alpha = pixels.chunks_exact(4).any(|p| p[3] != 0);
+    let mut mask: Option<Vec<u8>> = None;
+    if rows != 0 && !has_alpha && !info.hbmMask.is_invalid() {
+        let mut mask_bi = bi;
+        let mut buf = vec![0u8; (w * h * 4) as usize];
+        if GetDIBits(
+            dc,
+            info.hbmMask,
+            0,
+            h as u32,
+            Some(buf.as_mut_ptr() as *mut c_void),
+            &mut mask_bi,
+            DIB_RGB_COLORS,
+        ) != 0
+        {
+            mask = Some(buf);
+        }
+    }
     let _ = DeleteDC(dc);
     cleanup(&info);
     if rows == 0 {
         return Ok(false);
     }
 
-    // BGRA -> RGBA. Old-style icons have no alpha channel; treat them as opaque.
-    let has_alpha = pixels.chunks_exact(4).any(|p| p[3] != 0);
-    for p in pixels.chunks_exact_mut(4) {
+    // BGRA -> RGBA, taking alpha from the mask when the icon has none.
+    for (i, p) in pixels.chunks_exact_mut(4).enumerate() {
         p.swap(0, 2);
         if !has_alpha {
-            p[3] = 255;
+            let transparent = mask.as_ref().is_some_and(|m| m[i * 4] != 0);
+            p[3] = if transparent { 0 } else { 255 };
         }
     }
 
