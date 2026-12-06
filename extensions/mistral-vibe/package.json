@@ -19,8 +19,7 @@
       "name": "refresh-models",
       "title": "Refresh Models",
       "description": "Reload the Mistral Vibe models available to your API key.",
-      "mode": "no-view",
-      "subtitle": "Mistral Vibe"
+      "mode": "no-view"
     }
   ],
   "preferences": [
