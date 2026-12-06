@@ -10,6 +10,7 @@
 - **Auto-fill the URL** — optionally load the link from your clipboard, selected text, or the active browser tab (see preferences).
 - **Use your browser's cookies** — work around auth-protected media, age restrictions, and "Bad guest token" rate-limit errors on X/Twitter by passing your logged-in browser's cookies (see the _Use Cookies from Browser_ preference).
 - **Playlists, opt-in** — for a playlist URL, a _Download entire playlist_ checkbox appears; leave it unchecked to grab just the linked video.
+- **Background downloads** — after you start a download, dismiss Raycast or quit the app and `yt-dlp` keeps running. Open the **Downloads** command to see progress, cancel, open the file, or copy the path.
 - **Recover from hiccups** — transient failures show a _Try Again_ action (⌘R) and a _Copy Logs_ action, plus a one-key jump to update yt-dlp and ffmpeg.
 - **Extract transcripts** — pull a video's subtitles as Markdown, with language selection.
 - **AI tools** — `@video-downloader` can download a video or extract a transcript from a chat command.
