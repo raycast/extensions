@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "firmkit",
+    title: "Firmkit",
+    description:
+      "The company MCP: your AI starts and runs a company with you. Firmkit hosts the website and apps, your own domain, the company's email, Stripe payments, analytics and Git repos. Official server run by Firmkit. Hosted Streamable HTTP server with OAuth 2.1 sign-in (PKCE and dynamic client registration); you sign in with Google, no API key. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://firmkit.cc/logo-512.png",
+    homepage: "https://firmkit.cc/docs",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://firmkit.cc/mcp?ref=raycast"],
+    },
+    remoteUrl: "https://firmkit.cc/mcp?ref=raycast",
+  },
+  {
     name: "234-native",
     title: "234 Native",
     description:
