@@ -281,7 +281,7 @@ export default function Command() {
                       url={websiteSearchUrl(
                         searchText,
                         prefs.zlibDomain,
-                        books[0]?.url,
+                        data?.books?.[0]?.url,
                         fileFormats,
                       )}
                     />
