@@ -31,9 +31,12 @@ Browse, filter, and manage your saved vocabulary. View definitions, filter by gr
 
 Practice your vocabulary with interactive exercises:
 
-- **Quiz** — pick the correct definition for a word
-- **Quiz Reverse** — pick the correct word for a definition
+- **Mixed Training** — practice with various training types
+- **Quiz** — pick the correct definition for a word, or the word for a definition
 - **Flashcard** — review cards with front and back
+- **Writing** — type the word from its definition
+- **Listening** — listen and pick the correct word
+- **Matching** — match words to their definitions
 
 ![Trainings](metadata/polidict-2.png)
 ![Quiz](metadata/polidict-3.png)

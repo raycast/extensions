@@ -1,5 +1,4 @@
 import { execFile } from "child_process";
-import { randomUUID } from "crypto";
 
 export function playSpeech(text: string, speechUrl?: string): void {
   if (speechUrl) {
@@ -11,13 +10,12 @@ export function playSpeech(text: string, speechUrl?: string): void {
     } catch {
       return;
     }
-    const tmpFile = `/tmp/polidict-speech-${randomUUID()}.mp3`;
-    execFile("curl", ["-sL", speechUrl, "-o", tmpFile], { timeout: 30_000 }, (error) => {
+    execFile("curl", ["-sL", speechUrl, "-o", "/tmp/polidict-speech.mp3"], { timeout: 30_000 }, (error) => {
       if (error) {
         console.error("Failed to download speech audio:", error.message);
         return;
       }
-      execFile("afplay", [tmpFile], { timeout: 30_000 }, (playError) => {
+      execFile("afplay", ["/tmp/polidict-speech.mp3"], { timeout: 30_000 }, (playError) => {
         if (playError) {
           console.error("Failed to play audio:", playError.message);
         }

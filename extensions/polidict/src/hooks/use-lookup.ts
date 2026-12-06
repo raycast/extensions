@@ -1,10 +1,12 @@
-import { AI, environment } from "@raycast/api";
+import { AI, environment, showToast, Toast } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useCallback, useEffect, useState } from "react";
 import { createApiClient } from "../api";
 import type { AiPrompt, ItemDefinition, SuggestedDefinitionsSource, SupportedLanguage } from "../types";
 import { executeAiPrompt } from "../services/ai-suggestion-service";
-import { queryKeys } from "../features/shared/query-keys";
+import { type AiQuotaState, isAiQuotaSpent, showAiLimitToast } from "../services/ai-quota";
+import { invalidateUserProfileCache, queryKeys } from "../features/shared/query-keys";
+import { formatRaycastError } from "../utils";
 
 export interface LookupResult {
   source: "existing" | "blueprint" | "ai" | "not_found";
@@ -23,7 +25,17 @@ export interface LookupResult {
   };
 }
 
-export function useLookup(authIdentity: string, query: string, currentLanguage: SupportedLanguage) {
+function hasDefinitions(result: LookupResult | null | undefined): boolean {
+  return !!result?.item?.definitions?.length || !!result?.suggestedDefinitions?.definitions?.length;
+}
+
+/** `aiQuota` is the free daily allowance; explicit server AI lookups spend it. */
+export function useLookup(
+  authIdentity: string,
+  query: string,
+  currentLanguage: SupportedLanguage,
+  aiQuota: AiQuotaState | null = null,
+) {
   const languageCode = currentLanguage.languageCode;
   const [revision, setRevision] = useState(() => queryKeys.lookup.revision(authIdentity, languageCode));
   const [aiResult, setAiResult] = useState<LookupResult | null>(null);
@@ -75,9 +87,63 @@ export function useLookup(authIdentity: string, query: string, currentLanguage: 
     },
   );
 
+  const triggerServerAi = useCallback(async () => {
+    if (isAiQuotaSpent(aiQuota)) {
+      await showAiLimitToast();
+      return;
+    }
+
+    setAiLoading(true);
+    try {
+      const client = createApiClient();
+      const response = await client.lookup.lookup(languageCode, query, {
+        aiMode: "ai",
+      });
+      if (response.ai?.status === "limit_reached") {
+        await showAiLimitToast();
+        return;
+      }
+      if (response.ai?.status === "failed") {
+        showToast({
+          style: Toast.Style.Failure,
+          title: "AI lookup failed",
+          message: "Try again in a moment.",
+        });
+        return;
+      }
+
+      const result: LookupResult = {
+        source: response.source,
+        item: response.item ?? undefined,
+        suggestedDefinitions: response.suggestedDefinitions ?? undefined,
+      };
+      if (hasDefinitions(result)) {
+        setAiResult(result);
+      } else {
+        showToast({
+          style: Toast.Style.Failure,
+          title: "No AI definitions available",
+        });
+      }
+    } catch (error) {
+      const userError = formatRaycastError(error);
+      showToast({
+        style: Toast.Style.Failure,
+        title: userError.title,
+        message: userError.description,
+      });
+    } finally {
+      setAiLoading(false);
+      invalidateUserProfileCache(authIdentity);
+    }
+  }, [aiQuota, authIdentity, languageCode, query]);
+
   const triggerAi = useCallback(async () => {
     const aiPrompt = pendingAiPrompt;
-    if (!aiPrompt) return;
+    if (!aiPrompt) {
+      if (aiQuota) await triggerServerAi();
+      return;
+    }
 
     setAiLoading(true);
     try {
@@ -103,11 +169,22 @@ export function useLookup(authIdentity: string, query: string, currentLanguage: 
             },
           });
         }
+      } else {
+        showToast({
+          style: Toast.Style.Failure,
+          title: "No AI definitions available",
+        });
       }
+    } catch (error) {
+      showToast({
+        style: Toast.Style.Failure,
+        title: "AI definitions failed",
+        message: error instanceof Error ? error.message : undefined,
+      });
     } finally {
       setAiLoading(false);
     }
-  }, [data]);
+  }, [pendingAiPrompt, data, aiQuota, triggerServerAi]);
 
   const revalidate = () => {
     setAiResult(null);
@@ -126,7 +203,7 @@ export function useLookup(authIdentity: string, query: string, currentLanguage: 
     data: aiResult ?? data,
     isLoading,
     aiLoading,
-    canTriggerAi: !!pendingAiPrompt && !aiResult,
+    canTriggerAi: !aiResult && (!!pendingAiPrompt || (aiQuota !== null && !!data && !hasDefinitions(data))),
     triggerAi,
     revalidate,
   };
