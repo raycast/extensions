@@ -20,7 +20,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://wunderlust.xyz/api/mcp",
   },
-{
+  {
     name: "scrapfly",
     title: "Scrapfly",
     description:
