@@ -1,8 +1,8 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Invited MCP Server] - 2026-12-06
+## [Add Invited MCP Server] - {PR_MERGE_DATE}
 
-- Add Invited to the official registry: your AI profile, which you create once and connect to any assistant or agent for answers personalised to you. Four read-only tools return the profile fragments you chose to share. Hosted Streamable HTTP server at https://invited.you/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration and client ID metadata documents), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+- Add Invited to the official registry: your AI profile, which you create once and connect to any assistant or agent for answers personalized to you. Four read-only tools return the profile fragments you chose to share. Hosted Streamable HTTP server at https://invited.you/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration and client ID metadata documents), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
 ## [Add MailVeri MCP Server] - 2026-12-04
 
