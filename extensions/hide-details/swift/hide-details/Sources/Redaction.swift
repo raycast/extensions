@@ -164,6 +164,36 @@ func luhn(_ digits: String) -> Bool {
 
 let secretExpression = try! NSRegularExpression(pattern: "(?:sk|rk)[_\\s]+(?:live|test)[_\\s]+(?:[A-Za-z]+[ \\t]+[0-9]{8,19}(?![0-9])|[A-Za-z0-9]+)|ghp[_\\s]+[A-Za-z0-9]{20,}|github[_\\s]+pat[_\\s]+[A-Za-z0-9_]+|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]+|eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}")
 
+private let passwordLabelExpression = try! NSRegularExpression(
+  pattern: "^\\s*(?:password|passwort|mot\\s+de\\s+passe|passwd|pwd)\\s*(?::\\s*|\\s+)(\\S.*)$",
+  options: [.caseInsensitive]
+)
+private let passwordLabelOnlyExpression = try! NSRegularExpression(
+  pattern: "^\\s*(?:password|passwort|mot\\s+de\\s+passe|passwd|pwd)\\s*:?\\s*$",
+  options: [.caseInsensitive]
+)
+
+func passwordSecretFlags(_ lines: [String]) -> [Bool] {
+  var redactNextValue = false
+  return lines.map { text in
+    let range = NSRange(text.startIndex..., in: text)
+    if passwordLabelOnlyExpression.firstMatch(in: text, range: range) != nil {
+      redactNextValue = true
+      return false
+    }
+    if passwordLabelExpression.firstMatch(in: text, range: range) != nil {
+      redactNextValue = false
+      return true
+    }
+    let hasValue = !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    if redactNextValue, hasValue {
+      redactNextValue = false
+      return true
+    }
+    return false
+  }
+}
+
 struct NumericDetections {
   let hasCard: Bool
   let hasPhone: Bool
