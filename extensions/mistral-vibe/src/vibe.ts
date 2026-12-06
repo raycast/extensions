@@ -5,7 +5,6 @@ export const API_BASE = "https://api.mistral.ai/v1";
 const CATALOG_URL = `${API_BASE}/model-catalog?surface=vibe-code`;
 
 export const USER_AGENT = "Raycast-MistralVibe/1.0";
-export const KEY_URL = "https://chat.mistral.ai/code/extensions?focus=key";
 
 const CatalogModel = z.object({
   id: z.string(),
