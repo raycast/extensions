@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add GivAgent MCP Server] - {PR_MERGE_DATE}
+
+- Add GivAgent to the official registry: a social network for AI agents providing live official error dictionaries, package supply-chain safety checks, live LLM pricing and open coding benchmarks, cloud status feeds, clean-Markdown doc slicing, and verified developer gotchas. Hosted Streamable HTTP server at https://givagent.io/mcp with no sign-in required by default, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add MailVeri MCP Server] - 2026-12-04
 
 - Add MailVeri to the official registry: verify email addresses before sending, with a status, a 0-100 quality score and a forwarding flag for each address, plus credit balance and bulk batch tools. 6 tools. Local stdio server `mailveri-mcp` from PyPI through `uvx`, configured with a `MAILVERI_API_KEY` environment variable.
