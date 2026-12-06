@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Impact Relay Search and Creative Studio MCP Servers] - {PR_MERGE_DATE}
+
+- Add Impact Relay Search and Impact Relay Creative Studio to the official registry: web and X search with sourced research reports, and image and video generation. 4 tools each. Hosted Streamable HTTP servers at https://api.impact-relay.com/mcp/search and https://api.impact-relay.com/mcp/studio with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; Impact Relay API key as an `Authorization: Bearer` header.
+
 ## [Add FinHot MCP Server] - 2026-12-06
 
 - Add FinHot to the official registry: bilingual China and global financial market intelligence with clustered market-moving stories, hot topics, curated updates, daily and weekly briefs, and primary filing and financial wire search. 7 read-only tools. Hosted Streamable HTTP server at https://finhot.wangdada8208.xyz/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.
