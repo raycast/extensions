@@ -28,6 +28,7 @@ export default function Command() {
   const { displayOrder, builtInLast } = getPreferenceValues<Preferences>();
   const [screens, setScreens] = useState<Screen[]>();
   const [loadError, setLoadError] = useState<string>();
+  const isMounted = useRef(true);
   const lastHighlightedDisplay = useRef<number | undefined>(undefined);
   const heartbeatInterval = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
 
@@ -38,6 +39,21 @@ export default function Command() {
     }
 
     ignoreFileSystemError(() => unlinkSync(HEARTBEAT_FILE));
+  }, []);
+
+  const startHeartbeat = useCallback(() => {
+    if (heartbeatInterval.current !== undefined) {
+      return;
+    }
+
+    const writeHeartbeat = () => {
+      ignoreFileSystemError(() => writeFileSync(HEARTBEAT_FILE, String(Date.now())));
+    };
+
+    ignoreFileSystemError(() => mkdirSync(environment.supportPath, { recursive: true }));
+
+    writeHeartbeat();
+    heartbeatInterval.current = setInterval(writeHeartbeat, 200);
   }, []);
 
   const runCapture = useCallback(
@@ -51,25 +67,25 @@ export default function Command() {
           context: { displayNumber: screen.displayNumber },
         });
       } catch (error) {
-        highlightDisplay(screen.displayNumber, displayLabel);
+        if (isMounted.current) {
+          startHeartbeat();
+          highlightDisplay(screen.displayNumber, displayLabel);
+        }
         await showFailureToast(error, { title: "Failed to Start Capture" });
       }
     },
-    [stopHeartbeat],
+    [startHeartbeat, stopHeartbeat],
   );
 
   useEffect(() => {
-    const writeHeartbeat = () => {
-      ignoreFileSystemError(() => writeFileSync(HEARTBEAT_FILE, String(Date.now())));
+    isMounted.current = true;
+    startHeartbeat();
+
+    return () => {
+      isMounted.current = false;
+      stopHeartbeat();
     };
-
-    ignoreFileSystemError(() => mkdirSync(environment.supportPath, { recursive: true }));
-
-    writeHeartbeat();
-    heartbeatInterval.current = setInterval(writeHeartbeat, 200);
-
-    return stopHeartbeat;
-  }, [stopHeartbeat]);
+  }, [startHeartbeat, stopHeartbeat]);
 
   useEffect(() => {
     let active = true;

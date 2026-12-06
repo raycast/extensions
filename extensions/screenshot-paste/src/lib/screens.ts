@@ -90,7 +90,7 @@ export async function enumerateScreens(): Promise<Screen[]> {
 
 function readingOrder(screens: readonly Screen[]): Screen[] {
   const rows: Screen[][] = [];
-  for (const screen of [...screens].sort((a, b) => a.y - b.y || a.x - b.x)) {
+  for (const screen of [...screens].sort((a, b) => a.y - b.y || a.x - b.x || a.displayNumber - b.displayNumber)) {
     const row = rows.at(-1);
     if (row && screen.y + screen.height / 2 < row[0].y + row[0].height) {
       row.push(screen);
@@ -98,7 +98,7 @@ function readingOrder(screens: readonly Screen[]): Screen[] {
       rows.push([screen]);
     }
   }
-  return rows.flatMap((row) => row.sort((a, b) => a.x - b.x || a.displayNumber - b.displayNumber));
+  return rows.flatMap((row) => row.sort((a, b) => a.x - b.x || a.y - b.y || a.displayNumber - b.displayNumber));
 }
 
 export function sortScreens(
