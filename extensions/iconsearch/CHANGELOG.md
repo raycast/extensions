@@ -1,6 +1,6 @@
 # Changelog
 
-## [Connection and icon preview fixes] - {PR_MERGE_DATE}
+## [Connection and icon preview fixes] - 2026-12-06
 
 - Connect directly to the canonical IconSearch domain for account approval and authenticated search.
 - Resume pending browser approval when Raycast reopens and keep valid sessions when an icon search fails.
