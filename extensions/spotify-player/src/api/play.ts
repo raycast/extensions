@@ -15,7 +15,69 @@ type PlayProps = {
   type?: ContextTypes | undefined;
   contextUri?: string;
   uris?: string[];
+  // Resume this many milliseconds into the first URI. Spotify rejects zero.
+  positionMs?: number;
+  // When the position was sampled. Playing songs add the time spent waiting before the request is sent.
+  positionReadAt?: number;
+  advancePosition?: boolean;
+  // Upcoming order that must still be on Spotify before a queue rewrite is sent.
+  expectedUpcoming?: readonly { uri?: string }[];
+  shouldPlay?: () => boolean;
 };
+
+const POSITION_RECHECK_MS = 1000;
+
+function trackUrisBody(uris: string[], positionMs?: number) {
+  if (positionMs && positionMs > 0) return { uris, position_ms: Math.round(positionMs) };
+  return { uris };
+}
+
+function sameUpcoming(fresh: readonly { uri?: string }[] | undefined, expected: readonly { uri?: string }[]) {
+  const items = fresh ?? [];
+  return items.length === expected.length && items.every((item, index) => item.uri === expected[index]?.uri);
+}
+
+// The sampled position goes stale while queue checks, device lookup, or a rate-limit wait run.
+async function replayPosition({
+  uris,
+  positionMs,
+  positionReadAt,
+  advancePosition,
+  expectedUpcoming,
+  shouldPlay,
+}: PlayProps): Promise<number | undefined> {
+  if (!positionMs || positionMs <= 0) return undefined;
+  if (!advancePosition || !positionReadAt) return Math.round(positionMs);
+
+  let position = positionMs;
+  let readAt = positionReadAt;
+  if (Date.now() - readAt >= POSITION_RECHECK_MS && uris && uris.length > 0) {
+    if (shouldPlay && !shouldPlay()) return undefined;
+    const { spotifyClient } = getSpotifyClient();
+    const playing = await spotifyClient.getMePlayerCurrentlyPlaying({ additionalTypes: "episode" });
+    // Later queue reads must still count toward the resume position.
+    const playingReadAt = Date.now();
+    if (shouldPlay && !shouldPlay()) return undefined;
+    const uri = (playing?.item as { uri?: string } | undefined)?.uri;
+    if (uri && uri !== uris[0]) throw new Error("The queue changed. Refresh and try again.");
+    // The position lookup is another wait after the queue snapshot. Read the queue again before
+    // replacing it, so a song added during that wait is not dropped.
+    if (expectedUpcoming) {
+      const latest = await spotifyClient.getMePlayerQueue();
+      if (shouldPlay && !shouldPlay()) return undefined;
+      const queuedUri = (latest?.currently_playing as { uri?: string } | undefined)?.uri;
+      if (!sameUpcoming(latest?.queue as { uri?: string }[] | undefined, expectedUpcoming) || queuedUri !== uris[0]) {
+        throw new Error("The queue changed. Refresh and try again.");
+      }
+    }
+    if (typeof playing?.progress_ms === "number") position = playing.progress_ms;
+    if (playing?.is_playing === false) return position > 0 ? Math.round(position) : undefined;
+    readAt = playingReadAt;
+  }
+
+  const next = position + Math.max(0, Date.now() - readAt);
+  return next > 0 ? Math.round(next) : undefined;
+}
 
 const uriForType: Record<ContextTypes, string> = {
   album: "spotify:album:",
@@ -26,9 +88,28 @@ const uriForType: Record<ContextTypes, string> = {
   episode: "spotify:episode:",
 };
 
-export async function play({ id, type, contextUri, uris }: PlayProps = {}) {
+let latestSelection = 0;
+
+// Reserve ownership before asynchronous preparation, including recommendation lookups.
+export function beginPlaybackSelection() {
+  const selection = ++latestSelection;
+  return () => selection === latestSelection;
+}
+
+export async function play({
+  id,
+  type,
+  contextUri,
+  uris,
+  positionMs,
+  positionReadAt,
+  advancePosition,
+  expectedUpcoming,
+  shouldPlay = beginPlaybackSelection(),
+}: PlayProps = {}) {
   // After the moves to another device asked for so far, so it plays where they leave playback.
   await transfersSettled();
+  if (!shouldPlay()) return;
   const { spotifyClient } = getSpotifyClient();
   let isSpotifyInstalled = false;
 
@@ -36,7 +117,17 @@ export async function play({ id, type, contextUri, uris }: PlayProps = {}) {
     // Usually a device is already active, and Spotify plays on it when the request names no device. Try that first, so
     // Play doesn't wait for the device and app lookups below. They're only needed when no device can play.
     try {
-      await startPlayback({ id, type, contextUri, uris });
+      await startPlayback({
+        id,
+        type,
+        contextUri,
+        uris,
+        positionMs,
+        positionReadAt,
+        advancePosition,
+        expectedUpcoming,
+        shouldPlay,
+      });
       return;
     } catch (err) {
       if (!needsAnotherDevice(getErrorMessage(err))) throw err;
@@ -45,7 +136,9 @@ export async function play({ id, type, contextUri, uris }: PlayProps = {}) {
     // Spotify couldn't play on the active device, so a cached list showing which device is active may be out of date.
     invalidateCache("api:devices");
     const { devices } = await getMyDevices();
+    if (!shouldPlay()) return;
     isSpotifyInstalled = await checkSpotifyApp();
+    if (!shouldPlay()) return;
 
     // If there is an active device, we can just play the track.
     // If there is no active device, we need to open Spotify and play the track.
@@ -57,39 +150,39 @@ export async function play({ id, type, contextUri, uris }: PlayProps = {}) {
       if (uris && uris.length > 0) {
         // We can start spotify by starting script pause
         await runSpotifyScript(SpotifyScriptType.Pause, false);
+        if (!shouldPlay()) return;
 
         // Retry logic to handle cases where Spotify is not open yet.
         // Use bail to immediately fail on permanent errors (auth, premium, etc.)
         await retry(
           async (bail) => {
             try {
+              if (!shouldPlay()) return;
               console.warn("Trying to play via Web API.");
               // Check for devices - Spotify may not be fully launched yet
               const { devices } = await getMyDevices();
+              if (!shouldPlay()) return;
               const activeDevice = devices?.find((device) => device.is_active);
               const deviceId = activeDevice?.id ?? devices?.[0]?.id ?? undefined;
 
               // Start playback using Web API
               // If Spotify is not fully launched yet, this may throw an error,
               // so we catch it and retry (unless it's a permanent error)
-              await spotifyClient.putMePlayerPlay(
-                { uris },
-                {
-                  deviceId,
-                },
-              );
+              const position = await replayPosition({
+                uris,
+                positionMs,
+                positionReadAt,
+                advancePosition,
+                expectedUpcoming,
+                shouldPlay,
+              });
+              if (!shouldPlay()) return;
+              await spotifyClient.putMePlayerPlay(trackUrisBody(uris, position), {
+                deviceId,
+              });
             } catch (err) {
-              if (err instanceof HttpError) {
-                const errorData = JSON.parse(err.data);
-                const errorMessage = errorData?.error?.message;
-                if (errorMessage) {
-                  if (errorMessage.toLowerCase().includes("no active device")) {
-                    // Transient error - Spotify may not be ready yet, so we retry
-                    throw err;
-                  }
-                }
-              }
-              // If this is a permanent error, bail immediately (don't retry)
+              // Spotify may still be opening. Retry only that case; a permanent error stops immediately.
+              if (isNoActiveDeviceError(err)) throw err;
               return bail(err);
             }
           },
@@ -97,18 +190,27 @@ export async function play({ id, type, contextUri, uris }: PlayProps = {}) {
         );
         // Successfully started playback via Web API after launching Spotify.
         return;
-      } else {
-        return await launchSpotifyAndPlay({ id, type });
       }
+      // Album and playlist context has to survive opening Spotify. The desktop command can start only one URI.
+      if (contextUri) {
+        await playContextAfterOpeningSpotify({ id, type, contextUri, shouldPlay });
+        return;
+      }
+      return await launchSpotifyAndPlay({ id, type });
     }
 
     const deviceId = activeDevice?.id ?? devices?.[0]?.id ?? undefined;
 
-    await startPlayback({ id, type, contextUri, uris }, deviceId);
+    await startPlayback(
+      { id, type, contextUri, uris, positionMs, positionReadAt, advancePosition, expectedUpcoming, shouldPlay },
+      deviceId,
+    );
   } catch (err) {
+    if (!shouldPlay()) return;
     const error = getErrorMessage(err);
 
-    if (isSpotifyInstalled && needsAnotherDevice(error)) {
+    // The desktop fallback can play one URI, but cannot preserve a context or a multi-song request.
+    if (!uris?.length && !contextUri && isSpotifyInstalled && needsAnotherDevice(error)) {
       // Open the Spotify app and play the track there instead.
       await launchSpotifyAndPlay({ id, type });
       return;
@@ -120,18 +222,60 @@ export async function play({ id, type, contextUri, uris }: PlayProps = {}) {
   }
 }
 
+// Open Spotify, then send the album or playlist context once a device exists.
+async function playContextAfterOpeningSpotify({ id, type, contextUri, shouldPlay }: PlayProps) {
+  if (shouldPlay && !shouldPlay()) return;
+  await runSpotifyScript(SpotifyScriptType.Pause, false);
+  if (shouldPlay && !shouldPlay()) return;
+  const { spotifyClient } = getSpotifyClient();
+  await retry(
+    async (bail) => {
+      try {
+        if (shouldPlay && !shouldPlay()) return;
+        const { devices } = await getMyDevices();
+        if (shouldPlay && !shouldPlay()) return;
+        const activeDevice = devices?.find((device) => device.is_active);
+        const deviceId = activeDevice?.id ?? devices?.[0]?.id ?? undefined;
+        await spotifyClient.putMePlayerPlay(
+          {
+            context_uri: contextUri,
+            ...(type === "track" && id ? { offset: { uri: `${uriForType.track}${id}` } } : {}),
+          },
+          { deviceId },
+        );
+      } catch (err) {
+        // A JSON error body is already parsed by the client. Parse only a raw string, then retry
+        // while Spotify is still opening. Any other failure is permanent.
+        if (isNoActiveDeviceError(err)) throw err;
+        return bail(err);
+      }
+    },
+    { retries: 5, minTimeout: 1000 },
+  );
+}
+
 // Without a device ID, Spotify plays on the active device.
-async function startPlayback({ id, type, contextUri, uris }: PlayProps, deviceId?: string) {
+async function startPlayback(
+  { id, type, contextUri, uris, positionMs, positionReadAt, advancePosition, expectedUpcoming, shouldPlay }: PlayProps,
+  deviceId?: string,
+) {
+  if (shouldPlay && !shouldPlay()) return;
   const { spotifyClient } = getSpotifyClient();
 
   // If uris array is provided, play those tracks directly (replaces current playback/queue)
   if (uris && uris.length > 0) {
-    await spotifyClient.putMePlayerPlay(
-      { uris },
-      {
-        deviceId,
-      },
-    );
+    const position = await replayPosition({
+      uris,
+      positionMs,
+      positionReadAt,
+      advancePosition,
+      expectedUpcoming,
+      shouldPlay,
+    });
+    if (shouldPlay && !shouldPlay()) return;
+    await spotifyClient.putMePlayerPlay(trackUrisBody(uris, position), {
+      deviceId,
+    });
     return;
   }
 
@@ -176,6 +320,26 @@ async function startPlayback({ id, type, contextUri, uris }: PlayProps, deviceId
       },
     );
   }
+}
+
+// oazapfts parses a JSON error body before throwing. Parsing that object again throws and hides the Spotify error.
+function httpErrorBody(err: unknown): { error?: { message?: unknown } } | undefined {
+  if (!(err instanceof HttpError)) return undefined;
+  const data = err.data;
+  if (typeof data === "string") {
+    try {
+      return JSON.parse(data) as { error?: { message?: unknown } };
+    } catch {
+      return undefined;
+    }
+  }
+  if (data && typeof data === "object") return data as { error?: { message?: unknown } };
+  return undefined;
+}
+
+function isNoActiveDeviceError(err: unknown) {
+  const message = httpErrorBody(err)?.error?.message;
+  return typeof message === "string" && message.toLowerCase().includes("no active device");
 }
 
 // Spotify can't play on the active device, or there isn't one, so play() has to pick a device or open the Spotify app.

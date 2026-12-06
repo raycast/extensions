@@ -6,9 +6,10 @@ import { EpisodeActionPanel } from "./EpisodeActionPanel";
 type EpisodeListItemProps = {
   episode: SimplifiedEpisodeObject;
   show?: ShowBase;
+  queueMove?: { index: number; count: number; onMove: (from: number, to: number) => void };
 };
 
-export default function EpisodeListItem({ episode, show }: EpisodeListItemProps) {
+export default function EpisodeListItem({ episode, show, queueMove }: EpisodeListItemProps) {
   const title = episode.name || "";
 
   let icon: Image.ImageLike | undefined = undefined;
@@ -27,7 +28,7 @@ export default function EpisodeListItem({ episode, show }: EpisodeListItemProps)
       icon={icon}
       title={title}
       accessories={[{ text: episode.duration_ms ? formatMs(episode.duration_ms) : undefined }]}
-      actions={<EpisodeActionPanel title={title} episode={episode} />}
+      actions={<EpisodeActionPanel title={title} episode={episode} queueMove={queueMove} />}
     />
   );
 }
