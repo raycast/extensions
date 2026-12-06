@@ -4,6 +4,7 @@ import PaletteForm from "./components/PaletteForm";
 import PaletteMatrix from "./components/PaletteMatrix";
 import { extractColors } from "./lib/extract";
 import { uniqueColors } from "./lib/matrix";
+import { colorsFromText } from "./lib/palette-text";
 import { loadPalette } from "./lib/palette-store";
 import { getPreferences } from "./lib/settings";
 import { ContrastContext } from "./lib/types";
@@ -26,7 +27,7 @@ async function readClipboardPalette(): Promise<string[]> {
  */
 export default function Command(props: Props) {
   const { useClipboard } = getPreferences();
-  const given = uniqueColors(props.launchContext?.colors ?? extractColors(props.arguments.colors));
+  const given = uniqueColors(props.launchContext?.colors ?? colorsFromText(props.arguments.colors ?? ""));
   const needsFallback = given.length === 0;
 
   const saved = usePromise(loadPalette, [], { execute: needsFallback });
