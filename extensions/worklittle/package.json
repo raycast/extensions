@@ -1,0 +1,70 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "worklittle",
+  "title": "Worklittle",
+  "description": "Search 7.5M+ open jobs from company career pages and open the employer's posting.",
+  "icon": "icon.png",
+  "author": "worklittle",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "Productivity",
+    "Web"
+  ],
+  "keywords": [
+    "jobs",
+    "job search",
+    "careers",
+    "hiring"
+  ],
+  "license": "MIT",
+  "preferences": [
+    {
+      "name": "apiKey",
+      "title": "API Key",
+      "description": "Your Worklittle API key (sk-wl-api01-...). Create one at worklittle.com/business/api-keys.",
+      "type": "password",
+      "required": true,
+      "placeholder": "sk-wl-api01-..."
+    }
+  ],
+  "commands": [
+    {
+      "name": "search-jobs",
+      "title": "Search Jobs",
+      "subtitle": "Worklittle",
+      "description": "Search open jobs by title or company, with an optional location.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "location",
+          "placeholder": "Location",
+          "type": "text",
+          "required": false
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.14.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.13.0",
+    "prettier": "^3.9.10",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "build": "ray build",
+    "publish": "npx @raycast/api@latest publish",
+    "prepublishOnly": "echo \"\\n\\nUse \\`npm run publish\\` to publish to the Raycast Store, not npm publish.\\n\\n\" && exit 1"
+  }
+}
