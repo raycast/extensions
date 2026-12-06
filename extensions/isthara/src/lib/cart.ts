@@ -85,6 +85,11 @@ function emptyCart(session: Session, foodCourtId: string): Cart {
   };
 }
 
+/** A cart line holds 0 to 20 of a dish; 0 removes it. */
+export function clampQuantity(qty: number): number {
+  return Math.max(0, Math.min(20, Math.floor(qty)));
+}
+
 export type CartChange =
   | { kind: "add"; item: MenuItem; options?: OrderedOption[] }
   | { kind: "set"; lineId: string; qty: number }
@@ -136,7 +141,7 @@ async function applyChange(session: Session, foodCourtId: string, change: CartCh
       lineId(l) === change.lineId ? { ...l, cookingInstruction: note || null } : l,
     );
   } else {
-    const qty = Math.max(0, Math.min(20, Math.floor(change.qty)));
+    const qty = clampQuantity(change.qty);
     cart.itemsList = cart.itemsList
       .map((l) => (lineId(l) === change.lineId ? withQuantity(l, qty) : l))
       .filter((l) => l.itemQuantity > 0);

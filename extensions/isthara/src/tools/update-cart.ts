@@ -1,5 +1,5 @@
 import { Action, Tool } from "@raycast/api";
-import { changeCart, lineName } from "../lib/cart";
+import { changeCart, clampQuantity, lineName } from "../lib/cart";
 import { cartSummary } from "../lib/cart-view";
 import { requireSession, withSession } from "../lib/ai";
 import { lineId } from "../lib/options";
@@ -43,11 +43,11 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
   const info = [
     ...(input.orderType ? [{ name: "Order Type", value: orderTypeTitle(input.orderType) }] : []),
     ...(line && typeof input.quantity === "number"
-      ? [{ name: lineName(line), value: `${line.itemQuantity} → ${Math.max(0, Math.floor(input.quantity))}` }]
+      ? [{ name: lineName(line), value: `${line.itemQuantity} → ${clampQuantity(input.quantity)}` }]
       : []),
   ];
   if (!info.length) return undefined; // Nothing valid to change; the tool explains.
-  const removing = line && input.quantity === 0;
+  const removing = line && clampQuantity(input.quantity ?? 1) === 0;
   return {
     style: removing ? Action.Style.Destructive : Action.Style.Regular,
     message: removing ? `Remove ${lineName(line)} from your cart?` : "Change your Isthara cart?",
