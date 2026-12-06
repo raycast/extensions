@@ -1,10 +1,9 @@
 import { trash } from "@raycast/api";
-import { execFile as execFileCallback } from "node:child_process";
+import { runAppleScript } from "@raycast/utils";
 import { lstat } from "node:fs/promises";
-import { promisify } from "node:util";
 
-const execFile = promisify(execFileCallback);
 const FINDER_TRASH_CHUNK_SIZE = 100;
+const FINDER_TRASH_TIMEOUT_MS = 60_000;
 
 const FINDER_TRASH_SCRIPT = `
 on run argv
@@ -33,24 +32,10 @@ async function filterExistingPaths(paths: string[]): Promise<string[]> {
   return checks.filter((item) => item.exists).map((item) => item.path);
 }
 
-function getExecStderr(error: unknown): string | undefined {
-  if (error instanceof Error && "stderr" in error && typeof error.stderr === "string") {
-    const trimmed = error.stderr.trim();
-    return trimmed.length > 0 ? trimmed : undefined;
-  }
-
-  return undefined;
-}
-
 async function trashWithFinder(paths: string[]): Promise<void> {
   for (let index = 0; index < paths.length; index += FINDER_TRASH_CHUNK_SIZE) {
     const chunk = paths.slice(index, index + FINDER_TRASH_CHUNK_SIZE);
-    try {
-      await execFile("/usr/bin/osascript", ["-e", FINDER_TRASH_SCRIPT, ...chunk]);
-    } catch (error) {
-      const stderr = getExecStderr(error);
-      throw stderr ? new Error(stderr) : error;
-    }
+    await runAppleScript(FINDER_TRASH_SCRIPT, chunk, { timeout: FINDER_TRASH_TIMEOUT_MS });
   }
 }
 

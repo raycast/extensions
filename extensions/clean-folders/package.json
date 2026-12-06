@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "clean-folders",
   "title": "Clean Folders",
-  "description": "Downloads and Desktop fill up fast - every download and every screenshot lands there. Move their contents to the Trash in one hit, or pick a single folder. Nothing is deleted permanently.",
+  "description": "Move the contents of Downloads, Desktop, or other configured folders to the Trash, all at once or one folder at a time.",
   "icon": "icon.png",
   "author": "chomamateusz",
   "license": "MIT",
@@ -16,9 +16,10 @@
     {
       "name": "folders",
       "type": "textfield",
-      "required": true,
+      "required": false,
       "title": "Folders",
       "description": "Comma-separated folders to clean (paths, ~ allowed)",
+      "placeholder": "~/Downloads, ~/Desktop",
       "default": "~/Downloads, ~/Desktop"
     }
   ],
@@ -26,12 +27,14 @@
     {
       "name": "clean-all",
       "title": "Clean All",
+      "subtitle": "Clean Folders",
       "description": "Move the contents of all configured folders to the Trash",
       "mode": "no-view"
     },
     {
       "name": "clean-folder",
       "title": "Clean Folder",
+      "subtitle": "Clean Folders",
       "description": "Pick one of your configured folders and move its contents to the Trash",
       "mode": "view"
     }

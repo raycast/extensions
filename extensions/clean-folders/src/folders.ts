@@ -41,7 +41,7 @@ function uniquePaths(paths: string[]): string[] {
 }
 
 export function getConfiguredFolders(): string[] {
-  const { folders } = getPreferenceValues<Preferences>();
+  const { folders = "" } = getPreferenceValues<Preferences>();
 
   return uniquePaths(
     folders

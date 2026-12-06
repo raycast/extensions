@@ -58,7 +58,7 @@ export default function Command() {
 
   if (folders.length === 0) {
     return (
-      <List>
+      <List searchBarPlaceholder="Search folders...">
         <List.EmptyView
           icon={Icon.Folder}
           title="No Folders Configured"
@@ -75,7 +75,7 @@ export default function Command() {
 
   if (error) {
     return (
-      <List>
+      <List searchBarPlaceholder="Search folders...">
         <List.EmptyView
           icon={{ source: Icon.ExclamationMark, tintColor: Color.Red }}
           title="Could Not Load Folders"
@@ -92,7 +92,7 @@ export default function Command() {
   }
 
   return (
-    <List isLoading={isLoading}>
+    <List isLoading={isLoading} searchBarPlaceholder="Search folders...">
       {data?.map((folder) => (
         <List.Item
           key={folder.path}
