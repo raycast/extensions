@@ -18,24 +18,28 @@
     {
       "name": "search-tabs",
       "title": "Search Chrome",
+      "subtitle": "Google Chrome",
       "description": "Search open tabs, saved tabs, and bookmarks in one list, filtered from the dropdown",
       "mode": "view"
     },
     {
       "name": "close-duplicate-tabs",
       "title": "Close Duplicate Tabs",
+      "subtitle": "Google Chrome",
       "description": "Close tabs that have the same URL across all Chrome windows, keeping one",
       "mode": "no-view"
     },
     {
       "name": "save-and-close-other-tabs",
       "title": "Save and Close Other Tabs",
+      "subtitle": "Google Chrome",
       "description": "Save every Chrome tab except the current one, then close them",
       "mode": "no-view"
     },
     {
       "name": "save-and-close-all-tabs",
       "title": "Save and Close All Tabs",
+      "subtitle": "Google Chrome",
       "description": "Save every Chrome tab, then close them and leave one new tab",
       "mode": "no-view"
     }

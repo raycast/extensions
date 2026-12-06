@@ -29,4 +29,4 @@ Saved tabs are stored locally in Raycast. They are not synced and are never sent
 ## Permissions
 
 - **Automation (required)**: On first run, macOS asks you to allow Raycast to control Google Chrome. If you denied it, open **System Settings → Privacy & Security → Automation** and enable **Google Chrome** under **Raycast**.
-- **Full Disk Access (optional)**: Without it, `Search Chrome Bookmarks` shows bookmarks from the Chrome profile you are using now. To search every profile, press `⌘⇧A` in the command to open **System Settings → Privacy & Security → Full Disk Access**, turn on **Raycast**, then reload with `⌘R`.
+- **Full Disk Access (optional)**: Without it, the `Bookmarks` filter in `Search Chrome` shows bookmarks from the Chrome profile you are using now. To search every profile, press `⌘⇧A` in the command to open **System Settings → Privacy & Security → Full Disk Access**, turn on **Raycast**, then reload with `⌘R`.

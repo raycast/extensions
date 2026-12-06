@@ -117,6 +117,7 @@ export function useSavedTabs({ enabled, query }: Options): Source & { revalidate
             <ActionPanel>
               <ActionPanel.Section>
                 <Action title="Open Tab" icon={Icon.Globe} onAction={() => openTab(group, tab)} />
+                <Action.CopyToClipboard title="Copy URL" content={tab.url} />
                 <Action
                   title="Open All in New Window"
                   icon={Icon.AppWindow}
@@ -129,7 +130,6 @@ export function useSavedTabs({ enabled, query }: Options): Source & { revalidate
                   shortcut={{ modifiers: ["cmd", "opt"], key: "o" }}
                   onAction={() => openGroup(group, true)}
                 />
-                <Action.CopyToClipboard title="Copy URL" content={tab.url} />
               </ActionPanel.Section>
               <ActionPanel.Section>
                 <Action
