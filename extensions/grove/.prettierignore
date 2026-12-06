@@ -1,0 +1,6 @@
+node_modules
+package-lock.json
+dist
+raycast-env.d.ts
+rust/target
+assets/compiled_raycast_rust
