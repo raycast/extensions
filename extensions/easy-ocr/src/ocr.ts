@@ -8,7 +8,7 @@ export default async function tesseractOcr(imagePath: string, lang: string) {
    * This is mandatory because we're passing detected language from external library
    */
   if (!utils.isValidLanguage(lang)) {
-    lang = getPreferenceValues<Preferences>().tesseract_lang;
+    lang = utils.preferredLanguage();
   }
 
   const config = {
