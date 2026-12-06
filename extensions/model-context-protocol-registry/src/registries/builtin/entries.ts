@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "peekrank",
+    title: "PeekRank",
+    description:
+      "SEO and AI-visibility data for your assistant: Google rank tracking in 36 countries, each in its own language, checked weekly, with the last 12 months of positions loaded when you add a keyword; keyword research, domain overview, backlinks, competitor gaps and site audits; and whether ChatGPT, Gemini, Google AI Mode and Perplexity mention your brand, with share of voice and the sources they cite. 51 tools: free ones read what your workspace stores, billed ones show their price before they run, within spending limits the workspace owner sets. Official server run by PeekRank, in beta. Hosted Streamable HTTP server at https://app.peekrank.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration and client ID metadata documents), no API key to paste. A PeekRank account is required; the free plan includes $1 of data every month, then pay as you go from a prepaid balance.",
+    icon: "https://peekrank.io/icon-512.png",
+    homepage: "https://peekrank.io/product/api-mcp/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.peekrank.io/mcp"],
+    },
+    remoteUrl: "https://app.peekrank.io/mcp",
+  },
+  {
     name: "node4",
     title: "Node4",
     description:
