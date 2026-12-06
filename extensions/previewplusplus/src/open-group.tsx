@@ -1,38 +1,22 @@
-import { List, Toast, showToast } from "@raycast/api";
-import { useCallback, useEffect, useState } from "react";
-import { GroupListItem, PreviewEmptyState } from "./components/PreviewItems";
-import { PreviewState, loadPreviewState } from "./lib/previewPlusPlus";
+import { List } from "@raycast/api";
+import { useState } from "react";
+import {
+  GroupListItem,
+  PreviewEmptyState,
+  PreviewErrorState,
+} from "./components/PreviewItems";
+import { usePreviewState } from "./lib/previewPlusPlus";
 
 type GroupFilter = "all" | "workspace" | "independent";
 
 export default function OpenGroupCommand() {
-  const [state, setState] = useState<PreviewState>({
-    dbExists: true,
-    workspaces: [],
-    groups: [],
-    lastActiveWorkspaceID: null,
-    lastActiveGroupID: null,
-  });
+  const { state, isLoading, error, revalidate, permissionView } =
+    usePreviewState();
   const [filter, setFilter] = useState<GroupFilter>("all");
-  const [isLoading, setIsLoading] = useState(true);
 
-  const reload = useCallback(() => {
-    setIsLoading(true);
-    loadPreviewState()
-      .then(setState)
-      .catch((err) => {
-        showToast({
-          style: Toast.Style.Failure,
-          title: "Failed to Load Preview++ Groups",
-          message: err instanceof Error ? err.message : String(err),
-        });
-      })
-      .finally(() => setIsLoading(false));
-  }, []);
-
-  useEffect(() => {
-    reload();
-  }, [reload]);
+  if (permissionView) {
+    return permissionView;
+  }
 
   const workspaceGroups = state.groups.filter((g) => Boolean(g.workspace_id));
   const independentGroups = state.groups.filter((g) => !g.workspace_id);
@@ -58,7 +42,9 @@ export default function OpenGroupCommand() {
         </List.Dropdown>
       }
     >
-      {!hasVisibleItems && !isLoading ? (
+      {error && !hasVisibleItems && !isLoading ? (
+        <PreviewErrorState error={error} onRetry={revalidate} />
+      ) : !hasVisibleItems && !isLoading ? (
         <PreviewEmptyState dbExists={state.dbExists} />
       ) : (
         <>
@@ -73,7 +59,7 @@ export default function OpenGroupCommand() {
                   group={group}
                   state={state}
                   workspaces={state.workspaces}
-                  onReload={reload}
+                  onReload={revalidate}
                 />
               ))}
             </List.Section>
@@ -91,7 +77,7 @@ export default function OpenGroupCommand() {
                   state={state}
                   workspaces={state.workspaces}
                   showParentPrefix={false}
-                  onReload={reload}
+                  onReload={revalidate}
                 />
               ))}
             </List.Section>

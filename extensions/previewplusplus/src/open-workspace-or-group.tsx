@@ -1,42 +1,23 @@
-import { List, Toast, showToast } from "@raycast/api";
-import { useCallback, useEffect, useState } from "react";
+import { List } from "@raycast/api";
+import { useState } from "react";
 import {
   GroupListItem,
   PreviewEmptyState,
+  PreviewErrorState,
   WorkspaceListItem,
 } from "./components/PreviewItems";
-import { PreviewState, loadPreviewState } from "./lib/previewPlusPlus";
+import { usePreviewState } from "./lib/previewPlusPlus";
 
 type KindFilter = "all" | "workspaces" | "groups";
 
 export default function OpenWorkspaceOrGroupCommand() {
-  const [state, setState] = useState<PreviewState>({
-    dbExists: true,
-    workspaces: [],
-    groups: [],
-    lastActiveWorkspaceID: null,
-    lastActiveGroupID: null,
-  });
+  const { state, isLoading, error, revalidate, permissionView } =
+    usePreviewState();
   const [filter, setFilter] = useState<KindFilter>("all");
-  const [isLoading, setIsLoading] = useState(true);
 
-  const reload = useCallback(() => {
-    setIsLoading(true);
-    loadPreviewState()
-      .then(setState)
-      .catch((err) => {
-        showToast({
-          style: Toast.Style.Failure,
-          title: "Failed to Load Preview++ Data",
-          message: err instanceof Error ? err.message : String(err),
-        });
-      })
-      .finally(() => setIsLoading(false));
-  }, []);
-
-  useEffect(() => {
-    reload();
-  }, [reload]);
+  if (permissionView) {
+    return permissionView;
+  }
 
   const showWorkspaces = filter === "all" || filter === "workspaces";
   const showGroups = filter === "all" || filter === "groups";
@@ -60,7 +41,9 @@ export default function OpenWorkspaceOrGroupCommand() {
         </List.Dropdown>
       }
     >
-      {!hasVisibleItems && !isLoading ? (
+      {error && !hasVisibleItems && !isLoading ? (
+        <PreviewErrorState error={error} onRetry={revalidate} />
+      ) : !hasVisibleItems && !isLoading ? (
         <PreviewEmptyState dbExists={state.dbExists} />
       ) : (
         <>
@@ -75,7 +58,7 @@ export default function OpenWorkspaceOrGroupCommand() {
                   workspace={ws}
                   groups={state.groups}
                   state={state}
-                  onReload={reload}
+                  onReload={revalidate}
                 />
               ))}
             </List.Section>
@@ -89,7 +72,7 @@ export default function OpenWorkspaceOrGroupCommand() {
                   group={group}
                   state={state}
                   workspaces={state.workspaces}
-                  onReload={reload}
+                  onReload={revalidate}
                 />
               ))}
             </List.Section>

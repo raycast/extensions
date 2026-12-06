@@ -7,10 +7,12 @@ import {
   open,
   showToast,
 } from "@raycast/api";
+import { showFailureToast, useSQL } from "@raycast/utils";
 import { execFile } from "child_process";
 import fs from "fs";
 import os from "os";
 import path from "path";
+import { useMemo } from "react";
 
 export interface PreviewWorkspace {
   id: string;
@@ -49,8 +51,11 @@ export interface PreviewState {
   lastActiveGroupID: string | null;
 }
 
-export interface ExtensionPreferences {
-  defaultOpenMode?: "switch" | "newWindow";
+interface PreviewStateRow {
+  workspaces_json: string | null;
+  groups_json: string | null;
+  last_workspace_id: string | null;
+  last_group_id: string | null;
 }
 
 const DB_PATH = path.join(
@@ -75,11 +80,50 @@ const PPP_CANDIDATES = [
   ),
 ];
 
+const PREVIEW_STATE_SQL = `
+  SELECT
+    (SELECT json_group_array(json_object(
+      'id', w.id,
+      'name', w.name,
+      'root_path', w.root_path,
+      'color', w.color,
+      'last_opened_at', w.last_opened_at,
+      'sort_order', w.sort_order,
+      'tab_count', (SELECT COUNT(*) FROM workspace_tabs t WHERE t.workspace_id = w.id)
+    )) FROM (
+      SELECT id, name, root_path, color, last_opened_at, sort_order
+      FROM workspaces
+      ORDER BY sort_order ASC, last_opened_at DESC
+    ) w) AS workspaces_json,
+    (SELECT json_group_array(json_object(
+      'id', g.id,
+      'name', g.name,
+      'workspace_id', g.workspace_id,
+      'color', g.color,
+      'last_opened_at', g.last_opened_at,
+      'sort_order', g.sort_order,
+      'workspace_name', g.workspace_name,
+      'workspace_root_path', g.workspace_root_path,
+      'file_count', g.file_count,
+      'tab_count', g.tab_count
+    )) FROM (
+      SELECT g.id, g.name, g.workspace_id, g.color, g.last_opened_at, g.sort_order,
+             w.name AS workspace_name, w.root_path AS workspace_root_path,
+             (SELECT COUNT(*) FROM group_files gf WHERE gf.group_id = g.id) AS file_count,
+             (SELECT COUNT(*) FROM group_tabs gt WHERE gt.group_id = g.id) AS tab_count
+      FROM workspace_groups g
+      LEFT JOIN workspaces w ON w.id = g.workspace_id
+      ORDER BY g.sort_order ASC, g.last_opened_at DESC
+    ) g) AS groups_json,
+    (SELECT value FROM app_settings WHERE key = 'last_workspace_id') AS last_workspace_id,
+    (SELECT value FROM app_settings WHERE key = 'last_group_id') AS last_group_id;
+`;
+
 export function shouldOpenInNewWindow(override?: boolean): boolean {
   if (typeof override === "boolean") {
     return override;
   }
-  const prefs = getPreferenceValues<ExtensionPreferences>();
+  const prefs = getPreferenceValues<Preferences>();
   return prefs.defaultOpenMode === "newWindow";
 }
 
@@ -125,146 +169,58 @@ export function mapDocumentKindIcon(kind: string): Icon {
   }
 }
 
-function execSqliteJson<T>(
-  dbPath: string,
-  sql: string,
-  readonly: boolean,
-): Promise<T[]> {
-  return new Promise((resolve, reject) => {
-    const args = [
-      ...(readonly ? ["-readonly"] : []),
-      "-cmd",
-      ".timeout 150",
-      "-json",
-      dbPath,
-      sql,
-    ];
-    execFile(
-      "/usr/bin/sqlite3",
-      args,
-      { maxBuffer: 4 * 1024 * 1024 },
-      (err, stdout, stderr) => {
-        if (err) {
-          reject(new Error(stderr?.trim() || err.message));
-          return;
-        }
-        const trimmed = stdout.trim();
-        if (!trimmed) {
-          resolve([]);
-          return;
-        }
-        try {
-          resolve(JSON.parse(trimmed) as T[]);
-        } catch (parseErr) {
-          reject(parseErr);
-        }
-      },
-    );
-  });
-}
+export function usePreviewState() {
+  const dbExists = fs.existsSync(DB_PATH);
+  const { data, isLoading, error, revalidate, permissionView } =
+    useSQL<PreviewStateRow>(DB_PATH, PREVIEW_STATE_SQL, {
+      execute: dbExists,
+      permissionPriming:
+        "Required to read your Preview++ workspaces and groups.",
+    });
 
-function isDatabaseLockedError(err: unknown): boolean {
-  const msg = err instanceof Error ? err.message : String(err);
-  return /database is locked|SQLITE_BUSY|\(5\)/i.test(msg);
-}
-
-function createSnapshotDb(): { dir: string; dbPath: string } {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ppp-sqlite-"));
-  const dbPath = path.join(dir, "preview_plusplus.sqlite");
-  for (const suffix of ["", "-wal", "-journal"]) {
-    const src = `${DB_PATH}${suffix}`;
-    if (fs.existsSync(src)) {
-      fs.copyFileSync(src, `${dbPath}${suffix}`);
+  const state = useMemo<PreviewState>(() => {
+    const row = data?.[0];
+    if (!dbExists || !row) {
+      return {
+        dbExists,
+        workspaces: [],
+        groups: [],
+        lastActiveWorkspaceID: null,
+        lastActiveGroupID: null,
+      };
     }
-  }
-  return { dir, dbPath };
-}
 
-async function withReadableDb<T>(
-  operation: (dbPath: string, readonly: boolean) => Promise<T>,
-): Promise<T> {
-  try {
-    return await operation(DB_PATH, true);
-  } catch (err) {
-    if (!isDatabaseLockedError(err)) {
-      throw err;
-    }
-    const snapshot = createSnapshotDb();
-    try {
-      return await operation(snapshot.dbPath, false);
-    } finally {
-      try {
-        fs.rmSync(snapshot.dir, { recursive: true, force: true });
-      } catch {
-        // Ignore cleanup errors for temporary snapshot
-      }
-    }
-  }
-}
-
-export async function loadPreviewState(): Promise<PreviewState> {
-  if (!fs.existsSync(DB_PATH)) {
     return {
-      dbExists: false,
-      workspaces: [],
-      groups: [],
-      lastActiveWorkspaceID: null,
-      lastActiveGroupID: null,
+      dbExists: true,
+      workspaces: row.workspaces_json
+        ? (JSON.parse(row.workspaces_json) as PreviewWorkspace[])
+        : [],
+      groups: row.groups_json
+        ? (JSON.parse(row.groups_json) as PreviewGroup[])
+        : [],
+      lastActiveWorkspaceID: row.last_workspace_id ?? null,
+      lastActiveGroupID: row.last_group_id ?? null,
     };
-  }
+  }, [data, dbExists]);
 
-  const [workspaces, groups, settings] = await withReadableDb(
-    (dbPath, readonly) =>
-      Promise.all([
-        execSqliteJson<PreviewWorkspace>(
-          dbPath,
-          `SELECT w.id, w.name, w.root_path, w.color, w.last_opened_at, w.sort_order,
-                (SELECT COUNT(*) FROM workspace_tabs t WHERE t.workspace_id = w.id) AS tab_count
-         FROM workspaces w
-         ORDER BY w.sort_order ASC, w.last_opened_at DESC;`,
-          readonly,
-        ),
-        execSqliteJson<PreviewGroup>(
-          dbPath,
-          `SELECT g.id, g.name, g.workspace_id, g.color, g.last_opened_at, g.sort_order,
-                w.name AS workspace_name, w.root_path AS workspace_root_path,
-                (SELECT COUNT(*) FROM group_files gf WHERE gf.group_id = g.id) AS file_count,
-                (SELECT COUNT(*) FROM group_tabs gt WHERE gt.group_id = g.id) AS tab_count
-         FROM workspace_groups g
-         LEFT JOIN workspaces w ON w.id = g.workspace_id
-         ORDER BY g.sort_order ASC, g.last_opened_at DESC;`,
-          readonly,
-        ),
-        execSqliteJson<{ key: string; value: string }>(
-          dbPath,
-          `SELECT key, value FROM app_settings WHERE key IN ('last_workspace_id', 'last_group_id');`,
-          readonly,
-        ),
-      ]),
-  );
-
-  const settingsMap = new Map(settings.map((row) => [row.key, row.value]));
   return {
-    dbExists: true,
-    workspaces,
-    groups,
-    lastActiveWorkspaceID: settingsMap.get("last_workspace_id") ?? null,
-    lastActiveGroupID: settingsMap.get("last_group_id") ?? null,
+    state,
+    isLoading: dbExists ? isLoading : false,
+    error,
+    revalidate,
+    permissionView,
   };
 }
 
-export async function loadWorkspaceTabs(
-  workspaceID: string,
-): Promise<PreviewWorkspaceTab[]> {
-  if (!fs.existsSync(DB_PATH)) return [];
+export function useWorkspaceTabs(workspaceID: string) {
+  const dbExists = fs.existsSync(DB_PATH);
   const safeID = workspaceID.replace(/[^A-Fa-f0-9-]/g, "");
-  return withReadableDb((dbPath, readonly) =>
-    execSqliteJson<PreviewWorkspaceTab>(
-      dbPath,
-      `SELECT title, file_path, kind FROM workspace_tabs WHERE workspace_id = '${safeID}' ORDER BY order_index ASC;`,
-      readonly,
-    ),
-  );
+  const query = `SELECT title, file_path, kind FROM workspace_tabs WHERE workspace_id = '${safeID}' ORDER BY order_index ASC;`;
+
+  return useSQL<PreviewWorkspaceTab>(DB_PATH, query, {
+    execute: dbExists,
+    permissionPriming: "Required to read your Preview++ workspace tabs.",
+  });
 }
 
 function findPPPBinary(): string | null {
@@ -317,11 +273,7 @@ export async function openWorkspaceInPreview(
     });
     await closeMainWindow();
   } catch (err) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Failed to Open Workspace",
-      message: err instanceof Error ? err.message : String(err),
-    });
+    await showFailureToast(err, { title: "Failed to Open Workspace" });
   }
 }
 
@@ -352,19 +304,19 @@ export async function openGroupInPreview(
     });
     await closeMainWindow();
   } catch (err) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Failed to Open Group",
-      message: err instanceof Error ? err.message : String(err),
-    });
+    await showFailureToast(err, { title: "Failed to Open Group" });
   }
 }
 
 export async function openPreviewApp(): Promise<void> {
   try {
-    await runCLI([]);
-  } catch {
-    await open("/Applications/Preview++.app");
+    try {
+      await runCLI([]);
+    } catch {
+      await open("/Applications/Preview++.app");
+    }
+    await closeMainWindow();
+  } catch (err) {
+    await showFailureToast(err, { title: "Failed to Open Preview++" });
   }
-  await closeMainWindow();
 }

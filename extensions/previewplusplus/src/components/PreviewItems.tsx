@@ -1,16 +1,14 @@
-import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { Action, ActionPanel, Color, Icon, List, Keyboard } from "@raycast/api";
 import {
   PreviewGroup,
   PreviewState,
   PreviewWorkspace,
-  PreviewWorkspaceTab,
-  loadWorkspaceTabs,
   mapWorkspaceColor,
   openGroupInPreview,
   openPreviewApp,
   openWorkspaceInPreview,
   shortenHomePath,
+  useWorkspaceTabs,
 } from "../lib/previewPlusPlus";
 
 export function WorkspaceGroupsDetailView({
@@ -22,14 +20,17 @@ export function WorkspaceGroupsDetailView({
   groups: PreviewGroup[];
   state: PreviewState;
 }) {
-  const [tabs, setTabs] = useState<PreviewWorkspaceTab[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const {
+    data: tabs = [],
+    isLoading,
+    error: tabsError,
+    revalidate,
+    permissionView,
+  } = useWorkspaceTabs(workspace.id);
 
-  useEffect(() => {
-    loadWorkspaceTabs(workspace.id)
-      .then(setTabs)
-      .finally(() => setIsLoading(false));
-  }, [workspace.id]);
+  if (permissionView) {
+    return permissionView;
+  }
 
   const wsGroups = groups.filter((g) => g.workspace_id === workspace.id);
   const wsColor = mapWorkspaceColor(workspace.color);
@@ -70,7 +71,6 @@ export function WorkspaceGroupsDetailView({
               <Action
                 title="Open in New Window"
                 icon={Icon.AppWindow}
-                shortcut={{ modifiers: ["cmd"], key: "return" }}
                 onAction={() => openWorkspaceInPreview(workspace, true)}
               />
               {workspace.root_path ? (
@@ -98,7 +98,24 @@ export function WorkspaceGroupsDetailView({
         </List.Section>
       ) : null}
 
-      {tabs.length > 0 ? (
+      {tabsError ? (
+        <List.Section title="Saved Open Tabs">
+          <List.Item
+            title="Failed to Load Saved Tabs"
+            subtitle={tabsError.message}
+            icon={{ source: Icon.ExclamationMark, tintColor: Color.Red }}
+            actions={
+              <ActionPanel>
+                <Action
+                  title="Retry"
+                  icon={Icon.ArrowClockwise}
+                  onAction={revalidate}
+                />
+              </ActionPanel>
+            }
+          />
+        </List.Section>
+      ) : tabs.length > 0 ? (
         <List.Section title="Saved Open Tabs" subtitle={`${tabs.length}`}>
           {tabs.map((tab) => (
             <List.Item
@@ -187,7 +204,6 @@ export function WorkspaceListItem({
             <Action
               title="Open in New Window"
               icon={Icon.AppWindow}
-              shortcut={{ modifiers: ["cmd"], key: "return" }}
               onAction={() => openWorkspaceInPreview(workspace, true)}
             />
             <Action.Push
@@ -214,17 +230,17 @@ export function WorkspaceListItem({
               <Action.CopyToClipboard
                 title="Copy Folder Path"
                 content={workspace.root_path}
-                shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
+                shortcut={Keyboard.Shortcut.Common.Copy}
               />
             ) : null}
             <Action.CopyToClipboard
-              title="Copy Workspace Id"
+              title="Copy Workspace ID"
               content={workspace.id}
             />
             <Action
               title="Refresh"
               icon={Icon.ArrowClockwise}
-              shortcut={{ modifiers: ["cmd"], key: "r" }}
+              shortcut={Keyboard.Shortcut.Common.Refresh}
               onAction={onReload}
             />
           </ActionPanel.Section>
@@ -301,14 +317,13 @@ export function GroupListItem({
             <Action
               title="Open in New Window"
               icon={Icon.AppWindow}
-              shortcut={{ modifiers: ["cmd"], key: "return" }}
               onAction={() => openGroupInPreview(group, true)}
             />
             {parentWorkspace ? (
               <Action
                 title={`Open Parent Workspace (${parentWorkspace.name})`}
                 icon={Icon.Folder}
-                shortcut={{ modifiers: ["cmd"], key: "o" }}
+                shortcut={Keyboard.Shortcut.Common.Open}
                 onAction={() => openWorkspaceInPreview(parentWorkspace)}
               />
             ) : null}
@@ -317,16 +332,42 @@ export function GroupListItem({
             {group.workspace_root_path ? (
               <Action.ShowInFinder path={group.workspace_root_path} />
             ) : null}
-            <Action.CopyToClipboard title="Copy Group Id" content={group.id} />
+            <Action.CopyToClipboard title="Copy Group ID" content={group.id} />
             {onReload ? (
               <Action
                 title="Refresh"
                 icon={Icon.ArrowClockwise}
-                shortcut={{ modifiers: ["cmd"], key: "r" }}
+                shortcut={Keyboard.Shortcut.Common.Refresh}
                 onAction={onReload}
               />
             ) : null}
           </ActionPanel.Section>
+        </ActionPanel>
+      }
+    />
+  );
+}
+
+export function PreviewErrorState({
+  error,
+  onRetry,
+}: {
+  error: Error;
+  onRetry: () => void;
+}) {
+  return (
+    <List.EmptyView
+      icon={{ source: Icon.ExclamationMark, tintColor: Color.Red }}
+      title="Failed to Load Preview++ Data"
+      description={error.message}
+      actions={
+        <ActionPanel>
+          <Action title="Retry" icon={Icon.ArrowClockwise} onAction={onRetry} />
+          <Action
+            title="Open Preview++"
+            icon={Icon.AppWindow}
+            onAction={openPreviewApp}
+          />
         </ActionPanel>
       }
     />

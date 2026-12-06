@@ -1,5 +1,6 @@
 node_modules/
 dist/
+tinycast-dist/
 /open-workspace-or-group.js
 /open-workspace.js
 /open-group.js
