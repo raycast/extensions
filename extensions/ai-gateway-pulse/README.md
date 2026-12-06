@@ -29,9 +29,10 @@ Monitor your **sub2api**, **new-api / one-api**, or **LiteLLM** OpenAI-compatibl
 This extension works standalone and also pairs with the open-source MIT companion MCP server:
 
 - **Repository**: [talkingape/llm-cost-router-mcp](https://github.com/talkingape/llm-cost-router-mcp)
+- **Optional Pro License**: [AI Cost-Router MCP Pro](https://payhip.com/b/AgDFy)
 - **Tools**: `probe_openai_gateway`, `list_free_high_context_models`, `recommend_cost_optimal_route`, `get_savings_and_entitlement`.
 
 ## Privacy & Credentials
 
 - No API keys, tokens, or default gateway endpoints are bundled with this extension.
-- Gateway API keys and optional MCP keys stay in Raycast Preferences (`type: "password"`) and are never logged or returned in copyable output.
+- Gateway API keys are omitted from copied output. MCP configuration copies include your optional MCP license key; remove it before sharing the configuration.

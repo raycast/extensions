@@ -1,6 +1,7 @@
 export const OPENROUTER_MODELS_URL = "https://openrouter.ai/api/v1/models";
 export const COMPANION_MCP_REPO_URL =
   "https://github.com/talkingape/llm-cost-router-mcp";
+export const DEFAULT_PAYHIP_CHECKOUT_URL = "https://payhip.com/b/AgDFy";
 export const DEFAULT_X402_RECIPIENT =
   "0x13523bEBaf8d054beB8470911F5A6d5275E7E60a";
 export const XLAYER_NETWORK = "xlayer-mainnet";
@@ -88,12 +89,15 @@ export interface RouteAlternative {
   discountPct: number;
 }
 
-export interface RouteRecommendation {
+export interface RouteRecommendationFound {
   baselineModel: string;
-  resolvedFromInput: boolean;
+  baselineFound: true;
+  resolvedFromInput: true;
+  error: null;
   baselineCallUsd: number;
   baselinePer1kCallsUsd: number;
   recommendedModel: string;
+  recommendedIsFree: boolean;
   recommendedCallUsd: number;
   recommendedPer1kCallsUsd: number;
   savingPerCallUsd: number;
@@ -104,6 +108,29 @@ export interface RouteRecommendation {
   alternatives: RouteAlternative[];
   fallbackChain: string[];
 }
+
+export interface RouteRecommendationNotFound {
+  baselineModel: string;
+  baselineFound: false;
+  resolvedFromInput: false;
+  error: string;
+  baselineCallUsd: 0;
+  baselinePer1kCallsUsd: 0;
+  recommendedModel: null;
+  recommendedIsFree: false;
+  recommendedCallUsd: null;
+  recommendedPer1kCallsUsd: null;
+  savingPerCallUsd: 0;
+  savingPer1kCallsUsd: 0;
+  discountPct: 0;
+  cheapestPaidModel: null;
+  cheapestPaidPer1kCallsUsd: null;
+  alternatives: [];
+  fallbackChain: [];
+}
+
+export type RouteRecommendation =
+  RouteRecommendationFound | RouteRecommendationNotFound;
 
 export interface McpConfigOptions {
   serverScriptPath?: string;
@@ -280,6 +307,21 @@ export async function probeOpenAiGateway(
   }
 }
 
+function parseNonNegativePrice(raw: unknown): number | null {
+  if (typeof raw === "number") {
+    return Number.isFinite(raw) && raw >= 0 ? raw : null;
+  }
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      return null;
+    }
+    const parsed = Number(trimmed);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+  }
+  return null;
+}
+
 export function parseOpenRouterCatalog(rawItems: unknown[]): CatalogModel[] {
   const entries: CatalogModel[] = [];
   for (const raw of rawItems) {
@@ -291,18 +333,13 @@ export function parseOpenRouterCatalog(rawItems: unknown[]): CatalogModel[] {
     if (!id) {
       continue;
     }
-    const pricing =
-      item.pricing && typeof item.pricing === "object"
-        ? (item.pricing as Record<string, unknown>)
-        : {};
-    const promptPerTok = Number(pricing.prompt ?? 0);
-    const compPerTok = Number(pricing.completion ?? 0);
-    if (
-      !Number.isFinite(promptPerTok) ||
-      !Number.isFinite(compPerTok) ||
-      promptPerTok < 0 ||
-      compPerTok < 0
-    ) {
+    if (!item.pricing || typeof item.pricing !== "object") {
+      continue;
+    }
+    const pricing = item.pricing as Record<string, unknown>;
+    const promptPerTok = parseNonNegativePrice(pricing.prompt);
+    const compPerTok = parseNonNegativePrice(pricing.completion);
+    if (promptPerTok === null || compPerTok === null) {
       continue;
     }
     const promptUsdPerM = roundTo(promptPerTok * 1_000_000, 6);
@@ -333,8 +370,7 @@ export function parseOpenRouterCatalog(rawItems: unknown[]): CatalogModel[] {
       contextLength,
       promptUsdPerM,
       completionUsdPerM,
-      isFree:
-        (promptUsdPerM === 0 && completionUsdPerM === 0) || variant === "free",
+      isFree: promptUsdPerM === 0 && completionUsdPerM === 0,
       isBatch: variant === "batch",
       isTextOutput,
     });
@@ -406,34 +442,45 @@ export function recommendCostOptimalRoute(
   const allowBatch = options.allowBatch ?? false;
   const topAlternatives = Math.max(1, options.topAlternatives ?? 5);
 
-  const query = options.baselineModel.trim().toLowerCase();
-  let baseline = models.find((m) => m.id.toLowerCase() === query);
-  let resolvedFromInput = Boolean(baseline);
-  if (!baseline && query) {
-    baseline = models.find(
-      (m) =>
-        m.id.toLowerCase().includes(query) ||
-        m.name.toLowerCase().includes(query),
-    );
-    resolvedFromInput = Boolean(baseline);
-  }
-  if (!baseline) {
-    const paid = models
-      .filter((m) => m.isTextOutput && !m.isFree && m.promptUsdPerM > 0)
-      .sort(
-        (a, b) =>
-          b.promptUsdPerM +
-          b.completionUsdPerM -
-          (a.promptUsdPerM + a.completionUsdPerM),
-      );
-    baseline = paid[0] ?? models[0];
-    resolvedFromInput = false;
-  }
-  if (!baseline) {
+  if (models.length === 0) {
     throw new Error(
       "OpenRouter catalog is empty; unable to compute route recommendation.",
     );
   }
+
+  const rawBaseline = options.baselineModel.trim();
+  const query = rawBaseline.toLowerCase();
+  const baseline = query
+    ? (models.find((m) => m.id.toLowerCase() === query) ??
+      models.find(
+        (m) => !m.isBatch && !m.isFree && m.baseId.toLowerCase() === query,
+      ))
+    : undefined;
+
+  if (!baseline) {
+    return {
+      baselineModel: rawBaseline,
+      baselineFound: false,
+      resolvedFromInput: false,
+      error: rawBaseline
+        ? `Baseline model "${rawBaseline}" was not found in the OpenRouter catalog.`
+        : "No baseline model configured.",
+      baselineCallUsd: 0,
+      baselinePer1kCallsUsd: 0,
+      recommendedModel: null,
+      recommendedIsFree: false,
+      recommendedCallUsd: null,
+      recommendedPer1kCallsUsd: null,
+      savingPerCallUsd: 0,
+      savingPer1kCallsUsd: 0,
+      discountPct: 0,
+      cheapestPaidModel: null,
+      cheapestPaidPer1kCallsUsd: null,
+      alternatives: [],
+      fallbackChain: [],
+    };
+  }
+  const resolvedFromInput = true;
 
   const baseCost = callCostUsd(baseline, inputTokens, outputTokens);
   const candidates: Array<{ cost: number; model: CatalogModel }> = [];
@@ -468,10 +515,13 @@ export function recommendCostOptimalRoute(
   if (candidates.length === 0) {
     return {
       baselineModel: baseline.id,
+      baselineFound: true,
       resolvedFromInput,
+      error: null,
       baselineCallUsd: roundTo(baseCost, 6),
       baselinePer1kCallsUsd: roundTo(baseCost * 1000, 4),
       recommendedModel: baseline.id,
+      recommendedIsFree: baseline.isFree,
       recommendedCallUsd: roundTo(baseCost, 6),
       recommendedPer1kCallsUsd: roundTo(baseCost * 1000, 4),
       savingPerCallUsd: 0,
@@ -518,10 +568,13 @@ export function recommendCostOptimalRoute(
 
   return {
     baselineModel: baseline.id,
+    baselineFound: true,
     resolvedFromInput,
+    error: null,
     baselineCallUsd: roundTo(baseCost, 6),
     baselinePer1kCallsUsd: roundTo(baseCost * 1000, 4),
     recommendedModel: best.model.id,
+    recommendedIsFree: best.model.isFree,
     recommendedCallUsd: roundTo(best.cost, 6),
     recommendedPer1kCallsUsd: roundTo(best.cost * 1000, 4),
     savingPerCallUsd: roundTo(savingCall, 6),
@@ -584,7 +637,7 @@ export function buildMcpClientConfigJson(
         env: {
           MCR_LICENSE_KEY: options.licenseKey?.trim() ?? "",
           MCR_PAYHIP_CHECKOUT_URL:
-            options.payhipCheckoutUrl?.trim() || COMPANION_MCP_REPO_URL,
+            options.payhipCheckoutUrl?.trim() || DEFAULT_PAYHIP_CHECKOUT_URL,
           MCR_X402_RECIPIENT:
             options.x402Recipient?.trim() || DEFAULT_X402_RECIPIENT,
         },
@@ -619,6 +672,7 @@ export function buildUpgradeMarkdown(savedPer1kUsd = 140): string {
     "",
     "## Companion MCP Server (`llm-cost-router-mcp`)",
     `- **Repository & License Guide**: ${COMPANION_MCP_REPO_URL}`,
+    `- **Pro License (Payhip)**: ${DEFAULT_PAYHIP_CHECKOUT_URL}`,
     "- **Included Modes**: SQLite daily free quota + offline `MCR1` / Payhip v2 licensing",
     "",
     "## Optional x402 Dual-Chain Native USDC (X Layer + Base)",

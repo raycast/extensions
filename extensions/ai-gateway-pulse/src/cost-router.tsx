@@ -4,15 +4,14 @@ import {
   Color,
   Icon,
   List,
-  Toast,
   getPreferenceValues,
   openExtensionPreferences,
-  showToast,
 } from "@raycast/api";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCachedPromise } from "@raycast/utils";
+import { useMemo, useRef, useState } from "react";
 import {
   COMPANION_MCP_REPO_URL,
-  CatalogModel,
+  DEFAULT_PAYHIP_CHECKOUT_URL,
   buildMcpClientConfigJson,
   buildUpgradeMarkdown,
   buildX402SpecJson,
@@ -28,52 +27,24 @@ export default function CostRouterCommand() {
   const prefs = getPreferenceValues<Preferences.CostRouter>();
   const [mode, setMode] = useState<RouterViewMode>("route-compare");
   const [searchText, setSearchText] = useState<string>("");
-  const [models, setModels] = useState<CatalogModel[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
+  const abortable = useRef<AbortController | null>(null);
 
-  const loadCatalog = useCallback(async () => {
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
-    setIsLoading(true);
-    setErrorMsg(null);
-    try {
-      const loaded = await fetchOpenRouterCatalog(controller.signal);
-      if (controller.signal.aborted) {
-        return;
-      }
-      setModels(loaded);
-      await showToast({
-        style: Toast.Style.Success,
-        title: "OpenRouter Pricing Loaded",
-        message: `${loaded.length} models synced`,
-      });
-    } catch (err) {
-      if (controller.signal.aborted) {
-        return;
-      }
-      const message = err instanceof Error ? err.message : String(err);
-      setErrorMsg(message);
-      await showToast({
-        style: Toast.Style.Failure,
+  const {
+    data: models = [],
+    isLoading,
+    error,
+    revalidate,
+  } = useCachedPromise(
+    async () => fetchOpenRouterCatalog(abortable.current?.signal),
+    [],
+    {
+      abortable,
+      keepPreviousData: true,
+      failureToastOptions: {
         title: "Failed to Load OpenRouter Pricing",
-        message,
-      });
-    } finally {
-      if (!controller.signal.aborted) {
-        setIsLoading(false);
-      }
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadCatalog();
-    return () => {
-      abortRef.current?.abort();
-    };
-  }, [loadCatalog]);
+      },
+    },
+  );
 
   const baselineInput =
     prefs.defaultBaselineModel?.trim() || "anthropic/claude-sonnet-4.5";
@@ -118,13 +89,27 @@ export default function CostRouterCommand() {
   });
   const x402SpecJson = buildX402SpecJson();
   const upgradeMarkdown = buildUpgradeMarkdown(
-    paidRoute?.savingPer1kCallsUsd ?? 140,
+    paidRoute?.baselineFound ? paidRoute.savingPer1kCallsUsd : 140,
+  );
+  const showErrorEmptyView = Boolean(
+    error && models.length === 0 && mode !== "mcp-upgrade",
+  );
+  const showBaselineNotFoundView = Boolean(
+    !showErrorEmptyView &&
+    mode === "route-compare" &&
+    paidRoute &&
+    !paidRoute.baselineFound,
+  );
+  const hasZeroCostFreeRoute = Boolean(
+    freeRoute?.baselineFound &&
+    freeRoute.recommendedCallUsd === 0 &&
+    freeRoute.recommendedIsFree,
   );
 
   return (
     <List
       isLoading={isLoading}
-      isShowingDetail
+      isShowingDetail={!showErrorEmptyView && !showBaselineNotFoundView}
       searchText={searchText}
       onSearchTextChange={setSearchText}
       searchBarPlaceholder="Filter models by ID or name..."
@@ -153,28 +138,59 @@ export default function CostRouterCommand() {
         </List.Dropdown>
       }
     >
-      {errorMsg ? (
+      {showErrorEmptyView && error ? (
         <List.EmptyView
           icon={Icon.ExclamationMark}
           title="OpenRouter Pricing Unavailable"
-          description={errorMsg}
+          description={error.message}
           actions={
             <ActionPanel>
               <Action
                 title="Retry OpenRouter Sync"
                 icon={Icon.ArrowClockwise}
-                onAction={() => void loadCatalog()}
+                onAction={() => revalidate()}
               />
               <Action.CopyToClipboard
                 title="Copy MCP Pro Config JSON"
                 content={mcpConfigJson}
+                concealed={true}
               />
             </ActionPanel>
           }
         />
       ) : null}
 
-      {mode === "route-compare" && paidRoute && freeRoute ? (
+      {showBaselineNotFoundView && paidRoute && !paidRoute.baselineFound ? (
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Baseline Model Not Found"
+          description={paidRoute.error}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Open Extension Preferences"
+                icon={Icon.Gear}
+                onAction={() => void openExtensionPreferences()}
+              />
+              <Action
+                title="Refresh OpenRouter Pricing"
+                icon={Icon.ArrowClockwise}
+                onAction={() => revalidate()}
+              />
+              <Action.CopyToClipboard
+                title="Copy MCP Pro Config JSON"
+                content={mcpConfigJson}
+                concealed={true}
+              />
+            </ActionPanel>
+          }
+        />
+      ) : null}
+
+      {!showErrorEmptyView &&
+      mode === "route-compare" &&
+      paidRoute?.baselineFound &&
+      freeRoute?.baselineFound ? (
         <>
           <List.Section title="Recommended Cost-Optimal Routes">
             <List.Item
@@ -234,6 +250,7 @@ export default function CostRouterCommand() {
                   <Action.CopyToClipboard
                     title="Copy MCP Config JSON"
                     content={mcpConfigJson}
+                    concealed={true}
                   />
                   <Action.OpenInBrowser
                     title="Open Companion MCP Repository"
@@ -242,45 +259,89 @@ export default function CostRouterCommand() {
                   <Action
                     title="Refresh OpenRouter Pricing"
                     icon={Icon.ArrowClockwise}
-                    onAction={() => void loadCatalog()}
+                    onAction={() => revalidate()}
                   />
                 </ActionPanel>
               }
             />
 
-            <List.Item
-              title={freeRoute.recommendedModel}
-              subtitle={`$0 High-Context Route vs ${freeRoute.baselineModel}`}
-              icon={{ source: Icon.Bolt, tintColor: Color.Blue }}
-              accessories={[{ tag: { value: "100% Free", color: Color.Blue } }]}
-              detail={
-                <List.Item.Detail
-                  markdown={[
-                    `# Zero-Cost Route: \`${freeRoute.recommendedModel}\``,
-                    "",
-                    `- **Baseline**: \`${freeRoute.baselineModel}\` (**$${freeRoute.baselinePer1kCallsUsd.toFixed(2)}** / 1k calls)`,
-                    `- **Savings**: **$${freeRoute.savingPer1kCallsUsd.toFixed(2)} / 1k calls**`,
-                    `- **Fallback Chain**: \`${freeRoute.fallbackChain.join(" -> ")}\``,
-                  ].join("\n")}
-                />
-              }
-              actions={
-                <ActionPanel>
-                  <Action.CopyToClipboard
-                    title="Copy Free Model ID"
-                    content={freeRoute.recommendedModel}
+            {hasZeroCostFreeRoute ? (
+              <List.Item
+                title={freeRoute.recommendedModel}
+                subtitle={`$0 High-Context Route vs ${freeRoute.baselineModel}`}
+                icon={{ source: Icon.Bolt, tintColor: Color.Blue }}
+                accessories={[
+                  { tag: { value: "100% Free", color: Color.Blue } },
+                ]}
+                detail={
+                  <List.Item.Detail
+                    markdown={[
+                      `# Zero-Cost Route: \`${freeRoute.recommendedModel}\``,
+                      "",
+                      `- **Baseline**: \`${freeRoute.baselineModel}\` (**$${freeRoute.baselinePer1kCallsUsd.toFixed(2)}** / 1k calls)`,
+                      `- **Savings**: **$${freeRoute.savingPer1kCallsUsd.toFixed(2)} / 1k calls**`,
+                      `- **Fallback Chain**: \`${freeRoute.fallbackChain.join(" -> ")}\``,
+                    ].join("\n")}
                   />
-                  <Action.CopyToClipboard
-                    title="Copy Fallback Chain JSON"
-                    content={JSON.stringify(freeRoute.fallbackChain, null, 2)}
+                }
+                actions={
+                  <ActionPanel>
+                    <Action.CopyToClipboard
+                      title="Copy Free Model ID"
+                      content={freeRoute.recommendedModel}
+                    />
+                    <Action.CopyToClipboard
+                      title="Copy Fallback Chain JSON"
+                      content={JSON.stringify(freeRoute.fallbackChain, null, 2)}
+                    />
+                    <Action.CopyToClipboard
+                      title="Copy MCP Pro Config JSON"
+                      content={mcpConfigJson}
+                      concealed={true}
+                    />
+                  </ActionPanel>
+                }
+              />
+            ) : (
+              <List.Item
+                title="No matching $0 free model available"
+                subtitle={`No >=128k text-only $0 model vs ${paidRoute.baselineModel}`}
+                icon={{ source: Icon.Info, tintColor: Color.SecondaryText }}
+                accessories={[
+                  { tag: { value: "Unavailable", color: Color.SecondaryText } },
+                ]}
+                detail={
+                  <List.Item.Detail
+                    markdown={[
+                      "# No matching $0 free model available",
+                      "",
+                      `- **Baseline**: \`${paidRoute.baselineModel}\` (**$${paidRoute.baselinePer1kCallsUsd.toFixed(2)}** / 1k calls)`,
+                      "- **Requirements**: `>=128,000` context, text-only output, `$0` prompt and completion pricing",
+                      "- **Status**: No OpenRouter model currently satisfies all free-route constraints.",
+                    ].join("\n")}
                   />
-                  <Action.CopyToClipboard
-                    title="Copy MCP Pro Config JSON"
-                    content={mcpConfigJson}
-                  />
-                </ActionPanel>
-              }
-            />
+                }
+                actions={
+                  <ActionPanel>
+                    <Action
+                      title="Refresh OpenRouter Pricing"
+                      icon={Icon.ArrowClockwise}
+                      onAction={() => revalidate()}
+                    />
+                    <Action
+                      title="Open Extension Preferences"
+                      icon={Icon.Gear}
+                      onAction={() => void openExtensionPreferences()}
+                    />
+                    <Action.CopyToClipboard
+                      title="Copy MCP Pro Config JSON"
+                      content={mcpConfigJson}
+                      concealed={true}
+                    />
+                  </ActionPanel>
+                }
+              />
+            )}
           </List.Section>
 
           <List.Section title="Top Paid Alternatives">
@@ -322,6 +383,7 @@ export default function CostRouterCommand() {
                       <Action.CopyToClipboard
                         title="Copy MCP Pro Config JSON"
                         content={mcpConfigJson}
+                        concealed={true}
                       />
                     </ActionPanel>
                   }
@@ -331,7 +393,7 @@ export default function CostRouterCommand() {
         </>
       ) : null}
 
-      {mode === "free-128k" || mode === "free-256k" ? (
+      {!showErrorEmptyView && (mode === "free-128k" || mode === "free-256k") ? (
         <List.Section
           title={`Free Text Models (${mode === "free-128k" ? ">=128k" : ">=256k"} Context)`}
         >
@@ -370,11 +432,12 @@ export default function CostRouterCommand() {
                   <Action.CopyToClipboard
                     title="Copy MCP Pro Config JSON"
                     content={mcpConfigJson}
+                    concealed={true}
                   />
                   <Action
                     title="Refresh OpenRouter Pricing"
                     icon={Icon.ArrowClockwise}
-                    onAction={() => void loadCatalog()}
+                    onAction={() => revalidate()}
                   />
                 </ActionPanel>
               }
@@ -399,6 +462,7 @@ export default function CostRouterCommand() {
                 <Action.CopyToClipboard
                   title="Copy MCP Pro Config JSON"
                   content={mcpConfigJson}
+                  concealed={true}
                 />
                 <Action
                   title="Open Extension Preferences"
@@ -427,6 +491,10 @@ export default function CostRouterCommand() {
                   title="Copy X402 USDC Spec JSON"
                   content={x402SpecJson}
                 />
+                <Action.OpenInBrowser
+                  title="Open Pro License Page"
+                  url={DEFAULT_PAYHIP_CHECKOUT_URL}
+                />
               </ActionPanel>
             }
           />
@@ -448,6 +516,7 @@ export default function CostRouterCommand() {
                 <Action.CopyToClipboard
                   title="Copy MCP Config JSON"
                   content={mcpConfigJson}
+                  concealed={true}
                 />
               </ActionPanel>
             }
