@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Propheus Digital Atlas MCP Server] - {PR_MERGE_DATE}
+
+- Add Propheus Digital Atlas to the official registry: real-world US location intelligence across 20 tools (demographics, spending, livability, H3-9 spatial economics, places, drive/walk trade areas, lookalike areas, and site scorecards across all 50 states). Hosted Streamable HTTP server at https://mcp.propheus.com/mcp with OAuth 2.1 sign-in (or optional Bearer API key), a direct HTTP connection in Raycast, and an `mcp-remote` fallback for other clients.
+
 ## [Add MailVeri MCP Server] - 2026-12-04
 
 - Add MailVeri to the official registry: verify email addresses before sending, with a status, a 0-100 quality score and a forwarding flag for each address, plus credit balance and bulk batch tools. 6 tools. Local stdio server `mailveri-mcp` from PyPI through `uvx`, configured with a `MAILVERI_API_KEY` environment variable.
