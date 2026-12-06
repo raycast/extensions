@@ -1,4 +1,5 @@
 import { environment } from "@raycast/api";
+import { execFile } from "child_process";
 import fs from "fs";
 import afs from "fs/promises";
 import path from "path";
@@ -6,11 +7,36 @@ import { Readable, Transform } from "stream";
 import { pipeline } from "stream/promises";
 import type { ReadableStream as NodeReadableStream } from "stream/web";
 import { extract as extractTar } from "tar";
-import extractZip from "extract-zip";
+import { promisify } from "util";
 
 import { sha256FileHash } from "./utils";
 
 const maxArchiveBytes = 10 * 1024 * 1024;
+const EXTRACT_TIMEOUT_MS = 60_000;
+const execFileAsync = promisify(execFile);
+
+function powershellSingleQuote(value: string): string {
+  return `'${value.replace(/'/g, "''")}'`;
+}
+
+/**
+ * Unzip with PowerShell. extract-zip depends on yauzl 2.x, which can stall on
+ * Node 26 for larger deflate entries and leave an incomplete speedtest.exe
+ * (see yauzl#176 / #177). Native Expand-Archive avoids that hang on Windows.
+ */
+async function extractZipWindows(zipPath: string, dir: string): Promise<void> {
+  const command = [
+    "Expand-Archive",
+    "-LiteralPath",
+    powershellSingleQuote(zipPath),
+    "-DestinationPath",
+    powershellSingleQuote(dir),
+    "-Force",
+  ].join(" ");
+  await execFileAsync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", command], {
+    timeout: EXTRACT_TIMEOUT_MS,
+  });
+}
 
 async function downloadCliArchive(url: string, dest: string) {
   const response = await fetch(url);
@@ -46,7 +72,7 @@ const cliFileInfo =
         sha256: "13e3d888b845d301a556419e31f14ab9bff57e3f06089ef2fd3bdc9ba6841efa",
         name: "speedtest.exe",
         extract(file: string, dest: string) {
-          return extractZip(file, { dir: dest });
+          return extractZipWindows(file, dest);
         },
       }
     : {
@@ -84,13 +110,20 @@ export async function ensureCLI() {
       const archive = path.join(tempDir, cliFileInfo.pkg);
       const archiveHash = await sha256FileHash(archive);
       if (archiveHash === cliFileInfo.sha256) {
+        const extractDir = path.join(tempDir, "extract");
+        await afs.mkdir(extractDir, { recursive: true });
+        await cliFileInfo.extract(archive, extractDir);
+        const extractedCli = path.join(extractDir, cliFileInfo.name);
+        if (!fs.existsSync(extractedCli)) {
+          throw new Error("extracted binary missing");
+        }
         await afs.mkdir(dir, { recursive: true });
-        await cliFileInfo.extract(archive, dir);
+        await afs.rename(extractedCli, cli);
       } else {
         throw Error("hash of archive is wrong");
       }
     } catch {
-      throw new Error("Could not extract tgz content of speedtest cli");
+      throw new Error("Could not extract speedtest cli archive");
     } finally {
       await afs.rm(tempDir, { recursive: true });
     }
