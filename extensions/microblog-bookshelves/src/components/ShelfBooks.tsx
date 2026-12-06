@@ -1,9 +1,9 @@
 import { Action, ActionPanel, Alert, Color, confirmAlert, Icon, Keyboard, List, showToast, Toast } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { assignBook, listBooks, moveBook, removeBook, type Book, type Bookshelf } from "../api/microblog";
-import { showError } from "../lib/errors";
 import { AddBookForm } from "./AddBookForm";
 import { CoverForm } from "./CoverForm";
+import { ListLoadError } from "./ListLoadError";
 
 interface Props {
   shelf: Bookshelf;
@@ -12,8 +12,8 @@ interface Props {
 }
 
 export function ShelfBooks({ shelf, shelves, onChanged }: Props): React.JSX.Element {
-  const { data, isLoading, revalidate } = useCachedPromise(listBooks, [shelf.id], {
-    onError: (error) => void showError("Could not load books", error),
+  const { data, error, isLoading, revalidate } = useCachedPromise(listBooks, [shelf.id], {
+    failureToastOptions: { title: "Could not load books" },
   });
   const books = data ?? [];
   const otherShelves = shelves.filter((s) => s.id !== shelf.id);
@@ -32,7 +32,7 @@ export function ShelfBooks({ shelf, shelves, onChanged }: Props): React.JSX.Elem
       refresh();
     } catch (error) {
       toast.hide();
-      await showError(`${title.replace("…", "")} failed`, error);
+      await showFailureToast(error, { title: `${title.replace("…", "")} failed` });
     }
   }
 
@@ -62,12 +62,17 @@ export function ShelfBooks({ shelf, shelves, onChanged }: Props): React.JSX.Elem
       searchBarPlaceholder={`Search ${shelf.title}…`}
       isShowingDetail={books.length > 0}
     >
-      <List.EmptyView
-        icon={Icon.Book}
-        title={isLoading ? "Loading…" : "No books on this shelf"}
-        description="Press ⌘N to add one by hand, or use the Add Book command to search Open Library."
-        actions={<ActionPanel>{addAction}</ActionPanel>}
-      />
+      {!isLoading &&
+        (error ? (
+          <ListLoadError title="Could not load books" error={error} onRetry={revalidate} />
+        ) : (
+          <List.EmptyView
+            icon={Icon.Book}
+            title="No books on this shelf"
+            description="Press ⌘N to add one by hand, or use the Add Book command to search Open Library."
+            actions={<ActionPanel>{addAction}</ActionPanel>}
+          />
+        ))}
       {books.map((book) => (
         <List.Item
           key={book.id}

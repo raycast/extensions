@@ -46,9 +46,10 @@ export function coverUrlFor(isbn: string | undefined, size: "S" | "M" | "L" = "M
 export async function searchBooks(query: string, signal?: AbortSignal): Promise<SearchResult[]> {
   const trimmed = query.trim();
   if (!trimmed) return [];
+  const searchedIsbn = looksLikeIsbn(trimmed) ? normalizeIsbn(trimmed) : undefined;
   const params = new URLSearchParams({ fields: FIELDS, limit: "25" });
-  if (looksLikeIsbn(trimmed)) {
-    params.set("isbn", normalizeIsbn(trimmed));
+  if (searchedIsbn) {
+    params.set("isbn", searchedIsbn);
   } else {
     params.set("q", trimmed);
   }
@@ -59,13 +60,14 @@ export async function searchBooks(query: string, signal?: AbortSignal): Promise<
   if (!response.ok) throw new Error(`Open Library returned ${response.status}`);
   const data = (await response.json()) as SearchResponse;
   return (data.docs ?? []).map((doc) => {
-    const isbn = pickIsbn(doc);
+    const isbn = searchedIsbn ?? pickIsbn(doc);
     return {
       key: doc.key,
       title: doc.title,
       authors: doc.author_name ?? [],
       isbn,
-      coverUrl: doc.cover_i ? `https://covers.openlibrary.org/b/id/${doc.cover_i}-M.jpg` : coverUrlFor(isbn),
+      coverUrl:
+        !searchedIsbn && doc.cover_i ? `https://covers.openlibrary.org/b/id/${doc.cover_i}-M.jpg` : coverUrlFor(isbn),
       year: doc.first_publish_year,
       url: `https://openlibrary.org${doc.key}`,
     };

@@ -1,7 +1,7 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "microblog-bookshelves",
-  "description": "Browse your Micro.blog bookshelves, add books from Open Library, and move or remove books.",
+  "description": "Browse Micro.blog bookshelves, add books from Open Library, move or remove books, and view or update yearly reading goals.",
   "categories": [
     "Productivity",
     "Web"

@@ -1,8 +1,7 @@
 import { Action, ActionPanel, Form, showToast, Toast, useNavigation } from "@raycast/api";
-import { useState } from "react";
+import { showFailureToast, useForm } from "@raycast/utils";
 import { setCover, type Book } from "../api/microblog";
 import { coverUrlFor } from "../api/openlibrary";
-import { showError } from "../lib/errors";
 
 interface Props {
   shelfId: number;
@@ -12,24 +11,25 @@ interface Props {
 
 export function CoverForm({ shelfId, book, onDone }: Props): React.JSX.Element {
   const { pop } = useNavigation();
-  const [url, setUrl] = useState(book.image ?? coverUrlFor(book.isbn, "L") ?? "");
+  const { handleSubmit, itemProps } = useForm<{ coverUrl: string }>({
+    initialValues: { coverUrl: book.image ?? coverUrlFor(book.isbn, "L") ?? "" },
+    onSubmit: submit,
+    validation: {
+      coverUrl: (url) => (/^https?:\/\//.test(url?.trim() ?? "") ? undefined : "Enter an HTTP or HTTPS URL"),
+    },
+  });
 
-  async function submit(): Promise<void> {
-    const trimmed = url.trim();
-    if (!/^https?:\/\//.test(trimmed)) {
-      await showToast({ style: Toast.Style.Failure, title: "Enter an http(s) URL" });
-      return;
-    }
+  async function submit({ coverUrl }: { coverUrl: string }): Promise<void> {
     const toast = await showToast({ style: Toast.Style.Animated, title: "Updating cover…" });
     try {
-      await setCover(shelfId, book.id, trimmed);
+      await setCover(shelfId, book.id, coverUrl.trim());
       toast.style = Toast.Style.Success;
       toast.title = "Cover updated";
       onDone();
       pop();
     } catch (error) {
       toast.hide();
-      await showError("Cover update failed", error);
+      await showFailureToast(error, { title: "Cover update failed" });
     }
   }
 
@@ -38,12 +38,12 @@ export function CoverForm({ shelfId, book, onDone }: Props): React.JSX.Element {
       navigationTitle={`Cover for “${book.title}”`}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Set Cover" onSubmit={submit} />
+          <Action.SubmitForm title="Set Cover" onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
       <Form.Description text="Changes the cover on your copy only. Open Library covers are prefilled when an ISBN is known." />
-      <Form.TextField id="coverUrl" title="Cover URL" value={url} onChange={setUrl} autoFocus />
+      <Form.TextField {...itemProps.coverUrl} title="Cover URL" placeholder="https://example.com/cover.jpg" autoFocus />
     </Form>
   );
 }

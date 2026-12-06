@@ -1,27 +1,35 @@
 import { Action, ActionPanel, Icon, Keyboard, List, showToast, Toast } from "@raycast/api";
-import { useCachedPromise, usePromise } from "@raycast/utils";
+import { showFailureToast, useCachedPromise, usePromise } from "@raycast/utils";
 import { useRef, useState } from "react";
 import { addBook, listBookshelves, type Bookshelf } from "./api/microblog";
 import { searchBooks, type SearchResult } from "./api/openlibrary";
 import { AddBookForm } from "./components/AddBookForm";
-import { showError } from "./lib/errors";
+import { ListLoadError } from "./components/ListLoadError";
 
 export default function Command(): React.JSX.Element {
   const [query, setQuery] = useState("");
   const shelvesState = useCachedPromise(listBookshelves, [], {
-    onError: (error) => void showError("Could not load bookshelves", error),
+    failureToastOptions: { title: "Could not load bookshelves" },
   });
   const shelves: Bookshelf[] = shelvesState.data ?? [];
+  const shelfLoadError = !shelvesState.isLoading && shelves.length === 0 ? shelvesState.error : undefined;
 
+  const hasSearchQuery = query.trim().length > 1;
   const abortable = useRef<AbortController>(null);
-  const { data, isLoading } = usePromise(async (q: string) => searchBooks(q, abortable.current?.signal), [query], {
+  const {
+    data,
+    error,
+    isLoading: isSearching,
+    revalidate: retrySearch,
+  } = usePromise((q: string) => searchBooks(q, abortable.current?.signal), [query], {
     abortable,
-    execute: query.trim().length > 1,
-    onError: (error) => {
-      if (error.name !== "AbortError") void showError("Open Library search failed", error);
+    execute: hasSearchQuery,
+    failureToastOptions: {
+      title: "Open Library search failed",
     },
   });
-  const results = query.trim().length > 1 ? (data ?? []) : [];
+  const isLoading = isSearching || shelvesState.isLoading;
+  const results = hasSearchQuery ? (data ?? []) : [];
 
   function manualAddAction(result?: SearchResult): React.JSX.Element {
     return (
@@ -68,29 +76,53 @@ export default function Command(): React.JSX.Element {
       shelvesState.revalidate();
     } catch (error) {
       toast.hide();
-      await showError("Add failed", error);
+      await showFailureToast(error, { title: "Add failed" });
     }
   }
 
   return (
     <List
-      isLoading={isLoading || shelvesState.isLoading}
+      isLoading={isLoading}
       searchBarPlaceholder="Search Open Library by title, author, or ISBN…"
       onSearchTextChange={setQuery}
       throttle
       filtering={false}
     >
-      <List.EmptyView
-        icon={Icon.MagnifyingGlass}
-        title={query.trim().length > 1 ? (isLoading ? "Searching…" : "No results") : "Search for a book"}
-        description="Results come from Open Library. Pick one and choose a shelf, or press ⌘N to add a book by hand."
-        actions={
-          <ActionPanel>
-            {manualAddAction()}
-            <Action title="Reload Bookshelves" icon={Icon.ArrowClockwise} onAction={shelvesState.revalidate} />
-          </ActionPanel>
-        }
-      />
+      {!isLoading &&
+        (hasSearchQuery && error ? (
+          <ListLoadError
+            title="Open Library search failed"
+            error={error}
+            onRetry={retrySearch}
+            actions={manualAddAction()}
+          />
+        ) : shelfLoadError ? (
+          <ListLoadError title="Could not load bookshelves" error={shelfLoadError} onRetry={shelvesState.revalidate} />
+        ) : (
+          <List.EmptyView
+            icon={Icon.MagnifyingGlass}
+            title={hasSearchQuery ? "No results" : "Search for a book"}
+            description="Results come from Open Library. Pick one and choose a shelf, or press ⌘N to add a book by hand."
+            actions={
+              <ActionPanel>
+                {manualAddAction()}
+                <Action title="Reload Bookshelves" icon={Icon.ArrowClockwise} onAction={shelvesState.revalidate} />
+              </ActionPanel>
+            }
+          />
+        ))}
+      {shelfLoadError && results.length > 0 && (
+        <List.Item
+          icon={Icon.Warning}
+          title="Could not load bookshelves"
+          subtitle={shelfLoadError.message}
+          actions={
+            <ActionPanel>
+              <Action title="Retry Loading Bookshelves" icon={Icon.ArrowClockwise} onAction={shelvesState.revalidate} />
+            </ActionPanel>
+          }
+        />
+      )}
       {results.map((result) => (
         <List.Item
           key={result.key}

@@ -1,7 +1,6 @@
 import { Action, ActionPanel, Form, showToast, Toast, useNavigation } from "@raycast/api";
-import { useState } from "react";
+import { showFailureToast, useForm } from "@raycast/utils";
 import { createBookshelf, renameBookshelf, type Bookshelf } from "../api/microblog";
-import { showError } from "../lib/errors";
 
 interface Props {
   shelf?: Bookshelf;
@@ -10,15 +9,16 @@ interface Props {
 
 export function BookshelfForm({ shelf, onDone }: Props): React.JSX.Element {
   const { pop } = useNavigation();
-  const [name, setName] = useState(shelf?.title ?? "");
-  const [nameError, setNameError] = useState<string | undefined>();
+  const { handleSubmit, itemProps } = useForm<{ name: string }>({
+    initialValues: { name: shelf?.title ?? "" },
+    onSubmit: submit,
+    validation: {
+      name: (name) => (name?.trim() ? undefined : "Name is required"),
+    },
+  });
 
-  async function submit(): Promise<void> {
+  async function submit({ name }: { name: string }): Promise<void> {
     const trimmed = name.trim();
-    if (!trimmed) {
-      setNameError("Name is required");
-      return;
-    }
     const toast = await showToast({
       style: Toast.Style.Animated,
       title: shelf ? "Renaming…" : "Creating…",
@@ -35,7 +35,7 @@ export function BookshelfForm({ shelf, onDone }: Props): React.JSX.Element {
       pop();
     } catch (error) {
       toast.hide();
-      await showError(shelf ? "Rename failed" : "Create failed", error);
+      await showFailureToast(error, { title: shelf ? "Rename failed" : "Create failed" });
     }
   }
 
@@ -44,22 +44,11 @@ export function BookshelfForm({ shelf, onDone }: Props): React.JSX.Element {
       navigationTitle={shelf ? `Rename “${shelf.title}”` : "New Bookshelf"}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title={shelf ? "Rename Bookshelf" : "Create Bookshelf"} onSubmit={submit} />
+          <Action.SubmitForm title={shelf ? "Rename Bookshelf" : "Create Bookshelf"} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
-      <Form.TextField
-        id="name"
-        title="Name"
-        placeholder="e.g. Want to read"
-        value={name}
-        error={nameError}
-        onChange={(value) => {
-          setName(value);
-          if (nameError && value.trim()) setNameError(undefined);
-        }}
-        autoFocus
-      />
+      <Form.TextField {...itemProps.name} title="Name" placeholder="e.g. Want to read" autoFocus />
     </Form>
   );
 }

@@ -1,22 +1,26 @@
 import { Action, ActionPanel, Form, Icon, Keyboard, List, showToast, Toast, useNavigation } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
-import { useState } from "react";
+import { showFailureToast, useCachedPromise, useForm } from "@raycast/utils";
 import { listGoals, updateGoal, type ReadingGoal } from "./api/microblog";
-import { showError } from "./lib/errors";
+import { ListLoadError } from "./components/ListLoadError";
 
 export default function Command(): React.JSX.Element {
-  const { data, isLoading, revalidate } = useCachedPromise(listGoals, [], {
-    onError: (error) => void showError("Could not load reading goals", error),
+  const { data, error, isLoading, revalidate } = useCachedPromise(listGoals, [], {
+    failureToastOptions: { title: "Could not load reading goals" },
   });
   const goals = data ?? [];
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search goals…">
-      <List.EmptyView
-        icon={Icon.Trophy}
-        title={isLoading ? "Loading…" : "No reading goals"}
-        description="Set a yearly goal on micro.blog/account/bookshelves first."
-      />
+      {!isLoading &&
+        (error ? (
+          <ListLoadError title="Could not load reading goals" error={error} onRetry={revalidate} />
+        ) : (
+          <List.EmptyView
+            icon={Icon.Trophy}
+            title="No reading goals"
+            description="Set a yearly goal on micro.blog/account/bookshelves first."
+          />
+        ))}
       {goals.map((goal) => {
         const pct = goal.value > 0 ? Math.min(100, Math.round((goal.progress / goal.value) * 100)) : 0;
         return (
@@ -50,18 +54,31 @@ export default function Command(): React.JSX.Element {
   );
 }
 
+type GoalValues = {
+  value: string;
+  progress: string;
+};
+
+function isNonnegativeWholeNumber(value: string | undefined): boolean {
+  const digits = value?.trim() ?? "";
+  return /^\d+$/.test(digits) && Number.isSafeInteger(Number(digits));
+}
+
 function GoalForm({ goal, onDone }: { goal: ReadingGoal; onDone: () => void }): React.JSX.Element {
   const { pop } = useNavigation();
-  const [value, setValue] = useState(String(goal.value || ""));
-  const [progress, setProgress] = useState("");
+  const { handleSubmit, itemProps } = useForm<GoalValues>({
+    initialValues: { value: String(goal.value), progress: "" },
+    onSubmit: submit,
+    validation: {
+      value: (value) => (isNonnegativeWholeNumber(value) ? undefined : "Enter a nonnegative whole number"),
+      progress: (progress) =>
+        !progress?.trim() || isNonnegativeWholeNumber(progress) ? undefined : "Enter a nonnegative whole number",
+    },
+  });
 
-  async function submit(): Promise<void> {
-    const target = Number.parseInt(value, 10);
-    if (!Number.isFinite(target) || target < 0) {
-      await showToast({ style: Toast.Style.Failure, title: "Goal must be a whole number" });
-      return;
-    }
-    const manualProgress = progress.trim() ? Number.parseInt(progress, 10) : undefined;
+  async function submit({ value, progress }: GoalValues): Promise<void> {
+    const target = Number(value);
+    const manualProgress = progress.trim() ? Number(progress) : undefined;
     const toast = await showToast({ style: Toast.Style.Animated, title: "Updating goal…" });
     try {
       await updateGoal(goal.id, target, manualProgress);
@@ -71,7 +88,7 @@ function GoalForm({ goal, onDone }: { goal: ReadingGoal; onDone: () => void }): 
       pop();
     } catch (error) {
       toast.hide();
-      await showError("Update failed", error);
+      await showFailureToast(error, { title: "Update failed" });
     }
   }
 
@@ -80,17 +97,15 @@ function GoalForm({ goal, onDone }: { goal: ReadingGoal; onDone: () => void }): 
       navigationTitle={`Edit ${goal.title}`}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Save Goal" onSubmit={submit} />
+          <Action.SubmitForm title="Save Goal" onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
-      <Form.TextField id="value" title="Books to read" value={value} onChange={setValue} autoFocus />
+      <Form.TextField {...itemProps.value} title="Books to read" placeholder="24" autoFocus />
       <Form.TextField
-        id="progress"
+        {...itemProps.progress}
         title="Progress override"
         placeholder="Leave blank — Micro.blog tracks this automatically"
-        value={progress}
-        onChange={setProgress}
       />
     </Form>
   );

@@ -2,8 +2,8 @@ import { Action, ActionPanel, Color, Icon, Keyboard, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { listBookshelves, type Bookshelf, type ShelfType } from "./api/microblog";
 import { BookshelfForm } from "./components/BookshelfForm";
+import { ListLoadError } from "./components/ListLoadError";
 import { ShelfBooks } from "./components/ShelfBooks";
-import { showError } from "./lib/errors";
 
 const SHELF_ICONS: Record<string, { icon: Icon; color: Color }> = {
   reading: { icon: Icon.Book, color: Color.Green },
@@ -20,23 +20,28 @@ function shelfIcon(type: ShelfType): { source: Icon; tintColor: Color } {
 }
 
 export default function Command(): React.JSX.Element {
-  const { data, isLoading, revalidate } = useCachedPromise(listBookshelves, [], {
-    onError: (error) => void showError("Could not load bookshelves", error),
+  const { data, error, isLoading, revalidate } = useCachedPromise(listBookshelves, [], {
+    failureToastOptions: { title: "Could not load bookshelves" },
   });
   const shelves: Bookshelf[] = data ?? [];
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search bookshelves…">
-      <List.EmptyView
-        icon={Icon.Book}
-        title={isLoading ? "Loading…" : "No bookshelves"}
-        description="Create one with ⌘N."
-        actions={
-          <ActionPanel>
-            <NewShelfAction onDone={revalidate} />
-          </ActionPanel>
-        }
-      />
+      {!isLoading &&
+        (error ? (
+          <ListLoadError title="Could not load bookshelves" error={error} onRetry={revalidate} />
+        ) : (
+          <List.EmptyView
+            icon={Icon.Book}
+            title="No bookshelves"
+            description="Create one with ⌘N."
+            actions={
+              <ActionPanel>
+                <NewShelfAction onDone={revalidate} />
+              </ActionPanel>
+            }
+          />
+        ))}
       {shelves.map((shelf) => (
         <List.Item
           key={shelf.id}
