@@ -70,23 +70,32 @@ export default function GatewayStatusCommand() {
     query ? m.id.toLowerCase().includes(query) : true,
   );
 
-  const healthTag = probe
-    ? probe.ok
-      ? { value: `${probe.latencyMs} ms`, color: Color.Green }
-      : {
-          value: probe.statusCode ? `HTTP ${probe.statusCode}` : "Unreachable",
-          color: Color.Red,
-        }
-    : { value: "Probing...", color: Color.Yellow };
+  const isHealthy = Boolean(probe?.ok && !error);
+  const isStaleError = Boolean(probe && error);
+
+  const healthTag = isStaleError
+    ? { value: "Outage (Stale Cache)", color: Color.Red }
+    : probe
+      ? probe.ok
+        ? { value: `${probe.latencyMs} ms`, color: Color.Green }
+        : {
+            value: probe.statusCode
+              ? `HTTP ${probe.statusCode}`
+              : "Unreachable",
+            color: Color.Red,
+          }
+      : { value: "Probing...", color: Color.Yellow };
 
   const summaryMarkdown = probe
     ? [
         `# ${gatewayType} Gateway Pulse`,
         "",
-        `- **Status**: ${probe.ok ? "Healthy (`200 OK`)" : `Error (\`${probe.error ?? "Unknown"}\`)`}`,
+        isStaleError && error
+          ? `- **Status**: Error (\`${error.message}\`) — showing stale cached models from \`${probe.checkedAtIso}\``
+          : `- **Status**: ${isHealthy ? "Healthy (`200 OK`)" : `Error (\`${probe.error ?? "Unknown"}\`)`}`,
         `- **Endpoint**: \`${probe.endpoint}\``,
-        `- **Latency**: \`${probe.latencyMs} ms\``,
-        `- **Models Available**: \`${probe.modelCount}\``,
+        `- **Latency**: \`${probe.latencyMs} ms\`${isStaleError ? " (cached)" : ""}`,
+        `- **Models Available**: \`${probe.modelCount}\`${isStaleError ? " (cached)" : ""}`,
         `- **Bearer Auth Sent**: \`${probe.authConfigured ? "Yes (hidden)" : "No"}\``,
         `- **Checked At**: \`${probe.checkedAtIso}\``,
         "",
@@ -158,10 +167,18 @@ export default function GatewayStatusCommand() {
           <List.Section title="Gateway Health">
             <List.Item
               title={`${gatewayType} Pulse`}
-              subtitle={probe.endpoint}
+              subtitle={
+                isStaleError && error
+                  ? `${probe.endpoint} — ${error.message}`
+                  : probe.endpoint
+              }
               icon={{
-                source: probe.ok ? Icon.CheckCircle : Icon.ExclamationMark,
-                tintColor: probe.ok ? Color.Green : Color.Orange,
+                source: isHealthy ? Icon.CheckCircle : Icon.ExclamationMark,
+                tintColor: isHealthy
+                  ? Color.Green
+                  : isStaleError
+                    ? Color.Red
+                    : Color.Orange,
               }}
               accessories={[
                 { tag: healthTag },
@@ -206,7 +223,13 @@ export default function GatewayStatusCommand() {
             />
           </List.Section>
 
-          <List.Section title={`Available Models (${filteredModels.length})`}>
+          <List.Section
+            title={
+              error
+                ? `Cached Models — Stale (${filteredModels.length})`
+                : `Available Models (${filteredModels.length})`
+            }
+          >
             {filteredModels.map((model) => (
               <List.Item
                 key={model.id}
@@ -220,7 +243,7 @@ export default function GatewayStatusCommand() {
                       "",
                       `- **Gateway**: \`${gatewayType}\``,
                       `- **Endpoint**: \`${probe.endpoint}\``,
-                      `- **Probe Latency**: \`${probe.latencyMs} ms\``,
+                      `- **Probe Latency**: \`${probe.latencyMs} ms\`${isStaleError ? " (cached)" : ""}`,
                     ].join("\n")}
                     metadata={
                       <List.Item.Detail.Metadata>
@@ -238,7 +261,11 @@ export default function GatewayStatusCommand() {
                         />
                         <List.Item.Detail.Metadata.Label
                           title="HTTP Status"
-                          text={String(probe.statusCode ?? "N/A")}
+                          text={
+                            isStaleError
+                              ? `Outage (cached ${probe.statusCode ?? "N/A"})`
+                              : String(probe.statusCode ?? "N/A")
+                          }
                         />
                       </List.Item.Detail.Metadata>
                     }
