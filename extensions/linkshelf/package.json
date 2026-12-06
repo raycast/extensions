@@ -2,8 +2,8 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "linkshelf",
   "title": "LinkShelf",
-  "description": "Search your LinkShelf bookmarks, browse collections, and save links from your browser or clipboard.",
-  "icon": "icon.png",
+  "description": "Search bookmarks, browse collections, and save links from Raycast. Requires a free LinkShelf account.",
+  "icon": "linkshelf-rounded.png",
   "author": "btwitskaif69",
   "categories": [
     "Productivity",
@@ -46,7 +46,8 @@
       "type": "password",
       "required": false,
       "title": "LinkShelf API Token",
-      "description": "Generate a Raycast token from the account menu in your LinkShelf dashboard."
+      "description": "Generate a Raycast token from the account menu in your LinkShelf dashboard.",
+      "placeholder": "Paste your LinkShelf token (ls_it_…)"
     }
   ],
   "dependencies": {

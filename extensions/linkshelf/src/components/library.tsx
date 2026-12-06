@@ -28,7 +28,7 @@ export function useCollections(account: string, withTags = false) {
 
 export function PreferencesList() {
   return (
-    <List>
+    <List searchBarPlaceholder="Connect your LinkShelf account">
       <List.EmptyView
         icon={Icon.Key}
         title="Connect Your LinkShelf Account"

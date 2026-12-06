@@ -1,6 +1,7 @@
-import { Cache, getPreferenceValues, openExtensionPreferences, showToast, Toast } from "@raycast/api";
+import { Cache, getPreferenceValues, openExtensionPreferences } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useSyncExternalStore } from "react";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { parseBookmark, parseCollection, record, webUrl } from "./validation";
 import type { Bookmark, SaveInput } from "../types";
 
@@ -9,7 +10,7 @@ const API = "https://www.linkshelf.tech/api/integrations/raycast/";
 const denied = new Cache({ namespace: "authorization" });
 
 function credential() {
-  const token = getPreferenceValues<{ apiToken?: string }>().apiToken?.trim();
+  const token = getPreferenceValues<Preferences>().apiToken?.trim();
   return token && /^ls_it_[0-9a-f]{64}$/.test(token) ? token : undefined;
 }
 
@@ -41,8 +42,7 @@ export class ApiError extends Error {
 }
 export function reportError(error: unknown) {
   const safe = error instanceof ApiError ? error : new ApiError("server");
-  return showToast({
-    style: Toast.Style.Failure,
+  return showFailureToast(safe, {
     title: safe.kind === "auth" ? "Check Your API Token" : "LinkShelf",
     message: safe.message,
     primaryAction:
@@ -160,7 +160,7 @@ async function loadBookmarkPage(
 
 export async function loadFirstBookmarkPage(key: string, search: string, collection: string, signal?: AbortSignal) {
   const page = await loadBookmarkPage(key, search, collection, { page: 1 }, signal);
-  return { ...page, search, collection };
+  return { ...page, search, collection, loadId: randomUUID() };
 }
 
 export async function* loadRemainingBookmarkPages(

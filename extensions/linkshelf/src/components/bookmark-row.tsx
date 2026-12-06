@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Alert, Color, confirmAlert, Icon, Keyboard, List, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, Alert, Color, confirmAlert, Icon, List, showToast, Toast } from "@raycast/api";
 import { getFavicon } from "@raycast/utils";
 import { Bookmark } from "../types";
 import { deleteBookmark, reportError } from "../services/api";
@@ -75,7 +75,7 @@ export function BookmarkRow({
       actions={
         <ActionPanel>
           <Action.OpenInBrowser url={url} />
-          <Action.CopyToClipboard title="Copy URL" content={url} shortcut={Keyboard.Shortcut.Common.Copy} />
+          <Action.CopyToClipboard title="Copy URL" content={url} shortcut={shortcut("c")} />
           <Action.CopyToClipboard
             title="Copy Markdown Link"
             content={markdownLink(title, url)}

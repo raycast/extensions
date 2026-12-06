@@ -1,8 +1,7 @@
 import { ActionPanel, Icon, List } from "@raycast/api";
-import { useCachedPromise, useCachedState } from "@raycast/utils";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCachedPromise, useCachedState, usePromise } from "@raycast/utils";
+import { useMemo, useRef, useState } from "react";
 import { useAccessDenied, accountKey, loadFirstBookmarkPage, loadRemainingBookmarkPages } from "./services/api";
-import type { Bookmark } from "./types";
 import { BookmarkRow } from "./components/bookmark-row";
 import {
   failureTitle,
@@ -15,7 +14,6 @@ import {
 import { QuickSaveAction } from "./save-bookmark";
 
 type FirstPage = Awaited<ReturnType<typeof loadFirstBookmarkPage>>;
-type RemainingPages = { first: FirstPage; bookmarks: Bookmark[]; done: boolean; error?: Error };
 
 export function BookmarkList({ account, group, name }: { account: string; group?: string; name?: string }) {
   const [search, setSearch] = useState("");
@@ -33,38 +31,28 @@ export function BookmarkList({ account, group, name }: { account: string; group?
   const denied = useAccessDenied(account);
   const first = bookmarks.data;
   const current = first?.search === query && first.collection === collection;
-  const [remaining, setRemaining] = useState<RemainingPages>();
-
-  // Fetch the rest independently of Raycast's end-of-list callback.
-  useEffect(() => {
-    if (denied || !current || !first?.next || bookmarks.isLoading || bookmarks.error) return;
-    const controller = new AbortController();
-    const loaded = new Map(first.bookmarks.map((bookmark) => [bookmark.id, bookmark]));
-    const publish = (done: boolean, error?: Error) => {
-      if (!controller.signal.aborted) {
-        setRemaining({ first, bookmarks: [...loaded.values()], done, error });
+  const remainderAbort = useRef<AbortController | null>(null);
+  // Keep the cached first page visible while the hook fetches the rest.
+  const remaining = usePromise(
+    async (key: string, page: FirstPage | undefined) => {
+      const signal = remainderAbort.current?.signal;
+      if (!page || !signal) return;
+      const loaded = new Map(page.bookmarks.map((bookmark) => [bookmark.id, bookmark]));
+      for await (const batch of loadRemainingBookmarkPages(key, page, signal)) {
+        for (const bookmark of batch) loaded.set(bookmark.id, bookmark);
       }
-    };
-    async function load(firstPage: FirstPage) {
-      try {
-        for await (const page of loadRemainingBookmarkPages(account, firstPage, controller.signal)) {
-          for (const bookmark of page) loaded.set(bookmark.id, bookmark);
-          publish(false);
-        }
-        publish(true);
-      } catch (error) {
-        if (controller.signal.aborted) return;
-        const failure = error instanceof Error ? error : new Error("Could not load remaining bookmarks");
-        publish(true, failure);
-        await onLoadError(failure);
-      }
-    }
-    void load(first);
-    return () => controller.abort();
-  }, [account, bookmarks.error, bookmarks.isLoading, current, denied, first]);
+      return { loadId: page.loadId, bookmarks: [...loaded.values()] };
+    },
+    [account, first],
+    {
+      abortable: remainderAbort,
+      execute: !denied && current && !!first?.next && !bookmarks.isLoading && !bookmarks.error,
+      onError: onLoadError,
+    },
+  );
 
-  const active = remaining?.first === first ? remaining : undefined;
-  const loaded = active?.bookmarks ?? first?.bookmarks;
+  const loaded =
+    remaining.data?.loadId === first?.loadId && remaining.data ? remaining.data.bookmarks : first?.bookmarks;
   const visible = useMemo(() => {
     if (current) return loaded ?? [];
     const needle = query.toLocaleLowerCase();
@@ -84,8 +72,8 @@ export function BookmarkList({ account, group, name }: { account: string; group?
     bookmarks.revalidate();
     collections.revalidate();
   }
-  const error = bookmarks.error ?? (current ? active?.error : undefined);
-  const loadingBookmarks = bookmarks.isLoading || (!!current && !!first?.next && !active?.done && !error);
+  const error = bookmarks.error ?? (current ? remaining.error : undefined);
+  const loadingBookmarks = bookmarks.isLoading || remaining.isLoading;
   const emptyTitle = error
     ? failureTitle(error)
     : search
