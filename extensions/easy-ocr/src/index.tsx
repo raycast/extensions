@@ -37,7 +37,7 @@ export default async function main() {
     let text = await tesseractOcr(filePath, defaultLangCode);
     text = utils.handleNewLines(text);
 
-    let languageUsed = defaultLangCode;
+    let languageUsed = utils.languageNames(defaultLangCode);
 
     if (!text) {
       await showToast({
@@ -70,7 +70,7 @@ export default async function main() {
       try {
         text = await tesseractOcr(filePath, secondPassLanguage);
         text = utils.handleNewLines(text);
-        languageUsed = severalLanguages ? secondPassLanguage : autodetectLanguage?.languageName ?? languageUsed;
+        languageUsed = utils.languageNames(secondPassLanguage);
       } catch {
         // Keep the first OCR result when the autodetected language cannot be loaded by Tesseract.
       }

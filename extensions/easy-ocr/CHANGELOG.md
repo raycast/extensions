@@ -4,6 +4,7 @@
 
 - Tesseract language now accepts several languages joined with `+`, e.g. `jpn+eng`. Such a value used to be replaced with `eng`
 - With autodetect on, the image is read again only when the detected language isn't one of the configured languages. With several configured languages, that second read uses all of them plus the detected one
+- The success toast names the languages used, e.g. `Language: Japanese, English`
 
 ## [Bug Fixes] - 2026-10-17
 
