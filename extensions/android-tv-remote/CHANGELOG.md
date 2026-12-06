@@ -1,6 +1,6 @@
 # Android TV Remote Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-06
 
 - Interactive low-latency visual Android TV & Google TV Remote HUD (`WASD`, `HJKL`, and `Option + Arrow` controls)
 - Zero-ADB 6-digit PIN pairing over Android TV Remote Protocol v2 (`_androidtvremote2._tcp`) with SHA-256 certificate pinning
