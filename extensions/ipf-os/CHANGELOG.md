@@ -1,6 +1,6 @@
 # iPF OS Changelog
 
-## [Meal reminders and planning status] - {PR_MERGE_DATE}
+## [Meal reminders and planning status] - 2026-12-06
 
 - Add optional Friday desktop reminders on macOS for open meal plans, with snooze and an action to resume a draft.
 - Show the planning status beside Plan My Meals in Raycast search.
