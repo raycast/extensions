@@ -8,6 +8,23 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "postfast",
+    title: "PostFast",
+    description:
+      "Schedule and publish social media posts from your AI assistant, including video, to Instagram, TikTok, Facebook, YouTube, LinkedIn, X, Threads, Pinterest, Bluesky, Telegram and Google Business Profile. Posts can wait for approval before they publish. Read and answer comments on TikTok, Instagram, Facebook Pages and Threads, see what is scheduled and why a post failed, and read post analytics. Runs locally with npx and a PostFast workspace API key (a workspace admin creates it under API in the PostFast sidebar); the hosted server at https://mcp.postfa.st/mcp takes the same key as a Bearer header. Paid plans with a 7-day free trial, no card needed.",
+    icon: "https://assets.postfa.st/images/postfast_icon_512_427f7eed40.png",
+    homepage:
+      "https://postfa.st/api-integrations/mcp?utm_source=raycast_mcp&utm_medium=directory&utm_campaign=registry",
+    apiKeyUrl: "https://app.postfa.st",
+    configuration: {
+      command: "npx",
+      args: ["-y", "postfast-mcp"],
+      env: {
+        POSTFAST_API_KEY: "YOUR_POSTFAST_API_KEY",
+      },
+    },
+  },
+  {
     name: "scrapfly",
     title: "Scrapfly",
     description:

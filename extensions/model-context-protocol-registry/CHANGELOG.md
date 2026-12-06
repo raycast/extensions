@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add PostFast MCP Server] - {PR_MERGE_DATE}
+
+- Add PostFast to the official registry: schedule and publish social media posts, including video, to 11 networks, hold posts for approval, read and answer comments, and read post analytics. Local stdio server `postfast-mcp` (MIT) through `npx`, configured with a `POSTFAST_API_KEY` environment variable.
+
 ## [Add Scrapfly MCP Server] - 2026-12-06
 
 - Add Scrapfly to the official registry: scrape pages with anti-bot bypass, take screenshots, extract structured data and drive cloud browsers. Hosted Streamable HTTP server at https://mcp.scrapfly.io/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
