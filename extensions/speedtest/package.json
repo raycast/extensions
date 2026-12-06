@@ -37,6 +37,7 @@
   ],
   "dependencies": {
     "@raycast/api": "^1.104.0",
+    "@raycast/utils": "^2.3.3",
     "sha256-file": "^1.0.0",
     "tar": "^7.5.22"
   },
