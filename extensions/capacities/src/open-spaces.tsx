@@ -23,7 +23,7 @@ export default function Command() {
                 title="Open in Capacities"
                 icon="capacities.png"
                 onAction={async () => {
-                  await switchToSpace(space);
+                  await switchToSpace(space, store.spaces);
                   await popToRoot();
                 }}
               />

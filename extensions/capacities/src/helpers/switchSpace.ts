@@ -7,10 +7,12 @@ type Space = {
 };
 
 /** Prefer Capacities' native switcher so "When this space opens" is honored. */
-export async function switchToSpace(space: Space) {
+export async function switchToSpace(space: Space, spaces: readonly Space[]) {
   await closeMainWindow({ clearRootSearch: true });
 
-  if (process.platform !== "darwin") {
+  const title = space.title.trim().toLowerCase();
+  const hasDuplicateTitle = spaces.some((other) => other.id !== space.id && other.title.trim().toLowerCase() === title);
+  if (process.platform !== "darwin" || !title || hasDuplicateTitle) {
     await open(`capacities://${space.id}`, "Capacities");
     return;
   }
