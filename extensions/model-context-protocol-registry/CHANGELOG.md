@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add ChordSI MCP Server] - 2026-12-05
+
+- Add ChordSI to the official registry: Chord's store of web3 Agent Skills (token safety checks, wallet PnL, smart money, market maps, swaps and more). Search, read and install skills from Raycast; the skills never sign, and trade skills prepare an unsigned transaction for your own wallet. Hosted Streamable HTTP server at https://chordsi.xyz/mcp with no sign-in for search and install, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add MailVeri MCP Server] - 2026-12-04
 
 - Add MailVeri to the official registry: verify email addresses before sending, with a status, a 0-100 quality score and a forwarding flag for each address, plus credit balance and bulk batch tools. 6 tools. Local stdio server `mailveri-mcp` from PyPI through `uvx`, configured with a `MAILVERI_API_KEY` environment variable.
