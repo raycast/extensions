@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add CraftCamp Web Intelligence MCP Server] - {PR_MERGE_DATE}
+
+- Add CraftCamp Web Intelligence to the registry: 10 hosted pure-HTTP Apify MCP servers ($0 Actor start fee, pay per result only, $5/mo free Apify credit) covering ATS jobs, domain contacts & DNS hygiene, Shopify stores & apps, llms.txt/AI SEO, App Store & Google Play, News/RSS, Polymarket/Kalshi, SEC EDGAR, Substack/Podcasts, and browser/IDE extensions. Hosted Streamable HTTP at https://mcp.apify.com/ with Apify OAuth 2.1 or Bearer token.
+
 ## [Add efile.technology Sandbox MCP Server] - 2026-12-06
 
 - Add the efile.technology sandbox to the community registry: a sandbox modeled on IRS Modernized e-File for Forms 941, 941-X, 944 and 7004. Local stdio server `mcp-efile-mock` (MIT) through `npx`. Test data only; it never connects to the IRS. Not affiliated with the IRS.
