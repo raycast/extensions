@@ -1,6 +1,6 @@
 # Single Disk Eject Changelog
 
-## [Fix empty Ignored Volumes entries on Windows] - {PR_MERGE_DATE}
+## [Fix empty Ignored Volumes entries on Windows] - 2026-12-06
 
 - Skip blank entries in Ignored Volumes (e.g. a trailing comma) so they no longer hide every removable drive on Windows
 
