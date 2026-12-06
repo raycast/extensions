@@ -1,6 +1,6 @@
 # Orbit Desktop Changelog
 
-## [Initial Release] - {PR_MERGE_DATE}
+## [Initial Release] - 2026-12-06
 
 ### Added
 
