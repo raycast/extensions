@@ -1,6 +1,6 @@
 # Changelog
 
-## [Fix missing page data] - {PR_MERGE_DATE}
+## [Fix missing page data] - 2026-12-06
 
 - Fix team, league, player and match pages failing with "FotMob page data was not found" after FotMob added an attribute to its page data tag
 
