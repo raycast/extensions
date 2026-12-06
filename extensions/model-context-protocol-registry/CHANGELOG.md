@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add MimikFlow MCP Server] - {PR_MERGE_DATE}
+
+- Add MimikFlow to the official registry: work your hot leads from your AI assistant (buying signals, post engagers and profile visitors, multichannel follow-up across LinkedIn, email and WhatsApp, who to call first, replies to approve and booked meetings). Hosted Streamable HTTP server at https://mimikflow.com/api/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add MailVeri MCP Server] - 2026-12-04
 
 - Add MailVeri to the official registry: verify email addresses before sending, with a status, a 0-100 quality score and a forwarding flag for each address, plus credit balance and bulk batch tools. 6 tools. Local stdio server `mailveri-mcp` from PyPI through `uvx`, configured with a `MAILVERI_API_KEY` environment variable.

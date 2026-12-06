@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "mimikflow",
+    title: "MimikFlow",
+    description:
+      "Work your hot leads from your AI assistant. MimikFlow is an AI SDR that finds hot leads (dated buying signals such as fundraising, hiring or a new role, people engaging with your posts or your competitors' posts, profile visitors), works them across LinkedIn, email and WhatsApp, finds their phone numbers for a call list, and books the meetings. From your assistant: who is hot and why, who to call first, drafts and replies waiting for your approval, conversations handed to you, pipeline stats and booked meetings; adjust targeting and add prospects to a campaign. Official server run by MimikFlow. Hosted Streamable HTTP server at https://mimikflow.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration), no API key. A MimikFlow account is required (paid plans with a 14-day free trial).",
+    icon: "https://raw.githubusercontent.com/mohamedalani/mimikflow-mcp/f660de6/logo-400.png",
+    homepage: "https://mimikflow.com/features/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mimikflow.com/api/mcp"],
+    },
+    remoteUrl: "https://mimikflow.com/api/mcp",
+  },
+  {
     name: "mailveri",
     title: "MailVeri",
     description:
