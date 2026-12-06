@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add CraftCamp Web Intelligence MCP Server] - {PR_MERGE_DATE}
+
+- Add CraftCamp Web Intelligence to the registry: 10 hosted pure-HTTP Apify MCP servers ($0 Actor start fee, pay per result only, $5/mo free Apify credit) covering ATS jobs, domain contacts & DNS hygiene, Shopify stores & apps, llms.txt/AI SEO, App Store & Google Play, News/RSS, Polymarket/Kalshi, SEC EDGAR, Substack/Podcasts, and browser/IDE extensions. Hosted Streamable HTTP at https://mcp.apify.com/ with Apify OAuth 2.1 or Bearer token.
+
 ## [Add Scrapfly MCP Server] - 2026-12-06
 
 - Add Scrapfly to the official registry: scrape pages with anti-bot bypass, take screenshots, extract structured data and drive cloud browsers. Hosted Streamable HTTP server at https://mcp.scrapfly.io/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

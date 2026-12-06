@@ -8,6 +8,24 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "craftcamp-web-intel",
+    title: "CraftCamp Web Intelligence",
+    description:
+      "Ten hosted pure-HTTP web intelligence MCP servers on Apify ($0 Actor start fee, pay per result only, $5/mo free Apify credit; published by CraftCamp1 under Apify publisher salmon_chaparral): multi-ATS career jobs (Greenhouse, Lever, Ashby, Workable, SmartRecruiters), B2B domain contacts and DNS MX/SPF/DMARC hygiene, Shopify store and 130+ app detector, llms.txt and AI crawler SEO/GEO auditor, Apple App Store and Google Play reviews and charts, Google News/RSS/Markdown, Polymarket and Kalshi odds and orderbooks, SEC EDGAR 10-K/XBRL/Form 4/Form D, Substack and Apple Podcasts, and Chrome/VS Code/WordPress extensions. Hosted Streamable HTTP server with Apify OAuth 2.1 or Bearer API token. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://apify-image-uploads-prod.s3.us-east-1.amazonaws.com/fou3LW1wuNgE3g2fd-actor-aD85ep1wmsQuhOzfv-SuWpghrccg-icon.png",
+    homepage: "https://craftcamp1.github.io/apify-mcp-servers/",
+    configuration: {
+      command: "npx",
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://mcp.apify.com/?tools=salmon_chaparral/ats-career-jobs-mcp,salmon_chaparral/domain-contact-tech-enricher,salmon_chaparral/shopify-store-intel,salmon_chaparral/seo-llms-auditor,salmon_chaparral/mobile-app-store-intel,salmon_chaparral/news-rss-article-mcp,salmon_chaparral/prediction-markets-mcp,salmon_chaparral/sec-edgar-filings-mcp,salmon_chaparral/substack-podcast-intel,salmon_chaparral/extension-plugin-intel",
+      ],
+    },
+    remoteUrl:
+      "https://mcp.apify.com/?tools=salmon_chaparral/ats-career-jobs-mcp,salmon_chaparral/domain-contact-tech-enricher,salmon_chaparral/shopify-store-intel,salmon_chaparral/seo-llms-auditor,salmon_chaparral/mobile-app-store-intel,salmon_chaparral/news-rss-article-mcp,salmon_chaparral/prediction-markets-mcp,salmon_chaparral/sec-edgar-filings-mcp,salmon_chaparral/substack-podcast-intel,salmon_chaparral/extension-plugin-intel",
+  },
+  {
     name: "scrapfly",
     title: "Scrapfly",
     description:
