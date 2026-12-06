@@ -910,7 +910,6 @@ let toolIcons: [(String, Accent, Draw)] = [
     }
   }),
   ("pdf-protect", .red, { doc(132, 96); badge(.lock) }),
-  ("pdf-unlock", .red, { doc(132, 96); badge(.unlock) }),
   ("pdf-watermark", .red, { doc(132, 96); badge(.drop) }),
   ("pdf-numbers", .red, { doc(132, 96); badge(.label("#")) }),
   ("pdf-details", .red, { doc(132, 96); badge(.pencil) }),
