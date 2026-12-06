@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Mint MCP Server] - 2026-12-04
+
+- Add Mint to the official registry: create, inspect, revise and retrieve Mint 3D assets, including static 3D models generated from text or reference images and downloaded as GLB. Hosted Streamable HTTP server at https://mcp.mint.gg/mcp with Mint OAuth sign-in for account operations, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add MailVeri MCP Server] - 2026-12-04
 
 - Add MailVeri to the official registry: verify email addresses before sending, with a status, a 0-100 quality score and a forwarding flag for each address, plus credit balance and bulk batch tools. 6 tools. Local stdio server `mailveri-mcp` from PyPI through `uvx`, configured with a `MAILVERI_API_KEY` environment variable.
