@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add lobstr.io MCP Server] - 2026-12-06
+
+- Add lobstr.io to the official registry: web data API for AI agents, structured JSON records from websites (local businesses and their reviews, hotels, listings, products and prices, news, posts and profiles on X, company contacts) with the same fields every time. 5 tools. Hosted Streamable HTTP server at https://api.lobstr.io/v2/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration and client ID metadata documents), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; free plan with 100 credits a month.
+
 ## [Add FinHot MCP Server] - 2026-12-06
 
 - Add FinHot to the official registry: bilingual China and global financial market intelligence with clustered market-moving stories, hot topics, curated updates, daily and weekly briefs, and primary filing and financial wire search. 7 read-only tools. Hosted Streamable HTTP server at https://finhot.wangdada8208.xyz/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.
