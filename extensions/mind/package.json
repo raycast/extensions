@@ -1,0 +1,86 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "mind",
+  "title": "MIND",
+  "description": "Ask your MIND knowledge graph, save private entries, and work your MIND to-dos without leaving Raycast.",
+  "icon": "extension-icon.png",
+  "author": "theastraway",
+  "categories": [
+    "Productivity",
+    "Developer Tools"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "commands": [
+    {
+      "name": "ask-mind",
+      "title": "Ask MIND",
+      "subtitle": "MIND",
+      "description": "Ask a question and get an answer written from your MIND knowledge graph.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "question",
+          "placeholder": "Question",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "remember-in-mind",
+      "title": "Remember in MIND",
+      "subtitle": "MIND",
+      "description": "Save a private entry to your MIND knowledge graph.",
+      "mode": "view"
+    },
+    {
+      "name": "mind-todos",
+      "title": "MIND To-Dos",
+      "subtitle": "MIND",
+      "description": "List your open MIND to-dos and start or complete them.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiKey",
+      "type": "password",
+      "required": true,
+      "title": "API Key",
+      "description": "Your MIND API key (starts with mind_). Create one at m-i-n-d.ai → Settings → Developer → API Keys.",
+      "placeholder": "mind_..."
+    },
+    {
+      "name": "baseUrl",
+      "type": "textfield",
+      "required": false,
+      "title": "Base URL",
+      "description": "MIND server URL. Leave the default unless you run your own MIND server.",
+      "default": "https://m-i-n-d.ai"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "22.13.10",
+    "@types/react": "19.0.10",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
