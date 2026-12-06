@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Scrapfly MCP Server] - {PR_MERGE_DATE}
+## [Add Scrapfly MCP Server] - 2026-12-06
 
 - Add Scrapfly to the official registry: scrape pages with anti-bot bypass, take screenshots, extract structured data and drive cloud browsers. Hosted Streamable HTTP server at https://mcp.scrapfly.io/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
