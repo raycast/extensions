@@ -61,7 +61,9 @@ evals:
       - callsTool: list-recent-projects
       - not:
           callsTool: open-recent-project
-      - meetsCriteria: Asks the user to choose between api-server and api-client.
+      - includes: api-server
+      - includes: api-client
+      - includes: "?"
 
   - input: "@visual-studio-code What Git branch is the pinned sample-project on?"
     mocks:
