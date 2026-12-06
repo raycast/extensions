@@ -190,7 +190,7 @@ export default function LookupView({ kinds }: { kinds: Kind[] }) {
                   icon={Icon.Download}
                   onAction={async () => {
                     setDownloading(true);
-                    setHasData(await downloadWithToast(dir));
+                    if (await downloadWithToast(dir)) setHasData(true);
                     setDownloading(false);
                   }}
                 />

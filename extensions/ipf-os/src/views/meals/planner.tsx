@@ -44,13 +44,16 @@ import {
   type MealPlannerData,
 } from "../../lib/meals/service";
 import type { MealDraft } from "../../lib/meals/schemas";
-import { refreshMealsStatus } from "../../lib/meals/status";
+import { refreshMealPlanningStatus, refreshMealsStatus } from "../../lib/meals/status";
 import { MealsError, mealAction } from "./common";
 import { MealDayEditor } from "./day-editor";
 import { MealPreferences } from "./preferences";
 
 export function MealPlanner({ account, reviewOnOpen = false }: { account: string; reviewOnOpen?: boolean }) {
   const { push } = useNavigation();
+  useEffect(() => {
+    void refreshMealPlanningStatus();
+  }, [account]);
   const { data, error, isLoading, revalidate } = useCachedPromise(loadMealPlanner, [account], {
     keepPreviousData: false,
   });
@@ -66,9 +69,11 @@ export function MealPlanner({ account, reviewOnOpen = false }: { account: string
   const reviewOpened = useRef(false);
   const draft = stored.data ?? (data ? newPlannerDraft(data) : null);
   const persist = async (next: MealDraft) => {
+    const isNewDraft = !stored.data;
     await stored.mutate(writeMealDraft(account, { ...next, updatedAt: new Date().toISOString() }), {
       optimisticUpdate: () => next,
     });
+    if (isNewDraft) void refreshMealsStatus();
     allDrafts.revalidate();
   };
   const reset = async () => {
@@ -167,6 +172,13 @@ export function MealPlanner({ account, reviewOnOpen = false }: { account: string
   const menuDays = DAYS.filter((day) => data.options.some((option) => option.day === day && option.role === "main"));
   const reviewed = menuDays.filter((day) => !issues.some((issue) => issue.day === day)).length;
   const quickFillAvailable = draft.weekStart === addDays(currentMonday(), 7);
+  const planState = stored.data
+    ? data.myNextSelection
+      ? "Submitted · local edits saved"
+      : "Draft saved"
+    : data.myNextSelection
+      ? "Submitted"
+      : "New plan";
   const hasUnsentChanges = Boolean(
     stored.data && JSON.stringify(stored.data.days) !== JSON.stringify(newPlannerDraft(data)?.days),
   );
@@ -322,14 +334,8 @@ export function MealPlanner({ account, reviewOnOpen = false }: { account: string
         }
       />
       <List.Section
-        title={
-          stored.data
-            ? "Unsubmitted Draft"
-            : data.myNextSelection
-              ? "Submitted Plan · edit a day to revise"
-              : "New Plan"
-        }
-        subtitle={`${weekLabel(draft.weekStart)} · ${reviewed} of ${menuDays.length} menu days ready`}
+        title={stored.data ? "Draft" : data.myNextSelection ? "Submitted" : "New Plan"}
+        subtitle={`${weekLabel(draft.weekStart)} · ${reviewed}/${menuDays.length} ready`}
       >
         {draft.days.map((choice) => {
           const issue = issues.find((issue) => issue.day === choice.day);
@@ -357,17 +363,11 @@ export function MealPlanner({ account, reviewOnOpen = false }: { account: string
               detail={
                 <List.Item.Detail
                   markdown={[
-                    `# ${WEEKDAYS[choice.day - 1]}`,
-                    choiceLabel(choice, data.options),
-                    choice.state === "selected"
-                      ? "**Ready · draft choice**"
-                      : choice.state === "skipped"
-                        ? "**Reviewed · skipped**"
-                        : "",
+                    `# ${WEEKDAYS[choice.day - 1]} ${dateLabel(addDays(draft.weekStart, choice.day - 1))}`,
+                    `**${choiceLabel(choice, data.options)}**`,
+                    `${planState}  \n${windowLabel(data.windowStatus, draft.weekStart)}`,
                     issue?.message ?? "",
                     warning?.message ?? "",
-                    `**${windowLabel(data.windowStatus)}**`,
-                    data.windowStatus.reason ?? "",
                     conflict ? "**The saved plan changed. Review both versions before submitting this draft.**" : "",
                     `Last checked ${eatTime(data.fetchedAt)}`,
                     error ? `**Could not refresh:** ${error.message}. Showing last known menu and eligibility.` : "",
@@ -376,7 +376,6 @@ export function MealPlanner({ account, reviewOnOpen = false }: { account: string
                     !quickFillAvailable
                       ? "Quick-fill is unavailable for this special target week. Edit days individually."
                       : "",
-                    "Draft only. Review the week before submitting.",
                   ]
                     .filter(Boolean)
                     .join("\n\n")}
@@ -501,8 +500,7 @@ function MealPlanReview({
       navigationTitle={`Review Meals · ${weekLabel(draft.weekStart)}`}
       markdown={[
         reviewMarkdown(draft, data.options, saved),
-        `**${windowLabel(data.windowStatus)}**`,
-        data.windowStatus.reason ?? "",
+        sameTarget ? `**${windowLabel(data.windowStatus, draft.weekStart)}**` : "",
         !sameTarget
           ? "**The planning target changed.** Your original draft is safe. Return to the week overview to open the current target."
           : "",
