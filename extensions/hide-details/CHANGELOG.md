@@ -1,6 +1,6 @@
 # Hide Details Changelog
 
-## [Password Label Detection] - 2026-12-04
+## [Password Label Detection] - {PR_MERGE_DATE}
 
 - Redact password values shown beside common password labels or on the following OCR line.
 

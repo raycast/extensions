@@ -107,19 +107,13 @@ func redact(_ configuration: Configuration, forReview: Bool = false) throws -> R
     expression.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
   }
   let nameTagger = configuration.categories.contains("name") ? NLTagger(tagSchemes: [.nameType]) : nil
-  let recognized = (request.results ?? []).compactMap { observation in
+  let candidates = (request.results ?? []).compactMap { observation in
     observation.topCandidates(1).first.map { candidate in
       (observation: observation, candidate: candidate)
     }
-  }.sorted {
-    let left = $0.observation.boundingBox
-    let right = $1.observation.boundingBox
-    let rowTolerance = max(left.height, right.height) * 0.5
-    if abs(left.midY - right.midY) <= rowTolerance {
-      return left.minX < right.minX
-    }
-    return left.maxY > right.maxY
   }
+  let order = ocrReadingOrder(candidates.map { $0.observation.boundingBox })
+  let recognized = order.map { candidates[$0] }
   let passwordSecrets = passwordSecretFlags(recognized.map { $0.candidate.string })
   for (index, item) in recognized.enumerated() {
     let observation = item.observation

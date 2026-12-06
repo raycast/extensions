@@ -96,6 +96,10 @@ test("Windows text classification matches the macOS Swift rules", () => {
   });
 });
 
+test("macOS OCR reads slightly offset boxes on the same row left to right", () => {
+  execFileSync(binary, ["--ocr-order"]);
+});
+
 test("password labels mark inline and following OCR values as secrets", () => {
   assert.deepEqual(
     detection.passwordSecretFlags([

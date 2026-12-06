@@ -173,6 +173,24 @@ private let passwordLabelOnlyExpression = try! NSRegularExpression(
   options: [.caseInsensitive]
 )
 
+func ocrReadingOrder(_ boxes: [CGRect]) -> [Int] {
+  let topToBottom = boxes.indices.sorted { boxes[$0].midY > boxes[$1].midY }
+  var rows: [[Int]] = []
+  for index in topToBottom {
+    if let anchor = rows.last?.first {
+      let tolerance = max(boxes[anchor].height, boxes[index].height) * 0.5
+      if boxes[anchor].midY - boxes[index].midY <= tolerance {
+        rows[rows.count - 1].append(index)
+        continue
+      }
+    }
+    rows.append([index])
+  }
+  return rows.flatMap { row in
+    row.sorted { boxes[$0].minX < boxes[$1].minX }
+  }
+}
+
 func passwordSecretFlags(_ lines: [String]) -> [Bool] {
   var redactNextValue = false
   return lines.map { text in
