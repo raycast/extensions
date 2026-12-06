@@ -118,6 +118,17 @@ async function runSync(spec: SyncSpec, actions: SyncAction[], prefs: Preferences
         createdFolders: result.createdFolders,
       });
     }
+    if (result.cancelled) {
+      await toast.hide();
+      await showToast({
+        style: Toast.Style.Success,
+        title: "Stopped",
+        message: result.done
+          ? `${result.done} done, and Undo reverses them; run it again to finish`
+          : "Nothing was changed",
+      });
+      return true;
+    }
     if (spec.mode === "two-way" && spec.profileId) {
       const [a, b] = await Promise.all([
         listTree(spec.source, { ignore: spec.ignore }),
@@ -513,6 +524,7 @@ export function SyncSetupForm({
         <Form.Dropdown.Item value="source" title="Use the source version (one-way)" />
       </Form.Dropdown>
       <Form.TextArea
+        placeholder={"node_modules\n*.log"}
         id="ignore"
         title="Ignore"
         defaultValue={(profile?.ignore ?? ["node_modules/", ".git/", "*.tmp"]).join("\n")}
@@ -541,7 +553,7 @@ export function CompareSyncHome({ prefs, source, dest }: { prefs: Preferences; s
     }
   };
   return (
-    <List isLoading={isLoading} navigationTitle="Compare & Sync">
+    <List isLoading={isLoading}>
       <List.Section title="New">
         <List.Item
           title="Compare Two Folders…"

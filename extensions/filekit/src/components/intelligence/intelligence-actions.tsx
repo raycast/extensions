@@ -1,5 +1,4 @@
 import { Icon } from "@raycast/api";
-import { dirname } from "node:path";
 import type { FileAction } from "../file-action-types";
 import { SmartRenameView, SuggestFoldersView, SummaryView } from "./AskViews";
 
@@ -21,12 +20,7 @@ export function intelligenceFileActions(): FileAction[] {
       title: "Suggest Folders…",
       icon: Icon.Folder,
       keywords: ["ai", "sort", "classify", "categorize", "organize"],
-      view: (p, prefs) =>
-        p.length === 1 ? (
-          <SuggestFoldersView paths={p} root={p[0]} prefs={prefs} />
-        ) : (
-          <SuggestFoldersView paths={p} root={dirname(p[0])} prefs={prefs} />
-        ),
+      view: (p, prefs) => <SuggestFoldersView paths={p} prefs={prefs} />,
     },
     {
       id: "summarize",

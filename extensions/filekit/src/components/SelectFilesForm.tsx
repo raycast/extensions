@@ -115,7 +115,6 @@ export function SelectFilesForm({ root, prefs }: { root: string; prefs: Preferen
   return (
     <Form
       isLoading={busy}
-      navigationTitle="Select Files"
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Find Files" icon={Icon.MagnifyingGlass} onSubmit={submit} />

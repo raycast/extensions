@@ -134,6 +134,24 @@ export function newFiles(
   return { names: names.sort(), nextSeen };
 }
 
+/**
+ * What to remember after a run, so the workflow's own results don't trigger it again: the files it
+ * processed and every file it created or changed in the folder, at their new modification times.
+ * Files that arrived from elsewhere during the run are left out, so the next check still picks them up.
+ */
+export function seenAfterRun(
+  seen: FolderSnapshot,
+  processed: string[],
+  touched: Set<string>,
+  after: FolderSnapshot,
+): FolderSnapshot {
+  const next: FolderSnapshot = { ...seen };
+  for (const [name, mtime] of Object.entries(after)) {
+    if (processed.includes(name) || touched.has(name)) next[name] = mtime;
+  }
+  return next;
+}
+
 export function describeAutomation(a: Automation): string {
   return a.kind === "watch"
     ? `New files in ${a.folder.split("/").pop()}`

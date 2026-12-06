@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Icon, List, Keyboard } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { basename } from "node:path";
+import {} from "node:path";
 import { useRef, useState } from "react";
 import { removeItems, type RemoveMode } from "../lib/actions/organize-flows";
 import { findEmptyFolders, findLargeFiles, findOldFiles, lastUsedDates } from "../lib/analyze/cleanup";
@@ -69,7 +69,6 @@ export function CleanupView({
   return (
     <List
       isLoading={isLoading}
-      navigationTitle={`Clean Up ${basename(root) || "/"}`}
       searchBarPlaceholder={
         isLoading
           ? "Scanning…"

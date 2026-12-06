@@ -1,12 +1,19 @@
 import { LocalStorage, showToast, Toast } from "@raycast/api";
-import { type StringKey, t } from "../i18n/strings";
 import { type KeyValueStore, onDamagedData } from "./versioned";
+
+const DAMAGE_REASON: Record<string, string> = {
+  unreadable: "it was damaged",
+  unsafe: "it contained unsafe data",
+  "newer-version": "a newer FileKit saved it",
+  "not-migratable": "it couldn't be upgraded",
+  invalid: "it no longer looked right",
+};
 
 onDamagedData((key, reason) => {
   void showToast({
     style: Toast.Style.Failure,
-    title: t("storage.damaged.title"),
-    message: t("storage.damaged.message", { key, reason: t(`storage.reason.${reason}` as StringKey) }),
+    title: "Some FileKit data couldn't be read",
+    message: `“${key}” started fresh because ${DAMAGE_REASON[reason]}. The original was kept (as ${key}.damaged).`,
   }).catch(() => undefined);
 });
 

@@ -16,7 +16,6 @@ export function DatesForm({ paths, prefs }: { paths: string[]; prefs: Preference
   if (!data) return <Form isLoading />;
   return (
     <Form
-      navigationTitle={`Dates: ${paths.length === 1 ? paths[0].split("/").pop() : `${paths.length} items`}`}
       actions={
         <ActionPanel>
           <Action.SubmitForm
@@ -68,6 +67,7 @@ export function CommentForm({ path, initial, prefs }: { path: string; initial: s
       }
     >
       <Form.TextArea
+        placeholder="Finder comment"
         id="comment"
         title="Comment"
         defaultValue={initial}

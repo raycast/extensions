@@ -19,6 +19,8 @@ export interface Fingerprint {
   sha256?: string;
   /** For folders: digest of every entry's path, type, size and file mtime. Absent when too large. */
   tree?: string;
+  /** A tree digest was wanted but the folder had too many entries to check. */
+  treeSkipped?: boolean;
 }
 
 export interface TreeOptions {
@@ -98,15 +100,18 @@ export async function fingerprint(path: string, options: FingerprintOptions = {}
     const tree = await treeDigest(path, { mtimes: true });
     if (tree) {
       result.tree = tree;
+    } else {
+      result.treeSkipped = true;
     }
   }
   return result;
 }
 
-export type FingerprintDiff = "same" | "missing" | "replaced" | "modified";
+/** "unchecked": a folder too large to check when it was recorded, so changes inside can't be ruled out. */
+export type FingerprintDiff = "same" | "missing" | "replaced" | "modified" | "unchecked";
 
 export async function compareWithDisk(path: string, expected: Fingerprint): Promise<FingerprintDiff> {
-  const actual = await fingerprint(path, { tree: expected.tree !== undefined });
+  const actual = await fingerprint(path, { tree: expected.tree !== undefined || expected.treeSkipped === true });
   return compareFingerprint(expected, actual);
 }
 
@@ -118,6 +123,7 @@ export function compareFingerprint(expected: Fingerprint, actual: Fingerprint | 
     return "replaced";
   }
   if (expected.isDirectory) {
+    if (expected.treeSkipped) return "unchecked";
     return expected.tree === undefined || expected.tree === actual.tree ? "same" : "modified";
   }
   if (actual.size !== expected.size || actual.mtimeMs !== expected.mtimeMs || actual.sha256 !== expected.sha256) {

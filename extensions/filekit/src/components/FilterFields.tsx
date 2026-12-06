@@ -37,7 +37,12 @@ export function FilterFields({
         placeholder="png, jpg, pdf"
         defaultValue={(initial?.extensions ?? []).join(", ")}
       />
-      <Form.TextField id="nameContains" title="Name Contains" defaultValue={initial?.nameContains ?? ""} />
+      <Form.TextField
+        placeholder="Part of a name"
+        id="nameContains"
+        title="Name Contains"
+        defaultValue={initial?.nameContains ?? ""}
+      />
       <Form.TextField
         id="namePattern"
         title="Name Pattern"

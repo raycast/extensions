@@ -132,11 +132,7 @@ export function WorkflowList({ prefs, paths, manage }: { prefs: Preferences; pat
   );
 
   return (
-    <List
-      isLoading={isLoading}
-      navigationTitle={manage ? "Workflows" : "Run Workflow"}
-      isShowingDetail={workflows.length > 0}
-    >
+    <List isLoading={isLoading} isShowingDetail={workflows.length > 0}>
       <List.EmptyView
         icon={{ source: "manage-workflows.png" }}
         title="No workflows yet"

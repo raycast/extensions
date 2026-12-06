@@ -54,13 +54,14 @@ function PasswordFields({ error, onChange }: { error?: string; onChange: () => v
   return (
     <>
       <Form.PasswordField
+        placeholder="Password"
         id="password"
         title="Password"
         error={error}
         onChange={onChange}
         info="At least 8 characters"
       />
-      <Form.PasswordField id="confirm" title="Confirm Password" />
+      <Form.PasswordField placeholder="Same password again" id="confirm" title="Confirm Password" />
     </>
   );
 }
@@ -90,7 +91,7 @@ export function EncryptForm({ paths, prefs }: { paths: string[]; prefs: Preferen
       }
     >
       <Form.Description title="Items" text={paths.length === 1 ? name(paths[0]) : `${paths.length} items`} />
-      <Form.TextField id="name" title="Name" defaultValue={labelFor(paths)} />
+      <Form.TextField placeholder="Name" id="name" title="Name" defaultValue={labelFor(paths)} />
       <PasswordFields error={error} onChange={() => setError(undefined)} />
       <Form.Description text="Creates an AES-256 encrypted disk image (.dmg) that opens on any Mac with the password. The originals stay as they are. FileKit never stores or logs the password, and it can't be recovered." />
     </Form>
@@ -113,7 +114,7 @@ export function OpenImageForm({ path, prefs }: { path: string; prefs: Preference
       }
     >
       <Form.Description title="Disk Image" text={name(path)} />
-      <Form.PasswordField id="password" title="Password" autoFocus />
+      <Form.PasswordField placeholder="Password" id="password" title="Password" autoFocus />
       <Form.Description text="Copies the contents into a new folder next to the image, then ejects it. Nothing is left mounted." />
     </Form>
   );
@@ -203,7 +204,7 @@ export function RemoveMetadataForm({ paths, prefs }: { paths: string[]; prefs: P
         </ActionPanel>
       }
     >
-      <Form.TextField id="name" title="Folder" defaultValue={`${labelFor(paths)} (clean)`} />
+      <Form.TextField placeholder="Name" id="name" title="Folder" defaultValue={`${labelFor(paths)} (clean)`} />
       <Form.Description text="Clean copies go into a new folder: photos lose location, camera and date details; PDFs lose author, title and keywords; every file loses its download source, quarantine flag, tags and Finder comments. The originals aren't changed." />
     </Form>
   );
@@ -534,7 +535,7 @@ export function SecureShareForm({ paths, prefs }: { paths: string[]; prefs: Pref
       }
     >
       <Form.Description title="Items" text={paths.length === 1 ? name(paths[0]) : `${paths.length} items`} />
-      <Form.TextField id="name" title="Name" defaultValue={`${labelFor(paths)} (to share)`} />
+      <Form.TextField placeholder="Name" id="name" title="Name" defaultValue={`${labelFor(paths)} (to share)`} />
       <Form.Checkbox id="scan" title="Steps" label="Scan for secrets first" defaultValue={true} />
       <Form.Checkbox id="override" label="Share anyway if secrets are found" defaultValue={false} />
       <Form.Checkbox id="sanitize" label="Remove metadata and verify" defaultValue={true} />

@@ -44,7 +44,7 @@ export function CompareView({ paths, prefs }: { paths: string[]; prefs: Preferen
       ? `**${data.aName}** and **${data.bName}** have the same text (line endings ignored).`
       : `\`\`\`diff\n${data.text.split("\n").slice(0, 2000).join("\n")}\n\`\`\``;
   return (
-    <List isLoading={isLoading} isShowingDetail navigationTitle={data ? `${data.aName} ↔ ${data.bName}` : "Compare"}>
+    <List isLoading={isLoading} isShowingDetail>
       {data && (
         <List.Item
           title={s?.identical ? "Identical" : `+${s?.added} −${s?.removed}`}

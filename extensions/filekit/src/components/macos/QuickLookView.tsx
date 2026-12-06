@@ -35,7 +35,6 @@ export function QuickLookView({ paths }: { paths: string[] }) {
   return (
     <List
       isLoading={isLoading}
-      navigationTitle="Quick Look"
       searchBarPlaceholder={`Quick Look · ${paths.length === 1 ? basename(paths[0]) : `${paths.length} items`}`}
       isShowingDetail
     >

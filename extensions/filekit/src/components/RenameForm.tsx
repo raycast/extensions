@@ -54,6 +54,7 @@ export function RenameForm({ path, prefs }: { path: string; prefs: Preferences }
       }
     >
       <Form.TextField
+        placeholder="New name"
         id="name"
         title="New Name"
         defaultValue={current}

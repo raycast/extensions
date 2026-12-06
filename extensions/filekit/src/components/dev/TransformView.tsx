@@ -77,6 +77,7 @@ function SplitForm({ file, prefs }: { file: Loaded; prefs: Preferences }) {
         text={`${file.stats.lines.toLocaleString()} lines. Parts are saved next to the file; the original stays as it is.`}
       />
       <Form.TextField
+        placeholder="1000"
         id="lines"
         title="Lines per Part"
         defaultValue="1000"
@@ -155,7 +156,7 @@ export function TransformView({ paths, prefs }: { paths: string[]; prefs: Prefer
   }
 
   return (
-    <List isLoading={isLoading} isShowingDetail navigationTitle={`Transform ${label}`}>
+    <List isLoading={isLoading} isShowingDetail searchBarPlaceholder={`Transform ${label}…`}>
       {error && <List.EmptyView icon={Icon.Warning} title="Couldn't read the files" description={error.message} />}
       {texts.length > 0 && (
         <List.Section title="Clean Up" subtitle="In place · Undo restores the original">

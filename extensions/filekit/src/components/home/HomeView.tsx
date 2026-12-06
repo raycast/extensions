@@ -283,7 +283,6 @@ export function HomeView({ prefs }: { prefs: Preferences }) {
   return (
     <List
       isLoading={state.isLoading || selection.isLoading || workflows.isLoading}
-      navigationTitle="FileKit"
       searchBarPlaceholder={
         sel ? `Search commands, workflows and actions for ${selLabel}…` : "Search commands, actions and workflows…"
       }

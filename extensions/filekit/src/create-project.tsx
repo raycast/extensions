@@ -138,7 +138,6 @@ export default function Command() {
     <List
       isLoading={target.isLoading || custom.isLoading}
       isShowingDetail
-      navigationTitle="Create Project"
       searchBarPlaceholder={`Project templates — creating in ${where}`}
     >
       {(custom.data?.length ?? 0) > 0 && <List.Section title="Your Templates">{custom.data?.map(item)}</List.Section>}

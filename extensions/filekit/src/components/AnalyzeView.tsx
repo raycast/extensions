@@ -107,7 +107,6 @@ export function AnalyzeView({ root, prefs }: { root: string; prefs: Preferences 
   return (
     <List
       isLoading={isLoading}
-      navigationTitle={`Analyze ${basename(root) || "/"}`}
       searchBarPlaceholder={title}
       searchBarAccessory={
         <List.Dropdown tooltip="Show" value={section} onChange={(v) => setSection(v as Section)}>

@@ -12,7 +12,7 @@ import { AnalyzeView } from "../AnalyzeView";
 export function DrivesView({ prefs }: { prefs: Preferences }) {
   const { data, isLoading, revalidate } = usePromise(listVolumes);
   return (
-    <List isLoading={isLoading} navigationTitle="Drives">
+    <List isLoading={isLoading}>
       {(data ?? []).map((v) => {
         const used = v.total ? (v.total - v.free) / v.total : 0;
         return (

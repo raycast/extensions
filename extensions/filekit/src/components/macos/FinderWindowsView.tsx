@@ -25,7 +25,7 @@ export function FinderWindowsView({ prefs }: { prefs: Preferences }) {
       )
       .catch(showFailure);
   return (
-    <List isLoading={isLoading} navigationTitle="Finder Windows">
+    <List isLoading={isLoading}>
       <List.EmptyView icon={Icon.Finder} title="No Finder windows are open" />
       {windows.map((w, i) => (
         <List.Item

@@ -1,6 +1,6 @@
 # FileKit
 
-![FileKit icon](assets/extension-icon@dark.png)
+![FileKit icon](media/filekit-icon.png)
 
 **File work you can preview, chain and undo.**
 
@@ -24,7 +24,7 @@ To keep Raycast's search tidy, related commands are grouped into toolkits, the w
 
 ### Turn on more commands
 
-Any of the 69 commands can have its own entry in root search and its own hotkey: open Raycast Settings → Extensions → FileKit and tick the commands you want. [docs/commands.md](docs/commands.md) lists them all.
+Any of the 69 commands can have its own entry in root search and its own hotkey: open Raycast Settings → Extensions → FileKit and tick the commands you want. The [full command list](https://github.com/nadrmandlawe/raycast-filekit/blob/main/docs/commands.md) describes each one.
 
 ## Commands
 
@@ -244,17 +244,6 @@ File templates can use `{{name}}`, `{{folder}}`, `{{date}}` and `{{year}}`. Proj
 
 ## Design
 
-Every command has its own icon, drawn for dark mode first with a matching light version: a flat graphite (or white) tile with a two-tone glyph in the command's color. Create is blue, clipboard is orange, organizing is green, archives are amber, images are pink, conversion and workflows are purple, history is indigo, and developer tools are teal or graphite. No gradients and no SF Symbols; all glyphs are drawn in `scripts/render-icons.swift`. Run `npm run icons` to regenerate them.
+Every command has its own icon, drawn for dark mode first with a matching light version: a flat graphite (or white) tile with a two-tone glyph in the command's color. Create is blue, clipboard is orange, organizing is green, archives are amber, images are pink, conversion and workflows are purple, history is indigo, and developer tools are teal or graphite. Every tool inside the toolkits has its own icon in the same style.
 
 ![All FileKit icons in dark and light mode](media/icon-set.png)
-
-## Development
-
-```sh
-npm install
-npm run dev          # load into Raycast
-npm run format:check && npm run lint && npm run typecheck && npm run typecheck:tests && npm run test:coverage && npm run build
-npm run measure:startup   # after a build
-```
-
-Tests use Vitest against real temporary folders and the real macOS tools, so run them on a Mac. See [docs/commands.md](docs/commands.md), [docs/shortcuts.md](docs/shortcuts.md), [docs/architecture.md](docs/architecture.md), [docs/performance.md](docs/performance.md) and [ROADMAP.md](ROADMAP.md).

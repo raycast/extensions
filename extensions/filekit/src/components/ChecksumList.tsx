@@ -79,11 +79,7 @@ export function ChecksumList({ paths }: { paths: string[] }) {
   const files = split.data?.files ?? [];
   const folders = split.data?.folders ?? [];
   return (
-    <List
-      navigationTitle="Checksums"
-      isLoading={clip.isLoading || split.isLoading}
-      searchBarPlaceholder="Copy a checksum first to compare it"
-    >
+    <List isLoading={clip.isLoading || split.isLoading} searchBarPlaceholder="Copy a checksum first to compare it">
       {!split.isLoading && files.length === 0 && (
         <List.EmptyView
           icon={Icon.Fingerprint}

@@ -26,7 +26,7 @@ export default function Command() {
   );
 
   return (
-    <List isLoading={isLoading} navigationTitle="File Templates" isShowingDetail>
+    <List isLoading={isLoading} isShowingDetail>
       <List.EmptyView
         icon={Icon.Document}
         title="No templates of your own yet"

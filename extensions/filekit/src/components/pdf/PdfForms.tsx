@@ -489,7 +489,6 @@ export function RecognizedTextView({
   return (
     <Detail
       isLoading={isLoading}
-      navigationTitle={extractOnly ? "Extracted Text" : "Recognized Text"}
       markdown={markdown}
       metadata={
         data && !empty ? (
@@ -548,9 +547,16 @@ export function ProtectForm({ paths, prefs, passwords }: PdfFormProps) {
       navigationTitle="Protect with Password"
       actions={<Submit title="Protect" icon={Icon.Lock} onSubmit={submit} />}
     >
-      <Form.PasswordField id="password" title="Password" error={error} onChange={() => setError(undefined)} />
-      <Form.PasswordField id="confirm" title="Confirm" />
       <Form.PasswordField
+        placeholder="Password"
+        id="password"
+        title="Password"
+        error={error}
+        onChange={() => setError(undefined)}
+      />
+      <Form.PasswordField placeholder="Same password again" id="confirm" title="Confirm" />
+      <Form.PasswordField
+        placeholder="Owner password (optional)"
         id="owner"
         title="Owner Password"
         info="Optional: needed to change permissions. Defaults to the password above."
@@ -590,7 +596,7 @@ export function PasswordForm({
       }
     >
       <Form.Description title="Document" text={name(path)} />
-      <Form.PasswordField id="password" title="Password" autoFocus />
+      <Form.PasswordField placeholder="Password" id="password" title="Password" autoFocus />
       <Form.Description
         text={
           mode === "session"
@@ -693,7 +699,7 @@ export function NumbersForm({ paths, prefs, passwords }: PdfFormProps) {
         <Form.Dropdown.Item value="top-right" title="Top right" />
         <Form.Dropdown.Item value="top-left" title="Top left" />
       </Form.Dropdown>
-      <Form.TextField id="start" title="Start At" defaultValue="1" />
+      <Form.TextField placeholder="1" id="start" title="Start At" defaultValue="1" />
       <WhatRedrawsNote />
     </Form>
   );

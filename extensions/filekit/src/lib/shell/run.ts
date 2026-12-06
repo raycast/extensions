@@ -1,5 +1,6 @@
 import { type ChildProcessWithoutNullStreams, execFile, spawn } from "node:child_process";
 import { isAbsolute } from "node:path";
+import { runAppleScript as runRaycastAppleScript } from "@raycast/utils";
 import { FileKitError } from "../errors";
 
 export interface RunOptions {
@@ -67,9 +68,16 @@ export function runFile(file: string, args: readonly string[], options: RunOptio
 
 export const OSASCRIPT = "/usr/bin/osascript";
 
-/** Runs AppleScript. Values go in as `argv` (read with `on run argv`), never spliced into the source. */
-export function runAppleScript(source: string, argv: readonly string[] = [], options: RunOptions = {}) {
-  return runFile(OSASCRIPT, ["-e", source, ...argv], { timeoutMs: 10_000, ...options }).then((r) => r.stdout.trim());
+/**
+ * Runs AppleScript with Raycast's helper. Values go in as `argv` (read with `on run argv`), never
+ * spliced into the source.
+ */
+export async function runAppleScript(source: string, argv: readonly string[] = [], options: RunOptions = {}) {
+  const out = await runRaycastAppleScript(source, [...argv], {
+    timeout: options.timeoutMs ?? 10_000,
+    signal: options.signal,
+  });
+  return out.trim();
 }
 
 export interface SpawnOptions {

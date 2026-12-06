@@ -34,7 +34,6 @@ export function ResizeForm({
   const [error, setError] = useState<string | undefined>();
   return (
     <Form
-      navigationTitle={`Resize ${plural(paths.length, "Image")}`}
       actions={
         <ActionPanel>
           <Action.SubmitForm
@@ -61,7 +60,13 @@ export function ResizeForm({
         <Form.Dropdown.Item value="custom" title="Custom…" />
       </Form.Dropdown>
       {preset === "custom" && (
-        <Form.TextField id="custom" title="Pixels" error={error} onChange={() => setError(undefined)} />
+        <Form.TextField
+          placeholder="1600"
+          id="custom"
+          title="Pixels"
+          error={error}
+          onChange={() => setError(undefined)}
+        />
       )}
     </Form>
   );
@@ -76,11 +81,7 @@ export function ConvertList({ paths, prefs }: { paths: string[]; prefs: Preferen
   const title = paths.length === 1 ? basename(paths[0]) : plural(paths.length, "file");
 
   return (
-    <List
-      isLoading={conversions.isLoading}
-      navigationTitle={`Convert ${title}`}
-      searchBarPlaceholder="Search formats and tools"
-    >
+    <List isLoading={conversions.isLoading} searchBarPlaceholder={`Convert ${title} to…`}>
       {!conversions.isLoading && list.length === 0 && (
         <List.EmptyView
           icon={{ source: Icon.Switch, tintColor: Color.SecondaryText }}

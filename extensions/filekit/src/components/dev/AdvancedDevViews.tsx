@@ -46,7 +46,6 @@ export function ExportContextForm({ root, prefs }: { root: string; prefs: Prefer
   const { push } = useNavigation();
   return (
     <Form
-      navigationTitle="Export Project Context"
       actions={
         <ActionPanel>
           <Action.SubmitForm
@@ -210,8 +209,16 @@ export function ReplaceInProjectForm({ paths, prefs }: { paths: string[]; prefs:
       }
     >
       <Form.Description title="In" text={paths.length === 1 ? tildePath(paths[0]) : `${paths.length} items`} />
-      <Form.TextField id="find" title="Find" error={error} onChange={() => setError(undefined)} autoFocus />
       <Form.TextField
+        placeholder="Text or pattern to find"
+        id="find"
+        title="Find"
+        error={error}
+        onChange={() => setError(undefined)}
+        autoFocus
+      />
+      <Form.TextField
+        placeholder="Replace with"
         id="replace"
         title="Replace With"
         info="With a pattern, $1, $2… insert groups and $& the whole match"

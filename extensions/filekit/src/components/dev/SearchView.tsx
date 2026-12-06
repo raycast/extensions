@@ -38,7 +38,6 @@ export function SearchView({ paths, prefs }: { paths: string[]; prefs: Preferenc
       filtering={false}
       throttle
       onSearchTextChange={setQuery}
-      navigationTitle={`Search in ${basename(base)}`}
       searchBarPlaceholder={`Search text in ${paths.length === 1 ? basename(paths[0]) : `${paths.length} items`}…`}
       searchBarAccessory={
         <List.Dropdown tooltip="Match" value={mode} onChange={(v) => setMode(v as Mode)}>

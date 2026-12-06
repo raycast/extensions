@@ -23,7 +23,6 @@ export function TreeView({ root, prefs }: { root: string; prefs: Preferences }) 
   return (
     <Detail
       isLoading={isLoading}
-      navigationTitle={`Tree of ${basename(root)}`}
       markdown={md}
       metadata={
         data && (

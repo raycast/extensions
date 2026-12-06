@@ -127,10 +127,7 @@ export function SecurityToolkit({ paths, prefs }: { paths: string[]; prefs: Pref
     });
   }
   return (
-    <List
-      navigationTitle="Security & Privacy"
-      searchBarPlaceholder={`Security & Privacy · ${one ? basename(paths[0]) : `${paths.length} items`}`}
-    >
+    <List searchBarPlaceholder={`Security & Privacy · ${one ? basename(paths[0]) : `${paths.length} items`}`}>
       {(["Share Safely", "Protect", "Inspect", "Clean"] as const).map((section) => (
         <List.Section key={section} title={section}>
           {items

@@ -41,7 +41,8 @@ function validateItem(value: unknown): OperationItem | undefined {
   }
   if (
     (f.sha256 !== undefined && typeof f.sha256 !== "string") ||
-    (f.tree !== undefined && typeof f.tree !== "string")
+    (f.tree !== undefined && typeof f.tree !== "string") ||
+    (f.treeSkipped !== undefined && typeof f.treeSkipped !== "boolean")
   ) {
     return undefined;
   }
@@ -55,6 +56,7 @@ function validateItem(value: unknown): OperationItem | undefined {
       isDirectory: f.isDirectory,
       ...(typeof f.sha256 === "string" ? { sha256: f.sha256 } : {}),
       ...(typeof f.tree === "string" ? { tree: f.tree } : {}),
+      ...(f.treeSkipped === true ? { treeSkipped: true } : {}),
     },
     ...(typeof value.originalPath === "string" ? { originalPath: value.originalPath } : {}),
     ...(typeof value.replacedPath === "string" ? { replacedPath: value.replacedPath } : {}),

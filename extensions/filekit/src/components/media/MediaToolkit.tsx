@@ -385,7 +385,6 @@ export function MediaToolkit({ paths, prefs }: { paths: string[]; prefs: Prefere
   return (
     <List
       isLoading={caps.isLoading || presets.isLoading}
-      navigationTitle="Media Toolkit"
       searchBarPlaceholder={`Media Toolkit · ${summary || "nothing to edit"}`}
     >
       <List.EmptyView

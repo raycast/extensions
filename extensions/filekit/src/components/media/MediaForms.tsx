@@ -284,7 +284,14 @@ export function BorderForm({ paths, prefs }: MediaFormProps) {
         />
       }
     >
-      <Form.TextField id="px" title="Width (px)" defaultValue="40" error={error} onChange={() => setError(undefined)} />
+      <Form.TextField
+        placeholder="40"
+        id="px"
+        title="Width (px)"
+        defaultValue="40"
+        error={error}
+        onChange={() => setError(undefined)}
+      />
       <Form.Dropdown id="color" title="Color" defaultValue="#FFFFFF">
         <Form.Dropdown.Item value="#FFFFFF" title="White" />
         <Form.Dropdown.Item value="#000000" title="Black" />
@@ -827,11 +834,11 @@ export function TagsForm({ path, prefs, ffmpeg }: { path: string; prefs: Prefere
       }
     >
       <Form.Description title="File" text={name(path)} />
-      <Form.TextField id="title" title="Title" defaultValue={m.title ?? ""} />
-      <Form.TextField id="artist" title="Artist" defaultValue={m.artist ?? ""} />
-      <Form.TextField id="album" title="Album" defaultValue={m.albumName ?? ""} />
-      <Form.TextField id="genre" title="Genre" defaultValue={m.type ?? ""} />
-      <Form.TextField id="date" title="Year" defaultValue={m.creationDate?.slice(0, 4) ?? ""} />
+      <Form.TextField placeholder="Song title" id="title" title="Title" defaultValue={m.title ?? ""} />
+      <Form.TextField placeholder="Artist" id="artist" title="Artist" defaultValue={m.artist ?? ""} />
+      <Form.TextField placeholder="Album" id="album" title="Album" defaultValue={m.albumName ?? ""} />
+      <Form.TextField placeholder="Genre" id="genre" title="Genre" defaultValue={m.type ?? ""} />
+      <Form.TextField placeholder="2026" id="date" title="Year" defaultValue={m.creationDate?.slice(0, 4) ?? ""} />
       <Form.TextField id="track" title="Track" placeholder="3 or 3/12" />
       <Form.FilePicker
         id="artwork"

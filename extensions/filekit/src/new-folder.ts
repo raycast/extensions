@@ -4,7 +4,7 @@ import { showFailure } from "./lib/feedback";
 import { getTargetFolder } from "./lib/finder/target";
 import { getPrefs } from "./lib/prefs";
 
-export default async function Command(props: LaunchProps<{ arguments: { name?: string } }>) {
+export default async function Command(props: LaunchProps<{ arguments: Arguments.NewFolder }>) {
   const prefs = getPrefs();
   try {
     const target = await getTargetFolder(prefs.defaultFolder);

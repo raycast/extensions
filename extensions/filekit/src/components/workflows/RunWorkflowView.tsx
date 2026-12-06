@@ -58,7 +58,6 @@ export function RunWorkflowView({
   if (!inputs) {
     return (
       <Form
-        navigationTitle={workflow.name}
         actions={
           <ActionPanel>
             <Action.SubmitForm
@@ -72,6 +71,7 @@ export function RunWorkflowView({
         <Form.Description text={`${workflow.name} asks for:`} />
         {workflow.inputs.map((i) => (
           <Form.TextField
+            placeholder={i.label}
             key={i.key}
             id={i.key}
             title={i.label}
@@ -88,7 +88,6 @@ export function RunWorkflowView({
   if (errors.length) {
     return (
       <Detail
-        navigationTitle={workflow.name}
         markdown={`# Can't run “${workflow.name}”\n\n${errors.map((e) => `- ${e.message}`).join("\n")}\n\nEdit the workflow in **Manage Workflows** to fix this.`}
       />
     );
@@ -97,7 +96,6 @@ export function RunWorkflowView({
   return (
     <List
       isLoading={issues.isLoading || running}
-      navigationTitle={workflow.name}
       searchBarPlaceholder={`${paths.length} item${paths.length === 1 ? "" : "s"} · ${workflow.steps.length} steps`}
     >
       <List.Section title="Steps">

@@ -9,7 +9,6 @@ import type { OperationItem } from "../operations/types";
 import type { PdfContext, Passwords } from "../pdf/kit";
 import type { Preferences } from "../prefs";
 import { plural, recordOperation } from "./flows";
-import { t } from "../i18n/strings";
 
 export interface ProcessOutcome {
   results: CreateResult[];
@@ -31,7 +30,7 @@ export async function runProcessTask(
   const toast = await showToast({
     style: Toast.Style.Animated,
     title: `${title}…`,
-    primaryAction: { title: t("action.cancel"), onAction: () => controller.abort() },
+    primaryAction: { title: "Cancel", onAction: () => controller.abort() },
   });
   try {
     const raw = await work({
@@ -53,28 +52,28 @@ export async function runProcessTask(
     const skipped = outcome.results.length - paths.length;
     if (paths.length === 0) {
       toast.style = Toast.Style.Success;
-      toast.title = skipped > 0 ? t("task.skippedExisting") : t("task.nothingCreated");
+      toast.title = skipped > 0 ? "Skipped: the output already exists" : "Nothing was created";
       toast.message = undefined;
       toast.primaryAction = undefined;
       return [];
     }
     toast.style = Toast.Style.Success;
-    toast.title = t("task.created", { what: describe(paths) });
+    toast.title = `Created ${describe(paths)}`;
     toast.message = outcome.message;
     toast.primaryAction = {
-      title: t("action.showInFinder"),
+      title: "Show in Finder",
       shortcut: { modifiers: ["cmd", "shift"], key: "f" },
       onAction: () => void showInFinder(paths[0]),
     };
-    toast.secondaryAction = { title: t("action.open"), onAction: () => void open(paths[0]) };
+    toast.secondaryAction = { title: "Open", onAction: () => void open(paths[0]) };
     return paths;
   } catch (error) {
     await toast.hide();
     if (controller.signal.aborted || (isFileKitError(error) && error.code === "aborted")) {
-      await showToast({ style: Toast.Style.Success, title: t("task.cancelled") });
+      await showToast({ style: Toast.Style.Success, title: "Cancelled" });
       return [];
     }
-    await showFailure(withPasswordHint(error), t("task.failed", { title }));
+    await showFailure(withPasswordHint(error), `${title} failed`);
     return [];
   }
 }

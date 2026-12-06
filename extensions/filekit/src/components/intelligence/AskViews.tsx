@@ -13,7 +13,7 @@ import {
   Keyboard,
 } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { readdir } from "node:fs/promises";
+import { lstat, readdir } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { useState } from "react";
 import { tildePath } from "../../lib/actions/paths";
@@ -209,7 +209,6 @@ export function AskFileKit({ prefs }: { prefs: Preferences }) {
   return (
     <List
       isLoading={folder.isLoading}
-      navigationTitle="Ask FileKit"
       searchText={text}
       onSearchTextChange={setText}
       filtering={false}
@@ -359,25 +358,35 @@ function EditNameForm({ initial, onDone }: { initial: string; onDone: (name: str
         </ActionPanel>
       }
     >
-      <Form.TextField id="name" title="Name" defaultValue={initial} />
+      <Form.TextField placeholder="Folder name" id="name" title="Name" defaultValue={initial} />
     </Form>
   );
 }
 
 // MARK: Suggest Folders
 
-export function SuggestFoldersView({ paths, root, prefs }: { paths: string[]; root: string; prefs: Preferences }) {
+/**
+ * Where to sort into, and what: one selected folder means "the files in it"; anything else means the
+ * selected files themselves, sorted within their own folder.
+ */
+export async function sortTargets(paths: string[]): Promise<{ root: string; targets: string[] }> {
+  if (paths.length === 1 && (await lstat(paths[0]).catch(() => undefined))?.isDirectory()) {
+    const root = paths[0];
+    return { root, targets: (await readdir(root)).filter((n) => !n.startsWith(".")).map((n) => join(root, n)) };
+  }
+  return { root: dirname(paths[0]), targets: paths };
+}
+
+export function SuggestFoldersView({ paths, prefs }: { paths: string[]; prefs: Preferences }) {
   const { data, isLoading, error, revalidate } = usePromise(
     async () => {
       const completer = getCompleter();
       const send = getAiSettings().sendContents;
       if (!(await ensureConsent(completer, Boolean(send && completer?.remote))))
         throw new Error("Not sent: you didn't allow it");
-      const targets =
-        paths.length === 1 && paths[0] === root
-          ? (await readdir(root)).filter((n) => !n.startsWith(".")).map((n) => join(root, n))
-          : paths;
+      const { root, targets } = await sortTargets(paths);
       return {
+        root,
         cats: await suggestFolders(targets, completer, { sendContents: send }),
         by: completer?.label ?? "built-in rules",
       };
@@ -388,6 +397,8 @@ export function SuggestFoldersView({ paths, root, prefs }: { paths: string[]; ro
   const groups = new Map<string, Category[]>();
   for (const c of data?.cats ?? []) groups.set(c.folder, [...(groups.get(c.folder) ?? []), c]);
   const apply = async () => {
+    const root = data?.root;
+    if (!root) return;
     try {
       const plan = [];
       for (const [folder, cats] of groups)

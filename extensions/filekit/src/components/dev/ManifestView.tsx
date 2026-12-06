@@ -48,7 +48,7 @@ export function ManifestView({ paths, prefs }: { paths: string[]; prefs: Prefere
 
   if (!manifest) {
     return (
-      <List navigationTitle="Checksum Manifest">
+      <List>
         <List.Item
           title="Create SHA256SUMS"
           subtitle={`For ${paths.length === 1 ? basename(paths[0]) : `${paths.length} items`}${count ? ` · ${count} hashed` : ""}`}
@@ -68,7 +68,6 @@ export function ManifestView({ paths, prefs }: { paths: string[]; prefs: Prefere
   return (
     <List
       isLoading={verify.isLoading}
-      navigationTitle={`Verify ${basename(manifest)}`}
       searchBarPlaceholder={
         verify.isLoading
           ? "Checking…"

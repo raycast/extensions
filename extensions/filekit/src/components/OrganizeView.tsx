@@ -101,7 +101,6 @@ export function OrganizeView({ root, prefs }: { root: string; prefs: Preferences
   return (
     <List
       isLoading={rules.isLoading || preview.isLoading}
-      navigationTitle={`Organize ${basename(root)}`}
       searchBarPlaceholder={`${tildePath(root)} — ${summary.moving} to move into ${summary.folders} folder${summary.folders === 1 ? "" : "s"} (${formatBytes(summary.bytes)})`}
       searchBarAccessory={
         <List.Dropdown tooltip="Rule" value={selected.id} onChange={setRuleId}>

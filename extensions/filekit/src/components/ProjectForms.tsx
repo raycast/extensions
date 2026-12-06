@@ -223,6 +223,7 @@ export function ScaffoldEditorForm({ initial, onSaved }: { initial?: Scaffold; o
       />
       <Form.Checkbox id="git" label="Suggest git init" defaultValue={initial?.git ?? false} />
       <Form.TextArea
+        placeholder={"src/index.ts\nREADME.md"}
         id="files"
         title="Files"
         enableMarkdown={false}

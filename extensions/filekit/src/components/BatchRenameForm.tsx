@@ -183,6 +183,7 @@ function RenameForm({ paths, prefs }: { paths: string[]; prefs: Preferences }) {
       <Form.Separator />
       <Form.TextField id="find" title="Find" value={values.find} onChange={set("find")} placeholder="Text to replace" />
       <Form.TextField
+        placeholder="Replace with"
         id="replace"
         title="Replace With"
         value={values.replace}
@@ -198,15 +199,17 @@ function RenameForm({ paths, prefs }: { paths: string[]; prefs: Preferences }) {
       />
       <Form.Separator />
       <Form.TextField
+        placeholder="{name} {n}"
         id="template"
         title="Name Template"
         value={values.template}
         onChange={set("template")}
         info="{name} the current name · {n} counter · {date} today · {parent} folder name · {ext} extension. From the file itself: {taken} date taken · {width} {height} · {camera} · {artist} {album} {title} · {duration}"
       />
-      <Form.TextField id="start" title="Counter Start" value={values.start} onChange={set("start")} />
-      <Form.TextField id="step" title="Counter Step" value={values.step} onChange={set("step")} />
+      <Form.TextField placeholder="1" id="start" title="Counter Start" value={values.start} onChange={set("start")} />
+      <Form.TextField placeholder="1" id="step" title="Counter Step" value={values.step} onChange={set("step")} />
       <Form.TextField
+        placeholder="2"
         id="pad"
         title="Counter Digits"
         value={values.pad}
@@ -241,8 +244,20 @@ function RenameForm({ paths, prefs }: { paths: string[]; prefs: Preferences }) {
         <Form.Dropdown.Item value="snake" title="snake_case" />
         <Form.Dropdown.Item value="camel" title="camelCase" />
       </Form.Dropdown>
-      <Form.TextField id="prefix" title="Prefix" value={values.prefix} onChange={set("prefix")} />
-      <Form.TextField id="suffix" title="Suffix" value={values.suffix} onChange={set("suffix")} />
+      <Form.TextField
+        placeholder="Prefix (optional)"
+        id="prefix"
+        title="Prefix"
+        value={values.prefix}
+        onChange={set("prefix")}
+      />
+      <Form.TextField
+        placeholder="Suffix (optional)"
+        id="suffix"
+        title="Suffix"
+        value={values.suffix}
+        onChange={set("suffix")}
+      />
       <Form.Dropdown
         id="extensionMode"
         title="Extension"

@@ -53,6 +53,7 @@ export function RuleForm({ initial, onSaved }: { initial?: OrganizeRule; onSaved
       }
     >
       <Form.TextField
+        placeholder="Invoices"
         id="name"
         title="Name"
         defaultValue={initial ? (editing ? initial.name : `My ${initial.name}`) : ""}

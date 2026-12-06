@@ -188,6 +188,7 @@ export function StepForm({
           </Form.Dropdown>
           {conversion === "image:resize" && (
             <Form.TextField
+              placeholder="1600"
               id="maxDimension"
               title="Longest Side (px)"
               defaultValue={String(initial?.type === "convert" ? (initial.maxDimension ?? 1600) : 1600)}
@@ -203,24 +204,25 @@ export function StepForm({
       )}
       {type === "rename" && (
         <>
-          <Form.TextField id="find" title="Find" defaultValue={r.find} />
-          <Form.TextField id="replace" title="Replace With" defaultValue={r.replace} />
+          <Form.TextField placeholder="Text or pattern to find" id="find" title="Find" defaultValue={r.find} />
+          <Form.TextField placeholder="Replace with" id="replace" title="Replace With" defaultValue={r.replace} />
           <Form.Checkbox id="useRegex" label="Regular expression" defaultValue={r.useRegex} />
           <Form.TextField
+            placeholder="{name} {n}"
             id="template"
             title="Name Template"
             defaultValue={r.template}
             info="{name} {n} {date} {parent} {ext} and {input.key}"
           />
-          <Form.TextField id="start" title="Counter Start" defaultValue={String(r.start)} />
-          <Form.TextField id="pad" title="Counter Digits" defaultValue={String(r.pad)} />
+          <Form.TextField placeholder="1" id="start" title="Counter Start" defaultValue={String(r.start)} />
+          <Form.TextField placeholder="2" id="pad" title="Counter Digits" defaultValue={String(r.pad)} />
           <Form.Dropdown id="caseMode" title="Case" defaultValue={r.caseMode}>
             {["keep", "lower", "upper", "title", "sentence", "kebab", "snake", "camel"].map((c) => (
               <Form.Dropdown.Item key={c} value={c} title={c} />
             ))}
           </Form.Dropdown>
-          <Form.TextField id="prefix" title="Prefix" defaultValue={r.prefix} />
-          <Form.TextField id="suffix" title="Suffix" defaultValue={r.suffix} />
+          <Form.TextField placeholder="Prefix (optional)" id="prefix" title="Prefix" defaultValue={r.prefix} />
+          <Form.TextField placeholder="Suffix (optional)" id="suffix" title="Suffix" defaultValue={r.suffix} />
         </>
       )}
       {(type === "copy" || type === "move") && (
@@ -320,7 +322,7 @@ function WorkflowSettingsForm({ workflow, onSave }: { workflow: Workflow; onSave
         </ActionPanel>
       }
     >
-      <Form.TextField id="name" title="Name" defaultValue={workflow.name} />
+      <Form.TextField placeholder="Prepare Images for Web" id="name" title="Name" defaultValue={workflow.name} />
       <Form.Checkbox
         id="removeIntermediates"
         label="Remove in-between files"

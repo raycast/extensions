@@ -27,7 +27,6 @@ export default function Command() {
   if (data.kind === "none") {
     return (
       <Detail
-        navigationTitle="Recognize Text"
         markdown={
           "## Nothing to read\n\nSelect images or PDFs in Finder, or copy a screenshot (⌃⇧⌘4), then run **Recognize Text** again."
         }

@@ -71,7 +71,6 @@ export function FormatDataView({ path, prefs }: { path: string; prefs: Preferenc
     <List
       isLoading={isLoading}
       isShowingDetail
-      navigationTitle={name}
       searchBarPlaceholder={data ? `${data.format.toUpperCase()} · ${v?.ok ? "valid" : "has errors"}` : "Reading…"}
     >
       {data && v && (

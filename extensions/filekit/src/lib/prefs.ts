@@ -7,28 +7,8 @@ import { validateFileName } from "./validation/filename";
 
 export type AfterCreate = "reveal" | "open" | "both" | "none";
 
-interface RawPreferences {
-  defaultFolder?: string;
-  afterCreate?: string;
-  defaultFileName?: string;
-  defaultType?: string;
-  includeStarterContent?: boolean;
-  defaultEditor?: Application;
-  preferredTerminal?: Application;
-  textEditor?: Application;
-  imageEditor?: Application;
-  gitClient?: Application;
-  showFavorites?: boolean;
-  showRecents?: boolean;
-  conflictPolicy?: string;
-  confirmDestructive?: boolean;
-  operationHistory?: boolean;
-  maxHistory?: string;
-  customExtensions?: string;
-  extraExecutablePaths?: string;
-  maxExtractGB?: string;
-  imageQuality?: string;
-}
+/** The raw values, typed by Raycast from package.json (raycast-env.d.ts), before normalizing. */
+type RawPreferences = ExtensionPreferences;
 
 export interface Preferences {
   defaultFolder: string;

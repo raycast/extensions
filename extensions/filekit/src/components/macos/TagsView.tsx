@@ -42,8 +42,7 @@ export function TagsView({ paths, prefs }: { paths: string[]; prefs: Preferences
   return (
     <List
       isLoading={current.isLoading}
-      navigationTitle={`Tags: ${label}`}
-      searchBarPlaceholder="Type a tag to add or find…"
+      searchBarPlaceholder={`Tags for ${label}: type a tag to add or find…`}
       onSearchTextChange={setSearch}
       filtering
     >

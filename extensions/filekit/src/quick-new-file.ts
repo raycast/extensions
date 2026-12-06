@@ -11,7 +11,7 @@ import type { FileTemplate } from "./lib/templates/types";
 import { createTypeUsageStore } from "./lib/templates/usage";
 import { createUserTemplateStore } from "./lib/templates/custom";
 
-export default async function Command(props: LaunchProps<{ arguments: { name?: string } }>) {
+export default async function Command(props: LaunchProps<{ arguments: Arguments.QuickNewFile }>) {
   const prefs = getPrefs();
   try {
     const target = await getTargetFolder(prefs.defaultFolder);

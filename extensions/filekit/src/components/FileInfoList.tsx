@@ -38,7 +38,7 @@ function Item({ path }: { path: string }) {
 
 export function FileInfoList({ paths }: { paths: string[] }) {
   return (
-    <List isShowingDetail navigationTitle="File Info">
+    <List isShowingDetail>
       {paths.map((p) => (
         <Item key={p} path={p} />
       ))}

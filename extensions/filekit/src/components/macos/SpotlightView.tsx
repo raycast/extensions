@@ -64,7 +64,6 @@ export function SpotlightView({
       throttle
       searchText={text}
       onSearchTextChange={setText}
-      navigationTitle="Search Files"
       searchBarPlaceholder="Name, or tag:Red kind:pdf ext:key in:~/Documents days:7 contents:yes"
     >
       {text.trim().length < 2 && (

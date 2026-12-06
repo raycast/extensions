@@ -165,7 +165,7 @@ export default function Command() {
   }
 
   return (
-    <List isLoading={current.isLoading} navigationTitle="Import & Export">
+    <List isLoading={current.isLoading}>
       <List.Section title="Export" subtitle={summary}>
         {EXPORTS.map((e) => (
           <List.Item

@@ -54,7 +54,7 @@ export function commandInfo(name: string): ManifestCommand {
  */
 export function ToolkitHub({ title, sections }: { title: string; sections: HubSection[] }) {
   return (
-    <List navigationTitle={title} searchBarPlaceholder={`Search ${title}…`}>
+    <List searchBarPlaceholder={`Search ${title}…`}>
       {sections.map((section) => (
         <List.Section key={section.title} title={section.title}>
           {section.tools.map((tool) => {

@@ -92,9 +92,9 @@ function MetadataForm({ path, info, prefs }: { path: string; info: PdfInfo; pref
       }
     >
       <Form.Description title="Document" text={basename(path)} />
-      <Form.TextField id="title" title="Title" defaultValue={info.title ?? ""} />
-      <Form.TextField id="author" title="Author" defaultValue={info.author ?? ""} />
-      <Form.TextField id="subject" title="Subject" defaultValue={info.subject ?? ""} />
+      <Form.TextField placeholder="Document title" id="title" title="Title" defaultValue={info.title ?? ""} />
+      <Form.TextField placeholder="Author" id="author" title="Author" defaultValue={info.author ?? ""} />
+      <Form.TextField placeholder="Subject" id="subject" title="Subject" defaultValue={info.subject ?? ""} />
       <Form.TextField
         id="keywords"
         title="Keywords"
@@ -300,7 +300,7 @@ export function PdfToolkit({ paths, prefs }: { paths: string[]; prefs: Preferenc
       : `${images.length} ${images.length === 1 ? "image" : "images"}`;
 
   return (
-    <List isLoading={info.isLoading} navigationTitle="PDF Toolkit" searchBarPlaceholder={`PDF Toolkit · ${summary}`}>
+    <List isLoading={info.isLoading} searchBarPlaceholder={`PDF Toolkit · ${summary}`}>
       {pdfs.length === 0 && images.length === 0 && (
         <List.EmptyView
           icon={{ source: "pdf-toolkit.png" }}

@@ -111,6 +111,7 @@ export function TemplateForm({ initial, onSaved }: Props) {
         />
       )}
       <Form.TextArea
+        placeholder="Content (optional)"
         id="content"
         title="Content"
         defaultValue={initial?.content ?? ""}

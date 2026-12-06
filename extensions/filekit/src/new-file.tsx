@@ -1,5 +1,4 @@
 import { Action, ActionPanel, Color, Icon, List, open } from "@raycast/api";
-import { basename } from "node:path";
 import { useMemo, useState } from "react";
 import { CreateForm } from "./components/CreateForm";
 import { templateIcon } from "./components/icons";
@@ -107,7 +106,6 @@ export default function Command() {
   }
 
   const where = folder ? describeTarget(folder) : "…";
-  const navTitle = folder ? `New File in ${basename(folder.path) || "/"}` : "New File";
 
   const item = (template: FileTemplate, section: string) => {
     const isFavorite = typeUsage.usage.favorites.includes(template.id);
@@ -175,7 +173,6 @@ export default function Command() {
   return (
     <List
       isLoading={target.isLoading || typeUsage.isLoading || user.isLoading}
-      navigationTitle={navTitle}
       searchBarPlaceholder={`Search file types — creating in ${where}`}
       filtering
       onSearchTextChange={setSearchText}

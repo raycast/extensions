@@ -1,7 +1,6 @@
 import { constants as fsConstants } from "node:fs";
 import { copyFile, cp, lstat, mkdir, rm, stat, utimes } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { FileKitError } from "../errors";
 import type { ConflictHandlers } from "../filesystem/create";
 import { splitName } from "../filesystem/names";
 import { fingerprint } from "../filesystem/stat";
@@ -22,6 +21,8 @@ export interface SyncResult {
   failed: { rel: string; reason: string }[];
   /** Where replaced and removed items were kept, if any. */
   versions?: string;
+  /** Stopped early by the signal. Everything in `items` was done and can still be undone. */
+  cancelled?: boolean;
 }
 
 export interface SyncContext {
@@ -104,7 +105,11 @@ export async function executeSync(actions: SyncAction[], roots: SyncRoots, ctx: 
   };
 
   for (const action of actions) {
-    if (ctx.signal?.aborted) throw new FileKitError("aborted", "Cancelled");
+    if (ctx.signal?.aborted) {
+      // Return what was done so far instead of throwing it away: the caller records it for Undo.
+      result.cancelled = true;
+      break;
+    }
     if (action.kind === "skip") continue;
     const source = join(root(action.from), action.rel);
     const target = join(root(action.to), action.rel);
@@ -157,7 +162,10 @@ export async function executeSync(actions: SyncAction[], roots: SyncRoots, ctx: 
       }
       result.done += 1;
     } catch (error) {
-      if (ctx.signal?.aborted) throw new FileKitError("aborted", "Cancelled");
+      if (ctx.signal?.aborted) {
+        result.cancelled = true;
+        break;
+      }
       result.failed.push({ rel: action.rel, reason: error instanceof Error ? error.message : String(error) });
     }
     progressed += Math.max(1, action.bytes);

@@ -67,6 +67,7 @@ export function CreateForm({ template, dir, prefs }: Props) {
       }
     >
       <Form.TextField
+        placeholder="notes.md"
         id="name"
         title="Name"
         defaultValue={initialName}
@@ -83,6 +84,7 @@ export function CreateForm({ template, dir, prefs }: Props) {
       )}
       {!isFolder && includeStarter && (
         <Form.TextArea
+          placeholder="Content (optional)"
           id="content"
           title="Content"
           enableMarkdown={false}

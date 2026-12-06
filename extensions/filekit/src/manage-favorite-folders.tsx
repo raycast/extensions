@@ -58,7 +58,6 @@ export default function Command() {
   return (
     <List
       isLoading={isLoading}
-      navigationTitle="Favorite Folders"
       actions={
         <ActionPanel>
           <Action.Push title="Add Favorite Folder" icon={Icon.Plus} target={<FavoriteForm onSave={save()} />} />

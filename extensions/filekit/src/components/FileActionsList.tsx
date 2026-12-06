@@ -33,7 +33,6 @@ export function FileActionsList({ paths, usedFolder = false }: { paths: string[]
   return (
     <List
       isLoading={info.isLoading}
-      navigationTitle={summary}
       searchBarPlaceholder={
         usedFolder ? `Nothing selected — actions for the folder ${summary}` : `Actions for ${summary}`
       }

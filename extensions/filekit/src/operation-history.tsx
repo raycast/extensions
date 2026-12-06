@@ -114,12 +114,7 @@ export default function Command() {
 
   const ops = data ?? [];
   return (
-    <List
-      isLoading={isLoading}
-      navigationTitle="FileKit History"
-      searchBarPlaceholder="Search FileKit history…"
-      isShowingDetail={ops.length > 0}
-    >
+    <List isLoading={isLoading} searchBarPlaceholder="Search FileKit history…" isShowingDetail={ops.length > 0}>
       <List.EmptyView
         icon={Icon.Clock}
         title={prefs.operationHistory ? "No operations yet" : "Operation history is off"}

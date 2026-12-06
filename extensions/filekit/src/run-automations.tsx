@@ -1,5 +1,5 @@
 import { environment, LaunchType, showHUD } from "@raycast/api";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { executeWorkflow } from "./lib/actions/workflow-flows";
 import { getPrefs } from "./lib/prefs";
 import { raycastStorage } from "./lib/storage/kv";
@@ -11,6 +11,7 @@ import {
   isDue,
   newFiles,
   noteBackgroundRun,
+  seenAfterRun,
   snapshotFolder,
 } from "./lib/workflows/automation";
 import { createWorkflowStore } from "./lib/workflows/engine";
@@ -48,7 +49,7 @@ export default async function Command() {
         s.seen = r.nextSeen;
       }
       if (names.length > 0) {
-        const { run } = await executeWorkflow(
+        const { run, result } = await executeWorkflow(
           names.map((n) => join(a.folder, n)),
           workflow,
           defaultInputValues(workflow.inputs),
@@ -58,6 +59,15 @@ export default async function Command() {
             trigger: a.kind === "watch" ? `Automatic: ${names.length} new files` : "Automatic: scheduled",
           },
         );
+        if (a.kind === "watch" && s.seen) {
+          // Remember the workflow's own outputs, or a resize next to its input would be "new" next time.
+          const inFolder = (p: string) => (dirname(p) === a.folder ? [basename(p)] : []);
+          const touched = new Set([
+            ...result.paths.flatMap(inFolder),
+            ...result.records.flatMap((r) => r.items.flatMap((i) => inFolder(i.path))),
+          ]);
+          s.seen = seenAfterRun(s.seen, names, touched, await snapshotFolder(a.folder));
+        }
         s.lastResult = `${run.status}: ${names.length} files`;
         ran += 1;
       } else if (a.kind === "schedule") s.lastResult = "Nothing to do";

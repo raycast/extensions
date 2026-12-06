@@ -1,14 +1,8 @@
 import { AI, Alert, confirmAlert, environment, getPreferenceValues, LocalStorage } from "@raycast/api";
 import { type AiSettings, type Completer, completerFor, type ProviderId } from "./providers";
 
-interface Raw {
-  aiProvider?: string;
-  aiSendContents?: boolean;
-  ollamaModel?: string;
-  aiBaseUrl?: string;
-  aiModel?: string;
-  aiApiKey?: string;
-}
+/** Typed by Raycast from package.json (raycast-env.d.ts). */
+type Raw = ExtensionPreferences;
 
 const PROVIDERS: ProviderId[] = ["rules", "raycast", "ollama", "openai"];
 

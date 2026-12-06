@@ -49,7 +49,6 @@ export function DuplicatesView({ root, prefs }: { root: string; prefs: Preferenc
   return (
     <List
       isLoading={isLoading}
-      navigationTitle={`Duplicates in ${basename(root)}`}
       searchBarPlaceholder={
         isLoading ? phase : `${groups.length} sets of duplicates · ${formatBytes(wasted)} could be freed`
       }

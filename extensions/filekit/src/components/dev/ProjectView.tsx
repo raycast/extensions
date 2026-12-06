@@ -87,7 +87,6 @@ export function ProjectView({ root, prefs }: { root: string; prefs: Preferences 
   return (
     <Detail
       isLoading={isLoading}
-      navigationTitle={`Inspect ${basename(root)}`}
       markdown={md}
       metadata={
         data && (

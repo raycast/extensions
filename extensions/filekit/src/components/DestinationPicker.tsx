@@ -140,8 +140,7 @@ export function DestinationPicker({ verb, sources, onPick }: Props) {
   return (
     <List
       isLoading={loading}
-      navigationTitle={`${verb} ${summary}`}
-      searchBarPlaceholder="Search folders by name, or type a path like ~/Developer/"
+      searchBarPlaceholder={`${verb} ${summary} to… (search folders or type a path like ~/Developer/)`}
       searchText={search}
       onSearchTextChange={setSearch}
       filtering={!pathMode}

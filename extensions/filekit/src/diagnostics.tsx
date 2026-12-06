@@ -228,7 +228,7 @@ export default function Command() {
   );
 
   return (
-    <List isLoading={isLoading} navigationTitle="FileKit Diagnostics">
+    <List isLoading={isLoading}>
       {groups.map((group) => (
         <List.Section
           key={group}

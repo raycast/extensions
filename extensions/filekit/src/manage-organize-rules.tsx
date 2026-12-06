@@ -69,7 +69,6 @@ export default function Command() {
   return (
     <List
       isLoading={isLoading}
-      navigationTitle="Organize Rules"
       actions={
         <ActionPanel>
           <Action.Push title="New Rule" icon={Icon.Plus} target={<RuleForm onSaved={refresh} />} />

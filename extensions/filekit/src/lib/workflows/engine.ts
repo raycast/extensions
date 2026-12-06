@@ -211,6 +211,23 @@ interface StepOutcome {
   consumed?: string[];
 }
 
+/** Changes a step made before it failed or was cancelled; they are still recorded, so they can be undone. */
+interface PartialOutcome {
+  records: StepRecord[];
+  made: string[];
+}
+
+/** Attaches a step's completed changes to its error, so a failing step doesn't lose them. */
+function withPartial(error: unknown, partial: PartialOutcome): unknown {
+  if (error && typeof error === "object") Object.assign(error, { partial });
+  return error;
+}
+
+function partialOf(error: unknown): PartialOutcome | undefined {
+  const p = (error as { partial?: PartialOutcome } | undefined)?.partial;
+  return p && Array.isArray(p.records) && Array.isArray(p.made) ? p : undefined;
+}
+
 /** Runs one step on the items it applies to; the others pass through. */
 async function execStep(
   step: WorkflowStep,
@@ -279,13 +296,21 @@ async function execStep(
         consumed.push(path);
         return result.path;
       };
-      const outputs = step.parallel
-        ? await mapLimit(targets, 3, run, ctx.signal)
-        : await (async () => {
-            const out: string[] = [];
-            for (const t of targets) out.push(await run(t));
-            return out;
-          })();
+      let outputs: string[];
+      try {
+        outputs = step.parallel
+          ? await mapLimit(targets, 3, run, ctx.signal)
+          : await (async () => {
+              const out: string[] = [];
+              for (const t of targets) out.push(await run(t));
+              return out;
+            })();
+      } catch (error) {
+        throw withPartial(error, {
+          records: items2.length ? [{ type: "convert", label, items: items2 }] : [],
+          made,
+        });
+      }
       if (unsupported.size) notes.push(skippedNote(unsupported));
       return {
         outputs: [...outputs, ...passThrough],
@@ -343,20 +368,28 @@ async function execStep(
       const createdFolders = await ensureDestination(dest);
       const recs: OperationItem[] = [];
       const outputs: string[] = [];
-      for (const path of targets) {
-        if (step.type === "move" && dirname(path) === dest) {
-          outputs.push(path);
-          continue;
+      try {
+        for (const path of targets) {
+          if (step.type === "move" && dirname(path) === dest) {
+            outputs.push(path);
+            continue;
+          }
+          const result =
+            step.type === "copy" ? await copyInto(path, dest, ctx.handlers) : await moveInto(path, dest, ctx.handlers);
+          if (result.status !== "created") {
+            outputs.push(path);
+            continue;
+          }
+          const item = await produced(result.path);
+          if (item) recs.push(step.type === "move" ? { ...item, originalPath: path } : item);
+          outputs.push(result.path);
         }
-        const result =
-          step.type === "copy" ? await copyInto(path, dest, ctx.handlers) : await moveInto(path, dest, ctx.handlers);
-        if (result.status !== "created") {
-          outputs.push(path);
-          continue;
-        }
-        const item = await produced(result.path);
-        if (item) recs.push(step.type === "move" ? { ...item, originalPath: path } : item);
-        outputs.push(result.path);
+      } catch (error) {
+        throw withPartial(error, {
+          records:
+            recs.length || createdFolders.length ? [{ type: step.type, label, items: recs, createdFolders }] : [],
+          made: [],
+        });
       }
       return {
         outputs: [...outputs, ...passThrough],
@@ -371,31 +404,39 @@ async function execStep(
       const records: StepRecord[] = [];
       const byParent = new Map<string, string[]>();
       for (const t of targets) byParent.set(dirname(t), [...(byParent.get(dirname(t)) ?? []), t]);
-      for (const [root, paths] of byParent) {
-        const entries = (await Promise.all(paths.map(entryOf))) as unknown as ScanEntry[];
-        const match = compileFilter({ ...rule.filter, includeFolders: rule.filter.includeFolders });
-        const plan = await planOrganize(root, entries.filter(match), rule, (d) => readdir(d).catch(() => undefined));
-        const run = await executeMoves(root, plan);
-        const moved = new Map(run.items.map((i) => [i.originalPath as string, i.path]));
-        outputs.push(...paths.map((p) => moved.get(p) ?? p));
-        if (run.items.length || run.createdFolders.length)
-          records.push({ type: "organize", label, items: run.items, createdFolders: run.createdFolders });
-        if (run.failed.length) notes.push(`${run.failed.length} not moved`);
+      try {
+        for (const [root, paths] of byParent) {
+          const entries = (await Promise.all(paths.map(entryOf))) as unknown as ScanEntry[];
+          const match = compileFilter({ ...rule.filter, includeFolders: rule.filter.includeFolders });
+          const plan = await planOrganize(root, entries.filter(match), rule, (d) => readdir(d).catch(() => undefined));
+          const run = await executeMoves(root, plan);
+          const moved = new Map(run.items.map((i) => [i.originalPath as string, i.path]));
+          outputs.push(...paths.map((p) => moved.get(p) ?? p));
+          if (run.items.length || run.createdFolders.length)
+            records.push({ type: "organize", label, items: run.items, createdFolders: run.createdFolders });
+          if (run.failed.length) notes.push(`${run.failed.length} not moved`);
+        }
+      } catch (error) {
+        throw withPartial(error, { records, made: [] });
       }
       return { outputs: [...outputs, ...passThrough], records, notes };
     }
     case "formatData": {
       if (!ctx.backupRoot) throw new FileKitError("not-supported", "Formatting needs a backup folder");
       const recs: OperationItem[] = [];
-      for (const path of targets) {
-        const fmt = dataFormatOf(extensionOf(basename(path)));
-        if (!fmt) continue;
-        const text = await readFile(path, "utf8");
-        const out = fmt === "json" ? formatJson(text) : fmt === "yaml" ? formatYaml(text) : formatXml(text);
-        if (out === text) continue;
-        const { backupPath } = await replaceContents(path, out, ctx.backupRoot);
-        const print = await fingerprint(path);
-        if (print) recs.push({ path, fingerprint: print, backupPath });
+      try {
+        for (const path of targets) {
+          const fmt = dataFormatOf(extensionOf(basename(path)));
+          if (!fmt) continue;
+          const text = await readFile(path, "utf8");
+          const out = fmt === "json" ? formatJson(text) : fmt === "yaml" ? formatYaml(text) : formatXml(text);
+          if (out === text) continue;
+          const { backupPath } = await replaceContents(path, out, ctx.backupRoot);
+          const print = await fingerprint(path);
+          if (print) recs.push({ path, fingerprint: print, backupPath });
+        }
+      } catch (error) {
+        throw withPartial(error, { records: recs.length ? [{ type: "edit", label, items: recs }] : [], made: [] });
       }
       notes.push(`${recs.length} formatted`);
       return { outputs: items, records: recs.length ? [{ type: "edit", label, items: recs }] : [], notes };
@@ -417,15 +458,22 @@ async function execStep(
     }
     case "tree": {
       const recs: OperationItem[] = [];
-      for (const path of targets) {
-        if (!(await lstat(path)).isDirectory()) continue;
-        const tree = await directoryTree(path);
-        const result = await createFile(
-          { dir: path, name: "TREE.md", content: `# ${basename(path)}\n\n\`\`\`\n${tree.text}\`\`\`\n` },
-          { ...ctx.handlers, policy: "keep-both" },
-        );
-        const item = await produced(result.path);
-        if (item) recs.push(item);
+      try {
+        for (const path of targets) {
+          if (!(await lstat(path)).isDirectory()) continue;
+          const tree = await directoryTree(path);
+          const result = await createFile(
+            { dir: path, name: "TREE.md", content: `# ${basename(path)}\n\n\`\`\`\n${tree.text}\`\`\`\n` },
+            { ...ctx.handlers, policy: "keep-both" },
+          );
+          const item = await produced(result.path);
+          if (item) recs.push(item);
+        }
+      } catch (error) {
+        throw withPartial(error, {
+          records: recs.length ? [{ type: "create-file", label, items: recs }] : [],
+          made: [],
+        });
       }
       return {
         outputs: items,
@@ -503,6 +551,20 @@ export async function runWorkflow(paths: string[], workflow: Workflow, ctx: Work
         break;
       } catch (error) {
         lastError = error;
+        // Keep whatever the step finished before it failed, so Undo and Roll Back can reverse it.
+        const partial = partialOf(error);
+        if (partial?.records.length) {
+          records.push(...partial.records);
+          await ctx.onRecords?.(partial.records);
+          const count = partial.records.reduce((n, r) => n + r.items.length, 0);
+          notes.push(
+            `${describeStep(step)}: ${count} change${count === 1 ? "" : "s"} made before the error can be undone`,
+          );
+        }
+        for (const m of partial?.made ?? []) {
+          const print = await fingerprint(m, { tree: true });
+          if (print) madeHere.set(m, print);
+        }
         if (ctx.signal?.aborted) break;
       }
     }

@@ -24,7 +24,11 @@ async function isEffectivelyEmpty(path: string): Promise<boolean> {
   return entries.every((entry) => IGNORABLE_NAMES.has(entry));
 }
 
-async function checkItem(item: OperationItem, emptyFolderRequired: boolean): Promise<{ ok: true } | ItemOutcome> {
+async function checkItem(
+  item: OperationItem,
+  emptyFolderRequired: boolean,
+  trashing: boolean,
+): Promise<{ ok: true } | ItemOutcome> {
   const diff = await compareWithDisk(item.path, item.fingerprint);
   const name = basename(item.path);
   switch (diff) {
@@ -34,6 +38,14 @@ async function checkItem(item: OperationItem, emptyFolderRequired: boolean): Pro
       return { path: item.path, result: "refused", reason: `${name} was replaced by a different item` };
     case "modified":
       return { path: item.path, result: "refused", reason: `${name} has changed since then` };
+    case "unchecked":
+      // Moving a big folder back loses nothing; trashing it could take files added since.
+      if (!trashing) return { ok: true };
+      return {
+        path: item.path,
+        result: "refused",
+        reason: `${name} is too large to check for changes, so it wasn't moved to the Trash. Remove it yourself if you no longer need it`,
+      };
     case "same":
       if (emptyFolderRequired && item.fingerprint.isDirectory && !(await isEffectivelyEmpty(item.path))) {
         return { path: item.path, result: "refused", reason: `${name} is no longer empty` };
@@ -50,12 +62,14 @@ async function checkItem(item: OperationItem, emptyFolderRequired: boolean): Pro
 export async function undoOperation(op: FileOperation, trash: (path: string) => Promise<void>): Promise<UndoResult> {
   const outcomes: ItemOutcome[] = [];
   const relocating = isRelocating(op.type);
+  const syncing = op.type === "sync";
 
   const toRestore: OperationItem[] = [];
 
   for (const item of [...op.items].reverse()) {
     // A created folder must still be empty. Copies and extractions carry a tree digest instead.
-    const check = await checkItem(item, op.type === "create-folder");
+    const trashing = !(op.type === "metadata" || op.type === "edit" || relocating || (syncing && item.originalPath));
+    const check = await checkItem(item, op.type === "create-folder", trashing);
     if ("result" in check) {
       outcomes.push(check);
       continue;
@@ -78,7 +92,6 @@ export async function undoOperation(op: FileOperation, trash: (path: string) => 
       }
       continue;
     }
-    const syncing = op.type === "sync";
     if (op.type === "edit" || (syncing && item.backupPath)) {
       if (!item.backupPath) {
         outcomes.push({ path: item.path, result: "refused", reason: "The original wasn't backed up" });

@@ -761,7 +761,8 @@
       "description": "Base name for new files",
       "type": "textfield",
       "required": false,
-      "default": "untitled"
+      "default": "untitled",
+      "placeholder": "untitled"
     },
     {
       "name": "defaultType",
@@ -914,21 +915,24 @@
       "description": "Operations to remember (10–1000)",
       "type": "textfield",
       "required": false,
-      "default": "100"
+      "default": "100",
+      "placeholder": "100"
     },
     {
       "name": "customExtensions",
       "title": "Extra File Types",
       "description": "Comma-separated extensions to add as empty types, for example: astro, vue, lua",
       "type": "textfield",
-      "required": false
+      "required": false,
+      "placeholder": "e.g. .tf, .proto, .graphql"
     },
     {
       "name": "extraExecutablePaths",
       "title": "Extra Tool Folders",
       "description": "Colon-separated folders to search for command-line tools",
       "type": "textfield",
-      "required": false
+      "required": false,
+      "placeholder": "e.g. /opt/local/bin"
     },
     {
       "name": "maxExtractGB",
@@ -936,7 +940,8 @@
       "description": "Archives that would expand beyond this are refused",
       "type": "textfield",
       "required": false,
-      "default": "10"
+      "default": "10",
+      "placeholder": "10"
     },
     {
       "name": "imageQuality",
@@ -944,7 +949,8 @@
       "description": "1–100, used for JPEG, HEIC, AVIF, WebP and Optimize",
       "type": "textfield",
       "required": false,
-      "default": "80"
+      "default": "80",
+      "placeholder": "80"
     },
     {
       "name": "aiProvider",
@@ -987,7 +993,8 @@
       "required": false,
       "title": "Ollama Model",
       "description": "For example llama3.2 or qwen2.5. Ollama must be running on this Mac.",
-      "default": "llama3.2"
+      "default": "llama3.2",
+      "placeholder": "llama3.2"
     },
     {
       "name": "aiBaseUrl",
@@ -995,7 +1002,8 @@
       "required": false,
       "title": "OpenAI-Compatible URL",
       "description": "Base URL of an OpenAI-compatible API, such as https://api.openai.com/v1 or a local server.",
-      "default": "https://api.openai.com/v1"
+      "default": "https://api.openai.com/v1",
+      "placeholder": "https://api.openai.com/v1"
     },
     {
       "name": "aiModel",
@@ -1003,14 +1011,16 @@
       "required": false,
       "title": "OpenAI-Compatible Model",
       "description": "Model name for that service.",
-      "default": "gpt-4o-mini"
+      "default": "gpt-4o-mini",
+      "placeholder": "gpt-4o-mini"
     },
     {
       "name": "aiApiKey",
       "type": "password",
       "required": false,
       "title": "OpenAI-Compatible API Key",
-      "description": "Raycast keeps it in your Keychain. Leave it empty for local servers that need no key."
+      "description": "Raycast keeps it in your Keychain. Leave it empty for local servers that need no key.",
+      "placeholder": "sk-…"
     }
   ],
   "dependencies": {
@@ -1026,32 +1036,19 @@
     "@types/node": "26.6.11",
     "@types/papaparse": "5.5.2",
     "@types/react": "19.3.3",
-    "@types/react-dom": "19.3.0",
     "@types/turndown": "5.0.6",
-    "@vitest/coverage-v8": "5.1.1",
     "eslint": "10.15.0",
-    "fast-check": "4.11.0",
     "prettier": "3.10.1",
-    "react-dom": "19.3.1",
-    "typescript": "6.0.3",
-    "vitest": "5.1.1"
+    "typescript": "6.0.3"
   },
   "scripts": {
     "build": "ray build -e dist",
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
     "lint": "ray lint",
-    "test": "vitest run",
     "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
     "publish": "npx @raycast/api@latest publish",
-    "typecheck": "tsc --noEmit",
-    "icons": "swift scripts/render-icons.swift assets",
-    "typecheck:tests": "tsc --noEmit -p tsconfig.test.json",
-    "test:coverage": "vitest run --coverage",
-    "measure:startup": "node scripts/measure-startup.cjs",
-    "stress": "vitest run --config vitest.stress.config.mts"
+    "typecheck": "tsc --noEmit"
   },
   "tools": [
     {
@@ -1091,6 +1088,340 @@
     }
   ],
   "ai": {
-    "instructions": "FileKit works on the user's files. Prefer the read-only tools to look before suggesting changes. Never claim files were changed unless run-workflow returned a result. Paths may use ~ for the home folder. For changes FileKit's commands do best (organizing, renaming, syncing, PDFs), suggest the matching FileKit command after showing a preview."
+    "instructions": "FileKit works on the user's files. Prefer the read-only tools to look before suggesting changes. Never claim files were changed unless run-workflow returned a result. Paths may use ~ for the home folder. For changes FileKit's commands do best (organizing, renaming, syncing, PDFs), suggest the matching FileKit command after showing a preview.",
+    "evals": [
+      {
+        "input": "@filekit what's taking up space in ~/Downloads?",
+        "mocks": {
+          "inspect-directory": {
+            "folder": "~/Downloads",
+            "totalMB": 2410.5,
+            "files": 312,
+            "folders": 14,
+            "truncated": false,
+            "kinds": [
+              {
+                "kind": "Video",
+                "files": 9,
+                "MB": 1520.2
+              },
+              {
+                "kind": "Installers",
+                "files": 6,
+                "MB": 610.4
+              },
+              {
+                "kind": "Images",
+                "files": 180,
+                "MB": 201.3
+              }
+            ],
+            "biggestItems": [
+              {
+                "path": "~/Downloads/Screen Recording.mov",
+                "MB": 890.1,
+                "isFolder": false
+              },
+              {
+                "path": "~/Downloads/Xcode.xip",
+                "MB": 420.0,
+                "isFolder": false
+              }
+            ],
+            "largestFiles": [
+              {
+                "path": "~/Downloads/Screen Recording.mov",
+                "MB": 890.1
+              },
+              {
+                "path": "~/Downloads/Xcode.xip",
+                "MB": 420.0
+              }
+            ],
+            "oldestFiles": [
+              {
+                "path": "~/Downloads/Tax Return 2019.pdf",
+                "modified": "2019-04-02"
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "inspect-directory",
+              "arguments": {
+                "folder": {
+                  "includes": "Downloads"
+                }
+              }
+            }
+          },
+          {
+            "includes": "Screen Recording"
+          }
+        ]
+      },
+      {
+        "input": "@filekit find PDFs larger than 5 MB in ~/Documents",
+        "mocks": {
+          "search-files": {
+            "matches": 2,
+            "totalMB": 18.5,
+            "truncated": false,
+            "files": [
+              {
+                "path": "~/Documents/Annual Report.pdf",
+                "MB": 12.4,
+                "modified": "2026-11-02",
+                "match": "name"
+              },
+              {
+                "path": "~/Documents/Scans/Lease.pdf",
+                "MB": 6.1,
+                "modified": "2026-08-19",
+                "match": "name"
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "search-files",
+              "arguments": {
+                "folder": {
+                  "includes": "Documents"
+                },
+                "largerThanMB": 5
+              }
+            }
+          },
+          {
+            "includes": "Annual Report"
+          }
+        ]
+      },
+      {
+        "input": "@filekit compare ~/Projects/Website with ~/Backups/Website",
+        "mocks": {
+          "compare-directories": {
+            "counts": {
+              "identical": 40,
+              "new": 2,
+              "modified": 3,
+              "dest-newer": 0,
+              "only-dest": 1,
+              "conflict": 0
+            },
+            "differences": [
+              {
+                "path": "src/components/Pricing.tsx",
+                "status": "new",
+                "MB": 0
+              },
+              {
+                "path": "src/components/Banner.tsx",
+                "status": "new",
+                "MB": 0
+              },
+              {
+                "path": "package.json",
+                "status": "modified",
+                "MB": 0
+              },
+              {
+                "path": "src/components/Footer.tsx",
+                "status": "only-dest",
+                "MB": 0
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "compare-directories",
+              "arguments": {
+                "source": {
+                  "includes": "Website"
+                },
+                "destination": {
+                  "includes": "Backups"
+                }
+              }
+            }
+          },
+          {
+            "includes": "Pricing"
+          }
+        ]
+      },
+      {
+        "input": "@filekit how would you organize my Downloads folder by type?",
+        "mocks": {
+          "preview-organization": {
+            "rule": "By Type",
+            "summary": "48 files into 4 folders: PDFs 7, Images 12, Archives 3, Installers 2",
+            "moves": [
+              {
+                "file": "Invoice 2041.pdf",
+                "to": "PDFs/Invoice 2041.pdf"
+              },
+              {
+                "file": "IMG_2214.HEIC",
+                "to": "Images/IMG_2214.HEIC"
+              },
+              {
+                "file": "Holiday Photos.zip",
+                "to": "Archives/Holiday Photos.zip"
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "preview-organization",
+              "arguments": {
+                "folder": {
+                  "includes": "Downloads"
+                },
+                "by": {
+                  "includes": "type"
+                }
+              }
+            }
+          },
+          {
+            "not": {
+              "callsTool": "run-workflow"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@filekit preview renaming the photos in ~/Pictures/Trip to \"Trip {n}\"",
+        "mocks": {
+          "preview-batch-rename": {
+            "changes": 3,
+            "problems": [],
+            "renames": [
+              {
+                "from": "IMG_0411.jpg",
+                "to": "Trip 1.jpg"
+              },
+              {
+                "from": "IMG_0412.jpg",
+                "to": "Trip 2.jpg"
+              },
+              {
+                "from": "IMG_0413.jpg",
+                "to": "Trip 3.jpg"
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "preview-batch-rename",
+              "arguments": {
+                "folder": {
+                  "includes": "Trip"
+                },
+                "template": {
+                  "includes": "{n}"
+                }
+              }
+            }
+          },
+          {
+            "includes": "Trip 1"
+          }
+        ]
+      },
+      {
+        "input": "@filekit which workflows do I have?",
+        "mocks": {
+          "validate-workflow": [
+            {
+              "name": "Prepare Images for Web",
+              "steps": [
+                "Keep Only Matching Files",
+                "Resize to 1600 px",
+                "Optimize Images",
+                "Remove Image Metadata"
+              ],
+              "asksFor": [],
+              "issues": []
+            },
+            {
+              "name": "Archive Old PDFs",
+              "steps": [
+                "Keep Only Matching Files",
+                "Move to ~/Archive"
+              ],
+              "asksFor": [],
+              "issues": []
+            }
+          ]
+        },
+        "expected": [
+          {
+            "callsTool": "validate-workflow"
+          },
+          {
+            "includes": "Prepare Images for Web"
+          }
+        ]
+      },
+      {
+        "input": "@filekit run my Prepare Images for Web workflow on ~/Desktop/Photos",
+        "mocks": {
+          "validate-workflow": [
+            {
+              "name": "Prepare Images for Web",
+              "steps": [
+                "Keep Only Matching Files",
+                "Resize to 1600 px",
+                "Optimize Images",
+                "Remove Image Metadata"
+              ],
+              "asksFor": [],
+              "issues": []
+            }
+          ],
+          "run-workflow": {
+            "status": "success",
+            "files": 8,
+            "outputs": [
+              "~/Desktop/Photos/IMG_0411 (1600px) (no metadata).jpg"
+            ],
+            "notes": [
+              "Keep Only Matching Files: 8 files from Photos"
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "run-workflow",
+              "arguments": {
+                "workflow": {
+                  "includes": "Prepare Images"
+                },
+                "folder": {
+                  "includes": "Photos"
+                }
+              }
+            }
+          },
+          {
+            "includes": "8"
+          }
+        ]
+      }
+    ]
   }
 }
