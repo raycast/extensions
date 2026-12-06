@@ -1,6 +1,6 @@
 # Kobbe Changelog
 
-## [New Icon] - {PR_MERGE_DATE}
+## [New Icon] - 2026-12-06
 
 - Update the extension icon to the new Kobbe logo.
 
