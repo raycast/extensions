@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { createRaycastApiMock } from "./raycastApiMock";
+import { mockSignedInTeak } from "./signedInMock";
 
 interface ToastState {
   message?: string;
@@ -11,10 +12,9 @@ interface ToastState {
 const toasts: ToastState[] = [];
 let tabs: Array<{ active: boolean; title?: string; url: string }> = [];
 
+mockSignedInTeak();
 mock.module("@raycast/api", () => ({
-  ...createRaycastApiMock(false, {
-    getPreferenceValues: () => ({ apiKey: "valid-test-key" }),
-  }),
+  ...createRaycastApiMock(false),
   BrowserExtension: { getTabs: () => Promise.resolve(tabs) },
   environment: { canAccess: () => true, isDevelopment: false },
   open: () => Promise.resolve(),

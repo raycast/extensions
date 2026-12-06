@@ -1,17 +1,22 @@
+import { useRef } from "react";
 import { Icon, List, Action, ActionPanel } from "@raycast/api";
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { getSessions, getSessionWindows } from "./sesh";
 import { checkSetup, isSetupError, renderSetupEmptyView } from "./setup";
-import { getIcon } from "./sessions";
+import { getIcon, getWorktreeAccessory, getWorktreeUrl } from "./sessions";
 import { SessionWindowsSection, WindowList, useConnect } from "./windows";
 
 export default function SearchCommand() {
   const { isConnecting, connectSession, connectWindow } = useConnect();
 
+  const noCacheRef = useRef(false);
+
   const { data, isLoading, error, revalidate } = useCachedPromise(
     async () => {
       await checkSetup();
-      const sessions = (await getSessions()) ?? [];
+      const noCache = noCacheRef.current;
+      noCacheRef.current = false;
+      const sessions = (await getSessions({ noCache })) ?? [];
       return { sessions, sessionWindows: await getSessionWindows(sessions) };
     },
     [],
@@ -33,7 +38,10 @@ export default function SearchCommand() {
       title="Refresh"
       icon={Icon.ArrowClockwise}
       shortcut={{ modifiers: ["cmd"], key: "r" }}
-      onAction={revalidate}
+      onAction={() => {
+        noCacheRef.current = true;
+        revalidate();
+      }}
     />
   );
 
@@ -76,6 +84,7 @@ export default function SearchCommand() {
               icon={getIcon(session)}
               accessories={[
                 ...(session.Alias ? [{ tag: session.Alias, tooltip: "Alias" }] : []),
+                ...(session.Worktree ? [getWorktreeAccessory(session.Worktree)] : []),
                 ...(session.Src === "tmux"
                   ? [
                       {
@@ -94,6 +103,13 @@ export default function SearchCommand() {
                       title="Search Windows"
                       icon={Icon.AppWindowList}
                       target={<WindowList session={session.Name} />}
+                    />
+                  )}
+                  {session.Worktree && (
+                    <Action.OpenInBrowser
+                      title="Open Issue or Pull Request"
+                      url={getWorktreeUrl(session.Worktree)}
+                      shortcut={{ modifiers: ["cmd"], key: "o" }}
                     />
                   )}
                   {refreshAction}
