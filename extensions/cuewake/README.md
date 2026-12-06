@@ -2,7 +2,7 @@
 
 Leave the next step on the app or website you're working in, and Cuewake shows it when you come back.
 
-This extension needs the [Cuewake](https://cuewake.app) Mac app.
+This extension needs the [Cuewake](https://cuewake.app) Mac app, a paid app ($9 one-time purchase) with a 7-day free trial.
 
 ## Commands
 

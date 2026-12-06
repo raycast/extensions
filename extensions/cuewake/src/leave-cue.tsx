@@ -9,7 +9,7 @@ import {
   useNavigation,
 } from "@raycast/api";
 import { getFavicon, usePromise } from "@raycast/utils";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { sendToCuewake } from "./link";
 import { App, cueFor, namesItsPlace, Place, rankPlaces } from "./place";
 
@@ -21,14 +21,10 @@ function iconFor(place: Place) {
     : getFavicon(`https://${place.host}`, { fallback: Icon.Globe });
 }
 
-function useHere() {
-  const [here, setHere] = useState<App>();
-  useEffect(() => {
-    getFrontmostApplication()
-      .then(setHere)
-      .catch(() => undefined);
-  }, []);
-  return here;
+/** The app you were in when Raycast opened; leaving it out is fine if macOS won't say. */
+function useHere(): App | undefined {
+  const { data } = usePromise(() => getFrontmostApplication().catch(() => undefined));
+  return data;
 }
 
 /** Step 2: where should it wait? Enter right away keeps it here; type and the app or site shows with its icon. */
@@ -127,12 +123,7 @@ export default function Command(props: LaunchProps) {
                   onAction={() => push(<ChoosePlace cue={cue} here={here} />)}
                 />
               )}
-              <Action
-                title="Leave It Here"
-                icon={Icon.Pin}
-                shortcut={{ modifiers: ["cmd"], key: "return" }}
-                onAction={() => sendToCuewake("leave", cue)}
-              />
+              <Action title="Leave It Here" icon={Icon.Pin} onAction={() => sendToCuewake("leave", cue)} />
             </ActionPanel>
           ) : undefined
         }

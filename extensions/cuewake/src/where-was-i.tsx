@@ -1,7 +1,6 @@
 import {
   Action,
   ActionPanel,
-  Application,
   Clipboard,
   closeMainWindow,
   getApplications,
@@ -11,8 +10,8 @@ import {
   open,
   showHUD,
 } from "@raycast/api";
-import { getFavicon } from "@raycast/utils";
-import { useEffect, useMemo, useState } from "react";
+import { getFavicon, usePromise } from "@raycast/utils";
+import { useMemo, useState } from "react";
 import { GET_CUEWAKE_URL, sendToCuewake } from "./link";
 import {
   ago,
@@ -25,8 +24,6 @@ import {
   readTrail,
   recentPlaces,
   sections,
-  Snapshot,
-  Trail,
   TrailPlace,
   trailLine,
 } from "./snapshot";
@@ -38,18 +35,24 @@ const kindIcon = { note: Icon.Text, checklist: Icon.CheckList, link: Icon.Link, 
  * The notch already shows cues for the place you're in, so that place isn't listed.
  */
 export default function Command() {
-  const [snapshot, setSnapshot] = useState<Snapshot | null>();
-  const [trail, setTrail] = useState<Trail | null>();
-  const [apps, setApps] = useState<Map<string, Application>>(new Map());
+  const snapshotState = usePromise(readSnapshot);
+  const trailState = usePromise(readTrail);
+  const { data: apps = new Map() } = usePromise(async () => {
+    const all = await getApplications();
+    return new Map(all.filter((a) => a.bundleId).map((a) => [a.bundleId!, a]));
+  });
   const [gone, setGone] = useState<Set<string>>(new Set());
 
-  useEffect(() => {
-    readSnapshot().then((value) => setSnapshot(value ?? null));
-    readTrail().then((value) => setTrail(value ?? null));
-    getApplications().then((all) => setApps(new Map(all.filter((a) => a.bundleId).map((a) => [a.bundleId!, a]))));
-  }, []);
+  const snapshot = snapshotState.data;
+  const trail = trailState.data;
+  const error = snapshotState.error ?? trailState.error;
 
-  const places = useMemo(() => recentPlaces(trail ?? undefined), [trail]);
+  function retry() {
+    snapshotState.revalidate();
+    trailState.revalidate();
+  }
+
+  const places = useMemo(() => recentPlaces(trail), [trail]);
   const groups = useMemo(
     () =>
       sections(
@@ -146,9 +149,11 @@ export default function Command() {
               title="Done"
               icon={Icon.Checkmark}
               shortcut={{ modifiers: ["cmd"], key: "d" }}
-              onAction={() => {
-                setGone(new Set(gone).add(cue.id));
-                sendToCuewake("done", undefined, { id: cue.id }, "Done");
+              onAction={async () => {
+                // Hide the row only once Cuewake has the request.
+                if (await sendToCuewake("done", undefined, { id: cue.id }, "Done")) {
+                  setGone((current) => new Set(current).add(cue.id));
+                }
               }}
             />
             <ActionPanel.Submenu title="Do Later" icon={Icon.Clock} shortcut={{ modifiers: ["cmd"], key: "l" }}>
@@ -191,11 +196,28 @@ export default function Command() {
   }
 
   const cueCount = groups.due.length + groups.elsewhere.length + groups.later.length;
-  const loading = snapshot === undefined || trail === undefined;
+  const loading = snapshotState.isLoading || trailState.isLoading;
+
+  if (error) {
+    return (
+      <List searchBarPlaceholder="Search where you were…">
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Couldn't read Cuewake"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={retry} />
+            </ActionPanel>
+          }
+        />
+      </List>
+    );
+  }
 
   return (
     <List isLoading={loading} searchBarPlaceholder="Search where you were…">
-      {!loading && snapshot === null && trail === null ? (
+      {!loading && snapshot === undefined && trail === undefined ? (
         <List.EmptyView
           icon={{ source: "extension-icon.png" }}
           title="Get Cuewake"

@@ -28,25 +28,38 @@ export function snapshotPath(): string {
   return join(homedir(), "Library", "Application Support", folder, "Integrations", "cues-v1.json");
 }
 
-/** undefined only when the file isn't there (no app, or nothing written yet); anything unreadable reads as empty. */
+/** Reads a file Cuewake writes. undefined when it isn't there (no app, or nothing written yet); other failures throw. */
+async function readCuewakeFile(path: string): Promise<string | undefined> {
+  try {
+    return await readFile(path, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw new Error("Couldn't read Cuewake's data. Check that Raycast can access your Library folder.");
+  }
+}
+
+function parseCuewakeJSON(raw: string): unknown {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    throw new Error("Cuewake's data couldn't be read. Open Cuewake once to rewrite it.");
+  }
+}
+
+const unsupported = () =>
+  new Error("This Cuewake version writes data this extension doesn't know yet. Update the extension.");
+
+/** undefined only when the file isn't there; a file that can't be read or understood throws, so the view can show it. */
 export async function readSnapshot(): Promise<Snapshot | undefined> {
-  let raw: string;
-  try {
-    raw = await readFile(snapshotPath(), "utf8");
-  } catch {
-    return undefined;
-  }
+  const raw = await readCuewakeFile(snapshotPath());
+  if (raw === undefined) return undefined;
   const empty: Snapshot = { version: 1, updatedAt: "", cues: [] };
-  try {
-    const parsed = JSON.parse(raw) as Snapshot;
-    if (parsed.version !== 1 || !Array.isArray(parsed.cues)) return empty;
-    const cues = parsed.cues
-      .filter((cue) => typeof cue?.text === "string" && typeof cue.place?.name === "string")
-      .map((cue) => ({ ...cue, id: String(cue.id) }));
-    return { ...empty, updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : "", cues };
-  } catch {
-    return empty;
-  }
+  const parsed = parseCuewakeJSON(raw) as Snapshot;
+  if (parsed?.version !== 1 || !Array.isArray(parsed.cues)) throw unsupported();
+  const cues = parsed.cues
+    .filter((cue) => typeof cue?.text === "string" && typeof cue.place?.name === "string")
+    .map((cue) => ({ ...cue, id: String(cue.id) }));
+  return { ...empty, updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : "", cues };
 }
 
 export type Sections = { here: Cue[]; due: Cue[]; elsewhere: Cue[]; later: Cue[] };
@@ -122,34 +135,26 @@ export type TrailPlace = {
 };
 export type Trail = { version: number; updatedAt: string; current?: string; places: TrailPlace[] };
 
-/** undefined only when the file isn't there; anything unreadable reads as empty. */
+/** undefined only when the file isn't there; a file that can't be read or understood throws, so the view can show it. */
 export async function readTrail(): Promise<Trail | undefined> {
-  let raw: string;
-  try {
-    raw = await readFile(snapshotPath().replace(/cues-v1\.json$/, "trail-v1.json"), "utf8");
-  } catch {
-    return undefined;
-  }
+  const raw = await readCuewakeFile(snapshotPath().replace(/cues-v1\.json$/, "trail-v1.json"));
+  if (raw === undefined) return undefined;
   const empty: Trail = { version: 1, updatedAt: "", places: [] };
-  try {
-    const parsed = JSON.parse(raw) as Trail;
-    if (parsed.version !== 1 || !Array.isArray(parsed.places)) return empty;
-    const places = parsed.places
-      .filter((place) => typeof place?.key === "string" && typeof place?.name === "string")
-      .map((place) => ({
-        ...place,
-        score: Number(place.score) || 0,
-        url: typeof place.url === "string" ? place.url : undefined,
-      }));
-    return {
-      ...empty,
-      updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : "",
-      current: typeof parsed.current === "string" ? parsed.current : undefined,
-      places,
-    };
-  } catch {
-    return empty;
-  }
+  const parsed = parseCuewakeJSON(raw) as Trail;
+  if (parsed?.version !== 1 || !Array.isArray(parsed.places)) throw unsupported();
+  const places = parsed.places
+    .filter((place) => typeof place?.key === "string" && typeof place?.name === "string")
+    .map((place) => ({
+      ...place,
+      score: Number(place.score) || 0,
+      url: typeof place.url === "string" ? place.url : undefined,
+    }));
+  return {
+    ...empty,
+    updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : "",
+    current: typeof parsed.current === "string" ? parsed.current : undefined,
+    places,
+  };
 }
 
 /** Ranked places only (Cuewake scores them), never the one you're in. */
