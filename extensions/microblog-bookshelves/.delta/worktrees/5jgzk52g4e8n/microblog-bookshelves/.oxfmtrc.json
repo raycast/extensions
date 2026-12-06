@@ -1,5 +1,0 @@
-{
-  "$schema": "./node_modules/oxfmt/configuration_schema.json",
-  "printWidth": 120,
-  "ignorePatterns": ["raycast-env.d.ts", "package-lock.json"]
-}
