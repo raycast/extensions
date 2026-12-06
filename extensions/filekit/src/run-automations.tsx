@@ -1,0 +1,80 @@
+import { environment, LaunchType, showHUD } from "@raycast/api";
+import { join } from "node:path";
+import { executeWorkflow } from "./lib/actions/workflow-flows";
+import { getPrefs } from "./lib/prefs";
+import { raycastStorage } from "./lib/storage/kv";
+import {
+  type AutomationState,
+  blockedReason,
+  createAutomationStateStore,
+  createAutomationStore,
+  isDue,
+  newFiles,
+  noteBackgroundRun,
+  snapshotFolder,
+} from "./lib/workflows/automation";
+import { createWorkflowStore } from "./lib/workflows/engine";
+import { defaultInputValues } from "./lib/workflows/variables";
+
+/**
+ * Runs due automations. Raycast starts this every 10 minutes in the background (and you can run it
+ * yourself). Each run is in Workflow History with Roll Back.
+ */
+export default async function Command() {
+  const prefs = getPrefs();
+  if (environment.launchType === LaunchType.Background) await noteBackgroundRun(raycastStorage);
+  const [automations, workflows] = await Promise.all([
+    createAutomationStore(raycastStorage).read(),
+    createWorkflowStore(raycastStorage).read(),
+  ]);
+  const stateStore = createAutomationStateStore(raycastStorage);
+  const state = await stateStore.read();
+  const now = Date.now();
+  let ran = 0;
+  for (const a of automations) {
+    const workflow = workflows.find((w) => w.id === a.workflowId);
+    const s: AutomationState = { ...(state[a.workflowId] ?? {}), lastCheck: now };
+    const blocked = blockedReason(a, workflow);
+    if (blocked || !workflow || !isDue(a, state[a.workflowId], now)) {
+      state[a.workflowId] = { ...s, ...(blocked ? { lastResult: blocked } : {}) };
+      continue;
+    }
+    try {
+      const snapshot = await snapshotFolder(a.folder);
+      let names = Object.keys(snapshot).sort();
+      if (a.kind === "watch") {
+        const r = newFiles(snapshot, state[a.workflowId]?.seen, now);
+        names = r.names;
+        s.seen = r.nextSeen;
+      }
+      if (names.length > 0) {
+        const { run } = await executeWorkflow(
+          names.map((n) => join(a.folder, n)),
+          workflow,
+          defaultInputValues(workflow.inputs),
+          prefs,
+          {
+            quiet: true,
+            trigger: a.kind === "watch" ? `Automatic: ${names.length} new files` : "Automatic: scheduled",
+          },
+        );
+        s.lastResult = `${run.status}: ${names.length} files`;
+        ran += 1;
+      } else if (a.kind === "schedule") s.lastResult = "Nothing to do";
+      s.lastRun = a.kind === "schedule" || names.length > 0 ? now : s.lastRun;
+    } catch (error) {
+      s.lastResult = `Failed: ${error instanceof Error ? error.message : String(error)}`;
+    }
+    state[a.workflowId] = s;
+  }
+  await stateStore.write(state);
+  if (environment.launchType === LaunchType.UserInitiated) {
+    await showHUD(
+      automations.length === 0
+        ? "No automations set up"
+        : ran
+          ? `Ran ${ran} automation${ran === 1 ? "" : "s"}`
+          : "Nothing was due",
+    );
+  }
+}

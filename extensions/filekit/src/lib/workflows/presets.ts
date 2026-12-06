@@ -1,0 +1,99 @@
+import { randomUUID } from "node:crypto";
+import { DEFAULT_RULES } from "../rename/plan";
+import type { Workflow } from "./types";
+
+function wf(name: string, rest: Omit<Workflow, "id" | "name">): Workflow {
+  return { id: `workflow-${randomUUID()}`, name, ...rest };
+}
+
+/** Ready-made workflows to start from. Each call returns fresh copies with new ids. */
+export function workflowPresets(): { description: string; workflow: Workflow }[] {
+  return [
+    {
+      description: "PNG screenshots over 1 MB → JPEG → 1920 px → screenshot-date-n → ~/Pictures/Screenshots",
+      workflow: wf("Optimize Screenshots", {
+        removeIntermediates: true,
+        inputs: [],
+        steps: [
+          {
+            type: "filter",
+            filter: { extensions: ["png"], namePattern: "^(Screenshot|Screen Shot|CleanShot)", minBytes: 1_000_000 },
+          },
+          { type: "convert", conversionId: "image:jpg" },
+          { type: "convert", conversionId: "image:resize", maxDimension: 1920 },
+          { type: "rename", rules: { ...DEFAULT_RULES, template: "screenshot-{date}-{n}", pad: 2 } },
+          { type: "move", destination: "~/Pictures/Screenshots" },
+          { type: "copyPaths", format: "path" },
+        ],
+      }),
+    },
+    {
+      description: "Sort the selected files into folders by type (preview first with Dry Run)",
+      workflow: wf("Clean Downloads", {
+        removeIntermediates: true,
+        inputs: [],
+        steps: [{ type: "organize", ruleId: "preset-by-type" }],
+      }),
+    },
+    {
+      description: "Markdown → Word, date prefix, then one zip named after your input",
+      workflow: wf("Prepare Documents", {
+        removeIntermediates: false,
+        inputs: [{ key: "package", label: "Archive Name", defaultValue: "Documents" }],
+        steps: [
+          { type: "convert", conversionId: "doc:docx" },
+          { type: "filter", filter: { extensions: ["docx", "pdf", "rtf", "pages"] } },
+          { type: "rename", rules: { ...DEFAULT_RULES, prefix: "{date} " } },
+          { type: "compress", name: "{input.package} {date}" },
+        ],
+      }),
+    },
+    {
+      description: "Copy to ~/Backups, zip the copies, and write a SHA256SUMS next to the zip",
+      workflow: wf("Developer Backup", {
+        removeIntermediates: true,
+        inputs: [{ key: "project", label: "Backup Name", defaultValue: "backup" }],
+        steps: [
+          { type: "copy", destination: "~/Backups/{input.project} {date}" },
+          { type: "compress", name: "{input.project} {date}" },
+          { type: "checksum" },
+        ],
+      }),
+    },
+    {
+      description: "1600 px, smaller files, no location or camera metadata",
+      workflow: wf("Prepare Images for Web", {
+        removeIntermediates: true,
+        inputs: [],
+        steps: [
+          { type: "filter", filter: { kinds: ["Images"] } },
+          { type: "convert", conversionId: "image:resize", maxDimension: 1600, parallel: true },
+          { type: "convert", conversionId: "image:optimize", parallel: true, onError: "skip" },
+          { type: "convert", conversionId: "image:strip-metadata", parallel: true },
+        ],
+      }),
+    },
+    {
+      description: "Write a TREE.md into each selected folder",
+      workflow: wf("Export Project Structure", { removeIntermediates: false, inputs: [], steps: [{ type: "tree" }] }),
+    },
+    {
+      description: "Format JSON and YAML in place (Undo restores), then save YAML copies of JSON files",
+      workflow: wf("Process Data Files", {
+        removeIntermediates: false,
+        inputs: [],
+        steps: [
+          { type: "filter", filter: { extensions: ["json", "yaml", "yml", "xml"] } },
+          { type: "formatData" },
+          { type: "convert", conversionId: "data:yaml", when: { extensions: ["json"] } },
+        ],
+      }),
+    },
+  ];
+}
+
+/** The two simplest presets, for the "Add Example Workflows" action. */
+export function exampleWorkflows(): Workflow[] {
+  const all = workflowPresets();
+  return [all[4].workflow, all[5].workflow];
+}

@@ -1,0 +1,1096 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "filekit",
+  "title": "FileKit",
+  "description": "Chain Finder file actions into workflows you can preview and undo: create, rename, convert, organize, sync, compress and protect files, all on your Mac.",
+  "icon": "extension-icon.png",
+  "author": "nader_mandalawi",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity",
+    "Developer Tools"
+  ],
+  "license": "MIT",
+  "keywords": [
+    "file",
+    "finder",
+    "workflow",
+    "undo",
+    "automation",
+    "batch rename",
+    "new file",
+    "template",
+    "convert",
+    "organize",
+    "sync",
+    "pdf"
+  ],
+  "commands": [
+    {
+      "name": "filekit-home",
+      "title": "FileKit",
+      "subtitle": "Home",
+      "description": "Every FileKit command, the actions that fit your Finder selection, workflows, pins and recent activity",
+      "mode": "view",
+      "icon": "extension-icon.png"
+    },
+    {
+      "name": "new-file",
+      "title": "New File",
+      "subtitle": "FileKit",
+      "description": "Pick a file type and create it in the focused Finder folder",
+      "mode": "view",
+      "icon": "new-file.png"
+    },
+    {
+      "name": "quick-new-file",
+      "title": "Quick New File",
+      "subtitle": "FileKit",
+      "description": "Type a filename such as notes.md and create it right away",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "name",
+          "placeholder": "notes.md",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "icon": "quick-new-file.png"
+    },
+    {
+      "name": "new-from-clipboard",
+      "title": "New File from Clipboard",
+      "subtitle": "FileKit",
+      "description": "Save the clipboard as a file, detecting its type",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "name",
+          "placeholder": "Name (optional)",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "icon": "new-from-clipboard.png",
+      "disabledByDefault": true
+    },
+    {
+      "name": "new-from-clipboard-as",
+      "title": "New File from Clipboard as…",
+      "subtitle": "FileKit",
+      "description": "Save the clipboard as a file, choosing its type",
+      "mode": "view",
+      "disabledByDefault": true,
+      "icon": "new-from-clipboard-as.png"
+    },
+    {
+      "name": "new-folder",
+      "title": "New Folder",
+      "subtitle": "FileKit",
+      "description": "Create a folder in the focused Finder folder",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "name",
+          "placeholder": "Name (optional)",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "icon": "new-folder.png"
+    },
+    {
+      "name": "undo-last-operation",
+      "title": "Undo Last FileKit Operation",
+      "subtitle": "FileKit",
+      "description": "Undo the last create, copy, move, or rename if nothing has changed since",
+      "mode": "no-view",
+      "icon": "undo-last-operation.png"
+    },
+    {
+      "name": "diagnostics",
+      "title": "FileKit Diagnostics",
+      "subtitle": "FileKit",
+      "description": "Check Finder access, folders, storage, and optional tools",
+      "mode": "view",
+      "disabledByDefault": true,
+      "icon": "diagnostics.png"
+    },
+    {
+      "name": "file-actions",
+      "title": "File Actions",
+      "description": "Every action for the Finder selection in one searchable list",
+      "mode": "view",
+      "subtitle": "FileKit",
+      "icon": "file-actions.png"
+    },
+    {
+      "name": "organize-toolkit",
+      "title": "Organize Toolkit",
+      "description": "Organize, rename, find duplicates, clean up, sync and archive, in one place",
+      "mode": "view",
+      "subtitle": "FileKit",
+      "icon": "organize-toolkit.png"
+    },
+    {
+      "name": "finder-toolkit",
+      "title": "Finder Toolkit",
+      "description": "Go to folders, Quick Look, file info, tags, dates, copy, move and clipboard tools",
+      "mode": "view",
+      "subtitle": "FileKit",
+      "icon": "finder-toolkit.png"
+    },
+    {
+      "name": "developer-toolkit",
+      "title": "Developer Toolkit",
+      "description": "Project tools, data formatting, compare, search and replace, checksums, and opening in your apps",
+      "mode": "view",
+      "subtitle": "FileKit",
+      "icon": "developer-toolkit.png"
+    },
+    {
+      "name": "automation-toolkit",
+      "title": "Workflows & Automation",
+      "description": "Run and manage workflows, Ask FileKit, templates, history, backups and diagnostics",
+      "mode": "view",
+      "subtitle": "FileKit",
+      "icon": "automation-toolkit.png"
+    },
+    {
+      "name": "copy-path",
+      "title": "Copy Path",
+      "description": "Copy the full paths of the selected Finder items",
+      "mode": "no-view",
+      "subtitle": "FileKit",
+      "icon": "copy-path.png"
+    },
+    {
+      "name": "copy-relative-path",
+      "title": "Copy Relative Path",
+      "description": "Copy paths relative to the git project root",
+      "mode": "no-view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "copy-relative-path.png"
+    },
+    {
+      "name": "copy-filename",
+      "title": "Copy Filename",
+      "description": "Copy the names of the selected Finder items",
+      "mode": "no-view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "copy-filename.png"
+    },
+    {
+      "name": "copy-file-contents",
+      "title": "Copy File Contents",
+      "description": "Copy the text of the selected files",
+      "mode": "no-view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "copy-file-contents.png"
+    },
+    {
+      "name": "cut-files",
+      "title": "Cut Files",
+      "description": "Mark the selected items to move with Paste Here",
+      "mode": "no-view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "cut-files.png"
+    },
+    {
+      "name": "paste-here",
+      "title": "Paste Here",
+      "description": "Move cut items into the focused Finder folder",
+      "mode": "no-view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "paste-here.png"
+    },
+    {
+      "name": "duplicate-files",
+      "title": "Duplicate Files",
+      "description": "Duplicate the selected items next to themselves",
+      "mode": "no-view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "duplicate-files.png"
+    },
+    {
+      "name": "copy-to",
+      "title": "Copy to…",
+      "description": "Copy the selected items to a favorite, recent, or open folder",
+      "mode": "view",
+      "subtitle": "FileKit",
+      "icon": "copy-to.png",
+      "disabledByDefault": true
+    },
+    {
+      "name": "move-to",
+      "title": "Move to…",
+      "description": "Move the selected items to a favorite, recent, or open folder",
+      "mode": "view",
+      "subtitle": "FileKit",
+      "icon": "move-to.png",
+      "disabledByDefault": true
+    },
+    {
+      "name": "open-in-terminal",
+      "title": "Open in Terminal",
+      "description": "Open the selected folder in your terminal",
+      "mode": "no-view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "open-in-terminal.png"
+    },
+    {
+      "name": "open-in-editor",
+      "title": "Open in Editor",
+      "description": "Open the selected items in your editor",
+      "mode": "no-view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "open-in-editor.png"
+    },
+    {
+      "name": "manage-favorite-folders",
+      "title": "Manage Favorite Folders",
+      "description": "Folders shown first in Copy To and Move To",
+      "mode": "view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "manage-favorite-folders.png"
+    },
+    {
+      "name": "batch-rename",
+      "title": "Batch Rename",
+      "description": "Rename the selected items with find and replace, numbering, case and extension rules",
+      "mode": "view",
+      "subtitle": "FileKit",
+      "icon": "batch-rename.png"
+    },
+    {
+      "name": "compress-files",
+      "title": "Compress to Zip",
+      "description": "Zip the selected items next to them",
+      "mode": "no-view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "compress-files.png"
+    },
+    {
+      "name": "extract-archive",
+      "title": "Extract Archive",
+      "description": "Safely extract the selected zip or tar archives into a new folder",
+      "mode": "no-view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "extract-archive.png"
+    },
+    {
+      "name": "file-info",
+      "title": "File Info",
+      "description": "Size, kind, dates, dimensions and permissions of the selected items",
+      "mode": "view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "file-info.png"
+    },
+    {
+      "name": "checksum",
+      "title": "Calculate Checksum",
+      "description": "MD5, SHA-1, SHA-256 and SHA-512, compared with a copied checksum",
+      "mode": "view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "checksum.png"
+    },
+    {
+      "name": "operation-history",
+      "title": "FileKit History",
+      "description": "Recent FileKit operations, each with Undo",
+      "mode": "view",
+      "subtitle": "FileKit",
+      "icon": "operation-history.png",
+      "disabledByDefault": true
+    },
+    {
+      "name": "convert-files",
+      "title": "Convert Files",
+      "description": "Convert images, documents, data, audio and video, using built-in macOS tools",
+      "mode": "view",
+      "subtitle": "FileKit",
+      "icon": "convert-files.png"
+    },
+    {
+      "name": "resize-images",
+      "title": "Resize Images",
+      "description": "Scale the selected images to a maximum size",
+      "mode": "view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "resize-images.png"
+    },
+    {
+      "name": "remove-image-metadata",
+      "title": "Remove Image Metadata",
+      "description": "Save copies of the selected images without GPS, camera and other metadata",
+      "mode": "no-view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "remove-image-metadata.png"
+    },
+    {
+      "name": "optimize-images",
+      "title": "Optimize Images",
+      "description": "Save smaller copies of the selected JPEG, HEIC or AVIF images",
+      "mode": "no-view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "optimize-images.png"
+    },
+    {
+      "name": "pdf-toolkit",
+      "title": "PDF Toolkit",
+      "subtitle": "FileKit",
+      "description": "Merge, split, extract, rotate and compress PDFs, recognize text, protect with a password, add watermarks and page numbers, and turn images into PDFs, all on your Mac.",
+      "mode": "view",
+      "icon": "pdf-toolkit.png",
+      "keywords": [
+        "pdf",
+        "merge",
+        "split",
+        "ocr",
+        "compress",
+        "watermark",
+        "password"
+      ]
+    },
+    {
+      "name": "recognize-text",
+      "title": "Recognize Text",
+      "subtitle": "FileKit",
+      "description": "Reads the text in selected images and PDFs, or in a screenshot on the clipboard, with Apple Vision on your Mac.",
+      "mode": "view",
+      "disabledByDefault": true,
+      "icon": "recognize-text.png",
+      "keywords": [
+        "ocr",
+        "scan",
+        "screenshot",
+        "text",
+        "vision"
+      ]
+    },
+    {
+      "name": "media-toolkit",
+      "title": "Media Toolkit",
+      "subtitle": "FileKit",
+      "description": "Edit images, video and audio on your Mac: crop, rotate, borders, thumbnails, watermarks, contact sheets, palettes and photo info; trim, split, compress, frames and remove audio; bit rate, tags and artwork. Saves presets.",
+      "mode": "view",
+      "icon": "media-toolkit.png",
+      "keywords": [
+        "image",
+        "video",
+        "audio",
+        "trim",
+        "crop",
+        "frames",
+        "exif"
+      ]
+    },
+    {
+      "name": "security-privacy",
+      "title": "Security & Privacy",
+      "subtitle": "FileKit",
+      "description": "Secure Share, encrypted disk images, privacy reports, metadata removal, secret and personal-data scans, redaction, permissions and code signatures.",
+      "mode": "view",
+      "icon": "security-privacy.png",
+      "keywords": [
+        "encrypt",
+        "password",
+        "privacy",
+        "metadata",
+        "secrets",
+        "redact",
+        "permissions"
+      ]
+    },
+    {
+      "name": "ask-filekit",
+      "title": "Ask FileKit",
+      "subtitle": "FileKit",
+      "description": "Describe what to do with your files in plain words and get a plan made of FileKit's own safe steps to preview, run or save as a workflow. Works offline with built-in rules, or with Raycast AI, Ollama or an OpenAI-compatible service.",
+      "mode": "view",
+      "disabledByDefault": true,
+      "icon": "ask-filekit.png",
+      "keywords": [
+        "ai",
+        "natural language",
+        "plan",
+        "assistant"
+      ]
+    },
+    {
+      "name": "manage-templates",
+      "title": "Manage File Templates",
+      "description": "Create your own file types and starter content for New File",
+      "mode": "view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "manage-templates.png"
+    },
+    {
+      "name": "create-project",
+      "title": "Create Project",
+      "description": "Start a new project folder from a built-in or saved project template",
+      "mode": "view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "create-project.png"
+    },
+    {
+      "name": "manage-workflows",
+      "title": "Manage Workflows",
+      "description": "Build reusable chains of steps such as resize, rename, zip and move",
+      "mode": "view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "manage-workflows.png"
+    },
+    {
+      "name": "run-workflow",
+      "title": "Run Workflow",
+      "description": "Run a saved workflow on the selected Finder items",
+      "mode": "view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "run-workflow.png"
+    },
+    {
+      "name": "run-automations",
+      "title": "Run FileKit Automations",
+      "subtitle": "FileKit",
+      "description": "Runs workflows you set to run on a schedule or on new files in a folder. Off until you need it: turn it on after setting up an automation, and Raycast runs it every 10 minutes.",
+      "mode": "no-view",
+      "interval": "10m",
+      "icon": "run-workflow.png",
+      "disabledByDefault": true
+    },
+    {
+      "name": "import-export-settings",
+      "title": "Import & Export Settings",
+      "description": "Back up or move your templates, workflows and favorite folders",
+      "mode": "view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "import-export-settings.png"
+    },
+    {
+      "name": "open-in-git-client",
+      "title": "Open in Git Client",
+      "description": "Open the git project of the selection in Tower, Fork, GitHub Desktop or your chosen client",
+      "mode": "no-view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "open-in-git-client.png"
+    },
+    {
+      "name": "smart-organize",
+      "title": "Smart Organize",
+      "description": "Preview and sort a folder by type, date or your own rules, with Undo",
+      "mode": "view",
+      "subtitle": "FileKit",
+      "icon": "smart-organize.png",
+      "disabledByDefault": true
+    },
+    {
+      "name": "compare-sync",
+      "title": "Compare & Sync",
+      "subtitle": "FileKit",
+      "description": "Compare two folders and sync them safely: update, mirror or two-way, with a preview, undo, saved backup profiles, verify and restore.",
+      "mode": "view",
+      "icon": "compare-sync.png",
+      "keywords": [
+        "sync",
+        "backup",
+        "mirror",
+        "compare",
+        "folders",
+        "diff"
+      ],
+      "disabledByDefault": true
+    },
+    {
+      "name": "manage-organize-rules",
+      "title": "Manage Organize Rules",
+      "description": "Create and edit reusable rules for Smart Organize",
+      "mode": "view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "manage-organize-rules.png"
+    },
+    {
+      "name": "find-duplicates",
+      "title": "Find Duplicates",
+      "description": "Find files with identical contents and clear out the extra copies",
+      "mode": "view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "find-duplicates.png"
+    },
+    {
+      "name": "analyze-folder",
+      "title": "Analyze Folder",
+      "description": "See what takes up space: contents, kinds, extensions, largest and oldest files",
+      "mode": "view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "analyze-folder.png"
+    },
+    {
+      "name": "clean-up-storage",
+      "title": "Storage Cleanup",
+      "description": "Find large files, old files and empty folders, and review them before removing",
+      "mode": "view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "clean-up-storage.png"
+    },
+    {
+      "name": "select-files",
+      "title": "Select Files",
+      "description": "Find files by kind, name, size or age, then act on all of them",
+      "mode": "view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "select-files.png"
+    },
+    {
+      "name": "format-data",
+      "title": "Format & Validate Data",
+      "description": "Validate, format, minify or sort JSON, YAML and XML files with a preview",
+      "mode": "view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "format-data.png"
+    },
+    {
+      "name": "compare-files",
+      "title": "Compare Files",
+      "description": "Diff two selected files, or one file with the clipboard",
+      "mode": "view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "compare-files.png"
+    },
+    {
+      "name": "directory-tree",
+      "title": "Directory Tree",
+      "description": "A tree of the folder that respects .gitignore, to copy or save as TREE.md",
+      "mode": "view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "directory-tree.png"
+    },
+    {
+      "name": "search-in-files",
+      "title": "Search in Files",
+      "description": "Find text or a pattern in the selected files or folder and open it in your editor",
+      "mode": "view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "search-in-files.png"
+    },
+    {
+      "name": "transform-text",
+      "title": "Transform Text Files",
+      "description": "Line endings, BOM, trailing spaces, UTF-8, Base64, counts, split and merge",
+      "mode": "view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "transform-text.png"
+    },
+    {
+      "name": "project-inspector",
+      "title": "Project Inspector",
+      "description": "Languages, lines of code and dependencies of a project, plus snapshots",
+      "mode": "view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "project-inspector.png"
+    },
+    {
+      "name": "export-project-context",
+      "title": "Export Project Context",
+      "subtitle": "FileKit",
+      "description": "Collect a project's source into one Markdown, text, XML or JSON file for an AI assistant, following .gitignore and leaving out dependencies, build output, binaries and anything that looks like a secret, with a token estimate.",
+      "mode": "view",
+      "disabledByDefault": true,
+      "icon": "export-project-context.png",
+      "keywords": [
+        "ai",
+        "llm",
+        "claude",
+        "prompt",
+        "codebase"
+      ]
+    },
+    {
+      "name": "checksum-manifest",
+      "title": "Checksum Manifest",
+      "description": "Create or verify a SHA256SUMS file",
+      "mode": "view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "checksum-manifest.png"
+    },
+    {
+      "name": "manage-tags",
+      "title": "Manage Tags",
+      "description": "Add, remove and find Finder tags on the selection, with Undo",
+      "mode": "view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "manage-tags.png"
+    },
+    {
+      "name": "search-files",
+      "title": "Search Files",
+      "description": "Spotlight search by name, tag, kind, extension, folder or date",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "query",
+          "placeholder": "name or tag:Red",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "subtitle": "FileKit",
+      "icon": "search-files.png"
+    },
+    {
+      "name": "finder-windows",
+      "title": "Finder Windows",
+      "description": "Switch between, close, or move the selection into open Finder windows",
+      "mode": "view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "finder-windows.png"
+    },
+    {
+      "name": "go-to-folder",
+      "title": "Go to Folder",
+      "description": "Point Finder at a favorite, recent or typed folder",
+      "mode": "view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "go-to-folder.png"
+    },
+    {
+      "name": "drives",
+      "title": "Drives",
+      "description": "Mounted drives with free space; open, analyze or eject",
+      "mode": "view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "drives.png"
+    },
+    {
+      "name": "quick-look",
+      "title": "Quick Look Selection",
+      "description": "Preview the selected Finder items with Quick Look",
+      "mode": "view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "quick-look.png"
+    },
+    {
+      "name": "change-dates",
+      "title": "Change File Dates",
+      "description": "Set the created or modified date of the selection, with Undo",
+      "mode": "view",
+      "disabledByDefault": true,
+      "subtitle": "FileKit",
+      "icon": "change-dates.png"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "defaultFolder",
+      "title": "Default Folder",
+      "description": "Used when no Finder window is open. Leave empty for the Desktop.",
+      "type": "directory",
+      "required": false
+    },
+    {
+      "name": "afterCreate",
+      "title": "After Creating",
+      "description": "What to do with a new file",
+      "type": "dropdown",
+      "required": false,
+      "default": "reveal",
+      "data": [
+        {
+          "title": "Reveal in Finder",
+          "value": "reveal"
+        },
+        {
+          "title": "Open",
+          "value": "open"
+        },
+        {
+          "title": "Open and Reveal",
+          "value": "both"
+        },
+        {
+          "title": "Nothing",
+          "value": "none"
+        }
+      ]
+    },
+    {
+      "name": "defaultFileName",
+      "title": "Default Filename",
+      "description": "Base name for new files",
+      "type": "textfield",
+      "required": false,
+      "default": "untitled"
+    },
+    {
+      "name": "defaultType",
+      "title": "Default File Type",
+      "description": "Used by Quick New File when the name has no extension. New File can change it with ⌘⇧D.",
+      "type": "dropdown",
+      "required": false,
+      "default": "txt",
+      "data": [
+        {
+          "title": "Plain Text",
+          "value": "txt"
+        },
+        {
+          "title": "Markdown",
+          "value": "md"
+        },
+        {
+          "title": "JSON",
+          "value": "json"
+        },
+        {
+          "title": "TypeScript",
+          "value": "ts"
+        },
+        {
+          "title": "JavaScript",
+          "value": "js"
+        },
+        {
+          "title": "Python",
+          "value": "py"
+        },
+        {
+          "title": "HTML",
+          "value": "html"
+        },
+        {
+          "title": "Shell Script",
+          "value": "sh"
+        }
+      ]
+    },
+    {
+      "name": "includeStarterContent",
+      "label": "Include starter content",
+      "description": "Fill new files with a minimal template",
+      "type": "checkbox",
+      "required": false,
+      "default": true
+    },
+    {
+      "name": "preferredTerminal",
+      "title": "Terminal",
+      "description": "Terminal for Open in Terminal. Leave empty to use an installed terminal such as Ghostty or iTerm, else Terminal.",
+      "type": "appPicker",
+      "required": false
+    },
+    {
+      "name": "defaultEditor",
+      "title": "Code Editor",
+      "description": "For Open in Editor and for opening new code files. Leave empty to use an installed editor such as Cursor, VS Code or Zed.",
+      "type": "appPicker",
+      "required": false
+    },
+    {
+      "name": "textEditor",
+      "title": "Text & Markdown Editor",
+      "description": "For .txt, .md and other text files. Leave empty to use the Code Editor or the system default.",
+      "type": "appPicker",
+      "required": false
+    },
+    {
+      "name": "imageEditor",
+      "title": "Image Editor",
+      "description": "For Open in Image Editor and new images. Leave empty for the system default (Preview).",
+      "type": "appPicker",
+      "required": false
+    },
+    {
+      "name": "gitClient",
+      "title": "Git Client",
+      "description": "For Open in Git Client. Leave empty to use an installed client such as Tower, Fork or GitHub Desktop.",
+      "type": "appPicker",
+      "required": false
+    },
+    {
+      "name": "showFavorites",
+      "label": "Show favorite types",
+      "title": "New File List",
+      "description": "Show the Favorites section",
+      "type": "checkbox",
+      "required": false,
+      "default": true
+    },
+    {
+      "name": "showRecents",
+      "label": "Show recently used types",
+      "description": "Show the Recently Used section",
+      "type": "checkbox",
+      "required": false,
+      "default": true
+    },
+    {
+      "name": "conflictPolicy",
+      "title": "When a Name Exists",
+      "description": "FileKit never overwrites silently",
+      "type": "dropdown",
+      "required": false,
+      "default": "keep-both",
+      "data": [
+        {
+          "title": "Keep Both (add a number)",
+          "value": "keep-both"
+        },
+        {
+          "title": "Skip",
+          "value": "skip"
+        },
+        {
+          "title": "Ask Every Time",
+          "value": "ask"
+        },
+        {
+          "title": "Replace (old file goes to Trash)",
+          "value": "replace"
+        }
+      ]
+    },
+    {
+      "name": "confirmDestructive",
+      "label": "Confirm before replacing or undoing",
+      "title": "Safety",
+      "description": "Ask before moving anything to the Trash",
+      "type": "checkbox",
+      "required": false,
+      "default": true
+    },
+    {
+      "name": "operationHistory",
+      "label": "Keep operation history for Undo",
+      "description": "Stores paths and file metadata only, never contents",
+      "type": "checkbox",
+      "required": false,
+      "default": true
+    },
+    {
+      "name": "maxHistory",
+      "title": "History Size",
+      "description": "Operations to remember (10–1000)",
+      "type": "textfield",
+      "required": false,
+      "default": "100"
+    },
+    {
+      "name": "customExtensions",
+      "title": "Extra File Types",
+      "description": "Comma-separated extensions to add as empty types, for example: astro, vue, lua",
+      "type": "textfield",
+      "required": false
+    },
+    {
+      "name": "extraExecutablePaths",
+      "title": "Extra Tool Folders",
+      "description": "Colon-separated folders to search for command-line tools",
+      "type": "textfield",
+      "required": false
+    },
+    {
+      "name": "maxExtractGB",
+      "title": "Extract Size Limit (GB)",
+      "description": "Archives that would expand beyond this are refused",
+      "type": "textfield",
+      "required": false,
+      "default": "10"
+    },
+    {
+      "name": "imageQuality",
+      "title": "Image Quality",
+      "description": "1–100, used for JPEG, HEIC, AVIF, WebP and Optimize",
+      "type": "textfield",
+      "required": false,
+      "default": "80"
+    },
+    {
+      "name": "aiProvider",
+      "type": "dropdown",
+      "required": false,
+      "title": "Intelligence",
+      "description": "What powers Ask FileKit, Smart Rename, Suggest Folders and Summarize. Built-in rules work offline and need nothing else.",
+      "default": "rules",
+      "data": [
+        {
+          "title": "Built-in rules (offline, no AI)",
+          "value": "rules"
+        },
+        {
+          "title": "Raycast AI",
+          "value": "raycast"
+        },
+        {
+          "title": "Ollama (runs on this Mac)",
+          "value": "ollama"
+        },
+        {
+          "title": "OpenAI-compatible service",
+          "value": "openai"
+        }
+      ]
+    },
+    {
+      "name": "aiSendContents",
+      "type": "checkbox",
+      "required": false,
+      "title": "",
+      "label": "Allow sending file contents to online AI",
+      "description": "Off: online providers (Raycast AI, OpenAI-compatible services) only see file names and basic details. Ollama on this Mac may always read contents.",
+      "default": false
+    },
+    {
+      "name": "ollamaModel",
+      "type": "textfield",
+      "required": false,
+      "title": "Ollama Model",
+      "description": "For example llama3.2 or qwen2.5. Ollama must be running on this Mac.",
+      "default": "llama3.2"
+    },
+    {
+      "name": "aiBaseUrl",
+      "type": "textfield",
+      "required": false,
+      "title": "OpenAI-Compatible URL",
+      "description": "Base URL of an OpenAI-compatible API, such as https://api.openai.com/v1 or a local server.",
+      "default": "https://api.openai.com/v1"
+    },
+    {
+      "name": "aiModel",
+      "type": "textfield",
+      "required": false,
+      "title": "OpenAI-Compatible Model",
+      "description": "Model name for that service.",
+      "default": "gpt-4o-mini"
+    },
+    {
+      "name": "aiApiKey",
+      "type": "password",
+      "required": false,
+      "title": "OpenAI-Compatible API Key",
+      "description": "Raycast keeps it in your Keychain. Leave it empty for local servers that need no key."
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "2.15.1",
+    "@raycast/utils": "2.3.3",
+    "marked": "18.2.1",
+    "papaparse": "5.7.0",
+    "turndown": "7.2.5",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "2.2.0",
+    "@types/node": "26.6.11",
+    "@types/papaparse": "5.5.2",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@types/turndown": "5.0.6",
+    "@vitest/coverage-v8": "5.1.1",
+    "eslint": "10.15.0",
+    "fast-check": "4.11.0",
+    "prettier": "3.10.1",
+    "react-dom": "19.3.1",
+    "typescript": "6.0.3",
+    "vitest": "5.1.1"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "ray lint",
+    "test": "vitest run",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish",
+    "typecheck": "tsc --noEmit",
+    "icons": "swift scripts/render-icons.swift assets",
+    "typecheck:tests": "tsc --noEmit -p tsconfig.test.json",
+    "test:coverage": "vitest run --coverage",
+    "measure:startup": "node scripts/measure-startup.cjs",
+    "stress": "vitest run --config vitest.stress.config.mts"
+  },
+  "tools": [
+    {
+      "name": "inspect-directory",
+      "title": "Inspect Directory",
+      "description": "Size, file counts, kinds of files, biggest items and oldest files in a folder. Read-only."
+    },
+    {
+      "name": "search-files",
+      "title": "Search Files",
+      "description": "Find files in a folder by name, extension, kind, size, age and contents. Read-only."
+    },
+    {
+      "name": "compare-directories",
+      "title": "Compare Directories",
+      "description": "Compare two folders, such as a project and its backup: identical, new, changed and missing files. Read-only."
+    },
+    {
+      "name": "preview-organization",
+      "title": "Preview Organization",
+      "description": "Show where each file in a folder would go if organized by type, month, extension and similar rules. Read-only."
+    },
+    {
+      "name": "preview-batch-rename",
+      "title": "Preview Batch Rename",
+      "description": "Show the new names a batch rename would give files in a folder (find and replace, templates with dates, counters, photo and music details, case). Read-only."
+    },
+    {
+      "name": "validate-workflow",
+      "title": "List and Check Workflows",
+      "description": "List the user's FileKit workflows with their steps and check them for problems. Read-only."
+    },
+    {
+      "name": "run-workflow",
+      "title": "Run Workflow",
+      "description": "Run one of the user's FileKit workflows on the files in a folder, after the user confirms. Changes are undoable; workflows that use the Trash are refused."
+    }
+  ],
+  "ai": {
+    "instructions": "FileKit works on the user's files. Prefer the read-only tools to look before suggesting changes. Never claim files were changed unless run-workflow returned a result. Paths may use ~ for the home folder. For changes FileKit's commands do best (organizing, renaming, syncing, PDFs), suggest the matching FileKit command after showing a preview."
+  }
+}
