@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Minimo MCP Server] - {PR_MERGE_DATE}
+## [Add Minimo MCP Server] - 2026-12-07
 
 - Add Minimo to the official registry: run email, WhatsApp and SMS campaigns, automations, contacts and the shared inbox from your AI. Hosted Streamable HTTP server at https://api.minimo.it/mcp with OAuth sign-in or a Minimo API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
