@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add WebRouter MCP Server] - {PR_MERGE_DATE}
+## [Add WebRouter MCP Server] - 2026-12-07
 
 - Add WebRouter for keyless web searches and reading a selected result from a local MCP client. Requires uv and Python 3.11 or later.
 
