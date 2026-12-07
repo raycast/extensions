@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "agentpark",
+    title: "Agent Park",
+    description:
+      "Your Agent Park workspace's memory in any AI app: search what you and your team chose to keep, open a saved item, save a note when you ask, list your saves and forget one. Official server run by Spinabot. Hosted Streamable HTTP server at https://app.agentpark.si/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), no API key. An Agent Park account is required. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://app.agentpark.si/agentpark-mark-512.png",
+    homepage: "https://app.agentpark.si/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.agentpark.si/mcp"],
+    },
+    remoteUrl: "https://app.agentpark.si/mcp",
+  },
+  {
     name: "keenable",
     title: "Keenable",
     description:

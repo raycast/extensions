@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Agent Park MCP Server] - {PR_MERGE_DATE}
+
+- Add Agent Park to the official registry: your workspace's memory in any AI app (search, open a saved item, save when you ask, list and forget saves). Hosted Streamable HTTP server at https://app.agentpark.si/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Keenable MCP Server] - 2026-12-07
 
 - Add Keenable to the official registry: web search with ranked results and page fetch as clean markdown for AI agents. Hosted Streamable HTTP server at https://api.keenable.ai/mcp with an `X-API-Key` header, a direct HTTP connection in Raycast and the official `@keenable/mcp` stdio bridge for other clients. A shared keyless tier is also available.
