@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "orb",
   "title": "Orb",
-  "description": "Search Orb's tabs and Spaces, open windows, and copy links. Requires Orb 0.2.0 or later.",
+  "description": "Search Orb's tabs and Spaces, open windows, and copy links with Orb 0.2.0 or later installed.",
   "icon": "orb.png",
   "author": "dennisyilmaz",
   "license": "MIT",
