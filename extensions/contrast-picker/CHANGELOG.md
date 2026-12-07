@@ -1,6 +1,6 @@
 # Contrast Picker Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-07
 
 - Pick & Check Contrast: pick text and background colors with the native macOS eyedropper, then see the result
 - Check Contrast: type, paste or prefill colors from the last two clipboard entries
