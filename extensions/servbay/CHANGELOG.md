@@ -1,6 +1,6 @@
 # ServBay Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-07
 
 - Services, databases (create, drop), runtimes and ports, and menu bar commands
 - Websites, backups and diagnostics commands
