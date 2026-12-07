@@ -1,83 +1,66 @@
 import { Action, ActionPanel, Icon, showToast, Toast } from "@raycast/api";
-import { useEffect, useRef, useState } from "react";
-import { getCouponNotificationsEnabled, setCouponNotificationsEnabled } from "./coupon-notification-settings";
+import { showFailureToast, useLocalStorage } from "@raycast/utils";
+import { randomUUID } from "node:crypto";
+import { useEffect, useRef } from "react";
+import {
+  COUPON_NOTIFICATION_SESSION_KEY,
+  getCouponNotificationSession,
+  normalizeCouponNotificationSession,
+} from "./coupon-notification-settings";
 import { checkForNewCouponNotifications, sendTestCouponNotification } from "./coupon-notifications";
 
 export function useCouponNotifications() {
-  const [enabled, setEnabled] = useState<boolean>();
-  const current = useRef<{ enabled?: boolean; isUpdating: boolean }>({ isUpdating: false });
+  const { value, setValue, isLoading } = useLocalStorage<string | boolean | null>(
+    COUPON_NOTIFICATION_SESSION_KEY,
+    null,
+  );
+  const session = normalizeCouponNotificationSession(value);
+  const enabled = process.platform !== "darwin" || value === undefined ? undefined : session !== undefined;
+  const checkedOnOpen = useRef(false);
+  const isUpdating = useRef(false);
 
   useEffect(() => {
-    if (process.platform !== "darwin") return;
+    if (isLoading || enabled === undefined || checkedOnOpen.current) return;
+    checkedOnOpen.current = true;
+    if (session === undefined) return;
 
     let cancelled = false;
-    async function loadSettingAndCheck() {
-      let value: boolean;
-      try {
-        value = await getCouponNotificationsEnabled();
-      } catch {
-        if (cancelled) return;
-        await showToast(
-          Toast.Style.Failure,
-          "Could Not Load Coupon Notifications",
-          "Reopen this command to try again.",
-        );
-        return;
-      }
-
-      if (cancelled) return;
-      current.current.enabled = value;
-      setEnabled(value);
-      if (!value) return;
-
-      try {
-        await checkForNewCouponNotifications();
-      } catch {
-        if (cancelled) return;
-        await showToast(Toast.Style.Failure, "Could Not Check for New Coupons", "Reopen this command to try again.");
-      }
-    }
-
-    void loadSettingAndCheck();
+    void checkForNewCouponNotifications(session).catch(async (error) => {
+      if (!cancelled) await showFailureToast(error, { title: "Could Not Check for New Coupons" });
+    });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [enabled, isLoading, session]);
 
   async function toggle() {
-    const setting = current.current;
-    if (setting.enabled === undefined || setting.isUpdating) return;
+    if (enabled === undefined || isUpdating.current) return;
 
-    const next = !setting.enabled;
-    const verb = next ? "Enable" : "Disable";
-    setting.isUpdating = true;
+    const next = enabled ? null : randomUUID();
+    const verb = next === null ? "Disable" : "Enable";
+    isUpdating.current = true;
     try {
       try {
-        await setCouponNotificationsEnabled(next);
-      } catch {
-        await showToast(Toast.Style.Failure, `Could Not ${verb} Coupon Notifications`, "Try again from Actions.");
+        await setValue(next);
+        // The hook reports write errors itself, so confirm the session was saved.
+        if ((await getCouponNotificationSession()) !== (next ?? undefined)) return;
+      } catch (error) {
+        await showFailureToast(error, { title: `Could Not ${verb} Coupon Notifications` });
         return;
       }
 
-      setting.enabled = next;
-      setEnabled(next);
-
-      if (next) {
+      if (next !== null) {
         try {
-          await checkForNewCouponNotifications();
-        } catch {
-          await showToast(
-            Toast.Style.Failure,
-            "Coupon Notifications Enabled, but Check Failed",
-            "Reopen this command to try again.",
-          );
+          await checkForNewCouponNotifications(next);
+        } catch (error) {
+          await showFailureToast(error, { title: "Coupon Notifications Enabled, but Check Failed" });
           return;
         }
       }
 
-      await showToast(Toast.Style.Success, `Coupon Notifications ${next ? "Enabled" : "Disabled"}`);
+      await showToast(Toast.Style.Success, `Coupon Notifications ${next === null ? "Disabled" : "Enabled"}`);
     } finally {
-      setting.isUpdating = false;
+      isUpdating.current = false;
     }
   }
 
@@ -88,8 +71,8 @@ export function NotificationAction({ enabled, onToggle }: { enabled: boolean; on
   async function sendTestNotification() {
     try {
       await sendTestCouponNotification();
-    } catch {
-      await showToast(Toast.Style.Failure, "Could Not Request Test Notification", "Try again from Actions.");
+    } catch (error) {
+      await showFailureToast(error, { title: "Could Not Request Test Notification" });
       return;
     }
 
