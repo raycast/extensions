@@ -1,6 +1,6 @@
 # Uptimely Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-07
 
 - Search Monitors: current status, 30-day uptime, status filter, details with recent status changes and incidents, mute and unmute alerts, copy the monitored URL.
 - Recent Incidents: newest first, unresolved filter, details with the state timeline and affected monitors.
