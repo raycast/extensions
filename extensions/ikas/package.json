@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "ikas",
   "title": "ikas",
-  "description": "Search the orders, products and customers of your ikas store and follow today's sales from the menu bar. Unofficial, not affiliated with ikas.",
+  "description": "Search orders, products and customers in your ikas store and track today's sales from the menu bar with this unofficial integration.",
   "icon": "icon.png",
   "author": "merttopuz",
   "platforms": [

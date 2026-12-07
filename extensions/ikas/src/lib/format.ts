@@ -5,9 +5,9 @@ import { LOCALE } from "./locale";
 
 /** Order states other than CREATED, which shows the package status instead. */
 const ORDER_STATUSES: Record<string, string> = {
-  CANCELLED: "Cancelled",
+  CANCELLED: "Canceled",
   DRAFT: "Draft",
-  PARTIALLY_CANCELLED: "Partially Cancelled",
+  PARTIALLY_CANCELLED: "Partially Canceled",
   PARTIALLY_REFUNDED: "Partially Refunded",
   REFUNDED: "Refunded",
   REFUND_REJECTED: "Refund Rejected",
@@ -17,9 +17,12 @@ const ORDER_STATUSES: Record<string, string> = {
 
 export function formatMoney(amount: number, currency: string): string {
   try {
-    return new Intl.NumberFormat(LOCALE, { style: "currency", currency, currencyDisplay: "narrowSymbol" }).format(
-      amount,
-    );
+    return new Intl.NumberFormat(LOCALE, {
+      style: "currency",
+      currency,
+      // en-US writes lira as "TRY"; other currencies keep the symbol that tells them apart, such as CA$ and A$.
+      currencyDisplay: currency === "TRY" ? "narrowSymbol" : "symbol",
+    }).format(amount);
   } catch {
     return `${amount.toFixed(2)} ${currency}`;
   }
@@ -68,7 +71,7 @@ export function orderStatusColor(order: Order): Color {
   return packageStatusColor(order.orderPackageStatus);
 }
 
-/** The status the merchant cares about most: shipping, unless the order itself was cancelled or refunded. */
+/** The status the merchant cares about most: shipping, unless the order itself was canceled or refunded. */
 export function orderStatusText(order: Order): string {
   if (order.status !== "CREATED") return ORDER_STATUSES[order.status] ?? humanize(order.status);
   const status = order.orderPackageStatus as keyof typeof PACKAGE_STATUSES | null;
