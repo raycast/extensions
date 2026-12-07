@@ -501,17 +501,19 @@ export function TaskListItem({
                         title: "Timer stopped",
                       });
                     } else {
+                      const startedAt = Date.now();
+                      const tempEntry = {
+                        id: `temp-timer-${startedAt}`,
+                        taskId: task.id,
+                        taskTitle: task.title,
+                        startedAt,
+                        endedAt: null,
+                      };
                       const apiPromise = client.startTimer(task.id);
                       if (optimisticMutate) {
                         await optimisticMutate(apiPromise, (prev) => ({
                           ...prev,
-                          runningEntry: {
-                            id: `temp-timer-${Date.now()}`,
-                            taskId: task.id,
-                            taskTitle: task.title,
-                            startedAt: Date.now(),
-                            endedAt: null,
-                          },
+                          runningEntry: tempEntry,
                         }));
                       } else {
                         await apiPromise;

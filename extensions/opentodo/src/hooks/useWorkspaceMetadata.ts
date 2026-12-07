@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCachedPromise } from "@raycast/utils";
+import { useMemo } from "react";
 import { getOpenTodoClient } from "../api/instance";
 import type {
   Label,
@@ -13,6 +14,15 @@ import {
   writeCachedMetadata,
 } from "../lib/cache";
 import { WorkspacePartitioner } from "../lib/workspaces";
+
+const EMPTY_METADATA: OpenTodoMetadataCache = {
+  me: null,
+  workspaces: [],
+  projects: [],
+  sections: [],
+  labels: [],
+  updatedAt: 0,
+};
 
 export async function fetchWorkspaceMetadata(): Promise<OpenTodoMetadataCache> {
   const client = getOpenTodoClient();
@@ -37,46 +47,23 @@ export async function fetchWorkspaceMetadata(): Promise<OpenTodoMetadataCache> {
 
 /**
  * Loads lightweight workspace/project/section/label metadata synchronously from Raycast Cache
- * on frame 0 and refreshes asynchronously in the background without ever blocking the UI.
+ * on frame 0 and refreshes asynchronously in the background via `useCachedPromise`.
  */
 export function useWorkspaceMetadata() {
-  const [meta, setMeta] = useState<OpenTodoMetadataCache>(() => {
-    const cached = readCachedMetadata();
-    return (
-      cached ?? {
-        me: null,
-        workspaces: [],
-        projects: [],
-        sections: [],
-        labels: [],
-        updatedAt: 0,
-      }
-    );
-  });
-  const [hasCache] = useState<boolean>(() => Boolean(readCachedMetadata()));
-  const [isRefreshing, setIsRefreshing] = useState<boolean>(!hasCache);
-  const [error, setError] = useState<unknown>(null);
+  const initialData = useMemo(() => readCachedMetadata(), []);
+  const hasCache = Boolean(initialData);
 
-  useEffect(() => {
-    let cancelled = false;
-    fetchWorkspaceMetadata()
-      .then((fresh) => {
-        if (!cancelled) {
-          setMeta(fresh);
-          setError(null);
-          setIsRefreshing(false);
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setError(err);
-          setIsRefreshing(false);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const { data, isLoading, error } = useCachedPromise(
+    fetchWorkspaceMetadata,
+    [],
+    {
+      initialData,
+      keepPreviousData: true,
+      failureToastOptions: { title: "Failed to load OpenTodo workspaces" },
+    },
+  );
+
+  const meta = data ?? EMPTY_METADATA;
 
   const partitioner = useMemo(
     () => new WorkspacePartitioner(meta.workspaces, meta.projects, []),
@@ -91,7 +78,7 @@ export function useWorkspaceMetadata() {
     labels: meta.labels as Label[],
     partitioner,
     hasCache,
-    isRefreshing,
+    isRefreshing: isLoading,
     error,
   };
 }
