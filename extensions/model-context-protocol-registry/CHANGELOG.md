@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add KoalaFix MCP Server] - 2026-12-07
+
+- Add KoalaFix to the official registry: one shared memory for a team's AI agents, and a check-in before each edit. Hosted Streamable HTTP server at https://mcp.koalafix.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Scrapfly MCP Server] - 2026-12-06
 
 - Add Scrapfly to the official registry: scrape pages with anti-bot bypass, take screenshots, extract structured data and drive cloud browsers. Hosted Streamable HTTP server at https://mcp.scrapfly.io/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
