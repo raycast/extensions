@@ -9,6 +9,8 @@ const execFileAsync = promisify(execFile);
 
 const REQUEST_TIMEOUT_MS = 30_000;
 const INSTALL_TIMEOUT_MS = 10 * 60_000;
+const BRIDGE_STOPPED_MESSAGE =
+  "The ServBay MCP bridge stopped unexpectedly. Reopen or update ServBay, then try again.";
 
 function getMcpBin(): string {
   return path.join(getServBayAppPath(), "Contents", "Library", "servbay-mcp");
@@ -63,6 +65,11 @@ export class ServBayMcpSession {
       stdio: ["pipe", "pipe", "pipe"],
     });
 
+    // An unhandled "error" event (such as write EPIPE) would crash the command.
+    this.proc.on("error", () => this.failPending());
+    this.proc.on("exit", () => this.failPending());
+    this.proc.stdin?.on("error", () => this.failPending());
+
     if (!this.proc.stdout || !this.proc.stdin) {
       throw new Error("Failed to open stdio pipes to servbay-mcp.");
     }
@@ -87,19 +94,24 @@ export class ServBayMcpSession {
       }
     });
 
-    this.proc.on("exit", () => {
-      for (const waiter of this.pending.values()) {
-        waiter.reject(new Error("servbay-mcp exited unexpectedly."));
-      }
-      this.pending.clear();
-    });
-
-    await this.request("initialize", {
-      protocolVersion: "2024-11-05",
-      capabilities: {},
-      clientInfo: { name: "raycast-servbay", version: "1.0.0" },
-    });
+    try {
+      await this.request("initialize", {
+        protocolVersion: "2024-11-05",
+        capabilities: {},
+        clientInfo: { name: "raycast-servbay", version: "1.0.0" },
+      });
+    } catch (error) {
+      this.close();
+      throw error;
+    }
     this.notify("notifications/initialized");
+  }
+
+  private failPending(): void {
+    for (const waiter of this.pending.values()) {
+      waiter.reject(new Error(BRIDGE_STOPPED_MESSAGE));
+    }
+    this.pending.clear();
   }
 
   private notify(method: string, params?: Record<string, unknown>): void {
@@ -118,8 +130,8 @@ export class ServBayMcpSession {
     params?: Record<string, unknown>,
     timeoutMs = REQUEST_TIMEOUT_MS,
   ): Promise<unknown> {
-    if (!this.proc?.stdin) {
-      return Promise.reject(new Error("MCP session is not connected."));
+    if (!this.proc?.stdin?.writable) {
+      return Promise.reject(new Error(BRIDGE_STOPPED_MESSAGE));
     }
     this.reqId += 1;
     const id = this.reqId;
