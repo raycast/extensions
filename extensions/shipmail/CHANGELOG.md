@@ -1,6 +1,6 @@
 # Shipmail Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-07
 
 - Inbox: conversations that need you, then the rest of your Inbox, with reply, done, follow-up, archive and trash.
 - Search Email across your mailboxes.
