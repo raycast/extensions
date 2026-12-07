@@ -50,7 +50,6 @@ The preview uses Raycast's own CommonMark renderer, so it may not show everythin
 ```bash
 npm install
 npm run dev    # run the extension in Raycast
-npm test       # unit tests (Vitest)
 npm run lint
 npm run build
 ```
