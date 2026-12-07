@@ -1,6 +1,6 @@
 # Time Tracking Changelog
 
-## [Export Timestamps With Timezone Offset] - {PR_MERGE_DATE}
+## [Export Timestamps With Timezone Offset] - 2026-12-07
 - Include the local UTC offset in exported start_datetime / end_datetime timestamps.
 ## [Summary Dashboard, Full History, Enhanced Export, Long Session Detection] - 2026-04-12
 
