@@ -413,18 +413,20 @@ export default function MenuBarCommand() {
             title="Start Timer"
             icon={Icon.Play}
             onAction={async () => {
+              const startedAt = Date.now();
+              const tempEntry = {
+                id: `temp-${startedAt}`,
+                taskId: task.id,
+                taskTitle: task.title,
+                startedAt,
+                endedAt: null,
+              };
               try {
                 await optimisticMutate(
                   getOpenTodoClient().startTimer(task.id),
                   (prev) => ({
                     ...prev,
-                    runningEntry: {
-                      id: `temp-${Date.now()}`,
-                      taskId: task.id,
-                      taskTitle: task.title,
-                      startedAt: Date.now(),
-                      endedAt: null,
-                    },
+                    runningEntry: tempEntry,
                   }),
                 );
                 await showHUD(`Tracking: ${safeText(task.title)}`);

@@ -1,7 +1,9 @@
 import {
   Action,
   ActionPanel,
+  Alert,
   Color,
+  confirmAlert,
   Form,
   Icon,
   Keyboard,
@@ -524,26 +526,45 @@ export default function ObjectivesReviewCommand() {
                         icon={Icon.Trash}
                         shortcut={Keyboard.Shortcut.Common.Remove}
                         onAction={async () => {
-                          await mutateObj(
-                            getOpenTodoClient().deleteObjective(obj.id),
-                            {
-                              optimisticUpdate: (prev) =>
-                                prev
-                                  ? {
-                                      ...prev,
-                                      items: prev.items.filter(
-                                        (item) => item.id !== obj.id,
-                                      ),
-                                    }
-                                  : prev,
-                              rollbackOnError: true,
-                              shouldRevalidateAfter: false,
-                            },
-                          );
-                          await showToast({
-                            style: Toast.Style.Success,
-                            title: "Objective deleted",
-                          });
+                          if (
+                            !(await confirmAlert({
+                              title: `Delete "${safeText(obj.title)}"?`,
+                              message:
+                                "This removes the objective and cannot be undone from Raycast.",
+                              primaryAction: {
+                                title: "Delete",
+                                style: Alert.ActionStyle.Destructive,
+                              },
+                            }))
+                          ) {
+                            return;
+                          }
+                          try {
+                            await mutateObj(
+                              getOpenTodoClient().deleteObjective(obj.id),
+                              {
+                                optimisticUpdate: (prev) =>
+                                  prev
+                                    ? {
+                                        ...prev,
+                                        items: prev.items.filter(
+                                          (item) => item.id !== obj.id,
+                                        ),
+                                      }
+                                    : prev,
+                                rollbackOnError: true,
+                                shouldRevalidateAfter: false,
+                              },
+                            );
+                            await showToast({
+                              style: Toast.Style.Success,
+                              title: "Objective deleted",
+                            });
+                          } catch (err) {
+                            await showFailureToast(err, {
+                              title: "Failed to delete objective",
+                            });
+                          }
                         }}
                       />
                     </ActionPanel>

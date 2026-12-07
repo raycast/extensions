@@ -289,8 +289,27 @@ function TaskCommentsView({ task }: { task: Task }) {
                     icon={Icon.Trash}
                     shortcut={Keyboard.Shortcut.Common.Remove}
                     onAction={async () => {
-                      await getOpenTodoClient().deleteComment(c.id);
-                      await revalidate();
+                      if (
+                        !(await confirmAlert({
+                          title: "Delete Comment?",
+                          message:
+                            "This permanently deletes the comment and cannot be undone.",
+                          primaryAction: {
+                            title: "Delete",
+                            style: Alert.ActionStyle.Destructive,
+                          },
+                        }))
+                      ) {
+                        return;
+                      }
+                      try {
+                        await getOpenTodoClient().deleteComment(c.id);
+                        await revalidate();
+                      } catch (err) {
+                        await showFailureToast(err, {
+                          title: "Failed to delete comment",
+                        });
+                      }
                     }}
                   />
                 </ActionPanel>
@@ -487,8 +506,27 @@ function TaskRemindersView({ task }: { task: Task }) {
                   icon={Icon.Trash}
                   shortcut={Keyboard.Shortcut.Common.Remove}
                   onAction={async () => {
-                    await getOpenTodoClient().deleteReminder(r.id);
-                    await revalidate();
+                    if (
+                      !(await confirmAlert({
+                        title: "Delete Reminder?",
+                        message:
+                          "This permanently deletes the reminder and cannot be undone.",
+                        primaryAction: {
+                          title: "Delete",
+                          style: Alert.ActionStyle.Destructive,
+                        },
+                      }))
+                    ) {
+                      return;
+                    }
+                    try {
+                      await getOpenTodoClient().deleteReminder(r.id);
+                      await revalidate();
+                    } catch (err) {
+                      await showFailureToast(err, {
+                        title: "Failed to delete reminder",
+                      });
+                    }
                   }}
                 />
               </ActionPanel>
@@ -620,8 +658,26 @@ function TaskSubtasksView({
                   icon={Icon.Trash}
                   shortcut={Keyboard.Shortcut.Common.Remove}
                   onAction={async () => {
-                    await getOpenTodoClient().deleteTask(sub.id);
-                    await onRefresh();
+                    if (
+                      !(await confirmAlert({
+                        title: `Delete "${safeText(sub.title)}"?`,
+                        message: "Moves the subtask to Trash.",
+                        primaryAction: {
+                          title: "Delete",
+                          style: Alert.ActionStyle.Destructive,
+                        },
+                      }))
+                    ) {
+                      return;
+                    }
+                    try {
+                      await getOpenTodoClient().deleteTask(sub.id);
+                      await onRefresh();
+                    } catch (err) {
+                      await showFailureToast(err, {
+                        title: "Failed to delete subtask",
+                      });
+                    }
                   }}
                 />
               </ActionPanel>

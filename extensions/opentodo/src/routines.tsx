@@ -1,7 +1,9 @@
 import {
   Action,
   ActionPanel,
+  Alert,
   Color,
+  confirmAlert,
   Icon,
   Keyboard,
   List,
@@ -311,6 +313,19 @@ export default function RoutinesCommand() {
                     style={Action.Style.Destructive}
                     icon={Icon.Trash}
                     onAction={async () => {
+                      if (
+                        !(await confirmAlert({
+                          title: "Dismiss AI Proposal?",
+                          message:
+                            "This discards the pending proposal and cannot be undone.",
+                          primaryAction: {
+                            title: "Dismiss",
+                            style: Alert.ActionStyle.Destructive,
+                          },
+                        }))
+                      ) {
+                        return;
+                      }
                       try {
                         await getOpenTodoClient().dismissProposal(p.id);
                         await showToast({

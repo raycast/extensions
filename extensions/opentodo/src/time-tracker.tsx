@@ -1,7 +1,9 @@
 import {
   Action,
   ActionPanel,
+  Alert,
   Color,
+  confirmAlert,
   Form,
   Icon,
   Keyboard,
@@ -547,26 +549,45 @@ export default function TimeTrackerCommand() {
                           icon={Icon.Trash}
                           shortcut={Keyboard.Shortcut.Common.Remove}
                           onAction={async () => {
-                            await mutateEntries(
-                              getOpenTodoClient().deleteTimeEntry(entry.id),
-                              {
-                                optimisticUpdate: (prev) =>
-                                  prev
-                                    ? {
-                                        ...prev,
-                                        entries: prev.entries.filter(
-                                          (e) => e.id !== entry.id,
-                                        ),
-                                      }
-                                    : prev,
-                                rollbackOnError: true,
-                                shouldRevalidateAfter: false,
-                              },
-                            );
-                            await showToast({
-                              style: Toast.Style.Success,
-                              title: "Time entry deleted",
-                            });
+                            if (
+                              !(await confirmAlert({
+                                title: "Delete Time Entry?",
+                                message:
+                                  "This permanently removes the logged time entry and cannot be undone.",
+                                primaryAction: {
+                                  title: "Delete",
+                                  style: Alert.ActionStyle.Destructive,
+                                },
+                              }))
+                            ) {
+                              return;
+                            }
+                            try {
+                              await mutateEntries(
+                                getOpenTodoClient().deleteTimeEntry(entry.id),
+                                {
+                                  optimisticUpdate: (prev) =>
+                                    prev
+                                      ? {
+                                          ...prev,
+                                          entries: prev.entries.filter(
+                                            (e) => e.id !== entry.id,
+                                          ),
+                                        }
+                                      : prev,
+                                  rollbackOnError: true,
+                                  shouldRevalidateAfter: false,
+                                },
+                              );
+                              await showToast({
+                                style: Toast.Style.Success,
+                                title: "Time entry deleted",
+                              });
+                            } catch (err) {
+                              await showFailureToast(err, {
+                                title: "Failed to delete time entry",
+                              });
+                            }
                           }}
                         />
                         <Action
