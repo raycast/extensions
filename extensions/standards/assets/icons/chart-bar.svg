@@ -1,18 +1,1 @@
-<!-- @license lucide-static v1.88.0 - ISC -->
-<svg
-  class="lucide lucide-chart-bar"
-  xmlns="http://www.w3.org/2000/svg"
-  width="24"
-  height="24"
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="2"
-  stroke-linecap="round"
-  stroke-linejoin="round"
->
-  <path d="M3 3v16a2 2 0 0 0 2 2h16" />
-  <path d="M7 16h8" />
-  <path d="M7 11h12" />
-  <path d="M7 6h3" />
-</svg>
+<svg width="24" height="24" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path d="M21 21H9.4c-2.24 0-3.36 0-4.216-.436a4 4 0 0 1-1.748-1.748C3 17.96 3 16.84 3 14.6V3m4 13.5h5M7 12h10M7 7.5h7"/></svg>

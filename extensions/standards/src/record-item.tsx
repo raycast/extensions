@@ -1,6 +1,7 @@
 import { Action, ActionPanel, Image, List, Keyboard, Toast, showHUD, showToast } from "@raycast/api";
 import { glyph } from "./icons";
-import { appUrl, askAi, failToast } from "./lib";
+import { failToast } from "./errors";
+import { appUrl, askAi } from "./lib";
 
 export interface RecordHit {
   objectName: string;

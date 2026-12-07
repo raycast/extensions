@@ -1,9 +1,16 @@
 import { closeMainWindow, getPreferenceValues, open } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
-import { createHash } from "node:crypto";
+import { createStandards } from "@standards/client";
+import { createHash, randomUUID } from "node:crypto";
+import { failToast } from "./errors";
 
 const prefs = () => getPreferenceValues<Preferences>();
 const trim = (u: string) => u.replace(/\/+$/, "");
+
+/** The Standards SDK, on the configured workspace. */
+export function standards() {
+  const { apiKey, apiUrl } = prefs();
+  return createStandards({ apiKey, baseUrl: trim(apiUrl) });
+}
 
 export const appUrl = (path: string) => `${trim(prefs().appUrl)}${path}`;
 
@@ -27,26 +34,25 @@ export function workspaceId() {
   return createHash("sha256").update([apiUrl, appUrl, apiKey].join("\n")).digest("hex").slice(0, 16);
 }
 
-export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
-  const { apiKey, apiUrl } = prefs();
-  const res = await fetch(`${trim(apiUrl)}${path}`, {
-    method: init.method ?? "GET",
-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: init.body === undefined ? undefined : JSON.stringify(init.body),
-  });
-  if (!res.ok) throw new Error(`${res.status} ${res.statusText} — ${(await res.text()).slice(0, 300)}`);
-  return (await res.json()) as T;
+/** The ids of a question not yet delivered, so a retry cannot create a second conversation. */
+const undelivered = new Map<string, { sessionId: string; messageId: string }>();
+const sending = new Map<string, Promise<void>>();
+
+async function send(question: string) {
+  const ids = undelivered.get(question) ?? { sessionId: randomUUID(), messageId: randomUUID() };
+  undelivered.set(question, ids);
+  const client = standards();
+  await client.agentSessions.create({ mode: "interactive", name: question.slice(0, 120), id: ids.sessionId });
+  await client.agentMessages.send({ id: ids.sessionId, content: question, clientMessageId: ids.messageId });
+  undelivered.delete(question);
+  await openApp(`/chat/${ids.sessionId}`);
 }
 
-export async function failToast(title: string, error: unknown) {
-  await showFailureToast(error, { title });
-}
-
-export async function askAi(question: string) {
-  const session = await api<{ id: string }>("/agents/sessions", {
-    method: "POST",
-    body: { mode: "interactive", name: question.slice(0, 120) },
-  });
-  await api(`/agents/sessions/${session.id}/messages`, { method: "POST", body: { content: question } });
-  await openApp(`/chat/${session.id}`);
+export function askAi(question: string) {
+  let run = sending.get(question);
+  if (!run) {
+    run = send(question).finally(() => sending.delete(question));
+    sending.set(question, run);
+  }
+  return run;
 }

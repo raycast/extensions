@@ -1,7 +1,7 @@
 import { Color, Image, environment } from "@raycast/api";
 import { readFileSync } from "fs";
 import { join } from "path";
-import iconMap from "./icon-map.json";
+import iconNames from "./icon-names.json";
 import { StandardsObject } from "./objects";
 
 export type Tones = { bg: string; icon: string };
@@ -33,10 +33,10 @@ function colorFromName(name: string) {
   return DERIVED[(hash >>> 0) % DERIVED.length];
 }
 
-const names: Record<string, string> = iconMap;
+const names = new Set<string>(iconNames);
 
-/** The free Lucide glyph standing for a Standards icon name; the plain box when none does. */
-const fileOf = (name: string) => names[name] ?? "box";
+/** The glyph of a Standards icon name (MynaUI, else Lucide); the plain box when there is none. */
+const fileOf = (name: string) => (names.has(name) ? name : "box");
 
 const assetOf = (name: string) => join(environment.assetsPath, "icons", `${fileOf(name)}.svg`);
 
@@ -50,7 +50,7 @@ function drawTile(name: string, { bg, icon }: Tones) {
     const inner = readFileSync(assetOf(name), "utf8")
       .replace(/^[\s\S]*?<svg[^>]*>/, "")
       .replace(/<\/svg>\s*$/, "");
-    const glyphSvg = `<svg x="4.9" y="4.9" width="14.2" height="14.2" viewBox="0 0 24 24" fill="none" stroke="${icon}" stroke-width="2.85" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
+    const glyphSvg = `<svg x="4.9" y="4.9" width="14.2" height="14.2" viewBox="0 0 24 24" fill="none" stroke="${icon}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24"><rect width="24" height="24" rx="6.5" fill="${bg}"/>${glyphSvg}</svg>`;
     uri = `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
     cache.set(key, uri);

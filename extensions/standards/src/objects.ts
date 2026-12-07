@@ -1,5 +1,6 @@
 import { useCachedPromise } from "@raycast/utils";
-import { api } from "./lib";
+import { loadFailed } from "./errors";
+import { standards } from "./lib";
 
 export interface Attribute {
   name: string;
@@ -20,10 +21,14 @@ export interface StandardsObject {
 }
 
 export function useObjects() {
-  return useCachedPromise(async () => {
-    const objects = await api<StandardsObject[]>("/schema/objects");
-    return [...objects].sort((a, b) => objectTitle(a).localeCompare(objectTitle(b)));
-  });
+  return useCachedPromise(
+    async () => {
+      const objects = (await standards().schemaObjects.list({})) as unknown as StandardsObject[];
+      return [...objects].sort((a, b) => objectTitle(a).localeCompare(objectTitle(b)));
+    },
+    [],
+    { onError: loadFailed },
+  );
 }
 
 export const objectTitle = (o: StandardsObject) => o.pluralLabel || o.label || o.name;

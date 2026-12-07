@@ -2,7 +2,8 @@ import { Action, ActionPanel, Form, List, closeMainWindow, showHUD } from "@rayc
 import { useState } from "react";
 import { glyph, objectIcon } from "./icons";
 import { InputBar } from "./input-bar";
-import { api, failToast, openApp } from "./lib";
+import { failToast } from "./errors";
+import { openApp, standards } from "./lib";
 import { LoadError } from "./load-error";
 import { Attribute, StandardsObject, creationFields, useObjects } from "./objects";
 import { ask } from "./record-item";
@@ -22,9 +23,10 @@ function PageForm({ object }: { object: StandardsObject }) {
     setLoading(true);
     try {
       const data = Object.fromEntries(Object.entries(values).filter(([, v]) => v.trim()));
-      const record = await api<{ id: string }>(`/records/${object.name}`, {
-        method: "POST",
-        body: { data, options: { allowDraft: true } },
+      const record = await standards().records.create({
+        objectName: object.name,
+        data,
+        options: { allowDraft: true },
       });
       await closeMainWindow();
       await openApp(`/~/${object.name}/${record.id}`);

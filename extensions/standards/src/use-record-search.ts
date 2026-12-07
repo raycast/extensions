@@ -1,6 +1,7 @@
 import { useCachedPromise } from "@raycast/utils";
 import { useEffect, useState } from "react";
-import { api } from "./lib";
+import { loadFailed } from "./errors";
+import { standards } from "./lib";
 import { RecordHit } from "./record-item";
 
 /** Waits for a pause in typing: the search route allows 30 calls a minute. */
@@ -18,16 +19,14 @@ export function useRecordSearch(text: string, objectName?: string) {
   return useCachedPromise(
     async (q: string, name: string): Promise<RecordHit[]> => {
       if (q) {
-        const filter = name ? `&objects=${encodeURIComponent(name)}` : "";
-        return (await api<{ results: RecordHit[] }>(`/search?q=${encodeURIComponent(q)}&limit=20${filter}`)).results;
+        const found = await standards().search.global({ q, limit: 20, ...(name ? { objects: name } : {}) });
+        return (found as unknown as { results: RecordHit[] }).results;
       }
       if (!name) return [];
-      const page = await api<{ data: { id: string; label: string }[] }>(
-        `/records/${encodeURIComponent(name)}?limit=30`,
-      );
+      const page = await standards().records.listGet({ objectName: name, limit: "30" });
       return page.data.map((r) => ({ recordId: r.id, label: r.label, objectName: name, objectLabel: "" }));
     },
     [query, objectName ?? ""],
-    { keepPreviousData: true },
+    { keepPreviousData: true, onError: loadFailed },
   );
 }

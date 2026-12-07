@@ -16,59 +16,59 @@
   "commands": [
     {
       "name": "ask-ai",
-      "title": "Ask AI",
+      "title": "Ask Standards AI",
       "subtitle": "Standards",
       "description": "Ask the Standards AI a question; the conversation opens in Standards.",
       "mode": "view",
-      "icon": "cmd-v4-ask-ai.png"
+      "icon": "cmd-v5-ask-ai.png"
     },
     {
       "name": "search",
-      "title": "Search",
+      "title": "Search Records",
       "subtitle": "Standards",
       "description": "Search every object of your workspace (contacts, deals, companies…) and open the record.",
       "mode": "view",
-      "icon": "cmd-v4-search.png"
+      "icon": "cmd-v5-search.png"
     },
     {
       "name": "new-page",
-      "title": "New Page",
+      "title": "Create Page",
       "subtitle": "Standards",
       "description": "Create a page (record) in any object and open it in Standards.",
       "mode": "view",
-      "icon": "cmd-v4-new-page.png"
+      "icon": "cmd-v5-new-page.png"
     },
     {
       "name": "emails",
-      "title": "Mail",
+      "title": "Open Mail",
       "subtitle": "Standards",
       "description": "Open your mail in Standards.",
       "mode": "no-view",
-      "icon": "cmd-v4-emails.png"
+      "icon": "cmd-v5-emails.png"
     },
     {
       "name": "open-meetings",
-      "title": "Meeting",
+      "title": "Browse Meetings",
       "subtitle": "Standards",
       "description": "Browse your upcoming and past meetings.",
       "mode": "view",
-      "icon": "cmd-v4-open-meetings.png"
+      "icon": "cmd-v5-open-meetings.png"
     },
     {
       "name": "open-drive",
-      "title": "Drive",
+      "title": "Open Drive",
       "subtitle": "Standards",
       "description": "Open your drive in Standards.",
       "mode": "no-view",
-      "icon": "cmd-v4-open-drive.png"
+      "icon": "cmd-v5-open-drive.png"
     },
     {
       "name": "home",
-      "title": "Home",
+      "title": "Open Standards",
       "subtitle": "Standards",
       "description": "Open Standards.",
       "mode": "no-view",
-      "icon": "cmd-v4-home.png"
+      "icon": "cmd-v5-home.png"
     }
   ],
   "preferences": [
@@ -100,13 +100,14 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.93.0",
-    "@raycast/utils": "^1.19.0"
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3",
+    "@standards/client": "1.0.0-alpha.556"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
-    "@types/node": "22.13.10",
-    "@types/react": "19.0.10",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
     "eslint": "^9.39.5",
     "prettier": "^3.10.2",
     "typescript": "^5.8.2"

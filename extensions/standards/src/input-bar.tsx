@@ -21,19 +21,27 @@ export function InputBar({ placeholder, icon, color, title, hint, actionTitle, n
   const [text, setText] = useState("");
   const value = text.trim();
   const busy = useRef(false);
+  const [isSending, setSending] = useState(false);
 
   async function submit() {
     if (busy.current) return;
     busy.current = true;
+    setSending(true);
     try {
       await onSubmit(value);
     } finally {
       busy.current = false;
+      setSending(false);
     }
   }
 
   return (
-    <List onSearchTextChange={setText} searchBarPlaceholder={placeholder} navigationTitle={navigationTitle}>
+    <List
+      isLoading={isSending}
+      onSearchTextChange={setText}
+      searchBarPlaceholder={placeholder}
+      navigationTitle={navigationTitle}
+    >
       {value ? (
         <List.Item
           icon={tile(icon, color)}
