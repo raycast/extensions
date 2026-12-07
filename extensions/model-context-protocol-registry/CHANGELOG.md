@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Frontitude MCP Server] - {PR_MERGE_DATE}
+## [Add Frontitude MCP Server] - 2026-12-07
 
 - Add Frontitude to the official registry: write UX copy from a team's approved wording, character limits and translations. Hosted Streamable HTTP server at https://mcp.frontitude.com/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
