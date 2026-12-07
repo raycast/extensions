@@ -1,6 +1,6 @@
 # Port Manager Changelog
 
-## [Runtime and Framework Detection] - {PR_MERGE_DATE}
+## [Runtime and Framework Detection] - 2026-12-07
 
 - Show each listener's runtime or framework as its icon: Node.js, Bun, Deno, Python, Ruby, PHP, Java, databases and servers such as PostgreSQL, Redis and nginx, and frameworks such as Next.js, Vite, Astro, SvelteKit, Django and FastAPI
 - Recognize server libraries such as Express, Hono, Fastify, Koa and NestJS from the project's `package.json` on macOS, and the meta-framework behind a plain `vite` command
