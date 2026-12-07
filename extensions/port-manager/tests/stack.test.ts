@@ -83,6 +83,9 @@ describe("framework detection from the command line", () => {
     ["bun --preload ./setup.ts /app/node_modules/.bin/vite dev", "Vite"],
     ["deno --config deno.json /app/node_modules/.bin/vite dev", "Vite"],
     ["ruby -I lib script/rails server", "Rails"],
+    ["ruby -T bin/rails server", "Rails"],
+    ["ruby -x bin/rails server", "Rails"],
+    ["ruby -0 bin/rails server", "Rails"],
     ["php -c /etc/php.ini artisan serve", "Laravel"],
   ])("finds the framework in %s", (commandLine, framework) => {
     expect(frameworkFromCommand(commandLine)?.name).toBe(framework);

@@ -159,7 +159,7 @@ function binaryName(token: string) {
  */
 const OPTION_VALUES: Record<string, Set<string>> = {
   python: new Set(["-W", "-X", "-c"]),
-  ruby: new Set(["-I", "-r", "-e", "-C", "-E", "-F", "-K", "-T", "-x", "-0"]),
+  ruby: new Set(["-I", "-r", "-e", "-C", "-E", "-F", "-K"]),
   php: new Set(["-c", "-d", "-z"]),
   node: new Set([
     "-r",
