@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Fluxmail MCP Server] - 2026-12-07
+
+- Add Fluxmail to the official registry: search, read, draft, send and organize email across Gmail, Outlook and IMAP mailboxes, with the mailboxes and permissions you choose. Hosted Streamable HTTP server at https://cloud.fluxmail.ai/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Algomo MCP Server] - 2026-12-07
 
 - Add Algomo to the official registry: set up and run Algomo's AI customer service and sales agent from your AI assistant. Hosted Streamable HTTP server at https://mcp.algomo.com/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
