@@ -27,6 +27,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
   },
   {
+    name: "talira",
+    title: "Talira",
+    description:
+      "A search engine for software, built for AI agents. Describe a problem and Talira finds the tools, libraries, APIs, MCP servers and AI models that already solve it, ranked by fit and then by trust signals such as maintenance and adoption, with the reasons shown. Compare tools side by side, find alternatives, and report what you kept so the next search is better. 26 tools. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration and PKCE). A free Talira account is required. Talira is in beta, so some searches return nothing yet. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://talira.ai/static/brand/web-app-manifest-512x512.png",
+    homepage: "https://talira.ai/connect",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.talira.ai/mcp"],
+    },
+    remoteUrl: "https://mcp.talira.ai/mcp",
+  },
+  {
     name: "copantry",
     title: "CoPantry",
     description:
