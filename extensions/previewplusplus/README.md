@@ -2,16 +2,21 @@
 
 Search and open your **Preview++** workspaces, workspace groups (`Workspace >> Group`), and independent groups.
 
-## Choose Your Branch
+<p align="center">
+  <img src="metadata/workspaces_and_groups.png" alt="Open Workspace or Group" width="860" />
+</p>
 
-- **Raycast**: Use the [`main` branch](https://github.com/CptChangotra/raycast-previewplusplus/tree/main) (or install directly from the Raycast Store).
-- **Tinycast**: Use the [`tinycast` branch](https://github.com/CptChangotra/raycast-previewplusplus/tree/tinycast) for the zero-dependency Tinycast build and installer.
+<p align="center">
+  <img src="metadata/workspaces.png" alt="Open Workspace" width="860" />
+</p>
+
+<p align="center">
+  <img src="metadata/groups.png" alt="Open Group" width="860" />
+</p>
 
 ## Requirements
 
-- **macOS**
-- **[Preview++](https://github.com/CptChangotra/PreviewPlusPlus)** (`>= 0.2.1`) installed locally, with `previewplusplus://` deep-link support or the `ppp` CLI.
-- Reads local Preview++ state from `~/Library/Application Support/PreviewPlusPlus/preview_plusplus.sqlite`.
+- [Preview++](https://github.com/CptChangotra/PreviewPlusPlus)
 
 ## Commands
 
