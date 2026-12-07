@@ -1,0 +1,50 @@
+{
+  "name": "calcola-iva",
+  "title": "Calcola IVA",
+  "description": "Add or remove Italian VAT and see the tax amount and final price for both calculations.",
+  "icon": "extension-icon.png",
+  "author": "andrea_pontillo",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Finance",
+    "Productivity"
+  ],
+  "commands": [
+    {
+      "name": "calcola-iva",
+      "title": "Calculate Italian VAT",
+      "description": "Show the price before and after applying VAT to the same amount.",
+      "mode": "view",
+      "keywords": [
+        "iva",
+        "vat",
+        "scorporo",
+        "calcola iva"
+      ]
+    }
+  ],
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "typecheck": "tsc --noEmit",
+    "publish": "npx @raycast/api@latest publish",
+    "lint": "ray lint"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2",
+    "typescript": "^5.9.3"
+  },
+  "type": "module",
+  "license": "MIT",
+  "$schema": "https://www.raycast.com/schemas/extension.json"
+}
