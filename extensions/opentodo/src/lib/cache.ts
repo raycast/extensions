@@ -133,18 +133,37 @@ export function writeCachedSnapshot(
 /**
  * Optimistically patches the cached snapshot synchronously so cross-command navigation
  * (e.g., Quick Add / Create Task -> My Tasks) reflects changes immediately on frame 0.
+ * Returns a rollback function that restores the previous cached snapshots if the API call fails.
  */
 export function patchCachedSnapshot(
   updater: (prev: OpenTodoCoreSnapshot) => OpenTodoCoreSnapshot,
-): void {
+): () => void {
+  const previous = new Map<boolean, string | undefined>();
   for (const includeDeleted of [false, true]) {
+    const key = snapshotKey(includeDeleted);
+    const prevRaw = raycastCache.get(key);
+    previous.set(includeDeleted, prevRaw);
     const existing = readCachedSnapshot(includeDeleted);
     if (!existing) continue;
     const next = updater(existing);
     try {
-      raycastCache.set(snapshotKey(includeDeleted), JSON.stringify(next));
+      raycastCache.set(key, JSON.stringify(next));
     } catch {
       // Ignore
     }
   }
+  return () => {
+    for (const [includeDeleted, prevRaw] of previous.entries()) {
+      const key = snapshotKey(includeDeleted);
+      try {
+        if (prevRaw === undefined) {
+          raycastCache.remove(key);
+        } else {
+          raycastCache.set(key, prevRaw);
+        }
+      } catch {
+        // Ignore
+      }
+    }
+  };
 }

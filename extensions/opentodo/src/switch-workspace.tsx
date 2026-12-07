@@ -11,6 +11,7 @@ import {
   useNavigation,
   Keyboard,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useState } from "react";
 import { formatErrorMessage } from "./api/errors";
 import { getExtensionPreferences, getOpenTodoClient } from "./api/instance";
@@ -59,11 +60,7 @@ function CreateWorkspaceForm({
       await onCreated(created);
       pop();
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to create workspace",
-        message: formatErrorMessage(err),
-      });
+      await showFailureToast(err, { title: "Failed to create workspace" });
     }
   }
 
@@ -152,11 +149,7 @@ function WorkspaceFeaturesManager({
       await onChanged();
     } catch (err) {
       setLocalFeatures((prev) => ({ ...prev, [key]: currentlyEnabled }));
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to toggle feature",
-        message: formatErrorMessage(err),
-      });
+      await showFailureToast(err, { title: "Failed to toggle feature" });
     }
   }
 
@@ -217,7 +210,6 @@ export default function SwitchWorkspaceCommand() {
   return (
     <List
       isLoading={isLoading}
-      navigationTitle="OpenTodo Workspaces"
       searchBarPlaceholder="Search workspaces to switch context…"
       isShowingDetail={workspaces.length > 0}
     >

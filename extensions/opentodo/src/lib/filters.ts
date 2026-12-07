@@ -82,7 +82,7 @@ function tokenize(query: string): Token[] {
       if (query[i] === "|") i++;
       continue;
     }
-    if (ch === "!") {
+    if (ch === "!" && query[i + 1] !== "=") {
       tokens.push({ kind: "not" });
       i++;
       continue;
@@ -101,7 +101,11 @@ function tokenize(query: string): Token[] {
       }
       if (
         !inQuotes &&
-        (c === "(" || c === ")" || c === "&" || c === "|" || c === "!")
+        (c === "(" ||
+          c === ")" ||
+          c === "&" ||
+          c === "|" ||
+          (c === "!" && query[i + 1] !== "="))
       ) {
         break;
       }
@@ -126,54 +130,59 @@ export function parseFilterQuery(query: string): AstNode | null {
     return tokens[pos];
   }
 
-  function parseOr(): AstNode {
-    let left = parseAnd();
-    while (peek()?.kind === "or") {
-      pos++;
-      const right = parseAnd();
-      left = { type: "or", left, right };
-    }
-    return left;
-  }
-
-  function parseAnd(): AstNode {
-    let left = parseNot();
-    while (peek()?.kind === "and") {
-      pos++;
-      const right = parseNot();
-      left = { type: "and", left, right };
-    }
-    return left;
-  }
-
-  function parseNot(): AstNode {
-    if (peek()?.kind === "not") {
-      pos++;
-      return { type: "not", operand: parseNot() };
-    }
-    return parsePrimary();
-  }
-
-  function parsePrimary(): AstNode {
+  function parsePrimary(): AstNode | null {
     const tok = peek();
-    if (!tok) {
-      return { type: "term", raw: "" };
-    }
+    if (!tok) return null;
     if (tok.kind === "lparen") {
       pos++;
       const expr = parseOr();
-      if (peek()?.kind === "rparen") pos++;
+      if (!expr || peek()?.kind !== "rparen") return null;
+      pos++;
       return expr;
     }
     if (tok.kind === "term") {
       pos++;
       return { type: "term", raw: tok.value };
     }
-    pos++;
-    return { type: "term", raw: "" };
+    return null;
   }
 
-  return parseOr();
+  function parseNot(): AstNode | null {
+    if (peek()?.kind === "not") {
+      pos++;
+      const operand = parseNot();
+      return operand ? { type: "not", operand } : null;
+    }
+    return parsePrimary();
+  }
+
+  function parseAnd(): AstNode | null {
+    let left = parseNot();
+    if (!left) return null;
+    while (peek()?.kind === "and") {
+      pos++;
+      const right = parseNot();
+      if (!right) return null;
+      left = { type: "and", left, right };
+    }
+    return left;
+  }
+
+  function parseOr(): AstNode | null {
+    let left = parseAnd();
+    if (!left) return null;
+    while (peek()?.kind === "or") {
+      pos++;
+      const right = parseAnd();
+      if (!right) return null;
+      left = { type: "or", left, right };
+    }
+    return left;
+  }
+
+  const expr = parseOr();
+  if (!expr || pos !== tokens.length) return null;
+  return expr;
 }
 
 function unquote(s: string): string {
@@ -236,7 +245,7 @@ export function evaluateFilterQuery(
   if (!trimmed) return liveTasks.filter((t) => !t.completed_at);
 
   const ast = parseFilterQuery(trimmed);
-  if (!ast) return liveTasks.filter((t) => !t.completed_at);
+  if (!ast) return [];
 
   const projectById = new Map(ctx.projects.map((p) => [p.id, p]));
   const sectionById = new Map(ctx.sections.map((s) => [s.id, s]));

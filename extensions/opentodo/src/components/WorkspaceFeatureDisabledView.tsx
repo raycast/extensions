@@ -6,7 +6,7 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { formatErrorMessage } from "../api/errors";
+import { showFailureToast } from "@raycast/utils";
 import { getExtensionPreferences, getOpenTodoClient } from "../api/instance";
 import type { Workspace, WorkspaceFeatureKey } from "../api/types";
 import { getBuiltInViewWebUrl } from "../lib/urls";
@@ -62,10 +62,8 @@ export function WorkspaceFeatureDisabledView({
                   });
                   await onFeatureEnabled?.();
                 } catch (err) {
-                  await showToast({
-                    style: Toast.Style.Failure,
+                  await showFailureToast(err, {
                     title: "Could not update workspace features",
-                    message: formatErrorMessage(err),
                   });
                 }
               }}

@@ -15,6 +15,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useEffect, useMemo, useState } from "react";
 import { formatErrorMessage } from "./api/errors";
 import { getExtensionPreferences, getOpenTodoClient } from "./api/instance";
@@ -39,7 +40,7 @@ import {
 } from "./lib/dates";
 import { safeText } from "./lib/e2ee";
 import { evaluateFilterQuery } from "./lib/filters";
-import { formatWorkspaceTitle, getProjectIcon, resolveColor } from "./lib/ui";
+import { getProjectIcon, resolveColor } from "./lib/ui";
 import { computeUrgencyScore, isTaskAvailable } from "./lib/urgency";
 import {
   getBuiltInViewWebUrl,
@@ -62,10 +63,6 @@ type ViewId =
   BuiltInView | `project_${string}` | `label_${string}` | `view_${string}`;
 type SortMode =
   "default" | "urgency" | "priority" | "due" | "deadline" | "estimate";
-
-interface MyTasksPreferences {
-  defaultView?: BuiltInView;
-}
 
 function CreateLabelForm({
   workspaceId,
@@ -107,11 +104,7 @@ function CreateLabelForm({
       await onCreated();
       pop();
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to create label",
-        message: formatErrorMessage(err),
-      });
+      await showFailureToast(err, { title: "Failed to create label" });
     }
   }
 
@@ -189,11 +182,7 @@ function CreateSavedViewForm({
       await onCreated();
       pop();
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to create saved view",
-        message: formatErrorMessage(err),
-      });
+      await showFailureToast(err, { title: "Failed to create saved view" });
     }
   }
 
@@ -270,11 +259,7 @@ function LogWinForm({
       await onLogged();
       pop();
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to log win",
-        message: formatErrorMessage(err),
-      });
+      await showFailureToast(err, { title: "Failed to log win" });
     }
   }
 
@@ -302,6 +287,7 @@ function LogWinForm({
       <Form.TextArea
         id="description"
         title="Notes (Optional)"
+        placeholder="Optional notes about what you completed…"
         value={description}
         onChange={setDescription}
       />
@@ -312,7 +298,7 @@ function LogWinForm({
 export default function MyTasksCommand({
   launchContext,
 }: LaunchProps<{ launchContext?: { view?: ViewId } }>) {
-  const cmdPrefs = getPreferenceValues<MyTasksPreferences>();
+  const cmdPrefs = getPreferenceValues<Preferences.MyTasks>();
   const extPrefs = getExtensionPreferences();
   const [view, setView] = useState<ViewId>(
     launchContext?.view ?? cmdPrefs.defaultView ?? "today",
@@ -786,7 +772,7 @@ export default function MyTasksCommand({
     <ActionPanel.Submenu
       title={`Sort: ${sortMode.charAt(0).toUpperCase() + sortMode.slice(1)}`}
       icon={Icon.ArrowUpCircle}
-      shortcut={Keyboard.Shortcut.Common.Duplicate}
+      shortcut={{ modifiers: ["cmd", "opt"], key: "s" }}
     >
       {(
         [
@@ -893,16 +879,9 @@ export default function MyTasksCommand({
     </>
   );
 
-  const navTitle = formatWorkspaceTitle(
-    sortMode === "default" ? viewTitle : `${viewTitle} (${sortMode})`,
-    wsState.activeWorkspace?.name,
-    allowAll && wsState.isAllWorkspaces,
-  );
-
   return (
     <List
       isLoading={isLoading}
-      navigationTitle={navTitle}
       searchBarPlaceholder={`Filter ${viewTitle.toLowerCase()} tasks… (⌘⇧W switch workspace)`}
       searchBarAccessory={
         <List.Dropdown

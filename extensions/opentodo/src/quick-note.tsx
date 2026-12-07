@@ -14,14 +14,8 @@ import {
   resolveDefaultWorkspace,
 } from "./lib/workspaces";
 
-interface QuickNoteArguments {
-  title: string;
-  body?: string;
-  workspace?: string;
-}
-
 export default async function QuickNoteCommand(
-  props: LaunchProps<{ arguments: QuickNoteArguments }>,
+  props: LaunchProps<{ arguments: Arguments.QuickNote }>,
 ) {
   const titleArg = (props.arguments.title || "").trim();
   const bodyArg = (props.arguments.body || "").trim();
@@ -49,10 +43,15 @@ export default async function QuickNoteCommand(
       getStoredWorkspaceId(),
     ]);
 
-    const argWs = findWorkspaceByNameOrId(
-      meta.workspaces,
-      props.arguments.workspace,
-    );
+    const requestedWs = props.arguments.workspace?.trim();
+    const argWs = requestedWs
+      ? findWorkspaceByNameOrId(meta.workspaces, requestedWs)
+      : undefined;
+    if (requestedWs && !argWs) {
+      throw new Error(
+        `Workspace "${requestedWs}" not found. Available: ${meta.workspaces.map((w) => w.name).join(", ")}.`,
+      );
+    }
     const storedWs =
       storedWsId && storedWsId !== ALL_WORKSPACES_ID
         ? meta.workspaces.find((w) => w.id === storedWsId)

@@ -10,7 +10,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useMemo, useState } from "react";
 import { formatErrorMessage } from "./api/errors";
 import {
@@ -32,11 +32,7 @@ import { useOpenTodoData } from "./hooks/useOpenTodoData";
 import { useActiveWorkspace } from "./hooks/useWorkspace";
 import { addDaysYmd, getLocalTimeZone, getLocalToday } from "./lib/dates";
 import { safeText } from "./lib/e2ee";
-import {
-  formatWorkspaceTitle,
-  getHabitStateIcon,
-  habitStateGlyph,
-} from "./lib/ui";
+import { getHabitStateIcon, habitStateGlyph } from "./lib/ui";
 import { getHabitWebUrl } from "./lib/urls";
 import {
   getWriteWorkspaceId,
@@ -117,11 +113,7 @@ function CreateHabitForm({
       await onCreated();
       pop();
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to create habit",
-        message: formatErrorMessage(err),
-      });
+      await showFailureToast(err, { title: "Failed to create habit" });
     }
   }
 
@@ -280,11 +272,7 @@ function HabitCheckInForm({
       await onLogged();
       pop();
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to log habit",
-        message: formatErrorMessage(err),
-      });
+      await showFailureToast(err, { title: "Failed to log habit" });
     }
   }
 
@@ -304,6 +292,7 @@ function HabitCheckInForm({
       <Form.TextField
         id="date"
         title="Date (YYYY-MM-DD)"
+        placeholder="e.g. 2026-12-07"
         value={date}
         onChange={setDate}
       />
@@ -476,19 +465,14 @@ export default function HabitsCommand() {
       });
       if (selectedHabitId === habit.id) void revalidateDetail();
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Habit log failed",
-        message: formatErrorMessage(err),
-      });
+      await showFailureToast(err, { title: "Habit log failed" });
     }
   }
 
   return (
     <List
       isLoading={(coreLoading || habitsLoading) && habits.length === 0}
-      navigationTitle={formatWorkspaceTitle("Habits", activeWs?.name)}
-      searchBarPlaceholder="Search habits… (Enter = Log Done, ⌘T = Tiny, ⌘S = Skip)"
+      searchBarPlaceholder="Search habits… (Enter = Log Done, ⌘T = Tiny, ⌘⌥S = Skip)"
       isShowingDetail={habitsEnabled && wsHabits.length > 0}
       onSelectionChange={(id) => setSelectedHabitId(id)}
       searchBarAccessory={
@@ -756,7 +740,7 @@ export default function HabitsCommand() {
                     <Action
                       title="Skip Today (Preserves Streak)"
                       icon={Icon.Forward}
-                      shortcut={Keyboard.Shortcut.Common.Save}
+                      shortcut={{ modifiers: ["cmd", "opt"], key: "s" }}
                       onAction={() =>
                         quickLog(
                           habit,
@@ -825,10 +809,8 @@ export default function HabitsCommand() {
                           });
                           await refreshAll();
                         } catch (err) {
-                          await showToast({
-                            style: Toast.Style.Failure,
+                          await showFailureToast(err, {
                             title: "Action failed",
-                            message: formatErrorMessage(err),
                           });
                         }
                       }}

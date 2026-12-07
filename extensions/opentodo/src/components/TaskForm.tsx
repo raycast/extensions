@@ -9,9 +9,9 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { format } from "date-fns";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { formatErrorMessage } from "../api/errors";
 import { getOpenTodoClient } from "../api/instance";
 import type {
   DayPart,
@@ -164,6 +164,7 @@ export function TaskForm({
     task?.labels ?? [],
   );
   const [billable, setBillable] = useState<boolean>(Boolean(task?.billable));
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
   // Apply async clipboard/selection initialTitle only if user hasn't started typing
   useEffect(() => {
@@ -320,6 +321,7 @@ export function TaskForm({
       ? {
           date: format(dueDate, "yyyy-MM-dd"),
           ...(trimmedTime ? { time: trimmedTime } : {}),
+          ...(mode === "edit" && task?.due?.tz ? { tz: task.due.tz } : {}),
         }
       : null;
 
@@ -335,6 +337,7 @@ export function TaskForm({
     const resolvedDayPart: DayPart | null =
       dayPart === "morning" || dayPart === "afternoon" ? dayPart : null;
 
+    setIsSubmitting(true);
     if (mode === "create") {
       const payload: TaskCreateInput = {
         title: cleanTitle,
@@ -366,57 +369,13 @@ export function TaskForm({
         ...(targetProject?.reusable ? { reuse: true } : {}),
       };
 
-      const optimisticTask: Task = {
-        id: `temp-${Date.now()}`,
-        title: cleanTitle,
-        description: payload.description ?? null,
-        project_id: payload.project_id ?? null,
-        section_id: payload.section_id ?? null,
-        parent_id: payload.parent_id ?? null,
-        workspace_id: payload.workspace_id ?? targetWs?.id ?? null,
-        priority: payload.priority,
-        due: payload.due ?? null,
-        deadline: payload.deadline ?? null,
-        start: payload.start ?? null,
-        evening: payload.evening,
-        day_part: payload.day_part ?? null,
-        energy: payload.energy ?? null,
-        sector: payload.sector ?? null,
-        estimate_minutes: payload.estimate_minutes ?? null,
-        recurrence: payload.recurrence ?? null,
-        labels: payload.labels ?? [],
-        billable: payload.billable,
-        created_at: Date.now(),
-        position: Date.now(),
-      };
-
-      patchCachedSnapshot((prev) => ({
-        ...prev,
-        tasks: [...prev.tasks, optimisticTask],
-      }));
-
-      if (isRootCommand) {
-        if (shouldCloseMainWindow) {
-          await closeMainWindow();
-          await popToRoot({ clearSearchBar: true });
-        } else {
-          userTypedTitle.current = false;
-          setTitle("");
-          setDescription("");
-        }
-      } else {
-        pop();
-      }
-
       try {
         const created = await client.createTask(payload, {
           defaultReminder: Boolean(due),
         });
         patchCachedSnapshot((prev) => ({
           ...prev,
-          tasks: prev.tasks
-            .filter((t) => t.id !== optimisticTask.id && t.id !== created.id)
-            .concat(created),
+          tasks: prev.tasks.filter((t) => t.id !== created.id).concat(created),
         }));
         const msg =
           created.reused === "reopened"
@@ -435,16 +394,23 @@ export function TaskForm({
           message: msg,
         });
         await onSaved?.(created);
+
+        if (isRootCommand) {
+          if (shouldCloseMainWindow) {
+            await closeMainWindow();
+            await popToRoot({ clearSearchBar: true });
+          } else {
+            userTypedTitle.current = false;
+            setTitle("");
+            setDescription("");
+          }
+        } else {
+          pop();
+        }
       } catch (err) {
-        patchCachedSnapshot((prev) => ({
-          ...prev,
-          tasks: prev.tasks.filter((t) => t.id !== optimisticTask.id),
-        }));
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Failed to create task",
-          message: formatErrorMessage(err),
-        });
+        await showFailureToast(err, { title: "Failed to create task" });
+      } finally {
+        setIsSubmitting(false);
       }
     } else if (task) {
       const patch: TaskPatchInput = {
@@ -467,15 +433,6 @@ export function TaskForm({
         billable,
       };
 
-      const optimisticUpdated: Task = { ...task, ...patch };
-      patchCachedSnapshot((prev) => ({
-        ...prev,
-        tasks: prev.tasks.map((t) =>
-          t.id === task.id ? optimisticUpdated : t,
-        ),
-      }));
-      pop();
-
       try {
         const updated = await client.updateTask(task.id, patch, {
           ifMatch: task.body_version ?? undefined,
@@ -486,17 +443,14 @@ export function TaskForm({
         }));
         await showToast({ style: Toast.Style.Success, title: "Task Updated" });
         await onSaved?.(updated);
+        pop();
       } catch (err) {
-        patchCachedSnapshot((prev) => ({
-          ...prev,
-          tasks: prev.tasks.map((t) => (t.id === task.id ? task : t)),
-        }));
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Failed to update task",
-          message: formatErrorMessage(err),
-        });
+        await showFailureToast(err, { title: "Failed to update task" });
+      } finally {
+        setIsSubmitting(false);
       }
+    } else {
+      setIsSubmitting(false);
     }
   }
 
@@ -512,8 +466,10 @@ export function TaskForm({
 
   return (
     <Form
-      isLoading={isLoadingMetadata && sortedWorkspaces.length === 0}
-      navigationTitle={navTitle}
+      isLoading={
+        isSubmitting || (isLoadingMetadata && sortedWorkspaces.length === 0)
+      }
+      navigationTitle={isRootCommand ? undefined : navTitle}
       actions={
         <ActionPanel>
           <Action.SubmitForm

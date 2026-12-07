@@ -10,6 +10,7 @@ import { resolveToolWorkspace } from "./get-workspaces";
 type Input = {
   /** Optional workspace name or ID. Defaults to active workspace. */
   workspace?: string;
+  /** Set true to include graduated habits in addition to active habits */
   includeGraduated?: boolean;
 };
 

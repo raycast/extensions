@@ -13,6 +13,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useMemo, useState } from "react";
 import { formatErrorMessage } from "./api/errors";
 import { getExtensionPreferences, getOpenTodoClient } from "./api/instance";
@@ -28,7 +29,7 @@ import { WorkspaceSwitcherAction } from "./components/WorkspaceSwitcherAction";
 import { useOpenTodoData } from "./hooks/useOpenTodoData";
 import { useActiveWorkspace } from "./hooks/useWorkspace";
 import { safeText } from "./lib/e2ee";
-import { formatWorkspaceTitle, getProjectIcon } from "./lib/ui";
+import { getProjectIcon } from "./lib/ui";
 import { getProjectWebUrl } from "./lib/urls";
 import { WorkspacePartitioner, getWriteWorkspaceId } from "./lib/workspaces";
 
@@ -87,11 +88,7 @@ function CreateProjectForm({
       await onCreated();
       pop();
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to create project",
-        message: formatErrorMessage(err),
-      });
+      await showFailureToast(err, { title: "Failed to create project" });
     }
   }
 
@@ -225,11 +222,7 @@ function CreateSectionForm({
       await onCreated();
       pop();
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to create section",
-        message: formatErrorMessage(err),
-      });
+      await showFailureToast(err, { title: "Failed to create section" });
     }
   }
 
@@ -292,11 +285,7 @@ function EditProjectNoteForm({
       await onSaved();
       pop();
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to save project note",
-        message: formatErrorMessage(err),
-      });
+      await showFailureToast(err, { title: "Failed to save project note" });
     }
   }
 
@@ -316,6 +305,7 @@ function EditProjectNoteForm({
       <Form.TextArea
         id="description"
         title="Markdown Note"
+        placeholder="Project goals, key links, or reference notes…"
         value={description}
         onChange={setDescription}
         autoFocus
@@ -367,11 +357,7 @@ function QuickAddReusableForm({
       await onAdded();
       pop();
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to add items",
-        message: formatErrorMessage(err),
-      });
+      await showFailureToast(err, { title: "Failed to add items" });
     }
   }
 
@@ -598,10 +584,6 @@ export default function ProjectsCommand() {
   return (
     <List
       isLoading={isLoading}
-      navigationTitle={formatWorkspaceTitle(
-        "Projects",
-        wsState.activeWorkspace?.name,
-      )}
       searchBarPlaceholder="Search projects & reusable lists… (⌘⇧W switch workspace)"
       searchBarAccessory={
         <List.Dropdown

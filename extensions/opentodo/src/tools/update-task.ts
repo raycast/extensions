@@ -10,23 +10,27 @@ import type {
 type Input = {
   /** ID of the task to update */
   taskId: string;
+  /** Updated task title */
   title?: string;
+  /** Updated Markdown description or notes (pass empty string "" to clear) */
   description?: string;
-  /** Due date YYYY-MM-DD (or empty string to clear) */
+  /** Due date in YYYY-MM-DD format (pass empty string "" to clear the due date) */
   dueDate?: string;
-  /** Due time HH:MM */
+  /** Due time in 24-hour HH:MM format (pass empty string "" to clear the time while preserving the due date) */
   dueTime?: string;
-  /** Hard deadline YYYY-MM-DD (or empty string to clear) */
+  /** Hard deadline in YYYY-MM-DD format (pass empty string "" to clear) */
   deadline?: string;
-  /** Start date YYYY-MM-DD, "someday", or empty string to clear */
+  /** Start date in YYYY-MM-DD format, "someday", or empty string "" to clear */
   start?: string;
-  /** Priority 1 (highest) to 4 (none) */
+  /** Priority from 1 (P1 highest) to 4 (P4 none/default) */
   priority?: number;
-  /** Day part: morning, afternoon, evening, or clear */
+  /** Day part: "morning", "afternoon", "evening", or "clear" to remove */
   dayPart?: "morning" | "afternoon" | "evening" | "clear";
+  /** Required energy level: "deep", "medium", "low", or "clear" to remove */
   energy?: EnergyLevel | "clear";
-  /** Time sector (YYYY-Www, YYYY-MM, YYYY-Qn) or empty string to clear */
+  /** Time sector (YYYY-Www, YYYY-MM, or YYYY-Qn) or empty string "" to clear */
   sector?: string;
+  /** Time estimate in minutes (pass 0 to clear) */
   estimateMinutes?: number;
 };
 
@@ -35,16 +39,39 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => ({
 });
 
 export default async function updateTaskTool(input: Input) {
+  const client = getOpenTodoClient();
   const patch: TaskPatchInput = {};
   if (input.title !== undefined) patch.title = input.title;
   if (input.description !== undefined) patch.description = input.description;
-  if (input.dueDate !== undefined) {
-    patch.due = input.dueDate
-      ? {
-          date: input.dueDate,
-          ...(input.dueTime ? { time: input.dueTime } : {}),
-        }
-      : null;
+  if (input.dueDate !== undefined || input.dueTime !== undefined) {
+    if (input.dueDate === "") {
+      patch.due = null;
+    } else if (input.dueDate !== undefined) {
+      let existingTz: string | undefined;
+      try {
+        const current = await client.getTask(input.taskId);
+        existingTz = current.due?.tz ?? undefined;
+      } catch {
+        // Ignore if existing task lookup fails; proceed with supplied date
+      }
+      patch.due = {
+        date: input.dueDate,
+        ...(input.dueTime ? { time: input.dueTime } : {}),
+        ...(existingTz ? { tz: existingTz } : {}),
+      };
+    } else if (input.dueTime !== undefined) {
+      const current = await client.getTask(input.taskId);
+      if (!current.due?.date) {
+        throw new Error(
+          "Cannot set dueTime on a task without an existing dueDate. Provide dueDate along with dueTime.",
+        );
+      }
+      patch.due = {
+        date: current.due.date,
+        ...(input.dueTime ? { time: input.dueTime } : {}),
+        ...(current.due.tz ? { tz: current.due.tz } : {}),
+      };
+    }
   }
   if (input.deadline !== undefined) patch.deadline = input.deadline || null;
   if (input.start !== undefined) patch.start = input.start || null;
@@ -70,9 +97,10 @@ export default async function updateTaskTool(input: Input) {
   }
   if (input.sector !== undefined) patch.sector = input.sector || null;
   if (input.estimateMinutes !== undefined)
-    patch.estimate_minutes = input.estimateMinutes;
+    patch.estimate_minutes =
+      input.estimateMinutes > 0 ? input.estimateMinutes : null;
 
-  const updated = await getOpenTodoClient().updateTask(input.taskId, patch);
+  const updated = await client.updateTask(input.taskId, patch);
   return {
     id: updated.id,
     title: updated.title,

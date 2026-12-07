@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "opentodo",
   "title": "OpenTodo",
-  "description": "An unofficial OpenTodo client for Raycast — manage self-hosted workspaces, tasks, notes, habits, routines, objectives, and time tracking.",
+  "description": "Manage tasks, notes, habits, routines, objectives, and timers for self-hosted OpenTodo workspaces.",
   "icon": "extension-icon.png",
   "author": "sibbl",
   "categories": [
@@ -26,7 +26,7 @@
       "type": "password",
       "required": true,
       "title": "API Token",
-      "description": "Personal Access Token (ot_…) or Workspace-scoped Token (otw_…) from OpenTodo → Settings → Integrations → API tokens.",
+      "description": "Personal Access Token (ot_\u2026) or Workspace-scoped Token (otw_\u2026) from OpenTodo \u2192 Settings \u2192 Integrations \u2192 API tokens.",
       "placeholder": "ot_..."
     },
     {
@@ -82,12 +82,30 @@
           "title": "Default View",
           "description": "Which built-in view opens by default.",
           "data": [
-            { "title": "Today", "value": "today" },
-            { "title": "Inbox", "value": "inbox" },
-            { "title": "Upcoming", "value": "upcoming" },
-            { "title": "Anytime (Available)", "value": "anytime" },
-            { "title": "Time Sectors", "value": "sectors" },
-            { "title": "Someday", "value": "someday" }
+            {
+              "title": "Today",
+              "value": "today"
+            },
+            {
+              "title": "Inbox",
+              "value": "inbox"
+            },
+            {
+              "title": "Upcoming",
+              "value": "upcoming"
+            },
+            {
+              "title": "Anytime (Available)",
+              "value": "anytime"
+            },
+            {
+              "title": "Time Sectors",
+              "value": "sectors"
+            },
+            {
+              "title": "Someday",
+              "value": "someday"
+            }
           ]
         }
       ]
@@ -145,9 +163,18 @@
           "title": "Prefill Title From",
           "description": "Optionally prefill the task title from your clipboard or current selection.",
           "data": [
-            { "title": "None", "value": "none" },
-            { "title": "Clipboard", "value": "clipboard" },
-            { "title": "Selected Text", "value": "selection" }
+            {
+              "title": "None",
+              "value": "none"
+            },
+            {
+              "title": "Clipboard",
+              "value": "clipboard"
+            },
+            {
+              "title": "Selected Text",
+              "value": "selection"
+            }
           ]
         },
         {
@@ -174,7 +201,14 @@
       "subtitle": "OpenTodo",
       "description": "Browse, preview, edit, append, and convert standalone notes, daily notes, templates, and backlinks in your active workspace.",
       "mode": "view",
-      "keywords": ["daily", "journal", "markdown", "templates", "wiki", "notes"]
+      "keywords": [
+        "daily",
+        "journal",
+        "markdown",
+        "templates",
+        "wiki",
+        "notes"
+      ]
     },
     {
       "name": "quick-note",
@@ -209,7 +243,13 @@
       "subtitle": "OpenTodo",
       "description": "Track OpenTodo habits with streaks, strength, tiny versions, flexible targets, countable amounts, and check-in notes.",
       "mode": "view",
-      "keywords": ["streak", "routine", "daily", "tiny", "tracker"]
+      "keywords": [
+        "streak",
+        "routine",
+        "daily",
+        "tiny",
+        "tracker"
+      ]
     },
     {
       "name": "time-tracker",
@@ -217,7 +257,13 @@
       "subtitle": "OpenTodo",
       "description": "View running timers and Focus sessions, start/stop time tracking, log manual entries, and inspect daily totals.",
       "mode": "view",
-      "keywords": ["timer", "pomodoro", "focus", "stopwatch", "hours"]
+      "keywords": [
+        "timer",
+        "pomodoro",
+        "focus",
+        "stopwatch",
+        "hours"
+      ]
     },
     {
       "name": "toggle-timer",
@@ -232,7 +278,15 @@
       "subtitle": "OpenTodo",
       "description": "Manage Quarterly and Weekly Objectives, view workspace activity and quick stats, and toggle Away mode.",
       "mode": "view",
-      "keywords": ["goals", "quarter", "week", "review", "stats", "away", "vacation"]
+      "keywords": [
+        "goals",
+        "quarter",
+        "week",
+        "review",
+        "stats",
+        "away",
+        "vacation"
+      ]
     },
     {
       "name": "routines",
@@ -240,7 +294,13 @@
       "subtitle": "OpenTodo",
       "description": "Trigger OpenTodo multi-step routines, review or apply AI proposals, and undo recent routine runs.",
       "mode": "view",
-      "keywords": ["automation", "rules", "proposals", "ai", "undo"]
+      "keywords": [
+        "automation",
+        "rules",
+        "proposals",
+        "ai",
+        "undo"
+      ]
     },
     {
       "name": "search",
@@ -248,7 +308,12 @@
       "subtitle": "OpenTodo",
       "description": "Search across tasks, notes, projects, labels, and saved views, or run live OpenTodo filter queries.",
       "mode": "view",
-      "keywords": ["find", "filter", "query", "search"]
+      "keywords": [
+        "find",
+        "filter",
+        "query",
+        "search"
+      ]
     },
     {
       "name": "menu-bar",
@@ -282,6 +347,7 @@
           "required": false,
           "default": "38",
           "title": "Max Title Width",
+          "placeholder": "38",
           "description": "Maximum character width for task titles in the menu bar."
         }
       ]
@@ -292,7 +358,14 @@
       "subtitle": "OpenTodo",
       "description": "Enable, disable, reorder, and add OpenTodo projects, saved views, labels, or custom filters to your menu bar.",
       "mode": "view",
-      "keywords": ["menu bar", "menubar", "sections", "order", "layout", "customize"]
+      "keywords": [
+        "menu bar",
+        "menubar",
+        "sections",
+        "order",
+        "layout",
+        "customize"
+      ]
     },
     {
       "name": "switch-workspace",
@@ -378,7 +451,10 @@
                 "id": "t1",
                 "title": "Finalize acoustic panel layout",
                 "priority": 1,
-                "due": { "date": "2026-12-06", "time": "10:00" },
+                "due": {
+                  "date": "2026-12-06",
+                  "time": "10:00"
+                },
                 "project": "Home Studio",
                 "completed": false
               },
@@ -386,7 +462,9 @@
                 "id": "t2",
                 "title": "Review quarterly budget",
                 "priority": 2,
-                "due": { "date": "2026-12-06" },
+                "due": {
+                  "date": "2026-12-06"
+                },
                 "project": "Inbox",
                 "completed": false
               }
@@ -397,7 +475,9 @@
           {
             "callsTool": {
               "name": "get-tasks",
-              "arguments": { "view": "today" }
+              "arguments": {
+                "view": "today"
+              }
             }
           },
           {
@@ -412,8 +492,20 @@
             "activeWorkspaceId": "ws-personal",
             "activeWorkspaceName": "Personal",
             "workspaces": [
-              { "id": "ws-personal", "name": "Personal", "default": true, "role": "owner", "features": {} },
-              { "id": "ws-work", "name": "Work", "default": false, "role": "owner", "features": {} }
+              {
+                "id": "ws-personal",
+                "name": "Personal",
+                "default": true,
+                "role": "owner",
+                "features": {}
+              },
+              {
+                "id": "ws-work",
+                "name": "Work",
+                "default": false,
+                "role": "owner",
+                "features": {}
+              }
             ]
           },
           "create-task": {
@@ -424,8 +516,12 @@
           }
         },
         "expected": [
-          { "callsTool": "get-workspaces" },
-          { "callsTool": "create-task" }
+          {
+            "callsTool": "get-workspaces"
+          },
+          {
+            "callsTool": "create-task"
+          }
         ]
       },
       {
@@ -452,11 +548,16 @@
           }
         },
         "expected": [
-          { "callsTool": "get-habits" },
+          {
+            "callsTool": "get-habits"
+          },
           {
             "callsTool": {
               "name": "log-habit",
-              "arguments": { "habitId": "h-run", "state": "tiny" }
+              "arguments": {
+                "habitId": "h-run",
+                "state": "tiny"
+              }
             }
           }
         ]
@@ -466,7 +567,7 @@
         "mocks": {
           "create-note": {
             "id": "n-daily",
-            "title": "Daily Note · 2026-12-06",
+            "title": "Daily Note \u00b7 2026-12-06",
             "day": "2026-12-06",
             "appended": true
           }
@@ -475,7 +576,9 @@
           {
             "callsTool": {
               "name": "create-note",
-              "arguments": { "isDaily": true }
+              "arguments": {
+                "isDaily": true
+              }
             }
           }
         ]
@@ -488,18 +591,176 @@
             "taskId": "t1",
             "taskTitle": "Finalize acoustic panel layout",
             "elapsed": "14m 20s",
-            "focus": { "mode": "pomodoro", "session": 2 }
+            "focus": {
+              "mode": "pomodoro",
+              "session": 2
+            }
           }
         },
         "expected": [
           {
             "callsTool": {
               "name": "manage-timer",
-              "arguments": { "action": "status" }
+              "arguments": {
+                "action": "status"
+              }
             }
           },
           {
             "meetsCriteria": "The answer mentions the running timer and task title."
+          }
+        ]
+      },
+      {
+        "input": "@opentodo reschedule task t1 to 2026-12-10 at 15:00 and set priority to P1",
+        "mocks": {
+          "update-task": {
+            "id": "t1",
+            "title": "Finalize acoustic panel layout",
+            "priority": 1,
+            "due": {
+              "date": "2026-12-10",
+              "time": "15:00"
+            },
+            "deadline": null
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "update-task",
+              "arguments": {
+                "taskId": "t1",
+                "dueDate": "2026-12-10",
+                "dueTime": "15:00",
+                "priority": 1
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@opentodo mark task t2 as completed",
+        "mocks": {
+          "complete-task": {
+            "id": "t2",
+            "title": "Review quarterly budget",
+            "completed": true
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "complete-task",
+              "arguments": {
+                "taskId": "t2"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@opentodo list my projects in the Work workspace",
+        "mocks": {
+          "get-workspaces": {
+            "activeWorkspaceId": "ws-personal",
+            "activeWorkspaceName": "Personal",
+            "workspaces": [
+              {
+                "id": "ws-personal",
+                "name": "Personal",
+                "default": true,
+                "role": "owner",
+                "features": {}
+              },
+              {
+                "id": "ws-work",
+                "name": "Work",
+                "default": false,
+                "role": "owner",
+                "features": {}
+              }
+            ]
+          },
+          "get-projects": {
+            "workspace": "Work",
+            "projects": [
+              {
+                "id": "p-q4",
+                "name": "Q4 Launch",
+                "parentId": null,
+                "flowMode": "parallel",
+                "reusable": false,
+                "archived": false,
+                "billable": true
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-projects"
+          },
+          {
+            "meetsCriteria": "The answer lists the Q4 Launch project in the Work workspace."
+          }
+        ]
+      },
+      {
+        "input": "@opentodo search my notes for acoustic measurements",
+        "mocks": {
+          "get-notes": {
+            "workspace": "Personal",
+            "notes": [
+              {
+                "id": "n1",
+                "title": "Desk Layout Notes",
+                "day": null,
+                "template": false,
+                "excerpt": "Wall width 240cm, acoustic panel spacing 15cm."
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-notes"
+          },
+          {
+            "meetsCriteria": "The answer summarizes the Desk Layout Notes match."
+          }
+        ]
+      },
+      {
+        "input": "@opentodo what are my objectives for this quarter?",
+        "mocks": {
+          "get-objectives": {
+            "period": "2026-Q4",
+            "objectives": [
+              {
+                "id": "o1",
+                "title": "Finish home studio acoustic treatment",
+                "done": false
+              },
+              {
+                "id": "o2",
+                "title": "Publish OpenTodo Raycast extension",
+                "done": true
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-objectives",
+              "arguments": {
+                "period": "quarter"
+              }
+            }
+          },
+          {
+            "meetsCriteria": "The answer lists the quarterly objectives and their status."
           }
         ]
       }
@@ -516,18 +777,13 @@
     "@types/react": "19.0.10",
     "eslint": "^9.25.0",
     "prettier": "^3.5.3",
-    "typescript": "^5.8.3",
-    "vitest": "^3.1.1"
+    "typescript": "^5.8.3"
   },
   "scripts": {
     "build": "ray build -e dist",
     "dev": "ray develop",
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
-    "publish": "npx @raycast/api@latest publish",
-    "demo:server": "node scripts/demo-server.mjs",
-    "screenshots": "node scripts/capture-screenshots.mjs",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "publish": "npx @raycast/api@latest publish"
   }
 }

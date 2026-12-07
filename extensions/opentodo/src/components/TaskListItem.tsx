@@ -10,8 +10,8 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useMemo } from "react";
-import { formatErrorMessage } from "../api/errors";
 import {
   celebrateIfEnabled,
   getExtensionPreferences,
@@ -284,11 +284,7 @@ export function TaskListItem({
       }
       await showToast({ style: Toast.Style.Success, title: successTitle });
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Update failed",
-        message: formatErrorMessage(err),
-      });
+      await showFailureToast(err, { title: "Update failed" });
     }
   }
 
@@ -333,11 +329,7 @@ export function TaskListItem({
           : "Task reopened",
       });
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to update task",
-        message: formatErrorMessage(err),
-      });
+      await showFailureToast(err, { title: "Failed to update task" });
     }
   }
 
@@ -369,11 +361,7 @@ export function TaskListItem({
             title: "Task permanently purged",
           });
         } catch (err) {
-          await showToast({
-            style: Toast.Style.Failure,
-            title: "Purge failed",
-            message: formatErrorMessage(err),
-          });
+          await showFailureToast(err, { title: "Purge failed" });
         }
       }
       return;
@@ -395,11 +383,7 @@ export function TaskListItem({
       }
       await showToast({ style: Toast.Style.Success, title: "Moved to Trash" });
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Delete failed",
-        message: formatErrorMessage(err),
-      });
+      await showFailureToast(err, { title: "Delete failed" });
     }
   }
 
@@ -469,11 +453,7 @@ export function TaskListItem({
                     });
                     await onRefresh();
                   } catch (err) {
-                    await showToast({
-                      style: Toast.Style.Failure,
-                      title: "Skip failed",
-                      message: formatErrorMessage(err),
-                    });
+                    await showFailureToast(err, { title: "Skip failed" });
                   }
                 }}
               />
@@ -543,11 +523,7 @@ export function TaskListItem({
                       });
                     }
                   } catch (err) {
-                    await showToast({
-                      style: Toast.Style.Failure,
-                      title: "Timer failed",
-                      message: formatErrorMessage(err),
-                    });
+                    await showFailureToast(err, { title: "Timer failed" });
                   }
                 }}
               />

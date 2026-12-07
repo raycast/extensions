@@ -17,14 +17,14 @@ import { useActiveWorkspace } from "./hooks/useWorkspace";
 import { safeText } from "./lib/e2ee";
 import { evaluateFilterQuery } from "./lib/filters";
 import { renderNoteMarkdownForPreview } from "./lib/notes";
-import { formatWorkspaceTitle, getProjectIcon, resolveColor } from "./lib/ui";
+import { getProjectIcon, resolveColor } from "./lib/ui";
 import {
   getLabelWebUrl,
   getNoteWebUrl,
   getProjectWebUrl,
   getSavedViewWebUrl,
 } from "./lib/urls";
-import { ALL_WORKSPACES_ID } from "./lib/workspaces";
+import { ALL_WORKSPACES_ID, isWorkspaceFeatureEnabled } from "./lib/workspaces";
 
 type SearchScope =
   "all" | "tasks" | "filter" | "notes" | "projects" | "labels" | "views";
@@ -79,6 +79,11 @@ export default function SearchCommand() {
       .slice(0, scope === "all" ? 30 : 100);
   }, [data, partitioner, availability, scope, query, qLower, selectedWsId]);
 
+  const workspaceById = useMemo(
+    () => new Map(workspaces.map((w) => [w.id, w])),
+    [workspaces],
+  );
+
   const matchedNotes = useMemo(() => {
     if (!data || !partitioner || (scope !== "all" && scope !== "notes"))
       return [];
@@ -86,6 +91,10 @@ export default function SearchCommand() {
       .filterNotes(data.notes, selectedWsId)
       .filter((n) => {
         if (n.deleted_at) return false;
+        const noteWsId = partitioner.getNoteWorkspaceId(n);
+        if (!isWorkspaceFeatureEnabled(workspaceById.get(noteWsId), "notes")) {
+          return false;
+        }
         if (!qLower) return true;
         return (
           safeText(n.title).toLowerCase().includes(qLower) ||
@@ -93,7 +102,7 @@ export default function SearchCommand() {
         );
       })
       .slice(0, scope === "all" ? 15 : 80);
-  }, [data, partitioner, scope, qLower, selectedWsId]);
+  }, [data, partitioner, scope, qLower, selectedWsId, workspaceById]);
 
   const matchedProjects = useMemo(() => {
     if (!data || !partitioner || (scope !== "all" && scope !== "projects"))
@@ -141,11 +150,6 @@ export default function SearchCommand() {
       isLoading={isLoading}
       filtering={false}
       onSearchTextChange={setQuery}
-      navigationTitle={formatWorkspaceTitle(
-        "Search",
-        wsState.activeWorkspace?.name,
-        wsState.isAllWorkspaces,
-      )}
       searchBarPlaceholder={
         scope === "filter"
           ? "OpenTodo filter query (e.g. p1 & !blocked & energy: deep, overdue | @urgent)…"

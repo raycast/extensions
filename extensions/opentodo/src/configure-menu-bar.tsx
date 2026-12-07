@@ -128,6 +128,7 @@ function AddCustomFilterForm({
       <Form.TextField
         id="limit"
         title="Max Items to Show"
+        placeholder="e.g. 10 (1–30)"
         value={limit}
         onChange={setLimit}
       />
@@ -175,6 +176,7 @@ function EditSectionLimitForm({
       <Form.TextField
         id="limit"
         title="Maximum Items (1–30)"
+        placeholder="e.g. 10"
         value={limit}
         onChange={setLimit}
         autoFocus
@@ -417,10 +419,7 @@ export default function ConfigureMenuBarCommand() {
   const enabledCount = config.sections.filter((s) => s.enabled).length;
 
   return (
-    <List
-      navigationTitle="Customize Menu Bar Sections"
-      searchBarPlaceholder="Toggle (Enter), Move (⌘⇧↑ / ⌘⇧↓), Add Project/View (⌘N)…"
-    >
+    <List searchBarPlaceholder="Toggle (Enter), Move (⌘⇧↑ / ⌘⇧↓), Add Project/View (⌘N)…">
       <List.Section
         title="Menu Bar Layout (Top to Bottom)"
         subtitle={`${enabledCount} of ${config.sections.length} visible`}

@@ -8,9 +8,9 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useMemo, useState } from "react";
-import { formatErrorMessage } from "./api/errors";
+import { formatErrorMessage, isOpenTodoApiError } from "./api/errors";
 import { getExtensionPreferences, getOpenTodoClient } from "./api/instance";
 import type { RoutineProposal, RoutineRule, RoutineRun } from "./api/types";
 import { WorkspaceFeatureDisabledView } from "./components/WorkspaceFeatureDisabledView";
@@ -19,9 +19,25 @@ import { useOpenTodoData } from "./hooks/useOpenTodoData";
 import { useActiveWorkspace } from "./hooks/useWorkspace";
 import { formatRelativeTimestamp } from "./lib/dates";
 import { safeText } from "./lib/e2ee";
-import { formatWorkspaceTitle } from "./lib/ui";
 import { getRoutineWebUrl } from "./lib/urls";
 import { isWorkspaceFeatureEnabled } from "./lib/workspaces";
+
+async function safeRoutineCall<T>(
+  fn: () => Promise<T>,
+  fallback: T,
+): Promise<T> {
+  try {
+    return await fn();
+  } catch (err) {
+    if (
+      isOpenTodoApiError(err) &&
+      (err.isTokenRestricted() || err.isInsufficientScope() || err.isNotFound())
+    ) {
+      return fallback;
+    }
+    throw err;
+  }
+}
 
 export default function RoutinesCommand() {
   const prefs = getExtensionPreferences();
@@ -41,9 +57,9 @@ export default function RoutinesCommand() {
   } = useCachedPromise(async () => {
     const client = getOpenTodoClient();
     const [rules, proposals, runs] = await Promise.all([
-      client.listRules().catch(() => [] as RoutineRule[]),
-      client.listProposals().catch(() => [] as RoutineProposal[]),
-      client.listAllRuleRuns(30).catch(() => [] as RoutineRun[]),
+      safeRoutineCall(() => client.listRules(), [] as RoutineRule[]),
+      safeRoutineCall(() => client.listProposals(), [] as RoutineProposal[]),
+      safeRoutineCall(() => client.listAllRuleRuns(30), [] as RoutineRun[]),
     ]);
     return { rules, proposals, runs };
   });
@@ -59,8 +75,22 @@ export default function RoutinesCommand() {
     return partitioner ? partitioner.filterRules(all, activeWsId) : all;
   }, [routinesData?.rules, partitioner, activeWsId]);
 
-  const proposals = routinesData?.proposals ?? [];
-  const runs = routinesData?.runs ?? [];
+  const allowedRuleIds = useMemo(
+    () => new Set(wsRules.map((r) => r.id)),
+    [wsRules],
+  );
+  const proposals = useMemo(
+    () =>
+      (routinesData?.proposals ?? []).filter((p) =>
+        allowedRuleIds.has(p.rule_id),
+      ),
+    [routinesData?.proposals, allowedRuleIds],
+  );
+  const runs = useMemo(
+    () =>
+      (routinesData?.runs ?? []).filter((r) => allowedRuleIds.has(r.rule_id)),
+    [routinesData?.runs, allowedRuleIds],
+  );
 
   const refreshAll = async () => {
     await Promise.all([revalidateCore(), revalidateRoutines()]);
@@ -71,10 +101,6 @@ export default function RoutinesCommand() {
       isLoading={
         (coreLoading && !coreData) || (routinesLoading && !routinesData)
       }
-      navigationTitle={formatWorkspaceTitle(
-        "Routines & Automations",
-        activeWs?.name,
-      )}
       searchBarPlaceholder="Run routines, review AI proposals, or undo recent runs…"
       searchBarAccessory={
         <List.Dropdown
@@ -105,6 +131,15 @@ export default function RoutinesCommand() {
           icon={Icon.ExclamationMark}
           title="Could not load routines"
           description={formatErrorMessage(error)}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Retry"
+                icon={Icon.ArrowClockwise}
+                onAction={refreshAll}
+              />
+            </ActionPanel>
+          }
         />
       ) : activeWs && !routinesEnabled ? (
         <WorkspaceFeatureDisabledView
@@ -202,10 +237,8 @@ export default function RoutinesCommand() {
                             title: `Dry-run succeeded: ${safeText(rule.name)}`,
                           });
                         } catch (err) {
-                          await showToast({
-                            style: Toast.Style.Failure,
+                          await showFailureToast(err, {
                             title: "Dry-run failed",
-                            message: formatErrorMessage(err),
                           });
                         }
                       }}
@@ -253,12 +286,18 @@ export default function RoutinesCommand() {
                     title="Apply Proposal"
                     icon={Icon.CheckCircle}
                     onAction={async () => {
-                      await getOpenTodoClient().applyProposal(p.id);
-                      await showToast({
-                        style: Toast.Style.Success,
-                        title: "Proposal applied",
-                      });
-                      await refreshAll();
+                      try {
+                        await getOpenTodoClient().applyProposal(p.id);
+                        await showToast({
+                          style: Toast.Style.Success,
+                          title: "Proposal applied",
+                        });
+                        await refreshAll();
+                      } catch (err) {
+                        await showFailureToast(err, {
+                          title: "Failed to apply proposal",
+                        });
+                      }
                     }}
                   />
                   <Action
@@ -266,12 +305,18 @@ export default function RoutinesCommand() {
                     style={Action.Style.Destructive}
                     icon={Icon.Trash}
                     onAction={async () => {
-                      await getOpenTodoClient().dismissProposal(p.id);
-                      await showToast({
-                        style: Toast.Style.Success,
-                        title: "Proposal dismissed",
-                      });
-                      await refreshAll();
+                      try {
+                        await getOpenTodoClient().dismissProposal(p.id);
+                        await showToast({
+                          style: Toast.Style.Success,
+                          title: "Proposal dismissed",
+                        });
+                        await refreshAll();
+                      } catch (err) {
+                        await showFailureToast(err, {
+                          title: "Failed to dismiss proposal",
+                        });
+                      }
                     }}
                   />
                 </ActionPanel>
@@ -323,11 +368,7 @@ export default function RoutinesCommand() {
                         });
                         await refreshAll();
                       } catch (err) {
-                        await showToast({
-                          style: Toast.Style.Failure,
-                          title: "Undo failed",
-                          message: formatErrorMessage(err),
-                        });
+                        await showFailureToast(err, { title: "Undo failed" });
                       }
                     }}
                   />

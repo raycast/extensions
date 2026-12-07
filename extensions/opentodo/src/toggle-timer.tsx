@@ -29,15 +29,15 @@ export default async function ToggleTimerCommand() {
       return;
     }
 
-    toast.style = Toast.Style.Success;
-    toast.title = "No running timer — opening Time Tracker";
     await launchCommand({
       name: "time-tracker",
       type: LaunchType.UserInitiated,
     });
+    toast.style = Toast.Style.Success;
+    toast.title = "No running timer — opened Time Tracker";
   } catch (err) {
     toast.style = Toast.Style.Failure;
-    toast.title = "Timer check failed";
+    toast.title = "Timer action failed";
     toast.message = formatErrorMessage(err);
   }
 }
