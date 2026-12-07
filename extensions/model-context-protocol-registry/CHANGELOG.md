@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add traceroot MCP Server] - {PR_MERGE_DATE}
+
+- Add traceroot to the official registry: read traces, sessions, detector findings, alerts, dashboards, datasets and evaluation runs of your AI agents, and run read-only SQL over a project. 25 tools, read-only for your data. Hosted Streamable HTTP server at https://mcp.traceroot.ai/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A traceroot account is required.
+
 ## [Add CoPantry MCP Server] - 2026-12-07
 
 - Add CoPantry to the official registry: a household's recipes, pantry, meal plan and shopping lists. Search and save recipes, check what expires soon, plan meals and build a shopping list for what is missing. Hosted Streamable HTTP server at https://api.copantry.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free account.
