@@ -1,6 +1,6 @@
 # Cleft Notes Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-07
 
 - **Search Notes**: Search titles, tags, summaries, and transcripts in Cleft Local Sync files.
 - **Read Latest Transcript**: Read and copy the transcript from your most recently created synced Cleft note.
