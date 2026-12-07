@@ -1,9 +1,17 @@
-import { environment, getPreferenceValues, open } from "@raycast/api";
+import { environment, getPreferenceValues, open, showToast, Toast } from "@raycast/api";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
-import { clearCache } from "./cache";
-import { ensureCli } from "./cli";
-import { createPassCliAdapter, PassCliAdapter } from "./core/adapter";
+import {
+  clearCache,
+  getSessionHasLock,
+  getSessionLockAfter,
+  getSessionUsedAt,
+  setSessionHasLock,
+  setSessionUsedAt,
+} from "./cache";
+import { checkCliVersion, ensureCli, preferInstalledCli } from "./cli";
+import { createPassCliAdapter, PassCliAdapter, SessionCheck } from "./core/adapter";
+import { unlockCommandLine, UnlockOutcome } from "./core/unlock";
 import {
   BrowserLoginStatus,
   cancelDetachedLogin,
@@ -13,9 +21,10 @@ import {
   savedDetachedLogin,
   startDetachedLogin,
 } from "./core/login";
-import { MOCK_ITEM_DETAILS, MOCK_ITEMS, MOCK_TOTP_CODES, MOCK_VAULTS } from "./mock-data";
+import { MOCK_FOLDERS, MOCK_ITEM_DETAILS, MOCK_ITEMS, MOCK_TOTP_CODES, MOCK_VAULTS } from "./mock-data";
 import { isSharedWithMe, listedUnder, SHARED_WITH_ME, withoutDuplicates } from "./shared-items";
 import { itemKey } from "./format";
+import { ListedFolders, VaultFolder, vaultFolders, withFolderPaths } from "./folders";
 import { generateTotp, parseOtpauthUri } from "./totp";
 import { Item, ItemDetail, PassCliError, PasswordOptions, PasswordScore, Vault, VaultSharing } from "./types";
 
@@ -47,12 +56,16 @@ function stripSurroundingQuotes(value: string): string {
   return trimmed;
 }
 
+/**
+ * Raycast's PATH, then the folders where pass-cli and other command-line tools are usually installed, which it often
+ * lacks: Homebrew's, Proton's install script's, the user's own.
+ */
 function getEnhancedPath(): string {
   const currentPath = process.env.PATH || "";
   if (process.platform === "win32") return currentPath;
 
   const home = homedir();
-  return ["/opt/homebrew/bin", "/usr/local/bin", `${home}/.local/bin`, `${home}/bin`, "/usr/bin", "/bin", currentPath]
+  return [currentPath, "/opt/homebrew/bin", "/usr/local/bin", `${home}/.local/bin`, `${home}/bin`, "/usr/bin", "/bin"]
     .filter(Boolean)
     .join(delimiter);
 }
@@ -63,9 +76,14 @@ function getConfiguredCliPath(): string | undefined {
   return stripSurroundingQuotes(configured);
 }
 
-/** The pass-cli the extension runs: the CLI Path preference when set, otherwise the one it installed. */
+/**
+ * The pass-cli the extension runs: the one at CLI Path when it's set, once its version is checked. Otherwise the one
+ * installed on the Mac, or the one the extension downloads.
+ */
 export async function getCliPath(): Promise<string> {
-  return getConfiguredCliPath() ?? ensureCli();
+  const configured = getConfiguredCliPath();
+  if (!configured) return ensureCli(getEnhancedPath());
+  return checkCliVersion(configured, { ...process.env, PATH: getEnhancedPath() });
 }
 
 /** Where the browser login keeps its state while it runs, so that it's found again after Raycast closed. */
@@ -73,6 +91,17 @@ const loginDir = () => join(environment.supportPath, "login");
 
 /** The session check in flight, which every other command waits for: see endedSessionError. */
 let sessionCheck: Promise<unknown> | undefined;
+
+/** When this Raycast session last saved a use of the session: a listing runs many commands at once. */
+let usedAtSaved = 0;
+
+/** For waitForSessionCheck: when the extension last used the session, which starts its lock's delay again. */
+function saveSessionUse() {
+  const now = Date.now();
+  if (now - usedAtSaved < 1_000) return;
+  usedAtSaved = now;
+  setSessionUsedAt(now).catch(() => undefined);
+}
 
 async function getAdapter(): Promise<PassCliAdapter> {
   await sessionCheck?.catch(() => undefined);
@@ -86,6 +115,7 @@ async function getAdapter(): Promise<PassCliAdapter> {
     {
       env: { ...process.env, PATH: getEnhancedPath() },
     },
+    { onSessionUsed: saveSessionUse },
   );
 }
 
@@ -139,6 +169,27 @@ export async function logout(force = false): Promise<void> {
   await clearCache();
   // Its result would otherwise show on the next login screen.
   if (endedLogin) await forgetDetachedLogin(loginDir(), endedLogin);
+  if (getConfiguredCliPath()) return;
+  try {
+    await preferInstalledCli(getEnhancedPath());
+  } catch (error) {
+    // The downloaded pass-cli stays, which works as well.
+    console.error(`Couldn't switch to the installed pass-cli: ${errorMessage(error)}`);
+  }
+}
+
+/** Unlocks a locked session with its lock code, which goes to pass-cli's own prompt and nowhere else. */
+export async function unlockSession(code: string): Promise<UnlockOutcome> {
+  if (USE_MOCK_DATA) return "unlocked";
+  const outcome = await (await getAdapter()).unlock(code);
+  // E.g. for Get TOTP Code, which checks the session only when it has a lock code: see lockedSessionError.
+  if (outcome === "unlocked") await setSessionHasLock(true);
+  return outcome;
+}
+
+/** The command that unlocks the session in a terminal, with the pass-cli the extension runs. */
+export async function unlockCommand(): Promise<string> {
+  return unlockCommandLine(await getCliPath());
 }
 
 export async function checkAuth(): Promise<boolean> {
@@ -156,7 +207,91 @@ export async function checkAuth(): Promise<boolean> {
 export const SESSION_CHECK_WAIT_MS = 1_000;
 
 /**
- * The error to show when pass-cli says the session has ended, so that saved items don't show meanwhile. Nothing when
+ * How long saved items wait for it at most when the session has a lock code: nothing of a locked session shows, unless
+ * pass-cli can't tell for this long, e.g. offline. It took 18 seconds once, after a while unused.
+ */
+const LOCK_CHECK_WAIT_MS = 30_000;
+
+/** Set once pass-cli says the session has a lock code, before it says whether it's locked: see waitForSessionCheck. */
+let hasLockCode = false;
+
+/** The check's answer, or nothing once `ms` have passed. */
+function answerWithin<T>(check: Promise<T>, ms: number): Promise<{ answer: T } | undefined> {
+  return Promise.race([
+    check.then((answer) => ({ answer })),
+    new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), ms)),
+  ]);
+}
+
+const lockedError = () => new PassCliError("Your pass-cli session is locked.", "session_locked");
+
+/**
+ * Whether Proton has most likely locked the session: the extension hasn't used it for longer than its lock's delay. It
+ * may have been used elsewhere meanwhile, e.g. in a terminal.
+ */
+async function isLockDue(): Promise<boolean> {
+  const [lockAfterSeconds, usedAt] = await Promise.all([getSessionLockAfter(), getSessionUsedAt()]);
+  if (lockAfterSeconds === undefined || usedAt === undefined) return false;
+  return Date.now() - usedAt >= lockAfterSeconds * 1000;
+}
+
+/**
+ * endedSessionError's answer, for saved items to show or not: nothing after SESSION_CHECK_WAIT_MS, for them to show
+ * anyway. A session with a lock code, as pass-cli said now or at an earlier opening, is waited for longer: until pass-cli
+ * says whether it's locked, which takes a second command. Meanwhile, a toast says so, as the list shows nothing. Unless
+ * the session has most likely locked itself since the extension last used it: `onLockDue` then gets the error to show
+ * at once, for the lock code to be typed while pass-cli answers, which can take many seconds after a while unused.
+ */
+export async function waitForSessionCheck(
+  check: Promise<PassCliError | undefined>,
+  onLockDue?: (locked: PassCliError) => void,
+): Promise<PassCliError | undefined> {
+  const early = await answerWithin(check, SESSION_CHECK_WAIT_MS);
+  if (early) return early.answer;
+  if (!hasLockCode && !(await getSessionHasLock())) return undefined;
+  if (onLockDue && (await isLockDue())) {
+    onLockDue(lockedError());
+    return (await answerWithin(check, LOCK_CHECK_WAIT_MS - SESSION_CHECK_WAIT_MS))?.answer;
+  }
+  // Not waited for: the answer mustn't wait for Raycast.
+  const toast = Promise.resolve()
+    .then(() => showToast({ style: Toast.Style.Animated, title: "Checking Session…" }))
+    .catch(() => undefined);
+  const late = await answerWithin(check, LOCK_CHECK_WAIT_MS - SESSION_CHECK_WAIT_MS);
+  void toast.then((shown) => shown?.hide()).catch(() => undefined);
+  return late?.answer;
+}
+
+/**
+ * For Get TOTP Code, which shows its saved items without asking pass-cli first: endedSessionError, through
+ * waitForSessionCheck, when the session has a lock code. Nothing otherwise, at once.
+ */
+export async function lockedSessionError(
+  onLockDue?: (locked: PassCliError) => void,
+): Promise<PassCliError | undefined> {
+  if (USE_MOCK_DATA || !(await getSessionHasLock())) return undefined;
+  return waitForSessionCheck(endedSessionError(), onLockDue);
+}
+
+async function checkSession(): Promise<SessionCheck> {
+  if (USE_MOCK_DATA) {
+    await ensureMockCacheCleared();
+    return { state: "open", hasLock: false };
+  }
+  const adapter = await getAdapter();
+  const found = await adapter.checkSession((lockAfterSeconds) => {
+    hasLockCode = true;
+    // For the next opening, which then waits for the answer from the start.
+    setSessionHasLock(true, lockAfterSeconds).catch(() => undefined);
+  });
+  hasLockCode = found.hasLock;
+  if (!found.hasLock) await setSessionHasLock(false).catch(() => undefined);
+  return found;
+}
+
+/**
+ * The error to show when pass-cli says the session has ended or is locked, so that saved items don't show meanwhile, or
+ * when the pass-cli at CLI Path can't run: with saved items still fresh, no other command would say so. Nothing when
  * the session is open, or when pass-cli can't tell, e.g. offline: saved items can still show then.
  *
  * Other commands wait for it. After half an hour unused, pass-cli first catches up with the account's changes, which
@@ -164,11 +299,18 @@ export const SESSION_CHECK_WAIT_MS = 1_000;
  * again. Once this check is done, pass-cli is up to date for them.
  */
 export async function endedSessionError(): Promise<PassCliError | undefined> {
-  const check = checkAuth();
+  const check = checkSession();
   sessionCheck = check;
   try {
-    if (await check) return undefined;
-  } catch {
+    const { state } = await check;
+    if (state === "open") return undefined;
+    // pass-cli's info answers for a locked session too: see SessionCheck.
+    if (state === "locked") return lockedError();
+  } catch (error) {
+    // Saved items belong to a locked session too, and show again once it's unlocked.
+    if (error instanceof PassCliError && (PassCliError.isCliPath(error.type) || error.type === "session_locked")) {
+      return error;
+    }
     return undefined;
   } finally {
     if (sessionCheck === check) sessionCheck = undefined;
@@ -232,10 +374,9 @@ async function listItemsFromVault(shareId: string, vaultName: string): Promise<I
       await getAdapter()
     ).listItems(shareId, vaultName, (itemId, uri) => totpUris.set(itemKey({ shareId, itemId }), uri));
   } catch (error) {
-    if (error instanceof PassCliError && error.type === "not_authenticated") {
-      totpUris.clear();
-      await clearCache();
-    }
+    // Codes stop with the session, ended or locked, and come back with the listing once it's unlocked.
+    if (error instanceof PassCliError && PassCliError.isSessionBlocked(error.type)) totpUris.clear();
+    if (error instanceof PassCliError && error.type === "not_authenticated") await clearCache();
     throw error;
   }
 }
@@ -255,6 +396,26 @@ async function listItemShares(): Promise<string[]> {
     if (error instanceof PassCliError && error.type === "not_authenticated") await clearCache();
     throw error;
   }
+}
+
+/** A vault's folders, empty ones included, or nothing when they couldn't be listed: its items still show then. */
+async function listFoldersOf(shareId: string, vaultName: string): Promise<VaultFolder[] | undefined> {
+  try {
+    return vaultFolders(shareId, await listingCommands(async () => (await getAdapter()).listFolders(shareId)));
+  } catch (error) {
+    if (error instanceof PassCliError && PassCliError.isSessionBlocked(error.type)) throw error;
+    console.error(`Failed to list folders of vault ${vaultName}: ${errorMessage(error)}`);
+    return undefined;
+  }
+}
+
+/** A vault's items, with the path of their folder, and its folders, which pass-cli lists apart, at the same time. */
+async function listVaultContents(shareId: string, vaultName: string) {
+  const [items, folders] = await Promise.all([
+    listingCommands(() => listItemsFromVault(shareId, vaultName)),
+    listFoldersOf(shareId, vaultName),
+  ]);
+  return { items: folders ? withFolderPaths(items, folders) : items, folders };
 }
 
 /** A vault whose items couldn't be listed. */
@@ -281,16 +442,28 @@ const vaultSources = (vaults: Vault[]): ItemSource[] =>
 const sharedSources = (shareIds: string[]): ItemSource[] =>
   shareIds.map((shareId) => ({ shareId, vault: SHARED_WITH_ME }));
 
-async function listItemsOfSources(sources: ItemSource[]): Promise<{ items: Item[]; failedVaults: VaultFailure[] }> {
+async function listItemsOfSources(
+  sources: ItemSource[],
+): Promise<{ items: Item[]; failedVaults: VaultFailure[]; folders: ListedFolders }> {
   const failures = new Map<string, VaultFailure>();
+  const folders: ListedFolders = { shareIds: [], folders: [] };
   const listSource = async ({ shareId, vault }: ItemSource): Promise<Item[]> => {
     try {
-      const items = await listItemsFromVault(shareId, vault.name);
-      // A shared item is only reachable through its own share, whichever share pass-cli prints.
-      return isSharedWithMe(vault) ? items.map((item) => ({ ...item, shareId, sharedWithMe: true })) : items;
+      if (isSharedWithMe(vault)) {
+        // A shared item is only reachable through its own share, whichever share pass-cli prints. Its folder, if any,
+        // is in someone else's vault.
+        const items = await listingCommands(() => listItemsFromVault(shareId, vault.name));
+        return items.map((item) => ({ ...item, shareId, sharedWithMe: true }));
+      }
+      const contents = await listVaultContents(shareId, vault.name);
+      if (contents.folders) {
+        folders.shareIds.push(shareId);
+        folders.folders.push(...contents.folders);
+      }
+      return contents.items;
     } catch (error) {
-      // An ended session concerns every vault, so it fails the whole listing.
-      if (error instanceof PassCliError && error.type === "not_authenticated") throw error;
+      // An ended or locked session concerns every vault, so it fails the whole listing.
+      if (error instanceof PassCliError && PassCliError.isSessionBlocked(error.type)) throw error;
       const message = errorMessage(error);
       console.error(`Failed to list items from vault ${vault.name}: ${message}`);
       // Shared items have a share each, but are shown together: one failure names the shares that failed.
@@ -300,8 +473,10 @@ async function listItemsOfSources(sources: ItemSource[]): Promise<{ items: Item[
       return [];
     }
   };
-  const itemsPerSource = await Promise.all(sources.map((source) => listingCommands(() => listSource(source))));
-  return { items: itemsPerSource.flat(), failedVaults: Array.from(failures.values()) };
+  // Each command waits for its turn among the listing commands, rather than each vault: a vault lists its items and
+  // its folders at once.
+  const itemsPerSource = await Promise.all(sources.map(listSource));
+  return { items: itemsPerSource.flat(), failedVaults: Array.from(failures.values()), folders };
 }
 
 export async function listItems(shareId?: string, vaults?: Vault[]): Promise<Item[]> {
@@ -313,7 +488,7 @@ export async function listItems(shareId?: string, vaults?: Vault[]): Promise<Ite
   const knownVaults = vaults ?? (await listVaults());
   if (shareId) {
     const vault = knownVaults.find((candidate) => candidate.shareId === shareId);
-    return listingCommands(() => listItemsFromVault(shareId, vault?.name ?? "Unknown Vault"));
+    return (await listVaultContents(shareId, vault?.name ?? "Unknown Vault")).items;
   }
 
   return (await listItemsOfSources(vaultSources(knownVaults))).items;
@@ -322,13 +497,20 @@ export async function listItems(shareId?: string, vaults?: Vault[]): Promise<Ite
 /**
  * Lists vaults once and reuses them for the item listing, instead of listing vaults twice. Items shared with the user
  * on their own come with them, under Shared with Me, which is added to the vaults when there are any. Vaults whose
- * items couldn't be listed are reported rather than thrown, so the other vaults still load.
+ * items couldn't be listed are reported rather than thrown, so the other vaults still load. The vaults' folders come
+ * with them, empty ones included, for the vaults whose folders could be listed.
  */
-export async function listVaultsAndItems(): Promise<{ vaults: Vault[]; items: Item[]; failedVaults: VaultFailure[] }> {
+export async function listVaultsAndItems(): Promise<{
+  vaults: Vault[];
+  items: Item[];
+  failedVaults: VaultFailure[];
+  folders: ListedFolders;
+}> {
   if (USE_MOCK_DATA) {
     const items = await listItems();
     const vaults = items.some((item) => item.sharedWithMe) ? [...MOCK_VAULTS, SHARED_WITH_ME] : MOCK_VAULTS;
-    return { vaults, items, failedVaults: [] };
+    const folders = { shareIds: MOCK_VAULTS.map((vault) => vault.shareId), folders: MOCK_FOLDERS };
+    return { vaults, items, failedVaults: [], folders };
   }
 
   // The vaults' items and the shared ones each start as soon as their shares are known, which can take seconds for the
@@ -340,9 +522,9 @@ export async function listVaultsAndItems(): Promise<{ vaults: Vault[]; items: It
   const sharedListing = listItemShares().then(
     (shareIds) => listItemsOfSources(sharedSources(shareIds)),
     (error: unknown) => {
-      // A failure only concerns Shared with Me.
-      if (error instanceof PassCliError && error.type === "not_authenticated") throw error;
-      return { items: [], failedVaults: [{ vault: SHARED_WITH_ME, message: errorMessage(error) }] };
+      // A failure only concerns Shared with Me, unless the session can't be used.
+      if (error instanceof PassCliError && PassCliError.isSessionBlocked(error.type)) throw error;
+      return { items: [] as Item[], failedVaults: [{ vault: SHARED_WITH_ME, message: errorMessage(error) }] };
     },
   );
   const [own, shared] = await Promise.all([ownListing, sharedListing]);
@@ -350,7 +532,12 @@ export async function listVaultsAndItems(): Promise<{ vaults: Vault[]; items: It
   const failures = [...own.failedVaults, ...shared.failedVaults];
   // Shared with Me also shows when its items failed to load, so that the ones known already stay.
   const hasShared = items.some((item) => item.sharedWithMe) || failures.some(({ vault }) => isSharedWithMe(vault));
-  return { vaults: hasShared ? [...own.vaults, SHARED_WITH_ME] : own.vaults, items, failedVaults: failures };
+  return {
+    vaults: hasShared ? [...own.vaults, SHARED_WITH_ME] : own.vaults,
+    items,
+    failedVaults: failures,
+    folders: own.folders,
+  };
 }
 
 /**

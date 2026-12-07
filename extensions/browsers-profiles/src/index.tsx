@@ -3,11 +3,12 @@ import { ActionPanel, List, Icon, Action, closeMainWindow, getPreferenceValues, 
 import { getFirefoxProfiles } from "./lib/firefox";
 import { getChromiumProfiles } from "./lib/chromium";
 import { launchBrowser } from "./lib/browsers";
+import { parseBrowserFilter } from "./lib/utils";
 import { useEffect, useState } from "react";
 
 export default function Command(props: LaunchProps<{ launchContext: { type: string; app: string; profile: string } }>) {
   const preferences = getPreferenceValues<Preferences.Index>();
-  const enabledBrowsers = preferences["browsers.filter"].split(",");
+  const enabledBrowsers = parseBrowserFilter(preferences["browsers.filter"]);
 
   const chromiumProfiles = getChromiumProfiles(enabledBrowsers);
   const firefoxProfiles = getFirefoxProfiles(enabledBrowsers);

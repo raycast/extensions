@@ -2,7 +2,7 @@ import { NoTranscriptError, NoTranscriptReason, TranscriptSegment, fetchTranscri
 import { Format, Video } from "../../types.js";
 import { hostnameOf } from "../detect.js";
 import { plural } from "../format.js";
-import { LinkContext, LinkFact, formatTimestamp } from "../link-context.js";
+import { LinkContext, LinkFact, MOST_REPLAYED, formatTimestamp } from "../link-context.js";
 import { formatCount, knownSiteName } from "../media-info.js";
 
 // Videos: yt-dlp's metadata plus the timestamped transcript, as a LinkContext.
@@ -87,6 +87,43 @@ export function slimVideo(video: Video): Video {
   return slim;
 }
 
+/**
+ * Where viewers went back to most (YouTube's "most replayed" graph): the
+ * start, in seconds, of up to `max` peaks, in the video's order. A peak is a
+ * local high that rises clearly above the stretch before it; the opening
+ * seconds are left out, since every view starts there.
+ */
+export function mostReplayed(heatmap: Video["heatmap"], max = 4): number[] {
+  const points = (heatmap ?? []).filter(
+    (p) => p && Number.isFinite(p.start_time) && Number.isFinite(p.value) && p.start_time >= 0,
+  );
+  if (points.length < 20) return [];
+  const window = Math.max(3, Math.round(points.length / 10));
+  const peaks: { index: number; rise: number }[] = [];
+  for (let i = window; i < points.length - 1; i++) {
+    const value = points[i].value;
+    if (value < points[i - 1].value || value <= points[i + 1].value) continue;
+    const before = Math.min(...points.slice(i - window, i).map((p) => p.value));
+    const rise = value - before;
+    if (rise >= 0.05 && value >= before * 1.25) peaks.push({ index: i, rise });
+  }
+  const picked: number[] = [];
+  for (const peak of peaks.sort((a, b) => b.rise - a.rise)) {
+    if (picked.length >= max) break;
+    // Two highs of one moment count once.
+    if (picked.every((index) => Math.abs(index - peak.index) >= window / 2)) picked.push(peak.index);
+  }
+  return picked.sort((a, b) => a - b).map((index) => Math.floor(points[index].start_time));
+}
+
+const AVAILABILITY: Record<string, string> = {
+  unlisted: "Unlisted",
+  private: "Private",
+  needs_auth: "Needs a login",
+  premium_only: "For paying members",
+  subscriber_only: "For channel members",
+};
+
 function siteOf(video: Video, url: string): string {
   return knownSiteName(video.extractor_key) ?? (hostnameOf(url) || video.extractor_key || "Video");
 }
@@ -127,6 +164,22 @@ function factsOf(video: Video, language?: string): LinkFact[] {
   add("Categories", video.categories?.join(", "));
   add("Age limit", video.age_limit ? `${video.age_limit}+` : undefined);
   add("", video.was_live && "Originally a live stream");
+  add("", video.live_status === "is_live" && "Live right now");
+  add("", video.live_status === "is_upcoming" && "Not started yet (an upcoming premiere or stream)");
+  add("Availability", AVAILABILITY[video.availability ?? ""]);
+  // A song, an episode, a place: what the site knows beyond the title.
+  add("Artist", video.artist);
+  add("Track", video.track);
+  add("Album", video.album);
+  add("Release year", video.release_year ? String(video.release_year) : undefined);
+  add("Series", video.series);
+  add("Season", video.season_number ? String(video.season_number) : undefined);
+  add("Episode", video.episode_number ? String(video.episode_number) : undefined);
+  add("Location", video.location);
+  add("License", video.license);
+  add("Channel page", video.channel_url && /^https?:\/\//.test(video.channel_url) ? video.channel_url : undefined);
+  const replayed = mostReplayed(video.heatmap);
+  add(MOST_REPLAYED, replayed.map(formatTimestamp).join(", "));
   return facts;
 }
 

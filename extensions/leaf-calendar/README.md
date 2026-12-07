@@ -4,6 +4,8 @@ A raycast extension to access Leaf Calendar with your raycast workflow.
 
 You can see your agenda, setup scheduling links, and schedule events. You can also see all your calendars in one place
 
+Get Leaf Calendar from the [Microsoft Store](https://apps.microsoft.com/detail/9N0HS3527FG5).
+
 ## Introduction
 
 The extension never touches your Google account or Leaf Calendar's database. It asks Leaf Calendar over Leaf Calendar's local API, and Leaf Calendar answers with what it would show you. Edits go through Leaf Calendar, so they're synced and protected the same way as edits you make in the app.
@@ -11,7 +13,7 @@ The extension never touches your Google account or Leaf Calendar's database. It 
 ### Prerequisites
 
 - Windows
-- Leaf Calendar running and signed in to Google
+- [Leaf Calendar](https://apps.microsoft.com/detail/9N0HS3527FG5) running and signed in to Google
 - **Settings › Connected apps › Allow other apps to connect** turned on in Leaf Calendar
 
 ## Getting Started

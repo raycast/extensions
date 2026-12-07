@@ -1,6 +1,5 @@
 import { getPreferenceValues } from "@raycast/api";
 import fs from "node:fs";
-import path from "node:path";
 import type { Project } from "./types";
 import { findLatestProjectBounce } from "./bounces";
 import { analyzeAudio } from "./audio-analysis";
@@ -10,14 +9,16 @@ import {
   getCachedAudioAnalysisEntry,
   loadPersistentAudioAnalysisCache,
 } from "./audio-cache";
-import { daw } from "@/daws";
+import { daw, type DawSet, type ProjectFileMetadata } from "@/daws";
+import { findCurrentSet } from "./current-set";
+import { runBatched } from "./run-batched";
 import {
-  cacheAlsMetadata,
-  fileSignature,
-  getCachedAlsMetadataEntry,
-  loadPersistentAlsMetadataCache,
-} from "./als-cache";
-import type { CachedAlsMetadata } from "./als-cache";
+  EMPTY_METADATA,
+  cachedSetMetadata,
+  loadPersistentProjectFileCache,
+  parseSetMetadata,
+} from "./project-file-cache";
+import { LOG_PREFIX } from "@/core/log";
 
 export type TrackInfo = {
   duration: number | null; // 秒，来自最新 bounce
@@ -29,36 +30,6 @@ export type TrackInfo = {
   key: string | null;
   timeSignature: string | null;
 };
-
-/** 找项目文件夹里最近修改的 .als */
-function latestAlsFile(folderPath: string): string | null {
-  let entries: string[];
-  try {
-    entries = fs.readdirSync(folderPath);
-  } catch {
-    return null;
-  }
-
-  let latestPath: string | null = null;
-  let latestMtime = Number.NEGATIVE_INFINITY;
-
-  for (const entry of entries) {
-    if (!entry.endsWith(daw.projectFileExtension)) continue;
-    const full = path.join(folderPath, entry);
-    try {
-      const stats = fs.statSync(full);
-      if (!stats.isFile()) continue;
-      if (stats.mtimeMs > latestMtime) {
-        latestMtime = stats.mtimeMs;
-        latestPath = full;
-      }
-    } catch {
-      continue;
-    }
-  }
-
-  return latestPath;
-}
 
 /** 波峰因数 = 峰值 / RMS（≥1）；RMS 为 0 时无意义，返回 null。 */
 function crestFactor(rms: number, peak: number): number | null {
@@ -118,59 +89,49 @@ async function loadAudioPart(project: Project): Promise<{
       activity: nonNegOrNull(analysis.flux),
     };
   } catch (error) {
-    console.error(`[Ableton Project Manager] Failed to analyze bounce: ${bouncePath}`, error);
+    console.error(`${LOG_PREFIX} Failed to analyze bounce: ${bouncePath}`, error);
     return { duration: null, rms: null, crest: null, brightness: null, activity: null };
   }
 }
 
-async function loadAlsPart(
-  project: Project,
-): Promise<{ bpm: number | null; key: string | null; timeSignature: string | null }> {
-  const alsPath = latestAlsFile(project.folderPath);
-  if (!alsPath) return { bpm: null, key: null, timeSignature: null };
-
-  await loadPersistentAlsMetadataCache();
-
-  let signature: string;
+async function loadSetPart(project: Project): Promise<ProjectFileMetadata> {
+  // 和 Search Projects 用同一个 current Set：同一个项目在两处显示的 BPM / Key 一致。
+  let sets: DawSet[];
   try {
-    signature = fileSignature(fs.statSync(alsPath));
-  } catch {
-    return { bpm: null, key: null, timeSignature: null };
-  }
-
-  const cached = getCachedAlsMetadataEntry(alsPath);
-  if (cached && cached.signature === signature) {
-    return { bpm: cached.metadata.bpm, key: cached.metadata.key, timeSignature: cached.metadata.timeSignature };
-  }
-
-  try {
-    const normalized: CachedAlsMetadata = await daw.parseProjectFile(alsPath);
-    try {
-      if (fileSignature(fs.statSync(alsPath)) === signature) {
-        cacheAlsMetadata(alsPath, signature, normalized);
-      }
-    } catch {
-      // 缓存校验失败不影响返回结果
-    }
-    return { bpm: normalized.bpm, key: normalized.key, timeSignature: normalized.timeSignature };
+    sets = daw.listSets(project);
   } catch (error) {
-    console.error(`[Ableton Project Manager] Failed to parse ALS: ${alsPath}`, error);
-    return { bpm: null, key: null, timeSignature: null };
+    // 项目文件夹读不到：当成没有 Set，不影响其他曲目的分析。
+    console.error(`${LOG_PREFIX} Failed to list sets: ${project.folderPath}`, error);
+    return EMPTY_METADATA;
+  }
+  const set = findCurrentSet(sets);
+  if (!set) return EMPTY_METADATA;
+
+  await loadPersistentProjectFileCache();
+
+  const cached = cachedSetMetadata(set);
+  if (cached) return cached;
+
+  try {
+    return await parseSetMetadata(set);
+  } catch (error) {
+    console.error(`${LOG_PREFIX} Failed to parse set: ${set.metadataFile}`, error);
+    return EMPTY_METADATA;
   }
 }
 
-/** 给一个项目加载它的 TrackInfo（最新 bounce + 最近 .als），全部走缓存。 */
+/** 给一个项目加载它的 TrackInfo（最新 bounce + 代表 Set），全部走缓存。 */
 export async function loadTrackInfo(project: Project): Promise<TrackInfo> {
-  const [audio, als] = await Promise.all([loadAudioPart(project), loadAlsPart(project)]);
+  const [audio, set] = await Promise.all([loadAudioPart(project), loadSetPart(project)]);
   return {
     duration: audio.duration,
     rms: audio.rms,
     crest: audio.crest,
     brightness: audio.brightness,
     activity: audio.activity,
-    bpm: als.bpm,
-    key: als.key,
-    timeSignature: als.timeSignature,
+    bpm: set.bpm,
+    key: set.key,
+    timeSignature: set.timeSignature,
   };
 }
 
@@ -181,22 +142,15 @@ export async function loadTrackInfos(
   shouldCancel: () => boolean,
   concurrency = 3,
 ): Promise<void> {
-  let nextIndex = 0;
-
-  async function worker() {
-    while (!shouldCancel()) {
-      const index = nextIndex++;
-      if (index >= projects.length) return;
-
-      const project = projects[index];
+  await runBatched(
+    projects,
+    async (project) => {
       const info = await loadTrackInfo(project);
-
       if (shouldCancel()) return;
       onResult(project.id, info);
-    }
-  }
-
-  await Promise.all(Array.from({ length: Math.min(concurrency, projects.length) }, () => worker()));
+    },
+    { concurrency, isCancelled: shouldCancel },
+  );
 }
 
 /** 本专辑某个特征的取值范围（min/max），用于把特征归一化到 0..1。 */

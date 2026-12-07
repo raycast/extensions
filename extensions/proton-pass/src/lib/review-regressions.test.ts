@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
+import * as fs from "node:fs";
 import { readFileSync } from "node:fs";
+import * as afs from "node:fs/promises";
+import { tmpdir } from "node:os";
+import * as path from "node:path";
 import { join } from "node:path";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
@@ -13,12 +17,46 @@ import * as fillSequence from "./fill-sequence";
 import * as keyPress from "./key-press";
 import * as sharedItems from "./shared-items";
 import * as totp from "./totp";
+import * as folders from "./folders";
+import * as artifact from "./core/artifact";
+import * as cliVersion from "./core/cli-version";
+import * as installer from "./core/installer";
+import * as which from "./core/which";
+import * as unlock from "./core/unlock";
+import * as itemFields from "./item-fields";
+import * as generatorDefaults from "./generator-defaults";
+import { getPanelRows } from "./item-panel";
+import { normalizeItemDetail } from "./pass-cli-normalize";
+import * as types from "./types";
 import { Item, ItemDetail, PassCliError, Vault } from "./types";
 
 type Element = { props: Record<string, unknown> };
 type Component = (props: Record<string, unknown>) => Element;
 
+// What item lists hand their folders: the folder views themselves are tested on their own.
+const folderViewStub = {
+  createFolderSource: () => ({ get: () => undefined, set: () => undefined, subscribe: () => () => undefined }),
+  FolderView: () => null,
+};
+
+// What views hand a locked session: the Session Locked screen itself is tested on its own.
+const sessionLockStub = { SessionLockedView: function SessionLockedView() {} };
+
 // Run the real UI callbacks with Raycast services replaced; no account or clipboard access.
+/**
+ * The views wait for the session check through pass-cli.ts, which waits longer for a session with a lock code. Stubs of
+ * it that don't say wait as for a session without one: SESSION_CHECK_WAIT_MS, and no lock check in Get TOTP Code.
+ */
+function withSessionWaits(name: string, service: unknown): unknown {
+  if ((name !== "./pass-cli" && name !== "./lib/pass-cli") || !service || typeof service !== "object") return service;
+  const stub = service as Record<string, unknown>;
+  const waits: Record<string, unknown> = {
+    waitForSessionCheck: (check: Promise<unknown>) => refresh.withTimeout(check, stub.SESSION_CHECK_WAIT_MS as number),
+    lockedSessionError: async () => undefined,
+  };
+  return new Proxy(stub, { get: (target, key: string) => (key in target ? target[key] : waits[key]) });
+}
+
 function loadView(
   file: string,
   services: Record<string, unknown>,
@@ -34,11 +72,17 @@ function loadView(
     module,
     exports: module.exports,
     require: (name: string) => {
+      if (name in services) return withSessionWaits(name, services[name]);
       if (name === "react/jsx-runtime") return { jsx, jsxs: jsx };
-      if (name in services) return services[name];
       if (name === "./shared-items") return sharedItems;
       if (name === "./format") return format;
       if (name === "./totp") return totp;
+      if (name === "./item-fields") return itemFields;
+      if (name === "./folders" || name === "./lib/folders") return folders;
+      if (name === "./folder-view") return folderViewStub;
+      if (name === "./session-lock-view") return sessionLockStub;
+      if (name === "./core/unlock") return unlock;
+      if (name === "./types") return types;
       if (name === "./sort" || name === "./lib/sort") return sort;
       if (name === "./vault-dropdown" || name === "./lib/vault-dropdown") return vaultDropdown;
       if (name === "./lib/item-counts") return itemCounts;
@@ -64,6 +108,10 @@ const sort = loadView("sort.tsx", {
   "@raycast/utils": { useFrecencySorting: (data: unknown[]) => ({ data, visitItem: () => undefined }) },
   "./shortcuts": shortcuts,
 });
+
+/** An order chosen in a window, shared by the lists opened from it (see createSortChoice). */
+type SortChoice = { get(): string; set(order: string): void; subscribe(listener: () => void): () => void };
+const choiceOf = (order: string) => (sort.createSortChoice as unknown as (order: string) => SortChoice)(order);
 
 // The vault menu's element isn't rendered here: only its constant and props matter.
 const vaultDropdown = loadView("vault-dropdown.tsx", {
@@ -118,20 +166,52 @@ const item: Item = {
   email: "test@example.com",
 };
 
-function itemActions(primaryAction?: "details" | "copy" | "fill", selectedItem: Item = item, detail?: ItemDetail) {
+function itemActions(
+  primaryAction?: string,
+  selectedItem: Item = item,
+  detail?: ItemDetail,
+  {
+    canFillFrontmostApp = true,
+    isInList = true,
+    // By default the item's details are already loaded.
+    store,
+    onLoggedOut,
+  }: {
+    canFillFrontmostApp?: boolean;
+    isInList?: boolean;
+    store?: { peek: () => ItemDetail | undefined; load?: () => Promise<ItemDetail> };
+    onLoggedOut?: () => void;
+  } = {},
+) {
   const events: string[] = [];
   const fills: { values: string[]; target: unknown }[] = [];
   const contents: string[] = [];
+  const concealed: boolean[] = [];
+  const huds: string[] = [];
+  const toasts: {
+    style: string;
+    title: string;
+    message?: string;
+    primaryAction?: { title: string; onAction: () => void };
+  }[] = [];
+  const pushed: unknown[] = [];
+  const pop = () => events.push("pop");
   const { ItemActions } = loadView("item-actions.tsx", {
     react: { memo: (component: Component) => component },
+    "react/jsx-runtime": {
+      jsx: (type: unknown, props: Element["props"]) => ({ type, props }),
+      jsxs: (type: unknown, props: Element["props"]) => ({ type, props }),
+    },
     "@raycast/api": {
+      useNavigation: () => ({ push: (view: unknown) => pushed.push(view), pop }),
       Action: {},
       ActionPanel: {},
       Icon: {},
-      Toast: { Style: {} },
+      Toast: { Style: { Animated: "animated", Success: "success", Failure: "failure" } },
       Keyboard: {
         Shortcut: {
           Common: {
+            Copy: "copy-shortcut",
             CopyName: {
               macOS: { modifiers: ["cmd", "shift"], key: "." },
               Windows: { modifiers: ["ctrl", "alt"], key: "c" },
@@ -141,16 +221,25 @@ function itemActions(primaryAction?: "details" | "copy" | "fill", selectedItem: 
       },
       getPreferenceValues: () => ({ primaryAction }),
       Clipboard: {
-        copy: async (value: string) => {
+        copy: async (value: string, options?: { concealed?: boolean }) => {
           contents.push(value);
+          concealed.push(Boolean(options?.concealed));
           events.push("copy");
         },
       },
-      showToast: async () => undefined,
+      // Raycast's window stays open while a toast shows; a HUD closes it.
+      showToast: async (toast: (typeof toasts)[number]) => {
+        toasts.push(toast);
+        events.push("toast");
+      },
+      showHUD: async (title: string) => {
+        huds.push(title);
+        events.push("hud");
+      },
     },
     "./utils": { TOTP_ICON: "totp" },
     "./autofill": {
-      canFillFrontmostApp: true,
+      canFillFrontmostApp,
       getTargetApp: async () => {
         events.push("target");
         return { name: "Example", bundleId: "com.example.app" };
@@ -160,26 +249,49 @@ function itemActions(primaryAction?: "details" | "copy" | "fill", selectedItem: 
         fills.push({ ...request, target });
       },
     },
-    "./format": { websiteLabels: () => [] },
+    "./format": { websiteLabels: () => [], toOpenableUrl: (url: string) => url },
     "./item-view": {},
     "./note-view": {},
+    "./row-icons": { rowIcon: () => undefined },
     "./shortcuts": shortcuts,
-    "./use-totp-code": {},
+    "./use-totp-code": { getCurrentTotpCode: async () => "123456" },
   });
   const panel = ItemActions({
     item: selectedItem,
     detail,
-    store: {
+    store: store ?? {
       peek: () => {
         if (primaryAction === "fill") events.push("load");
         return detail ?? { ...selectedItem, password: "fake-secret" };
       },
     },
     isShowingDetail: true,
-    onToggleDetail: () => undefined,
+    // The item view has no details panel to toggle.
+    onToggleDetail: isInList ? () => undefined : undefined,
     onUse: () => events.push("use"),
+    onRefresh: () => events.push("refresh"),
+    onLoggedOut: onLoggedOut
+      ? () => {
+          events.push("close");
+          onLoggedOut();
+        }
+      : undefined,
   });
-  return { entries: actions(panel), events, fills, contents };
+  return { entries: actions(panel), panel, events, fills, contents, concealed, huds, toasts, pushed };
+}
+
+/** The titles of the actions in each section of an item's menu, as Raycast shows them. */
+function itemMenu(...args: Parameters<typeof itemActions>) {
+  return [itemActions(...args).panel.props.children]
+    .flat(Infinity)
+    .filter(Boolean)
+    .map((section) => ({
+      title: (section as Element).props.title,
+      actions: actions(section)
+        .slice(1)
+        .map((entry) => entry.title)
+        .filter(Boolean),
+    }));
 }
 
 test("Enter views details by default and copies or fills only when selected in preferences", async () => {
@@ -188,13 +300,13 @@ test("Enter views details by default and copies or fills only when selected in p
   const { entries, events } = itemActions("copy");
   assert.equal(titles(entries)[0], "Copy Password");
   await (entries.find((entry) => entry.title === "Copy Password")?.onAction as () => Promise<void>)();
-  assert.deepEqual(events, ["copy", "use"]);
+  assert.deepEqual(events, ["copy", "use", "hud"]);
   const stale = itemActions("copy", { ...item, hasPassword: false });
   assert.equal(titles(stale.entries)[0], "View Details");
   const explicitCopy = stale.entries.find((entry) => entry.title === "Copy Password");
   assert.ok(explicitCopy);
   await (explicitCopy.onAction as () => Promise<void>)();
-  assert.deepEqual(stale.events, ["copy", "use"]);
+  assert.deepEqual(stale.events, ["copy", "use", "hud"]);
   assert.equal(titles(itemActions("copy", { ...item, type: "credit_card" }).entries)[0], "View Details");
   assert.equal(titles(itemActions("copy", { ...item, type: "note" }).entries)[0], "Show Note");
   const addedPassword = { ...item, password: "fake-secret" };
@@ -209,6 +321,164 @@ test("Enter views details by default and copies or fills only when selected in p
   assert.equal((filling.fills[0].target as { bundleId: string }).bundleId, "com.example.app");
   assert.equal(titles(itemActions("fill", { ...item, hasPassword: false }).entries)[0], "View Details");
   assert.ok(titles(itemActions("fill", { ...item, hasPassword: false }).entries).includes("Paste Email"));
+});
+
+test("Enter's action stands alone at the top, each action shows once, and Fill Login heads the Paste section", () => {
+  const login: Item = { ...item, username: "user", hasTotp: true, urls: ["https://example.com"] };
+  const byDefault = itemMenu(undefined, login);
+  assert.deepEqual(byDefault[0].actions, ["View Details"]);
+  // Below Enter's action comes the first Copy action: Copy Username, as the username is the panel's first row.
+  assert.equal(byDefault[1].actions[0], "Copy Username");
+  assert.deepEqual(byDefault.find((section) => section.title === "Paste")?.actions, [
+    "Fill Login",
+    "Paste Username",
+    "Paste Email",
+    "Paste Password",
+    "Paste TOTP Code",
+  ]);
+  const filling = itemMenu("fill", login);
+  assert.deepEqual(filling[0].actions, ["Fill Login"]);
+  assert.equal(filling[1].actions[0], "Copy Username");
+  assert.equal(filling.find((section) => section.title === "Paste")?.actions[0], "Paste Username");
+  for (const choice of [
+    undefined,
+    "details",
+    "copy",
+    "pastePassword",
+    "fill",
+    "copyTotp",
+    "pasteTotp",
+    "openWebsite",
+  ]) {
+    for (const selected of [login, { ...item, type: "note" as const, email: undefined, hasPassword: undefined }]) {
+      const menu = itemMenu(choice, selected);
+      assert.equal(menu[0].actions.length, 1);
+      const titles = menu.flatMap((section) => section.actions);
+      assert.equal(new Set(titles).size, titles.length, `${choice} shows an action twice: ${titles.join(", ")}`);
+    }
+  }
+  // Without View Details, the item view's first Copy action takes Enter, alone too.
+  assert.deepEqual(itemMenu(undefined, login, undefined, { isInList: false })[0].actions, ["Copy Password"]);
+  const noteView = itemMenu(undefined, { ...item, type: "note" }, undefined, { isInList: false });
+  assert.deepEqual(noteView[0].actions, ["Copy Note"]);
+});
+
+test("the Copy and Paste actions follow the rows of the details panel, Copy Title last, with their shortcuts kept", () => {
+  const login: Item = { ...item, username: "user", hasTotp: true, urls: ["https://example.com"] };
+  const menu = itemMenu(undefined, login);
+  assert.deepEqual(menu[1].actions, ["Copy Username", "Copy Email", "Copy Password", "Copy TOTP Code", "Copy Title"]);
+  assert.deepEqual(menu.find((section) => section.title === "Paste")?.actions, [
+    "Fill Login",
+    "Paste Username",
+    "Paste Email",
+    "Paste Password",
+    "Paste TOTP Code",
+  ]);
+  const { entries } = itemActions(undefined, login);
+  const shortcutOf = (title: string) => JSON.stringify(entries.find((entry) => entry.title === title)?.shortcut);
+  assert.equal(shortcutOf("Copy Password"), JSON.stringify("copy-shortcut"));
+  assert.equal(shortcutOf("Copy Username"), JSON.stringify(shortcuts.platformShortcut(["cmd", "shift"], "u")));
+  assert.equal(shortcutOf("Copy Email"), JSON.stringify(shortcuts.platformShortcut(["cmd", "opt"], "c")));
+  assert.equal(shortcutOf("Copy TOTP Code"), JSON.stringify(shortcuts.platformShortcut(["cmd"], "t")));
+  assert.equal(shortcutOf("Paste Password"), JSON.stringify(shortcuts.platformShortcut(["cmd", "shift"], "p")));
+  assert.equal(shortcutOf("Paste TOTP Code"), JSON.stringify(shortcuts.platformShortcut(["cmd", "shift"], "t")));
+
+  // Every type's Copy actions come in the order of its rows, whose values they copy.
+  const other = { ...item, email: undefined, hasPassword: undefined };
+  const identity: ItemDetail = {
+    ...other,
+    type: "identity",
+    fields: {
+      fullName: "Alex Example",
+      identityEmail: "alex@example.com",
+      address: "12 Example Street, 75000 Paris",
+      streetAddress: "12 Example Street",
+      zipOrPostalCode: "75000",
+      city: "Paris",
+      firstName: "Alex",
+      workEmail: "work@example.com",
+    },
+  };
+  const cases: [Item, ItemDetail | undefined][] = [
+    [login, undefined],
+    [{ ...login, username: undefined }, undefined],
+    [{ ...other, type: "note", hasNote: true }, undefined],
+    [{ ...other, type: "credit_card" }, undefined],
+    [identity, identity],
+    [
+      { ...other, type: "wifi" },
+      { ...other, type: "wifi", fields: { ssid: "Example", wifiPassword: "secret" } },
+    ],
+    [
+      { ...other, type: "alias" },
+      { ...other, type: "alias", fields: { aliasAddress: "news@example.com" } },
+    ],
+    [
+      { ...other, type: "ssh_key" },
+      { ...other, type: "ssh_key", fields: { publicKey: "ssh-ed25519 AAAA" } },
+    ],
+  ];
+  for (const [selected, detail] of cases) {
+    const rows = getPanelRows({ item: selected, detail, isLoading: false }).main.map((row) => `Copy ${row.title}`);
+    const copies = itemMenu(undefined, selected, detail)[1].actions.map(String);
+    assert.deepEqual(
+      copies.filter((title) => rows.includes(title)),
+      rows.filter((title) => copies.includes(title)),
+      `${selected.type}: ${copies.join(", ")}`,
+    );
+    assert.equal(copies[copies.length - 1], "Copy Title");
+  }
+  // The item view's Enter stays what it was: Copy Password, a note's Copy Note, or the type's first field.
+  for (const [selected, enter] of [
+    [login, "Copy Password"],
+    [{ ...other, type: "note" as const, hasNote: true }, "Copy Note"],
+    [{ ...other, type: "credit_card" as const }, "Copy Cardholder Name"],
+  ] as const) {
+    assert.deepEqual(itemMenu(undefined, selected, undefined, { isInList: false })[0].actions, [enter]);
+  }
+  // An identity's address parts have no row: they're copied right after the whole address.
+  const identityCopies = itemMenu(undefined, identity, identity)[1].actions;
+  assert.deepEqual(
+    identityCopies.slice(identityCopies.indexOf("Copy Address"), identityCopies.indexOf("Copy First Name")),
+    ["Copy Address", "Copy Street Address", "Copy ZIP or Postal Code", "Copy City"],
+  );
+});
+
+test("Enter can paste the password, copy or paste the TOTP code, or open the website, which saved choices keep", async () => {
+  const enter = (...args: Parameters<typeof itemActions>) => itemMenu(...args)[0].actions[0];
+  const login: Item = { ...item, hasTotp: true, urls: ["https://example.com"] };
+  assert.equal(enter("pastePassword", login), "Paste Password");
+  assert.equal(enter("copyTotp", login), "Copy TOTP Code");
+  assert.equal(enter("pasteTotp", login), "Paste TOTP Code");
+  assert.equal(enter("openWebsite", login), "Open Website");
+  // Where Raycast can't paste, Fill Login and the Paste choices copy instead.
+  const windows = { canFillFrontmostApp: false };
+  assert.equal(enter("pastePassword", login, undefined, windows), "Copy Password");
+  assert.equal(enter("fill", login, undefined, windows), "Copy Password");
+  assert.equal(enter("pasteTotp", login, undefined, windows), "Copy TOTP Code");
+  // Without what the choice needs, an item opens its details and a note shows its note.
+  const bare: Item = { ...item, hasPassword: false, hasTotp: false };
+  for (const choice of ["pastePassword", "copyTotp", "pasteTotp", "openWebsite"]) {
+    assert.equal(enter(choice, bare), "View Details");
+    assert.equal(enter(choice, { ...bare, type: "note" }), "Show Note");
+  }
+  const pasting = itemActions("pastePassword", login);
+  await (pasting.entries.find((entry) => entry.title === "Paste Password")?.onAction as () => Promise<void>)();
+  assert.deepEqual(Array.from(pasting.fills[0].values), ["fake-secret"]);
+
+  // Every choice in the preferences is one the menu knows, the saved values details, copy and fill included.
+  const manifest = JSON.parse(readFileSync(join(process.cwd(), "package.json"), "utf8"));
+  const choices = (
+    manifest.preferences.find((preference: { name: string }) => preference.name === "primaryAction").data as {
+      value: string;
+    }[]
+  ).map((choice) => choice.value);
+  for (const saved of ["details", "copy", "fill"]) assert.ok(choices.includes(saved));
+  // In the order of the actions: details, the Copy actions, Fill Login and the Paste actions, then the website.
+  assert.deepEqual(choices, ["details", "copy", "copyTotp", "fill", "pastePassword", "pasteTotp", "openWebsite"]);
+  for (const choice of choices) {
+    assert.equal(enter(choice, login) === "View Details", choice === "details", `Enter ignores ${choice}`);
+  }
 });
 
 test("copying and pasting item fields uses loaded values and omits fields removed since the cached listing", async () => {
@@ -235,11 +505,188 @@ test("copying and pasting item fields uses loaded values and omits fields remove
   );
 });
 
+test("cards, aliases, SSH keys and Wi-Fi networks copy their own fields, their secrets kept out of the history", async () => {
+  const card: Item = { ...item, type: "credit_card", email: undefined, hasPassword: undefined };
+  const titles = (entries: Element["props"][]) => entries.map((entry) => entry.title).filter(Boolean);
+  // Until the details are loaded, the card's fields that are always shown are offered, like Copy Password.
+  assert.deepEqual(
+    titles(itemActions(undefined, card).entries)
+      .filter((title) => String(title).startsWith("Copy "))
+      .slice(0, 5),
+    ["Copy Cardholder Name", "Copy Card Number", "Copy Expiration Date", "Copy Security Code", "Copy PIN"],
+  );
+  const loaded: ItemDetail = { ...card, fields: { cardNumber: "4242424242424242", expirationDate: "12/27" } };
+  const { entries, contents, concealed } = itemActions(undefined, card, loaded);
+  assert.equal(titles(entries).includes("Copy Security Code"), false);
+  const copyNumber = entries.find((entry) => entry.title === "Copy Card Number");
+  assert.equal(copyNumber?.shortcut, "copy-shortcut");
+  await (copyNumber?.onAction as () => Promise<void>)();
+  await (entries.find((entry) => entry.title === "Copy Expiration Date")?.onAction as () => Promise<void>)();
+  assert.deepEqual(contents, ["4242424242424242", "12/27"]);
+  assert.deepEqual(concealed, [true, false]);
+  assert.equal(titles(entries).includes("Copy Password"), false);
+
+  const wifi: Item = { ...card, type: "wifi" };
+  const wifiActions = itemActions(undefined, wifi, { ...wifi, fields: { ssid: "Example", wifiPassword: "secret" } });
+  assert.equal(wifiActions.entries.find((entry) => entry.title === "Copy Password")?.shortcut, "copy-shortcut");
+  assert.equal(titles(wifiActions.entries).includes("Fill Login"), false);
+  const alias: Item = { ...card, type: "alias" };
+  const aliasActions = itemActions(undefined, alias, { ...alias, fields: { aliasAddress: "news@example.com" } });
+  assert.equal(aliasActions.entries.find((entry) => entry.title === "Copy Alias Address")?.shortcut, "copy-shortcut");
+});
+
+test("Copy Password, the field Copy actions and Fill Login give secrets exactly as pass-cli prints them", async () => {
+  // As `pass-cli item view` prints them, with spaces at their ends that are part of the secrets.
+  const loaded = normalizeItemDetail(
+    {
+      id: "login",
+      content: {
+        title: "Example",
+        content: { Login: { email: "test@example.com", password: " pass phrase " } },
+        extra_fields: [{ name: "API Key", content: { Hidden: " key-123 " } }],
+      },
+    },
+    "Personal",
+    "vault",
+  );
+  const { entries, contents } = itemActions(undefined, item, loaded);
+  for (const title of ["Copy Password", "Copy API Key"]) {
+    await (entries.find((entry) => entry.title === title)?.onAction as () => Promise<void>)();
+  }
+  assert.deepEqual(contents, [" pass phrase ", " key-123 "]);
+
+  const filling = itemActions("fill", item, loaded);
+  await (filling.entries.find((entry) => entry.title === "Fill Login")?.onAction as () => Promise<void>)();
+  assert.deepEqual(Array.from(filling.fills[0].values), ["test@example.com", " pass phrase "]);
+
+  const wifi: Item = { ...item, type: "wifi", email: undefined, hasPassword: undefined };
+  const network = normalizeItemDetail(
+    { id: "wifi", content: { title: "Home", content: { Wifi: { ssid: "Example", password: " network secret " } } } },
+    "Personal",
+    "vault",
+  );
+  const wifiActions = itemActions(undefined, wifi, network);
+  await (wifiActions.entries.find((entry) => entry.title === "Copy Password")?.onAction as () => Promise<void>)();
+  assert.deepEqual(wifiActions.contents, [" network secret "]);
+});
+
+test("custom fields copy a TOTP field's current code, concealed, and a date as shown", async () => {
+  const detail: ItemDetail = {
+    ...item,
+    customFields: [
+      // RFC 6238 test secret ("12345678901234567890"), not a real account.
+      { name: "Backup Code", value: "otpauth://totp/Example?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", type: "totp" },
+      { name: "Renewal", value: "Jun 14, 2026", type: "date", section: "Contract" },
+    ],
+  };
+  const { entries, contents, concealed } = itemActions(undefined, item, detail);
+  for (const title of ["Copy Backup Code", "Copy Renewal"]) {
+    await (entries.find((entry) => entry.title === title)?.onAction as () => Promise<void>)();
+  }
+  assert.match(contents[0], /^\d{6}$/);
+  assert.equal(contents[1], "Jun 14, 2026");
+  assert.deepEqual(concealed, [true, false]);
+});
+
 test("Copy Email and Copy Title have distinct Windows shortcuts", () => {
   const { entries } = itemActions();
   const shortcut = (title: string) =>
     (entries.find((entry) => entry.title === title)?.shortcut as { Windows: unknown }).Windows;
   assert.notEqual(JSON.stringify(shortcut("Copy Email")), JSON.stringify(shortcut("Copy Title")));
+});
+
+test("copying closes Raycast with a HUD like Raycast's own Copy actions, and keeps it open while loading or failing", async () => {
+  const run = (entries: Element["props"][], title: string) =>
+    (entries.find((entry) => entry.title === title)!.onAction as () => Promise<void>)();
+  const loaded = itemActions();
+  await run(loaded.entries, "Copy Password");
+  assert.deepEqual(loaded.huds, ["Password Copied"]);
+  assert.deepEqual(loaded.toasts, []);
+
+  // The loading toast shows in Raycast's window, which the HUD closes once copied.
+  const loading = itemActions(undefined, item, undefined, {
+    store: { peek: () => undefined, load: async () => ({ ...item, password: "fake-secret" }) },
+  });
+  await run(loading.entries, "Copy Password");
+  assert.deepEqual(loading.events, ["toast", "copy", "use", "hud"]);
+  assert.equal(loading.toasts[0].title, "Loading Item…");
+
+  // Nothing saved, or the item fails to load: Raycast stays open with the reason.
+  const missing = itemActions(undefined, item, undefined, {
+    store: { peek: () => ({ ...item, password: undefined }) },
+  });
+  await run(missing.entries, "Copy Password");
+  const failing = itemActions(undefined, item, undefined, {
+    store: {
+      peek: () => undefined,
+      load: async () => {
+        throw new Error("Offline");
+      },
+    },
+  });
+  await run(failing.entries, "Copy Password");
+  for (const { huds, contents } of [missing, failing]) {
+    assert.deepEqual(huds, []);
+    assert.deepEqual(contents, []);
+  }
+  const shown = (toasts: { style: string; title: string }[]) => toasts.map((toast) => `${toast.style}: ${toast.title}`);
+  assert.deepEqual(shown(missing.toasts), ["failure: No Password Saved for This Item"]);
+  assert.deepEqual(shown(failing.toasts), ["animated: Loading Item…", "failure: Failed to Copy Password"]);
+  assert.equal(failing.toasts[1].message, "Offline");
+
+  // The other copies close the same way, Copy Item Debug Info included.
+  const all = itemActions(undefined, { ...item, username: "example-user", urls: ["https://example.com"] });
+  for (const title of ["Copy Username", "Copy Email", "Copy Title", "Copy Website URL", "Copy Item Debug Info"]) {
+    await run(all.entries, title);
+  }
+  assert.deepEqual(all.huds, ["Username Copied", "Email Copied", "Title Copied", "URL Copied", "Debug Info Copied"]);
+  assert.deepEqual(all.toasts, []);
+});
+
+test("the Primary Action choices that copy close Raycast with a HUD too, Windows' paste fallbacks included", async () => {
+  const totpItem: Item = { ...item, hasTotp: true };
+  const cases: [string, boolean, string][] = [
+    ["copy", true, "Password Copied"],
+    ["copyTotp", true, "TOTP Code Copied"],
+    // Where Raycast can't paste, the Paste choices and Fill Login copy instead.
+    ["pastePassword", false, "Password Copied"],
+    ["fill", false, "Password Copied"],
+    ["pasteTotp", false, "TOTP Code Copied"],
+  ];
+  for (const [primaryAction, canFillFrontmostApp, hud] of cases) {
+    const { entries, huds, toasts } = itemActions(primaryAction, totpItem, undefined, { canFillFrontmostApp });
+    await (entries.find((entry) => entry.title)!.onAction as () => Promise<void>)();
+    assert.deepEqual(huds, [hud], primaryAction);
+    assert.deepEqual(toasts, [], primaryAction);
+  }
+});
+
+test("Paste Password has ⌘⇧P, which no other item action uses", () => {
+  const listed: Item = {
+    ...item,
+    username: "example-user",
+    hasTotp: true,
+    hasNote: true,
+    urls: ["https://example.com"],
+  };
+  const loaded: ItemDetail = {
+    ...listed,
+    password: "fake-secret",
+    note: "Example note",
+    customFields: [{ name: "PIN", value: "0000", type: "hidden" }],
+  };
+  const { entries } = itemActions(undefined, listed, loaded);
+  const pastePassword = entries.find((entry) => entry.title === "Paste Password");
+  assert.equal(
+    JSON.stringify(pastePassword?.shortcut),
+    JSON.stringify(shortcuts.platformShortcut(["cmd", "shift"], "p")),
+  );
+  for (const platform of ["macOS", "Windows"] as const) {
+    const used = entries
+      .filter((entry) => entry.shortcut)
+      .map((entry) => JSON.stringify((entry.shortcut as Record<string, unknown>)[platform] ?? entry.shortcut));
+    assert.equal(new Set(used).size, used.length, `${platform}: ${used.join(" ")}`);
+  }
 });
 
 test("Show Note copying follows the Transient Clipboard preference and conceals by default", () => {
@@ -331,7 +778,11 @@ test("a failed full load keeps early vault items visible and offers a working Re
       },
     },
     "./types": { PassCliError },
-    "./cache": { getCachedItems: async () => null, getCachedVaults: async () => null },
+    "./cache": {
+      getCachedItems: async () => null,
+      getCachedVaults: async () => null,
+      getCachedFolders: async () => null,
+    },
     "./error-views": { renderErrorView: (type: unknown) => (type ? { props: { error: type } } : null) },
     "./login-view": {},
     "./format": {},
@@ -358,7 +809,7 @@ test("a failed full load keeps early vault items visible and offers a working Re
 
 test("the pass-cli not found screen opens the extension preferences first", async () => {
   let opened = 0;
-  const { CliNotFoundView } = loadView("error-views.tsx", {
+  const { CliPathErrorView } = loadView("error-views.tsx", {
     react: {},
     "@raycast/api": {
       List: { EmptyView: {} },
@@ -371,13 +822,14 @@ test("the pass-cli not found screen opens the extension preferences first", asyn
         opened++;
       },
     },
-    "./types": { PROTON_PASS_CLI_DOCS: "https://example.com/docs" },
+    "./types": { PassCliError, PROTON_PASS_CLI_DOCS: "https://example.com/docs" },
     "./cli": { clearCliCache: async () => undefined },
+    "./core/cli-version": { MIN_PASS_CLI_VERSION: "2.5.1" },
     "./login-view": {},
   });
 
   // The empty view holds its actions in a prop rather than in its children.
-  const emptyView = actions(CliNotFoundView({})).find((props) => "description" in props);
+  const emptyView = actions(CliPathErrorView({ errorType: "not_installed" })).find((props) => "description" in props);
   assert.equal(emptyView?.title, "Proton Pass CLI Not Found");
   const [fix, guide] = actions(emptyView?.actions).filter((props) => "title" in props);
   // The CLI Path preference is the fix, so its action is the one Enter runs.
@@ -388,9 +840,78 @@ test("the pass-cli not found screen opens the extension preferences first", asyn
   assert.equal(guide.url, "https://example.com/docs");
 });
 
-test("pass-cli not found shows its screen instead of the cached items, which can't load passwords or codes", async () => {
+test("pass-cli missing, too old or unable to run at CLI Path shows its screen instead of the cached items, which can't load passwords or codes", async () => {
+  for (const failure of [
+    new PassCliError("pass-cli not found at '/example/pass-cli'.", "not_installed"),
+    new PassCliError("CLI Path has pass-cli 2.4.2; 2.5.1 or later needed", "outdated_cli"),
+    new PassCliError("CLI Path's /example/pass-cli can't run", "unrunnable_cli"),
+  ]) {
+    await assertCliPathScreen(failure);
+  }
+});
+
+test("the vault list shows the CLI Path screens over saved vaults too, as the item list does", async () => {
+  const render = async (failure: PassCliError) => {
+    const harness = hookHarness();
+    const { VaultsView } = loadView("vaults-view.tsx", {
+      react: harness.react,
+      "@raycast/api": {
+        List: { Item: {}, EmptyView: {} },
+        ActionPanel: {},
+        Action: { Push: {}, CopyToClipboard: {}, OpenInBrowser: {} },
+        Icon: {},
+        Keyboard: { Shortcut: { Common: { Copy: {} } } },
+        getPreferenceValues: () => ({}),
+        useNavigation: () => ({ push: () => undefined }),
+      },
+      "./pass-cli": {
+        // The session check doesn't report pass-cli failing to run: the listing does.
+        endedSessionError: async () => undefined,
+        listVaultSharing: async () => new Map(),
+        listVaultsAndItems: async () => {
+          throw failure;
+        },
+      },
+      "./types": { PassCliError },
+      "./search-items-view": {},
+      "./error-views": { CliPathErrorView: () => null },
+      "./login-view": {},
+      "./cache": {
+        getCachedItems: async () => null,
+        getCachedFolders: async () => null,
+        getCachedVaults: async () => ({ data: [{ shareId: "vault", name: "Personal" }], isStale: true }),
+        getCachedSharing: async () => null,
+        setCachedSharing: async () => undefined,
+        setCachedItems: async () => undefined,
+        setCachedFolders: async () => undefined,
+        setCachedVaults: async () => undefined,
+      },
+      "./item-counts": itemCounts,
+      "./refresh": refresh,
+      "./shortcuts": shortcuts,
+      "./vault-sharing": vaultSharing,
+    });
+    harness.render(VaultsView, { startOnItems: false });
+    const [load] = harness.effects;
+    load();
+    await new Promise(setImmediate);
+    return harness.render(VaultsView, { startOnItems: false });
+  };
+
+  for (const failure of [
+    new PassCliError("pass-cli not found at '/example/pass-cli'.", "not_installed"),
+    new PassCliError("CLI Path has pass-cli 2.4.2; 2.5.1 or later needed", "outdated_cli"),
+    new PassCliError("CLI Path's /example/pass-cli can't run", "unrunnable_cli"),
+  ]) {
+    assert.equal((await render(failure)).props.errorType, failure.type, failure.type);
+  }
+  // Offline, the saved vaults stay.
+  assert.equal((await render(new PassCliError("Network error", "network_error"))).props.errorType, undefined);
+});
+
+async function assertCliPathScreen(failure: PassCliError) {
   const notFound = async (): Promise<never> => {
-    throw new PassCliError("pass-cli not found at '/example/pass-cli'.", "not_installed");
+    throw failure;
   };
   const errorViews = { renderErrorView: (type: unknown) => (type ? { props: { error: type } } : null) };
 
@@ -413,6 +934,7 @@ test("pass-cli not found shows its screen instead of the cached items, which can
     "./types": { PassCliError },
     "./cache": {
       getCachedItems: async () => ({ data: [item], isStale: true }),
+      getCachedFolders: async () => null,
       getCachedVaults: async () => ({ data: [{ shareId: "vault", name: "Personal" }], isStale: true }),
     },
     "./error-views": errorViews,
@@ -425,7 +947,7 @@ test("pass-cli not found shows its screen instead of the cached items, which can
   search.render(SearchItemsView, {});
   search.effects.forEach((effect) => effect());
   await new Promise(setImmediate);
-  assert.equal(search.render(SearchItemsView, {}).props.error, "not_installed");
+  assert.equal(search.render(SearchItemsView, {}).props.error, failure.type);
 
   const totp = hookHarness();
   const { default: Command } = loadView("../get-totp.tsx", {
@@ -466,8 +988,8 @@ test("pass-cli not found shows its screen instead of the cached items, which can
   totp.render(Command, {});
   totp.effects.forEach((effect) => effect());
   await new Promise(setImmediate);
-  assert.equal(totp.render(Command, {}).props.error, "not_installed");
-});
+  assert.equal(totp.render(Command, {}).props.error, failure.type);
+}
 
 test("item-list authentication failures clear saved session metadata on both listing paths", async () => {
   let clears = 0;
@@ -519,6 +1041,7 @@ function passCliWithAdapter(adapter: Record<string, unknown>) {
       vaults: Vault[];
       items: Item[];
       failedVaults: { vault: Vault; message: string; shareIds?: string[] }[];
+      folders: { shareIds: string[]; folders: { shareId: string; path: { name: string }[] }[] };
     }>;
   };
 }
@@ -541,6 +1064,46 @@ test("items shared one by one are listed under Shared with Me, through their own
   assert.equal(
     items.map((entry) => `${entry.itemId} ${entry.shareId} ${entry.vaultName} ${entry.sharedWithMe === true}`).join(),
     "in-vault vault Personal false,shared item-share Shared with Me true",
+  );
+  assert.equal(failedVaults.length, 0);
+});
+
+test("every vault's folders are listed with its items, empty ones included, and their failure keeps the items", async () => {
+  const folderLists: string[] = [];
+  const api = passCliWithAdapter({
+    listVaults: async () => [
+      { shareId: "personal", name: "Personal" },
+      { shareId: "work", name: "Work" },
+      { shareId: "family", name: "Family" },
+    ],
+    listItemShares: async () => ["item-share"],
+    listItems: async (shareId: string, vaultName: string) => [
+      { ...item, shareId, itemId: `${shareId}-item`, vaultName, folderId: shareId === "work" ? undefined : "f" },
+    ],
+    listFolders: async (shareId: string) => {
+      folderLists.push(shareId);
+      if (shareId === "family") throw new PassCliError("Network error", "network_error");
+      return [
+        { folderId: "f", name: "Banking" },
+        { folderId: "empty", name: "Travel" },
+      ];
+    },
+  });
+  const { items, failedVaults, folders } = await api.listVaultsAndItems();
+  // Work has no item in a folder, but may have empty folders. An item shared on its own can't open its owner's folders.
+  assert.equal(folderLists.sort().join(), "family,personal,work");
+  assert.equal(
+    items
+      .map((entry) => `${entry.itemId}:${entry.folderPath?.map((folder) => folder.name).join("/") ?? "-"}`)
+      .sort()
+      .join(),
+    "family-item:-,item-share-item:-,personal-item:Banking,work-item:-",
+  );
+  // Family's folders couldn't be listed: the ones known before stay for it.
+  assert.equal(folders.shareIds.sort().join(), "personal,work");
+  assert.equal(
+    folders.folders.map((folder) => `${folder.shareId}:${folder.path.map(({ name }) => name).join("/")}`).join(),
+    "personal:Banking,personal:Travel,work:Banking,work:Travel",
   );
   assert.equal(failedVaults.length, 0);
 });
@@ -714,14 +1277,14 @@ test("pass-cli commands wait for the session check, during which pass-cli can ca
     "@raycast/api": { environment: { isDevelopment: false, supportPath: "/fixture" }, getPreferenceValues: () => ({}) },
     "node:os": { homedir: () => "/fixture" },
     "node:path": { delimiter: ":", join: (...parts: string[]) => parts.join("/") },
-    "./cache": {},
+    "./cache": { setSessionHasLock: async () => undefined },
     "./cli": { ensureCli: async () => "/fixture-cli" },
     "./core/adapter": {
       createPassCliAdapter: () => ({
-        checkAuth: () => {
+        checkSession: () => {
           started.push("info");
           return new Promise((resolve) => {
-            finishCheck = () => resolve(true);
+            finishCheck = () => resolve({ state: "open", hasLock: false });
           });
         },
         getItem: async () => {
@@ -747,6 +1310,48 @@ test("pass-cli commands wait for the session check, during which pass-cli can ca
   assert.equal(await check, undefined);
   await detail;
   assert.equal(started.join(), "info,item view");
+});
+
+test("the session check reports a CLI Path that can't run, so that saved items still fresh don't hide its screen", async () => {
+  // With a fresh cache and Background Refresh off, the lists run no other pass-cli command.
+  const check = async (failure: PassCliError, failsAt: "version check" | "command") => {
+    const api = loadView("pass-cli.ts", {
+      "@raycast/api": {
+        environment: { isDevelopment: false, supportPath: "/fixture" },
+        getPreferenceValues: () => ({ cliPath: "/fixture/pass-cli" }),
+      },
+      "node:os": { homedir: () => "/fixture" },
+      "node:path": { delimiter: ":", join: (...parts: string[]) => parts.join("/") },
+      "./cache": { clearCache: async () => assert.fail("only an ended session clears the cache") },
+      "./cli": {
+        checkCliVersion: async (cliPath: string) => {
+          if (failsAt === "version check") throw failure;
+          return cliPath;
+        },
+      },
+      "./core/adapter": {
+        createPassCliAdapter: () => ({
+          checkSession: async () => {
+            throw failure;
+          },
+        }),
+      },
+      "./core/login": { isDetachedLoginRunning: async () => false },
+      "./mock-data": {},
+      "./types": { PassCliError },
+    }) as unknown as { endedSessionError: () => Promise<PassCliError | undefined> };
+    return api.endedSessionError();
+  };
+
+  // Missing: pass-cli can't start. Out of date or unable to run: refused before it starts.
+  const notFound = new PassCliError("pass-cli not found at /fixture/pass-cli", "not_installed");
+  assert.equal(await check(notFound, "command"), notFound);
+  for (const type of ["outdated_cli", "unrunnable_cli"] as const) {
+    const failure = new PassCliError("CLI Path's pass-cli can't be used", type);
+    assert.equal(await check(failure, "version check"), failure);
+  }
+  // Offline, pass-cli can't tell: saved items still show.
+  assert.equal(await check(new PassCliError("Network unavailable", "network_error"), "command"), undefined);
 });
 
 test("only the user's own vaults have their members counted, to know whether they're shared", async () => {
@@ -938,10 +1543,12 @@ test("failed vault loads remain retryable and never write a fresh empty cache", 
     "./types": { PassCliError },
     "./cache": {
       getCachedItems: async () => null,
+      getCachedFolders: async () => null,
       getCachedVaults: async () => null,
       setCachedItems: async () => {
         writes++;
       },
+      setCachedFolders: async () => undefined,
       setCachedVaults: async () => {
         writes++;
       },
@@ -991,6 +1598,8 @@ test("hiding item details stops automatic secret loads while showing them select
       },
       "./item-icon": { getListIcon: () => "" },
       "./format": format,
+      "./item-counts": itemCounts,
+      "./shortcuts": shortcuts,
       "./item-actions": {},
       "./item-detail-panel": {},
       "./item-detail-store": {
@@ -1021,21 +1630,37 @@ test("hiding item details stops automatic secret loads while showing them select
 
 function loadItemList() {
   const harness = hookHarness();
-  const state: { requested?: Item } = {};
+  const state: { requested?: Item; visits: string[] } = { visits: [] };
+  // Raycast's ranking is the order given; a use is recorded under its namespace.
+  const frecency = (entries: unknown[], options: { namespace: string; key: (entry: unknown) => string }) => ({
+    data: entries,
+    visitItem: (entry: unknown) => state.visits.push(`${options.namespace}:${options.key(entry)}`),
+  });
   const { ItemList } = loadView("item-list.tsx", {
     react: { ...harness.react, useCallback: (callback: unknown) => callback },
     "@raycast/api": {
-      List: { Item: {}, Section: {}, EmptyView: {} },
+      List: { Item: { Detail: { Metadata: { Label: {} } } }, Section: {}, EmptyView: {} },
+      Action: { Push: {}, CopyToClipboard: {} },
+      ActionPanel: { Section: {} },
+      Keyboard: { Shortcut: { Common: {} } },
       Icon: {},
       Image: { Mask: {} },
       getPreferenceValues: () => ({}),
     },
     "@raycast/utils": {
       useCachedState: () => [true, () => undefined],
-      useFrecencySorting: (items: Item[]) => ({ data: items, visitItem: () => undefined }),
+      useFrecencySorting: frecency,
     },
+    // The real sorting, with the folders' ranking recorded as the items'.
+    "./sort": loadView("sort.tsx", {
+      "@raycast/api": { Icon: {}, getPreferenceValues: () => ({}) },
+      "@raycast/utils": { useFrecencySorting: frecency },
+      "./shortcuts": shortcuts,
+    }),
     "./item-icon": { getListIcon: () => "" },
     "./format": format,
+    "./item-counts": itemCounts,
+    "./shortcuts": shortcuts,
     "./item-actions": {},
     "./item-detail-panel": {},
     "./item-detail-store": {
@@ -1061,7 +1686,7 @@ function loadItemList() {
     harness.render(ItemList, { items, suggestedItems, isLoading: false, emptyView: {}, ...props });
   const select = (list: Element, id: string | null) =>
     (list.props.onSelectionChange as (id: string | null) => void)(id);
-  return { render, select, state };
+  return { render, select, state, effects: harness.effects };
 }
 
 test("details follow the selection Raycast reports, which is only set when the list appears", () => {
@@ -1238,6 +1863,7 @@ function totpCommandFixture(
   const toasts: { primaryAction: { onAction: () => Promise<void> } }[] = [];
   const writes: Item[][] = [];
   const copied: string[] = [];
+  const huds: string[] = [];
   const visited: Item[] = [];
   let clears = 0;
   let savedItems: Item[] = [];
@@ -1261,6 +1887,9 @@ function totpCommandFixture(
         },
         showToast: async (toast: (typeof toasts)[number]) => {
           toasts.push(toast);
+        },
+        showHUD: async (title: string) => {
+          huds.push(title);
         },
       },
       "./lib/pass-cli": { listVaultsAndItems, getTotp, localTotpCode },
@@ -1314,6 +1943,7 @@ function totpCommandFixture(
     toasts,
     writes,
     copied,
+    huds,
     visited,
     get clears() {
       return clears;
@@ -1323,6 +1953,67 @@ function totpCommandFixture(
     },
   };
 }
+
+test("Generate Password's Copy Password closes Raycast with a HUD, and Copy and Generate Next keeps it open", async () => {
+  const harness = hookHarness();
+  const copied: string[] = [];
+  const huds: string[] = [];
+  const toasts: { title: string }[] = [];
+  let generated = 0;
+  const { default: Command } = loadView("../generate-password.tsx", {
+    react: { ...harness.react, useCallback: (callback: unknown) => callback },
+    "@raycast/api": {
+      List: { Item: {}, EmptyView: {}, Dropdown: { Item: {} } },
+      Action: {},
+      ActionPanel: {},
+      Icon: {},
+      Toast: { Style: {} },
+      Keyboard: { Shortcut: { Common: { Copy: "copy-shortcut", Refresh: "refresh-shortcut" } } },
+      getPreferenceValues: () => ({}),
+      Clipboard: {
+        copy: async (value: string) => {
+          copied.push(value);
+        },
+      },
+      showHUD: async (title: string) => {
+        huds.push(title);
+      },
+      showToast: async (toast: { title: string }) => {
+        toasts.push(toast);
+      },
+    },
+    "./lib/pass-cli": {
+      generatePassword: async () => `fake-generated-${++generated}`,
+      passwordScore: async () => ({ passwordScore: "strong", numericScore: 100, penalties: [] }),
+    },
+    "./lib/types": { PassCliError },
+    "./lib/utils": {
+      getPasswordStrengthLabel: () => "Strong",
+      getPasswordStrengthIcon: () => "",
+      maskPassword: (password: string) => password,
+    },
+    "./lib/error-views": { renderErrorView: () => null },
+    "./lib/shortcuts": shortcuts,
+    "./lib/generator-defaults": generatorDefaults,
+  });
+  harness.render(Command, {});
+  harness.effects.forEach((effect) => effect());
+  await new Promise(setImmediate);
+  const run = (title: string) => {
+    const row = actions(harness.render(Command, {})).find((entry) => entry.title === "Generated Password")!;
+    return (actions(row.actions).find((entry) => entry.title === title)!.onAction as () => Promise<void>)();
+  };
+  await run("Copy and Generate Next");
+  assert.deepEqual(huds, []);
+  assert.deepEqual(
+    toasts.map((toast) => toast.title),
+    ["Password Copied"],
+  );
+  await run("Copy Password");
+  assert.deepEqual(copied, ["fake-generated-1", "fake-generated-2"]);
+  assert.deepEqual(huds, ["Password Copied"]);
+  assert.equal(toasts.length, 1);
+});
 
 test("the TOTP countdown uses Raycast's own circles, in quarters, and turns from green to yellow to red with them", () => {
   const icons = {
@@ -1433,7 +2124,7 @@ test("Sort by puts names in alphabetical order, and dates newest first with unda
 });
 
 test("Sort by changes Browse Items' order, and holds for the item lists opened next from the same window", () => {
-  const sortChoice = { current: "mostUsed" };
+  const sortChoice = choiceOf("mostUsed");
   const items = [
     { ...item, itemId: "b", title: "Beta", modifiedAt: "2026-01-01T00:00:00.000Z" },
     { ...item, itemId: "a", title: "Alpha", modifiedAt: "2025-01-01T00:00:00.000Z" },
@@ -1446,7 +2137,7 @@ test("Sort by changes Browse Items' order, and holds for the item lists opened n
   assert.equal(menu.props.sortOrder, "mostUsed");
   (menu.props.onSortOrderChange as (order: string) => void)("name");
   assert.equal(titles(first.render(items, [], { sortChoice })), "Alpha,Beta");
-  assert.equal(sortChoice.current, "name");
+  assert.equal(sortChoice.get(), "name");
   // A vault opened next from the vault list starts in the order chosen.
   assert.equal(titles(loadItemList().render(items, [], { sortChoice })), "Alpha,Beta");
 });
@@ -1562,6 +2253,8 @@ test("Hide Codes shows dots instead of the codes until Show Codes, and copying s
     assert.equal(Boolean(action("Show Codes")), hideCodes);
     await (action("Copy TOTP Code")!.onAction as () => Promise<void>)();
     assert.deepEqual(fixture.copied, ["654321"]);
+    // Like Raycast's own Copy actions, a HUD closes Raycast once copied.
+    assert.deepEqual(fixture.huds, ["TOTP Code Copied"]);
     if (!hideCodes) continue;
     (action("Show Codes")!.onAction as () => void)();
     assert.equal(tag(), "654321");
@@ -1776,6 +2469,8 @@ test("expired TOTP codes are hidden and cannot be copied after a failed Retry", 
   );
   await oldCopy();
   assert.deepEqual(fixture.copied, []);
+  // Raycast stays open to show why.
+  assert.deepEqual(fixture.huds, []);
   await new Promise(setImmediate);
 });
 
@@ -2022,10 +2717,12 @@ test("an empty failed selected vault offers lasting Retry while other vaults loa
     "./types": { PassCliError },
     "./cache": {
       getCachedItems: async () => null,
+      getCachedFolders: async () => null,
       getCachedVaults: async () => null,
       setCachedItems: async () => {
         writes++;
       },
+      setCachedFolders: async () => undefined,
       setCachedVaults: async () => {
         writes++;
       },
@@ -2053,7 +2750,12 @@ test("an empty failed selected vault offers lasting Retry while other vaults loa
   assert.equal(typeof retriedEmpty.onRetry, "function");
 });
 
-function searchItemsFixture(services: { "./pass-cli": unknown; "./cache": unknown; "./item-counts"?: unknown }) {
+function searchItemsFixture(services: {
+  "./pass-cli": unknown;
+  "./cache": unknown;
+  "./item-counts"?: unknown;
+  "./error-views"?: unknown;
+}) {
   const harness = hookHarness();
   const { SearchItemsView } = loadView("search-items-view.tsx", {
     react: harness.react,
@@ -2091,6 +2793,7 @@ test("an ended session shows the login screen at once, without showing the saved
     },
     "./cache": {
       getCachedItems: async () => ({ data: [item], isStale: false }),
+      getCachedFolders: async () => null,
       getCachedVaults: async () => ({ data: [{ shareId: "vault", name: "Personal" }], isStale: false }),
     },
     "./item-counts": {
@@ -2131,6 +2834,7 @@ test("a slow session check doesn't hold the saved items back, and an ended sessi
     },
     "./cache": {
       getCachedItems: async () => ({ data: [item], isStale: false }),
+      getCachedFolders: async () => null,
       getCachedVaults: async () => ({ data: [{ shareId: "vault", name: "Personal" }], isStale: false }),
     },
     "./item-counts": {
@@ -2171,6 +2875,7 @@ test("an item list opened from the vault list once the session is confirmed does
     },
     "./cache": {
       getCachedItems: async () => ({ data: [item], isStale: false }),
+      getCachedFolders: async () => null,
       getCachedVaults: async () => ({ data: [{ shareId: "vault", name: "Personal" }], isStale: false }),
     },
   });
@@ -2197,6 +2902,7 @@ test("Shared with Me opened with nothing saved waits for the vaults, rather than
       },
       "./cache": {
         getCachedItems: async () => null,
+        getCachedFolders: async () => null,
         getCachedVaults: async () => null,
       },
     });
@@ -2238,10 +2944,12 @@ test("the vault list passes on a session it confirmed to the item lists it opens
     "./login-view": {},
     "./cache": {
       getCachedItems: async () => null,
+      getCachedFolders: async () => null,
       getCachedVaults: async () => null,
       getCachedSharing: async () => null,
       setCachedSharing: async () => undefined,
       setCachedItems: async () => undefined,
+      setCachedFolders: async () => undefined,
       setCachedVaults: async () => undefined,
     },
     "./item-counts": itemCounts,
@@ -2260,6 +2968,14 @@ test("the vault list passes on a session it confirmed to the item lists it opens
   await new Promise(setImmediate);
   // All Vaults, the vault and Shared with Me.
   assert.equal(confirmed().join(), "true,true,true");
+  // They share one folders' order for the window, which opens on Sort folders by: Name by default.
+  const folderChoices = actions(harness.render(VaultsView, { startOnItems: false }))
+    .flatMap((entry) => (entry.actions ? actions(entry.actions) : []))
+    .filter((entry) => entry.title === "View Items")
+    .map((entry) => (entry.target as Element).props.folderSortChoice as SortChoice);
+  assert.equal(folderChoices.length, 3);
+  assert.ok(folderChoices.every((choice) => choice === folderChoices[0]));
+  assert.equal(folderChoices[0].get(), "name");
 });
 
 test("the vault list shows and saves items before optional sharing, from complete listings only", async () => {
@@ -2295,6 +3011,7 @@ test("the vault list shows and saves items before optional sharing, from complet
     "./login-view": {},
     "./cache": {
       getCachedItems: async () => null,
+      getCachedFolders: async () => null,
       getCachedVaults: async () => null,
       getCachedSharing: async () => null,
       setCachedSharing: async () => {
@@ -2303,6 +3020,7 @@ test("the vault list shows and saves items before optional sharing, from complet
       setCachedItems: async () => {
         saved.push("items");
       },
+      setCachedFolders: async () => undefined,
       setCachedVaults: async () => {
         saved.push("vaults");
       },
@@ -2366,6 +3084,58 @@ test("Sort vaults by puts vaults by name or by item count, the uncounted last", 
   assert.equal(names("name"), "Archive,Personal,work");
   assert.equal(names("itemCount"), "Personal,work,Archive");
   assert.equal(names("mostUsed"), "Personal,Archive");
+});
+
+test("Sort folders by opens on Name unless Raycast's settings hold another of its orders", () => {
+  const preferredWith = (preferences: Record<string, unknown>) =>
+    loadView("sort.tsx", {
+      "@raycast/api": { Icon: {}, getPreferenceValues: () => preferences },
+      "@raycast/utils": { useFrecencySorting: (data: unknown[]) => ({ data, visitItem: () => undefined }) },
+      "./shortcuts": shortcuts,
+    }).preferredFolderSortOrder as unknown as () => string;
+  // A new setting: until it's changed, folders stay by name, as before it existed.
+  assert.equal(preferredWith({})(), "name");
+  assert.equal(preferredWith({ sortFoldersBy: "itemCount" })(), "itemCount");
+  assert.equal(preferredWith({ sortFoldersBy: "mostUsed" })(), "mostUsed");
+  assert.equal(preferredWith({ sortFoldersBy: "modified" })(), "name");
+
+  // A setting of Browse Items, after Sort items by and Sort vaults by, which keep their place and saved values.
+  type Preference = { name: string; title: string; description: string; default: string; data: Preference[] };
+  type Choice = { title: string; value: string };
+  const manifest = JSON.parse(readFileSync(join(process.cwd(), "package.json"), "utf8")) as {
+    commands: { name: string; preferences?: Preference[] }[];
+  };
+  const preferences = manifest.commands.find((command) => command.name === "search-items")?.preferences ?? [];
+  assert.deepEqual(
+    preferences.map((preference) => preference.name),
+    ["sortBy", "sortVaultsBy", "sortFoldersBy"],
+  );
+  const setting = preferences[2];
+  assert.equal(setting.title, "Sort folders by");
+  assert.equal(setting.default, "name");
+  assert.deepEqual(
+    (setting.data as unknown as Choice[]).map((choice) => `${choice.title}: ${choice.value}`),
+    ["Name: name", "Item Count: itemCount", "Most Used: mostUsed"],
+  );
+  // Short enough for Raycast's settings to show it whole, without Show more.
+  assert.ok([...setting.description].length <= 80, setting.description);
+});
+
+test("Sort Folders by is on ⌘⇧S, as Sort by on an item, and names the orders as the setting does", () => {
+  const chosen: string[] = [];
+  const { SortFoldersByMenu } = loadView("sort.tsx", {
+    "@raycast/api": { ActionPanel: { Submenu: {} }, Action: {}, Icon: {}, getPreferenceValues: () => ({}) },
+    "@raycast/utils": {},
+    "./shortcuts": shortcuts,
+  });
+  const menu = SortFoldersByMenu({ value: "name", onChange: (order: string) => chosen.push(order) });
+  assert.equal(menu.props.title, "Sort Folders by");
+  assert.equal(JSON.stringify(menu.props.shortcut), JSON.stringify(shortcuts.platformShortcut(["cmd", "shift"], "s")));
+  // Made in another context, the array is compared as text.
+  const choices = Array.from(menu.props.children as Element[]).map((choice) => choice.props);
+  assert.equal(choices.map((choice) => choice.title).join(), "Name,Item Count,Most Used");
+  choices.forEach((choice) => (choice.onAction as () => void)());
+  assert.deepEqual(chosen, ["name", "itemCount", "mostUsed"]);
 });
 
 test("the vault menu follows the vaults' order, and only a vault chosen in it counts as a use", () => {
@@ -2438,10 +3208,12 @@ test("the vault list is sorted by name by default, and Sort by or its search bar
     "./login-view": {},
     "./cache": {
       getCachedItems: async () => null,
+      getCachedFolders: async () => null,
       getCachedVaults: async () => null,
       getCachedSharing: async () => null,
       setCachedSharing: async () => undefined,
       setCachedItems: async () => undefined,
+      setCachedFolders: async () => undefined,
       setCachedVaults: async () => undefined,
     },
     "./item-counts": itemCounts,
@@ -2518,12 +3290,14 @@ test("an older vault list load can't replace newer sharing or displayed counts",
     "./login-view": {},
     "./cache": {
       getCachedItems: async () => null,
+      getCachedFolders: async () => null,
       getCachedVaults: async () => null,
       getCachedSharing: async () => null,
       setCachedSharing: async (sharing: unknown) => {
         savedSharing.push(sharing);
       },
       setCachedItems: async () => undefined,
+      setCachedFolders: async () => undefined,
       setCachedVaults: async () => undefined,
     },
     "./item-counts": itemCounts,
@@ -2614,10 +3388,12 @@ test("Browse Items opens all items over the vaults, which load only once they're
     "./login-view": {},
     "./cache": {
       getCachedItems: async () => null,
+      getCachedFolders: async () => null,
       getCachedVaults: async () => null,
       getCachedSharing: async () => null,
       setCachedSharing: async () => undefined,
       setCachedItems: async () => undefined,
+      setCachedFolders: async () => undefined,
       setCachedVaults: async () => undefined,
     },
     "./item-counts": itemCounts,
@@ -2658,7 +3434,11 @@ test("a vault opened from the vault list keeps its count when its items can't be
         failedVaults: [{ vault: failed, message: "Offline" }],
       }),
     },
-    "./cache": { getCachedItems: async () => null, getCachedVaults: async () => null },
+    "./cache": {
+      getCachedItems: async () => null,
+      getCachedVaults: async () => null,
+      getCachedFolders: async () => null,
+    },
   });
   const render = () => harness.render(SearchItemsView, { initialVault: { ...failed, itemCount: 7 } });
   render();
@@ -2692,8 +3472,10 @@ test("Check Again in Search Items keeps the login screen until the items have lo
     "./types": { PassCliError },
     "./cache": {
       getCachedItems: async () => ({ data: [item], timestamp: 0, isStale: true }),
+      getCachedFolders: async () => null,
       getCachedVaults: async () => ({ data: [vault], timestamp: 0, isStale: true }),
       setCachedItems: async () => undefined,
+      setCachedFolders: async () => undefined,
       setCachedVaults: async () => undefined,
     },
     "./error-views": { renderErrorView: (type: unknown) => (type ? { props: { error: type } } : null) },
@@ -2978,7 +3760,12 @@ test("Logout forgets the login that was over when it started, and only that one"
         events.push("clear cache");
       },
     },
-    "./cli": { ensureCli: async () => "/fixture-cli" },
+    "./cli": {
+      ensureCli: async () => "/fixture-cli",
+      preferInstalledCli: async () => {
+        events.push("prefer installed pass-cli");
+      },
+    },
     "./core/adapter": {
       createPassCliAdapter: () => ({
         logout: async () => {
@@ -2998,5 +3785,2002 @@ test("Logout forgets the login that was over when it started, and only that one"
   }) as unknown as { logout: () => Promise<void> };
 
   await api.logout();
-  assert.deepEqual(events, ["log out", "clear cache", "forget ended"]);
+  assert.deepEqual(events, ["log out", "clear cache", "forget ended", "prefer installed pass-cli"]);
+});
+
+const BANKING = { id: "banking", name: "Banking" };
+const CARDS = { id: "cards", name: "Cards" };
+const TRAVEL = { id: "travel", name: "Travel" };
+const PERSONAL_FOLDERS = [
+  { shareId: "vault", path: [BANKING] },
+  { shareId: "vault", path: [BANKING, CARDS] },
+  // Empty.
+  { shareId: "vault", path: [TRAVEL] },
+];
+const unfiled = { ...item, itemId: "unfiled" };
+const inBanking = { ...item, itemId: "bank", folderId: "banking", folderPath: [BANKING] };
+const inCards = { ...item, itemId: "visa", folderId: "cards", folderPath: [BANKING, CARDS] };
+const inWork = { ...item, shareId: "work", vaultName: "Work", itemId: "vpn" };
+const ids = (items: unknown) => (items as Item[]).map((entry) => entry.itemId).join();
+const paths = (entries: unknown) =>
+  (entries as folders.FolderEntry[]).map((entry) => `${folders.folderPathLabel(entry.path)}:${entry.itemCount}`).join();
+
+test("an opened vault shows its folders, empty ones included, then only the items in none of them", async () => {
+  const { harness, SearchItemsView } = searchItemsFixture({
+    "./pass-cli": {
+      endedSessionError: async () => undefined,
+      listItems: async () => [],
+      listVaultsAndItems: () => new Promise(() => undefined),
+    },
+    "./cache": {
+      getCachedItems: async () => ({ data: [unfiled, inBanking, inCards, inWork], isStale: false }),
+      getCachedFolders: async () => ({ data: PERSONAL_FOLDERS, isStale: false }),
+      getCachedVaults: async () => ({
+        data: [
+          { shareId: "vault", name: "Personal" },
+          { shareId: "work", name: "Work" },
+        ],
+        isStale: false,
+      }),
+    },
+  });
+  const folderSortChoice = choiceOf("name");
+  const render = () =>
+    harness.render(SearchItemsView, {
+      initialVault: { shareId: "vault", name: "Personal" },
+      sessionConfirmed: true,
+      folderSortChoice,
+    });
+  render();
+  harness.effects.forEach((effect) => effect());
+  await new Promise(setImmediate);
+  const list = render();
+  assert.equal(ids(list.props.items), "unfiled");
+  // Each counts its items and its subfolders'.
+  assert.equal(paths(list.props.folders), "Banking:2,Travel:0");
+  const opened = (list.props.openFolder as (folder: unknown) => Element)((list.props.folders as unknown[])[0]);
+  assert.equal(opened.props.vaultName, "Personal");
+  // The folders' order chosen in the window holds here and in the folders opened from here.
+  assert.equal(list.props.folderSortChoice, folderSortChoice);
+  assert.equal(opened.props.folderSortChoice, folderSortChoice);
+
+  // No vault is opened in All Vaults: every item shows, and no folder.
+  const menu = list.props.searchBarAccessory as Element;
+  (menu.props.onVaultChange as (value: string) => void)(vaultDropdown.ALL_VAULTS_VALUE as unknown as string);
+  const all = render();
+  assert.equal(ids(all.props.items), "unfiled,bank,visa,vpn");
+  assert.equal(paths(all.props.folders), "");
+});
+
+test("an opened folder shows its subfolders, then the items right inside it, and follows the list underneath", () => {
+  const harness = hookHarness();
+  const view = loadView("folder-view.tsx", {
+    react: harness.react,
+    "@raycast/api": { Icon: {} },
+    "./item-list": {},
+    "./login-view": {},
+    "./error-views": { renderErrorView: () => null },
+  }) as unknown as {
+    createFolderSource: () => { set(contents: unknown): void };
+    FolderView: Component;
+  };
+  const source = view.createFolderSource();
+  const known = folders.folderEntries([unfiled, inBanking, inCards], PERSONAL_FOLDERS);
+  source.set({ items: [unfiled, inBanking, inCards], folders: known, isLoading: false });
+  const render = () =>
+    harness.render(view.FolderView, { source, vaultName: "Personal", folder: known[0], onRefresh: () => undefined });
+  let list = render();
+  assert.equal(list.props.navigationTitle, "Personal › Banking");
+  assert.equal(ids(list.props.items), "bank");
+  assert.equal(paths(list.props.folders), "Banking › Cards:1");
+  // No vault menu here: Sort by takes the search bar.
+  assert.equal(list.props.sortInSearchBar, true);
+  const sub = (list.props.openFolder as (folder: unknown) => Element)((list.props.folders as unknown[])[0]);
+  assert.equal(folders.folderPathLabel((sub.props.folder as folders.FolderEntry).path), "Banking › Cards");
+
+  // A refresh of the item list underneath reaches the folder on top of it.
+  harness.effects.forEach((effect) => effect());
+  const added = { ...inBanking, itemId: "loan" };
+  source.set({ items: [unfiled, inBanking, inCards, added], folders: known, isLoading: false });
+  list = render();
+  assert.equal(ids(list.props.items), "bank,loan");
+});
+
+test("folders come before the items, open with Enter, and load no item's details while selected", () => {
+  const { render, select, state } = loadItemList();
+  const banking = { shareId: "vault", path: [BANKING], itemCount: 2 };
+  const list = render([unfiled], [], { folders: [banking], openFolder: () => "the folder" });
+  const rows = actions(list).filter((props) => typeof props.id === "string");
+  assert.deepEqual(
+    rows.map((row) => row.id),
+    [folders.folderEntryValue(banking), format.itemKey(unfiled)],
+  );
+  assert.equal(actions(rows[0].actions).find((props) => props.title === "Open Folder")?.target, "the folder");
+  // The folder is the first row, so no item's secrets load until an item is selected.
+  assert.equal(state.requested, undefined);
+  select(list, format.itemKey(unfiled));
+  render([unfiled], [], { folders: [banking] });
+  assert.equal(state.requested, unfiled);
+  select(list, folders.folderEntryValue(banking));
+  render([unfiled], [], { folders: [banking] });
+  assert.equal(state.requested, undefined);
+  // A vault with folders and no item of its own isn't empty.
+  const onlyFolders = render([], [], { folders: [banking] });
+  assert.equal(actions(onlyFolders).filter((props) => typeof props.id === "string").length, 1);
+});
+
+test("a selected folder shows its subfolders, then its items, next to the list", () => {
+  const { render } = loadItemList();
+  const banking = { shareId: "vault", path: [BANKING], itemCount: 3 };
+  const cards = { shareId: "vault", path: [BANKING, CARDS], itemCount: 1 };
+  const travel = { shareId: "vault", path: [TRAVEL], itemCount: 0 };
+  const loan = { ...inBanking, itemId: "loan", title: "Alpha", email: undefined, username: "alice" };
+  const card: Item = { ...inBanking, itemId: "card", title: "Visa", type: "credit_card", email: undefined };
+  const note: Item = { ...inBanking, itemId: "note", title: "Zeta", type: "note", email: undefined };
+  const insideFolders = new Map([
+    [
+      folders.folderEntryValue(banking),
+      { folders: [cards], items: [inBanking, loan, { ...card, summary: "•••• 4242" }, note] },
+    ],
+    [folders.folderEntryValue(travel), { folders: [], items: [] }],
+  ]);
+  const list = render([unfiled], [], { folders: [banking, travel], insideFolders, sortChoice: choiceOf("name") });
+  const [bankingRow, travelRow] = actions(list).filter((props) => typeof props.id === "string");
+  assert.deepEqual(
+    actions((bankingRow.detail as Element).props.metadata)
+      .filter((props) => typeof props.title === "string")
+      .map((props) => `${props.title}: ${props.text}`),
+    // By name, as the folder lists them once open. A card shows its last digits; a note, its icon only.
+    ["Cards: 1 item", "Alpha: alice", "Example: test@example.com", "Visa: •••• 4242", "Zeta: undefined"],
+  );
+  assert.equal((travelRow.detail as Element).props.markdown, "Empty folder");
+});
+
+test("folders follow Sort folders by, in the list and next to a selected folder, and ⌘⇧S on a folder changes it", () => {
+  const ARCHIVE = { id: "archive", name: "Archive" };
+  const LOANS = { id: "loans", name: "Loans" };
+  const archive = { shareId: "vault", path: [ARCHIVE], itemCount: 3 };
+  const banking = { shareId: "vault", path: [BANKING], itemCount: 1 };
+  const travel = { shareId: "vault", path: [TRAVEL], itemCount: 5 };
+  const loans = { shareId: "vault", path: [BANKING, LOANS], itemCount: 1 };
+  const cards = { shareId: "vault", path: [BANKING, CARDS], itemCount: 0 };
+  const insideFolders = new Map([[folders.folderEntryValue(banking), { folders: [loans, cards], items: [] }]]);
+  const folderSortChoice = choiceOf("name");
+  // In neither order, as Raycast's ranking gives them here.
+  const props = {
+    folders: [banking, travel, archive],
+    insideFolders,
+    folderSortChoice,
+    openFolder: () => "the folder",
+  };
+  const { render, state } = loadItemList();
+  const rows = () => actions(render([unfiled], [], props)).filter((row) => String(row.id).startsWith("folder:"));
+  const shown = () => {
+    const bankingRow = rows().find((row) => row.id === folders.folderEntryValue(banking))!;
+    const panel = actions((bankingRow.detail as Element).props.metadata).filter((row) => typeof row.title === "string");
+    return `${rows()
+      .map((row) => row.title)
+      .join()} | ${panel.map((row) => row.title).join()}`;
+  };
+  const choose = (order: string) => {
+    const menu = actions(rows()[0].actions).find((entry) => typeof entry.onChange === "function")!;
+    assert.equal(menu.value, folderSortChoice.get());
+    (menu.onChange as (order: string) => void)(order);
+  };
+  // By name, as folders always were, until the setting is changed.
+  assert.equal(shown(), "Archive,Banking,Travel | Cards,Loans");
+  choose("itemCount");
+  assert.equal(shown(), "Travel,Archive,Banking | Loans,Cards");
+  choose("mostUsed");
+  assert.equal(shown(), "Banking,Travel,Archive | Loans,Cards");
+  // The choice holds for the folders opened from the same window.
+  assert.equal(folderSortChoice.get(), "mostUsed");
+  const reopened = loadItemList();
+  const opened = actions(reopened.render([], [], { ...props, folderSortChoice: choiceOf("itemCount") })).filter((row) =>
+    String(row.id).startsWith("folder:"),
+  );
+  assert.equal(opened.map((row) => row.title).join(), "Travel,Archive,Banking");
+
+  // Opening a folder counts as a use, for Most Used; selecting one doesn't.
+  const open = actions(rows()[1].actions).find((entry) => entry.title === "Open Folder")!;
+  assert.deepEqual(state.visits, []);
+  (open.onPush as () => void)();
+  assert.deepEqual(state.visits, [`folders:${folders.folderEntryValue(travel)}`]);
+});
+
+test("the folders' order chosen with ⌘⇧S reaches every vault and folder opened from the window", () => {
+  const harness = hookHarness();
+  const view = loadView("folder-view.tsx", {
+    react: harness.react,
+    "@raycast/api": { Icon: {} },
+    "./item-list": {},
+    "./login-view": {},
+    "./error-views": { renderErrorView: () => null },
+  }) as unknown as {
+    createFolderSource: () => { set(contents: unknown): void };
+    FolderView: Component;
+  };
+  const source = view.createFolderSource();
+  const known = folders.folderEntries([inBanking, inCards], PERSONAL_FOLDERS);
+  source.set({ items: [inBanking, inCards], folders: known, isLoading: false });
+  const folderSortChoice = choiceOf("itemCount");
+  const list = harness.render(view.FolderView, {
+    source,
+    vaultName: "Personal",
+    folder: known[0],
+    folderSortChoice,
+    onRefresh: () => undefined,
+  });
+  assert.equal(list.props.folderSortChoice, folderSortChoice);
+  const sub = (list.props.openFolder as (folder: unknown) => Element)((list.props.folders as unknown[])[0]);
+  assert.equal(sub.props.folderSortChoice, folderSortChoice);
+});
+
+test("going back, the list underneath shows the orders chosen with ⌘⇧S in a folder opened on top of it", () => {
+  const archive = { shareId: "vault", path: [{ id: "archive", name: "Archive" }], itemCount: 3 };
+  const travel = { shareId: "vault", path: [TRAVEL], itemCount: 5 };
+  const items = [
+    { ...item, itemId: "a", title: "Alpha", modifiedAt: "2025-01-01T00:00:00.000Z" },
+    { ...item, itemId: "b", title: "Beta", modifiedAt: "2026-01-01T00:00:00.000Z" },
+  ];
+  const props = {
+    folders: [travel, archive],
+    sortChoice: choiceOf("name"),
+    folderSortChoice: choiceOf("name"),
+    openFolder: () => "the folder",
+  };
+  const rows = (list: Element) => actions(list).filter((row) => typeof row.id === "string");
+  const shown = (list: Element) => {
+    const titles = (folder: boolean) =>
+      rows(list)
+        .filter((row) => String(row.id).startsWith("folder:") === folder)
+        .map((row) => row.title)
+        .join();
+    return `${titles(true)} | ${titles(false)}`;
+  };
+  const underneath = loadItemList();
+  assert.equal(shown(underneath.render(items, [], props)), "Archive,Travel | Alpha,Beta");
+  underneath.effects.forEach((effect) => effect());
+
+  // In the folder opened on top: Sort Folders by on a folder, Sort by on an item.
+  const onTop = loadItemList().render(items, [], props);
+  const [folderRow] = rows(onTop);
+  const folderMenu = actions(folderRow.actions).find((entry) => typeof entry.onChange === "function")!;
+  (folderMenu.onChange as (order: string) => void)("itemCount");
+  const itemRow = rows(onTop).find((row) => !String(row.id).startsWith("folder:"))!;
+  ((itemRow.actions as Element).props.onSortOrderChange as (order: string) => void)("modified");
+
+  // Esc: the list underneath, still open, shows them in the new orders.
+  assert.equal(shown(underneath.render(items, [], props)), "Travel,Archive | Beta,Alpha");
+});
+
+// As pass-cli lists them when their vault's folders couldn't be listed: in a folder, without its path.
+const pathless = (entry: Item) => ({ ...entry, folderPath: undefined });
+
+test("a vault whose folders couldn't be listed keeps its items in the folders known before", async () => {
+  const personal = { shareId: "vault", name: "Personal" };
+  let savedItems: Item[] = [];
+  const { harness, SearchItemsView } = searchItemsFixture({
+    "./pass-cli": {
+      endedSessionError: async () => undefined,
+      listItems: async () => [],
+      listVaultsAndItems: async () => ({
+        vaults: [personal],
+        items: [unfiled, inBanking, inCards].map(pathless),
+        failedVaults: [],
+        folders: { shareIds: [], folders: [] },
+      }),
+    },
+    "./cache": {
+      getCachedItems: async () => ({ data: [unfiled, inBanking, inCards], isStale: false }),
+      getCachedFolders: async () => ({ data: PERSONAL_FOLDERS, isStale: false }),
+      getCachedVaults: async () => ({ data: [personal], isStale: false }),
+      setCachedItems: async (items: Item[]) => {
+        savedItems = items;
+      },
+      setCachedVaults: async () => undefined,
+      setCachedFolders: async () => undefined,
+    },
+  });
+  const render = () => harness.render(SearchItemsView, { initialVault: personal, sessionConfirmed: true });
+  render();
+  harness.effects.forEach((effect) => effect());
+  await new Promise(setImmediate);
+  await new Promise(setImmediate);
+  const list = render();
+  assert.equal(list.props.isLoading, false);
+  assert.equal(ids(list.props.items), "unfiled");
+  assert.equal(paths(list.props.folders), "Banking:2,Travel:0");
+  assert.equal(ids(savedItems.filter((entry) => entry.folderPath)), "bank,visa");
+
+  // The vault list saves them in their folders too, for the item list opened next.
+  let savedByVaultList: Item[] = [];
+  const vaultsHarness = hookHarness();
+  const { VaultsView } = loadView("vaults-view.tsx", {
+    react: vaultsHarness.react,
+    "@raycast/api": {
+      List: { Item: {}, EmptyView: {} },
+      ActionPanel: {},
+      Action: { Push: {}, CopyToClipboard: {}, OpenInBrowser: {} },
+      Icon: {},
+      Keyboard: { Shortcut: { Common: { Copy: {} } } },
+      getPreferenceValues: () => ({}),
+      useNavigation: () => ({ push: () => undefined }),
+    },
+    "./pass-cli": {
+      endedSessionError: async () => undefined,
+      listVaultSharing: async () => new Map(),
+      listVaultsAndItems: async () => ({
+        vaults: [personal],
+        items: [unfiled, inBanking, inCards].map(pathless),
+        failedVaults: [],
+        folders: { shareIds: [], folders: [] },
+      }),
+    },
+    "./types": { PassCliError },
+    "./search-items-view": {},
+    "./error-views": {},
+    "./login-view": {},
+    "./cache": {
+      getCachedItems: async () => ({ data: [unfiled, inBanking, inCards], isStale: false }),
+      getCachedFolders: async () => ({ data: PERSONAL_FOLDERS, isStale: false }),
+      getCachedVaults: async () => ({ data: [personal], isStale: false }),
+      getCachedSharing: async () => null,
+      setCachedSharing: async () => undefined,
+      setCachedItems: async (items: Item[]) => {
+        savedByVaultList = items;
+      },
+      setCachedFolders: async () => undefined,
+      setCachedVaults: async () => undefined,
+    },
+    "./item-counts": itemCounts,
+    "./refresh": refresh,
+    "./shortcuts": shortcuts,
+    "./vault-sharing": vaultSharing,
+  });
+  vaultsHarness.render(VaultsView, { startOnItems: false });
+  vaultsHarness.effects[0]();
+  await new Promise(setImmediate);
+  await new Promise(setImmediate);
+  assert.equal(ids(savedByVaultList.filter((entry) => entry.folderPath)), "bank,visa");
+});
+
+test("an opened folder moved in Proton Pass meanwhile follows its new place", () => {
+  const harness = hookHarness();
+  const view = loadView("folder-view.tsx", {
+    react: harness.react,
+    "@raycast/api": { Icon: {} },
+    "./item-list": {},
+    "./login-view": {},
+    "./error-views": { renderErrorView: () => null },
+  }) as unknown as {
+    createFolderSource: () => { set(contents: unknown): void };
+    FolderView: Component;
+  };
+  const source = view.createFolderSource();
+  const known = folders.folderEntries([inBanking, inCards], PERSONAL_FOLDERS);
+  source.set({ items: [inBanking, inCards], folders: known, isLoading: false });
+  const cards = known.find((entry) => entry.path.length === 2)!;
+  const render = () =>
+    harness.render(view.FolderView, { source, vaultName: "Personal", folder: cards, onRefresh: () => undefined });
+  render();
+  harness.effects.forEach((effect) => effect());
+
+  // Cards moved to the vault's root, with a new subfolder, and the list underneath refreshed.
+  const GOLD = { id: "gold", name: "Gold" };
+  const moved = [
+    { shareId: "vault", path: [BANKING] },
+    { shareId: "vault", path: [CARDS] },
+    { shareId: "vault", path: [CARDS, GOLD] },
+  ];
+  const visa = { ...inCards, folderPath: [CARDS] };
+  source.set({ items: [inBanking, visa], folders: folders.folderEntries([inBanking, visa], moved), isLoading: false });
+  const list = render();
+  assert.equal(list.props.navigationTitle, "Personal › Cards");
+  assert.equal(ids(list.props.items), "visa");
+  assert.equal(paths(list.props.folders), "Cards › Gold:0");
+});
+
+test("an empty vault or folder can still be refreshed", () => {
+  const { render } = loadItemList();
+  let refreshes = 0;
+  const empty = render([], [], { onRefresh: () => refreshes++ });
+  const refreshAction = actions((empty.props.children as Element).props.actions).find(
+    (props) => props.title === "Refresh Items",
+  );
+  (refreshAction?.onAction as () => void)();
+  assert.equal(refreshes, 1);
+  // A failed listing offers Retry instead.
+  const failed = render([], [], { onRefresh: () => refreshes++, emptyView: { onRetry: () => undefined } });
+  const titles = actions((failed.props.children as Element).props.actions).map((props) => props.title);
+  assert.deepEqual(titles.filter(Boolean), ["Retry"]);
+});
+
+test("an opened folder shows the login screen once the session has ended, and its contents again after logging in", () => {
+  const harness = hookHarness();
+  const view = loadView("folder-view.tsx", {
+    react: harness.react,
+    "@raycast/api": { Icon: {} },
+    "./item-list": {},
+    "./login-view": {},
+    "./error-views": {
+      renderErrorView: (type: unknown, onRetry: unknown) => (type ? { props: { error: type, onRetry } } : null),
+    },
+  }) as unknown as {
+    createFolderSource: () => { set(contents: unknown): void };
+    FolderView: Component;
+  };
+  const source = view.createFolderSource();
+  const known = folders.folderEntries([inBanking], PERSONAL_FOLDERS);
+  source.set({ items: [inBanking], folders: known, isLoading: false });
+  const onRefresh = () => undefined;
+  const render = () => harness.render(view.FolderView, { source, vaultName: "Personal", folder: known[0], onRefresh });
+  render();
+  harness.effects.forEach((effect) => effect());
+
+  // The list underneath lost its items with the session: the folder doesn't say it's empty.
+  source.set({ items: [], folders: [], isLoading: false, error: { type: "not_authenticated" } });
+  const login = render();
+  assert.equal(login.props.reload, onRefresh);
+  assert.equal(login.props.navigationTitle, undefined);
+  source.set({ items: [], folders: [], isLoading: false, error: { type: "not_installed", message: "Not found" } });
+  assert.equal(render().props.error, "not_installed");
+
+  source.set({ items: [inBanking], folders: known, isLoading: false, error: null });
+  const list = render();
+  assert.equal(list.props.navigationTitle, "Personal › Banking");
+  assert.equal(ids(list.props.items), "bank");
+});
+
+test("the folders opened from Browse Items learn that the session has ended", async () => {
+  const personal = { shareId: "vault", name: "Personal" };
+  const harness = hookHarness();
+  // The effects of the latest render, which the harness otherwise runs once.
+  let rendered: (() => void)[] = [];
+  const react = {
+    ...harness.react,
+    useEffect: (effect: () => void) => {
+      harness.react.useEffect(effect);
+      rendered.push(effect);
+    },
+  };
+  const sent: { items: Item[]; error?: { type: string } | null }[] = [];
+  const { SearchItemsView } = loadView("search-items-view.tsx", {
+    react,
+    "@raycast/api": {
+      List: { Dropdown: { Section: {}, Item: {} } },
+      Icon: {},
+      getPreferenceValues: () => ({}),
+      Toast: { Style: {} },
+      showToast: async () => undefined,
+    },
+    "@raycast/utils": { usePromise: () => ({ isLoading: false }) },
+    "./types": { PassCliError },
+    "./error-views": { renderErrorView: () => null },
+    "./login-view": {},
+    "./format": {},
+    "./item-list": {},
+    "./refresh": refresh,
+    "./item-counts": itemCounts,
+    "./folder-view": {
+      createFolderSource: () => ({ set: (contents: (typeof sent)[number]) => sent.push(contents) }),
+      FolderView: () => null,
+    },
+    "./pass-cli": {
+      endedSessionError: async () => undefined,
+      listItems: async () => [],
+      listVaultsAndItems: async () => {
+        throw new PassCliError("Not authenticated.", "not_authenticated");
+      },
+    },
+    "./cache": {
+      getCachedItems: async () => ({ data: [unfiled, inBanking], isStale: false }),
+      getCachedFolders: async () => ({ data: PERSONAL_FOLDERS, isStale: false }),
+      getCachedVaults: async () => ({ data: [personal], isStale: false }),
+    },
+  });
+  const render = () => {
+    rendered = [];
+    return harness.render(SearchItemsView, { initialVault: personal, sessionConfirmed: true });
+  };
+  render();
+  harness.effects.forEach((effect) => effect());
+  await new Promise(setImmediate);
+  await new Promise(setImmediate);
+  // The list underneath shows the login screen, and hands its state to the folders open on top of it.
+  assert.equal(typeof render().props.reload, "function");
+  rendered[rendered.length - 1]();
+  const last = sent[sent.length - 1];
+  assert.equal(last.items.length, 0);
+  assert.equal(last.error?.type, "not_authenticated");
+});
+
+test("an item list with no other search bar menu shows Sort by there, which ⌘⇧S follows", () => {
+  const { render } = loadItemList();
+  const sortChoice = choiceOf("mostUsed");
+  let list = render([item], [], { sortInSearchBar: true, sortChoice });
+  const menu = () => list.props.searchBarAccessory as Element;
+  assert.equal(menu().props.value, "mostUsed");
+  (menu().props.onChange as (order: string) => void)("name");
+  assert.equal(sortChoice.get(), "name");
+  list = render([item], [], { sortInSearchBar: true, sortChoice });
+  assert.equal(menu().props.value, "name");
+  // Sort by in the item's actions (⌘⇧S) shows the same order.
+  const row = actions(list).find((props) => props.id === format.itemKey(item));
+  assert.equal((row?.actions as Element).props.sortOrder, "name");
+  // A list with its own menu, such as the vault menu, keeps it; others get none.
+  assert.equal(
+    render([item], [], { sortInSearchBar: true, searchBarAccessory: "vault menu" }).props.searchBarAccessory,
+    "vault menu",
+  );
+  assert.equal(render([item]).props.searchBarAccessory, undefined);
+
+  // The menu offers the orders of the Sort items by preference.
+  let chosen = "";
+  const sortModule = loadView("sort.tsx", {
+    "@raycast/api": { Icon: {}, List: { Dropdown: { Item: {} } }, getPreferenceValues: () => ({}) },
+    "@raycast/utils": { useFrecencySorting: (data: unknown[]) => ({ data, visitItem: () => undefined }) },
+    "./shortcuts": shortcuts,
+  });
+  const dropdown = sortModule.SortItemsByDropdown({ value: "name", onChange: (order: string) => (chosen = order) });
+  assert.deepEqual(
+    actions(dropdown)
+      .slice(1)
+      .map((props) => props.value),
+    ["mostUsed", "name", "modified", "created"],
+  );
+  (dropdown.props.onChange as (order: string) => void)("created");
+  assert.equal(chosen, "created");
+});
+
+/** Fake pass-cli files saying `version`, or nothing, in folders of their own, and where the extension keeps its files. */
+async function cliFixtures() {
+  const root = await afs.mkdtemp(join(tmpdir(), "proton-pass-cli-path-"));
+  const cliIn = async (folder: string, output: string) => {
+    await afs.mkdir(join(root, folder));
+    const file = join(root, folder, "pass-cli");
+    await afs.writeFile(file, `#!/bin/sh\necho '${output}'\n`);
+    await afs.chmod(file, 0o755);
+    return file;
+  };
+  return {
+    root,
+    supportPath: join(root, "support"),
+    tooOld: await cliIn("too-old", "pass-cli 2.4.2 (0123abc)"),
+    silent: await cliIn("silent", "a script"),
+    recent: await cliIn("recent", "pass-cli 2.7.1 (4567def)"),
+  };
+}
+
+/** cli.ts with the real files, and a download that writes a fake pass-cli where the real one would go. */
+function loadCli(supportPath: string, platform = "darwin") {
+  const downloads: string[] = [];
+  const cli = loadView(
+    "cli.ts",
+    {
+      "@raycast/api": { environment: { supportPath }, showToast: async () => ({}), Toast: { Style: {} } },
+      "node:fs": fs,
+      "node:fs/promises": afs,
+      "node:path": path,
+      "./core/artifact": artifact,
+      "./core/cli-version": cliVersion,
+      "./core/installer": {
+        installArtifact: async (options: { artifact: artifact.Artifact; destDir: string }) => {
+          downloads.push(options.destDir);
+          await afs.mkdir(options.destDir, { recursive: true });
+          for (const file of options.artifact.requiredFiles) await afs.writeFile(join(options.destDir, file), "");
+          return join(options.destDir, options.artifact.binaryName);
+        },
+        removeOtherVersions: installer.removeOtherVersions,
+      },
+      "./core/which": which,
+      "./types": { PassCliError },
+    },
+    { process: { platform, arch: platform === "win32" ? "x64" : "arm64", env: {} }, console: { log: () => undefined } },
+  ) as unknown as {
+    ensureCli: (searchPath: string) => Promise<string>;
+    preferInstalledCli: (searchPath: string) => Promise<void>;
+    clearCliCache: () => Promise<void>;
+    checkCliVersion: (cliPath: string, env: NodeJS.ProcessEnv) => Promise<string>;
+    outdatedCliVersion: () => string | undefined;
+  };
+  return { cli, downloads };
+}
+
+test(
+  "CLI Path left as pass-cli runs the Mac's pass-cli when it's recent enough, unless the downloaded one already runs",
+  { skip: process.platform === "win32" },
+  async () => {
+    const { root, supportPath, tooOld, silent, recent } = await cliFixtures();
+    try {
+      const { cli, downloads } = loadCli(supportPath);
+      const searchPath = [tooOld, silent, recent].map(path.dirname).join(path.delimiter);
+      const downloaded = join(supportPath, "cli", artifact.PASS_CLI_VERSION, "pass-cli");
+      // The one an earlier version of the extension downloaded doesn't count: the extension changed its pass-cli.
+      await afs.mkdir(join(supportPath, "cli", "2.4.0"), { recursive: true });
+
+      // Too old, or not saying its version: passed over.
+      assert.equal(await cli.ensureCli(searchPath), recent);
+      assert.equal(downloads.length, 0);
+      assert.equal(await cli.ensureCli([tooOld, silent].map(path.dirname).join(path.delimiter)), downloaded);
+      assert.equal(downloads.length, 1);
+
+      // Once downloaded, it keeps the session's keychain access: the Mac's pass-cli would make macOS ask again.
+      assert.equal(await cli.ensureCli(searchPath), downloaded);
+      await cli.clearCliCache();
+      assert.equal(await cli.ensureCli(searchPath), downloaded);
+      assert.equal(downloads.length, 2);
+
+      // After a logout, the Mac's pass-cli takes over, when there's one recent enough.
+      await cli.preferInstalledCli(path.dirname(tooOld));
+      assert.equal(await cli.ensureCli(searchPath), downloaded);
+      await cli.preferInstalledCli(searchPath);
+      assert.equal(await cli.ensureCli(searchPath), recent);
+      assert.equal(downloads.length, 2);
+    } finally {
+      await afs.rm(root, { recursive: true, force: true });
+    }
+  },
+);
+
+test(
+  "when the extension moves to a new pass-cli version and runs the Mac's pass-cli, the previous version's copy is deleted",
+  { skip: process.platform === "win32" },
+  async () => {
+    const { root, supportPath, recent } = await cliFixtures();
+    try {
+      const { cli, downloads } = loadCli(supportPath);
+      const previous = join(supportPath, "cli", "2.5.1");
+      await afs.mkdir(previous, { recursive: true });
+      await afs.writeFile(join(previous, "pass-cli"), "");
+
+      assert.equal(await cli.ensureCli(path.dirname(recent)), recent);
+      assert.equal(downloads.length, 0);
+      assert.equal(fs.existsSync(previous), false);
+    } finally {
+      await afs.rm(root, { recursive: true, force: true });
+    }
+  },
+);
+
+test(
+  "only on a Mac does CLI Path left as pass-cli look for an installed pass-cli",
+  { skip: process.platform === "win32" },
+  async () => {
+    const { root, supportPath, recent } = await cliFixtures();
+    try {
+      const { cli, downloads } = loadCli(supportPath, "win32");
+      assert.equal(
+        await cli.ensureCli(path.dirname(recent)),
+        join(supportPath, "cli", artifact.PASS_CLI_VERSION, "pass-cli.exe"),
+      );
+      assert.equal(downloads.length, 1);
+    } finally {
+      await afs.rm(root, { recursive: true, force: true });
+    }
+  },
+);
+
+test(
+  "a pass-cli at CLI Path older than 2.5.1, or that can't run, is refused; one that doesn't say its version runs",
+  { skip: process.platform === "win32" },
+  async () => {
+    const { root, supportPath, tooOld, silent, recent } = await cliFixtures();
+    try {
+      const { cli } = loadCli(supportPath);
+      await assert.rejects(cli.checkCliVersion(tooOld, {}), (error: unknown) => {
+        assert.ok(error instanceof PassCliError);
+        assert.equal(error.type, "outdated_cli");
+        assert.equal(error.message, "CLI Path has pass-cli 2.4.2; 2.5.1 or later needed");
+        return true;
+      });
+      assert.equal(cli.outdatedCliVersion(), "2.4.2");
+      assert.equal(await cli.checkCliVersion(recent, {}), recent);
+      assert.equal(await cli.checkCliVersion(silent, {}), silent);
+      // A missing one is reported by the command itself, as before.
+      assert.equal(await cli.checkCliVersion(join(root, "missing"), {}), join(root, "missing"));
+      // A folder, or a file this user can't run, would fail with a system error.
+      const notRunnable = join(root, "not-runnable");
+      await afs.writeFile(notRunnable, "#!/bin/sh\n");
+      await afs.chmod(notRunnable, 0o644);
+      for (const cliPath of [root, notRunnable]) {
+        await assert.rejects(cli.checkCliVersion(cliPath, {}), (error: unknown) => {
+          assert.ok(error instanceof PassCliError);
+          assert.equal(error.type, "unrunnable_cli");
+          return true;
+        });
+      }
+    } finally {
+      await afs.rm(root, { recursive: true, force: true });
+    }
+  },
+);
+
+test("each CLI Path screen says what's wrong in two sentences and opens the extension preferences first", async () => {
+  let opened = 0;
+  const { CliPathErrorView, ErrorListView } = loadView("error-views.tsx", {
+    react: {},
+    "@raycast/api": {
+      List: { EmptyView: {} },
+      ActionPanel: {},
+      Action: { OpenInBrowser: {} },
+      Icon: {},
+      Toast: { Style: {} },
+      showToast: async () => undefined,
+      openExtensionPreferences: async () => {
+        opened++;
+      },
+    },
+    "./types": { PassCliError, PROTON_PASS_CLI_DOCS: "https://example.com/docs" },
+    "./cli": { clearCliCache: async () => undefined, outdatedCliVersion: () => "2.4.2" },
+    "./core/cli-version": { MIN_PASS_CLI_VERSION: "2.5.1" },
+    "./login-view": {},
+  });
+
+  for (const [errorType, title, description] of [
+    ["not_installed", "Proton Pass CLI Not Found", "Nothing at CLI Path. Fix the path, or set it back to pass-cli."],
+    [
+      "outdated_cli",
+      "Proton Pass CLI Out of Date",
+      "pass-cli 2.4.2 is too old: Proton Pass needs 2.5.1 or later. Update it, or set CLI Path back to pass-cli.",
+    ],
+    [
+      "unrunnable_cli",
+      "Proton Pass CLI Can't Run",
+      "The file at CLI Path can't run. Fix the path, or set it back to pass-cli.",
+    ],
+  ]) {
+    // Every screen showing pass-cli errors has it.
+    assert.equal(ErrorListView({ errorType }).props.errorType, errorType);
+    const emptyView = actions(CliPathErrorView({ errorType })).find((props) => "description" in props);
+    assert.equal(emptyView?.title, title);
+    assert.equal(emptyView?.description, description);
+    const [fix, guide] = actions(emptyView?.actions).filter((props) => "title" in props);
+    assert.equal(fix.title, "Open Extension Preferences");
+    await (fix.onAction as () => Promise<void>)();
+    assert.equal(guide.title, "Open Installation Guide");
+    assert.equal(guide.url, "https://example.com/docs");
+  }
+  assert.equal(opened, 3);
+});
+
+test("pass-cli is looked for in Raycast's PATH first, and a CLI Path set by hand stays after a logout", async () => {
+  const calls: string[] = [];
+  const load = (cliPath?: string) =>
+    loadView(
+      "pass-cli.ts",
+      {
+        "@raycast/api": {
+          environment: { isDevelopment: false, supportPath: "/fixture" },
+          getPreferenceValues: () => ({ cliPath }),
+        },
+        "node:os": { homedir: () => "/fixture" },
+        "node:path": { delimiter: ":", join: (...parts: string[]) => parts.join("/") },
+        "./cache": { clearCache: async () => undefined },
+        "./cli": {
+          ensureCli: async (searchPath: string) => {
+            calls.push(`ensure ${searchPath}`);
+            return "/fixture-cli";
+          },
+          checkCliVersion: async (file: string, env: NodeJS.ProcessEnv) => {
+            calls.push(`check ${file} ${env.PATH}`);
+            return file;
+          },
+          preferInstalledCli: async () => {
+            calls.push("prefer installed");
+          },
+        },
+        "./core/adapter": { createPassCliAdapter: () => ({ logout: async () => undefined }) },
+        "./core/login": {
+          isDetachedLoginRunning: async () => false,
+          savedDetachedLogin: async () => undefined,
+        },
+        "./mock-data": {},
+        "./types": { PassCliError },
+      },
+      { process: { platform: "darwin", env: { PATH: "/raycast/bin" } } },
+    ) as unknown as { getCliPath: () => Promise<string>; logout: () => Promise<void> };
+
+  const searchPath = "/raycast/bin:/opt/homebrew/bin:/usr/local/bin:/fixture/.local/bin:/fixture/bin:/usr/bin:/bin";
+  await load().getCliPath();
+  await load(' "/opt/example/pass-cli" ').getCliPath();
+  assert.deepEqual(calls, [`ensure ${searchPath}`, `check /opt/example/pass-cli ${searchPath}`]);
+
+  calls.length = 0;
+  await load("/opt/example/pass-cli").logout();
+  assert.deepEqual(calls, [`check /opt/example/pass-cli ${searchPath}`]);
+});
+
+// A locked session: `pass-cli session create-lock` makes the session lock itself after a while unused, and Proton
+// then refuses every command until `pass-cli session unlock`.
+const sessionLocked = () => new PassCliError("Your pass-cli session is locked.", "session_locked");
+const typedJsx = {
+  jsx: (type: unknown, props: Element["props"]) => ({ type, props }),
+  jsxs: (type: unknown, props: Element["props"]) => ({ type, props }),
+};
+
+function passCliCountingClears(adapter: Record<string, unknown>) {
+  const counts = { clears: 0 };
+  const api = loadView("pass-cli.ts", {
+    "@raycast/api": { environment: { isDevelopment: false, supportPath: "/fixture" }, getPreferenceValues: () => ({}) },
+    "node:os": { homedir: () => "/fixture" },
+    "node:path": { delimiter: ":", join: (...parts: string[]) => parts.join("/") },
+    "./cache": {
+      clearCache: async () => {
+        counts.clears++;
+      },
+      setSessionHasLock: async () => undefined,
+    },
+    "./cli": { ensureCli: async () => "/fixture-cli" },
+    "./core/adapter": { createPassCliAdapter: () => adapter },
+    "./core/login": { isDetachedLoginRunning: async () => false },
+    "./mock-data": {},
+  }) as unknown as {
+    endedSessionError: () => Promise<PassCliError | undefined>;
+    listVaultsAndItems: () => Promise<unknown>;
+    localTotpCode: (shareId: string, itemId: string) => string | undefined;
+  };
+  return { api, counts };
+}
+
+test("the session check reports a locked session, whose saved items stay for once it's unlocked", async () => {
+  for (const checkSession of [
+    // Found by asking whether the session with a lock code is locked.
+    async () => ({ state: "locked", hasLock: true }),
+    // Refused by pass-cli's info.
+    async () => {
+      throw sessionLocked();
+    },
+  ]) {
+    const { api, counts } = passCliCountingClears({ checkSession });
+    assert.equal((await api.endedSessionError())?.type, "session_locked");
+    assert.equal(counts.clears, 0);
+  }
+});
+
+test("a locked session fails the whole listing rather than each vault, and keeps the saved items", async () => {
+  const vault = { shareId: "vault", name: "Personal" };
+  const listing = (failing: "items" | "folders" | "shares") =>
+    passCliCountingClears({
+      listVaults: async () => [vault],
+      listItemShares: async () => {
+        if (failing === "shares") throw sessionLocked();
+        return [];
+      },
+      listFolders: async () => {
+        if (failing === "folders") throw sessionLocked();
+        return [];
+      },
+      listItems: async (shareId: string, vaultName: string, onTotpUri: (itemId: string, uri: string) => void) => {
+        if (failing === "items") throw sessionLocked();
+        onTotpUri("login", "otpauth://totp/Example?secret=JBSWY3DPEHPK3PXP");
+        return [{ ...item, shareId, vaultName }];
+      },
+    });
+  for (const failing of ["items", "folders", "shares"] as const) {
+    const { api, counts } = listing(failing);
+    await assert.rejects(api.listVaultsAndItems(), (error: unknown) => {
+      assert.equal((error as PassCliError).type, "session_locked", failing);
+      return true;
+    });
+    assert.equal(counts.clears, 0, failing);
+  }
+});
+
+test("a locked session shows its screen instead of the saved items, in Browse Items and Get TOTP Code", async () => {
+  // Saved items show while pass-cli answers; the listing then finds the session locked.
+  await assertCliPathScreen(sessionLocked());
+});
+
+function lockedSearchFixture(listVaultsAndItems: () => Promise<unknown>, sessionCheck: () => Promise<unknown>) {
+  const { harness, SearchItemsView } = searchItemsFixture({
+    "./pass-cli": {
+      SESSION_CHECK_WAIT_MS: 5,
+      endedSessionError: sessionCheck,
+      listItems: async () => [],
+      listVaultsAndItems,
+    },
+    "./cache": {
+      getCachedItems: async () => ({ data: [item], isStale: true }),
+      getCachedFolders: async () => null,
+      getCachedVaults: async () => ({ data: [{ shareId: "vault", name: "Personal" }], isStale: true }),
+      setCachedItems: async () => undefined,
+      setCachedVaults: async () => undefined,
+      setCachedFolders: async () => undefined,
+    },
+  });
+  return { harness, SearchItemsView };
+}
+
+test("once unlocked, the saved items show while the listing runs, and the screen stays until then", async () => {
+  let isLocked = true;
+  let finishListing: () => void = () => undefined;
+  const reloads: (() => Promise<void>)[] = [];
+  const { harness, SearchItemsView } = searchItemsFixture({
+    "./pass-cli": {
+      endedSessionError: async () => (isLocked ? sessionLocked() : undefined),
+      listItems: async () => [],
+      listVaultsAndItems: () =>
+        new Promise((resolve) => {
+          finishListing = () =>
+            resolve({ vaults: [], items: [item], failedVaults: [], folders: { shareIds: [], folders: [] } });
+        }),
+    },
+    "./cache": {
+      getCachedItems: async () => ({ data: [item], isStale: true }),
+      getCachedFolders: async () => null,
+      getCachedVaults: async () => ({ data: [{ shareId: "vault", name: "Personal" }], isStale: true }),
+      setCachedItems: async () => undefined,
+      setCachedVaults: async () => undefined,
+      setCachedFolders: async () => undefined,
+    },
+    "./error-views": {
+      renderErrorView: (type: unknown, onRetry: () => Promise<void>) => {
+        if (!type) return null;
+        reloads.push(onRetry);
+        return { props: { error: type } };
+      },
+    },
+  });
+  const render = () => harness.render(SearchItemsView, {});
+  render();
+  harness.effects.forEach((effect) => effect());
+  await new Promise(setImmediate);
+  assert.equal(render().props.error, "session_locked");
+
+  isLocked = false;
+  const reload = reloads[reloads.length - 1]();
+  // The screen stays until the session check answers, rather than an empty list.
+  assert.equal(render().props.error, "session_locked");
+  await new Promise(setImmediate);
+  await new Promise(setImmediate);
+  assert.deepEqual(render().props.items, [item]);
+  finishListing();
+  await reload;
+  assert.deepEqual(render().props.items, [item]);
+});
+
+test("a session that locks while the items show replaces them with its screen, rather than a toast", async () => {
+  const { harness, SearchItemsView } = lockedSearchFixture(
+    async () => {
+      throw sessionLocked();
+    },
+    async () => undefined,
+  );
+  const render = () => harness.render(SearchItemsView, {});
+  render();
+  harness.effects.forEach((effect) => effect());
+  await new Promise(setImmediate);
+  await new Promise(setImmediate);
+  assert.equal(render().props.error, "session_locked");
+});
+
+test("the vault list shows the Session Locked screen over saved vaults, which stay for once it's unlocked", async () => {
+  const harness = hookHarness();
+  const { VaultsView } = loadView("vaults-view.tsx", {
+    react: harness.react,
+    "react/jsx-runtime": typedJsx,
+    "@raycast/api": {
+      List: { Item: {}, EmptyView: {} },
+      ActionPanel: {},
+      Action: { Push: {}, CopyToClipboard: {}, OpenInBrowser: {} },
+      Icon: {},
+      Keyboard: { Shortcut: { Common: { Copy: {} } } },
+      getPreferenceValues: () => ({}),
+      useNavigation: () => ({ push: () => undefined }),
+    },
+    "./pass-cli": {
+      endedSessionError: async () => undefined,
+      listVaultSharing: async () => new Map(),
+      listVaultsAndItems: async () => {
+        throw sessionLocked();
+      },
+    },
+    "./search-items-view": {},
+    "./error-views": { CliPathErrorView: () => null },
+    "./login-view": {},
+    "./cache": {
+      getCachedItems: async () => null,
+      getCachedFolders: async () => null,
+      getCachedVaults: async () => ({ data: [{ shareId: "vault", name: "Personal" }], isStale: true }),
+      getCachedSharing: async () => null,
+    },
+    "./item-counts": itemCounts,
+    "./refresh": refresh,
+    "./shortcuts": shortcuts,
+    "./vault-sharing": vaultSharing,
+  });
+  harness.render(VaultsView, { startOnItems: false });
+  harness.effects[0]();
+  await new Promise(setImmediate);
+  await new Promise(setImmediate);
+  const screen = harness.render(VaultsView, { startOnItems: false }) as unknown as {
+    type: unknown;
+    props: Element["props"];
+  };
+  assert.equal(screen.type, sessionLockStub.SessionLockedView);
+  assert.equal(typeof screen.props.reload, "function");
+});
+
+test("the item lists' error screens show Session Locked, which loads the list again once unlocked", () => {
+  const { renderErrorView } = loadView("error-views.tsx", {
+    react: {},
+    "react/jsx-runtime": typedJsx,
+    "@raycast/api": { Icon: {}, List: { EmptyView: {} }, Action: {}, ActionPanel: {} },
+    "./cli": {},
+    "./core/cli-version": {},
+    "./login-view": { NotLoggedInView: function NotLoggedInView() {} },
+  });
+  const reload = () => undefined;
+  const screen = (renderErrorView as unknown as (...args: unknown[]) => { type: unknown; props: Element["props"] })(
+    "session_locked",
+    reload,
+  );
+  assert.equal(screen.type, sessionLockStub.SessionLockedView);
+  assert.equal(screen.props.reload, reload);
+});
+
+test("a copy refused by a locked session offers to unlock it, then comes back to the item", async () => {
+  const locked = itemActions(undefined, item, undefined, {
+    store: {
+      peek: () => undefined,
+      load: async () => {
+        throw sessionLocked();
+      },
+    },
+  });
+  await (locked.entries.find((entry) => entry.title === "Copy Password")!.onAction as () => Promise<void>)();
+  const failure = locked.toasts[locked.toasts.length - 1];
+  assert.equal(failure.title, "Session Locked");
+  assert.equal(failure.primaryAction?.title, "Unlock Session");
+  failure.primaryAction!.onAction();
+  const [screen] = locked.pushed as { type: unknown; props: Element["props"] }[];
+  assert.equal(screen.type, sessionLockStub.SessionLockedView);
+  (screen.props.reload as () => void)();
+  // Back to the list, which loads again: the login screen shows there if Logout was chosen instead.
+  assert.deepEqual(locked.events.slice(-2), ["pop", "refresh"]);
+});
+
+interface FakeFormProps {
+  initialValues?: Record<string, unknown>;
+  validation?: Record<string, (value: unknown) => string | undefined>;
+  onSubmit: (values: Record<string, unknown>) => unknown;
+}
+
+/**
+ * @raycast/utils' useForm on the harness's hooks: each field validated on submit, which stops there if one fails, and
+ * a field's error cleared once its value passes.
+ */
+function fakeUseForm(react: ReturnType<typeof hookHarness>["react"], calls: FakeFormProps[]) {
+  return (props: FakeFormProps) => {
+    calls.push(props);
+    const [values, setValues] = react.useState(props.initialValues ?? {}) as [
+      Record<string, unknown>,
+      (next: (current: Record<string, unknown>) => Record<string, unknown>) => void,
+    ];
+    const [errors, setErrors] = react.useState({}) as [
+      Record<string, string | undefined>,
+      (next: (current: Record<string, string | undefined>) => Record<string, string | undefined>) => void,
+    ];
+    const validate = (id: string, value: unknown) => props.validation?.[id]?.(value);
+    const setValue = (id: string, value: unknown) => setValues((current) => ({ ...current, [id]: value }));
+    return {
+      values,
+      setValue,
+      handleSubmit: async (submitted: Record<string, unknown>) => {
+        const failed = Object.keys(props.validation ?? {}).filter((id) => validate(id, submitted[id]));
+        if (failed.length) {
+          setErrors(() => Object.fromEntries(failed.map((id) => [id, validate(id, submitted[id])])));
+          return false;
+        }
+        await props.onSubmit(submitted);
+        return true;
+      },
+      itemProps: new Proxy(
+        {},
+        {
+          get: (_target, id) =>
+            typeof id !== "string" || id === "then"
+              ? undefined
+              : {
+                  id,
+                  value: values[id] ?? null,
+                  error: errors[id],
+                  onChange: (value: unknown) => {
+                    if (errors[id] && !validate(id, value)) setErrors((current) => ({ ...current, [id]: undefined }));
+                    setValue(id, value);
+                  },
+                  onBlur: () => undefined,
+                },
+        },
+      ),
+    };
+  };
+}
+
+function sessionLockedScreen({
+  platform = "darwin",
+  unlock = async () => "unlocked",
+  logout = async () => undefined,
+  confirmed = true,
+  navigationTitle,
+}: {
+  platform?: string;
+  unlock?: (code: string) => Promise<string>;
+  logout?: (force: boolean) => Promise<void>;
+  confirmed?: boolean;
+  navigationTitle?: string;
+} = {}) {
+  const harness = hookHarness();
+  const toasts: { style: string; title: string; message?: string }[] = [];
+  const events: string[] = [];
+  const copied: string[] = [];
+  const forms: FakeFormProps[] = [];
+  const { SessionLockedView } = loadView(
+    "session-lock-view.tsx",
+    {
+      react: harness.react,
+      "@raycast/api": {
+        Form: { Description: "Form.Description", PasswordField: "Form.PasswordField" },
+        List: { EmptyView: "List.EmptyView" },
+        Action: { SubmitForm: "Action.SubmitForm", Style: { Destructive: "destructive" } },
+        ActionPanel: "ActionPanel",
+        Alert: { ActionStyle: { Destructive: "destructive" } },
+        Icon: {},
+        Keyboard: { Shortcut: { Common: { Refresh: "refresh" } } },
+        Toast: { Style: { Animated: "animated", Success: "success", Failure: "failure" } },
+        showToast: async (toast: (typeof toasts)[number]) => {
+          const shown = { ...toast };
+          toasts.push(shown);
+          return shown;
+        },
+        confirmAlert: async () => {
+          events.push("confirm");
+          return confirmed;
+        },
+        Clipboard: {
+          copy: async (value: string) => {
+            copied.push(value);
+          },
+        },
+        showHUD: async (title: string) => {
+          events.push(`hud: ${title}`);
+        },
+      },
+      "./pass-cli": {
+        unlockSession: async (code: string) => {
+          events.push("unlock");
+          return unlock(code);
+        },
+        logout: async (force: boolean) => {
+          events.push(`logout${force ? " --force" : ""}`);
+          return logout(force);
+        },
+        unlockCommand: async () => "& 'C:\\Users\\someone\\pass-cli.exe' session unlock",
+      },
+      "@raycast/utils": { useForm: fakeUseForm(harness.react, forms) },
+    },
+    { process: { platform, env: {} } },
+  );
+  const reload = async (options?: { isUnlocked?: boolean; isLoggedOut?: boolean }) => {
+    events.push(options?.isUnlocked ? "reload (unlocked)" : options?.isLoggedOut ? "reload (logged out)" : "reload");
+  };
+  const render = () => harness.render(SessionLockedView, { reload, navigationTitle }) as unknown as Element;
+  const menu = () => actions(render().props.actions);
+  const action = (title: string) => menu().find((entry) => entry.title === title)!;
+  const field = () => actions(render()).find((entry) => entry.id === "code")!;
+  const type = (code: string) => (field().onChange as (value: string) => void)(code);
+  // Raycast gives the form's values to its submit action.
+  const submit = () =>
+    (action("Unlock Session").onSubmit as (values: unknown) => Promise<void>)({ code: field().value });
+  return { harness, render, menu, action, field, type, submit, toasts, events, copied, forms };
+}
+
+test("the lock code typed in the Session Locked screen unlocks the session, then the view loads again", async () => {
+  const typed: string[] = [];
+  const screen = sessionLockedScreen({
+    unlock: async (code) => {
+      typed.push(code);
+      return "unlocked";
+    },
+  });
+  // The field has the focus, and the code is hidden as it's typed.
+  assert.equal(screen.field().autoFocus, true);
+  assert.equal(screen.menu()[1].title, "Unlock Session");
+  screen.type("example-123");
+  await screen.submit();
+  assert.deepEqual(typed, ["example-123"]);
+  // The view knows the session is unlocked: what it already has shows at once.
+  assert.deepEqual(screen.events, ["unlock", "reload (unlocked)"]);
+  assert.deepEqual(
+    screen.toasts.map(({ style, title }) => `${style}: ${title}`),
+    ["success: Session Unlocked"],
+  );
+  // The code doesn't stay on screen.
+  assert.equal(screen.field().value, "");
+});
+
+test("a wrong lock code says why and empties the field, and an empty one isn't sent", async () => {
+  const screen = sessionLockedScreen({
+    unlock: async () => {
+      throw new PassCliError("Error unlocking session: Could not perform operation. Reason: InvalidValue", "unknown");
+    },
+  });
+  await screen.submit();
+  assert.deepEqual(screen.events, []);
+  assert.equal(screen.field().error, "Enter your lock code");
+
+  screen.type("example-999");
+  assert.equal(screen.field().error, undefined);
+  await screen.submit();
+  assert.deepEqual(screen.events, ["unlock"]);
+  const failure = screen.toasts[screen.toasts.length - 1];
+  assert.equal(`${failure.style}: ${failure.title}`, "failure: Couldn't Unlock");
+  assert.match(failure.message ?? "", /InvalidValue/);
+  assert.equal(screen.field().value, "");
+});
+
+test("a session ended while unlocking, e.g. after too many wrong codes, goes to the login", async () => {
+  const screen = sessionLockedScreen({
+    unlock: async () => {
+      throw new PassCliError("Your pass-cli session has ended.", "not_authenticated");
+    },
+  });
+  screen.type("example-999");
+  await screen.submit();
+  // The view knows: one shown over another, such as an item's own view, closes too.
+  assert.deepEqual(screen.events, ["unlock", "reload (logged out)"]);
+  assert.equal(screen.toasts[screen.toasts.length - 1].title, "Logged Out");
+});
+
+test("a forgotten lock code can only be left by logging out on this computer, which asks first", async () => {
+  const declined = sessionLockedScreen({ confirmed: false });
+  await (declined.action("Logout").onAction as () => Promise<void>)();
+  assert.deepEqual(declined.events, ["confirm"]);
+
+  const screen = sessionLockedScreen();
+  assert.equal(screen.action("Logout").style, "destructive");
+  await (screen.action("Logout").onAction as () => Promise<void>)();
+  // Proton refuses to end a locked session, which `logout --force` removes from this computer.
+  assert.deepEqual(screen.events, ["confirm", "logout --force", "reload (logged out)"]);
+
+  await (screen.action("Check Again").onAction as () => Promise<void>)();
+  assert.equal(screen.events[screen.events.length - 1], "reload");
+});
+
+test("on Windows, where pass-cli can't get the code from Raycast, the screen gives the command for a terminal", async () => {
+  const screen = sessionLockedScreen({ platform: "win32" });
+  const view = screen.render();
+  const emptyView = [view.props.children].flat()[0] as Element;
+  assert.match(String(emptyView.props.description), /PowerShell/);
+  const entries = actions(emptyView.props.actions);
+  assert.deepEqual(
+    entries.slice(1).map((entry) => entry.title),
+    ["Copy Unlock Command", "Check Again", "Logout"],
+  );
+  await (entries[1].onAction as () => Promise<void>)();
+  assert.deepEqual(screen.copied, ["& 'C:\\Users\\someone\\pass-cli.exe' session unlock"]);
+  assert.deepEqual(screen.events, ["hud: Unlock Command Copied"]);
+});
+
+/** A copy refused by a locked session, then Unlock Session in its toast: the lock screen pushed over the actions' view. */
+async function lockScreenFromCopy(options: Parameters<typeof itemActions>[3] = {}) {
+  const locked = itemActions(undefined, item, undefined, {
+    ...options,
+    store: {
+      peek: () => undefined,
+      load: async () => {
+        throw sessionLocked();
+      },
+    },
+  });
+  await (locked.entries.find((entry) => entry.title === "Copy Password")!.onAction as () => Promise<void>)();
+  locked.toasts[locked.toasts.length - 1].primaryAction!.onAction();
+  const screen = locked.pushed[locked.pushed.length - 1] as { type: unknown; props: Element["props"] };
+  return { ...locked, screen };
+}
+
+test("logging out from an item's own view closes it too, and the list behind it shows the login", async () => {
+  const fromItem = await lockScreenFromCopy({ isInList: false, onLoggedOut: () => undefined });
+  await (fromItem.screen.props.reload as (options?: { isLoggedOut?: boolean }) => Promise<void>)({ isLoggedOut: true });
+  assert.deepEqual(fromItem.events.slice(-3), ["pop", "close", "refresh"]);
+  // Once unlocked, the item's view stays.
+  const unlocked = await lockScreenFromCopy({ isInList: false, onLoggedOut: () => undefined });
+  await (unlocked.screen.props.reload as (options?: { isUnlocked?: boolean }) => Promise<void>)({ isUnlocked: true });
+  assert.deepEqual(unlocked.events.slice(-2), ["pop", "refresh"]);
+
+  // View Details gives the item's view the list's reload, and the item's view closes itself.
+  const viewDetails = itemActions().entries.find((entry) => entry.title === "View Details")!;
+  const target = viewDetails.target as { props: { onRefresh?: () => void } };
+  assert.equal(typeof target.props.onRefresh, "function");
+  const popped: string[] = [];
+  const { ItemView } = loadView("item-view.tsx", {
+    "react/jsx-runtime": typedJsx,
+    "@raycast/api": { Detail: { Metadata: {} }, useNavigation: () => ({ pop: () => popped.push("pop") }) },
+    "./format": { escapeMarkdown: (text: string) => text, noteToMarkdown: (text: string) => text },
+    "./item-actions": { ItemActions: function ItemActions() {} },
+    "./item-detail-panel": { renderItemMetadata: () => null },
+    "./item-detail-store": { useItemDetail: () => ({ detail: undefined, error: undefined, isLoading: false }) },
+    "./item-panel": { getPanelRows: () => ({ main: [], details: [] }) },
+    "./use-totp-code": { useTotpCode: () => ({ code: undefined, failed: false }) },
+  });
+  const refresh = () => undefined;
+  const view = (ItemView as unknown as (props: unknown) => Element)({
+    item,
+    store: {},
+    onUse: () => undefined,
+    onRefresh: refresh,
+  });
+  const menu = view.props.actions as Element;
+  assert.equal(menu.props.onRefresh, refresh);
+  (menu.props.onLoggedOut as () => void)();
+  assert.deepEqual(popped, ["pop"]);
+});
+
+test("the Session Locked screen keeps the command's title as its first screen, and has its own over a list", async () => {
+  assert.equal(sessionLockedScreen().render().props.navigationTitle, undefined);
+  assert.equal(
+    sessionLockedScreen({ navigationTitle: "Session Locked" }).render().props.navigationTitle,
+    "Session Locked",
+  );
+  const { screen } = await lockScreenFromCopy();
+  assert.equal(screen.props.navigationTitle, "Session Locked");
+});
+
+test("the lock code field says what to type while empty", () => {
+  assert.equal(sessionLockedScreen().field().placeholder, "Enter your lock code");
+});
+
+test("the Session Locked form checks the lock code with Raycast's useForm", () => {
+  const screen = sessionLockedScreen();
+  screen.render();
+  const form = screen.forms[screen.forms.length - 1];
+  assert.ok(form, "the form uses useForm");
+  assert.equal(form.validation?.code?.(""), "Enter your lock code");
+  assert.equal(form.validation?.code?.("example-123"), undefined);
+});
+
+test("an unlock that ends after its screen was closed changes no screen", async () => {
+  let finish: (outcome: string) => void = () => undefined;
+  const screen = sessionLockedScreen({ unlock: () => new Promise((resolve) => (finish = resolve)) });
+  screen.render();
+  const close = screen.harness.effects[0]?.() as (() => void) | undefined;
+  screen.type("example-123");
+  const submitted = screen.submit();
+  await new Promise(setImmediate);
+  // Esc while pass-cli checks the code.
+  close?.();
+  finish("unlocked");
+  await submitted;
+  assert.deepEqual(screen.events, ["unlock"]);
+  assert.equal(screen.toasts[screen.toasts.length - 1].title, "Session Unlocked");
+});
+
+test("once unlocked, the items shown before the session locked come back at once, without waiting for pass-cli", async () => {
+  let checks = 0;
+  let listings = 0;
+  const reloads: ((options?: { isUnlocked?: boolean }) => Promise<void>)[] = [];
+  const { harness, SearchItemsView } = searchItemsFixture({
+    "./pass-cli": {
+      endedSessionError: async () => {
+        checks++;
+        return undefined;
+      },
+      listItems: async () => [],
+      listVaultsAndItems: () => {
+        listings++;
+        // Locked while the saved items show, then still listing once unlocked.
+        return listings === 1 ? Promise.reject(sessionLocked()) : new Promise(() => undefined);
+      },
+    },
+    "./cache": {
+      getCachedItems: async () => ({ data: [item], isStale: true }),
+      getCachedFolders: async () => null,
+      getCachedVaults: async () => ({ data: [{ shareId: "vault", name: "Personal" }], isStale: true }),
+    },
+    "./error-views": {
+      renderErrorView: (type: unknown, onRetry: (options?: { isUnlocked?: boolean }) => Promise<void>) => {
+        if (!type) return null;
+        reloads.push(onRetry);
+        return { props: { error: type } };
+      },
+    },
+  });
+  const render = () => harness.render(SearchItemsView, {});
+  render();
+  harness.effects.forEach((effect) => effect());
+  await new Promise(setImmediate);
+  await new Promise(setImmediate);
+  assert.equal(render().props.error, "session_locked");
+
+  void reloads[reloads.length - 1]({ isUnlocked: true });
+  assert.deepEqual(render().props.items, [item]);
+  await new Promise(setImmediate);
+  assert.equal(checks, 1);
+});
+
+test("once unlocked, a lock found by the session check shows the saved items without checking again", async () => {
+  let checks = 0;
+  const reloads: ((options?: { isUnlocked?: boolean }) => Promise<void>)[] = [];
+  const { harness, SearchItemsView } = searchItemsFixture({
+    "./pass-cli": {
+      endedSessionError: async () => {
+        checks++;
+        return sessionLocked();
+      },
+      listItems: async () => [],
+      listVaultsAndItems: () => new Promise(() => undefined),
+    },
+    "./cache": {
+      getCachedItems: async () => ({ data: [item], isStale: true }),
+      getCachedFolders: async () => null,
+      getCachedVaults: async () => ({ data: [{ shareId: "vault", name: "Personal" }], isStale: true }),
+    },
+    "./error-views": {
+      renderErrorView: (type: unknown, onRetry: (options?: { isUnlocked?: boolean }) => Promise<void>) => {
+        if (!type) return null;
+        reloads.push(onRetry);
+        return { props: { error: type } };
+      },
+    },
+  });
+  const render = () => harness.render(SearchItemsView, {});
+  render();
+  harness.effects.forEach((effect) => effect());
+  await new Promise(setImmediate);
+  assert.equal(render().props.error, "session_locked");
+
+  void reloads[reloads.length - 1]({ isUnlocked: true });
+  await new Promise(setImmediate);
+  await new Promise(setImmediate);
+  assert.deepEqual(render().props.items, [item]);
+  assert.equal(checks, 1);
+});
+
+test("once unlocked, the vault list shows its vaults at once, rather than after listing them again", async () => {
+  const harness = hookHarness();
+  let listings = 0;
+  const { VaultsView } = loadView("vaults-view.tsx", {
+    react: harness.react,
+    "react/jsx-runtime": typedJsx,
+    "@raycast/api": {
+      List: { Item: {}, EmptyView: {} },
+      ActionPanel: {},
+      Action: { Push: {}, CopyToClipboard: {}, OpenInBrowser: {} },
+      Icon: {},
+      Keyboard: { Shortcut: { Common: { Copy: {} } } },
+      getPreferenceValues: () => ({}),
+      useNavigation: () => ({ push: () => undefined }),
+    },
+    "./pass-cli": {
+      endedSessionError: async () => undefined,
+      listVaultSharing: async () => new Map(),
+      listVaultsAndItems: () => {
+        listings++;
+        return listings === 1 ? Promise.reject(sessionLocked()) : new Promise(() => undefined);
+      },
+    },
+    "./search-items-view": {},
+    "./error-views": { CliPathErrorView: () => null },
+    "./login-view": {},
+    "./cache": {
+      getCachedItems: async () => null,
+      getCachedFolders: async () => null,
+      getCachedVaults: async () => ({ data: [{ shareId: "vault", name: "Personal" }], isStale: true }),
+      getCachedSharing: async () => null,
+    },
+    "./item-counts": itemCounts,
+    "./refresh": refresh,
+    "./shortcuts": shortcuts,
+    "./vault-sharing": vaultSharing,
+  });
+  type Screen = { type: unknown; props: Element["props"] };
+  const render = () => harness.render(VaultsView, { startOnItems: false }) as unknown as Screen;
+  render();
+  harness.effects[0]();
+  await new Promise(setImmediate);
+  await new Promise(setImmediate);
+  const locked = render();
+  assert.equal(locked.type, sessionLockStub.SessionLockedView);
+
+  void (locked.props.reload as (options: { isUnlocked: boolean }) => Promise<void>)({ isUnlocked: true });
+  assert.notEqual(render().type, sessionLockStub.SessionLockedView);
+});
+
+test("once unlocked, Get TOTP Code shows its items at once, their codes following with the listing", async () => {
+  const totp = hookHarness();
+  let listings = 0;
+  const reloads: ((options?: { isUnlocked?: boolean }) => Promise<void>)[] = [];
+  const { default: Command } = loadView("../get-totp.tsx", {
+    react: totp.react,
+    "@raycast/api": {
+      List: { Section: {}, EmptyView: {} },
+      Action: {},
+      ActionPanel: {},
+      Icon: {},
+      Color: { Green: "green" },
+      Keyboard: { Shortcut: { Common: { Refresh: {} } } },
+      Toast: { Style: {} },
+      showToast: async () => undefined,
+      getPreferenceValues: () => ({}),
+    },
+    "./lib/pass-cli": {
+      getTotp: async () => {
+        throw sessionLocked();
+      },
+      listVaultsAndItems: () => {
+        listings++;
+        return listings === 1 ? Promise.reject(sessionLocked()) : new Promise(() => undefined);
+      },
+      localTotpCode: () => undefined,
+    },
+    "./lib/types": { PassCliError },
+    "./lib/format": { itemKey: format.itemKey, monospace: (text: string) => text },
+    "./lib/item-icon": { getListIcon: () => "" },
+    "./lib/shortcuts": shortcuts,
+    "@raycast/utils": { useFrecencySorting: (items: Item[]) => ({ data: items, visitItem: () => undefined }) },
+    "./lib/utils": {
+      getTotpRemainingSeconds: () => 30,
+      totpProgressIcon: () => "",
+      totpTimerColor: () => "",
+      getItemIcon: () => "",
+      formatTotpCode: (code: string) => code,
+    },
+    "./lib/cache": {
+      getCachedItems: async () => ({ data: [{ ...item, hasTotp: true }] }),
+      setCachedItems: async () => undefined,
+      clearCache: async () => undefined,
+    },
+    "./lib/refresh": refresh,
+    "./lib/error-views": {
+      renderErrorView: (type: unknown, onRetry: (options?: { isUnlocked?: boolean }) => Promise<void>) => {
+        if (!type) return null;
+        reloads.push(onRetry);
+        return { props: { error: type } };
+      },
+    },
+  });
+  totp.render(Command, {});
+  totp.effects.forEach((effect) => effect());
+  await new Promise(setImmediate);
+  await new Promise(setImmediate);
+  assert.equal(totp.render(Command, {}).props.error, "session_locked");
+
+  void reloads[reloads.length - 1]({ isUnlocked: true });
+  assert.equal(totp.render(Command, {}).props.error, undefined);
+});
+
+/**
+ * pass-cli.ts with a session check that answers when told, the saved Has Lock Code as given, and its waits done when
+ * told: `elapse` ends those of up to `ms`. `lock` gives the lock's saved delay, in seconds, and how long ago the
+ * extension last used the session.
+ */
+function passCliWithSessionWaits(savedLockCode: boolean, lock: { afterSeconds?: number; usedAgoMs?: number } = {}) {
+  const now = 1_800_000_000_000;
+  let answer: (state: { state: string; hasLock: boolean }) => void = () => undefined;
+  let toldLockCode: () => void = () => undefined;
+  const saved: boolean[] = [];
+  const toasts: { style: string; title: string; hidden: boolean }[] = [];
+  const timers: { run: () => void; ms: number }[] = [];
+  const api = loadView(
+    "pass-cli.ts",
+    {
+      "@raycast/api": {
+        environment: { isDevelopment: false, supportPath: "/fixture" },
+        getPreferenceValues: () => ({}),
+        showToast: async ({ style, title }: { style: string; title: string }) => {
+          const toast = { style, title, hidden: false };
+          toasts.push(toast);
+          return { hide: async () => void (toast.hidden = true) };
+        },
+        Toast: { Style: { Animated: "animated" } },
+      },
+      "node:os": { homedir: () => "/fixture" },
+      "node:path": { delimiter: ":", join: (...parts: string[]) => parts.join("/") },
+      "./cache": {
+        getSessionHasLock: async () => savedLockCode,
+        setSessionHasLock: async (hasLock: boolean) => {
+          saved.push(hasLock);
+        },
+        getSessionLockAfter: async () => lock.afterSeconds,
+        getSessionUsedAt: async () => (lock.usedAgoMs === undefined ? undefined : now - lock.usedAgoMs),
+        setSessionUsedAt: async () => undefined,
+      },
+      "./cli": { ensureCli: async () => "/fixture-cli" },
+      "./core/adapter": {
+        createPassCliAdapter: () => ({
+          checkSession: (onLockCode: () => void) => {
+            toldLockCode = onLockCode;
+            return new Promise((resolve) => {
+              answer = resolve;
+            });
+          },
+        }),
+      },
+      "./core/login": { isDetachedLoginRunning: async () => false },
+      "./mock-data": {},
+    },
+    {
+      setTimeout: (run: () => void, ms: number) => {
+        timers.push({ run, ms });
+        return 0;
+      },
+      Date: { now: () => now },
+    },
+  ) as unknown as {
+    SESSION_CHECK_WAIT_MS: number;
+    endedSessionError: () => Promise<PassCliError | undefined>;
+    waitForSessionCheck: (
+      check: Promise<PassCliError | undefined>,
+      onLockDue?: (locked: PassCliError) => void,
+    ) => Promise<PassCliError | undefined>;
+    lockedSessionError: (onLockDue?: (locked: PassCliError) => void) => Promise<PassCliError | undefined>;
+  };
+  const elapse = async (ms: number) => {
+    for (let round = 0; round < 5; round++) {
+      await new Promise(setImmediate);
+      timers.splice(0).forEach((timer) => (timer.ms <= ms ? timer.run() : timers.push(timer)));
+    }
+    await new Promise(setImmediate);
+  };
+  return {
+    api,
+    answer: (state: string, hasLock = true) => answer({ state, hasLock }),
+    toldLockCode: () => toldLockCode(),
+    saved,
+    toasts: () => JSON.stringify(toasts),
+    elapse,
+  };
+}
+
+/** Whether a promise has settled, once what's pending ran. */
+async function settledOf(promise: Promise<unknown>) {
+  let settled = false;
+  void promise.then(() => (settled = true));
+  await new Promise(setImmediate);
+  return settled;
+}
+
+test("the saved items of a session with a lock code wait until pass-cli says whether it's locked, past the usual wait", async () => {
+  // Without a lock code, they show after the usual wait.
+  const plain = passCliWithSessionWaits(false);
+  const withoutLock = plain.api.waitForSessionCheck(plain.api.endedSessionError());
+  await plain.elapse(plain.api.SESSION_CHECK_WAIT_MS);
+  assert.equal(await settledOf(withoutLock), true);
+  assert.equal(await withoutLock, undefined);
+
+  // Found by pass-cli's info just now: the lock check that follows is waited for, and the next opening waits too.
+  const found = passCliWithSessionWaits(false);
+  const justFound = found.api.waitForSessionCheck(found.api.endedSessionError());
+  await new Promise(setImmediate);
+  await new Promise(setImmediate);
+  found.toldLockCode();
+  await found.elapse(found.api.SESSION_CHECK_WAIT_MS);
+  assert.equal(await settledOf(justFound), false);
+  assert.deepEqual(found.saved, [true]);
+  found.answer("locked");
+  assert.equal((await justFound)?.type, "session_locked");
+
+  // Saved from an earlier opening: waited for before pass-cli says so again.
+  const known = passCliWithSessionWaits(true);
+  const alreadyKnown = known.api.waitForSessionCheck(known.api.endedSessionError());
+  await known.elapse(known.api.SESSION_CHECK_WAIT_MS);
+  assert.equal(await settledOf(alreadyKnown), false);
+  known.answer("open");
+  assert.equal(await alreadyKnown, undefined);
+
+  // Unless pass-cli can't tell for long, e.g. offline: they show then.
+  const offline = passCliWithSessionWaits(true);
+  const neverAnswered = offline.api.waitForSessionCheck(offline.api.endedSessionError());
+  await offline.elapse(60_000);
+  assert.equal(await settledOf(neverAnswered), true);
+  assert.equal(await neverAnswered, undefined);
+});
+
+test("a session with a lock code waits for pass-cli up to 30 seconds, with Checking Session… at the bottom meanwhile", async () => {
+  const checking = (hidden: boolean) => JSON.stringify([{ style: "animated", title: "Checking Session…", hidden }]);
+
+  // E.g. after a while unused, when pass-cli took 18 seconds to answer: nothing shows meanwhile, but the toast.
+  const slow = passCliWithSessionWaits(true);
+  const slowCheck = slow.api.waitForSessionCheck(slow.api.endedSessionError());
+  await slow.elapse(slow.api.SESSION_CHECK_WAIT_MS);
+  assert.equal(slow.toasts(), checking(false));
+  await slow.elapse(18_000);
+  assert.equal(await settledOf(slowCheck), false);
+  slow.answer("locked");
+  assert.equal((await slowCheck)?.type, "session_locked");
+  await new Promise(setImmediate);
+  assert.equal(slow.toasts(), checking(true));
+
+  // Offline: the saved items show after 30 seconds, and the toast goes.
+  const offline = passCliWithSessionWaits(true);
+  const offlineCheck = offline.api.waitForSessionCheck(offline.api.endedSessionError());
+  await offline.elapse(offline.api.SESSION_CHECK_WAIT_MS);
+  await offline.elapse(29_000);
+  assert.equal(await settledOf(offlineCheck), true);
+  assert.equal(await offlineCheck, undefined);
+  await new Promise(setImmediate);
+  assert.equal(offline.toasts(), checking(true));
+
+  // No toast for an answer within the usual wait, nor for a session without a lock code.
+  const quick = passCliWithSessionWaits(true);
+  const quickCheck = quick.api.waitForSessionCheck(quick.api.endedSessionError());
+  await new Promise(setImmediate);
+  await new Promise(setImmediate);
+  quick.answer("open");
+  assert.equal(await quickCheck, undefined);
+  assert.equal(quick.toasts(), "[]");
+
+  const plain = passCliWithSessionWaits(false);
+  const plainCheck = plain.api.waitForSessionCheck(plain.api.endedSessionError());
+  await plain.elapse(plain.api.SESSION_CHECK_WAIT_MS);
+  assert.equal(await plainCheck, undefined);
+  assert.equal(plain.toasts(), "[]");
+});
+
+test("a session unused for longer than its lock's delay shows Session Locked after the usual wait, while pass-cli confirms", async () => {
+  // Unused for longer than its 5 minutes: Proton has most likely locked it, and pass-cli can take many seconds to say so.
+  const due = passCliWithSessionWaits(true, { afterSeconds: 300, usedAgoMs: 301_000 });
+  const shown: string[] = [];
+  const dueCheck = due.api.waitForSessionCheck(due.api.endedSessionError(), (locked) => shown.push(locked.type));
+  await due.elapse(due.api.SESSION_CHECK_WAIT_MS);
+  assert.deepEqual(shown, ["session_locked"]);
+  assert.equal(due.toasts(), "[]");
+  // pass-cli's answer still comes: here, used meanwhile in a terminal, the session is open and its items show.
+  assert.equal(await settledOf(dueCheck), false);
+  due.answer("open");
+  assert.equal(await dueCheck, undefined);
+
+  // Within the delay, or with no delay or use saved yet, the check is waited for, as before.
+  for (const lock of [{ afterSeconds: 300, usedAgoMs: 299_000 }, { afterSeconds: 300 }, { usedAgoMs: 301_000 }]) {
+    const waiting = passCliWithSessionWaits(true, lock);
+    const notShown: string[] = [];
+    const check = waiting.api.waitForSessionCheck(waiting.api.endedSessionError(), (locked) =>
+      notShown.push(locked.type),
+    );
+    await waiting.elapse(waiting.api.SESSION_CHECK_WAIT_MS);
+    assert.deepEqual(notShown, []);
+    assert.equal(waiting.toasts(), JSON.stringify([{ style: "animated", title: "Checking Session…", hidden: false }]));
+    waiting.answer("locked");
+    assert.equal((await check)?.type, "session_locked");
+  }
+
+  // Get TOTP Code shows it the same way.
+  const totp = passCliWithSessionWaits(true, { afterSeconds: 30, usedAgoMs: 31_000 });
+  const totpShown: string[] = [];
+  const totpCheck = totp.api.lockedSessionError((locked) => totpShown.push(locked.type));
+  await totp.elapse(totp.api.SESSION_CHECK_WAIT_MS);
+  assert.deepEqual(totpShown, ["session_locked"]);
+  totp.answer("locked");
+  assert.equal((await totpCheck)?.type, "session_locked");
+});
+
+test("a session whose lock code was removed stops waiting for the lock check at its next opening", async () => {
+  const removed = passCliWithSessionWaits(true);
+  const check = removed.api.endedSessionError();
+  await new Promise(setImmediate);
+  await new Promise(setImmediate);
+  removed.answer("open", false);
+  assert.equal(await check, undefined);
+  assert.deepEqual(removed.saved, [false]);
+});
+
+test("Get TOTP Code checks a session with a lock code before its saved items show, and only then", async () => {
+  const withLock = passCliWithSessionWaits(true);
+  const locked = withLock.api.lockedSessionError();
+  await new Promise(setImmediate);
+  await new Promise(setImmediate);
+  withLock.answer("locked");
+  assert.equal((await locked)?.type, "session_locked");
+
+  // Without one, as before: nothing asked of pass-cli.
+  const plain = passCliWithSessionWaits(false);
+  assert.equal(await plain.api.lockedSessionError(), undefined);
+  plain.answer("locked");
+});
+
+test("Browse Items shows nothing of a locked session while pass-cli says so, however long it takes", async () => {
+  let shownSaved = false;
+  let listings = 0;
+  let answer: (error: PassCliError) => void = () => undefined;
+  const { harness, SearchItemsView } = searchItemsFixture({
+    "./pass-cli": {
+      SESSION_CHECK_WAIT_MS: 5,
+      endedSessionError: () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+      // As pass-cli.ts waits for a session with a lock code.
+      waitForSessionCheck: (check: Promise<unknown>) => check,
+      listItems: async () => [],
+      listVaultsAndItems: async () => {
+        listings++;
+        return { vaults: [], items: [], failedVaults: [] };
+      },
+    },
+    "./cache": {
+      getCachedItems: async () => ({ data: [item], isStale: false }),
+      getCachedFolders: async () => null,
+      getCachedVaults: async () => ({ data: [{ shareId: "vault", name: "Personal" }], isStale: false }),
+    },
+    "./item-counts": {
+      ...itemCounts,
+      countItemsByVault: (...args: Parameters<typeof itemCounts.countItemsByVault>) => {
+        shownSaved = true;
+        return itemCounts.countItemsByVault(...args);
+      },
+    },
+  });
+  const render = () => harness.render(SearchItemsView, {});
+  render();
+  harness.effects.forEach((effect) => effect());
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal(shownSaved, false);
+
+  answer(sessionLocked());
+  await new Promise(setImmediate);
+  await new Promise(setImmediate);
+  assert.equal(shownSaved, false);
+  assert.equal(render().props.error, "session_locked");
+  assert.equal(listings, 0);
+});
+
+test("Browse Items shows Session Locked at once when the session has most likely locked itself, then its items if it hasn't", async () => {
+  let shownSaved = false;
+  let answer: (error: PassCliError | undefined) => void = () => undefined;
+  const { harness, SearchItemsView } = searchItemsFixture({
+    "./pass-cli": {
+      SESSION_CHECK_WAIT_MS: 5,
+      endedSessionError: () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+      // As pass-cli.ts does for a session unused for longer than its lock's delay.
+      waitForSessionCheck: (check: Promise<unknown>, onLockDue: (locked: PassCliError) => void) => {
+        onLockDue(sessionLocked());
+        return check;
+      },
+      listItems: async () => [],
+      listVaultsAndItems: async () => ({ vaults: [], items: [], failedVaults: [] }),
+    },
+    "./cache": {
+      getCachedItems: async () => ({ data: [item], isStale: false }),
+      getCachedFolders: async () => null,
+      getCachedVaults: async () => ({ data: [{ shareId: "vault", name: "Personal" }], isStale: false }),
+      setCachedItems: async () => undefined,
+      setCachedVaults: async () => undefined,
+      setCachedFolders: async () => undefined,
+    },
+    "./item-counts": {
+      ...itemCounts,
+      countItemsByVault: (...args: Parameters<typeof itemCounts.countItemsByVault>) => {
+        shownSaved = true;
+        return itemCounts.countItemsByVault(...args);
+      },
+    },
+  });
+  const render = () => harness.render(SearchItemsView, {});
+  render();
+  harness.effects.forEach((effect) => effect());
+  await new Promise(setImmediate);
+  assert.equal(render().props.error, "session_locked");
+  assert.equal(shownSaved, false);
+
+  // E.g. used in a terminal meanwhile.
+  answer(undefined);
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal(render().props.error, undefined);
+  assert.equal(shownSaved, true);
+});
+
+test("the vault list shows nothing of a locked session while pass-cli says so, however long it takes", async () => {
+  let answer: (error: PassCliError) => void = () => undefined;
+  const harness = hookHarness();
+  const { VaultsView } = loadView("vaults-view.tsx", {
+    react: harness.react,
+    "react/jsx-runtime": typedJsx,
+    "@raycast/api": {
+      List: { Item: {}, EmptyView: {} },
+      ActionPanel: {},
+      Action: { Push: {}, CopyToClipboard: {}, OpenInBrowser: {} },
+      Icon: {},
+      Keyboard: { Shortcut: { Common: { Copy: {} } } },
+      getPreferenceValues: () => ({}),
+      useNavigation: () => ({ push: () => undefined }),
+    },
+    "./pass-cli": {
+      SESSION_CHECK_WAIT_MS: 5,
+      endedSessionError: () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+      waitForSessionCheck: (check: Promise<unknown>) => check,
+      listVaultSharing: async () => new Map(),
+      listVaultsAndItems: async () => assert.fail("a locked session lists nothing"),
+    },
+    "./search-items-view": {},
+    "./error-views": { CliPathErrorView: () => null },
+    "./login-view": {},
+    "./cache": {
+      getCachedItems: async () => null,
+      getCachedFolders: async () => null,
+      getCachedVaults: async () => ({ data: [{ shareId: "vault", name: "Personal" }], isStale: true }),
+      getCachedSharing: async () => null,
+    },
+    "./item-counts": itemCounts,
+    "./refresh": refresh,
+    "./shortcuts": shortcuts,
+    "./vault-sharing": vaultSharing,
+  });
+  const render = () =>
+    harness.render(VaultsView, { startOnItems: false }) as unknown as { type: unknown; props: Element["props"] };
+  render();
+  harness.effects[0]();
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.deepEqual(
+    actions(render()).filter((entry) => entry.title === "Personal"),
+    [],
+  );
+
+  answer(sessionLocked());
+  await new Promise(setImmediate);
+  await new Promise(setImmediate);
+  assert.equal(render().type, sessionLockStub.SessionLockedView);
+});
+
+test("Get TOTP Code shows nothing of a locked session with a lock code, rather than its saved items first", async () => {
+  const totp = hookHarness();
+  let shownSaved = false;
+  let listings = 0;
+  const { default: Command } = loadView("../get-totp.tsx", {
+    react: totp.react,
+    "@raycast/api": {
+      List: { Section: {}, EmptyView: {} },
+      Action: {},
+      ActionPanel: {},
+      Icon: {},
+      Color: { Green: "green" },
+      Keyboard: { Shortcut: { Common: { Refresh: {} } } },
+      Toast: { Style: {} },
+      showToast: async () => undefined,
+      getPreferenceValues: () => ({}),
+    },
+    "./lib/pass-cli": {
+      lockedSessionError: async () => sessionLocked(),
+      listVaultsAndItems: async () => {
+        listings++;
+        return { items: [], failedVaults: [] };
+      },
+      localTotpCode: () => undefined,
+    },
+    "./lib/types": { PassCliError },
+    "./lib/format": { itemKey: format.itemKey, monospace: (text: string) => text },
+    "./lib/item-icon": { getListIcon: () => "" },
+    "./lib/shortcuts": shortcuts,
+    "@raycast/utils": { useFrecencySorting: (items: Item[]) => ({ data: items, visitItem: () => undefined }) },
+    "./lib/utils": {
+      getTotpRemainingSeconds: () => 30,
+      totpProgressIcon: () => "",
+      totpTimerColor: () => "",
+      getItemIcon: () => "",
+      formatTotpCode: (code: string) => code,
+    },
+    "./lib/cache": {
+      getCachedItems: async () => {
+        shownSaved = true;
+        return { data: [{ ...item, hasTotp: true }] };
+      },
+      setCachedItems: async () => undefined,
+      clearCache: async () => undefined,
+    },
+    "./lib/refresh": refresh,
+    "./lib/error-views": { renderErrorView: (type: unknown) => (type ? { props: { error: type } } : null) },
+  });
+  totp.render(Command, {});
+  totp.effects.forEach((effect) => effect());
+  await new Promise(setImmediate);
+  await new Promise(setImmediate);
+  assert.equal(totp.render(Command, {}).props.error, "session_locked");
+  assert.equal(shownSaved, false);
+  assert.equal(listings, 0);
 });

@@ -233,12 +233,39 @@ export function getStatus(connection?: Connection) {
   return request<Status>("GET", "status", { connection });
 }
 
-export async function listDestinations() {
-  return (await request<{ destinations: Destination[] }>("GET", "destinations")).destinations;
+export async function listDestinations(): Promise<Destination[]> {
+  const { destinations } = await request<{ destinations: (Omit<Destination, "kind"> & { kind?: string | null })[] }>(
+    "GET",
+    "destinations",
+  );
+  // Before WebDAV and SFTP, Aktar had only S3 and sent no kind.
+  return destinations.map((destination) => ({ ...destination, kind: destination.kind || "s3" }));
 }
 
+/**
+ * `query` takes Aktar's search syntax (tag:bug, in:design, is:starred,
+ * has:note, type:image, dest:r2, after:2026-11-01...) from Aktar for Mac
+ * 0.28.0 / Windows 0.22.0; older versions match plain text only.
+ */
 export async function listUploads(options: { query?: string; destinationId?: string; limit?: number } = {}) {
   return (await request<{ uploads: Upload[] }>("GET", "uploads", { query: options })).uploads;
+}
+
+/** What versions without tags and stars are told. */
+export const NO_LIBRARY_MESSAGE =
+  "This version of Aktar can't star or tag uploads. Update to Aktar for Mac 0.28.0 or Aktar for Windows and Linux 0.22.0 or later.";
+
+/** Stars or unstars an upload (Aktar for Mac 0.28.0 / Windows 0.22.0 and later) and returns it. */
+export async function setStarred(id: string, starred: boolean) {
+  try {
+    return await request<Upload>("PATCH", `uploads/${encodeURIComponent(id)}`, { json: { starred } });
+  } catch (error) {
+    // Older versions don't know the route.
+    if (error instanceof AktarError && error.status === 404 && /^Not found/i.test(error.message)) {
+      throw new AktarError("request-failed", NO_LIBRARY_MESSAGE, 404);
+    }
+    throw error;
+  }
 }
 
 export async function deleteUpload(id: string) {

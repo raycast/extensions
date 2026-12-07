@@ -8,7 +8,8 @@ import EditTask from "./editTask";
 const Actions = (props: {
   taskId: string;
   taskKey: string | undefined;
-  projectId: string;
+  isBillable: boolean | undefined;
+  projectId?: string;
   typeOfWorkId: string | undefined;
   parentId: string | undefined;
   onUpdated: () => void | Promise<void>;
@@ -31,7 +32,7 @@ const Actions = (props: {
         }}
         target={<EditTask taskId={props.taskId} onUpdated={props.onUpdated} />}
       />
-      {!props.parentId && (
+      {props.projectId && !props.parentId && (
         <Action
           icon={Icon.Plus}
           title="Create Subtask"
@@ -79,6 +80,7 @@ const Actions = (props: {
                 taskId: props.taskId,
                 projectId: props.projectId,
                 typeOfWorkId: props.typeOfWorkId,
+                isBillable: props.isBillable,
               },
             });
           } catch (error) {
@@ -91,6 +93,7 @@ const Actions = (props: {
 };
 
 const TaskItem = (props: { task: task; onUpdated: () => void | Promise<void> }) => {
+  const subtitle = props.task.projectId ? props.task.project?.name : "Private task";
   let icon;
   switch (props.task.taskStatus.type) {
     case "todo":
@@ -118,15 +121,20 @@ const TaskItem = (props: { task: task; onUpdated: () => void | Promise<void> }) 
     <List.Item
       icon={{ source: icon }}
       title={props.task.name}
-      subtitle={props.task.project.name}
-      keywords={[props.task.project.name, props.task.id]}
-      accessories={[{ text: props.task.taskIdentifier }]}
+      subtitle={subtitle}
+      keywords={[subtitle ?? "", props.task.id]}
+      // Tasks without a key (private tasks) intentionally show no identifier; their UUID
+      // stays searchable through keywords and copyable through "Copy Task ID".
+      accessories={props.task.taskIdentifier ? [{ text: props.task.taskIdentifier }] : undefined}
       actions={
         <Actions
           taskId={props.task.id}
           projectId={props.task.projectId}
           typeOfWorkId={props.task.typeOfWorkId}
           taskKey={props.task.taskIdentifier}
+          // Private tasks are never billable. For project tasks without embedded project
+          // data the default stays open, so Log Time resolves it from the project.
+          isBillable={props.task.projectId ? props.task.project?.isBillableByDefault : false}
           parentId={props.task.parentId}
           onUpdated={props.onUpdated}
         />
@@ -178,6 +186,7 @@ export default function Command(props: LaunchProps) {
           onChange={(newValue) => setProjectId(newValue)}
         >
           <List.Dropdown.Item title="All" value="" key="all" />
+          <List.Dropdown.Item title="Private Tasks" value="private" />
           {projects &&
             Array.isArray(projects) &&
             projects.map((project) => <List.Dropdown.Item title={project.name} value={project.id} key={project.id} />)}
@@ -187,7 +196,7 @@ export default function Command(props: LaunchProps) {
       {tasks &&
         Array.isArray(tasks) &&
         tasks
-          .filter((task) => !projectId || task.projectId === projectId)
+          .filter((task) => !projectId || (projectId === "private" ? !task.projectId : task.projectId === projectId))
           .map((task) => <TaskItem key={task.id} task={task} onUpdated={revalidateTasks} />)}
     </List>
   );
