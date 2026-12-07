@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "handy",
   "title": "Handy",
-  "description": "Control Handy offline speech-to-text: toggle recording, copy or paste the last transcript, search history, manage the dictionary and switch models.",
+  "description": "Control Handy offline speech-to-text: toggle recording, copy or paste the last transcript, search history, manage the dictionary and switch models, languages and microphones.",
   "icon": "handy.png",
   "author": "mattiacolombomc",
   "contributors": [
@@ -73,6 +73,13 @@
       "title": "Select Language",
       "subtitle": "Handy",
       "description": "Set the transcription language for the active model",
+      "mode": "view"
+    },
+    {
+      "name": "select-microphone",
+      "title": "Select Microphone",
+      "subtitle": "Handy",
+      "description": "Switch the audio input device Handy records from",
       "mode": "view"
     },
     {
