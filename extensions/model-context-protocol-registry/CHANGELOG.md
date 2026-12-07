@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Update FunAI Studio description] - {PR_MERGE_DATE}
+## [Update FunAI Studio description] - 2026-12-07
 
 - Update the FunAI Studio entry: generating needs a FunAI paid plan or at least 10,000 credits; browsing models, prices and docs works on any account.
 
