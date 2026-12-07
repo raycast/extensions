@@ -1,7 +1,8 @@
 # Bible Search Changelog
 
-## [Bug fixes] - {PR_MERGE_DATE}
+## [Add large type, fix bugs] - {PR_MERGE_DATE}
 
+- Show the selected passage in large type over the screen with `Cmd+L` (macOS only)
 - Fix multiple references (e.g. "Deuteronomy 17:15, 17") being merged into one passage
 - Fix missing chapter numbers for verses that don't start a chapter
 - Fix "Open at undefined" when showing cached results

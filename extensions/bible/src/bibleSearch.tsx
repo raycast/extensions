@@ -3,6 +3,7 @@ import {
   ActionPanel,
   getPreferenceValues,
   getSelectedText,
+  Icon,
   Keyboard,
   LaunchProps,
   List,
@@ -11,6 +12,7 @@ import {
 } from "@raycast/api";
 import * as React from "react";
 import { versions as bibleVersions } from "../assets/bible-versions.json";
+import { isLargeTypeSupported, showLargeType } from "./largeType";
 import { FormattingOptions, ReferenceSearchResult } from "./types";
 import { useBibleSearch } from "./useBibleSearch";
 import { DEFAULT_BIBLE_VERSION, useBibleVersion } from "./useBibleVersion";
@@ -141,6 +143,14 @@ function PassageItem(props: { searchResult: ReferenceSearchResult; formattingOpt
             url={searchResult.url}
             shortcut={Keyboard.Shortcut.Common.Open}
           />
+          {isLargeTypeSupported && (
+            <Action
+              title="Show in Large Type"
+              icon={Icon.Text}
+              shortcut={{ modifiers: ["cmd"], key: "l" }}
+              onAction={() => showLargeType(clipboardText)}
+            />
+          )}
         </ActionPanel>
       }
     />
