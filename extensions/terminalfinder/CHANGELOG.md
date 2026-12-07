@@ -1,6 +1,6 @@
 # Terminal Finder Changelog
 
-## [Add Rex Support] - {PR_MERGE_DATE}
+## [Add Rex Support] - 2026-12-07
 
 - Added support for [Rex](https://www.superlogical.com/rex) by Superlogical
 
