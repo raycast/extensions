@@ -1,8 +1,57 @@
 # Model Context Protocol Registry Changelog
 
+## [Add CoPantry MCP Server] - 2026-12-07
+
+- Add CoPantry to the official registry: a household's recipes, pantry, meal plan and shopping lists. Search and save recipes, check what expires soon, plan meals and build a shopping list for what is missing. Hosted Streamable HTTP server at https://api.copantry.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free account.
+
+## [Add Autotouch AI MCP Server] - 2026-12-07
+
+- Add Autotouch AI to the official registry: find accounts and prospects showing intent, read and build Research Tables, create sequences across email, LinkedIn and calls and enroll leads, work tasks, and run lead and CRM operations as the signed-in user. Hosted Streamable HTTP server at https://app.autotouch.ai/api/connected-apps/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Revenue Scout MCP Server] - 2026-12-07
+
+- Add Revenue Scout to the official registry. Find sales leads in public social conversations and inspect their source and fit evidence. Connect directly over Streamable HTTP with OAuth 2.1 sign-in or use the `mcp-remote` fallback.
+
+## [Add iQuota Hotels MCP Server] - 2026-12-07
+
+- Add iQuota Hotels to the official registry: live availability, official rates and direct booking at independent hotels, apartments and villas, paid at the property. 6 tools; a "demo" destination returns a test property. Hosted Streamable HTTP server at https://iquota.io/mcp with no sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Eventtia MCP Server] - 2026-12-07
+
+- Add Eventtia to the official registry: manage events, attendees, registrations, agendas, check-ins and payments from any AI assistant. 51 tools. Hosted Streamable HTTP server at https://connect-mcp.eventtia.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. An Eventtia account is required.
+
+## [Add NodeRings MCP Server] - 2026-12-07
+
+- Add NodeRings to the official registry: official MCP server for NodeRings, a marketplace for VPS providers, founded in 2025. Search live VPS plans, and manage VMs, DNS and support tickets, after OAuth sign-in. Hosted Streamable HTTP server at https://mcp.noderings.com/mcp with OAuth 2.0 (PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+
+## [Add kosa8 MCP Server] - 2026-12-07
+
+- Add kosa8 to the official registry: sealed microVM sandboxes for agents (commands, files, preview URLs, snapshots and forks) with host-enforced egress rules and a signed audit log. Hosted Streamable HTTP server at https://api.kosa8.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A kosa8 account is required; the Starter tier is free with no card.
+
+## [Add Adanos MCP Server] - 2026-12-07
+
+- Add Adanos to the official registry: buzz and sentiment for stocks and ETFs from Reddit, X, News and Polymarket. Hosted Streamable HTTP server at https://adanos.com/mcp with OAuth 2.1 sign-in (dynamic client registration or Client ID Metadata Documents) or an Adanos API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free plan available.
+
+## [Add Scrapfly MCP Server] - 2026-12-06
+
+- Add Scrapfly to the official registry: scrape pages with anti-bot bypass, take screenshots, extract structured data and drive cloud browsers. Hosted Streamable HTTP server at https://mcp.scrapfly.io/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add FinHot MCP Server] - 2026-12-06
+
+- Add FinHot to the official registry: bilingual China and global financial market intelligence with clustered market-moving stories, hot topics, curated updates, daily and weekly briefs, and primary filing and financial wire search. 7 read-only tools. Hosted Streamable HTTP server at https://finhot.wangdada8208.xyz/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.
+
 ## [Add MailVeri MCP Server] - 2026-12-04
 
 - Add MailVeri to the official registry: verify email addresses before sending, with a status, a 0-100 quality score and a forwarding flag for each address, plus credit balance and bulk batch tools. 6 tools. Local stdio server `mailveri-mcp` from PyPI through `uvx`, configured with a `MAILVERI_API_KEY` environment variable.
+
+## [Add efile.technology Sandbox MCP Server] - 2026-12-06
+
+- Add the efile.technology sandbox to the community registry: a sandbox modeled on IRS Modernized e-File for Forms 941, 941-X, 944 and 7004. Local stdio server `mcp-efile-mock` (MIT) through `npx`. Test data only; it never connects to the IRS. Not affiliated with the IRS.
+
+## [Add 234 Native MCP Server] - 2026-12-06
+
+- Add 234 Native to the official registry: design guidance for native iOS apps beyond Apple's Human Interface Guidelines, with screenshots from real apps and notes for SwiftUI and UIKit. Hosted Streamable HTTP server at https://234native.com/api/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
 ## [Add anon.li MCP Server] - 2026-12-04
 

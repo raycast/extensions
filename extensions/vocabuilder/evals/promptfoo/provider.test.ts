@@ -189,10 +189,15 @@ describe("VocabuilderTranslateWordProvider", () => {
   beforeEach(() => {
     for (const name of [
       "GEMINI_API_KEY",
+      "EVAL_GEMINI_BASE_URL",
       "ANTHROPIC_API_KEY",
+      "ANTHROPIC_BASE_URL",
+      "EVAL_ANTHROPIC_BASE_URL",
       "OPENAI_API_KEY",
+      "EVAL_OPENAI_BASE_URL",
       "OPENAI_COMPATIBLE_API_KEY",
       "OPENAI_COMPATIBLE_BASE_URL",
+      "OPENROUTER_API_KEY",
     ]) {
       vi.stubEnv(name, "");
     }
@@ -271,6 +276,37 @@ describe("VocabuilderTranslateWordProvider", () => {
     );
   });
 
+  it("keeps an anthropic candidate on api.anthropic.com when the shell exports ANTHROPIC_BASE_URL", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "sk-ant-eval");
+    vi.stubEnv("ANTHROPIC_BASE_URL", "http://127.0.0.1:8317");
+
+    await callWith(new VocabuilderTranslateWordProvider({ config: { provider: "anthropic" } }));
+    expect(new URL(sentRequest().url).host).toBe("api.anthropic.com");
+  });
+
+  it("sends a gemini candidate to EVAL_GEMINI_BASE_URL when it is set", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "AIza-eval");
+    vi.stubEnv("EVAL_GEMINI_BASE_URL", "http://127.0.0.1:8317");
+
+    await callWith(new VocabuilderTranslateWordProvider({ config: { provider: "gemini" } }));
+    expect(sentRequest().url).toBe("http://127.0.0.1:8317/v1beta/models/gemini-3.5-flash-lite:generateContent");
+  });
+
+  it("sends an openrouter candidate to OpenRouter with OPENROUTER_API_KEY and the given model", async () => {
+    vi.stubEnv("OPENROUTER_API_KEY", "sk-or-eval");
+    vi.stubEnv("OPENAI_API_KEY", "sk-not-this-one");
+
+    await callWith(
+      new VocabuilderTranslateWordProvider({
+        config: { provider: "openrouter", model: "google/gemini-3.5-flash-lite" },
+      }),
+    );
+    const { url, headers, body } = sentRequest();
+    expect(url).toBe("https://openrouter.ai/api/v1/chat/completions");
+    expect(headers.Authorization).toBe("Bearer sk-or-eval");
+    expect(body.model).toBe("google/gemini-3.5-flash-lite");
+  });
+
   it("uses GPT-6 Luna with no reasoning by default and keeps a custom model's effort", async () => {
     vi.stubEnv("OPENAI_API_KEY", "sk-eval");
     await callWith(new VocabuilderTranslateWordProvider({ config: { provider: "openai" } }));
@@ -286,6 +322,24 @@ describe("VocabuilderTranslateWordProvider", () => {
     expect(sentRequest().body).not.toHaveProperty("reasoning_effort");
   });
 
+  it("sends a configured effort with a named model and in place of the default model's effort", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "sk-ant-eval");
+    await callWith(
+      new VocabuilderTranslateWordProvider({
+        config: { provider: "anthropic", model: "claude-opus-5-5", effort: "low" },
+      }),
+    );
+    const named = sentRequest().body;
+    expect(named.model).toBe("claude-opus-5-5");
+    expect(named.output_config).toMatchObject({ effort: "low" });
+
+    fetchMock.mockClear();
+    await callWith(new VocabuilderTranslateWordProvider({ config: { provider: "anthropic", effort: "high" } }));
+    const defaulted = sentRequest().body;
+    expect(defaulted.model).toBe("claude-haiku-5-5");
+    expect(defaulted.output_config).toMatchObject({ effort: "high" });
+  });
+
   it("routes an openai-compatible entry to OPENAI_COMPATIBLE_BASE_URL with its configured model", async () => {
     vi.stubEnv("OPENAI_COMPATIBLE_API_KEY", "local");
     vi.stubEnv("OPENAI_COMPATIBLE_BASE_URL", "http://localhost:11434/v1");
@@ -297,6 +351,40 @@ describe("VocabuilderTranslateWordProvider", () => {
     const { url, body } = sentRequest();
     expect(url).toBe("http://localhost:11434/v1/chat/completions");
     expect(body.model).toBe("llama3");
+  });
+
+  it("projects the pair the lookup actually used when the input was in the target language", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "AIza-eval");
+    const sense = {
+      translation: "мовчазний",
+      partOfSpeech: "adjective",
+      example: "Вони дали мовчазну згоду.",
+      exampleTranslation: "They gave tacit approval.",
+    };
+    for (const payload of [{ senses: [], inputInTargetLanguage: true }, { senses: [sense] }]) {
+      fetchMock.mockResolvedValueOnce(
+        Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(payload) }] } }] }),
+      );
+    }
+    const ukEnVars = {
+      input: "tacit",
+      sourceLanguageCode: "uk",
+      sourceLanguageName: "Ukrainian",
+      targetLanguageCode: "en",
+      targetLanguageName: "English",
+    };
+    const provider = new VocabuilderTranslateWordProvider({ config: { provider: "gemini" } });
+
+    const response = await provider.callApi("tacit", { vars: ukEnVars } as unknown as Parameters<
+      typeof provider.callApi
+    >[1]);
+
+    expect(JSON.parse(response.output as string)).toMatchObject({
+      status: "ok",
+      languagePair: { source: { code: "en" }, target: { code: "uk" } },
+      languagePairSwitched: true,
+      senses: [sense],
+    });
   });
 
   it("surfaces missing-model for an openai-compatible entry without a model", async () => {

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type {
   GenerateTrainingRequest,
   GenericTrainingResult,
@@ -31,6 +32,10 @@ export class TrainingsClient {
   }
 
   async submitTrainingResult(userLanguage: SupportedLanguage, result: GenericTrainingResult): Promise<void> {
-    return this.restClient.post<void>(`/api/languages/${userLanguage.languageCode}/trainings/results`, result);
+    // Each submission is one session; the ID lets the backend apply it once.
+    return this.restClient.post<void>(`/api/languages/${userLanguage.languageCode}/trainings/results`, {
+      ...result,
+      sessionId: randomUUID(),
+    });
   }
 }

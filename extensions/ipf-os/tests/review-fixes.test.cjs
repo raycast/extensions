@@ -13,6 +13,7 @@ function load(file, mocks, DateType = Date) {
   const context = {
     exports: {},
     Date: DateType,
+    URL,
     require(name) {
       assert.ok(Object.hasOwn(mocks, name), `Unexpected dependency: ${name}`);
       return mocks[name];
@@ -613,6 +614,9 @@ function authFixture(tokens, expired = false) {
     accessTokenExpiresAt: new Date(reference + 3600000).toISOString(),
   };
   class Client {
+    constructor(options) {
+      calls.redirectMethod = options.redirectMethod;
+    }
     async getTokens() {
       return tokens;
     }
@@ -622,8 +626,9 @@ function authFixture(tokens, expired = false) {
     async removeTokens() {
       tokens = undefined;
     }
-    async authorizationRequest() {
-      return { codeVerifier: "verifier", redirectURI: "raycast://test" };
+    async authorizationRequest(options) {
+      calls.authorizationRequest = options;
+      return { codeVerifier: "verifier", redirectURI: "https://raycast.com/redirect?packageName=ipf-os" };
     }
     async authorize() {
       calls.connect++;
@@ -631,8 +636,8 @@ function authFixture(tokens, expired = false) {
     }
   }
   const { BrowserHandoffAuthProvider } = load("src/lib/auth/browser-handoff.ts", {
-    "@raycast/api": { OAuth: { PKCEClient: Client, RedirectMethod: { App: "app" } } },
-    "../config": { getWebAppUrl: () => "https://example.com" },
+    "@raycast/api": { OAuth: { PKCEClient: Client, RedirectMethod: { Web: "web" } } },
+    "../config": { getApiBaseUrl: () => "https://api.example.com/api/v1", getWebAppUrl: () => "https://example.com" },
     "../meals/status": {
       refreshMealsStatus: async () => {
         assert.equal(stored, undefined);
@@ -641,8 +646,9 @@ function authFixture(tokens, expired = false) {
       },
     },
     "./token-client": {
-      postForTokens: async (endpoint) => {
+      postForTokens: async (endpoint, payload) => {
         if (endpoint === "/auth/refresh") calls.refresh++;
+        if (endpoint === "/auth/device/token") calls.exchange = payload;
         return renewed;
       },
     },
@@ -707,4 +713,12 @@ test("OAuth token presence preserves reuse and refresh; interactive logout requi
   assert.equal((await loggedOut.provider.getSession()).accessToken, "new-access");
   assert.equal(loggedOut.calls.connect, 1);
   assert.equal(loggedOut.calls.refresh, 0);
+  assert.equal(loggedOut.calls.redirectMethod, "web");
+  assert.equal(loggedOut.calls.authorizationRequest.endpoint, "https://example.com/connect/raycast");
+  assert.deepEqual({ ...loggedOut.calls.authorizationRequest.extraParameters }, { api_origin: "https://api.example.com" });
+  assert.deepEqual({ ...loggedOut.calls.exchange }, {
+    code: "code",
+    codeVerifier: "verifier",
+    redirectUri: "https://raycast.com/redirect?packageName=ipf-os",
+  });
 });

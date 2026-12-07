@@ -25,7 +25,9 @@ const threadSearchFirstPageSize = 10;
 const threadPreviewPageSize = 5;
 const threadDescendantsPageSize = 50;
 const threadPreviewMaxPages = 3;
+const threadOccurrencesPageSize = 50;
 const defaultRequestTimeoutMs = 30_000;
+const sharedSessionIdleMs = 120_000;
 const threadPreviewMaxCharacters = 600;
 const threadReadConcurrency = 12;
 
@@ -139,6 +141,18 @@ type ThreadSearchResponse = {
   backwardsCursor: string | null;
 };
 
+type ThreadSearchOccurrencesParams = {
+  threadId: string;
+  searchTerm: string;
+  cursor?: string | null;
+  limit?: number | null;
+};
+
+type ThreadSearchOccurrencesResponse = {
+  data: CodexThreadSearchOccurrence[];
+  nextCursor: string | null;
+};
+
 type ThreadResponse = {
   thread: CodexThread;
 };
@@ -179,14 +193,11 @@ export type McpServerRuntimeStatus =
 export type CodexMcpServerStatus = {
   name: string;
   authStatus:
-    | "unknown"
-    | "unsupported"
-    | "notLoggedIn"
-    | "bearerToken"
-    | "oAuth";
+    "unknown" | "unsupported" | "notLoggedIn" | "bearerToken" | "oAuth";
   runtimeStatus?: McpServerRuntimeStatus | null;
   pluginId?: string | null;
   tools: Record<string, { name: string; title?: string | null }>;
+  toolsError?: string | null;
   resources: Array<{ name: string; uri: string }>;
   resourceTemplates: Array<{ name: string; uriTemplate: string }>;
   serverInfo: {
@@ -280,6 +291,7 @@ export type CodexRateLimit = {
 type CodexRateLimitsResponse = {
   rateLimits: CodexRateLimit;
   rateLimitsByLimitId: Record<string, CodexRateLimit | undefined> | null;
+  ordinaryUsageAllowed?: boolean | null;
   rateLimitResetCredits: {
     availableCount: number;
     credits: Array<{
@@ -314,6 +326,14 @@ type AppServerMethods = {
     params: ThreadSearchParams;
     result: ThreadSearchResponse;
   };
+  "thread/search/stream": {
+    params: ThreadSearchParams;
+    result: ThreadSearchResponse;
+  };
+  "thread/searchOccurrences": {
+    params: ThreadSearchOccurrencesParams;
+    result: ThreadSearchOccurrencesResponse;
+  };
   "thread/read": { params: ThreadReadParams; result: ThreadResponse };
   "thread/turns/list": {
     params: ThreadTurnsListParams;
@@ -325,6 +345,10 @@ type AppServerMethods = {
   };
   "thread/fork": { params: ThreadForkParams; result: ThreadResponse };
   "thread/archive": {
+    params: ThreadIdParams;
+    result: EmptyResponse;
+  };
+  "thread/delete": {
     params: ThreadIdParams;
     result: EmptyResponse;
   };
@@ -369,6 +393,7 @@ type PendingRequest = {
   resolve: (value: unknown) => void;
   reject: (error: Error) => void;
   timeoutHandle: ReturnType<typeof setTimeout>;
+  onPartial?: (data: unknown) => void;
 };
 
 type AppServerResultResponse = {
@@ -383,15 +408,6 @@ type AppServerErrorResponse = {
     code?: number;
   };
 };
-
-export type CodexThreadStatus =
-  | { type: "notLoaded" }
-  | { type: "idle" }
-  | { type: "systemError" }
-  | {
-      type: "active";
-      activeFlags: Array<"waitingOnApproval" | "waitingOnUserInput">;
-    };
 
 export type CodexThreadSource =
   | "cli"
@@ -430,10 +446,10 @@ export type CodexThread = {
   reasoningEffort: string | null;
   createdAt: number;
   updatedAt: number;
-  status: CodexThreadStatus;
   path: string | null;
   cwd: string;
   cliVersion: string;
+  originator: string | null;
   source: CodexThreadSource;
   agentNickname: string | null;
   agentRole: string | null;
@@ -451,6 +467,21 @@ export type { CodexThreadLatestMessages } from "./messages";
 export type CodexThreadSearchHit = {
   thread: CodexThread;
   snippet: string | null;
+};
+
+export type CodexThreadSearchOccurrence = {
+  turnId: string;
+  itemId: string;
+  snippet: string;
+  // UTF-16 offsets into snippet, end exclusive.
+  snippetMatchRange: { start: number; end: number };
+  turnCursor: string;
+};
+
+export type CodexThreadOccurrences = {
+  occurrences: CodexThreadSearchOccurrence[];
+  // True when maxPages stopped the read before the last page.
+  hasMore: boolean;
 };
 
 export type CodexThreadConversationMessage = {
@@ -516,6 +547,18 @@ type CodexMcpOauthLoginCompletedNotification = {
   params: { name: string; success: boolean; error: string | null };
 };
 
+// Request IDs are always strings here, so partials echo strings.
+type CodexThreadSearchPartialNotification = {
+  method: "thread/search/partial";
+  params: { requestId: string; data: unknown };
+};
+
+type AppServerMessage =
+  | AppServerErrorResponse
+  | AppServerResultResponse
+  | CodexMcpOauthLoginCompletedNotification
+  | CodexThreadSearchPartialNotification;
+
 class CodexAppServerSession {
   private readonly child: ChildProcessWithoutNullStreams;
   private readonly pendingRequests = new Map<string, PendingRequest>();
@@ -580,6 +623,10 @@ class CodexAppServerSession {
     });
   }
 
+  get isRunning(): boolean {
+    return !this.hasExited;
+  }
+
   private rejectPendingRequests(error: Error) {
     this.oauthLoginCompletion?.reject(error);
     for (const pendingRequest of this.pendingRequests.values()) {
@@ -610,7 +657,7 @@ class CodexAppServerSession {
   async request<Method extends keyof AppServerMethods>(
     method: Method,
     params: AppServerMethods[Method]["params"],
-    options?: { timeoutMs?: number },
+    options?: { timeoutMs?: number; onPartial?: (data: unknown) => void },
   ): Promise<AppServerMethods[Method]["result"]> {
     if (this.hasExited) {
       throw new Error("Codex app-server is not running");
@@ -641,6 +688,7 @@ class CodexAppServerSession {
           },
           reject,
           timeoutHandle,
+          onPartial: options?.onPartial,
         });
       },
     );
@@ -711,16 +759,10 @@ class CodexAppServerSession {
   }
 
   private handleStdoutLine(line: string) {
-    let message:
-      | AppServerErrorResponse
-      | AppServerResultResponse
-      | CodexMcpOauthLoginCompletedNotification;
+    let message: AppServerMessage;
 
     try {
-      message = JSON.parse(line) as
-        | AppServerErrorResponse
-        | AppServerResultResponse
-        | CodexMcpOauthLoginCompletedNotification;
+      message = JSON.parse(line) as AppServerMessage;
     } catch {
       return;
     }
@@ -735,6 +777,13 @@ class CodexAppServerSession {
               new Error(message.params.error ?? "MCP sign-in failed"),
             );
         }
+      }
+      // Only a pending request receives partials, so a finished or disposed
+      // search can no longer publish them.
+      if (message.method === "thread/search/partial") {
+        this.pendingRequests
+          .get(message.params.requestId)
+          ?.onPartial?.(message.params.data);
       }
       return;
     }
@@ -801,6 +850,77 @@ async function withCodexAppServerSession<T>(
     signal?.removeEventListener("abort", onAbort);
     await session.dispose();
   }
+}
+
+export type CodexSharedSession = {
+  run<T>(
+    work: (session: CodexAppServerSession) => Promise<T>,
+    signal?: AbortSignal,
+  ): Promise<T>;
+  dispose(): void;
+};
+
+export function createCodexSharedSession(): CodexSharedSession {
+  let current: CodexAppServerSession | undefined;
+  let opening: Promise<CodexAppServerSession> | undefined;
+  let idleTimer: ReturnType<typeof setTimeout> | undefined;
+  let activeRuns = 0;
+  let isClosed = false;
+
+  const open = async () => {
+    const session = new CodexAppServerSession(await resolveCodexCliPath());
+    try {
+      await session.initialize();
+    } catch (error) {
+      void session.dispose();
+      throw error;
+    }
+    if (isClosed) {
+      void session.dispose();
+      throw new Error("Codex session is closed");
+    }
+    current = session;
+    return session;
+  };
+
+  // Concurrent runs share one open; a failed open is not cached.
+  const getSession = async () => {
+    if (current?.isRunning) return current;
+    current = undefined;
+    opening ??= open().finally(() => {
+      opening = undefined;
+    });
+    return opening;
+  };
+
+  return {
+    async run(work, signal) {
+      if (isClosed) throw new Error("Codex session is closed");
+      signal?.throwIfAborted();
+      clearTimeout(idleTimer);
+      activeRuns += 1;
+      try {
+        // An abort only discards the result; the shared process keeps running.
+        const result = await work(await getSession());
+        signal?.throwIfAborted();
+        return result;
+      } finally {
+        activeRuns -= 1;
+        if (activeRuns === 0 && !isClosed) {
+          idleTimer = setTimeout(() => {
+            void current?.dispose();
+            current = undefined;
+          }, sharedSessionIdleMs);
+        }
+      }
+    },
+    dispose() {
+      isClosed = true;
+      clearTimeout(idleTimer);
+      void current?.dispose();
+      current = undefined;
+    },
+  };
 }
 
 let codexHomeResolution: Promise<string> | undefined;
@@ -934,8 +1054,7 @@ export type ReadThreadsResult = {
 };
 
 type ReadThreadOutcome =
-  | { thread: CodexThread }
-  | { unavailableThreadId: string };
+  { thread: CodexThread } | { unavailableThreadId: string };
 
 export async function readThreads(
   threadIds: string[],
@@ -1079,10 +1198,15 @@ export async function searchThreads(
   }
 
   return withCodexAppServerSession(async (session) => {
+    let canStream = true;
+    let finishedEntries: readonly ThreadSearchEntry[] = [];
+    const publish = (entries: readonly ThreadSearchEntry[]) =>
+      onPage?.(normalizeThreadSearchHits(entries, maxThreadCount));
+
     const entries = await collectPaginatedEntries({
-      requestPage: (cursor) => {
+      requestPage: async (cursor) => {
         signal?.throwIfAborted();
-        return session.request("thread/search", {
+        const params: ThreadSearchParams = {
           searchTerm: query,
           archived,
           cursor,
@@ -1092,7 +1216,33 @@ export async function searchThreads(
           sortKey: "updated_at",
           sortDirection: "desc",
           sourceKinds: allSourceKindsFilter,
-        });
+        };
+        if (canStream) {
+          const partialEntries: ThreadSearchEntry[] = [];
+          try {
+            return await session.request("thread/search/stream", params, {
+              onPartial: (data) => {
+                if (!Array.isArray(data) || !data.every(isThreadSearchEntry)) {
+                  return;
+                }
+                // Sorted like the final page, so its arrival mostly adds and
+                // drops rows.
+                partialEntries.push(...data);
+                partialEntries.sort(
+                  (left, right) =>
+                    right.thread.updatedAt - left.thread.updatedAt,
+                );
+                publish([...finishedEntries, ...partialEntries]);
+              },
+            });
+          } catch (error) {
+            if (!isUnknownMethodError(error)) {
+              throw error;
+            }
+            canStream = false;
+          }
+        }
+        return session.request("thread/search", params);
       },
       isEntry: isThreadSearchEntry,
       description: "thread/search",
@@ -1103,8 +1253,10 @@ export async function searchThreads(
             Math.ceil(
               (maxThreadCount - threadSearchFirstPageSize) / threadPageSize,
             ),
-      onPage: (_pageEntries, accumulatedEntries) =>
-        onPage?.(normalizeThreadSearchHits(accumulatedEntries, maxThreadCount)),
+      onPage: (_pageEntries, accumulatedEntries) => {
+        finishedEntries = accumulatedEntries;
+        publish(accumulatedEntries);
+      },
     });
 
     return normalizeThreadSearchHits(entries, maxThreadCount);
@@ -1112,6 +1264,15 @@ export async function searchThreads(
 }
 
 type ThreadSearchEntry = ThreadSearchResponse["data"][number];
+
+// CLIs before 0.171 reject the method name before any search runs.
+function isUnknownMethodError(error: unknown): boolean {
+  return (
+    error instanceof CodexAppServerRequestError &&
+    error.code === -32600 &&
+    error.message.includes(`unknown variant \`${error.method}\``)
+  );
+}
 
 function isThreadSearchEntry(value: unknown): value is ThreadSearchEntry {
   return (
@@ -1141,6 +1302,53 @@ function normalizeThreadSearchHits(
   return Array.from(hitsByThreadId.values()).slice(0, maxResults);
 }
 
+export async function searchThreadOccurrences(
+  threadId: string,
+  searchTerm: string,
+  signal?: AbortSignal,
+  shared?: CodexSharedSession,
+  maxPages = Number.POSITIVE_INFINITY,
+): Promise<CodexThreadOccurrences> {
+  const work = async (session: CodexAppServerSession) => {
+    let nextCursor = null as string | null;
+    const occurrences = await collectPaginatedEntries({
+      requestPage: async (cursor) => {
+        signal?.throwIfAborted();
+        const page = await session.request("thread/searchOccurrences", {
+          threadId,
+          searchTerm,
+          cursor,
+          limit: threadOccurrencesPageSize,
+        });
+        nextCursor = page.nextCursor;
+        return page;
+      },
+      isEntry: isThreadSearchOccurrence,
+      description: "thread/searchOccurrences",
+      maxPages,
+    });
+    return { occurrences, hasMore: nextCursor !== null };
+  };
+  return shared
+    ? shared.run(work, signal)
+    : withCodexAppServerSession(work, signal);
+}
+
+function isThreadSearchOccurrence(
+  value: unknown,
+): value is CodexThreadSearchOccurrence {
+  return (
+    isRecord(value) &&
+    typeof value.turnId === "string" &&
+    typeof value.itemId === "string" &&
+    typeof value.snippet === "string" &&
+    typeof value.turnCursor === "string" &&
+    isRecord(value.snippetMatchRange) &&
+    typeof value.snippetMatchRange.start === "number" &&
+    typeof value.snippetMatchRange.end === "number"
+  );
+}
+
 function normalizeListedThread(thread: CodexThread): CodexThread {
   return {
     id: thread.id,
@@ -1156,10 +1364,10 @@ function normalizeListedThread(thread: CodexThread): CodexThread {
     reasoningEffort: thread.reasoningEffort ?? null,
     createdAt: thread.createdAt,
     updatedAt: thread.updatedAt,
-    status: thread.status,
     path: thread.path,
     cwd: thread.cwd,
     cliVersion: thread.cliVersion,
+    originator: thread.originator ?? null,
     source: thread.source,
     agentNickname: thread.agentNickname,
     agentRole: thread.agentRole,
@@ -1212,8 +1420,10 @@ export async function forkThread(
 
 export async function readLatestThreadMessages(
   threadId: string,
+  signal?: AbortSignal,
+  shared?: CodexSharedSession,
 ): Promise<CodexThreadLatestMessages> {
-  return withCodexAppServerSession(async (session) => {
+  const work = async (session: CodexAppServerSession) => {
     const turns = await listThreadTurnSummaries(session, threadId, {
       limit: threadPreviewPageSize,
       maxPages: threadPreviewMaxPages,
@@ -1225,7 +1435,10 @@ export async function readLatestThreadMessages(
     });
 
     return extractLatestThreadMessages(turns);
-  });
+  };
+  return shared
+    ? shared.run(work, signal)
+    : withCodexAppServerSession(work, signal);
 }
 
 function isAppServerThreadTurn(value: unknown): value is CodexThreadTurn {
@@ -1274,6 +1487,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export async function readThreadConversation(
   threadId: string,
+  signal?: AbortSignal,
 ): Promise<CodexThreadConversation> {
   return withCodexAppServerSession(async (session) => {
     const turns = await listThreadTurnSummaries(session, threadId, {
@@ -1282,7 +1496,31 @@ export async function readThreadConversation(
     });
 
     return extractThreadConversation(turns);
-  });
+  }, signal);
+}
+
+export async function readThreadTurnMessages(
+  threadId: string,
+  turnCursor: string,
+  signal?: AbortSignal,
+): Promise<CodexThreadConversationMessage[]> {
+  return withCodexAppServerSession(async (session) => {
+    const response = await session.request("thread/turns/list", {
+      threadId,
+      cursor: turnCursor,
+      limit: 1,
+      sortDirection: "asc",
+      itemsView: "summary",
+    });
+    if (!isRecord(response) || !Array.isArray(response.data)) {
+      throw new Error("Received an invalid thread/turns/list response");
+    }
+
+    const turns = response.data
+      .filter(isAppServerThreadTurnSummary)
+      .slice(0, 1);
+    return extractThreadConversation(turns).messages;
+  }, signal);
 }
 
 export async function setThreadName(
@@ -1386,6 +1624,14 @@ async function setArchivedThreadName(
 export async function archiveThread(threadId: string): Promise<void> {
   await withCodexAppServerSession(async (session) => {
     await session.request("thread/archive", {
+      threadId,
+    });
+  });
+}
+
+export async function deleteThread(threadId: string): Promise<void> {
+  await withCodexAppServerSession(async (session) => {
+    await session.request("thread/delete", {
       threadId,
     });
   });
