@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add iQuota Hotels MCP Server] - {PR_MERGE_DATE}
+## [Add iQuota Hotels MCP Server] - 2026-12-07
 
 - Add iQuota Hotels to the official registry: live availability, official rates and direct booking at independent hotels, apartments and villas, paid at the property. 6 tools; a "demo" destination returns a test property. Hosted Streamable HTTP server at https://iquota.io/mcp with no sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
