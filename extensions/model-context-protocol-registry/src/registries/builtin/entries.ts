@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "searchapi",
+    title: "SearchApi",
+    description:
+      "Search the web from your AI assistant with SearchApi: Google results, news, maps, shopping, flights, hotels, Amazon, Reddit, YouTube and a lot more (271 tools). This is SearchApi's own hosted server at https://www.searchapi.io/mcp. Raycast connects to it directly over HTTP and other clients go through `mcp-remote`. You sign in with your SearchApi account, so there's no token to paste. The free plan comes with 100 requests.",
+    icon: "https://www.searchapi.io/apple-touch-icon.png",
+    homepage: "https://www.searchapi.io/integrations/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.searchapi.io/mcp"],
+    },
+    remoteUrl: "https://www.searchapi.io/mcp",
+  },
+  {
     name: "chordsi",
     title: "ChordSI",
     description:
