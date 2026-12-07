@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Kitful MCP Server] - 2026-12-07
+
+- Add Kitful: write SEO articles for your site, publish them, and ask about your Google Search Console data. Hosted at https://kitful.ai/mcp with OAuth sign-in.
+
 ## [Add WebRouter MCP Server] - 2026-12-07
 
 - Add WebRouter for keyless web searches and reading a selected result from a local MCP client. Requires uv and Python 3.11 or later.

@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "kitful",
+    title: "Kitful",
+    description:
+      "Write SEO articles in your site's voice and publish them to WordPress, Shopify, Ghost, Framer, a headless blog or a webhook, and ask about your Google Search Console data. Starting an article (20 credits) and publishing each wait for your confirmation; no AI images. Official server run by Kitful. Hosted Streamable HTTP server at https://kitful.ai/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE); a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Kitful account is required: free to create when you sign in (30 credits), paid plans from $39 a month.",
+    icon: "https://kitful.ai/logo.png",
+    homepage: "https://kitful.ai/mcp-server",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://kitful.ai/mcp"],
+    },
+    remoteUrl: "https://kitful.ai/mcp",
+  },
+  {
     name: "keenable",
     title: "Keenable",
     description:
