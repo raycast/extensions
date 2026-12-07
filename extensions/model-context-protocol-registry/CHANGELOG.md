@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Acrium MCP Server] - 2026-12-07
+
+- Add Acrium to the official registry: plugs the AI you already use into Google Ads, nine social platforms, Shopify and inventory. Hosted Streamable HTTP server at https://acriumautomated.com/mcp with OAuth 2.1 sign-in, via an `mcp-remote` connection.
+
 ## [Add Frontitude MCP Server] - 2026-12-07
 
 - Add Frontitude to the official registry: write UX copy from a team's approved wording, character limits and translations. Hosted Streamable HTTP server at https://mcp.frontitude.com/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
