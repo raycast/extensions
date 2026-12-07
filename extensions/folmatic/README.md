@@ -5,7 +5,7 @@ for Mac built for the keyboard, straight from Raycast: open folders, switch tabs
 jump to favorites and tab sets, reveal recent downloads, run saved searches, browse
 tags and run any app command — without touching the mouse.
 
-![The Folmatic command in Raycast, listing its features with their aliases](metadata/folmatic-1.png)
+![The Folmatic command in Raycast, listing its features with their aliases](media/feature-menu.png)
 
 Folmatic is a paid app: a one-time purchase of US$39 (before tax) for two Macs,
 with a free 14-day trial of every feature and no license key needed to start. See

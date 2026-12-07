@@ -884,7 +884,8 @@ export default function Command(
     run?.().finally(() => setRunning(false));
   }, []);
 
-  const { data: installed } = usePromise(isFolmaticInstalled);
+  const { data: installed, isLoading: checking } =
+    usePromise(isFolmaticInstalled);
 
   if (running) return <List isLoading searchBarPlaceholder="Running…" />;
   if (installed === false) return <FolmaticMissing />;
@@ -898,6 +899,7 @@ export default function Command(
       searchText={text}
       onSearchTextChange={setText}
       filtering={false}
+      isLoading={checking}
       isShowingDetail={Boolean(feature?.detail)}
       searchBarPlaceholder={
         feature
@@ -905,14 +907,16 @@ export default function Command(
           : "Feature and arguments — e.g. fav dow, open ~/Code, search readme"
       }
     >
-      {!feature && (
+      {/* Nothing until the install check is done, so the features don't flash up
+          before the "isn't installed" view. */}
+      {!checking && !feature && (
         <>
           <FeatureMenu token={parsed.token} setText={setText} />
           {text.trim() && <FallbackItems text={text} />}
         </>
       )}
-      {FeatureList && <FeatureList arg={parsed.arg} />}
-      {feature && !feature.list && (
+      {!checking && FeatureList && <FeatureList arg={parsed.arg} />}
+      {!checking && feature && !feature.list && (
         <ActionFeatureItems
           feature={feature}
           parsed={parsed}
