@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Revenue Scout MCP Server] - {PR_MERGE_DATE}
+## [Add Revenue Scout MCP Server] - 2026-12-07
 
 - Add Revenue Scout to the official registry. Find sales leads in public social conversations and inspect their source and fit evidence. Connect directly over Streamable HTTP with OAuth 2.1 sign-in or use the `mcp-remote` fallback.
 
