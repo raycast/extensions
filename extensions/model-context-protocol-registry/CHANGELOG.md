@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add TokPortal MCP Server] - {PR_MERGE_DATE}
+## [Add TokPortal MCP Server] - 2026-12-07
 
 - Add TokPortal to the official registry with its npm server and API key setup.
 
