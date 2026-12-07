@@ -1,5 +1,5 @@
 # LinkShelf Changelog
 
-## [Initial Release] - {PR_MERGE_DATE}
+## [Initial Release] - 2026-12-07
 
 Search bookmarks, browse collections, and save links from Raycast with a free LinkShelf account.
