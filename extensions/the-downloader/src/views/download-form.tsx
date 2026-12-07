@@ -996,7 +996,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       await showToast({
         style: Toast.Style.Failure,
         title: "Channel Downloads Not Supported",
-        message: "Paste a link to a single video or a playlist instead.",
+        message: "Paste a link to a single video, a playlist or one of the channel's tabs (Videos, say) instead.",
       });
       return;
     }
@@ -1040,10 +1040,6 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         style: Toast.Style.Failure,
         title: rateCheck.title,
         message: rateCheck.message,
-        primaryAction:
-          rateCheck.session === "guest" && !extras.cookiesFromBrowser
-            ? { title: "Open Extension Preferences", onAction: () => openExtensionPreferences() }
-            : undefined,
       });
       return;
     }
@@ -1133,11 +1129,14 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         failSession(session, toast);
         return;
       }
-      if (list && failure) {
+      if (list && (files.length > 1 || failure)) {
+        // The playlist's own folder, which yt-dlp named; a link with several lists
+        // (a channel's tabs) has one for each, inside the chosen folder.
         const folders = new Set(files.map((file) => path.dirname(file)));
         const listFolder = folders.size === 1 ? path.dirname(files[0]) : folder;
+        // YouTube cutting the playlist short by rate-limiting is no success, and starts the cooldown.
         const notice =
-          isYouTube(submitUrl) && isYouTubeRateLimitError(failure)
+          failure && isYouTube(submitUrl) && isYouTubeRateLimitError(failure)
             ? await recordYouTubeRateLimitHit({
                 url: submitUrl,
                 cookiesFromBrowser: extras.cookiesFromBrowser,
@@ -1145,24 +1144,23 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
                 error: failure,
               })
             : undefined;
-        toast.style = Toast.Style.Failure;
-        toast.title = notice ? notice.title : "Playlist Partially Downloaded";
-        toast.message = `${files.length}${total ? ` of ${total}` : ""} ${noun}${files.length === 1 ? "" : "s"} saved. ${notice ? notice.message : errorSummary(failure, 200)}`;
-        toast.primaryAction = { title: "Open Folder", onAction: () => open(listFolder) };
-        toast.secondaryAction = { title: "Copy Error", onAction: () => Clipboard.copy(failure) };
-        failSession(session, toast);
-        return;
-      }
-      if (list && files.length > 1) {
-        // The playlist's own folder, which yt-dlp named; a link with several lists
-        // (a channel's tabs) has one for each, inside the chosen folder.
-        const folders = new Set(files.map((file) => path.dirname(file)));
-        const listFolder = folders.size === 1 ? path.dirname(files[0]) : folder;
+        if (failure && notice) {
+          toast.style = Toast.Style.Failure;
+          toast.title = notice.title;
+          toast.message = `${files.length}${total ? ` of ${total}` : ""} ${noun}${files.length === 1 ? "" : "s"} saved. ${notice.message}`;
+          toast.primaryAction = { title: "Open Folder", onAction: () => open(listFolder) };
+          toast.secondaryAction = { title: "Copy Error", onAction: () => Clipboard.copy(failure) };
+          failSession(session, toast);
+          return;
+        }
         toast.style = Toast.Style.Success;
         toast.title = "Playlist Downloaded";
-        toast.message = plural(files.length, noun);
+        // Some videos of a playlist are often private or gone: say how many were saved, and why not all.
+        toast.message = failure
+          ? `${files.length}${total ? ` of ${total}` : ""} ${noun}${files.length === 1 ? "" : "s"} saved. ${errorSummary(failure, 200)}`
+          : plural(files.length, noun);
         toast.primaryAction = { title: "Open Folder", onAction: () => open(listFolder) };
-        toast.secondaryAction = undefined;
+        toast.secondaryAction = failure ? { title: "Copy Error", onAction: () => Clipboard.copy(failure) } : undefined;
         succeedSession(session, toast, undefined, { items: files.length, folder: listFolder });
         return;
       }
@@ -1197,14 +1195,11 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           toast.style = Toast.Style.Failure;
           toast.title = notice.title;
           toast.message = notice.message;
-          toast.primaryAction =
-            notice.session === "guest" && !extras.cookiesFromBrowser
-              ? { title: "Open Extension Preferences", onAction: () => openExtensionPreferences() }
-              : undefined;
-          toast.secondaryAction = {
+          toast.primaryAction = {
             title: "Copy Error",
             onAction: () => Clipboard.copy(error instanceof Error ? error.message : String(error)),
           };
+          toast.secondaryAction = undefined;
           failSession(session, toast, error);
           return;
         }
@@ -1482,7 +1477,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
               text={
                 allowChannelDownload()
                   ? `This link holds ${playlist.lists.length} lists (${playlist.lists.slice(0, 4).join(", ")}${playlist.lists.length > 4 ? "…" : ""}), and all of them will be downloaded. To pick single videos, paste one list's own link — a channel's Videos tab, say.`
-                  : "Downloading an entire channel isn't supported. Paste a link to a single video or a single playlist instead."
+                  : "Downloading an entire channel isn't supported. Paste a link to a single video, a playlist or one of the channel's tabs (Videos, say) instead."
               }
             />
           )}

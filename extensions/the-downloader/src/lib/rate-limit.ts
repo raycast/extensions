@@ -16,6 +16,12 @@ const STORAGE_KEY = "the-downloader.yt-rate-limit.v1";
 /** How long an in-flight download reservation holds its slots if a process crashes before settling. */
 export const RESERVATION_TTL_MS = 20 * 60 * 1000;
 
+/** How often a running download renews its reservation, so a long one keeps its slots. */
+const RESERVATION_RENEW_MS = RESERVATION_TTL_MS / 4;
+
+/** A reservation nobody settled stops being renewed after this long. */
+const RESERVATION_MAX_HOLD_MS = 6 * 60 * 60 * 1000;
+
 /** How long positive login evidence for a browser spec is remembered before requiring fresh confirmation. */
 export const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -110,7 +116,11 @@ function parseState(raw: string | undefined): RateLimitState {
   }
 }
 
-/** Serialize storage mutations within one command process so concurrent checks don't overwrite each other. */
+/**
+ * Serialize storage mutations within one command's process. Another command (Fast Download
+ * next to the form) has a lock of its own: its write can still land between this one's read
+ * and write, a window of a few milliseconds.
+ */
 let stateChain: Promise<unknown> = Promise.resolve();
 
 function withStateLock<T>(fn: () => Promise<T>): Promise<T> {
@@ -211,7 +221,7 @@ export function detectYouTubeSession(
 export function sessionLabel(session: YouTubeSessionKind, cookiesConfigured = false): string {
   if (session === "premium") return "your YouTube Premium account";
   if (session === "account") return "your signed-in YouTube account";
-  return cookiesConfigured ? "this session (no signed-in YouTube account detected)" : "a guest session (not signed in)";
+  return cookiesConfigured ? "this session (no signed-in YouTube account detected)" : "a guest session";
 }
 
 /** Format a positive minute count plainly: "1 minute", "23 minutes". */
@@ -220,17 +230,27 @@ export function formatWaitMinutes(minutes: number): string {
   return `${n} minute${n === 1 ? "" : "s"}`;
 }
 
-/** True when a YouTube URL points directly at a channel page or channel tab. */
-export function isYouTubeChannelUrl(url: string): boolean {
+const CHANNEL_PATH = String.raw`\/(?:@[^/]+|channel\/[^/]+|c\/[^/]+|user\/[^/]+)`;
+const WHOLE_CHANNEL_RE = new RegExp(`^${CHANNEL_PATH}(?:\\/(?:featured|playlists))?\\/?$`, "i");
+const CHANNEL_TAB_RE = new RegExp(`^${CHANNEL_PATH}\\/(?:videos|shorts|streams)\\/?$`, "i");
+
+function youTubePathMatches(url: string, pattern: RegExp): boolean {
   if (!isYouTube(url)) return false;
   try {
-    const pathname = new URL(normalizeUrl(url)).pathname;
-    return /^\/(@[^/]+|channel\/[^/]+|c\/[^/]+|user\/[^/]+)(\/(videos|shorts|streams|live|playlists|featured)?)?\/?$/i.test(
-      pathname,
-    );
+    return pattern.test(new URL(normalizeUrl(url)).pathname);
   } catch {
     return false;
   }
+}
+
+/** True for a whole YouTube channel: its home page or its list of playlists, each of which holds several lists. */
+export function isYouTubeChannelUrl(url: string): boolean {
+  return youTubePathMatches(url, WHOLE_CHANNEL_RE);
+}
+
+/** True for one tab of a YouTube channel (Videos, Shorts, Live): a single list, downloaded like a playlist. */
+export function isYouTubeChannelTabUrl(url: string): boolean {
+  return youTubePathMatches(url, CHANNEL_TAB_RE);
 }
 
 /** True when a YouTube URL is a pure playlist URL (not a single `watch?v=…&list=…` video). */
@@ -295,9 +315,28 @@ function buildCooldownMessage(session: YouTubeSessionKind, waitMinutes: number, 
   if (session === "guest") {
     return cookiesConfigured
       ? `YouTube recently rate-limited this session. Try again in ${wait}.`
-      : `YouTube recently rate-limited this IP (${sessionLabel(session)}). Try again in ${wait}, or turn on Video: Browser Cookies in preferences.`;
+      : `YouTube recently rate-limited this connection. Try again in ${wait}.`;
   }
   return `YouTube recently asked to slow down. Downloads are paused to protect ${sessionLabel(session)} from blocks — try again in ${wait}.`;
+}
+
+/**
+ * When the cooldown that applies ends (0 for none). A download that sends browser cookies waits
+ * out the account's cooldown and the connection's, whichever ends later: the cookies are the same
+ * ones whether or not the login is still remembered, and the requests leave from the same address.
+ */
+function cooldownEnd(state: RateLimitState, cookiesConfigured: boolean): number {
+  const guest = state.cooldownUntil?.guest ?? 0;
+  return cookiesConfigured ? Math.max(guest, state.cooldownUntil?.account ?? 0) : guest;
+}
+
+/** Drop cooldowns that have run out. */
+function clearExpiredCooldowns(state: RateLimitState, now: number): void {
+  if (!state.cooldownUntil) return;
+  for (const bucket of ["guest", "account"] as const) {
+    const until = state.cooldownUntil[bucket];
+    if (until !== undefined && until <= now) delete state.cooldownUntil[bucket];
+  }
 }
 
 /**
@@ -319,9 +358,8 @@ export function checkYouTubeCooldown(opts: {
     const state = await loadState();
     const remembered = getRememberedSession(state, spec, now);
     const session = detectYouTubeSession(spec, undefined, remembered);
-    const bucketKey = bucketFor(session);
-    const cooldownUntil = state.cooldownUntil?.[bucketKey];
-    if (cooldownUntil && cooldownUntil > now) {
+    const cooldownUntil = cooldownEnd(state, Boolean(spec));
+    if (cooldownUntil > now) {
       const waitMinutes = Math.max(1, Math.ceil((cooldownUntil - now) / 60_000));
       return {
         blocked: true,
@@ -364,7 +402,6 @@ function evaluateBudget(
     count?: number;
     video?: Partial<Pick<Video, "formats" | "availability" | "age_limit">>;
     now: number;
-    reserve: boolean;
   },
 ): RateLimitCheck {
   const { now } = opts;
@@ -383,8 +420,8 @@ function evaluateBudget(
   const remaining = Math.max(0, limit - used);
 
   // 1. Active protective cooldown from a previous YouTube 429 / bot-check / CDN block.
-  const cooldownUntil = state.cooldownUntil?.[bucketKey];
-  if (cooldownUntil && cooldownUntil > now) {
+  const cooldownUntil = cooldownEnd(state, Boolean(spec));
+  if (cooldownUntil > now) {
     const waitMinutes = Math.max(1, Math.ceil((cooldownUntil - now) / 60_000));
     return {
       allowed: false,
@@ -398,9 +435,7 @@ function evaluateBudget(
       remaining,
     };
   }
-  if (cooldownUntil && cooldownUntil <= now && state.cooldownUntil) {
-    delete state.cooldownUntil[bucketKey];
-  }
+  clearExpiredCooldowns(state, now);
 
   // 2. Rolling 1-hour safety budget (including in-flight reservations).
   const requested = Math.max(1, Math.floor(opts.count ?? 1));
@@ -429,7 +464,7 @@ function evaluateBudget(
         : session === "guest"
           ? spec
             ? `Reached the safe hourly limit (${limit} YouTube videos/hour). Try again in ${wait}.`
-            : `Reached the safe hourly limit for ${label} (${limit} videos/hour). Try again in ${wait}, or turn on Video: Browser Cookies for your signed-in account.`
+            : `Reached the safe hourly limit for ${label} (${limit} videos/hour). Try again in ${wait}.`
           : `Reached the safe hourly limit for ${label} (${limit} videos/hour) to protect your account from blocks. Try again in ${wait}.`;
     return {
       allowed: false,
@@ -444,45 +479,58 @@ function evaluateBudget(
     };
   }
 
-  if (opts.reserve) {
-    const reservationId = randomUUID();
-    state.reservations = [
-      ...reservations,
-      { id: reservationId, bucket: bucketKey, count: requested, expiresAt: now + RESERVATION_TTL_MS },
-    ];
-    return {
-      allowed: true,
-      session,
-      reservationId,
-      limit,
-      used: used + requested,
-      remaining: Math.max(0, limit - (used + requested)),
-    };
-  }
+  const reservationId = randomUUID();
+  state.reservations = [
+    ...reservations,
+    { id: reservationId, bucket: bucketKey, count: requested, expiresAt: now + RESERVATION_TTL_MS },
+  ];
+  return {
+    allowed: true,
+    session,
+    reservationId,
+    limit,
+    used: used + requested,
+    remaining: Math.max(0, limit - (used + requested)),
+  };
+}
 
-  return { allowed: true, session, limit, used, remaining };
+/** The reservations this process made and hasn't settled: what each holds, and the timer that renews it. */
+const held = new Map<string, { bucket: SessionBucket; count: number; timer: ReturnType<typeof setInterval> }>();
+
+function hold(id: string, bucket: SessionBucket, count: number): void {
+  const since = Date.now();
+  const timer = setInterval(() => {
+    if (Date.now() - since > RESERVATION_MAX_HOLD_MS) release(id);
+    else void renewYouTubeReservation(id).catch(() => undefined);
+  }, RESERVATION_RENEW_MS);
+  // The timer alone must not keep a command alive.
+  timer.unref?.();
+  held.set(id, { bucket, count, timer });
+}
+
+function release(id: string): { bucket: SessionBucket; count: number } | undefined {
+  const mine = held.get(id);
+  if (!mine) return undefined;
+  clearInterval(mine.timer);
+  held.delete(id);
+  return mine;
 }
 
 /**
- * Check whether a YouTube download of `count` item(s) is safe to start right now without reserving slots.
+ * Push a running download's reservation another `RESERVATION_TTL_MS` ahead, putting it back when
+ * another command already dropped it as expired. Runs on a timer from `reserveYouTubeDownload`
+ * until the reservation is settled, so a download longer than the window keeps its slots.
  */
-export function checkYouTubeRateLimit(opts: {
-  url: string;
-  cookiesFromBrowser?: string;
-  count?: number;
-  video?: Partial<Pick<Video, "formats" | "availability" | "age_limit">>;
-  now?: number;
-}): Promise<RateLimitCheck> {
-  const now = opts.now ?? Date.now();
-  const spec = opts.cookiesFromBrowser?.trim();
-  if (!limitsEnabled() || !isYouTube(opts.url)) {
-    return Promise.resolve({ allowed: true, session: detectYouTubeSession(spec, opts.video) });
-  }
+export function renewYouTubeReservation(reservationId: string, now = Date.now()): Promise<void> {
   return withStateLock(async () => {
+    const mine = held.get(reservationId);
+    if (!mine) return;
     const state = await loadState();
-    const result = evaluateBudget(state, { ...opts, now, reserve: false });
+    state.reservations = [
+      ...pruneReservations(state.reservations, now).filter((r) => r.id !== reservationId),
+      { id: reservationId, bucket: mine.bucket, count: mine.count, expiresAt: now + RESERVATION_TTL_MS },
+    ];
     await saveState(state);
-    return result;
   });
 }
 
@@ -505,8 +553,12 @@ export function reserveYouTubeDownload(opts: {
   }
   return withStateLock(async () => {
     const state = await loadState();
-    const result = evaluateBudget(state, { ...opts, now, reserve: true });
+    const result = evaluateBudget(state, { ...opts, now });
     await saveState(state);
+    if (result.allowed && result.reservationId) {
+      const made = state.reservations?.find((r) => r.id === result.reservationId);
+      if (made) hold(made.id, made.bucket, made.count);
+    }
     return result;
   });
 }
@@ -514,6 +566,8 @@ export function reserveYouTubeDownload(opts: {
 /**
  * Release a reservation and record the exact number of downloads that actually completed
  * (`0` on immediate failure/cancel before any file saved, or `N` on success/partial playlist/mid-run Stop).
+ * The files count even when the stored reservation is gone (expired and dropped by another command):
+ * this process still knows which session it was for.
  */
 export function settleYouTubeReservation(opts: {
   reservationId?: string;
@@ -523,42 +577,21 @@ export function settleYouTubeReservation(opts: {
   if (!opts.reservationId) return Promise.resolve();
   const now = opts.now ?? Date.now();
   const count = Math.max(0, Math.floor(opts.actualCount));
+  // Stop renewing right away: a renewal queued behind this would put the reservation back.
+  const mine = release(opts.reservationId);
   return withStateLock(async () => {
     const state = await loadState();
     const existing = state.reservations ?? [];
-    const found = existing.find((r) => r.id === opts.reservationId);
+    const bucket = existing.find((r) => r.id === opts.reservationId)?.bucket ?? mine?.bucket;
     state.reservations = pruneReservations(
       existing.filter((r) => r.id !== opts.reservationId),
       now,
     );
-    if (found && count > 0) {
-      const pruned = pruneTimestamps(state[found.bucket], now);
+    if (bucket && count > 0) {
+      const pruned = pruneTimestamps(state[bucket], now);
       for (let i = 0; i < count; i++) pruned.push(now);
-      state[found.bucket] = pruned;
+      state[bucket] = pruned;
     }
-    await saveState(state);
-  });
-}
-
-/** Record `count` completed YouTube video/audio downloads in the rolling hourly window. */
-export function recordYouTubeDownload(opts: {
-  url: string;
-  cookiesFromBrowser?: string;
-  count?: number;
-  video?: Partial<Pick<Video, "formats" | "availability" | "age_limit">>;
-  now?: number;
-}): Promise<void> {
-  if (!limitsEnabled() || !isYouTube(opts.url)) return Promise.resolve();
-  const now = opts.now ?? Date.now();
-  const count = Math.max(1, Math.floor(opts.count ?? 1));
-  const spec = opts.cookiesFromBrowser?.trim();
-  return withStateLock(async () => {
-    const state = await loadState();
-    const session = recordEvidenceOnState(state, spec, opts.video, now);
-    const bucketKey = bucketFor(session);
-    const pruned = pruneTimestamps(state[bucketKey], now);
-    for (let i = 0; i < count; i++) pruned.push(now);
-    state[bucketKey] = pruned;
     await saveState(state);
   });
 }
@@ -624,7 +657,7 @@ export function recordYouTubeRateLimitHit(opts: {
       session === "guest"
         ? spec
           ? `YouTube rate-limited this session. Try again in ${wait}.`
-          : `YouTube rate-limited this IP (${sessionLabel(session)}). Try again in ${wait}, or turn on Video: Browser Cookies in preferences.`
+          : `YouTube rate-limited this connection. Try again in ${wait}.`
         : `YouTube temporarily limited requests for ${sessionLabel(session)}. Downloads are paused to protect your account from blocks — try again in ${wait}.`;
     return {
       session,
