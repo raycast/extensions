@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "omnisocials",
+    title: "OmniSocials",
+    description:
+      "Schedule and publish posts on 13 social networks from your AI assistant: Instagram, Facebook, LinkedIn (profile and company page), YouTube, TikTok, X, Pinterest, Bluesky, Threads, Mastodon, Google Business, Telegram and Discord. Upload images, videos and PDFs, see the content calendar and the best times to post, read post and account analytics, read and answer comments and DMs, set up comment-to-DM automations, and send posts through an approval flow. Posts stay drafts unless you ask to publish. Official server run by OmniSocials. Hosted Streamable HTTP server at https://mcp.omnisocials.com with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (dynamic client registration and PKCE), or an OmniSocials API key as a Bearer token. An OmniSocials account is required.",
+    icon: "https://omnisocials.com/apple-touch-icon.png",
+    homepage: "https://omnisocials.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.omnisocials.com"],
+    },
+    remoteUrl: "https://mcp.omnisocials.com",
+  },
+  {
     name: "searchapi",
     title: "SearchApi",
     description:
