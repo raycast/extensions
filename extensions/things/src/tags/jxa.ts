@@ -19,8 +19,8 @@ export type Command =
   | { op: 'delete'; id: string }
   | { op: 'merge'; sourceId: string; targetId: string };
 
-export function jxaMain(cmd: Command): unknown {
-  const T = Application('Things3');
+export function jxaMain(cmd: Command, appId: string): unknown {
+  const T = Application(appId);
   const collections = (): any[] => [
     T.toDos,
     T.projects,
@@ -122,7 +122,8 @@ export function jxaMain(cmd: Command): unknown {
   }
 }
 
-// The command goes in as a JSON literal, which is valid JavaScript, so names need no escaping.
-export function buildScript(cmd: Command): string {
-  return `JSON.stringify((${jxaMain.toString()})(${JSON.stringify(cmd)}) ?? null);`;
+// The command and app identifier go in as JSON literals, which are valid JavaScript, so names need no escaping.
+// `appId` is the bundle identifier of the Things app chosen in the extension preferences (Things or Things Beta).
+export function buildScript(cmd: Command, appId: string): string {
+  return `JSON.stringify((${jxaMain.toString()})(${JSON.stringify(cmd)}, ${JSON.stringify(appId)}) ?? null);`;
 }

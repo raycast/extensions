@@ -1,3 +1,4 @@
+import { getPreferenceValues } from '@raycast/api';
 import { runAppleScript } from '@raycast/utils';
 import { buildScript, type Command } from './jxa';
 import { countUsage, itemTagLists, type Tag } from './model';
@@ -8,7 +9,10 @@ type RawSnapshot = {
 };
 
 async function jxa<T>(cmd: Command): Promise<T> {
-  return JSON.parse(await runAppleScript(buildScript(cmd), { language: 'JavaScript', timeout: 60_000 }));
+  const { thingsAppIdentifier } = getPreferenceValues<Preferences>();
+  return JSON.parse(
+    await runAppleScript(buildScript(cmd, thingsAppIdentifier), { language: 'JavaScript', timeout: 60_000 }),
+  );
 }
 
 export type Snapshot = { tags: Tag[]; items: string[][] };
