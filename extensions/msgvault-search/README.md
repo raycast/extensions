@@ -1,4 +1,4 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+<img src="media/icon.svg" width="64" height="64" alt="">
 
 # Msgvault Search
 
@@ -15,13 +15,5 @@ This extension does nothing on its own. It needs msgvault installed, with at lea
 ## Usage
 
 - Type a Gmail-like query: `from:`, `subject:`, `has:attachment`, `newer_than:30d`, …
-- **Enter** on an email exports it with `msgvault export-eml` and opens the `.eml` in Mail.
+- **Enter** on an email exports it with `msgvault export-eml` and opens the `.eml` in Apple Mail.
 - **Enter** on an iMessage/SMS result opens it in the msgvault web UI.
-
-## Development
-
-```bash
-npm install
-npm run dev   # loads the extension into Raycast
-npm run lint
-```
