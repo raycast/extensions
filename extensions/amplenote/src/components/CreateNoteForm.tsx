@@ -13,7 +13,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { showFailureToast, usePromise } from "@raycast/utils";
+import { showFailureToast, useForm, usePromise } from "@raycast/utils";
 import { useRef, useState } from "react";
 import { describeNoteSteps, normalizeTag, NoteStep, noteAppUrl, Tag, TAG_PATTERN } from "../lib/api";
 import { amplenote } from "../lib/amplenote";
@@ -31,36 +31,35 @@ type Values = {
 
 function NewTagForm(props: { existing: string[]; onCreate: (tag: string) => void }) {
   const { pop } = useNavigation();
-  const [error, setError] = useState<string>();
-
-  const submit = ({ tag }: { tag: string }) => {
-    const normalized = normalizeTag(tag);
-    if (!TAG_PATTERN.test(normalized)) {
-      setError("Use lowercase letters, numbers, and dashes, with / to nest a tag");
-      return;
-    }
-    props.onCreate(normalized);
-    pop();
-  };
+  const { handleSubmit, itemProps } = useForm<{ tag: string }>({
+    initialValues: { tag: "" },
+    validation: {
+      tag: (value) => {
+        const normalized = normalizeTag(value ?? "");
+        if (!TAG_PATTERN.test(normalized)) return "Use lowercase letters, numbers, and dashes, with / to nest a tag";
+        if (props.existing.includes(normalized)) return "This tag already exists";
+      },
+    },
+    onSubmit: ({ tag }) => {
+      props.onCreate(normalizeTag(tag));
+      pop();
+    },
+  });
 
   return (
     <Form
       navigationTitle="Create New Tag"
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Add Tag" icon={Icon.Tag} onSubmit={submit} />
+          <Action.SubmitForm title="Add Tag" icon={Icon.Tag} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
       <Form.TextField
-        id="tag"
+        {...itemProps.tag}
         title="Tag"
         placeholder="project-x or area/work"
         info="Lowercase letters, numbers, and dashes. Use / to nest a tag under another."
-        error={error}
-        onChange={(value) =>
-          setError(props.existing.includes(normalizeTag(value)) ? "This tag already exists" : undefined)
-        }
         autoFocus
       />
     </Form>
@@ -77,7 +76,6 @@ export default function CreateNoteForm(props: {
   const loadedTags = usePromise(amplenote.getTags, [], { execute: !props.tags });
   const domains = usePromise(amplenote.getTaskDomains);
   const tags = props.tags ? { data: props.tags, isLoading: false } : loadedTags;
-  const [nameError, setNameError] = useState<string>();
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [newTags, setNewTags] = useState<string[]>([]);
   const existingTags = (tags.data ?? []).map((tag) => tag.text);
@@ -127,10 +125,6 @@ export default function CreateNoteForm(props: {
       return;
     }
     const name = values.name.trim();
-    if (!name) {
-      setNameError("Enter a title");
-      return;
-    }
     if (maybeCreated.current) {
       const again = await confirmAlert({
         title: "Create the note again?",
@@ -169,17 +163,24 @@ export default function CreateNoteForm(props: {
     await finish(noteUUID, name, steps, values);
   };
 
-  const submit = async (values: Values) => {
-    if (busy.current) return;
-    busy.current = true;
-    setSaving(true);
-    try {
-      await save(values);
-    } finally {
-      busy.current = false;
-      setSaving(false);
-    }
-  };
+  const { handleSubmit, itemProps } = useForm<Values>({
+    initialValues: { name: props.name ?? "" },
+    validation: {
+      // A pending retry only repeats the failed steps, so the title no longer matters.
+      name: (value) => (pending || value?.trim() ? undefined : "Enter a title"),
+    },
+    onSubmit: async (values) => {
+      if (busy.current) return;
+      busy.current = true;
+      setSaving(true);
+      try {
+        await save(values);
+      } finally {
+        busy.current = false;
+        setSaving(false);
+      }
+    },
+  });
 
   return (
     <Form
@@ -190,7 +191,7 @@ export default function CreateNoteForm(props: {
           <Action.SubmitForm
             title={pending ? "Retry" : "Create Note"}
             icon={pending ? Icon.ArrowClockwise : Icon.NewDocument}
-            onSubmit={submit}
+            onSubmit={handleSubmit}
           />
           <Action.Push
             title="Create New Tag"
@@ -207,15 +208,7 @@ export default function CreateNoteForm(props: {
           text={`"${pending.name}" was created, but the extension could not ${describeNoteSteps(pending.steps)}. Press ⌘↵ to retry only that step. Other changes in this form are not applied anymore.`}
         />
       ) : null}
-      <Form.TextField
-        id="name"
-        title="Title"
-        placeholder="Note title"
-        defaultValue={props.name}
-        error={nameError}
-        onChange={() => setNameError(undefined)}
-        autoFocus
-      />
+      <Form.TextField {...itemProps.name} title="Title" placeholder="Note title" autoFocus />
       <Form.TagPicker
         id="tags"
         title="Tags"

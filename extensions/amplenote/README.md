@@ -25,4 +25,4 @@ Mention `@amplenote` in AI Chat to search and read notes, jot things down in you
 
 ## Privacy
 
-Notes and tasks are only kept in memory while a command is open. Note content is loaded on demand and never written to disk. The only thing the extension stores is your list of highlighted tags.
+Notes and tasks are only kept in memory while a command is open. Note content is loaded on demand and never written to disk. Raycast also saves your extension preferences, highlighted tags, and remembered form choices (the task domain for new notes and tasks, and whether to open a new note in Amplenote).

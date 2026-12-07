@@ -7,6 +7,7 @@ import { useTaskChanges } from "../lib/useTaskChanges";
 import { useHighlightedTags } from "../lib/tags";
 import AddTaskForm from "./AddTaskForm";
 import ConnectionErrorView, { isConnectionError } from "./ConnectionErrorView";
+import LoadErrorEmptyView from "./LoadErrorEmptyView";
 import TaskListItem from "./TaskListItem";
 
 export default function NoteTasks(props: { note: Note; tags?: Tag[]; onTasksChanged?: () => void }) {
@@ -22,34 +23,42 @@ export default function NoteTasks(props: { note: Note; tags?: Tag[]; onTasksChan
 
   return (
     <List navigationTitle={noteTitle(note)} isLoading={tasks.isLoading} searchBarPlaceholder="Filter tasks">
-      <List.EmptyView
-        icon={Icon.CheckCircle}
-        title="No open tasks in this note"
-        actions={
-          <ActionPanel>
-            <Action.Push
-              title="Add Task"
-              icon={Icon.Plus}
-              target={
-                <AddTaskForm
-                  navigationTitle="Add Task"
-                  note={note}
-                  onCreated={() => {
-                    void tasks.revalidate();
-                    props.onTasksChanged?.();
-                  }}
-                />
-              }
-            />
-            <Action.Open
-              title="Open Note in Amplenote"
-              icon={Icon.AppWindow}
-              target={noteAppUrl(note.uuid)}
-              shortcut={Keyboard.Shortcut.Common.Open}
-            />
-          </ActionPanel>
-        }
-      />
+      {tasks.error && !tasks.data ? (
+        <LoadErrorEmptyView
+          title="Could not load this note's tasks"
+          error={tasks.error}
+          onRetry={() => changes.refresh(tasks.revalidate)}
+        />
+      ) : (
+        <List.EmptyView
+          icon={Icon.CheckCircle}
+          title="No open tasks in this note"
+          actions={
+            <ActionPanel>
+              <Action.Push
+                title="Add Task"
+                icon={Icon.Plus}
+                target={
+                  <AddTaskForm
+                    navigationTitle="Add Task"
+                    note={note}
+                    onCreated={() => {
+                      void tasks.revalidate();
+                      props.onTasksChanged?.();
+                    }}
+                  />
+                }
+              />
+              <Action.Open
+                title="Open Note in Amplenote"
+                icon={Icon.AppWindow}
+                target={noteAppUrl(note.uuid)}
+                shortcut={Keyboard.Shortcut.Common.Open}
+              />
+            </ActionPanel>
+          }
+        />
+      )}
       {visible.map((task) => (
         <TaskListItem
           key={task.uuid}

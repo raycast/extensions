@@ -2,6 +2,7 @@ import { Action, ActionPanel, Color, Icon, Keyboard, List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useMemo, useState } from "react";
 import ConnectionErrorView, { isConnectionError } from "./components/ConnectionErrorView";
+import LoadErrorEmptyView from "./components/LoadErrorEmptyView";
 import TagDropdown, { UntaggedItem } from "./components/TagDropdown";
 import TaskListItem from "./components/TaskListItem";
 import { Note, nowSeconds, Task } from "./lib/api";
@@ -84,6 +85,8 @@ export default function SearchTasks() {
       .entries(),
   ];
 
+  const loadError = showCompleted ? (completed.data ? undefined : completed.error) : data.data ? undefined : data.error;
+
   const hiddenToggle = (
     <Action
       title={showHidden ? "Hide Hidden Tasks" : "Show Hidden Tasks"}
@@ -131,28 +134,36 @@ export default function SearchTasks() {
         />
       }
     >
-      <List.EmptyView
-        icon={Icon.CheckCircle}
-        title={showCompleted ? "No completed tasks" : "No open tasks"}
-        description={
-          showCompleted
-            ? `Nothing completed in the last ${COMPLETED_DAYS} days.`
-            : hiddenCount > 0
-              ? `${hiddenCount} hidden ${hiddenCount === 1 ? "task" : "tasks"}. Press ⌘⇧H to show ${hiddenCount === 1 ? "it" : "them"}.`
-              : "Nothing matches this filter."
-        }
-        actions={
-          <ActionPanel>
-            {hiddenToggle}
-            <Action
-              title="Refresh"
-              icon={Icon.ArrowClockwise}
-              shortcut={Keyboard.Shortcut.Common.Refresh}
-              onAction={refresh}
-            />
-          </ActionPanel>
-        }
-      />
+      {loadError ? (
+        <LoadErrorEmptyView
+          title={showCompleted ? "Could not load completed tasks" : "Could not load tasks"}
+          error={loadError}
+          onRetry={refresh}
+        />
+      ) : (
+        <List.EmptyView
+          icon={Icon.CheckCircle}
+          title={showCompleted ? "No completed tasks" : "No open tasks"}
+          description={
+            showCompleted
+              ? `Nothing completed in the last ${COMPLETED_DAYS} days.`
+              : hiddenCount > 0
+                ? `${hiddenCount} hidden ${hiddenCount === 1 ? "task" : "tasks"}. Press ⌘⇧H to show ${hiddenCount === 1 ? "it" : "them"}.`
+                : "Nothing matches this filter."
+          }
+          actions={
+            <ActionPanel>
+              {hiddenToggle}
+              <Action
+                title="Refresh"
+                icon={Icon.ArrowClockwise}
+                shortcut={Keyboard.Shortcut.Common.Refresh}
+                onAction={refresh}
+              />
+            </ActionPanel>
+          }
+        />
+      )}
       {showCompleted
         ? completedDays.map(([day, tasks]) => (
             <List.Section key={day} title={day} subtitle={`${tasks.length}`}>

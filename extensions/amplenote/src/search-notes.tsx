@@ -3,6 +3,7 @@ import { usePromise } from "@raycast/utils";
 import { useState } from "react";
 import ConnectionErrorView, { isConnectionError } from "./components/ConnectionErrorView";
 import CreateNoteForm from "./components/CreateNoteForm";
+import LoadErrorEmptyView from "./components/LoadErrorEmptyView";
 import NoteView from "./components/NoteView";
 import TagDropdown, { NoteFilterItems } from "./components/TagDropdown";
 import { NoteCopyActions, NoteOpenActions } from "./components/NoteActions";
@@ -62,6 +63,7 @@ export default function SearchNotes() {
   }
 
   const source = query ? search.data : notes.data;
+  const loadError = source ? undefined : query ? search.error : notes.error;
   const results = filterNotesByTag(source ?? [], filter);
   const refresh = () => {
     notes.revalidate();
@@ -87,28 +89,36 @@ export default function SearchNotes() {
         />
       }
     >
-      <List.EmptyView
-        icon={Icon.MagnifyingGlass}
-        title={query ? "No matching notes" : "No notes"}
-        description={filter !== ALL ? "Try another tag filter." : undefined}
-        actions={
-          <ActionPanel>
-            <Action.Push
-              title="Create Note"
-              icon={Icon.NewDocument}
-              target={
-                <CreateNoteForm navigationTitle="Create Note" name={query} tags={tags.data} onCreated={refresh} />
-              }
-            />
-            <Action
-              title="Refresh"
-              icon={Icon.ArrowClockwise}
-              shortcut={Keyboard.Shortcut.Common.Refresh}
-              onAction={refresh}
-            />
-          </ActionPanel>
-        }
-      />
+      {loadError ? (
+        <LoadErrorEmptyView
+          title={query ? "Could not search notes" : "Could not load notes"}
+          error={loadError}
+          onRetry={refresh}
+        />
+      ) : (
+        <List.EmptyView
+          icon={Icon.MagnifyingGlass}
+          title={query ? "No matching notes" : "No notes"}
+          description={filter !== ALL ? "Try another tag filter." : undefined}
+          actions={
+            <ActionPanel>
+              <Action.Push
+                title="Create Note"
+                icon={Icon.NewDocument}
+                target={
+                  <CreateNoteForm navigationTitle="Create Note" name={query} tags={tags.data} onCreated={refresh} />
+                }
+              />
+              <Action
+                title="Refresh"
+                icon={Icon.ArrowClockwise}
+                shortcut={Keyboard.Shortcut.Common.Refresh}
+                onAction={refresh}
+              />
+            </ActionPanel>
+          }
+        />
+      )}
       <List.Section title={query ? "Search Results" : sectionTitle(sort)} subtitle={`${results.length}`}>
         {results.map((note) => {
           const sortedTags = [...note.tags].sort((a, b) => Number(isHighlighted(b)) - Number(isHighlighted(a)));

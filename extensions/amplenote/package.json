@@ -123,7 +123,8 @@
       "type": "password",
       "required": true,
       "title": "MCP Token",
-      "description": "The bearer token shown in Amplenote's MCP server settings."
+      "description": "The bearer token shown in Amplenote's MCP server settings.",
+      "placeholder": "Paste Your MCP Token"
     },
     {
       "name": "mcpUrl",
@@ -131,6 +132,7 @@
       "required": false,
       "title": "MCP Server URL",
       "description": "Address of Amplenote's local MCP server.",
+      "placeholder": "http://127.0.0.1:39377/mcp",
       "default": "http://127.0.0.1:39377/mcp"
     },
     {
@@ -139,6 +141,7 @@
       "required": false,
       "title": "Daily Jot Tag",
       "description": "Tag Amplenote uses for Daily Jot notes.",
+      "placeholder": "daily-jots",
       "default": "daily-jots"
     }
   ],
@@ -579,6 +582,232 @@
                 },
                 "startDate": {
                   "includes": "08:30"
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@amplenote mark the invoice task as done",
+        "mocks": {
+          "search-tasks": {
+            "view": "open",
+            "total": 1,
+            "tasks": [
+              {
+                "taskUUID": "task-invoice",
+                "title": "Send invoice",
+                "noteUUID": "note-work",
+                "noteName": "Work",
+                "group": "overdue",
+                "startAt": null,
+                "deadline": "2026-10-10T09:00:00.000Z",
+                "completedAt": null,
+                "important": true,
+                "urgent": false
+              }
+            ]
+          },
+          "complete-task": {
+            "taskUUID": "task-invoice",
+            "title": "Send invoice",
+            "status": "completed"
+          },
+          "get-daily-jot": {
+            "date": "2026-10-19",
+            "weekday": "Monday",
+            "currentTime": "10:00",
+            "timeZone": "Europe/Berlin",
+            "dailyJot": {
+              "name": "October 19th, 2026",
+              "exists": true,
+              "noteUUID": "note-jot",
+              "url": "https://www.amplenote.com/notes/note-jot"
+            }
+          },
+          "list-tags": [
+            {
+              "tag": "work",
+              "noteCount": 12
+            }
+          ]
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "complete-task",
+              "arguments": {
+                "taskUUID": "task-invoice"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@amplenote reopen the invoice task I completed, it isn't done yet",
+        "mocks": {
+          "search-tasks": {
+            "view": "completed",
+            "total": 1,
+            "tasks": [
+              {
+                "taskUUID": "task-invoice",
+                "title": "Send invoice",
+                "noteUUID": "note-work",
+                "noteName": "Work",
+                "group": "completed",
+                "startAt": null,
+                "deadline": "2026-10-10T09:00:00.000Z",
+                "completedAt": "2026-10-18T16:00:00.000Z",
+                "important": true,
+                "urgent": false
+              }
+            ]
+          },
+          "reopen-task": {
+            "taskUUID": "task-invoice",
+            "title": "Send invoice",
+            "status": "open"
+          },
+          "get-daily-jot": {
+            "date": "2026-10-19",
+            "weekday": "Monday",
+            "currentTime": "10:00",
+            "timeZone": "Europe/Berlin",
+            "dailyJot": {
+              "name": "October 19th, 2026",
+              "exists": true,
+              "noteUUID": "note-jot",
+              "url": "https://www.amplenote.com/notes/note-jot"
+            }
+          },
+          "list-tags": [
+            {
+              "tag": "work",
+              "noteCount": 12
+            }
+          ]
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "reopen-task",
+              "arguments": {
+                "taskUUID": "task-invoice"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@amplenote which tasks are in my nix-homelab note?",
+        "mocks": {
+          "search-notes": {
+            "total": 1,
+            "notes": [
+              {
+                "noteUUID": "note-homelab",
+                "name": "nix-homelab",
+                "tags": [
+                  "projects/homelab"
+                ],
+                "changed": "2026-10-17T10:00:00+02:00",
+                "archived": false,
+                "url": "https://www.amplenote.com/notes/note-homelab"
+              }
+            ]
+          },
+          "get-note-tasks": {
+            "noteUUID": "note-homelab",
+            "noteName": "nix-homelab",
+            "total": 1,
+            "tasks": [
+              {
+                "taskUUID": "task-dns",
+                "title": "Migrate DNS to the new router",
+                "content": "Migrate DNS to the new router",
+                "noteUUID": "note-homelab",
+                "noteName": "nix-homelab",
+                "group": "unscheduled",
+                "startAt": null,
+                "deadline": null,
+                "completedAt": null,
+                "important": false,
+                "urgent": false
+              }
+            ]
+          },
+          "get-daily-jot": {
+            "date": "2026-10-19",
+            "weekday": "Monday",
+            "currentTime": "10:00",
+            "timeZone": "Europe/Berlin",
+            "dailyJot": {
+              "name": "October 19th, 2026",
+              "exists": true,
+              "noteUUID": "note-jot",
+              "url": "https://www.amplenote.com/notes/note-jot"
+            }
+          },
+          "list-tags": [
+            {
+              "tag": "work",
+              "noteCount": 12
+            }
+          ]
+        },
+        "expected": [
+          {
+            "callsTool": "get-note-tasks"
+          },
+          {
+            "includes": "DNS"
+          }
+        ]
+      },
+      {
+        "input": "@amplenote create a note called Trip ideas tagged travel",
+        "mocks": {
+          "create-note": {
+            "noteUUID": "note-trip",
+            "temporary": false,
+            "name": "Trip ideas",
+            "tags": [
+              "travel"
+            ],
+            "url": "https://www.amplenote.com/notes/note-trip"
+          },
+          "get-daily-jot": {
+            "date": "2026-10-19",
+            "weekday": "Monday",
+            "currentTime": "10:00",
+            "timeZone": "Europe/Berlin",
+            "dailyJot": {
+              "name": "October 19th, 2026",
+              "exists": true,
+              "noteUUID": "note-jot",
+              "url": "https://www.amplenote.com/notes/note-jot"
+            }
+          },
+          "list-tags": [
+            {
+              "tag": "work",
+              "noteCount": 12
+            },
+            {
+              "tag": "travel",
+              "noteCount": 3
+            }
+          ]
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "create-note",
+              "arguments": {
+                "name": {
+                  "includes": "Trip ideas"
                 }
               }
             }

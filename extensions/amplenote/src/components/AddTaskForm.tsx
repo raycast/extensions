@@ -12,7 +12,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { showFailureToast, usePromise } from "@raycast/utils";
+import { showFailureToast, useForm, usePromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import {
   dailyJotName,
@@ -38,6 +38,9 @@ type Values = {
   content: string;
   noteUUID: string;
   startAt: Date | null;
+  // Dropdown values: a RepeatPreset or HideRule, or NONE.
+  repeat: string;
+  hideUntil?: string;
   taskDomain?: string;
 };
 
@@ -66,15 +69,10 @@ export default function AddTaskForm(props: {
   const loadedNotes = usePromise(amplenote.listNotes, [], { execute: !props.notes });
   const notes = props.notes ? { data: props.notes, isLoading: false } : loadedNotes;
   const domains = usePromise(amplenote.getTaskDomains);
-  const [contentError, setContentError] = useState<string>();
   const [noteValue, setNoteValue] = useState(props.note?.uuid ?? DAILY_JOT);
   const [targetMissing, setTargetMissing] = useState(false);
   const [important, setImportant] = useState(false);
   const [urgent, setUrgent] = useState(false);
-  const [startAt, setStartAt] = useState<Date | null>(null);
-  const [repeat, setRepeat] = useState<RepeatPreset | typeof NONE>(NONE);
-  const [hideRule, setHideRule] = useState<HideRule | typeof NONE>(NONE);
-  const [scheduleError, setScheduleError] = useState<string>();
   const noteTouched = useRef(false);
 
   useEffect(() => {
@@ -137,15 +135,11 @@ export default function AddTaskForm(props: {
       return;
     }
     const content = values.content.trim();
-    if (!content) {
-      setContentError("Enter a task");
-      return;
-    }
-    if ((repeat !== NONE || hideRule !== NONE) && !startAt) {
-      setScheduleError("Pick a start date first");
-      return;
-    }
-    const schedule = taskSchedule(startAt, repeat, hideRule);
+    const schedule = taskSchedule(
+      values.startAt,
+      values.repeat as RepeatPreset | typeof NONE,
+      (values.hideUntil ?? NONE) as HideRule | typeof NONE,
+    );
     if (maybeAdded.current) {
       const again = await confirmAlert({
         title: "Add the task again?",
@@ -195,16 +189,34 @@ export default function AddTaskForm(props: {
     await finish(noteUUID, note?.name ?? "note", steps);
   };
 
-  const submit = async (values: Values) => {
-    if (busy.current) return;
-    busy.current = true;
-    setSaving(true);
-    try {
-      await save(values);
-    } finally {
-      busy.current = false;
-      setSaving(false);
-    }
+  const { handleSubmit, itemProps, values, setValue, setValidationError } = useForm<Values>({
+    initialValues: { content: "", startAt: null, repeat: NONE, hideUntil: NONE },
+    validation: {
+      // A pending retry only repeats the failed step, so the task text no longer matters.
+      content: (value) => (pending || value?.trim() ? undefined : "Enter a task"),
+    },
+    onSubmit: async (submitted) => {
+      if (busy.current) return false;
+      const scheduleField =
+        submitted.repeat !== NONE ? "repeat" : (submitted.hideUntil ?? NONE) !== NONE ? "hideUntil" : null;
+      if (!pending && scheduleField && !submitted.startAt) {
+        setValidationError(scheduleField, "Pick a start date first");
+        return false;
+      }
+      busy.current = true;
+      setSaving(true);
+      try {
+        await save(submitted);
+      } finally {
+        busy.current = false;
+        setSaving(false);
+      }
+    },
+  });
+  const setStartAt = (date: Date | null) => {
+    setValue("startAt", date);
+    setValidationError("repeat", undefined);
+    setValidationError("hideUntil", undefined);
   };
 
   const selectedNote = [props.note, ...(notes.data ?? [])].find((note) => note?.uuid === noteValue);
@@ -229,7 +241,7 @@ export default function AddTaskForm(props: {
           <Action.SubmitForm
             title={pending ? "Retry" : `Add to ${shorten(targetTitle, 30)}`}
             icon={pending ? Icon.ArrowClockwise : Icon.Plus}
-            onSubmit={submit}
+            onSubmit={handleSubmit}
           />
           <ActionPanel.Section title="Task Options">
             <Action
@@ -256,7 +268,7 @@ export default function AddTaskForm(props: {
               shortcut={cmd("t", { shift: true })}
               onAction={() => setStartAt(startOfDay(1))}
             />
-            {startAt ? (
+            {values.startAt ? (
               <Action title="Clear Start Date" icon={Icon.XMarkCircle} onAction={() => setStartAt(null)} />
             ) : null}
           </ActionPanel.Section>
@@ -269,14 +281,7 @@ export default function AddTaskForm(props: {
           text={`The task was added to ${pending.noteName}, but the extension could not ${describeNoteSteps(pending.steps).replace("add it", "add the note")}. Press ⌘↵ to retry only that step. Other changes in this form are not applied anymore.`}
         />
       ) : null}
-      <Form.TextField
-        id="content"
-        title="Task"
-        placeholder="What needs doing?"
-        error={contentError}
-        onChange={() => setContentError(undefined)}
-        autoFocus
-      />
+      <Form.TextField {...itemProps.content} title="Task" placeholder="What needs doing?" autoFocus />
       <Form.Dropdown
         id="noteUUID"
         title="Note"
@@ -327,24 +332,14 @@ export default function AddTaskForm(props: {
         </Form.Dropdown>
       ) : null}
       <Form.Separator />
-      <Form.DatePicker
-        id="startAt"
-        title="Start"
-        value={startAt}
-        onChange={(value) => {
-          setStartAt(value);
-          setScheduleError(undefined);
-        }}
-      />
+      <Form.DatePicker {...itemProps.startAt} title="Start" onChange={setStartAt} />
       <Form.Dropdown
-        id="repeat"
+        {...itemProps.repeat}
         title="Repeat"
-        value={repeat}
-        error={repeat !== NONE ? scheduleError : undefined}
         info="Repeats on a fixed schedule from the start date and time. Repeating after completion can only be set in Amplenote."
         onChange={(value) => {
-          setRepeat(value as RepeatPreset | typeof NONE);
-          setScheduleError(undefined);
+          itemProps.repeat.onChange?.(value);
+          setValidationError("repeat", undefined);
         }}
       >
         <Form.Dropdown.Item title="Doesn't Repeat" value={NONE} icon={Icon.Minus} />
@@ -355,16 +350,14 @@ export default function AddTaskForm(props: {
         <Form.Dropdown.Item title="Monthly" value="monthly" icon={Icon.Repeat} />
         <Form.Dropdown.Item title="Yearly" value="yearly" icon={Icon.Repeat} />
       </Form.Dropdown>
-      {repeat === NONE ? (
+      {values.repeat === NONE ? (
         <Form.Dropdown
-          id="hideUntil"
+          {...itemProps.hideUntil}
           title="Hide Until"
-          value={hideRule}
-          error={hideRule !== NONE ? scheduleError : undefined}
           info="Keeps the task out of your lists until shortly before it starts."
           onChange={(value) => {
-            setHideRule(value as HideRule | typeof NONE);
-            setScheduleError(undefined);
+            itemProps.hideUntil.onChange?.(value);
+            setValidationError("hideUntil", undefined);
           }}
         >
           <Form.Dropdown.Item title="Always Show" value={NONE} />
