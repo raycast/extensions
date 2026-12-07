@@ -8,6 +8,7 @@ Search Z-Library and download books directly from Raycast.
 - **Quick Download** - Press Enter to download any book to your preferred folder
 - **Bulk Download** - Select multiple books in the search results and download them all at once
 - **Download Queue** - Save books for later with Add to Queue, then review and bulk-download them whenever you're ready, even across Raycast restarts
+- **Format Filter** - Only show the file formats you want (for example EPUB only) with the File Formats preference
 - **Book Details** - View authors, year, format, size, and rating for each result
 - **Browse Online** - Open books in your browser to read previews or get more info
 - **Copy Book ID** - Quickly copy book IDs for command-line use
@@ -38,6 +39,7 @@ brew install heartleo/tap/zlib-cli
 2. Configure preferences (optional):
    - **zlib Binary Path** - Path to zlib executable (default: auto-detected — `/opt/homebrew/bin/zlib` on macOS, `zlib.exe` on PATH on Windows)
    - **Download Directory** - Where to save books (default: `~/Downloads`)
+   - **File Formats** - Only show books in these formats, separated by commas, for example `epub` or `epub, pdf` (default: blank, all formats)
    - **Z-Library Domain Override** - Set this only if your session uses a blocked domain (see `zlib doctor --eapi`)
 
 ## Usage
