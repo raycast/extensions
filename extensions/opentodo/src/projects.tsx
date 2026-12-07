@@ -9,6 +9,7 @@ import {
   Icon,
   Keyboard,
   List,
+  openExtensionPreferences,
   showToast,
   Toast,
   useNavigation,
@@ -614,6 +615,20 @@ export default function ProjectsCommand() {
           icon={Icon.ExclamationMark}
           title="Could not load projects"
           description={formatErrorMessage(error)}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Retry"
+                icon={Icon.ArrowClockwise}
+                onAction={revalidate}
+              />
+              <Action
+                title="Open Extension Preferences"
+                icon={Icon.Gear}
+                onAction={openExtensionPreferences}
+              />
+            </ActionPanel>
+          }
         />
       ) : wsProjects.length === 0 ? (
         <List.EmptyView

@@ -3,8 +3,8 @@ import { useCallback, useMemo } from "react";
 import { isOpenTodoApiError } from "../api/errors";
 import { getOpenTodoClient } from "../api/instance";
 import {
+  applyOptimisticCachedSnapshot,
   OpenTodoCoreSnapshot,
-  patchCachedSnapshot,
   readCachedSnapshot,
   writeCachedSnapshot,
 } from "../lib/cache";
@@ -116,15 +116,17 @@ export function useOpenTodoData(options?: {
       updater: OptimisticUpdater,
       opts?: { revalidateAfter?: boolean },
     ): Promise<R> => {
-      const rollbackCache = patchCachedSnapshot(updater);
+      const { commit, rollback } = applyOptimisticCachedSnapshot(updater);
       try {
-        return await mutate(apiPromise, {
+        const result = await mutate(apiPromise, {
           optimisticUpdate: (prev) => (prev ? updater(prev) : prev),
           rollbackOnError: true,
           shouldRevalidateAfter: opts?.revalidateAfter ?? false,
         });
+        commit();
+        return result;
       } catch (err) {
-        rollbackCache();
+        rollback();
         throw err;
       }
     },

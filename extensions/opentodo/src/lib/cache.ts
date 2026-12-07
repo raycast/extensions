@@ -112,58 +112,129 @@ export function readCachedSnapshot(
   }
 }
 
-export function writeCachedSnapshot(
-  snapshot: OpenTodoCoreSnapshot,
-  includeDeleted = false,
+type SnapshotUpdater = (prev: OpenTodoCoreSnapshot) => OpenTodoCoreSnapshot;
+
+interface PendingOverlay {
+  id: number;
+  updater: SnapshotUpdater;
+}
+
+let nextOverlayId = 1;
+const baseSnapshots = new Map<string, OpenTodoCoreSnapshot>();
+const pendingOverlays = new Map<string, PendingOverlay[]>();
+
+function computeEffectiveSnapshot(
+  key: string,
+  base: OpenTodoCoreSnapshot,
+): OpenTodoCoreSnapshot {
+  const overlays = pendingOverlays.get(key) ?? [];
+  return overlays.reduce((acc, item) => item.updater(acc), base);
+}
+
+function persistEffectiveSnapshot(
+  key: string,
+  base: OpenTodoCoreSnapshot,
 ): void {
+  const effective = computeEffectiveSnapshot(key, base);
   try {
-    raycastCache.set(snapshotKey(includeDeleted), JSON.stringify(snapshot));
-    writeCachedMetadata({
-      me: snapshot.me,
-      workspaces: snapshot.workspaces,
-      projects: snapshot.projects,
-      sections: snapshot.sections,
-      labels: snapshot.labels,
-    });
+    raycastCache.set(key, JSON.stringify(effective));
   } catch {
     // Ignore cache serialization/quota errors
   }
 }
 
+export function writeCachedSnapshot(
+  snapshot: OpenTodoCoreSnapshot,
+  includeDeleted = false,
+): void {
+  const key = snapshotKey(includeDeleted);
+  baseSnapshots.set(key, snapshot);
+  persistEffectiveSnapshot(key, snapshot);
+  writeCachedMetadata({
+    me: snapshot.me,
+    workspaces: snapshot.workspaces,
+    projects: snapshot.projects,
+    sections: snapshot.sections,
+    labels: snapshot.labels,
+  });
+}
+
 /**
- * Optimistically patches the cached snapshot synchronously so cross-command navigation
- * (e.g., Quick Add / Create Task -> My Tasks) reflects changes immediately on frame 0.
- * Returns a rollback function that restores the previous cached snapshots if the API call fails.
+ * Applies a confirmed snapshot mutation (after a server write succeeded) to the base snapshot
+ * and reapplies any still-pending optimistic overlays on top so concurrent updates are preserved.
  */
-export function patchCachedSnapshot(
-  updater: (prev: OpenTodoCoreSnapshot) => OpenTodoCoreSnapshot,
-): () => void {
-  const previous = new Map<boolean, string | undefined>();
+export function patchCachedSnapshot(updater: SnapshotUpdater): void {
   for (const includeDeleted of [false, true]) {
     const key = snapshotKey(includeDeleted);
-    const prevRaw = raycastCache.get(key);
-    previous.set(includeDeleted, prevRaw);
-    const existing = readCachedSnapshot(includeDeleted);
-    if (!existing) continue;
-    const next = updater(existing);
-    try {
-      raycastCache.set(key, JSON.stringify(next));
-    } catch {
-      // Ignore
-    }
+    const base = baseSnapshots.get(key) ?? readCachedSnapshot(includeDeleted);
+    if (!base) continue;
+    const nextBase = updater(base);
+    baseSnapshots.set(key, nextBase);
+    persistEffectiveSnapshot(key, nextBase);
   }
-  return () => {
-    for (const [includeDeleted, prevRaw] of previous.entries()) {
-      const key = snapshotKey(includeDeleted);
-      try {
-        if (prevRaw === undefined) {
-          raycastCache.remove(key);
-        } else {
-          raycastCache.set(key, prevRaw);
-        }
-      } catch {
-        // Ignore
-      }
+}
+
+/**
+ * Applies an optimistic overlay on top of the confirmed base snapshot and tracks it by ID.
+ * - `commit()` folds this update into the confirmed base snapshot and removes the overlay.
+ * - `rollback()` removes ONLY this overlay and recomputes from the latest base snapshot +
+ *   all other active overlays, so rolling back a failed write never erases newer changes.
+ */
+export function applyOptimisticCachedSnapshot(updater: SnapshotUpdater): {
+  commit: () => void;
+  rollback: () => void;
+} {
+  const id = nextOverlayId++;
+  const touchedKeys: string[] = [];
+
+  for (const includeDeleted of [false, true]) {
+    const key = snapshotKey(includeDeleted);
+    let base = baseSnapshots.get(key);
+    if (!base) {
+      const stored = readCachedSnapshot(includeDeleted);
+      if (!stored) continue;
+      base = stored;
+      baseSnapshots.set(key, base);
     }
+    const list = pendingOverlays.get(key) ?? [];
+    list.push({ id, updater });
+    pendingOverlays.set(key, list);
+    touchedKeys.push(key);
+    persistEffectiveSnapshot(key, base);
+  }
+
+  let settled = false;
+
+  return {
+    commit: () => {
+      if (settled) return;
+      settled = true;
+      for (const key of touchedKeys) {
+        const list = pendingOverlays.get(key) ?? [];
+        const remaining = list.filter((item) => item.id !== id);
+        if (remaining.length > 0) pendingOverlays.set(key, remaining);
+        else pendingOverlays.delete(key);
+
+        const base = baseSnapshots.get(key);
+        if (!base) continue;
+        const nextBase = updater(base);
+        baseSnapshots.set(key, nextBase);
+        persistEffectiveSnapshot(key, nextBase);
+      }
+    },
+    rollback: () => {
+      if (settled) return;
+      settled = true;
+      for (const key of touchedKeys) {
+        const list = pendingOverlays.get(key) ?? [];
+        const remaining = list.filter((item) => item.id !== id);
+        if (remaining.length > 0) pendingOverlays.set(key, remaining);
+        else pendingOverlays.delete(key);
+
+        const base = baseSnapshots.get(key);
+        if (!base) continue;
+        persistEffectiveSnapshot(key, base);
+      }
+    },
   };
 }

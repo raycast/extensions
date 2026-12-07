@@ -6,6 +6,7 @@ import {
   Icon,
   Keyboard,
   List,
+  openExtensionPreferences,
   showToast,
   Toast,
   useNavigation,
@@ -314,6 +315,20 @@ export default function TimeTrackerCommand() {
           icon={Icon.ExclamationMark}
           title="Could not load time entries"
           description={formatErrorMessage(error)}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Retry"
+                icon={Icon.ArrowClockwise}
+                onAction={refreshAll}
+              />
+              <Action
+                title="Open Extension Preferences"
+                icon={Icon.Gear}
+                onAction={openExtensionPreferences}
+              />
+            </ActionPanel>
+          }
         />
       ) : activeWs && !timeEnabled ? (
         <WorkspaceFeatureDisabledView

@@ -6,6 +6,7 @@ import {
   Icon,
   Keyboard,
   List,
+  openExtensionPreferences,
   showToast,
   Toast,
   useNavigation,
@@ -393,6 +394,11 @@ export default function ObjectivesReviewCommand() {
                   icon={Icon.ArrowClockwise}
                   onAction={refreshAll}
                 />
+                <Action
+                  title="Open Extension Preferences"
+                  icon={Icon.Gear}
+                  onAction={openExtensionPreferences}
+                />
               </ActionPanel>
             }
           />
@@ -559,6 +565,11 @@ export default function ObjectivesReviewCommand() {
                   title="Retry"
                   icon={Icon.ArrowClockwise}
                   onAction={refreshAll}
+                />
+                <Action
+                  title="Open Extension Preferences"
+                  icon={Icon.Gear}
+                  onAction={openExtensionPreferences}
                 />
               </ActionPanel>
             }
