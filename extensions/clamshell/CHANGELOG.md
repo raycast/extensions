@@ -1,6 +1,6 @@
 # Clamshell Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-07
 
 - Arm, disarm and toggle Clamshell, and show whether it armed and why not.
 - Check whether Clamshell is armed, paused or disarmed.
