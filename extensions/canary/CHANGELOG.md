@@ -1,6 +1,6 @@
 # PR Canary Changelog
 
-## [Canary Deploy State] - {PR_MERGE_DATE}
+## [Canary Deploy State] - 2026-12-07
 
 - Read the canary's commit from its `index.html` by default instead of `build-info.json`, which the CDN can serve from its cache for up to an hour after a deploy; if you set Canary Version Path to `/build-info.json`, clear it
 - Show why a canary isn't on the latest commit yet: `canary building`, `canary deploying`, `canary stalled` or `canary failed`, from the `pr-head.json` marker CI writes next to the canary
