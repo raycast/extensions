@@ -1,11 +1,15 @@
 import { environment } from "@raycast/api";
-import { execFile, spawn } from "node:child_process";
+import { runAppleScript } from "@raycast/utils";
+import { execFile } from "node:child_process";
 import path from "node:path";
 
 export const HEARTBEAT_FILE = path.join(environment.supportPath, "highlight-heartbeat");
 
-const HIGHLIGHT_JXA = `const raycastScreenshotPasteOverlay = true;
-ObjC.import('Cocoa');
+const OVERLAY_MARKER = "raycastScreenshotPasteOverlay";
+const OVERLAY_DURATION_MS = 60_000;
+const OVERLAY_TIMEOUT_MS = 65_000;
+
+const HIGHLIGHT_JXA = `ObjC.import('Cocoa');
 function run(argv) {
   const index = parseInt(argv[0], 10);
   const durationMs = parseInt(argv[1], 10);
@@ -80,52 +84,47 @@ function run(argv) {
   win.close;
 }`;
 
-let lastPid: number | undefined;
+let activeOverlay: AbortController | undefined;
 
 export function killStrayOverlays(): Promise<void> {
   return new Promise((resolve) => {
-    execFile("/usr/bin/pkill", ["-f", "raycastScreenshotPasteOverlay"], () => resolve());
+    execFile("/usr/bin/pkill", ["-f", OVERLAY_MARKER], () => resolve());
   });
 }
 
-function killTrackedOverlay(): void {
-  if (lastPid === undefined) {
+function cancelTrackedOverlay(): void {
+  if (!activeOverlay) {
     return;
   }
 
-  try {
-    process.kill(lastPid, "SIGTERM");
-  } catch {
-    lastPid = undefined;
-  }
-
-  lastPid = undefined;
+  activeOverlay.abort();
+  activeOverlay = undefined;
 }
 
 export function stopHighlight(): void {
-  killTrackedOverlay();
+  cancelTrackedOverlay();
   void killStrayOverlays();
 }
 
 export function highlightDisplay(displayNumber: number, displayLabel: number): void {
-  killTrackedOverlay();
+  cancelTrackedOverlay();
 
-  const child = spawn(
-    "/usr/bin/osascript",
-    ["-l", "JavaScript", "-e", HIGHLIGHT_JXA, String(displayNumber - 1), "60000", HEARTBEAT_FILE, String(displayLabel)],
-    { detached: true, stdio: "ignore" },
-  );
+  const controller = new AbortController();
+  activeOverlay = controller;
 
-  lastPid = child.pid;
-  child.once("error", () => {
-    if (lastPid === child.pid) {
-      lastPid = undefined;
-    }
-  });
-  child.once("exit", () => {
-    if (lastPid === child.pid) {
-      lastPid = undefined;
-    }
-  });
-  child.unref();
+  void runAppleScript(
+    HIGHLIGHT_JXA,
+    [String(displayNumber - 1), String(OVERLAY_DURATION_MS), HEARTBEAT_FILE, String(displayLabel), OVERLAY_MARKER],
+    {
+      language: "JavaScript",
+      timeout: OVERLAY_TIMEOUT_MS,
+      signal: controller.signal,
+    },
+  )
+    .catch(() => undefined)
+    .finally(() => {
+      if (activeOverlay === controller) {
+        activeOverlay = undefined;
+      }
+    });
 }

@@ -86,9 +86,8 @@ export default function Command() {
     error: loadError,
     isLoading,
   } = usePromise(loadDisplays, [], {
-    onError: (error) => {
-      const message = screenshotFlowErrorMessage(error);
-      void showFailureToast(new Error(message), { title: "Failed to Find Displays" });
+    failureToastOptions: {
+      title: "Failed to Find Displays",
     },
   });
 

@@ -33,7 +33,7 @@ function parseCaptureDelay(value: string): number {
 
 export function getScreenshotPreferences(): ScreenshotPreferences {
   const preferences = getPreferenceValues<Preferences>();
-  const screenshotDirectory = preferences.screenshotDirectory?.trim() || DEFAULT_SCREENSHOT_DIRECTORY;
+  const screenshotDirectory = preferences.screenshotDirectory || DEFAULT_SCREENSHOT_DIRECTORY;
   const pasteMode: PasteMode = preferences.pasteMode === "image" ? "image" : "file";
   const afterPaste: AfterPaste = preferences.afterPaste === "discard" ? "discard" : "save";
 
