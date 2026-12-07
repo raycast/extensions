@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add InfraRabbit MCP Server] - 2026-12-07
+
+- Add InfraRabbit to the official registry: published list prices of VPS plans, GPU hours and LLM tokens, each with its source URL and read date. Hosted Streamable HTTP server at https://infrarabbit.com/mcp with no sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free.
+
 ## [Add Frontitude MCP Server] - 2026-12-07
 
 - Add Frontitude to the official registry: write UX copy from a team's approved wording, character limits and translations. Hosted Streamable HTTP server at https://mcp.frontitude.com/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
