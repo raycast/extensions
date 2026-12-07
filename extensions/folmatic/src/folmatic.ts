@@ -1,7 +1,14 @@
-import { getPreferenceValues } from "@raycast/api";
+import {
+  Toast,
+  getApplications,
+  getPreferenceValues,
+  open,
+  showToast,
+} from "@raycast/api";
 import {
   existsSync,
   readFileSync,
+  realpathSync,
   renameSync,
   statSync,
   writeFileSync,
@@ -249,16 +256,66 @@ export function isDirectory(path: string): boolean {
   }
 }
 
+/** Folmatic's download page; `ref` tells the site the visit came from Raycast. */
+export const DOWNLOAD_URL = "https://folmatic.com/download/?ref=raycast";
+
+let folmaticFound = false;
+
+/**
+ * Whether Folmatic is installed. A positive answer is kept for the rest of the
+ * session; a negative one is checked again, so installing the app needs no restart.
+ * If the list of apps can't be read, the link is tried anyway.
+ */
+export async function isFolmaticInstalled(): Promise<boolean> {
+  if (folmaticFound) return true;
+  try {
+    const apps = await getApplications();
+    folmaticFound = apps.some((app) => app.bundleId === FOLMATIC);
+    return folmaticFound;
+  } catch {
+    return true;
+  }
+}
+
+/** Says that Folmatic is missing and offers its download page. */
+export async function showFolmaticMissing() {
+  await showToast({
+    style: Toast.Style.Failure,
+    title: "Folmatic isn't installed",
+    message: "Download it and try it free for 14 days.",
+    primaryAction: {
+      title: "Download Folmatic",
+      onAction: () => open(DOWNLOAD_URL),
+    },
+  });
+}
+
+/**
+ * The app's link key (`.link-token` in the config folder, 64 hex digits). With it,
+ * the app runs commands from these links without asking first. Read on every link,
+ * so a new key takes effect at once; a missing or malformed file means no key.
+ */
+function linkToken(): string | undefined {
+  try {
+    const token = readFileSync(join(configDir(), ".link-token"), "utf8").trim();
+    return /^[0-9a-f]{64}$/i.test(token) ? token : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Opens `folmatic://<route>?…` in Folmatic itself (by bundle id, so the link
  * can't land in another app). Values are percent-encoded by hand because the
  * app's URL parser reads `+` literally, so URLSearchParams' `+` for spaces breaks.
+ * Every link carries the link key (`auth`) when the app has written one.
  */
 export async function openInFolmatic(
   route: string,
   params: Record<string, string | undefined> = {},
 ) {
-  const query = Object.entries(params)
+  if (!(await isFolmaticInstalled())) return showFolmaticMissing();
+  const query = Object.entries({ ...params, auth: linkToken() })
     .filter((entry): entry is [string, string] => !!entry[1])
     .map(
       ([key, value]) =>
@@ -338,9 +395,12 @@ export function addFavorite(fav: Favorite): AddFavoriteResult {
   if (isSeq(list)) list.add(doc.createNode(entry));
   else doc.set("favorites", [entry]);
 
+  // If favorites.yaml is a symlink (e.g. into a dotfiles repo), the file it points
+  // to is replaced, so the link stays a link.
+  const real = existsSync(file) ? realpathSync(file) : file;
   if (text) writeFileSync(`${file}.bak`, text);
-  const tmp = `${file}.raycast-tmp`;
+  const tmp = `${real}.raycast-tmp`;
   writeFileSync(tmp, doc.toString());
-  renameSync(tmp, file);
+  renameSync(tmp, real);
   return "added";
 }

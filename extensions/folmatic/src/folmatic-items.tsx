@@ -1,8 +1,16 @@
-import { Action, ActionPanel, Color, Icon, Keyboard, List } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Color,
+  Icon,
+  Keyboard,
+  List,
+  openExtensionPreferences,
+} from "@raycast/api";
 import { useExec } from "@raycast/utils";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { downloadsFolder, recentDownloads } from "./downloads";
 import { expandTilde, sanitizeForSpotlight, tildify } from "./paths";
 import {
@@ -349,23 +357,49 @@ function formatSize(bytes: number): string {
   return `${value.toFixed(unit === 0 || value >= 10 ? 0 : 1)} ${units[unit]}`;
 }
 
+const errorText = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
+
 export function DownloadItems({ filter }: { filter: string }) {
   const folder = downloadsFolder();
-  const all = useMemo(() => {
+  const [attempt, setAttempt] = useState(0);
+  const { all, error } = useMemo(() => {
     try {
-      return recentDownloads();
-    } catch {
-      return [];
+      return { all: recentDownloads(), error: undefined };
+    } catch (error) {
+      return { all: [], error };
     }
-  }, []);
+  }, [attempt]);
   const items = all.filter((item) => matches(filter, item.name));
   return (
     <>
-      <List.EmptyView
-        icon={Icon.Download}
-        title="No downloads"
-        description={`Nothing in ${tildify(folder)}`}
-      />
+      {error ? (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Couldn't read the Downloads folder"
+          description={`${tildify(folder)}: ${errorText(error)}`}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Try Again"
+                icon={Icon.ArrowClockwise}
+                onAction={() => setAttempt((n) => n + 1)}
+              />
+              <Action
+                title="Open Extension Preferences"
+                icon={Icon.Gear}
+                onAction={openExtensionPreferences}
+              />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <List.EmptyView
+          icon={Icon.Download}
+          title="No downloads"
+          description={`Nothing in ${tildify(folder)}`}
+        />
+      )}
       {items.map((item) => (
         <List.Item
           key={item.path}
@@ -450,7 +484,7 @@ export function allTags() {
 }
 
 function TaggedFiles({ tag, root }: { tag: Tag; root: string }) {
-  const { isLoading, data } = useExec("/usr/bin/mdfind", [
+  const { isLoading, data, error, revalidate } = useExec("/usr/bin/mdfind", [
     "-onlyin",
     root,
     `kMDItemUserTags == "${sanitizeForSpotlight(tag.name)}"c`,
@@ -462,13 +496,29 @@ function TaggedFiles({ tag, root }: { tag: Tag; root: string }) {
       navigationTitle={`Tagged ${tag.name}`}
       searchBarPlaceholder="Filter tagged items"
     >
-      {!isLoading && (
-        <List.EmptyView
-          icon={Icon.Tag}
-          title={`Nothing tagged ${tag.name}`}
-          description={`Searched ${tildify(root)} with Spotlight`}
-        />
-      )}
+      {!isLoading &&
+        (error ? (
+          <List.EmptyView
+            icon={Icon.Warning}
+            title="Couldn't search for tagged items"
+            description={errorText(error)}
+            actions={
+              <ActionPanel>
+                <Action
+                  title="Try Again"
+                  icon={Icon.ArrowClockwise}
+                  onAction={revalidate}
+                />
+              </ActionPanel>
+            }
+          />
+        ) : (
+          <List.EmptyView
+            icon={Icon.Tag}
+            title={`Nothing tagged ${tag.name}`}
+            description={`Searched ${tildify(root)} with Spotlight`}
+          />
+        ))}
       {paths.map((path) => (
         <List.Item
           key={path}
@@ -505,7 +555,6 @@ function TagItem({ tag, root }: { tag: Tag; root: string }) {
           <Action.Push
             title="List Tagged Items Here"
             icon={Icon.List}
-            shortcut={{ modifiers: ["cmd"], key: "return" }}
             target={<TaggedFiles tag={tag} root={root} />}
           />
           <Action
@@ -784,11 +833,7 @@ export function ConfigFileItems({ filter }: { filter: string }) {
                     runFolmaticCommand("file.openInEditor", { path: file.path })
                   }
                 />
-                <Action.Open
-                  title="Open with Default App"
-                  target={file.path}
-                  shortcut={{ modifiers: ["cmd"], key: "return" }}
-                />
+                <Action.Open title="Open with Default App" target={file.path} />
                 <Action
                   title="Reveal in Folmatic"
                   icon={Icon.Eye}

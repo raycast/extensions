@@ -1,1 +1,12 @@
+# Refuse a commit under the wrong identity (set folmatic.requireEmail in your git config to turn this on).
+required="$(git config --get folmatic.requireEmail || true)"
+if [ -n "$required" ]; then
+  for ident in "$(git var GIT_AUTHOR_IDENT)" "$(git var GIT_COMMITTER_IDENT)"; do
+    case "$ident" in
+      *"<$required>"*) ;;
+      *) echo "pre-commit: this repository commits as <$required>; check git config user.email." >&2; exit 1 ;;
+    esac
+  done
+fi
+
 npx lint-staged

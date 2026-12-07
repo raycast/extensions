@@ -1,19 +1,25 @@
 # Folmatic for Raycast
 
-Reach every feature of [Folmatic](https://folmatic.com), a fast, native file manager
-for macOS, from Raycast: open folders, switch tabs, jump to favorites and
-tab sets, reveal recent downloads, run saved searches, browse tags and run any app
-command — without leaving the keyboard.
+Drive [Folmatic](https://folmatic.com/?ref=raycast), the fast, native file manager
+for Mac built for the keyboard, straight from Raycast: open folders, switch tabs,
+jump to favorites and tab sets, reveal recent downloads, run saved searches, browse
+tags and run any app command — without touching the mouse.
+
+![The Folmatic command in Raycast, listing its features with their aliases](metadata/folmatic-1.png)
+
+Folmatic is a paid app: a one-time purchase of US$39 (before tax) for two Macs,
+with a free 14-day trial of every feature and no license key needed to start. See
+[Pricing](https://folmatic.com/pricing/?ref=raycast).
 
 ## Setup
 
-1. [Download Folmatic](https://folmatic.com/download/) and open it once.
+1. [Download Folmatic](https://folmatic.com/download/?ref=raycast) and open it once.
 2. Set an alias for the **Folmatic** command under _Raycast Settings → Extensions →
    Folmatic_. The examples below use `f`.
 3. Open Raycast, type `f fav dow` and press `↵`: your Downloads favorite opens in
    Folmatic.
 
-The [Folmatic user guide](https://folmatic.com/guide/integration/) covers the
+The [Folmatic user guide](https://folmatic.com/guide/integration/?ref=raycast) covers the
 extension in more detail.
 
 ## Usage
@@ -58,7 +64,7 @@ alias, a space, then a feature and its arguments in the argument box:
 | `convert`  | `cv`         | `[preset]`                 | Image Converter presets: convert the selected images (`⌘↵` opens the window)             |
 | `rule`     | `ru`, `auto` | `[name]`                   | Automation rules: run now (`⌘↵` edits), run all, new rule, on/off                        |
 | `copy`     | `cp`         |                            | Copies the current folder's path                                                         |
-| `addfav`   | `af`         | `[path] [name] [#group]`   | Adds the current (or given) folder to favorites                                          |
+| `addfav`   | `af`         | `[path] [name] [#group]`   | Adds the current (or given) folder to favorites; quote a path with spaces in it          |
 | `cmd`      | `c`, `>`     | `[filter \| id key=value]` | Any app command, e.g. `f cmd view.icon`, `f cmd sort.by key=size`                        |
 | `settings` | `pref`       | `[section \| text]`        | Opens a Settings section or searches settings                                            |
 | `config`   | `cfg`        | `[filter]`                 | YAML settings files                                                                      |
@@ -105,13 +111,18 @@ Downloads Folder** preference (`~/Downloads` by default; symlinks are followed).
 behind the title bar's proxy icon) through System Events, so it needs the
 Accessibility permission below; browsers and apps without documents report none.
 
+The app writes a link key to `.link-token` in the config folder, and every link from
+Raycast carries it, so commands run without the app asking first. Without the key,
+the app asks before running a command that changes something.
+
 Actions are `folmatic://` links, so any route the app supports works from here too,
 e.g. `folmatic://command/<command.id>?arg=value` (ids are listed under Help → Command
 List in the app).
 
 ## Requirements
 
-- [Folmatic](https://folmatic.com/download/) installed.
+- [Folmatic](https://folmatic.com/download/?ref=raycast) installed. Until it is,
+  the command offers its download page.
 - `front` and offering the selected text need Raycast listed under
   _System Settings → Privacy & Security → Accessibility_.
 - `iterm` and the `⌘⇧T` action need iTerm2, and macOS must allow Raycast to

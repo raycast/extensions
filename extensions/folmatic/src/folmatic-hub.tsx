@@ -8,6 +8,7 @@ import {
 } from "@raycast/api";
 import { existsSync, readdirSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { usePromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import { tildify } from "./paths";
 import { CATALOG, looksLikeCommandId, parseTyped } from "./folmatic-catalog";
@@ -51,6 +52,7 @@ import {
   searchInFolmatic,
 } from "./folmatic-run";
 import {
+  DOWNLOAD_URL,
   automation,
   convertPresets,
   currentFolder,
@@ -59,6 +61,7 @@ import {
   renamePresets,
   servers,
   isDirectory,
+  isFolmaticInstalled,
   openInFolmatic,
   runFolmaticCommand,
   savedSearches,
@@ -116,17 +119,33 @@ function parseSearch(arg: string) {
   return { query: arg.trim(), root: undefined };
 }
 
-/** `[path] [name…] [#group]`: a leading path is optional (default: current folder). */
+/**
+ * `[path] [name…] [#group]`: a leading path is optional (default: current folder).
+ * Text starting with `~`, `/` or `.` is always a path, so a mistyped one is reported
+ * rather than saved as a name. A path with spaces can be quoted (`"~/My Folder" Work`);
+ * unquoted, the longest run of leading words that names a folder is the path.
+ */
 function parseAddFavorite(arg: string) {
-  const words = arg.trim().split(/\s+/).filter(Boolean);
+  let text = arg.trim();
+  let quoted: string | undefined;
+  const quote = /^(["'])(.*?)\1(?:\s+|$)/.exec(text);
+  if (quote) {
+    quoted = quote[2];
+    text = text.slice(quote[0].length);
+  }
+  const words = text.split(/\s+/).filter(Boolean);
   const groupAt = words.findIndex((w) => w.startsWith("#") && w.length > 1);
   const group = groupAt >= 0 ? words.splice(groupAt, 1)[0].slice(1) : undefined;
-  const rest = words.join(" ");
-  if (rest && isDirectory(resolveTyped(rest))) return { path: rest, group };
-  const [first = "", ...others] = words;
-  if (/^[~/.]/.test(first) && isDirectory(resolveTyped(first)))
-    return { path: first, name: others.join(" "), group };
-  return { path: undefined, name: rest, group };
+  if (quoted !== undefined)
+    return { path: quoted, name: words.join(" "), group };
+  if (!/^[~/.]/.test(words[0] ?? ""))
+    return { path: undefined, name: words.join(" "), group };
+  for (let end = words.length; end > 1; end--) {
+    const path = words.slice(0, end).join(" ");
+    if (isDirectory(resolveTyped(path)))
+      return { path, name: words.slice(end).join(" "), group };
+  }
+  return { path: words[0], name: words.slice(1).join(" "), group };
 }
 
 const FEATURES: Feature[] = [
@@ -667,7 +686,6 @@ function FeatureMenu({
                       <Action
                         title="Run Now"
                         icon={Icon.Play}
-                        shortcut={{ modifiers: ["cmd"], key: "return" }}
                         onAction={() => f.run?.("")?.run()}
                       />
                     )}
@@ -782,14 +800,12 @@ function ActionFeatureItems({
                       <Action
                         title="Open in New Tab"
                         icon={Icon.Plus}
-                        shortcut={{ modifiers: ["cmd"], key: "return" }}
                         onAction={() => showInFolmatic(option.path, "tab")}
                       />
                     ) : (
                       <Action
                         title="Reveal in Folmatic"
                         icon={Icon.Eye}
-                        shortcut={{ modifiers: ["cmd"], key: "return" }}
                         onAction={() => revealTyped(option.path)}
                       />
                     )}
@@ -812,6 +828,28 @@ function ActionFeatureItems({
         </List.Section>
       )}
     </>
+  );
+}
+
+/** Shown instead of the features while Folmatic isn't installed. */
+function FolmaticMissing() {
+  return (
+    <List>
+      <List.EmptyView
+        icon="folmatic.png"
+        title="Folmatic isn't installed"
+        description="Folmatic is a fast, native file manager for Mac that you drive from the keyboard. Download it and try every feature free for 14 days."
+        actions={
+          <ActionPanel>
+            <Action.OpenInBrowser
+              title="Download Folmatic"
+              icon={Icon.Download}
+              url={DOWNLOAD_URL}
+            />
+          </ActionPanel>
+        }
+      />
+    </List>
   );
 }
 
@@ -846,7 +884,10 @@ export default function Command(
     run?.().finally(() => setRunning(false));
   }, []);
 
+  const { data: installed } = usePromise(isFolmaticInstalled);
+
   if (running) return <List isLoading searchBarPlaceholder="Running…" />;
+  if (installed === false) return <FolmaticMissing />;
 
   const parsed = parse(text);
   const { feature } = parsed;

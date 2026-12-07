@@ -153,7 +153,6 @@ export function RenamePresetItems({ filter }: { filter: string }) {
                 <Action
                   title="Open in Batch Rename"
                   icon={Icon.AppWindow}
-                  shortcut={{ modifiers: ["cmd"], key: "return" }}
                   onAction={() =>
                     runFolmaticCommand("file.batchRename", {
                       preset: preset.name,
@@ -221,7 +220,6 @@ export function ConvertPresetItems({ filter }: { filter: string }) {
                 <Action
                   title="Open in Image Converter"
                   icon={Icon.AppWindow}
-                  shortcut={{ modifiers: ["cmd"], key: "return" }}
                   onAction={() =>
                     runFolmaticCommand("file.imageConverter", {
                       preset: preset.name,
@@ -301,7 +299,6 @@ export function ServerItems({ filter }: { filter: string }) {
                 <Action
                   title="Connect in Other Pane"
                   icon={Icon.AppWindowSidebarRight}
-                  shortcut={{ modifiers: ["cmd"], key: "return" }}
                   onAction={() =>
                     runFolmaticCommand("server.connect", {
                       name: server.name,
@@ -387,7 +384,6 @@ export function RuleItems({ filter }: { filter: string }) {
                 <Action
                   title="Edit in Automation"
                   icon={Icon.Pencil}
-                  shortcut={{ modifiers: ["cmd"], key: "return" }}
                   onAction={() =>
                     runFolmaticCommand("automation.open", { rule: rule.name })
                   }

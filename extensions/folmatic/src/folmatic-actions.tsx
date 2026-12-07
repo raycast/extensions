@@ -17,7 +17,6 @@ import {
  */
 
 const shortcuts = {
-  newTab: { modifiers: ["cmd"], key: "return" },
   newWindow: { modifiers: ["cmd", "shift"], key: "return" },
   terminal: { modifiers: ["cmd"], key: "t" },
   iTerm: { modifiers: ["cmd", "shift"], key: "t" },
@@ -51,7 +50,6 @@ export function FolderActions({
       key="new-tab"
       title="Open in New Tab"
       icon={Icon.Plus}
-      shortcut={shortcuts.newTab}
       onAction={() => showInFolmatic(path, "tab")}
     />
   );
@@ -96,21 +94,12 @@ export function FileActions({
   path: string;
   revealFirst?: boolean;
 }) {
-  const second = { modifiers: ["cmd"], key: "return" } as Keyboard.Shortcut;
-  const open = (
-    <Action.Open
-      key="open"
-      title="Open"
-      target={path}
-      shortcut={revealFirst ? second : undefined}
-    />
-  );
+  const open = <Action.Open key="open" title="Open" target={path} />;
   const reveal = (
     <Action
       key="reveal"
       title="Reveal in Folmatic"
       icon={Icon.Eye}
-      shortcut={revealFirst ? undefined : second}
       onAction={() => revealInFolmatic(path)}
     />
   );

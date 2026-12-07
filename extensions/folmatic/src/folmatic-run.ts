@@ -6,7 +6,7 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { runAppleScript } from "@raycast/utils";
+import { runAppleScript, showFailureToast } from "@raycast/utils";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, isAbsolute, resolve } from "node:path";
@@ -116,7 +116,14 @@ export async function copyCurrentFolder() {
 }
 
 export async function revealLatestDownload() {
-  const [latest] = recentDownloads(1);
+  let latest;
+  try {
+    [latest] = recentDownloads(1);
+  } catch (error) {
+    return showFailureToast(error, {
+      title: `Couldn't read ${tildify(downloadsFolder())}`,
+    });
+  }
   if (!latest) return showHUD(`Nothing in ${tildify(downloadsFolder())}`);
   return revealInFolmatic(latest.path);
 }
@@ -147,10 +154,7 @@ export async function addFavoriteFolder(
       result === "duplicate-name" ? "Pass a different name." : undefined,
     );
   } catch (error) {
-    return fail(
-      "Couldn't update favorites.yaml",
-      error instanceof Error ? error.message : String(error),
-    );
+    return showFailureToast(error, { title: "Couldn't update favorites.yaml" });
   }
 }
 
@@ -207,7 +211,12 @@ function documentPath(document: string): string | undefined {
 
 /** Shows the frontmost app's open document selected in Folmatic. */
 export async function revealFrontmostDocument() {
-  const app = await getFrontmostApplication();
+  let app;
+  try {
+    app = await getFrontmostApplication();
+  } catch (error) {
+    return showFailureToast(error, { title: "Couldn't find the front app" });
+  }
   if (app.bundleId === FOLMATIC) return closeMainWindow();
 
   let document = "";
@@ -216,11 +225,11 @@ export async function revealFrontmostDocument() {
       timeout: 5000,
     });
   } catch (error) {
-    return fail(
-      "Couldn't read the front window",
-      "Allow Raycast under System Settings → Privacy & Security → Accessibility. " +
-        String(error instanceof Error ? error.message : error),
-    );
+    return showFailureToast(error, {
+      title: "Couldn't read the front window",
+      message:
+        "Allow Raycast under System Settings → Privacy & Security → Accessibility.",
+    });
   }
 
   const path = documentPath(document);
