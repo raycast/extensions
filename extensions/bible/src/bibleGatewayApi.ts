@@ -1,18 +1,20 @@
-import { URL, URLSearchParams } from "url";
 import * as cheerio from "cheerio";
 import { ReferenceSearchResult, BiblePassage, Verse } from "./types";
 
-export async function search(query: string, version: string): Promise<ReferenceSearchResult> {
+export async function search(query: string, version: string, signal?: AbortSignal): Promise<ReferenceSearchResult> {
   const url = createSearchUrl(query, version);
-  const result = await fetch(url, { headers: { accept: "text/html" } });
-  const { passages, version: fullVersion, copyright } = parsePassagesFromHtml(await result.text());
+  const result = await fetch(url, { headers: { accept: "text/html" }, signal });
+  if (!result.ok) {
+    throw new Error(`BibleGateway returned ${result.status} ${result.statusText}`);
+  }
+  const { passages, copyright } = parsePassagesFromHtml(await result.text());
   url.searchParams.delete("interface");
-  return { version: fullVersion, passages, copyright, url };
+  // Stored as a string: results are cached as JSON, which would turn a URL object into a string anyway
+  return { version, passages, copyright, url: url.toString() };
 }
 
 function parsePassagesFromHtml(html: string) {
   const $ = cheerio.load(html);
-  const version = $(".publisher-info-bottom strong").text();
   const copyright = $(".publisher-info-bottom p").first().text();
   // BibleGateway nests each subsequent `.passage-table` inside the previous one, so selecting
   // by `.passage-table` would merge later passages into earlier ones. Each `.passage-col`
@@ -58,28 +60,28 @@ function parsePassagesFromHtml(html: string) {
         .toArray();
 
       // The `verses` array might have multiple entries that belong to the same verse.
-      // We need to combine consecutive verse entries that have the same verse number.
+      // We need to combine consecutive verse entries that have the same chapter and verse number.
       const combinedVerses: Verse[] = [];
       for (const verse of verses) {
         const lastCombinedVerse = combinedVerses[combinedVerses.length - 1];
-        if (lastCombinedVerse && lastCombinedVerse.verse === verse.verse) {
+        if (
+          lastCombinedVerse &&
+          lastCombinedVerse.chapter === verse.chapter &&
+          lastCombinedVerse.verse === verse.verse
+        ) {
           lastCombinedVerse.text += ` ${verse.text}`;
         } else {
           combinedVerses.push(verse);
         }
       }
 
-      return { verses: combinedVerses, reference, version };
+      return { verses: combinedVerses, reference };
     })
-    .toArray()
-    .reduce((acc: BiblePassage[], passage: BiblePassage) => {
-      // Deduplicate passages by reference
-      if (!acc.some((p) => p.reference === passage.reference)) {
-        acc.push(passage);
-      }
-      return acc;
-    }, []);
-  return { passages, version, copyright };
+    .toArray();
+  // Deduplicate passages by reference
+  const seen = new Set<string>();
+  const uniquePassages = passages.filter((p) => !seen.has(p.reference) && seen.add(p.reference));
+  return { passages: uniquePassages, copyright };
 }
 
 function parseVerseClass(className: string | undefined): { chapter: number; verse: number } | undefined {

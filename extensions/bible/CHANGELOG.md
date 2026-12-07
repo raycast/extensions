@@ -1,9 +1,15 @@
 # Bible Search Changelog
 
-## [Fix passage parsing] - {PR_MERGE_DATE}
+## [Bug fixes] - {PR_MERGE_DATE}
 
 - Fix multiple references (e.g. "Deuteronomy 17:15, 17") being merged into one passage
 - Fix missing chapter numbers for verses that don't start a chapter
+- Fix "Open at undefined" when showing cached results
+- Show an error instead of "No Results" when BibleGateway can't be reached
+- Cancel outdated searches while typing
+- Recognise a version in selected text after a line break or extra spaces
+- Warn when the version argument isn't recognised
+- Hide the copyright line when there's no copyright text
 
 ## [Security update] - {PR_MERGE_DATE}
 
