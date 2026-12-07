@@ -10,10 +10,17 @@ const go = (script: string, goneTitle: string, ...args: string[]) =>
   perform(script, goneTitle, ...args).catch((error) => showFailureToast(error, { title: "Orb could not do that" }));
 
 export default function Command() {
-  const { data, isLoading } = usePromise(spaces);
+  const { data, error, isLoading, revalidate } = usePromise(spaces);
   return (
     <MenuBarExtra icon={{ source: "orb.png" }} tooltip="Orb Spaces and tabs" isLoading={isLoading}>
+      {error ? <MenuBarExtra.Item title="Could not reach Orb" /> : null}
       {typeof data === "string" ? <MenuBarExtra.Item title={data} /> : null}
+      {Array.isArray(data) && data.length === 0 ? (
+        <MenuBarExtra.Item title="Orb's Spaces changed while reading" />
+      ) : null}
+      {error || typeof data === "string" || data?.length === 0 ? (
+        <MenuBarExtra.Item title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
+      ) : null}
       {(typeof data === "string" ? [] : (data ?? [])).map((space) => (
         <MenuBarExtra.Submenu key={space.id} title={space.name} icon={space.current ? Icon.CheckCircle : Icon.Circle}>
           <MenuBarExtra.Item

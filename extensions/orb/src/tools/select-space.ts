@@ -1,11 +1,21 @@
+import { Tool } from "@raycast/api";
 import { selectSpace } from "../orb";
-import { perform } from "../run";
+import { perform, spaces } from "../run";
 
 type Input = {
   /**
    * The id of the Space, from get-spaces.
    */
   spaceId: string;
+};
+
+export const confirmation: Tool.Confirmation<Input> = async (input) => {
+  const listed = await spaces();
+  const space = typeof listed === "string" ? undefined : listed.find((s) => s.id === input.spaceId);
+  return {
+    message: "Orb will come to the front and show this Space.",
+    info: [{ name: "Space", value: space?.name ?? input.spaceId }],
+  };
 };
 
 /**

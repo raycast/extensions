@@ -30,7 +30,7 @@ Puts Orb's Spaces and their tabs in the menu bar. It asks Orb only when you open
 
 ## Raycast AI
 
-Mention `@orb` in Raycast AI to list Spaces and tabs or to switch to one. This is the only part of the extension that sends anything off your Mac: when you use it, the titles and URLs of your tabs go to the AI model Raycast runs. The tools cannot read page contents, open or close tabs, or see private windows. The commands above never send tab data anywhere.
+Mention `@orb` in Raycast AI to list Spaces and tabs or to switch to one. This is the only part of the extension that sends anything off your Mac: when you use it, the titles and URLs of your tabs go to the AI model Raycast runs. The tools cannot read page contents, open or close tabs, or see private windows, and Raycast asks you to confirm before a tool switches tab or Space. The commands above never send tab data anywhere.
 
 ## Profiles
 

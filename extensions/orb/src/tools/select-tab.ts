@@ -1,5 +1,6 @@
+import { Tool } from "@raycast/api";
 import { selectTab } from "../orb";
-import { perform } from "../run";
+import { perform, spaces } from "../run";
 
 type Input = {
   /**
@@ -10,6 +11,18 @@ type Input = {
    * The spaceId of that tab, from get-tabs.
    */
   spaceId: string;
+};
+
+export const confirmation: Tool.Confirmation<Input> = async (input) => {
+  const listed = await spaces();
+  const tab = typeof listed === "string" ? undefined : listed.flatMap((s) => s.tabs).find((t) => t.id === input.tabId);
+  return {
+    message: "Orb will come to the front and show this tab.",
+    info: [
+      { name: "Tab", value: tab?.title ?? input.tabId },
+      { name: "Space", value: tab?.spaceName ?? input.spaceId },
+    ],
+  };
 };
 
 /**

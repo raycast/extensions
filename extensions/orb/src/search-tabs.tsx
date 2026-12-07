@@ -1,14 +1,16 @@
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
+import { Failed } from "./failed";
 import { markdownLink, selectTab } from "./orb";
 import { act, spaces } from "./run";
 
 export default function Command() {
-  const { data, isLoading } = usePromise(spaces);
+  const { data, error, isLoading, revalidate } = usePromise(spaces);
   const listed = typeof data === "string" ? [] : (data ?? []);
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search tabs in every Space by title or URL">
-      {typeof data === "string" ? <List.EmptyView title={data} /> : null}
+      {error ? <Failed title="Could not reach Orb" description={error.message} retry={revalidate} /> : null}
+      {typeof data === "string" ? <Failed title={data} retry={revalidate} /> : null}
       {[...listed.filter((s) => s.current), ...listed.filter((s) => !s.current)].map((space) => (
         <List.Section key={space.id} title={space.name} subtitle={space.current ? "Current Space" : undefined}>
           {space.tabs.map((tab) => (

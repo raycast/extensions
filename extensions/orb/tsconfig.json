@@ -1,11 +1,18 @@
 {
-  "include": ["src", "tests", "raycast-env.d.ts"],
+  "include": [
+    "src",
+    "raycast-env.d.ts"
+  ],
   "compilerOptions": {
-    "lib": ["ES2023"],
+    "lib": [
+      "ES2023"
+    ],
     "target": "ES2022",
     "module": "preserve",
     "jsx": "react-jsx",
-    "types": ["node"],
+    "types": [
+      "node"
+    ],
     "strict": true,
     "isolatedModules": true,
     "erasableSyntaxOnly": true,
