@@ -23,7 +23,7 @@ export default async function main() {
     return;
   }
 
-  let defaultLangCode = getPreferenceValues<Preferences>().tesseract_lang.toLowerCase();
+  let defaultLangCode = utils.preferredLanguage();
 
   // Fallback to English if user hasn't provided valid language is provided in extension options
   if (!utils.isValidLanguage(defaultLangCode)) {
@@ -37,7 +37,7 @@ export default async function main() {
     let text = await tesseractOcr(filePath, defaultLangCode);
     text = utils.handleNewLines(text);
 
-    let languageUsed = defaultLangCode;
+    let languageUsed = utils.languageNames(defaultLangCode);
 
     if (!text) {
       await showToast({
@@ -50,16 +50,27 @@ export default async function main() {
 
     const autodetectLanguage = await autoDetectedLanguage(text);
 
+    const configuredLanguages = defaultLangCode.split("+");
+
+    // The first pass already read every configured language, so only read again for a
+    // detected language outside that set. With several configured languages, read with
+    // all of them plus the detected one, so mixed text keeps every configured language
+    // even when detection guesses wrong.
     if (
       autodetectLanguage?.languageCode &&
       utils.isValidLanguage(autodetectLanguage?.languageCode) &&
       (await utils.isInstalledLanguage(autodetectLanguage?.languageCode)) &&
-      autodetectLanguage?.languageCode !== defaultLangCode
+      !configuredLanguages.includes(autodetectLanguage?.languageCode)
     ) {
+      const severalLanguages = configuredLanguages.length > 1;
+      const secondPassLanguage = severalLanguages
+        ? `${defaultLangCode}+${autodetectLanguage.languageCode}`
+        : autodetectLanguage.languageCode;
+
       try {
-        text = await tesseractOcr(filePath, autodetectLanguage?.languageCode);
+        text = await tesseractOcr(filePath, secondPassLanguage);
         text = utils.handleNewLines(text);
-        languageUsed = autodetectLanguage?.languageName ?? languageUsed;
+        languageUsed = utils.languageNames(secondPassLanguage);
       } catch {
         // Keep the first OCR result when the autodetected language cannot be loaded by Tesseract.
       }

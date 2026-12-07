@@ -1,5 +1,9 @@
 # Pods Control Changelog
 
+## [Fix Pods Status when Conversation Awareness is missing] - 2026-12-02
+
+- Pods Status reports the listening mode it could read when the device does not support Conversation Awareness and doesn't show an error
+
 ## [Initial Version] - 2026-11-06
 
 - Control AirPods and Beats listening modes (Off, Transparency, Adaptive, Noise Cancellation) and Conversation Awareness from Raycast commands, backed by the [pods-control CLI](https://github.com/raulgg/pods-control) 0.5.0 or later
