@@ -1,6 +1,6 @@
 # Changelog
 
-## [AI Lookups for Free Accounts and Clearer Training] - {PR_MERGE_DATE}
+## [AI Lookups for Free Accounts and Clearer Training] - 2026-12-07
 
 - Lookup Word: free accounts get a daily allowance of AI definitions
 - Start Training: each practice mode has its own icon and a description of what you do
