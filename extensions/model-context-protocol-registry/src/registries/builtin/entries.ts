@@ -21,6 +21,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
   },
   {
+    name: "fluxmail",
+    title: "Fluxmail",
+    description:
+      "Search, read, draft, send and organize email across Gmail, Google Workspace, Outlook, Microsoft 365 and IMAP mailboxes such as iCloud, Yahoo and Fastmail. You choose which mailboxes your AI can use and what it can do, from read only to sending. Official server run by Fluxmail. Hosted Streamable HTTP server at https://cloud.fluxmail.ai/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Fluxmail Cloud account is required.",
+    icon: "https://fluxmail.ai/icon-512x512.png",
+    homepage: "https://fluxmail.ai/docs/cloud/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://cloud.fluxmail.ai/mcp"],
+    },
+    remoteUrl: "https://cloud.fluxmail.ai/mcp",
+  },
+  {
     name: "algomo",
     title: "Algomo",
     description:
