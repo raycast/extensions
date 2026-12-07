@@ -2,7 +2,7 @@ import { getPreferenceValues, showToast, Toast } from "@raycast/api";
 import { FileInfo, Preferences } from "../types";
 import * as sdk from "../lib/everything";
 import { getErrorMessage, mapSortPreferenceToSDK } from "../utils/everything-sdk-utils";
-import { RequestFlags } from "../lib/everything-constants";
+import { ErrorCode, RequestFlags } from "../lib/everything-constants";
 
 const { useSdk } = getPreferenceValues<Preferences>();
 
@@ -20,6 +20,61 @@ if (useSdk) {
   }
 }
 
+function applySearchOptions(searchText: string, preferences: Preferences): void {
+  const maxResultsCount = Number(preferences.maxResults) || 100;
+  sdk.setMax(maxResultsCount);
+
+  const sortType = mapSortPreferenceToSDK(preferences.defaultSort);
+  sdk.setSort(sortType);
+
+  sdk.setRegex(preferences.useRegex || false);
+
+  const requestFlags =
+    RequestFlags.FILE_NAME |
+    RequestFlags.PATH |
+    RequestFlags.SIZE |
+    RequestFlags.DATE_CREATED |
+    RequestFlags.DATE_MODIFIED;
+
+  sdk.setRequestFlags(requestFlags);
+  sdk.setSearch(searchText);
+}
+
+/** IPC / window errors and silent empty results usually mean a stale client after sleep/idle. */
+function shouldReconnectAfterQuery(success: boolean, numResults: number): boolean {
+  if (!success) {
+    const errorCode = sdk.getLastError();
+    if (
+      errorCode === ErrorCode.IPC ||
+      errorCode === ErrorCode.REGISTERCLASSEX ||
+      errorCode === ErrorCode.CREATEWINDOW ||
+      errorCode === ErrorCode.CREATETHREAD
+    ) {
+      return true;
+    }
+    // Failed query while Everything looks unreachable — try a fresh IPC session once.
+    return !sdk.isDBLoaded() || sdk.getMajorVersion() === 0;
+  }
+
+  // Silent empty success is the overnight-idle symptom; one CleanUp + retry is cheap.
+  return numResults === 0;
+}
+
+async function queryWithReconnect(searchText: string, preferences: Preferences): Promise<boolean> {
+  applySearchOptions(searchText, preferences);
+  const success = await sdk.query();
+  const numResults = success ? sdk.getNumResults() : 0;
+
+  if (!shouldReconnectAfterQuery(success, numResults)) {
+    return success;
+  }
+
+  // Drop SDK-internal IPC state so the next Query does a fresh FindWindow / reconnect.
+  sdk.cleanUp();
+  applySearchOptions(searchText, preferences);
+  return sdk.query();
+}
+
 export async function searchFilesWithSDK(searchText: string, preferences: Preferences): Promise<FileInfo[]> {
   if (!searchText) {
     return [];
@@ -35,26 +90,7 @@ export async function searchFilesWithSDK(searchText: string, preferences: Prefer
   }
 
   try {
-    const maxResultsCount = Number(preferences.maxResults) || 100;
-    sdk.setMax(maxResultsCount);
-
-    const sortType = mapSortPreferenceToSDK(preferences.defaultSort);
-    sdk.setSort(sortType);
-
-    sdk.setRegex(preferences.useRegex || false);
-
-    const requestFlags =
-      RequestFlags.FILE_NAME |
-      RequestFlags.PATH |
-      RequestFlags.SIZE |
-      RequestFlags.DATE_CREATED |
-      RequestFlags.DATE_MODIFIED;
-
-    sdk.setRequestFlags(requestFlags);
-
-    sdk.setSearch(searchText);
-
-    const success = await sdk.query();
+    const success = await queryWithReconnect(searchText, preferences);
 
     if (!success) {
       const errorCode = sdk.getLastError();

@@ -49,7 +49,7 @@ sudo rm /etc/sudoers.d/macos-fan-control /usr/local/bin/fan_control
 | **Thermal Trigger** | Arm a hysteresis thermostat: pick the sensor (hottest die, CPU or GPU), the temperature that spins the fans up, the speed to hold and the temperature that releases them. It keeps cycling in the background until replaced or cancelled. |
 | **Set Fans to Maximum** | Force maximum speed — assign a hotkey. |
 | **Set Fans to Automatic** | Hand every fan back to SMC firmware control — assign a hotkey. |
-| **Fan Menu Bar** | Current RPM in the menu bar, kept live while the menu is open, with fan detail, temperatures, any active cooldown or trigger, and quick actions. |
+| **Fan Menu Bar** | Current RPM, or the hottest, CPU or GPU temperature, in the menu bar (pick it in the command preferences), kept live while the menu is open, with fan detail, temperatures, any active cooldown or trigger, and quick actions. |
 
 ## Notes
 

@@ -1,5 +1,9 @@
 # Speedtest Changelog
 
+## [Fix Windows CLI Extract] - 2026-12-07
+
+- Fixed Windows CLI install hanging / leaving an incomplete `speedtest.exe` by replacing `extract-zip` (yauzl 2.x) with PowerShell `Expand-Archive` and extracting into a temp folder before moving the binary into place.
+
 ## [Add Ask AI Raycast Command] - 2026-09-27
 
 - Added Ask Speedtest in Raycast AI to run a speed test and answer questions about the current connection.

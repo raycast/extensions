@@ -1,5 +1,11 @@
 # Claude Usage (ccusage) Changelog
 
+## [Fix Today's Usage showing an earlier day] - 2026-12-03
+
+### Fixed
+
+- Today's Usage no longer shows the last day you used Claude Code as today when there is no usage yet today ([#25159](https://github.com/raycast/extensions/issues/25159))
+
 ## [Support plans without a 5-hour limit] - 2026-11-04
 
 ### Fixed
