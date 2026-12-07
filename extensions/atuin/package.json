@@ -1,0 +1,107 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "atuin",
+  "title": "Atuin",
+  "description": "Search and paste past commands from your Atuin shell history, filter by exit status or folder, and see stats (requires the Atuin CLI).",
+  "icon": "atuin.png",
+  "author": "saadel",
+  "categories": [
+    "Developer Tools"
+  ],
+  "keywords": [
+    "atuin",
+    "shell",
+    "history",
+    "terminal",
+    "zsh"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "search",
+      "title": "Search Shell History",
+      "subtitle": "Atuin",
+      "description": "Search your Atuin shell history and paste a command into the frontmost app",
+      "mode": "view"
+    },
+    {
+      "name": "stats",
+      "title": "Shell Stats",
+      "subtitle": "Atuin",
+      "description": "Your most used and most failing commands, busiest folders, days and hours, and sync status",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "atuinPath",
+      "type": "file",
+      "title": "Atuin Path",
+      "required": false,
+      "description": "Path to the atuin binary. Leave empty to look in Homebrew, Cargo and ~/.atuin/bin."
+    },
+    {
+      "name": "limit",
+      "type": "dropdown",
+      "title": "Results",
+      "default": "300",
+      "required": false,
+      "description": "How many commands to fetch per search",
+      "data": [
+        {
+          "title": "100",
+          "value": "100"
+        },
+        {
+          "title": "300",
+          "value": "300"
+        },
+        {
+          "title": "1000",
+          "value": "1000"
+        }
+      ]
+    },
+    {
+      "name": "primaryAction",
+      "type": "dropdown",
+      "title": "Enter",
+      "default": "paste",
+      "required": false,
+      "description": "What Enter does with the selected command",
+      "data": [
+        {
+          "title": "Paste to Frontmost App",
+          "value": "paste"
+        },
+        {
+          "title": "Copy to Clipboard",
+          "value": "copy"
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.15.0",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/node": "22.13.10",
+    "@types/react": "^19.3.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
