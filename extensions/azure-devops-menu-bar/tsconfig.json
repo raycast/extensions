@@ -10,5 +10,5 @@
     "allowImportingTsExtensions": true,
     "types": ["node", "react"]
   },
-  "include": ["src", "tests", "raycast-env.d.ts"]
+  "include": ["src", "raycast-env.d.ts"]
 }

@@ -1,26 +1,15 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "azure-devops-menu-bar",
-  "version": "0.1.0",
   "private": true,
   "title": "Azure DevOps Menu Bar",
-  "description": "Review Azure DevOps pull requests, monitor pipelines, and see approvals and failures from the menu bar.",
+  "description": "Monitor Azure DevOps PR reviews, pipelines, and approvals from the menu bar. Requires an Azure DevOps account and personal access token.",
   "icon": "icon.png",
   "author": "niwre",
   "license": "MIT",
-  "platforms": [
-    "macOS"
-  ],
-  "categories": [
-    "Developer Tools"
-  ],
-  "keywords": [
-    "Azure DevOps",
-    "Pipelines",
-    "Pull Requests",
-    "Builds",
-    "Approvals"
-  ],
+  "platforms": ["macOS"],
+  "categories": ["Developer Tools"],
+  "keywords": ["Azure DevOps", "Pipelines", "Pull Requests", "Builds", "Approvals"],
   "commands": [
     {
       "name": "menu-bar",
@@ -50,23 +39,18 @@
       "title": "Platform",
       "description": "Choose Azure DevOps Services or a self-hosted Azure DevOps Server.",
       "type": "dropdown",
-      "required": true,
+      "required": false,
       "default": "services",
       "data": [
-        {
-          "title": "Azure DevOps Services",
-          "value": "services"
-        },
-        {
-          "title": "Azure DevOps Server 2022.1+",
-          "value": "server"
-        }
+        { "title": "Azure DevOps Services", "value": "services" },
+        { "title": "Azure DevOps Server 2022.1+", "value": "server" }
       ]
     },
     {
       "name": "organization",
       "title": "Organization or Collection",
       "description": "Enter the organization name or the Server collection name, not a URL.",
+      "placeholder": "contoso",
       "type": "textfield",
       "required": true
     },
@@ -82,6 +66,7 @@
       "name": "pat",
       "title": "Personal Access Token",
       "description": "Enter an organization-scoped Azure DevOps PAT with the read scopes listed in Help.",
+      "placeholder": "Paste your read-only personal access token",
       "type": "password",
       "required": true
     },
@@ -89,6 +74,7 @@
       "name": "project",
       "title": "Project",
       "description": "Enter the exact project name or GUID.",
+      "placeholder": "Platform Tools",
       "type": "textfield",
       "required": true
     },
@@ -96,6 +82,7 @@
       "name": "prOnlyProjects",
       "title": "PR-Only Projects",
       "description": "Additional project names or GUIDs in the same organization or collection, separated by commas. Only PRs assigned to one of your groups appear; pipelines stay in the main project.",
+      "placeholder": "Shared Libraries, Mobile",
       "type": "textfield",
       "required": false
     },
@@ -103,6 +90,7 @@
       "name": "repository",
       "title": "Preferred Repository",
       "description": "Optional repository name or GUID. Sets the initial filter without restricting monitoring.",
+      "placeholder": "web-app",
       "type": "textfield",
       "required": false
     },
@@ -111,33 +99,15 @@
       "title": "Minimum Background Refresh Interval",
       "description": "The minimum time between refresh starts when the last refresh succeeded. Raycast's schedule is approximate.",
       "type": "dropdown",
-      "required": true,
+      "required": false,
       "default": "10",
       "data": [
-        {
-          "title": "1 Minute",
-          "value": "1"
-        },
-        {
-          "title": "5 Minutes",
-          "value": "5"
-        },
-        {
-          "title": "10 Minutes",
-          "value": "10"
-        },
-        {
-          "title": "20 Minutes",
-          "value": "20"
-        },
-        {
-          "title": "30 Minutes",
-          "value": "30"
-        },
-        {
-          "title": "60 Minutes",
-          "value": "60"
-        }
+        { "title": "1 Minute", "value": "1" },
+        { "title": "5 Minutes", "value": "5" },
+        { "title": "10 Minutes", "value": "10" },
+        { "title": "20 Minutes", "value": "20" },
+        { "title": "30 Minutes", "value": "30" },
+        { "title": "60 Minutes", "value": "60" }
       ]
     },
     {
@@ -218,31 +188,20 @@
       "name": "apiVersions",
       "title": "REST API Version Overrides",
       "description": "Optional troubleshooting overrides, e.g. build=7.0,release=7.0. Leave blank normally.",
+      "placeholder": "build=7.0,release=7.0",
       "type": "textfield",
       "required": false
     }
   ],
-  "engines": {
-    "node": ">=22.22.2",
-    "npm": ">=7"
-  },
+  "engines": { "node": ">=22.22.2", "npm": ">=7" },
   "scripts": {
     "dev": "ray develop",
-    "dev:demo": "node scripts/demo.mjs",
     "build": "ray build --environment dist --output dist",
-    "lint": "eslint .",
-    "typecheck": "tsc --noEmit",
-    "test": "node --test --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/*.test.ts tests/*.test.mjs",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "check:store": "node scripts/check-store.mjs",
-    "publish": "npm run check:store && ray lint && ray publish"
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish"
   },
-  "dependencies": {
-    "@raycast/api": "2.15.1",
-    "react": "19.3.1",
-    "zod": "4.6.7"
-  },
+  "dependencies": { "@raycast/api": "2.15.1", "@raycast/utils": "2.3.3", "react": "19.3.1", "zod": "4.6.7" },
   "devDependencies": {
     "@raycast/eslint-config": "2.2.0",
     "@types/node": "26.6.5",
@@ -251,8 +210,5 @@
     "prettier": "3.10.2",
     "typescript": "6.0.3"
   },
-  "overrides": {
-    "brace-expansion@^5": "5.0.12",
-    "@oclif/core": "5.1.9"
-  }
+  "overrides": { "brace-expansion@^5": "5.0.12", "@oclif/core": "5.1.9" }
 }

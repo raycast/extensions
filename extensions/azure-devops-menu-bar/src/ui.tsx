@@ -9,10 +9,10 @@ import {
   List,
   openExtensionPreferences,
 } from "@raycast/api";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { usePromise } from "@raycast/utils";
+import { useCallback, useRef, useState } from "react";
 import { actionStates, type PipelineRow } from "./azure/pipelines.ts";
 import { needsReview, type Review, type ReviewVisibility } from "./azure/reviews.ts";
-import type { Prefs } from "./config.ts";
 import { demoSnapshot } from "./demo.ts";
 import { readCachedSnapshot, refresh, type Result } from "./monitor.ts";
 import { notify } from "./refresh-feedback.ts";
@@ -20,7 +20,7 @@ import { notify } from "./refresh-feedback.ts";
 function readMonitorSnapshot(): Result {
   if (environment.isDevelopment && demoSnapshot) return { snapshot: demoSnapshot };
   try {
-    return readCachedSnapshot(environment.supportPath, getPreferenceValues<Prefs>(), "menu");
+    return readCachedSnapshot(environment.supportPath, getPreferenceValues<Preferences>(), "menu");
   } catch {
     return { problem: "Could not load Extension Preferences." };
   }
@@ -28,47 +28,41 @@ function readMonitorSnapshot(): Result {
 
 export function useMonitor(mode: "view" | "menu" | "background" = "view") {
   const [result, setResult] = useState<Result>(() => (mode === "view" ? {} : readMonitorSnapshot()));
-  const [loading, setLoading] = useState(true);
   const active = useRef(false);
-  const run = useCallback(
-    async (automatic = false) => {
-      if (active.current) return;
+  const automatic = useRef(true);
+  const { isLoading: loading, revalidate } = usePromise(
+    async (currentMode: typeof mode): Promise<Result> => {
       active.current = true;
-      setLoading(true);
+      const scheduled = automatic.current && currentMode === "background";
+      automatic.current = false;
       try {
         if (environment.isDevelopment && demoSnapshot) {
-          setResult({ snapshot: demoSnapshot });
-          return;
+          return { snapshot: demoSnapshot };
         }
-        const next = await refresh(
-          environment.supportPath,
-          getPreferenceValues<Prefs>(),
-          automatic && mode === "background",
-          {
-            onCached: (snapshot) => setResult({ snapshot }),
-            preferenceSource: mode === "view" ? "view" : "menu",
-          },
-        );
-        setResult(next);
+        const next = await refresh(environment.supportPath, getPreferenceValues<Preferences>(), scheduled, {
+          onCached: (snapshot) => setResult({ snapshot }),
+          preferenceSource: currentMode === "view" ? "view" : "menu",
+        });
         if (next.events?.length) {
           try {
-            await notify(next.events);
+            await notify(next.events, currentMode);
           } catch {
-            setResult({ ...next, problem: "This Raycast session could not display the event HUD." });
+            return { ...next, problem: "This Raycast session could not display the event notification." };
           }
         }
+        return next;
       } catch {
-        setResult({ problem: "Could not load Extension Preferences or finish the refresh." });
+        return { problem: "Could not load Extension Preferences or finish the refresh." };
       } finally {
         active.current = false;
-        setLoading(false);
       }
     },
     [mode],
+    { onData: setResult },
   );
-  useEffect(() => {
-    void run(true);
-  }, [run]);
+  const run = useCallback(() => {
+    if (!active.current) return revalidate();
+  }, [revalidate]);
   return { ...result, loading, run };
 }
 

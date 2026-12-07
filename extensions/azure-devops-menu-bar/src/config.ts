@@ -25,26 +25,8 @@ export type EventKind =
   | "succeeded"
   | "canceled";
 
-export interface Prefs {
-  platform: string;
-  organization: string;
-  baseUrl?: string;
-  project: string;
-  prOnlyProjects?: string;
-  repository?: string;
-  pat: string;
-  refreshMinutes?: string;
-  apiVersions?: string;
-  notifyDirect?: boolean;
-  notifyGroup?: boolean;
-  notifyApproval?: boolean;
-  notifyPermission?: boolean;
-  notifyIntervention?: boolean;
-  notifyCancellation?: boolean;
-  notifyFailed?: boolean;
-  notifySucceeded?: boolean;
-  notifyCanceled?: boolean;
-}
+type RequiredPrefs = "platform" | "organization" | "project" | "pat";
+export type Prefs = Pick<Preferences, RequiredPrefs> & Partial<Omit<Preferences, RequiredPrefs>>;
 
 export type Config = Omit<ReturnType<typeof configure>, "pat">;
 

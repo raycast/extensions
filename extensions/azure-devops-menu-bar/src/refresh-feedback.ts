@@ -1,4 +1,4 @@
-import { showHUD } from "@raycast/api";
+import { showHUD, showToast, Toast } from "@raycast/api";
 import type { EventKind } from "./config.ts";
 import type { Result } from "./monitor.ts";
 
@@ -14,9 +14,13 @@ const eventNames: Record<EventKind, string> = {
   canceled: "canceled run",
 };
 
-export async function notify(events: NonNullable<Result["events"]>) {
+export async function notify(events: NonNullable<Result["events"]>, mode: "view" | "menu" | "background") {
   const counts = new Map<EventKind, number>();
   for (const event of events) counts.set(event.kind, (counts.get(event.kind) ?? 0) + 1);
   const summary = [...counts].map(([kind, count]) => `${count} ${eventNames[kind]}`).join(", ");
-  await showHUD(`Azure DevOps: ${summary}`);
+  if (mode === "view") {
+    await showToast({ style: Toast.Style.Success, title: "Azure DevOps", message: summary });
+  } else {
+    await showHUD(`Azure DevOps: ${summary}`);
+  }
 }

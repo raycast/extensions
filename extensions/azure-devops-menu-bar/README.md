@@ -2,20 +2,21 @@
 
 A read-only Raycast extension for macOS. See pull requests assigned to you and pipeline approvals you can act on. Open any item in Azure DevOps to review or approve it.
 
-## Install
+![Azure DevOps menu with assigned pull requests and pipeline requests](media/menu-bar.png)
 
-Install Raycast 2 and [nvm](https://github.com/nvm-sh/nvm), then run:
+## Commands
 
-```sh
-git clone https://github.com/erwinc1/azure-devops-menu-bar.git
-cd azure-devops-menu-bar
-nvm install
-nvm use
-npm ci
-npm run dev
-```
+| Command                   | Purpose                                                                            |
+| ------------------------- | ---------------------------------------------------------------------------------- |
+| **Azure DevOps Menu Bar** | Keep PR and pipeline-request counts in the macOS menu bar and open items directly. |
+| **Pull Requests**         | Search and filter your direct and group reviewer assignments.                      |
+| **Pipelines**             | Browse pipeline definitions, runs, deployments, approvals, and requests.           |
 
-In Raycast, open **Azure DevOps Menu Bar** and fill in the preferences.
+After setup, the menu-bar workflow does not require opening Raycast's main window. Raycast must remain running.
+
+## Setup
+
+Install **Azure DevOps Menu Bar** from the Raycast Store, then run its menu-bar command and fill in the preferences. An Azure DevOps account with access to the project and a personal access token (PAT) are required. Self-hosted Server installations require HTTPS with a trusted certificate and PAT authentication.
 
 | Preference                 | Azure DevOps Services                                | Azure DevOps Server 2022.1+                               |
 | -------------------------- | ---------------------------------------------------- | --------------------------------------------------------- |
@@ -41,7 +42,8 @@ After changing or clearing **PR-Only Projects**, open **Browse Pull Requests** o
 - **Browse Pull Requests** and **Browse Pipelines** open searchable views. Pipeline approvals link to the run that needs attention.
 - Background refresh defaults to ten minutes. Choose **1**, **5**, **10**, **20**, **30**, or **60 minutes** in Extension Preferences. Raycast schedules refreshes approximately. Opening the menu starts a fresh sync without waiting for the interval. The header shows **Syncing...** while the last synced counts stay visible.
 - New review assignments and pipeline events can show a brief Raycast alert. Creating a PR does not trigger an alert by itself.
+- Event alerts use toasts while browsing a list, so the results stay open, and HUDs for menu-bar or background refreshes.
 
 If a refresh fails, use **Copy Refresh Error**. Remove internal project details before sharing it. If a PR is missing, check that it is active and assigned to you or one of your groups.
 
-[Contributing](CONTRIBUTING.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [MIT License](LICENSE)
+[Privacy](PRIVACY.md) · [Report an Issue](https://github.com/erwinc1/azure-devops-menu-bar/issues) · [Security](https://github.com/erwinc1/azure-devops-menu-bar/blob/main/SECURITY.md) · [MIT License](https://github.com/erwinc1/azure-devops-menu-bar/blob/main/LICENSE)

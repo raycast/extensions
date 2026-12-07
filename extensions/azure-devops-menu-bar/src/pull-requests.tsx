@@ -1,7 +1,6 @@
 import { Action, ActionPanel, getPreferenceValues, Icon, List } from "@raycast/api";
 import { useEffect, useRef, useState } from "react";
 import { groupReviewsByRepository, matchesReviewVisibility, requiredChecksUnavailable } from "./azure/reviews.ts";
-import type { Prefs } from "./config.ts";
 import { reviewBadges, voteState } from "./review-votes.ts";
 import {
   ageFacet,
@@ -27,7 +26,7 @@ export default function PullRequests() {
   useEffect(() => {
     if (!snapshot || defaultApplied.current) return;
     defaultApplied.current = true;
-    const pref = getPreferenceValues<Prefs>().repository?.trim().toLowerCase();
+    const pref = getPreferenceValues<Preferences>().repository?.trim().toLowerCase();
     const repository = snapshot.reviews.find((pr) =>
       [pr.repository, pr.repositoryId].some((key) => key.toLowerCase() === pref),
     );
@@ -60,7 +59,7 @@ export default function PullRequests() {
       <CoreActions run={() => void run()} project={snapshot?.projectUrl} reset={() => change("", "")} />
       <ActionPanel.Submenu title="Filters" icon={Icon.Filter}>
         {toggles.map(({ key, title, onAction }) => (
-          <Action key={key} title={title} onAction={onAction} />
+          <Action key={key} title={title} icon={Icon.Filter} onAction={onAction} />
         ))}
       </ActionPanel.Submenu>
     </>

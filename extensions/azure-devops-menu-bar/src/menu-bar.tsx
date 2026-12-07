@@ -8,6 +8,7 @@ import {
   open,
   openExtensionPreferences,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { actionStates } from "./azure/pipelines.ts";
 import { groupReviewsByRepository, matchesReviewVisibility } from "./azure/reviews.ts";
 import { reviewBadges } from "./review-votes.ts";
@@ -26,6 +27,13 @@ export default function MenuBar() {
     : snapshot
       ? `Synced ${new Date(snapshot.updated).toLocaleString()}`
       : "Azure DevOps";
+  async function browse(name: "pull-requests" | "pipelines", title: string) {
+    try {
+      await launchCommand({ name, type: LaunchType.UserInitiated });
+    } catch (error) {
+      await showFailureToast(error, { title: `Could Not Open ${title}` });
+    }
+  }
   return (
     <MenuBarExtra
       title={badge}
@@ -44,12 +52,12 @@ export default function MenuBar() {
         <MenuBarExtra.Item
           icon={Icon.Code}
           title="Browse Pull Requests"
-          onAction={() => launchCommand({ name: "pull-requests", type: LaunchType.UserInitiated })}
+          onAction={() => browse("pull-requests", "Pull Requests")}
         />
         <MenuBarExtra.Item
           icon={Icon.List}
           title="Browse Pipelines"
-          onAction={() => launchCommand({ name: "pipelines", type: LaunchType.UserInitiated })}
+          onAction={() => browse("pipelines", "Pipelines")}
         />
         <MenuBarExtra.Submenu title="Filters" icon={Icon.Filter}>
           {toggles.map(({ key, title, onAction }) => (
