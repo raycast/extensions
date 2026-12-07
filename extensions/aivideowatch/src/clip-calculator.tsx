@@ -9,14 +9,14 @@ import {
   Toast,
   useNavigation,
 } from '@raycast/api';
-import { useEffect, useState } from 'react';
+import { useCachedPromise } from '@raycast/utils';
+import { useState } from 'react';
 import {
   fetchModels,
   formatPps,
   formatUsd,
   getModelOffers,
   type ModelRecord,
-  type ModelsResponse,
 } from './lib/api';
 
 interface EstimateResultsProps {
@@ -27,6 +27,8 @@ interface EstimateResultsProps {
   offerType: 'all' | 'retail' | 'api';
   verifiedAt: string;
 }
+
+const WHOLE_POSITIVE_INT = /^[1-9]\d*$/;
 
 function ClipEstimateResults({
   model,
@@ -118,31 +120,26 @@ function ClipEstimateResults({
   );
 }
 
+function validateWholePositiveNumber(raw: string, label: string, max: number): { value?: number; error?: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { error: `${label} is required.` };
+  }
+  if (!WHOLE_POSITIVE_INT.test(trimmed)) {
+    return { error: `Enter a whole positive number for ${label.toLowerCase()} (e.g., 5 or 10).` };
+  }
+  const parsed = Number.parseInt(trimmed, 10);
+  if (parsed < 1 || parsed > max) {
+    return { error: `${label} must be between 1 and ${max}.` };
+  }
+  return { value: parsed };
+}
+
 export default function ClipCalculatorCommand() {
   const { push } = useNavigation();
-  const [data, setData] = useState<ModelsResponse | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    let active = true;
-    fetchModels()
-      .then((res) => {
-        if (active) setData(res);
-      })
-      .catch((err) => {
-        showToast({
-          style: Toast.Style.Failure,
-          title: 'Failed to load AIVideoWatch models',
-          message: err instanceof Error ? err.message : String(err),
-        });
-      })
-      .finally(() => {
-        if (active) setIsLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+  const { data, isLoading, error, revalidate } = useCachedPromise(fetchModels);
+  const [durationError, setDurationError] = useState<string | undefined>();
+  const [clipCountError, setClipCountError] = useState<string | undefined>();
 
   const activeModels = (data?.models ?? []).filter((m) => m.status === 'active');
 
@@ -153,20 +150,30 @@ export default function ClipCalculatorCommand() {
     resolution: string;
     offerType: string;
   }) {
-    const model = activeModels.find((m) => m.slug === values.modelSlug);
-    if (!model) {
-      showToast({ style: Toast.Style.Failure, title: 'Please select a model' });
+    const durCheck = validateWholePositiveNumber(values.durationSeconds, 'Clip duration', 600);
+    const cntCheck = validateWholePositiveNumber(values.clipCount, 'Clip count', 10000);
+    setDurationError(durCheck.error);
+    setClipCountError(cntCheck.error);
+
+    if (durCheck.error || cntCheck.error || durCheck.value == null || cntCheck.value == null) {
       return;
     }
 
-    const durationSeconds = Math.max(1, Number.parseInt(values.durationSeconds, 10) || 10);
-    const clipCount = Math.max(1, Number.parseInt(values.clipCount, 10) || 1);
+    const model = activeModels.find((m) => m.slug === values.modelSlug);
+    if (!model) {
+      showToast({
+        style: Toast.Style.Failure,
+        title: 'Model not loaded',
+        message: 'Select a loaded AI video model or retry fetching live rates.',
+      });
+      return;
+    }
 
     push(
       <ClipEstimateResults
         model={model}
-        durationSeconds={durationSeconds}
-        clipCount={clipCount}
+        durationSeconds={durCheck.value}
+        clipCount={cntCheck.value}
         resolution={values.resolution}
         offerType={values.offerType as 'all' | 'retail' | 'api'}
         verifiedAt={data?.meta.lastVerifiedAt ?? ''}
@@ -180,13 +187,18 @@ export default function ClipCalculatorCommand() {
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Calculate Verified Clip Cost" icon={Icon.Calculator} onSubmit={handleSubmit} />
-          <Action.OpenInBrowser title="Open AIVideoWatch Calculator" url="https://aivideowatch.com" />
+          <Action title="Refresh Live Rates" icon={Icon.ArrowClockwise} onAction={revalidate} />
+          <Action.OpenInBrowser title="Open AIVideoWatch Calculator" url="https://aivideowatch.com/calculator" />
         </ActionPanel>
       }
     >
       <Form.Description
         title="AIVideoWatch Clip Cost Calculator"
-        text="Compute real USD budgets using verified output-second ($/sec) rates across 90 AI video platforms. Zero API key required."
+        text={
+          error && !data
+            ? `Failed to load live rates (${error.message}). Press Cmd+R or choose Refresh Live Rates from the Action Panel to retry.`
+            : 'Compute real USD budgets using verified output-second ($/sec) rates across 90 AI video platforms. Zero API key required.'
+        }
       />
       <Form.Dropdown id="modelSlug" title="AI Video Model" defaultValue="seedance-2-5">
         {activeModels.map((m) => (
@@ -199,11 +211,20 @@ export default function ClipCalculatorCommand() {
       </Form.Dropdown>
       <Form.TextField
         id="durationSeconds"
-        title="Clip Duration (Seconds)"
+        title="Clip Duration (Whole Seconds)"
         defaultValue="10"
-        placeholder="10"
+        placeholder="e.g. 5, 10, 15"
+        error={durationError}
+        onChange={() => setDurationError(undefined)}
       />
-      <Form.TextField id="clipCount" title="Clip Count" defaultValue="1" placeholder="1" />
+      <Form.TextField
+        id="clipCount"
+        title="Clip Count"
+        defaultValue="1"
+        placeholder="e.g. 1, 10, 50"
+        error={clipCountError}
+        onChange={() => setClipCountError(undefined)}
+      />
       <Form.Dropdown id="resolution" title="Resolution" defaultValue="1080p">
         <Form.Dropdown.Item value="1080p" title="1080p (Full HD)" />
         <Form.Dropdown.Item value="720p" title="720p (HD)" />
