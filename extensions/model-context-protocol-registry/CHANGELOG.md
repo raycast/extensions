@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add LinkedCamp MCP Server] - 2026-12-07
+
+- Add LinkedCamp to the official registry: LinkedIn and email outreach from your AI assistant — campaigns, unified inbox, leads and analytics. 133 tools. Hosted Streamable HTTP server at https://mcp.linkedcamp.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE) or an API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A LinkedCamp account on a plan with API access (Pro or Agency) and the Integrations permission is required.
+
 ## [Add iQuota Hotels MCP Server] - 2026-12-07
 
 - Add iQuota Hotels to the official registry: live availability, official rates and direct booking at independent hotels, apartments and villas, paid at the property. 6 tools; a "demo" destination returns a test property. Hosted Streamable HTTP server at https://iquota.io/mcp with no sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

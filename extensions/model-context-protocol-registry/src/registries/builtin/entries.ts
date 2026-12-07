@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "linkedcamp",
+    title: "LinkedCamp",
+    description:
+      "Official MCP server for LinkedCamp. Run LinkedIn and email outreach from your AI assistant: campaigns, unified inbox, leads and analytics in 133 tools. Hosted Streamable HTTP server at https://mcp.linkedcamp.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE) or an API key in the X-Api-Key or Authorization: Bearer header. A LinkedCamp account on a plan with API access (Pro or Agency) and the Integrations permission is required. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js. Docs: https://docs.linkedcamp.com/mcp/overview",
+    icon: "https://www.linkedcamp.com/mcp-icon-512.png",
+    homepage: "https://www.linkedcamp.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.linkedcamp.com/mcp"],
+    },
+    remoteUrl: "https://mcp.linkedcamp.com/mcp",
+  },
+  {
     name: "eventtia",
     title: "Eventtia",
     description:
