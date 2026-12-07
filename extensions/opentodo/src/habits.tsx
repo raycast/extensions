@@ -6,6 +6,7 @@ import {
   Icon,
   Keyboard,
   List,
+  openExtensionPreferences,
   showToast,
   Toast,
   useNavigation,
@@ -509,6 +510,20 @@ export default function HabitsCommand() {
           icon={Icon.ExclamationMark}
           title="Could not load habits"
           description={formatErrorMessage(error)}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Retry"
+                icon={Icon.ArrowClockwise}
+                onAction={refreshAll}
+              />
+              <Action
+                title="Open Extension Preferences"
+                icon={Icon.Gear}
+                onAction={openExtensionPreferences}
+              />
+            </ActionPanel>
+          }
         />
       ) : activeWs && !habitsEnabled ? (
         <WorkspaceFeatureDisabledView

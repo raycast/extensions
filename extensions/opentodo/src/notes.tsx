@@ -8,6 +8,7 @@ import {
   Icon,
   Keyboard,
   List,
+  openExtensionPreferences,
   showToast,
   Toast,
   useNavigation,
@@ -435,6 +436,20 @@ export default function NotesCommand() {
           icon={Icon.ExclamationMark}
           title="Could not load notes"
           description={formatErrorMessage(error)}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Retry"
+                icon={Icon.ArrowClockwise}
+                onAction={refreshAll}
+              />
+              <Action
+                title="Open Extension Preferences"
+                icon={Icon.Gear}
+                onAction={openExtensionPreferences}
+              />
+            </ActionPanel>
+          }
         />
       ) : activeWs && !notesEnabled ? (
         <WorkspaceFeatureDisabledView

@@ -5,6 +5,7 @@ import {
   Icon,
   Keyboard,
   List,
+  openExtensionPreferences,
   showToast,
   Toast,
 } from "@raycast/api";
@@ -137,6 +138,11 @@ export default function RoutinesCommand() {
                 title="Retry"
                 icon={Icon.ArrowClockwise}
                 onAction={refreshAll}
+              />
+              <Action
+                title="Open Extension Preferences"
+                icon={Icon.Gear}
+                onAction={openExtensionPreferences}
               />
             </ActionPanel>
           }

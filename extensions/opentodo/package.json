@@ -183,8 +183,8 @@
           "required": false,
           "default": false,
           "title": "Close Window on Submit",
-          "label": "Close Raycast immediately after submitting a task",
-          "description": "When disabled, the form resets right away so you can capture multiple tasks in a row."
+          "label": "Close Raycast after the task is saved",
+          "description": "When disabled, the form resets after saving so you can capture multiple tasks in a row."
         }
       ]
     },

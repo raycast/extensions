@@ -6,6 +6,7 @@ import {
   Icon,
   Keyboard,
   List,
+  openExtensionPreferences,
 } from "@raycast/api";
 import { useMemo, useState } from "react";
 import { formatErrorMessage } from "./api/errors";
@@ -200,6 +201,20 @@ export default function SearchCommand() {
           icon={Icon.ExclamationMark}
           title="Search unavailable"
           description={formatErrorMessage(error)}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Retry"
+                icon={Icon.ArrowClockwise}
+                onAction={revalidate}
+              />
+              <Action
+                title="Open Extension Preferences"
+                icon={Icon.Gear}
+                onAction={openExtensionPreferences}
+              />
+            </ActionPanel>
+          }
         />
       ) : (
         <>
