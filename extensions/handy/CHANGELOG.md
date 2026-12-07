@@ -1,6 +1,6 @@
 # Handy Changelog
 
-## [Add Select Microphone] - {PR_MERGE_DATE}
+## [Add Select Microphone] - 2026-12-07
 
 ### Added
 
