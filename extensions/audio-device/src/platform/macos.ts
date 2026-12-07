@@ -8,9 +8,6 @@ import { btAddressFromUid, normalizeAddress } from "../utils";
 const binaryAsset = path.join(environment.assetsPath, "audio-devices");
 const binary = path.join(environment.supportPath, "audio-devices");
 
-const soundControlAsset = path.join(environment.assetsPath, "sound-control");
-const soundControlBinary = path.join(environment.supportPath, "sound-control");
-
 // macOS only registers a Bluetooth audio device with CoreAudio once an audio
 // profile is connected, so paired BT headphones are invisible to audio-devices
 // until selected. The BtAudio Swift package lists them via IOBluetooth; such
@@ -32,13 +29,6 @@ async function ensureBinary() {
   }
 }
 
-async function ensureSoundControl() {
-  if (needsCopy(soundControlAsset, soundControlBinary)) {
-    fs.copyFileSync(soundControlAsset, soundControlBinary);
-    await execa("chmod", ["+x", soundControlBinary]);
-  }
-}
-
 function throwIfStderr({ stderr }: { stderr: string }) {
   if (stderr) {
     throw new Error(stderr);
@@ -50,7 +40,25 @@ function parseStdout({ stdout, stderr }: { stderr: string; stdout: string }) {
   return JSON.parse(stdout);
 }
 
+// audio-devices prints HAL device IDs as JSON numbers, but the rest of the extension treats
+// AudioDevice.id as a string (e.g. `id.startsWith("bt:")`), so convert them when parsing.
+function toDevice(device: AudioDevice): AudioDevice {
+  return { ...device, id: String(device.id) };
+}
+
+function parseDevice(result: { stderr: string; stdout: string }): AudioDevice {
+  return toDevice(parseStdout(result));
+}
+
+function parseDevices(result: { stderr: string; stdout: string }): AudioDevice[] {
+  return (parseStdout(result) as AudioDevice[]).map(toDevice);
+}
+
 const BT_ID_PREFIX = "bt:";
+
+// IDs can still arrive as numbers from device lists cached by earlier versions, so don't
+// assume a string here.
+const isBtId = (deviceId: string) => String(deviceId).startsWith(BT_ID_PREFIX);
 
 type BtDevice = { name: string; address: string; connected: boolean; hasMic: boolean };
 
@@ -81,11 +89,12 @@ async function mergeBtAudioDevices(devices: AudioDevice[]): Promise<AudioDevice[
   return [...devices, ...phantoms];
 }
 
-async function resolveDeviceId(deviceId: string, type: IOType): Promise<string> {
-  if (!deviceId.startsWith(BT_ID_PREFIX)) return deviceId;
+async function resolveDeviceId(rawDeviceId: string, type: IOType): Promise<string> {
+  const deviceId = String(rawDeviceId);
+  if (!isBtId(deviceId)) return deviceId;
   await ensureBinary();
   const addr = normalizeAddress(deviceId.slice(BT_ID_PREFIX.length));
-  const all = parseStdout(await execa(binary, ["list", "--json"])) as AudioDevice[];
+  const all = parseDevices(await execa(binary, ["list", "--json"]));
   // Bluetooth devices register as separate ":input" and ":output" HAL objects.
   const existing = all.find((d) => btAddressFromUid(d.uid) === addr && (type === "input" ? d.isInput : d.isOutput));
   if (existing) return existing.id;
@@ -95,37 +104,75 @@ async function resolveDeviceId(deviceId: string, type: IOType): Promise<string> 
   return String(device.id);
 }
 
+type DeviceVolume = { id: number; name: string; volume?: number | null; muted?: boolean | null; isDefault: boolean };
+type VolumeInfo = { name: string; volume?: number; muted?: boolean; isDefault: boolean };
+
+async function getVolumeInfo(type: IOType): Promise<Record<string, VolumeInfo>> {
+  try {
+    const { listDeviceVolumes } = await import("swift:../../swift");
+    const devices = (await listDeviceVolumes(type)) as DeviceVolume[];
+    return Object.fromEntries(
+      devices.map(({ id, name, volume, muted, isDefault }) => [
+        String(id),
+        { name, volume: volume != null ? volume / 100 : undefined, muted: muted ?? undefined, isDefault },
+      ]),
+    );
+  } catch {
+    return {};
+  }
+}
+
+async function setVolume(deviceId: string, type: IOType, volume: number) {
+  const id = await resolveDeviceId(deviceId, type);
+  const { setDeviceVolume } = await import("swift:../../swift");
+  await setDeviceVolume(Number(id), type, Math.round(Math.max(0, Math.min(1, volume)) * 100));
+}
+
+async function setMute(deviceId: string, type: IOType, muted: boolean) {
+  const id = await resolveDeviceId(deviceId, type);
+  const { setDeviceMute } = await import("swift:../../swift");
+  await setDeviceMute(Number(id), type, muted);
+}
+
+async function toggleMute(deviceId: string, type: IOType): Promise<boolean> {
+  const id = await resolveDeviceId(deviceId, type);
+  const current = (await getVolumeInfo(type))[id]?.muted;
+  if (current == null) throw new Error(`Failed to read the mute state of device ${id}`);
+  await setMute(id, type, !current);
+  return !current;
+}
+
 export const macosAudioAPI: PlatformAudioAPI = {
   async getAllDevices(): Promise<AudioDevice[]> {
     await ensureBinary();
-    return mergeBtAudioDevices(parseStdout(await execa(binary, ["list", "--json"])));
+    return mergeBtAudioDevices(parseDevices(await execa(binary, ["list", "--json"])));
   },
 
   async getInputDevices(): Promise<AudioDevice[]> {
     await ensureBinary();
-    const devices = parseStdout(await execa(binary, ["list", "--input", "--json"])) as AudioDevice[];
+    const devices = parseDevices(await execa(binary, ["list", "--input", "--json"]));
     return (await mergeBtAudioDevices(devices)).filter((d) => d.isInput);
   },
 
   async getOutputDevices(): Promise<AudioDevice[]> {
     await ensureBinary();
-    const devices = parseStdout(await execa(binary, ["list", "--output", "--json"])) as AudioDevice[];
+    const devices = parseDevices(await execa(binary, ["list", "--output", "--json"]));
     return (await mergeBtAudioDevices(devices)).filter((d) => d.isOutput);
   },
 
   async getDefaultOutputDevice(): Promise<AudioDevice> {
     await ensureBinary();
-    return parseStdout(await execa(binary, ["output", "get", "--json"]));
+    return parseDevice(await execa(binary, ["output", "get", "--json"]));
   },
 
   async getDefaultInputDevice(): Promise<AudioDevice> {
     await ensureBinary();
-    return parseStdout(await execa(binary, ["input", "get", "--json"]));
+    return parseDevice(await execa(binary, ["input", "get", "--json"]));
   },
 
   async getDefaultSystemDevice(): Promise<AudioDevice> {
     await ensureBinary();
-    return parseStdout(await execa(binary, ["system", "get", "--json"]));
+    return parseDevice(await execa(binary, ["system", "get", "--json"]));
   },
 
   async setDefaultOutputDevice(deviceId: string) {
@@ -147,139 +194,51 @@ export const macosAudioAPI: PlatformAudioAPI = {
   },
 
   async getOutputDeviceVolume(deviceId: string) {
-    if (deviceId.startsWith(BT_ID_PREFIX)) return undefined;
-    await ensureSoundControl();
-    try {
-      const { stdout } = await execa(soundControlBinary, ["get", deviceId]);
-      const val = parseFloat(stdout.trim());
-      return isNaN(val) ? undefined : val / 100;
-    } catch {
-      return undefined;
-    }
+    return (await getVolumeInfo("output"))[deviceId]?.volume;
   },
 
   async setOutputDeviceVolume(deviceId: string, volume: number) {
-    const id = await resolveDeviceId(deviceId, "output");
-    await ensureSoundControl();
-    const level = Math.round(Math.max(0, Math.min(1, volume)) * 100);
-    await execa(soundControlBinary, ["set", `${level}`, id]);
+    await setVolume(deviceId, "output", volume);
   },
 
   async getOutputDeviceMute(deviceId: string) {
-    if (deviceId.startsWith(BT_ID_PREFIX)) return undefined;
-    await ensureSoundControl();
-    try {
-      const { stdout } = await execa(soundControlBinary, ["mute", "get", deviceId]);
-      return stdout.trim() === "true";
-    } catch {
-      return undefined;
-    }
+    return (await getVolumeInfo("output"))[deviceId]?.muted;
   },
 
   async setOutputDeviceMute(deviceId: string, muted: boolean) {
-    const id = await resolveDeviceId(deviceId, "output");
-    await ensureSoundControl();
-    await execa(soundControlBinary, ["mute", muted ? "on" : "off", id]);
+    await setMute(deviceId, "output", muted);
   },
 
   async toggleOutputDeviceMute(deviceId: string) {
-    const id = await resolveDeviceId(deviceId, "output");
-    await ensureSoundControl();
-    const { stdout } = await execa(soundControlBinary, ["mute", "toggle", id]);
-    return stdout.trim() === "true";
+    return toggleMute(deviceId, "output");
   },
 
   async getInputDeviceVolume(deviceId: string) {
-    if (deviceId.startsWith(BT_ID_PREFIX)) return undefined;
-    await ensureSoundControl();
-    try {
-      const { stdout } = await execa(soundControlBinary, ["get-input", deviceId]);
-      const val = parseFloat(stdout.trim());
-      return isNaN(val) ? undefined : val / 100;
-    } catch {
-      return undefined;
-    }
+    return (await getVolumeInfo("input"))[deviceId]?.volume;
   },
 
   async setInputDeviceVolume(deviceId: string, volume: number) {
-    const id = await resolveDeviceId(deviceId, "input");
-    await ensureSoundControl();
-    const level = Math.round(Math.max(0, Math.min(1, volume)) * 100);
-    await execa(soundControlBinary, ["set-input", `${level}`, id]);
+    await setVolume(deviceId, "input", volume);
   },
 
   async getInputDeviceMute(deviceId: string) {
-    if (deviceId.startsWith(BT_ID_PREFIX)) return undefined;
-    await ensureSoundControl();
-    try {
-      const { stdout } = await execa(soundControlBinary, ["mute-input", "get", deviceId]);
-      return stdout.trim() === "true";
-    } catch {
-      return undefined;
-    }
+    return (await getVolumeInfo("input"))[deviceId]?.muted;
   },
 
   async setInputDeviceMute(deviceId: string, muted: boolean) {
-    const id = await resolveDeviceId(deviceId, "input");
-    await ensureSoundControl();
-    await execa(soundControlBinary, ["mute-input", muted ? "on" : "off", id]);
+    await setMute(deviceId, "input", muted);
   },
 
   async toggleInputDeviceMute(deviceId: string) {
-    const id = await resolveDeviceId(deviceId, "input");
-    await ensureSoundControl();
-    const { stdout } = await execa(soundControlBinary, ["mute-input", "toggle", id]);
-    return stdout.trim() === "true";
+    return toggleMute(deviceId, "input");
   },
 
-  async getAllOutputVolumeInfo(): Promise<
-    Record<string, { name: string; volume?: number; muted?: boolean; isDefault: boolean }>
-  > {
-    await ensureSoundControl();
-    try {
-      const { stdout } = await execa(soundControlBinary, ["get-all"]);
-      const raw = JSON.parse(stdout) as Record<
-        string,
-        { name: string; volume?: number | null; muted?: boolean | null; isDefault: boolean }
-      >;
-      const result: Record<string, { name: string; volume?: number; muted?: boolean; isDefault: boolean }> = {};
-      for (const [id, info] of Object.entries(raw)) {
-        result[id] = {
-          name: info.name,
-          volume: info.volume != null ? info.volume / 100 : undefined,
-          muted: info.muted ?? undefined,
-          isDefault: info.isDefault,
-        };
-      }
-      return result;
-    } catch {
-      return {};
-    }
+  async getAllOutputVolumeInfo() {
+    return getVolumeInfo("output");
   },
 
-  async getAllInputVolumeInfo(): Promise<
-    Record<string, { name: string; volume?: number; muted?: boolean; isDefault: boolean }>
-  > {
-    await ensureSoundControl();
-    try {
-      const { stdout } = await execa(soundControlBinary, ["get-all-input"]);
-      const raw = JSON.parse(stdout) as Record<
-        string,
-        { name: string; volume?: number | null; muted?: boolean | null; isDefault: boolean }
-      >;
-      const result: Record<string, { name: string; volume?: number; muted?: boolean; isDefault: boolean }> = {};
-      for (const [id, info] of Object.entries(raw)) {
-        result[id] = {
-          name: info.name,
-          volume: info.volume != null ? info.volume / 100 : undefined,
-          muted: info.muted ?? undefined,
-          isDefault: info.isDefault,
-        };
-      }
-      return result;
-    } catch {
-      return {};
-    }
+  async getAllInputVolumeInfo() {
+    return getVolumeInfo("input");
   },
 
   async createAggregateDevice(
@@ -290,7 +249,7 @@ export const macosAudioAPI: PlatformAudioAPI = {
   ): Promise<AudioDevice> {
     await ensureBinary();
     const ids = await Promise.all([mainDeviceId, ...(otherDeviceIds || [])].map((d) => resolveDeviceId(d, "output")));
-    return parseStdout(
+    return parseDevice(
       await execa(
         binary,
         ["aggregate", "create", "--json", options?.multiOutput ? "--multi-output" : "", name, ...ids].filter(Boolean),

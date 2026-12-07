@@ -2,8 +2,11 @@
 
 ## [Fix Opening Dia Tabs] - {PR_MERGE_DATE}
 
-- Fix switching to a tab in Dia doing nothing: Dia focuses tabs with `focus`, not Arc's `select` ([#34236](https://github.com/raycast/extensions/issues/34236))
-- Switch to or close an Arc or Dia tab in the window it belongs to, not only in the front window and not a same-URL tab in another window
+- Switch to the existing Dia tab instead of falling back to opening its URL again: Dia focuses tabs with `focus`, not Arc's `select` ([#34236](https://github.com/raycast/extensions/issues/34236))
+
+## [Fix Arc and Dia Tab Switching] - 2026-12-06
+
+- Scope Arc/Dia tab lookup to the tab's window ID and fall back to opening the URL when AppleScript tab selection fails ([#34236](https://github.com/raycast/extensions/issues/34236))
 
 ## [Fix Safari Tabs Loading] - 2026-10-13
 

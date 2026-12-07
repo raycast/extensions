@@ -77,7 +77,11 @@ export const jumpToBrowserTab = async (browser: Application, tab: Tab) => {
   if (browser.bundleId === ARC_BUNDLE_ID || browser.bundleId === DIA_BUNDLE_ID) {
     // Arc selects a tab with `select`; Dia's scripting dictionary uses `focus` instead.
     const action = browser.bundleId === DIA_BUNDLE_ID ? "focus" : "select";
-    return await runAppleScriptOnArcAndDiaTab(browser, tab, action, true);
+    const ret = await runAppleScriptOnArcAndDiaTab(browser, tab, action, true);
+    if (isEmpty(ret)) {
+      return ret;
+    }
+    return await open(tab.url, browser);
   } else {
     const webKitRet = await jumpToWebkitTab(browser.name, tab);
     if (isEmpty(webKitRet)) {
@@ -93,46 +97,39 @@ export const jumpToBrowserTab = async (browser: Application, tab: Tab) => {
   }
 };
 
-// The tab's URL and window id come from the browser, so they are passed as arguments
-// instead of being written into the script source.
-function scriptOnArcAndDia(browser: Application, action: string, activate = false) {
+function scriptOnArcAndDia(browser: Application, tab: Tab, action: string, activate = false) {
+  const windowTarget = tab.windowId ? `first window where id is ${tab.windowId}` : "front window";
   return `
 on run argv
-  set targetURL to item 1 of argv
-  set targetWindowId to item 2 of argv
-  tell application "${browser.name}"
-    if (count of windows) is 0 then
-        make new window
-    end if
-    set foundTab to false
-    repeat with aWindow in every window
-        -- Only look in the tab's own window so a duplicate URL elsewhere isn't focused or closed.
-        if targetWindowId is "" or ((id of aWindow) as text) is targetWindowId then
-            repeat with aTab in every tab of aWindow
-                set currentURL to URL of aTab
-                if currentURL is equal to targetURL then
-                    set foundTab to true
-                    tell aTab to ${action}
-                    exit repeat
-                end if
-            end repeat
+    set targetURL to item 1 of argv
+    tell application "${browser.name}"
+        if (count of windows) is 0 then
+            make new window
         end if
-        if foundTab then exit repeat
-    end repeat
-    if foundTab is false then
-        error "Tab not found"
-    end if
-    if ${activate} then
-        activate
-    end if
-  end tell
+        set foundTab to false
+        set targetWindow to ${windowTarget}
+        repeat with aTab in every tab of targetWindow
+            set currentURL to URL of aTab
+            if currentURL is equal to targetURL then
+                set foundTab to true
+                tell aTab to ${action}
+                exit repeat
+            end if
+        end repeat
+        if foundTab is false then
+            error "Tab not found"
+        end if
+        if ${activate} then
+            activate
+        end if
+    end tell
 end run
     `;
 }
 
 const runAppleScriptOnArcAndDiaTab = async (browser: Application, tab: Tab, action: string, activate = false) => {
   try {
-    return await runAppleScript(scriptOnArcAndDia(browser, action, activate), [tab.url, tab.windowId]);
+    return await runAppleScript(scriptOnArcAndDia(browser, tab, action, activate), [tab.url]);
   } catch (e) {
     console.error(`Error runAppleScriptOnArcAndDiaTab for ${browser.name}`);
     return String(e);

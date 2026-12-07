@@ -1,5 +1,6 @@
 import { getPreferenceValues } from "@raycast/api";
 import { emailFilterKeywords } from "./constants";
+import { parseFilterKeywords } from "./keywords";
 import { Email, EmailPayload, VerificationCode } from "./types";
 
 export function extractVerificationCode(text: string): string {
@@ -63,7 +64,7 @@ export function processEmails(emails: Email[]): {
 
       // Validate if email contains keywords
       const customKeywords = getPreferenceValues().emailFilterKeywords;
-      const filterKeywords = customKeywords ? customKeywords.split(",") : emailFilterKeywords;
+      const filterKeywords = parseFilterKeywords(customKeywords, emailFilterKeywords);
       if (
         !filterKeywords.some(
           (keyword: string) =>

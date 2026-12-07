@@ -1,27 +1,26 @@
 import { exec, execFile } from "child_process";
 import { constants } from "fs";
 import { access } from "fs/promises";
+import { win32 } from "path";
 import { Process } from "../types";
+import { killElevatedOnWindows, killOnWindows, KillResult, KillTarget } from "./kill";
 import type { CommandSpec } from "./platform";
 import {
   isWindows,
   getKillAllCommand,
   getKillCommand,
-  getKillGroupCommand,
   getKillTreeCommand,
   getProcessListCommandSpec,
-  getProcessPerformanceCommandSpec,
   getProcessRunningCheckCommand,
   getRestartLaunchPath,
   getRestartCommand,
   getPlatformSpecificErrorHelp,
   parseProcessLine,
-  parseWindowsProcesses,
-  parseWindowsPerformanceData,
   getProcessType,
   getAppName,
   hasRestartLaunchPath,
 } from "./platform";
+import { createCpuTracker, createGpuTracker, fetchWindowsSnapshot, WindowsSnapshot } from "./windows-snapshot";
 
 const EXEC_OPTIONS = { maxBuffer: 10 * 1024 * 1024 };
 const PROCESS_EXIT_POLL_INTERVAL_MS = 250;
@@ -97,14 +96,72 @@ async function assertRestartLaunchPathExists(process: Process): Promise<void> {
 }
 
 /**
- * Fetch all running processes
- * On Windows, CPU values are placeholders (0) until fetchProcessPerformance() is called
+ * Windows reports how much CPU and GPU time a process has used in total, not how busy it is
+ * right now, so usage is the difference between two refreshes. The trackers keep the last one.
+ */
+const windowsCpuTracker = createCpuTracker();
+const windowsGpuTracker = createGpuTracker();
+
+/**
+ * The first query reads the counters twice, this far apart, so the list opens with real
+ * usage instead of 0% everywhere. Longer gives steadier numbers, shorter a faster first list.
+ */
+const FIRST_USAGE_SAMPLE_MS = 250;
+
+/**
+ * `gpuByProcessId` is left out when Windows did not provide GPU counters; the processes then
+ * carry no GPU usage at all, rather than a misleading 0%.
+ */
+export function toProcesses(
+  snapshot: WindowsSnapshot,
+  cpuByProcessId: Map<number, number>,
+  gpuByProcessId?: Map<number, number>,
+): Process[] {
+  return snapshot.processes.map((item) => {
+    const type = getProcessType(item.path);
+    const process: Process = {
+      id: item.id,
+      pid: item.parentId,
+      cpu: cpuByProcessId.get(item.id) ?? 0,
+      mem: item.mem,
+      type,
+      path: item.path,
+      processName: item.name,
+      appName: type === "app" ? getAppName(item.path, item.name) : undefined,
+    };
+    if (item.startedAt) {
+      process.startedAt = item.startedAt;
+    }
+    if (snapshot.notRespondingProcessIds.has(item.id)) {
+      process.isNotResponding = true;
+    }
+    if (gpuByProcessId) {
+      process.gpu = gpuByProcessId.get(item.id) ?? 0;
+    }
+    return process;
+  });
+}
+
+/**
+ * Fetch all running processes.
  */
 export async function fetchRunningProcesses(): Promise<Process[]> {
+  if (isWindows) {
+    const snapshot = await fetchWindowsSnapshot({
+      baselineMs: windowsCpuTracker.hasBaseline() ? undefined : FIRST_USAGE_SAMPLE_MS,
+    });
+    if (snapshot.baseline) {
+      windowsCpuTracker.update(snapshot.baseline);
+    }
+    if (snapshot.gpuBaseline) {
+      windowsGpuTracker.update(snapshot.gpuBaseline);
+    }
+    const gpuByProcessId = snapshot.gpu ? windowsGpuTracker.update(snapshot.gpu) : undefined;
+    return toProcesses(snapshot, windowsCpuTracker.update(snapshot), gpuByProcessId);
+  }
+
   const stdout = await executeCommandWithOutput(getProcessListCommandSpec());
-  const parsed = isWindows
-    ? parseWindowsProcesses(stdout)
-    : (stdout.split("\n").map(parseProcessLine).filter(Boolean) as Partial<Process>[]);
+  const parsed = stdout.split("\n").map(parseProcessLine).filter(Boolean) as Partial<Process>[];
 
   return parsed
     .filter((p) => p?.processName)
@@ -127,24 +184,6 @@ export async function fetchRunningProcesses(): Promise<Process[]> {
     .filter((p) => p.processName !== "");
 }
 
-/**
- * Fetch CPU usage for all processes (Windows only)
- * Uses WMI performance counters for accurate real-time CPU percentage
- * Returns empty map on macOS (CPU is already included in fetchRunningProcesses)
- */
-export async function fetchProcessPerformance(): Promise<Map<number, number>> {
-  if (!isWindows) {
-    return new Map();
-  }
-
-  try {
-    return parseWindowsPerformanceData(await executeCommandWithOutput(getProcessPerformanceCommandSpec()));
-  } catch (error) {
-    console.error("Failed to fetch CPU performance data:", error);
-    return new Map();
-  }
-}
-
 export async function terminateProcess(processId: number, force = false): Promise<void> {
   await executeCommand(getKillCommand(processId, force));
 }
@@ -157,14 +196,91 @@ export async function terminateProcessTree(processId: number, force = false): Pr
   await executeCommand(getKillTreeCommand(processId, force));
 }
 
-export async function terminateProcessGroup(process: Process, force = false): Promise<void> {
-  const childProcessIds = process.childProcessIds ?? [];
-  if (!isWindows || childProcessIds.length === 0) {
-    await terminateProcessTree(process.id, force);
-    return;
+/**
+ * The processes a row stands for: the process itself, or every process of a grouped app
+ * (they are siblings rather than a tree, so each one is named). `startedAtById` must come
+ * from the same process list the row was drawn from, so that the targets name the processes
+ * the user was looking at even if their ids have been given to others since.
+ */
+export function getKillTargets(process: Process, startedAtById: Map<number, string | undefined>): KillTarget[] {
+  const processIds = [process.id, ...(process.type === "aggregatedApp" ? (process.childProcessIds ?? []) : [])];
+  return processIds.map((id) => ({ id, startedAt: startedAtById.get(id) ?? "" }));
+}
+
+/**
+ * Kills a process, or every process of a grouped app, and reports what became of it.
+ * On Windows the result is verified; on macOS the kill command failing is an exception, as
+ * before.
+ */
+export async function killProcess(process: Process, targets: KillTarget[], force = false): Promise<KillResult> {
+  if (isWindows) {
+    return killOnWindows({
+      targets,
+      force,
+      tree: process.type === "aggregatedApp",
+      notRespondingIds: process.isNotResponding ? targets.map((target) => target.id) : [],
+    });
   }
 
-  await executeCommand(getKillGroupCommand([process.id, ...childProcessIds], force));
+  if (process.type === "aggregatedApp") {
+    await terminateProcessTree(process.id, force);
+  } else {
+    await terminateProcess(process.id, force);
+  }
+  return { outcome: "killed", survivors: [], forced: force };
+}
+
+/** Kills every process with a name. On Windows the name is matched literally and the result is verified. */
+export async function killProcessesByName(processName: string, force = false): Promise<KillResult> {
+  if (isWindows) {
+    return killOnWindows({ name: processName, force });
+  }
+
+  await terminateProcessesByName(processName, force);
+  return { outcome: "killed", survivors: [], forced: force };
+}
+
+/** Windows only: a forced kill of what an earlier attempt left, after the administrator prompt. */
+export async function killTargetsAsAdministrator(targets: KillTarget[]): Promise<KillResult> {
+  return killElevatedOnWindows(targets);
+}
+
+/**
+ * Starts an executable on Windows. Its path and folder travel as environment variables, so
+ * no character in them (quotes of any kind, brackets) can change what PowerShell runs. Only
+ * the folder needs escaping: Start-Process reads it as a wildcard pattern.
+ */
+function launchOnWindows(launchPath: string): Promise<void> {
+  const directory = win32.dirname(launchPath);
+  const script = `
+$ErrorActionPreference = 'Stop'
+$directory = $env:KILL_PROCESS_LAUNCH_DIRECTORY -replace '([\\[\\]*?\`])', '\`$1'
+if ($directory) {
+  Start-Process -FilePath $env:KILL_PROCESS_LAUNCH_PATH -WorkingDirectory $directory
+} else {
+  Start-Process -FilePath $env:KILL_PROCESS_LAUNCH_PATH
+}
+`;
+  const environment = {
+    ...globalThis.process.env,
+    KILL_PROCESS_LAUNCH_PATH: launchPath,
+    KILL_PROCESS_LAUNCH_DIRECTORY: directory === "." || directory === launchPath ? "" : directory,
+  };
+
+  return new Promise((resolve, reject) => {
+    execFile(
+      "powershell",
+      [
+        "-NoLogo",
+        "-NoProfile",
+        "-NonInteractive",
+        "-EncodedCommand",
+        Buffer.from(script, "utf16le").toString("base64"),
+      ],
+      { windowsHide: true, env: environment },
+      (error) => (error ? reject(new Error("The process was ended, but it could not be started again.")) : resolve()),
+    );
+  });
 }
 
 export async function relaunchProcess(process: Process): Promise<void> {
@@ -174,6 +290,11 @@ export async function relaunchProcess(process: Process): Promise<void> {
 
   await assertRestartLaunchPathExists(process);
 
+  if (isWindows) {
+    await launchOnWindows(getRestartLaunchPath(process)!);
+    return;
+  }
+
   const restartCommand = getRestartCommand(process);
   if (!restartCommand) {
     throw new Error("The selected process does not have a supported restart command on this platform.");
@@ -182,9 +303,29 @@ export async function relaunchProcess(process: Process): Promise<void> {
   await executeCommand(restartCommand);
 }
 
-export async function restartProcess(process: Process, force = false): Promise<void> {
+export async function restartProcess(process: Process, targets: KillTarget[], force = false): Promise<void> {
   if (!hasRestartLaunchPath(process)) {
     throw new Error("The selected process cannot be restarted because its launch path is unavailable.");
+  }
+  // Checked before anything is ended: a process that cannot be started again is left alone.
+  await assertRestartLaunchPathExists(process);
+
+  if (isWindows) {
+    const { outcome } = await killOnWindows({
+      targets,
+      force,
+      tree: true,
+      notRespondingIds: process.isNotResponding ? targets.map((target) => target.id) : [],
+    });
+    if (outcome === "still-running") {
+      throw new Error("It was asked to close and is still running. Use Force Restart to end it.");
+    }
+    if (outcome === "access-denied") {
+      throw new Error("Windows did not allow it to be ended. Administrator rights are needed.");
+    }
+    // The kill is verified, and "not-found" means it had already exited: start it either way.
+    await relaunchProcess(process);
+    return;
   }
 
   try {
