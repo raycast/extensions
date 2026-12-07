@@ -29,6 +29,7 @@ Where glancecard stands on your GitHub: your profile repository, the workflow an
 
 - **No workflow yet**: pick the cards, the looks, the time zone and the hour, and get the workflow and Dependabot as GitHub pages filled in for you to commit, the README embeds copied for you to paste, or a prompt to paste into Claude Code or Codex that does it all.
 - **A workflow already**: open a card and use **Use on GitHub**. Only that card changes: it joins the step that already draws it that way, or a new one written like yours, and your other steps, comments and pins stay as they are. You see the change as a diff, and the card's embed.
+- **Or let it commit for you**: **Set up for Me**, **Commit for Me**, **Update to … for Me** and **Set up Dependabot for Me** commit the workflow, Dependabot and your profile card's embed to your profile repository (creating it when it does not exist), run the workflow once and follow the run, after you confirm the list of files. The profile card's embed goes in place of an older one in your README, or at its end. A workflow pinned by commit SHA stays pinned by SHA. A repository's card still asks you to paste its embed in that repository's README.
 
 ## Ask `@glancecard`
 
@@ -42,11 +43,11 @@ Every tool only reads.
 
 ## Sign in
 
-You need a GitHub account. Sign in with GitHub when the extension asks, or set a personal access token in the preferences: it needs no scope. The extension reads public data only, the same a card publishes, and writes nothing on GitHub: every change is a GitHub page you commit yourself. The star histories are kept on your Mac between reads, as the Action keeps them, so after the first read of a profile a read costs a request per repository.
+You need a GitHub account. Sign in with GitHub when the extension asks, or set a personal access token in the preferences: it needs no scope. The extension reads public data only, the same a card publishes, and writes on GitHub only when you ask it to: every change is a GitHub page you commit yourself, or, with **… for Me**, a commit made for you once you confirm its files. That is a second sign-in, asked for the first time you use it, which lets Glancecard write to your public repositories and their workflows; a personal access token that can write is used instead when you set one. The star histories are kept on your Mac between reads, as the Action keeps them, so after the first read of a profile a read costs a request per repository.
 
 ## Preferences
 
-- **Personal Access Token**: instead of signing in.
+- **Personal Access Token**: instead of signing in. For **… for Me** to commit with it, a fine-grained token with read and write access to Contents, Workflows and Actions on your profile repository, or a classic token with the `public_repo` and `workflow` scopes.
 - **Time Zone**: the zone the calendar and the weekly rhythm are read in. Empty: your Mac's.
 
 ## Links

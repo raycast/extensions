@@ -15,7 +15,7 @@ Prisma Postgres is managed Postgres for TypeScript and AI apps. It's part of the
 
 ## Keeping a database
 
-Databases created from Raycast are deleted after 24 hours unless you claim them. Open the claim URL and sign in with a free Prisma account to keep the database. The Free plan includes 200,000 operations a month and 2 GB of storage, with no credit card needed. See [pricing](https://www.prisma.io/pricing?utm_source=raycast&utm_medium=prisma-postgres) for paid plans.
+Databases created from Raycast are deleted after 72 hours unless you claim them. Open the claim URL and sign in with a free Prisma account to keep the database. The Free plan includes 200,000 operations a month and 2 GB of storage, with no credit card needed. See [pricing](https://www.prisma.io/pricing?utm_source=raycast&utm_medium=prisma-postgres) for paid plans.
 
 ## Learn more
 

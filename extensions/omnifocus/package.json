@@ -7,7 +7,8 @@
   "author": "nicolas-marien",
   "contributors": [
     "alanwill",
-    "ashish_anant"
+    "ashish_anant",
+    "arjunurs"
   ],
   "categories": [
     "Productivity",
@@ -32,16 +33,16 @@
     },
     {
       "name": "add-task",
-      "title": "Add a Task",
+      "title": "Add Task",
       "subtitle": "OmniFocus",
       "description": "Add a task to OmniFocus.",
       "mode": "view"
     },
     {
       "name": "list-tasks",
-      "title": "List the Tasks of Your Perspectives",
+      "title": "Search Tasks",
       "subtitle": "OmniFocus",
-      "description": "List the tasks of your perspectives",
+      "description": "List the tasks of your perspectives.",
       "mode": "view",
       "preferences": [
         {
@@ -58,7 +59,7 @@
           "type": "textfield",
           "required": false,
           "title": "Default Perspective",
-          "description": "The perspective to show by default when opening the command (defaults to Inbox if not specified)",
+          "description": "The perspective to show when opening the command, such as Inbox. Leave empty to show All Tasks.",
           "placeholder": "Inbox"
         },
         {
@@ -91,16 +92,16 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "1.91.2",
-    "@raycast/utils": "1.18.1"
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "^1.0.11",
-    "@types/node": "20.8.10",
-    "@types/react": "18.3.3",
-    "eslint": "^8.57.0",
-    "prettier": "^3.3.3",
-    "typescript": "^5.4.5"
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2",
+    "typescript": "^5.9.3"
   },
   "scripts": {
     "build": "ray build",

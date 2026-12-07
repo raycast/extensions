@@ -14,6 +14,11 @@ import { LOG_PREFIX } from "@/core/log";
 
 const bounceCountCache = new Cache({ namespace: "bounce-count-cache" });
 
+/** 清掉整个 bounce 计数缓存（开发用）。 */
+export function clearBounceCountCache(): void {
+  bounceCountCache.clear();
+}
+
 // 用 Bounces 文件夹的 mtime 做 key 缓存计数：只有增删 Bounce 才会改 mtime，
 // 一失效即重新扫描，结果始终正确，重复打开时省去再次 readdir。
 function cachedBouncesCount(folderPath: string): number {
@@ -78,11 +83,13 @@ export function loadProjects(projectsRoot: string): Project[] {
         pinOrder: null,
         setsCount: sets.length,
         bouncesCount: 0, // 等全部项目都读完再算：共享文件夹按名字分配，要先知道所有项目名
+        projectFilesCount: daw.countProjectFiles(detected),
         externalBounceFolders: [],
         externalBounceFiles: [],
       });
     } catch {
-      // 跳过无法读取的条目
+      // 跳过无法读取的条目。listSets 读不到项目文件夹时会抛错，这里当成没有 Set：
+      // 列表里一个项目读不到，不影响整张表。
     }
   }
 

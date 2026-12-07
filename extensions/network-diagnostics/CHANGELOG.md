@@ -1,5 +1,9 @@
 # Network Diagnostics Changelog
 
+## [Fix Wi-Fi Shown as Disconnected] - 2026-12-03
+
+- Fixed Wi-Fi being reported as disconnected when macOS withholds the network name (it is only available with Location Services access). The connection status and signal strength are now shown regardless, and the network name is shown as hidden.
+
 ## [Update] - 2026-08-27
 
 - Fixed Wi-Fi info failing on macOS Tahoe, where the `airport` utility was removed; Wi-Fi details are now read via the CoreWLAN framework.

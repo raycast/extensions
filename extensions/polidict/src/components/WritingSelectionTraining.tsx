@@ -11,6 +11,7 @@ import { TrainingType } from "../types";
 import { createApiClient } from "../api";
 import { formatDefinitionText, formatRaycastError, playSpeech } from "../utils";
 import type { TrainingProgress } from "./MixedTrainingRouter";
+import { formatTrainingProgress } from "../utils/training-progress";
 
 interface WritingSelectionTrainingProps {
   items: MixedTrainingItem[];
@@ -165,7 +166,7 @@ export function WritingSelectionTraining({ items, userLanguage, onComplete, prog
 
   return (
     <List
-      navigationTitle={`Writing (${(progress?.offset ?? 0) + currentIndex + 1}/${(progress?.total ?? items.length) + queue.length - items.length})`}
+      navigationTitle={`Writing (${formatTrainingProgress(currentIndex, items.length, progress)})`}
       filtering={false}
       searchText={currentAnswer}
       onSearchTextChange={handleSearchTextChange}
