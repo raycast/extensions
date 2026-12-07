@@ -907,6 +907,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://figment.so/api/mcp",
   },
   {
+    name: "typematchup",
+    title: "TypeMatchup",
+    description:
+      "Calculate Pokémon attack multipliers against one or two defending types, find resistances and immunities, and look up a Pokémon by name. Five read-only tools, no account or API key. Raycast connects directly over HTTP. Other clients can use the mcp-remote proxy with Node.js.",
+    icon: "https://www.typematchup.org/favicon.svg",
+    homepage: "https://www.typematchup.org/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.typematchup.org/api/mcp"],
+    },
+    remoteUrl: "https://www.typematchup.org/api/mcp",
+  },
+  {
     name: "scigantic",
     title: "Scigantic",
     description:
