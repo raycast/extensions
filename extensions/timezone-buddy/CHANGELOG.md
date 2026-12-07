@@ -7,6 +7,8 @@
 - Added an "Import Buddies" action (`⌘⇧I`) to add many buddies at once by pasting one `Name, Timezone, Twitter/X handle` per line (tab-separated spreadsheet rows also work)
 - Added a "Copy All Buddies" action (`⌘⇧C`) that copies your list in the same format, for backup or moving to another machine
 - Timezones are matched case-insensitively, and spaces can stand in for underscores (`America/New York`)
+- Names containing commas are wrapped in double quotes when copied (`"Smith, John", Europe/London`) and read back on import
+- `UTC` can now be chosen as a timezone
 - Buddies already in your list (same name and timezone) are skipped on import
 
 ## [Windows Keyboard Shortcuts Support] - 2026-04-03

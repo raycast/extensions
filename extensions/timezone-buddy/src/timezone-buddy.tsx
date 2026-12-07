@@ -13,6 +13,7 @@ import {
   Image,
   Color,
 } from "@raycast/api";
+import { useForm } from "@raycast/utils";
 import { useEffect, useMemo, useState } from "react";
 import { getCurrentTimeForTz } from "./helpers/getCurrentTimeForTz";
 import { getOffsetForTz } from "./helpers/getOffsetForTz";
@@ -27,10 +28,26 @@ import { getOffsetHrsDisplay } from "./helpers/getOffsetHrsDisplay";
 import { getAvatarForBuddy } from "./helpers/getAvatarForBuddy";
 import { formatBuddyList, parseBuddyList } from "./helpers/buddyList";
 import { BuddySortMode, sortBuddies } from "./helpers/sortBuddies";
+import { ALL_TIMEZONES, LOCAL_TIMEZONE } from "./helpers/timezones";
 
-const ALL_TIMEZONES = Intl.supportedValuesOf("timeZone");
-const LOCAL_TIMEZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const INITIAL_ROW_COUNT = 3;
+
+/** Saves imported buddies. Rejects if they could not be saved, so the form can stay open. */
+type OnImport = (buddies: TimezoneBuddy[]) => Promise<void>;
+
+// Saves via `onImport`, then closes the form. On failure, keeps the form (and its input) open.
+async function importAndClose(onImport: OnImport, buddies: TimezoneBuddy[], pop: () => void) {
+  try {
+    await onImport(buddies);
+    pop();
+  } catch (err) {
+    await showToast({
+      style: Toast.Style.Failure,
+      title: "Failed to save buddies",
+      message: err instanceof Error ? err.message : undefined,
+    });
+  }
+}
 
 function CreateBuddyForm(props: { onCreate: (buddy: TimezoneBuddy) => void }) {
   const { pop } = useNavigation();
@@ -161,39 +178,66 @@ function EditBuddyForm(props: {
   );
 }
 
-type BuddyRow = { name: string; tz: string; handle: string };
+// Field ids for row `i`. Rows are added at runtime, so the ids are generated.
+const rowFields = (i: number) => ({ name: `name_${i}`, tz: `tz_${i}`, handle: `handle_${i}` });
 
-const emptyRow = (): BuddyRow => ({ name: "", tz: LOCAL_TIMEZONE, handle: "" });
+function emptyRowValues(i: number): Record<string, string> {
+  const ids = rowFields(i);
+  return { [ids.name]: "", [ids.tz]: LOCAL_TIMEZONE, [ids.handle]: "" };
+}
 
-function AddMultipleBuddiesForm(props: { onImport: (buddies: TimezoneBuddy[]) => void }) {
+function AddMultipleBuddiesForm(props: { onImport: OnImport }) {
   const { pop } = useNavigation();
-  // Fields are controlled so values survive re-renders when rows are added or removed.
-  const [rows, setRows] = useState<BuddyRow[]>(() => Array.from({ length: INITIAL_ROW_COUNT }, emptyRow));
-  const [noBuddiesError, setNoBuddiesError] = useState<string | undefined>();
+  const [rowCount, setRowCount] = useState(INITIAL_ROW_COUNT);
 
-  function updateRow(index: number, change: Partial<BuddyRow>) {
-    setRows((current) => current.map((row, i) => (i === index ? { ...row, ...change } : row)));
+  // useForm keeps every field controlled, so values survive when rows are added or removed.
+  const firstNameId = rowFields(0).name;
+  const { handleSubmit, itemProps, setValue, setValidationError, focus } = useForm<Record<string, string>>({
+    initialValues: Object.assign({}, ...Array.from({ length: INITIAL_ROW_COUNT }, (_, i) => emptyRowValues(i))),
+    async onSubmit(values) {
+      const buddies: TimezoneBuddy[] = [];
+      for (let i = 0; i < rowCount; i++) {
+        const ids = rowFields(i);
+        const name = (values[ids.name] ?? "").trim();
+        if (!name) {
+          continue; // rows left blank are ignored
+        }
+        const twitterHandle = (values[ids.handle] ?? "").trim().replace(/^@/, "");
+        buddies.push({
+          id: generateGuid(),
+          name,
+          twitter_handle: twitterHandle,
+          tz: values[ids.tz] || LOCAL_TIMEZONE,
+          avatar: getAvatarForBuddy(name, twitterHandle),
+        });
+      }
+      if (buddies.length === 0) {
+        const message = "Enter at least one name";
+        setValidationError(firstNameId, message);
+        focus(firstNameId);
+        await showToast({ style: Toast.Style.Failure, title: message });
+        return false;
+      }
+
+      await importAndClose(props.onImport, buddies, pop);
+    },
+  });
+
+  // Typing a name in any row clears the "at least one name" error on the first row.
+  function nameProps(i: number): FieldProps {
+    const props = itemProps[rowFields(i).name];
+    return {
+      ...props,
+      onChange: (value: string) => {
+        setValidationError(firstNameId, undefined);
+        props.onChange?.(value);
+      },
+    };
   }
 
-  function handleSubmit(): void {
-    const buddies: TimezoneBuddy[] = rows
-      .map((row) => ({ ...row, name: row.name.trim(), handle: row.handle.trim().replace(/^@/, "") }))
-      .filter((row) => row.name) // rows left blank are ignored
-      .map((row) => ({
-        id: generateGuid(),
-        name: row.name,
-        twitter_handle: row.handle,
-        tz: row.tz,
-        avatar: getAvatarForBuddy(row.name, row.handle),
-      }));
-
-    if (buddies.length === 0) {
-      setNoBuddiesError("Enter at least one name");
-      return;
-    }
-
-    props.onImport(buddies);
-    pop();
+  function addRow() {
+    Object.entries(emptyRowValues(rowCount)).forEach(([id, value]) => setValue(id, value));
+    setRowCount((count) => count + 1);
   }
 
   return (
@@ -205,9 +249,9 @@ function AddMultipleBuddiesForm(props: { onImport: (buddies: TimezoneBuddy[]) =>
             title="Add Row"
             icon={Icon.Plus}
             shortcut={{ macOS: { modifiers: ["cmd"], key: "n" }, Windows: { modifiers: ["ctrl"], key: "n" } }}
-            onAction={() => setRows((current) => [...current, emptyRow()])}
+            onAction={addRow}
           />
-          {rows.length > 1 && (
+          {rowCount > 1 && (
             <Action
               title="Remove Last Row"
               icon={Icon.Minus}
@@ -215,66 +259,48 @@ function AddMultipleBuddiesForm(props: { onImport: (buddies: TimezoneBuddy[]) =>
                 macOS: { modifiers: ["cmd"], key: "backspace" },
                 Windows: { modifiers: ["ctrl"], key: "backspace" },
               }}
-              onAction={() => setRows((current) => current.slice(0, -1))}
+              onAction={() => setRowCount((count) => count - 1)}
             />
           )}
         </ActionPanel>
       }
     >
       <Form.Description text="Rows left without a name are skipped. Add Row (⌘N) for more." />
-      {rows.map((row, i) => (
-        <BuddyRowFields
-          key={i}
-          index={i}
-          row={row}
-          nameError={i === 0 ? noBuddiesError : undefined}
-          onChange={(change) => {
-            if (change.name !== undefined) {
-              setNoBuddiesError(undefined);
-            }
-            updateRow(i, change);
-          }}
-        />
-      ))}
+      {Array.from({ length: rowCount }, (_, i) => {
+        const ids = rowFields(i);
+        return (
+          <BuddyRowFields
+            key={i}
+            index={i}
+            nameProps={nameProps(i)}
+            tzProps={itemProps[ids.tz]}
+            handleProps={itemProps[ids.handle]}
+          />
+        );
+      })}
     </Form>
   );
 }
 
-function BuddyRowFields(props: {
-  index: number;
-  row: BuddyRow;
-  nameError?: string;
-  onChange: (change: Partial<BuddyRow>) => void;
-}) {
+type FieldProps = Form.ItemProps<string>;
+
+function BuddyRowFields(props: { index: number; nameProps: FieldProps; tzProps: FieldProps; handleProps: FieldProps }) {
   const i = props.index;
   return (
     <>
       {i > 0 && <Form.Separator />}
-      <Form.TextField
-        id={`name_${i}`}
-        title={`Buddy ${i + 1}`}
-        placeholder="Name"
-        value={props.row.name}
-        error={props.nameError}
-        onChange={(name) => props.onChange({ name })}
-      />
-      <Form.Dropdown id={`tz_${i}`} title="Timezone" value={props.row.tz} onChange={(tz) => props.onChange({ tz })}>
+      <Form.TextField title={`Buddy ${i + 1}`} placeholder="Name" {...props.nameProps} />
+      <Form.Dropdown title="Timezone" {...props.tzProps}>
         {ALL_TIMEZONES.map((tz) => (
           <Form.Dropdown.Item value={tz} key={tz} title={formatZoneName(tz)} />
         ))}
       </Form.Dropdown>
-      <Form.TextField
-        id={`handle_${i}`}
-        title="Twitter/X (optional)"
-        placeholder="handle"
-        value={props.row.handle}
-        onChange={(handle) => props.onChange({ handle })}
-      />
+      <Form.TextField title="Twitter/X (optional)" placeholder="handle" {...props.handleProps} />
     </>
   );
 }
 
-function AddMultipleBuddiesAction(props: { onImport: (buddies: TimezoneBuddy[]) => void }) {
+function AddMultipleBuddiesAction(props: { onImport: OnImport }) {
   return (
     <Action.Push
       icon={Icon.AddPerson}
@@ -305,25 +331,25 @@ function SortBuddiesMenu(props: { onSort: (mode: BuddySortMode) => void }) {
   );
 }
 
-function ImportBuddiesForm(props: { onImport: (buddies: TimezoneBuddy[]) => void }) {
+function ImportBuddiesForm(props: { onImport: OnImport }) {
   const { pop } = useNavigation();
-  const [listError, setListError] = useState<string | undefined>();
 
-  function handleSubmit(values: { list: string }): void {
-    const { buddies, errors } = parseBuddyList(values.list, ALL_TIMEZONES);
-
-    if (errors.length > 0) {
-      setListError(errors.join("\n"));
-      return;
-    }
-    if (buddies.length === 0) {
-      setListError("Add at least one buddy");
-      return;
-    }
-
-    props.onImport(buddies);
-    pop();
-  }
+  const { handleSubmit, itemProps } = useForm<{ list: string }>({
+    validation: {
+      list: (value) => {
+        const { buddies, errors } = parseBuddyList(value ?? "", ALL_TIMEZONES);
+        if (errors.length > 0) {
+          return errors.join("\n");
+        }
+        if (buddies.length === 0) {
+          return "Add at least one buddy";
+        }
+      },
+    },
+    async onSubmit(values) {
+      await importAndClose(props.onImport, parseBuddyList(values.list, ALL_TIMEZONES).buddies, pop);
+    },
+  });
 
   return (
     <Form
@@ -333,19 +359,17 @@ function ImportBuddiesForm(props: { onImport: (buddies: TimezoneBuddy[]) => void
         </ActionPanel>
       }
     >
-      <Form.Description text="One buddy per line: Name, Timezone, Twitter/X handle (optional). Tab-separated rows pasted from a spreadsheet also work." />
+      <Form.Description text='One buddy per line: Name, Timezone, Twitter/X handle (optional). Tab-separated rows pasted from a spreadsheet also work. Wrap a name that contains a comma in double quotes: "Smith, John", Europe/London' />
       <Form.TextArea
-        id="list"
         title="Buddies"
         placeholder={"Ada Lovelace, Europe/London\nGrace Hopper, America/New_York, gracehopper"}
-        error={listError}
-        onChange={() => setListError(undefined)}
+        {...itemProps.list}
       />
     </Form>
   );
 }
 
-function ImportBuddiesAction(props: { onImport: (buddies: TimezoneBuddy[]) => void }) {
+function ImportBuddiesAction(props: { onImport: OnImport }) {
   return (
     <Action.Push
       icon={Icon.Upload}
@@ -416,8 +440,8 @@ export default function Command() {
   const [loading, setLoading] = useState(true);
   const [currentHrOffset, setCurrentHrOffset] = useState(0);
   async function updateBuddies(newBuddies: TimezoneBuddy[]) {
-    setBuddies(newBuddies);
     await LocalStorage.setItem("buddies", JSON.stringify(newBuddies));
+    setBuddies(newBuddies);
   }
 
   useEffect(() => {

@@ -13,7 +13,7 @@ Ada Lovelace, Europe/London
 Grace Hopper, America/New_York, gracehopper
 ```
 
-The Twitter/X handle is optional. Rows copied from a spreadsheet (tab-separated) also work. Lines starting with `#` are ignored.
+The Twitter/X handle is optional. Rows copied from a spreadsheet (tab-separated) also work. Lines starting with `#` are ignored. Wrap a name that contains a comma in double quotes: `"Smith, John", Europe/London`.
 
 **Copy All Buddies** (`⌘⇧C`) copies your current list in the same format.
 
