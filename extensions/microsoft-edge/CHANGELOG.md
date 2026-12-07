@@ -1,6 +1,6 @@
 # Microsoft Edge Changelog
 
-## [Show Local Profiles] - {PR_MERGE_DATE}
+## [Show Local Profiles] - 2026-12-07
 
 - Fix: profiles without a signed-in account were left out of the profile dropdown; they now show with their profile name ([#25359](https://github.com/raycast/extensions/issues/25359))
 
