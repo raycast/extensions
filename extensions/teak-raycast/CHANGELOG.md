@@ -2,8 +2,7 @@
 
 ## [Maintenance] - {PR_MERGE_DATE}
 
-- Search filters, hidden tags and done labels now come from one shared copy of Teak's own lists, so they stay in step with the app
-- Local development points at Teak's new local API instead of the old backend
+- Maintenance update; commands work as before
 
 ## [Card links after inline code] - 2026-12-03
 
