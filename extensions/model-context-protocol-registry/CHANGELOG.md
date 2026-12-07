@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add TypeMatchup MCP Server] - {PR_MERGE_DATE}
+## [Add TypeMatchup MCP Server] - 2026-12-07
 
 - Add TypeMatchup for Pokémon type calculations and lookups, with direct HTTP and a local proxy fallback.
 
