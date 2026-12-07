@@ -1,27 +1,35 @@
 import { Action, ActionPanel, Alert, confirmAlert, Icon, Keyboard, List, showToast, Toast } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { Editor } from "./components/Editor";
 import { Preview } from "./components/Preview";
 import { HistoryEntry } from "./lib/history";
 import { clearHistory, errorMessage, forgetPreview, loadHistory } from "./lib/raycast";
 
 export default function RecentPreviews() {
-  const { data: entries = [], isLoading, mutate, revalidate } = usePromise(loadHistory);
+  const {
+    data: entries = [],
+    error,
+    isLoading,
+    mutate,
+    revalidate,
+  } = usePromise(loadHistory, [], { failureToastOptions: { title: "Could not load Recent Previews" } });
   // Raycast calls onPop while it renders the navigation, so refresh right after instead of during it.
   const refreshAfterPop = () => setTimeout(revalidate, 0);
 
   const remove = async (entry: HistoryEntry) => {
+    const confirmed = await confirmAlert({
+      title: "Remove from Recent Previews?",
+      message: `"${entry.title}" is removed from this list. This cannot be undone.`,
+      primaryAction: { title: "Remove", style: Alert.ActionStyle.Destructive },
+    });
+    if (!confirmed) return;
     try {
       await mutate(forgetPreview(entry.id), {
         optimisticUpdate: (current = []) => current.filter((item) => item.id !== entry.id),
       });
       await showToast({ style: Toast.Style.Success, title: "Removed from Recent Previews" });
-    } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could not remove the preview",
-        message: errorMessage(error),
-      });
+    } catch (removeError) {
+      await showFailureToast(removeError, { title: "Could not remove the preview" });
     }
   };
 
@@ -34,26 +42,37 @@ export default function RecentPreviews() {
     if (!confirmed) return;
     try {
       await mutate(clearHistory(), { optimisticUpdate: () => [] });
-    } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could not clear Recent Previews",
-        message: errorMessage(error),
-      });
+    } catch (clearError) {
+      await showFailureToast(clearError, { title: "Could not clear Recent Previews" });
     }
   };
 
+  const emptyView = error ? (
+    <List.EmptyView
+      icon={Icon.ExclamationMark}
+      title="Could not load Recent Previews"
+      description={errorMessage(error)}
+      actions={
+        <ActionPanel>
+          <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
+        </ActionPanel>
+      }
+    />
+  ) : (
+    <List.EmptyView
+      icon={Icon.Document}
+      title={entries.length > 0 ? "No matching previews" : "No recent previews"}
+      description={
+        entries.length > 0
+          ? "No saved document matches your search."
+          : "Documents you preview with any Markdown Preview command show up here."
+      }
+    />
+  );
+
   return (
     <List isLoading={isLoading} isShowingDetail={entries.length > 0} searchBarPlaceholder="Search recent previews">
-      <List.EmptyView
-        icon={Icon.Document}
-        title={entries.length > 0 ? "No matching previews" : "No recent previews"}
-        description={
-          entries.length > 0
-            ? "No saved document matches your search."
-            : "Documents you preview with any Markdown Preview command show up here."
-        }
-      />
+      {emptyView}
       {entries.map((entry) => (
         <List.Item
           key={entry.id}

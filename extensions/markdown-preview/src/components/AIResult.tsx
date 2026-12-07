@@ -11,12 +11,14 @@ type Props = {
   language?: string;
   /** When set, offers to put the answer back into the editor. */
   onReplace?: (markdown: string) => void;
+  /** Set when this is the command's first view, whose title Raycast takes from the command. */
+  isRoot?: boolean;
 };
 
 export const AI_UNAVAILABLE_MARKDOWN =
   "# Raycast AI is not available\n\nThis action needs Raycast Pro. Previewing, copying and exporting Markdown keep working without it.";
 
-export function AIResult({ task, markdown, language, onReplace }: Props) {
+export function AIResult({ task, markdown, language, onReplace, isRoot = false }: Props) {
   const { pop, push } = useNavigation();
   const aiAvailable = canUseAI();
   const { title, creativity, rewritesDocument } = AI_TASKS[task];
@@ -27,7 +29,7 @@ export function AIResult({ task, markdown, language, onReplace }: Props) {
     failureToastOptions: { title: `${title} failed` },
   });
 
-  const navigationTitle = language ? `${title} to ${language}` : title;
+  const navigationTitle = isRoot ? undefined : language ? `${title} to ${language}` : title;
   if (!aiAvailable) return <Detail navigationTitle={navigationTitle} markdown={AI_UNAVAILABLE_MARKDOWN} />;
 
   const result = answer.data ? stripCodeFence(answer.data) : "";

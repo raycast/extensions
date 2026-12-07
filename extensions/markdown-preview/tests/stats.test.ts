@@ -41,6 +41,12 @@ describe("markdownStats", () => {
     expect(markdownStats("hello <script>alert(1)</script> world").words).toBe(2);
     expect(markdownStats("a <style>p { color: red }</style> b").words).toBe(2);
   });
+
+  it("keeps counting after a script or style block", () => {
+    const stats = markdownStats("<script>x()</script>\n\n# Visible title");
+    expect(stats.words).toBe(2);
+    expect(stats.headings).toBe(1);
+  });
 });
 
 describe("formatReadingTime", () => {

@@ -1,15 +1,16 @@
-import { Action, ActionPanel, Detail, Icon, Keyboard, showToast, Toast, useNavigation } from "@raycast/api";
+import { Action, ActionPanel, Detail, Icon, Keyboard, useNavigation } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { ReactElement, useEffect, useMemo } from "react";
 import { AI_TASKS, TRANSLATION_LANGUAGES } from "../lib/ai";
 import {
   canUseAI,
-  errorMessage,
   openInBrowser,
   primaryCopyAction,
   rememberPreview,
   renderOptions,
   revealHtmlFile,
 } from "../lib/raycast";
+import { resolveRelativeUrls } from "../lib/paths";
 import { markdownToHtml } from "../lib/render";
 import { formatReadingTime, markdownStats } from "../lib/stats";
 import { AIResult } from "./AIResult";
@@ -23,20 +24,25 @@ type Props = {
   remember?: boolean;
   /** History entry to update instead of adding a new one (one per editing session). */
   historyId?: string;
+  /** Folder of a previewed file, so its relative images and links keep working. */
+  baseFolder?: string;
 };
 
 async function run(title: string, action: () => Promise<void>) {
   try {
     await action();
   } catch (error) {
-    await showToast({ style: Toast.Style.Failure, title, message: errorMessage(error) });
+    await showFailureToast(error, { title });
   }
 }
 
-export function Preview({ markdown, fromEditor = false, remember = true, historyId }: Props) {
+export function Preview({ markdown: source, fromEditor = false, remember = true, historyId, baseFolder }: Props) {
   const { pop, push } = useNavigation();
+  // What is displayed, exported and edited: the source with its relative URLs resolved. Stats and
+  // "Copy Markdown" keep the source as written.
+  const markdown = useMemo(() => (baseFolder ? resolveRelativeUrls(source, baseFolder) : source), [source, baseFolder]);
   const html = useMemo(() => markdownToHtml(markdown, renderOptions()), [markdown]);
-  const stats = useMemo(() => markdownStats(markdown), [markdown]);
+  const stats = useMemo(() => markdownStats(source), [source]);
   const aiAvailable = canUseAI();
 
   useEffect(() => {
@@ -49,7 +55,7 @@ export function Preview({ markdown, fromEditor = false, remember = true, history
         key="rich-text"
         title="Copy as Rich Text"
         icon={Icon.Text}
-        content={{ html, text: markdown }}
+        content={{ html, text: source }}
         shortcut={{ modifiers: ["cmd", "shift"], key: "r" }}
       />
     ),
@@ -57,7 +63,7 @@ export function Preview({ markdown, fromEditor = false, remember = true, history
       <Action.CopyToClipboard
         key="markdown"
         title="Copy Markdown"
-        content={markdown}
+        content={source}
         shortcut={Keyboard.Shortcut.Common.Copy}
       />
     ),
@@ -78,7 +84,6 @@ export function Preview({ markdown, fromEditor = false, remember = true, history
 
   return (
     <Detail
-      navigationTitle="Markdown Preview"
       markdown={markdown}
       actions={
         <ActionPanel>

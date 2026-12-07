@@ -5,10 +5,10 @@ import { canUseAI } from "./lib/raycast";
 import { selectedOrClipboardText } from "./lib/sources";
 
 export default function ConvertToMarkdown() {
-  if (!canUseAI()) return <Detail navigationTitle="Convert to Markdown" markdown={AI_UNAVAILABLE_MARKDOWN} />;
+  if (!canUseAI()) return <Detail markdown={AI_UNAVAILABLE_MARKDOWN} />;
   return (
     <LoadedText load={selectedOrClipboardText} loadingTitle="Reading the selection">
-      {(text) => <AIResult task="convert" markdown={text} />}
+      {(text) => <AIResult task="convert" markdown={text} isRoot />}
     </LoadedText>
   );
 }

@@ -5,6 +5,7 @@
 ### Added
 
 - `Preview Selected Text`, `Preview Clipboard` and `Preview Markdown File` (Finder selection) commands
+- Relative images and links of a previewed file keep working in the preview and in exported pages
 - `Recent Previews` command: reopen, edit, copy or remove the last 20 documents you previewed
 - `Convert to Markdown` command: turn the selected text or the clipboard (notes, emails, HTML) into clean Markdown with Raycast AI
 - Raycast AI actions (Raycast Pro): `Fix Markdown` and `Rewrite` (shorter, clearer, more formal) in the editor, `Summarize` and `Translate to…` in the preview, with `Replace in Editor` for rewrites

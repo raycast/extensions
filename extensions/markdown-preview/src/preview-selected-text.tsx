@@ -1,4 +1,4 @@
-import { Detail, showToast, Toast } from "@raycast/api";
+import { Detail } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { Editor } from "./components/Editor";
 import { Preview } from "./components/Preview";
@@ -6,9 +6,7 @@ import { selectedText } from "./lib/sources";
 
 export default function PreviewSelectedText() {
   const { data, error, isLoading } = usePromise(selectedText, [], {
-    onError: async (selectionError) => {
-      await showToast({ style: Toast.Style.Failure, title: "No text selected", message: selectionError.message });
-    },
+    failureToastOptions: { title: "No text selected" },
   });
 
   if (data) return <Preview markdown={data} />;

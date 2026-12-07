@@ -4,15 +4,15 @@ import { ReactElement } from "react";
 import { errorMessage } from "../lib/raycast";
 import { Editor } from "./Editor";
 
-type Props = {
-  /** Resolves with the text to show, or rejects with a message for the user. */
-  load: () => Promise<string>;
+type Props<T> = {
+  /** Resolves with what to show, or rejects with a message for the user. */
+  load: () => Promise<T>;
   loadingTitle: string;
-  children: (text: string) => ReactElement;
+  children: (loaded: T) => ReactElement;
 };
 
 /** Loads text from the selection, the clipboard or a file, then hands it to a view. */
-export function LoadedText({ load, loadingTitle, children }: Props) {
+export function LoadedText<T>({ load, loadingTitle, children }: Props<T>) {
   const { data, error, isLoading } = usePromise(load, [], { failureToastOptions: { title: "Nothing to preview" } });
 
   if (data !== undefined) return children(data);

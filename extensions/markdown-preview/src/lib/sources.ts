@@ -1,6 +1,6 @@
 import { Clipboard, getSelectedFinderItems, getSelectedText } from "@raycast/api";
 import { readFile, stat } from "node:fs/promises";
-import { extname } from "node:path";
+import { dirname, extname } from "node:path";
 
 const MARKDOWN_EXTENSIONS = new Set([".md", ".markdown", ".mdown", ".mkd", ".mdx", ".txt"]);
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -34,7 +34,13 @@ export async function selectedOrClipboardText(): Promise<string> {
   }
 }
 
-export async function finderMarkdownFile(): Promise<string> {
+export type MarkdownFile = {
+  markdown: string;
+  /** Folder of the file, which its relative links and images point into. */
+  folder: string;
+};
+
+export async function finderMarkdownFile(): Promise<MarkdownFile> {
   let paths: string[];
   try {
     paths = (await getSelectedFinderItems()).map((item) => item.path);
@@ -44,5 +50,6 @@ export async function finderMarkdownFile(): Promise<string> {
   const path = paths.find((candidate) => MARKDOWN_EXTENSIONS.has(extname(candidate).toLowerCase()));
   if (!path) throw new Error("The Finder selection has no Markdown file (.md, .markdown, .mdx or .txt).");
   if ((await stat(path)).size > MAX_FILE_BYTES) throw new Error("This file is larger than 5 MB.");
-  return requireText(await readFile(path, "utf8"), "This file is empty.");
+  const markdown = requireText(await readFile(path, "utf8"), "This file is empty.");
+  return { markdown, folder: dirname(path) };
 }

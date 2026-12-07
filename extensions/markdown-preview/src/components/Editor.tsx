@@ -1,9 +1,21 @@
-import { Action, ActionPanel, Clipboard, Form, Icon, Keyboard, showToast, Toast, useNavigation } from "@raycast/api";
-import { useCachedState } from "@raycast/utils";
+import {
+  Action,
+  ActionPanel,
+  Alert,
+  Clipboard,
+  confirmAlert,
+  Form,
+  Icon,
+  Keyboard,
+  showToast,
+  Toast,
+  useNavigation,
+} from "@raycast/api";
+import { showFailureToast, useCachedState, useForm } from "@raycast/utils";
 import { randomUUID } from "node:crypto";
 import { useState } from "react";
 import { AI_TASKS, REWRITE_TASKS } from "../lib/ai";
-import { canUseAI, errorMessage } from "../lib/raycast";
+import { canUseAI } from "../lib/raycast";
 import { AIResult } from "./AIResult";
 import { Preview } from "./Preview";
 
@@ -15,31 +27,28 @@ type Props = {
   initialText?: string;
 };
 
+type Values = { markdown: string };
+
 const EMPTY_ERROR = "Write or paste some Markdown to preview";
 
 export function Editor({ initialText }: Props) {
   const { push } = useNavigation();
-  const [draft, setDraft] = useCachedState("draft", "");
-  const [text, setText] = useState(initialText ?? "");
-  const [error, setError] = useState<string>();
-  // One Recent Previews entry per editing session, updated on each preview instead of piling up versions.
-  const [historyId] = useState(randomUUID);
   const usesDraft = initialText === undefined;
-  const markdown = usesDraft ? draft : text;
-  const setMarkdown = usesDraft ? setDraft : setText;
+  const [draft, setDraft] = useCachedState("draft", "");
+  // One Recent Previews entry per document, updated on each preview instead of piling up versions.
+  const [historyId, setHistoryId] = useState(randomUUID);
+  const { handleSubmit, itemProps, values, setValue, setValidationError } = useForm<Values>({
+    initialValues: { markdown: usesDraft ? draft : initialText },
+    validation: { markdown: (value) => (value?.trim() ? undefined : EMPTY_ERROR) },
+    onSubmit: ({ markdown }) => push(<Preview markdown={markdown} fromEditor historyId={historyId} />),
+  });
+  const markdown = values.markdown;
   const hasContent = markdown.trim().length > 0;
 
   const update = (value: string) => {
-    setMarkdown(value);
-    if (error && value.trim()) setError(undefined);
-  };
-
-  const preview = () => {
-    if (!hasContent) {
-      setError(EMPTY_ERROR);
-      return;
-    }
-    push(<Preview markdown={markdown} fromEditor historyId={historyId} />);
+    setValue("markdown", value);
+    if (usesDraft) setDraft(value);
+    if (value.trim()) setValidationError("markdown", undefined);
   };
 
   const pasteFromClipboard = async () => {
@@ -50,13 +59,24 @@ export function Editor({ initialText }: Props) {
         return;
       }
       update(hasContent ? `${markdown.replace(/\n+$/, "")}\n\n${clipboard}` : clipboard);
-    } catch (pasteError) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could not read the clipboard",
-        message: errorMessage(pasteError),
-      });
+    } catch (error) {
+      await showFailureToast(error, { title: "Could not read the clipboard" });
     }
+  };
+
+  const newDocument = async () => {
+    if (hasContent) {
+      const confirmed = await confirmAlert({
+        title: "Start a New Document?",
+        message: "The current text is cleared. Documents you already previewed stay in Recent Previews.",
+        primaryAction: { title: "Clear", style: Alert.ActionStyle.Destructive },
+      });
+      if (!confirmed) return;
+    }
+    update("");
+    setValidationError("markdown", undefined);
+    // A new document gets its own Recent Previews entry instead of replacing the previous one.
+    setHistoryId(randomUUID());
   };
 
   const runAI = (task: (typeof REWRITE_TASKS)[number] | "fix") =>
@@ -64,10 +84,9 @@ export function Editor({ initialText }: Props) {
 
   return (
     <Form
-      navigationTitle="Markdown Editor"
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Preview Markdown" icon={Icon.Eye} onSubmit={preview} />
+          <Action.SubmitForm title="Preview Markdown" icon={Icon.Eye} onSubmit={handleSubmit} />
           <Action
             title="Paste from Clipboard"
             icon={Icon.Clipboard}
@@ -77,11 +96,9 @@ export function Editor({ initialText }: Props) {
           <Action
             title="New Document"
             icon={Icon.NewDocument}
+            style={Action.Style.Destructive}
             shortcut={Keyboard.Shortcut.Common.New}
-            onAction={() => {
-              setMarkdown("");
-              setError(undefined);
-            }}
+            onAction={newDocument}
           />
           {canUseAI() && hasContent && (
             <ActionPanel.Section title="Raycast AI">
@@ -106,13 +123,14 @@ export function Editor({ initialText }: Props) {
       }
     >
       <Form.TextArea
-        id="markdown"
+        {...itemProps.markdown}
         title="Markdown"
         info={`${usesDraft ? "Your draft is kept when you close Raycast." : "This copy is not saved as your draft."} Examples: # Heading, **bold**, *italic*, - list, [link](url), \`code\``}
         placeholder="Write or paste Markdown here…"
-        value={markdown}
-        error={error}
-        onChange={update}
+        onChange={(value) => {
+          itemProps.markdown.onChange?.(value);
+          if (usesDraft) setDraft(value);
+        }}
         enableMarkdown
       />
     </Form>

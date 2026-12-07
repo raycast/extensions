@@ -1,4 +1,5 @@
 import { Marked } from "marked";
+import { createHash } from "node:crypto";
 import sanitizeHtml from "sanitize-html";
 
 export type RenderOptions = {
@@ -23,6 +24,8 @@ const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
     td: ["align"],
     ol: ["start"],
   },
+  // Local images and links of a previewed file are turned into file:// URLs.
+  allowedSchemes: [...sanitizeHtml.defaults.allowedSchemes, "file"],
 };
 
 export function markdownToHtml(markdown: string, options: RenderOptions = {}): string {
@@ -108,4 +111,10 @@ export function slugify(title: string): string {
     .slice(0, 50)
     .replace(/-+$/g, "");
   return slug || "document";
+}
+
+/** A file name per document: the title for readability, plus a content hash so two "Notes" never overwrite each other. */
+export function exportFileName(title: string, markdown: string): string {
+  const hash = createHash("sha256").update(markdown).digest("hex").slice(0, 8);
+  return `${slugify(title)}-${hash}.html`;
 }

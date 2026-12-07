@@ -14,7 +14,7 @@ export type MarkdownStats = {
 
 const WORDS_PER_MINUTE = 230;
 const OPENING_CODE_TAG = /^<(script|style)\b/i;
-const CLOSING_CODE_TAG = /^<\/(script|style)\s*>/i;
+const CLOSING_CODE_TAG = /<\/(script|style)\s*>/i;
 
 type TokenWithChildren = Token & {
   tokens?: Token[];
@@ -28,8 +28,9 @@ function collectText(tokens: Token[], acc: { text: string[]; headings: number })
   let insideCode = false;
   for (const token of tokens as TokenWithChildren[]) {
     if (token.type === "html") {
-      if (OPENING_CODE_TAG.test(token.raw)) insideCode = true;
-      else if (CLOSING_CODE_TAG.test(token.raw)) insideCode = false;
+      // A block with both tags is skipped whole; only a lone opening tag hides the text after it.
+      if (CLOSING_CODE_TAG.test(token.raw)) insideCode = false;
+      else if (OPENING_CODE_TAG.test(token.raw)) insideCode = true;
       continue;
     }
     if (insideCode) continue;

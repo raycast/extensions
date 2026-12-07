@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { addHistoryEntry, HistoryEntry, parseHistory, removeHistoryEntry } from "./history";
-import { htmlDocument, markdownToHtml, RenderOptions, slugify, titleFromMarkdown } from "./render";
+import { exportFileName, htmlDocument, markdownToHtml, RenderOptions, titleFromMarkdown } from "./render";
 
 export type PrimaryCopyAction = "rich-text" | "markdown" | "html";
 
@@ -59,7 +59,7 @@ export async function writeHtmlFile(markdown: string): Promise<string> {
   const title = titleFromMarkdown(markdown);
   const folder = join(environment.supportPath, "exports");
   await mkdir(folder, { recursive: true });
-  const path = join(folder, `${slugify(title)}.html`);
+  const path = join(folder, exportFileName(title, markdown));
   // Exported pages are always sanitized: they open in the browser and may come from the clipboard or a file.
   const html = markdownToHtml(markdown, { ...renderOptions(), sanitize: true });
   await writeFile(path, htmlDocument(title, html), "utf8");
