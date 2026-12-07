@@ -1,6 +1,6 @@
 # Changelog
 
-## [Maintenance] - {PR_MERGE_DATE}
+## [Maintenance] - 2026-12-07
 
 - Maintenance update; commands work as before
 
