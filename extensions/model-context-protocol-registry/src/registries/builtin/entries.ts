@@ -8,6 +8,18 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "bellyfed",
+    title: "BellyFed",
+    description: "Create and manage BellyFed trips, photos, posters, books, spending, prep lists, and food notes.",
+    icon: "https://app.bellyfed.com/assets/brand/identity/bellyfed-logo.png",
+    homepage: "https://www.bellyfed.com/help/connected-apps",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.bellyfed.com/mcp"],
+    },
+    remoteUrl: "https://mcp.bellyfed.com/mcp",
+  },
+  {
     name: "algomo",
     title: "Algomo",
     description:
