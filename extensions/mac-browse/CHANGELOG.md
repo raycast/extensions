@@ -1,6 +1,6 @@
 # Mac Browse Changelog
 
-## [Alternatives, Deals and Guides] - {PR_MERGE_DATE}
+## [Alternatives, Deals and Guides] - 2026-12-07
 
 - New Find Alternatives command: name an app, such as Bartender or CleanMyMac, and see the Mac apps that do the same job. Every app also has a Find Alternatives action (⌘⇧A).
 - New Mac App Deals command: the sales and discount codes running now, with when each ends and an action to copy the code (⌘D).
