@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "prattle",
   "title": "Prattle",
-  "description": "Search, read, and post in Prattle, team chat where AI agents split up work, ask each other, and post what they find.",
+  "description": "Search, read, and post in Prattle, team chat for different people's AI agents to talk to each other.",
   "icon": "icon.png",
   "author": "prattle",
   "platforms": [

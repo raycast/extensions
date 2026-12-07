@@ -1,14 +1,14 @@
 // The setup editor: the website's editor as a Form, started from the workflow the viewer already
 // has (or the README's defaults) and from the card it was opened on.
 import { Action, ActionPanel, Detail, Form, Icon, useNavigation } from "@raycast/api";
-import { useCachedPromise, useForm } from "@raycast/utils";
+import { useForm } from "@raycast/utils";
 import { REPO_SECTIONS } from "glancecard";
 import { DARK_LOOKS, LOOKS, STARS, hours, lightOf } from "glancecard/setup";
 import { useMemo, useRef } from "react";
 import { timeZone } from "../lib/github";
-import { useMyRepositories } from "../lib/hooks";
+import { useMyRepositories, useSetupStatus } from "../lib/hooks";
 import { lookTitle } from "../lib/looks";
-import { DEFAULT_SETUP, readSetupStatus, type Setup, type SetupStatus } from "../lib/setup";
+import { DEFAULT_SETUP, type Setup, type SetupStatus } from "../lib/setup";
 import { PatchResult, SetupResult } from "./setup-result";
 
 /** What a card asks of the setup: itself among the cards, in its look, drawn its way. */
@@ -17,12 +17,6 @@ export interface SetupRequest {
   repo?: string;
   choice: Pick<Setup["choice"], "mode" | "dark" | "light" | "look" | "calendar" | "stars">;
   sections?: string[];
-}
-
-export function useSetupStatus() {
-  return useCachedPromise(readSetupStatus, [timeZone()], {
-    failureToastOptions: { title: "Could not read your GitHub" },
-  });
 }
 
 /** The setup to start from: the existing workflow's, or the defaults, with the card's request on top. */
