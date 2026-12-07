@@ -6,7 +6,7 @@ import { CommitForMe } from "./components/commit-for-me";
 import { SetupForm } from "./components/setup-form";
 import { useSetupStatus } from "./lib/hooks";
 import { github } from "./lib/github";
-import { movedTo, profileRepo, workflowRunUrl } from "./lib/setup";
+import { actionRef, followsLatest, movedTo, pinnedBySha, profileRepo, workflowRunUrl } from "./lib/setup";
 
 const ago = (iso: string) => {
   const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
@@ -55,7 +55,8 @@ function SetUpGlancecard() {
   }
   const { login, home, workflow, dependabot, latest, lastRun, cards } = status;
   const repo = profileRepo(login);
-  const behind = workflow?.version && workflow.version !== latest;
+  const behind = workflow?.version && !followsLatest(workflow.version, latest);
+  const moveTo = workflow && !pinnedBySha(workflow.text) ? actionRef(latest) : latest;
 
   return (
     <List isLoading={isLoading}>
@@ -104,7 +105,7 @@ function SetUpGlancecard() {
           <ActionPanel>
             {workflow && behind ? (
               <CommitForMe
-                title={`Update to ${latest} for Me`}
+                title={`Update to ${moveTo} for Me`}
                 repo={repo}
                 changes={async () => ({
                   workflow: { path: workflow.path, text: await movedTo(workflow.text, latest), was: workflow.text },

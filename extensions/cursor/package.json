@@ -1,10 +1,13 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "cursor",
-  "title": "Cursor Documentation",
-  "description": "Search the Cursor AI code editor documentation and open the matching docs page.",
+  "title": "Grok Build Documentation",
+  "description": "Search the Grok Build AI code editor documentation and open the matching docs page.",
   "icon": "cursor-icon.png",
   "author": "degouville",
+  "contributors": [
+    "Hadi04"
+  ],
   "categories": [
     "Applications",
     "Developer Tools",
@@ -12,14 +15,22 @@
     "Productivity"
   ],
   "keywords": [
-    "cursor"
+    "cursor",
+    "grok build",
+    "grok"
   ],
   "license": "MIT",
   "commands": [
     {
       "name": "index",
-      "title": "Search Cursor.sh Documentation",
-      "description": "Search the Cursor documentation right from Raycast",
+      "title": "Search Grok Build Documentation",
+      "description": "Search the Grok Build documentation right from Raycast.",
+      "keywords": [
+        "cursor",
+        "cursor.sh",
+        "grok build",
+        "grok"
+      ],
       "mode": "view"
     }
   ],
