@@ -1,6 +1,6 @@
 # Atuin Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-07
 
 - Search Shell History: search your Atuin history with Atuin's own search mode, newest first
 - Paste a command into the frontmost app or copy it; paste it with a `cd` to the folder it ran in
