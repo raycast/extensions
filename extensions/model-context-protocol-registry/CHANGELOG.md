@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add iQuota Hotels MCP Server] - 2026-12-07
+
+- Add iQuota Hotels to the official registry: live availability, official rates and direct booking at independent hotels, apartments and villas, paid at the property. 6 tools; a "demo" destination returns a test property. Hosted Streamable HTTP server at https://iquota.io/mcp with no sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Eventtia MCP Server] - 2026-12-07
 
 - Add Eventtia to the official registry: manage events, attendees, registrations, agendas, check-ins and payments from any AI assistant. 51 tools. Hosted Streamable HTTP server at https://connect-mcp.eventtia.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. An Eventtia account is required.
