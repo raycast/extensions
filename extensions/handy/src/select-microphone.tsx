@@ -7,8 +7,9 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { useCallback, useEffect, useState } from "react";
-import { InputDevice, listInputDevices } from "./lib/audio-devices";
+import { usePromise } from "@raycast/utils";
+import { useRef, useState } from "react";
+import { listInputDevices } from "./lib/audio-devices";
 import { readSettings, writeSettings } from "./lib/settings";
 import { restartHandy } from "./lib/restart-handy";
 
@@ -16,30 +17,24 @@ import { restartHandy } from "./lib/restart-handy";
 const SYSTEM_DEFAULT = null;
 
 export default function SelectMicrophone() {
-  const [devices, setDevices] = useState<InputDevice[]>([]);
-  const [current, setCurrent] = useState<string | null>(SYSTEM_DEFAULT);
-  const [isLoading, setIsLoading] = useState(true);
-
-  const load = useCallback(async () => {
+  const { data: devices = [], isLoading } = usePromise(listInputDevices);
+  const [current, setCurrent] = useState<string | null>(() => {
     try {
-      setCurrent(readSettings().selected_microphone ?? SYSTEM_DEFAULT);
-      setDevices(await listInputDevices());
-    } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could not load microphones",
-        message: err instanceof Error ? err.message : String(err),
-      });
-    } finally {
-      setIsLoading(false);
+      return readSettings().selected_microphone ?? SYSTEM_DEFAULT;
+    } catch {
+      return SYSTEM_DEFAULT;
     }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  });
+  const switching = useRef(false);
 
   async function handleSelect(name: string | null) {
+    if (switching.current) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Still switching microphone…",
+      });
+      return;
+    }
     if (name === current) {
       await showToast({
         style: Toast.Style.Success,
@@ -48,18 +43,23 @@ export default function SelectMicrophone() {
       return;
     }
     const { handyBinaryPath } = getPreferenceValues<Preferences>();
-    const toast = await showToast({
-      style: Toast.Style.Animated,
-      title: "Switching microphone…",
-    });
-    await restartHandy(
-      () => writeSettings({ selected_microphone: name }),
-      handyBinaryPath,
-      toast,
-      () => setCurrent(name),
-    );
-    if (toast.style === Toast.Style.Success) {
-      toast.title = `Microphone set to ${name ?? "System Default"}`;
+    switching.current = true;
+    try {
+      const toast = await showToast({
+        style: Toast.Style.Animated,
+        title: "Switching microphone…",
+      });
+      await restartHandy(
+        () => writeSettings({ selected_microphone: name }),
+        handyBinaryPath,
+        toast,
+        () => setCurrent(name),
+      );
+      if (toast.style === Toast.Style.Success) {
+        toast.title = `Microphone set to ${name ?? "System Default"}`;
+      }
+    } finally {
+      switching.current = false;
     }
   }
 
