@@ -71,7 +71,7 @@ export function Editor({ initialText }: Props) {
           <Action
             title="Paste from Clipboard"
             icon={Icon.Clipboard}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "v" }}
+            shortcut={{ modifiers: ["cmd", "opt"], key: "v" }}
             onAction={pasteFromClipboard}
           />
           <Action

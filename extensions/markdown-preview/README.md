@@ -26,7 +26,7 @@ Enter runs the copy action chosen in the preferences (rich text by default). The
 ## Editor actions
 
 - **Preview Markdown** (`⌘↵`). Enter inserts a new line in the text area.
-- **Paste from Clipboard** (`⌘⇧V`) and **New Document** (`⌘N`)
+- **Paste from Clipboard** (`⌘⌥V`) and **New Document** (`⌘N`)
 - **Fix Markdown** (`⌘⇧F`) and **Rewrite** (`⌘⇧W`: shorter, clearer, more formal) with Raycast AI, then **Replace in Editor**
 
 ## Raycast AI
