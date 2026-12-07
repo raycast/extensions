@@ -1,6 +1,6 @@
 # Kiro Changelog
 
-## [1.1.3] - {PR_MERGE_DATE}
+## [1.1.3] - 2026-12-07
 
 ### Bug Fixes
 
