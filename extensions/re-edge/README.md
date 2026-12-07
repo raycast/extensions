@@ -10,11 +10,6 @@ A Windows-native Raycast extension for Microsoft Edge (originally inspired by th
 
 ![Illustration: 14 Edge commands including Mute Audio, Close Duplicates, Downloads and Closed Tabs, and Copy Markdown](media/re-edge-features.png)
 
-<p>
-  <img src="metadata/re-edge-1.png" alt="Search Tabs with Playing Audio and Minimized windows" width="49%">
-  <img src="metadata/re-edge-2.png" alt="Search Downloads with File Explorer actions" width="49%">
-</p>
-
 ## Commands
 
 | Command | What it does |
