@@ -26,7 +26,9 @@ export default function FindAlternatives() {
       searchBarPlaceholder="Name an app, such as Bartender or CleanMyMac…"
       throttle
     >
-      {popular.error ? (
+      {needle && search.error ? (
+        <ErrorView error={search.error} onRetry={search.revalidate} />
+      ) : popular.error ? (
         <ErrorView error={popular.error} onRetry={popular.revalidate} />
       ) : (
         <List.EmptyView title="No app by that name" description="Try the name of an app you use now." />

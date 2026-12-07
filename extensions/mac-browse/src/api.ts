@@ -27,7 +27,9 @@ export type App = {
 /** A list of apps a page of Mac Browse shows: a category, a deal list, alternatives, a guide. */
 export type AppsResponse = { items: App[]; href?: string };
 
-export type DealApp = App & { deal: { title: string; code: string | null; endsAt: string; ends: string } };
+export type DealApp = Omit<App, "deal"> & {
+  deal: { title: string; code: string | null; endsAt: string; ends: string };
+};
 export type DealsResponse = { items: DealApp[] };
 
 export type PopularApp = { slug: string; name: string; does: string; count: number; href: string };
