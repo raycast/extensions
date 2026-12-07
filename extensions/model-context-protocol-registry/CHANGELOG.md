@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Fluxmail MCP Server] - {PR_MERGE_DATE}
+## [Add Fluxmail MCP Server] - 2026-12-07
 
 - Add Fluxmail to the official registry: search, read, draft, send and organize email across Gmail, Outlook and IMAP mailboxes, with the mailboxes and permissions you choose. Hosted Streamable HTTP server at https://cloud.fluxmail.ai/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
