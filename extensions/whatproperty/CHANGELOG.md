@@ -1,6 +1,6 @@
 # What Property Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-07
 
 - Browse Checked Deals: UK homes for sale that What Property checked in full and scored Pursue, by place and strategy.
 - Check Property: score a listing link or an address against five investment strategies.
