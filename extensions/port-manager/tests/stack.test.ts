@@ -75,6 +75,7 @@ describe("framework detection from the command line", () => {
     ["C:\\app\\node_modules\\.bin\\nuxi.cmd dev", "Nuxt"],
     ["python manage.py runserver", "Django"],
     ["python3 -W ignore manage.py runserver", "Django"],
+    ["python3 -X dev manage.py runserver", "Django"],
     ["python '/Users/My App/manage.py' runserver", "Django"],
     ["/usr/bin/python3 -m streamlit run app.py", "Streamlit"],
     ["/usr/bin/python3 -mstreamlit run app.py", "Streamlit"],

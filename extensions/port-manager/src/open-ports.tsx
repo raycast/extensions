@@ -36,6 +36,11 @@ export default function Command() {
 
   const hasProcesses = (visibleProcesses?.length ?? 0) > 0;
 
+  const reload = () => {
+    revalidateProcesses();
+    revalidateStack();
+  };
+
   return (
     <List
       isShowingDetail={isShowingDetail}
@@ -61,14 +66,7 @@ export default function Command() {
           description={processesError instanceof Error ? processesError.message : "Unknown error"}
           actions={
             <ActionPanel>
-              <Action
-                title="Reload"
-                icon={Icon.ArrowClockwise}
-                onAction={() => {
-                  revalidateProcesses();
-                  revalidateStack();
-                }}
-              />
+              <Action title="Reload" icon={Icon.ArrowClockwise} onAction={reload} />
             </ActionPanel>
           }
         />
@@ -83,7 +81,7 @@ export default function Command() {
           }
           actions={
             <ActionPanel>
-              <Action title="Reload" icon={Icon.ArrowClockwise} onAction={revalidateProcesses} />
+              <Action title="Reload" icon={Icon.ArrowClockwise} onAction={reload} />
             </ActionPanel>
           }
         />
@@ -209,7 +207,7 @@ export default function Command() {
             id: "copyCommands",
           },
           {
-            action: <Action key="reload" title="Reload" icon={Icon.ArrowClockwise} onAction={revalidateProcesses} />,
+            action: <Action key="reload" title="Reload" icon={Icon.ArrowClockwise} onAction={reload} />,
             id: "reload",
           },
         ];
