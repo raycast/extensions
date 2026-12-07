@@ -14,7 +14,7 @@ import {
   Keyboard,
   openExtensionPreferences,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { useEffect, useRef, useState } from "react";
@@ -148,11 +148,7 @@ async function launchWithDefaults(cwd: string, prompt?: string) {
     where = await defaultWhere();
   } catch (e) {
     // Daemon stopped or CLI missing: say so instead of leaving the rejection unhandled.
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Could not start the agent",
-      message: e instanceof Error ? e.message : String(e),
-    });
+    await showFailureToast(e, { title: "Could not start the agent" });
     return;
   }
   await launch({ cwd, where, agent: defaultAgent(), prompt });
