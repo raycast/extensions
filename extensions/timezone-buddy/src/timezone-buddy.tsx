@@ -13,7 +13,7 @@ import {
   Image,
   Color,
 } from "@raycast/api";
-import { useForm } from "@raycast/utils";
+import { showFailureToast, useForm } from "@raycast/utils";
 import { useEffect, useMemo, useState } from "react";
 import { getCurrentTimeForTz } from "./helpers/getCurrentTimeForTz";
 import { getOffsetForTz } from "./helpers/getOffsetForTz";
@@ -41,11 +41,7 @@ async function importAndClose(onImport: OnImport, buddies: TimezoneBuddy[], pop:
     await onImport(buddies);
     pop();
   } catch (err) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Failed to save buddies",
-      message: err instanceof Error ? err.message : undefined,
-    });
+    await showFailureToast(err, { title: "Failed to save buddies" });
   }
 }
 
