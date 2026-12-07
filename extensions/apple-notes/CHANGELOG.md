@@ -1,6 +1,6 @@
 # Apple Notes Changelog
 
-## [Large Library Fix] - {PR_MERGE_DATE}
+## [Large Library Fix] - 2026-12-07
 
 - Fix "Search Notes" running out of memory with large note libraries by memoizing and indexing note data and only querying shared-note invitations (#29078)
 
