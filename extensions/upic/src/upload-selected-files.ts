@@ -7,14 +7,11 @@ import {
   showHUD,
   showToast,
 } from "@raycast/api";
-import {
-  formatUploadedLinks,
-  uploadFilesWithUPic,
-  type UPicPreferences,
-} from "./upic";
+import { showFailureToast } from "@raycast/utils";
+import { formatUploadedLinks, uploadFilesWithUPic } from "./upic";
 
 export default async function Command() {
-  const prefs = getPreferenceValues<UPicPreferences>();
+  const prefs = getPreferenceValues<Preferences>();
 
   let selectedPaths: string[];
   try {
@@ -22,9 +19,8 @@ export default async function Command() {
     selectedPaths = items
       .map((item) => item.path)
       .filter((p) => fs.existsSync(p) && fs.statSync(p).isFile());
-  } catch {
-    await showToast({
-      style: Toast.Style.Failure,
+  } catch (err) {
+    await showFailureToast(err, {
       title: "No Finder selection",
       message: "Select one or more files in Finder first.",
     });
@@ -60,7 +56,7 @@ export default async function Command() {
       prefs.copyFormat ?? "url",
     );
     await Clipboard.copy(output);
-    toast.hide();
+    await toast.hide();
     await showHUD(
       urls.length === 1
         ? "Uploaded 1 file — link copied"

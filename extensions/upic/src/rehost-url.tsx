@@ -1,14 +1,12 @@
-import { useEffect, useState } from "react";
 import {
   Action,
   ActionPanel,
   Clipboard,
   Form,
-  Toast,
   popToRoot,
   showHUD,
-  showToast,
 } from "@raycast/api";
+import { showFailureToast, useForm, usePromise } from "@raycast/utils";
 import { buildRemoteURLRoute, isValidHttpURL, triggerUPicRoute } from "./upic";
 
 interface FormValues {
@@ -17,65 +15,63 @@ interface FormValues {
 }
 
 export default function Command() {
-  const [urlValue, setUrlValue] = useState("");
-  const [urlError, setUrlError] = useState<string | undefined>();
-
-  useEffect(() => {
-    void Clipboard.readText().then((clip) => {
-      const trimmed = clip?.trim();
-      if (trimmed && isValidHttpURL(trimmed)) {
-        setUrlValue(trimmed);
+  const { handleSubmit, itemProps, setValue } = useForm<FormValues>({
+    async onSubmit(values) {
+      try {
+        const route = buildRemoteURLRoute(values.url.trim(), values.target);
+        await triggerUPicRoute(route);
+        await showHUD("Re-hosting URL with uPic…");
+        await popToRoot();
+      } catch (err) {
+        await showFailureToast(err, { title: "Failed to trigger uPic" });
       }
-    });
-  }, []);
+    },
+    validation: {
+      url(value) {
+        if (!value || !isValidHttpURL(value)) {
+          return "Enter a valid http:// or https:// URL.";
+        }
+      },
+    },
+  });
 
-  async function handleSubmit(values: FormValues) {
-    const trimmed = values.url.trim();
-    if (!isValidHttpURL(trimmed)) {
-      setUrlError("Enter a valid http:// or https:// URL.");
-      return;
-    }
-
-    try {
-      const route = buildRemoteURLRoute(trimmed, values.target);
-      await triggerUPicRoute(route);
-      await showHUD("Re-hosting URL with uPic…");
-      await popToRoot();
-    } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to trigger uPic",
-        message: err instanceof Error ? err.message : String(err),
-      });
-    }
-  }
+  const { isLoading } = usePromise(
+    async () => {
+      const clip = await Clipboard.readText();
+      const trimmed = clip?.trim();
+      return trimmed && isValidHttpURL(trimmed) ? trimmed : "";
+    },
+    [],
+    {
+      onData(initialUrl) {
+        if (initialUrl) {
+          setValue("url", initialUrl);
+        }
+      },
+    },
+  );
 
   return (
     <Form
+      isLoading={isLoading}
       actions={
         <ActionPanel>
           <Action.SubmitForm
-            title="Re-Host with UPic"
+            title="Re-Host with uPic"
             onSubmit={handleSubmit}
           />
         </ActionPanel>
       }
     >
       <Form.TextField
-        id="url"
         title="Image or File URL"
         placeholder="https://example.com/image.png"
-        value={urlValue}
-        error={urlError}
-        onChange={(next) => {
-          setUrlValue(next);
-          if (urlError) setUrlError(undefined);
-        }}
+        {...itemProps.url}
       />
       <Form.TextField
-        id="target"
         title="Destination Name"
         placeholder="Optional (uses current uPic default destination)"
+        {...itemProps.target}
       />
     </Form>
   );

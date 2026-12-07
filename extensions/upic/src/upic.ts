@@ -11,12 +11,6 @@ export const DEFAULT_SCRIPT_PATH =
 
 export type CopyFormat = "url" | "markdown";
 
-export interface UPicPreferences {
-  shortcutName?: string;
-  copyFormat?: CopyFormat;
-  scriptPath?: string;
-}
-
 const IMAGE_EXTENSIONS = new Set([
   "png",
   "jpg",
@@ -119,7 +113,8 @@ export function formatUploadedLinks(
       if (IMAGE_EXTENSIONS.has(ext) || !filename) {
         return `![](${safeUrl})`;
       }
-      return `[${filename}](${safeUrl})`;
+      const safeFilename = filename.replace(/[\\[\]]/g, "\\$&");
+      return `[${safeFilename}](${safeUrl})`;
     })
     .join("\n");
 }

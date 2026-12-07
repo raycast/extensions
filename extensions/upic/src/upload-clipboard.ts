@@ -1,4 +1,5 @@
-import { Toast, showHUD, showToast } from "@raycast/api";
+import { showHUD } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { triggerUPicRoute } from "./upic";
 
 export default async function Command() {
@@ -6,10 +7,6 @@ export default async function Command() {
     await triggerUPicRoute("upic://upload-clipboard");
     await showHUD("Uploading clipboard with uPic…");
   } catch (err) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Unable to trigger uPic",
-      message: err instanceof Error ? err.message : String(err),
-    });
+    await showFailureToast(err, { title: "Unable to trigger uPic" });
   }
 }

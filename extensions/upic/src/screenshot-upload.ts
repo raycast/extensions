@@ -1,4 +1,5 @@
-import { Toast, closeMainWindow, showToast } from "@raycast/api";
+import { closeMainWindow } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { triggerUPicRoute } from "./upic";
 
 export default async function Command() {
@@ -6,10 +7,6 @@ export default async function Command() {
     await closeMainWindow();
     await triggerUPicRoute("upic://screenshot");
   } catch (err) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Unable to start uPic screenshot",
-      message: err instanceof Error ? err.message : String(err),
-    });
+    await showFailureToast(err, { title: "Unable to start uPic screenshot" });
   }
 }

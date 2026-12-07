@@ -88,7 +88,8 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.93.0"
+    "@raycast/api": "^1.93.0",
+    "@raycast/utils": "^1.19.1"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.0.5",
@@ -96,16 +97,13 @@
     "@types/react": "^19.0.0",
     "eslint": "^9.0.0",
     "prettier": "^3.4.0",
-    "typescript": "^5.7.0",
-    "vitest": "^3.0.0"
+    "typescript": "^5.7.0"
   },
   "scripts": {
     "build": "ray build -e dist",
     "dev": "ray develop",
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
-    "publish": "npx @raycast/api@latest publish",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "publish": "npx @raycast/api@latest publish"
   }
 }
