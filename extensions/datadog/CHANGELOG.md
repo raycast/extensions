@@ -1,6 +1,6 @@
 # Datadog Changelog
 
-## [Fix environments preference parsing] - {PR_MERGE_DATE}
+## [Fix environments preference parsing] - 2026-12-07
 
 - Ignore empty entries (trailing comma, blank field) in the "Environments" preference of "List APM" instead of querying an empty environment.
 
