@@ -1,6 +1,6 @@
 # Bloop Changelog
 
-## [Store Screenshots] - {PR_MERGE_DATE}
+## [Store Screenshots] - 2026-12-07
 
 - New Store screenshots on Bloop.email's own artwork
 
