@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add WebRouter MCP Server] - 2026-12-07
+
+- Add WebRouter for keyless web searches and reading a selected result from a local MCP client. Requires uv and Python 3.11 or later.
+
 ## [Add Limrun MCP Server] - 2026-12-07
 
 - Add Limrun to the official registry: cloud iOS simulators, Android emulators and macOS virtual machines that an agent creates, drives by screenshot, accessibility tree and shell command, and deletes. Hosted Streamable HTTP server at https://mcp.limrun.com/mcp with OAuth 2.1 sign-in or an API key as a Bearer header, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
