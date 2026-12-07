@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Rivalead] - 2026-12-07
+
+- Add the hosted Rivalead server for competitor pricing changes, market comparisons and sales battlecards with a workspace bearer token.
+
 ## [Add CoPantry MCP Server] - 2026-12-07
 
 - Add CoPantry to the official registry: a household's recipes, pantry, meal plan and shopping lists. Search and save recipes, check what expires soon, plan meals and build a shopping list for what is missing. Hosted Streamable HTTP server at https://api.copantry.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free account.

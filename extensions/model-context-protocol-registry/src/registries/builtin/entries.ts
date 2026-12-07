@@ -2183,6 +2183,23 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://rentreboot.com/api/mcp",
   },
   {
+    name: "rivalead",
+    title: "Rivalead",
+    description:
+      "Track competitor pricing and product changes, compare positioning, and prepare sales battlecards. In Raycast, replace YOUR_RIVALEAD_TOKEN in the Authorization header. Other clients can set RIVALEAD_AUTH_HEADER with the full Bearer value.",
+    icon: "https://rivalead.com/icon.png",
+    homepage: "https://rivalead.com/integrations/mcp-server",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://rivalead.com/mcp", "--header", "Authorization:${RIVALEAD_AUTH_HEADER}"],
+      env: {
+        RIVALEAD_AUTH_HEADER: "Bearer YOUR_RIVALEAD_TOKEN",
+      },
+    },
+    remoteUrl: "https://rivalead.com/mcp",
+    headers: { Authorization: "Bearer YOUR_RIVALEAD_TOKEN" },
+  },
+  {
     name: "pennyocr",
     title: "PennyOCR",
     description:
