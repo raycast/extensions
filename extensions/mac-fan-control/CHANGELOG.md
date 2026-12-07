@@ -1,5 +1,9 @@
 # Mac Fan Control Changelog
 
+## [Menu Bar Temperature] - 2026-12-03
+
+- The Fan Menu Bar can now show the hottest, CPU or GPU temperature instead of the fan speed, chosen with the new **Menu Bar Value** preference
+
 ## [In-App Setup] - 2026-12-02
 
 - New **Set Up Fan Control** command: installs the helper and its passwordless write rule with

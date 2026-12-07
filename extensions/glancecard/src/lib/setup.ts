@@ -14,7 +14,7 @@ import {
   type Choice,
   type Plan,
 } from "glancecard/setup";
-import { fileBases } from "glancecard";
+import { THEME_NAMES, fileBases } from "glancecard";
 import { gh, restOrNull, viewerLogin } from "./github";
 import { DEPENDABOT, EMBED, PROMPT, README_VERSION, WORKFLOW } from "./templates";
 import { placeCard } from "./workflow-patch";
@@ -53,12 +53,18 @@ export interface SetupStatus {
   cards: string[];
 }
 
-const decode = (content: string) => Buffer.from(content, "base64").toString("utf8");
+export const decode = (content: string) => Buffer.from(content, "base64").toString("utf8");
+
+/** The profile repository, where the workflow and the cards live: `<login>/<login>`. */
+export const profileRepo = (login: string) => `${login}/${login}`;
+
+/** Whether a `dependabot.yml` already watches GitHub Actions. */
+export const watchesActions = (text: string) => /package-ecosystem:\s*["']?github-actions/.test(text);
 
 /** Reads what the viewer already has: the profile repository, a glancecard workflow, Dependabot, the cards. */
 export async function readSetupStatus(defaultZone: string): Promise<SetupStatus> {
   const login = await viewerLogin();
-  const repo = `${login}/${login}`;
+  const repo = profileRepo(login);
   const [home, latest] = await Promise.all([
     restOrNull<{ default_branch: string; html_url: string }>(`/repos/${repo}`),
     restOrNull<{ tag_name: string }>("/repos/gfazioli/glancecard/releases/latest"),
@@ -82,7 +88,7 @@ export async function readSetupStatus(defaultZone: string): Promise<SetupStatus>
   if (dependabot) {
     status.dependabot = {
       present: true,
-      watchesActions: /package-ecosystem:\s*["']?github-actions/.test(decode(dependabot.content)),
+      watchesActions: watchesActions(decode(dependabot.content)),
     };
   }
   if (found) {
@@ -294,7 +300,7 @@ export function repositoryEmbed(
   base: string,
   home: { login: string; branch: string; outDir?: string },
 ) {
-  const prefix = `https://raw.githubusercontent.com/${home.login}/${home.login}/${home.branch}/${home.outDir ?? "glancecard"}/`;
+  const prefix = `https://raw.githubusercontent.com/${profileRepo(home.login)}/${home.branch}/${home.outDir ?? "glancecard"}/`;
   return embedAt(p, prefix, base, `${full.split("/")[1]} at a glance`);
 }
 
@@ -320,10 +326,10 @@ export function buildPrompt(setup: Setup, version: string): string {
 
 /** GitHub's "new file" page, filled in: the viewer only presses Commit. */
 export const newFileUrl = (login: string, branch: string, filename: string, value: string) =>
-  `https://github.com/${login}/${login}/new/${encodeURIComponent(branch)}?filename=${encodeURIComponent(filename)}&value=${encodeURIComponent(value)}`;
+  `https://github.com/${profileRepo(login)}/new/${encodeURIComponent(branch)}?filename=${encodeURIComponent(filename)}&value=${encodeURIComponent(value)}`;
 
 export const editFileUrl = (login: string, branch: string, filename: string) =>
-  `https://github.com/${login}/${login}/edit/${encodeURIComponent(branch)}/${filename}`;
+  `https://github.com/${profileRepo(login)}/edit/${encodeURIComponent(branch)}/${filename}`;
 
 /**
  * The page that edits a repository's README, whatever its name (README.md, readme.md, README.rst…),
@@ -338,9 +344,107 @@ export async function readmeEditUrl(full: string): Promise<string> {
 }
 
 export const workflowRunUrl = (login: string, path: string) =>
-  `https://github.com/${login}/${login}/actions/workflows/${path.split("/").pop()}`;
+  `https://github.com/${profileRepo(login)}/actions/workflows/${path.split("/").pop()}`;
 
 /** The default branch of a repository, for its README editor. */
 export async function defaultBranch(full: string): Promise<string> {
   return (await gh().rest<{ default_branch: string }>(`/repos/${full}`)).data.default_branch;
+}
+
+/**
+ * An existing `dependabot.yml` with the entry that watches GitHub Actions added at the end of its
+ * `updates` list, indented like the entries already there; null when the file has no block list
+ * to add it to (`updates: []`, no `updates` at all), which is left to the viewer.
+ */
+export function withDependabotEntry(text: string): string | null {
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  const lines = text.replace(/\s+$/, "").split(/\r?\n/);
+  const at = lines.findIndex((l) => /^updates:[ \t]*(?:#.*)?$/.test(l));
+  if (at < 0) return null;
+  let end = at + 1;
+  // The block runs to the next top-level key: a comment in the first column does not end it, nor
+  // does an entry there (`updates:` followed by `- package-ecosystem` is valid YAML).
+  while (end < lines.length && !/^[^\s#-]/.test(lines[end])) end++;
+  while (end > at + 1 && !lines[end - 1].trim()) end--;
+  const block = lines.slice(at + 1, end);
+  // An entry whose dash stands alone on its line (valid, if rare) gives no indentation to copy: left to the viewer.
+  if (block.some((l) => /^\s*-\s*(?:#.*)?$/.test(l))) return null;
+  const item = block.find((l) => /^\s*-\s/.test(l));
+  const indent = item ? (item.match(/^(\s*)-/)?.[1] ?? "  ") : "  ";
+  const entry = dependabotEntry()
+    .trimEnd()
+    .split("\n")
+    .map((l) => indent + l.slice(2));
+  lines.splice(end, 0, ...entry);
+  return `${lines.join(eol)}${eol}`;
+}
+
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * A README with the profile card's embed: as it is when the embed is already there, the embed in
+ * place of an older glancecard embed of the profile (a `<picture>` or an `<img>` of a card in
+ * glancecard's folder or one of `outDirs`, with its credit line), or at the end.
+ */
+export function withProfileEmbed(
+  readme: string,
+  embedText: string,
+  outDirs: (string | undefined)[] = [],
+): { text: string; how: "kept" | "replaced" | "added" } {
+  if (readme.includes(embedText)) return { text: readme, how: "kept" };
+  const known = outDirs.filter((d): d is string => Boolean(d));
+  const dirs = [...new Set([...known, "glancecard"])].map(escapeRegExp).join("|");
+  // The profile's cards only: `profile.svg`, or `profile-<theme>.svg`; a repository's card may start with "profile" too.
+  const card = `(?:${dirs})/profile(?:-(?:${THEME_NAMES.map(escapeRegExp).join("|")}))?\\.svg\\b`;
+  const credit = `(?:<br>)?(?:[ \\t]*\\n?[ \\t]*<sub>Made with <a href="https://github\\.com/gfazioli/glancecard">glancecard</a>[^\\n]*?</sub>)?`;
+  const picture = new RegExp(
+    `<picture>(?:(?!</picture>)[\\s\\S])*?["/]${card}(?:(?!</picture>)[\\s\\S])*</picture>${credit}`,
+  );
+  const img = new RegExp(`<img [^>\\n]*src="(?:[^"\\n]*/)?${card}[^>\\n]*>${credit}`);
+  const found = readme.match(picture) ?? readme.match(img);
+  if (found?.index !== undefined) {
+    const text = readme.slice(0, found.index) + embedText + readme.slice(found.index + found[0].length);
+    return { text, how: "replaced" };
+  }
+  return { text: `${readme.replace(/\s+$/, "")}\n\n${embedText}\n`, how: "added" };
+}
+
+/** A glancecard step's `uses:` line: its head, the ref, a closing quote, a comment. */
+const GLANCECARD_STEP = /^(\s*(?:-\s+)?uses:\s*["']?gfazioli\/glancecard@)([^\s"'#]+)(["']?)([ \t]*(?:#.*)?)$/gm;
+const COMMIT_SHA = /^[0-9a-f]{40}$/;
+
+/**
+ * A workflow with its glancecard steps moved to `version`: a tag to the tag; a commit SHA (`@<sha> #
+ * v0.9.0`, Dependabot's way) to `sha`, the release's commit, with the comment saying the version, or
+ * left as it is without one.
+ */
+export const withVersion = (text: string, version: string, sha?: string) =>
+  text.replace(GLANCECARD_STEP, (line, head: string, ref: string, quote: string, comment: string | undefined) => {
+    if (!COMMIT_SHA.test(ref)) return `${head}${version}${quote}${comment ?? ""}`;
+    if (!sha) return line;
+    const said = comment && /v\d+\.\d+\.\d+[\w.-]*/.test(comment);
+    return `${head}${sha}${quote}${said ? comment.replace(/v\d+\.\d+\.\d+[\w.-]*/, version) : ` # ${version}`}`;
+  });
+
+/**
+ * What a workflow is written with for the latest release: from 1.0.0 on its major tag (`v1`), which
+ * glancecard moves to every 1.x release, so the workflow runs the latest one with nothing to merge;
+ * before 1.0.0 the release itself.
+ */
+export const actionRef = (latest: string) => latest.match(/^(v[1-9]\d*)\.\d+\.\d+$/)?.[1] ?? latest;
+
+/** Whether a workflow's version runs the latest release: the release itself, or its major tag. */
+export const followsLatest = (version: string, latest: string) => version === latest || version === actionRef(latest);
+
+/** Whether a glancecard step is pinned to a commit SHA, the way Dependabot keeps it. */
+export const pinnedBySha = (text: string) => [...text.matchAll(GLANCECARD_STEP)].some((m) => COMMIT_SHA.test(m[2]));
+
+/**
+ * The workflow moved on: a step on a tag to the latest release's major tag (`v1`); a step pinned by
+ * SHA, a choice to keep, to the latest release's commit, asking GitHub for it.
+ */
+export async function movedTo(text: string, latest: string): Promise<string> {
+  if (!pinnedBySha(text)) return withVersion(text, actionRef(latest));
+  const commit = await gh().rest<{ sha: string }>(`/repos/gfazioli/glancecard/commits/${encodeURIComponent(latest)}`);
+  return withVersion(text, latest, commit.data.sha);
 }

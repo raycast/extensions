@@ -3,6 +3,7 @@ import {
   ActionPanel,
   Color,
   Detail,
+  Form,
   Icon,
   Keyboard,
   List,
@@ -24,7 +25,6 @@ import {
 } from "./utils/desktop-projects";
 import {
   getBranchSubtitle,
-  getStatusAccessory,
   getThreadIconAccessory,
   getUpdatedAtAccessory,
 } from "./utils/display";
@@ -34,7 +34,7 @@ import {
   getThreadDisplayTitle,
   tildeifyPath,
 } from "./utils/format";
-import { openCodexProject, openNewCodexThread } from "./utils/launch";
+import { openCodexProject } from "./utils/launch";
 import {
   revalidateWithToast,
   runNoViewActionWithFailureToast,
@@ -197,6 +197,11 @@ function ProjectListItem({
     <List.Item
       id={project.id}
       title={{ value: project.name, tooltip: project.name }}
+      subtitle={
+        isShowingDetail || !primaryRoot
+          ? undefined
+          : { value: tildeifyPath(primaryRoot.path), tooltip: primaryRoot.path }
+      }
       icon={
         primaryRoot?.isAvailable ? { fileIcon: primaryRoot.path } : Icon.Folder
       }
@@ -279,29 +284,17 @@ function ProjectActions({
         target={<ProjectThreads project={project} />}
       />
       <Action
-        title="Open in Desktop"
+        title="Open in Codex"
         icon={Icon.AppWindow}
         shortcut={{ modifiers: ["cmd"], key: "return" }}
         onAction={() =>
           runNoViewActionWithFailureToast(
-            "Unable to open project in desktop app",
+            "Unable to open project in Codex",
             () => openCodexProject(project.id),
           )
         }
       />
-      {primaryRoot?.isAvailable ? (
-        <Action
-          title="New Thread in Project"
-          icon={Icon.PlusCircle}
-          shortcut={Keyboard.Shortcut.Common.New}
-          onAction={() =>
-            runNoViewActionWithFailureToast(
-              "Unable to start thread in Codex",
-              () => openNewCodexThread({ path: primaryRoot.path }),
-            )
-          }
-        />
-      ) : null}
+      <NewProjectThreadAction projectId={project.id} />
       <ToggleDetailAction
         isShowingDetail={isShowingDetail}
         onToggleDetail={onToggleDetail}
@@ -445,6 +438,45 @@ async function loadProjectThreads(projectId: string) {
   return readThreads(project.threadIds);
 }
 
+function NewProjectThreadAction({ projectId }: { projectId: string }) {
+  return (
+    <Action.Push
+      title="New Thread"
+      icon={Icon.PlusCircle}
+      shortcut={Keyboard.Shortcut.Common.New}
+      target={<NewProjectThreadForm projectId={projectId} />}
+    />
+  );
+}
+
+function NewProjectThreadForm({ projectId }: { projectId: string }) {
+  return (
+    <Form
+      actions={
+        <ActionPanel>
+          <Action.SubmitForm
+            title="Start Thread"
+            icon={Icon.Stars}
+            onSubmit={({ prompt }: { prompt: string }) =>
+              runNoViewActionWithFailureToast(
+                "Unable to start thread in Codex",
+                () => openCodexProject(projectId, prompt),
+              )
+            }
+          />
+        </ActionPanel>
+      }
+    >
+      <Form.TextArea
+        id="prompt"
+        title="Prompt"
+        placeholder="Optional prompt"
+        autoFocus
+      />
+    </Form>
+  );
+}
+
 function ProjectThreads({ project }: { project: CodexDesktopProject }) {
   const { data, error, isLoading, revalidate } = usePromise(
     loadProjectThreads,
@@ -489,14 +521,22 @@ function ProjectThreads({ project }: { project: CodexDesktopProject }) {
             <ProjectThreadItem
               key={thread.id}
               thread={thread}
+              projectId={project.id}
+              showFolder={project.roots.length > 1}
               onRefresh={refreshThreads}
             />
           ))}
         </List.Section>
       ) : null}
-      {!isLoading && threads.length === 0 ? (
+      {!isLoading ? (
         <List.EmptyView
-          title={unavailableCount > 0 ? "No Available Threads" : "No Threads"}
+          title={
+            threads.length > 0
+              ? "No Matching Threads"
+              : unavailableCount > 0
+                ? "No Available Threads"
+                : "No Threads"
+          }
           description={
             unavailableCount > 0
               ? "This project's threads were deleted or their history is gone."
@@ -505,6 +545,7 @@ function ProjectThreads({ project }: { project: CodexDesktopProject }) {
           icon={unavailableCount > 0 ? Icon.Warning : Icon.Message}
           actions={
             <ActionPanel>
+              <NewProjectThreadAction projectId={project.id} />
               <Action
                 title="Refresh Threads"
                 icon={Icon.ArrowClockwise}
@@ -521,9 +562,13 @@ function ProjectThreads({ project }: { project: CodexDesktopProject }) {
 
 function ProjectThreadItem({
   thread,
+  projectId,
+  showFolder,
   onRefresh,
 }: {
   thread: CodexThread;
+  projectId: string;
+  showFolder: boolean;
   onRefresh: () => Promise<void>;
 }) {
   const displayTitle = getThreadDisplayTitle(thread);
@@ -532,19 +577,22 @@ function ProjectThreadItem({
     <List.Item
       id={thread.id}
       title={{ value: displayTitle, tooltip: displayTitle }}
-      subtitle={getBranchSubtitle(thread)}
+      subtitle={
+        showFolder
+          ? { value: tildeifyPath(thread.cwd), tooltip: thread.cwd }
+          : getBranchSubtitle(thread)
+      }
       icon={getThreadIconAccessory(thread)}
       keywords={[thread.id, thread.cwd, thread.gitInfo?.branch ?? ""]}
-      accessories={[
-        getStatusAccessory(thread),
-        getUpdatedAtAccessory(thread),
-      ].filter((accessory) => accessory !== undefined)}
+      accessories={[getUpdatedAtAccessory(thread)]}
       actions={
         <ThreadRowActions
           thread={thread}
           refreshTitle="Refresh Threads"
           onRefresh={onRefresh}
-        />
+        >
+          <NewProjectThreadAction projectId={projectId} />
+        </ThreadRowActions>
       }
     />
   );

@@ -1,5 +1,10 @@
 # Search Browser Changelog
 
+## [Close Tabs] - 2026-12-03
+
+- Added **Close Tabs** command to list all open tabs in Search Browser and close selected tabs directly with `Return` in the background without leaving Raycast (with queued rapid closing).
+- Added destructive **Close Tab** action (`⌃X`) for live open tabs in **Search All** and **Search Tabs**.
+
 ## [Initial Version] - 2026-12-02
 
 - Added unified **Search All** command covering open tabs, iCloud tabs, pinned tabs, bookmarks, and browsing history.
