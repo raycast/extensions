@@ -143,17 +143,245 @@
       "mode": "view"
     }
   ],
+  "tools": [
+    {
+      "name": "get-movies",
+      "title": "Get Movies",
+      "description": "List movies in the Radarr library, optionally filtered by title, year, monitored or downloaded status"
+    },
+    {
+      "name": "lookup-movies",
+      "title": "Lookup Movies",
+      "description": "Search TMDB through Radarr for movies that can be added, including their TMDB id and whether they are already in the library"
+    },
+    {
+      "name": "add-movie",
+      "title": "Add Movie",
+      "description": "Add a movie to Radarr by TMDB id with a quality profile, root folder, monitoring and search options"
+    },
+    {
+      "name": "get-download-queue",
+      "title": "Get Download Queue",
+      "description": "Get the Radarr download queue with progress, time left and warnings"
+    },
+    {
+      "name": "get-upcoming-releases",
+      "title": "Get Upcoming Releases",
+      "description": "List cinema, digital and physical releases from the Radarr calendar for a date range"
+    },
+    {
+      "name": "get-missing-movies",
+      "title": "Get Missing Movies",
+      "description": "List monitored movies without a downloaded file, flagged as missing, upcoming or not released"
+    },
+    {
+      "name": "get-instance-status",
+      "title": "Get Instance Status",
+      "description": "Check whether the configured Radarr instances are online and report their version and health issues"
+    }
+  ],
+  "ai": {
+    "instructions": "Radarr manages the user's movie collection. Use lookup-movies to find a movie and its tmdbId before calling add-movie, and use get-movies to check whether a movie is already in the library. When several Radarr instances are configured, only pass the instance input if the user names one. Dates are ISO 8601 (YYYY-MM-DD). Keep answers short: list movies as \"Title (Year)\" and mention download or monitoring status only when relevant.",
+    "evals": [
+      {
+        "input": "@radarr is Dune in my library?",
+        "mocks": {
+          "get-movies": {
+            "instance": "Main",
+            "librarySize": 2,
+            "totalMatches": 1,
+            "returned": 1,
+            "movies": [
+              {
+                "id": 1,
+                "title": "Dune",
+                "year": 2021,
+                "tmdbId": 438631,
+                "status": "released",
+                "monitored": true,
+                "downloaded": true,
+                "quality": "Bluray-1080p"
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-movies"
+          },
+          {
+            "includes": "Dune"
+          }
+        ]
+      },
+      {
+        "input": "@radarr what's downloading right now?",
+        "mocks": {
+          "get-download-queue": {
+            "instance": "Main",
+            "totalItems": 1,
+            "items": [
+              {
+                "id": 7,
+                "movie": "Oppenheimer (2023)",
+                "status": "downloading",
+                "state": "downloading",
+                "health": "ok",
+                "progressPercent": 42,
+                "timeLeft": "00:12:00"
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-download-queue"
+          },
+          {
+            "includes": "Oppenheimer"
+          }
+        ]
+      },
+      {
+        "input": "@radarr add the movie Arrival",
+        "mocks": {
+          "lookup-movies": {
+            "instance": "Main",
+            "totalResults": 1,
+            "results": [
+              {
+                "tmdbId": 329865,
+                "title": "Arrival",
+                "year": 2016,
+                "inLibrary": false
+              }
+            ]
+          },
+          "add-movie": {
+            "instance": "Main",
+            "id": 12,
+            "title": "Arrival",
+            "year": 2016,
+            "qualityProfile": "HD-1080p",
+            "monitored": true,
+            "searchStarted": true
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "lookup-movies"
+          },
+          {
+            "callsTool": {
+              "name": "add-movie",
+              "arguments": {
+                "tmdbId": 329865
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@radarr which movies are coming out in the next two months?",
+        "mocks": {
+          "get-upcoming-releases": {
+            "instance": "Main",
+            "startDate": "2026-12-06",
+            "endDate": "2027-02-04",
+            "total": 1,
+            "movies": [
+              {
+                "id": 3,
+                "title": "Avatar: Fire and Ash",
+                "year": 2025,
+                "monitored": true,
+                "downloaded": false,
+                "digitalRelease": "2027-01-15T00:00:00Z"
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-upcoming-releases"
+          },
+          {
+            "includes": "Avatar"
+          }
+        ]
+      },
+      {
+        "input": "@radarr which movies am I missing?",
+        "mocks": {
+          "get-missing-movies": {
+            "instance": "Main",
+            "totalMissing": 2,
+            "returned": 2,
+            "movies": [
+              {
+                "id": 5,
+                "title": "Interstellar",
+                "year": 2014,
+                "monitored": true,
+                "downloaded": false,
+                "availability": "missing"
+              },
+              {
+                "id": 9,
+                "title": "The Batman Part II",
+                "year": 2027,
+                "monitored": true,
+                "downloaded": false,
+                "availability": "upcoming"
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-missing-movies"
+          },
+          {
+            "includes": "Interstellar"
+          }
+        ]
+      },
+      {
+        "input": "@radarr is my server healthy?",
+        "mocks": {
+          "get-instance-status": {
+            "instances": [
+              {
+                "name": "Main",
+                "url": "http://localhost:7878",
+                "isActive": true,
+                "online": true,
+                "version": "5.26.2",
+                "healthIssues": []
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-instance-status"
+          }
+        ],
+        "usedAsExample": false
+      }
+    ]
+  },
   "dependencies": {
-    "@raycast/api": "^2.0.3",
-    "@raycast/utils": "^2.3.0"
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
-    "@types/node": "22.19.17",
-    "@types/react": "19.0.10",
-    "eslint": "^10.0.1",
-    "prettier": "^3.9.6",
-    "typescript": "^5.9.3"
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2",
+    "typescript": "~6.0.3"
   },
   "scripts": {
     "build": "ray build",
@@ -166,11 +394,5 @@
   "platforms": [
     "macOS",
     "Windows"
-  ],
-  "overrides": {
-    "js-yaml@4": "4.3.2",
-    "brace-expansion@1": "1.1.18",
-    "brace-expansion@2": "2.1.4",
-    "brace-expansion@5": "5.0.9"
-  }
+  ]
 }

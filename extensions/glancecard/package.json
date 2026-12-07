@@ -48,7 +48,7 @@
       "name": "set-up-glancecard",
       "title": "Set up Glancecard",
       "subtitle": "Glancecard",
-      "description": "Where glancecard stands on your GitHub, and the workflow, README embeds and agent prompt that set it up or change it",
+      "description": "Where glancecard stands on your GitHub, and the workflow, README embeds and agent prompt that set it up or change it, or the commits that do it for you",
       "mode": "view"
     }
   ],
@@ -68,7 +68,7 @@
     {
       "name": "personalAccessToken",
       "title": "Personal Access Token",
-      "description": "Optional. Leave empty to sign in with GitHub; a token needs no scope to read public data.",
+      "description": "Optional. Leave empty to sign in with GitHub; a token needs no scope to read public data. To commit the setup for you: Contents, Workflows and Actions write on your profile repository (fine-grained), or public_repo and workflow (classic).",
       "type": "password",
       "required": false,
       "placeholder": "ghp_… (optional)"

@@ -119,6 +119,13 @@
       "mode": "view"
     },
     {
+      "name": "close-tabs",
+      "title": "Close Tabs",
+      "subtitle": "Search Browser",
+      "description": "List all open tabs in Search Browser and press Return to close the selected tab",
+      "mode": "view"
+    },
+    {
       "name": "search-bookmarks",
       "title": "Search Bookmarks",
       "subtitle": "Search Browser",

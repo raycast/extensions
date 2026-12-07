@@ -18,14 +18,7 @@ export const useDailyUsage = (): {
     }
 
     const today = getCurrentLocalDate();
-    const todayEntry = rawData.daily.find((entry) => entry.date === today);
-
-    if (todayEntry) {
-      return todayEntry;
-    }
-
-    const latest = rawData.daily[rawData.daily.length - 1];
-    return latest;
+    return rawData.daily.find((entry) => entry.date === today);
   })();
 
   const previousDayData: DailyUsageData | undefined = (() => {
