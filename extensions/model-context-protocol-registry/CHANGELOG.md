@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add SearchApi MCP Server] - {PR_MERGE_DATE}
+## [Add SearchApi MCP Server] - 2026-12-07
 
 - Add SearchApi to the official registry: web search from your assistant across Google, news, maps, shopping, flights, Amazon, YouTube and more (271 tools). SearchApi's hosted server at https://www.searchapi.io/mcp, connected directly over HTTP in Raycast with an `mcp-remote` fallback for other clients. OAuth sign-in, free plan with 100 requests.
 
