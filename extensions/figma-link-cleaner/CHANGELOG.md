@@ -1,5 +1,9 @@
 # Figma Link Cleaner Changelog
 
+## [Fix Misleading Permission Errors] - {PR_MERGE_DATE}
+
+- Show the original error for unrelated Figma process and AppleScript failures instead of incorrectly requesting accessibility permission.
+
 ## [1.1.0] - 2026-02-20
 
 ### Fixed
