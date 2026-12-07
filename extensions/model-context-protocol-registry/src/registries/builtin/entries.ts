@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "chordsi",
+    title: "ChordSI",
+    description:
+      "Chord's store of web3 Agent Skills: search, read and install skills (a SKILL.md and a small Python script that calls Chord's API) for token safety checks, holders, trending tokens, charts, live trades, smart money, wallet PnL, approval and scam checks, market maps, yields, swaps and cross-chain moves. The skills never sign and never ask for private keys: trade skills prepare an unsigned transaction that your own wallet signs. Official server run by Chord. Hosted Streamable HTTP server at https://chordsi.xyz/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in to search, read and install, a ChordSI API key for usage and credit.",
+    icon: "https://chordsi.xyz/favicon.svg",
+    homepage: "https://chordsi.xyz",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://chordsi.xyz/mcp"],
+    },
+    remoteUrl: "https://chordsi.xyz/mcp",
+  },
+  {
     name: "kitful",
     title: "Kitful",
     description:
