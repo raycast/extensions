@@ -1,0 +1,157 @@
+import { showToast, Toast } from "@raycast/api";
+import { useCachedPromise } from "@raycast/utils";
+import { useCallback, useMemo } from "react";
+import { formatErrorMessage, isOpenTodoApiError } from "../api/errors";
+import { getOpenTodoClient } from "../api/instance";
+import {
+  OpenTodoCoreSnapshot,
+  patchCachedSnapshot,
+  readCachedSnapshot,
+  writeCachedSnapshot,
+} from "../lib/cache";
+import { computeTaskAvailability, TaskAvailabilityMap } from "../lib/urgency";
+import { WorkspacePartitioner } from "../lib/workspaces";
+
+export type { OpenTodoCoreSnapshot };
+
+async function safeCall<T>(fn: () => Promise<T>, fallback: T): Promise<T> {
+  try {
+    return await fn();
+  } catch (err) {
+    if (
+      isOpenTodoApiError(err) &&
+      (err.isTokenRestricted() || err.isInsufficientScope() || err.isNotFound())
+    ) {
+      return fallback;
+    }
+    throw err;
+  }
+}
+
+export async function fetchOpenTodoSnapshot(
+  includeDeleted = false,
+): Promise<OpenTodoCoreSnapshot> {
+  const client = getOpenTodoClient();
+  const [
+    me,
+    workspaces,
+    projects,
+    sections,
+    labels,
+    tasks,
+    views,
+    fields,
+    notes,
+    runningRes,
+  ] = await Promise.all([
+    client.getMe(),
+    client.listWorkspaces(),
+    client.listProjects({ include_deleted: includeDeleted || undefined }),
+    client.listSections(),
+    client.listLabels(),
+    client.listTasks({ include_deleted: includeDeleted || undefined }),
+    safeCall(() => client.listViews(), []),
+    safeCall(() => client.listFields(), []),
+    safeCall(
+      () => client.listNotes({ include_deleted: includeDeleted || undefined }),
+      [],
+    ),
+    safeCall(() => client.getRunningTimeEntry(), { entry: null }),
+  ]);
+
+  const snapshot: OpenTodoCoreSnapshot = {
+    me,
+    workspaces,
+    projects,
+    sections,
+    labels,
+    tasks,
+    views,
+    fields,
+    notes,
+    runningEntry: runningRes.entry ?? null,
+  };
+  writeCachedSnapshot(snapshot, includeDeleted);
+  return snapshot;
+}
+
+export type OptimisticUpdater = (
+  prev: OpenTodoCoreSnapshot,
+) => OpenTodoCoreSnapshot;
+export type OptimisticMutator = <R>(
+  apiPromise: Promise<R>,
+  updater: OptimisticUpdater,
+  options?: { revalidateAfter?: boolean },
+) => Promise<R>;
+
+export function useOpenTodoData(options?: {
+  includeDeleted?: boolean;
+  silentError?: boolean;
+}) {
+  const includeDeleted = options?.includeDeleted ?? false;
+  const initialData = useMemo(
+    () => readCachedSnapshot(includeDeleted),
+    [includeDeleted],
+  );
+
+  const { data, isLoading, error, revalidate, mutate } = useCachedPromise(
+    async (withDeleted: boolean) => fetchOpenTodoSnapshot(withDeleted),
+    [includeDeleted],
+    {
+      initialData,
+      keepPreviousData: true,
+      onError: (err) => {
+        if (!options?.silentError) {
+          showToast({
+            style: Toast.Style.Failure,
+            title: "Failed to sync with OpenTodo",
+            message: formatErrorMessage(err),
+          });
+        }
+      },
+    },
+  );
+
+  /**
+   * Applies an instant 0ms optimistic update to the UI + synchronous cache, runs the API call
+   * in the background, rolls back cleanly on error, and optionally refreshes silently afterward.
+   */
+  const optimisticMutate: OptimisticMutator = useCallback(
+    async <R>(
+      apiPromise: Promise<R>,
+      updater: OptimisticUpdater,
+      opts?: { revalidateAfter?: boolean },
+    ): Promise<R> => {
+      patchCachedSnapshot(updater);
+      return mutate(apiPromise, {
+        optimisticUpdate: (prev) => (prev ? updater(prev) : prev),
+        rollbackOnError: true,
+        shouldRevalidateAfter: opts?.revalidateAfter ?? false,
+      });
+    },
+    [mutate],
+  );
+
+  const partitioner = useMemo(() => {
+    if (!data) return null;
+    return new WorkspacePartitioner(data.workspaces, data.projects, data.tasks);
+  }, [data]);
+
+  const availability: TaskAvailabilityMap | null = useMemo(() => {
+    if (!data) return null;
+    return computeTaskAvailability(data.tasks, data.projects, data.sections);
+  }, [data]);
+
+  return {
+    data,
+    /** Only report loading when we have NO cached data yet, so background refreshes never flash spinners */
+    isLoading: isLoading && !data,
+    isRefreshing: isLoading,
+    error,
+    revalidate,
+    mutate,
+    optimisticMutate,
+    partitioner,
+    availability,
+  };
+}

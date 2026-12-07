@@ -1,0 +1,916 @@
+import {
+  getPreferenceValues,
+  Icon,
+  launchCommand,
+  LaunchType,
+  MenuBarExtra,
+  open,
+  openCommandPreferences,
+  showHUD,
+} from "@raycast/api";
+import { useCachedPromise } from "@raycast/utils";
+import { useEffect, useMemo, useState } from "react";
+import { getExtensionPreferences, getOpenTodoClient } from "./api/instance";
+import type { HabitSummary, Task } from "./api/types";
+import { useMenuBarConfig } from "./hooks/useMenuBarConfig";
+import { useOpenTodoData } from "./hooks/useOpenTodoData";
+import {
+  getCachedFocusedTaskIdSync,
+  getFocusedTaskId,
+  setFocusedTaskId,
+  useActiveWorkspace,
+} from "./hooks/useWorkspace";
+import {
+  formatElapsedMs,
+  getLocalTimeZone,
+  getLocalToday,
+  isTaskInToday,
+  isTaskOverdue,
+  isTaskSomeday,
+  isTaskUpcoming,
+} from "./lib/dates";
+import { safeText } from "./lib/e2ee";
+import { evaluateFilterQuery } from "./lib/filters";
+import {
+  isCountableSection,
+  MenuBarSectionConfig,
+  selectPrimaryMenuBarView,
+} from "./lib/menu-bar-config";
+import { isTaskAvailable } from "./lib/urgency";
+import { getFocusWebUrl, getTaskWebUrl } from "./lib/urls";
+import { ALL_WORKSPACES_ID, isWorkspaceFeatureEnabled } from "./lib/workspaces";
+
+interface MenuBarPreferences {
+  hideCount?: boolean;
+  showNextTask?: boolean;
+  maxTaskWidth?: string;
+}
+
+function truncate(text: string, max: number): string {
+  if (text.length <= max) return text;
+  return `${text.slice(0, Math.max(1, max - 1))}…`;
+}
+
+export default function MenuBarCommand() {
+  const cmdPrefs = getPreferenceValues<MenuBarPreferences>();
+  const extPrefs = getExtensionPreferences();
+  const maxWidth = Math.max(15, Number(cmdPrefs.maxTaskWidth) || 38);
+  const today = getLocalToday();
+  const tz = getLocalTimeZone();
+
+  const { config, updateConfig } = useMenuBarConfig();
+  const [focusedTaskId, setFocusedId] = useState<string | undefined>(() =>
+    getCachedFocusedTaskIdSync(),
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    getFocusedTaskId().then((id) => {
+      if (!cancelled) setFocusedId(id);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const { data, isLoading, optimisticMutate, partitioner, availability } =
+    useOpenTodoData({ silentError: true });
+  const hasHabitsSection = config.sections.some(
+    (s) => s.type === "habits" && s.enabled,
+  );
+
+  const { data: habits = [], mutate: mutateHabits } = useCachedPromise(
+    async (zone: string) =>
+      getOpenTodoClient()
+        .listHabits({ timezone: zone })
+        .catch(() => [] as HabitSummary[]),
+    [tz],
+    { keepPreviousData: true, execute: hasHabitsSection },
+  );
+
+  const workspaces = data?.workspaces ?? [];
+  const wsState = useActiveWorkspace(workspaces, { allowAll: true });
+  const strictWsId =
+    wsState.activeWorkspace?.id ?? partitioner?.defaultWorkspaceId ?? "";
+
+  const wsProjects = useMemo(() => {
+    if (!data || !partitioner) return [];
+    return partitioner
+      .filterProjects(data.projects, strictWsId)
+      .filter((p) => !p.deleted_at && !p.archived)
+      .sort((a, b) => safeText(a.name).localeCompare(safeText(b.name)));
+  }, [data, partitioner, strictWsId]);
+
+  const wsViews = useMemo(() => {
+    if (!data || !partitioner) return [];
+    return partitioner
+      .filterViews(data.views, strictWsId)
+      .filter((v) => !v.deleted_at && v.kind !== "dashboard")
+      .sort((a, b) => safeText(a.name).localeCompare(safeText(b.name)));
+  }, [data, partitioner, strictWsId]);
+
+  const pendingHabits = useMemo(() => {
+    if (!hasHabitsSection || !partitioner) return [];
+    const strictWs = wsState.activeWorkspace;
+    if (
+      strictWs &&
+      !wsState.isAllWorkspaces &&
+      !isWorkspaceFeatureEnabled(strictWs, "habits")
+    ) {
+      return [];
+    }
+    return partitioner
+      .filterHabits(
+        habits,
+        wsState.isAllWorkspaces ? ALL_WORKSPACES_ID : strictWsId,
+      )
+      .filter((h) => !h.graduated_at && (h.pending || h.overdue));
+  }, [
+    hasHabitsSection,
+    partitioner,
+    habits,
+    wsState.activeWorkspace,
+    wsState.isAllWorkspaces,
+    strictWsId,
+  ]);
+
+  const tasksBySectionId = useMemo(() => {
+    const map = new Map<string, Task[]>();
+    if (!data || !partitioner || !availability) return map;
+
+    const sortDefault = (list: Task[]) =>
+      [...list].sort((a, b) => {
+        const oa = isTaskOverdue(a, today) ? 0 : 1;
+        const ob = isTaskOverdue(b, today) ? 0 : 1;
+        return (
+          oa - ob ||
+          (a.priority ?? 4) - (b.priority ?? 4) ||
+          (a.position ?? 0) - (b.position ?? 0)
+        );
+      });
+
+    for (const sec of config.sections) {
+      if (!sec.enabled) continue;
+      if (sec.type === "today") {
+        const list = partitioner
+          .filterTasks(data.tasks, wsState.selectedId)
+          .filter(
+            (t) =>
+              !t.deleted_at &&
+              !t.completed_at &&
+              !t.habit &&
+              isTaskInToday(t, today),
+          );
+        map.set(sec.id, sortDefault(list));
+      } else if (sec.type === "inbox") {
+        const list = partitioner
+          .filterTasks(data.tasks, strictWsId)
+          .filter(
+            (t) =>
+              !t.deleted_at &&
+              !t.completed_at &&
+              !t.habit &&
+              !t.parent_id &&
+              !t.project_id &&
+              !isTaskSomeday(t) &&
+              !t.sector &&
+              (!t.start || t.start <= today),
+          );
+        map.set(sec.id, sortDefault(list));
+      } else if (sec.type === "upcoming") {
+        const list = partitioner
+          .filterTasks(data.tasks, wsState.selectedId)
+          .filter(
+            (t) =>
+              !t.deleted_at &&
+              !t.completed_at &&
+              !t.habit &&
+              isTaskUpcoming(t, today, 7),
+          );
+        map.set(
+          sec.id,
+          [...list].sort((a, b) =>
+            (a.due?.date ?? a.deadline ?? "").localeCompare(
+              b.due?.date ?? b.deadline ?? "",
+            ),
+          ),
+        );
+      } else if (sec.type === "anytime") {
+        const list = partitioner
+          .filterTasks(data.tasks, strictWsId)
+          .filter(
+            (t) =>
+              !t.deleted_at &&
+              !t.completed_at &&
+              !t.habit &&
+              !t.parent_id &&
+              isTaskAvailable(t, availability, today),
+          );
+        map.set(sec.id, sortDefault(list));
+      } else if (sec.type === "someday") {
+        const list = partitioner
+          .filterTasks(data.tasks, strictWsId)
+          .filter(
+            (t) =>
+              !t.deleted_at &&
+              !t.completed_at &&
+              !t.habit &&
+              !t.parent_id &&
+              isTaskSomeday(t),
+          );
+        map.set(sec.id, sortDefault(list));
+      } else if (sec.type === "sectors") {
+        const list = partitioner
+          .filterTasks(data.tasks, strictWsId)
+          .filter(
+            (t) =>
+              !t.deleted_at && !t.completed_at && !t.habit && Boolean(t.sector),
+          );
+        map.set(sec.id, sortDefault(list));
+      } else if (sec.type === "project" && sec.targetId) {
+        const list = data.tasks.filter(
+          (t) =>
+            !t.deleted_at &&
+            !t.completed_at &&
+            !t.habit &&
+            !t.parent_id &&
+            t.project_id === sec.targetId,
+        );
+        map.set(sec.id, sortDefault(list));
+      } else if (sec.type === "label" && sec.targetId) {
+        const list = data.tasks.filter(
+          (t) =>
+            !t.deleted_at &&
+            !t.completed_at &&
+            !t.habit &&
+            t.labels?.includes(sec.targetId!),
+        );
+        map.set(sec.id, sortDefault(list));
+      } else if (sec.type === "saved-view" && sec.targetId) {
+        const sv = data.views.find((v) => v.id === sec.targetId);
+        if (sv?.query) {
+          const matched = evaluateFilterQuery(sv.query, {
+            tasks: data.tasks,
+            projects: data.projects,
+            sections: data.sections,
+            labels: data.labels,
+            workspaces: data.workspaces,
+            fields: data.fields,
+            activeWorkspaceId: sec.workspaceId ?? strictWsId,
+            today,
+            partitioner,
+            availability,
+          });
+          map.set(sec.id, sortDefault(matched));
+        } else {
+          map.set(sec.id, []);
+        }
+      } else if (sec.type === "custom-filter" && sec.query) {
+        const matched = evaluateFilterQuery(sec.query, {
+          tasks: data.tasks,
+          projects: data.projects,
+          sections: data.sections,
+          labels: data.labels,
+          workspaces: data.workspaces,
+          fields: data.fields,
+          activeWorkspaceId: wsState.selectedId,
+          today,
+          partitioner,
+          availability,
+        });
+        map.set(sec.id, sortDefault(matched));
+      }
+    }
+
+    return map;
+  }, [
+    data,
+    partitioner,
+    availability,
+    config.sections,
+    wsState.selectedId,
+    strictWsId,
+    today,
+  ]);
+
+  const running = data?.runningEntry ?? null;
+  const focusedTask = useMemo(
+    () =>
+      focusedTaskId
+        ? data?.tasks.find(
+            (t) => t.id === focusedTaskId && !t.completed_at && !t.deleted_at,
+          )
+        : undefined,
+    [focusedTaskId, data?.tasks],
+  );
+
+  // Determine which section drives the menu bar title / count
+  const primaryCountSection = useMemo(() => {
+    if (config.countSectionId) {
+      const explicit = config.sections.find(
+        (s) => s.id === config.countSectionId && s.enabled,
+      );
+      if (explicit) return explicit;
+    }
+    return config.sections.find((s) => s.enabled && isCountableSection(s));
+  }, [config]);
+
+  const menuTitle = useMemo(() => {
+    if (
+      running &&
+      config.sections.some((s) => s.type === "running-timer" && s.enabled)
+    ) {
+      const elapsed = formatElapsedMs(Date.now() - running.startedAt);
+      return `⏱ ${elapsed} · ${truncate(safeText(running.taskTitle, "Timer"), 22)}`;
+    }
+    if (
+      focusedTask &&
+      config.sections.some((s) => s.type === "focused-task" && s.enabled)
+    ) {
+      return `★ ${truncate(safeText(focusedTask.title), maxWidth)}`;
+    }
+    if (cmdPrefs.hideCount || !primaryCountSection) return "";
+
+    if (primaryCountSection.type === "habits") {
+      if (cmdPrefs.showNextTask && pendingHabits.length > 0) {
+        return truncate(
+          safeText(pendingHabits[0].untrusted_text.title),
+          maxWidth,
+        );
+      }
+      return pendingHabits.length > 0 ? String(pendingHabits.length) : "🎉";
+    }
+
+    const items = tasksBySectionId.get(primaryCountSection.id) ?? [];
+    if (cmdPrefs.showNextTask && items.length > 0) {
+      return truncate(safeText(items[0].title), maxWidth);
+    }
+    return items.length > 0 ? String(items.length) : "🎉";
+  }, [
+    running,
+    focusedTask,
+    config.sections,
+    cmdPrefs.hideCount,
+    cmdPrefs.showNextTask,
+    primaryCountSection,
+    pendingHabits,
+    tasksBySectionId,
+    maxWidth,
+  ]);
+
+  async function completeTask(task: Task) {
+    const completedAt = Date.now();
+    if (focusedTaskId === task.id) {
+      void setFocusedTaskId(null);
+      setFocusedId(undefined);
+    }
+    await optimisticMutate(
+      getOpenTodoClient().updateTask(task.id, { completed_at: completedAt }),
+      (prev) => ({
+        ...prev,
+        tasks: prev.tasks.map((t) =>
+          t.id === task.id ? { ...t, completed_at: completedAt } : t,
+        ),
+      }),
+      { revalidateAfter: Boolean(task.recurrence) },
+    );
+    await showHUD(`Completed: ${safeText(task.title)}`);
+  }
+
+  async function quickSwitchPrimary(
+    sec: Omit<MenuBarSectionConfig, "enabled">,
+  ) {
+    const next = selectPrimaryMenuBarView(config, sec);
+    await updateConfig(next);
+    await showHUD(`Menu Bar: ${sec.title}`);
+  }
+
+  function renderTaskItem(task: Task) {
+    const overdue = isTaskOverdue(task, today);
+    return (
+      <MenuBarExtra.Submenu
+        key={task.id}
+        title={truncate(safeText(task.title), maxWidth)}
+        icon={overdue ? Icon.ExclamationMark : Icon.Circle}
+      >
+        <MenuBarExtra.Item
+          title="Complete Task"
+          icon={Icon.CheckCircle}
+          onAction={() => completeTask(task)}
+        />
+        <MenuBarExtra.Item
+          title="Start Timer"
+          icon={Icon.Play}
+          onAction={async () => {
+            await optimisticMutate(
+              getOpenTodoClient().startTimer(task.id),
+              (prev) => ({
+                ...prev,
+                runningEntry: {
+                  id: `temp-${Date.now()}`,
+                  taskId: task.id,
+                  taskTitle: task.title,
+                  startedAt: Date.now(),
+                  endedAt: null,
+                },
+              }),
+            );
+            await showHUD(`Tracking: ${safeText(task.title)}`);
+          }}
+        />
+        <MenuBarExtra.Item
+          title="Pin as Focus Task"
+          icon={Icon.Star}
+          onAction={async () => {
+            await setFocusedTaskId(task.id);
+            setFocusedId(task.id);
+            await showHUD(`Focused: ${safeText(task.title)}`);
+          }}
+        />
+        <MenuBarExtra.Item
+          title="Open in OpenTodo Web"
+          icon={Icon.Globe}
+          onAction={() => open(getTaskWebUrl(extPrefs.serverUrl, task.id))}
+        />
+      </MenuBarExtra.Submenu>
+    );
+  }
+
+  function renderSection(sec: MenuBarSectionConfig) {
+    if (!sec.enabled) return null;
+
+    if (sec.type === "running-timer") {
+      if (!running) return null;
+      return (
+        <MenuBarExtra.Section key={sec.id} title={sec.title}>
+          <MenuBarExtra.Item
+            title={`Stop: ${truncate(safeText(running.taskTitle, "Timer"), maxWidth)}`}
+            subtitle={formatElapsedMs(Date.now() - running.startedAt)}
+            icon={Icon.Stop}
+            onAction={async () => {
+              await optimisticMutate(
+                getOpenTodoClient().stopTimer(),
+                (prev) => ({
+                  ...prev,
+                  runningEntry: null,
+                }),
+              );
+              await showHUD("OpenTodo timer stopped");
+            }}
+          />
+          <MenuBarExtra.Item
+            title="Open Focus Mode"
+            icon={Icon.Clock}
+            onAction={() =>
+              open(getFocusWebUrl(extPrefs.serverUrl, running.taskId))
+            }
+          />
+        </MenuBarExtra.Section>
+      );
+    }
+
+    if (sec.type === "focused-task") {
+      if (!focusedTask) return null;
+      return (
+        <MenuBarExtra.Section key={sec.id} title={sec.title}>
+          <MenuBarExtra.Item
+            title={truncate(safeText(focusedTask.title), maxWidth)}
+            icon={Icon.Star}
+            onAction={() =>
+              open(getTaskWebUrl(extPrefs.serverUrl, focusedTask.id))
+            }
+          />
+          <MenuBarExtra.Item
+            title="Complete Focused Task"
+            icon={Icon.CheckCircle}
+            onAction={() => completeTask(focusedTask)}
+          />
+          <MenuBarExtra.Item
+            title="Unpin Focus Task"
+            icon={Icon.StarDisabled}
+            onAction={async () => {
+              await setFocusedTaskId(null);
+              setFocusedId(undefined);
+            }}
+          />
+        </MenuBarExtra.Section>
+      );
+    }
+
+    if (sec.type === "habits") {
+      if (pendingHabits.length === 0) return null;
+      const limit = sec.limit ?? 8;
+      return (
+        <MenuBarExtra.Section
+          key={sec.id}
+          title={`${sec.title} (${pendingHabits.length})`}
+        >
+          {pendingHabits.slice(0, limit).map((habit) => (
+            <MenuBarExtra.Submenu
+              key={habit.id}
+              title={truncate(safeText(habit.untrusted_text.title), maxWidth)}
+              icon={Icon.Repeat}
+            >
+              <MenuBarExtra.Item
+                title="Log Done"
+                icon={Icon.CheckCircle}
+                onAction={async () => {
+                  await mutateHabits(
+                    getOpenTodoClient().logHabit(habit.id, {
+                      state: "done",
+                      timezone: tz,
+                    }),
+                    {
+                      optimisticUpdate: (prev) =>
+                        (prev ?? []).map((h) =>
+                          h.id === habit.id
+                            ? { ...h, pending: false, overdue: false }
+                            : h,
+                        ),
+                      rollbackOnError: true,
+                      shouldRevalidateAfter: false,
+                    },
+                  );
+                  await showHUD(
+                    `Habit done: ${safeText(habit.untrusted_text.title)}`,
+                  );
+                }}
+              />
+              <MenuBarExtra.Item
+                title={
+                  habit.untrusted_text.tiny
+                    ? `Log Tiny (${safeText(habit.untrusted_text.tiny)})`
+                    : "Log Tiny Version"
+                }
+                icon={Icon.CircleProgress50}
+                onAction={async () => {
+                  await mutateHabits(
+                    getOpenTodoClient().logHabit(habit.id, {
+                      state: "tiny",
+                      timezone: tz,
+                    }),
+                    {
+                      optimisticUpdate: (prev) =>
+                        (prev ?? []).map((h) =>
+                          h.id === habit.id
+                            ? { ...h, pending: false, overdue: false }
+                            : h,
+                        ),
+                      rollbackOnError: true,
+                      shouldRevalidateAfter: false,
+                    },
+                  );
+                  await showHUD(
+                    `Tiny habit logged: ${safeText(habit.untrusted_text.title)}`,
+                  );
+                }}
+              />
+            </MenuBarExtra.Submenu>
+          ))}
+        </MenuBarExtra.Section>
+      );
+    }
+
+    if (sec.type === "workspace-switcher") {
+      if (workspaces.length <= 1) return null;
+      return (
+        <MenuBarExtra.Section key={sec.id} title="Workspace">
+          <MenuBarExtra.Submenu
+            title={`Switch Workspace (${wsState.isAllWorkspaces ? "All" : (wsState.activeWorkspace?.name ?? "")})`}
+            icon={Icon.Switch}
+          >
+            <MenuBarExtra.Item
+              title="All Workspaces"
+              icon={wsState.isAllWorkspaces ? Icon.CheckCircle : Icon.Globe}
+              onAction={() => wsState.setActiveWorkspace(ALL_WORKSPACES_ID)}
+            />
+            {workspaces.map((ws) => (
+              <MenuBarExtra.Item
+                key={ws.id}
+                title={ws.default ? `${ws.name} (Default)` : ws.name}
+                icon={
+                  !wsState.isAllWorkspaces && wsState.selectedId === ws.id
+                    ? Icon.CheckCircle
+                    : Icon.Building
+                }
+                onAction={() => wsState.setActiveWorkspace(ws.id)}
+              />
+            ))}
+          </MenuBarExtra.Submenu>
+        </MenuBarExtra.Section>
+      );
+    }
+
+    if (sec.type === "quick-commands") {
+      return (
+        <MenuBarExtra.Section key={sec.id} title="Open Commands">
+          <MenuBarExtra.Item
+            title="My Tasks"
+            icon={Icon.Calendar}
+            onAction={() =>
+              launchCommand({
+                name: "my-tasks",
+                type: LaunchType.UserInitiated,
+              })
+            }
+          />
+          <MenuBarExtra.Item
+            title="Create Task"
+            icon={Icon.Plus}
+            onAction={() =>
+              launchCommand({
+                name: "create-task",
+                type: LaunchType.UserInitiated,
+              })
+            }
+          />
+          <MenuBarExtra.Item
+            title="Notes & Daily Note"
+            icon={Icon.Document}
+            onAction={() =>
+              launchCommand({ name: "notes", type: LaunchType.UserInitiated })
+            }
+          />
+          <MenuBarExtra.Item
+            title="Habits"
+            icon={Icon.Repeat}
+            onAction={() =>
+              launchCommand({ name: "habits", type: LaunchType.UserInitiated })
+            }
+          />
+          <MenuBarExtra.Item
+            title="Time Tracking & Focus"
+            icon={Icon.Stopwatch}
+            onAction={() =>
+              launchCommand({
+                name: "time-tracker",
+                type: LaunchType.UserInitiated,
+              })
+            }
+          />
+        </MenuBarExtra.Section>
+      );
+    }
+
+    // Task-based sections (today, inbox, upcoming, anytime, someday, sectors, project, label, saved-view, custom-filter)
+    const items = tasksBySectionId.get(sec.id) ?? [];
+    const limit = sec.limit ?? 10;
+    const wsLabel =
+      sec.type === "today" || sec.type === "upcoming"
+        ? wsState.isAllWorkspaces
+          ? "All Workspaces"
+          : wsState.activeWorkspace?.name
+        : sec.type === "inbox" ||
+            sec.type === "anytime" ||
+            sec.type === "someday" ||
+            sec.type === "sectors"
+          ? wsState.activeWorkspace?.name
+          : undefined;
+    const headerTitle = `${sec.title}${wsLabel ? ` · ${wsLabel}` : ""}${items.length > 0 ? ` (${items.length})` : ""}`;
+
+    return (
+      <MenuBarExtra.Section key={sec.id} title={headerTitle}>
+        {items.length === 0 ? (
+          <MenuBarExtra.Item
+            title={sec.type === "today" ? "All caught up! 🎉" : "No tasks"}
+          />
+        ) : (
+          <>
+            {items.slice(0, limit).map(renderTaskItem)}
+            {items.length > limit && (
+              <MenuBarExtra.Item
+                title={`+${items.length - limit} more — Open in My Tasks`}
+                icon={Icon.ArrowRight}
+                onAction={() =>
+                  launchCommand({
+                    name: "my-tasks",
+                    type: LaunchType.UserInitiated,
+                    context:
+                      sec.type === "project" && sec.targetId
+                        ? { view: `project_${sec.targetId}` }
+                        : sec.type === "label" && sec.targetId
+                          ? { view: `label_${sec.targetId}` }
+                          : sec.type === "saved-view" && sec.targetId
+                            ? { view: `view_${sec.targetId}` }
+                            : sec.type === "today" ||
+                                sec.type === "inbox" ||
+                                sec.type === "upcoming" ||
+                                sec.type === "anytime" ||
+                                sec.type === "someday" ||
+                                sec.type === "sectors"
+                              ? { view: sec.type }
+                              : undefined,
+                  })
+                }
+              />
+            )}
+          </>
+        )}
+      </MenuBarExtra.Section>
+    );
+  }
+
+  return (
+    <MenuBarExtra
+      isLoading={isLoading}
+      icon={{
+        source: { light: "menubar-light.png", dark: "menubar-dark.png" },
+      }}
+      title={menuTitle}
+      tooltip={`OpenTodo · ${primaryCountSection?.title ?? "Menu Bar"} · ${
+        wsState.isAllWorkspaces
+          ? "All Workspaces"
+          : (wsState.activeWorkspace?.name ?? "")
+      }`}
+    >
+      {config.sections.map(renderSection)}
+
+      <MenuBarExtra.Section title="Menu Bar Layout">
+        <MenuBarExtra.Submenu title="Quick Switch List / View" icon={Icon.List}>
+          <MenuBarExtra.Section title="Built-in Views">
+            <MenuBarExtra.Item
+              title="Today"
+              icon={
+                primaryCountSection?.id === "today"
+                  ? Icon.CheckCircle
+                  : Icon.Calendar
+              }
+              onAction={() =>
+                quickSwitchPrimary({
+                  id: "today",
+                  type: "today",
+                  title: "Today",
+                  limit: 12,
+                  builtin: true,
+                })
+              }
+            />
+            <MenuBarExtra.Item
+              title="Inbox"
+              icon={
+                primaryCountSection?.id === "inbox"
+                  ? Icon.CheckCircle
+                  : Icon.Tray
+              }
+              onAction={() =>
+                quickSwitchPrimary({
+                  id: "inbox",
+                  type: "inbox",
+                  title: "Inbox",
+                  limit: 10,
+                  builtin: true,
+                })
+              }
+            />
+            <MenuBarExtra.Item
+              title="Upcoming (7 Days)"
+              icon={
+                primaryCountSection?.id === "upcoming"
+                  ? Icon.CheckCircle
+                  : Icon.Calendar
+              }
+              onAction={() =>
+                quickSwitchPrimary({
+                  id: "upcoming",
+                  type: "upcoming",
+                  title: "Upcoming (7 Days)",
+                  limit: 10,
+                  builtin: true,
+                })
+              }
+            />
+            <MenuBarExtra.Item
+              title="Anytime (Available)"
+              icon={
+                primaryCountSection?.id === "anytime"
+                  ? Icon.CheckCircle
+                  : Icon.Layers
+              }
+              onAction={() =>
+                quickSwitchPrimary({
+                  id: "anytime",
+                  type: "anytime",
+                  title: "Anytime (Available)",
+                  limit: 10,
+                  builtin: true,
+                })
+              }
+            />
+            <MenuBarExtra.Item
+              title="Time Sectors"
+              icon={
+                primaryCountSection?.id === "sectors"
+                  ? Icon.CheckCircle
+                  : Icon.Stopwatch
+              }
+              onAction={() =>
+                quickSwitchPrimary({
+                  id: "sectors",
+                  type: "sectors",
+                  title: "Time Sectors",
+                  limit: 10,
+                  builtin: true,
+                })
+              }
+            />
+            <MenuBarExtra.Item
+              title="Someday"
+              icon={
+                primaryCountSection?.id === "someday"
+                  ? Icon.CheckCircle
+                  : Icon.Moon
+              }
+              onAction={() =>
+                quickSwitchPrimary({
+                  id: "someday",
+                  type: "someday",
+                  title: "Someday",
+                  limit: 8,
+                  builtin: true,
+                })
+              }
+            />
+          </MenuBarExtra.Section>
+
+          {wsProjects.length > 0 && (
+            <MenuBarExtra.Section
+              title={`Projects · ${wsState.activeWorkspace?.name ?? ""}`}
+            >
+              {wsProjects.slice(0, 15).map((p) => {
+                const id = `project_${p.id}`;
+                return (
+                  <MenuBarExtra.Item
+                    key={p.id}
+                    title={safeText(p.name)}
+                    icon={
+                      primaryCountSection?.id === id
+                        ? Icon.CheckCircle
+                        : Icon.Folder
+                    }
+                    onAction={() =>
+                      quickSwitchPrimary({
+                        id,
+                        type: "project",
+                        title: safeText(p.name),
+                        targetId: p.id,
+                        workspaceId: strictWsId,
+                        limit: 10,
+                      })
+                    }
+                  />
+                );
+              })}
+            </MenuBarExtra.Section>
+          )}
+
+          {wsViews.length > 0 && (
+            <MenuBarExtra.Section
+              title={`Saved Views · ${wsState.activeWorkspace?.name ?? ""}`}
+            >
+              {wsViews.slice(0, 10).map((sv) => {
+                const id = `view_${sv.id}`;
+                return (
+                  <MenuBarExtra.Item
+                    key={sv.id}
+                    title={safeText(sv.name)}
+                    icon={
+                      primaryCountSection?.id === id
+                        ? Icon.CheckCircle
+                        : Icon.Filter
+                    }
+                    onAction={() =>
+                      quickSwitchPrimary({
+                        id,
+                        type: "saved-view",
+                        title: safeText(sv.name),
+                        targetId: sv.id,
+                        workspaceId: strictWsId,
+                        limit: 10,
+                      })
+                    }
+                  />
+                );
+              })}
+            </MenuBarExtra.Section>
+          )}
+        </MenuBarExtra.Submenu>
+
+        <MenuBarExtra.Item
+          title="Customize Sections & Order…"
+          icon={Icon.AppWindowGrid2x2}
+          onAction={() =>
+            launchCommand({
+              name: "configure-menu-bar",
+              type: LaunchType.UserInitiated,
+            })
+          }
+        />
+        <MenuBarExtra.Item
+          title="Menu Bar Preferences"
+          icon={Icon.Gear}
+          onAction={openCommandPreferences}
+        />
+      </MenuBarExtra.Section>
+    </MenuBarExtra>
+  );
+}
