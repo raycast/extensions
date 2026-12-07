@@ -1622,6 +1622,7 @@
 /extensions/kurslog                                                 @kurslog-dev
 /extensions/kusto-reference                                         @olafhartong
 /extensions/kutt                                                    @xmok
+/extensions/l8db                                                    
 /extensions/laby-net                                                @niklaswa @muhammadrizo-y
 /extensions/lacinka                                                 @colorage
 /extensions/laliga                                                  @anhthang @pernielsentikaer
