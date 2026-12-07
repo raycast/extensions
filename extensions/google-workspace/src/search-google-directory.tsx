@@ -16,13 +16,16 @@ import {
   usageStorageKey,
 } from "./api/directory";
 import { getDirectoryAccountId, signOutOfDirectory, withDirectoryAuth } from "./api/directoryAuth";
+import { isMockDirectory, MOCK_DIRECTORY } from "./api/directoryMock";
 
 function DirectoryList({ accountId }: { accountId: string }) {
-  const { token } = getAccessToken();
+  // The mock path runs without auth, where getAccessToken would throw.
+  const token = isMockDirectory() ? "" : getAccessToken().token;
   // useCachedPromise keys its cache on the arguments. The account id is passed (unused by the fetcher) so each
   // Google account gets its own cached directory. The token is closed over instead: it changes on every
   // refresh, which would throw the cached directory away.
-  const fetchForAccount: (accountId: string) => Promise<DirectoryPerson[]> = () => fetchDirectory(token);
+  const fetchForAccount: (accountId: string) => Promise<DirectoryPerson[]> = () =>
+    isMockDirectory() ? Promise.resolve(MOCK_DIRECTORY) : fetchDirectory(token);
   const { data, error, isLoading, revalidate, mutate } = useCachedPromise(fetchForAccount, [accountId], {
     onError: (error) => {
       // Expected setup problems are explained by the empty view instead of a toast.
@@ -246,4 +249,8 @@ function SearchGoogleDirectory() {
   return <DirectoryList accountId={accountId} />;
 }
 
-export default withDirectoryAuth(SearchGoogleDirectory);
+const AuthedSearchGoogleDirectory = withDirectoryAuth(SearchGoogleDirectory);
+
+export default function Command() {
+  return isMockDirectory() ? <DirectoryList accountId="mock" /> : <AuthedSearchGoogleDirectory />;
+}
