@@ -1,6 +1,6 @@
 # Apple Reminders Changelog
 
-## [Fix Overdue With Time of Day Grouping] - {PR_MERGE_DATE}
+## [Fix Overdue With Time of Day Grouping] - 2026-12-07
 
 - Fix reminders due late the previous day disappearing from My Reminders west of UTC, and reminders due earlier today showing in both Overdue and Today east of UTC, when Time of Day Grouping is on.
 
