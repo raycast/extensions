@@ -16,15 +16,34 @@ import { restartHandy } from "./lib/restart-handy";
 /** Value stored in `selected_microphone` for "follow the system default". */
 const SYSTEM_DEFAULT = null;
 
+interface SettingsState {
+  current: string | null;
+  error?: Error;
+}
+
+function loadCurrentMicrophone(): SettingsState {
+  try {
+    return { current: readSettings().selected_microphone ?? SYSTEM_DEFAULT };
+  } catch (err) {
+    return {
+      current: SYSTEM_DEFAULT,
+      error: err instanceof Error ? err : new Error(String(err)),
+    };
+  }
+}
+
 export default function SelectMicrophone() {
-  const { data: devices = [], isLoading } = usePromise(listInputDevices);
-  const [current, setCurrent] = useState<string | null>(() => {
-    try {
-      return readSettings().selected_microphone ?? SYSTEM_DEFAULT;
-    } catch {
-      return SYSTEM_DEFAULT;
-    }
-  });
+  const {
+    data: devices = [],
+    isLoading,
+    error: devicesError,
+    revalidate,
+  } = usePromise(listInputDevices);
+  const [settings, setSettings] = useState<SettingsState>(
+    loadCurrentMicrophone,
+  );
+  const current = settings.current;
+  const setCurrent = (name: string | null) => setSettings({ current: name });
   const switching = useRef(false);
 
   async function handleSelect(name: string | null) {
@@ -71,6 +90,35 @@ export default function SelectMicrophone() {
     },
     ...devices.map((d) => ({ name: d.name, title: d.name })),
   ];
+
+  const loadError = settings.error ?? devicesError;
+  if (loadError && !isLoading) {
+    return (
+      <List>
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title={
+            settings.error
+              ? "Couldn't read Handy settings"
+              : "Couldn't list microphones"
+          }
+          description={loadError.message}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Retry"
+                icon={Icon.ArrowClockwise}
+                onAction={() => {
+                  setSettings(loadCurrentMicrophone());
+                  revalidate();
+                }}
+              />
+            </ActionPanel>
+          }
+        />
+      </List>
+    );
+  }
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search microphones...">
