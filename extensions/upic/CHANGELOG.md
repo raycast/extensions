@@ -1,6 +1,6 @@
 # uPic Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-07
 
 - Added **Upload Selected Files** command to upload Finder selection through uPic and copy links.
 - Added **Upload Files** form command with multi-file picker, link format (`URL` / `Markdown`), and custom Shortcut selector.
