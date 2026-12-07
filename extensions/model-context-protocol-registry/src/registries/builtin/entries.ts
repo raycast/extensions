@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "minimo",
+    title: "Minimo",
+    description:
+      "Run email, WhatsApp and SMS campaigns, automations, contacts and the shared inbox of your Minimo workspace from your AI. Campaigns and automations are created as drafts, and sending needs your confirmation. Official server run by Minimo. Hosted Streamable HTTP server at https://api.minimo.it/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in (free account on first sign-in), or a Minimo API key with the `mcp:invoke` permission as a Bearer token.",
+    icon: "https://raw.githubusercontent.com/thebareminimo/minimo-mcp/main/logo.png",
+    homepage: "https://www.minimo.it/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.minimo.it/mcp"],
+    },
+    remoteUrl: "https://api.minimo.it/mcp",
+  },
+  {
     name: "infrarabbit",
     title: "InfraRabbit",
     description:
