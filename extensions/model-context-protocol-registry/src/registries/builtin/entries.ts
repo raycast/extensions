@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "flatinbox",
+    title: "FlatInbox",
+    description:
+      "FlatInbox is free business email on your own domain. Search and read your mail and its attachments, and draft replies that wait in your FlatInbox Drafts for you to check; it sends only if you turn sending on. Official server run by FlatInbox. Hosted Streamable HTTP server at https://flatinbox.com/mcp with OAuth 2.1 sign-in (client ID metadata documents, dynamic client registration and PKCE); a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A FlatInbox account is required.",
+    icon: "https://flatinbox.com/icons/icon-512.png",
+    homepage: "https://flatinbox.com/help/ai-assistants",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://flatinbox.com/mcp"],
+    },
+    remoteUrl: "https://flatinbox.com/mcp",
+  },
+  {
     name: "kitful",
     title: "Kitful",
     description:

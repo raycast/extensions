@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add FlatInbox MCP Server] - 2026-12-07
+
+- Add FlatInbox: search and read your business email and its attachments, and draft replies. Hosted at https://flatinbox.com/mcp with OAuth sign-in.
+
 ## [Add Kitful MCP Server] - 2026-12-07
 
 - Add Kitful: write SEO articles for your site, publish them, and ask about your Google Search Console data. Hosted at https://kitful.ai/mcp with OAuth sign-in.
