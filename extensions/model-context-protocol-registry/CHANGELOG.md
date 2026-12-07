@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Frontitude MCP Server] - 2026-12-07
+
+- Add Frontitude to the official registry: write UX copy from a team's approved wording, character limits and translations. Hosted Streamable HTTP server at https://mcp.frontitude.com/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Update FunAI Studio description] - 2026-12-07
 
 - Update the FunAI Studio entry: generating needs a FunAI paid plan or at least 10,000 credits; browsing models, prices and docs works on any account.

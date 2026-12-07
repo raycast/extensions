@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "frontitude",
+    title: "Frontitude",
+    description:
+      "AI that writes like your product. Write UX copy from your team's approved wording, character limits and translations in Frontitude, a content management system for UX copy and localization. Check whether the copy already exists before you write it again, find texts still in Draft or missing a translation before a release, and create and update copy components, attach texts, set status, and manage tags and variables. Each connection has the same access as the person who connected it, and every change is saved under their name. Official server run by Frontitude. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration and PKCE), no API key; a Frontitude account is required (the Starter plan is free). Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://cdn.prod.website-files.com/677cf3284af44de456dd300d/677cf3284af44de456dd307e_Favicon_256.png",
+    homepage: "https://www.frontitude.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.frontitude.com/mcp"],
+    },
+    remoteUrl: "https://mcp.frontitude.com/mcp",
+  },
+  {
     name: "fundingdata",
     title: "FundingData",
     description:
