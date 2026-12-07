@@ -303,7 +303,7 @@ export type VideoDownloadArgs = {
   abortSignal?: AbortSignal;
   /** Leave out yt-dlp's generic page reader (see `KNOWN_SITES_ONLY`). */
   knownSitesOnly?: boolean;
-  /** A browser spec whose logins yt-dlp uses (age-restricted, private or members-only videos). */
+  /** A browser spec whose logins yt-dlp uses for videos that need a login. */
   cookiesFromBrowser?: string;
   /** Write the title, artist, date and chapters into the file, and the thumbnail as its cover where the format has one. */
   embedMetadata?: boolean;

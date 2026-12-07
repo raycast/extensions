@@ -39,7 +39,7 @@ Privacy: when `read-link`, `get-link-info` or a mentioned Recent Link can't read
 The Downloader drives a few command-line tools:
 
 - **yt-dlp** — videos and audio
-- **Deno** — JavaScript runtime yt-dlp uses for YouTube extraction
+- **Deno** — JavaScript runtime used by yt-dlp
 - **ffmpeg** (with **ffprobe**) — audio extraction and format conversion
 - **gallery-dl** — image galleries
 - **monolith** — complete webpages saved as a single HTML file
@@ -57,7 +57,7 @@ In the extension's preferences:
 - **Video: Audio Format** — MP3, M4A, Opus, FLAC or WAV.
 - **Video: Metadata** — write the title, channel, date and chapters into the file, with the thumbnail as cover art.
 - **Video: SponsorBlock** — cut sponsors out of YouTube downloads, or also self-promotion, intros and outros, using [SponsorBlock](https://sponsor.ajay.app)'s community data (yt-dlp asks its server about the video). The Download form has the same choice for one download.
-- **Video: Browser Cookies** — use your browser's login for age-restricted, private or members-only videos. See [BROWSER_COOKIES.md](https://github.com/raycast/extensions/blob/main/extensions/the-downloader/BROWSER_COOKIES.md).
+- **Video: Browser Cookies** — use your browser's login for videos that need one. See [BROWSER_COOKIES.md](https://github.com/raycast/extensions/blob/main/extensions/the-downloader/BROWSER_COOKIES.md).
 
 ## Supported sites
 
@@ -72,3 +72,5 @@ To download from sites that require a login, point the extension at a browser yo
 The Downloader is for content you have the right to save: your own uploads, public-domain and openly licensed work, and anything its owner lets you download. Whether a download is allowed by the site's terms and by the copyright law where you live is yours to check.
 
 The Downloader does not remove DRM; a protected video says it can't be downloaded. It does not download from Spotify either: a Spotify link is refused.
+
+If you are a rights holder or site owner with a concern about how The Downloader handles your content or service, please open an issue in [raycast/extensions](https://github.com/raycast/extensions/issues) mentioning `the-downloader`.

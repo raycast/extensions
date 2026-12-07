@@ -788,7 +788,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       const { signal, done } = startAbortable(toast, session);
       session.working();
       try {
-        // The same logins the details probe used, so a members-only video that offered Transcript can give it.
+        // The same logins the details probe used, so a login-gated video that offered Transcript can give it.
         const { transcript, title } = await extractTranscript(
           submitUrl,
           "en",
