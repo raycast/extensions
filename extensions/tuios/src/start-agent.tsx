@@ -143,7 +143,19 @@ async function launch(o: Launch) {
 }
 
 async function launchWithDefaults(cwd: string, prompt?: string) {
-  await launch({ cwd, where: await defaultWhere(), agent: defaultAgent(), prompt });
+  let where: Awaited<ReturnType<typeof defaultWhere>>;
+  try {
+    where = await defaultWhere();
+  } catch (e) {
+    // Daemon stopped or CLI missing: say so instead of leaving the rejection unhandled.
+    await showToast({
+      style: Toast.Style.Failure,
+      title: "Could not start the agent",
+      message: e instanceof Error ? e.message : String(e),
+    });
+    return;
+  }
+  await launch({ cwd, where, agent: defaultAgent(), prompt });
 }
 
 // ① Project ------------------------------------------------------------------

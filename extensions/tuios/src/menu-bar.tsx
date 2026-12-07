@@ -93,7 +93,9 @@ export default function Command() {
           title="All Agents…"
           icon={Icon.List}
           shortcut={Keyboard.Shortcut.Common.Open}
-          onAction={() => launchCommand({ name: "agents", type: LaunchType.UserInitiated })}
+          onAction={() =>
+            act("Could not open agents", () => launchCommand({ name: "agents", type: LaunchType.UserInitiated }))
+          }
         />
       </MenuBarExtra.Section>
     </MenuBarExtra>

@@ -183,7 +183,8 @@ function PaneItem(props: {
       detail={
         <List.Item.Detail
           isLoading={screen.isLoading}
-          markdown={screen.data !== undefined ? "```\n" + screen.data.trimEnd() + "\n```" : ""}
+          // Escape backtick runs so pane output can't close the fence and inject Markdown (e.g. remote images).
+          markdown={screen.data !== undefined ? "```\n" + screen.data.replace(/```/g, "ˋˋˋ").trimEnd() + "\n```" : ""}
           metadata={
             <List.Item.Detail.Metadata>
               <List.Item.Detail.Metadata.Label title="Where" text={where} />
