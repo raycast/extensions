@@ -2,11 +2,9 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "shipmail",
   "title": "Shipmail",
-  "description": "Read and answer your Shipmail inbox, copy login codes and booking links, and join your next meeting.",
+  "description": "Read and answer your Shipmail inbox, copy login codes and booking links, and join your next meeting. Requires a Shipmail account.",
   "icon": "icon.png",
   "author": "jcoulaud",
-  "owner": "shipmail",
-  "access": "public",
   "categories": [
     "Communication",
     "Productivity"
@@ -20,6 +18,9 @@
     "booking"
   ],
   "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
   "commands": [
     {
       "name": "inbox",

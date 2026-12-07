@@ -54,6 +54,7 @@ function SearchEmail(props: {
           title={query ? "No email found" : "Search your email"}
           description={error?.message ?? (query ? "Try other words." : "Type a sender, subject or any word.")}
           permission="mail_read"
+          command="search-email"
           session={session}
           onRetry={list.refresh}
         />

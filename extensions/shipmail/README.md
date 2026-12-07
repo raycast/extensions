@@ -3,10 +3,10 @@
 Read and answer your [Shipmail](https://shipmail.to) email, copy login codes and booking links, and
 join your next meeting, from Raycast.
 
-## Install
+## Requirements
 
-The extension is awaiting review by the Raycast Store and is not listed yet. Once it is: open
-Raycast, search for "Store", search the store for "Shipmail" and press Install.
+You need a Shipmail account. Sign up at [shipmail.to](https://shipmail.to). The first command you
+run signs you in.
 
 ## Commands
 
@@ -51,31 +51,3 @@ Email subjects, senders and bodies stay in memory and are never written to disk;
 and booking page lists are cached, and a 401 or 403 from Shipmail clears that cache. Login codes are
 copied as concealed clipboard items and never written to logs or caches. Shipmail
 never reports a code for a message in Junk or held for security review.
-
-## Development
-
-This folder is a standalone npm project, as the Raycast Store requires; it is not part of the
-repository's bun workspaces.
-
-```sh
-npm ci
-npm run dev      # loads the extension into Raycast
-npm run lint     # ESLint, Prettier and manifest checks
-npm run build
-```
-
-The pure logic (grouping, reply recipients, message bodies, sequential writes, login code matching,
-send retries) has `*.spec.ts`
-tests. Run them from the repository root with `bun test ./extensions/raycast/src`; the repository's
-own test lanes only collect `*.test.ts`, and they do not install this folder's dependencies.
-
-The icon is `apps/mobile/assets/source/app-icon.svg` (the Shipmail app icon) with rounded corners,
-rendered to 512×512.
-
-The sign-in uses Shipmail's first-party OAuth client `shipmail-raycast`. `SCOPE` in
-`src/lib/config.ts` must stay equal to its scopes in `src/lib/oauth-first-party-clients.ts` at the
-repository root.
-
-The Store lists the extension under the Raycast organization `shipmail` (`owner`), published by
-`jcoulaud` (`author`). `access: "public"` keeps it in the public Store; without it an organization's
-extension is private to its members.

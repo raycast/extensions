@@ -80,6 +80,7 @@ function BookingLinks(props: { readonly session: ViewSession }): ReactElement {
           title={error ? "Could not load booking pages" : "No booking pages"}
           description={error?.message ?? "Create a booking page in Shipmail to share it from here."}
           permission="booking_pages"
+          command="copy-booking-link"
           session={session}
           onRetry={revalidate}
         />

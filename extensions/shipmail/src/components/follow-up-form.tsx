@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Form, Icon, useNavigation } from "@raycast/api";
 import { useState, type ReactElement } from "react";
 
-export function FollowUpForm(props: { readonly onPick: (date: Date) => Promise<void> }): ReactElement {
+export function FollowUpForm(props: { readonly onPick: (date: Date) => Promise<boolean> }): ReactElement {
   const { pop } = useNavigation();
   const [date, setDate] = useState<Date | null>(null);
   const [error, setError] = useState<string | undefined>();
@@ -17,8 +17,7 @@ export function FollowUpForm(props: { readonly onPick: (date: Date) => Promise<v
                 setError("Pick a time in the future");
                 return;
               }
-              await props.onPick(date);
-              pop();
+              if (await props.onPick(date)) pop();
             }}
           />
         </ActionPanel>

@@ -52,7 +52,7 @@ type Prepared = {
   readonly staged_attachment_ids?: string[];
 };
 
-async function selection(): Promise<{ readonly text: string; readonly files: readonly string[] }> {
+async function selection(): Promise<Initial> {
   // Finder keeps its selection after it loses focus, and getSelectedFinderItems still returns it, so
   // files are attached only when Compose was opened from Finder. Otherwise an old selection would be
   // attached without the person asking.
@@ -94,7 +94,7 @@ async function prepareMessage(session: Session, mailboxes: readonly MailboxRef[]
 function ComposeForm(props: {
   readonly session: ViewSession;
   readonly mailboxes: readonly MailboxRef[];
-  readonly initial: { readonly text: string; readonly files: readonly string[] };
+  readonly initial: Initial;
 }): ReactElement {
   const { session, mailboxes } = props;
   const attempt = useRef<SendAttempt<Prepared>>(undefined);
@@ -183,30 +183,33 @@ function ComposeForm(props: {
       </Form.Dropdown>
       <Form.TextField title="To" placeholder="Separated by commas" {...itemProps.to} />
       <Form.TextField title="Cc" placeholder="Optional" {...itemProps.cc} />
-      <Form.TextField title="Subject" {...itemProps.subject} />
-      <Form.TextArea title="Message" enableMarkdown={false} {...itemProps.body} />
+      <Form.TextField title="Subject" placeholder="What it is about" {...itemProps.subject} />
+      <Form.TextArea title="Message" placeholder="Write your email" enableMarkdown={false} {...itemProps.body} />
       <Form.FilePicker title="Attachments" allowMultipleSelection canChooseDirectories={false} {...itemProps.files} />
     </Form>
   );
 }
 
-function Compose(props: { readonly session: ViewSession }): ReactElement {
+type Initial = { readonly text: string; readonly files: readonly string[] };
+
+function Compose(props: { readonly session: ViewSession; readonly initial: Initial }): ReactElement {
   const { session } = props;
   const mailboxes = useDiskData(session, ["mailboxes"], () => listMailboxes(session.client), [], {
     permission: "mail_read",
     session,
   });
-  const initial = usePromise(selection);
-  if (initial.isLoading || !initial.data || (mailboxes.isLoading && mailboxes.data.length === 0)) {
-    return <Form isLoading />;
-  }
-  return <ComposeForm session={session} mailboxes={mailboxes.data} initial={initial.data} />;
+  if (mailboxes.isLoading && mailboxes.data.length === 0) return <Form isLoading />;
+  return <ComposeForm session={session} mailboxes={mailboxes.data} initial={props.initial} />;
 }
 
+// The selection is read before sign-in, which can open the browser and take the focus.
 export default function Command(): ReactElement {
+  const initial = usePromise(selection);
   return (
     <SessionGate command="compose-email" placeholder={<Form isLoading />}>
-      {(session) => <Compose session={session} />}
+      {(session) =>
+        initial.isLoading || !initial.data ? <Form isLoading /> : <Compose session={session} initial={initial.data} />
+      }
     </SessionGate>
   );
 }

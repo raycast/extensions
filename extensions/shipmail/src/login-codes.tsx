@@ -24,6 +24,7 @@ function LoginCodes(props: { readonly session: ViewSession }): ReactElement {
           title={error ? "Could not load login codes" : "No login codes"}
           description={error?.message ?? `No sign-in code arrived in the last ${LOGIN_CODE_WINDOW_MINUTES} minutes.`}
           permission="mail_read"
+          command="login-codes"
           session={props.session}
           onRetry={revalidate}
         />

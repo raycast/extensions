@@ -38,6 +38,7 @@ function Inbox(props: { readonly session: ViewSession }): ReactElement {
           title={error ? "Could not load the Inbox" : "Inbox zero"}
           description={error?.message ?? "Nothing needs you right now."}
           permission="mail_read"
+          command="inbox"
           session={session}
           onRetry={list.refresh}
         />

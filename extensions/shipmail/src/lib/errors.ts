@@ -1,4 +1,4 @@
-import { open, showHUD, showToast, Toast } from "@raycast/api";
+import { open, showHUD } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { ConflictError, ShipmailError } from "shipmail";
 
@@ -33,8 +33,7 @@ export function errorMessage(error: unknown): string {
 export async function showPermissionFailure(need: PermissionNeed, title?: string): Promise<void> {
   const url = connectionsUrl(need.session.organization.id);
   const needed = permissionNeededTitle(need.permission);
-  await showToast({
-    style: Toast.Style.Failure,
+  await showFailureToast(needed, {
     title: title ?? needed,
     message: title ? `${needed}. ${ADD_PERMISSION_MESSAGE}` : ADD_PERMISSION_MESSAGE,
     primaryAction: { title: ADD_PERMISSION_TITLE, onAction: () => open(url) },
@@ -46,7 +45,7 @@ export async function showFailure(title: string, error: unknown, need?: Permissi
     await showPermissionFailure(need);
     return;
   }
-  await showToast({ style: Toast.Style.Failure, title, message: errorMessage(error) });
+  await showFailureToast(error, { title, message: errorMessage(error) });
 }
 
 // A HUD offers no action, so a no-view command names the permission and stops there.

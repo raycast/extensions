@@ -65,9 +65,9 @@ function ReplyFields(props: ReplyProps & { readonly source: ReplySource }): Reac
       }
     >
       <Form.Description title="From" text={props.target.mailbox.email} />
-      <Form.TextField title="To" {...itemProps.to} />
+      <Form.TextField title="To" placeholder="Separated by commas" {...itemProps.to} />
       <Form.TextField title="Cc" placeholder="Optional, separated by commas" {...itemProps.cc} />
-      <Form.TextArea title="Message" enableMarkdown={false} {...itemProps.body} />
+      <Form.TextArea title="Message" placeholder="Write your reply" enableMarkdown={false} {...itemProps.body} />
     </Form>
   );
 }

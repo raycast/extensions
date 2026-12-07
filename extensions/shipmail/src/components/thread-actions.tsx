@@ -33,12 +33,13 @@ async function run(
   titles: Titles,
   task: () => Promise<void>,
   onChanged: () => void,
-): Promise<void> {
+): Promise<boolean> {
   const toast = await showToast({ style: Toast.Style.Animated, title: titles.progress });
   try {
     await task();
     toast.style = Toast.Style.Success;
     toast.title = titles.success;
+    return true;
   } catch (error) {
     toast.hide();
     const failure = organizeFailure(error, titles.failure, titles.partialTitle);
@@ -46,6 +47,7 @@ async function run(
     await (failure.partial && isPermissionError(failure.reason)
       ? showPermissionFailure(need, failure.title)
       : showFailure(failure.title, failure.reason, need));
+    return false;
   } finally {
     onChanged();
   }
