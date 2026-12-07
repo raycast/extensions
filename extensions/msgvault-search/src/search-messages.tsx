@@ -63,7 +63,7 @@ async function openAsEml(result: SearchResult) {
     await open(file, "com.apple.mail");
     await toast.hide();
   } catch (error) {
-    await rm(file, { force: true });
+    await rm(file, { force: true }).catch(() => {});
     toast.style = Toast.Style.Failure;
     toast.title = "Export failed";
     toast.message = error instanceof Error ? error.message : String(error);
