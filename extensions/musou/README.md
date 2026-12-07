@@ -1,12 +1,12 @@
 # Musou
 
-![Musou Work Focus turning everything outside your active Mac window pure OLED black](https://musouapp.com/media/showcase-macbook-after.webp)
+![Musou Work Focus turning everything outside your active Mac window pure OLED black](media/showcase-macbook-after.webp)
 
 Control [Musou for Mac][musou-site] directly from Raycast to turn everything outside your active window, a pinned reference pair, or a playing video into pure `#000000` black.
 
-Musou is a lightweight 3.9 MB native Swift and 120 Hz Metal Mac app built by Ilveri LLC. Instead of lowering system brightness, forcing macOS Full Screen Spaces, or disconnecting external monitors, it masks unused desktop clutter and idle screens cleanly and restores everything the moment you move your mouse.
+Musou is a lightweight native Swift and 120 Hz Metal Mac app built by Ilveri LLC. Instead of lowering system brightness, forcing macOS Full Screen Spaces, or disconnecting external monitors, it masks unused desktop clutter and idle screens cleanly and restores everything the moment you move your mouse.
 
-![Musou video isolation keeping only your playing video lit while turning tabs, sidebar, Dock, and menu bar pure black](https://musouapp.com/img/main-hero-share.png)
+![Musou video isolation keeping only your playing video lit while turning tabs, sidebar, Dock, and menu bar pure black](media/main-hero-share.png)
 
 ## Requirements
 
@@ -14,13 +14,13 @@ Musou is a lightweight 3.9 MB native Swift and 120 Hz Metal Mac app built by Ilv
 - **Musou for Mac** installed in `/Applications/Musou.app`
 - Enable **Allow URL automation** once in **Musou Settings > More > Automation** so Raycast can trigger modes, pinning, blackout, and wake via native `musou://` URLs
 
-Download Musou from [musouapp.com][musou-site]. It includes a 14-day full free trial with no account or credit card required, and stays $0 free forever on 1 screen afterward (with optional Supporter and one-time lifetime plans for multi-monitor setups). Current releases are locally signed under Ilveri LLC; first-launch steps are documented at [musouapp.com/install.html][musou-install].
+Download Musou and view current details at [musouapp.com][musou-site]. Current releases are locally signed under Ilveri LLC; first-launch steps are documented at [musouapp.com/install][musou-install].
 
 ## Commands
 
 - **Control Musou**: Browse and run Musou blackout, focus, and video actions from one view.
 - **Toggle Work Focus**: Turn everything outside your active window pure black inside your current Space.
-- **Black out Screens**: Immediately drop all covered Mac displays to pure `#000000` black.
+- **Black Out Screens**: Immediately drop all covered Mac displays to pure `#000000` black.
 - **Toggle Pin Active Window**: Keep your current window lit beside your active work during Work Focus.
 - **Enable Video Mode**: Black out browser clutter and sidebars around your playing video.
 - **Wake Screens**: Instantly restore your desktop and lift any active Musou blackout.

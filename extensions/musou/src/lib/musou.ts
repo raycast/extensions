@@ -21,11 +21,15 @@ export const MUSOU_INSTALL_GUIDE_URL =
 
 export const NOT_INSTALLED_TITLE = "Musou for Mac Is Not Installed";
 export const NOT_INSTALLED_BODY =
-  "This extension requires the Musou Mac app to black out screens, isolate windows, and send local alerts. Download the 3.9 MB native app from musouapp.com (14-day full free trial, then $0 free forever on 1 screen), move it to Applications, and open it once.";
+  "This extension requires the Musou Mac app to black out screens, isolate windows, and send local alerts. Download it from https://musouapp.com, move Musou.app to Applications, and open it once.";
 export const NOT_INSTALLED_PRIMARY_ACTION = "Download Musou for Mac";
 export const NOT_INSTALLED_SECONDARY_ACTION = "View Install Guide";
 
-const MUSOU_BUNDLE_IDS = new Set(["local.oledsaver", "com.ilveri.oledsaver"]);
+const DEFAULT_MUSOU_BUNDLE_ID = "local.oledsaver";
+const MUSOU_BUNDLE_IDS = new Set([
+  DEFAULT_MUSOU_BUNDLE_ID,
+  "com.ilveri.oledsaver",
+]);
 const STATE_JSON_PATH = path.join(
   os.homedir(),
   "Library",
@@ -46,6 +50,7 @@ export type MusouURLAction =
 
 export interface MusouInstallation {
   appPath: string;
+  bundleId: string;
   oledctlPath: string | null;
 }
 
@@ -70,6 +75,35 @@ function resolveOledctl(appPath: string): string | null {
   }
 }
 
+async function resolveBundleId(
+  appPath: string,
+  knownBundleId?: string,
+): Promise<string> {
+  const trimmedKnown = knownBundleId?.trim();
+  if (trimmedKnown) {
+    return trimmedKnown;
+  }
+
+  const infoPlistPath = path.join(appPath, "Contents", "Info.plist");
+  try {
+    const { stdout } = await execFileAsync(
+      "/usr/bin/defaults",
+      ["read", infoPlistPath, "CFBundleIdentifier"],
+      {
+        timeout: 1500,
+      },
+    );
+    const parsed = stdout.trim();
+    if (parsed) {
+      return parsed;
+    }
+  } catch {
+    // Fall back to the default Musou bundle identifier if Info.plist cannot be read.
+  }
+
+  return DEFAULT_MUSOU_BUNDLE_ID;
+}
+
 export async function findMusouInstallation(): Promise<MusouInstallation | null> {
   const directCandidates = [
     "/Applications/Musou.app",
@@ -77,7 +111,8 @@ export async function findMusouInstallation(): Promise<MusouInstallation | null>
   ];
   for (const appPath of directCandidates) {
     if (fs.existsSync(appPath)) {
-      return { appPath, oledctlPath: resolveOledctl(appPath) };
+      const bundleId = await resolveBundleId(appPath);
+      return { appPath, bundleId, oledctlPath: resolveOledctl(appPath) };
     }
   }
 
@@ -89,7 +124,12 @@ export async function findMusouInstallation(): Promise<MusouInstallation | null>
         path.basename(app.path).toLowerCase() === "musou.app",
     );
     if (match && fs.existsSync(match.path)) {
-      return { appPath: match.path, oledctlPath: resolveOledctl(match.path) };
+      const bundleId = await resolveBundleId(match.path, match.bundleId);
+      return {
+        appPath: match.path,
+        bundleId,
+        oledctlPath: resolveOledctl(match.path),
+      };
     }
   } catch {
     // Fall through to null when Raycast application lookup is unavailable.
@@ -103,7 +143,7 @@ export async function showMusouNotInstalledToast(): Promise<void> {
     style: Toast.Style.Failure,
     title: NOT_INSTALLED_TITLE,
     message:
-      "Download the 3.9 MB native app from musouapp.com (14-day full trial, free on 1 screen forever).",
+      "Download the Musou Mac app from https://musouapp.com to use this command.",
     primaryAction: {
       title: NOT_INSTALLED_PRIMARY_ACTION,
       onAction: () => {
@@ -119,11 +159,14 @@ export async function showMusouNotInstalledToast(): Promise<void> {
   });
 }
 
-export async function isURLAutomationEnabled(): Promise<boolean> {
+export async function isURLAutomationEnabled(
+  bundleId = DEFAULT_MUSOU_BUNDLE_ID,
+): Promise<boolean> {
+  const domain = bundleId.trim() || DEFAULT_MUSOU_BUNDLE_ID;
   try {
     const { stdout } = await execFileAsync(
       "/usr/bin/defaults",
-      ["read", "local.oledsaver", "allowURLAutomation"],
+      ["read", domain, "allowURLAutomation"],
       {
         timeout: 1500,
       },
@@ -155,7 +198,7 @@ export async function triggerMusouURL(
     const targetURL = `musou://${action}`;
 
     if (requiresOptIn) {
-      const allowed = await isURLAutomationEnabled();
+      const allowed = await isURLAutomationEnabled(install.bundleId);
       if (!allowed) {
         await open(targetURL);
         await showToast({

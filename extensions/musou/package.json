@@ -44,7 +44,7 @@
     },
     {
       "name": "black-out-screens",
-      "title": "Black out Screens",
+      "title": "Black Out Screens",
       "subtitle": "Musou",
       "description": "Immediately drop all covered Mac displays to pure #000000 black.",
       "mode": "no-view"

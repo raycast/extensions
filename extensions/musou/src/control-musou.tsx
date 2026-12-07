@@ -75,7 +75,7 @@ const ACTIONS: QuickActionItem[] = [
   },
   {
     id: "blackout",
-    title: "Black out Screens",
+    title: "Black Out Screens",
     subtitle:
       "Immediately drop all covered Mac displays to pure #000000 black.",
     hudTitle: "Blacking Out Screens with Musou",
@@ -145,7 +145,7 @@ async function loadMusouState(): Promise<MusouViewState> {
   }
   const [status, automationEnabled] = await Promise.all([
     readMusouLiveStatus(install),
-    isURLAutomationEnabled(),
+    isURLAutomationEnabled(install.bundleId),
   ]);
   return { install, status, automationEnabled };
 }
@@ -167,8 +167,8 @@ export default function ControlMusouCommand() {
       "",
       NOT_INSTALLED_BODY,
       "",
-      "- **Native Apple Silicon**: 3.9 MB Swift and 120 Hz Metal app for macOS 14.2+",
-      "- **Zero Subscription Lock-In**: 14-day full free trial, then $0 free forever on 1 screen",
+      "- **Native Apple Silicon**: Lightweight Swift and 120 Hz Metal app for macOS 14.2+",
+      "- **Download & Plans**: Visit [musouapp.com](https://musouapp.com) for the latest download and plan details",
       "- **Quick Setup**: Move `Musou.app` to `/Applications`, open it once, and turn on **Allow URL automation** in **Musou Settings > More > Automation**",
     ].join("\n");
 
