@@ -1,6 +1,6 @@
 # Stirling PDF Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-07
 
 - Ten commands: compress, merge, split, OCR, convert to and from PDF, organize pages, protect and unlock, redact, sanitize
 - Stirling Cloud and self-hosted servers, with separate API keys
