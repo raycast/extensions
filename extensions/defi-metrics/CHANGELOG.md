@@ -1,6 +1,6 @@
 # DeFi Metrics Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-07
 
 - **Search DeFi Protocols**: browse 6,000+ protocols from DefiLlama with logos, TVL, 7-day change, category and chain count. Search by name, category or chain; filter to weekly gainers or losers.
 - **Top Chains**: chains ranked by TVL, with each chain's share of all DeFi TVL.
