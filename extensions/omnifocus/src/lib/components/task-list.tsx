@@ -21,7 +21,7 @@ export type TaskListProps = {
   searchBarAccessory?: List.Props["searchBarAccessory"];
   isShowingDetail?: List.Props["isShowingDetail"];
   groupBy?: GroupBy;
-  /** When set, the actions include a "Group By" submenu. */
+  /** When set, the actions include a "Group by" submenu. */
   onGroupByChange?: (groupBy: GroupBy) => void;
 };
 
@@ -165,14 +165,13 @@ export const TaskList: React.FunctionComponent<TaskListProps> = ({
                           icon={Icon.CheckCircle}
                         />
                         <Action
-                          // eslint-disable-next-line @raycast/prefer-title-case -- "OmniFocus" is the product's name
                           title="Open in OmniFocus"
                           onAction={() => open(`omnifocus:///task/${t.id}`)}
                           icon={Icon.AppWindow}
                           shortcut={Keyboard.Shortcut.Common.Open}
                         />
                         <Action
-                          title="Clean Up"
+                          title="Clean up"
                           onAction={actionCleanup}
                           icon={Icon.Checkmark}
                           shortcut={{ modifiers: ["cmd", "shift"], key: "k" }}
@@ -190,7 +189,7 @@ export const TaskList: React.FunctionComponent<TaskListProps> = ({
                       {onGroupByChange && (
                         <ActionPanel.Section>
                           <ActionPanel.Submenu
-                            title="Group By"
+                            title="Group by"
                             icon={Icon.AppWindowList}
                             shortcut={{ modifiers: ["cmd"], key: "g" }}
                           >

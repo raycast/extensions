@@ -22,7 +22,7 @@ Add a task to OmniFocus with additional options:
 
 ### Search Tasks
 
-Search all your remaining tasks (in the inbox and every project), or the tasks of any built-in or custom perspective. Pick All Tasks or a perspective from the dropdown next to the search bar, and group the tasks by project, tag or priority with Group By (⌘G). From this view you can:
+Search all your remaining tasks (in the inbox and every project), or the tasks of any built-in or custom perspective. Pick All Tasks or a perspective from the dropdown next to the search bar, and group the tasks by project, tag or priority with Group by (⌘G). From this view you can:
 
 - See task details such as dates, tags, project and note
 - Complete or delete tasks

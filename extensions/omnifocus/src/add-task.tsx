@@ -143,13 +143,17 @@ function AddTaskForm({ draftValues }: { draftValues?: FormValues }) {
       <Form.DatePicker title="Due Date" {...itemProps.dueDate} id="dueDate" type={Form.DatePicker.Type.Date} />
       <Form.Separator />
       <Form.TagPicker title="Tags" {...itemProps.tags}>
-        {tags?.map((tag) => <Form.TagPicker.Item key={tag} value={tag} title={tag} icon={{ source: Icon.Tag }} />)}
+        {tags?.map((tag) => (
+          <Form.TagPicker.Item key={tag} value={tag} title={tag} icon={{ source: Icon.Tag }} />
+        ))}
       </Form.TagPicker>
       <Form.Description text="If you want to assign tags that don't exist yet, you can add them here. They will be created in OmniFocus." />
       <Form.TextField title="Tags to create" placeholder="tag1,tag2,tag3" {...itemProps.tagsToCreate} />
       <Form.Dropdown title="Projects" {...itemProps.projectId}>
         <Form.Dropdown.Item value="" title="No Project (Inbox)" />
-        {projects?.map((p) => <Form.Dropdown.Item key={p.id} value={p.id} title={getProjectLabel(p)} />)}
+        {projects?.map((p) => (
+          <Form.Dropdown.Item key={p.id} value={p.id} title={getProjectLabel(p)} />
+        ))}
       </Form.Dropdown>
       <Form.Separator />
       <Form.TextArea title="Note" {...itemProps.note} />
