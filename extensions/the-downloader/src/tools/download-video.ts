@@ -25,10 +25,11 @@ import { getConfig } from "../lib/config.js";
 import { composeVideoFormat } from "../lib/video-format.js";
 import { detectSource, isSpotify, isYouTube, SPOTIFY_UNSUPPORTED } from "../lib/detect.js";
 import {
-  checkYouTubeRateLimit,
+  checkYouTubeCooldown,
   isYouTubeRateLimitError,
-  recordYouTubeDownload,
   recordYouTubeRateLimitHit,
+  reserveYouTubeDownload,
+  settleYouTubeReservation,
 } from "../lib/rate-limit.js";
 import { isValidUrl, normalizeUrl } from "../lib/url.js";
 import { filetypeGuidance } from "../lib/filetype.js";
@@ -109,12 +110,27 @@ export default async function tool(input: Input) {
     throw new Error("ffprobe is not installed");
   }
 
+  // Check for an active YouTube cooldown before fetching metadata so retries don't keep hitting bot checks.
+  const cooldown = await checkYouTubeCooldown({ url });
+  if (cooldown.blocked) {
+    throw new Error(`${cooldown.title}: ${cooldown.message}`);
+  }
+
   // Get video info and available formats. Cap the metadata fetch so a wedged
   // extractor can't hang the agent turn indefinitely.
-  const video = await fetchVideoInfo(ytdlPath, url, forceIpv4, deno, {
-    timeoutMs: getIdleTimeoutMs(),
-    knownSitesOnly: true,
-  });
+  let video: Awaited<ReturnType<typeof fetchVideoInfo>>;
+  try {
+    video = await fetchVideoInfo(ytdlPath, url, forceIpv4, deno, {
+      timeoutMs: getIdleTimeoutMs(),
+      knownSitesOnly: true,
+    });
+  } catch (error) {
+    if (isYouTube(url) && isYouTubeRateLimitError(error)) {
+      const notice = await recordYouTubeRateLimitHit({ url, error });
+      if (notice) throw new Error(`${notice.title}: ${notice.message}`);
+    }
+    throw error;
+  }
 
   // Check if it's a live stream
   if (isLiveStream(video)) {
@@ -148,13 +164,14 @@ export default async function tool(input: Input) {
         audioFormat: audioFormat ?? config.audioFormat,
       });
 
-  // Check YouTube safety budget and active cooldown (AI tools never pass browser cookies).
-  const rateCheck = await checkYouTubeRateLimit({ url, count: 1, video });
+  // Reserve a YouTube hourly slot before spawning yt-dlp (AI tools never pass browser cookies).
+  const rateCheck = await reserveYouTubeDownload({ url, count: 1, video });
   if (!rateCheck.allowed) {
     throw new Error(`${rateCheck.title}: ${rateCheck.message}`);
   }
 
-  let filePath: string;
+  let filePath = "";
+  let savedCount = 0;
   try {
     ({ filePath } = await runVideoDownload(
       ytdlPath,
@@ -167,19 +184,24 @@ export default async function tool(input: Input) {
         denoPath: deno,
         idleMs: getIdleTimeoutMs(),
         knownSitesOnly: true,
+        onFileSaved: (count) => {
+          savedCount = count;
+        },
       },
       () => undefined,
     ));
+    if (filePath && savedCount === 0) savedCount = 1;
   } catch (error) {
     if (isYouTube(url) && isYouTubeRateLimitError(error)) {
-      const notice = await recordYouTubeRateLimitHit({ url, video });
+      const notice = await recordYouTubeRateLimitHit({ url, video, error });
       if (notice) throw new Error(`${notice.title}: ${notice.message}`);
     }
     throw new Error(
       `Failed to download ${audioFormat ? "audio" : "video"}: ${error instanceof Error ? error.message : String(error)}`,
     );
+  } finally {
+    await settleYouTubeReservation({ reservationId: rateCheck.reservationId, actualCount: savedCount });
   }
-  await recordYouTubeDownload({ url, count: 1, video });
 
   if (!filePath) {
     throw new Error("Could not determine downloaded file path");

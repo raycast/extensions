@@ -61,12 +61,13 @@ import {
   subtitleSleepSec,
 } from "../lib/limits.js";
 import {
-  checkYouTubeRateLimit,
+  checkYouTubeCooldown,
   isYouTubeChannelUrl,
   isYouTubeRateLimitError,
-  recordYouTubeDownload,
   recordYouTubeRateLimitHit,
   rememberYouTubeSession,
+  reserveYouTubeDownload,
+  settleYouTubeReservation,
 } from "../lib/rate-limit.js";
 import { SPONSOR_CUTS, parseSponsorCut } from "../lib/sponsorblock.js";
 import { ensureFreshTools, hintOutdatedTool } from "../lib/tool-updates.js";
@@ -372,8 +373,12 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     async (u: string, fetchIt: boolean): Promise<{ url: string; video?: Video; error?: Error } | undefined> => {
       if (!fetchIt) return undefined;
       const denoPath = getDenoPath();
+      const cookiesFromBrowser = detectSource(u) === "video" ? getVideoExtras().cookiesFromBrowser : undefined;
       try {
-        const cookiesFromBrowser = detectSource(u) === "video" ? getVideoExtras().cookiesFromBrowser : undefined;
+        if (isYouTube(u)) {
+          const cooldown = await checkYouTubeCooldown({ url: u, cookiesFromBrowser });
+          if (cooldown.blocked) return { url: u, error: new Error(cooldown.message) };
+        }
         const data = await fetchVideoInfo(
           getytdlPath(),
           u,
@@ -392,6 +397,10 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         return { url: u, video: { ...data, title: sanitizeVideoTitle(data.title) } };
       } catch (error) {
         if (error instanceof AbortError) throw error;
+        if (isYouTube(u) && isYouTubeRateLimitError(error)) {
+          const notice = await recordYouTubeRateLimitHit({ url: u, cookiesFromBrowser, error });
+          if (notice) return { url: u, error: new Error(notice.message) };
+        }
         return { url: u, error: error instanceof Error ? error : new Error(String(error)) };
       }
     },
@@ -459,7 +468,12 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     async (u: string, fetchIt: boolean): Promise<{ url: string; list?: PlaylistInfo } | undefined> => {
       if (!fetchIt) return undefined;
       const denoPath = getDenoPath();
+      const cookiesFromBrowser = detectSource(u) === "video" ? getVideoExtras().cookiesFromBrowser : undefined;
       try {
+        if (isYouTube(u)) {
+          const cooldown = await checkYouTubeCooldown({ url: u, cookiesFromBrowser });
+          if (cooldown.blocked) return { url: u };
+        }
         const list = await fetchPlaylist(
           getytdlPath(),
           u,
@@ -468,13 +482,16 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           {
             signal: listAbortable.current?.signal,
             timeoutMs: getIdleTimeoutMs(),
-            cookiesFromBrowser: detectSource(u) === "video" ? getVideoExtras().cookiesFromBrowser : undefined,
+            cookiesFromBrowser,
             limit: playlistPickLimit(),
           },
         );
         return { url: u, list };
       } catch (error) {
         if (error instanceof AbortError) throw error;
+        if (isYouTube(u) && isYouTubeRateLimitError(error)) {
+          await recordYouTubeRateLimitHit({ url: u, cookiesFromBrowser, error });
+        }
         // Without the list the whole playlist is downloaded, as the form says then.
         return { url: u };
       }
@@ -1006,13 +1023,13 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       });
       return;
     }
-    // Check YouTube hourly safety limit and active cooldown before spawning yt-dlp.
+    // Reserve YouTube hourly slots before spawning yt-dlp so concurrent commands cannot exceed the cap.
     const plannedCount = list
       ? picked.length > 0
         ? picked.length
         : Math.min(playlist?.entries.length ?? maxItems ?? 1, maxItems ?? playlist?.entries.length ?? 1)
       : 1;
-    const rateCheck = await checkYouTubeRateLimit({
+    const rateCheck = await reserveYouTubeDownload({
       url: submitUrl,
       cookiesFromBrowser: extras.cookiesFromBrowser,
       count: plannedCount,
@@ -1024,7 +1041,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         title: rateCheck.title,
         message: rateCheck.message,
         primaryAction:
-          rateCheck.session === "guest"
+          rateCheck.session === "guest" && !extras.cookiesFromBrowser
             ? { title: "Open Extension Preferences", onAction: () => openExtensionPreferences() }
             : undefined,
       });
@@ -1066,6 +1083,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       list ? listTitle : undefined,
     );
     const { signal, done } = startAbortable(toast, session);
+    let savedCount = 0;
     try {
       const { filePath, files, total, failure } = await runVideoDownload(
         getytdlPath(),
@@ -1094,6 +1112,9 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           // The form's own choice for this download; the preference where the field isn't shown.
           sponsorCut: parseSponsorCut(values.sponsorBlock ?? extras.sponsorCut),
           forceIpv4: extras.forceIpv4,
+          onFileSaved: (count) => {
+            savedCount = count;
+          },
         },
         () => undefined,
         (event) => {
@@ -1101,6 +1122,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           if (event.type === "progress") toast.message = progressMessage(session.getSnapshot()) || toast.message;
         },
       );
+      savedCount = Math.max(savedCount, files.length || (filePath ? 1 : 0));
       if (list && files.length === 0) {
         // Exit 0 with nothing saved (every video filtered out) is no success.
         toast.style = Toast.Style.Failure;
@@ -1111,37 +1133,39 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         failSession(session, toast);
         return;
       }
-      if (list && (files.length > 1 || failure)) {
-        await recordYouTubeDownload({
-          url: submitUrl,
-          cookiesFromBrowser: extras.cookiesFromBrowser,
-          count: Math.max(1, files.length),
-          video,
-        });
-        if (failure && isYouTube(submitUrl) && isYouTubeRateLimitError(failure)) {
-          await recordYouTubeRateLimitHit({ url: submitUrl, cookiesFromBrowser: extras.cookiesFromBrowser, video });
-        }
+      if (list && failure) {
+        const folders = new Set(files.map((file) => path.dirname(file)));
+        const listFolder = folders.size === 1 ? path.dirname(files[0]) : folder;
+        const notice =
+          isYouTube(submitUrl) && isYouTubeRateLimitError(failure)
+            ? await recordYouTubeRateLimitHit({
+                url: submitUrl,
+                cookiesFromBrowser: extras.cookiesFromBrowser,
+                video,
+                error: failure,
+              })
+            : undefined;
+        toast.style = Toast.Style.Failure;
+        toast.title = notice ? notice.title : "Playlist Partially Downloaded";
+        toast.message = `${files.length}${total ? ` of ${total}` : ""} ${noun}${files.length === 1 ? "" : "s"} saved. ${notice ? notice.message : errorSummary(failure, 200)}`;
+        toast.primaryAction = { title: "Open Folder", onAction: () => open(listFolder) };
+        toast.secondaryAction = { title: "Copy Error", onAction: () => Clipboard.copy(failure) };
+        failSession(session, toast);
+        return;
+      }
+      if (list && files.length > 1) {
         // The playlist's own folder, which yt-dlp named; a link with several lists
         // (a channel's tabs) has one for each, inside the chosen folder.
         const folders = new Set(files.map((file) => path.dirname(file)));
         const listFolder = folders.size === 1 ? path.dirname(files[0]) : folder;
         toast.style = Toast.Style.Success;
         toast.title = "Playlist Downloaded";
-        // Some videos of a playlist are often private or gone: say how many were saved, and why not all.
-        toast.message = failure
-          ? `${files.length}${total ? ` of ${total}` : ""} ${noun}s saved. ${errorSummary(failure, 200)}`
-          : plural(files.length, noun);
+        toast.message = plural(files.length, noun);
         toast.primaryAction = { title: "Open Folder", onAction: () => open(listFolder) };
-        toast.secondaryAction = failure ? { title: "Copy Error", onAction: () => Clipboard.copy(failure) } : undefined;
+        toast.secondaryAction = undefined;
         succeedSession(session, toast, undefined, { items: files.length, folder: listFolder });
         return;
       }
-      await recordYouTubeDownload({
-        url: submitUrl,
-        cookiesFromBrowser: extras.cookiesFromBrowser,
-        count: Math.max(1, files.length),
-        video,
-      });
       toast.style = Toast.Style.Success;
       toast.title = "Downloaded";
       toast.message = filePath ? path.basename(filePath) : undefined;
@@ -1167,13 +1191,14 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           url: submitUrl,
           cookiesFromBrowser: extras.cookiesFromBrowser,
           video,
+          error,
         });
         if (notice) {
           toast.style = Toast.Style.Failure;
           toast.title = notice.title;
           toast.message = notice.message;
           toast.primaryAction =
-            notice.session === "guest"
+            notice.session === "guest" && !extras.cookiesFromBrowser
               ? { title: "Open Extension Preferences", onAction: () => openExtensionPreferences() }
               : undefined;
           toast.secondaryAction = {
@@ -1187,6 +1212,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       if (failToast(toast, error)) await hintOutdatedTool(toast, "yt-dlp");
       failSession(session, toast, error);
     } finally {
+      await settleYouTubeReservation({ reservationId: rateCheck.reservationId, actualCount: savedCount });
       done();
     }
   }

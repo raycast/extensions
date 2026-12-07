@@ -91,7 +91,7 @@ export const TOOL_INFO: Record<ToolId, ToolInfo> = {
   },
   deno: {
     name: "Deno",
-    purpose: "JavaScript runtime used by yt-dlp",
+    purpose: "Provides the JavaScript runtime used by yt-dlp",
     homepage: "https://deno.com",
   },
   monolith: {

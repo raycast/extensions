@@ -17,13 +17,14 @@ import {
 import { detectSource, isSpotify, isYouTube, SPOTIFY_REFUSAL } from "./lib/detect.js";
 import { allowChannelDownload, galleryLimits, playlistMaxItems, playlistSleep } from "./lib/limits.js";
 import {
-  checkYouTubeRateLimit,
   isYouTubeChannelUrl,
   isYouTubePlaylistUrl,
   isYouTubeRateLimitError,
-  recordYouTubeDownload,
   recordYouTubeRateLimitHit,
+  reserveYouTubeDownload,
+  settleYouTubeReservation,
 } from "./lib/rate-limit.js";
+import { plural, progressMessage } from "./lib/format.js";
 import { removeSpotdlLeftovers } from "./lib/removed-spotdl.js";
 import { getConfig, getVideoExtras } from "./lib/config.js";
 import { composeVideoFormat } from "./lib/video-format.js";
@@ -36,7 +37,6 @@ import { reserveWebpagePath, runMonolithSave } from "./lib/monolith.js";
 import { MarkdownSaveResult, archiveNote, imagesNote, savePageAsMarkdown } from "./lib/page-markdown.js";
 import { attachLinkedFiles, linkedFilesNote } from "./lib/linked-files.js";
 import { isMarkdownMode, saveModeLabel } from "./lib/filetype.js";
-import { progressMessage } from "./lib/format.js";
 import { DownloadKind, DownloadSession } from "./lib/download-session.js";
 import { hostOf } from "./lib/kinds.js";
 import { pickLink } from "./lib/url.js";
@@ -393,7 +393,7 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
   }
   const isPlaylist = isYouTubePlaylistUrl(url);
   const maxItems = isPlaylist ? playlistMaxItems(config.videoMediaType === "audio" ? "audio" : "video") : undefined;
-  const rateCheck = await checkYouTubeRateLimit({
+  const rateCheck = await reserveYouTubeDownload({
     url,
     cookiesFromBrowser: extras.cookiesFromBrowser,
     count: maxItems ?? 1,
@@ -404,13 +404,18 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
       title: rateCheck.title,
       message: rateCheck.message,
       primaryAction:
-        rateCheck.session === "guest"
+        rateCheck.session === "guest" && !extras.cookiesFromBrowser
           ? { title: "Open Extension Preferences", onAction: () => openExtensionPreferences() }
           : undefined,
     });
   }
 
-  const toast = await showToast({ style: Toast.Style.Animated, title: `Downloading Video${from}`, message: "0%" });
+  const noun = config.videoMediaType === "audio" ? "file" : "video";
+  const toast = await showToast({
+    style: Toast.Style.Animated,
+    title: `${isPlaylist ? "Downloading Playlist" : "Downloading Video"}${from}`,
+    message: "0%",
+  });
   const { signal } = attachStop(toast);
   const session = track(
     config.videoMediaType === "audio" ? "audio" : "video",
@@ -420,8 +425,9 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
       : `${config.videoQuality === "best" ? "Best" : config.videoQuality === "smallest" ? "Smallest" : `${config.videoQuality}p`} · ${config.videoContainer.toUpperCase()}`,
   );
   let outcome: { filePath?: string; error?: unknown } = {};
+  let savedCount = 0;
   try {
-    const { filePath, files } = await runVideoDownload(
+    const { filePath, files, total, failure } = await runVideoDownload(
       ytdlPath,
       {
         url,
@@ -437,6 +443,9 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
         forceIpv4: extras.forceIpv4,
         playlist: isPlaylist ? { maxItems } : undefined,
         sleep: isPlaylist ? playlistSleep() : undefined,
+        onFileSaved: (count) => {
+          savedCount = count;
+        },
       },
       () => undefined,
       (event) => {
@@ -444,39 +453,74 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
         if (event.type === "progress") toast.message = progressMessage(session.getSnapshot()) || toast.message;
       },
     );
-    await recordYouTubeDownload({
-      url,
-      cookiesFromBrowser: extras.cookiesFromBrowser,
-      count: Math.max(1, files.length),
-    });
-    outcome = { filePath };
-    toast.style = Toast.Style.Success;
-    toast.title = "Downloaded";
-    toast.message = filePath ? path.basename(filePath) : "Video";
-    toast.primaryAction = {
-      title: "Open Folder",
-      onAction: () => (filePath ? showInFinder(filePath) : open(downloadPath)),
-    };
-    if (filePath) {
-      toast.secondaryAction = { title: "Copy to Clipboard", onAction: () => Clipboard.copy({ file: filePath }) };
-    } else {
+    savedCount = Math.max(savedCount, files.length || (filePath ? 1 : 0));
+    if (isPlaylist && files.length === 0) {
+      const notice =
+        failure && isYouTube(url) && isYouTubeRateLimitError(failure)
+          ? await recordYouTubeRateLimitHit({ url, cookiesFromBrowser: extras.cookiesFromBrowser, error: failure })
+          : undefined;
+      outcome = { error: new Error(failure || "yt-dlp found no videos to download in this playlist.") };
+      toast.style = Toast.Style.Failure;
+      toast.title = notice ? notice.title : "Nothing Downloaded";
+      toast.message = notice
+        ? notice.message
+        : failure
+          ? errorSummary(failure, 200)
+          : "yt-dlp found no videos to download in this playlist.";
+      toast.primaryAction = failure ? { title: "Copy Error", onAction: () => Clipboard.copy(failure) } : undefined;
       toast.secondaryAction = undefined;
+    } else if (isPlaylist && failure) {
+      const folders = new Set(files.map((file) => path.dirname(file)));
+      const listFolder = folders.size === 1 ? path.dirname(files[0]) : downloadPath;
+      const notice =
+        isYouTube(url) && isYouTubeRateLimitError(failure)
+          ? await recordYouTubeRateLimitHit({ url, cookiesFromBrowser: extras.cookiesFromBrowser, error: failure })
+          : undefined;
+      outcome = { error: new Error(failure) };
+      toast.style = Toast.Style.Failure;
+      toast.title = notice ? notice.title : "Playlist Partially Downloaded";
+      toast.message = `${files.length}${total ? ` of ${total}` : ""} ${noun}${files.length === 1 ? "" : "s"} saved. ${notice ? notice.message : errorSummary(failure, 200)}`;
+      toast.primaryAction = { title: "Open Folder", onAction: () => open(listFolder) };
+      toast.secondaryAction = { title: "Copy Error", onAction: () => Clipboard.copy(failure) };
+    } else if (isPlaylist && files.length > 1) {
+      const folders = new Set(files.map((file) => path.dirname(file)));
+      const listFolder = folders.size === 1 ? path.dirname(files[0]) : downloadPath;
+      outcome = { filePath: listFolder };
+      toast.style = Toast.Style.Success;
+      toast.title = "Playlist Downloaded";
+      toast.message = plural(files.length, noun);
+      toast.primaryAction = { title: "Open Folder", onAction: () => open(listFolder) };
+      toast.secondaryAction = undefined;
+    } else {
+      outcome = { filePath };
+      toast.style = Toast.Style.Success;
+      toast.title = "Downloaded";
+      toast.message = filePath ? path.basename(filePath) : "Video";
+      toast.primaryAction = {
+        title: "Open Folder",
+        onAction: () => (filePath ? showInFinder(filePath) : open(downloadPath)),
+      };
+      if (filePath) {
+        toast.secondaryAction = { title: "Copy to Clipboard", onAction: () => Clipboard.copy({ file: filePath }) };
+      } else {
+        toast.secondaryAction = undefined;
+      }
     }
   } catch (error) {
     outcome = { error };
     if (isAbort(error)) {
       paintCancelled(toast);
     } else if (isYouTube(url) && isYouTubeRateLimitError(error)) {
-      const notice = await recordYouTubeRateLimitHit({ url, cookiesFromBrowser: extras.cookiesFromBrowser });
+      const notice = await recordYouTubeRateLimitHit({ url, cookiesFromBrowser: extras.cookiesFromBrowser, error });
       toast.style = Toast.Style.Failure;
       toast.title = notice?.title ?? "YouTube Rate Limit";
       toast.message = notice?.message ?? toastError(error);
       toast.primaryAction =
-        notice?.session === "guest"
+        notice?.session === "guest" && !extras.cookiesFromBrowser
           ? { title: "Open Extension Preferences", onAction: () => openExtensionPreferences() }
           : { title: "Copy Error", onAction: () => Clipboard.copy(errorMessage(error)) };
       toast.secondaryAction =
-        notice?.session === "guest"
+        notice?.session === "guest" && !extras.cookiesFromBrowser
           ? { title: "Copy Error", onAction: () => Clipboard.copy(errorMessage(error)) }
           : undefined;
     } else {
@@ -488,6 +532,8 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
       // A live stream isn't a tool problem, so no "update yt-dlp" hint for it.
       if (!(error instanceof LiveStreamError)) await hintOutdatedTool(toast, "yt-dlp");
     }
+  } finally {
+    await settleYouTubeReservation({ reservationId: rateCheck.reservationId, actualCount: savedCount });
   }
   await settle(session, toast, outcome);
   return toast;

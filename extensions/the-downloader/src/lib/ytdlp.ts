@@ -330,6 +330,8 @@ export type VideoDownloadArgs = {
   sleep?: { requests?: number; interval?: number; maxInterval?: number };
   /** Polite yt-dlp delay (seconds) before fetching subtitles. */
   sleepSubtitles?: number;
+  /** Called each time a finished file is moved into place (lets callers track partial progress on abort). */
+  onFileSaved?: (count: number) => void;
 };
 
 /**
@@ -691,6 +693,7 @@ export async function runVideoDownload(
     if (tagged) {
       filePath = tagged[1].trim();
       files.push(filePath);
+      options.onFileSaved?.(files.length);
       // This video is finished, and so are its captions: a playlist's next video starts its own.
       captions = [];
     }
