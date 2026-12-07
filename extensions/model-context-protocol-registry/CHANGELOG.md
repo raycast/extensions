@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add ChordSI MCP Server] - {PR_MERGE_DATE}
+## [Add ChordSI MCP Server] - 2026-12-07
 
 - Add ChordSI to the official registry: Chord's store of web3 Agent Skills (token safety checks, wallet PnL, smart money, market maps, swaps and more). Search, read and install skills from Raycast; the skills never sign, and trade skills prepare an unsigned transaction for your own wallet. Hosted Streamable HTTP server at https://chordsi.xyz/mcp with no sign-in for search and install, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
