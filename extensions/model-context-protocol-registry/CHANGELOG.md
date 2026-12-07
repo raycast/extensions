@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Revenue Scout MCP Server] - 2026-12-07
+
+- Add Revenue Scout to the official registry. Find sales leads in public social conversations and inspect their source and fit evidence. Connect directly over Streamable HTTP with OAuth 2.1 sign-in or use the `mcp-remote` fallback.
+
 ## [Add iQuota Hotels MCP Server] - 2026-12-07
 
 - Add iQuota Hotels to the official registry: live availability, official rates and direct booking at independent hotels, apartments and villas, paid at the property. 6 tools; a "demo" destination returns a test property. Hosted Streamable HTTP server at https://iquota.io/mcp with no sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
