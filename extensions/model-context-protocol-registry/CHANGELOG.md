@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Keenable MCP Server] - {PR_MERGE_DATE}
+## [Add Keenable MCP Server] - 2026-12-07
 
 - Add Keenable to the official registry: web search with ranked results and page fetch as clean markdown for AI agents. Hosted Streamable HTTP server at https://api.keenable.ai/mcp with an `X-API-Key` header, a direct HTTP connection in Raycast and the official `@keenable/mcp` stdio bridge for other clients. A shared keyless tier is also available.
 
