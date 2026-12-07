@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { LocalStorage } from "@raycast/api";
+import fs from "node:fs";
+import path from "node:path";
+import { LocalStorage, environment } from "@raycast/api";
 import { Format, Video } from "../types.js";
 import { isYouTube } from "./detect.js";
 import {
@@ -19,7 +21,7 @@ export const RESERVATION_TTL_MS = 20 * 60 * 1000;
 /** How often a running download renews its reservation, so a long one keeps its slots. */
 const RESERVATION_RENEW_MS = RESERVATION_TTL_MS / 4;
 
-/** A reservation nobody settled stops being renewed after this long. */
+/** A reservation nobody settled stops being renewed after this long. Its files still count when it is settled. */
 const RESERVATION_MAX_HOLD_MS = 6 * 60 * 60 * 1000;
 
 /** How long positive login evidence for a browser spec is remembered before requiring fresh confirmation. */
@@ -116,15 +118,67 @@ function parseState(raw: string | undefined): RateLimitState {
   }
 }
 
+/** A lock older than this was left by a command that died holding it. */
+const LOCK_STALE_MS = 10_000;
+
+/** How long to wait for another command's lock before going on without it: a download is never held up by it. */
+const LOCK_WAIT_MS = 3_000;
+
+const LOCK_RETRY_MS = 25;
+
+/** The folder whose existence is the lock all of the extension's commands share. */
+export function rateLimitLockPath(): string {
+  return path.join(environment.supportPath, "yt-rate-limit.lock");
+}
+
 /**
- * Serialize storage mutations within one command's process. Another command (Fast Download
- * next to the form) has a lock of its own: its write can still land between this one's read
- * and write, a window of a few milliseconds.
+ * Take the lock the commands share and return what gives it back. Each command runs on its own
+ * and LocalStorage has no transactions, so without it the form and Fast Download could both read
+ * the same free slots and both take them. Making a folder either succeeds or finds it there.
  */
+async function lockAcrossCommands(): Promise<() => Promise<void>> {
+  const unlocked = () => Promise.resolve();
+  const dir = rateLimitLockPath();
+  const deadline = Date.now() + LOCK_WAIT_MS;
+  try {
+    while (Date.now() <= deadline) {
+      try {
+        await fs.promises.mkdir(dir);
+        return () => fs.promises.rmdir(dir).catch(() => undefined);
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code;
+        if (code === "ENOENT") {
+          await fs.promises.mkdir(path.dirname(dir), { recursive: true });
+          continue;
+        }
+        if (code !== "EEXIST") return unlocked;
+      }
+      const age = await fs.promises.stat(dir).then(
+        (stat) => Date.now() - stat.mtimeMs,
+        () => 0,
+      );
+      if (age > LOCK_STALE_MS) await fs.promises.rmdir(dir).catch(() => undefined);
+      else await new Promise((resolve) => setTimeout(resolve, LOCK_RETRY_MS));
+    }
+  } catch {
+    // A support folder that can't be written: the count still works within this command.
+  }
+  return unlocked;
+}
+
+/** Storage changes run one at a time: in this command by the chain, across commands by the shared lock. */
 let stateChain: Promise<unknown> = Promise.resolve();
 
 function withStateLock<T>(fn: () => Promise<T>): Promise<T> {
-  const next = stateChain.then(fn, fn);
+  const run = async () => {
+    const unlock = await lockAcrossCommands();
+    try {
+      return await fn();
+    } finally {
+      await unlock();
+    }
+  };
+  const next = stateChain.then(run, run);
   stateChain = next.catch(() => undefined);
   return next;
 }
@@ -500,7 +554,8 @@ const held = new Map<string, { bucket: SessionBucket; count: number; timer: Retu
 function hold(id: string, bucket: SessionBucket, count: number): void {
   const since = Date.now();
   const timer = setInterval(() => {
-    if (Date.now() - since > RESERVATION_MAX_HOLD_MS) release(id);
+    // Only the renewing stops: `held` keeps what the reservation was for, so its files count later.
+    if (Date.now() - since > RESERVATION_MAX_HOLD_MS) clearInterval(timer);
     else void renewYouTubeReservation(id).catch(() => undefined);
   }, RESERVATION_RENEW_MS);
   // The timer alone must not keep a command alive.
