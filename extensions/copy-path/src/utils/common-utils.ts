@@ -42,6 +42,62 @@ export const isEmpty = (string: string | null | undefined) => {
   return !(string != null && String(string).length > 0);
 };
 
+const once = <T>(read: () => Promise<T>) => {
+  let result: Promise<T> | undefined;
+  return () => (result ??= read());
+};
+
+// Everything the command can find out about an app without pressing a key, clicking a
+// menu item or touching the clipboard. Each read runs its script at most once.
+const readsByApp = new WeakMap<Application, ReturnType<typeof createReads>>();
+const createReads = (app: Application) => ({
+  pickerPaths: once(() => getSelectedPickerPaths(app)),
+  windowPath: once(() => getFocusWindowPath(app)),
+  arcUrl: once(() => getArcFocusedPageUrl()),
+  chromiumUrl: once(() => getChromiumBrowserPath(app)),
+  webkitUrl: once(() => getWebkitBrowserPath(app.name)),
+  windowTitle: once(() => getFocusWindowTitle(app)),
+});
+const readsFor = (app: Application) => {
+  let reads = readsByApp.get(app);
+  if (!reads) {
+    reads = createReads(app);
+    readsByApp.set(app, reads);
+  }
+  return reads;
+};
+
+// Running the reads one after another took about half a second before the URL of a
+// browser tab was read: long enough to switch tab and copy the URL of the wrong one.
+// So they start together, as soon as the frontmost app is known. The results are still
+// used in the same order as before: a picker selection, then a document path, then a
+// URL, then the content for unsupported apps. A read that is not started here still
+// runs when the command asks for it.
+export const startReads = (app: Application) => {
+  const reads = readsFor(app);
+  // VS Code and Notion are asked in their own way, so a browser script is rarely needed.
+  if (!vsCodeBundleIds.includes(app.bundleId ?? "") && app.bundleId !== notionBundleId) {
+    if (app.bundleId === arcBundleId) {
+      reads.arcUrl();
+    }
+    // The scripts compete for the app's attention, so the ones that are only needed
+    // when the app is not a Chromium browser wait until that is known.
+    reads.chromiumUrl().then((url) => {
+      if (isEmpty(url)) {
+        reads.webkitUrl();
+        if (copyWhenUnSupported === "windowTitle") {
+          reads.windowTitle();
+        }
+      }
+    });
+    if (showTabTitle) {
+      reads.windowTitle();
+    }
+  }
+  reads.pickerPaths();
+  reads.windowPath();
+};
+
 const qSpaceUrlToPath = (url: string) => {
   if (!url.startsWith("file://")) {
     return url;
@@ -100,7 +156,7 @@ export const copyFinderPath = async () => {
 };
 
 export const copySelectedPickerPath = async (app: Application) => {
-  const paths = await getSelectedPickerPaths(app);
+  const paths = await readsFor(app).pickerPaths();
   if (paths.length === 0) return false;
   const { useTildeForHome } = getPreferenceValues();
   const formatted = paths.map((path) => formatHomePath(path, useTildeForHome, os.homedir()));
@@ -115,7 +171,7 @@ export const copyWindowPath = async (app: Application) => {
   const { useTildeForHome } = await getPreferenceValues();
   let path = vsCodeBundleIds.includes(app.bundleId ?? "") ? await getVSCodeActiveFilePath(app) : "";
   if (isEmpty(path)) {
-    path = await getFocusWindowPath(app);
+    path = await readsFor(app).windowPath();
   }
   if (useTildeForHome) {
     path = path.replace(os.homedir(), "~");
@@ -132,17 +188,17 @@ const tryCopyBrowserUrl = async (app: Application) => {
   // Arc: Little Arc windows and Peek previews are not reachable through Arc's
   // scripting dictionary, so read the focused web area first; otherwise the
   // underlying tab of the main window would be copied.
-  let url = app.bundleId === arcBundleId ? await getArcFocusedPageUrl() : "";
+  let url = app.bundleId === arcBundleId ? await readsFor(app).arcUrl() : "";
   // Notion: the desktop app is not a browser, so ask it to copy the page link.
   if (app.bundleId === notionBundleId) {
     url = await getNotionPageUrl(app);
   }
   // get extra browser web page url
   if (isEmpty(url)) {
-    url = await getChromiumBrowserPath(app);
+    url = await readsFor(app).chromiumUrl();
   }
   if (isEmpty(url)) {
-    url = await getWebkitBrowserPath(app.name);
+    url = await readsFor(app).webkitUrl();
   }
   return url;
 };
@@ -154,7 +210,7 @@ export const copyUnSupportedAppContent = async (app: Application) => {
   switch (copyWhenUnSupported) {
     case "windowTitle": {
       hudIcon = "🖥️ ";
-      copyContent = await getFocusWindowTitle(app);
+      copyContent = await readsFor(app).windowTitle();
       break;
     }
     case "appName": {
@@ -212,7 +268,7 @@ export const copyBrowserTabUrl = async (frontmostApp: Application) => {
       // handle url
       copyContent = parseURL(url);
       if (showTabTitle) {
-        const windowTitle = await getFocusWindowTitle(frontmostApp);
+        const windowTitle = await readsFor(frontmostApp).windowTitle();
         copyContent = `${windowTitle}\n${copyContent}`;
       }
       if (shouldCopy) {
