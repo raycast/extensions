@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add InfraRabbit MCP Server] - {PR_MERGE_DATE}
+## [Add InfraRabbit MCP Server] - 2026-12-07
 
 - Add InfraRabbit to the official registry: published list prices of VPS plans, GPU hours and LLM tokens, each with its source URL and read date. Hosted Streamable HTTP server at https://infrarabbit.com/mcp with no sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free.
 
