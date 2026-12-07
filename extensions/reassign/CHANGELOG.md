@@ -1,6 +1,6 @@
 # Reassign Changelog
 
-## [Groups, Ask Reassign, New API and Windows] - {PR_MERGE_DATE}
+## [Groups, Ask Reassign, New API and Windows] - 2026-12-07
 
 - The extension needs the new Reassign API. An older extension cannot read
   the Inbox, book a picked slot or send feedback after the API change.
