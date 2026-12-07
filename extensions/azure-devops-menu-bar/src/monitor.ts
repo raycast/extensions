@@ -2,6 +2,7 @@ import { createHmac, randomBytes } from "node:crypto";
 import { closeSync, mkdirSync, openSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { setTimeout as delay } from "node:timers/promises";
 import { Azure, ApiError, mapBounded } from "./azure/http.ts";
 import {
   currentUser,
@@ -95,6 +96,8 @@ interface GroupCache {
 }
 
 const storeFile = "monitor-v1.sqlite";
+// Allow an in-flight refresh to exhaust its Azure request and required-check budgets.
+const refreshLockWaitMs = 110_000;
 
 export class Store {
   readonly #db: DatabaseSync;
@@ -197,7 +200,10 @@ export class Store {
 }
 
 const busy = (error: unknown) =>
-  error instanceof Error && "errcode" in error && (error.errcode === 5 || error.errcode === 6);
+  error instanceof Error &&
+  "errcode" in error &&
+  typeof error.errcode === "number" &&
+  [5, 6].includes(error.errcode & 0xff);
 
 function visibleSnapshot(snapshot: Snapshot | undefined) {
   if (!snapshot || snapshot.approvalQueueVersion === approvalQueueVersion) return snapshot;
@@ -252,19 +258,31 @@ export async function refresh(
   const clock = options.clock ?? Date.now;
   try {
     const initialConfig = configure(prefs);
-    store = new Store(folder);
-    try {
-      store.begin();
-    } catch (error) {
-      if (!busy(error)) throw error;
-      const { pat, snapshotScope } = resolveConfig(prefs, initialConfig, store, options.preferenceSource);
-      const tag = store.authTag(snapshotScope, pat, false);
-      return {
-        snapshot: visibleSnapshot(tag ? store.cached(tag)?.snapshot : undefined),
-        problem: "Another command is refreshing. Try again shortly.",
-      };
+    let waitingSince: number | undefined;
+    let retryUntil = 0;
+    for (;;) {
+      try {
+        store ??= new Store(folder);
+        store.begin();
+        transaction = true;
+        break;
+      } catch (error) {
+        if (!busy(error)) throw error;
+        if (waitingSince === undefined) {
+          waitingSince = clock();
+          retryUntil = performance.now() + refreshLockWaitMs;
+          fallback = readCachedSnapshot(folder, prefs, options.preferenceSource).snapshot;
+          options.onCached?.(fallback);
+        }
+        if (performance.now() >= retryUntil) {
+          return {
+            snapshot: readCachedSnapshot(folder, prefs, options.preferenceSource).snapshot,
+            problem: "The other refresh did not finish in time. Try again shortly.",
+          };
+        }
+        await delay(250);
+      }
     }
-    transaction = true;
     const { pat, ...config } = resolveConfig(prefs, initialConfig, store, options.preferenceSource);
     tag = store.authTag(config.snapshotScope, pat);
     if (!tag) throw new UserError("Could not establish the local credential binding.");
@@ -273,12 +291,11 @@ export async function refresh(
     const start = clock();
     const elapsed = start - (cached?.refreshStarted ?? cached?.snapshot.updated ?? 0);
     if (
-      scheduled &&
       cached?.includesApprovedReviews &&
       cached.snapshot.approvalQueueVersion === approvalQueueVersion &&
       cached.snapshot.reviews.every((pr) => pr.requiredChecks !== undefined) &&
-      elapsed >= 0 &&
-      elapsed < config.refreshMs
+      ((scheduled && elapsed >= 0 && elapsed < config.refreshMs) ||
+        (options.preferenceSource === "menu" && waitingSince !== undefined && cached.snapshot.updated >= waitingSince))
     )
       return { snapshot: cached.snapshot };
     options.onCached?.(fallback);
@@ -364,7 +381,7 @@ export async function refresh(
     transaction = false;
     return { snapshot, events };
   } catch (error) {
-    if (busy(error)) return { snapshot: fallback, problem: "Another command is refreshing. Try again shortly." };
+    if (busy(error)) return { snapshot: fallback, problem: "Local monitor state is busy. Try again shortly." };
     if (error instanceof ApiError && [401, 403].includes(error.status)) {
       fallback = undefined;
       // Revoke cache access without committing other partial refresh writes.

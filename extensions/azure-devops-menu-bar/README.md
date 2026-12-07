@@ -30,7 +30,7 @@ Create a [personal access token](https://learn.microsoft.com/en-us/azure/devops/
 
 To see PRs from other projects, enter comma-separated names or GUIDs in **PR-Only Projects**. They must be in the same organization or collection. An extra project's PR only appears if one of your groups is a required or optional reviewer. Direct-only assignments still appear in the main project. Pipelines and approvals come only from the main project.
 
-After changing or clearing **PR-Only Projects**, open **Browse Pull Requests** once to sync the setting to the menu.
+After changing or clearing **PR-Only Projects**, open **Browse Pull Requests** and let it finish syncing the setting to the menu.
 
 ## Use
 
@@ -40,7 +40,7 @@ After changing or clearing **PR-Only Projects**, open **Browse Pull Requests** o
 - **Filters** can show drafts or PRs you already approved. Both are hidden by default. A group approval is not treated as your personal vote.
 - **Filters → Hide Pull Requests with Failed Required Checks** is off by default. It hides only confirmed failures; PRs whose checks could not be read stay visible.
 - **Browse Pull Requests** and **Browse Pipelines** open searchable views. Pipeline approvals link to the run that needs attention.
-- Background refresh defaults to ten minutes. Choose **1**, **5**, **10**, **20**, **30**, or **60 minutes** in Extension Preferences. Raycast schedules refreshes approximately. Opening the menu starts a fresh sync without waiting for the interval. The header shows **Syncing...** while the last synced counts stay visible.
+- Background refresh defaults to ten minutes. Choose **1**, **5**, **10**, **20**, **30**, or **60 minutes** in Extension Preferences. Raycast schedules refreshes approximately. Opening the menu starts a fresh sync without waiting for the interval, or uses the result of a sync already in progress. The header shows **Syncing...** while the last synced counts stay visible.
 - New review assignments and pipeline events can show a brief Raycast alert. Creating a PR does not trigger an alert by itself.
 - Event alerts use toasts while browsing a list, so the results stay open, and HUDs for menu-bar or background refreshes.
 
