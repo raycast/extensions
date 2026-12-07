@@ -4,8 +4,8 @@
 //   osascript -l JavaScript large-type.js "Text to show"
 //
 // The panel is centred on the screen under the mouse pointer, and the text is made as
-// large as it can be while still fitting. Pressing any key, clicking or switching to
-// another app closes it.
+// large as it can be while still fitting. Text too long to fit even at the smallest size
+// scrolls instead. Pressing any key, clicking or switching to another app closes it.
 
 ObjC.import("Cocoa");
 
@@ -28,6 +28,9 @@ const NSApplicationActivationPolicyAccessory = 1;
 const NSTextAlignmentNatural = 4;
 const NSLineBreakByWordWrapping = 0;
 const NSBoxCustom = 4;
+const NSNoBorder = 0;
+const NSControlSizeRegular = 0;
+const NSScrollerKnobStyleLight = 2;
 const NSEventMaskLeftMouseDown = 1 << 1;
 const NSEventMaskRightMouseDown = 1 << 3;
 // Above normal windows and the menu bar
@@ -99,9 +102,13 @@ function measure(text, fontSize, maxWidth) {
   return { width: Math.ceil(rect.size.width), height: Math.ceil(rect.size.height) };
 }
 
-// Finds the largest font size at which the text fits in the given space.
+// Finds the largest font size at which the text fits in the given space, or the smallest
+// size if it doesn't fit at all.
 function fitText(text, maxWidth, maxHeight) {
   const fits = (fontSize) => measure(text, fontSize, maxWidth).height <= maxHeight;
+  if (!fits(MIN_FONT_SIZE)) {
+    return { fontSize: MIN_FONT_SIZE, size: measure(text, MIN_FONT_SIZE, maxWidth), fits: false };
+  }
   let low = MIN_FONT_SIZE;
   let high = MAX_FONT_SIZE;
   if (fits(high)) {
@@ -115,7 +122,7 @@ function fitText(text, maxWidth, maxHeight) {
       high = mid;
     }
   }
-  return { fontSize: low, size: measure(text, low, maxWidth) };
+  return { fontSize: low, size: measure(text, low, maxWidth), fits: true };
 }
 
 function run(argv) {
@@ -130,11 +137,19 @@ function run(argv) {
   const screenFrame = screenUnderMouse().visibleFrame;
   const maxTextWidth = screenFrame.size.width - 2 * (SCREEN_MARGIN + PANEL_PADDING) - TEXT_FIELD_SLACK;
   const maxTextHeight = screenFrame.size.height - 2 * (SCREEN_MARGIN + PANEL_PADDING);
-  const { fontSize, size } = fitText(text, maxTextWidth, maxTextHeight);
+  let { fontSize, size, fits } = fitText(text, maxTextWidth, maxTextHeight);
+  // Text that doesn't fit scrolls, so leave room for the scroller (zero for overlay scrollers)
+  const scrollerWidth = fits
+    ? 0
+    : $.NSScroller.scrollerWidthForControlSizeScrollerStyle(NSControlSizeRegular, $.NSScroller.preferredScrollerStyle);
+  if (scrollerWidth > 0) {
+    size = measure(text, fontSize, maxTextWidth - scrollerWidth);
+  }
 
   const fieldWidth = size.width + TEXT_FIELD_SLACK;
-  const panelWidth = fieldWidth + 2 * PANEL_PADDING;
-  const panelHeight = size.height + 2 * PANEL_PADDING;
+  const textHeight = Math.min(size.height, maxTextHeight);
+  const panelWidth = fieldWidth + scrollerWidth + 2 * PANEL_PADDING;
+  const panelHeight = textHeight + 2 * PANEL_PADDING;
   const panelFrame = $.NSMakeRect(
     screenFrame.origin.x + (screenFrame.size.width - panelWidth) / 2,
     screenFrame.origin.y + (screenFrame.size.height - panelHeight) / 2,
@@ -171,12 +186,35 @@ function run(argv) {
   field.textColor = $.NSColor.whiteColor;
   field.alignment = NSTextAlignmentNatural;
   field.selectable = false;
-  field.frame = $.NSMakeRect(PANEL_PADDING, PANEL_PADDING, fieldWidth, size.height);
-  content.addSubview(field);
+  let scrollView;
+  if (fits) {
+    field.frame = $.NSMakeRect(PANEL_PADDING, PANEL_PADDING, fieldWidth, size.height);
+    content.addSubview(field);
+  } else {
+    field.frame = $.NSMakeRect(0, 0, fieldWidth, size.height);
+    scrollView = $.NSScrollView.alloc.initWithFrame(
+      $.NSMakeRect(PANEL_PADDING, PANEL_PADDING, fieldWidth + scrollerWidth, textHeight),
+    );
+    scrollView.hasVerticalScroller = true;
+    scrollView.borderType = NSNoBorder;
+    scrollView.drawsBackground = false;
+    scrollView.contentView.drawsBackground = false;
+    // Light, so it shows up on the dark background
+    scrollView.scrollerKnobStyle = NSScrollerKnobStyleLight;
+    scrollView.documentView = field;
+    // The document view isn't flipped, so start scrolled to the top of the text
+    scrollView.contentView.scrollToPoint($.NSMakePoint(0, size.height - textHeight));
+    scrollView.reflectScrolledClipView(scrollView.contentView);
+    content.addSubview(scrollView);
+  }
 
   // Close when clicking anywhere else, even if the window never became active
   $.NSEvent.addGlobalMonitorForEventsMatchingMaskHandler(NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown, close);
 
   window.makeKeyAndOrderFront($());
+  // Show that the text scrolls, since overlay scrollers are hidden until used
+  if (scrollView) {
+    scrollView.flashScrollers;
+  }
   app.run;
 }
