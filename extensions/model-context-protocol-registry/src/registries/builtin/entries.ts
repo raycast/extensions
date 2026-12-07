@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "feedmcp",
+    title: "FeedMCP",
+    description:
+      "Read-only public social media, creator marketing, ad library, and search trend data for your AI agent across 21 global and Chinese platforms (193 endpoints): Xiaohongshu (RedNote, including PGY creator rates and keyword metrics), Douyin (including Xingtu creator data and Ocean Engine trend index), WeChat Official Accounts (articles, full text, reads and engagement), WeChat Channels, WeChat Search, Weibo, Bilibili, Zhihu, Kuaishou, TikTok, YouTube (with transcripts), Instagram, X, Reddit, LinkedIn, Threads, Pinterest, Telegram, Facebook, and Meta and Google ad libraries. Four tools: find, describe, call, and account. find and describe work without an account so an agent can inspect endpoints and prices first. Pay per call from $0.0003 with failed calls free ($0.10 free trial credit, no card). Hosted Streamable HTTP server at https://api.feedmcp.com/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration) or Bearer API key. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy.",
+    icon: "https://raw.githubusercontent.com/FeedMCP/codex-feedmcp/main/plugins/feedmcp/assets/logo.png",
+    homepage: "https://feedmcp.com/mcp/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.feedmcp.com/mcp"],
+    },
+    remoteUrl: "https://api.feedmcp.com/mcp",
+  },
+  {
     name: "algomo",
     title: "Algomo",
     description:

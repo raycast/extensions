@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add FeedMCP MCP Server] - {PR_MERGE_DATE}
+
+- Add FeedMCP to the official registry: read-only public posts, comments, creators, ad libraries, and search trends across 21 global and Chinese platforms (193 endpoints: Xiaohongshu + PGY, Douyin + Xingtu & Ocean Engine Index, WeChat Official Accounts/Channels/Search, Weibo, Bilibili, Zhihu, Kuaishou, TikTok, YouTube, Instagram, X, Reddit, LinkedIn, Meta/Google Ads). Four tools (`find`, `describe`, `call`, `account`) with free discovery, hosted Streamable HTTP at https://api.feedmcp.com/mcp with OAuth 2.1 (PKCE + DCR) or Bearer API key, direct HTTP in Raycast and `mcp-remote` fallback for other clients.
+
 ## [Add Algomo MCP Server] - 2026-12-07
 
 - Add Algomo to the official registry: set up and run Algomo's AI customer service and sales agent from your AI assistant. Hosted Streamable HTTP server at https://mcp.algomo.com/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
