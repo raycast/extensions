@@ -1,6 +1,6 @@
 # Home Assistant Changelog
 
-## [Fix camera grid freeze and refresh] - {PR_MERGE_DATE}
+## [Fix camera grid freeze and refresh] - 2026-12-07
 
 - Fix Raycast freezing when opening the Cameras command by passing snapshot file paths instead of base64 data URIs to the grid
 - Fix camera snapshots not refreshing by writing each snapshot to a new file and cleaning up old ones
