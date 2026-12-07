@@ -11,7 +11,7 @@ import {
 import { showFailureToast } from "@raycast/utils";
 import { actionStates } from "./azure/pipelines.ts";
 import { groupReviewsByRepository, matchesReviewVisibility } from "./azure/reviews.ts";
-import { reviewBadges } from "./review-votes.ts";
+import { newReviewBadge, reviewBadges } from "./review-votes.ts";
 import { statusIcon, useReviewVisibility, useMonitor } from "./ui.tsx";
 
 export default function MenuBar() {
@@ -20,6 +20,7 @@ export default function MenuBar() {
   const { visibility, toggles } = useReviewVisibility();
   const requests = snapshot?.rows.filter((row) => actionStates.has(row.state) && row.kind !== "Pipeline") ?? [];
   const reviews = snapshot?.reviews.filter((pr) => matchesReviewVisibility(pr, visibility)) ?? [];
+  const newReviews = new Set(snapshot?.newReviewKeys);
   const reviewCount = reviews.length;
   const badge = snapshot ? `${reviewCount}·${requests.length}` : "-·-";
   const syncTitle = loading
@@ -80,9 +81,12 @@ export default function MenuBar() {
           </MenuBarExtra.Section>
           <MenuBarExtra.Section title={`Pull Requests (${reviewCount})`}>
             {groupReviewsByRepository(reviews).map((repository) => (
-              <MenuBarExtra.Submenu key={repository.id} title={`${repository.name} (${repository.reviews.length})`}>
+              <MenuBarExtra.Submenu
+                key={repository.id}
+                title={`${repository.name} (${repository.reviews.length})${repository.reviews.some((pr) => newReviews.has(pr.key)) ? ` ${newReviewBadge.icon}` : ""}`}
+              >
                 {repository.reviews.map((pr) => {
-                  const badges = reviewBadges(pr);
+                  const badges = reviewBadges(pr, newReviews.has(pr.key));
                   return (
                     <MenuBarExtra.Item
                       key={pr.key}

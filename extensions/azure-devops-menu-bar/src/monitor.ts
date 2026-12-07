@@ -23,6 +23,7 @@ const approvalQueueVersion = 2;
 export interface Snapshot extends PipelineData {
   updated: number;
   reviews: Review[];
+  newReviewKeys?: string[];
   projectUrl: string;
   approvalQueueVersion?: number;
 }
@@ -327,6 +328,9 @@ export async function refresh(
       [...reviewData.values()],
       checksDeadline,
     );
+    const before = cached ? prior?.snapshot : undefined;
+    const knownReviews = before ? new Set(before.reviews.map(({ key }) => key)) : undefined;
+    const newReviewKeys = knownReviews ? reviewRows.map(({ key }) => key).filter((key) => !knownReviews.has(key)) : [];
     const snapshot: Snapshot = {
       ...pipelineData,
       notes: [
@@ -336,12 +340,12 @@ export async function refresh(
       ],
       updated: clock(),
       reviews: reviewRows.sort((a, b) => Date.parse(b.date) - Date.parse(a.date)),
+      ...(newReviewKeys.length && { newReviewKeys }),
       projectUrl: config.projectRoot,
       approvalQueueVersion,
     };
-    const connectionUnchanged = cached !== undefined;
     const events = transitions(
-      connectionUnchanged ? prior?.snapshot : undefined,
+      before,
       snapshot,
       (fingerprint) => store!.remember(scope, fingerprint),
       config.notifications,

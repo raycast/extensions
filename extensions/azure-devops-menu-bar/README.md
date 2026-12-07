@@ -36,6 +36,7 @@ After changing or clearing **PR-Only Projects**, reopen the menu to refresh with
 
 - The menu-bar badge shows the number of visible PRs and pipeline approvals or requests. PRs are grouped by repository.
 - Icons after each PR title show the votes on your direct and group review assignments, without repeating the same vote state.
+- A **NEW** icon marks PRs that appeared in the latest successful sync and their repository submenus. The next successful refresh clears the icon from those PRs. The first sync for a configuration establishes the list without marking existing PRs as new.
 - A warning icon means an enabled, required Azure DevOps branch policy failed, even if you approved the PR. Optional or pending checks don't trigger the warning.
 - **Filters** can show drafts or PRs you already approved. Both are hidden by default. A group approval is not treated as your personal vote.
 - **Filters → Hide Pull Requests with Failed Required Checks** is off by default. It hides only confirmed failures; PRs whose checks could not be read stay visible.

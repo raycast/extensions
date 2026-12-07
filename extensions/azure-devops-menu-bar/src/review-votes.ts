@@ -17,8 +17,11 @@ export function reviewVotes(pr: Pick<Review, "assignments">) {
 }
 
 const failedChecks = { icon: "\u26A0\uFE0F", label: "Required checks failed" };
+export const newReviewBadge = { icon: "\u{1F195}", label: "New in the latest refresh" };
 
-export function reviewBadges(pr: Pick<Review, "assignments" | "requiredChecks">) {
+export function reviewBadges(pr: Pick<Review, "assignments" | "requiredChecks">, isNew = false) {
   const badges = reviewVotes(pr);
-  return pr.requiredChecks === "failed" ? [...badges, failedChecks] : badges;
+  if (isNew) badges.unshift(newReviewBadge);
+  if (pr.requiredChecks === "failed") badges.push(failedChecks);
+  return badges;
 }

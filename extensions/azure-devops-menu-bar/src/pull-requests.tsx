@@ -23,6 +23,7 @@ export default function PullRequests() {
   const [search, setSearch] = useState("");
   const defaultApplied = useRef(false);
   const reviews = snapshot?.reviews ?? [];
+  const newReviews = new Set(snapshot?.newReviewKeys);
   useEffect(() => {
     if (!snapshot || defaultApplied.current) return;
     defaultApplied.current = true;
@@ -105,7 +106,10 @@ export default function PullRequests() {
               title={pr.title}
               icon={Icon.Code}
               accessories={[
-                ...reviewBadges(pr).map(({ icon, label }) => ({ text: icon, tooltip: label })),
+                ...reviewBadges(pr, newReviews.has(pr.key)).map(({ icon, label }) => ({
+                  text: icon,
+                  tooltip: label,
+                })),
                 { tag: pr.draft ? "Draft" : "Ready", tooltip: `${branchName(pr.source)} → ${branchName(pr.target)}` },
               ]}
               actions={
