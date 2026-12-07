@@ -64,7 +64,7 @@ export default function AddVersionForm({ secretId, projectId, gcloudPath, onVers
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Add Version" icon="➕" onSubmit={handleSubmit} />
-          <Action title="Cancel" onAction={pop} shortcut={{ modifiers: ["cmd"], key: "k" }} />
+          <Action title="Cancel" onAction={pop} />
         </ActionPanel>
       }
     >
