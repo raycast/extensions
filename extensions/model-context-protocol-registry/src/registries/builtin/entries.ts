@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "fundingdata",
+    title: "FundingData",
+    description:
+      "Startup funding rounds, companies and investors worldwide; every record carries its sources. Look up one company's funding history or one investor's activity, search rounds by sector, stage, geography and period, read one round with its evidence (the source each field was read from), list acquisitions, IPOs, fund closes and public grants, resolve a free-text name, read mutual funds' fair-value marks on private companies (SEC N-PORT) and SEC Form D placements that no press-reported round matches, and report a wrong field. 10 tools, each with a title and read-only, destructive and open-world hints. Official server run by FundingData. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration and PKCE) or a FundingData API key as a Bearer header. A FundingData account is required; fund_marks and the full unreported_filings list need a paid plan, the other tools work on every plan, the Free plan too, and calls count against the plan's monthly records. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://fundingdata.com/icon-512.png",
+    homepage: "https://fundingdata.com/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://fundingdata.com/mcp"],
+    },
+    remoteUrl: "https://fundingdata.com/mcp",
+  },
+  {
     name: "omnisocials",
     title: "OmniSocials",
     description:
