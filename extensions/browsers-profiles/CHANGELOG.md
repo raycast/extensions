@@ -1,6 +1,6 @@
 # Raycast Browsers Profiles
 
-## [Fix browsers filter with spaces] - {PR_MERGE_DATE}
+## [Fix browsers filter with spaces] - 2026-12-07
 
 - Trim whitespace and ignore empty entries in the "Browsers Filter" preference, so values like `Chrome, Firefox` match every listed browser
 
