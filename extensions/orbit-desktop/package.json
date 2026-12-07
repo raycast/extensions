@@ -1,0 +1,81 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "orbit-desktop",
+  "title": "Orbit Desktop",
+  "description": "Search projects, tasks, and documents, capture tasks and notes, and review dependency findings with the required Orbit Desktop app.",
+  "icon": "orbit.png",
+  "author": "capten_masin",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Developer Tools",
+    "Productivity"
+  ],
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.22.2"
+  },
+  "commands": [
+    {
+      "name": "search-projects",
+      "title": "Search Projects",
+      "description": "Search Orbit projects and open them in Orbit.",
+      "mode": "view",
+      "subtitle": "Orbit Desktop"
+    },
+    {
+      "name": "quick-add-task",
+      "title": "Quick Add Task",
+      "description": "Add a task to a project and column in Orbit.",
+      "mode": "view",
+      "subtitle": "Orbit Desktop"
+    },
+    {
+      "name": "search-content",
+      "title": "Search Tasks & Documents",
+      "description": "Search project tasks and documents with previews and direct links.",
+      "mode": "view",
+      "subtitle": "Orbit Desktop"
+    },
+    {
+      "name": "append-to-scratchpad",
+      "title": "Append to Scratchpad",
+      "description": "Append selected text or a quick note to a project scratchpad.",
+      "mode": "view",
+      "subtitle": "Orbit Desktop"
+    },
+    {
+      "name": "needs-attention",
+      "title": "Needs Attention",
+      "description": "Review saved security findings and outdated dependency checks.",
+      "mode": "view",
+      "subtitle": "Orbit Desktop"
+    }
+  ],
+  "scripts": {
+    "dev": "ray develop",
+    "build": "ray build -e dist",
+    "lint": "ray lint",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write src package.json tsconfig.json eslint.config.js",
+    "bundle": "ray bundle -o orbit-desktop.rayext",
+    "publish": "ray publish"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/client": "^2.4.0",
+    "@raycast/api": "^2.14.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.16.0",
+    "prettier": "^3.0.0",
+    "typescript": "~6.0.3"
+  },
+  "access": "public"
+}

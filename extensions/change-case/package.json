@@ -20,7 +20,8 @@
     "chrismessina",
     "alexi.build",
     "just_me",
-    "0xdhrv"
+    "0xdhrv",
+    "radouane-tamouss"
   ],
   "keywords": [
     "text",
@@ -204,7 +205,7 @@
       "type": "checkbox",
       "default": false,
       "title": "Behavior",
-      "description": "Keep the original casing as input to Capital Case, Title Case, and Sentence Case.",
+      "description": "Keep the original casing as input to Capital Case and Title Case.",
       "label": "Preserve Casing",
       "required": true
     },
