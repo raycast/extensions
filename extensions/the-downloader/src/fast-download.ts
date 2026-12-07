@@ -15,7 +15,7 @@ import {
   showToast,
 } from "@raycast/api";
 import { detectSource, isSpotify, isYouTube, SPOTIFY_REFUSAL } from "./lib/detect.js";
-import { ALLOW_CHANNEL_DOWNLOAD, galleryLimits, playlistMaxItems, playlistSleep } from "./lib/limits.js";
+import { allowChannelDownload, galleryLimits, playlistMaxItems, playlistSleep } from "./lib/limits.js";
 import {
   checkYouTubeRateLimit,
   isYouTubeChannelUrl,
@@ -384,7 +384,7 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
       primaryAction: { title: "Open Extension Preferences", onAction: () => openExtensionPreferences() },
     });
   }
-  if (!ALLOW_CHANNEL_DOWNLOAD && isYouTubeChannelUrl(url)) {
+  if (!allowChannelDownload() && isYouTubeChannelUrl(url)) {
     return showToast({
       style: Toast.Style.Failure,
       title: "Channel Downloads Not Supported",

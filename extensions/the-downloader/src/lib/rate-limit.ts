@@ -2,11 +2,11 @@ import { LocalStorage } from "@raycast/api";
 import { Format, Video } from "../types.js";
 import { isYouTube } from "./detect.js";
 import {
-  LIMITS_ENABLED,
   YOUTUBE_COOLDOWN_MS,
   YOUTUBE_HOURLY_LIMIT,
   YOUTUBE_WINDOW_MS,
   YouTubeSessionKind,
+  limitsEnabled,
 } from "./limits.js";
 import { normalizeUrl } from "./url.js";
 
@@ -188,7 +188,7 @@ export async function checkYouTubeRateLimit(opts: {
 }): Promise<RateLimitCheck> {
   const now = opts.now ?? Date.now();
   const spec = opts.cookiesFromBrowser?.trim();
-  if (!LIMITS_ENABLED || !isYouTube(opts.url)) {
+  if (!limitsEnabled() || !isYouTube(opts.url)) {
     return { allowed: true, session: detectYouTubeSession(spec, opts.video) };
   }
 
@@ -276,7 +276,7 @@ export async function recordYouTubeDownload(opts: {
   video?: Pick<Video, "formats">;
   now?: number;
 }): Promise<void> {
-  if (!LIMITS_ENABLED || !isYouTube(opts.url)) return;
+  if (!limitsEnabled() || !isYouTube(opts.url)) return;
   const now = opts.now ?? Date.now();
   const count = Math.max(1, Math.floor(opts.count ?? 1));
   const spec = opts.cookiesFromBrowser?.trim();
@@ -324,7 +324,7 @@ export async function recordYouTubeRateLimitHit(opts: {
   video?: Pick<Video, "formats">;
   now?: number;
 }): Promise<CooldownNotice | undefined> {
-  if (!LIMITS_ENABLED || !isYouTube(opts.url)) return undefined;
+  if (!limitsEnabled() || !isYouTube(opts.url)) return undefined;
   const now = opts.now ?? Date.now();
   const spec = opts.cookiesFromBrowser?.trim();
   const state = await loadState();

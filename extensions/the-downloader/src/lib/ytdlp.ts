@@ -200,12 +200,14 @@ export function buildPlaylistArgs(o: {
   forceIpv4?: boolean;
   denoPath?: string;
   cookiesFromBrowser?: string;
+  limit?: number;
 }): string[] {
+  const limit = o.limit ?? PLAYLIST_PICK_LIMIT;
   return [
     "--flat-playlist",
     // One more than is listed, to know whether there are more.
     "--playlist-end",
-    String(PLAYLIST_PICK_LIMIT + 1),
+    String(limit + 1),
     ...(o.forceIpv4 ? ["--force-ipv4"] : []),
     ...(o.denoPath ? ["--js-runtimes", `deno:${o.denoPath}`] : []),
     ...cookieArgs(o.cookiesFromBrowser),
@@ -217,7 +219,7 @@ export function buildPlaylistArgs(o: {
 }
 
 /** Read `--flat-playlist --dump-single-json` output. Entries keep their place in the playlist as `index`. */
-export function parsePlaylist(json: unknown): PlaylistInfo {
+export function parsePlaylist(json: unknown, limit = PLAYLIST_PICK_LIMIT): PlaylistInfo {
   const list = json as { title?: unknown; entries?: unknown } | null;
   const all = Array.isArray(list?.entries) ? list.entries : [];
   const listTitle = typeof list?.title === "string" && list.title.trim() ? list.title.trim() : undefined;
@@ -233,7 +235,7 @@ export function parsePlaylist(json: unknown): PlaylistInfo {
     });
     return { title: listTitle, entries: [], truncated: false, lists };
   }
-  const entries = all.slice(0, PLAYLIST_PICK_LIMIT).map((entry, i): PlaylistEntry => {
+  const entries = all.slice(0, limit).map((entry, i): PlaylistEntry => {
     const e = (entry ?? {}) as { title?: unknown; duration?: unknown; id?: unknown };
     const title = typeof e.title === "string" && e.title.trim() ? e.title.trim() : undefined;
     return {
@@ -242,7 +244,7 @@ export function parsePlaylist(json: unknown): PlaylistInfo {
       duration: typeof e.duration === "number" && e.duration > 0 ? e.duration : undefined,
     };
   });
-  return { title: listTitle, entries, truncated: all.length > PLAYLIST_PICK_LIMIT };
+  return { title: listTitle, entries, truncated: all.length > limit };
 }
 
 /** List the videos of a playlist or channel link (see `buildPlaylistArgs`). */
@@ -251,10 +253,11 @@ export async function fetchPlaylist(
   url: string,
   forceIpv4: boolean,
   denoPath?: string,
-  opts?: ProbeOptions,
+  opts?: ProbeOptions & { limit?: number },
 ): Promise<PlaylistInfo> {
-  const args = buildPlaylistArgs({ url, forceIpv4, denoPath, cookiesFromBrowser: opts?.cookiesFromBrowser });
-  return parsePlaylist(extractDumpJson<unknown>(await runForJson(ytdlPath, args, opts)));
+  const limit = opts?.limit ?? PLAYLIST_PICK_LIMIT;
+  const args = buildPlaylistArgs({ url, forceIpv4, denoPath, cookiesFromBrowser: opts?.cookiesFromBrowser, limit });
+  return parsePlaylist(extractDumpJson<unknown>(await runForJson(ytdlPath, args, opts)), limit);
 }
 
 const LIVE_STATUSES = new Set(["is_live", "is_upcoming", "post_live"]);

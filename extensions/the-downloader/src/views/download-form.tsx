@@ -37,7 +37,6 @@ import {
 import { composeVideoFormat } from "../lib/video-format.js";
 import {
   LiveStreamError,
-  PLAYLIST_PICK_LIMIT,
   PlaylistInfo,
   suffixedTemplateIn,
   fetchPlaylist,
@@ -54,9 +53,10 @@ import { audioLanguages, languageSuffix, takesAudioLanguage } from "../lib/audio
 import { parseSubtitleValue, subtitleTracks, subtitleValue } from "../lib/subtitles.js";
 import { getVideoExtras } from "../lib/config.js";
 import {
-  ALLOW_CHANNEL_DOWNLOAD,
+  allowChannelDownload,
   galleryLimits,
   playlistMaxItems,
+  playlistPickLimit,
   playlistSleep,
   subtitleSleepSec,
 } from "../lib/limits.js";
@@ -469,6 +469,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
             signal: listAbortable.current?.signal,
             timeoutMs: getIdleTimeoutMs(),
             cookiesFromBrowser: detectSource(u) === "video" ? getVideoExtras().cookiesFromBrowser : undefined,
+            limit: playlistPickLimit(),
           },
         );
         return { url: u, list };
@@ -591,11 +592,12 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     if (metaReady && video && asPlaylist) {
       statusLabel = "Playlist";
       statusText = listTitle;
+      const pickLimit = playlistPickLimit();
       const count = playlist?.lists
         ? `${playlist.lists.length} lists`
         : playlist
           ? playlist.truncated
-            ? `more than ${PLAYLIST_PICK_LIMIT} videos`
+            ? `more than ${pickLimit} videos`
             : plural(playlist.entries.length, "video")
           : video.playlist_count
             ? plural(video.playlist_count, "video")
@@ -973,7 +975,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     const picked = ((values.playlistItems as string[] | undefined) ?? []).map(Number).filter(Number.isInteger);
     const maxItems = asPlaylist ? playlistMaxItems(ft === "audio" ? "audio" : "video") : undefined;
     const noun = ft === "audio" ? "file" : "video";
-    if (!ALLOW_CHANNEL_DOWNLOAD && asPlaylist && (playlist?.lists?.length || isYouTubeChannelUrl(submitUrl))) {
+    if (!allowChannelDownload() && asPlaylist && (playlist?.lists?.length || isYouTubeChannelUrl(submitUrl))) {
       await showToast({
         style: Toast.Style.Failure,
         title: "Channel Downloads Not Supported",
@@ -1430,13 +1432,13 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
               title="Videos"
               placeholder={
                 maxPlaylistForForm && (playlist.truncated || playlist.entries.length > maxPlaylistForForm)
-                  ? `First ${maxPlaylistForForm} of ${playlist.truncated ? `${PLAYLIST_PICK_LIMIT}+` : playlist.entries.length} videos`
+                  ? `First ${maxPlaylistForForm} of ${playlist.truncated ? `${playlistPickLimit()}+` : playlist.entries.length} videos`
                   : `All ${playlist.truncated ? "" : `${playlist.entries.length} `}videos`
               }
               info={
                 maxPlaylistForForm
-                  ? `Leave empty for the first ${maxPlaylistForForm}, or pick up to ${maxPlaylistForForm} ${filetype === "audio" ? "tracks" : "videos"} per download.${playlist.truncated ? ` Only the first ${PLAYLIST_PICK_LIMIT} are listed.` : ""}`
-                  : `Leave empty to download the whole playlist, or pick the videos you want.${playlist.truncated ? ` Only the first ${PLAYLIST_PICK_LIMIT} are listed.` : ""}`
+                  ? `Leave empty for the first ${maxPlaylistForForm}, or pick up to ${maxPlaylistForForm} ${filetype === "audio" ? "tracks" : "videos"} per download.${playlist.truncated ? ` Only the first ${playlistPickLimit()} are listed.` : ""}`
+                  : `Leave empty to download the whole playlist, or pick the videos you want.${playlist.truncated ? ` Only the first ${playlistPickLimit()} are listed.` : ""}`
               }
             >
               {playlist.entries.map((entry) => (
@@ -1452,7 +1454,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
             <Form.Description
               title="Videos"
               text={
-                ALLOW_CHANNEL_DOWNLOAD
+                allowChannelDownload()
                   ? `This link holds ${playlist.lists.length} lists (${playlist.lists.slice(0, 4).join(", ")}${playlist.lists.length > 4 ? "…" : ""}), and all of them will be downloaded. To pick single videos, paste one list's own link — a channel's Videos tab, say.`
                   : "Downloading an entire channel isn't supported. Paste a link to a single video or a single playlist instead."
               }

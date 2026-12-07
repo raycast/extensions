@@ -719,6 +719,15 @@
       "required": false
     },
     {
+      "name": "disableDownloadLimits",
+      "title": "Advanced: Disable Download Limits",
+      "label": "Turn off built-in rate limits and caps (not recommended)",
+      "description": "Use at your own risk — not recommended. Turns off the hourly YouTube safety limit (15/hr guest, 30/hr signed in), protective cooldowns, playlist and gallery caps, channel restrictions, and polite delays. Turning this on can trigger IP rate limits or temporary YouTube account blocks across all your devices.",
+      "type": "checkbox",
+      "default": false,
+      "required": false
+    },
+    {
       "name": "homebrewPath",
       "title": "Advanced: Homebrew Path (macOS)",
       "description": "Change only if Homebrew is somewhere else (`which brew` shows where). Not used on Windows.",

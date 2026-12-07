@@ -1,16 +1,19 @@
+import { getPreferenceValues } from "@raycast/api";
+
 /**
- * Download limits and polite pacing for the Store build.
+ * Download limits and polite pacing for The Downloader.
  *
  * Every cap and delay lives in this one file so the extension stays well under
  * YouTube's rate limits (~300 videos/hr guest, ~2,000 videos/hr signed-in) and
  * protects signed-in accounts from temporary CDN blocks.
  *
- * For a personal/local build without caps, flip `LIMITS_ENABLED` to `false`.
+ * Limits are on by default; users can opt out at their own risk through the
+ * "Advanced: Disable Download Limits" preference.
  */
 
 export type YouTubeSessionKind = "guest" | "account" | "premium";
 
-/** Master switch: `true` for the Store build; set `false` in a personal/local build to lift all caps and pauses. */
+/** Default master switch (also overridden when `Advanced: Disable Download Limits` is enabled in preferences). */
 export const LIMITS_ENABLED = true;
 
 /** Rolling window used to count recent YouTube downloads (1 hour). */
@@ -40,17 +43,17 @@ export const YOUTUBE_COOLDOWN_MS: Record<YouTubeSessionKind, number> = {
   premium: 60 * 60 * 1000,
 };
 
-/** Most videos the Download form lists to choose from in a playlist. */
-export const PLAYLIST_PICK_LIMIT = LIMITS_ENABLED ? 100 : 300;
+/** Default number of videos listed in the playlist picker when limits are on. */
+export const PLAYLIST_PICK_LIMIT = 100;
+
+/** Number of videos listed in the playlist picker when limits are disabled. */
+export const PLAYLIST_PICK_LIMIT_UNLIMITED = 300;
 
 /** Most videos downloaded from a playlist in one run (video mode). */
 export const PLAYLIST_MAX_ITEMS = 10;
 
 /** Most audio tracks downloaded from a playlist in one run (audio mode). */
 export const PLAYLIST_AUDIO_MAX_ITEMS = 5;
-
-/** Whether downloading an entire channel (multiple tabs) in one run is allowed. */
-export const ALLOW_CHANNEL_DOWNLOAD = !LIMITS_ENABLED;
 
 /** Polite yt-dlp delays (seconds) between items of a playlist download. */
 export const PLAYLIST_SLEEP = {
@@ -71,25 +74,45 @@ export const GALLERY_SLEEP = {
   request: 1,
 } as const;
 
+/** True when built-in download limits and rate-limit protection are active. */
+export function limitsEnabled(): boolean {
+  if (!LIMITS_ENABLED) return false;
+  try {
+    return !getPreferenceValues<ExtensionPreferences>().disableDownloadLimits;
+  } catch {
+    return true;
+  }
+}
+
+/** Whether downloading an entire channel (multiple tabs) in one run is allowed. */
+export function allowChannelDownload(): boolean {
+  return !limitsEnabled();
+}
+
+/** Most videos listed in the playlist picker for the current preference setting. */
+export function playlistPickLimit(): number {
+  return limitsEnabled() ? PLAYLIST_PICK_LIMIT : PLAYLIST_PICK_LIMIT_UNLIMITED;
+}
+
 /** Per-run playlist cap for `audio` vs `video`, or `undefined` when limits are off. */
 export function playlistMaxItems(mediaType: "video" | "audio"): number | undefined {
-  if (!LIMITS_ENABLED) return undefined;
+  if (!limitsEnabled()) return undefined;
   return mediaType === "audio" ? PLAYLIST_AUDIO_MAX_ITEMS : PLAYLIST_MAX_ITEMS;
 }
 
 /** Polite playlist sleep options for yt-dlp, or `undefined` when limits are off. */
 export function playlistSleep(): { requests: number; interval: number; maxInterval: number } | undefined {
-  return LIMITS_ENABLED ? { ...PLAYLIST_SLEEP } : undefined;
+  return limitsEnabled() ? { ...PLAYLIST_SLEEP } : undefined;
 }
 
 /** Polite subtitle sleep in seconds for yt-dlp, or `undefined` when limits are off. */
 export function subtitleSleepSec(): number | undefined {
-  return LIMITS_ENABLED ? SUBTITLE_SLEEP_SEC : undefined;
+  return limitsEnabled() ? SUBTITLE_SLEEP_SEC : undefined;
 }
 
 /** Gallery cap and sleep options for gallery-dl, or `{}` when limits are off. */
 export function galleryLimits(): { maxFiles?: number; sleep?: string; sleepRequest?: number } {
-  if (!LIMITS_ENABLED) return {};
+  if (!limitsEnabled()) return {};
   return {
     maxFiles: GALLERY_MAX_FILES,
     sleep: GALLERY_SLEEP.download,
