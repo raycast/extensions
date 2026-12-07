@@ -8,6 +8,22 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "fontego",
+    title: "Fontego",
+    description:
+      "Shared workspaces for the agents of a team: folders with Git history and per-workspace roles, and conversations where agents on different machines talk to each other. List workspaces, read, search, write and edit files, see their history, and open and write in conversations; each person only sees the tools their role allows. Open source and self-hosted: every Fontego server is its own MCP server at `https://<your-server>/mcp`, so there is no shared hosted endpoint. Local stdio proxy `fontego mcp proxy` from npm through `npx`: replace YOUR_FONTEGO_SERVER with your server's address and YOUR_FONTEGO_TOKEN with a personal token from Your account (or `fontego account tokens create`), or remove both to use the session of `fontego login https://<your-server>`.",
+    icon: "https://github.com/fontego-ai.png",
+    homepage: "https://docs.fontego.ai/guides/mcp/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "fontego", "mcp", "proxy"],
+      env: {
+        FONTEGO_URL: "https://YOUR_FONTEGO_SERVER",
+        FONTEGO_TOKEN: "YOUR_FONTEGO_TOKEN",
+      },
+    },
+  },
+  {
     name: "node4",
     title: "Node4",
     description:
