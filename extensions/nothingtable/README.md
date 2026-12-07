@@ -18,13 +18,3 @@ The extension reads `~/Library/Application Support/com.nothingtable.app/connecti
 
 It opens a connection with the app's link `nothingtable://connect?id=<connection id>`, adding `&window=new` for a new window. NothingTable 0.1.26 and later understand it. With an older app, the extension opens the app and says to update.
 
-## Development
-
-```sh
-npm install
-npm run dev        # ray develop: the extension appears in Raycast and reloads on save
-npm run build      # ray build
-npm run lint       # ray lint (ESLint, Prettier, package.json)
-npm run typecheck
-npm run publish    # ray publish: opens a pull request on raycast/extensions
-```
