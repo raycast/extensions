@@ -13,10 +13,13 @@ import { useCalendars } from "./components/calendar-fields";
 import { SearchView } from "./components/search-view";
 import { refusalView } from "./components/states";
 import { reassignProvider } from "./lib/oauth";
-import { ApiError, getSchedule, getScheduleRange } from "./lib/api";
+import { ApiError, countInbox, getSchedule, getScheduleRange, inboxCountLabel } from "./lib/api";
 import { showApiError } from "./lib/feedback";
+import { crossShortcut } from "./lib/shortcuts";
 import { addDaysISO, relativeDayLabel, todayISO } from "./lib/format";
 import {
+  groupNames,
+  taskGroupId,
   buildRangeAgenda,
   buildTodayModel,
   collectAgendaFilters,
@@ -87,7 +90,7 @@ function ScopeToggle(props: { scope: AgendaScope; onToggle: () => void }) {
     <Action
       title={props.scope === "day" ? "Show Week" : "Show Day"}
       icon={props.scope === "day" ? Icon.Calendar : Icon.Sun}
-      shortcut={{ modifiers: ["cmd", "shift"], key: "w" }}
+      shortcut={crossShortcut({ modifiers: ["cmd", "shift"], key: "w" })}
       onAction={props.onToggle}
     />
   );
@@ -117,7 +120,8 @@ function SearchAction() {
     <Action.Push
       title="Search Blocks…"
       icon={Icon.MagnifyingGlass}
-      shortcut={{ modifiers: ["cmd"], key: "f" }}
+      // Raycast on Windows binds ctrl+f to the Emacs "move right" key by default.
+      shortcut={crossShortcut({ modifiers: ["cmd"], key: "f" }, { modifiers: ["ctrl", "shift"], key: "f" })}
       target={<SearchView />}
     />
   );
@@ -184,13 +188,13 @@ function DayView(props: { scope: AgendaScope; onToggleScope: () => void; kind: K
           <Action
             title="Previous Day"
             icon={Icon.ArrowLeft}
-            shortcut={{ modifiers: ["cmd"], key: "arrowLeft" }}
+            shortcut={crossShortcut({ modifiers: ["cmd"], key: "arrowLeft" })}
             onAction={() => goToDay(-1)}
           />
           <Action
             title="Next Day"
             icon={Icon.ArrowRight}
-            shortcut={{ modifiers: ["cmd"], key: "arrowRight" }}
+            shortcut={crossShortcut({ modifiers: ["cmd"], key: "arrowRight" })}
             onAction={() => goToDay(1)}
           />
           <ScopeToggle scope={props.scope} onToggle={props.onToggleScope} />
@@ -224,7 +228,8 @@ function DayView(props: { scope: AgendaScope; onToggleScope: () => void; kind: K
   const isEmpty = model ? filtered.every(([, events]) => events.length === 0) : Boolean(data?.ok && !isLoading);
   const totalEvents = model ? sections.reduce((sum, key) => sum + model.sections[key].length, 0) : 0;
   const isFiltered = (filter !== "all" || hideNonBlocking || hideReference) && totalEvents > 0;
-  const backlogCount = data?.ok ? (data.data.backlogCount ?? 0) : 0;
+  // A task row names its group, also when the filter hides the group row.
+  const groupsOfDay = groupNames(model ? sections.flatMap((key) => model.sections[key]) : []);
 
   return (
     <List
@@ -273,6 +278,7 @@ function DayView(props: { scope: AgendaScope; onToggleScope: () => void; kind: K
                   calendars={calendars}
                   defaultCalendarId={defaultCalendarId}
                   isShowingDetail={showingDetail}
+                  groupName={groupsOfDay.get(taskGroupId(event) ?? "")}
                   actions={
                     <AgendaActions
                       event={event}
@@ -284,6 +290,7 @@ function DayView(props: { scope: AgendaScope; onToggleScope: () => void; kind: K
                       lastUndoToken={lastUndoToken}
                       runUndo={runUndo}
                       nav={navSection()}
+                      onChanged={revalidate}
                     />
                   }
                 />
@@ -318,19 +325,30 @@ function DayView(props: { scope: AgendaScope; onToggleScope: () => void; kind: K
                 icon={Icon.Plus}
                 onAction={() => launchCommand({ name: "add", type: LaunchType.UserInitiated, context: { date } })}
               />
-              {backlogCount > 0 && (
-                <Action
-                  title={`Open Inbox (${backlogCount})`}
-                  icon={Icon.Tray}
-                  onAction={() => launchCommand({ name: "inbox", type: LaunchType.UserInitiated })}
-                />
-              )}
+              <OpenInboxAction />
               {navSection()}
             </ActionPanel>
           }
         />
       )}
     </List>
+  );
+}
+
+/**
+ * "Open Inbox (N)" on an empty day. GET /schedule has no Inbox count, so the
+ * action reads it. An empty Inbox or a failed read hides the action.
+ */
+function OpenInboxAction() {
+  const { data } = useCachedPromise(countInbox, []);
+  const label = data?.ok ? inboxCountLabel(data.data) : undefined;
+  if (!label) return null;
+  return (
+    <Action
+      title={`Open Inbox (${label})`}
+      icon={Icon.Tray}
+      onAction={() => launchCommand({ name: "inbox", type: LaunchType.UserInitiated })}
+    />
   );
 }
 
@@ -413,6 +431,8 @@ function WeekView(props: { scope: AgendaScope; onToggleScope: () => void; kind: 
     events: day.model.events.filter((e) => passesKindFilter(e, hideNonBlocking, hideReference)),
   }));
   const hasAnyEvent = filteredDays.some((f) => f.events.length > 0);
+  // The week keeps an overnight group on its first day only, so read the names from every day.
+  const weekGroups = groupNames(days.flatMap((day) => day.model.events));
 
   function navSection() {
     return (
@@ -476,6 +496,7 @@ function WeekView(props: { scope: AgendaScope; onToggleScope: () => void; kind: 
                 calendars={calendars}
                 defaultCalendarId={defaultCalendarId}
                 isShowingDetail={showingDetail}
+                groupName={weekGroups.get(taskGroupId(event) ?? "")}
                 actions={
                   <AgendaActions
                     event={event}
@@ -487,6 +508,7 @@ function WeekView(props: { scope: AgendaScope; onToggleScope: () => void; kind: 
                     lastUndoToken={lastUndoToken}
                     runUndo={runUndo}
                     nav={navSection()}
+                    onChanged={revalidate}
                   />
                 }
               />

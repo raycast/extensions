@@ -65,9 +65,10 @@ export function SearchView(props: { initialQuery?: string }) {
           {rows.map((event) => (
             <List.Item
               key={`${event.id}-${event.start}`}
-              icon={Icon.Calendar}
+              icon={event.isGroup === true ? Icon.Layers : Icon.Calendar}
               title={event.name || "(untitled)"}
-              accessories={[{ text: formatEventTime(event) }]}
+              // A group takes no time; the web search marks it the same way (reassign#1960).
+              accessories={[...(event.isGroup === true ? [{ tag: "Group" }] : []), { text: formatEventTime(event) }]}
               actions={
                 <ActionPanel>
                   <Action.OpenInBrowser
