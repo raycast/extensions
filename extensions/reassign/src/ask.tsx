@@ -5,10 +5,7 @@ import { AskPreview } from "./components/ask-preview";
 import { MAX_COMMAND_INPUT } from "./lib/wire";
 import { reassignProvider } from "./lib/oauth";
 
-// raycast-env.d.ts gets Arguments.Ask only after "ray build", so the type is local.
-type AskArguments = { text?: string };
-
-function Command(props: LaunchProps<{ arguments: AskArguments }>) {
+function Command(props: LaunchProps<{ arguments: Arguments.Ask }>) {
   const text = props.arguments?.text?.trim() ?? "";
   // No date: the server then uses the day of the account, not the day of this device.
   // A text over the server limit opens the form, which says so on submit.
