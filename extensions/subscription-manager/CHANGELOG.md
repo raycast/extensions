@@ -1,5 +1,9 @@
 # Subscription Manager Changelog
 
+## [Exchange Rate Fallback] - {PR_MERGE_DATE}
+
+- Exchange rates are read from a second host when Frankfurter fails, so totals keep converting foreign-currency subscriptions.
+
 ## [Customization Improvements] - 2026-12-02
 
 - Added reusable custom services, custom categories, and custom lists.
