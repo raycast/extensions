@@ -6,7 +6,7 @@
 <p align="center"><b>The whole world, live, one keystroke away.</b><br><sub>We compute the future.</sub></p>
 
 <p align="center">
-  <a href="https://lumantir.com/en/agente/"><img alt="Get your key" src="https://img.shields.io/badge/get%20your%20key-lumantir.com-F0A019?style=flat-square&labelColor=0F0E0D"></a>
+  <a href="https://lumantir.com/en/agent/"><img alt="Get your key" src="https://img.shields.io/badge/get%20your%20key-lumantir.com-F0A019?style=flat-square&labelColor=0F0E0D"></a>
   <img alt="Raycast" src="https://img.shields.io/badge/raycast-extension-FAFAF9?style=flat-square&labelColor=0F0E0D">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-85827C?style=flat-square&labelColor=0F0E0D">
 </p>
@@ -37,7 +37,7 @@
 ## Install
 
 1. Install **Lumantir** from the Raycast Store.
-2. Copy your `lum_...` key from **[lumantir.com/en/agente](https://lumantir.com/en/agente/)**.
+2. Copy your `lum_...` key from **[lumantir.com/en/agent](https://lumantir.com/en/agent/)**.
 3. Open any Lumantir command; Raycast asks for the key once and keeps it in its encrypted preferences.
 
 ## Commands
@@ -58,7 +58,7 @@ Every call goes to `https://lumantir.com/mcp` over HTTPS with your key. Nothing 
 
 ## License
 
-MIT for this code. The answers belong to Lumantir and follow the [terms of use](https://lumantir.com/en/agente/#termos): personal or internal use, no resale, no model training.
+MIT for this code. The answers belong to Lumantir and follow the [terms of use](https://lumantir.com/en/agent/#termos): personal or internal use, no resale, no model training.
 
 ---
 
