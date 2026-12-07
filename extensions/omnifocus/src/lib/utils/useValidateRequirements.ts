@@ -32,13 +32,13 @@ export function useValidateRequirements(): RequirementValidation {
       return {
         check: false,
         loading: false,
-        error: "Omnifocus must be installed",
+        error: "OmniFocus must be installed",
       };
     } else if (!isPro) {
       return {
         check: false,
         loading: false,
-        error: "An active Omnifocus Pro subsription is required",
+        error: "An active OmniFocus Pro subscription is required",
       };
     }
   }

@@ -1,0 +1,124 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "4pda",
+  "title": "4PDA",
+  "description": "Search 4PDA forums, browse topics and subforums, read tech news and DevDB specs, and manage favorites, mentions, and QMS messages.",
+  "icon": "extension-icon.png",
+  "author": "ooodnakov",
+  "platforms": [
+    "Windows",
+    "macOS"
+  ],
+  "categories": [
+    "News",
+    "Web",
+    "Communication"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "search-forum",
+      "title": "Search Forum",
+      "subtitle": "4PDA",
+      "description": "Search 4PDA forum topics and posts with sort and forum filters and read threads",
+      "mode": "view"
+    },
+    {
+      "name": "browse-forums",
+      "title": "Browse Forums",
+      "subtitle": "4PDA",
+      "description": "Browse 4PDA forum categories, subforums, and topics with paginated post reading",
+      "mode": "view"
+    },
+    {
+      "name": "news-and-devices",
+      "title": "News & Devices",
+      "subtitle": "4PDA",
+      "description": "Read the latest 4PDA tech news articles and search DevDB smartphone and device specifications",
+      "mode": "view"
+    },
+    {
+      "name": "my-4pda",
+      "title": "My 4PDA",
+      "subtitle": "4PDA",
+      "description": "Access your 4PDA favorites, mentions, QMS private messages, and session cookies",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "sessionCookies",
+      "type": "password",
+      "required": false,
+      "title": "Session Cookies",
+      "placeholder": "member_id=...; pass_hash=...",
+      "description": "Optional 4pda.to cookies (raw Cookie header, Cookie-Editor JSON, or Netscape cookies.txt) for authenticated search, favorites, mentions, QMS, and posting. You can also manage cookies inside My 4PDA."
+    },
+    {
+      "name": "cookieFilePath",
+      "type": "file",
+      "required": false,
+      "title": "Cookie File",
+      "description": "Optional local JSON or Netscape cookies.txt file containing 4pda.to cookies, used as a fallback if Session Cookies and saved My 4PDA session cookies are empty."
+    },
+    {
+      "name": "userAgent",
+      "type": "textfield",
+      "required": false,
+      "title": "Custom User-Agent",
+      "placeholder": "Paste your browser User-Agent string (optional)",
+      "description": "Optional browser User-Agent string matching your cf_clearance cookie when Cloudflare challenges requests."
+    },
+    {
+      "name": "proxyUrl",
+      "type": "textfield",
+      "required": false,
+      "title": "HTTP Proxy URL",
+      "placeholder": "http://127.0.0.1:8080",
+      "description": "Optional HTTP or HTTPS proxy URL used to tunnel connections to 4pda.to."
+    },
+    {
+      "name": "defaultSpoilersMode",
+      "type": "dropdown",
+      "required": false,
+      "default": "summary",
+      "title": "Topic Spoilers",
+      "description": "Default display mode for spoilers when reading forum posts.",
+      "data": [
+        {
+          "title": "Summary (Compact)",
+          "value": "summary"
+        },
+        {
+          "title": "Expand All",
+          "value": "expand"
+        },
+        {
+          "title": "Hide Spoilers",
+          "value": "none"
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.13.1",
+    "@raycast/utils": "^2.3.3",
+    "cheerio": "^1.0.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^9.39.0",
+    "prettier": "^3.5.0",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish",
+    "typecheck": "tsc --noEmit"
+  }
+}

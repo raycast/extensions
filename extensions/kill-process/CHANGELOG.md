@@ -1,5 +1,34 @@
 # Kill Process Changelog
 
+## [Crash Fix and Windows Improvements] - 2026-12-03
+
+- Fixed the command ending in "Something went wrong" (`Request timeout after 5000ms`) when Raycast answers a render late, which happens on a busy machine or while the Raycast window is hidden: a late answer no longer ends the command, the list simply updates on the next refresh
+- The list renders only what fits in the Raycast window (12 rows) and loads more as you scroll, and each refresh updates it once instead of several times, which sends Raycast a small fraction of the data it used to
+- Processes with the same CPU or memory usage keep their order between refreshes, and the selected process stays selected and on screen when a refresh reorders the list
+- Fixed a crash when the search text contained characters such as `(` or `+` while **Search Process Paths** was enabled
+- **Search Process Paths** now matches anywhere in the executable path, so it also works on Windows
+- Removed the brief "No Processes Found" flash when the command opens
+- Apps that have stopped responding are listed first on Windows, in their own "Not Responding" section, whatever the sort order
+- **Kill** now works on Windows for processes without a window, which it used to refuse with a misleading message about privileges, and for frozen apps, which it used to report as killed while they kept running. The result is checked: a process counts as killed only once it is gone
+- When an app is asked to close and stays open (for example because it asks to save your work), a "Still Running" message offers **Force Kill**
+- When Windows refuses a kill for lack of rights, the message offers **Retry as Administrator**, which shows the Windows administrator prompt (closes #26898)
+- A process is identified by its id and its creation time. A confirmation, a "Force Kill" or an administrator prompt that stays open can no longer end a different process that was given the same id in the meantime
+- Whether a process has a window, and whether it is frozen, is checked at the moment of the kill, so an app that recovered or opened a window since the list was read is asked to close instead of being forced
+- **Kill All** on Windows compares the name exactly; names with brackets or typographic quotes no longer match other processes or break the command, and killing a name nothing has says so
+- **Restart** on Windows starts the app in its own folder again, works with paths that contain brackets or typographic quotes, and leaves the process alone when its executable is gone
+- Processes whose death crashes the system or ends your session (such as `csrss` or `lsass`, `launchd` or `WindowServer` on macOS) always ask for confirmation before **Kill**, **Kill All** and **Restart**, even with **Never Ask for Confirmation** enabled
+- GPU usage is shown next to CPU and memory on Windows, and the list can be sorted by it
+- The command opens with the list from last time on Windows and replaces it as soon as the current one is read (about a second, longer on a busy machine); rows have no actions until then, because process ids may have been reused
+- CPU usage on Windows is shown from the first list on, and the process list, CPU and GPU usage and window state are read in one PowerShell run per refresh instead of two
+- Non-ASCII process names and paths are read correctly on Windows
+- **Restart** and **Force Restart** have keyboard shortcuts on Windows
+- The process list also loads when PowerShell runs in Constrained Language Mode (without the "Not Responding" section)
+- AI: memory values are described in the right unit (KiB); killing a process on Windows reports whether it really ended and refuses when the process id now belongs to a different program; a process id must be a positive number on both platforms; the confirmation shows the name the id belongs to and warns about system processes
+- Windows: a process that a service keeps starting again can now be dealt with at the source. **Stop Service** asks Windows to stop the service, which stays off until something starts it again or Windows restarts; **Disable Service** also keeps Windows from starting it
+- After killing a process that a running service started, the message names the service and offers **Stop Service**; the window stays open for that message, whatever the **After Killing** preferences say
+- Services disabled from here are listed under "Disabled Services" with **Enable Service**, which restores their previous start mode and starts them. The entry is stored before anything is changed, and entries for services that were removed or enabled by other means are dropped
+- Only services that run in a process of their own, from outside the Windows folder, and that no running service depends on can be changed; all others are named but never touched. Every change is confirmed first and goes through the Windows administrator prompt, and the elevated step checks again that it is the same service before it acts. A stop is never forced, so services that depend on it are not taken down with it
+
 ## [System Uptime] - 2026-11-24
 
 - Show how long the system has been up next to the process count (closes #33499)

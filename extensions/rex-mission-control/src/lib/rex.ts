@@ -114,7 +114,7 @@ function resolveCli(): string {
   return candidate;
 }
 
-function describeError(error: unknown): string {
+export function describeError(error: unknown): string {
   if (error && typeof error === "object") {
     const { stderr, message } = error as { stderr?: unknown; message?: unknown };
     if (typeof stderr === "string" && stderr.trim()) {
@@ -1023,16 +1023,50 @@ export async function selectSession(clientId: string | undefined, sessionId: str
       await runRex(["-C", appClient.client_id, "do", "client.window.new"]);
       await runRex(selectArgs);
     } catch (windowError) {
-      throw new Error(
-        "Could not open the session: " +
-          describeError(selectionError) +
-          ". Opening a Rex window and retrying also failed: " +
-          describeError(windowError),
-      );
+      // With no window open, Rex rejects every `do` action, including client.window.new.
+      // Reopening the app on macOS makes it open a window, after which the select can run.
+      if (!(await selectAfterReopeningRex(selectArgs))) {
+        throw new Error(
+          "Could not open the session: " +
+            describeError(selectionError) +
+            ". Opening a Rex window and retrying also failed: " +
+            describeError(windowError),
+        );
+      }
     }
   }
 
   await bringRexToFront();
+}
+
+const REOPEN_WINDOW_TIMEOUT_MS = 5_000;
+const REOPEN_WINDOW_POLL_MS = 250;
+
+async function selectAfterReopeningRex(selectArgs: string[]): Promise<boolean> {
+  if (process.platform !== "darwin") {
+    return false;
+  }
+
+  try {
+    await execFileAsync("open", ["-b", "com.superlogical.rex"]);
+  } catch {
+    return false;
+  }
+
+  const deadline = Date.now() + REOPEN_WINDOW_TIMEOUT_MS;
+
+  while (Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, REOPEN_WINDOW_POLL_MS));
+
+    try {
+      await runRex(selectArgs);
+      return true;
+    } catch {
+      // The window may not be ready yet; keep trying until the deadline.
+    }
+  }
+
+  return false;
 }
 
 async function callSessionApi<T>(
@@ -1165,11 +1199,6 @@ export interface RexSessionWindowsLoadFailure {
   message: string;
 }
 
-export interface RexSessionWindowsLoadResult {
-  sessions: RexSessionWindows[];
-  failedSessions: RexSessionWindowsLoadFailure[];
-}
-
 /** Returns a window's placed blocks in layout order, without duplicate block IDs. */
 function windowBlocks(window: RexViewWindow): RexPlacedBlock[] {
   const blocks: RexPlacedBlock[] = [];
@@ -1299,7 +1328,12 @@ async function readSessionWindows(view: RexView, session: RexSession): Promise<R
   return loaded.filter((window): window is RexSessionWindow => window !== undefined);
 }
 
-async function loadSessionWindowsForSession(session: RexSession): Promise<RexSessionWindows> {
+/**
+ * Lists one session's windows with a read-only `session.view` call on the
+ * server that owns it. A session with no windows is a valid result rather than
+ * a failure.
+ */
+export async function loadSessionWindowsForSession(session: RexSession): Promise<RexSessionWindows> {
   const view = await callSessionApi<RexView>(
     session.session_id,
     "session.view",
@@ -1308,34 +1342,6 @@ async function loadSessionWindowsForSession(session: RexSession): Promise<RexSes
   );
 
   return { session, windows: await readSessionWindows(view, session) };
-}
-
-/**
- * Lists the windows in each session with one read-only `session.view` call per
- * session on the server that owns it. Sessions load independently so one
- * failed view does not hide the windows from the sessions that answered, and a
- * session with no windows is a valid result rather than a failure.
- */
-export async function loadSessionWindows(sessions: RexSession[]): Promise<RexSessionWindowsLoadResult> {
-  const results = await Promise.allSettled(sessions.map(loadSessionWindowsForSession));
-  const loaded: RexSessionWindows[] = [];
-  const failedSessions: RexSessionWindowsLoadFailure[] = [];
-
-  results.forEach((result, index) => {
-    if (result.status === "fulfilled") {
-      loaded.push(result.value);
-      return;
-    }
-
-    const session = sessions[index];
-    failedSessions.push({
-      session_id: session.session_id,
-      session_label: session.label,
-      message: describeError(result.reason),
-    });
-  });
-
-  return { sessions: loaded, failedSessions };
 }
 
 export interface RexRemoteSessionLoad {

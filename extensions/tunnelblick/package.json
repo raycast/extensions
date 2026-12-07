@@ -6,7 +6,8 @@
   "icon": "logo.png",
   "author": "SamuelNitsche",
   "contributors": [
-    "vkhitrin"
+    "vkhitrin",
+    "misza"
   ],
   "license": "MIT",
   "commands": [
@@ -17,20 +18,45 @@
       "mode": "view"
     }
   ],
+  "preferences": [
+    {
+      "name": "showTraffic",
+      "title": "Display",
+      "label": "Show traffic of connected configurations",
+      "description": "Show the data received and sent since Tunnelblick was launched next to connected configurations.",
+      "type": "checkbox",
+      "default": true,
+      "required": false
+    },
+    {
+      "name": "sortByUsage",
+      "title": "",
+      "label": "Show frequently used configurations first",
+      "description": "List the configurations you connect to most often and most recently first, instead of in Tunnelblick's order.",
+      "type": "checkbox",
+      "default": true,
+      "required": false
+    }
+  ],
   "dependencies": {
-    "@raycast/api": "^1.55.0",
-    "run-applescript": "^6.0.0"
+    "@raycast/api": "^2.14.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "^1.0.6",
-    "@types/node": "^18.8.3",
-    "eslint": "^7.32.0",
-    "typescript": "^4.4.3"
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.39.4",
+    "prettier": "^3.10.1",
+    "react": "19.3.1",
+    "typescript": "^5.9.3"
   },
   "scripts": {
     "build": "ray build -e dist",
     "dev": "ray develop",
-    "lint": "ray lint"
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
   },
   "platforms": [
     "macOS"

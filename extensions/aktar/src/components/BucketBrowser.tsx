@@ -25,7 +25,7 @@ import {
 } from "../api/client";
 import type { BucketFolder, BucketObject, Destination } from "../api/types";
 import { showAktarFailure } from "../lib/errors";
-import { canMakeTemporaryLinks, destinationLabel, storageName } from "../lib/kinds";
+import { canDeleteFiles, canMakeTemporaryLinks, canMove, destinationLabel, storageName } from "../lib/kinds";
 import { FORMAT_TITLES, formatBytes, formatLink, isImageName } from "../lib/format";
 import { escapeMarkdown, markdownURL } from "../lib/markdown";
 import { isWindows, primaryShortcut } from "../lib/platform";
@@ -81,6 +81,9 @@ export function BucketBrowser({ destination, prefix = "" }: { destination: Desti
   const location = `${storageName(destination)}/${prefix}`;
   // WebDAV and SFTP destinations have no presigned links.
   const temporaryLinks = canMakeTemporaryLinks(destination);
+  // What the destination can do with a file: Aktar says (newer versions), else its kind decides.
+  const movable = canMove(destination);
+  const deletable = canDeleteFiles(destination);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const icons = useThumbnailIcons(
     objects.map((object) => ({ id: object.key, source: { kind: "object", destinationId: destination.id, object } })),
@@ -286,12 +289,14 @@ export function BucketBrowser({ destination, prefix = "" }: { destination: Desti
                   />
                 </ActionPanel.Section>
                 <ActionPanel.Section title="Manage">
-                  <Action.Push
-                    title="Rename or Move"
-                    icon={Icon.Pencil}
-                    shortcut={Keyboard.Shortcut.Common.Edit}
-                    target={<MoveForm destination={destination} object={object} onMoved={revalidate} />}
-                  />
+                  {movable && (
+                    <Action.Push
+                      title="Rename or Move"
+                      icon={Icon.Pencil}
+                      shortcut={Keyboard.Shortcut.Common.Edit}
+                      target={<MoveForm destination={destination} object={object} onMoved={revalidate} />}
+                    />
+                  )}
                   <Action.Push
                     title="Replace File"
                     icon={Icon.Repeat}
@@ -303,13 +308,15 @@ export function BucketBrowser({ destination, prefix = "" }: { destination: Desti
                       />
                     }
                   />
-                  <Action
-                    title="Delete"
-                    icon={Icon.Trash}
-                    style={Action.Style.Destructive}
-                    shortcut={Keyboard.Shortcut.Common.Remove}
-                    onAction={() => confirmAndDelete(destination, object, revalidate)}
-                  />
+                  {deletable && (
+                    <Action
+                      title="Delete"
+                      icon={Icon.Trash}
+                      style={Action.Style.Destructive}
+                      shortcut={Keyboard.Shortcut.Common.Remove}
+                      onAction={() => confirmAndDelete(destination, object, revalidate)}
+                    />
+                  )}
                 </ActionPanel.Section>
                 <ActionPanel.Section>{sharedActions}</ActionPanel.Section>
               </ActionPanel>
