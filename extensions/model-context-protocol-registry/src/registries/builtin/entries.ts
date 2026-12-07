@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "buildpdfs",
+    title: "BuildPDFs",
+    description:
+      "Make designed, print-ready PDF documents from a prompt: ebooks, workbooks, planners, reports, proposals and guides. Pick a template, start a document, check on it while it runs (1 to 5 minutes), change it with a follow-up request, and list your documents; each result gives a PDF link and an editor link. 5 tools, each with a title and read-only, destructive and open-world hints. Official server run by BuildPDFs. Hosted Streamable HTTP server at https://buildpdfs.com/api/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE) or a BuildPDFs API key as a Bearer header. A BuildPDFs account is required; documents use the account's credits. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://buildpdfs.com/mcp-icon.png",
+    homepage: "https://buildpdfs.com/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://buildpdfs.com/api/mcp"],
+    },
+    remoteUrl: "https://buildpdfs.com/api/mcp",
+  },
+  {
     name: "fluxmail",
     title: "Fluxmail",
     description:
