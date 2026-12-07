@@ -1,6 +1,6 @@
 # Things Changelog
 
-## [Manage Tags] - {PR_MERGE_DATE}
+## [Manage Tags] - 2026-12-07
 
 - Added Show Tags: lists every tag with its parent chain, child tag count and item count (direct items, plus items reached via child tags); filter by All, Used, Unused, Root Level or No Children; sort by Name, Things Order or Usage (⌥⌘S)
 - Added Show Child Tags (⌘→) to scope the list to a tag's child tags; ⌘← or Esc goes back
