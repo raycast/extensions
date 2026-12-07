@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Autotouch AI MCP Server] - 2026-12-07
+
+- Add Autotouch AI to the official registry: find accounts and prospects showing intent, read and build Research Tables, create sequences across email, LinkedIn and calls and enroll leads, work tasks, and run lead and CRM operations as the signed-in user. Hosted Streamable HTTP server at https://app.autotouch.ai/api/connected-apps/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Revenue Scout MCP Server] - 2026-12-07
 
 - Add Revenue Scout to the official registry. Find sales leads in public social conversations and inspect their source and fit evidence. Connect directly over Streamable HTTP with OAuth 2.1 sign-in or use the `mcp-remote` fallback.
