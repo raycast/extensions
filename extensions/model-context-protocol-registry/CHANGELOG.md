@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add ZeroAi MCP] - {PR_MERGE_DATE}
+## [Add ZeroAi MCP] - 2026-12-07
 
 - Add ZeroAi MCP to the community registry for read-only product search and stock checks in the ZeroAi storefront.
 
