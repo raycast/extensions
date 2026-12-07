@@ -5,6 +5,7 @@
 - Download original-resolution images alongside videos and GIFs from both commands. The multi-media preference now applies to all matching items in a post.
 - Filter downloads to images only, videos and GIFs only, or both.
 - Use the existing filename template for images as well as videos; the matching file extension is appended automatically.
+- Renamed Download Video to Download Media, and Download Video from Clipboard to Download Media from Clipboard.
 
 ## [2.1.0] - 2026-09-29
 
