@@ -4,6 +4,14 @@
 
 - Add Keenable to the official registry: web search with ranked results and page fetch as clean markdown for AI agents. Hosted Streamable HTTP server at https://api.keenable.ai/mcp with an `X-API-Key` header, a direct HTTP connection in Raycast and the official `@keenable/mcp` stdio bridge for other clients. A shared keyless tier is also available.
 
+## [Add TypeMatchup MCP Server] - 2026-12-07
+
+- Add TypeMatchup for Pokémon type calculations and lookups, with direct HTTP and a local proxy fallback.
+
+## [Add Pincushion MCP Server] - 2026-12-07
+
+- Add Pincushion to the official registry: clients and teammates pin feedback on a live app, and your coding agent reads each pin (selector, screenshot, DOM, thread) and ships the fix. Hosted Streamable HTTP server at https://www.pincushion.io/api/mcp with OAuth sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free Pincushion account required.
+
 ## [Add Talira MCP Server] - 2026-12-07
 
 - Add Talira to the official registry: a search engine for software, built for AI agents. Describe a problem and find the tools, libraries, APIs and MCP servers that already solve it. 26 tools. Hosted Streamable HTTP server at https://mcp.talira.ai/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Needs a free Talira account.

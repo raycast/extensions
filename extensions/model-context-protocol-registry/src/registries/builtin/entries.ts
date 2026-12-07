@@ -27,6 +27,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
   },
   {
+    name: "pincushion",
+    title: "Pincushion",
+    description:
+      "Clients and teammates pin feedback on your live app. Your coding agent reads each pin over MCP (selector, screenshot, DOM, thread) and ships the fix. Hosted Streamable HTTP server with OAuth sign-in (dynamic client registration and PKCE); a free Pincushion account is required. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://www.pincushion.io/icon-128.png",
+    homepage: "https://www.pincushion.io/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.pincushion.io/api/mcp"],
+    },
+    remoteUrl: "https://www.pincushion.io/api/mcp",
+  },
+  {
     name: "talira",
     title: "Talira",
     description:
@@ -911,6 +924,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://figment.so/api/mcp"],
     },
     remoteUrl: "https://figment.so/api/mcp",
+  },
+  {
+    name: "typematchup",
+    title: "TypeMatchup",
+    description:
+      "Calculate Pokémon attack multipliers against one or two defending types, find resistances and immunities, and look up a Pokémon by name. Five read-only tools, no account or API key. Raycast connects directly over HTTP. Other clients can use the mcp-remote proxy with Node.js.",
+    icon: "https://www.typematchup.org/favicon.svg",
+    homepage: "https://www.typematchup.org/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.typematchup.org/api/mcp"],
+    },
+    remoteUrl: "https://www.typematchup.org/api/mcp",
   },
   {
     name: "scigantic",
