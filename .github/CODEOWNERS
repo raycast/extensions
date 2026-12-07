@@ -1622,7 +1622,7 @@
 /extensions/kurslog                                                 @kurslog-dev
 /extensions/kusto-reference                                         @olafhartong
 /extensions/kutt                                                    @xmok
-/extensions/l8db                                                    
+/extensions/l8db                                                    @Leon-Achteresch
 /extensions/laby-net                                                @niklaswa @muhammadrizo-y
 /extensions/lacinka                                                 @colorage
 /extensions/laliga                                                  @anhthang @pernielsentikaer
@@ -3681,6 +3681,7 @@
 /extensions/yandex-smart-home                                       @beautyfree
 /extensions/yandex-telemost                                         @egorchuzhin
 /extensions/yap                                                     @bytechase
+/extensions/yap-dictation                                           @founden-bot
 /extensions/yaps                                                    @richawo
 /extensions/yasb                                                    @deviljin112
 /extensions/yatt                                                    @alexbartok
