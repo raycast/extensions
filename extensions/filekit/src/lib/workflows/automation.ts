@@ -135,19 +135,23 @@ export function newFiles(
 }
 
 /**
- * What to remember after a run, so the workflow's own results don't trigger it again: the files it
- * processed and every file it created or changed in the folder, at their new modification times.
- * Files that arrived from elsewhere during the run are left out, so the next check still picks them up.
+ * What to remember after a run, so the workflow's own results don't trigger it again.
+ * - Files the workflow created or changed are remembered at the time FileKit recorded for them when the
+ *   change finished (`touched`), so a later edit by another app still counts as new.
+ * - Inputs it left alone keep the time they had when the run picked them up (already in `seen`), so an
+ *   edit saved while the workflow ran is picked up next time.
+ * - Files that arrived from elsewhere during the run are left out, so the next check picks them up.
+ * Names no longer in the folder are dropped.
  */
 export function seenAfterRun(
   seen: FolderSnapshot,
-  processed: string[],
-  touched: Set<string>,
+  touched: ReadonlyMap<string, number>,
   after: FolderSnapshot,
 ): FolderSnapshot {
-  const next: FolderSnapshot = { ...seen };
-  for (const [name, mtime] of Object.entries(after)) {
-    if (processed.includes(name) || touched.has(name)) next[name] = mtime;
+  const next: FolderSnapshot = {};
+  for (const name of Object.keys(after)) {
+    const mtime = touched.get(name) ?? seen[name];
+    if (mtime !== undefined) next[name] = mtime;
   }
   return next;
 }

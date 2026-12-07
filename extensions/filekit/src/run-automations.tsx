@@ -61,12 +61,22 @@ export default async function Command() {
         );
         if (a.kind === "watch" && s.seen) {
           // Remember the workflow's own outputs, or a resize next to its input would be "new" next time.
-          const inFolder = (p: string) => (dirname(p) === a.folder ? [basename(p)] : []);
-          const touched = new Set([
-            ...result.paths.flatMap(inFolder),
-            ...result.records.flatMap((r) => r.items.flatMap((i) => inFolder(i.path))),
-          ]);
-          s.seen = seenAfterRun(s.seen, names, touched, await snapshotFolder(a.folder));
+          // Use the time recorded when each change finished, not whatever the file has by now.
+          const touched = new Map<string, number>();
+          for (const record of result.records) {
+            for (const item of record.items) {
+              if (dirname(item.path) === a.folder) touched.set(basename(item.path), item.fingerprint.mtimeMs);
+            }
+          }
+          const after = await snapshotFolder(a.folder);
+          // An output with no journal record (shouldn't happen) is remembered as it is now, so it can't loop.
+          for (const p of result.paths) {
+            const name = basename(p);
+            if (dirname(p) === a.folder && !touched.has(name) && !names.includes(name) && after[name] !== undefined) {
+              touched.set(name, after[name]);
+            }
+          }
+          s.seen = seenAfterRun(s.seen, touched, after);
         }
         s.lastResult = `${run.status}: ${names.length} files`;
         ran += 1;
