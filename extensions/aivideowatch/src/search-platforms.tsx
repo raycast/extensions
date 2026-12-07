@@ -1,6 +1,7 @@
-import { Action, ActionPanel, Color, Icon, List, showToast, Toast } from '@raycast/api';
-import { useEffect, useMemo, useState } from 'react';
-import { fetchPricing, formatPps, formatUsd, type PricingResponse, type ToolRecord } from './lib/api';
+import { Action, ActionPanel, Color, Icon, List } from '@raycast/api';
+import { useCachedPromise } from '@raycast/utils';
+import { useMemo, useState } from 'react';
+import { fetchPricing, formatPps, formatUsd, type ToolRecord } from './lib/api';
 
 function buildToolMarkdown(tool: ToolRecord): string {
   const lines = [
@@ -8,7 +9,7 @@ function buildToolMarkdown(tool: ToolRecord): string {
     tool.verdictBluf ? `\n${tool.verdictBluf}` : '',
     '',
     '### Anti-Deception & Billing Audit',
-    `- **Entry-Tier Lock:** ${tool.hasEntryTierLock ? `⚠️ Flagged (${tool.entryTierLockSummary ?? 'headline tier restricts flagship access'})` : '✅ None detected'}`,
+    `- **Entry-Tier Lock:** ${tool.hasEntryTierLock ? `Flagged (${tool.entryTierLockSummary ?? 'headline tier restricts flagship access'})` : 'None detected'}`,
     `- **Paid Tier Watermark:** ${tool.watermarkPaidTier}`,
     `- **Commercial Rights (Paid):** ${tool.commercialRightsPaid ? 'Yes' : 'No'}`,
     `- **Credit Rollover:** ${tool.creditRolloverPolicy}`,
@@ -27,30 +28,8 @@ function buildToolMarkdown(tool: ToolRecord): string {
 }
 
 export default function SearchPlatformsCommand() {
-  const [data, setData] = useState<PricingResponse | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const { data, isLoading, error, revalidate } = useCachedPromise(fetchPricing);
   const [category, setCategory] = useState<string>('all');
-
-  useEffect(() => {
-    let active = true;
-    fetchPricing()
-      .then((res) => {
-        if (active) setData(res);
-      })
-      .catch((err) => {
-        showToast({
-          style: Toast.Style.Failure,
-          title: 'Failed to load AIVideoWatch platforms',
-          message: err instanceof Error ? err.message : String(err),
-        });
-      })
-      .finally(() => {
-        if (active) setIsLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const platforms = useMemo(() => {
     const tools = data?.tools ?? [];
@@ -60,10 +39,12 @@ export default function SearchPlatformsCommand() {
       .sort((a, b) => (b.valueScore ?? -1) - (a.valueScore ?? -1));
   }, [data, category]);
 
+  const showErrorView = Boolean(error && !data);
+
   return (
     <List
       isLoading={isLoading}
-      isShowingDetail
+      isShowingDetail={!showErrorView}
       searchBarPlaceholder="Search 90 AI video platforms by name, category, or billing model..."
       searchBarAccessory={
         <List.Dropdown tooltip="Filter by category" value={category} onChange={setCategory}>
@@ -76,84 +57,99 @@ export default function SearchPlatformsCommand() {
         </List.Dropdown>
       }
     >
-      {platforms.map((tool) => (
-        <List.Item
-          key={tool.slug}
-          title={tool.name}
-          subtitle={tool.valueScore != null ? `Score ${tool.valueScore.toFixed(1)}` : undefined}
-          keywords={[tool.slug, tool.company, tool.categoryName, tool.billingModel]}
-          accessories={[
-            ...(tool.hasEntryTierLock
-              ? [{ icon: { source: Icon.ExclamationMark, tintColor: Color.Orange }, tooltip: 'Entry-Tier Lock Flagged' }]
-              : []),
-            {
-              text:
-                tool.effectiveCostPerSec1080pUsd != null
-                  ? formatPps(tool.effectiveCostPerSec1080pUsd)
-                  : tool.apiMinCostPerSecUsd != null
-                    ? `API ${formatPps(tool.apiMinCostPerSecUsd)}`
-                    : '—',
-            },
-          ]}
-          detail={
-            <List.Item.Detail
-              markdown={buildToolMarkdown(tool)}
-              metadata={
-                <List.Item.Detail.Metadata>
-                  <List.Item.Detail.Metadata.Label title="Category" text={tool.categoryName} />
-                  <List.Item.Detail.Metadata.Label
-                    title="Value Score"
-                    text={tool.valueScore != null ? `${tool.valueScore.toFixed(1)} / 100` : 'Unscored'}
-                  />
-                  <List.Item.Detail.Metadata.Label
-                    title="Entry Paid Tier"
-                    text={
-                      tool.entryPaidMonthlyUsd != null
-                        ? `${tool.entryPaidTierName ?? 'Paid'} (${formatUsd(tool.entryPaidMonthlyUsd)}/mo)`
-                        : 'Pay-As-You-Go / Free'
-                    }
-                  />
-                  <List.Item.Detail.Metadata.Separator />
-                  <List.Item.Detail.Metadata.Label
-                    title="Effective 1080p $/sec"
-                    text={formatPps(tool.effectiveCostPerSec1080pUsd)}
-                  />
-                  <List.Item.Detail.Metadata.Label
-                    title="Effective 720p $/sec"
-                    text={formatPps(tool.effectiveCostPerSec720pUsd)}
-                  />
-                  <List.Item.Detail.Metadata.Label
-                    title="API Min $/sec"
-                    text={tool.apiAvailable ? formatPps(tool.apiMinCostPerSecUsd) : 'No public API'}
-                  />
-                  <List.Item.Detail.Metadata.Separator />
-                  <List.Item.Detail.Metadata.TagList title="Audit Flags">
-                    <List.Item.Detail.Metadata.TagList.Item
-                      text={tool.hasEntryTierLock ? 'Entry-Tier Lock' : 'Clean Access'}
-                      color={tool.hasEntryTierLock ? Color.Orange : Color.Green}
-                    />
-                    <List.Item.Detail.Metadata.TagList.Item
-                      text={`${tool.modelsHostedCount} models`}
-                      color={Color.Blue}
-                    />
-                  </List.Item.Detail.Metadata.TagList>
-                  <List.Item.Detail.Metadata.Label title="Verified" text={tool.verifiedAt} />
-                </List.Item.Detail.Metadata>
-              }
-            />
-          }
+      {showErrorView ? (
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Failed to Load AI Video Platforms"
+          description={error?.message || 'Unable to reach AIVideoWatch API. Check your connection and retry.'}
           actions={
             <ActionPanel>
-              <Action.OpenInBrowser title="Open Audit on AIVideoWatch" url={tool.canonicalUrl} />
-              <Action.OpenInBrowser title="Open Official Pricing Page" url={tool.pricingUrl} />
-              <Action.CopyToClipboard
-                title="Copy Verified Platform Summary"
-                content={`${tool.name}: 1080p ${formatPps(tool.effectiveCostPerSec1080pUsd)}, API ${formatPps(tool.apiMinCostPerSecUsd)}, Value Score ${tool.valueScore ?? 'N/A'} — ${tool.canonicalUrl}`}
-              />
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              <Action.OpenInBrowser title="Open AIVideoWatch in Browser" url="https://aivideowatch.com/tools" />
             </ActionPanel>
           }
         />
-      ))}
+      ) : (
+        platforms.map((tool) => (
+          <List.Item
+            key={tool.slug}
+            title={tool.name}
+            subtitle={tool.valueScore != null ? `Score ${tool.valueScore.toFixed(1)}` : undefined}
+            keywords={[tool.slug, tool.company, tool.categoryName, tool.billingModel]}
+            accessories={[
+              ...(tool.hasEntryTierLock
+                ? [{ icon: { source: Icon.ExclamationMark, tintColor: Color.Orange }, tooltip: 'Entry-Tier Lock Flagged' }]
+                : []),
+              {
+                text:
+                  tool.effectiveCostPerSec1080pUsd != null
+                    ? formatPps(tool.effectiveCostPerSec1080pUsd)
+                    : tool.apiMinCostPerSecUsd != null
+                      ? `API ${formatPps(tool.apiMinCostPerSecUsd)}`
+                      : '—',
+              },
+            ]}
+            detail={
+              <List.Item.Detail
+                markdown={buildToolMarkdown(tool)}
+                metadata={
+                  <List.Item.Detail.Metadata>
+                    <List.Item.Detail.Metadata.Label title="Category" text={tool.categoryName} />
+                    <List.Item.Detail.Metadata.Label
+                      title="Value Score"
+                      text={tool.valueScore != null ? `${tool.valueScore.toFixed(1)} / 100` : 'Unscored'}
+                    />
+                    <List.Item.Detail.Metadata.Label
+                      title="Entry Paid Tier"
+                      text={
+                        tool.entryPaidMonthlyUsd != null
+                          ? `${tool.entryPaidTierName ?? 'Paid'} (${formatUsd(tool.entryPaidMonthlyUsd)}/mo)`
+                          : 'Pay-As-You-Go / Free'
+                      }
+                    />
+                    <List.Item.Detail.Metadata.Separator />
+                    <List.Item.Detail.Metadata.Label
+                      title="Effective 1080p $/sec"
+                      text={formatPps(tool.effectiveCostPerSec1080pUsd)}
+                    />
+                    <List.Item.Detail.Metadata.Label
+                      title="Effective 720p $/sec"
+                      text={formatPps(tool.effectiveCostPerSec720pUsd)}
+                    />
+                    <List.Item.Detail.Metadata.Label
+                      title="API Min $/sec"
+                      text={tool.apiAvailable ? formatPps(tool.apiMinCostPerSecUsd) : 'No public API'}
+                    />
+                    <List.Item.Detail.Metadata.Separator />
+                    <List.Item.Detail.Metadata.TagList title="Audit Flags">
+                      <List.Item.Detail.Metadata.TagList.Item
+                        text={tool.hasEntryTierLock ? 'Entry-Tier Lock' : 'Clean Access'}
+                        color={tool.hasEntryTierLock ? Color.Orange : Color.Green}
+                      />
+                      <List.Item.Detail.Metadata.TagList.Item
+                        text={`${tool.modelsHostedCount} models`}
+                        color={Color.Blue}
+                      />
+                    </List.Item.Detail.Metadata.TagList>
+                    <List.Item.Detail.Metadata.Label title="Verified" text={tool.verifiedAt} />
+                  </List.Item.Detail.Metadata>
+                }
+              />
+            }
+            actions={
+              <ActionPanel>
+                <Action.OpenInBrowser title="Open Audit on AIVideoWatch" url={tool.canonicalUrl} />
+                <Action.OpenInBrowser title="Open Official Pricing Page" url={tool.pricingUrl} />
+                <Action.CopyToClipboard
+                  title="Copy Verified Platform Summary"
+                  content={`${tool.name}: 1080p ${formatPps(tool.effectiveCostPerSec1080pUsd)}, API ${formatPps(tool.apiMinCostPerSecUsd)}, Value Score ${tool.valueScore ?? 'N/A'} — ${tool.canonicalUrl}`}
+                />
+                <Action title="Refresh Pricing" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              </ActionPanel>
+            }
+          />
+        ))
+      )}
     </List>
   );
 }
