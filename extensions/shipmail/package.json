@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "shipmail",
   "title": "Shipmail",
-  "description": "Read and answer your Shipmail inbox, copy login codes and booking links, and join your next meeting. Requires a Shipmail account.",
+  "description": "Read and answer your Shipmail email, copy login codes and booking links, and join your next meeting from your Shipmail account.",
   "icon": "icon.png",
   "author": "jcoulaud",
   "categories": [
