@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Kitful MCP Server] - {PR_MERGE_DATE}
+## [Add Kitful MCP Server] - 2026-12-07
 
 - Add Kitful: write SEO articles for your site, publish them, and ask about your Google Search Console data. Hosted at https://kitful.ai/mcp with OAuth sign-in.
 
