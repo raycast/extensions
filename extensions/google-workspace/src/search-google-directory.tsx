@@ -210,6 +210,13 @@ function DirectoryList({ accountId }: { accountId: string }) {
           description="Raycast wasn't allowed to read your directory. Sign out, then reopen the command and grant access."
           actions={emptyViewActions}
         />
+      ) : error && !data?.length ? (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Couldn't Load Directory"
+          description={error.message}
+          actions={emptyViewActions}
+        />
       ) : (
         <List.EmptyView
           icon={Icon.TwoPeople}
