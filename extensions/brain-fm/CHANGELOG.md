@@ -1,6 +1,6 @@
 # Brain.fm Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-07
 
 - **Now Playing**: Read the current Brain.fm track, playback state, timer, and media-session information.
 - **Play**: Resume your current Brain.fm session without toggling an already-playing session.
