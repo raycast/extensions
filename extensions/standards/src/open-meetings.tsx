@@ -3,6 +3,7 @@ import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
 import { glyph, tile } from "./icons";
 import { api, appUrl } from "./lib";
+import { LoadError } from "./load-error";
 import { ask } from "./record-item";
 
 interface Meeting {
@@ -63,7 +64,7 @@ function byDay(meetings: Meeting[]) {
 export default function Command() {
   const [tab, setTab] = useState<Tab>("upcoming");
   const [details, setDetails] = useState(false);
-  const { data, isLoading } = useCachedPromise(loadMeetings, [tab], { keepPreviousData: true });
+  const { data, isLoading, error, revalidate } = useCachedPromise(loadMeetings, [tab], { keepPreviousData: true });
   return (
     <List
       isLoading={isLoading}
@@ -76,10 +77,14 @@ export default function Command() {
         </List.Dropdown>
       }
     >
-      <List.EmptyView
-        icon={tile("calendar", "lagoon")}
-        title={tab === "upcoming" ? "Nothing planned" : "No past meetings"}
-      />
+      {error ? (
+        <LoadError error={error} retry={revalidate} />
+      ) : (
+        <List.EmptyView
+          icon={tile("calendar", "lagoon")}
+          title={tab === "upcoming" ? "Nothing planned" : "No past meetings"}
+        />
+      )}
       {byDay(data ?? []).map(([day, meetings]) => (
         <List.Section key={day} title={day}>
           {meetings.map((m) => (

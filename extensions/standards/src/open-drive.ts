@@ -1,7 +1,5 @@
-import { closeMainWindow } from "@raycast/api";
-import { openApp } from "./lib";
+import { openAndClose } from "./lib";
 
 export default async function Command() {
-  await openApp("/drive");
-  await closeMainWindow();
+  await openAndClose("/drive");
 }

@@ -1,7 +1,6 @@
-import { Action, ActionPanel, Image, List, closeMainWindow, showHUD, Keyboard } from "@raycast/api";
+import { Action, ActionPanel, Image, List, Keyboard, Toast, showHUD, showToast } from "@raycast/api";
 import { glyph } from "./icons";
 import { appUrl, askAi, failToast } from "./lib";
-import { rememberRecord } from "./recents";
 
 export interface RecordHit {
   objectName: string;
@@ -10,9 +9,9 @@ export interface RecordHit {
   recordId: string;
 }
 
-export async function ask(question: string, { closeFirst = false } = {}) {
+export async function ask(question: string) {
   try {
-    if (closeFirst) await closeMainWindow();
+    await showToast({ style: Toast.Style.Animated, title: "Starting the conversation…" });
     await askAi(question);
     await showHUD("Conversation created");
   } catch (e) {
@@ -31,7 +30,14 @@ export function AskAction({ query }: { query: string }) {
   );
 }
 
-export function RecordItem({ record: r, query, icon }: { record: RecordHit; query: string; icon: Image.ImageLike }) {
+interface RecordItemProps {
+  record: RecordHit;
+  query: string;
+  icon: Image.ImageLike;
+  onOpen: (record: RecordHit) => void;
+}
+
+export function RecordItem({ record: r, query, icon, onOpen }: RecordItemProps) {
   const url = appUrl(`/~/${r.objectName}/${r.recordId}`);
   return (
     <List.Item
@@ -40,12 +46,7 @@ export function RecordItem({ record: r, query, icon }: { record: RecordHit; quer
       accessories={[{ tag: r.objectLabel }]}
       actions={
         <ActionPanel>
-          <Action.OpenInBrowser
-            title="Open"
-            icon={glyph("arrow-up-right")}
-            url={url}
-            onOpen={() => rememberRecord(r)}
-          />
+          <Action.OpenInBrowser title="Open" icon={glyph("arrow-up-right")} url={url} onOpen={() => onOpen(r)} />
           <Action
             title="Ask AI About This Record"
             icon={glyph("sparkles")}

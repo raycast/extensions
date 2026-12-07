@@ -2,6 +2,7 @@ import { Action, ActionPanel, List } from "@raycast/api";
 import { useState } from "react";
 import { glyph, objectIcon } from "./icons";
 import { appUrl } from "./lib";
+import { LoadError } from "./load-error";
 import { RecordItem, ask } from "./record-item";
 import { StandardsObject, matchesObject, objectTitle, useObjects } from "./objects";
 import { useRecents } from "./recents";
@@ -25,8 +26,9 @@ function NoResults({ query }: { query: string }) {
 
 function ObjectSearch({ object }: { object: StandardsObject }) {
   const [text, setText] = useState("");
-  const { data, isLoading } = useRecordSearch(text, object.name);
+  const { data, isLoading, error, revalidate } = useRecordSearch(text, object.name);
   const query = text.trim();
+  const { remember } = useRecents();
   return (
     <List
       isLoading={isLoading}
@@ -34,7 +36,7 @@ function ObjectSearch({ object }: { object: StandardsObject }) {
       navigationTitle={objectTitle(object)}
       searchBarPlaceholder={`Search in ${objectTitle(object)}…`}
     >
-      <NoResults query={query} />
+      {error ? <LoadError error={error} retry={revalidate} /> : <NoResults query={query} />}
       <List.Section title={objectTitle(object)}>
         {(data ?? []).map((r) => (
           <RecordItem
@@ -42,6 +44,7 @@ function ObjectSearch({ object }: { object: StandardsObject }) {
             icon={objectIcon(object.name, object)}
             record={{ ...r, objectLabel: object.label }}
             query={query}
+            onOpen={remember}
           />
         ))}
       </List.Section>
@@ -80,7 +83,12 @@ export default function Command() {
   const objects = useObjects();
   const records = useRecordSearch(text);
   const [tab, setTab] = useState("all");
-  const recents = useRecents();
+  const { recents, remember } = useRecents();
+  const error = objects.error ?? records.error;
+  const retry = () => {
+    objects.revalidate();
+    records.revalidate();
+  };
   const matching = (objects.data ?? []).filter((o) => matchesObject(o, query));
   return (
     <List
@@ -105,11 +113,16 @@ export default function Command() {
               )}
               record={r}
               query=""
+              onOpen={remember}
             />
           ))}
         </List.Section>
       ) : null}
-      <NoResults query={tab === "recents" && !query ? (recents.length ? "-" : "") : query} />
+      {error ? (
+        <LoadError error={error} retry={retry} />
+      ) : (
+        <NoResults query={tab === "recents" && !query ? (recents.length ? "-" : "") : query} />
+      )}
       <List.Section title="Objects">
         {(tab === "recents" && !query ? [] : matching).map((o) => (
           <ObjectItem key={o.name} object={o} />
@@ -125,6 +138,7 @@ export default function Command() {
             )}
             record={r}
             query={query}
+            onOpen={remember}
           />
         ))}
       </List.Section>

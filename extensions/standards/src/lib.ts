@@ -1,18 +1,30 @@
-import { getPreferenceValues, open, showToast, Toast } from "@raycast/api";
+import { closeMainWindow, getPreferenceValues, open } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
+import { createHash } from "node:crypto";
 
-interface Prefs {
-  apiKey: string;
-  apiUrl: string;
-  appUrl: string;
-}
-
-const prefs = () => getPreferenceValues<Prefs>();
+const prefs = () => getPreferenceValues<Preferences>();
 const trim = (u: string) => u.replace(/\/+$/, "");
 
 export const appUrl = (path: string) => `${trim(prefs().appUrl)}${path}`;
 
 export async function openApp(path: string) {
   await open(appUrl(path));
+}
+
+/** Opens a Standards page from a command without a view. */
+export async function openAndClose(path: string) {
+  try {
+    await openApp(path);
+    await closeMainWindow();
+  } catch (e) {
+    await failToast("Could not open Standards", e);
+  }
+}
+
+/** Identifies the configured workspace without storing its API key. */
+export function workspaceId() {
+  const { apiKey, apiUrl, appUrl } = prefs();
+  return createHash("sha256").update([apiUrl, appUrl, apiKey].join("\n")).digest("hex").slice(0, 16);
 }
 
 export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
@@ -27,11 +39,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
 }
 
 export async function failToast(title: string, error: unknown) {
-  await showToast({
-    style: Toast.Style.Failure,
-    title,
-    message: error instanceof Error ? error.message : String(error),
-  });
+  await showFailureToast(error, { title });
 }
 
 export async function askAi(question: string) {

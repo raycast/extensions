@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "standards",
   "title": "Standards",
-  "description": "Standards is your business workspace (CRM, documents, drive, email, AI agents). Ask its AI, search records and jump to mail, meetings and drive from Raycast.",
+  "description": "Use your Standards account to ask AI, create pages, search records, browse meetings and open mail or drive.",
   "icon": "standards-icon.png",
   "author": "Arthurm",
   "license": "MIT",
@@ -17,6 +17,7 @@
     {
       "name": "ask-ai",
       "title": "Ask AI",
+      "subtitle": "Standards",
       "description": "Ask the Standards AI a question; the conversation opens in Standards.",
       "mode": "view",
       "icon": "cmd-v4-ask-ai.png"
@@ -24,6 +25,7 @@
     {
       "name": "search",
       "title": "Search",
+      "subtitle": "Standards",
       "description": "Search every object of your workspace (contacts, deals, companies…) and open the record.",
       "mode": "view",
       "icon": "cmd-v4-search.png"
@@ -31,6 +33,7 @@
     {
       "name": "new-page",
       "title": "New Page",
+      "subtitle": "Standards",
       "description": "Create a page (record) in any object and open it in Standards.",
       "mode": "view",
       "icon": "cmd-v4-new-page.png"
@@ -38,6 +41,7 @@
     {
       "name": "emails",
       "title": "Mail",
+      "subtitle": "Standards",
       "description": "Open your mail in Standards.",
       "mode": "no-view",
       "icon": "cmd-v4-emails.png"
@@ -45,6 +49,7 @@
     {
       "name": "open-meetings",
       "title": "Meeting",
+      "subtitle": "Standards",
       "description": "Browse your upcoming and past meetings.",
       "mode": "view",
       "icon": "cmd-v4-open-meetings.png"
@@ -52,6 +57,7 @@
     {
       "name": "open-drive",
       "title": "Drive",
+      "subtitle": "Standards",
       "description": "Open your drive in Standards.",
       "mode": "no-view",
       "icon": "cmd-v4-open-drive.png"
@@ -59,6 +65,7 @@
     {
       "name": "home",
       "title": "Home",
+      "subtitle": "Standards",
       "description": "Open Standards.",
       "mode": "no-view",
       "icon": "cmd-v4-home.png"
@@ -76,18 +83,20 @@
     {
       "name": "apiUrl",
       "type": "textfield",
-      "required": true,
+      "required": false,
       "default": "https://api.standards.new/v1",
       "title": "API URL",
-      "description": "Base URL of the Standards API, without trailing slash."
+      "description": "Base URL of the Standards API, without trailing slash.",
+      "placeholder": "https://api.standards.new/v1"
     },
     {
       "name": "appUrl",
       "type": "textfield",
-      "required": true,
+      "required": false,
       "default": "https://app.standards.new",
       "title": "App URL",
-      "description": "Where you open Standards in your browser."
+      "description": "Where you open Standards in your browser.",
+      "placeholder": "https://app.standards.new"
     }
   ],
   "dependencies": {
@@ -99,7 +108,6 @@
     "@types/node": "22.13.10",
     "@types/react": "19.0.10",
     "eslint": "^9.39.5",
-    "lucide-static": "^1.88.0",
     "prettier": "^3.10.2",
     "typescript": "^5.8.2"
   },

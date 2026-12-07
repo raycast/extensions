@@ -1,25 +1,15 @@
-import { LocalStorage } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { useLocalStorage } from "@raycast/utils";
+import { workspaceId } from "./lib";
 import { RecordHit } from "./record-item";
 
-const KEY = "recent-records";
 const MAX = 15;
 
-async function load(): Promise<RecordHit[]> {
-  const raw = await LocalStorage.getItem<string>(KEY);
-  return raw ? (JSON.parse(raw) as RecordHit[]) : [];
-}
-
-/** Remembers a record the user opened from Raycast, most recent first. */
-export async function rememberRecord(record: RecordHit) {
-  const rest = (await load()).filter((r) => !(r.objectName === record.objectName && r.recordId === record.recordId));
-  await LocalStorage.setItem(KEY, JSON.stringify([record, ...rest].slice(0, MAX)));
-}
-
+/** The records the user opened from Raycast in this workspace, most recent first. */
 export function useRecents() {
-  const [recents, setRecents] = useState<RecordHit[]>([]);
-  useEffect(() => {
-    load().then(setRecents);
-  }, []);
-  return recents;
+  const { value: recents = [], setValue } = useLocalStorage<RecordHit[]>(`recent-records:${workspaceId()}`, []);
+  const remember = (record: RecordHit) => {
+    const rest = recents.filter((r) => !(r.objectName === record.objectName && r.recordId === record.recordId));
+    return setValue([record, ...rest].slice(0, MAX));
+  };
+  return { recents, remember };
 }

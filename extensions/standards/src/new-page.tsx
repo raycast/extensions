@@ -3,8 +3,15 @@ import { useState } from "react";
 import { glyph, objectIcon } from "./icons";
 import { InputBar } from "./input-bar";
 import { api, failToast, openApp } from "./lib";
-import { StandardsObject, creationFields, useObjects } from "./objects";
+import { LoadError } from "./load-error";
+import { Attribute, StandardsObject, creationFields, useObjects } from "./objects";
 import { ask } from "./record-item";
+
+function placeholderOf(field: Attribute, object: StandardsObject) {
+  if (field.type === "email") return "name@example.com";
+  if (field.type === "url") return "https://example.com";
+  return `${field.label || field.name} of the new ${object.label}`;
+}
 
 function PageForm({ object }: { object: StandardsObject }) {
   const [isLoading, setLoading] = useState(false);
@@ -58,7 +65,7 @@ function PageForm({ object }: { object: StandardsObject }) {
         <Form.Description text="Press ⌘↵ to create an empty page and fill it in Standards." />
       ) : null}
       {fields.map((f) => (
-        <Form.TextField key={f.name} id={f.name} title={f.label || f.name} />
+        <Form.TextField key={f.name} id={f.name} title={f.label || f.name} placeholder={placeholderOf(f, object)} />
       ))}
     </Form>
   );
@@ -75,16 +82,16 @@ function ArtifactPrompt() {
       title="New Artifact"
       hint="Describe it, then press Enter: the AI builds it"
       actionTitle="Create with AI"
-      onSubmit={(brief) => ask(`Create an artifact for me. Here is what I want: ${brief}`, { closeFirst: true })}
+      onSubmit={(brief) => ask(`Create an artifact for me. Here is what I want: ${brief}`)}
     />
   );
 }
 
 export default function Command() {
-  const { data, isLoading, error } = useObjects();
+  const { data, isLoading, error, revalidate } = useObjects();
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Which object? Type or select…">
-      {error ? <List.EmptyView icon={glyph("box")} title="Could not load objects" description={error.message} /> : null}
+      {error ? <LoadError error={error} retry={revalidate} /> : null}
       {(data ?? []).map((o) => (
         <List.Item
           key={o.name}

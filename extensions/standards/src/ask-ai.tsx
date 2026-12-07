@@ -10,7 +10,7 @@ export default function Command() {
       title="Ask AI"
       hint="Type your question, then press Enter"
       actionTitle="Send to the AI"
-      onSubmit={(question) => ask(question, { closeFirst: true })}
+      onSubmit={ask}
     />
   );
 }

@@ -1,5 +1,5 @@
 import { Action, ActionPanel, List } from "@raycast/api";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { glyph, tile } from "./icons";
 
 interface Props {
@@ -20,6 +20,18 @@ const NO_ICON = `data:image/svg+xml;base64,${Buffer.from('<svg xmlns="http://www
 export function InputBar({ placeholder, icon, color, title, hint, actionTitle, navigationTitle, onSubmit }: Props) {
   const [text, setText] = useState("");
   const value = text.trim();
+  const busy = useRef(false);
+
+  async function submit() {
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      await onSubmit(value);
+    } finally {
+      busy.current = false;
+    }
+  }
+
   return (
     <List onSearchTextChange={setText} searchBarPlaceholder={placeholder} navigationTitle={navigationTitle}>
       {value ? (
@@ -29,7 +41,7 @@ export function InputBar({ placeholder, icon, color, title, hint, actionTitle, n
           subtitle={actionTitle}
           actions={
             <ActionPanel>
-              <Action title={actionTitle} icon={glyph(icon)} onAction={() => onSubmit(value)} />
+              <Action title={actionTitle} icon={glyph(icon)} onAction={submit} />
             </ActionPanel>
           }
         />
