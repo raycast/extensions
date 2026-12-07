@@ -1,6 +1,6 @@
 # Hyperliquid Changelog
 
-## [Fix Favorites for Lowercase Coins] - {PR_MERGE_DATE}
+## [Fix Favorites for Lowercase Coins] - 2026-12-07
 
 - Starring a market whose Hyperliquid name is not all upper case (e.g. `kPEPE`, or HIP-3 markets such as `xyz:TSLA`) now marks it as a favorite and shows it in Favorites and the menu bar
 
