@@ -1,5 +1,6 @@
 import { Cache, LocalStorage } from "@raycast/api";
-import { useCallback, useEffect, useState } from "react";
+import { usePromise } from "@raycast/utils";
+import { useCallback, useMemo } from "react";
 import {
   getDefaultMenuBarConfig,
   MenuBarConfig,
@@ -43,24 +44,19 @@ export async function saveMenuBarConfig(config: MenuBarConfig): Promise<void> {
 }
 
 export function useMenuBarConfig() {
-  const [config, setConfig] = useState<MenuBarConfig>(() =>
-    readCachedMenuBarConfig(),
+  const cachedConfig = useMemo(() => readCachedMenuBarConfig(), []);
+  const { data, mutate } = usePromise(loadMenuBarConfig, []);
+  const config = data ?? cachedConfig;
+
+  const updateConfig = useCallback(
+    async (next: MenuBarConfig) => {
+      await mutate(saveMenuBarConfig(next), {
+        optimisticUpdate: () => next,
+        shouldRevalidateAfter: false,
+      });
+    },
+    [mutate],
   );
-
-  useEffect(() => {
-    let cancelled = false;
-    loadMenuBarConfig().then((loaded) => {
-      if (!cancelled) setConfig(loaded);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const updateConfig = useCallback(async (next: MenuBarConfig) => {
-    setConfig(next);
-    await saveMenuBarConfig(next);
-  }, []);
 
   return { config, updateConfig };
 }

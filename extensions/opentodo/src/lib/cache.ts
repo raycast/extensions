@@ -181,7 +181,7 @@ export function patchCachedSnapshot(updater: SnapshotUpdater): void {
  *   all other active overlays, so rolling back a failed write never erases newer changes.
  */
 export function applyOptimisticCachedSnapshot(updater: SnapshotUpdater): {
-  commit: () => void;
+  commit: (commitUpdater?: SnapshotUpdater) => void;
   rollback: () => void;
 } {
   const id = nextOverlayId++;
@@ -206,9 +206,10 @@ export function applyOptimisticCachedSnapshot(updater: SnapshotUpdater): {
   let settled = false;
 
   return {
-    commit: () => {
+    commit: (commitUpdater?: SnapshotUpdater) => {
       if (settled) return;
       settled = true;
+      const finalUpdater = commitUpdater ?? updater;
       for (const key of touchedKeys) {
         const list = pendingOverlays.get(key) ?? [];
         const remaining = list.filter((item) => item.id !== id);
@@ -217,7 +218,7 @@ export function applyOptimisticCachedSnapshot(updater: SnapshotUpdater): {
 
         const base = baseSnapshots.get(key);
         if (!base) continue;
-        const nextBase = updater(base);
+        const nextBase = finalUpdater(base);
         baseSnapshots.set(key, nextBase);
         persistEffectiveSnapshot(key, nextBase);
       }

@@ -1,5 +1,6 @@
 import { LocalStorage } from "@raycast/api";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { usePromise } from "@raycast/utils";
+import { useCallback, useMemo } from "react";
 import { getExtensionPreferences } from "../api/instance";
 import type { Workspace } from "../api/types";
 import {
@@ -65,34 +66,26 @@ export interface ActiveWorkspaceState {
   isLoaded: boolean;
 }
 
+async function loadStoredWorkspaceId(): Promise<string | undefined> {
+  const val = await LocalStorage.getItem<string>(ACTIVE_WORKSPACE_KEY);
+  if (val) writeCachedActiveWorkspaceId(val);
+  return val;
+}
+
 export function useActiveWorkspace(
   workspaces: Workspace[],
   options?: { allowAll?: boolean; overrideWorkspaceId?: string },
 ): ActiveWorkspaceState {
   const allowAll = options?.allowAll ?? false;
   // Hydrate synchronously on frame 0 from Raycast Cache to prevent flicker
-  const [storedId, setStoredId] = useState<string | undefined>(() =>
-    readCachedActiveWorkspaceId(),
-  );
-  const [isLoaded, setIsLoaded] = useState<boolean>(() =>
-    Boolean(readCachedActiveWorkspaceId()),
-  );
-
-  useEffect(() => {
-    let cancelled = false;
-    LocalStorage.getItem<string>(ACTIVE_WORKSPACE_KEY).then((val) => {
-      if (!cancelled) {
-        if (val) {
-          writeCachedActiveWorkspaceId(val);
-          setStoredId(val);
-        }
-        setIsLoaded(true);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const cachedId = useMemo(() => readCachedActiveWorkspaceId(), []);
+  const {
+    data: loadedId,
+    isLoading,
+    mutate,
+  } = usePromise(loadStoredWorkspaceId, []);
+  const storedId = loadedId ?? cachedId;
+  const isLoaded = Boolean(cachedId) || !isLoading;
 
   const defaultWorkspace = useMemo(
     () => resolveDefaultWorkspace(workspaces),
@@ -167,11 +160,16 @@ export function useActiveWorkspace(
     defaultWorkspace,
   ]);
 
-  const setActiveWorkspace = useCallback(async (workspaceId: string) => {
-    setStoredId(workspaceId);
-    writeCachedActiveWorkspaceId(workspaceId);
-    await LocalStorage.setItem(ACTIVE_WORKSPACE_KEY, workspaceId);
-  }, []);
+  const setActiveWorkspace = useCallback(
+    async (workspaceId: string) => {
+      writeCachedActiveWorkspaceId(workspaceId);
+      await mutate(LocalStorage.setItem(ACTIVE_WORKSPACE_KEY, workspaceId), {
+        optimisticUpdate: () => workspaceId,
+        shouldRevalidateAfter: false,
+      });
+    },
+    [mutate],
+  );
 
   return {
     ...resolved,

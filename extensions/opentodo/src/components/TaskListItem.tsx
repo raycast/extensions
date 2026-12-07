@@ -511,10 +511,19 @@ export function TaskListItem({
                       };
                       const apiPromise = client.startTimer(task.id);
                       if (optimisticMutate) {
-                        await optimisticMutate(apiPromise, (prev) => ({
-                          ...prev,
-                          runningEntry: tempEntry,
-                        }));
+                        await optimisticMutate(
+                          apiPromise,
+                          (prev) => ({
+                            ...prev,
+                            runningEntry: tempEntry,
+                          }),
+                          {
+                            commitUpdater: (prev, serverEntry) => ({
+                              ...prev,
+                              runningEntry: serverEntry,
+                            }),
+                          },
+                        );
                       } else {
                         await apiPromise;
                         void onRefresh();
