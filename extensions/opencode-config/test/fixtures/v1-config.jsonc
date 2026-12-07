@@ -1,0 +1,35 @@
+{
+  // Old-style (V1) config, like many users still have.
+  "$schema": "https://opencode.ai/config.json",
+  "autoupdate": true,
+  "compaction": {
+    "auto": false,
+    "prune": true,
+  },
+  "permission": {
+    "bash": "ask",
+    "edit": "allow",
+  },
+  "mcp": {
+    "playwright": {
+      "type": "local",
+      "command": ["bunx", "@playwright/mcp"],
+    },
+  },
+  "provider": {
+    "acme": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Acme",
+      "options": {
+        "baseURL": "https://llm.example.com/v1",
+        "apiKey": "{env:ACME_API_KEY}",
+      },
+      "models": {
+        "fast": { "name": "Fast" },
+      },
+    },
+  },
+  "skills": {
+    "paths": ["./team-skills"],
+  },
+}

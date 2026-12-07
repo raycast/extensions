@@ -1,0 +1,84 @@
+{
+  "update": "auto",
+  "agents": {
+    "x": {
+      "model": "anthropic/claude-sonnet-5-5#high"
+    },
+    "y": {
+      "model": "anthropic/claude-sonnet-5-5"
+    },
+    "title": {
+      "model": "p/m"
+    }
+  },
+  "media": {
+    "image": {
+      "auto_resize": false
+    }
+  },
+  "mcp": {
+    "servers": {
+      "loc": {
+        "type": "local",
+        "command": ["x"],
+        "disabled": false,
+        "timeout": {
+          "startup": 3000,
+          "catalog": 3000,
+          "execution": 3000
+        }
+      },
+      "rem": {
+        "type": "remote",
+        "url": "https://m.test",
+        "oauth": {
+          "client_id": "cid",
+          "client_secret": "sec",
+          "scope": "a b"
+        }
+      },
+      "rem2": {
+        "type": "remote",
+        "url": "https://m2.test",
+        "oauth": false
+      }
+    }
+  },
+  "compaction": {
+    "auto": true,
+    "keep": {
+      "tokens": 5000
+    },
+    "buffer": 2000
+  },
+  "skills": ["./a"],
+  "providers": {
+    "p": {
+      "models": {
+        "m": {
+          "family": "fam",
+          "headers": {
+            "a": "b"
+          },
+          "capabilities": {
+            "input": ["text", "image"],
+            "output": ["text"]
+          },
+          "cost": [
+            {
+              "input": 1,
+              "output": 2,
+              "cache": {
+                "read": 0.1,
+                "write": 0.5
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "experimental": {
+    "todo": true
+  }
+}

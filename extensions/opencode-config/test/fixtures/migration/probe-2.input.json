@@ -1,0 +1,91 @@
+{
+  "autoupdate": false,
+  "permission": "allow",
+  "tools": {
+    "mymcp_*": false,
+    "todowrite": false,
+    "list": true
+  },
+  "provider": {
+    "acme": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Acme",
+      "api": "https://api.acme.test/v1",
+      "env": ["ACME_KEY"],
+      "whitelist": ["m1"],
+      "blacklist": ["m2"],
+      "options": {
+        "baseURL": "https://llm.acme.test/v1",
+        "apiKey": "{env:ACME_KEY}",
+        "timeout": 60000,
+        "headers": {
+          "X-Org": "1"
+        },
+        "custom": true
+      },
+      "models": {
+        "m1": {
+          "id": "real-m1",
+          "name": "Model One",
+          "limit": {
+            "context": 1000,
+            "output": 100
+          },
+          "options": {
+            "reasoningEffort": "high"
+          },
+          "cost": {
+            "input": 1,
+            "output": 2
+          },
+          "attachment": true,
+          "reasoning": true,
+          "tool_call": true,
+          "temperature": true,
+          "release_date": "2026-01-01",
+          "variants": {
+            "fast": {
+              "reasoningEffort": "low"
+            }
+          }
+        }
+      }
+    },
+    "anthropic": {
+      "options": {
+        "apiKey": "{env:X}"
+      }
+    }
+  },
+  "agent": {
+    "build": {
+      "top_p": 0.9,
+      "variant": "high",
+      "options": {
+        "foo": 1
+      },
+      "color": "#ff0000",
+      "hidden": false,
+      "steps": 3,
+      "tools": {
+        "webfetch": false
+      },
+      "permission": {
+        "edit": {
+          "*.md": "allow",
+          "*": "ask"
+        },
+        "external_directory": "deny",
+        "doom_loop": "ask",
+        "list": "allow",
+        "todowrite": "deny",
+        "question": "allow",
+        "websearch": "deny",
+        "lsp": "allow",
+        "skill": {
+          "x": "deny"
+        }
+      }
+    }
+  }
+}

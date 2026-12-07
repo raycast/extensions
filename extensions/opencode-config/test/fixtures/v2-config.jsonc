@@ -1,0 +1,21 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "anthropic/claude-sonnet-5-5",
+  "default_agent": "build",
+  "update": "notify",
+  "snapshots": true,
+  "permissions": [{ "action": "shell", "resource": "git push *", "effect": "ask" }],
+  "agents": {
+    "reviewer": {
+      "description": "Reviews code",
+      "mode": "subagent",
+    },
+  },
+  "mcp": {
+    "servers": {
+      "playwright": { "type": "local", "command": ["bunx", "@playwright/mcp"] },
+    },
+  },
+  "skills": ["./team-skills"],
+  "instructions": ["CONTRIBUTING.md"],
+}
