@@ -42,12 +42,44 @@ export function websiteSearchUrl(
   query: string,
   configuredDomain?: string,
   sampleBookUrl?: string,
+  fileFormats: string[] = [],
 ): string {
   const origin =
     toOrigin(configuredDomain ?? "") ??
     toOrigin(sampleBookUrl ?? "") ??
     DEFAULT_WEBSITE_DOMAIN;
-  return `${origin}/s/${encodeURIComponent(query.trim())}`;
+  const params = new URLSearchParams();
+  for (const format of fileFormats) params.append("extensions[]", format);
+  const queryString = params.toString();
+  return `${origin}/s/${encodeURIComponent(query.trim())}${queryString ? `?${queryString}` : ""}`;
+}
+
+/**
+ * Parses the File Formats preference ("epub, PDF, .mobi") into lowercase
+ * extensions without dots or duplicates. An empty list means any format.
+ */
+export function parseFileFormats(raw?: string): string[] {
+  const formats = (raw ?? "")
+    .split(/[\s,;]+/)
+    .map((format) => format.trim().replace(/^\./, "").toLowerCase())
+    .filter(Boolean);
+  return [...new Set(formats)];
+}
+
+/** One `--ext` flag per format, for `zlib search`. */
+export function fileFormatArgs(fileFormats: string[]): string[] {
+  return fileFormats.flatMap((format) => ["--ext", format]);
+}
+
+/**
+ * True if the book is in one of the allowed formats (or no formats are set).
+ * Books with an unknown format are left out when a filter is set, so a
+ * format the user excluded can't slip through.
+ */
+export function matchesFileFormats(book: Book, fileFormats: string[]): boolean {
+  if (fileFormats.length === 0) return true;
+  const extension = book.extension?.trim().replace(/^\./, "").toLowerCase();
+  return !!extension && fileFormats.includes(extension);
 }
 
 export function buildExecEnv(zlibDomain?: string): NodeJS.ProcessEnv {

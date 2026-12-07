@@ -66,6 +66,14 @@
       "placeholder": "https://argocd."
     },
     {
+      "name": "jiraUrl",
+      "title": "Jira URL",
+      "description": "Optional. Your Jira site, e.g. https://your-company.atlassian.net. Adds an action that opens the ticket whose key (like ABC-123) is in the PR title or branch name.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "https://your-company.atlassian.net"
+    },
+    {
       "name": "personalAccessToken",
       "title": "Personal Access Token",
       "description": "Optional. Use a GitHub token instead of signing in with OAuth, e.g. when your organization restricts third-party OAuth apps. Needs read access to pull requests; authorize it for SSO if required.",

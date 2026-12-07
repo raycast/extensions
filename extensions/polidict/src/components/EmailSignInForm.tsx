@@ -9,7 +9,7 @@ interface EmailSignInFormValues {
 export interface EmailSignInFormProps {
   signInWithGoogle: () => Promise<boolean>;
   requestEmailMagicLink: (email: string) => Promise<void>;
-  verifyEmailMagicLink: (magicLinkOrToken: string) => Promise<void>;
+  verifyEmailMagicLink: (magicLinkOrToken: string, email?: string) => Promise<void>;
   onSignedIn?: () => void;
 }
 
@@ -69,15 +69,15 @@ export function EmailSignInForm({
     if (!magicLinkValue) {
       await showToast({
         style: Toast.Style.Failure,
-        title: "Magic link required",
-        message: "Paste the link or token from your email",
+        title: "Email code or link required",
+        message: "Enter the eight-character code or paste the link from your email",
       });
       return;
     }
 
     setIsSubmitting(true);
     try {
-      await verifyEmailMagicLink(magicLinkValue);
+      await verifyEmailMagicLink(magicLinkValue, values.email);
       await showToast({
         style: Toast.Style.Success,
         title: "Signed in",
@@ -120,7 +120,7 @@ export function EmailSignInForm({
         <ActionPanel>
           <Action.SubmitForm
             icon={linkSent ? Icon.Checkmark : Icon.Envelope}
-            title={linkSent ? "Verify Magic Link" : "Send Magic Link"}
+            title={linkSent ? "Continue Signing in" : "Send Magic Link"}
             onSubmit={handleSubmit}
           />
           {linkSent && <Action icon={Icon.ArrowClockwise} title="Resend Magic Link" onAction={sendMagicLink} />}
@@ -132,7 +132,7 @@ export function EmailSignInForm({
         title="Email Login"
         text={
           linkSent
-            ? "Paste the magic link URL (or token) from your email to complete sign-in."
+            ? "Enter the eight-character code or paste the magic link from your email."
             : "Enter your email and we'll send a magic sign-in link."
         }
       />
@@ -150,10 +150,10 @@ export function EmailSignInForm({
         <>
           <Form.TextArea
             id="magicLink"
-            title="Magic Link URL or Token"
+            title="Email Code or Magic Link"
             value={magicLink}
             onChange={setMagicLink}
-            placeholder="https://polidict.com/authorized?token=..."
+            placeholder="7KQ4-M2TX or https://polidict.com/authorized?token=..."
           />
           <Form.Description
             title="Tip"
