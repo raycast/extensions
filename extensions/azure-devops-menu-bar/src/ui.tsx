@@ -20,7 +20,7 @@ import { notify } from "./refresh-feedback.ts";
 function readMonitorSnapshot(): Result {
   if (environment.isDevelopment && demoSnapshot) return { snapshot: demoSnapshot };
   try {
-    return readCachedSnapshot(environment.supportPath, getPreferenceValues<Preferences>(), "menu");
+    return readCachedSnapshot(environment.supportPath, getPreferenceValues<Preferences>());
   } catch {
     return { problem: "Could not load Extension Preferences." };
   }
@@ -41,7 +41,7 @@ export function useMonitor(mode: "view" | "menu" | "background" = "view") {
         }
         const next = await refresh(environment.supportPath, getPreferenceValues<Preferences>(), scheduled, {
           onCached: (snapshot) => setResult({ snapshot }),
-          preferenceSource: currentMode === "view" ? "view" : "menu",
+          reuseOverlappingRefresh: currentMode !== "view",
         });
         if (next.events?.length) {
           try {

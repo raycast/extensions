@@ -156,15 +156,6 @@ export class Store {
       .digest("hex");
   }
 
-  savedPrProjects(tag: string) {
-    const row = this.#db.prepare("SELECT value FROM settings WHERE name = ?").get(`pr-projects:${tag}`);
-    return typeof row?.value === "string" ? row.value : undefined;
-  }
-
-  savePrProjects(tag: string, projects: string[]) {
-    this.#db.prepare("INSERT OR REPLACE INTO settings VALUES (?, ?)").run(`pr-projects:${tag}`, projects.join(","));
-  }
-
   #read<T>(table: "snapshots" | "memberships", key: string): T | undefined {
     const row = this.#db.prepare(`SELECT data FROM ${table} WHERE scope = ?`).get(key);
     return typeof row?.data === "string" ? (JSON.parse(row.data) as T) : undefined;
@@ -214,23 +205,12 @@ function visibleSnapshot(snapshot: Snapshot | undefined) {
   };
 }
 
-type PreferenceSource = "view" | "menu";
-
-function resolveConfig(prefs: Prefs, config: ReturnType<typeof configure>, store: Store, source?: PreferenceSource) {
-  // Raycast can launch the menu with older preferences than its view commands.
-  if (source !== "menu") return config;
-  const tag = store.authTag(config.scope, config.pat, false);
-  const saved = tag ? store.savedPrProjects(tag) : undefined;
-  return saved === undefined ? config : configure({ ...prefs, prOnlyProjects: saved });
-}
-
-export function readCachedSnapshot(folder: string, prefs: Prefs, source?: PreferenceSource): Result {
+export function readCachedSnapshot(folder: string, prefs: Prefs): Result {
   let store: Store | undefined;
   try {
-    const config = configure(prefs);
+    const { pat, snapshotScope } = configure(prefs);
     if (!statSync(join(folder, storeFile), { throwIfNoEntry: false })) return {};
     store = new Store(folder, { readOnly: true });
-    const { pat, snapshotScope } = resolveConfig(prefs, config, store, source);
     const tag = store.authTag(snapshotScope, pat, false);
     return { snapshot: visibleSnapshot(tag ? store.cached(tag)?.snapshot : undefined) };
   } catch (error) {
@@ -248,7 +228,7 @@ export async function refresh(
     fetch?: typeof fetch;
     clock?: () => number;
     onCached?: (snapshot: Snapshot | undefined) => void;
-    preferenceSource?: PreferenceSource;
+    reuseOverlappingRefresh?: boolean;
   } = {},
 ): Promise<Result> {
   let store: Store | undefined;
@@ -257,7 +237,7 @@ export async function refresh(
   let tag: string | undefined;
   const clock = options.clock ?? Date.now;
   try {
-    const initialConfig = configure(prefs);
+    const { pat, ...config } = configure(prefs);
     let waitingSince: number | undefined;
     let retryUntil = 0;
     for (;;) {
@@ -271,19 +251,18 @@ export async function refresh(
         if (waitingSince === undefined) {
           waitingSince = clock();
           retryUntil = performance.now() + refreshLockWaitMs;
-          fallback = readCachedSnapshot(folder, prefs, options.preferenceSource).snapshot;
+          fallback = readCachedSnapshot(folder, prefs).snapshot;
           options.onCached?.(fallback);
         }
         if (performance.now() >= retryUntil) {
           return {
-            snapshot: readCachedSnapshot(folder, prefs, options.preferenceSource).snapshot,
+            snapshot: readCachedSnapshot(folder, prefs).snapshot,
             problem: "The other refresh did not finish in time. Try again shortly.",
           };
         }
         await delay(250);
       }
     }
-    const { pat, ...config } = resolveConfig(prefs, initialConfig, store, options.preferenceSource);
     tag = store.authTag(config.snapshotScope, pat);
     if (!tag) throw new UserError("Could not establish the local credential binding.");
     const cached = store.cached(tag);
@@ -295,7 +274,7 @@ export async function refresh(
       cached.snapshot.approvalQueueVersion === approvalQueueVersion &&
       cached.snapshot.reviews.every((pr) => pr.requiredChecks !== undefined) &&
       ((scheduled && elapsed >= 0 && elapsed < config.refreshMs) ||
-        (options.preferenceSource === "menu" && waitingSince !== undefined && cached.snapshot.updated >= waitingSince))
+        (options.reuseOverlappingRefresh && waitingSince !== undefined && cached.snapshot.updated >= waitingSince))
     )
       return { snapshot: cached.snapshot };
     options.onCached?.(fallback);
@@ -373,10 +352,6 @@ export async function refresh(
       includesApprovedReviews: true,
       refreshStarted: start,
     });
-    if (options.preferenceSource === "view") {
-      const sharedTag = store.authTag(config.scope, pat, false);
-      if (sharedTag) store.savePrProjects(sharedTag, config.prOnlyProjects);
-    }
     store.finish(true);
     transaction = false;
     return { snapshot, events };

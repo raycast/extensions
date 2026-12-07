@@ -30,7 +30,7 @@ Create a [personal access token](https://learn.microsoft.com/en-us/azure/devops/
 
 To see PRs from other projects, enter comma-separated names or GUIDs in **PR-Only Projects**. They must be in the same organization or collection. An extra project's PR only appears if one of your groups is a required or optional reviewer. Direct-only assignments still appear in the main project. Pipelines and approvals come only from the main project.
 
-After changing or clearing **PR-Only Projects**, open **Browse Pull Requests** and let it finish syncing the setting to the menu.
+After changing or clearing **PR-Only Projects**, reopen the menu to refresh with the new settings.
 
 ## Use
 
