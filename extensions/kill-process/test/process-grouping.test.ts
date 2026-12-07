@@ -109,3 +109,23 @@ test("windows ignores processes with no path and survives a parent cycle", () =>
   assert.equal(resolve(processes[2]), undefined);
   assert.ok(resolve(processes[0]));
 });
+
+test("a grouped app is not responding when any of its processes is, and adds up their gpu usage", () => {
+  const member = (id: number, overrides: Partial<Process>) =>
+    process({
+      id,
+      pid: id === 100 ? 1 : 100,
+      type: "app",
+      path: "/Applications/Notion.app/Contents/MacOS/Notion",
+      processName: id === 100 ? "Notion" : "Notion Helper",
+      ...overrides,
+    });
+
+  const [frozen] = groupRelatedProcesses([member(100, { gpu: 10 }), member(101, { isNotResponding: true, gpu: 35 })]);
+  assert.equal(frozen.isNotResponding, true);
+  assert.equal(frozen.gpu, 45);
+
+  const [healthy] = groupRelatedProcesses([member(100, {}), member(101, {})]);
+  assert.equal(healthy.isNotResponding, undefined);
+  assert.equal(healthy.gpu, undefined, "gpu stays unset when it was not read");
+});
