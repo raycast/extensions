@@ -8,7 +8,7 @@ import { runAppleScript } from "@raycast/utils";
  * and `${...}` stay plain text instead of breaking the script or running as code.
  */
 export async function executeScript<ReturnType = unknown>(source: string, args: Record<string, unknown> = {}) {
-  const result = await runAppleScript<ReturnType>(`(function(){const args = ${JSON.stringify(args)};${source}})()`, {
+  const result = await runAppleScript(`(function(){const args = ${JSON.stringify(args)};${source}})()`, {
     humanReadableOutput: false,
     language: "JavaScript",
     timeout: 20_000,
