@@ -7,7 +7,7 @@ import { countryName, flag, formatCount, normalizeAsn, NOT_CHECKED } from "../fo
 
 const SHOWN_PREFIXES = 25;
 
-export default function AsnView({ asn }: { asn: string }) {
+export default function AsnView({ asn, navigationTitle }: { asn: string; navigationTitle?: string }) {
   const normalized = normalizeAsn(asn);
   const { data, isLoading, error } = usePromise(lookupAsn, [normalized ?? ""], {
     execute: normalized !== null,
@@ -50,7 +50,7 @@ export default function AsnView({ asn }: { asn: string }) {
   return (
     <Detail
       isLoading={isLoading}
-      navigationTitle={`AS${normalized}`}
+      navigationTitle={navigationTitle}
       markdown={markdown}
       metadata={
         data ? (

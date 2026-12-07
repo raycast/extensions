@@ -7,6 +7,8 @@ import {
   MenuBarExtra,
   open,
   showHUD,
+  showToast,
+  Toast,
 } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { links, myIp } from "./api";
@@ -26,6 +28,18 @@ async function both(): Promise<{ v4: IpRecord | null; v6: IpRecord | null }> {
   const [v4, v6] = await Promise.all([tryFamily(4), tryFamily(6)]);
   if (!v4 && !v6) throw new Error("whatismyiper.com could not be reached.");
   return { v4, v6 };
+}
+
+async function showDetails() {
+  try {
+    await launchCommand({ name: "my-ip", type: LaunchType.UserInitiated });
+  } catch (error) {
+    await showToast({
+      style: Toast.Style.Failure,
+      title: "Could not open My IP Address",
+      message: error instanceof Error ? error.message : String(error),
+    });
+  }
 }
 
 async function copy(ip: string) {
@@ -65,7 +79,7 @@ export default function Command() {
             onAction={() => copy(data.v6!.ip)}
           />
         ) : null}
-        {data && !data.v6 ? <MenuBarExtra.Item title="No IPv6 connection" subtitle="IPv6" /> : null}
+        {data && !data.v6 ? <MenuBarExtra.Item title="IPv6 unavailable" subtitle="IPv6" /> : null}
       </MenuBarExtra.Section>
       {main ? (
         <MenuBarExtra.Section>
@@ -78,11 +92,7 @@ export default function Command() {
         </MenuBarExtra.Section>
       ) : null}
       <MenuBarExtra.Section>
-        <MenuBarExtra.Item
-          title="Show Details"
-          icon={Icon.Sidebar}
-          onAction={() => launchCommand({ name: "my-ip", type: LaunchType.UserInitiated })}
-        />
+        <MenuBarExtra.Item title="Show Details" icon={Icon.Sidebar} onAction={showDetails} />
         {main ? (
           <MenuBarExtra.Item title="Open in WhatIsMyIPer" icon={Icon.Globe} onAction={() => open(links.ip(main.ip))} />
         ) : null}

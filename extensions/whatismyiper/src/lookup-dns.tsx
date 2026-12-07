@@ -43,7 +43,6 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Lookup
   return (
     <List
       isLoading={isLoading}
-      navigationTitle={`${name} ${type}`}
       searchBarPlaceholder={`Filter ${type} records for ${name}`}
       searchBarAccessory={
         <List.Dropdown tooltip="Record Type" value={type} onChange={setType}>
@@ -80,7 +79,7 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Lookup
       )}
       {data && data.answers.length ? (
         <List.Section
-          title={`${data.answers.length} ${data.answers.length === 1 ? "Answer" : "Answers"}`}
+          title={`${name} ${type}: ${data.answers.length} ${data.answers.length === 1 ? "Answer" : "Answers"}`}
           subtitle={`${resolverTitle} · ${status}${data.ad ? " · DNSSEC validated" : ""}`}
         >
           {data.answers.map((answer, index) => (

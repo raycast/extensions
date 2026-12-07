@@ -107,14 +107,14 @@ export function IpActions({ record, onRefresh }: { record: IpRecord; onRefresh?:
           <Action.Push
             title="Look up ASN"
             icon={Icon.Network}
-            target={<AsnView asn={String(asn)} />}
+            target={<AsnView asn={String(asn)} navigationTitle={`AS${asn}`} />}
             shortcut={modShift("a")}
           />
         ) : null}
         <Action.Push
           title="Look up WHOIS"
           icon={Icon.Person}
-          target={<WhoisView query={record.ip} />}
+          target={<WhoisView query={record.ip} navigationTitle={`WHOIS ${record.ip}`} />}
           shortcut={modShift("w")}
         />
         {onRefresh ? (

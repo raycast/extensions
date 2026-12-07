@@ -13,7 +13,7 @@ function whoisQuery(input: string): string | null {
   return asn ? `AS${asn}` : null;
 }
 
-export default function WhoisView({ query }: { query: string }) {
+export default function WhoisView({ query, navigationTitle }: { query: string; navigationTitle?: string }) {
   const normalized = whoisQuery(query);
   const { data, isLoading, error } = usePromise(lookupWhois, [normalized ?? ""], {
     execute: normalized !== null,
@@ -42,7 +42,7 @@ export default function WhoisView({ query }: { query: string }) {
   return (
     <Detail
       isLoading={isLoading}
-      navigationTitle={`WHOIS ${normalized}`}
+      navigationTitle={navigationTitle}
       markdown={markdown}
       metadata={
         data ? (

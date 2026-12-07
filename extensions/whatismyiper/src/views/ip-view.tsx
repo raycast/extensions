@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Detail } from "@raycast/api";
+import { Action, ActionPanel, Detail, Icon } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { links, lookupDns, lookupIp, myIp, reverseDns } from "../api";
 import { ApiSection } from "../api-section";
@@ -25,6 +25,8 @@ async function resolveHost(host: string): Promise<string> {
 async function ptr(ip: string): Promise<string | null | undefined> {
   try {
     const result = await reverseDns(ip);
+    // Only NOERROR (0) and NXDOMAIN (3) are real answers; SERVFAIL and the rest mean not checked.
+    if (result.status !== 0 && result.status !== 3) return undefined;
     const answer = result.answers.find((a) => a.type === "PTR");
     return answer ? answer.data.replace(/\.$/, "") : null;
   } catch {
@@ -85,7 +87,7 @@ export default function IpView({ query }: { query: string }) {
         markdown={`# Lookup failed\n\n${error.message}`}
         actions={
           <ActionPanel>
-            <Action title="Try Again" onAction={revalidate} />
+            <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
             {isIpAddress(query) ? (
               <Action.OpenInBrowser title="Open in WhatIsMyIPer" url={links.ip(query.trim())} />
             ) : null}

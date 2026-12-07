@@ -1,4 +1,4 @@
-// Pure helpers with no Raycast imports, so `npm test` can run them under plain Node.
+// Pure helpers with no Raycast imports, so scripts/raycast/format.test.ts can run them under plain Node.
 import { isIP } from "node:net";
 
 export const NOT_CHECKED = "Not checked";

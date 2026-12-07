@@ -4,15 +4,15 @@ See your public IP address and look up any IP, ASN, DNS record or WHOIS entry fr
 
 ## Commands
 
-| Command | What it does |
-|---|---|
-| My IP Address | Your public IPv4 and IPv6 address side by side, with location, network (ASN), and Tor exit, iCloud Private Relay and VPN or datacenter list checks |
-| Copy IP Address | Copies your public IP address to the clipboard |
-| IP Lookup | Location, network, reverse DNS and privacy list matches for any IP address. Type a host name or paste a URL and it is resolved first |
-| ASN Lookup | Name, country, address counts and announced prefixes of an autonomous system (`13335` or `AS13335`) |
-| DNS Lookup | A, AAAA, MX, TXT, NS, SOA, CAA and other records through Cloudflare, Google or Quad9, with the DNSSEC flag |
-| WHOIS Lookup | Registry, network name and abuse contact for an IP address or ASN, from RDAP |
-| Show IP in Menu Bar | Keeps your IP address in the menu bar; click an address to copy it |
+| Command                          | What it does                                                                                                                                       |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| My IP Address                    | Your public IPv4 and IPv6 address side by side, with location, network (ASN), and Tor exit, iCloud Private Relay and VPN or datacenter list checks |
+| Copy IP Address                  | Copies your public IP address to the clipboard                                                                                                     |
+| IP Lookup                        | Location, network, reverse DNS and privacy list matches for any IP address. Type a host name or paste a URL and it is resolved first               |
+| ASN Lookup                       | Name, country, address counts and announced prefixes of an autonomous system (`13335` or `AS13335`)                                                |
+| DNS Lookup                       | A, AAAA, MX, TXT, NS, SOA, CAA and other records through Cloudflare, Google or Quad9, with the DNSSEC flag                                         |
+| WHOIS Lookup                     | Registry, network name and abuse contact for an IP address or ASN, from RDAP                                                                       |
+| Show IP in Menu Bar (macOS only) | Keeps your IP address in the menu bar; click an address to copy it                                                                                 |
 
 Every result has an action to open the full report on whatismyiper.com.
 
