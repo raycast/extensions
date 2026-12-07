@@ -15,9 +15,7 @@ function getBaseLanguageCode(code: string): string {
   return code.split("-")[0] ?? code;
 }
 
-function getDisplayLocale(): string {
-  return Intl.DateTimeFormat().resolvedOptions().locale || "en";
-}
+const DISPLAY_LOCALE = "en-US";
 
 function getDisplayLanguageCode(languageCode: string): string {
   const normalizedCode = languageCode.trim().replaceAll("_", "-");
@@ -30,18 +28,17 @@ function getDisplayLanguageCode(languageCode: string): string {
 }
 
 function getLocalizedDisplayName(languageCode: string): string | undefined {
-  const locale = getDisplayLocale();
   const [baseCode, regionCode] = languageCode.split("-");
   if (!baseCode) return undefined;
 
-  const languageName = new Intl.DisplayNames([locale], {
+  const languageName = new Intl.DisplayNames([DISPLAY_LOCALE], {
     type: "language",
   }).of(baseCode);
   if (!languageName) return undefined;
 
   if (!regionCode) return languageName;
 
-  const regionName = new Intl.DisplayNames([locale], {
+  const regionName = new Intl.DisplayNames([DISPLAY_LOCALE], {
     type: "region",
   }).of(regionCode);
 

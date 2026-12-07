@@ -111,7 +111,8 @@
       "required": false,
       "title": "API URL",
       "description": "Override the Polidict API base URL for local or staging environments.",
-      "default": "https://api.polidict.com"
+      "default": "https://api.polidict.com",
+      "placeholder": "https://api.polidict.com"
     },
     {
       "name": "siteUrl",
@@ -119,7 +120,8 @@
       "required": false,
       "title": "Site URL",
       "description": "Polidict web app URL used to open browser-based actions like image framing.",
-      "default": "https://polidict.com"
+      "default": "https://polidict.com",
+      "placeholder": "https://polidict.com"
     }
   ],
   "dependencies": {
@@ -132,8 +134,7 @@
     "@types/react": "19.3.0",
     "eslint": "^10.13.0",
     "prettier": "^3.9.10",
-    "typescript": "^6.0.3",
-    "vitest": "^5.0.5"
+    "typescript": "^6.0.3"
   },
   "scripts": {
     "build": "ray build",
@@ -143,7 +144,6 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
-    "publish": "npx @raycast/api@latest publish",
-    "test": "vitest run"
+    "publish": "npx @raycast/api@latest publish"
   }
 }

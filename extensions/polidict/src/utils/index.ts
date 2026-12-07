@@ -170,6 +170,13 @@ export function formatRaycastError(error: unknown): UserError {
     };
   }
 
+  if (error instanceof ApiError && error.status === 409) {
+    return {
+      title: "Changed somewhere else",
+      description: "Your changes were not saved. Open the word again and repeat them.",
+    };
+  }
+
   if (error instanceof ApiError && error.status === 429) {
     return {
       title: "Too many requests",

@@ -1,6 +1,6 @@
 import { AI, environment, showToast, Toast } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
-import { useCallback, useEffect, useState } from "react";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createApiClient } from "../api";
 import type { AiPrompt, ItemDefinition, SuggestedDefinitionsSource, SupportedLanguage } from "../types";
 import { executeAiPrompt } from "../services/ai-suggestion-service";
@@ -47,10 +47,16 @@ export function useLookup(
     return queryKeys.lookup.subscribeRevision(authIdentity, languageCode, setRevision);
   }, [authIdentity, languageCode]);
 
+  // An AI answer belongs to one word, language and account; a late one is dropped.
+  const lookupScope = `${authIdentity}|${languageCode}|${query}`;
+  const lookupScopeRef = useRef(lookupScope);
+  lookupScopeRef.current = lookupScope;
+
   useEffect(() => {
     setAiResult(null);
+    setAiLoading(false);
     setPendingAiPrompt(undefined);
-  }, [query]);
+  }, [lookupScope]);
 
   const lookupCacheKey = queryKeys.lookup.result(authIdentity, languageCode, revision, query);
 
@@ -93,12 +99,14 @@ export function useLookup(
       return;
     }
 
+    const scope = lookupScope;
     setAiLoading(true);
     try {
       const client = createApiClient();
       const response = await client.lookup.lookup(languageCode, query, {
         aiMode: "ai",
       });
+      if (lookupScopeRef.current !== scope) return;
       if (response.ai?.status === "limit_reached") {
         await showAiLimitToast();
         return;
@@ -126,17 +134,17 @@ export function useLookup(
         });
       }
     } catch (error) {
+      if (lookupScopeRef.current !== scope) return;
       const userError = formatRaycastError(error);
-      showToast({
-        style: Toast.Style.Failure,
+      await showFailureToast(error, {
         title: userError.title,
         message: userError.description,
       });
     } finally {
-      setAiLoading(false);
+      if (lookupScopeRef.current === scope) setAiLoading(false);
       invalidateUserProfileCache(authIdentity);
     }
-  }, [aiQuota, authIdentity, languageCode, query]);
+  }, [aiQuota, authIdentity, languageCode, query, lookupScope]);
 
   const triggerAi = useCallback(async () => {
     const aiPrompt = pendingAiPrompt;
@@ -145,9 +153,11 @@ export function useLookup(
       return;
     }
 
+    const scope = lookupScope;
     setAiLoading(true);
     try {
       const aiSuggestion = await executeAiPrompt(aiPrompt);
+      if (lookupScopeRef.current !== scope) return;
       if (aiSuggestion?.definitions?.length) {
         if (data?.item) {
           setAiResult({
@@ -176,15 +186,12 @@ export function useLookup(
         });
       }
     } catch (error) {
-      showToast({
-        style: Toast.Style.Failure,
-        title: "AI definitions failed",
-        message: error instanceof Error ? error.message : undefined,
-      });
+      if (lookupScopeRef.current !== scope) return;
+      await showFailureToast(error, { title: "AI definitions failed" });
     } finally {
-      setAiLoading(false);
+      if (lookupScopeRef.current === scope) setAiLoading(false);
     }
-  }, [pendingAiPrompt, data, aiQuota, triggerServerAi]);
+  }, [pendingAiPrompt, data, aiQuota, triggerServerAi, lookupScope]);
 
   const revalidate = () => {
     setAiResult(null);

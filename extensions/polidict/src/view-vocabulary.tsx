@@ -52,6 +52,12 @@ function ViewVocabularyContent({
     lastProcessedPage.current = 0;
   }, [filterKey, currentLanguage.languageCode]);
 
+  // Another language's words must not stay: their actions would use the new language.
+  useEffect(() => {
+    setAccumulatedItems([]);
+    setHasMore(false);
+  }, [currentLanguage.languageCode]);
+
   const {
     data: learningItemsData,
     isLoading: itemsLoading,

@@ -6,7 +6,7 @@ import {
   type SearchParams,
   type UnsavedLearningItem,
 } from "../types";
-import { RestClient, ApiError } from "./rest-client";
+import { RestClient } from "./rest-client";
 
 function mapOrderBy(orderBy: LearningItemsOrderBy): string {
   switch (orderBy) {
@@ -33,12 +33,7 @@ export class LearningItemsClient {
   async updateLearningItem(languageCode: string, learningItem: LearningItem): Promise<LearningItem> {
     const { id, speechUrl, ...body } = learningItem;
     void speechUrl;
-    try {
-      return await this.restClient.patch<LearningItem>(`/api/languages/${languageCode}/learning-items/${id}`, body);
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 409) return this.getLearningItem(languageCode, id);
-      throw error;
-    }
+    return this.restClient.patch<LearningItem>(`/api/languages/${languageCode}/learning-items/${id}`, body);
   }
 
   async queryLearningItems({
