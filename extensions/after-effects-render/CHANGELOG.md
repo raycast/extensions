@@ -1,6 +1,6 @@
 # After Effects Render Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-07
 
 - Render one comp, or the project's saved render queue, with aerender in the background. Closing Raycast doesn't stop it.
 - Comps are read straight from the .aep, without opening After Effects: top-level comps first, then precomps by bin, each with its size, frame rate and length. It starts on the longest top-level comp, the likely final render.
