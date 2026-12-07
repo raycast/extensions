@@ -1,6 +1,6 @@
 # Isthara Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-07
 
 - Order Food: search dishes and restaurants across the Isthara food courts you choose, with closed restaurants marked.
 - View Cart: change quantities, add cooking instructions, switch between dine-in and pick-up, and order with Isthara points or pay the rest on isthara.com.
