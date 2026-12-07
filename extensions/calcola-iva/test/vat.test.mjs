@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { calculateVat } from "../src/vat.ts";
+import { calculateVat, parseVatRate } from "../src/vat.ts";
 
 test("scorpora e aggiunge il 22% allo stesso importo", () => {
   assert.deepEqual(calculateVat("790", 22), {
@@ -38,4 +38,23 @@ test("gestisce zero e rifiuta input incompleti o non numerici", () => {
   });
   assert.equal(calculateVat("100,", 22), null);
   assert.equal(calculateVat("12 euro", 22), null);
+});
+
+test("calcola l'IVA con un'aliquota decimale e arrotonda mezzo centesimo", () => {
+  assert.deepEqual(calculateVat("2", 8.25), {
+    net: "1,85",
+    gross: "2,17",
+    removedVat: "0,15",
+    addedVat: "0,17",
+  });
+});
+
+test("legge aliquote con la virgola o il punto e rifiuta valori fuori intervallo", () => {
+  assert.equal(parseVatRate(" 8,25 "), 8.25);
+  assert.equal(parseVatRate("8.25"), 8.25);
+  assert.equal(parseVatRate("0"), 0);
+  assert.equal(parseVatRate("100,00"), 100);
+  for (const input of ["", "-1", "100,01", "8,255", "8e1", "8,"]) {
+    assert.equal(parseVatRate(input), null);
+  }
 });
