@@ -1,5 +1,10 @@
 # Bible Search Changelog
 
+## [Fix passage parsing] - {PR_MERGE_DATE}
+
+- Fix multiple references (e.g. "Deuteronomy 17:15, 17") being merged into one passage
+- Fix missing chapter numbers for verses that don't start a chapter
+
 ## [Security update] - {PR_MERGE_DATE}
 
 - Fixed a security issue in a component the extension relies on
