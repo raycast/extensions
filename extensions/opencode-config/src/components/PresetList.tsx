@@ -32,6 +32,7 @@ import type { Scope } from "../lib/scope";
 import { loadTargets, Target } from "../lib/targets";
 import { EditPresetForm, ImportPresetForm, SavePresetForm } from "./PresetForms";
 import { PresetPreview } from "./PresetPreview";
+import { LoadErrorList } from "./LoadErrorList";
 
 const STATUS: Record<
   NonNullable<PresetStatus>,
@@ -57,13 +58,21 @@ const STATUS: Record<
   },
 };
 
+/**
+ * Presets plus their status in the target file. Only the statuses leave this function: the file's
+ * content can hold API keys, and this result is cached on disk.
+ */
 async function loadPresetData(scopeId: string, scopePath: string) {
   const [{ presets, errors }, active, doc] = await Promise.all([
     loadAllPresets(),
     loadActivePresets(),
     scopePath ? readConfigFile(scopePath) : undefined,
   ]);
-  return { presets, errors, record: active[scopeId], data: doc && !doc.errors.length ? doc.data : {} };
+  const record = active[scopeId];
+  const data = doc && !doc.errors.length ? doc.data : {};
+  const statuses: Record<string, PresetStatus> = {};
+  if (scopePath) for (const preset of presets) statuses[preset.id] = presetStatus(preset, data, record);
+  return { presets, errors, record, statuses };
 }
 
 function presetMarkdown(preset: Preset): string {
@@ -120,12 +129,16 @@ export function PresetList({ scope: fixedScope, onDidChange }: PresetListProps) 
     : (targets?.find((t) => t.scope.id === targetId) ?? targets?.[0]);
   const scope = target?.scope;
 
-  const { data, isLoading, revalidate } = useCachedPromise(loadPresetData, [scope?.id ?? "", scope?.path ?? ""], {
-    execute: Boolean(scope),
-    onError: (error) => {
-      void showFailureToast(error, { title: "Couldn't load presets" });
+  const { data, isLoading, error, revalidate } = useCachedPromise(
+    loadPresetData,
+    [scope?.id ?? "", scope?.path ?? ""],
+    {
+      execute: Boolean(scope),
+      onError: (error) => {
+        void showFailureToast(error, { title: "Couldn't load presets" });
+      },
     },
-  });
+  );
   const changed = () => {
     revalidate();
     onDidChange?.();
@@ -175,7 +188,7 @@ export function PresetList({ scope: fixedScope, onDidChange }: PresetListProps) 
   );
 
   function item(preset: Preset) {
-    const status = data && scope ? presetStatus(preset, data.data, data.record) : undefined;
+    const status = data && scope ? data.statuses[preset.id] : undefined;
     const accessories: List.Item.Accessory[] = [];
     if (status && !showDetail) {
       accessories.push({
@@ -284,11 +297,22 @@ export function PresetList({ scope: fixedScope, onDidChange }: PresetListProps) 
     );
   }
 
+  if (error && !data) {
+    return (
+      <LoadErrorList
+        error={error}
+        title="Couldn't Load Presets"
+        navigationTitle={fixedScope ? `Presets for ${fixedScope.title}` : undefined}
+        onRetry={revalidate}
+      />
+    );
+  }
+
   return (
     <List
       isLoading={loadingTargets || isLoading}
       isShowingDetail={showDetail && presets.length > 0}
-      navigationTitle={fixedScope ? `Presets for ${fixedScope.title}` : "Config Presets"}
+      navigationTitle={fixedScope ? `Presets for ${fixedScope.title}` : undefined}
       searchBarPlaceholder="Search presets"
       searchBarAccessory={
         fixedScope ? undefined : (

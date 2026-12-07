@@ -12,6 +12,7 @@ import {
 } from "../src/lib/forms";
 import { validateConfig } from "../src/lib/validate";
 import { diffToChanges } from "../src/lib/migrations";
+import { toggleChange, valueBelow } from "../src/lib/entries";
 import { fixture, loadBundledSchema } from "./helpers";
 
 const schema = loadBundledSchema("config");
@@ -99,16 +100,59 @@ describe("provider form", () => {
   });
 
   it("stores a file reference and keeps an existing key untouched", () => {
-    const withFile = buildProvider({}, { ...providerFormValues({}), apiKeyMode: "file" }, "{file:~/k}");
+    const withFile = buildProvider(
+      {},
+      { ...providerFormValues({}), apiKeyMode: "file", apiKey: "sk-123" },
+      "{file:~/k}",
+    );
     expect(withFile.value).toEqual({ settings: { apiKey: "{file:~/k}" } });
     const previous = { settings: { apiKey: "{env:X}", timeout: 5 } };
     const values = providerFormValues(previous);
     expect(values.apiKeyMode).toBe("keep");
     expect(buildProvider(previous, values).value).toEqual(previous);
   });
+
+  it("rejects a blank key in private file mode, even with a reference ready", () => {
+    const blank = buildProvider({}, { ...providerFormValues({}), apiKeyMode: "file", apiKey: "  " }, "{file:pending}");
+    expect(blank.value).toBeUndefined();
+    expect(blank.errors.apiKey).toBe("Paste the API key");
+  });
 });
 
 describe("agent and command forms", () => {
+  it("keeps an explicit false that overrides another file", () => {
+    const values = entityFormValues("agents", { hidden: false, disabled: false });
+    expect(values).toMatchObject({ hidden: false, disabled: false });
+    // Another file hides and disables the agent: unchecked must still be written as false.
+    const below = { hidden: true, disabled: true };
+    expect(entityFields("agents", values, {}, below).fields).toMatchObject({ hidden: false, disabled: false });
+    // Already false here: kept even without knowing the other files.
+    expect(entityFields("agents", values, { hidden: false }).fields.hidden).toBe(false);
+    // Nothing to override: unchecked removes the key.
+    expect(entityFields("agents", values, { hidden: true }).fields).toMatchObject({
+      hidden: undefined,
+      disabled: undefined,
+    });
+  });
+
+  it("enables an entry another file disables with an explicit false", () => {
+    expect(toggleChange(["agents", "a"], { disabled: true }, false, true)).toEqual({
+      path: ["agents", "a", "disabled"],
+      value: false,
+    });
+    expect(toggleChange(["agents", "a"], { disabled: true }, false)).toEqual({
+      path: ["agents", "a", "disabled"],
+      value: undefined,
+    });
+    const layers = [
+      { id: "global", data: { agents: { a: { disabled: true } } } },
+      { id: "project", data: { agents: { a: {} } } },
+      { id: "system", data: { agents: { a: { disabled: false } } } },
+    ];
+    expect(valueBelow(layers, "project", ["agents", "a", "disabled"])).toBe(true);
+    expect(valueBelow(layers, "global", ["agents", "a", "disabled"])).toBeUndefined();
+  });
+
   it("replaces outdated agent aliases and keeps other settings", () => {
     const previous = { maxSteps: 3, prompt: "Old", permissions: [{ action: "edit", resource: "*", effect: "deny" }] };
     const values = entityFormValues("agents", previous);

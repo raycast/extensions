@@ -2,6 +2,8 @@
 
 Edit your [OpenCode](https://opencode.ai) configuration with forms instead of hand-written JSON: global settings, the terminal interface (TUI), and every project. Switch between config presets in one step, and see at a glance which settings are outdated.
 
+![Settings of a project, with outdated settings flagged](media/outdated-settings.png)
+
 ## Commands
 
 | Command                    | What it does                                                                               |
@@ -19,6 +21,15 @@ Edit your [OpenCode](https://opencode.ai) configuration with forms instead of ha
 - **Outdated settings.** Keys that OpenCode V2 renamed or replaced are tagged **Outdated**. Migrate one or all of them with a diff preview; the result means the same as before.
 - **Presets.** Use the built-in Safe Mode, Read-only Reviewer, YOLO, Local Models, Formatters + LSP On and Minimal / Reset presets, or save your own from any config. Apply a preset by merging it, replacing only the sections it touches, or replacing the whole file. Presets never store secrets: API keys become `{env:…}` references.
 - **Projects found for you.** Folders you've used OpenCode in show up automatically. You can also add folders by hand, or scan folders such as `~/Projects`.
+
+## Screenshots
+
+|                                                                       |                                                                 |
+| --------------------------------------------------------------------- | --------------------------------------------------------------- |
+| ![Global config, CLI & TUI settings and projects](media/projects.png) | ![Picking the default model](media/default-model.png)           |
+| **Manage OpenCode Config:** global config, TUI settings and projects  | **Default model**, with models from OpenCode and your providers |
+| ![Built-in and saved presets](media/presets.png)                      | ![Config Doctor](media/config-doctor.png)                       |
+| **Switch Config Preset:** built-in and saved presets                  | **Config Doctor:** checks every config file                     |
 
 ## Safe by design
 

@@ -5,10 +5,11 @@ import { loadExtensionSchema } from "../lib/raycast";
 import { loadScopeState, Scope, scopeDisplayName } from "../lib/scope";
 import { commit } from "./commit";
 import { MigrationPreview } from "./MigrationPreview";
+import { LoadErrorList } from "./LoadErrorList";
 
 /** Every outdated key in one file, with migration actions. */
 export function OutdatedList({ scope, onDidChange }: { scope: Scope; onDidChange?: () => void }) {
-  const { data: state, isLoading, revalidate } = usePromise(loadScopeState, [scope, loadExtensionSchema]);
+  const { data: state, isLoading, error, revalidate } = usePromise(loadScopeState, [scope, loadExtensionSchema]);
   const changed = () => {
     revalidate();
     onDidChange?.();
@@ -23,6 +24,10 @@ export function OutdatedList({ scope, onDidChange }: { scope: Scope; onDidChange
       target={<MigrationPreview scope={scope} onDidChange={changed} />}
     />
   );
+
+  if (error && !state) {
+    return <LoadErrorList error={error} title="Couldn't Read This Config" onRetry={revalidate} />;
+  }
 
   return (
     <List isLoading={isLoading} navigationTitle={`Outdated in ${scopeDisplayName(scope)}`}>

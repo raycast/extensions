@@ -19,7 +19,7 @@ export interface MigrationPreviewProps {
 
 export function MigrationPreview({ scope, groups, onDidChange }: MigrationPreviewProps) {
   const { pop } = useNavigation();
-  const { data, isLoading, error } = usePromise(load, [scope, groups]);
+  const { data, isLoading, error, revalidate } = usePromise(load, [scope, groups]);
 
   const lines = [`# Migrate to OpenCode V2`, "", `**File:** ${scopeDisplayName(scope)}`, ""];
   if (error) {
@@ -50,7 +50,11 @@ export function MigrationPreview({ scope, groups, onDidChange }: MigrationPrevie
 
   async function apply() {
     if (!data) return;
-    if (await commit(scope, data.changes, "Migrated to OpenCode V2")) {
+    const saved = await commit(scope, data.changes, "Migrated to OpenCode V2", {
+      expected: data.version,
+      onStale: revalidate,
+    });
+    if (saved) {
       onDidChange?.();
       pop();
     }

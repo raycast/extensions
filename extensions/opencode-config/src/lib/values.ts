@@ -1,4 +1,4 @@
-import { fieldInfo, FieldInfo, resolveRef, RootSchema, SchemaNode, typeMatches } from "./schema";
+import { fieldInfo, FieldInfo, matchBranch, resolveRef, RootSchema, SchemaNode, typeMatches } from "./schema";
 
 /** How a single setting is edited in the UI. */
 export type EditorKind =
@@ -95,8 +95,10 @@ export function editorFor(root: RootSchema, node: SchemaNode, value: unknown): E
   if (info.kind !== "union" || !info.branches) return editorFromInfo(root, info, false);
 
   const isSet = value !== undefined && value !== null;
+  // For an object, several object branches can take it: use the one its keys fit.
+  const fitting = isSet && typeof value === "object" ? matchBranch(root, info.node, value) : undefined;
   const candidates = info.branches
-    .filter((branch) => !isSet || typeMatches(root, branch, value))
+    .filter((branch) => (fitting ? branch === fitting : !isSet || typeMatches(root, branch, value)))
     .map((branch) => fieldInfo(root, branch));
   if (candidates.length === 0) return { kind: "json", info, hasAlternatives: true };
   const chosen = candidates.reduce((best, next) => (branchScore(root, next) > branchScore(root, best) ? next : best));

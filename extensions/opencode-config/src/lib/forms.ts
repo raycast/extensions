@@ -231,7 +231,8 @@ export function buildProvider(
       break;
     }
     case "file":
-      if (!fileReference && !values.apiKey.trim()) errors.apiKey = "Paste the API key";
+      // The key is still needed with a reference: it's what gets written to the file.
+      if (!values.apiKey.trim()) errors.apiKey = "Paste the API key";
       if (fileReference) settings.apiKey = fileReference;
       delete provider.env;
       break;
@@ -312,16 +313,28 @@ export function entityFormValues(kind: "agents" | "commands", entry: unknown, bo
 }
 
 /**
+ * A switch the form shows unchecked: removed, unless an explicit `false` is needed to override
+ * `true` from another file (agents are deep-merged across files) or was already written here.
+ */
+function offSwitch(on: boolean, previous: unknown, below: boolean): boolean | undefined {
+  if (on) return true;
+  return previous === false || below ? false : undefined;
+}
+
+/**
  * The fields to write, with `undefined` for fields to remove. A model given as an object (not a
- * string) is left alone when the form's model is empty.
+ * string) is left alone when the form's model is empty. `below` is the entry as the other files
+ * define it, so switches turned off here still override them.
  */
 export function entityFields(
   kind: "agents" | "commands",
   values: EntityFormValues,
   previous: unknown,
+  below?: unknown,
 ): { fields: JsonObject; errors: FormErrors<EntityFormValues> } {
   const errors: FormErrors<EntityFormValues> = {};
   const prev = asObject(previous);
+  const under = asObject(below);
   const fields: JsonObject = {
     description: values.description.trim() || undefined,
     model: values.model.trim() || (typeof prev.model === "object" ? prev.model : undefined),
@@ -335,8 +348,12 @@ export function entityFields(
       mode: values.mode || undefined,
       steps: steps.value,
       color: color || undefined,
-      hidden: values.hidden || undefined,
-      disabled: values.disabled || undefined,
+      hidden: offSwitch(values.hidden, prev.hidden, under.hidden === true),
+      disabled: offSwitch(
+        values.disabled,
+        prev.disabled ?? prev.disable,
+        under.disabled === true || under.disable === true,
+      ),
       // Outdated aliases are replaced by the fields above.
       maxSteps: undefined,
       disable: undefined,

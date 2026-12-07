@@ -1,6 +1,6 @@
 import { applyChanges, Change, getAt, JsonObject, newConfigText, readConfigFile } from "./config-file";
 import { DiffSummary, unifiedDiff } from "./diff";
-import { planChanges } from "./edit";
+import { fileVersion, planChanges } from "./edit";
 import { diffToChanges } from "./migrations";
 import type { RootSchema } from "./schema";
 import type { SchemaKind } from "./schema-store";
@@ -17,6 +17,8 @@ export interface ChangePreview {
   after: JsonObject;
   /** The file doesn't exist yet and would be created. */
   creates: boolean;
+  /** The file version the changes were computed from; pass it to `commit` as `expected`. */
+  version: string | null;
 }
 
 /** Hide secret values (from before and after) in diff text. */
@@ -52,5 +54,6 @@ export async function previewTransform(
     before: doc.data,
     after,
     creates: !doc.exists && changes.length > 0,
+    version: fileVersion(doc),
   };
 }

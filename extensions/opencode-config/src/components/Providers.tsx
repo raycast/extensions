@@ -20,10 +20,6 @@ import { schemaAt } from "../lib/schema";
 const BASE = ["providers"];
 const CUSTOM_PACKAGE = "__custom__";
 
-function shellQuote(text: string): string {
-  return `'${text.replace(/'/g, `'"'"'`)}'`;
-}
-
 /** Open Terminal with `opencode auth login`, which stores credentials in OpenCode's own store. */
 export async function openLoginInTerminal() {
   const binary = findOpencode(preferences().opencodePath);
@@ -35,11 +31,17 @@ export async function openLoginInTerminal() {
     });
     return;
   }
-  const command = `${shellQuote(binary)} auth login`;
-  await runAppleScript(`tell application "Terminal"
-  activate
-  do script ${JSON.stringify(command)}
-end tell`);
+  // The path is passed as an argument and quoted by AppleScript, never spliced into the script.
+  await runAppleScript(
+    `on run argv
+  set command to (quoted form of (item 1 of argv)) & " auth login"
+  tell application "Terminal"
+    activate
+    do script command
+  end tell
+end run`,
+    [binary],
+  );
 }
 
 export function ProviderList({ scope, keys, onDidChange }: { scope: Scope; keys: string[]; onDidChange?: () => void }) {
@@ -125,6 +127,7 @@ export function ProviderForm({ state, name, value, existing, onSaved }: EntryFor
     const idError = entryNameError(id, existing, name);
     const pkg = packageChoice === CUSTOM_PACKAGE ? customPackage.trim() : packageChoice;
     const formValues = { ...values, package: pkg };
+    // Check everything (including a blank key) before the key file is written.
     const check = buildProvider(value, formValues, values.apiKeyMode === "file" ? "{file:pending}" : undefined);
     if (idError || !check.value) {
       setErrors({ ...check.errors, id: idError });

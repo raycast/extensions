@@ -51,6 +51,18 @@ describe("migration notes", () => {
     );
   });
 
+  it("converts plugin tuples and command variants into V2 shapes", () => {
+    const { data } = migrateConfig({
+      plugin: ["plain-plugin", ["my-plugin", { x: 1 }], ["bare-tuple", {}]],
+      command: { review: { template: "Review", model: "a/b", variant: "high", subtask: true } },
+    });
+    expect(data).toEqual({
+      plugins: ["plain-plugin", { package: "my-plugin", options: { x: 1 } }, "bare-tuple"],
+      commands: { review: { template: "Review", model: "a/b#high", subagent: true } },
+    });
+    expect(validateConfig(schema, data).issues).toEqual([]);
+  });
+
   it("keeps subagent_depth working by moving it into experimental", () => {
     const { data, notes } = migrateConfig({ subagent_depth: 2 });
     expect(data).toEqual({ experimental: { subagent_depth: 2 } });

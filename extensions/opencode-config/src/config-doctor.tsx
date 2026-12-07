@@ -10,6 +10,7 @@ import { diagnoseDocument, diagnoseLegacyDirs, diagnoseMarkdown, Issue, Severity
 import { contractHome, globalConfigDir } from "./lib/paths";
 import { listProjectEntries, loadExtensionSchema } from "./lib/raycast";
 import { globalScopes, projectScopes, Scope, scopeDisplayName } from "./lib/scope";
+import { LoadErrorList } from "./components/LoadErrorList";
 
 interface FileReport {
   scope: Scope;
@@ -94,7 +95,7 @@ function issueMarkdown(issue: Issue): string {
 
 export default function Command() {
   const [showDetail, setShowDetail] = useCachedState("doctor.showDetail", true);
-  const { data, isLoading, revalidate } = useCachedPromise(runDoctor, [], {
+  const { data, isLoading, error, revalidate } = useCachedPromise(runDoctor, [], {
     onError: (error) => {
       void showFailureToast(error, { title: "Couldn't check OpenCode config" });
     },
@@ -102,12 +103,16 @@ export default function Command() {
 
   const total = data?.files.reduce((sum, f) => sum + f.issues.length, 0) ?? 0;
 
+  // A failed check must never read as "No Problems Found".
+  if (error && !data) {
+    return <LoadErrorList error={error} title="Couldn't Check OpenCode Config" onRetry={revalidate} />;
+  }
+
   return (
     <List
       isLoading={isLoading}
       isShowingDetail={showDetail && total > 0}
-      navigationTitle={data ? `Config Doctor — ${total} issue${total === 1 ? "" : "s"}` : "Config Doctor"}
-      searchBarPlaceholder="Search issues"
+      searchBarPlaceholder={data ? `Search ${total} issue${total === 1 ? "" : "s"}` : "Search issues"}
     >
       <List.EmptyView
         icon={{ source: Icon.CheckCircle, tintColor: Color.Green }}

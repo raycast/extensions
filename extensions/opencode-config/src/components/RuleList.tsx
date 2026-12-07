@@ -19,6 +19,7 @@ import { layerLabel, loadScopeState, Scope, ScopeState } from "../lib/scope";
 import { toJsonText } from "../lib/values";
 import { commit } from "./commit";
 import { FileActions } from "./FileActions";
+import { LoadErrorList } from "./LoadErrorList";
 
 const EFFECT_COLORS: Record<string, Color> = { allow: Color.Green, ask: Color.Yellow, deny: Color.Red };
 
@@ -55,7 +56,7 @@ function ownRules(state: ScopeState, path: JsonPath): unknown[] {
  * other files are combined with these in config order, so position matters.
  */
 export function RuleList({ scope, path, title, onDidChange }: RuleListProps) {
-  const { data: state, isLoading, revalidate } = usePromise(loadScopeState, [scope, loadExtensionSchema]);
+  const { data: state, isLoading, error, revalidate } = usePromise(loadScopeState, [scope, loadExtensionSchema]);
   const changed = () => {
     revalidate();
     onDidChange?.();
@@ -140,6 +141,10 @@ export function RuleList({ scope, path, title, onDidChange }: RuleListProps) {
   const description = isPolicy
     ? "Policies can only deny. They apply on top of permissions and can't be loosened by project config."
     : "The last rule that matches wins. Rules from earlier files run first. `*` matches anything.";
+
+  if (error && !state) {
+    return <LoadErrorList error={error} title="Couldn't Read This Config" onRetry={revalidate} />;
+  }
 
   return (
     <List

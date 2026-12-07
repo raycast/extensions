@@ -19,10 +19,19 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { useState } from "react";
 import { getAt, JsonObject, writeTextFile } from "../lib/config-file";
-import { checkEntity, entityDirs, EntityKind, listEntities } from "../lib/entities";
-import { copyName, entryNameError, EntryRow, listEntries, renameChanges, toggleChange } from "../lib/entries";
+import { checkEntity, entityDirs, EntityKind, listEntities, modernFrontmatter } from "../lib/entities";
+import {
+  copyName,
+  entryNameError,
+  EntryRow,
+  isDisabled,
+  listEntries,
+  renameChanges,
+  toggleChange,
+  valueBelow,
+} from "../lib/entries";
 import { buildEntityEntry, EntityFormValues, entityFields, entityFormValues } from "../lib/forms";
-import { entityFileName, MarkdownEntity, serializeMarkdown } from "../lib/markdown";
+import { entityFilePath, entityIdError, MarkdownEntity, serializeMarkdown } from "../lib/markdown";
 import { diffToChanges } from "../lib/migrations";
 import { contractHome } from "../lib/paths";
 import { loadExtensionSchema, writeOptions } from "../lib/raycast";
@@ -33,6 +42,7 @@ import { FileActions } from "./FileActions";
 import { RuleList } from "./RuleList";
 import { SectionHeader } from "./SectionHeader";
 import { SuggestField, UNSET } from "./SuggestField";
+import { LoadErrorList } from "./LoadErrorList";
 
 const LABELS: Record<EntityKind, { title: string; noun: string; icon: Image.ImageLike; body: string }> = {
   agents: { title: "Agents", noun: "Agent", icon: Icon.Person, body: "System Prompt" },
@@ -57,6 +67,10 @@ async function loadEntities(scope: Scope, kind: EntityKind): Promise<EntitiesDat
   return { state, ...files };
 }
 
+function layerData(state: ScopeState) {
+  return state.layerDocs.map(({ layer, data }) => ({ id: layer.id, data }));
+}
+
 /** Problems in a markdown entity, for tags and details. */
 function markdownStatus(data: EntitiesData, kind: EntityKind, entity: MarkdownEntity) {
   if (entity.error) return { invalid: [`Frontmatter: ${entity.error}`], outdated: [] as string[] };
@@ -76,21 +90,14 @@ export function EntityList({
   onDidChange?: () => void;
 }) {
   const labels = LABELS[kind];
-  const { data, isLoading, revalidate } = usePromise(loadEntities, [scope, kind]);
+  const { data, isLoading, error, revalidate } = usePromise(loadEntities, [scope, kind]);
   const changed = () => {
     revalidate();
     onDidChange?.();
   };
   const readOnly = scope.readOnly;
   const state = data?.state;
-  const rows = state
-    ? listEntries(
-        state.doc.data,
-        [kind],
-        state.layerDocs.map(({ layer, data }) => ({ id: layer.id, data })),
-        scope.id,
-      )
-    : [];
+  const rows = state ? listEntries(state.doc.data, [kind], layerData(state), scope.id) : [];
   const ownJson = rows.filter((r) => r.own);
   const inheritedJson = rows.filter((r) => !r.own);
   const existing = [...ownJson.map((r) => r.name), ...(data?.own.map((e) => e.id) ?? [])];
@@ -167,7 +174,9 @@ export function EntityList({
                   icon={row.disabled ? Icon.CheckCircle : Icon.CircleDisabled}
                   shortcut={{ modifiers: ["cmd", "shift"], key: "e" }}
                   onAction={async () => {
-                    if (await commit(scope, [toggleChange(row.path, row.value, !row.disabled)], "Saved")) changed();
+                    const below = valueBelow(layerData(current.state), scope.id, row.path);
+                    const change = toggleChange(row.path, row.value, !row.disabled, isDisabled(below));
+                    if (await commit(scope, [change], "Saved")) changed();
                   }}
                 />
               )}
@@ -312,6 +321,10 @@ export function EntityList({
     );
   }
 
+  if (error && !data) {
+    return <LoadErrorList error={error} title="Couldn't Read This Config" onRetry={revalidate} />;
+  }
+
   return (
     <List
       isLoading={isLoading}
@@ -434,8 +447,11 @@ export function EntityForm({
   }
 
   async function saveMarkdown(finalId: string, fields: JsonObject): Promise<boolean> {
+    // V1 keys (permission, tools, maxSteps…) are converted, or V2 would reject the file.
+    const original = markdown?.frontmatter ?? {};
+    const modern = modernFrontmatter(kind, original);
     const merged = Object.fromEntries(
-      Object.entries({ ...(markdown?.frontmatter ?? {}), ...fields }).filter(([, v]) => v !== undefined),
+      Object.entries({ ...modern, ...fields }).filter(([key, v]) => v !== undefined && key !== "name"),
     );
     const check = checkEntity(data.state.schema.schema, kind, finalId, merged, values.body);
     if (check.issues.length > 0) {
@@ -447,7 +463,7 @@ export function EntityForm({
       return false;
     }
     const dir = markdown?.root ?? entityDirs(scope, kind)[0];
-    const file = markdown && finalId === markdown.id ? markdown.file : path.join(dir, `${entityFileName(finalId)}.md`);
+    const file = markdown && finalId === markdown.id ? markdown.file : entityFilePath(dir, finalId);
     if (file !== markdown?.file) {
       const exists = await fs.stat(file).then(
         () => true,
@@ -459,11 +475,16 @@ export function EntityForm({
       }
     }
     const previousText = markdown ? await fs.readFile(markdown.file, "utf8") : undefined;
-    // Frontmatter `name` would override the ID taken from the file path; keep it only if unchanged.
-    const frontmatter = {
-      ...fields,
-      name: markdown && finalId !== markdown.id ? undefined : markdown?.frontmatter.name,
-    };
+    // Only what changed is written, so the other keys keep their place and comments.
+    const frontmatter: JsonObject = {};
+    for (const key of Object.keys(original)) if (!(key in modern)) frontmatter[key] = undefined;
+    for (const [key, value] of Object.entries(modern)) {
+      if (JSON.stringify(original[key]) !== JSON.stringify(value)) frontmatter[key] = value;
+    }
+    Object.assign(frontmatter, fields, {
+      // Frontmatter `name` would override the ID taken from the file path; keep it only if unchanged.
+      name: markdown && finalId !== markdown.id ? undefined : original.name,
+    });
     await writeTextFile(file, serializeMarkdown(frontmatter, values.body, previousText), writeOptions());
     if (markdown && file !== markdown.file) await trash(markdown.file);
     await showToast({ style: Toast.Style.Success, title: `Saved ${contractHome(file)}` });
@@ -471,7 +492,8 @@ export function EntityForm({
   }
 
   async function saveJson(finalId: string, fields: JsonObject): Promise<boolean> {
-    const entry = buildEntityEntry(kind, json?.value, fields, values.body);
+    const previousEntry = json?.value && typeof json.value === "object" ? (json.value as JsonObject) : undefined;
+    const entry = buildEntityEntry(kind, previousEntry && modernFrontmatter(kind, previousEntry), fields, values.body);
     const base = [kind];
     const changes =
       json && json.name !== finalId
@@ -484,8 +506,10 @@ export function EntityForm({
 
   async function submit() {
     const trimmed = id.trim().replace(/^\//, "");
-    const idError = entryNameError(trimmed, existing, editing);
-    const { fields, errors: fieldErrors } = entityFields(kind, values, previous);
+    const idError =
+      entryNameError(trimmed, existing, editing) ?? (target === "markdown" ? entityIdError(trimmed) : undefined);
+    const below = valueBelow(layerData(data.state), scope.id, [kind, trimmed]);
+    const { fields, errors: fieldErrors } = entityFields(kind, values, previous, below);
     if (idError || Object.keys(fieldErrors).length > 0) {
       setErrors({ ...fieldErrors, id: idError });
       return;

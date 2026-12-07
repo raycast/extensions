@@ -94,11 +94,29 @@ export function renameChanges(basePath: JsonPath, from: string, to: string, valu
   ];
 }
 
-/** Change that turns an entry on or off, using the key the entry already uses. */
-export function toggleChange(path: JsonPath, value: unknown, disable: boolean): Change {
+/**
+ * What the other files give `jsonPath`, ignoring this one: the value from the highest-precedence
+ * file below it. Settings are deep-merged, so this is what removing the setting here falls back to.
+ */
+export function valueBelow(layers: LayerData[], ownId: string, jsonPath: JsonPath): unknown {
+  let value: unknown;
+  for (const layer of layers) {
+    if (layer.id === ownId) break;
+    const found = getAt(layer.data, jsonPath);
+    if (found !== undefined) value = found;
+  }
+  return value;
+}
+
+/**
+ * Change that turns an entry on or off, using the key the entry already uses. Enabling writes an
+ * explicit `disabled: false` when another file disables the entry, since removing the key would
+ * bring that back.
+ */
+export function toggleChange(path: JsonPath, value: unknown, disable: boolean, disabledBelow = false): Change {
   const object = asObject(value) ?? {};
   if ("enabled" in object && !("disabled" in object)) return { path: [...path, "enabled"], value: !disable };
-  return { path: [...path, "disabled"], value: disable ? true : undefined };
+  return { path: [...path, "disabled"], value: disable ? true : disabledBelow ? false : undefined };
 }
 
 export function moveItem<T>(list: T[], index: number, delta: number): T[] {

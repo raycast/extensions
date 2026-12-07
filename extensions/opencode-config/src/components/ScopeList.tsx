@@ -34,6 +34,7 @@ import { SavePresetForm } from "./PresetForms";
 import { PresetList } from "./PresetList";
 import { scopeMarkdown } from "./scope-detail";
 import { SectionList } from "./SectionList";
+import { LoadErrorList } from "./LoadErrorList";
 
 interface ScopeItem {
   scope: Scope;
@@ -151,7 +152,7 @@ function usageAccessories(entry: ProjectEntry | undefined): List.Item.Accessory[
 
 export function ScopeList({ onlyProject }: { onlyProject?: string }) {
   const [showDetail, setShowDetail] = useCachedState("scopes.showDetail", false);
-  const { data, isLoading, revalidate } = useCachedPromise(loadRoot, [onlyProject ?? ""], {
+  const { data, isLoading, error, revalidate } = useCachedPromise(loadRoot, [onlyProject ?? ""], {
     onError: (error) => {
       void showFailureToast(error, { title: "Couldn't read OpenCode config" });
     },
@@ -186,7 +187,16 @@ export function ScopeList({ onlyProject }: { onlyProject?: string }) {
       <Action
         title="Run Config Doctor"
         icon={Icon.Heartbeat}
-        onAction={() => launchCommand({ name: "config-doctor", type: LaunchType.UserInitiated })}
+        onAction={async () => {
+          try {
+            await launchCommand({ name: "config-doctor", type: LaunchType.UserInitiated });
+          } catch (error) {
+            await showFailureToast(error, {
+              title: "Couldn't open Config Doctor",
+              message: "Check that the Config Doctor command is enabled in Raycast settings.",
+            });
+          }
+        }}
       />
       <Action
         title={showDetail ? "Hide Details" : "Show Details"}
@@ -331,6 +341,10 @@ export function ScopeList({ onlyProject }: { onlyProject?: string }) {
         }
       />
     );
+  }
+
+  if (error && !data) {
+    return <LoadErrorList error={error} title="Couldn't Read OpenCode Config" onRetry={revalidate} />;
   }
 
   return (

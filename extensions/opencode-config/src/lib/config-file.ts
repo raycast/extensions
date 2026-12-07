@@ -194,7 +194,8 @@ export async function backupFile(filePath: string, options: WriteOptions): Promi
   for (let i = 1; await readIfExists(backupPath); i++) {
     backupPath = path.join(folder, `${stamp(options.now ?? new Date())}-${i}.bak`);
   }
-  await fs.writeFile(backupPath, content, "utf8");
+  // Backups can hold credentials: keep them private whatever the original's permissions.
+  await fs.writeFile(backupPath, content, { encoding: "utf8", mode: 0o600 });
   await pruneBackups(folder, options.keepBackups ?? 50);
   return backupPath;
 }
@@ -227,11 +228,11 @@ export async function writeTextFile(filePath: string, text: string, options: Wri
   await fs.mkdir(path.dirname(target), { recursive: true });
   const temp = path.join(path.dirname(target), `.${path.basename(target)}.${process.pid}.${Date.now()}.tmp`);
   try {
-    await fs.writeFile(temp, text, "utf8");
-    if (previous !== undefined) {
-      const { mode } = await fs.stat(target);
-      await fs.chmod(temp, mode);
-    }
+    // Created readable only by the user, so a private file's content never sits in a readable
+    // temp file; the final permissions are applied before it takes the target's place.
+    await fs.writeFile(temp, text, { encoding: "utf8", mode: 0o600, flag: "wx" });
+    const mode = previous !== undefined ? (await fs.stat(target)).mode : 0o666 & ~process.umask();
+    await fs.chmod(temp, mode & 0o7777);
     await fs.rename(temp, target);
   } catch (error) {
     await fs.rm(temp, { force: true });

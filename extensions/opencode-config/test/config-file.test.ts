@@ -126,6 +126,28 @@ describe("writeConfigFile", () => {
   });
 });
 
+describe("file permissions", () => {
+  it("keeps a private file private, and backs it up privately", async () => {
+    const dir = tempDir();
+    const file = path.join(dir, "opencode.json");
+    fs.writeFileSync(file, '{ "a": 1 }\n', { mode: 0o600 });
+    fs.chmodSync(file, 0o600);
+    const result = await updateConfigFile(file, [{ path: ["a"], value: 2 }], { backupDir: path.join(dir, "b") });
+    expect(fs.statSync(file).mode & 0o777).toBe(0o600);
+    expect(fs.statSync(result.backupPath!).mode & 0o777).toBe(0o600);
+    expect(fs.readdirSync(dir).filter((f) => f.endsWith(".tmp"))).toEqual([]);
+  });
+
+  it("keeps a shared file's permissions", async () => {
+    const dir = tempDir();
+    const file = path.join(dir, "opencode.json");
+    fs.writeFileSync(file, '{ "a": 1 }\n');
+    fs.chmodSync(file, 0o644);
+    await updateConfigFile(file, [{ path: ["a"], value: 2 }], { backupDir: path.join(dir, "b") });
+    expect(fs.statSync(file).mode & 0o777).toBe(0o644);
+  });
+});
+
 describe("updateConfigFile", () => {
   it("creates a new file with $schema", async () => {
     const dir = tempDir();

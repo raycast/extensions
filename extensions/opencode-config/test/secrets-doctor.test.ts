@@ -38,6 +38,18 @@ describe("findSecrets", () => {
     expect(findings[0].preview).not.toContain("1234567");
   });
 
+  it("finds client certificate keys and passphrases", () => {
+    const findings = findSecrets({
+      providers: {
+        corp: { settings: { tls: { cert: "{file:~/c.pem}", key: "-----BEGIN KEY-----abc", passphrase: "hunter22" } } },
+      },
+    });
+    expect(findings.map((f) => f.label)).toEqual([
+      "providers.corp.settings.tls.key",
+      "providers.corp.settings.tls.passphrase",
+    ]);
+  });
+
   it("masks values", () => {
     expect(maskSecret("short")).toBe("•••••");
     expect(maskSecret("sk-abcdefghijklmnop")).toMatch(/^sk-•+nop$/);

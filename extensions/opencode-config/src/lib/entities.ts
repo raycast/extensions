@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import type { JsonObject } from "./config-file";
 import { listMarkdownEntities, MarkdownEntity, parseMarkdown } from "./markdown";
+import { migrateAgent, migrateCommand } from "./migrations";
 import { globalConfigDir, PathEnv } from "./paths";
 import { findDeprecated, RootSchema } from "./schema";
 import type { Scope } from "./scope";
@@ -52,6 +53,37 @@ export function entityAsConfig(kind: EntityKind, id: string, frontmatter: JsonOb
   return { [kind]: { [id]: entry } };
 }
 
+/** V1 frontmatter keys that V2 no longer accepts; `modernFrontmatter` converts them. */
+const LEGACY_KEYS: Record<EntityKind, string[]> = {
+  agents: ["variant", "temperature", "top_p", "prompt", "tools", "permission", "maxSteps", "disable", "options"],
+  commands: ["variant", "subtask"],
+};
+
+/** Keys the V2 conversion produces or carries over; anything else is kept as it is. */
+const CONVERTED_KEYS: Record<EntityKind, string[]> = {
+  agents: [...LEGACY_KEYS.agents, "model", "system", "request", "permissions", "steps", "disabled", "description"],
+  commands: [...LEGACY_KEYS.commands, "model", "subagent"],
+};
+
+export function legacyKeys(kind: EntityKind, frontmatter: JsonObject): string[] {
+  return LEGACY_KEYS[kind].filter((key) => key in frontmatter);
+}
+
+/**
+ * Frontmatter with V1 keys converted to V2 (e.g. `permission`/`tools` → `permissions` rules,
+ * `maxSteps` → `steps`), using the same conversion as config migration. `name` and keys the
+ * conversion doesn't know are kept. The body stays the prompt or template.
+ */
+export function modernFrontmatter(kind: EntityKind, frontmatter: JsonObject): JsonObject {
+  if (legacyKeys(kind, frontmatter).length === 0) return { ...frontmatter };
+  const converted = kind === "agents" ? migrateAgent(frontmatter, "", []) : migrateCommand({ ...frontmatter }, "", []);
+  if (kind === "agents") delete converted.system;
+  for (const [key, value] of Object.entries(frontmatter)) {
+    if (!CONVERTED_KEYS[kind].includes(key) && !(key in converted)) converted[key] = value;
+  }
+  return converted;
+}
+
 export function checkEntity(
   schema: RootSchema,
   kind: EntityKind,
@@ -62,7 +94,10 @@ export function checkEntity(
   const config = entityAsConfig(kind, id, frontmatter, body);
   const prefix = `${kind}.${id}.`;
   const strip = (label: string) => (label.startsWith(prefix) ? label.slice(prefix.length) : label);
-  const outdated = findDeprecated(schema, config).map((u) => strip(u.label));
+  const outdated = [
+    ...findDeprecated(schema, config).map((u) => strip(u.label)),
+    ...legacyKeys(kind, frontmatter).filter((key) => !(kind === "commands" && key === "subtask")),
+  ];
   const issues = validateConfig(schema, config)
     .issues.filter((i) => !outdated.some((o) => strip(i.label) === o || strip(i.label).startsWith(o + ".")))
     .map((i) => ({ ...i, label: strip(i.label) }));

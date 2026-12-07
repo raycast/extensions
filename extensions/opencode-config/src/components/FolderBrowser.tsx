@@ -40,7 +40,7 @@ async function finderSelection(): Promise<string | undefined> {
 }
 
 /** Browse folders like in Finder, starting at `dir`, and open a project's OpenCode config. */
-export function FolderBrowser({ dir }: { dir: string }) {
+export function FolderBrowser({ dir, navigationTitle }: { dir: string; navigationTitle?: string }) {
   const { push } = useNavigation();
   const [showHidden, setShowHidden] = useCachedState("browser.showHidden", false);
   const { data, isLoading, error } = usePromise(loadFolders, [dir, showHidden]);
@@ -77,11 +77,15 @@ export function FolderBrowser({ dir }: { dir: string }) {
           title="Go to Home Folder"
           icon={Icon.House}
           shortcut={{ modifiers: ["cmd", "shift"], key: "h" }}
-          target={<FolderBrowser dir={HOME} />}
+          target={<FolderBrowser dir={HOME} navigationTitle="Home" />}
         />
       )}
       {dir !== "/Volumes" && (
-        <Action.Push title="Go to Drives" icon={Icon.HardDrive} target={<FolderBrowser dir="/Volumes" />} />
+        <Action.Push
+          title="Go to Drives"
+          icon={Icon.HardDrive}
+          target={<FolderBrowser dir="/Volumes" navigationTitle="Drives" />}
+        />
       )}
     </ActionPanel.Section>
   );
@@ -104,7 +108,11 @@ export function FolderBrowser({ dir }: { dir: string }) {
         actions={
           <ActionPanel>
             <ActionPanel.Section>
-              <Action.Push title="Open Folder" icon={Icon.ChevronRight} target={<FolderBrowser dir={folder.path} />} />
+              <Action.Push
+                title="Open Folder"
+                icon={Icon.ChevronRight}
+                target={<FolderBrowser dir={folder.path} navigationTitle={folder.name} />}
+              />
               <Action
                 title="Open OpenCode Config"
                 icon={Icon.Gear}
@@ -126,7 +134,7 @@ export function FolderBrowser({ dir }: { dir: string }) {
   }
 
   return (
-    <List isLoading={isLoading} navigationTitle={name} searchBarPlaceholder={`Search in ${name}`}>
+    <List isLoading={isLoading} navigationTitle={navigationTitle} searchBarPlaceholder={`Search in ${name}`}>
       <List.EmptyView
         icon={error ? { source: Icon.XMarkCircle, tintColor: Color.Red } : Icon.Folder}
         title={error ? "Can't Open This Folder" : "No Folders Here"}

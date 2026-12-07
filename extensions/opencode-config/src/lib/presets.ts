@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { getAt, JsonObject, JsonPath } from "./config-file";
+import { getAt, JsonObject, JsonPath, parseConfigText } from "./config-file";
 import type { RootSchema } from "./schema";
 import type { SchemaKind } from "./schema-store";
 import { sectionOfKey } from "./sections";
@@ -110,7 +110,61 @@ export function applyPreset(data: JsonObject, preset: Preset, mode: ApplyMode, s
 // Status: is a preset still in effect in a file?
 // ---------------------------------------------------------------------------------------------
 
-/** True when everything the preset sets is present in `data` (list items in any order). */
+type RuleLike = { action: string; resource?: unknown; effect: string };
+
+function isRule(value: unknown): value is RuleLike {
+  return isObject(value) && typeof value.action === "string" && typeof value.effect === "string";
+}
+
+function globToRegExp(pattern: string): RegExp {
+  const escaped = pattern
+    .replace(/[.+^${}()|[\]\\]/g, "\\$&")
+    .replace(/\*/g, ".*")
+    .replace(/\?/g, ".");
+  return new RegExp(`^${escaped}$`);
+}
+
+/** Whether two wildcard patterns can match the same text (an approximation: one covers the other). */
+function patternsOverlap(a: string, b: string): boolean {
+  return a === b || globToRegExp(a).test(b) || globToRegExp(b).test(a);
+}
+
+function resourceOf(rule: RuleLike): string {
+  return typeof rule.resource === "string" ? rule.resource : "*";
+}
+
+/**
+ * Ordered rules (permissions, policies): the last matching rule wins. The preset is in effect
+ * when its rules are all there, in its order, and no later rule from elsewhere can override one.
+ */
+function rulesInEffect(data: unknown[], patch: RuleLike[]): boolean {
+  let previous = -1;
+  for (const rule of patch) {
+    let index = -1;
+    data.forEach((existing, i) => {
+      if (deepEqual(existing, rule)) index = i;
+    });
+    if (index < 0 || index < previous) return false;
+    previous = index;
+    const overridden = data
+      .slice(index + 1)
+      .some(
+        (later) =>
+          isRule(later) &&
+          !patch.some((own) => deepEqual(own, later)) &&
+          later.effect !== rule.effect &&
+          patternsOverlap(later.action, rule.action) &&
+          patternsOverlap(resourceOf(later), resourceOf(rule)),
+      );
+    if (overridden) return false;
+  }
+  return true;
+}
+
+/**
+ * True when everything the preset sets is still in effect in `data`. List items may be in any
+ * order, except rule lists, where order decides which rule applies.
+ */
 export function containsPreset(data: unknown, patch: unknown): boolean {
   if (isObject(patch)) {
     if (!isObject(data)) return false;
@@ -118,6 +172,7 @@ export function containsPreset(data: unknown, patch: unknown): boolean {
   }
   if (Array.isArray(patch)) {
     if (!Array.isArray(data)) return false;
+    if (patch.length > 0 && patch.every(isRule)) return rulesInEffect(data, patch);
     return patch.every((item) =>
       data.some((existing) => containsPreset(existing, item) && containsPreset(item, existing)),
     );
@@ -242,13 +297,11 @@ export function serializePreset(preset: Preset): string {
  * Throws with a readable message when it's neither.
  */
 export function parsePreset(text: string, id: string, fallbackName: string): Preset {
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch (error) {
-    throw new Error(`Not valid JSON: ${(error as Error).message}`);
-  }
-  if (!isObject(value)) throw new Error("A preset must be a JSON object.");
+  // Config files are JSONC: comments and trailing commas are allowed, as OpenCode allows them.
+  const { data: value, errors } = parseConfigText(text);
+  if (errors.some((e) => e.message === "RootIsNotAnObject")) throw new Error("A preset must be a JSON object.");
+  if (errors.length > 0) throw new Error(`Not valid JSON: ${errors[0].message} at character ${errors[0].offset}`);
+  if (!text.trim()) throw new Error("The file is empty.");
   const modes: ApplyMode[] = ["merge", "replace-sections", "replace-all"];
   if (isObject(value.config)) {
     const kind = value.kind === "cli" ? "cli" : "opencode";

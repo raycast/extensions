@@ -10,6 +10,8 @@ import { FieldForm } from "./FieldForm";
 import { FileActions } from "./FileActions";
 import { ModelList } from "./ModelList";
 import { isNested, nestedView } from "./routes";
+import { containsSecret } from "../lib/secrets";
+import { LoadErrorList } from "./LoadErrorList";
 
 export interface FieldListProps {
   scope: Scope;
@@ -74,7 +76,7 @@ function detailMarkdown(state: ScopeState, row: FieldRow): string {
 
 export function FieldList({ scope, title, basePath = [], keys, onDidChange }: FieldListProps) {
   const [showDetail, setShowDetail] = useCachedState("fields.showDetail", true);
-  const { data: state, isLoading, revalidate } = usePromise(loadScopeState, [scope, loadExtensionSchema]);
+  const { data: state, isLoading, error, revalidate } = usePromise(loadScopeState, [scope, loadExtensionSchema]);
 
   const changed = () => {
     revalidate();
@@ -175,6 +177,7 @@ export function FieldList({ scope, title, basePath = [], keys, onDidChange }: Fi
           <Action.CopyToClipboard
             title="Copy Value as JSON"
             content={toJsonText(row.value ?? row.effective) || "null"}
+            concealed={containsSecret(row.value ?? row.effective, row.path)}
             shortcut={Keyboard.Shortcut.Common.Copy}
           />
           <Action.CopyToClipboard title="Copy Key Path" content={row.path.join(".")} />
@@ -194,6 +197,10 @@ export function FieldList({ scope, title, basePath = [], keys, onDidChange }: Fi
         <FileActions scope={scope} onDidChange={changed} />
       </ActionPanel>
     );
+  }
+
+  if (error && !state) {
+    return <LoadErrorList error={error} title="Couldn't Read This Config" onRetry={revalidate} />;
   }
 
   return (

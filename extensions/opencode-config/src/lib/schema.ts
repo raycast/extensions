@@ -73,12 +73,49 @@ export function typeMatches(root: RootSchema, node: SchemaNode, value: unknown):
   return types.some((t) => t === actual || (t === "number" && actual === "integer"));
 }
 
+/**
+ * How well an object fits an object branch, beyond its JSON type: -1 when a required key is
+ * missing or a fixed value (`const`/`enum`) differs, otherwise higher for fewer unknown keys.
+ * Object branches of a union usually differ only in their keys (e.g. `{path}` vs `{repository}`).
+ */
+export function objectFit(root: RootSchema, node: SchemaNode, value: unknown): number {
+  const resolved = resolveRef(root, node);
+  if (!resolved || !value || typeof value !== "object" || Array.isArray(value)) return 0;
+  const object = value as Record<string, unknown>;
+  if ((resolved.required ?? []).some((key) => !(key in object))) return -1;
+  const properties = resolved.properties ?? {};
+  let unknown = 0;
+  for (const [key, child] of Object.entries(object)) {
+    const property = resolveRef(root, properties[key]);
+    if (!property) {
+      if (resolved.additionalProperties === false) unknown++;
+      continue;
+    }
+    if (property.const !== undefined && property.const !== child) return -1;
+    if (property.enum && !property.enum.includes(child)) return -1;
+  }
+  return 1000 - unknown;
+}
+
 /** Pick the `anyOf`/`oneOf` branch a value belongs to. */
 export function matchBranch(root: RootSchema, node: SchemaNode, value: unknown): SchemaNode | undefined {
   const resolved = resolveRef(root, node);
   const branches = resolved?.anyOf ?? resolved?.oneOf;
   if (!branches) return resolved;
-  return branches.find((b) => typeMatches(root, b, value));
+  const typed = branches.filter((b) => typeMatches(root, b, value));
+  if (typed.length <= 1) return typed[0];
+  // Several branches take this JSON type (objects): prefer the one whose keys and fixed values
+  // fit; the first one stays the fallback when none fits fully.
+  let best = typed[0];
+  let bestFit = objectFit(root, best, value);
+  for (const branch of typed.slice(1)) {
+    const fit = objectFit(root, branch, value);
+    if (fit > bestFit) {
+      best = branch;
+      bestFit = fit;
+    }
+  }
+  return best;
 }
 
 /** Schema of a child property/element, or undefined when the schema doesn't describe it. */

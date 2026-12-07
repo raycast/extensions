@@ -139,3 +139,13 @@ describe("string maps and commands", () => {
     }
   });
 });
+
+describe("editors for object unions", () => {
+  const config = loadBundledSchema("config");
+  it("edits a local reference with the local reference fields", () => {
+    const refs = config.properties!.references as { additionalProperties: never };
+    const ed = editorFor(config, refs.additionalProperties, { path: "./docs" });
+    expect(JSON.stringify(ed.info.node)).toContain('"path"');
+    expect(JSON.stringify(ed.info.node)).not.toContain('"repository"');
+  });
+});

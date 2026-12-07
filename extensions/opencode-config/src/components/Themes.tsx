@@ -6,6 +6,7 @@ import { loadScopeState, Scope } from "../lib/scope";
 import { commit } from "./commit";
 import { SectionHeader } from "./SectionHeader";
 import { useSuggestions } from "./SuggestField";
+import { LoadErrorList } from "./LoadErrorList";
 
 const MODES = [
   { value: "system", title: "Follow Terminal" },
@@ -15,7 +16,7 @@ const MODES = [
 
 /** Theme picker for the CLI/TUI settings. */
 export function ThemeList({ scope, keys, onDidChange }: { scope: Scope; keys: string[]; onDidChange?: () => void }) {
-  const { data: state, isLoading, revalidate } = usePromise(loadScopeState, [scope, loadExtensionSchema]);
+  const { data: state, isLoading, error, revalidate } = usePromise(loadScopeState, [scope, loadExtensionSchema]);
   const { data: themes, isLoading: loadingThemes } = useSuggestions("theme", scope);
   const changed = () => {
     revalidate();
@@ -28,6 +29,17 @@ export function ThemeList({ scope, keys, onDidChange }: { scope: Scope; keys: st
 
   async function set(path: string[], value: unknown, message: string) {
     if (await commit(scope, [{ path, value }], message)) changed();
+  }
+
+  if (error && !state) {
+    return (
+      <LoadErrorList
+        error={error}
+        title="Couldn't Read This Config"
+        navigationTitle={"Appearance"}
+        onRetry={revalidate}
+      />
+    );
   }
 
   return (

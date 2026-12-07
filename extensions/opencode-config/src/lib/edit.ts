@@ -50,15 +50,32 @@ export class ValidationError extends Error {
   }
 }
 
-/** Re-read the file, apply the changes, validate and write. */
+/** The file changed after a preview was made from it, so the preview's changes are out of date. */
+export class StaleFileError extends Error {
+  constructor(filePath: string) {
+    super(`${filePath} changed since the preview was made.`);
+    this.name = "StaleFileError";
+  }
+}
+
+/** What a preview was made from: the file's text, or `null` when it didn't exist. */
+export function fileVersion(doc: ConfigDocument): string | null {
+  return doc.exists ? doc.text : null;
+}
+
+/**
+ * Re-read the file, apply the changes, validate and write. With `expected` (from `fileVersion`),
+ * nothing is written if the file no longer matches what the changes were computed from.
+ */
 export async function commitChanges(
   filePath: string,
   schema: RootSchema,
   kind: SchemaKind,
   changes: Change[],
-  options: WriteOptions,
+  options: WriteOptions & { expected?: string | null },
 ): Promise<WriteResult> {
   const doc = await readConfigFile(filePath);
+  if (options.expected !== undefined && fileVersion(doc) !== options.expected) throw new StaleFileError(filePath);
   const plan = planChanges(doc, schema, changes, kind);
   if (plan.newIssues.length > 0) throw new ValidationError(plan.newIssues);
   return writeConfigFile(filePath, plan.text, options);

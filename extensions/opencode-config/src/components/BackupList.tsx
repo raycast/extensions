@@ -5,6 +5,7 @@ import { listBackups, restoreBackup } from "../lib/config-file";
 import { contractHome } from "../lib/paths";
 import { backupDir, writeOptions } from "../lib/raycast";
 import type { Scope } from "../lib/scope";
+import { LoadErrorList } from "./LoadErrorList";
 
 const MAX_PREVIEW = 20_000;
 
@@ -19,7 +20,7 @@ function formatSize(bytes: number) {
 
 export function BackupList({ scope, onDidChange }: { scope: Scope; onDidChange?: () => void }) {
   const { pop } = useNavigation();
-  const { data, isLoading } = usePromise(loadBackups, [scope.path]);
+  const { data, isLoading, error, revalidate } = usePromise(loadBackups, [scope.path]);
 
   async function restore(backupPath: string, label: string) {
     const confirmed = await confirmAlert({
@@ -36,6 +37,10 @@ export function BackupList({ scope, onDidChange }: { scope: Scope; onDidChange?:
     } catch (error) {
       await showToast({ style: Toast.Style.Failure, title: "Couldn't restore backup", message: String(error) });
     }
+  }
+
+  if (error && !data) {
+    return <LoadErrorList error={error} title="Couldn't Read Backups" onRetry={revalidate} />;
   }
 
   return (
@@ -64,7 +69,8 @@ export function BackupList({ scope, onDidChange }: { scope: Scope; onDidChange?:
                   style={Action.Style.Destructive}
                   onAction={() => restore(backup.path, label)}
                 />
-                <Action.CopyToClipboard title="Copy Content" content={backup.content} />
+                {/* A whole config file can hold API keys: keep it out of clipboard history. */}
+                <Action.CopyToClipboard title="Copy Content" content={backup.content} concealed />
                 <Action.ShowInFinder path={backup.path} />
               </ActionPanel>
             }

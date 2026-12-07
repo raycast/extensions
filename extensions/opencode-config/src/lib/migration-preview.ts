@@ -1,6 +1,6 @@
 import { applyChanges, Change, getAt, readConfigFile } from "./config-file";
 import { DiffSummary, unifiedDiff } from "./diff";
-import { planChanges } from "./edit";
+import { fileVersion, planChanges } from "./edit";
 import { diffToChanges, MigrationGroup, MigrationNote, migrateConfig } from "./migrations";
 import type { RootSchema } from "./schema";
 import type { SchemaKind } from "./schema-store";
@@ -15,6 +15,8 @@ export interface MigrationPreview {
   diff: DiffSummary;
   /** Schema problems the migrated file would have. Non-empty means it must not be applied. */
   newIssues: ValidationIssue[];
+  /** The file version the changes were computed from; pass it to `commit` as `expected`. */
+  version: string | null;
 }
 
 /** Everything needed to show and apply a migration of one config file. */
@@ -37,5 +39,5 @@ export async function previewMigration(
     .filter((v): v is string => typeof v === "string" && v.length >= 4);
   for (const secret of secrets) diffText = { ...diffText, text: diffText.text.split(secret).join(maskSecret(secret)) };
 
-  return { changes, groups: result.groups, notes: result.notes, diff: diffText, newIssues };
+  return { changes, groups: result.groups, notes: result.notes, diff: diffText, newIssues, version: fileVersion(doc) };
 }

@@ -131,7 +131,12 @@ function rulesFromPermission(permission: unknown): Rule[] {
 
 const AGENT_KEEP = ["description", "mode", "hidden", "color", "steps", "disabled", "request", "permissions", "system"];
 
-function migrateAgent(agent: unknown, basePath: string, notes: MigrationNote[], defaultMode?: string): JsonObject {
+export function migrateAgent(
+  agent: unknown,
+  basePath: string,
+  notes: MigrationNote[],
+  defaultMode?: string,
+): JsonObject {
   if (!isObject(agent)) return {};
   const out: JsonObject = {};
   if (typeof agent.model === "string") {
@@ -288,6 +293,31 @@ function migrateMcpServer(server: JsonObject): JsonObject {
 // Migration
 // ---------------------------------------------------------------------------------------------
 
+/** A V1 plugin entry: a package string, or a `[package, options]` tuple. */
+function migratePluginEntry(entry: unknown): unknown {
+  if (Array.isArray(entry) && typeof entry[0] === "string") {
+    return isObject(entry[1]) && Object.keys(entry[1]).length > 0 ? { package: entry[0], options: entry[1] } : entry[0];
+  }
+  return entry;
+}
+
+/** A V1 command: `subtask` is `subagent`, and `variant` is part of the model (`model#variant`). */
+export function migrateCommand(command: JsonObject, basePath: string, notes: MigrationNote[]): JsonObject {
+  const { subtask, variant, ...rest } = command;
+  const out: JsonObject = { ...rest };
+  if (subtask !== undefined && out.subagent === undefined) out.subagent = subtask;
+  if (typeof variant === "string") {
+    if (typeof out.model === "string" && !out.model.includes("#")) out.model = `${out.model}#${variant}`;
+    else if (out.model === undefined) {
+      notes.push({
+        path: `${basePath}.variant`,
+        message: "Ignored by OpenCode because the command has no model; removed.",
+      });
+    }
+  }
+  return out;
+}
+
 type Migrator = (data: JsonObject, notes: MigrationNote[]) => void;
 
 function rename(from: string, to: string, convert: (value: unknown) => unknown = (v) => v): Migrator {
@@ -317,21 +347,18 @@ const MIGRATORS: Record<string, Migrator> = {
   plugins: (data) => {
     if (data.plugin === undefined) return;
     data.plugins = [
-      ...(Array.isArray(data.plugin) ? data.plugin : []),
+      // V1 `["name", { options }]` tuples are `{ package, options }` objects in V2.
+      ...(Array.isArray(data.plugin) ? data.plugin.map(migratePluginEntry) : []),
       ...(Array.isArray(data.plugins) ? data.plugins : []),
     ];
     delete data.plugin;
   },
-  commands: (data) => {
+  commands: (data, notes) => {
     if (!isObject(data.command)) return;
     const commands: JsonObject = {};
     for (const [name, command] of Object.entries(data.command)) {
       if (!isObject(command)) continue;
-      const { subtask, ...rest } = command;
-      commands[name] = {
-        ...rest,
-        ...(subtask !== undefined && rest.subagent === undefined ? { subagent: subtask } : {}),
-      };
+      commands[name] = migrateCommand(command, `command.${name}`, notes);
     }
     data.commands = mergePreferBase(data.commands, commands);
     delete data.command;

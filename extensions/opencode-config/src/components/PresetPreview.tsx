@@ -27,7 +27,7 @@ export function PresetPreview({ preset, scope, mode: initialMode, onApplied }: P
   const { pop } = useNavigation();
   const modes = modesFor(preset);
   const [mode, setMode] = useState<ApplyMode>(initialMode && modes.includes(initialMode) ? initialMode : modes[0]);
-  const { data, isLoading, error } = usePromise(load, [scope, preset, mode]);
+  const { data, isLoading, error, revalidate } = usePromise(load, [scope, preset, mode]);
   const preview = data?.preview;
 
   const lines = [
@@ -79,7 +79,10 @@ export function PresetPreview({ preset, scope, mode: initialMode, onApplied }: P
       });
       if (!confirmed) return;
     }
-    const ok = await commit(scope, preview.changes, `Applied ${preset.name}`);
+    const ok = await commit(scope, preview.changes, `Applied ${preset.name}`, {
+      expected: preview.version,
+      onStale: revalidate,
+    });
     if (!ok) return;
     await recordActivePreset(scope.id, { presetId: preset.id, mode, appliedAt: new Date().toISOString() });
     onApplied?.();

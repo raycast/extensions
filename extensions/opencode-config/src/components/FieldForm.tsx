@@ -49,8 +49,13 @@ function mapSeparator(path: JsonPath): "=" | ": " {
   return String(path[path.length - 1]) === "headers" ? ": " : "=";
 }
 
+/** Editors whose text can't say `null`: a nullable setting gets a separate "None" switch. */
+const NEEDS_NULL_SWITCH: EditorKind[] = ["text", "number", "string-list", "string-map"];
+
 function initialText(kind: EditorKind, value: unknown, path: JsonPath, suggested: boolean): string {
   if (value === undefined) return kind === "enum" || kind === "boolean" || suggested ? UNSET : "";
+  // `null` is a value of its own (the None switch or dropdown item), never the text "null".
+  if (value === null) return kind === "enum" || kind === "boolean" ? "null" : suggested ? UNSET : "";
   switch (kind) {
     case "enum":
     case "boolean":
@@ -100,12 +105,14 @@ export function FieldForm(props: FieldFormProps) {
   const kind: EditorKind = json ? "json" : editor.kind;
   const suggestion = kind === "text" ? suggestionKindFor(scope.fileKind, path) : undefined;
   const [text, setText] = useState(() => initialText(kind, value, path, Boolean(suggestion)));
+  const nullSwitch = editor.info.nullable && NEEDS_NULL_SWITCH.includes(kind);
+  const [isNull, setIsNull] = useState(value === null);
   const [error, setError] = useState<string | undefined>();
   const title = props.title ?? humanizeKey(String(path[path.length - 1]));
   const secret = kind === "text" && isSecretLocation(path);
 
   async function submit() {
-    const parsed = parseInput(kind, editor, text, path);
+    const parsed: Parsed = nullSwitch && isNull ? { value: null } : parseInput(kind, editor, text, path);
     if (parsed.error !== undefined) {
       setError(parsed.error);
       return;
@@ -140,6 +147,7 @@ export function FieldForm(props: FieldFormProps) {
           <Form.Dropdown.Item title={unsetTitle} value={UNSET} />
           <Form.Dropdown.Item title="On" value="true" />
           <Form.Dropdown.Item title="Off" value="false" />
+          {editor.info.nullable && <Form.Dropdown.Item title="None (null)" value="null" />}
         </Form.Dropdown>
       );
       break;
@@ -150,6 +158,9 @@ export function FieldForm(props: FieldFormProps) {
           {enumOptions(editor.info).map((option) => (
             <Form.Dropdown.Item key={option.value} title={option.title} value={option.value} />
           ))}
+          {editor.info.nullable && !editor.info.enumValues?.includes(null) && (
+            <Form.Dropdown.Item title="None (null)" value="null" />
+          )}
         </Form.Dropdown>
       );
       break;
@@ -224,8 +235,18 @@ export function FieldForm(props: FieldFormProps) {
     >
       <Form.Description title="Setting" text={path.join(".")} />
       <Form.Description title="About" text={description} />
-      {control}
-      {note && <Form.Description text={note} />}
+      {nullSwitch && (
+        <Form.Checkbox
+          id="null"
+          title="None"
+          label="Set to null"
+          info="Writes null, which is different from leaving the setting out."
+          value={isNull}
+          onChange={setIsNull}
+        />
+      )}
+      {!(nullSwitch && isNull) && control}
+      {note && !(nullSwitch && isNull) && <Form.Description text={note} />}
       {editor.info.deprecated && (
         <Form.Description
           title="Outdated"

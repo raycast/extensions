@@ -14,7 +14,16 @@ import {
 import { usePromise } from "@raycast/utils";
 import { ReactNode, useState } from "react";
 import type { JsonPath } from "../lib/config-file";
-import { copyName, EntryRow, entryNameError, listEntries, renameChanges, toggleChange } from "../lib/entries";
+import {
+  copyName,
+  EntryRow,
+  entryNameError,
+  isDisabled,
+  listEntries,
+  renameChanges,
+  toggleChange,
+  valueBelow,
+} from "../lib/entries";
 import { loadExtensionSchema } from "../lib/raycast";
 import { branchChoices, childSchema, resolveRef, RootSchema, schemaAt, SchemaNode, skeletonFor } from "../lib/schema";
 import { layerLabel, loadScopeState, Scope, ScopeState } from "../lib/scope";
@@ -24,6 +33,8 @@ import { FieldForm } from "./FieldForm";
 import { FileActions } from "./FileActions";
 import { isNested, nestedView } from "./routes";
 import { UNSET } from "./SuggestField";
+import { containsSecret } from "../lib/secrets";
+import { LoadErrorList } from "./LoadErrorList";
 
 export interface EntryFormArgs {
   state: ScopeState;
@@ -73,7 +84,7 @@ function defaultDescribe(value: unknown): string | undefined {
 
 export function EntryList(props: EntryListProps) {
   const { scope, path, title, noun = "Entry", renderForm, describe = defaultDescribe, onDidChange } = props;
-  const { data: state, isLoading, revalidate } = usePromise(loadScopeState, [scope, loadExtensionSchema]);
+  const { data: state, isLoading, error, revalidate } = usePromise(loadScopeState, [scope, loadExtensionSchema]);
   const changed = () => {
     revalidate();
     onDidChange?.();
@@ -142,10 +153,12 @@ export function EntryList(props: EntryListProps) {
 
   async function toggle(row: EntryRow) {
     const disable = !row.disabled;
+    const layers = state?.layerDocs.map(({ layer, data }) => ({ id: layer.id, data })) ?? [];
+    const disabledBelow = isDisabled(valueBelow(layers, scope.id, row.path));
     if (
       await commit(
         scope,
-        [toggleChange(row.path, row.value, disable)],
+        [toggleChange(row.path, row.value, disable, disabledBelow)],
         `${row.name} ${disable ? "disabled" : "enabled"}`,
       )
     ) {
@@ -235,6 +248,7 @@ export function EntryList(props: EntryListProps) {
               <Action.CopyToClipboard
                 title="Copy as JSON"
                 content={toJsonText({ [row.name]: row.value })}
+                concealed={containsSecret(row.value, row.path)}
                 shortcut={Keyboard.Shortcut.Common.Copy}
               />
               <Action
@@ -249,6 +263,10 @@ export function EntryList(props: EntryListProps) {
         }
       />
     );
+  }
+
+  if (error && !state) {
+    return <LoadErrorList error={error} title="Couldn't Read This Config" onRetry={revalidate} />;
   }
 
   return (

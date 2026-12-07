@@ -12,6 +12,7 @@ import { OutdatedList } from "./OutdatedList";
 import { SavePresetForm } from "./PresetForms";
 import { PresetList } from "./PresetList";
 import { sectionView } from "./routes";
+import { LoadErrorList } from "./LoadErrorList";
 
 function sectionIcon(section: SectionDef) {
   return (Icon as Record<string, Icon>)[section.icon] ?? Icon.Gear;
@@ -52,7 +53,7 @@ function DefaultModelItem({ state, scope, onDidChange }: { state: ScopeState; sc
 }
 
 export function SectionList({ scope, onDidChange }: { scope: Scope; onDidChange?: () => void }) {
-  const { data: state, isLoading, revalidate } = usePromise(loadScopeState, [scope, loadExtensionSchema]);
+  const { data: state, isLoading, error, revalidate } = usePromise(loadScopeState, [scope, loadExtensionSchema]);
   const changed = () => {
     revalidate();
     onDidChange?.();
@@ -69,6 +70,10 @@ export function SectionList({ scope, onDidChange }: { scope: Scope; onDidChange?
       icon: "QuestionMarkCircle",
       keys: unknown,
     });
+  }
+
+  if (error && !state) {
+    return <LoadErrorList error={error} title="Couldn't Read This Config" onRetry={revalidate} />;
   }
 
   return (

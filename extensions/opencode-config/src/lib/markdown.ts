@@ -105,15 +105,34 @@ export async function listMarkdownEntities(roots: string[], maxDepth = 6): Promi
 export function entityFileName(id: string): string {
   return (
     id
-      .split("/")
+      .split(/[/\\]/)
       .map((part) =>
         part
           .trim()
           .toLowerCase()
           .replace(/[^a-z0-9._-]+/g, "-")
-          .replace(/^-+|-+$/g, ""),
+          .replace(/^[-.]+|-+$/g, ""),
       )
-      .filter(Boolean)
+      // `.` and `..` would leave the folder; leading dots are stripped above, so they end up empty.
+      .filter((part) => part !== "" && part !== "." && part !== "..")
       .join("/") || "untitled"
   );
+}
+
+/** Why an ID can't name a markdown file, or undefined when it can. */
+export function entityIdError(id: string): string | undefined {
+  if (id.split(/[/\\]/).some((part) => part.trim() === "." || part.trim() === "..")) {
+    return "Don't use . or .. as a folder name";
+  }
+  return undefined;
+}
+
+/** The `.md` file for an entity ID inside `dir`. Throws if the result would be outside `dir`. */
+export function entityFilePath(dir: string, id: string): string {
+  const file = path.resolve(dir, `${entityFileName(id)}.md`);
+  const relative = path.relative(path.resolve(dir), file);
+  if (relative.startsWith("..") || path.isAbsolute(relative)) {
+    throw new Error(`"${id}" would be saved outside ${dir}`);
+  }
+  return file;
 }

@@ -1,7 +1,8 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { checkEntity, listSkills, skillTemplate } from "../src/lib/entities";
+import { checkEntity, listSkills, modernFrontmatter, skillTemplate } from "../src/lib/entities";
 import {
   copyName,
   entryNameError,
@@ -12,7 +13,14 @@ import {
   replaceItem,
   toggleChange,
 } from "../src/lib/entries";
-import { entityFileName, listMarkdownEntities, parseMarkdown, serializeMarkdown } from "../src/lib/markdown";
+import {
+  entityFileName,
+  entityFilePath,
+  entityIdError,
+  listMarkdownEntities,
+  parseMarkdown,
+  serializeMarkdown,
+} from "../src/lib/markdown";
 import { loadBundledSchema, tempDir } from "./helpers";
 
 const schema = loadBundledSchema("config");
@@ -118,6 +126,17 @@ describe("markdown frontmatter", () => {
     expect(entityFileName("Code Reviewer")).toBe("code-reviewer");
     expect(entityFileName("team/Release Bot")).toBe("team/release-bot");
   });
+
+  it("never names a file outside the entity folder", () => {
+    expect(entityIdError("../reviewer")).toBeDefined();
+    expect(entityIdError("team/./x")).toBeDefined();
+    expect(entityIdError("team/reviewer")).toBeUndefined();
+    expect(entityFileName("../../etc/reviewer")).toBe("etc/reviewer");
+    expect(entityFileName("..\\reviewer")).toBe("reviewer");
+    const dir = path.join(os.tmpdir(), "agents");
+    expect(entityFilePath(dir, "../reviewer")).toBe(path.join(dir, "reviewer.md"));
+    expect(entityFilePath(dir, "team/../../x")).toBe(path.join(dir, "team/x.md"));
+  });
 });
 
 describe("markdown entities", () => {
@@ -171,5 +190,48 @@ describe("checkEntity", () => {
 
   it("uses the body as a command template", () => {
     expect(checkEntity(schema, "commands", "c", { description: "x" }, "Do $ARGUMENTS").issues).toEqual([]);
+  });
+
+  it("treats V1 agent frontmatter as outdated, and converts it to valid V2", () => {
+    const v1 = {
+      name: "Reviewer",
+      description: "Reviews code",
+      tools: { write: false },
+      permission: { bash: { "git diff*": "allow" } },
+      maxSteps: 5,
+      temperature: 0.2,
+      custom: "kept",
+    };
+    const before = checkEntity(schema, "agents", "reviewer", v1, "Body");
+    expect(before.outdated).toEqual(expect.arrayContaining(["tools", "permission", "maxSteps", "temperature"]));
+    expect(before.issues.map((i) => i.label)).not.toContain("permission");
+
+    const modern = modernFrontmatter("agents", v1);
+    expect(modern).toEqual({
+      name: "Reviewer",
+      description: "Reviews code",
+      steps: 5,
+      request: { body: { temperature: 0.2 } },
+      permissions: [
+        { action: "edit", resource: "*", effect: "deny" },
+        { action: "shell", resource: "git diff*", effect: "allow" },
+      ],
+      custom: "kept",
+    });
+    const { custom, ...known } = modern;
+    void custom;
+    expect(checkEntity(schema, "agents", "reviewer", known, "Body")).toEqual({ issues: [], outdated: [] });
+  });
+
+  it("leaves V2 frontmatter untouched", () => {
+    const v2 = { description: "x", steps: 3, hidden: false };
+    expect(modernFrontmatter("agents", v2)).toEqual(v2);
+  });
+
+  it("converts a V1 command's subtask and variant", () => {
+    expect(modernFrontmatter("commands", { model: "a/b", variant: "high", subtask: true })).toEqual({
+      model: "a/b#high",
+      subagent: true,
+    });
   });
 });

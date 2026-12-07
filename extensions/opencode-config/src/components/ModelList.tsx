@@ -8,6 +8,7 @@ import { layerLabel, loadScopeState, Scope, scopeDisplayName } from "../lib/scop
 import { cliModels } from "../lib/suggestion-sources";
 import { BUILT_IN_AGENTS, configModels } from "../lib/suggestions";
 import { commit } from "./commit";
+import { LoadErrorList } from "./LoadErrorList";
 
 const LAYER_TAGS: Record<LayerKind, string> = {
   global: "Global",
@@ -27,7 +28,12 @@ function agentNames(merged: JsonObject): string[] {
 
 /** Pick the default model (and per-agent models) for one config file. */
 export function ModelList({ scope, onDidChange }: { scope: Scope; onDidChange?: () => void }) {
-  const { data: state, isLoading: loadingState, revalidate } = usePromise(loadScopeState, [scope, loadExtensionSchema]);
+  const {
+    data: state,
+    isLoading: loadingState,
+    error,
+    revalidate,
+  } = usePromise(loadScopeState, [scope, loadExtensionSchema]);
   const { data: available, isLoading: loadingModels } = useCachedPromise(
     (cwd: string) => cliModels(cwd || undefined),
     [scope.projectDir ?? ""],
@@ -159,6 +165,10 @@ export function ModelList({ scope, onDidChange }: { scope: Scope; onDidChange?: 
         }
       />
     );
+  }
+
+  if (error && !state) {
+    return <LoadErrorList error={error} title="Couldn't Read This Config" onRetry={revalidate} />;
   }
 
   return (

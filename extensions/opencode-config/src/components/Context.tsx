@@ -14,6 +14,7 @@ import { FieldForm } from "./FieldForm";
 import { isNested, nestedView } from "./routes";
 import { SectionHeader } from "./SectionHeader";
 import { SkillList } from "./Skills";
+import { LoadErrorList } from "./LoadErrorList";
 
 /** AGENTS.md for a scope: the project's root file, or the global one in the config folder. */
 export function agentsMdPath(scope: Scope): string {
@@ -59,7 +60,7 @@ export function settingTarget(state: ScopeState, key: string, changed: () => voi
 }
 
 export function ContextView({ scope, keys, onDidChange }: { scope: Scope; keys: string[]; onDidChange?: () => void }) {
-  const { data, isLoading, revalidate } = usePromise(loadContext, [scope]);
+  const { data, isLoading, error, revalidate } = usePromise(loadContext, [scope]);
   const changed = () => {
     revalidate();
     onDidChange?.();
@@ -92,6 +93,17 @@ export function ContextView({ scope, keys, onDidChange }: { scope: Scope; keys: 
       />
     );
   };
+
+  if (error && !data) {
+    return (
+      <LoadErrorList
+        error={error}
+        title="Couldn't Read This Config"
+        navigationTitle={"Skills, Instructions & References"}
+        onRetry={revalidate}
+      />
+    );
+  }
 
   return (
     <List isLoading={isLoading} navigationTitle="Skills, Instructions & References">

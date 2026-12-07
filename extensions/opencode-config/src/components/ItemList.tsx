@@ -9,6 +9,8 @@ import { Editor, editorFor, previewValue, toJsonText } from "../lib/values";
 import { commit } from "./commit";
 import { FieldForm } from "./FieldForm";
 import { FileActions } from "./FileActions";
+import { containsSecret } from "../lib/secrets";
+import { LoadErrorList } from "./LoadErrorList";
 
 export interface ItemListProps {
   scope: Scope;
@@ -37,7 +39,7 @@ function ownList(state: ScopeState, path: JsonPath): unknown[] {
 
 /** Ordered lists (plugins, skill sources…). The whole list is written back on every change. */
 export function ItemList({ scope, path, title, noun = "Item", onDidChange }: ItemListProps) {
-  const { data: state, isLoading, revalidate } = usePromise(loadScopeState, [scope, loadExtensionSchema]);
+  const { data: state, isLoading, error, revalidate } = usePromise(loadScopeState, [scope, loadExtensionSchema]);
   const changed = () => {
     revalidate();
     onDidChange?.();
@@ -84,6 +86,10 @@ export function ItemList({ scope, path, title, noun = "Item", onDidChange }: Ite
         }
       />
     );
+  }
+
+  if (error && !state) {
+    return <LoadErrorList error={error} title="Couldn't Read This Config" onRetry={revalidate} />;
   }
 
   return (
@@ -163,6 +169,7 @@ export function ItemList({ scope, path, title, noun = "Item", onDidChange }: Ite
                       <Action.CopyToClipboard
                         title="Copy as JSON"
                         content={toJsonText(item)}
+                        concealed={containsSecret(item, [...path, index])}
                         shortcut={Keyboard.Shortcut.Common.Copy}
                       />
                     </ActionPanel.Section>
@@ -186,7 +193,11 @@ export function ItemList({ scope, path, title, noun = "Item", onDidChange }: Ite
                     }
                     actions={
                       <ActionPanel>
-                        <Action.CopyToClipboard title="Copy as JSON" content={toJsonText(item)} />
+                        <Action.CopyToClipboard
+                          title="Copy as JSON"
+                          content={toJsonText(item)}
+                          concealed={containsSecret(item, [...path, index])}
+                        />
                       </ActionPanel>
                     }
                   />

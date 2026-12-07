@@ -26,6 +26,7 @@ import { contractHome } from "../lib/paths";
 import { writeOptions } from "../lib/raycast";
 import { globalScopes, Scope } from "../lib/scope";
 import { commit } from "./commit";
+import { LoadErrorList } from "./LoadErrorList";
 
 interface RootSkills {
   root: SkillRoot;
@@ -60,7 +61,7 @@ async function setAutoInvoke(skill: Skill, enabled: boolean) {
 }
 
 export function SkillList({ scope, onDidChange }: { scope: Scope; onDidChange?: () => void }) {
-  const { data, isLoading, revalidate } = usePromise(loadSkills, [scope]);
+  const { data, isLoading, error, revalidate } = usePromise(loadSkills, [scope]);
   const changed = () => {
     revalidate();
     onDidChange?.();
@@ -98,6 +99,10 @@ export function SkillList({ scope, onDidChange }: { scope: Scope; onDidChange?: 
   }
 
   const newSkill = <NewSkillForm roots={writableRoots} onCreated={changed} />;
+
+  if (error && !data) {
+    return <LoadErrorList error={error} title="Couldn't Read Skills" navigationTitle={"Skills"} onRetry={revalidate} />;
+  }
 
   return (
     <List isLoading={isLoading} navigationTitle="Skills" searchBarPlaceholder="Search skills">

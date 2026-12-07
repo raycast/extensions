@@ -15,7 +15,7 @@ export interface SecretFinding {
   preview: string;
 }
 
-const SECRET_KEY = /(api[_-]?key|secret|password|passwd|token|bearer|credential|private[_-]?key)/i;
+const SECRET_KEY = /(api[_-]?key|secret|password|passwd|passphrase|token|bearer|credential|private[_-]?key)/i;
 const SECRET_HEADER = /^(authorization|x-api-key|api-key|proxy-authorization|cookie)$/i;
 const SUBSTITUTION = /^\s*\{(env|file):[^}]+\}\s*$/;
 
@@ -34,6 +34,8 @@ export function isSecretLocation(jsonPath: JsonPath): boolean {
   const key = String(jsonPath[jsonPath.length - 1]);
   const parent = String(jsonPath[jsonPath.length - 2] ?? "");
   if (SECRET_KEY.test(key)) return true;
+  // Client certificate settings (`settings.tls.key`): the private key itself.
+  if (parent === "tls" && key === "key") return true;
   // Header and environment maps: the key names the header/variable.
   if (
     (parent === "headers" || parent === "environment" || parent === "env") &&
@@ -117,4 +119,14 @@ export async function moveSecretToFile(
   await fs.writeFile(file, value, { encoding: "utf8", mode: 0o600 });
   await fs.chmod(file, 0o600);
   return { file, change: { path: jsonPath, value: `{file:${contractHome(file, home)}}` } };
+}
+
+/** True when `value`, found at `basePath` in a config, holds a plain-text credential anywhere inside. */
+export function containsSecret(value: unknown, basePath: JsonPath = []): boolean {
+  if (typeof value === "string") return basePath.length > 0 && isSecretLocation(basePath) && !isReference(value);
+  if (Array.isArray(value)) return value.some((item, i) => containsSecret(item, [...basePath, i]));
+  if (value && typeof value === "object") {
+    return Object.entries(value as JsonObject).some(([key, child]) => containsSecret(child, [...basePath, key]));
+  }
+  return false;
 }

@@ -109,6 +109,28 @@ describe("status", () => {
     expect(presetStatus(minimal, { $schema: "x" }, reset)).toBe("active");
     expect(presetStatus(minimal, { $schema: "x", model: "a/b" }, reset)).toBe("modified");
   });
+
+  it("knows a later rule overrides a preset's rule", () => {
+    const applied = applyPreset({}, safe, "merge", schema) as { permissions: unknown[] };
+    const record = { presetId: safe.id, mode: "merge" as const, appliedAt: "" };
+    const allowShell = { action: "shell", resource: "*", effect: "allow" };
+    const allowGit = { action: "shell", resource: "git status", effect: "allow" };
+    const askRead = { action: "read", resource: "*", effect: "ask" };
+    // Appended after the preset: shell is no longer restricted.
+    expect(presetStatus(safe, { permissions: [...applied.permissions, allowShell] }, record)).toBe("modified");
+    expect(presetStatus(safe, { permissions: [...applied.permissions, allowGit] }, record)).toBe("modified");
+    // Before the preset, or unrelated: the preset still wins.
+    expect(presetStatus(safe, { permissions: [allowShell, ...applied.permissions] }, record)).toBe("active");
+    expect(presetStatus(safe, { permissions: [...applied.permissions, askRead] }, record)).toBe("active");
+    // The preset's own rules reordered.
+    expect(presetStatus(safe, { permissions: [...applied.permissions].reverse() }, record)).toBe("modified");
+  });
+
+  it("keeps a preset's own exceptions after its broad rules", () => {
+    const reviewer = BUILT_IN_PRESETS.find((p) => p.id === "builtin:read-only-reviewer")!;
+    const applied = applyPreset({}, reviewer, "merge", schema);
+    expect(presetStatus(reviewer, applied, { presetId: reviewer.id, mode: "merge", appliedAt: "" })).toBe("active");
+  });
 });
 
 describe("creating presets", () => {
@@ -154,6 +176,11 @@ describe("preset files", () => {
     expect(preset).toEqual({ id: "f", name: "My TUI", kind: "cli", config: { mouse: false } });
     expect(() => parsePreset("[1]", "f", "f")).toThrow(/object/);
     expect(() => parsePreset("{", "f", "f")).toThrow(/JSON/);
+  });
+
+  it("imports a config file with comments and trailing commas", () => {
+    const text = '{\n  // my setup\n  "$schema": "https://opencode.ai/config.json",\n  "model": "a/b",\n}\n';
+    expect(parsePreset(text, "f", "Mine").config).toEqual({ model: "a/b" });
   });
 
   it("reads a folder and finds free names", async () => {
