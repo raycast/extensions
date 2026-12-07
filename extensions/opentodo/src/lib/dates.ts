@@ -221,7 +221,7 @@ export function isTaskInToday(
   if (task.due?.date && task.due.date <= today) return true;
   if (task.deadline && task.deadline <= today) return true;
   if (task.start && task.start === today) return true;
-  if (task.evening || task.day_part) return true;
+  if ((task.evening || task.day_part) && !task.due?.date) return true;
   return false;
 }
 

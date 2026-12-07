@@ -4,13 +4,8 @@ import { TaskForm } from "./components/TaskForm";
 import { useActiveWorkspace } from "./hooks/useWorkspace";
 import { useWorkspaceMetadata } from "./hooks/useWorkspaceMetadata";
 
-interface CreateTaskPreferences {
-  defaultTitle?: "none" | "clipboard" | "selection";
-  shouldCloseMainWindow?: boolean;
-}
-
 export default function CreateTaskCommand() {
-  const cmdPrefs = getPreferenceValues<CreateTaskPreferences>();
+  const cmdPrefs = getPreferenceValues<Preferences.CreateTask>();
   // Hydrates workspaces, projects, sections & labels synchronously from Raycast Cache
   // and refreshes lightweight metadata asynchronously in the background — zero blocking screen!
   const {

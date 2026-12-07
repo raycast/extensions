@@ -10,7 +10,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { format } from "date-fns";
 import { useMemo, useState } from "react";
 import { formatErrorMessage } from "./api/errors";
@@ -28,7 +28,6 @@ import {
   getLocalToday,
 } from "./lib/dates";
 import { safeText } from "./lib/e2ee";
-import { formatWorkspaceTitle } from "./lib/ui";
 import { getFocusWebUrl, getTaskWebUrl } from "./lib/urls";
 import { isWorkspaceFeatureEnabled } from "./lib/workspaces";
 
@@ -73,11 +72,7 @@ function LogManualTimeForm({
       await onLogged();
       pop();
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to log time",
-        message: formatErrorMessage(err),
-      });
+      await showFailureToast(err, { title: "Failed to log time" });
     }
   }
 
@@ -164,10 +159,8 @@ function StartTimerPicker({
                     await onStarted();
                     pop();
                   } catch (err) {
-                    await showToast({
-                      style: Toast.Style.Failure,
+                    await showFailureToast(err, {
                       title: "Failed to start timer",
-                      message: formatErrorMessage(err),
                     });
                   }
                 }}
@@ -296,21 +289,13 @@ export default function TimeTrackerCommand() {
       });
       void revalidateEntries();
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to stop timer",
-        message: formatErrorMessage(err),
-      });
+      await showFailureToast(err, { title: "Failed to stop timer" });
     }
   }
 
   return (
     <List
       isLoading={(coreLoading || entriesLoading) && !entriesData && !coreData}
-      navigationTitle={formatWorkspaceTitle(
-        "Time Tracking & Focus",
-        activeWs?.name,
-      )}
       searchBarPlaceholder="Search time entries or start a timer… (⌘⇧W switch workspace)"
       searchBarAccessory={
         <List.Dropdown

@@ -31,7 +31,7 @@ An **unofficial OpenTodo client** for Raycast — a fast, workspace-isolated Typ
 | **Projects & Reusable Lists** | View | Nested projects, Flow Modes (`parallel`, `sequential`, `area`), Reusable Lists with batch auto-reopen, Sections, Project Notes, Archive |
 | **Notes & Daily Note** | View | Standalone notes, Today's Daily Note (`⌘D`), Note Templates (`{{date}}`, `{{weekday}}`, `{{time}}`, `{{title}}`), Markdown preview, outgoing links & Backlinks, safe concurrent append (`⌘⇧A`), Convert Note to Task |
 | **Quick Capture Note** | No-View | Instantly create a standalone note — or pass `daily` as the title to append to today's Daily Note |
-| **Habits** | View | Scheduled, Target (`N/week` or `N/month`), and Amount (`+step` / `set_amount`) habits; Done (`Enter`), Tiny (`⌘T`), Skip (`⌘S`), Check-in note / past-day fix (`⌘L`), 28-day visual strip, Strength, Streaks, At-Risk badges, Graduate/Resume |
+| **Habits** | View | Scheduled, Target (`N/week` or `N/month`), and Amount (`+step` / `set_amount`) habits; Done (`Enter`), Tiny (`⌘T`), Skip (`⌘⌥S`), Check-in note / past-day fix (`⌘L`), 28-day visual strip, Strength, Streaks, At-Risk badges, Graduate/Resume |
 | **Time Tracking & Focus** | View | Active timer / Focus session (Pomodoro/Flowtime/Countdown), Start/Stop timer, log manual entries, daily totals |
 | **Stop / Start Timer** | No-View | Immediately stops the running timer, or opens Time Tracking if none is running |
 | **Objectives, Review & Away** | View | Quarterly & Weekly Objectives (5-open cap), Workspace Activity feed, Quick Stats, and Away Mode (vacation/sick skip + pause reminders) |
@@ -52,23 +52,11 @@ Mention `@opentodo` in Raycast AI with full workspace awareness:
 - `⌘⇧E` — Complete / Reopen task
 - `⌘D` — Quick Reschedule (in Tasks) / Today's Daily Note (in Notes)
 - `⌘T` — Start / Stop Time Tracker (in Tasks) / Log Tiny Version (in Habits) / Set Menu Bar Count Source (in Customize Menu Bar)
-- `⌘⇧S` — Change Sort Order (including OpenTodo Urgency Score)
+- `⌘⌥S` — Change Sort Order (in Tasks) / Skip Today (in Habits)
 - `⌘⇧↑` / `⌘⇧↓` — Reorder sections in Customize Menu Bar Sections
-
-## Local Development
-
-```bash
-git clone https://github.com/sibbl/opentodo-raycast-extension.git
-cd opentodo-raycast-extension
-npm install
-npm test          # Vitest unit tests
-npm run typecheck # TypeScript strict check
-npm run build     # Raycast production build
-npm run dev       # Register & hot-reload in local Raycast
-```
 
 ## License & Brand Attribution
 
-Extension source code is licensed under the [MIT License](LICENSE).
+Extension source code is licensed under the MIT License.
 
 The OpenTodo app icon (`assets/extension-icon.png`, unmodified `brand/png/icon-512.png`) and one-colour marks (`assets/menubar-light.png` / `assets/menubar-dark.png`, unmodified `brand/png/mark-black-256.png` and `mark-white-256.png`) are OpenTodo's icons from the [OpenTodo](https://github.com/OpenTodoApp/OpenTodo) project, included and published under the MIT License in this Raycast extension with permission from OpenTodo's copyright holder.

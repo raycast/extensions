@@ -52,7 +52,18 @@ export async function executeQuickAdd(
     isScopedToken: client.isWorkspaceScopedToken,
   });
 
-  // 1. Resolve labels, creating missing ones inside the active workspace
+  // 1. Validate target project belongs to the selected workspace before creating labels or tasks
+  const targetProjectId = parsed.fields.project_id ?? null;
+  const targetProject = targetProjectId
+    ? opts.workspaceProjects?.find((p) => p.id === targetProjectId)
+    : undefined;
+  if (targetProjectId && opts.workspaceProjects && !targetProject) {
+    throw new Error(
+      `Parsed project is not in workspace "${opts.workspace?.name ?? "selected"}". Switch workspaces or specify a project in this workspace.`,
+    );
+  }
+
+  // 2. Resolve labels, creating missing ones inside the active workspace
   const labelIds: string[] = [];
   const createdLabels: string[] = [];
   const existingByName = new Map(
@@ -76,12 +87,6 @@ export async function executeQuickAdd(
       existingByName.set(created.name.toLowerCase(), created.id);
     }
   }
-
-  // 2. Check target project & reusable list flag
-  const targetProjectId = parsed.fields.project_id ?? null;
-  const targetProject = targetProjectId
-    ? opts.workspaceProjects?.find((p) => p.id === targetProjectId)
-    : undefined;
 
   const createPayload: TaskCreateInput = {
     title: parsed.title.trim() || opts.line.trim(),

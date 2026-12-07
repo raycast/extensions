@@ -6,6 +6,7 @@ import { resolveToolWorkspace } from "./get-workspaces";
 type Input = {
   /** Optional workspace name or ID. Defaults to active workspace. */
   workspace?: string;
+  /** Set true to include archived projects in the result */
   includeArchived?: boolean;
 };
 

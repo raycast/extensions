@@ -10,7 +10,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { format } from "date-fns";
 import { useMemo, useState } from "react";
 import { formatErrorMessage, isOpenTodoApiError } from "./api/errors";
@@ -36,7 +36,6 @@ import {
   isTaskOverdue,
 } from "./lib/dates";
 import { safeText } from "./lib/e2ee";
-import { formatWorkspaceTitle } from "./lib/ui";
 import { getBuiltInViewWebUrl, getWorkspaceActivityWebUrl } from "./lib/urls";
 import { isWorkspaceFeatureEnabled } from "./lib/workspaces";
 
@@ -68,11 +67,7 @@ function CreateObjectiveForm({
       await onCreated();
       pop();
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to add objective",
-        message: formatErrorMessage(err),
-      });
+      await showFailureToast(err, { title: "Failed to add objective" });
     }
   }
 
@@ -149,11 +144,7 @@ function SetAwayForm({ onSaved }: { onSaved: () => Promise<void> }) {
       await onSaved();
       pop();
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to set away mode",
-        message: formatErrorMessage(err),
-      });
+      await showFailureToast(err, { title: "Failed to set away mode" });
     }
   }
 
@@ -219,6 +210,7 @@ export default function ObjectivesReviewCommand() {
   const {
     data: objectivesData,
     isLoading: objLoading,
+    error: objError,
     revalidate: revalidateObj,
     mutate: mutateObj,
   } = useCachedPromise(async () => {
@@ -238,6 +230,7 @@ export default function ObjectivesReviewCommand() {
   const {
     data: activityData,
     isLoading: actLoading,
+    error: actError,
     revalidate: revalidateAct,
   } = useCachedPromise(
     async (wsId: string) => {
@@ -247,8 +240,16 @@ export default function ObjectivesReviewCommand() {
           limit: 40,
         });
         return res.events ?? [];
-      } catch {
-        return [];
+      } catch (err) {
+        if (
+          isOpenTodoApiError(err) &&
+          (err.isTokenRestricted() ||
+            err.isInsufficientScope() ||
+            err.isNotFound())
+        ) {
+          return [];
+        }
+        throw err;
       }
     },
     [activeWsId],
@@ -327,11 +328,7 @@ export default function ObjectivesReviewCommand() {
             });
             await refreshAll();
           } catch (err) {
-            await showToast({
-              style: Toast.Style.Failure,
-              title: "Failed to clear away mode",
-              message: formatErrorMessage(err),
-            });
+            await showFailureToast(err, { title: "Failed to clear away mode" });
           }
         }}
       />
@@ -345,10 +342,6 @@ export default function ObjectivesReviewCommand() {
         (objLoading && !objectivesData) ||
         (section === "activity" && actLoading && !activityData)
       }
-      navigationTitle={formatWorkspaceTitle(
-        "Objectives & Review",
-        activeWs?.name,
-      )}
       searchBarPlaceholder="Review objectives, stats, and workspace activity…"
       searchBarAccessory={
         <List.Dropdown
@@ -388,7 +381,22 @@ export default function ObjectivesReviewCommand() {
           onFeatureEnabled={refreshAll}
         />
       ) : section === "quarter" || section === "week" ? (
-        objectivesData?.restricted ? (
+        objError && !objectivesData ? (
+          <List.EmptyView
+            icon={Icon.ExclamationMark}
+            title="Could not load objectives"
+            description={formatErrorMessage(objError)}
+            actions={
+              <ActionPanel>
+                <Action
+                  title="Retry"
+                  icon={Icon.ArrowClockwise}
+                  onAction={refreshAll}
+                />
+              </ActionPanel>
+            }
+          />
+        ) : objectivesData?.restricted ? (
           <List.EmptyView
             icon={Icon.Lock}
             title="Objectives require an account-wide API token"
@@ -540,7 +548,22 @@ export default function ObjectivesReviewCommand() {
           </List.Section>
         )
       ) : section === "activity" ? (
-        (activityData ?? []).length === 0 ? (
+        actError && !activityData ? (
+          <List.EmptyView
+            icon={Icon.ExclamationMark}
+            title="Could not load workspace activity"
+            description={formatErrorMessage(actError)}
+            actions={
+              <ActionPanel>
+                <Action
+                  title="Retry"
+                  icon={Icon.ArrowClockwise}
+                  onAction={refreshAll}
+                />
+              </ActionPanel>
+            }
+          />
+        ) : (activityData ?? []).length === 0 ? (
           <List.EmptyView
             icon={Icon.Bell}
             title="No recent workspace activity"

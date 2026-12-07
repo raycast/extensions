@@ -51,7 +51,8 @@ export default async function createTaskTool(input: Input) {
     !input.deadline &&
     !input.priority &&
     !input.energy &&
-    !input.sector
+    !input.sector &&
+    !input.estimateMinutes
   ) {
     const res = await executeQuickAdd(client, {
       line: input.text,

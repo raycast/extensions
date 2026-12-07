@@ -22,22 +22,12 @@ import {
   resolveDefaultWorkspace,
 } from "./lib/workspaces";
 
-interface QuickAddArguments {
-  text: string;
-  description?: string;
-  workspace?: string;
-}
-
-interface QuickAddPreferences {
-  closeMainWindow?: boolean;
-}
-
 const METADATA_STALE_MS = 5 * 60_000;
 
 export default async function QuickAddCommand(
-  props: LaunchProps<{ arguments: QuickAddArguments }>,
+  props: LaunchProps<{ arguments: Arguments.QuickAdd }>,
 ) {
-  const cmdPrefs = getPreferenceValues<QuickAddPreferences>();
+  const cmdPrefs = getPreferenceValues<Preferences.QuickAdd>();
   const extPrefs = getExtensionPreferences();
   const line = (props.arguments.text || props.fallbackText || "").trim();
 
@@ -70,10 +60,15 @@ export default async function QuickAddCommand(
       getStoredWorkspaceId(),
     ]);
 
-    const argWs = findWorkspaceByNameOrId(
-      meta.workspaces,
-      props.arguments.workspace,
-    );
+    const requestedWs = props.arguments.workspace?.trim();
+    const argWs = requestedWs
+      ? findWorkspaceByNameOrId(meta.workspaces, requestedWs)
+      : undefined;
+    if (requestedWs && !argWs) {
+      throw new Error(
+        `Workspace "${requestedWs}" not found. Available: ${meta.workspaces.map((w) => w.name).join(", ")}.`,
+      );
+    }
     const storedWs =
       storedWsId && storedWsId !== ALL_WORKSPACES_ID
         ? meta.workspaces.find((w) => w.id === storedWsId)

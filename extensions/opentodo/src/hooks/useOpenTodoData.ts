@@ -1,7 +1,6 @@
-import { showToast, Toast } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useCallback, useMemo } from "react";
-import { formatErrorMessage, isOpenTodoApiError } from "../api/errors";
+import { isOpenTodoApiError } from "../api/errors";
 import { getOpenTodoClient } from "../api/instance";
 import {
   OpenTodoCoreSnapshot,
@@ -100,21 +99,16 @@ export function useOpenTodoData(options?: {
     {
       initialData,
       keepPreviousData: true,
-      onError: (err) => {
-        if (!options?.silentError) {
-          showToast({
-            style: Toast.Style.Failure,
-            title: "Failed to sync with OpenTodo",
-            message: formatErrorMessage(err),
-          });
-        }
-      },
+      ...(options?.silentError
+        ? { onError: () => {} }
+        : { failureToastOptions: { title: "Failed to sync with OpenTodo" } }),
     },
   );
 
   /**
    * Applies an instant 0ms optimistic update to the UI + synchronous cache, runs the API call
-   * in the background, rolls back cleanly on error, and optionally refreshes silently afterward.
+   * in the background, rolls back both UI state and persistent cache cleanly on error,
+   * and optionally refreshes silently afterward.
    */
   const optimisticMutate: OptimisticMutator = useCallback(
     async <R>(
@@ -122,12 +116,17 @@ export function useOpenTodoData(options?: {
       updater: OptimisticUpdater,
       opts?: { revalidateAfter?: boolean },
     ): Promise<R> => {
-      patchCachedSnapshot(updater);
-      return mutate(apiPromise, {
-        optimisticUpdate: (prev) => (prev ? updater(prev) : prev),
-        rollbackOnError: true,
-        shouldRevalidateAfter: opts?.revalidateAfter ?? false,
-      });
+      const rollbackCache = patchCachedSnapshot(updater);
+      try {
+        return await mutate(apiPromise, {
+          optimisticUpdate: (prev) => (prev ? updater(prev) : prev),
+          rollbackOnError: true,
+          shouldRevalidateAfter: opts?.revalidateAfter ?? false,
+        });
+      } catch (err) {
+        rollbackCache();
+        throw err;
+      }
     },
     [mutate],
   );

@@ -12,6 +12,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useMemo, useState } from "react";
 import { formatErrorMessage } from "./api/errors";
 import { getExtensionPreferences, getOpenTodoClient } from "./api/instance";
@@ -34,7 +35,7 @@ import {
   findBacklinksForNote,
   renderNoteMarkdownForPreview,
 } from "./lib/notes";
-import { formatWorkspaceTitle, resolveColor } from "./lib/ui";
+import { resolveColor } from "./lib/ui";
 import { getDailyNoteWebUrl, getNoteWebUrl } from "./lib/urls";
 import {
   getWriteWorkspaceId,
@@ -140,11 +141,9 @@ function NoteForm({
       await onSaved();
       pop();
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
+      await showFailureToast(err, {
         title:
           mode === "create" ? "Failed to create note" : "Failed to update note",
-        message: formatErrorMessage(err),
       });
     }
   }
@@ -266,11 +265,7 @@ function AppendNoteForm({
       await onAppended();
       pop();
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Append failed",
-        message: formatErrorMessage(err),
-      });
+      await showFailureToast(err, { title: "Append failed" });
     }
   }
 
@@ -408,7 +403,6 @@ export default function NotesCommand() {
   return (
     <List
       isLoading={isLoading}
-      navigationTitle={formatWorkspaceTitle("Notes", activeWs?.name)}
       searchBarPlaceholder="Search standalone notes, daily notes & templates… (⌘⇧W switch workspace)"
       isShowingDetail={notesEnabled && visibleNotes.length > 0}
       searchBarAccessory={
@@ -659,10 +653,8 @@ export default function NotesCommand() {
                                 });
                                 await refreshAll();
                               } catch (err) {
-                                await showToast({
-                                  style: Toast.Style.Failure,
+                                await showFailureToast(err, {
                                   title: "Conversion failed",
-                                  message: formatErrorMessage(err),
                                 });
                               }
                             }

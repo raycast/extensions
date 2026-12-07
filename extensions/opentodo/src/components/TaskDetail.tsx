@@ -13,9 +13,8 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useMemo, useState } from "react";
-import { formatErrorMessage } from "../api/errors";
 import {
   celebrateIfEnabled,
   getExtensionPreferences,
@@ -97,11 +96,7 @@ function AppendTaskNoteForm({
       await onAppended();
       pop();
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to append note",
-        message: formatErrorMessage(err),
-      });
+      await showFailureToast(err, { title: "Failed to append note" });
     }
   }
 
@@ -154,11 +149,7 @@ function AddCommentForm({
       await onAdded();
       pop();
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to add comment",
-        message: formatErrorMessage(err),
-      });
+      await showFailureToast(err, { title: "Failed to add comment" });
     }
   }
 
@@ -208,11 +199,7 @@ function TaskCommentsView({ task }: { task: Task }) {
       await getOpenTodoClient().setCommentReactions(comment.id, next);
       await revalidate();
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to update reaction",
-        message: formatErrorMessage(err),
-      });
+      await showFailureToast(err, { title: "Failed to update reaction" });
     }
   }
 
@@ -362,11 +349,7 @@ function AddReminderForm({
       await onAdded();
       pop();
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to add reminder",
-        message: formatErrorMessage(err),
-      });
+      await showFailureToast(err, { title: "Failed to add reminder" });
     }
   }
 
@@ -555,11 +538,7 @@ function TaskSubtasksView({
       });
       await onRefresh();
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to toggle subtask",
-        message: formatErrorMessage(err),
-      });
+      await showFailureToast(err, { title: "Failed to toggle subtask" });
     }
   }
 
@@ -792,11 +771,7 @@ export function TaskDetail({
       });
       await onRefresh();
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Update failed",
-        message: formatErrorMessage(err),
-      });
+      await showFailureToast(err, { title: "Update failed" });
     }
   }
 
@@ -814,11 +789,7 @@ export function TaskDetail({
       }
       await Promise.all([onRefresh(), revalidateExtra()]);
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Timer action failed",
-        message: formatErrorMessage(err),
-      });
+      await showFailureToast(err, { title: "Timer action failed" });
     }
   }
 
@@ -842,11 +813,7 @@ export function TaskDetail({
         await onRefresh();
         pop();
       } catch (err) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Delete failed",
-          message: formatErrorMessage(err),
-        });
+        await showFailureToast(err, { title: "Delete failed" });
       }
     }
   }
@@ -1070,7 +1037,7 @@ export function TaskDetail({
             <Action.Push
               title={`Subtasks (${doneSubtasks}/${subtasks.length})`}
               icon={Icon.CheckList}
-              shortcut={Keyboard.Shortcut.Common.Save}
+              shortcut={{ modifiers: ["cmd", "shift"], key: "b" }}
               target={
                 <TaskSubtasksView
                   parentTask={task}

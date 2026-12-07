@@ -40,19 +40,24 @@ import { isTaskAvailable } from "./lib/urgency";
 import { getFocusWebUrl, getTaskWebUrl } from "./lib/urls";
 import { ALL_WORKSPACES_ID, isWorkspaceFeatureEnabled } from "./lib/workspaces";
 
-interface MenuBarPreferences {
-  hideCount?: boolean;
-  showNextTask?: boolean;
-  maxTaskWidth?: string;
-}
-
 function truncate(text: string, max: number): string {
   if (text.length <= max) return text;
   return `${text.slice(0, Math.max(1, max - 1))}…`;
 }
 
+async function safeLaunchCommand(
+  options: Parameters<typeof launchCommand>[0],
+  label: string,
+): Promise<void> {
+  try {
+    await launchCommand(options);
+  } catch {
+    await showHUD(`Could not open ${label} (command may be disabled)`);
+  }
+}
+
 export default function MenuBarCommand() {
-  const cmdPrefs = getPreferenceValues<MenuBarPreferences>();
+  const cmdPrefs = getPreferenceValues<Preferences.MenuBar>();
   const extPrefs = getExtensionPreferences();
   const maxWidth = Math.max(15, Number(cmdPrefs.maxTaskWidth) || 38);
   const today = getLocalToday();
@@ -387,6 +392,11 @@ export default function MenuBarCommand() {
 
   function renderTaskItem(task: Task) {
     const overdue = isTaskOverdue(task, today);
+    const taskWs = partitioner
+      ? workspaces.find((w) => w.id === partitioner.getTaskWorkspaceId(task))
+      : wsState.activeWorkspace;
+    const canTrackTime = isWorkspaceFeatureEnabled(taskWs, "time-tracking");
+
     return (
       <MenuBarExtra.Submenu
         key={task.id}
@@ -398,26 +408,32 @@ export default function MenuBarCommand() {
           icon={Icon.CheckCircle}
           onAction={() => completeTask(task)}
         />
-        <MenuBarExtra.Item
-          title="Start Timer"
-          icon={Icon.Play}
-          onAction={async () => {
-            await optimisticMutate(
-              getOpenTodoClient().startTimer(task.id),
-              (prev) => ({
-                ...prev,
-                runningEntry: {
-                  id: `temp-${Date.now()}`,
-                  taskId: task.id,
-                  taskTitle: task.title,
-                  startedAt: Date.now(),
-                  endedAt: null,
-                },
-              }),
-            );
-            await showHUD(`Tracking: ${safeText(task.title)}`);
-          }}
-        />
+        {canTrackTime && (
+          <MenuBarExtra.Item
+            title="Start Timer"
+            icon={Icon.Play}
+            onAction={async () => {
+              try {
+                await optimisticMutate(
+                  getOpenTodoClient().startTimer(task.id),
+                  (prev) => ({
+                    ...prev,
+                    runningEntry: {
+                      id: `temp-${Date.now()}`,
+                      taskId: task.id,
+                      taskTitle: task.title,
+                      startedAt: Date.now(),
+                      endedAt: null,
+                    },
+                  }),
+                );
+                await showHUD(`Tracking: ${safeText(task.title)}`);
+              } catch {
+                await showHUD("Failed to start timer");
+              }
+            }}
+          />
+        )}
         <MenuBarExtra.Item
           title="Pin as Focus Task"
           icon={Icon.Star}
@@ -608,44 +624,50 @@ export default function MenuBarCommand() {
             title="My Tasks"
             icon={Icon.Calendar}
             onAction={() =>
-              launchCommand({
-                name: "my-tasks",
-                type: LaunchType.UserInitiated,
-              })
+              safeLaunchCommand(
+                { name: "my-tasks", type: LaunchType.UserInitiated },
+                "My Tasks",
+              )
             }
           />
           <MenuBarExtra.Item
             title="Create Task"
             icon={Icon.Plus}
             onAction={() =>
-              launchCommand({
-                name: "create-task",
-                type: LaunchType.UserInitiated,
-              })
+              safeLaunchCommand(
+                { name: "create-task", type: LaunchType.UserInitiated },
+                "Create Task",
+              )
             }
           />
           <MenuBarExtra.Item
             title="Notes & Daily Note"
             icon={Icon.Document}
             onAction={() =>
-              launchCommand({ name: "notes", type: LaunchType.UserInitiated })
+              safeLaunchCommand(
+                { name: "notes", type: LaunchType.UserInitiated },
+                "Notes & Daily Note",
+              )
             }
           />
           <MenuBarExtra.Item
             title="Habits"
             icon={Icon.Repeat}
             onAction={() =>
-              launchCommand({ name: "habits", type: LaunchType.UserInitiated })
+              safeLaunchCommand(
+                { name: "habits", type: LaunchType.UserInitiated },
+                "Habits",
+              )
             }
           />
           <MenuBarExtra.Item
             title="Time Tracking & Focus"
             icon={Icon.Stopwatch}
             onAction={() =>
-              launchCommand({
-                name: "time-tracker",
-                type: LaunchType.UserInitiated,
-              })
+              safeLaunchCommand(
+                { name: "time-tracker", type: LaunchType.UserInitiated },
+                "Time Tracking & Focus",
+              )
             }
           />
         </MenuBarExtra.Section>
@@ -682,25 +704,28 @@ export default function MenuBarCommand() {
                 title={`+${items.length - limit} more — Open in My Tasks`}
                 icon={Icon.ArrowRight}
                 onAction={() =>
-                  launchCommand({
-                    name: "my-tasks",
-                    type: LaunchType.UserInitiated,
-                    context:
-                      sec.type === "project" && sec.targetId
-                        ? { view: `project_${sec.targetId}` }
-                        : sec.type === "label" && sec.targetId
-                          ? { view: `label_${sec.targetId}` }
-                          : sec.type === "saved-view" && sec.targetId
-                            ? { view: `view_${sec.targetId}` }
-                            : sec.type === "today" ||
-                                sec.type === "inbox" ||
-                                sec.type === "upcoming" ||
-                                sec.type === "anytime" ||
-                                sec.type === "someday" ||
-                                sec.type === "sectors"
-                              ? { view: sec.type }
-                              : undefined,
-                  })
+                  safeLaunchCommand(
+                    {
+                      name: "my-tasks",
+                      type: LaunchType.UserInitiated,
+                      context:
+                        sec.type === "project" && sec.targetId
+                          ? { view: `project_${sec.targetId}` }
+                          : sec.type === "label" && sec.targetId
+                            ? { view: `label_${sec.targetId}` }
+                            : sec.type === "saved-view" && sec.targetId
+                              ? { view: `view_${sec.targetId}` }
+                              : sec.type === "today" ||
+                                  sec.type === "inbox" ||
+                                  sec.type === "upcoming" ||
+                                  sec.type === "anytime" ||
+                                  sec.type === "someday" ||
+                                  sec.type === "sectors"
+                                ? { view: sec.type }
+                                : undefined,
+                    },
+                    "My Tasks",
+                  )
                 }
               />
             )}
@@ -899,10 +924,10 @@ export default function MenuBarCommand() {
           title="Customize Sections & Order…"
           icon={Icon.AppWindowGrid2x2}
           onAction={() =>
-            launchCommand({
-              name: "configure-menu-bar",
-              type: LaunchType.UserInitiated,
-            })
+            safeLaunchCommand(
+              { name: "configure-menu-bar", type: LaunchType.UserInitiated },
+              "Customize Menu Bar Sections",
+            )
           }
         />
         <MenuBarExtra.Item

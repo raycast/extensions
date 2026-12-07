@@ -11,9 +11,15 @@ export async function resolveToolWorkspace(
   workspaces: Workspace[],
   requestedWorkspace?: string,
 ): Promise<Workspace | undefined> {
-  if (requestedWorkspace) {
+  if (requestedWorkspace?.trim()) {
     const matched = findWorkspaceByNameOrId(workspaces, requestedWorkspace);
-    if (matched) return matched;
+    if (!matched) {
+      const available = workspaces.map((w) => w.name).join(", ");
+      throw new Error(
+        `Workspace "${requestedWorkspace.trim()}" not found.${available ? ` Available workspaces: ${available}.` : ""}`,
+      );
+    }
+    return matched;
   }
   const storedId = await getStoredWorkspaceId();
   if (storedId && storedId !== ALL_WORKSPACES_ID) {

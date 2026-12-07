@@ -1,16 +1,8 @@
 import { getPreferenceValues, open } from "@raycast/api";
 import { OpenTodoClient } from "./client";
 
-export interface ExtensionPreferences {
-  serverUrl: string;
-  apiToken: string;
-  defaultWorkspace?: string;
-  enableConfetti?: boolean;
-  showUrgencyScores?: boolean;
-}
-
-export function getExtensionPreferences(): ExtensionPreferences {
-  return getPreferenceValues<ExtensionPreferences>();
+export function getExtensionPreferences(): Preferences {
+  return getPreferenceValues<Preferences>();
 }
 
 let cachedClient: OpenTodoClient | null = null;
