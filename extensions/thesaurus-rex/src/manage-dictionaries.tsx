@@ -29,8 +29,7 @@ export default function ManageDictionaries() {
 
   const download = useCallback(async () => {
     setBusy(true);
-    const installed = await downloadWithToast(dir);
-    setHasData(installed);
+    if (await downloadWithToast(dir)) setHasData(true);
     setBusy(false);
   }, [dir]);
 

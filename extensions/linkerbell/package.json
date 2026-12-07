@@ -1,0 +1,139 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "linkerbell",
+  "title": "LinkerBell",
+  "description": "Open links in the right browser profile or window and search your open tabs and bookmarks with the LinkerBell app.",
+  "icon": "icon.png",
+  "author": "gardenofconcepts",
+  "categories": [
+    "Productivity",
+    "Web"
+  ],
+  "keywords": [
+    "browser",
+    "profile",
+    "chrome",
+    "firefox",
+    "safari",
+    "link",
+    "picker"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "open-with-linkerbell",
+      "title": "Open Link with LinkerBell",
+      "subtitle": "LinkerBell",
+      "description": "Shows the LinkerBell picker for a link: the argument, the selected text, the clipboard or the front browser tab.",
+      "keywords": [
+        "lb",
+        "linkerbell"
+      ],
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "url",
+          "type": "text",
+          "placeholder": "URL (optional)",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "open-in-profile",
+      "title": "Open Link in Profile",
+      "subtitle": "LinkerBell",
+      "description": "Pick a browser profile or browser and open a link there, in a new window or privately.",
+      "keywords": [
+        "lb",
+        "linkerbell"
+      ],
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "url",
+          "type": "text",
+          "placeholder": "URL (optional)",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "search-tabs",
+      "title": "Search Tabs",
+      "subtitle": "LinkerBell",
+      "description": "Search the open tabs of Chrome, Safari and other Chromium browsers by title, address or profile and jump to one. Read on demand from LinkerBell, never stored.",
+      "keywords": [
+        "lb",
+        "linkerbell"
+      ],
+      "mode": "view"
+    },
+    {
+      "name": "search-bookmarks",
+      "title": "Search Bookmarks",
+      "subtitle": "LinkerBell",
+      "description": "Search the bookmarks of all browser profiles and open one in its profile. Read on demand from LinkerBell, never stored.",
+      "keywords": [
+        "lb",
+        "linkerbell"
+      ],
+      "mode": "view"
+    },
+    {
+      "name": "browser-windows",
+      "title": "Browser Windows",
+      "subtitle": "LinkerBell",
+      "description": "Search open browser windows with their profile, bring one to the front or open a link in it.",
+      "keywords": [
+        "lb",
+        "linkerbell"
+      ],
+      "mode": "view"
+    },
+    {
+      "name": "new-window",
+      "title": "New Window",
+      "subtitle": "LinkerBell",
+      "description": "Open an empty window in a browser profile or start a browser.",
+      "keywords": [
+        "lb",
+        "linkerbell"
+      ],
+      "mode": "view"
+    },
+    {
+      "name": "settings",
+      "title": "LinkerBell Settings",
+      "subtitle": "LinkerBell",
+      "description": "Opens the LinkerBell settings.",
+      "keywords": [
+        "lb",
+        "linkerbell"
+      ],
+      "mode": "no-view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "2.14.0",
+    "@raycast/utils": "2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "9.39.5",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

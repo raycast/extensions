@@ -13,17 +13,31 @@ function loadSource(relativePath) {
   });
   const exports = {};
   const api = { Icon: { Terminal: "terminal", Globe: "globe" }, Color: {} };
-  new Function("require", "exports", outputText)((id) => (id === "@raycast/api" ? api : require(id)), exports);
+  const utils = { getFavicon: (url) => ({ source: url }) };
+  new Function("require", "exports", outputText)((id) => {
+    if (id === "@raycast/api") return api;
+    if (id === "@raycast/utils") return utils;
+    return require(id);
+  }, exports);
   return exports;
 }
 
 const { getRaycastServer, getSetupMarkdown } = loadSource("src/registries/builtin/configuration.ts");
-const { getAccessories } = loadSource("src/registries/builtin/utils.ts");
+const { getAccessories, matchesRegistrySearch } = loadSource("src/registries/builtin/utils.ts");
 const { OFFICIAL_ENTRIES } = loadSource("src/registries/builtin/entries.ts");
 const { writeMCPConfig } = loadSource("src/shared/mcp.ts");
 const linear = OFFICIAL_ENTRIES.find((entry) => entry.name === "linear");
 const elevenlabs = OFFICIAL_ENTRIES.find((entry) => entry.name === "elevenlabs");
 const kilobat = OFFICIAL_ENTRIES.find((entry) => entry.name === "kilobat-cli");
+
+test("WA Smart Sender keeps its favicon and direct HTTP registry configuration", () => {
+  const entry = OFFICIAL_ENTRIES.find((item) => item.name === "wa-smart-sender");
+  assert.ok(entry);
+  assert.deepEqual(entry.icon, { source: entry.homepage });
+  const server = getRaycastServer(entry);
+  assert.equal(server.transport, "sse");
+  assert.equal(server.url, entry.remoteUrl);
+});
 
 test("Kilobat uses the installed local executable and explains its prerequisites", () => {
   const server = getRaycastServer(kilobat);
@@ -148,4 +162,29 @@ test("Scrapewise installs with headerless native HTTP and keeps its Bearer proxy
   assert.match(raycastSetup, /Complete sign-in when prompted/);
   assert.match(raycastSetup, /Node\.js is not required in Raycast/);
   assert.match(proxySetup, /Requires \[Node\.js with npm\]/);
+});
+
+test("Image-only setup shows the credential page separately from the installed configuration", () => {
+  const entry = OFFICIAL_ENTRIES.find((item) => item.name === "ace-gpt-image");
+  const server = getRaycastServer(entry);
+  assert.equal(server.transport, "stdio");
+  assert.equal(server.command, "uvx");
+  assert.deepEqual(server.args.slice(-2), ["--profile", "gpt-image"]);
+  assert.ok(server.env.ACEDATACLOUD_API_TOKEN);
+  assert.ok(getSetupMarkdown(entry).includes(`[Get an API key](${entry.apiKeyUrl})`));
+  assert.ok(!JSON.stringify(server).includes(entry.apiKeyUrl));
+});
+
+test("built-in searches find product titles and the providers named in descriptions", () => {
+  const aceEntries = OFFICIAL_ENTRIES.filter((entry) => entry.homepage?.startsWith("https://github.com/AceDataCloud/"));
+  assert.equal(aceEntries.length, 27);
+  assert.ok(aceEntries.every((entry) => matchesRegistrySearch(entry, " ACE DATA CLOUD ")));
+  const suno = aceEntries.find((entry) => entry.title === "Suno");
+  assert.ok(suno);
+  assert.ok(matchesRegistrySearch(suno, "suno"));
+  assert.ok(matchesRegistrySearch(elevenlabs, "elevenlabs"));
+  assert.ok(matchesRegistrySearch(elevenlabs, "knowledge bases"));
+  assert.ok(!matchesRegistrySearch(elevenlabs, "ace data cloud"));
+  assert.ok(!matchesRegistrySearch(suno, "no-such-provider-query"));
+  assert.ok(matchesRegistrySearch({ title: "Test", description: undefined }));
 });

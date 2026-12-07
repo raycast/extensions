@@ -46,8 +46,6 @@ export const TEAK_HOME_URL = environment.isDevelopment
   ? TEAK_DEV_APP_URL
   : TEAK_APP_URL;
 
-export const TEAK_API_KEYS_URL = `${TEAK_HOME_URL}/settings/integrations`;
-
 export const getTeakCardUrl = (cardId: string): string => {
   const url = new URL(
     environment.isDevelopment ? TEAK_DEV_APP_URL : TEAK_APP_URL,

@@ -3,7 +3,13 @@ import { downloadDatasets, TOTAL_BYTES } from "./offline";
 
 const mb = (bytes: number) => (bytes / 1_000_000).toFixed(1);
 
-export async function downloadWithToast(dir: string): Promise<boolean> {
+let pending: Promise<boolean> | undefined;
+
+export function downloadWithToast(dir: string): Promise<boolean> {
+  return (pending ??= download(dir).finally(() => (pending = undefined)));
+}
+
+async function download(dir: string): Promise<boolean> {
   const toast = await showToast({
     style: Toast.Style.Animated,
     title: "Downloading dictionaries",

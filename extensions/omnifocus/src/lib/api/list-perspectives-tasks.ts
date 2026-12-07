@@ -6,59 +6,75 @@ export async function listPerspectiveTasks(perspectiveName?: string): Promise<Om
   if (!perspectiveName) {
     return [];
   }
-  const result = await executeScript<string>(`
+  const result = await executeScript<string>(
+    `
 const omnifocus = Application("OmniFocus");
 const document = omnifocus.defaultDocument();
 const window = document.documentWindows[0];
 
-window.perspectiveName = \`${perspectiveName}\`;
+window.perspectiveName = args.perspectiveName;
 
-function safeString(value) {
-  return value !== undefined ? value.toString() : null;
-}
+// All row ids in one Apple Event. Rows such as Forecast's day and calendar rows have no id; skip them.
+const ids = window.content.leaves.id().filter(Boolean);
 
-// Planned dates require OmniFocus 4.7+ and a migrated database; the accessor throws otherwise.
-// Fall back to null so the rest of the task is still listed.
-function safePlannedDate(task) {
-  try {
-    const value = task.plannedDate ? task.plannedDate() : null;
-    return value ? safeString(value) : null;
-  } catch (e) {
-    return null;
-  }
-}
-
-const leaves = window
-  .content()
-  .leaves()
-  .map((l) => {
-    const task = l.value();
-    // NOTE: leaves are possibly not tasks
-    try {
-      const containingProject = task.containingProject();
-      const taskData = {
-        id: task.id(),
-        name: task.name(),
-        flagged: task.flagged(),
-        deferDate: task.deferDate() ? safeString(task.deferDate()) : null,
-        plannedDate: safePlannedDate(task),
-        dueDate: task.dueDate() ? safeString(task.dueDate()) : null,
-        dropped: task.dropped(),
-        completed: task.completed(),
-        tags: task.tags ? task.tags().map((tt) => tt.name()) : [],
-        note: task.note ? safeString(task.note()) : null,
-        projectName: containingProject ? safeString(containingProject.name()) : null
-      };
-      return taskData;
-    } catch (e) {
-      console.error('Error processing task:', e);
-      return null;
+// Read the task details inside OmniFocus (Omni Automation) in a single call. Reading them through
+// AppleScript costs one Apple Event per property, about 90 ms per task, so large perspectives
+// (a few hundred tasks) exceeded the script timeout.
+function readTasks(ids) {
+  const iso = (date) => (date ? date.toISOString() : null);
+  // The project's name with its folders, e.g. "Work › Single Action", so same-named projects stay apart.
+  const projectLabels = new Map();
+  const projectLabel = (project) => {
+    const key = project.id.primaryKey;
+    if (!projectLabels.has(key)) {
+      const names = [project.name];
+      for (let folder = project.parentFolder; folder; folder = folder.parent) {
+        names.unshift(folder.name);
+      }
+      projectLabels.set(key, names.join(" › "));
     }
-  });
+    return projectLabels.get(key);
+  };
+  const tasks = [];
+  for (const id of ids) {
+    const task = Task.byIdentifier(id);
+    // Rows that aren't tasks aren't listed.
+    if (!task) {
+      continue;
+    }
 
-const validLeaves = leaves.filter(Boolean);
-return JSON.stringify(validLeaves);
-`);
+    // Planned dates require OmniFocus 4.7+ and a migrated database; fall back to null otherwise.
+    let plannedDate = null;
+    try {
+      plannedDate = iso(task.plannedDate);
+    } catch (e) {
+      plannedDate = null;
+    }
+
+    const project = task.containingProject;
+    tasks.push({
+      id: task.id.primaryKey,
+      name: task.name,
+      flagged: task.flagged,
+      deferDate: iso(task.deferDate),
+      plannedDate,
+      dueDate: iso(task.dueDate),
+      // Matches AppleScript's "dropped": the task itself was dropped, not just its project.
+      dropped: Boolean(task.dropDate),
+      completed: task.completed,
+      tags: task.tags.map((tag) => tag.name),
+      // Plain text, like AppleScript's "note". The "note" property can include link markup.
+      note: task.noteText.string,
+      projectName: project ? projectLabel(project) : null,
+    });
+  }
+  return JSON.stringify(tasks);
+}
+
+return omnifocus.evaluateJavascript("(" + readTasks.toString() + ")(" + JSON.stringify(ids) + ")");
+`,
+    { perspectiveName },
+  );
 
   // Parse the JSON string back into an array of tasks
   try {
