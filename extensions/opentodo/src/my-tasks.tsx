@@ -15,8 +15,8 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
-import { useEffect, useMemo, useState } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { useMemo, useState } from "react";
 import { formatErrorMessage } from "./api/errors";
 import { getExtensionPreferences, getOpenTodoClient } from "./api/instance";
 import type { Task } from "./api/types";
@@ -304,9 +304,16 @@ export default function MyTasksCommand({
     launchContext?.view ?? cmdPrefs.defaultView ?? "today",
   );
   const [sortMode, setSortMode] = useState<SortMode>("default");
-  const [focusedTaskId, setFocusedTaskId] = useState<string | undefined>(
-    undefined,
+  const { data: focusedTaskId, mutate: mutateFocusedTaskId } = usePromise(
+    getFocusedTaskId,
+    [],
   );
+  const setFocusedTaskId = (nextId: string | undefined) => {
+    void mutateFocusedTaskId(Promise.resolve(nextId), {
+      optimisticUpdate: () => nextId,
+      shouldRevalidateAfter: false,
+    });
+  };
 
   const includeDeleted = view === "trash";
   const {
@@ -322,10 +329,6 @@ export default function MyTasksCommand({
   const allowAll = view === "today" || view === "upcoming";
   const workspaces = data?.workspaces ?? [];
   const wsState = useActiveWorkspace(workspaces, { allowAll });
-
-  useEffect(() => {
-    getFocusedTaskId().then(setFocusedTaskId);
-  }, []);
 
   const today = getLocalToday();
   const activeWsId = wsState.selectedId;

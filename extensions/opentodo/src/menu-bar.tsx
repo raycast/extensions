@@ -8,8 +8,8 @@ import {
   openCommandPreferences,
   showHUD,
 } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
-import { useEffect, useMemo, useState } from "react";
+import { useCachedPromise, usePromise } from "@raycast/utils";
+import { useMemo } from "react";
 import { getExtensionPreferences, getOpenTodoClient } from "./api/instance";
 import type { HabitSummary, Task } from "./api/types";
 import { useMenuBarConfig } from "./hooks/useMenuBarConfig";
@@ -64,19 +64,18 @@ export default function MenuBarCommand() {
   const tz = getLocalTimeZone();
 
   const { config, updateConfig } = useMenuBarConfig();
-  const [focusedTaskId, setFocusedId] = useState<string | undefined>(() =>
-    getCachedFocusedTaskIdSync(),
+  const cachedFocusedId = useMemo(() => getCachedFocusedTaskIdSync(), []);
+  const { data: loadedFocusedId, mutate: mutateFocusedId } = usePromise(
+    getFocusedTaskId,
+    [],
   );
-
-  useEffect(() => {
-    let cancelled = false;
-    getFocusedTaskId().then((id) => {
-      if (!cancelled) setFocusedId(id);
+  const focusedTaskId = loadedFocusedId ?? cachedFocusedId;
+  const setFocusedId = (nextId: string | undefined) => {
+    void mutateFocusedId(Promise.resolve(nextId), {
+      optimisticUpdate: () => nextId,
+      shouldRevalidateAfter: false,
     });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  };
 
   const { data, isLoading, optimisticMutate, partitioner, availability } =
     useOpenTodoData({ silentError: true });
@@ -428,6 +427,12 @@ export default function MenuBarCommand() {
                     ...prev,
                     runningEntry: tempEntry,
                   }),
+                  {
+                    commitUpdater: (prev, serverEntry) => ({
+                      ...prev,
+                      runningEntry: serverEntry,
+                    }),
+                  },
                 );
                 await showHUD(`Tracking: ${safeText(task.title)}`);
               } catch {

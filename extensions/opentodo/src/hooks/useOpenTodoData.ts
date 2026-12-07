@@ -80,7 +80,13 @@ export type OptimisticUpdater = (
 export type OptimisticMutator = <R>(
   apiPromise: Promise<R>,
   updater: OptimisticUpdater,
-  options?: { revalidateAfter?: boolean },
+  options?: {
+    revalidateAfter?: boolean;
+    commitUpdater?: (
+      prev: OpenTodoCoreSnapshot,
+      result: R,
+    ) => OpenTodoCoreSnapshot;
+  },
 ) => Promise<R>;
 
 export function useOpenTodoData(options?: {
@@ -114,7 +120,13 @@ export function useOpenTodoData(options?: {
     async <R>(
       apiPromise: Promise<R>,
       updater: OptimisticUpdater,
-      opts?: { revalidateAfter?: boolean },
+      opts?: {
+        revalidateAfter?: boolean;
+        commitUpdater?: (
+          prev: OpenTodoCoreSnapshot,
+          result: R,
+        ) => OpenTodoCoreSnapshot;
+      },
     ): Promise<R> => {
       const { commit, rollback } = applyOptimisticCachedSnapshot(updater);
       try {
@@ -123,7 +135,11 @@ export function useOpenTodoData(options?: {
           rollbackOnError: true,
           shouldRevalidateAfter: opts?.revalidateAfter ?? false,
         });
-        commit();
+        commit(
+          opts?.commitUpdater
+            ? (prev) => opts.commitUpdater!(prev, result)
+            : undefined,
+        );
         return result;
       } catch (err) {
         rollback();
