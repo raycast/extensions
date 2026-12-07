@@ -62,6 +62,15 @@ export const unavailable = (error: unknown) =>
 export const chunks = <T>(items: T[], size: number) =>
   Array.from({ length: Math.ceil(items.length / size) }, (_, index) => items.slice(index * size, (index + 1) * size));
 
+const credentialFailure = (error: unknown) => error instanceof ApiError && [401, 403].includes(error.status);
+
+export async function joinReads<T extends unknown[]>(...reads: T) {
+  // Drain sibling work before the refresh commits or rolls back.
+  const failures = (await Promise.allSettled(reads)).filter((result) => result.status === "rejected");
+  if (failures.length) throw (failures.find(({ reason }) => credentialFailure(reason)) ?? failures[0]).reason;
+  return Promise.all(reads);
+}
+
 export async function mapBounded<T, U>(items: readonly T[], work: (item: T) => Promise<U>, width = 4): Promise<U[]> {
   const results: U[] = [];
   let next = 0;
@@ -74,8 +83,8 @@ export async function mapBounded<T, U>(items: readonly T[], work: (item: T) => P
         try {
           results[index] = await work(items[index]);
         } catch (error) {
+          if (!failed || credentialFailure(error)) failure = error;
           failed = true;
-          failure = error;
         }
       }
     }),
@@ -84,6 +93,41 @@ export async function mapBounded<T, U>(items: readonly T[], work: (item: T) => P
   return results;
 }
 
+export class RequestPool {
+  #slots = 4;
+  readonly #waiting: (() => void)[] = [];
+
+  async run<T>(signal: AbortSignal, work: () => Promise<T>): Promise<T> {
+    signal.throwIfAborted();
+    if (this.#slots) {
+      this.#slots--;
+    } else {
+      await new Promise<void>((resolve, reject) => {
+        const ready = () => {
+          signal.removeEventListener("abort", abort);
+          resolve();
+        };
+        const abort = () => {
+          this.#waiting.splice(this.#waiting.indexOf(ready), 1);
+          reject(signal.reason);
+        };
+        this.#waiting.push(ready);
+        signal.addEventListener("abort", abort, { once: true });
+      });
+    }
+    try {
+      signal.throwIfAborted();
+      return await work();
+    } finally {
+      const next = this.#waiting.shift();
+      if (next) next();
+      else this.#slots++;
+    }
+  }
+}
+
+type GetOptions = { route?: Route; project?: boolean | string; query?: Query; preview?: number; preferred?: string };
+
 export class Azure {
   readonly config: Config;
   readonly #token: string;
@@ -91,13 +135,19 @@ export class Azure {
   readonly #versions = new Map<string, string>();
   readonly #fetch: typeof fetch;
   readonly #signal: AbortSignal;
+  readonly #requests: RequestPool;
 
-  constructor(config: Config, pat: string, options: { fetch?: typeof fetch; signal?: AbortSignal } = {}) {
+  constructor(
+    config: Config,
+    pat: string,
+    options: { fetch?: typeof fetch; signal?: AbortSignal; requests?: RequestPool } = {},
+  ) {
     this.config = config;
     this.#token = pat;
     this.#authorization = `Basic ${Buffer.from(`:${pat}`).toString("base64")}`;
     this.#fetch = options.fetch ?? fetch;
     this.#signal = options.signal ?? AbortSignal.timeout(90_000);
+    this.#requests = options.requests ?? new RequestPool();
   }
 
   #requestDiagnostic(path: string, url: URL) {
@@ -132,12 +182,18 @@ export class Azure {
     return `Azure DevOps returned HTTP 400 for ${request}. ${details || "No safe Azure error details were available."}`;
   }
 
-  async get<T>(
-    family: Family,
-    path: string,
-    schema: z.ZodType<T>,
-    options: { route?: Route; project?: boolean | string; query?: Query; preview?: number; preferred?: string } = {},
-  ) {
+  async get<T>(family: Family, path: string, schema: z.ZodType<T>, options: GetOptions = {}) {
+    try {
+      return await this.#requests.run(this.#signal, () => this.#get(family, path, schema, options));
+    } catch (error) {
+      if (this.#signal.aborted && error === this.#signal.reason) {
+        throw new ApiError(family, 0, "The request timed out.");
+      }
+      throw error;
+    }
+  }
+
+  async #get<T>(family: Family, path: string, schema: z.ZodType<T>, options: GetOptions) {
     const root =
       typeof options.project === "string"
         ? `${this.config.hosts.core}/${segment(options.project)}`

@@ -3,7 +3,7 @@ import { closeSync, mkdirSync, openSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { setTimeout as delay } from "node:timers/promises";
-import { Azure, ApiError, mapBounded } from "./azure/http.ts";
+import { Azure, ApiError, joinReads, mapBounded, RequestPool } from "./azure/http.ts";
 import {
   currentUser,
   memberships,
@@ -280,7 +280,8 @@ export async function refresh(
       return { snapshot: cached.snapshot };
     options.onCached?.(fallback);
     store.startRefresh();
-    const api = new Azure(config, pat, options);
+    const requests = new RequestPool();
+    const api = new Azure(config, pat, { fetch: options.fetch, requests });
     const authenticated = await currentUser(api);
     const userKey = digest(JSON.stringify([config.platform, config.hosts.core, normalizeId(authenticated.id)]));
     const scope = digest(JSON.stringify([config.scope, userKey]));
@@ -295,38 +296,46 @@ export async function refresh(
       groupData = await memberships(api, authenticated);
       store.saveGroups(userKey, { expires: start + 30 * 60_000, value: groupData });
     }
-    const mainReviews = await reviews(api, groupData);
-    const extraReviews = await mapBounded(
-      config.prOnlyProjects,
-      async (project) => {
-        try {
-          return { rows: await reviews(api, groupData, project) };
-        } catch (error) {
-          if (error instanceof ApiError && [403, 404].includes(error.status)) {
-            return {
-              rows: [],
-              note: `PR-only project "${project}" is unavailable (HTTP ${error.status}). Check its name and access.`,
-            };
-          }
-          throw error;
-        }
-      },
-      2,
-    );
-    const reviewData = new Map(mainReviews.map((pr) => [pr.key, pr]));
-    for (const { rows } of extraReviews) {
-      for (const pr of rows) if (!reviewData.has(pr.key)) reviewData.set(pr.key, pr);
-    }
     const sinceProbe = start - (prior?.releaseProbe ?? 0);
     const skipRelease = Boolean(
       scheduled && cached && prior?.snapshot.release === "unavailable" && sinceProbe >= 0 && sinceProbe < 86_400_000,
     );
-    const pipelineData = await pipelines(api, start, skipRelease, groupData);
-    const checksDeadline = AbortSignal.timeout(12_000);
-    const reviewRows = await withRequiredChecks(
-      new Azure(config, pat, { fetch: options.fetch, signal: checksDeadline }),
-      [...reviewData.values()],
-      checksDeadline,
+    const loadReviews = async () => {
+      const [mainReviews, extraReviews] = await joinReads(
+        reviews(api, groupData),
+        mapBounded(
+          config.prOnlyProjects,
+          async (project) => {
+            try {
+              return { rows: await reviews(api, groupData, project) };
+            } catch (error) {
+              if (error instanceof ApiError && [403, 404].includes(error.status)) {
+                return {
+                  rows: [],
+                  note: `PR-only project "${project}" is unavailable (HTTP ${error.status}). Check its name and access.`,
+                };
+              }
+              throw error;
+            }
+          },
+          2,
+        ),
+      );
+      const reviewData = new Map(mainReviews.map((pr) => [pr.key, pr]));
+      for (const { rows } of extraReviews) {
+        for (const pr of rows) if (!reviewData.has(pr.key)) reviewData.set(pr.key, pr);
+      }
+      const checksDeadline = AbortSignal.timeout(12_000);
+      const reviewRows = await withRequiredChecks(
+        new Azure(config, pat, { fetch: options.fetch, signal: checksDeadline, requests }),
+        [...reviewData.values()],
+        checksDeadline,
+      );
+      return { reviewRows, extraReviews };
+    };
+    const [{ reviewRows, extraReviews }, pipelineData] = await joinReads(
+      loadReviews(),
+      pipelines(api, start, skipRelease, groupData),
     );
     const before = cached ? prior?.snapshot : undefined;
     const knownReviews = before ? new Set(before.reviews.map(({ key }) => key)) : undefined;

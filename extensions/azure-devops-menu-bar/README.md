@@ -42,6 +42,7 @@ After changing or clearing **PR-Only Projects**, reopen the menu to refresh with
 - **Filters → Hide Pull Requests with Failed Required Checks** is off by default. It hides only confirmed failures; PRs whose checks could not be read stay visible.
 - **Browse Pull Requests** and **Browse Pipelines** open searchable views. Pipeline approvals link to the run that needs attention.
 - Background refresh defaults to ten minutes. Choose **1**, **5**, **10**, **20**, **30**, or **60 minutes** in Extension Preferences. Raycast schedules refreshes approximately. Opening the menu starts a fresh sync without waiting for the interval, or uses the result of a sync already in progress. The header shows **Syncing...** while the last synced counts stay visible.
+- Pull requests and pipelines sync in parallel, with up to four Azure DevOps requests in flight per refresh.
 - New review assignments and pipeline events can show a brief Raycast alert. Creating a PR does not trigger an alert by itself.
 - Event alerts use toasts while browsing a list, so the results stay open, and HUDs for menu-bar or background refreshes.
 
