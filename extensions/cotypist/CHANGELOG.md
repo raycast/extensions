@@ -1,6 +1,6 @@
 # Cotypist Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-07
 
 - **Completion Status**: Read the native default completion setting and available model status
 - **Enable Default Completions**: Enable completions by default with native state verification
