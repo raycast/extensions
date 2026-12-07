@@ -1,6 +1,6 @@
 # Microsoft Edge Pinyin Search Changelog
 
-## [Combinable Scope & Profile Filter] - {PR_MERGE_DATE}
+## [Combinable Scope & Profile Filter] - 2026-12-07
 
 - Separated search scope (`All` / `Open Tabs` / `Bookmarks`) and Edge Profile selection so both can be combined independently.
 - Persisted both the selected scope and Edge profile across sessions.
