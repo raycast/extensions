@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add FundingData MCP Server] - {PR_MERGE_DATE}
+## [Add FundingData MCP Server] - 2026-12-07
 
 - Add FundingData to the official registry: startup funding rounds, companies and investors worldwide, every record with its sources (10 tools). Hosted Streamable HTTP server at https://fundingdata.com/mcp with OAuth 2.1 sign-in or an API key; a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
