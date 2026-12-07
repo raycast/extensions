@@ -14,9 +14,10 @@ Raycast ─► Search Agents ──► Enter: focus the pane, bring its terminal
 
 | Command                      | What it does                                                                                                                                                                                                                                                                                       |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Search Agents**            | Every agent in every tuios session, grouped by state: needs you, errored, working, done, idle. The right side shows the pane's last 60 lines and refreshes every 3 seconds. Switch the dropdown to **All Panes** to include shells.                                                                |
+| **Search Agents**            | Every agent in every tuios session, grouped by state: needs you, errored, ready for review, working, stopped (can resume), done, idle. The right side shows the pane's last 60 lines and refreshes every 3 seconds. Switch the dropdown to **All Panes** to include shells.                        |
 | **Jump to Pane**             | Every pane in every session, agent or not: shells, editors, dev servers. Search by pane name, title, running program, folder or session. Grouped by session and tab. Type a word after the command in Raycast's main search (`Jump to Pane  api`) and, if only one pane matches, it jumps at once. |
-| **Jump to Agent Needing Me** | Goes straight to the agent that has waited longest. Give it a hotkey.                                                                                                                                                                                                                              |
+| **Jump to Agent Needing Me** | Goes straight to the agent that has waited longest. With nobody waiting, goes to the oldest finished turn you have not read. Give it a hotkey.                                                                                                                                                     |
+| **Agents in Menu Bar**       | How many agents need you, in the menu bar. Its menu lists who needs you, who is ready for review, who is working and who stopped and can be resumed. Run it once to turn it on.                                                                                                                    |
 | **Start Agent**              | Three quick pickers, each opening on the likely choice: **project** → **where** (session and tab) → **first prompt** (and which agent). Enter moves on, `⌘Enter` starts at once with the defaults for the steps left. See [Start Agent](#start-agent).                                             |
 
 ### Search Agents shortcuts
@@ -28,6 +29,7 @@ Raycast ─► Search Agents ──► Enter: focus the pane, bring its terminal
 | `⌃⌘⇧Y`  | Approve always                     |
 | `⌃⌘N`   | Deny                               |
 | `⌘⇧K`   | Choose a numbered option           |
+| `⌘⇧R`   | Resume a stopped agent and jump    |
 | `⌘M`    | Send a message (note or next task) |
 | `⌘⇧M`   | Move to another session            |
 | `⌘D`    | Show or hide the pane preview      |
@@ -91,7 +93,9 @@ Everything else works without this setting.
 
 ## How the jump finds your terminal
 
-tuios knows which process is showing each session. The extension walks up from that process to the terminal app that owns it, then brings that app forward. One session can be in Ghostty and another in WezTerm, and you can swap them at any time.
+tuios knows which process is showing each session. The extension walks up from that process to the terminal app that owns it, then brings that app forward. In Ghostty, WezTerm, iTerm and Terminal it also selects the tab (or split) showing tuios. One session can be in Ghostty and another in WezTerm, and you can swap them at any time.
+
+The first jump asks whether Raycast may control your terminal app. Allow it, or only the app comes forward.
 
 If no terminal is showing the session, it opens the one in your settings and attaches.
 
@@ -107,6 +111,11 @@ If no terminal is showing the session, it opens the one in your settings and att
 
 ## Limits
 
-- If one terminal app has several windows open, the jump brings forward the app's last-used window, not a specific one.
+- kitty and Alacritty: the jump brings the app forward but does not pick a tab. In WezTerm with several windows, the right tab is selected but another window may stay in front.
+
+## Credits
+
+The menu bar count, Resume and tab selection build on [raycast-tuios-agents](https://github.com/zoneblaze/raycast-tuios-agents) by zoneblaze (MIT).
+
 - Detached-session launchers are written for each terminal's documented command-line flags. Terminal and iTerm use AppleScript.
 - Local machine only. tuios panes on other hosts are listed but not started or moved.

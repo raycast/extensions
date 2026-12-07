@@ -8,6 +8,10 @@ import {
   AgentState,
   capture,
   cleanName,
+  isResumable,
+  isUnreadDone,
+  isWaiting,
+  resumeAgent,
   leaveNote,
   listAgents,
   listSessions,
@@ -19,11 +23,15 @@ import {
   tildify,
 } from "./tuios";
 
+type GroupKey = AgentState | "review" | "resume";
+
 // Status glyphs as tuios draws them, waiting first.
-const SECTIONS: { state: AgentState; title: string; glyph: string; color: Color }[] = [
+const SECTIONS: { state: GroupKey; title: string; glyph: string; color: Color }[] = [
   { state: "needs_input", title: "Needs you", glyph: "▲", color: Color.Yellow },
   { state: "errored", title: "Errored", glyph: "✗", color: Color.Red },
+  { state: "review", title: "Ready for review", glyph: "✳", color: Color.Green },
   { state: "working", title: "Working", glyph: "●", color: Color.Blue },
+  { state: "resume", title: "Stopped, can resume", glyph: "↻", color: Color.Purple },
   { state: "done", title: "Done", glyph: "✳", color: Color.Green },
   { state: "idle", title: "Idle", glyph: "○", color: Color.SecondaryText },
 ];
@@ -31,8 +39,30 @@ const OTHER = { title: "Shells & other panes", glyph: "$", color: Color.Secondar
 
 const REFRESH_MS = 3000;
 
-function sectionOf(s: AgentState) {
+function sectionOf(s: GroupKey) {
   return SECTIONS.find((x) => x.state === s) ?? { ...OTHER, state: s };
+}
+
+function groupOf(a: Agent): GroupKey {
+  if (isResumable(a)) return "resume";
+  if (isWaiting(a)) return a.state === "errored" ? "errored" : "needs_input";
+  if (isUnreadDone(a)) return "review";
+  return a.state;
+}
+
+async function resume(a: Agent, refresh: () => void) {
+  const toast = await showToast({ style: Toast.Style.Animated, title: "Resuming…" });
+  try {
+    await resumeAgent(a);
+    toast.style = Toast.Style.Success;
+    toast.title = `Resumed ${cleanName(a.name)}`;
+    toast.primaryAction = { title: "Jump to It", onAction: () => jump(a) };
+    refresh();
+  } catch (e) {
+    toast.style = Toast.Style.Failure;
+    toast.title = "Could not resume";
+    toast.message = e instanceof Error ? e.message : String(e);
+  }
 }
 
 function ago(ns: number): string {
@@ -71,7 +101,8 @@ export default function Command() {
 
   const groups = new Map<string, Agent[]>();
   for (const a of agents) {
-    const key = SECTIONS.some((s) => s.state === a.state) ? a.state : "other";
+    const g = groupOf(a);
+    const key = SECTIONS.some((s) => s.state === g) ? g : "other";
     groups.set(key, [...(groups.get(key) ?? []), a]);
   }
   const order = [...SECTIONS.map((s) => s.state as string), "other"];
@@ -101,7 +132,7 @@ export default function Command() {
       {order.map((key) => {
         const list = groups.get(key);
         if (!list?.length) return null;
-        const sec = sectionOf(key as AgentState);
+        const sec = sectionOf(key as GroupKey);
         return (
           <List.Section key={key} title={sec.title} subtitle={String(list.length)}>
             {list.map((a) => (
@@ -131,10 +162,12 @@ function AgentItem(props: {
   refresh: () => void;
 }) {
   const { agent: a, selected, showDetail } = props;
-  const sec = sectionOf(a.state);
+  const group = groupOf(a);
+  const sec = sectionOf(group);
   const name = cleanName(a.name);
   const where = `${a.session} · tab ${a.workspace}`;
-  const waiting = a.state === "needs_input";
+  const waiting = group === "needs_input";
+  const resumable = group === "resume";
 
   // Only the selected row reads its pane / prompt, and only while the detail is shown.
   // usePromise compares arguments by value, so re-read on a timer for a live preview.
@@ -194,7 +227,25 @@ function AgentItem(props: {
       actions={
         <ActionPanel>
           <ActionPanel.Section>
+            {resumable && (
+              <Action
+                title="Resume Agent"
+                icon={{ source: Icon.RotateClockwise, tintColor: Color.Purple }}
+                onAction={() => resume(a, props.refresh)}
+              />
+            )}
             <Action title="Jump to Pane" icon={Icon.ArrowRight} onAction={() => jump(a)} />
+            {resumable && (
+              <Action
+                title="Resume and Jump"
+                icon={Icon.ArrowRightCircle}
+                shortcut={{ modifiers: ["cmd", "shift"], key: "r" }}
+                onAction={async () => {
+                  await resume(a, props.refresh);
+                  await jump(a);
+                }}
+              />
+            )}
             {waiting && p?.answerable ? <PromptActions agent={a} prompt={p} done={props.refresh} /> : null}
             <Action.Push
               title="Send Message"

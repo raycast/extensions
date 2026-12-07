@@ -39,8 +39,16 @@
       "name": "jump-waiting",
       "title": "Jump to Agent Needing Me",
       "subtitle": "tuios",
-      "description": "Focus the agent that has waited longest and bring its terminal forward.",
+      "description": "Focus the agent that has waited longest (or, with none waiting, the oldest unread finished turn) and bring its terminal forward.",
       "mode": "no-view"
+    },
+    {
+      "name": "menu-bar",
+      "title": "Agents in Menu Bar",
+      "subtitle": "tuios",
+      "description": "How many agents need you, in the menu bar. Its menu lists who needs you, who is ready for review and who is working.",
+      "mode": "menu-bar",
+      "interval": "30s"
     },
     {
       "name": "start-agent",

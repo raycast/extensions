@@ -56,6 +56,33 @@ export interface Agent {
   unread: number;
   queued: number;
   agent_state_at: number;
+  needs_you?: boolean;
+  finished_unread?: boolean;
+  agent_session_id?: string;
+  foreground?: string;
+}
+
+/**
+ * The agent stopped (daemon restart) but its conversation can come back: no agent running,
+ * nothing in the foreground, and a recorded conversation id.
+ */
+export function isResumable(a: Agent): boolean {
+  return !a.foreground && !!a.agent_session_id && (a.state === "none" || !a.state);
+}
+
+/** Blocked on the person: a question, a permission prompt or an error. */
+export function isWaiting(a: Agent): boolean {
+  return !isResumable(a) && (!!a.needs_you || a.state === "needs_input" || a.state === "errored");
+}
+
+/** Finished a turn you have not looked at yet. */
+export function isUnreadDone(a: Agent): boolean {
+  return !isResumable(a) && !isWaiting(a) && a.state !== "working" && !!a.finished_unread;
+}
+
+/** Type the pane's resume command (e.g. claude --resume <id>) into its shell. */
+export async function resumeAgent(a: PaneRef): Promise<void> {
+  await tuios(["resume-agent", "-s", a.session, "-w", a.window_id]);
 }
 
 /** Enough to address one pane. */
@@ -143,10 +170,15 @@ async function json<T>(args: string[], timeout?: number): Promise<T> {
   return JSON.parse(await tuios([...args, "--json"], timeout)) as T;
 }
 
-/** Agent panes in every session. With `all`, every pane (shells too; their state is "none"). */
+/**
+ * Agent panes in every session, plus panes whose stopped agent can be resumed.
+ * With `all`, every pane (shells too; their state is "none").
+ */
 export async function listAgents(all = false): Promise<Agent[]> {
-  const r = await json<{ agents: Agent[] }>(["list-agents", "--all-sessions", ...(all ? ["--all"] : [])]);
-  return r.agents ?? [];
+  // --all either way: resumable panes have no live agent, so only --all returns them.
+  const r = await json<{ agents: Agent[] }>(["list-agents", "--all-sessions", "--all"]);
+  const agents = r.agents ?? [];
+  return all ? agents : agents.filter((a) => (a.state && a.state !== "none") || isResumable(a));
 }
 
 /** Every pane in every session: shells, editors, servers and agents. */
