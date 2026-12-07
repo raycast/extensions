@@ -1,9 +1,9 @@
-import { Action, ActionPanel, Form, List, closeMainWindow, showHUD } from "@raycast/api";
+import { Action, ActionPanel, Form, List } from "@raycast/api";
 import { useState } from "react";
 import { glyph, objectIcon } from "./icons";
 import { InputBar } from "./input-bar";
 import { failToast } from "./errors";
-import { openApp, standards } from "./lib";
+import { finish, openApp, standards } from "./lib";
 import { LoadError } from "./load-error";
 import { Attribute, StandardsObject, creationFields, useObjects } from "./objects";
 import { ask } from "./record-item";
@@ -28,9 +28,8 @@ function PageForm({ object }: { object: StandardsObject }) {
         data,
         options: { allowDraft: true },
       });
-      await closeMainWindow();
       await openApp(`/~/${object.name}/${record.id}`);
-      await showHUD("Page created");
+      await finish("Page created");
     } catch (e) {
       await failToast("Could not create the page", e);
       setLoading(false);

@@ -1,4 +1,4 @@
-import { closeMainWindow, getPreferenceValues, open } from "@raycast/api";
+import { PopToRootType, closeMainWindow, getPreferenceValues, open, showHUD } from "@raycast/api";
 import { createStandards } from "@standards/client";
 import { createHash, randomUUID } from "node:crypto";
 import { failToast } from "./errors";
@@ -18,11 +18,19 @@ export async function openApp(path: string) {
   await open(appUrl(path));
 }
 
+const reset = { clearRootSearch: true, popToRootType: PopToRootType.Immediate };
+
+/** Closes Raycast and resets it: the next opening starts from an empty root search. */
+export async function finish(message?: string) {
+  if (message) await showHUD(message, reset);
+  else await closeMainWindow(reset);
+}
+
 /** Opens a Standards page from a command without a view. */
 export async function openAndClose(path: string) {
   try {
     await openApp(path);
-    await closeMainWindow();
+    await finish();
   } catch (e) {
     await failToast("Could not open Standards", e);
   }

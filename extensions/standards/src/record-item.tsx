@@ -1,7 +1,7 @@
-import { Action, ActionPanel, Image, List, Keyboard, Toast, showHUD, showToast } from "@raycast/api";
+import { Action, ActionPanel, Image, List, Keyboard, Toast, showToast } from "@raycast/api";
 import { glyph } from "./icons";
 import { failToast } from "./errors";
-import { appUrl, askAi } from "./lib";
+import { appUrl, askAi, finish } from "./lib";
 
 export interface RecordHit {
   objectName: string;
@@ -14,7 +14,7 @@ export async function ask(question: string) {
   try {
     await showToast({ style: Toast.Style.Animated, title: "Starting the conversation…" });
     await askAi(question);
-    await showHUD("Conversation created");
+    await finish("Conversation created");
   } catch (e) {
     await failToast("Could not start the conversation", e);
   }
