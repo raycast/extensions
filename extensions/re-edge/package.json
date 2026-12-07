@@ -1,0 +1,310 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "re-edge",
+  "title": "Re-Edge",
+  "description": "Power-user control for Microsoft Edge on Windows: search and jump to tabs (even in minimized windows), mute playing audio, close duplicates, browse recently closed tabs, downloads, history, bookmarks, collections, and workspaces.",
+  "icon": "re-edge.png",
+  "author": "dylan_andersen",
+  "categories": [
+    "Applications",
+    "Productivity",
+    "Web"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "Windows"
+  ],
+  "commands": [
+    {
+      "name": "search-tab",
+      "title": "Search Tabs",
+      "subtitle": "Microsoft Edge",
+      "description": "Search open Microsoft Edge tabs across all windows, restore minimized windows, mute audio, and close tabs.",
+      "mode": "view",
+      "keywords": [
+        "edge",
+        "tabs",
+        "browser",
+        "audio",
+        "minimized",
+        "re-edge"
+      ]
+    },
+    {
+      "name": "new-tab",
+      "title": "New Tab",
+      "subtitle": "Microsoft Edge",
+      "description": "Open a new Microsoft Edge tab or search Google alongside your open tabs and history.",
+      "mode": "view",
+      "keywords": [
+        "edge",
+        "new tab",
+        "browser",
+        "re-edge"
+      ]
+    },
+    {
+      "name": "new-inprivate-window",
+      "title": "New InPrivate Window",
+      "subtitle": "Microsoft Edge",
+      "description": "Open a new Microsoft Edge InPrivate window, optionally navigating to a URL or search query.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "target",
+          "type": "text",
+          "placeholder": "URL or search query (optional)",
+          "required": false
+        }
+      ],
+      "keywords": [
+        "edge",
+        "inprivate",
+        "incognito",
+        "private",
+        "re-edge"
+      ]
+    },
+    {
+      "name": "recently-closed-tabs",
+      "title": "Recently Closed Tabs",
+      "subtitle": "Microsoft Edge",
+      "description": "Search and reopen recently closed tabs from Microsoft Edge sessions.",
+      "mode": "view",
+      "keywords": [
+        "edge",
+        "closed",
+        "reopen",
+        "tabs",
+        "re-edge"
+      ]
+    },
+    {
+      "name": "mute-playing-tabs",
+      "title": "Mute Playing Tabs",
+      "subtitle": "Microsoft Edge",
+      "description": "Instantly mute all Microsoft Edge tabs currently playing audio.",
+      "mode": "no-view",
+      "keywords": [
+        "edge",
+        "mute",
+        "audio",
+        "sound",
+        "silence",
+        "re-edge"
+      ]
+    },
+    {
+      "name": "close-duplicate-tabs",
+      "title": "Close Duplicate Tabs",
+      "subtitle": "Microsoft Edge",
+      "description": "Close duplicate open tabs across all Microsoft Edge windows while keeping pinned and active tabs.",
+      "mode": "no-view",
+      "keywords": [
+        "edge",
+        "duplicate",
+        "dedupe",
+        "clean",
+        "tabs",
+        "re-edge"
+      ]
+    },
+    {
+      "name": "search-history",
+      "title": "Search History",
+      "subtitle": "Microsoft Edge",
+      "description": "Search Microsoft Edge browser history across profiles.",
+      "mode": "view",
+      "keywords": [
+        "edge",
+        "history",
+        "browser",
+        "re-edge"
+      ]
+    },
+    {
+      "name": "search-bookmarks",
+      "title": "Search Bookmarks",
+      "subtitle": "Microsoft Edge",
+      "description": "Search Microsoft Edge browser bookmarks across profiles.",
+      "mode": "view",
+      "keywords": [
+        "edge",
+        "bookmarks",
+        "favorites",
+        "browser",
+        "re-edge"
+      ]
+    },
+    {
+      "name": "search-downloads",
+      "title": "Search Downloads",
+      "subtitle": "Microsoft Edge",
+      "description": "Search Microsoft Edge downloads, open files directly, or reveal them in File Explorer.",
+      "mode": "view",
+      "keywords": [
+        "edge",
+        "downloads",
+        "files",
+        "explorer",
+        "re-edge"
+      ]
+    },
+    {
+      "name": "search-collections",
+      "title": "Search Collections",
+      "subtitle": "Microsoft Edge",
+      "description": "Search Microsoft Edge browser collections across profiles.",
+      "mode": "view",
+      "keywords": [
+        "edge",
+        "collections",
+        "browser",
+        "re-edge"
+      ]
+    },
+    {
+      "name": "search-workspace",
+      "title": "Search Workspace",
+      "subtitle": "Microsoft Edge",
+      "description": "Search and launch Microsoft Edge Workspaces.",
+      "mode": "view",
+      "keywords": [
+        "edge",
+        "workspace",
+        "browser",
+        "re-edge"
+      ]
+    },
+    {
+      "name": "copy-active-tab-url",
+      "title": "Copy Active Tab URL",
+      "subtitle": "Microsoft Edge",
+      "description": "Copy the active tab URL in Microsoft Edge to the clipboard.",
+      "mode": "no-view",
+      "keywords": [
+        "edge",
+        "copy url",
+        "active tab",
+        "re-edge"
+      ]
+    },
+    {
+      "name": "copy-active-tab-markdown",
+      "title": "Copy Active Tab as Markdown",
+      "subtitle": "Microsoft Edge",
+      "description": "Copy the active Microsoft Edge tab as a Markdown link [Title](URL).",
+      "mode": "no-view",
+      "keywords": [
+        "edge",
+        "markdown",
+        "copy link",
+        "active tab",
+        "re-edge"
+      ]
+    },
+    {
+      "name": "copy-all-open-tabs",
+      "title": "Copy All Open Tabs",
+      "subtitle": "Microsoft Edge",
+      "description": "Copy all open Microsoft Edge tabs as a Markdown list or plain URLs.",
+      "mode": "no-view",
+      "preferences": [
+        {
+          "name": "copyFormat",
+          "title": "Copy Format",
+          "type": "dropdown",
+          "required": false,
+          "description": "Format used when copying all open tabs",
+          "default": "markdown",
+          "data": [
+            {
+              "title": "Markdown List (- [Title](URL))",
+              "value": "markdown"
+            },
+            {
+              "title": "Plain URLs (one per line)",
+              "value": "urls"
+            }
+          ]
+        }
+      ],
+      "keywords": [
+        "edge",
+        "copy tabs",
+        "export",
+        "markdown",
+        "re-edge"
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "buildChoice",
+      "title": "Microsoft Edge Build",
+      "type": "dropdown",
+      "required": false,
+      "description": "Choose which Microsoft Edge build to use",
+      "default": "stable",
+      "data": [
+        {
+          "title": "Stable (default)",
+          "value": "stable"
+        },
+        {
+          "title": "Dev",
+          "value": "dev"
+        },
+        {
+          "title": "Beta",
+          "value": "beta"
+        },
+        {
+          "title": "Canary",
+          "value": "canary"
+        }
+      ]
+    },
+    {
+      "name": "openTabInProfile",
+      "title": "Open Tab in Profile",
+      "type": "dropdown",
+      "required": false,
+      "description": "When 'Default (classic)', tabs open in the active or topmost Edge profile window. When 'Current Profile', tabs open in the profile selected in the dropdown. When 'Original Profile', tabs open in the profile the item came from.",
+      "default": "default",
+      "data": [
+        {
+          "title": "Default (classic)",
+          "value": "default"
+        },
+        {
+          "title": "Current Profile",
+          "value": "profile_current"
+        },
+        {
+          "title": "Original Profile",
+          "value": "profile_original"
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
