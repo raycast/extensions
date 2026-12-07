@@ -1,0 +1,367 @@
+import {
+  Action,
+  ActionPanel,
+  Color,
+  Detail,
+  Icon,
+  Keyboard,
+  List,
+} from "@raycast/api";
+import { useMemo, useState } from "react";
+import { formatErrorMessage } from "./api/errors";
+import { getExtensionPreferences } from "./api/instance";
+import { TaskListItem } from "./components/TaskListItem";
+import { WorkspaceSwitcherAction } from "./components/WorkspaceSwitcherAction";
+import { useOpenTodoData } from "./hooks/useOpenTodoData";
+import { useActiveWorkspace } from "./hooks/useWorkspace";
+import { safeText } from "./lib/e2ee";
+import { evaluateFilterQuery } from "./lib/filters";
+import { renderNoteMarkdownForPreview } from "./lib/notes";
+import { formatWorkspaceTitle, getProjectIcon, resolveColor } from "./lib/ui";
+import {
+  getLabelWebUrl,
+  getNoteWebUrl,
+  getProjectWebUrl,
+  getSavedViewWebUrl,
+} from "./lib/urls";
+import { ALL_WORKSPACES_ID } from "./lib/workspaces";
+
+type SearchScope =
+  "all" | "tasks" | "filter" | "notes" | "projects" | "labels" | "views";
+
+export default function SearchCommand() {
+  const prefs = getExtensionPreferences();
+  const [scope, setScope] = useState<SearchScope>("all");
+  const [query, setQuery] = useState("");
+  const {
+    data,
+    isLoading,
+    error,
+    revalidate,
+    optimisticMutate,
+    partitioner,
+    availability,
+  } = useOpenTodoData();
+
+  const workspaces = data?.workspaces ?? [];
+  const wsState = useActiveWorkspace(workspaces, { allowAll: true });
+  const selectedWsId = wsState.selectedId;
+  const showWsBadge = selectedWsId === ALL_WORKSPACES_ID;
+
+  const qLower = query.trim().toLowerCase();
+
+  const matchedTasks = useMemo(() => {
+    if (!data || !partitioner || !availability) return [];
+    if (scope === "filter") {
+      return evaluateFilterQuery(query, {
+        tasks: data.tasks,
+        projects: data.projects,
+        sections: data.sections,
+        labels: data.labels,
+        workspaces: data.workspaces,
+        fields: data.fields,
+        activeWorkspaceId: selectedWsId,
+        partitioner,
+        availability,
+      }).slice(0, 100);
+    }
+    if (scope !== "all" && scope !== "tasks") return [];
+    return partitioner
+      .filterTasks(data.tasks, selectedWsId)
+      .filter((t) => {
+        if (t.deleted_at || t.completed_at) return false;
+        if (!qLower) return true;
+        return (
+          safeText(t.title).toLowerCase().includes(qLower) ||
+          safeText(t.description).toLowerCase().includes(qLower)
+        );
+      })
+      .slice(0, scope === "all" ? 30 : 100);
+  }, [data, partitioner, availability, scope, query, qLower, selectedWsId]);
+
+  const matchedNotes = useMemo(() => {
+    if (!data || !partitioner || (scope !== "all" && scope !== "notes"))
+      return [];
+    return partitioner
+      .filterNotes(data.notes, selectedWsId)
+      .filter((n) => {
+        if (n.deleted_at) return false;
+        if (!qLower) return true;
+        return (
+          safeText(n.title).toLowerCase().includes(qLower) ||
+          safeText(n.description).toLowerCase().includes(qLower)
+        );
+      })
+      .slice(0, scope === "all" ? 15 : 80);
+  }, [data, partitioner, scope, qLower, selectedWsId]);
+
+  const matchedProjects = useMemo(() => {
+    if (!data || !partitioner || (scope !== "all" && scope !== "projects"))
+      return [];
+    return partitioner
+      .filterProjects(data.projects, selectedWsId)
+      .filter(
+        (p) =>
+          !p.deleted_at &&
+          (!qLower || safeText(p.name).toLowerCase().includes(qLower)),
+      )
+      .slice(0, 30);
+  }, [data, partitioner, scope, qLower, selectedWsId]);
+
+  const matchedLabels = useMemo(() => {
+    if (!data || !partitioner || (scope !== "all" && scope !== "labels"))
+      return [];
+    return partitioner
+      .filterLabels(data.labels, selectedWsId)
+      .filter(
+        (l) =>
+          !l.deleted_at &&
+          (!qLower || safeText(l.name).toLowerCase().includes(qLower)),
+      )
+      .slice(0, 30);
+  }, [data, partitioner, scope, qLower, selectedWsId]);
+
+  const matchedViews = useMemo(() => {
+    if (!data || !partitioner || (scope !== "all" && scope !== "views"))
+      return [];
+    return partitioner
+      .filterViews(data.views, selectedWsId)
+      .filter(
+        (v) =>
+          !v.deleted_at &&
+          (!qLower ||
+            safeText(v.name).toLowerCase().includes(qLower) ||
+            safeText(v.query).toLowerCase().includes(qLower)),
+      )
+      .slice(0, 30);
+  }, [data, partitioner, scope, qLower, selectedWsId]);
+
+  return (
+    <List
+      isLoading={isLoading}
+      filtering={false}
+      onSearchTextChange={setQuery}
+      navigationTitle={formatWorkspaceTitle(
+        "Search",
+        wsState.activeWorkspace?.name,
+        wsState.isAllWorkspaces,
+      )}
+      searchBarPlaceholder={
+        scope === "filter"
+          ? "OpenTodo filter query (e.g. p1 & !blocked & energy: deep, overdue | @urgent)…"
+          : "Search tasks, notes, projects, labels & saved views… (⌘⇧W switch workspace)"
+      }
+      searchBarAccessory={
+        <List.Dropdown
+          tooltip="Search Scope"
+          value={scope}
+          onChange={(v) => setScope(v as SearchScope)}
+        >
+          <List.Dropdown.Item
+            title="Everything"
+            value="all"
+            icon={Icon.MagnifyingGlass}
+          />
+          <List.Dropdown.Item
+            title="Tasks"
+            value="tasks"
+            icon={Icon.CheckCircle}
+          />
+          <List.Dropdown.Item
+            title="Live Filter Query (OpenTodo Syntax)"
+            value="filter"
+            icon={Icon.Filter}
+          />
+          <List.Dropdown.Item
+            title="Notes"
+            value="notes"
+            icon={Icon.Document}
+          />
+          <List.Dropdown.Item
+            title="Projects"
+            value="projects"
+            icon={Icon.Folder}
+          />
+          <List.Dropdown.Item title="Labels" value="labels" icon={Icon.Tag} />
+          <List.Dropdown.Item
+            title="Saved Views"
+            value="views"
+            icon={Icon.AppWindowList}
+          />
+        </List.Dropdown>
+      }
+    >
+      {error && !data ? (
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Search unavailable"
+          description={formatErrorMessage(error)}
+        />
+      ) : (
+        <>
+          {matchedTasks.length > 0 && data && partitioner && availability && (
+            <List.Section
+              title={
+                scope === "filter"
+                  ? `Filter Matches (${matchedTasks.length})`
+                  : `Tasks (${matchedTasks.length})`
+              }
+            >
+              {matchedTasks.map((task) => (
+                <TaskListItem
+                  key={task.id}
+                  task={task}
+                  allTasks={data.tasks}
+                  workspaces={workspaces}
+                  selectedWorkspaceId={selectedWsId}
+                  showWorkspaceBadge={showWsBadge}
+                  allowAllWorkspaces
+                  projects={data.projects}
+                  sections={data.sections}
+                  labels={data.labels}
+                  fields={data.fields}
+                  runningEntry={data.runningEntry}
+                  partitioner={partitioner}
+                  availability={availability}
+                  onSelectWorkspace={wsState.setActiveWorkspace}
+                  onRefresh={async () => {
+                    await revalidate();
+                  }}
+                  optimisticMutate={optimisticMutate}
+                />
+              ))}
+            </List.Section>
+          )}
+
+          {matchedNotes.length > 0 && (
+            <List.Section title={`Notes (${matchedNotes.length})`}>
+              {matchedNotes.map((note) => (
+                <List.Item
+                  key={note.id}
+                  title={safeText(note.title, "Untitled Note")}
+                  subtitle={note.day ?? undefined}
+                  icon={{ source: Icon.Document, tintColor: Color.Blue }}
+                  actions={
+                    <ActionPanel>
+                      <Action.Push
+                        title="Preview Note"
+                        icon={Icon.Sidebar}
+                        target={
+                          <Detail
+                            navigationTitle={safeText(note.title)}
+                            markdown={renderNoteMarkdownForPreview(note)}
+                          />
+                        }
+                      />
+                      <Action.OpenInBrowser
+                        title="Open Note in OpenTodo Web"
+                        url={getNoteWebUrl(prefs.serverUrl, note.id)}
+                        shortcut={Keyboard.Shortcut.Common.Open}
+                      />
+                      <WorkspaceSwitcherAction
+                        workspaces={workspaces}
+                        selectedId={selectedWsId}
+                        allowAll
+                        onSelect={wsState.setActiveWorkspace}
+                      />
+                    </ActionPanel>
+                  }
+                />
+              ))}
+            </List.Section>
+          )}
+
+          {matchedProjects.length > 0 && (
+            <List.Section title={`Projects (${matchedProjects.length})`}>
+              {matchedProjects.map((project) => (
+                <List.Item
+                  key={project.id}
+                  title={safeText(project.name)}
+                  icon={getProjectIcon(project)}
+                  accessories={
+                    project.reusable
+                      ? [{ tag: { value: "Reusable", color: Color.Green } }]
+                      : undefined
+                  }
+                  actions={
+                    <ActionPanel>
+                      <Action.OpenInBrowser
+                        title="Open Project in OpenTodo Web"
+                        url={getProjectWebUrl(prefs.serverUrl, project.id)}
+                      />
+                      <WorkspaceSwitcherAction
+                        workspaces={workspaces}
+                        selectedId={selectedWsId}
+                        allowAll
+                        onSelect={wsState.setActiveWorkspace}
+                      />
+                    </ActionPanel>
+                  }
+                />
+              ))}
+            </List.Section>
+          )}
+
+          {matchedLabels.length > 0 && (
+            <List.Section title={`Labels (${matchedLabels.length})`}>
+              {matchedLabels.map((label) => (
+                <List.Item
+                  key={label.id}
+                  title={`@${safeText(label.name)}`}
+                  icon={{
+                    source: Icon.Tag,
+                    tintColor: resolveColor(label.color, Color.Blue),
+                  }}
+                  actions={
+                    <ActionPanel>
+                      <Action.OpenInBrowser
+                        title="Open Label in OpenTodo Web"
+                        url={getLabelWebUrl(prefs.serverUrl, label.id)}
+                      />
+                      <WorkspaceSwitcherAction
+                        workspaces={workspaces}
+                        selectedId={selectedWsId}
+                        allowAll
+                        onSelect={wsState.setActiveWorkspace}
+                      />
+                    </ActionPanel>
+                  }
+                />
+              ))}
+            </List.Section>
+          )}
+
+          {matchedViews.length > 0 && (
+            <List.Section title={`Saved Views (${matchedViews.length})`}>
+              {matchedViews.map((sv) => (
+                <List.Item
+                  key={sv.id}
+                  title={safeText(sv.name)}
+                  subtitle={sv.query ? safeText(sv.query) : undefined}
+                  icon={{
+                    source: Icon.Filter,
+                    tintColor: resolveColor(sv.color, Color.Purple),
+                  }}
+                  actions={
+                    <ActionPanel>
+                      <Action.OpenInBrowser
+                        title="Open Saved View in OpenTodo Web"
+                        url={getSavedViewWebUrl(prefs.serverUrl, sv.id)}
+                      />
+                      <WorkspaceSwitcherAction
+                        workspaces={workspaces}
+                        selectedId={selectedWsId}
+                        allowAll
+                        onSelect={wsState.setActiveWorkspace}
+                      />
+                    </ActionPanel>
+                  }
+                />
+              ))}
+            </List.Section>
+          )}
+        </>
+      )}
+    </List>
+  );
+}

@@ -1,0 +1,533 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "opentodo",
+  "title": "OpenTodo",
+  "description": "An unofficial OpenTodo client for Raycast — manage self-hosted workspaces, tasks, notes, habits, routines, objectives, and time tracking.",
+  "icon": "extension-icon.png",
+  "author": "sibbl",
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "preferences": [
+    {
+      "name": "serverUrl",
+      "type": "textfield",
+      "required": true,
+      "title": "OpenTodo Server URL",
+      "description": "Base URL of your OpenTodo instance (e.g. https://todo.example.com)",
+      "placeholder": "https://todo.example.com"
+    },
+    {
+      "name": "apiToken",
+      "type": "password",
+      "required": true,
+      "title": "API Token",
+      "description": "Personal Access Token (ot_…) or Workspace-scoped Token (otw_…) from OpenTodo → Settings → Integrations → API tokens.",
+      "placeholder": "ot_..."
+    },
+    {
+      "name": "defaultWorkspace",
+      "type": "textfield",
+      "required": false,
+      "title": "Default Workspace (Optional)",
+      "description": "Workspace name or ID to activate by default. Leave empty to remember the last switched workspace.",
+      "placeholder": "Personal"
+    },
+    {
+      "name": "enableConfetti",
+      "type": "checkbox",
+      "required": false,
+      "default": false,
+      "title": "Celebration Confetti",
+      "label": "Celebrate task & habit completions with confetti",
+      "description": "Show Raycast confetti when completing tasks or logging habits."
+    },
+    {
+      "name": "showUrgencyScores",
+      "type": "checkbox",
+      "required": false,
+      "default": false,
+      "title": "Show Urgency Scores",
+      "label": "Display OpenTodo urgency scores on tasks",
+      "description": "Show the computed OpenTodo urgency score badge on task list items."
+    }
+  ],
+  "commands": [
+    {
+      "name": "my-tasks",
+      "title": "My Tasks",
+      "subtitle": "OpenTodo",
+      "description": "View Today, Inbox, Upcoming, Anytime, Time Sectors, Someday, Projects, Labels, Saved Views, Completed, and Trash.",
+      "mode": "view",
+      "keywords": [
+        "today",
+        "inbox",
+        "upcoming",
+        "tasks",
+        "todo",
+        "someday",
+        "sectors",
+        "views"
+      ],
+      "preferences": [
+        {
+          "name": "defaultView",
+          "type": "dropdown",
+          "required": false,
+          "default": "today",
+          "title": "Default View",
+          "description": "Which built-in view opens by default.",
+          "data": [
+            { "title": "Today", "value": "today" },
+            { "title": "Inbox", "value": "inbox" },
+            { "title": "Upcoming", "value": "upcoming" },
+            { "title": "Anytime (Available)", "value": "anytime" },
+            { "title": "Time Sectors", "value": "sectors" },
+            { "title": "Someday", "value": "someday" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "quick-add",
+      "title": "Quick Add Task",
+      "subtitle": "OpenTodo",
+      "description": "Quickly capture a task with OpenTodo's 10-language natural language parser (dates, #project, @label, p1-p4, +duration, ~energy, reminders, recurrence).",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "text",
+          "placeholder": "e.g. Call mum tomorrow 6pm p2 #Family @phone +15m",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "description",
+          "placeholder": "Notes (optional)",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "workspace",
+          "placeholder": "Workspace override (optional)",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "preferences": [
+        {
+          "name": "closeMainWindow",
+          "type": "checkbox",
+          "required": false,
+          "default": false,
+          "title": "Close Window",
+          "label": "Close Raycast immediately after triggering",
+          "description": "Close the Raycast window while the task is created in the background."
+        }
+      ]
+    },
+    {
+      "name": "create-task",
+      "title": "Create Task",
+      "subtitle": "OpenTodo",
+      "description": "Create a task with full OpenTodo fields: workspace, project, section, due, hard deadline, start/someday, day part, time sector, energy, estimate, recurrence, and labels.",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "defaultTitle",
+          "type": "dropdown",
+          "required": false,
+          "default": "none",
+          "title": "Prefill Title From",
+          "description": "Optionally prefill the task title from your clipboard or current selection.",
+          "data": [
+            { "title": "None", "value": "none" },
+            { "title": "Clipboard", "value": "clipboard" },
+            { "title": "Selected Text", "value": "selection" }
+          ]
+        },
+        {
+          "name": "shouldCloseMainWindow",
+          "type": "checkbox",
+          "required": false,
+          "default": false,
+          "title": "Close Window on Submit",
+          "label": "Close Raycast immediately after submitting a task",
+          "description": "When disabled, the form resets right away so you can capture multiple tasks in a row."
+        }
+      ]
+    },
+    {
+      "name": "projects",
+      "title": "Projects & Reusable Lists",
+      "subtitle": "OpenTodo",
+      "description": "Browse, create, and manage workspace-scoped projects, sub-projects, sections, project notes, and reusable lists.",
+      "mode": "view"
+    },
+    {
+      "name": "notes",
+      "title": "Notes & Daily Note",
+      "subtitle": "OpenTodo",
+      "description": "Browse, preview, edit, append, and convert standalone notes, daily notes, templates, and backlinks in your active workspace.",
+      "mode": "view",
+      "keywords": ["daily", "journal", "markdown", "templates", "wiki", "notes"]
+    },
+    {
+      "name": "quick-note",
+      "title": "Quick Capture Note",
+      "subtitle": "OpenTodo",
+      "description": "Instantly create a standalone note in your active workspace, or type 'daily' as the title to append to today's Daily Note.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "title",
+          "placeholder": "Note title (or 'daily')",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "body",
+          "placeholder": "Markdown content (optional)",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "workspace",
+          "placeholder": "Workspace override (optional)",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "habits",
+      "title": "Habits",
+      "subtitle": "OpenTodo",
+      "description": "Track OpenTodo habits with streaks, strength, tiny versions, flexible targets, countable amounts, and check-in notes.",
+      "mode": "view",
+      "keywords": ["streak", "routine", "daily", "tiny", "tracker"]
+    },
+    {
+      "name": "time-tracker",
+      "title": "Time Tracking & Focus",
+      "subtitle": "OpenTodo",
+      "description": "View running timers and Focus sessions, start/stop time tracking, log manual entries, and inspect daily totals.",
+      "mode": "view",
+      "keywords": ["timer", "pomodoro", "focus", "stopwatch", "hours"]
+    },
+    {
+      "name": "toggle-timer",
+      "title": "Stop / Start Timer",
+      "subtitle": "OpenTodo",
+      "description": "Stop the currently running OpenTodo timer immediately, or open Time Tracking to start one.",
+      "mode": "no-view"
+    },
+    {
+      "name": "objectives",
+      "title": "Objectives, Review & Away",
+      "subtitle": "OpenTodo",
+      "description": "Manage Quarterly and Weekly Objectives, view workspace activity and quick stats, and toggle Away mode.",
+      "mode": "view",
+      "keywords": ["goals", "quarter", "week", "review", "stats", "away", "vacation"]
+    },
+    {
+      "name": "routines",
+      "title": "Routines & Automations",
+      "subtitle": "OpenTodo",
+      "description": "Trigger OpenTodo multi-step routines, review or apply AI proposals, and undo recent routine runs.",
+      "mode": "view",
+      "keywords": ["automation", "rules", "proposals", "ai", "undo"]
+    },
+    {
+      "name": "search",
+      "title": "Search Everywhere",
+      "subtitle": "OpenTodo",
+      "description": "Search across tasks, notes, projects, labels, and saved views, or run live OpenTodo filter queries.",
+      "mode": "view",
+      "keywords": ["find", "filter", "query", "search"]
+    },
+    {
+      "name": "menu-bar",
+      "title": "Menu Bar Tasks & Timer",
+      "subtitle": "OpenTodo",
+      "description": "Show customizable OpenTodo lists, saved views, projects, habits, running timers, and workspace switcher in the menu bar.",
+      "mode": "menu-bar",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "hideCount",
+          "type": "checkbox",
+          "required": false,
+          "default": false,
+          "title": "Hide Task Count",
+          "label": "Hide count in the menu bar",
+          "description": "Only show the OpenTodo icon unless a timer is running or a task is pinned."
+        },
+        {
+          "name": "showNextTask",
+          "type": "checkbox",
+          "required": false,
+          "default": false,
+          "title": "Show Next Task Title",
+          "label": "Display the top item from your primary section in the menu bar",
+          "description": "Shows the first task/habit title from your active title-count section instead of just a number."
+        },
+        {
+          "name": "maxTaskWidth",
+          "type": "textfield",
+          "required": false,
+          "default": "38",
+          "title": "Max Title Width",
+          "description": "Maximum character width for task titles in the menu bar."
+        }
+      ]
+    },
+    {
+      "name": "configure-menu-bar",
+      "title": "Customize Menu Bar Sections",
+      "subtitle": "OpenTodo",
+      "description": "Enable, disable, reorder, and add OpenTodo projects, saved views, labels, or custom filters to your menu bar.",
+      "mode": "view",
+      "keywords": ["menu bar", "menubar", "sections", "order", "layout", "customize"]
+    },
+    {
+      "name": "switch-workspace",
+      "title": "Switch Workspace",
+      "subtitle": "OpenTodo",
+      "description": "Switch the active OpenTodo workspace, inspect feature toggles, and keep workspaces cleanly separated.",
+      "mode": "view"
+    }
+  ],
+  "tools": [
+    {
+      "name": "get-workspaces",
+      "title": "Get Workspaces",
+      "description": "List accessible OpenTodo workspaces, the currently active workspace, and per-workspace feature toggles."
+    },
+    {
+      "name": "get-tasks",
+      "title": "Get Tasks",
+      "description": "List OpenTodo tasks scoped to a workspace, built-in view (today, inbox, upcoming, anytime, someday, sectors, completed), project, or OpenTodo filter query."
+    },
+    {
+      "name": "create-task",
+      "title": "Create Task",
+      "description": "Create a new OpenTodo task using natural language parsing (Quick Add) or explicit structured fields in a specific or active workspace."
+    },
+    {
+      "name": "update-task",
+      "title": "Update Task",
+      "description": "Update an existing OpenTodo task's title, description, due date/time, hard deadline, start/someday, priority, day part, energy, time sector, or estimate."
+    },
+    {
+      "name": "complete-task",
+      "title": "Complete or Reopen Task",
+      "description": "Mark an OpenTodo task completed (advancing recurring tasks) or reopen a completed task."
+    },
+    {
+      "name": "get-projects",
+      "title": "Get Projects",
+      "description": "List OpenTodo projects and reusable lists in a workspace."
+    },
+    {
+      "name": "get-notes",
+      "title": "Get Notes",
+      "description": "Search and read standalone notes and daily notes in a workspace."
+    },
+    {
+      "name": "create-note",
+      "title": "Create or Append Note",
+      "description": "Create a standalone note or append to today's Daily Note in a workspace."
+    },
+    {
+      "name": "get-habits",
+      "title": "Get Habits",
+      "description": "List OpenTodo habits with streak, strength, kept ratio, targets, amounts, and today's status."
+    },
+    {
+      "name": "log-habit",
+      "title": "Log Habit",
+      "description": "Log an OpenTodo habit as done, tiny, skipped, clear, or increment its countable daily amount."
+    },
+    {
+      "name": "manage-timer",
+      "title": "Manage Time Tracker",
+      "description": "Check the currently running OpenTodo timer/Focus session, start tracking a task, or stop the active timer."
+    },
+    {
+      "name": "get-objectives",
+      "title": "Get Objectives",
+      "description": "List OpenTodo quarterly or weekly objectives."
+    }
+  ],
+  "ai": {
+    "instructions": "OpenTodo separates work into isolated Workspaces. Always call get-workspaces first if the user mentions a workspace name or if you are unsure which workspace is active. Respect workspace boundaries when reading or creating tasks, projects, notes, and habits. Priority polarity in OpenTodo is 1 (highest / P1) through 4 (no priority / P4). OpenTodo distinguishes do-on due dates, hard deadlines, start/someday deferrals, and coarse time sectors (YYYY-Www, YYYY-MM, YYYY-Qn). Habits support full done, tiny (2-min fallback), skipped (preserves streak), and countable amounts.",
+    "evals": [
+      {
+        "input": "@opentodo what tasks are due today?",
+        "mocks": {
+          "get-tasks": {
+            "workspace": "Personal",
+            "count": 2,
+            "tasks": [
+              {
+                "id": "t1",
+                "title": "Finalize acoustic panel layout",
+                "priority": 1,
+                "due": { "date": "2026-12-06", "time": "10:00" },
+                "project": "Home Studio",
+                "completed": false
+              },
+              {
+                "id": "t2",
+                "title": "Review quarterly budget",
+                "priority": 2,
+                "due": { "date": "2026-12-06" },
+                "project": "Inbox",
+                "completed": false
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-tasks",
+              "arguments": { "view": "today" }
+            }
+          },
+          {
+            "meetsCriteria": "The answer lists the tasks scheduled for today."
+          }
+        ]
+      },
+      {
+        "input": "@opentodo add Buy oat milk tomorrow 9am p2 in Personal workspace",
+        "mocks": {
+          "get-workspaces": {
+            "activeWorkspaceId": "ws-personal",
+            "activeWorkspaceName": "Personal",
+            "workspaces": [
+              { "id": "ws-personal", "name": "Personal", "default": true, "role": "owner", "features": {} },
+              { "id": "ws-work", "name": "Work", "default": false, "role": "owner", "features": {} }
+            ]
+          },
+          "create-task": {
+            "id": "t-new",
+            "title": "Buy oat milk",
+            "workspace": "Personal",
+            "reused": null
+          }
+        },
+        "expected": [
+          { "callsTool": "get-workspaces" },
+          { "callsTool": "create-task" }
+        ]
+      },
+      {
+        "input": "@opentodo log my Morning Run habit as tiny",
+        "mocks": {
+          "get-habits": {
+            "workspace": "Personal",
+            "habits": [
+              {
+                "id": "h-run",
+                "title": "Morning Run",
+                "tiny": "Walk 5 min outside",
+                "streak": 12,
+                "strength": 89,
+                "pendingToday": true
+              }
+            ]
+          },
+          "log-habit": {
+            "id": "h-run",
+            "title": "Morning Run",
+            "streak": 13,
+            "strength": 90
+          }
+        },
+        "expected": [
+          { "callsTool": "get-habits" },
+          {
+            "callsTool": {
+              "name": "log-habit",
+              "arguments": { "habitId": "h-run", "state": "tiny" }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@opentodo append 'Synced with design team' to today's daily note",
+        "mocks": {
+          "create-note": {
+            "id": "n-daily",
+            "title": "Daily Note · 2026-12-06",
+            "day": "2026-12-06",
+            "appended": true
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "create-note",
+              "arguments": { "isDaily": true }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@opentodo check if I have a timer running",
+        "mocks": {
+          "manage-timer": {
+            "running": true,
+            "taskId": "t1",
+            "taskTitle": "Finalize acoustic panel layout",
+            "elapsed": "14m 20s",
+            "focus": { "mode": "pomodoro", "session": 2 }
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "manage-timer",
+              "arguments": { "action": "status" }
+            }
+          },
+          {
+            "meetsCriteria": "The answer mentions the running timer and task title."
+          }
+        ]
+      }
+    ]
+  },
+  "dependencies": {
+    "@raycast/api": "^1.95.0",
+    "@raycast/utils": "^1.19.1",
+    "date-fns": "^4.1.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.0",
+    "@types/node": "^22.15.0",
+    "@types/react": "19.0.10",
+    "eslint": "^9.25.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.1"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish",
+    "demo:server": "node scripts/demo-server.mjs",
+    "screenshots": "node scripts/capture-screenshots.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  }
+}
