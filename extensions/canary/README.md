@@ -21,7 +21,7 @@ The extension reads your pull requests and their descriptions through the GitHub
 | **Jira URL**              | Optional. Your Jira site, e.g. `https://your-company.atlassian.net`. The ticket key (like `ABC-123`) is read from the PR title, or else the branch name. Until it's set, **Open Jira Ticket** opens these preferences.                              |
 | **Personal Access Token** | Optional. Used instead of the GitHub sign-in. Needs read access to pull requests (classic tokens: `repo`). Stored in Raycast's preferences.                                                                                                         |
 | **Latest Commit Check**   | On by default. Colors the **canary** tag yellow when the canary doesn't run the pull request's latest commit (see below).                                                                                                                           |
-| **Canary Version Path**   | The file on the canary that returns the commit it runs, looked up in each folder of the canary URL. Empty means `build-info.json`.                                                                                                                  |
+| **Canary Version Path**   | The file on the canary that returns the commit it runs, looked up in each folder of the canary URL. Empty means `index.html`.                                                                                                                       |
 
 ## Status
 
@@ -38,19 +38,27 @@ Each pull request shows, when it applies:
 
 With **Latest Commit Check** on (the default), the **canary** tag shows whether the canary runs the pull request's latest commit:
 
-| Canary tag | Meaning                                              |
-| ---------- | ---------------------------------------------------- |
-| green      | The canary runs the pull request's latest commit.    |
-| yellow     | The canary runs an older commit. Hover to see which. |
-| orange     | The canary's commit couldn't be read. Hover for why. |
-| grey       | The canary has no commit file, e.g. a Signup canary. |
-| red        | The canary refused the check with a 403.             |
+| Canary tag                | Meaning                                                       |
+| ------------------------- | ------------------------------------------------------------- |
+| green                     | The canary runs the pull request's latest commit.             |
+| yellow                    | The canary runs an older commit. Hover to see which.          |
+| yellow `canary building`  | CI is building the latest commit.                             |
+| yellow `canary deploying` | The latest commit is built and deploying.                     |
+| orange `canary stalled`   | The latest commit's deploy was requested over 30 minutes ago. |
+| red `canary failed`       | The latest commit's build or deploy failed.                   |
+| orange                    | The canary's commit couldn't be read. Hover for why.          |
+| grey                      | The canary doesn't publish its commit, e.g. a Signup canary.  |
+| red                       | The canary refused the check with a 403.                      |
+
+The building, deploying, stalled and failed tags come from `pr-head.json`, a marker CI writes next to the canary. Press **⌘⇧D** (**Open Deploy Run**) to open the GitHub Actions run it names.
 
 The check is skipped for canaries on `localhost` or a private-network address, so a link in a PR description can't make the extension call services on your computer or network; those tags are orange too.
 
-The extension asks the canary itself: it requests **Canary Version Path** on the canary's host and compares the commit there with the pull request's latest commit. The file can be JSON with a `commit`, `sha`, `revision` or `version` field, such as `{"version":"d2e2463"}`, or plain text holding only the commit. A short commit like `d2e2463` is enough.
+The extension asks the canary itself: it requests **Canary Version Path** on the canary's host and compares the commit there with the pull request's latest commit. The file can be an HTML page that sets a global like `window.__cxVersion="d2e2463"`, JSON with a `commit`, `sha`, `revision` or `version` field, such as `{"version":"d2e2463"}`, or plain text holding only the commit. A short commit like `d2e2463` is enough.
 
-A canary served under a path, such as `https://dashboard.example.com/pr-123/login/user`, is looked up in each folder of that URL, deepest first, down to the host root: `/pr-123/login/user/build-info.json`, `/pr-123/login/build-info.json`, `/pr-123/build-info.json`, then `/build-info.json`. The first one that holds a commit is used.
+The default is `index.html` because a deploy refreshes it on the CDN right away. A file like `build-info.json` can be served from the CDN's cache for up to an hour after the canary moved on, so the tag would show the canary as behind when it isn't.
+
+A canary served under a path, such as `https://dashboard.example.com/pr-123/login/user`, is looked up in each folder of that URL, deepest first, down to the host root: `/pr-123/login/user/index.html`, `/pr-123/login/index.html`, `/pr-123/index.html`, then `/index.html`. The first one that holds a commit is used.
 
 ## Actions
 
@@ -62,6 +70,7 @@ Press ⌘K on a pull request to see them all.
 | --------------------- | -------- |
 | Open Canary           | ↵        |
 | Open Pull Request     | ⌘⇧P      |
+| Open Deploy Run       | ⌘⇧D      |
 | Open Extra Link       | ⌘⇧A      |
 | Open Jira Ticket      | ⌘⇧J      |
 | Copy Canary URL       | ⌘C       |
