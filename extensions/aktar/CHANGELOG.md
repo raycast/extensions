@@ -1,6 +1,6 @@
 # Aktar Changelog
 
-## [Custom Uploaders, More Destinations, and Stars] - {PR_MERGE_DATE}
+## [Custom Uploaders, More Destinations, and Stars] - 2026-12-07
 
 - Destinations can be custom uploaders, when your Aktar has them: an HTTP server, like the ones ShareX uploads to, that names each file and sends back its link. Browse Buckets and Upload File show them with their own icon, and you can search destinations by "Custom Uploader"
 - A custom uploader's files have no keys or folders, so Browse Buckets offers Upload Files instead of browsing it, Upload File hides Folder and Delete After when one is picked, and Search Uploads leaves out Copy Key, Show in Bucket, and Replace File for its uploads
