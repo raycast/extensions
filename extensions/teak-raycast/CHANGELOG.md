@@ -1,5 +1,10 @@
 # Changelog
 
+## [Maintenance] - {PR_MERGE_DATE}
+
+- Search filters, hidden tags and done labels now come from one shared copy of Teak's own lists, so they stay in step with the app
+- Local development points at Teak's new local API instead of the old backend
+
 ## [Card links after inline code] - 2026-12-03
 
 - A card link that follows a one-line triple-backtick code span in a note now shows as a link instead of being read as the start of a code block
