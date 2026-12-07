@@ -45,8 +45,10 @@ dist/
 .agents/
 .claude/
 
-# Keep the tracked source config out of new Raycast Store submissions.
+# Keep tracked source-only files out of new Raycast Store submissions. A new
+# file under docs/ needs `git add -f` here.
 /.coderabbit.yaml
+/docs/
 
 # Promptfoo local artifacts
 .promptfoo/

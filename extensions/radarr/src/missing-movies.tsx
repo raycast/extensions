@@ -4,10 +4,16 @@ import { Grid, ActionPanel, Action, Icon, Color } from "@raycast/api";
 import { OpenPreferencesAction } from "@/lib/components/OpenPreferencesAction";
 import { useInstanceManager } from "@/lib/hooks/useInstanceManager";
 import { useMissingMovies } from "@/lib/hooks/useRadarrAPI";
-import { getMoviePoster } from "@/lib/utils/formatting";
+import { getMissingMovieAvailability, getMoviePoster, type MissingMovieAvailability } from "@/lib/utils/formatting";
 import type { Movie } from "@/lib/types/movie";
 
 type StatusFilter = "all" | "missing" | "upcoming" | "not-released";
+
+const AVAILABILITY_DISPLAY: Record<MissingMovieAvailability, { label: string; color: Color }> = {
+  missing: { label: "Missing", color: Color.Red },
+  upcoming: { label: "Upcoming", color: Color.Yellow },
+  notReleased: { label: "Not Released", color: Color.SecondaryText },
+};
 
 export default function MissingMovies() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -22,36 +28,10 @@ export default function MissingMovies() {
   const { data: missingMoviesResponse, isLoading, error, mutate } = useMissingMovies(selectedInstance);
   const missingMovies = missingMoviesResponse?.records;
 
-  const getAvailabilityColor = (movie: Movie): Color => {
-    if (!movie.inCinemas && !movie.digitalRelease && !movie.physicalRelease) {
-      return Color.SecondaryText; // Not released yet
-    }
+  const getAvailabilityColor = (movie: Movie): Color => AVAILABILITY_DISPLAY[getMissingMovieAvailability(movie)].color;
 
-    const now = new Date();
-    const releaseDate = new Date(movie.inCinemas || movie.digitalRelease || movie.physicalRelease || "");
-
-    if (releaseDate > now) {
-      return Color.Yellow; // Future release
-    }
-
-    return Color.Red; // Missing (released but not downloaded)
-  };
-
-  const getAvailabilityStatus = (movie: Movie): string => {
-    if (!movie.inCinemas && !movie.digitalRelease && !movie.physicalRelease) {
-      return "Not Released";
-    }
-
-    const now = new Date();
-    const releaseDate = new Date(movie.inCinemas || movie.digitalRelease || movie.physicalRelease || "");
-
-    if (releaseDate > now) {
-      return "Upcoming";
-    }
-
-    // If it's released and monitored but not downloaded, it's missing
-    return "Missing";
-  };
+  const getAvailabilityStatus = (movie: Movie): string =>
+    AVAILABILITY_DISPLAY[getMissingMovieAvailability(movie)].label;
 
   const movieGridItem = (movie: Movie) => {
     const poster = getMoviePoster(movie);

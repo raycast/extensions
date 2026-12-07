@@ -1,5 +1,9 @@
 # Raycast Arcade Changelog
 
+## [Fix Dino Crash] - 2026-12-03
+
+- Fix Chrome Dino crashing at around 1,000 points: at high speed the last cactus could scroll off and be removed before the next one spawned ([#27470](https://github.com/raycast/extensions/issues/27470))
+
 ## [Fix Wordle Tiles and Statistics] - 2026-11-26
 
 - Center the letters in the Wordle tiles, which sat at the bottom of their boxes ([#33932](https://github.com/raycast/extensions/issues/33932))
