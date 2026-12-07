@@ -90,3 +90,4 @@ prisma-docs-search
 prisma-postgres
 prisma-cli-commands
 corsair
+bloop

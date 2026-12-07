@@ -156,7 +156,7 @@ function LocalItem(props: { entry: EntryLike; uri: string; pinned?: boolean } & 
   }, [path, name]);
 
   const getTitle = (revert = false) => {
-    return `Open in Cursor ${closeOtherWindows !== revert ? "and Close Other" : ""}`;
+    return `Open in Grok Build ${closeOtherWindows !== revert ? "and Close Other" : ""}`;
   };
 
   const { openProject } = useProject();
@@ -242,7 +242,7 @@ function RemoteItem(
   const uri = props.uri.replace("vscode-remote://", "cursor://vscode-remote/");
 
   const getTitle = (revert = false) => {
-    return `Open in Cursor ${closeOtherWindows !== revert ? "and Close Other" : ""}`;
+    return `Open in Grok Build ${closeOtherWindows !== revert ? "and Close Other" : ""}`;
   };
 
   const getUrl = (uri: string, revert = false) => {
@@ -263,7 +263,7 @@ function RemoteItem(
         fallbackUrl: getUrl(uri, revert),
       });
     } catch (error) {
-      await showFailureToast(error, { title: "Failed to open in Cursor" });
+      await showFailureToast(error, { title: "Failed to open in Grok Build" });
     }
   };
 

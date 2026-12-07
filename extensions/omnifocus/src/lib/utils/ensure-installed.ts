@@ -2,7 +2,10 @@ import { getApplications, showToast, Toast } from "@raycast/api";
 
 export async function checkOmniFocusInstalled() {
   const applications = await getApplications();
-  const omnifocus = applications.find((a) => a.name.toLowerCase() === "omnifocus");
+  // Match by app ID (e.g. com.omnigroup.OmniFocus4), so renamed or versioned app names are still found.
+  const omnifocus = applications.find(
+    (a) => a.bundleId?.startsWith("com.omnigroup.OmniFocus") || a.name.toLowerCase() === "omnifocus",
+  );
   return !!omnifocus;
 }
 
