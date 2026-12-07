@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Eventtia MCP Server] - 2026-12-07
+
+- Add Eventtia to the official registry: manage events, attendees, registrations, agendas, check-ins and payments from any AI assistant. 51 tools. Hosted Streamable HTTP server at https://connect-mcp.eventtia.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. An Eventtia account is required.
+
 ## [Add NodeRings MCP Server] - 2026-12-07
 
 - Add NodeRings to the official registry: official MCP server for NodeRings, a marketplace for VPS providers, founded in 2025. Search live VPS plans, and manage VMs, DNS and support tickets, after OAuth sign-in. Hosted Streamable HTTP server at https://mcp.noderings.com/mcp with OAuth 2.0 (PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
