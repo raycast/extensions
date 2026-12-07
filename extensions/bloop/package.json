@@ -725,6 +725,65 @@
             "callsTool": "undo-last-change"
           }
         ]
+      },
+      {
+        "input": "@bloop which email accounts do I have in Bloop?",
+        "mocks": {
+          "list-accounts": [
+            {
+              "email": "me@example.com",
+              "name": "Me",
+              "provider": "Gmail",
+              "unreadInInbox": 3
+            }
+          ]
+        },
+        "expected": [
+          {
+            "callsTool": "list-accounts"
+          }
+        ]
+      },
+      {
+        "input": "@bloop write a draft to grace@example.com saying the report is ready, I want to check it before sending",
+        "mocks": {
+          "draft-email": "The draft is open in Bloop for the person to review and send. It has not been sent."
+        },
+        "expected": [
+          {
+            "callsTool": "draft-email"
+          }
+        ]
+      },
+      {
+        "input": "@bloop the cruise prize email is spam, move it to junk",
+        "mocks": {
+          "search-emails": [
+            {
+              "id": "A1.1.12.SU5CT1g",
+              "account": "me@example.com",
+              "mailbox": "inbox",
+              "from": "Prize Desk <winner@prizes.example>",
+              "to": [
+                "me@example.com"
+              ],
+              "subject": "You won a free cruise!",
+              "date": "2026-12-04T09:00:00Z",
+              "unread": true,
+              "flagged": false,
+              "hasAttachments": false,
+              "category": "promotions",
+              "labels": [],
+              "preview": "Claim your prize now."
+            }
+          ],
+          "move-to-junk": "Moved 1 email to Junk."
+        },
+        "expected": [
+          {
+            "callsTool": "move-to-junk"
+          }
+        ]
       }
     ]
   }

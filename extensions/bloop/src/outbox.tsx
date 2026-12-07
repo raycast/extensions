@@ -147,9 +147,9 @@ export default function Outbox() {
                       });
                       if (sure) {
                         await act(
-                          "Cancelling…",
+                          "Canceling…",
                           () => bloop.cancelSend(email.outbox_id),
-                          "Cancelled",
+                          "Canceled",
                           true,
                           email.outbox_id,
                         );
