@@ -208,7 +208,7 @@ bbox = win.getbbox()
 if bbox:
     win = win.crop(bbox)
 
-max_w, max_h = int(W * 0.84), int(H * 0.84)
+max_w, max_h = int(W * 0.75), int(H * 0.76)
 scale = min(max_w / win.width, max_h / win.height, 2.0)
 new_size = (max(1, int(win.width * scale)), max(1, int(win.height * scale)))
 win = win.resize(new_size, Image.Resampling.LANCZOS)
