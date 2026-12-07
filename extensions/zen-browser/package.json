@@ -5,6 +5,9 @@
   "description": "Search Zen Browser history and bookmarks, open new tabs with your search engine, open workspaces and new or private windows.",
   "icon": "zen-logo.png",
   "author": "Keyruu",
+  "pastContributors": [
+    "Keyruu"
+  ],
   "contributors": [
     "theherk",
     "walker-tx",

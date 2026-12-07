@@ -25,7 +25,7 @@ Lists sessions on the local Rex host and any configured remote hosts so you can 
 
 Each session row displays the hostname Rex advertises (for example, `mac-studio`) instead of a generic “This Mac” label. Remote rows show their configured Rex host label/IP address. If remote hosts cannot be reached, a compact warning is displayed, cleared by a successful refresh.
 
-Use **Toggle Tabs** to show each session’s tabs beneath it. Tab titles use the focused pane’s process name, with the window label as a fallback; the dimmed subtitle shows its working directory with the home directory abbreviated. The focused process icon appears on the right. Search matches session and host names, window labels, processes, and paths. Select a tab to open that exact window.
+Use **Toggle Tabs** to show each session’s tabs beneath it. Tab titles use the focused pane’s process name, with the window label as a fallback; the dimmed subtitle shows its working directory with the home directory abbreviated. The focused process icon appears on the left, tinted with the theme's green. Turn on **Default View: Toggle Tabs** in the Rex Sessions preferences to show tabs whenever the command opens. Search matches session and host names, window labels, processes, and paths. Select a tab to open that exact window.
 
 Copy a session name, tab display name, full working-directory path, or process name from the Copy actions; their shortcuts are listed below.
 
@@ -47,7 +47,7 @@ Session tab process icons use a wide range of brand logos from Simple Icons. The
 - Search to filter list by block, session, process, or state.
 - **Refresh Activity** to force a refresh of the list. It uses the same shortcut as Refresh Sessions.
 - The info panel is hidden by default; toggle it with **Toggle Info Panel**. It shows status text and pane, process, and exit metadata.
-- Status icons distinguish Idle (brown mug), Working (green repeat), Done (blue check), Blocked (magenta disabled circle), and Error (red bug). A process icon appears first among the right-side accessories, before the status pill.
+- Status icons distinguish Idle (brown mug), Working (green repeat), Done (blue check), Blocked (magenta disabled circle), and Error (red bug). The process icon appears on the left, with the status icon and status text on the right. Use the **Status** preferences in Rex Activity to show the icon, the text, or both.
 
 ## Shortcuts
 
@@ -85,8 +85,17 @@ _New Session form with the session name field._
 ![Rex Activity list grouped by status-priority](media/screenshot-5.avif)
 _Rex Activity list grouped by status-priority._
 
-![Rex Activity list with expanded pane's details and filter menu showing Active/Idle, All Sessions, host scopes, and server toggles](media/screenshot-6.avif)
-_Rex Activity list with expanded pane's details and filter menu showing Active/Idle, All Sessions, host scopes, and server toggles._
+![Rex Activity list with Views menu showing Active/Idle, All Sessions, host scopes, and server toggles](media/screenshot-6.avif)
+_Rex Activity list with Views menu showing Active/Idle, All Sessions, host scopes, and server toggles._
+
+![Rex Activity list showing All Sessions](media/screenshot-7.avif)
+_Rex Activity list showing All Sessions._
+
+![Rex Activity list showing All Sessions, Grouped by Session](media/screenshot-8.avif)
+_Rex Activity list showing All Sessions, Grouped by Session._
+
+![Rex Activity list with expanded pane's details](media/screenshot-9.avif)
+_Rex Activity list with expanded pane's details._
 
 ## Beta disclaimer
 
@@ -97,6 +106,7 @@ Rex by Superlogical is currently in public beta(Mac), alpha(Windows), server-onl
 > As Rex itself is in beta, it's own roadmap is subject to change. This extension will continue to evolve as the app does but maintaining a discrete goal of not replicating what could be done quicker and richer by necessity within Rex itself.
 
 - Windows support (experimental due to alpha state)
+- make available as a Raycast AI tool.
 - Add an Activity Status menubar command (unless Rex adds one itself beforehand)
 - Add more quick routes to Rex’s built-in and community actions and information.
 - Interact more directly with running agents.

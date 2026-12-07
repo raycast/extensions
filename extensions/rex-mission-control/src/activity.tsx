@@ -1,4 +1,5 @@
 import {
+  getPreferenceValues,
   Action,
   ActionPanel,
   closeMainWindow,
@@ -340,6 +341,7 @@ function groupByPriority(items: RexActivity[]): Section[] {
 }
 
 export default function Activity() {
+  const { showStatusIcon, showStatusText } = getPreferenceValues<Preferences.Activity>();
   const [scope, setScope] = useState<Scope>("all");
   const [disabledHostIds, setDisabledHostIds] = useState<Set<string>>(() => new Set());
   const [showIdle, setShowIdle] = useState(true);
@@ -719,16 +721,18 @@ export default function Activity() {
                 title={activityTitle(activity)}
                 subtitle={text(activity.status?.msg)}
                 keywords={activityKeywords(activity)}
-                icon={activityIcon(activity)}
+                icon={{
+                  value: getProcessIcon(
+                    foregroundName(activity.process?.foreground) ?? "",
+                    activity.process?.foreground?.path,
+                  ),
+                  tooltip: foregroundName(activity.process?.foreground) ?? "",
+                }}
                 accessories={[
-                  {
-                    icon: getProcessIcon(
-                      foregroundName(activity.process?.foreground) ?? "",
-                      activity.process?.foreground?.path,
-                    ),
-                    tooltip: foregroundName(activity.process?.foreground),
-                  },
-                  ...(text(activity.status?.state) ? [{ tag: text(activity.status?.state)! }] : []),
+                  ...(showStatusIcon
+                    ? [{ icon: activityIcon(activity), tooltip: text(activity.status?.state) ?? "" }]
+                    : []),
+                  ...(showStatusText && text(activity.status?.state) ? [{ tag: text(activity.status?.state)! }] : []),
                   // Priority sections don't name the session, so show it on each row.
                   ...(!sessionGrouping && text(activity.session_label)
                     ? [{ text: text(activity.session_label)! }]

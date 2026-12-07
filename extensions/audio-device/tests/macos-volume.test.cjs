@@ -9,14 +9,14 @@ const { outputText } = ts.transpileModule(fs.readFileSync(path.join(__dirname, "
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true },
 });
 
-function loadMacos(swift) {
+function loadMacos(swift, execa) {
   const modules = {
     path,
-    fs: {},
-    execa: {},
+    fs: { existsSync: () => true, statSync: () => ({ size: 1 }) },
+    execa: { execa },
     "@raycast/api": { environment: { assetsPath: "/assets", supportPath: "/support" } },
     "./index": { TransportType: { Bluetooth: "bluetooth" } },
-    "../utils": {},
+    "../utils": { btAddressFromUid: () => undefined },
     "swift:../../swift": swift,
   };
   const exports = {};
@@ -50,4 +50,20 @@ test("volume and mute changes reach the selected device and direction", async ()
     ["mute", 2, "input", false],
   ]);
   await assert.rejects(api.toggleInputDeviceMute("3"));
+});
+
+test("numeric IDs from the native helper can be used to switch output devices", async () => {
+  const device = { id: 109, uid: "usb-speaker", name: "USB Speaker", isOutput: true };
+  const calls = [];
+  const api = loadMacos({}, async (_binary, args) => {
+    calls.push(Array.from(args));
+    const stdout = args[0] === "list" ? JSON.stringify([device]) : JSON.stringify(device);
+    return { stdout, stderr: "" };
+  });
+
+  const [output] = await api.getOutputDevices();
+  assert.equal(output.id, "109");
+  assert.equal((await api.getDefaultOutputDevice()).id, output.id);
+  await api.setDefaultOutputDevice(output.id);
+  assert.deepEqual(calls.at(-1), ["output", "set", "109"]);
 });

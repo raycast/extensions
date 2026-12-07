@@ -2,6 +2,11 @@ import React, { useState, useEffect } from "react";
 import { Form, ActionPanel, Action, showToast, Toast, popToRoot, LocalStorage } from "@raycast/api";
 
 import { addMovie, getRootFolders, getQualityProfiles } from "@/lib/hooks/useRadarrAPI";
+import {
+  LAST_ADD_MOVIE_OPTIONS_KEY,
+  loadRememberedAddMovieOptions,
+  type RememberedAddMovieOptions,
+} from "@/lib/utils/add-movie-options";
 import { formatMovieTitle } from "@/lib/utils/formatting";
 import type { MovieLookup } from "@/lib/types/movie";
 import type { RadarrInstance } from "@/lib/types/config";
@@ -18,20 +23,12 @@ interface FormValues {
   searchOnAdd: boolean;
 }
 
-interface RememberedAddMovieOptions {
-  monitored: boolean;
-  searchOnAdd: boolean;
-  qualityProfileName: string;
-}
-
-const LAST_ADD_MOVIE_OPTIONS_KEY = "last-add-movie-options";
-
 export default function AddMovieForm({ movie, instance }: AddMovieFormProps) {
   const [rootFolders, setRootFolders] = useState<{ path: string; id: number }[]>([]);
   const [qualityProfiles, setQualityProfiles] = useState<{ name: string; id: number }[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [rememberedOptions, setRememberedOptions] = useState<RememberedAddMovieOptions | null>(null);
-  const preferredQualityProfileName = rememberedOptions?.qualityProfileName.trim().toLowerCase();
+  const preferredQualityProfileName = rememberedOptions?.qualityProfileName?.trim().toLowerCase();
   const defaultQualityProfileId =
     qualityProfiles
       .find(profile => preferredQualityProfileName && profile.name.trim().toLowerCase() === preferredQualityProfileName)
@@ -43,12 +40,12 @@ export default function AddMovieForm({ movie, instance }: AddMovieFormProps) {
         const [folders, profiles, savedOptions] = await Promise.all([
           getRootFolders(instance),
           getQualityProfiles(instance),
-          LocalStorage.getItem<string>(LAST_ADD_MOVIE_OPTIONS_KEY),
+          loadRememberedAddMovieOptions(),
         ]);
 
         setRootFolders(folders);
         setQualityProfiles(profiles);
-        setRememberedOptions(savedOptions ? (JSON.parse(savedOptions) as RememberedAddMovieOptions) : null);
+        setRememberedOptions(savedOptions);
 
         if (folders.length === 0) {
           showToast({

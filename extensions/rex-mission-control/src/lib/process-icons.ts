@@ -250,6 +250,20 @@ const PROCESS_ICON_MAP: Record<string, SimpleIcon> = {
   dnf: siFedora,
 };
 
+// Shrinks marks that look oversized next to GNU Bash, the visual baseline. A full-height block such as
+// OpenCode's reads larger than bash's pointed hexagon even though both span the 24-unit canvas.
+const ICON_SCALE: Record<string, number> = {
+  opencode: 0.8,
+};
+
+// Widens the viewBox around the centre so the mark renders at `scale` of its size.
+function scaledViewBox(scale: number): string {
+  const size = 24 / scale;
+  const offset = 12 - size / 2;
+
+  return `viewBox="${offset} ${offset} ${size} ${size}"`;
+}
+
 // One data URI per icon and colour; simple-icons data is large, so build each variant once.
 const svgCache = new Map<string, string>();
 
@@ -275,7 +289,9 @@ function iconDataUri(icon: SimpleIcon, color = iconHex(icon)): string {
   }
 
   // simple-icons paths have no fill, so tint the root element with the requested colour.
-  const svg = icon.svg.replace(/^<svg/, `<svg fill="${color}"`);
+  const scale = ICON_SCALE[icon.slug];
+  const sized = scale ? icon.svg.replace('viewBox="0 0 24 24"', scaledViewBox(scale)) : icon.svg;
+  const svg = sized.replace(/^<svg/, `<svg fill="${color}"`);
   const uri = `data:image/svg+xml;base64,${Buffer.from(svg, "utf8").toString("base64")}`;
 
   svgCache.set(cacheKey, uri);
@@ -315,6 +331,26 @@ function normalizeProcessName(name: string): string {
   const withoutDottedVersion = base.replace(DOTTED_VERSION, "");
 
   return withoutDottedVersion === base ? base.replace(BARE_VERSION, "") : withoutDottedVersion;
+}
+
+// Simple Icons share a 24-unit canvas and GNU Bash already fills its full height, so no brand
+// mark can render taller than bash. The tint uses the theme's green so marks follow the theme.
+const SESSION_TAB_TINT = Color.Green;
+
+/**
+ * Resolves the left icon for a session tab: the process's brand mark, or a window or terminal
+ * glyph, always tinted with the theme's green. Native app icons are skipped because they cannot be
+ * tinted.
+ */
+export function getSessionTabIcon(processName: string, appPath?: string): Image.ImageLike {
+  const name = processName.trim();
+  const icon = PROCESS_ICON_MAP[normalizeProcessName(name)] ?? PROCESS_ICON_MAP[processBasename(name)];
+
+  if (icon) {
+    return { source: iconDataUri(icon, "#000000"), tintColor: SESSION_TAB_TINT };
+  }
+
+  return { source: appBundlePath(appPath) ? Icon.AppWindow : Icon.Terminal, tintColor: SESSION_TAB_TINT };
 }
 
 /**
