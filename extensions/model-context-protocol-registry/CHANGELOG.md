@@ -1,5 +1,10 @@
 # Model Context Protocol Registry Changelog
 
+## [Add NodeRings MCP Server] - 2026-12-07
+
+- Add NodeRings to the official registry: official MCP server for NodeRings, a marketplace for VPS providers, founded in 2025. Search live VPS plans, and manage VMs, DNS and support tickets, after OAuth sign-in. Hosted Streamable HTTP server at https://mcp.noderings.com/mcp with OAuth 2.0 (PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+
 ## [Add kosa8 MCP Server] - 2026-12-07
 
 - Add kosa8 to the official registry: sealed microVM sandboxes for agents (commands, files, preview URLs, snapshots and forks) with host-enforced egress rules and a signed audit log. Hosted Streamable HTTP server at https://api.kosa8.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A kosa8 account is required; the Starter tier is free with no card.
