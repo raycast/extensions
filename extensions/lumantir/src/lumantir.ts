@@ -6,9 +6,9 @@
  */
 
 export const DEFAULT_URL = "https://lumantir.com/mcp";
-export const KEY_URL = "https://lumantir.com/en/agente/";
+export const KEY_URL = "https://lumantir.com/en/agent/";
 export const PROTOCOL_VERSION = "2025-06-18";
-export const CLIENT_VERSION = "0.1.0";
+export const CLIENT_VERSION = "0.1.1";
 
 // ------------------------------------------------------------------------------------------------------------- errors
 /** Anything that kept Lumantir from answering. */
@@ -146,30 +146,30 @@ export interface RegionNames {
 
 /** Friendly names accepted by `watch`. Each maps to the names the tools understand. */
 export const REGIONS: Record<string, RegionNames> = {
-  hormuz: { area: "ormuz", tension: "golfo_persico", events: "oriente_medio" },
-  "strait of hormuz": { area: "ormuz", tension: "golfo_persico", events: "oriente_medio" },
-  "persian gulf": { area: "golfo_persico", tension: "golfo_persico", events: "oriente_medio" },
-  gulf: { area: "golfo_persico", tension: "golfo_persico", events: "oriente_medio" },
-  "red sea": { area: "mar_vermelho", events: "oriente_medio" },
-  "bab el mandeb": { area: "bab_el_mandeb", events: "oriente_medio" },
-  "bab-el-mandeb": { area: "bab_el_mandeb", events: "oriente_medio" },
-  suez: { area: "suez", events: "oriente_medio" },
-  "black sea": { area: "mar_negro", tension: "mar_negro", events: "europa" },
-  bosphorus: { area: "bosforo", tension: "mar_negro", events: "europa" },
-  baltic: { area: "baltico_leste", tension: "baltico", events: "europa" },
-  "baltic sea": { area: "baltico_leste", tension: "baltico", events: "europa" },
+  hormuz: { area: "ormuz", tension: "golfo_persico", events: "middle_east" },
+  "strait of hormuz": { area: "ormuz", tension: "golfo_persico", events: "middle_east" },
+  "persian gulf": { area: "golfo_persico", tension: "golfo_persico", events: "middle_east" },
+  gulf: { area: "golfo_persico", tension: "golfo_persico", events: "middle_east" },
+  "red sea": { area: "mar_vermelho", events: "middle_east" },
+  "bab el mandeb": { area: "bab_el_mandeb", events: "middle_east" },
+  "bab-el-mandeb": { area: "bab_el_mandeb", events: "middle_east" },
+  suez: { area: "suez", events: "middle_east" },
+  "black sea": { area: "mar_negro", tension: "mar_negro", events: "europe" },
+  bosphorus: { area: "bosforo", tension: "mar_negro", events: "europe" },
+  baltic: { area: "baltico_leste", tension: "baltico", events: "europe" },
+  "baltic sea": { area: "baltico_leste", tension: "baltico", events: "europe" },
   taiwan: { area: "Taiwan", tension: "taiwan", country: "Taiwan", events: "asia" },
   "taiwan strait": { area: "Taiwan", tension: "taiwan", country: "Taiwan", events: "asia" },
   malacca: { area: "malaca", events: "asia" },
   panama: { area: "panama", country: "Panama", events: "americas" },
   "panama canal": { area: "panama", events: "americas" },
-  "middle east": { events: "oriente_medio" },
-  europe: { events: "europa" },
+  "middle east": { events: "middle_east" },
+  europe: { events: "europe" },
   africa: { events: "africa" },
   asia: { events: "asia" },
   oceania: { events: "oceania" },
   americas: { events: "americas" },
-  ocean: { events: "oceano" },
+  ocean: { events: "ocean" },
 };
 
 /** Lower-case, single-spaced form used to look a region up in `REGIONS`. */
@@ -286,7 +286,7 @@ export class Lumantir {
     if (!this.apiKey) throw new AuthError(MSG_NO_KEY);
     const clean: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(args)) if (v !== null && v !== undefined) clean[k] = v;
-    if (!("lingua" in clean)) clean.lingua = this.language;
+    if (!("language" in clean)) clean.language = this.language;
 
     const cacheKey = tool + "\u0000" + JSON.stringify(clean, Object.keys(clean).sort());
     if (this.cacheTtlMs > 0) {
@@ -390,7 +390,7 @@ export class Lumantir {
   // ------------------------------------------------------------------ the five commands
   /** The state of the world right now: risk from 1 to 5, the day's brief and what to watch. */
   async now(): Promise<World> {
-    return worldFrom(await this.call("estado_do_mundo"));
+    return worldFrom(await this.call("world_state"));
   }
 
   /** What to watch in a region right now: tension, conflict, sky, sea and the last 24 hours. */
@@ -398,7 +398,7 @@ export class Lumantir {
     const r = resolveRegion(region);
     const sections: Section[] = [];
     if (r.tension) {
-      const [d, locked] = await this.attempt("tensao", { regiao: r.tension });
+      const [d, locked] = await this.attempt("tension", { region: r.tension });
       if (locked) sections.push(section("tension", "Tension", MSG_PLAN, [], true));
       else if (d && d.regiao) {
         const x = d.regiao || {};
@@ -408,7 +408,7 @@ export class Lumantir {
       }
     }
     if (r.country) {
-      const d = await this.soft("guerras", { pais: r.country });
+      const d = await this.soft("wars", { country: r.country });
       if (d.pais) {
         const ev: Json[] = (d.eventos_24h || {}).principais || [];
         sections.push(
@@ -426,17 +426,17 @@ export class Lumantir {
     }
     if (r.area) {
       for (const [tool, key, title] of [
-        ["ceu", "sky", "Sky"],
-        ["navios", "sea", "Sea"],
+        ["air_traffic", "sky", "Sky"],
+        ["vessels", "sea", "Sea"],
       ]) {
-        const [d, locked] = await this.attempt(tool, { area: r.area, limite: 5 });
+        const [d, locked] = await this.attempt(tool, { area: r.area, limit: 5 });
         if (locked) sections.push(section(key, title, MSG_PLAN, [], true));
         else if (d && d.area) sections.push(section(key, title, d.resposta || ""));
       }
     }
-    const evArgs: Record<string, unknown> = r.events ? { regiao: r.events } : { pais: r.country };
-    if (evArgs.regiao || evArgs.pais) {
-      const d = await this.soft("eventos", { horas: 24, limite: 5, ...evArgs });
+    const evArgs: Record<string, unknown> = r.events ? { region: r.events } : { country: r.country };
+    if (evArgs.region || evArgs.country) {
+      const d = await this.soft("events", { hours: 24, limit: 5, ...evArgs });
       const ev: Json[] = d.eventos || [];
       if (d.resposta)
         sections.push(
@@ -461,14 +461,14 @@ export class Lumantir {
   /** Should I worry about this? The Oracle's dated forecasts, market arrows and conflict outlook on a topic. */
   async worry(topic: string): Promise<Report> {
     const sections: Section[] = [];
-    const d = await this.soft("previsoes", { busca: topic, limite: 5 });
+    const d = await this.soft("forecasts", { query: topic, limit: 5 });
     const fc: Json[] = d.previsoes || [];
     if (fc.length)
       sections.push(section("forecasts", "The Oracle's forecasts", d.resposta || "", fc.slice(0, 4).map(forecastLine)));
-    const m = await this.soft("mercados", { busca: topic, limite: 3 });
+    const m = await this.soft("markets", { query: topic, limit: 3 });
     if (Array.isArray(m.itens) && m.itens.length)
       sections.push(section("markets", "Markets", m.resposta || "", m.itens.slice(0, 3).map(marketLine)));
-    const g = await this.soft("guerras", { pais: topic });
+    const g = await this.soft("wars", { country: topic });
     if (g.pais) sections.push(section("conflict", "Conflict", g.resposta || ""));
     const headline = sections.length
       ? sections[0].text
@@ -482,8 +482,8 @@ export class Lumantir {
    */
   async whatif(shock: string, days?: number | null): Promise<Report> {
     try {
-      if (this.skipped("e_se")) throw new ToolUnavailable("e_se");
-      const d = await this.call("e_se", { choque: shock, dias: days });
+      if (this.skipped("what_if")) throw new ToolUnavailable("what_if");
+      const d = await this.call("what_if", { shock, days });
       return {
         kind: "whatif",
         subject: shock,
@@ -493,11 +493,11 @@ export class Lumantir {
       };
     } catch (e) {
       if (!(e instanceof ToolUnavailable || e instanceof PlanError)) throw e;
-      if (!this.skip.has("e_se")) this.skip.set("e_se", Date.now());
+      if (!this.skip.has("what_if")) this.skip.set("what_if", Date.now());
     }
     const sections: Section[] = [];
     for (const word of keywords(shock).slice(0, 2)) {
-      const d = await this.soft("previsoes", { busca: word, limite: 4 });
+      const d = await this.soft("forecasts", { query: word, limit: 4 });
       if (Array.isArray(d.previsoes) && d.previsoes.length) {
         sections.push(
           section(
@@ -517,10 +517,10 @@ export class Lumantir {
 
   /** Today's briefing in 5 short answers: risk, hottest conflicts, markets, what to watch, the track record. */
   async briefing(): Promise<Report> {
-    const w = await this.call("estado_do_mundo");
-    const g = await this.soft("guerras");
-    const m = await this.soft("mercados", { grupo: "principais", limite: 3 });
-    const p = await this.soft("placar");
+    const w = await this.call("world_state");
+    const g = await this.soft("wars");
+    const m = await this.soft("markets", { group: "main", limit: 3 });
+    const p = await this.soft("track_record");
     const brief: Json = w.resumo_do_dia || {};
     const risk: Json = w.risco || {};
     const hot: Json[] = (g.pontos_quentes || []).slice(0, 3);
@@ -547,7 +547,7 @@ export class Lumantir {
 }
 
 // ------------------------------------------------------------------------------------------------------------- helpers
-/** Build a `World` from a raw `estado_do_mundo` answer (useful with a cached answer). */
+/** Build a `World` from a raw `world_state` answer (useful with a cached answer). */
 export function worldFrom(d: Json): World {
   const risk: Json = d.risco || {};
   const brief: Json = d.resumo_do_dia || {};
