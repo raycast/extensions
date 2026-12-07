@@ -14,7 +14,16 @@ import {
   showInFinder,
   showToast,
 } from "@raycast/api";
-import { detectSource, isSpotify, SPOTIFY_REFUSAL } from "./lib/detect.js";
+import { detectSource, isSpotify, isYouTube, SPOTIFY_REFUSAL } from "./lib/detect.js";
+import { ALLOW_CHANNEL_DOWNLOAD, galleryLimits, playlistMaxItems, playlistSleep } from "./lib/limits.js";
+import {
+  checkYouTubeRateLimit,
+  isYouTubeChannelUrl,
+  isYouTubePlaylistUrl,
+  isYouTubeRateLimitError,
+  recordYouTubeDownload,
+  recordYouTubeRateLimitHit,
+} from "./lib/rate-limit.js";
 import { removeSpotdlLeftovers } from "./lib/removed-spotdl.js";
 import { getConfig, getVideoExtras } from "./lib/config.js";
 import { composeVideoFormat } from "./lib/video-format.js";
@@ -224,6 +233,7 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
           url,
           destination: downloadPath,
           cookiesFromBrowser: browser.spec || undefined,
+          ...galleryLimits(),
           idleMs: getIdleTimeoutMs(),
           abortSignal: signal,
         },
@@ -374,6 +384,31 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
       primaryAction: { title: "Open Extension Preferences", onAction: () => openExtensionPreferences() },
     });
   }
+  if (!ALLOW_CHANNEL_DOWNLOAD && isYouTubeChannelUrl(url)) {
+    return showToast({
+      style: Toast.Style.Failure,
+      title: "Channel Downloads Not Supported",
+      message: "Paste a link to a single video or a playlist instead.",
+    });
+  }
+  const isPlaylist = isYouTubePlaylistUrl(url);
+  const maxItems = isPlaylist ? playlistMaxItems(config.videoMediaType === "audio" ? "audio" : "video") : undefined;
+  const rateCheck = await checkYouTubeRateLimit({
+    url,
+    cookiesFromBrowser: extras.cookiesFromBrowser,
+    count: maxItems ?? 1,
+  });
+  if (!rateCheck.allowed) {
+    return showToast({
+      style: Toast.Style.Failure,
+      title: rateCheck.title,
+      message: rateCheck.message,
+      primaryAction:
+        rateCheck.session === "guest"
+          ? { title: "Open Extension Preferences", onAction: () => openExtensionPreferences() }
+          : undefined,
+    });
+  }
 
   const toast = await showToast({ style: Toast.Style.Animated, title: `Downloading Video${from}`, message: "0%" });
   const { signal } = attachStop(toast);
@@ -386,7 +421,7 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
   );
   let outcome: { filePath?: string; error?: unknown } = {};
   try {
-    const { filePath } = await runVideoDownload(
+    const { filePath, files } = await runVideoDownload(
       ytdlPath,
       {
         url,
@@ -400,6 +435,8 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
         embedMetadata: extras.embedMetadata,
         sponsorCut: extras.sponsorCut,
         forceIpv4: extras.forceIpv4,
+        playlist: isPlaylist ? { maxItems } : undefined,
+        sleep: isPlaylist ? playlistSleep() : undefined,
       },
       () => undefined,
       (event) => {
@@ -407,6 +444,11 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
         if (event.type === "progress") toast.message = progressMessage(session.getSnapshot()) || toast.message;
       },
     );
+    await recordYouTubeDownload({
+      url,
+      cookiesFromBrowser: extras.cookiesFromBrowser,
+      count: Math.max(1, files.length),
+    });
     outcome = { filePath };
     toast.style = Toast.Style.Success;
     toast.title = "Downloaded";
@@ -424,6 +466,19 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
     outcome = { error };
     if (isAbort(error)) {
       paintCancelled(toast);
+    } else if (isYouTube(url) && isYouTubeRateLimitError(error)) {
+      const notice = await recordYouTubeRateLimitHit({ url, cookiesFromBrowser: extras.cookiesFromBrowser });
+      toast.style = Toast.Style.Failure;
+      toast.title = notice?.title ?? "YouTube Rate Limit";
+      toast.message = notice?.message ?? toastError(error);
+      toast.primaryAction =
+        notice?.session === "guest"
+          ? { title: "Open Extension Preferences", onAction: () => openExtensionPreferences() }
+          : { title: "Copy Error", onAction: () => Clipboard.copy(errorMessage(error)) };
+      toast.secondaryAction =
+        notice?.session === "guest"
+          ? { title: "Copy Error", onAction: () => Clipboard.copy(errorMessage(error)) }
+          : undefined;
     } else {
       toast.style = Toast.Style.Failure;
       toast.title = "Download Failed";

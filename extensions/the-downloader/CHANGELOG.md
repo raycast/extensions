@@ -1,7 +1,9 @@
 # The Downloader Changelog
 
-## [Store Copy and Documentation Updates] - {PR_MERGE_DATE}
+## [Account-Safe Rate Limits and Documentation Updates] - {PR_MERGE_DATE}
 
+- **Automatic YouTube rate-limit protection** — automatically detects whether a YouTube download is running as a guest session, a signed-in account, or a YouTube Premium account (via **Video: Browser Cookies**), enforces a conservative rolling hourly limit (15 videos/hour guest, 30 videos/hour signed in), and pauses with a *"Try again in XX minutes"* message — plus an automatic protective cooldown if YouTube returns a rate-limit or bot-check error — so you can't accidentally trigger an account block.
+- **Polite batch caps and pauses** — playlists download at most 10 videos (5 for audio) per run with short pauses between items, whole-channel downloads are refused, subtitles add a short delay, and image galleries cap at 30 files per run with pauses between files.
 - **Neutral descriptions** — updated the Store description and the tool descriptions for yt-dlp and Deno to refer to supported sites generally rather than singling out YouTube.
 - **Video: Browser Cookies wording** — simplified the preference and documentation text to describe videos that require your login.
 - **Rights-holder contact** — added a contact note under *Responsible use* in the README for rights holders and site owners.

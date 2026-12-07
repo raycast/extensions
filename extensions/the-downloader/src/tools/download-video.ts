@@ -23,7 +23,13 @@ import {
 } from "../lib/ytdlp.js";
 import { getConfig } from "../lib/config.js";
 import { composeVideoFormat } from "../lib/video-format.js";
-import { detectSource, isSpotify, SPOTIFY_UNSUPPORTED } from "../lib/detect.js";
+import { detectSource, isSpotify, isYouTube, SPOTIFY_UNSUPPORTED } from "../lib/detect.js";
+import {
+  checkYouTubeRateLimit,
+  isYouTubeRateLimitError,
+  recordYouTubeDownload,
+  recordYouTubeRateLimitHit,
+} from "../lib/rate-limit.js";
 import { isValidUrl, normalizeUrl } from "../lib/url.js";
 import { filetypeGuidance } from "../lib/filetype.js";
 import { recordDownload } from "../lib/history.js";
@@ -142,6 +148,12 @@ export default async function tool(input: Input) {
         audioFormat: audioFormat ?? config.audioFormat,
       });
 
+  // Check YouTube safety budget and active cooldown (AI tools never pass browser cookies).
+  const rateCheck = await checkYouTubeRateLimit({ url, count: 1, video });
+  if (!rateCheck.allowed) {
+    throw new Error(`${rateCheck.title}: ${rateCheck.message}`);
+  }
+
   let filePath: string;
   try {
     ({ filePath } = await runVideoDownload(
@@ -159,10 +171,15 @@ export default async function tool(input: Input) {
       () => undefined,
     ));
   } catch (error) {
+    if (isYouTube(url) && isYouTubeRateLimitError(error)) {
+      const notice = await recordYouTubeRateLimitHit({ url, video });
+      if (notice) throw new Error(`${notice.title}: ${notice.message}`);
+    }
     throw new Error(
       `Failed to download ${audioFormat ? "audio" : "video"}: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
+  await recordYouTubeDownload({ url, count: 1, video });
 
   if (!filePath) {
     throw new Error("Could not determine downloaded file path");

@@ -17,7 +17,10 @@ import {
   runWithWatchdog,
 } from "./run.js";
 import { SponsorCut, sponsorCategories } from "./sponsorblock.js";
+import { PLAYLIST_PICK_LIMIT } from "./limits.js";
 import { ytdlpTarget } from "./url.js";
+
+export { PLAYLIST_PICK_LIMIT };
 
 /**
  * Pull the first JSON object out of yt-dlp's stdout. yt-dlp can emit `[debug]`
@@ -186,9 +189,6 @@ export type PlaylistInfo = {
   lists?: string[];
 };
 
-/** Most videos the form lists to choose from. A channel can have thousands, each page of which is a request. */
-export const PLAYLIST_PICK_LIMIT = 300;
-
 /** True when the probed video is the first entry of a playlist or channel link, not a single video. */
 export function isPlaylistProbe(video: Video | undefined): boolean {
   return video?.playlist_index != null;
@@ -319,9 +319,14 @@ export type VideoDownloadArgs = {
   audioLanguage?: string;
   /**
    * The link is a playlist or channel and is downloaded as one: `items` are the
-   * 1-based places of the videos to fetch, all of them when empty or missing.
+   * 1-based places of the videos to fetch (all of them — or up to `maxItems` —
+   * when empty or missing).
    */
-  playlist?: { items?: number[] };
+  playlist?: { items?: number[]; maxItems?: number };
+  /** Polite yt-dlp delays (seconds) between playlist items and metadata requests. */
+  sleep?: { requests?: number; interval?: number; maxInterval?: number };
+  /** Polite yt-dlp delay (seconds) before fetching subtitles. */
+  sleepSubtitles?: number;
 };
 
 /**
@@ -402,9 +407,26 @@ export function buildVideoDownloadArgs(a: VideoDownloadArgs): string[] {
   const removed = a.clip ? [] : sponsorCategories(a.sponsorCut);
   if (removed.length > 0) args.push("--sponsorblock-remove", removed.join(","));
   if (a.clip) args.push("--download-sections", sectionArg(a.clip), "--force-keyframes-at-cuts");
-  if (a.playlist?.items?.length) {
-    const items = [...new Set(a.playlist.items.filter((n) => Number.isInteger(n) && n > 0))].sort((x, y) => x - y);
-    if (items.length > 0) args.push("--playlist-items", items.join(","));
+  if (a.playlist) {
+    const max =
+      a.playlist.maxItems && Number.isInteger(a.playlist.maxItems) && a.playlist.maxItems > 0
+        ? a.playlist.maxItems
+        : undefined;
+    const picked = (a.playlist.items ?? []).filter((n) => Number.isInteger(n) && n > 0);
+    if (picked.length > 0) {
+      const unique = [...new Set(picked)].sort((x, y) => x - y);
+      const capped = max ? unique.slice(0, max) : unique;
+      args.push("--playlist-items", capped.join(","));
+    } else if (max) {
+      args.push("--playlist-items", `1-${max}`);
+    }
+  }
+  if (a.sleep?.requests && a.sleep.requests > 0) args.push("--sleep-requests", String(a.sleep.requests));
+  if (a.sleep?.interval && a.sleep.interval > 0) {
+    args.push("--sleep-interval", String(a.sleep.interval));
+    if (a.sleep.maxInterval && a.sleep.maxInterval >= a.sleep.interval) {
+      args.push("--max-sleep-interval", String(a.sleep.maxInterval));
+    }
   }
   if (downloadFormat === "bestaudio") {
     // Without an explicit selector yt-dlp would download its default best
@@ -420,7 +442,10 @@ export function buildVideoDownloadArgs(a: VideoDownloadArgs): string[] {
     args.push("--format", selector, "--merge-output-format", target === "webm" ? "webm/mkv" : target);
     // Captions go with a whole video only: an extracted audio file has no place
     // for them, and a clip's would keep the whole video's timing.
-    if (a.subtitles && !a.clip) args.push(...subtitleArgs(a.subtitles));
+    if (a.subtitles && !a.clip) {
+      args.push(...subtitleArgs(a.subtitles));
+      if (a.sleepSubtitles && a.sleepSubtitles > 0) args.push("--sleep-subtitles", String(a.sleepSubtitles));
+    }
   }
   args.push(
     "--no-quiet",
