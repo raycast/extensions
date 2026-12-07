@@ -1,6 +1,6 @@
 # Change Case Changelog
 
-## [Fix Sentence Case] - {PR_MERGE_DATE}
+## [Fix Sentence Case] - 2026-12-07
 
 - Make Sentence Case convert ALL CAPS and Title Case text (e.g. `OBSCENITY CHARGES OVER NEW PLAY` → `Obscenity charges over new play`), including when Preserve Casing is enabled
 
