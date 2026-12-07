@@ -95,6 +95,22 @@ export function destinationIcon(destination: Pick<Destination, "provider">): Ima
       return Icon.Network;
     case "sftp":
       return Icon.Terminal;
+    case "customHTTP":
+      return Icon.Code;
+    case "nextcloud":
+    case "pcloud":
+      return Icon.Cloud;
+    case "ftp":
+    case "ftps":
+      return Icon.Network;
+    case "scp":
+      return Icon.Terminal;
+    case "github":
+      return Icon.Code;
+    case "immich":
+      return Icon.Image;
+    case "localFolder":
+      return Icon.Folder;
     case "cloudflareR2":
       return Icon.Cloud;
     case "amazonS3":
