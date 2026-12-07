@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add GaugeDB MCP Server] - 2026-12-06
+## [Add GaugeDB MCP Server] - {PR_MERGE_DATE}
 
 - Add GaugeDB to the official registry: Steam game data with live player counts, reviews, regional prices with historical lows, deals, top and upcoming games, and player and price history. 7 read-only tools. Hosted Streamable HTTP server at https://gaugedb.com/integrations/public-games/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.
 
