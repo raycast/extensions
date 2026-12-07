@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add OmniSocials MCP Server] - {PR_MERGE_DATE}
+## [Add OmniSocials MCP Server] - 2026-12-07
 
 - Add OmniSocials to the official registry: schedule and publish posts on 13 social networks, read analytics and answer comments and DMs from your AI assistant. Hosted Streamable HTTP server at https://mcp.omnisocials.com with OAuth 2.1 sign-in or an API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
