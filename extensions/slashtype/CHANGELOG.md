@@ -1,6 +1,6 @@
 # Slashtype Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-07
 
 - Search Snippets: search your Slashtype library, then paste or copy a snippet.
 - Create Snippet: add a snippet to your library, typed on every Mac you connected.
