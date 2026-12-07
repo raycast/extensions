@@ -22,8 +22,8 @@ interface FormValues {
 
 function CreateNoteAction() {
   async function handleSubmit(values: FormValues) {
-    if (!values.text) {
-      showToast(Toast.Style.Failure, "Please enter text");
+    if (!values.title && !values.text) {
+      showToast(Toast.Style.Failure, "Please enter a title or text");
       return;
     }
     open(

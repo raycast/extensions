@@ -3,6 +3,8 @@
 ## [Fix Create Note dropping Markdown] - {PR_MERGE_DATE}
 
 - Create Note now URL-encodes the title, tags and text, so text containing `#` or `&` (like Markdown headings) is no longer cut off: [#25317](https://github.com/raycast/extensions/issues/25317), [#29114](https://github.com/raycast/extensions/issues/29114)
+- The Create Note AI tool encodes the same way, and no longer sends `tags=undefined` when no tags are given
+- Create Note no longer requires text, so you can create a note with just a title: [#29114](https://github.com/raycast/extensions/issues/29114)
 
 ## [Show Bear 2 images in note previews] - 2026-11-18
 
