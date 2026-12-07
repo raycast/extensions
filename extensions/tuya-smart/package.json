@@ -23,13 +23,13 @@
     {
       "name": "menubar",
       "title": "Tuya Smart Menu Bar",
-      "description": "Toggle your pinned switches from the menu bar",
+      "description": "Toggle your pinned switches from the menu bar (macOS only)",
       "mode": "menu-bar"
     },
     {
       "name": "control-device",
       "title": "Control Device",
-      "description": "Turn a device on or off from a deeplink, for Shortcuts and Siri",
+      "description": "Turn a device on or off from a deeplink, for Shortcuts, Siri or any tool that can open a URL",
       "mode": "no-view",
       "arguments": [
         {
@@ -147,7 +147,8 @@
     "publish": "ray publish"
   },
   "platforms": [
-    "macOS"
+    "macOS",
+    "Windows"
   ],
   "overrides": {
     "axios": "^1.20.0"

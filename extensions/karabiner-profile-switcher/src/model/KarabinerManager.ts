@@ -1,18 +1,26 @@
-import { exec as Exec } from "child_process";
+import { execFile as ExecFile } from "child_process";
+import { existsSync } from "fs";
 import { promisify } from "util";
 
 import { ILayout, ILayoutManager } from "./interfaces";
 
-const exec = promisify(Exec);
-const karabinerCliPath = "'/Library/Application Support/org.pqrs/Karabiner-Elements/bin/karabiner_cli'";
+const execFile = promisify(ExecFile);
+const karabinerCliPaths = [
+  // Karabiner-Elements 17.0.0 and later
+  "/Applications/Karabiner-Elements.app/Contents/Helpers/karabiner_cli",
+  "/Library/Application Support/org.pqrs/Karabiner-Elements/bin/karabiner_cli",
+];
+
+function getKarabinerCliPath(): string {
+  const path = karabinerCliPaths.find((path) => existsSync(path));
+  if (!path) {
+    throw new Error(`karabiner_cli not found at ${karabinerCliPaths.join(" or ")}`);
+  }
+  return path;
+}
 
 export async function isKarabinerCliAvailable(): Promise<boolean> {
-  try {
-    await exec(`/bin/test -f ${karabinerCliPath}`);
-    return true;
-  } catch (e) {
-    return false;
-  }
+  return karabinerCliPaths.some((path) => existsSync(path));
 }
 
 export const KarabinerManager: ILayoutManager = class KarabinerProfile implements ILayout {
@@ -28,7 +36,7 @@ export const KarabinerManager: ILayoutManager = class KarabinerProfile implement
   }
 
   public async activate(): Promise<void> {
-    const result = await exec(`${karabinerCliPath} --select-profile '${this.id}'`);
+    const result = await execFile(getKarabinerCliPath(), ["--select-profile", this.id]);
     const status = result.stdout.split("\n")[0];
     if (status.startsWith("[error]")) {
       throw new Error(`Karabiner Profile "${this.title}" not found`);
@@ -39,9 +47,10 @@ export const KarabinerManager: ILayoutManager = class KarabinerProfile implement
 
   static async getAll() {
     // Fetch data
+    const karabinerCliPath = getKarabinerCliPath();
     const [inputsResult, activeResult] = await Promise.all([
-      exec(`${karabinerCliPath} --list-profile-names`),
-      exec(`${karabinerCliPath} --show-current-profile-name`),
+      execFile(karabinerCliPath, ["--list-profile-names"]),
+      execFile(karabinerCliPath, ["--show-current-profile-name"]),
     ]);
 
     // Set active source

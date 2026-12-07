@@ -66,9 +66,37 @@
       "name": "fan-menu-bar",
       "title": "Fan Menu Bar",
       "subtitle": "Mac Fan Control",
-      "description": "Show current fan speed in the menu bar.",
+      "description": "Show the current fan speed or temperature in the menu bar.",
       "mode": "menu-bar",
-      "interval": "1m"
+      "interval": "1m",
+      "preferences": [
+        {
+          "name": "menuBarValue",
+          "type": "dropdown",
+          "title": "Menu Bar Value",
+          "description": "Choose the value shown in the menu bar.",
+          "required": false,
+          "default": "fan",
+          "data": [
+            {
+              "title": "Fan Speed",
+              "value": "fan"
+            },
+            {
+              "title": "Hottest Temperature",
+              "value": "hottest"
+            },
+            {
+              "title": "CPU Temperature",
+              "value": "cpu"
+            },
+            {
+              "title": "GPU Temperature",
+              "value": "gpu"
+            }
+          ]
+        }
+      ]
     }
   ],
   "dependencies": {

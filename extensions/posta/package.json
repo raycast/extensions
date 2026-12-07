@@ -1,0 +1,91 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "posta",
+  "title": "Posta",
+  "description": "Search your Posta mail, see unread Inbox mail, open messages in Posta and start a new mail.",
+  "icon": "icon.png",
+  "author": "tarikkavaz",
+  "categories": [
+    "Communication",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "search-mail",
+      "title": "Search Mail",
+      "subtitle": "Posta",
+      "description": "Search the mail Posta has on this Mac by subject, sender and preview text, and open a message in Posta.",
+      "mode": "view"
+    },
+    {
+      "name": "unread-mail",
+      "title": "Unread Mail",
+      "subtitle": "Posta",
+      "description": "List unread conversations in your Posta inboxes.",
+      "mode": "view"
+    },
+    {
+      "name": "unread-menu-bar",
+      "title": "Unread Mail in Menu Bar",
+      "subtitle": "Posta",
+      "description": "Show the number of unread Inbox conversations in the menu bar, with the latest ones a click away.",
+      "mode": "menu-bar",
+      "interval": "5m"
+    },
+    {
+      "name": "new-mail",
+      "title": "New Mail",
+      "subtitle": "Posta",
+      "description": "Open a new compose window in Posta.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "to",
+          "placeholder": "To",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "subject",
+          "placeholder": "Subject",
+          "type": "text",
+          "required": false
+        }
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "includeHiddenAccounts",
+      "type": "checkbox",
+      "required": false,
+      "default": false,
+      "title": "Unread Mail",
+      "label": "Count accounts hidden from All Inboxes",
+      "description": "Posta's All Inboxes and Dock badge leave out accounts you excluded from All Inboxes. Turn this on to count their unread mail too."
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.104.0",
+    "@raycast/utils": "^2.2.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/node": "22.13.10",
+    "@types/react": "19.0.10",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
