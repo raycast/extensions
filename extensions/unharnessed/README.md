@@ -63,7 +63,7 @@ Raycast extension                  Run folder (Raycast support dir)       Detach
 - **Models.** The forms and Set Default Model list only the models `unharnessed model list` reports, that is the models of the providers you are logged in to. The default model is kept in the extension's local storage, since Raycast preferences can only offer fixed lists. Display names and prices come from the model catalog Unharnessed caches in `~/.unharnessed/models`; a model missing from it shows its id.
 - **Budget.** Every goal gets a token budget (`--goal-token-budget`), 2,000,000 by default.
 - **Handoff.** Conversations open with `unharnessed --model <model> -r <session file>` in your terminal, with the model the session last answered with (without `--model`, Unharnessed would resume on its default model), or the project opens in VS Code.
-- **Menu bar.** It refreshes every 30 seconds. A run that ended blocked, out of budget, in error, failed or lost in the last 24 hours keeps the orange dot until you open it or the Unharnessed Runs list; what you have opened is kept in the extension's local storage. Runs that already ended when the menu bar first loads are taken as seen.
+- **Menu bar.** It refreshes every minute. A run that ended blocked, out of budget, in error, failed or lost in the last 24 hours keeps the orange dot until you open it or the Unharnessed Runs list; what you have opened is kept in the extension's local storage. Runs that already ended when the menu bar first loads are taken as seen.
 - **Stopping a run** sends SIGTERM to the run's process group and to the groups of the processes still running under it, since the agent starts background jobs in groups of their own.
 
 ## Platforms
@@ -96,15 +96,6 @@ The extension targets macOS and Windows. Raycast for Windows has no menu bar com
 | Goal token budget | 2,000,000 tokens |
 | Terminal app for handoff | Ghostty on macOS (iTerm2, Terminal), Windows Terminal on Windows (PowerShell) |
 | Sessions folder | `~/.unharnessed/sessions` |
-
-## Development
-
-```bash
-npm install
-npm run dev
-```
-
-Checks: `npm run build`, `npm run lint` and `npm run type-check`.
 
 ## License
 

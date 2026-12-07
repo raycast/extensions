@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import { expandPath, samePathKey } from "@/lib/platform";
+import { expandPath, isWindows } from "@/lib/platform";
 import { getSettings } from "@/lib/preferences";
 
 export interface Project {
@@ -21,8 +21,18 @@ async function realDir(value: string): Promise<string | undefined> {
   }
 }
 
+/**
+ * Both paths come from realpath, which returns a folder's on-disk case on macOS, so they
+ * are compared exactly there: folding case would let `Trusted` stand for `trusted` on a
+ * case-sensitive volume. Windows file systems ignore case, so its paths are folded.
+ */
+function folderKey(value: string): string {
+  const normalized = path.normalize(value);
+  return isWindows ? normalized.toLowerCase() : normalized;
+}
+
 function isInside(root: string, target: string): boolean {
-  const relative = path.relative(samePathKey(root), samePathKey(target));
+  const relative = path.relative(folderKey(root), folderKey(target));
   if (path.isAbsolute(relative)) return false;
   return relative !== ".." && !relative.startsWith(`..${path.sep}`);
 }
@@ -36,7 +46,7 @@ export async function getRoots(): Promise<string[]> {
 
 /**
  * Checks that a folder is inside one of the project roots, comparing real paths
- * (symlinks resolved, case-insensitive where the file system is). Returns the
+ * (symlinks resolved, case-insensitive on Windows only). Returns the
  * folder's real path. This is the single gate every way of starting a run goes through.
  */
 export async function assertAllowedFolder(folder: string): Promise<string> {

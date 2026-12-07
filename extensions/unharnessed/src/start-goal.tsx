@@ -74,7 +74,12 @@ export default function StartGoal() {
         placeholder="Port the test suite to vitest and make it pass"
         info="The goal keeps going across turns until the agent audits its work and completes it, gets blocked, or uses its budget."
       />
-      <Form.TextField {...itemProps.tokenBudget} title="Token Budget" info="Passed as --goal-token-budget." />
+      <Form.TextField
+        {...itemProps.tokenBudget}
+        title="Token Budget"
+        placeholder="2000000"
+        info="Passed as --goal-token-budget."
+      />
       <Form.Separator />
       <ModelDropdown {...itemProps.model} />
       <ThinkingDropdown {...itemProps.thinking} />

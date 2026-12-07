@@ -1,5 +1,5 @@
 import { Color, Icon, type Image, LaunchType, LocalStorage, MenuBarExtra, launchCommand } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { runsNeedingAttention } from "@/lib/attention";
 import {
   STATUS_LABEL,
@@ -74,8 +74,17 @@ function summary(active: RunView[], attention: RunView[]) {
   return { icon, title, tooltip };
 }
 
+/** Opens another command of the extension; it fails when the user disabled that command. */
+async function openCommand(name: string, title: string): Promise<void> {
+  try {
+    await launchCommand({ name, type: LaunchType.UserInitiated });
+  } catch (error) {
+    await showFailureToast(error, { title: `Could not open ${title}` });
+  }
+}
+
 function openRuns() {
-  return launchCommand({ name: "runs", type: LaunchType.UserInitiated });
+  return openCommand("runs", "Unharnessed Runs");
 }
 
 export default function RunsMenuBar() {
@@ -121,7 +130,7 @@ export default function RunsMenuBar() {
         <MenuBarExtra.Item
           title="Start Goal"
           icon={Icon.Play}
-          onAction={() => launchCommand({ name: "start-goal", type: LaunchType.UserInitiated })}
+          onAction={() => openCommand("start-goal", "Start Goal")}
         />
       </MenuBarExtra.Section>
     </MenuBarExtra>

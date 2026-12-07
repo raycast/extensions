@@ -1,14 +1,21 @@
 import { open } from "@raycast/api";
-import { execFile, spawn } from "child_process";
+import { runAppleScript } from "@raycast/utils";
+import { type SpawnOptions, execFile, spawn } from "child_process";
 import fs from "fs";
 import { isMac, isWindows } from "@/lib/platform";
 import { getSettings } from "@/lib/preferences";
 import { sessionModel } from "@/lib/sessions";
 import { getSpawnEnv } from "@/lib/shell-env";
 
-function execFileAsync(file: string, args: string[]): Promise<void> {
+/** Starts a detached program and resolves once it is running, or rejects if it cannot start. */
+function spawnDetached(file: string, args: string[], options: SpawnOptions = {}): Promise<void> {
   return new Promise((resolve, reject) => {
-    execFile(file, args, { windowsHide: true }, (error) => (error ? reject(error) : resolve()));
+    const child = spawn(file, args, { ...options, detached: true, stdio: "ignore" });
+    child.once("error", reject);
+    child.once("spawn", () => {
+      child.unref();
+      resolve();
+    });
   });
 }
 
@@ -24,9 +31,8 @@ function psQuote(value: string): string {
 }
 
 /** Runs AppleScript with its values passed as arguments, never spliced into the script. */
-function osascript(lines: string[], args: string[]): Promise<void> {
-  const script = ["on run argv", ...lines, "end run"].flatMap((line) => ["-e", line]);
-  return execFileAsync("osascript", [...script, ...args]);
+async function osascript(lines: string[], args: string[]): Promise<void> {
+  await runAppleScript(["on run argv", ...lines, "end run"].join("\n"), args);
 }
 
 /**
@@ -44,21 +50,13 @@ export async function resumeInTerminal(sessionFile: string, cwd: string): Promis
   if (isWindows) {
     if (terminal === "powershell") {
       const command = `${folder ? `Set-Location -LiteralPath ${psQuote(folder)}; ` : ""}& ${[binary, ...resumeArgs].map(psQuote).join(" ")}`;
-      const child = spawn("powershell.exe", ["-NoExit", "-Command", command], {
-        cwd: folder,
-        detached: true,
-        stdio: "ignore",
-      });
-      child.on("error", () => undefined);
-      child.unref();
+      await spawnDetached("powershell.exe", ["-NoExit", "-Command", command], { cwd: folder });
       return;
     }
     // Windows Terminal reads ";" as a command separator: escape it in values.
     const escape = (value: string) => value.replace(/;/g, "\\;");
     const args = [...(folder ? ["-d", escape(folder)] : []), ...[binary, ...resumeArgs].map(escape)];
-    const child = spawn("wt.exe", args, { detached: true, stdio: "ignore" });
-    child.on("error", () => undefined);
-    child.unref();
+    await spawnDetached("wt.exe", args);
     return;
   }
 

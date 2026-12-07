@@ -13,7 +13,6 @@ import type { RunMeta, RunState, RunView } from "@/lib/runs/types";
 const MAX_RUNS = 200;
 const STDERR_TAIL_BYTES = 4000;
 const UNSUPERVISED_EVENTS_LIMIT = 20 * 1024 * 1024;
-const LIVENESS_WINDOW_MS = 60 * 60 * 1000;
 
 export function runsDir(): string {
   return path.join(environment.supportPath, "runs");
@@ -81,12 +80,10 @@ export async function readRun(id: string, now = Date.now()): Promise<RunView | n
   const killed = await readJson<{ at: string }>(runFiles.killed(dir));
   const killedAt = killed?.at ?? null;
   // Checking the process costs a `ps`/`tasklist` call: only do it when the
-  // exit record and the heartbeat cannot settle the status.
-  // A heartbeat silent for more than an hour means the supervisor is gone (a
-  // sleeping machine resumes its heartbeat within seconds of waking).
-  const heartbeatAge = state?.heartbeatAt ? now - Date.parse(state.heartbeatAt) : Infinity;
-  const supervisedUnsettled = !heartbeatIsFresh(state, now) && (heartbeatAge < LIVENESS_WINDOW_MS || !state);
-  const needsLiveness = !state?.exit && (!meta.supervised || Boolean(killedAt) || supervisedUnsettled);
+  // exit record and the heartbeat cannot settle the status. A stale heartbeat is
+  // always checked, since a machine waking from sleep writes its next one a few
+  // seconds late and the run must not read as lost meanwhile.
+  const needsLiveness = !state?.exit && (!meta.supervised || Boolean(killedAt) || !heartbeatIsFresh(state, now));
   const processAlive = needsLiveness ? await isSameProcess(identityOf(meta)) : false;
   const status = deriveStatus({ meta, state, killedAt, processAlive, now });
   const isActive = ACTIVE_STATUSES.includes(status);

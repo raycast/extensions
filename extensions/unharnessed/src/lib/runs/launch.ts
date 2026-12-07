@@ -1,9 +1,10 @@
-import { spawn } from "child_process";
+import { execFile, spawn } from "child_process";
 import fs from "fs";
 import { writeJsonAtomic } from "@/lib/fs-utils";
 import type { AutonomousLimits } from "@/lib/cli";
 import type { ThinkingLevel } from "@/lib/preferences";
 import { captureIdentity } from "@/lib/process";
+import { isWindows } from "@/lib/platform";
 import { getSettings } from "@/lib/preferences";
 import { assertAllowedFolder } from "@/lib/projects";
 import { newRunId, readRun, runDir, runFiles } from "@/lib/runs/store";
@@ -34,6 +35,20 @@ async function assertBinary(binary: string): Promise<void> {
     throw new LaunchError(
       `Unharnessed was not found at ${binary}. Install it or set the Unharnessed Binary preference.`,
     );
+  }
+}
+
+/** Ends a run that was just started but could not be recorded, so no agent runs untracked. */
+async function abortLaunch(pid: number): Promise<void> {
+  try {
+    if (isWindows) {
+      await new Promise<void>((resolve) => execFile("taskkill", ["/PID", String(pid), "/T", "/F"], () => resolve()));
+    } else {
+      // The child leads its own process group (detached): end the whole group.
+      process.kill(-pid, "SIGTERM");
+    }
+  } catch {
+    // Already gone.
   }
 }
 
@@ -102,25 +117,35 @@ export async function launchRun(spec: LaunchSpec): Promise<RunView> {
     throw new LaunchError("Unharnessed could not be started.");
   }
 
-  const meta: RunMeta = {
-    version: 1,
-    id,
-    kind: spec.kind,
-    createdAt: new Date().toISOString(),
-    cwd,
-    objective: spec.objective.trim(),
-    tokenBudget: spec.tokenBudget,
-    gates: spec.gates,
-    limits: spec.limits ? { ...spec.limits } : undefined,
-    model: spec.model,
-    thinking: spec.thinking,
-    binary,
-    args: spec.args,
-    pid,
-    identity: await captureIdentity(pid, runtime ?? binary),
-    supervised: Boolean(runtime),
-  };
-  await writeJsonAtomic(runFiles.meta(dir), meta);
+  const startedPid = pid;
+  try {
+    const meta: RunMeta = {
+      version: 1,
+      id,
+      kind: spec.kind,
+      createdAt: new Date().toISOString(),
+      cwd,
+      objective: spec.objective.trim(),
+      tokenBudget: spec.tokenBudget,
+      gates: spec.gates,
+      limits: spec.limits ? { ...spec.limits } : undefined,
+      model: spec.model,
+      thinking: spec.thinking,
+      binary,
+      args: spec.args,
+      pid,
+      identity: await captureIdentity(pid, runtime ?? binary),
+      supervised: Boolean(runtime),
+    };
+    await writeJsonAtomic(runFiles.meta(dir), meta);
+  } catch (error) {
+    // Without meta.json the run would be invisible to the extension and impossible to stop.
+    await abortLaunch(startedPid);
+    await fs.promises.rm(dir, { recursive: true, force: true }).catch(() => undefined);
+    throw new LaunchError(
+      `The run could not be recorded, so it was stopped: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
 
   const run = await readRun(id);
   if (!run) throw new LaunchError("The run started but its record could not be read.");
