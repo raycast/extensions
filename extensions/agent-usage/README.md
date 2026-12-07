@@ -7,15 +7,28 @@ Track usage across your AI coding agents in one place.
 
 ## Features
 
-- **Multi-Agent Support** - View usage for AIHubMix, Amp, Antigravity, Claude, ClinePass, Codex, Copilot, Cursor, DeepSeek, Droid, Gemini, Grok, Kimi, MiniMax, MinimaxCN, OpenCode Go, OpenRouter, Raycast, Synthetic, and z.ai (GLM)
+- **Multi-Agent Support** - View usage for AIHubMix, Amp, Antigravity, Claude, ClinePass, Codex, Copilot, Cursor, DeepSeek, Droid, Gemini, Grok, Kimi, MiniMax, MinimaxCN, Mistral, OpenCode Go, OpenRouter, Raycast, Synthetic, and z.ai (GLM)
 - **Multi-Account Support** - Manage multiple API keys per provider with named accounts ("Work", "Personal", etc.)
 - **Quick Overview** - See remaining quotas and usage at a glance with ASCII progress bars
 - **Detailed Breakdown** - Expand each agent for full usage details
-- **Menu Bar** - Quick overview from the menu bar with click-to-navigate
+- **Menu Bar** - Quick overview with Claude and Codex rate-limit submenus; other agents support click-to-navigate
 - **Zero Config** - Most agents are auto-detected from local credentials
 - **OpenCode Integration** - Auto-detect credentials from OpenCode for supported providers, with visual indicator showing which account is currently active in OpenCode
 - **Refresh & Copy** - Quickly refresh data or copy usage details to clipboard
 - **Customizable** - Show/hide agents, reorder list, and configure display preferences
+
+### Menu Bar Rate Limits
+
+Hover over a Claude or Codex account in the menu bar to see its **5-Hour** and **7-Day** limits, progress bars,
+percentages, and reset countdowns when the API reports those windows. Missing windows are hidden. Choose **Open Details** in the submenu to open that account in Agent Usage.
+
+The existing **Percentage Display** preference controls both the percentages and bars. **Remaining** is the default;
+**Used** displays the submenu heading **Rate Limits · Consumed**. If neither window is reported, the submenu shows
+**No rate limits reported**, which does not imply unlimited usage. Countdown
+values update with usage refreshes rather than ticking every second. Click a quota row to refresh all accounts of that
+provider; **↻** precedes the time until the quota resets, not a separate button. Loading rows are not actionable, and
+error or empty states offer **Refresh Usage** to retry. **Open Details** remains a separate action. Use **Refresh All**
+to update every visible provider.
 
 ## Supported Agents
 
@@ -37,6 +50,7 @@ Track usage across your AI coding agents in one place.
 | **Synthetic**   | Synthetic API               |     ✓      |    ✓     |    —    |       ✓       | Use OpenCode `synthetic`, or paste API key from https://synthetic.new/billing                                                                                                    |
 | **MiniMax**     | MiniMax API                 |     ✓      |    ✓     |    ✓    |       —       | Use OpenCode `minimax-coding-plan`, set `MINIMAX_API_KEY` env var, or paste token in preferences                                                                                 |
 | **MinimaxCN**   | MinimaxCN API (国内版)      |     ✓      |    —     |    ✓    |       —       | Set `MINIMAX_CN_API_KEY` env var, or paste token in preferences                                                                                                                  |
+| **Mistral**     | Mistral billing API         |     ✓      |    —     |    —    |       —       | Create a Vibe CLI key and paste it into the **Mistral Vibe API Key** preference. [Mistral setup guide](https://docs.mistral.ai/vibe/code/cli/api-keys-profiles) |
 | **OpenCode Go** | OpenCode API                |     ✓      |    ✓     |    —    |       —       | Select OpenCode Go when running `opencode auth login`, or paste your subscribed account's API key into the OpenCode Go API Key preference. The manual preference takes priority. |
 | **OpenRouter**  | OpenRouter credits API      |     ✓      |    ✓     |    ✓    |       —       | Use OpenCode `openrouter`, set `OPENROUTER_API_KEY`/`OPENROUTER_KEY`, or paste an API key                                                                                        |
 | **Raycast**     | Raycast website credits API |     ✓      |    —     |    —    |       —       | Paste the `__raycast_session` cookie from https://www.raycast.com/settings in preferences                                                                                        |

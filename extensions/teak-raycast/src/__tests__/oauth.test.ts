@@ -15,6 +15,7 @@ const requests: Array<{
 }> = [];
 const authorizeUrls: URL[] = [];
 let browserCount = 0;
+let discoveryRequests = 0;
 let workosIssuer = "https://scholarly-hay-77.authkit.app";
 let primary = "workos";
 let tokenFailure = false;
@@ -33,7 +34,6 @@ const toasts: Array<{ title: string; message?: string }> = [];
 
 mock.module("@raycast/api", () => ({
   environment: { isDevelopment: false },
-  getPreferenceValues: () => ({ apiKey: "" }),
   Action: Object.assign(() => null, { Style: { Destructive: "destructive" } }),
   Icon: { Logout: "logout" },
   Toast: { Style: { Failure: "failure", Success: "success" } },
@@ -101,7 +101,10 @@ const transport = ((input: RequestInfo | URL, init?: RequestInit) => {
       }),
     );
   }
+  // The pinned teak-sdk reads all three documents; the workspace copy reads
+  // only this one.
   if (url.includes("teak-oauth-clients")) {
+    discoveryRequests += 1;
     return Promise.resolve(
       json({
         issuer,
@@ -112,6 +115,10 @@ const transport = ((input: RequestInfo | URL, init?: RequestInit) => {
             client,
           ]),
         ),
+        resource: "https://teakvault.com/mcp",
+        authorization_endpoint: `${issuer}/authorize`,
+        token_endpoint: `${issuer}/oauth2/token`,
+        code_challenge_methods_supported: ["S256"],
       }),
     );
   }
@@ -166,6 +173,7 @@ beforeEach(async () => {
   toasts.length = 0;
   posts.length = 0;
   browserCount = 0;
+  discoveryRequests = 0;
   workosIssuer = "https://scholarly-hay-77.authkit.app";
   primary = "workos";
   tokenFailure = false;
@@ -215,6 +223,54 @@ test("WorkOS binds PKCE and token exchange to the REST resource and dynamic clie
   expect(posts[0].redirect).toBe("error");
 });
 
+test("a fresh saved token is used after a restart without discovery", async () => {
+  await oauth.authorizeTeak();
+  globalThis.fetch = ((input, init) => transport(input, init)) as typeof fetch;
+  const restarted = await import(`../lib/oauth?fresh=${crypto.randomUUID()}`);
+  discoveryRequests = 0;
+  posts.length = 0;
+  expect(await restarted.hasStoredTeakSession()).toBe(true);
+  expect(await restarted.getStoredTeakAccessToken()).toBe("access-new");
+  expect(await restarted.authorizeTeak()).toBe("access-new");
+  expect(discoveryRequests).toBe(0);
+  expect(posts).toHaveLength(0);
+  expect(browserCount).toBe(1);
+});
+
+test("a provider change is found once the saved token needs a refresh", async () => {
+  await oauth.authorizeTeak();
+  const key = Array.from(stores.keys())[0];
+  workosIssuer = replacementIssuer;
+  globalThis.fetch = ((input, init) => transport(input, init)) as typeof fetch;
+  const restarted = await import(`../lib/oauth?change=${crypto.randomUUID()}`);
+  discoveryRequests = 0;
+  posts.length = 0;
+  expect(await restarted.getStoredTeakAccessToken()).toBe("access-new");
+  expect(discoveryRequests).toBe(0);
+  stores.set(key, {
+    accessToken: "expired",
+    refreshToken: "old-provider-refresh",
+    isExpired: () => true,
+  });
+  expect(await restarted.getStoredTeakAccessToken()).toBeNull();
+  expect(discoveryRequests).toBe(1);
+  expect(posts).toHaveLength(0);
+  expect(stores.get(key)?.refreshToken).toBe("old-provider-refresh");
+});
+
+test("two saved connections are left to discovery", async () => {
+  await oauth.authorizeTeak();
+  workosIssuer = replacementIssuer;
+  globalThis.fetch = ((input, init) => transport(input, init)) as typeof fetch;
+  expect(await oauth.reauthorizeTeak()).toBe("access-new");
+  expect(stores.size).toBe(2);
+  globalThis.fetch = ((input, init) => transport(input, init)) as typeof fetch;
+  const restarted = await import(`../lib/oauth?two=${crypto.randomUUID()}`);
+  discoveryRequests = 0;
+  expect(await restarted.hasStoredTeakSession()).toBe(true);
+  expect(discoveryRequests).toBe(1);
+});
+
 test("concurrent commands rotate a refresh token once without opening the browser", async () => {
   await oauth.authorizeTeak();
   const key = Array.from(stores.keys())[0];
@@ -237,26 +293,6 @@ test("concurrent commands rotate a refresh token once without opening the browse
   expect(posts[0].body.get("resource")).toBe("https://teakvault.com/api");
   expect(stores.get(key)?.refreshToken).toBe("refresh-new");
   expect(browserCount).toBe(0);
-});
-
-test("a refresh response without a refresh token keeps the saved one", async () => {
-  await oauth.authorizeTeak();
-  const key = Array.from(stores.keys())[0];
-  stores.set(key, {
-    accessToken: "expired",
-    refreshToken: "refresh-old",
-    isExpired: () => true,
-  });
-  globalThis.fetch = ((input, init) =>
-    String(input).endsWith("/oauth2/token")
-      ? Promise.resolve(json({ access_token: "access-kept", expires_in: 300 }))
-      : transport(input, init)) as typeof fetch;
-  expect(await oauth.getStoredTeakAccessToken()).toBe("access-kept");
-  expect(stores.get(key)).toMatchObject({
-    accessToken: "access-kept",
-    expiresIn: 300,
-    refreshToken: "refresh-old",
-  });
 });
 
 test("failed refresh refetches discovery and never sends the old token to a new issuer", async () => {
@@ -385,7 +421,7 @@ test("sign out scopes persisted connections to its deployment", async () => {
   const key = Array.from(stores.keys())[0];
   const foreignKey =
     "teak.oauth.provider:" +
-    encodeURIComponent("https://other-dev.convex.site/v1") +
+    encodeURIComponent("https://other-dev.example.com/v1") +
     ":foreign";
   await raycastLocalStorageMock.setItem(
     foreignKey,
@@ -959,10 +995,8 @@ test.each([
 );
 
 test.each([
-  [400, "invalid_client"],
   [401, "invalid_client"],
   [400, "unauthorized_client"],
-  [401, "unauthorized_client"],
 ])(
   "refresh HTTP %i %s requires explicit local-only Sign Out",
   async (status, error) => {

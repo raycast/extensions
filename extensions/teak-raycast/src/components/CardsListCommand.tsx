@@ -1,4 +1,12 @@
-import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Icon,
+  Keyboard,
+  List,
+  showToast,
+  Toast,
+} from "@raycast/api";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   type CardSearchInput,
@@ -7,6 +15,7 @@ import {
   type RaycastCard,
   setCardFavorite,
 } from "../lib/api";
+import { failureMessage } from "../lib/cardActions";
 import { getCardTitle } from "../lib/cardDetailModel";
 import { getCardListIcon } from "../lib/cardIcons";
 import { removeCardById, upsertCard } from "../lib/cardListState";
@@ -34,35 +43,28 @@ import { AccountActions } from "./AccountActions";
 import { CardListActions } from "./CardListActions";
 import { CardTypeDropdown } from "./CardTypeDropdown";
 import { getCardAccessories, getCardSubtitle } from "./cardListItem";
-import { MissingApiKeyDetail } from "./MissingApiKeyDetail";
+import { SignInDetail } from "./SignInDetail";
 
 const PAGE_SIZE = 50;
 
 interface CardsListCommandProps {
-  /** Offers Save Search as Smart Folder; only the unscoped Search Cards list can save its whole search. */
   canSaveSmartFolder?: boolean;
   emptyDescription: string;
   emptyIcon: Icon;
   emptyTitle: string;
   loadCards: (input: CardSearchInput) => Promise<CardsResponse>;
-  /** Only for pushed lists; a root command keeps Raycast's own title. */
   navigationTitle?: string;
   removeTagFilterFromList?: boolean;
   removeUnfavoritedFromList?: boolean;
-  /** The tag this list is scoped to, so a hidden tag's list keeps its cards. */
   scopeTag?: string;
   searchBarPlaceholder: string;
-  /** Heads the list until a search or filter is typed. */
   sectionTitle: string;
-  /** Keeps the API's own order (closest first) until a sort is typed. */
   serverOrder?: boolean;
 }
 
 const countLabel = (count: number, hasMore: boolean): string =>
   `${count}${hasMore ? "+" : ""} card${count === 1 && !hasMore ? "" : "s"}`;
 
-// A whole number the API takes as a shuffle seed; the same seed gives the
-// same order on every page.
 export function CardsListCommand({
   canSaveSmartFolder = false,
   emptyDescription,
@@ -85,8 +87,11 @@ export function CardsListCommand({
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const requestGeneration = useRef(0);
-  // Where each card sat when it left the list, so Undo puts it back there.
   const removedAt = useRef(new Map<string, number>());
+  // Cards moved to Trash, deleted or gone. A save still answering for one,
+  // like a favorite flushed on leaving its details, mustn't put it back;
+  // only Undo does.
+  const goneIds = useRef(new Set<string>());
 
   const {
     isAuthenticated,
@@ -128,6 +133,12 @@ export function CardsListCommand({
       try {
         const response = await loadCards(input);
         if (generation === requestGeneration.current) {
+          removedAt.current.clear();
+          // A trashed card isn't in a fresh page, so it stays blocked; one
+          // restored elsewhere is back in the page and takes updates again.
+          for (const card of response.items) {
+            goneIds.current.delete(card.id);
+          }
           setItems(response.items);
           setNextCursor(response.nextCursor);
           setSimilarity(response.similarity);
@@ -157,6 +168,9 @@ export function CardsListCommand({
     try {
       const response = await loadCards({ ...requestInput, cursor: nextCursor });
       if (generation === requestGeneration.current) {
+        for (const card of response.items) {
+          goneIds.current.delete(card.id);
+        }
         setItems((previous) => {
           const seen = new Set(previous.map((card) => card.id));
           return [
@@ -168,7 +182,11 @@ export function CardsListCommand({
       }
     } catch (requestError) {
       if (generation === requestGeneration.current) {
-        setError(getUserFacingErrorMessage(requestError));
+        await showToast({
+          message: failureMessage(requestError),
+          style: Toast.Style.Failure,
+          title: "Couldn't load more cards",
+        });
       }
     } finally {
       if (generation === requestGeneration.current) {
@@ -205,6 +223,9 @@ export function CardsListCommand({
 
   const handleCardUpdated = useCallback(
     (next: RaycastCard) => {
+      if (goneIds.current.has(next.id)) {
+        return;
+      }
       setItems((previous) => {
         const index = previous.findIndex((card) => card.id === next.id);
         const updated = upsertCard(previous, next, {
@@ -232,8 +253,23 @@ export function CardsListCommand({
   );
 
   const handleCardRemoved = useCallback((cardId: string) => {
-    setItems((previous) => removeCardById(previous, cardId).cards);
+    goneIds.current.add(cardId);
+    setItems((previous) => {
+      const index = previous.findIndex((card) => card.id === cardId);
+      if (index !== -1) {
+        removedAt.current.set(cardId, index);
+      }
+      return removeCardById(previous, cardId).cards;
+    });
   }, []);
+
+  const handleCardRestored = useCallback(
+    (card: RaycastCard) => {
+      goneIds.current.delete(card.id);
+      handleCardUpdated(card);
+    },
+    [handleCardUpdated],
+  );
 
   const handleFilterByTag = useCallback((tag: string) => {
     setQuery((previous) => applyTagFilter(previous, tag));
@@ -253,8 +289,13 @@ export function CardsListCommand({
         handleCardUpdated(
           await setCardFavorite(card.id, !previousState, "interactive"),
         );
-      } catch {
+      } catch (error) {
         handleCardUpdated(card);
+        await showToast({
+          message: failureMessage(error),
+          style: Toast.Style.Failure,
+          title: "Favorite update failed",
+        });
       }
     },
     [handleCardUpdated],
@@ -280,7 +321,7 @@ export function CardsListCommand({
   }
 
   if (!isAuthenticated) {
-    return <MissingApiKeyDetail error={authError} onSignedIn={refreshAuth} />;
+    return <SignInDetail error={authError} onSignedIn={refreshAuth} />;
   }
 
   const isFiltered = Boolean(parsedFilters.rawQuery.trim());
@@ -336,8 +377,6 @@ export function CardsListCommand({
           .join(" · ")
       : undefined;
 
-  // An empty list has no card to hold the filter and account actions, so it
-  // carries its own way back.
   const recoveryActions = (
     <>
       <ActionPanel.Section>
@@ -430,6 +469,7 @@ export function CardsListCommand({
                 inTrash={inTrash}
                 keepNewestSort={serverOrder}
                 onCardRemoved={handleCardRemoved}
+                onCardRestored={handleCardRestored}
                 onCardUpdated={handleCardUpdated}
                 onFilterByTag={handleFilterByTag}
                 onQueryChange={setQuery}

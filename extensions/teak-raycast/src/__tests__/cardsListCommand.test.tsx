@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { act, createElement } from "react";
-import { mockRaycastUi } from "./raycastUiMock";
+import { listPagination, mockRaycastUi, shownToasts } from "./raycastUiMock";
 
 const transportGlobals = {
   Response,
@@ -102,7 +102,6 @@ test("a link row offers archive, done, similar, folder and refresh actions", asy
   ]) {
     expect(text).toContain(title);
   }
-  // A smart folder needs a search to save, and nothing has been typed.
   expect(text).not.toContain("Save Search as Smart Folder…");
 });
 
@@ -195,4 +194,168 @@ test("a row dates the card by its last save and lists every tag", async () => {
   expect(text).toContain(`Saved ${formatDateTime(savedAt)}`);
   expect(text).toContain("Tags: design, type, print");
   expect(text).toContain("Also tagged type, print");
+});
+
+test("Undo after Move to Trash puts the card back where it was", async () => {
+  const older = {
+    ...linkCard,
+    createdAt: 1_700_000_000_000,
+    id: "k17olderolderol1234567890olderolder",
+    metadataTitle: "Older card",
+  };
+  const newer = {
+    ...linkCard,
+    createdAt: 1_800_000_000_000,
+    id: "k17newernewerne1234567890newernewer",
+    metadataTitle: "Newer card",
+  };
+  serve(() => [older, newer]);
+  await render();
+  await press("Move to Trash");
+  expect(container.textContent).not.toContain("Older card");
+
+  const undo = shownToasts.at(-1)?.primaryAction as
+    | { onAction: (toast: unknown) => Promise<void> }
+    | undefined;
+  expect(undo, "an Undo action on the toast").toBeDefined();
+  await act(async () => undo?.onAction(shownToasts.at(-1)));
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+
+  const text = container.textContent ?? "";
+  expect(text.indexOf("Older card")).toBeGreaterThan(-1);
+  expect(text.indexOf("Older card")).toBeLessThan(text.indexOf("Newer card"));
+});
+
+test("Undo after the list reloads places the card by the new order", async () => {
+  const older = {
+    ...linkCard,
+    createdAt: 1_700_000_000_000,
+    id: "k17olderolderol1234567890olderolder",
+    metadataTitle: "Older card",
+  };
+  const newer = {
+    ...linkCard,
+    createdAt: 1_800_000_000_000,
+    id: "k17newernewerne1234567890newernewer",
+    metadataTitle: "Newer card",
+  };
+  serve((url) =>
+    url.searchParams.get("sort") === "shuffle" ? [newer] : [older, newer],
+  );
+  await render();
+  await press("Move to Trash");
+  const trashToast = shownToasts.at(-1);
+  await press("Shuffle");
+
+  const undo = trashToast?.primaryAction as
+    | { onAction: (toast: unknown) => Promise<void> }
+    | undefined;
+  await act(async () => undo?.onAction(trashToast));
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+
+  const text = container.textContent ?? "";
+  expect(text.indexOf("Older card")).toBeGreaterThan(
+    text.indexOf("Newer card"),
+  );
+});
+
+test("a favorite that answers after Move to Trash doesn't bring the card back", async () => {
+  let answerFavorite: (() => void) | undefined;
+  globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input));
+    const method = init?.method ?? "GET";
+    if (url.pathname.endsWith("/favorite")) {
+      return new Promise<Response>((resolve) => {
+        answerFavorite = () =>
+          resolve(Response.json({ ...linkCard, isFavorited: true }));
+      });
+    }
+    if (method === "DELETE" || url.pathname.endsWith("/restore")) {
+      return Promise.resolve(new Response(null, { status: 204 }));
+    }
+    return Promise.resolve(
+      Response.json({
+        items: [linkCard],
+        pageInfo: { hasMore: false, nextCursor: null },
+      }),
+    );
+  }) as typeof fetch;
+  await render();
+  await press("Favorite");
+  await press("Move to Trash");
+  const trashToast = shownToasts.at(-1);
+  expect(trashToast?.title).toBe("Moved to Trash");
+
+  await act(async () => answerFavorite?.());
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+  expect(container.textContent).not.toContain("A long read");
+
+  const undo = trashToast?.primaryAction as
+    | { onAction: (toast: unknown) => Promise<void> }
+    | undefined;
+  await act(async () => undo?.onAction(trashToast));
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+  expect(container.textContent).toContain("A long read");
+});
+
+test("a favorite that answers after Trash and a reload still stays out", async () => {
+  let answerFavorite: (() => void) | undefined;
+  let trashed = false;
+  globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input));
+    const method = init?.method ?? "GET";
+    if (url.pathname.endsWith("/favorite")) {
+      return new Promise<Response>((resolve) => {
+        answerFavorite = () =>
+          resolve(Response.json({ ...linkCard, isFavorited: true }));
+      });
+    }
+    if (method === "DELETE") {
+      trashed = true;
+      return Promise.resolve(new Response(null, { status: 204 }));
+    }
+    const items = trashed ? [] : [linkCard];
+    return Promise.resolve(
+      Response.json({ items, pageInfo: { hasMore: false, nextCursor: null } }),
+    );
+  }) as typeof fetch;
+  await render();
+  await press("Favorite");
+  await press("Move to Trash");
+  await press("Reload");
+
+  await act(async () => answerFavorite?.());
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+  expect(container.textContent).not.toContain("A long read");
+});
+
+test("a trashed card that comes back on a later page takes updates again", async () => {
+  globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input));
+    const method = init?.method ?? "GET";
+    if (url.pathname.endsWith("/favorite")) {
+      return Promise.resolve(Response.json({ ...linkCard, isFavorited: true }));
+    }
+    if (method === "DELETE") {
+      return Promise.resolve(new Response(null, { status: 204 }));
+    }
+    const nextPage = url.searchParams.get("cursor") === "page-2";
+    return Promise.resolve(
+      Response.json({
+        items: [linkCard],
+        pageInfo: nextPage
+          ? { hasMore: false, nextCursor: null }
+          : { hasMore: true, nextCursor: "page-2" },
+      }),
+    );
+  }) as typeof fetch;
+  await render();
+  await press("Move to Trash");
+  expect(container.textContent).not.toContain("A long read");
+
+  await act(async () => listPagination.onLoadMore?.());
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+  expect(container.textContent).toContain("A long read");
+  await press("Favorite");
+  expect(container.textContent).toContain("Unfavorite");
 });

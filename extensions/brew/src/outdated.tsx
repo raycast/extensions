@@ -29,10 +29,10 @@ import {
   applyPinOverrides,
   confirmedPinOverrides,
   mergeSelectionState,
-  selectedKeys,
   selectedPackages,
   selectionKey,
   setAllSelection,
+  shownPackages,
   toggleSelection,
   type SelectablePackage,
   type SelectionState,
@@ -63,6 +63,7 @@ const PINNED_ICON = EXCLUDED_ICON;
 
 function ShowUpgradesContent() {
   const [filter, setFilter] = useState(InstallableFilterType.all);
+  const [searchText, setSearchText] = useState("");
   const { isLoading, isRefreshing, data, error, revalidate, cancelRefresh } = useBrewOutdated();
   const upgrade = useBrewUpgrade();
 
@@ -141,15 +142,32 @@ function ShowUpgradesContent() {
     () => new Set(reviewPackages.filter((p) => p.pinned === true).map((p) => selectionKey(p.kind, p.name))),
     [reviewPackages],
   );
-  const selectedCount = selectedKeys(reviewSelection).size;
   const upgradableCount = reviewPackages.length - lockedKeys.size;
-  const allSelected = selectedCount === upgradableCount && upgradableCount > 0;
-  const runTitle = selectedCount === upgradableCount ? "Upgrade All" : `Upgrade ${selectedCount} Selected`;
+  // The run, Select All and Deselect All cover the rows the list shows: a
+  // package the kind filter or the search hides stays as it is, so Upgrade All
+  // never upgrades a package the user filtered away.
+  const shown = useMemo(
+    () =>
+      shownPackages(
+        reviewPackages,
+        filter === InstallableFilterType.all ? undefined : filter === InstallableFilterType.casks ? "cask" : "formula",
+        searchText,
+      ),
+    [reviewPackages, filter, searchText],
+  );
+  const runPackages = useMemo(() => selectedPackages(shown, reviewSelection), [shown, reviewSelection]);
+  const shownUpgradableCount = shown.filter((p) => p.pinned !== true).length;
+  const allSelected = runPackages.length === shownUpgradableCount && shownUpgradableCount > 0;
+  const runTitle = runPackages.length === upgradableCount ? "Upgrade All" : `Upgrade ${runPackages.length} Selected`;
+  // The packages of the run under way, kept from its start: the filter may
+  // change mid-run, and a row outside the run must not read "Pending".
+  const [runKeys, setRunKeys] = useState<ReadonlySet<string>>(new Set());
+  const startingRef = useRef(false);
 
   const handleAction = useCallback(() => {
     // Show the refreshed results, rather than those fetched by the upgrade
     upgrade.reset();
-    revalidate();
+    return revalidate();
   }, [upgrade, revalidate]);
 
   const startUpgrade = useCallback(async () => {
@@ -157,7 +175,7 @@ function ShowUpgradesContent() {
     // A package the last run already upgraded stays visible with its status,
     // but launching another run for it would only no-op after a pointless
     // brew update — the engine's own reconciliation would drop it anyway.
-    const packages: UpgradePackage[] = selectedPackages(reviewPackages, reviewSelection)
+    const packages: UpgradePackage[] = runPackages
       .map((p) => ({ name: p.name, isCask: p.kind === "cask" }))
       .filter((pkg) => upgrade.states.get(upgradeKey(pkg))?.status !== "upgraded");
     if (packages.length === 0) {
@@ -168,19 +186,38 @@ function ShowUpgradesContent() {
       });
       return;
     }
-    // The run issues its own `brew update`, and Homebrew refuses concurrent
-    // updates — abort the hook's background refresh and wait for its process
-    // to release the update lock before the run starts.
-    await cancelRefresh();
-    if (upgrade.states.size > 0) upgrade.reset();
-    upgrade.upgradeAll(packages);
-  }, [upgrade, cancelRefresh, reviewPackages, reviewSelection]);
+    // `isUpgrading` stays false while the refresh below is cancelled, so a
+    // second start in that window (say, after switching the filter) would
+    // replace this run's keys though the hook rejects its run. Held until the
+    // run ends, this makes the first start the only one.
+    if (startingRef.current) return;
+    startingRef.current = true;
+    try {
+      // The run issues its own `brew update`, and Homebrew refuses concurrent
+      // updates — abort the hook's background refresh and wait for its process
+      // to release the update lock before the run starts.
+      await cancelRefresh();
+      if (upgrade.states.size > 0) upgrade.reset();
+      setRunKeys(new Set(packages.map((pkg) => selectionKey(pkg.isCask ? "cask" : "formula", pkg.name))));
+      await upgrade.upgradeAll(packages);
+    } finally {
+      startingRef.current = false;
+    }
+  }, [upgrade, cancelRefresh, runPackages]);
 
   const toggle = useCallback((key: string) => setSelection(toggleSelection(reviewSelection, key)), [reviewSelection]);
 
   const toggleAll = useCallback(
-    () => setSelection(setAllSelection(reviewSelection, !allSelected, lockedKeys)),
-    [reviewSelection, allSelected, lockedKeys],
+    () =>
+      setSelection(
+        setAllSelection(
+          reviewSelection,
+          !allSelected,
+          lockedKeys,
+          new Set(shown.map((p) => selectionKey(p.kind, p.name))),
+        ),
+      ),
+    [reviewSelection, allSelected, lockedKeys, shown],
   );
 
   const handlePinChange = useCallback(
@@ -202,7 +239,7 @@ function ShowUpgradesContent() {
       const key = selectionKey(isCask ? "cask" : "formula", item.name);
       const pinned = pinOverrides.get(key) ?? item.pinned;
       if (pinned) return { value: PINNED_ICON, tooltip: "Pinned — unpin to include" };
-      if (reviewSelection.get(key) !== true) {
+      if (upgrade.isUpgrading ? !runKeys.has(key) : reviewSelection.get(key) !== true) {
         return {
           value: EXCLUDED_ICON,
           tooltip: upgrade.isUpgrading ? "Not in this upgrade" : "Excluded from upgrade",
@@ -210,7 +247,7 @@ function ShowUpgradesContent() {
       }
       return upgrade.isUpgrading ? statusIcon(undefined) : { value: INCLUDED_ICON, tooltip: "Included in upgrade" };
     },
-    [upgrade.states, upgrade.isUpgrading, pinOverrides, reviewSelection],
+    [upgrade.states, upgrade.isUpgrading, pinOverrides, reviewSelection, runKeys],
   );
 
   // The list partitions rows into Pinned sections and draws the tack from each
@@ -243,7 +280,7 @@ function ShowUpgradesContent() {
           isCask={isCask}
           pinned={(pinOverrides.get(key) ?? item.pinned) === true}
           included={reviewSelection.get(key) === true}
-          runTitle={selectedCount > 0 ? runTitle : undefined}
+          runTitle={runPackages.length > 0 ? runTitle : undefined}
           allSelected={allSelected}
           onToggle={() => toggle(key)}
           onToggleAll={toggleAll}
@@ -260,7 +297,7 @@ function ShowUpgradesContent() {
       pinOverrides,
       reviewSelection,
       runTitle,
-      selectedCount,
+      runPackages.length,
       allSelected,
       toggle,
       toggleAll,
@@ -277,6 +314,8 @@ function ShowUpgradesContent() {
       filterType={filter}
       searchBarPlaceholder={upgrade.isUpgrading ? "Upgrading…" : undefined}
       searchBarAccessory={<InstallableFilterDropdown onSelect={setFilter} />}
+      searchText={searchText}
+      onSearchTextChange={setSearchText}
       icon={icon}
       actions={actions}
       onAction={handleAction}

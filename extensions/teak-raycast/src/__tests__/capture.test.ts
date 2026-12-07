@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { createRaycastApiMock } from "./raycastApiMock";
+import { mockSignedInTeak } from "./signedInMock";
 
 interface ToastState {
   message?: string;
@@ -11,10 +12,9 @@ interface ToastState {
 const toasts: ToastState[] = [];
 let tabs: Array<{ active: boolean; title?: string; url: string }> = [];
 
+mockSignedInTeak();
 mock.module("@raycast/api", () => ({
-  ...createRaycastApiMock(false, {
-    getPreferenceValues: () => ({ apiKey: "valid-test-key" }),
-  }),
+  ...createRaycastApiMock(false),
   BrowserExtension: { getTabs: () => Promise.resolve(tabs) },
   environment: { canAccess: () => true, isDevelopment: false },
   open: () => Promise.resolve(),
@@ -61,7 +61,6 @@ const answerSaves = (outcome: Record<string, unknown>) => {
     requests.push({
       body: init?.body ? JSON.parse(String(init.body)) : undefined,
       method: init?.method ?? "GET",
-      // The API lives under `/api` on teakvault.com.
       path: url.pathname.replace(/^\/api/, ""),
     });
     if (init?.method === "POST" && url.pathname.endsWith("/v1/cards")) {
@@ -96,7 +95,6 @@ describe("Save Current Browser Tab", () => {
     answerSaves({ resaved: true });
     await saveCurrentBrowserTab();
 
-    // One save, no duplicate check first: the save itself moves the card.
     expect(requests.map(({ method, path }) => `${method} ${path}`)).toEqual([
       "POST /v1/cards",
     ]);
@@ -131,7 +129,7 @@ describe("saveCardWithFeedback", () => {
       { content: "https://example.com/post", url: "https://example.com/post" },
       { loadingTitle: "Saving clipboard..." },
     );
-    expect(result.resaved).toBe(true);
+    expect(result?.resaved).toBe(true);
     expect(toasts.at(-1)).toMatchObject({
       message: "Moved back from Archive",
       title: "Already saved",

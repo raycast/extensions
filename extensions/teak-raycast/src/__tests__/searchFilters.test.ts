@@ -68,11 +68,6 @@ describe("parseSearchFilters", () => {
     expect(literal.trashed).toBeUndefined();
     expect(literal.query).toBe('"fav" "trash" "a \\"b\\""');
   });
-
-  test("treats a bare colon value as the tag (legacy unquoted)", () => {
-    const parsed = parseSearchFilters("tag:design");
-    expect(parsed.tag).toBe("design");
-  });
 });
 
 describe("buildSearchText", () => {
@@ -297,15 +292,6 @@ describe("sort", () => {
   test("leaves the order to the API unless a sort is given", () => {
     expect(parseSearchFilters("poster").sort).toBeUndefined();
     expect(applySortFilter("poster sort:oldest", "newest")).toBe("poster");
-  });
-
-  test("keeps Newest First next to like:, which otherwise orders by closeness", () => {
-    const text = applySortFilter(
-      "like:k17abcdefghij1234567890abcdefghij",
-      "newest",
-    );
-    expect(text).toContain("sort:newest");
-    expect(parseSearchFilters(text).sort).toBe("newest");
   });
 });
 

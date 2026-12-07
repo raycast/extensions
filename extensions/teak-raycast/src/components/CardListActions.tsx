@@ -24,6 +24,7 @@ export interface CardListActionsProps {
   inTrash: boolean;
   keepNewestSort: boolean;
   onCardRemoved: (cardId: string) => void;
+  onCardRestored: (card: RaycastCard) => void;
   onCardUpdated: (card: RaycastCard) => void;
   onFilterByTag: (tag: string) => void;
   onQueryChange: (update: (previous: string) => string) => void;
@@ -39,6 +40,7 @@ export function CardListActions(props: CardListActionsProps) {
     card,
     inTrash,
     onCardRemoved,
+    onCardRestored,
     onCardUpdated,
     onFilterByTag,
     onSignedOut,
@@ -54,8 +56,11 @@ export function CardListActions(props: CardListActionsProps) {
             <CardDetail
               card={card}
               onCardDeleted={onCardRemoved}
+              onCardRestored={onCardRestored}
               onCardUpdated={onCardUpdated}
-              onFilterByTag={onFilterByTag}
+              onFilterByTag={
+                props.removeTagFilterFromList ? undefined : onFilterByTag
+              }
               onNavigateBackAfterDelete={() => undefined}
               onSignedOut={onSignedOut}
             />
@@ -130,7 +135,7 @@ export function CardListActions(props: CardListActionsProps) {
             onAction={() =>
               void moveCardToTrash(card, {
                 onRemoved: onCardRemoved,
-                onRestored: onCardUpdated,
+                onRestored: onCardRestored,
               })
             }
             shortcut={Keyboard.Shortcut.Common.Remove}

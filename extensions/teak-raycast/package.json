@@ -1,9 +1,9 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "teak-raycast",
-  "version": "1.0.91",
+  "version": "1.1.0",
   "private": true,
-  "description": "Save ideas fast, search your Teak cards, and access favorites directly from Raycast.",
+  "description": "Save notes, links, files, clipboard and browser tabs to Teak, search cards by content or tags, browse favorites, folders and tags, with AI tools.",
   "categories": [
     "Productivity"
   ],
@@ -15,15 +15,17 @@
     "lint": "ray lint",
     "lint:fix": "ray lint --fix",
     "publish": "ray publish",
-    "test": "bun test src/__tests__ --isolate --coverage --dots",
+    "test": "bun test src/__tests__ --isolate --dots",
     "typecheck": "tsc --noEmit"
   },
   "overrides": {
-    "esbuild": "0.28.2"
+    "cross-spawn": "~7.1.2",
+    "esbuild": "0.28.2",
+    "minimatch": "~11.0.8"
   },
   "dependencies": {
     "@raycast/api": "^1.104.24",
-    "teak-sdk": "1.0.87"
+    "teak-sdk": "1.0.93"
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "21.0.4",
@@ -290,15 +292,6 @@
   "platforms": [
     "macOS"
   ],
-  "preferences": [
-    {
-      "name": "apiKey",
-      "title": "API Key",
-      "type": "password",
-      "required": false,
-      "description": "Optional. Only if you prefer an API key to browser sign-in. Make one in Teak Settings > Integrations > API keys."
-    }
-  ],
   "title": "Teak",
   "tools": [
     {
@@ -339,7 +332,7 @@
     {
       "name": "update-card",
       "title": "Update Teak Card",
-      "description": "Add or remove a Teak card's tags (including tags Teak added), replace its notes, mark a link done, archive it, or add it to a folder."
+      "description": "Add or remove a Teak card's tags (including tags Teak added), replace its notes, add or remove a palette's colors, mark a link done, archive it, or add it to a folder."
     }
   ]
 }

@@ -44,6 +44,7 @@ Actions:
 | Switch to terminal in Orca (focuses the app) | `↵` |
 | Show/hide details (last output + metadata) | `⌘D` |
 | Mark as read (clears Orca's unread dot for the whole worktree) | `⌘⇧R` |
+| Show conversation (reads the agent's transcript) | `⌘⇧M` |
 | Copy terminal handle | `⌘C` |
 | Copy worktree path | `⌘⇧C` |
 | Show worktree in Finder | — |
@@ -152,6 +153,74 @@ clipboard or selection itself, so the behaviour holds either way.
 
 Started on its own it has no prompt to run, so it opens **Add Prompt** instead.
 
+### Ask Bot
+
+Lists the bots Orca knows (`orca bot list`): the default bot first, then the one
+you used last, and the paused ones at the end. Pick one, type a prompt, and the extension starts a chat
+with that bot in its own folder and waits for the reply, which it shows as
+Markdown.
+
+Orca is not brought to the front: the prompt is launched without `--focus`, and
+the reply is read back from the chat every second and a half for up to ten
+minutes. If the bot comes up in a terminal instead of a chat there is nothing to
+read back, and the view says so. A prompt that starts with `--` is sent as
+`--prompt=<text>`, one argument, so Orca does not take it for a flag.
+
+| Action | Shortcut |
+| --- | --- |
+| Open Orca | `↵` |
+| Copy the reply | `⌘↵` |
+| Paste the reply | none |
+| New question for the same bot | `⌘N` |
+| Copy session ID | `⌘⇧C` |
+
+A bot needs its folder to be launched: the extension finds it through the
+`bot.json` files in `~/.orca/bots`, matched on the bot's id, and refuses to
+guess a path when none matches.
+
+### Ask Default Bot
+
+The same, in one step: type the question as the command's argument and it goes
+straight to the bot set in the **Default Bot** preference. With no default bot
+the argument waits while you pick one from the list. A **Default Bot** that is
+not a bot folder (no `bot.json` with an `id` and an `agent`) gets an empty
+view with a shortcut to the preferences rather than a failed launch.
+
+### List Automations
+
+The scheduled automations of Orca, enabled ones first, then disabled, each group
+by name. A row shows the target, the schedule in words (`Daily at 9:30 AM`,
+`Weekdays at 8:00 AM`, `Event-triggered`), the status of the last run and how
+long until the next one. `⌘D` opens the details pane: the prompt, the precheck
+command and the metadata.
+
+**Inspect Automation** reads the full record with `orca automations show`, with
+the schedule in its own time zone, the model, the effort and the session mode.
+**Run Now** (`⌘⇧R`) starts a run straight away without bringing Orca to the
+front.
+
+### List Projects
+
+The projects Orca knows, with their folder, repository and number of worktrees.
+**Focus in Orca** activates the project's first worktree and brings Orca forward;
+**Show Worktrees** (`⌘↵`) lists them all, main checkout first, then the pinned
+ones, and focuses any of them. A folder project cannot be activated from the CLI
+yet, so it only offers to open Orca. Other actions: open the folder in Finder, the
+repository in the browser, copy the path or the project id.
+
+### Search Sessions
+
+Full-text search over the conversations of every agent Orca has indexed
+(`orca search`), Claude, Codex and the rest. Results show the matching passage
+with the match in bold, the project, the branch and when the session was last
+updated. A dropdown narrows the search to one agent, and `⌘S` flips between
+relevance and newest first. From a result: copy or paste the command that
+resumes the session, reveal the project folder or the transcript in Finder.
+
+The search needs session indexing, which Orca can turn off in its settings; when
+it is off the view says so and offers to open Orca. The text typed is passed as
+`--query=<text>`, so a search that starts with `--` works too.
+
 ## Preferences
 
 | Preference | Default | What it does |
@@ -159,6 +228,7 @@ Started on its own it has no prompt to run, so it opens **Add Prompt** instead.
 | Root Search Subtitle | Blocked Sessions | What **Show Waiting Agents** writes under its name in the root search: the blocked sessions by project and name, or plain counts. Affects that command only. |
 | Group List By | Project | How **List All Agents** groups the rows below the waiting and unseen ones: by project, or by state. |
 | Agent Types | All agents | Which panes count as agents, in **List All Agents** and in the root search subtitle alike: all, Claude only, Codex only, or every pane including plain shells. |
+| Default Bot | none | The bot folder, inside `~/.orca/bots`, that **Ask Default Bot** sends its question to. |
 | Orca CLI Path | bundled binary | Where the `orca` executable lives. |
 
 **List All Agents** takes no preference for which states it shows. It opens on
@@ -177,6 +247,14 @@ They are joined on `paneKey`, which equals `tabId:leafId` from the terminal list
 means the agent asked something and is blocked on the answer; it was verified
 against a live session sitting on `AskUserQuestion`.
 
+**Show Conversation** needs the agent's Orca session ID, which `worktree ps`
+reports as `agents[].orcaSessionId`. It is matched like the state, on `paneKey`,
+and when that misses, on the agent's `address`, which is the terminal handle: a
+pane Orca restored is listed under a `pty:` tab and leaf id and has no `paneKey`
+to match. A terminal agent has no session ID until it first reports to Orca, and
+until then the action is not offered. Orca cannot read every transcript (an
+Antigravity agent has none), and says so in a toast.
+
 Whether a finished agent has been seen comes from the same `worktree ps` call:
 `worktrees[].unread` is Orca's unread dot. Orca keeps it per worktree, not per
 pane, so every agent in an unread worktree counts as unseen, and **Mark as
@@ -184,7 +262,10 @@ Read** (`orca worktree set --worktree id:… --read`) clears it for all of them.
 
 ## Requirements
 
-Orca.app 1.4.229 or later, installed and running. The extension shells out to
+Orca.app 1.4.265 or later, installed and running. **List All Agents**, **Show
+Waiting Agents**, **Add Prompt** and **Run Prompt** only need 1.4.229; the bot
+commands and **Show Conversation** use `orca bot list` and `orca agent read`, which
+arrived in 1.4.265 and 1.4.262. The extension shells out to
 the CLI bundled with the app at `/Applications/Orca.app/Contents/Resources/bin/orca`;
 override the path in extension preferences if yours lives elsewhere.
 
@@ -203,9 +284,12 @@ npm run lint
 npm test        # node --test over tests/, no runner to install
 ```
 
-Tests cover the pure functions in `src/orca.ts` — the join, the filters, the
-section order, the summary — against fixtures in `tests/fixtures/`, which are
-real snapshots of a running Orca captured while an agent was blocked.
+Tests cover the pure functions of `src/`. For `src/orca.ts` that is the join, the
+filters, the section order and the summary, run against fixtures in
+`tests/fixtures/` that are real snapshots of a running Orca captured while an
+agent was blocked. The parsers of the other commands (bots, conversations,
+automations, projects, sessions) run against fixtures shaped like what the CLI
+prints, with the names and paths replaced.
 
 The icon is Orca's own app icon, taken from
 `Orca.app/Contents/Resources/icon.icns`, the way other community extensions use

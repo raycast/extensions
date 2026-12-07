@@ -1,6 +1,7 @@
 import { OAuth } from "@raycast/api";
 
-import { getWebAppUrl } from "../config";
+import { getApiBaseUrl, getWebAppUrl } from "../config";
+import { refreshMealsStatus } from "../meals/status";
 import type { AuthProvider, AuthSession } from "./provider";
 import { postForTokens } from "./token-client";
 import {
@@ -13,7 +14,7 @@ import {
 } from "./token-store";
 
 const client = new OAuth.PKCEClient({
-  redirectMethod: OAuth.RedirectMethod.App,
+  redirectMethod: OAuth.RedirectMethod.Web,
   providerName: "iPF OS",
   providerIcon: "extension-icon.png",
   description: "Connect your iPF OS account",
@@ -38,6 +39,7 @@ export class BrowserHandoffAuthProvider implements AuthProvider {
   async signOut(): Promise<void> {
     this.inFlight = undefined;
     await Promise.all([clearSession(), client.removeTokens()]);
+    await refreshMealsStatus();
   }
 
   async getCachedSession(): Promise<AuthSession | undefined> {
@@ -111,6 +113,7 @@ export class BrowserHandoffAuthProvider implements AuthProvider {
       endpoint: `${getWebAppUrl()}/connect/raycast`,
       clientId: "ipf-os-raycast",
       scope: "tickets",
+      extraParameters: { api_origin: new URL(getApiBaseUrl()).origin },
     });
     const { authorizationCode } = await client.authorize(request);
     return postForTokens("/auth/device/token", {
