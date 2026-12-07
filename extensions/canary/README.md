@@ -50,7 +50,25 @@ With **Latest Commit Check** on (the default), the **canary** tag shows whether 
 | grey                      | The canary doesn't publish its commit, e.g. a Signup canary.  |
 | red                       | The canary refused the check with a 403.                      |
 
-The building, deploying, stalled and failed tags come from `pr-head.json`, a marker CI writes next to the canary. Press **⌘⇧D** (**Open Deploy Run**) to open the GitHub Actions run it names.
+The building, deploying, stalled and failed tags come from `pr-head.json`, a marker CI writes next to the canary (looked up in the same folders as the commit file). Press **⌘⇧D** (**Open Deploy Run**) to open the GitHub Actions run it names. For the tags to appear, CI writes it on each push it builds:
+
+```json
+{
+  "sha": "34a2dc65b1840d28fc6fd5fa54f85a5aea47a1a4",
+  "state": "building",
+  "updatedAt": "2026-12-07T12:32:09Z",
+  "runUrl": "https://github.com/your-org/your-repo/actions/runs/123456789"
+}
+```
+
+| Field       | Value                                                                                                                               |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `sha`       | The commit being built, full or short.                                                                                              |
+| `state`     | `building`, `deploy-requested` or `failed`. `deploy-requested` shows as `canary deploying`, then `canary stalled` after 30 minutes. |
+| `updatedAt` | When the state was written, as an ISO 8601 time. A `building` marker older than an hour is ignored, as a cancelled run.             |
+| `runUrl`    | The GitHub Actions run, `https://github.com/<owner>/<repo>/actions/runs/<id>`. Any other URL is ignored.                            |
+
+A marker for another commit than the pull request's latest one is ignored. Serve it uncached, so the tag follows the deploy.
 
 The check is skipped for canaries on `localhost` or a private-network address, so a link in a PR description can't make the extension call services on your computer or network; those tags are orange too.
 

@@ -424,7 +424,10 @@ async function fetchDeployLag(origin: string, folders: string[], headRefOid: str
     const signal = AbortSignal.timeout(VERSION_TIMEOUT_MS);
     for (const folder of folders) {
       const response = await fetch(new URL(DEPLOY_MARKER, origin + folder), { signal });
-      if (response.ok) return toDeployLag(parseJson(await response.text()), headRefOid, Date.now());
+      if (!response.ok) continue;
+      // A server may answer a missing file with an HTML page; keep looking for the real marker higher up.
+      const marker = parseJson(await response.text());
+      if (isDeployMarker(marker)) return toDeployLag(marker, headRefOid, Date.now());
     }
   } catch {
     // Fall through: no explanation.
@@ -433,8 +436,8 @@ async function fetchDeployLag(origin: string, folders: string[], headRefOid: str
 }
 
 // The marker explains the lag only when it is about the PR's latest commit: one for an older push predates it.
-function toDeployLag(marker: unknown, headRefOid: string, now: number): DeployLag | undefined {
-  if (!isDeployMarker(marker) || !sameCommit(headRefOid, marker.sha)) return undefined;
+function toDeployLag(marker: DeployMarker, headRefOid: string, now: number): DeployLag | undefined {
+  if (!sameCommit(headRefOid, marker.sha)) return undefined;
   const age = now - Date.parse(marker.updatedAt);
   switch (marker.state) {
     case "building":
