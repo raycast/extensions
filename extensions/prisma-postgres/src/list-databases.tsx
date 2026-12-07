@@ -72,7 +72,7 @@ ${database.connectionString}
 
 ## 🎁 Claim URL
 
-Unclaimed databases are deleted 24 hours after creation. Want to keep it? Claim it with a free Prisma account (Free plan: 200,000 operations a month and 2 GB of storage):
+Unclaimed databases are deleted 72 hours after creation. Want to keep it? Claim it with a free Prisma account (Free plan: 200,000 operations a month and 2 GB of storage):
 
 ${database.claimUrl}
 

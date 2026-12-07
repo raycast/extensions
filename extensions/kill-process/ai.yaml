@@ -32,7 +32,7 @@ instructions: |
      - 'prefPane': System preference panes (macOS only)
   7. Memory and CPU considerations:
      - Can sort processes by memory (mem) or CPU usage
-     - Memory is in bytes, CPU in percentage
+     - Memory is in KiB (1024 bytes), CPU in percentage
   8. Error handling:
      - Handle cases where process is not found
      - Handle failed kill operations gracefully
