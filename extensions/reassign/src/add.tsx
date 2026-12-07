@@ -522,7 +522,6 @@ function Command(props: LaunchProps<{ arguments: Arguments.Add; launchContext?: 
   if (parsed?.hasRecurrence) {
     return (
       <Form
-        navigationTitle="Add Block"
         actions={
           <ActionPanel>
             <Action.OpenInBrowser title="Open Reassign" url={WEB_BASE} />
@@ -555,7 +554,6 @@ function Command(props: LaunchProps<{ arguments: Arguments.Add; launchContext?: 
   return (
     <Form
       isLoading={isLoading}
-      navigationTitle="Add Block"
       actions={
         <ActionPanel>
           {primaryIsInbox ? (

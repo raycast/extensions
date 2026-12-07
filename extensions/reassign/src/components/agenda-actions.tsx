@@ -1,15 +1,4 @@
-import {
-  Action,
-  ActionPanel,
-  Alert,
-  confirmAlert,
-  Icon,
-  Keyboard,
-  launchCommand,
-  LaunchType,
-  showToast,
-  Toast,
-} from "@raycast/api";
+import { Action, ActionPanel, Alert, confirmAlert, Icon, Keyboard, showToast, Toast } from "@raycast/api";
 import { signOut } from "../lib/oauth";
 import { crossShortcut } from "../lib/shortcuts";
 import type { MutatePromise } from "@raycast/utils";
@@ -19,6 +8,7 @@ import { ApiError, ApiResult, writeEvents, WriteOp } from "../lib/api";
 import { batchFailure, BatchReceipt, receiptGroupNote, receiptNotice, rowError } from "../lib/envelope";
 import { applyUndoToast, failToast } from "../lib/feedback";
 import { datePart } from "../lib/format";
+import { openCommand } from "../lib/launch";
 import {
   isGroupEvent,
   isRecurring,
@@ -375,7 +365,14 @@ export function AgendaActions(props: {
             <Action.Push
               title="Break Down with AI…"
               icon={Icon.Stars}
-              target={<AskPreview request={breakdownRequest} onChanged={props.onChanged} backSteps={1} />}
+              target={
+                <AskPreview
+                  request={breakdownRequest}
+                  onChanged={props.onChanged}
+                  backSteps={1}
+                  navigationTitle="Break Down with AI"
+                />
+              }
             />
           )}
           <Action
@@ -401,7 +398,7 @@ export function AgendaActions(props: {
           title="Add Block…"
           icon={Icon.Plus}
           shortcut={Keyboard.Shortcut.Common.New}
-          onAction={() => launchCommand({ name: "add", type: LaunchType.UserInitiated, context: { date } })}
+          onAction={() => openCommand("add", "Add Block", { date })}
         />
         {lastUndoToken && (
           <Action

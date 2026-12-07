@@ -11,8 +11,9 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { type ReactNode, useEffect, useRef, useState } from "react";
-import { type ApiError, applyCommand, getEvent, listCalendars, previewCommand } from "../lib/api";
+import { usePromise } from "@raycast/utils";
+import { type ReactNode, useRef, useState } from "react";
+import { type ApiError, type ApiResult, applyCommand, getEvent, listCalendars, previewCommand } from "../lib/api";
 import {
   answerChoice,
   answerTarget,
@@ -136,14 +137,12 @@ export function AskPreview(props: {
   history?: CommandTurn[];
   onChanged?: () => void;
   backSteps?: number;
+  // Only a pushed preview sets a title. At the root of Ask Reassign, Raycast shows the command title.
+  navigationTitle?: string;
 }) {
-  const { request, onChanged } = props;
-  const { backSteps } = props;
+  const { request, onChanged, navigationTitle, backSteps } = props;
   const history = props.history ?? [];
   const { pop } = useNavigation();
-  const [preview, setPreview] = useState<CommandResponse | null>(null);
-  const [error, setError] = useState<ApiError | null>(null);
-  const [loading, setLoading] = useState(true);
   const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map());
   const [calendars, setCalendars] = useState<ReadonlyMap<string, string>>(new Map());
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
@@ -151,44 +150,43 @@ export function AskPreview(props: {
   // The sent list while an apply is in flight: the rows render from it, and the choices stay locked.
   const [sending, setSending] = useState<Sent | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  // Each preview call gets a new number, so the names of an older reply do not show.
   const generation = useRef(0);
-  const started = useRef(false);
   const busy = useRef(false);
   const finished = useRef(false);
   // The last apply can have saved. /command/apply has no idempotency key, so a retry writes again.
   const uncertain = useRef(false);
+  // True while a preview call is in flight, so a second retry does not start one more AI call.
+  const previewing = useRef(false);
 
-  // No cache: each AI call costs budget, and a second effect run must not call again.
-  useEffect(() => {
-    if (started.current) return;
-    started.current = true;
-    void load();
-  }, []);
+  // No cache: each AI call costs budget. usePromise calls again only when the request changes, or on revalidate.
+  // previewOrError turns each failure into an ApiError, so the error view shows it and the hook shows no toast.
+  // A retry keeps the last reply until it settles, so a second 401 does not start the automatic sign-in again.
+  const {
+    data: result,
+    isLoading: loading,
+    revalidate,
+  } = usePromise(previewOrError, [request], {
+    onWillExecute: () => {
+      previewing.current = true;
+      generation.current++;
+      setLeft(new Set());
+      setAnswers({});
+      setSending(null);
+      setOutcome(null);
+      finished.current = false;
+    },
+    onData: (data) => {
+      previewing.current = false;
+      if (data.ok) void loadNames(data.data, generation.current);
+    },
+  });
 
-  // `keepView` keeps a shown refusal until the retry settles, so a second 401 does not start the automatic sign-in again.
-  async function load(keepView = false) {
-    const call = ++generation.current;
-    if (!keepView) {
-      setLoading(true);
-      setError(null);
-    }
-    setPreview(null);
-    setLeft(new Set());
-    setAnswers({});
-    setSending(null);
-    setOutcome(null);
-    finished.current = false;
-    const result = await previewCommand(request);
-    if (generation.current !== call) return;
-    setLoading(false);
-    if (!result.ok) {
-      setError(result);
-      return;
-    }
-    setError(null);
-    setPreview(result.data);
-    void loadNames(result.data, call);
+  function retry() {
+    if (!previewing.current) void revalidate();
   }
+  const preview = result?.ok ? result.data : null;
+  const error = result && !result.ok ? result : null;
 
   // Best effort: a failed read keeps the fallback text of the row.
   async function loadNames(data: CommandResponse, call: number) {
@@ -219,20 +217,27 @@ export function AskPreview(props: {
   }
 
   if (error && (needsSignIn(error.code) || error.code === "permission")) {
-    return refusalView(error, () => void load(true));
+    return refusalView(error, retry);
   }
   if (error) {
     const { title, message } = breakdownMissing(request, error) ?? describeError(error);
     return (
-      <List navigationTitle={navigationTitle(request)}>
+      <List
+        isLoading={loading}
+        navigationTitle={navigationTitle}
+        searchBarPlaceholder={loading ? "Wait for the new preview" : "Press Enter to try again"}
+      >
         <List.EmptyView
           icon={Icon.ExclamationMark}
           title={title}
           description={message ?? error.message}
           actions={
-            <ActionPanel>
-              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={() => load()} />
-            </ActionPanel>
+            // No action while the retry loads, so a second Enter does not start one more AI call.
+            loading ? undefined : (
+              <ActionPanel>
+                <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={retry} />
+              </ActionPanel>
+            )
           }
         />
       </List>
@@ -389,6 +394,7 @@ export function AskPreview(props: {
             history={trimHistory([...history, turn])}
             onChanged={onChanged}
             backSteps={backSteps === undefined ? undefined : backSteps + 2}
+            navigationTitle="Ask a Follow-Up"
           />
         }
       />
@@ -479,7 +485,12 @@ export function AskPreview(props: {
 
   return (
     // No filtering: a search that hides every row would show the EmptyView, and Apply must not act on hidden rows.
-    <List isLoading={loading} navigationTitle={navigationTitle(request)} filtering={false}>
+    <List
+      isLoading={loading}
+      navigationTitle={navigationTitle}
+      filtering={false}
+      searchBarPlaceholder="Review the changes from Reassign"
+    >
       {!loading && preview && (
         <List.EmptyView
           icon={Icon.Stars}
@@ -555,6 +566,15 @@ export function AskPreview(props: {
   );
 }
 
+/** The preview call. A throw becomes an ApiError too, as for an apply, so the view shows each failure. */
+function previewOrError(request: Omit<CommandPreviewBody, "apply">): Promise<ApiResult<CommandResponse>> {
+  return previewCommand(request).catch((thrown: unknown): ApiError => ({
+    ok: false,
+    code: "network",
+    message: thrown instanceof Error ? thrown.message : "The preview failed.",
+  }));
+}
+
 /**
  * The text of a breakdown that the server cannot find. It matches the row id of the day, and
  * an edited day of a series has no public id that matches (reassign command-breakdown.ts).
@@ -571,10 +591,6 @@ export function breakdownMissing(
         message: `${error.message} If this day of the series has changes of its own, break it down in Reassign.`,
       }
     : { title: "Break Down cannot find this block", message: error.message };
-}
-
-function navigationTitle(request: Omit<CommandPreviewBody, "apply">): string {
-  return request.mode === "breakdown" ? "Break Down with AI" : "Ask Reassign";
 }
 
 /**

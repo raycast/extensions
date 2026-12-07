@@ -13,7 +13,11 @@ import { refusalView } from "./states";
  * the web app. A row carries no inline edit.
  * Reused as a pushed view from Agenda (⌘F).
  */
-export function SearchView(props: { initialQuery?: string }) {
+export function SearchView(props: {
+  initialQuery?: string;
+  // Only a pushed view sets a title. At the root of Search Blocks, Raycast shows the command title.
+  navigationTitle?: string;
+}) {
   const [text, setText] = useState(props.initialQuery ?? "");
   const query = text.trim();
   // Tag each resolved payload with the query it was issued for. On the
@@ -57,7 +61,7 @@ export function SearchView(props: { initialQuery?: string }) {
       throttle
       searchText={text}
       onSearchTextChange={setText}
-      navigationTitle="Search Blocks"
+      navigationTitle={props.navigationTitle}
       searchBarPlaceholder="Search blocks by name"
     >
       {groups.map(([date, rows]) => (

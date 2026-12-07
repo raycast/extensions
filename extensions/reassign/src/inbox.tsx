@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Color, Icon, Image, Keyboard, launchCommand, LaunchType, List } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Image, Keyboard, List } from "@raycast/api";
 import { useCachedPromise, withAccessToken } from "@raycast/utils";
 import { useRef, useState } from "react";
 import { AgendaNavActions } from "./components/agenda-actions";
@@ -7,6 +7,7 @@ import { refusalView } from "./components/states";
 import { reassignProvider } from "./lib/oauth";
 import { getScheduleWithInbox, manageBacklog } from "./lib/api";
 import { runMutation } from "./lib/feedback";
+import { openCommand } from "./lib/launch";
 import { crossShortcut } from "./lib/shortcuts";
 import { humanDuration, isIsoDate, relativeDayLabel, todayISO } from "./lib/format";
 import {
@@ -154,7 +155,7 @@ function Command() {
           title="Add Idea"
           icon={Icon.Plus}
           shortcut={Keyboard.Shortcut.Common.New}
-          onAction={() => launchCommand({ name: "add", type: LaunchType.UserInitiated })}
+          onAction={() => openCommand("add", "Add Block")}
         />
         <Action
           title="Remove Idea"
@@ -181,7 +182,6 @@ function Command() {
     <List
       isLoading={isLoading}
       isShowingDetail={!isEmpty && showingDetail}
-      navigationTitle="Inbox"
       searchBarPlaceholder="Filter ideas by name, area, activity, or project"
       searchBarAccessory={
         <List.Dropdown tooltip="Filter by priority" value={minPriority} onChange={setMinPriority}>
@@ -224,16 +224,8 @@ function Command() {
           }
           actions={
             <ActionPanel>
-              <Action
-                title="Add Idea"
-                icon={Icon.Plus}
-                onAction={() => launchCommand({ name: "add", type: LaunchType.UserInitiated })}
-              />
-              <Action
-                title="Open Agenda"
-                icon={Icon.List}
-                onAction={() => launchCommand({ name: "agenda", type: LaunchType.UserInitiated })}
-              />
+              <Action title="Add Idea" icon={Icon.Plus} onAction={() => openCommand("add", "Add Block")} />
+              <Action title="Open Agenda" icon={Icon.List} onAction={() => openCommand("agenda", "Agenda")} />
               {nav()}
             </ActionPanel>
           }

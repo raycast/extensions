@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Icon, launchCommand, LaunchType, List } from "@raycast/api";
+import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import { useCachedPromise, useLocalStorage, withAccessToken } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -15,6 +15,7 @@ import { refusalView } from "./components/states";
 import { reassignProvider } from "./lib/oauth";
 import { ApiError, countInbox, getSchedule, getScheduleRange, inboxCountLabel } from "./lib/api";
 import { showApiError } from "./lib/feedback";
+import { openCommand } from "./lib/launch";
 import { crossShortcut } from "./lib/shortcuts";
 import { addDaysISO, relativeDayLabel, todayISO } from "./lib/format";
 import {
@@ -122,7 +123,7 @@ function SearchAction() {
       icon={Icon.MagnifyingGlass}
       // Raycast on Windows binds ctrl+f to the Emacs "move right" key by default.
       shortcut={crossShortcut({ modifiers: ["cmd"], key: "f" }, { modifiers: ["ctrl", "shift"], key: "f" })}
-      target={<SearchView />}
+      target={<SearchView navigationTitle="Search Blocks" />}
     />
   );
 }
@@ -320,11 +321,7 @@ function DayView(props: { scope: AgendaScope; onToggleScope: () => void; kind: K
                   }}
                 />
               )}
-              <Action
-                title="Add Block…"
-                icon={Icon.Plus}
-                onAction={() => launchCommand({ name: "add", type: LaunchType.UserInitiated, context: { date } })}
-              />
+              <Action title="Add Block…" icon={Icon.Plus} onAction={() => openCommand("add", "Add Block", { date })} />
               <OpenInboxAction />
               {navSection()}
             </ActionPanel>
@@ -343,13 +340,7 @@ function OpenInboxAction() {
   const { data } = useCachedPromise(countInbox, []);
   const label = data?.ok ? inboxCountLabel(data.data) : undefined;
   if (!label) return null;
-  return (
-    <Action
-      title={`Open Inbox (${label})`}
-      icon={Icon.Tray}
-      onAction={() => launchCommand({ name: "inbox", type: LaunchType.UserInitiated })}
-    />
-  );
+  return <Action title={`Open Inbox (${label})`} icon={Icon.Tray} onAction={() => openCommand("inbox", "Inbox")} />;
 }
 
 /**
@@ -456,11 +447,7 @@ function WeekView(props: { scope: AgendaScope; onToggleScope: () => void; kind: 
   function placeholderActions(date: string) {
     return (
       <ActionPanel>
-        <Action
-          title="Add Block…"
-          icon={Icon.Plus}
-          onAction={() => launchCommand({ name: "add", type: LaunchType.UserInitiated, context: { date } })}
-        />
+        <Action title="Add Block…" icon={Icon.Plus} onAction={() => openCommand("add", "Add Block", { date })} />
         <Action.OpenInBrowser title="Open Day in Reassign" url={webDayUrl(date)} />
         {navSection()}
       </ActionPanel>

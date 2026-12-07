@@ -86,7 +86,7 @@ export default function Command() {
           <MenuBarExtra.Item
             title={model.current.name || "(untitled)"}
             subtitle={currentSubtitle(model.current, model.now)}
-            onAction={() => launchCommand({ name: "agenda", type: LaunchType.UserInitiated })}
+            onAction={() => openFromMenuBar("agenda", "Agenda")}
           />
           {currentMeeting && (
             <MenuBarExtra.Item
@@ -109,7 +109,7 @@ export default function Command() {
               key={`${event.id}-${event.start}`}
               icon={{ source: Icon.Dot, tintColor: areaColor(event, model.areas) }}
               title={`${clockPart(event.start)}  ${event.name || "(untitled)"}`}
-              onAction={() => launchCommand({ name: "agenda", type: LaunchType.UserInitiated })}
+              onAction={() => openFromMenuBar("agenda", "Agenda")}
             />
           ))}
         </MenuBarExtra.Section>
@@ -122,7 +122,7 @@ export default function Command() {
               icon={{ source: Icon.Dot, tintColor: areaColor(event, model.areas) }}
               title={`${allDayLabel(event) ?? clockPart(event.start)}  ${event.name || "(untitled)"}`}
               subtitle={kindLabel(event)}
-              onAction={() => launchCommand({ name: "agenda", type: LaunchType.UserInitiated })}
+              onAction={() => openFromMenuBar("agenda", "Agenda")}
             />
           ))}
         </MenuBarExtra.Section>
@@ -135,21 +135,13 @@ export default function Command() {
         </MenuBarExtra.Section>
       )}
       <MenuBarExtra.Section>
-        <MenuBarExtra.Item
-          title="Add Block…"
-          icon={Icon.Plus}
-          onAction={() => launchCommand({ name: "add", type: LaunchType.UserInitiated })}
-        />
-        <MenuBarExtra.Item
-          title="Open Agenda"
-          icon={Icon.List}
-          onAction={() => launchCommand({ name: "agenda", type: LaunchType.UserInitiated })}
-        />
+        <MenuBarExtra.Item title="Add Block…" icon={Icon.Plus} onAction={() => openFromMenuBar("add", "Add Block")} />
+        <MenuBarExtra.Item title="Open Agenda" icon={Icon.List} onAction={() => openFromMenuBar("agenda", "Agenda")} />
         {inboxLabel && (
           <MenuBarExtra.Item
             title={`Inbox (${inboxLabel})`}
             icon={Icon.Tray}
-            onAction={() => launchCommand({ name: "inbox", type: LaunchType.UserInitiated })}
+            onAction={() => openFromMenuBar("inbox", "Inbox")}
           />
         )}
         <MenuBarExtra.Item title="Open Reassign" icon={Icon.Globe} onAction={() => open(WEB_BASE)} />
@@ -166,6 +158,15 @@ export default function Command() {
       </MenuBarExtra.Section>
     </MenuBarExtra>
   );
+}
+
+/** The user can turn a command off, and then launchCommand throws. A menu bar shows a HUD, not a toast. */
+async function openFromMenuBar(name: string, label: string) {
+  try {
+    await launchCommand({ name, type: LaunchType.UserInitiated });
+  } catch {
+    await showHUD(`Could not open ${label}`);
+  }
 }
 
 /** Build the static bar title. It never counts down (the bar re-renders on tick). */

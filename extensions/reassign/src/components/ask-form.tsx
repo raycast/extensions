@@ -25,6 +25,8 @@ export function AskForm(props: {
   history?: CommandTurn[];
   onChanged?: () => void;
   backSteps?: number;
+  // Only a pushed form sets a title. At the root of Ask Reassign, Raycast shows the command title.
+  navigationTitle?: string;
 }) {
   const { push } = useNavigation();
   const history = props.history ?? [];
@@ -53,13 +55,14 @@ export function AskForm(props: {
         history={followUp ? history : undefined}
         onChanged={props.onChanged}
         backSteps={props.backSteps}
+        navigationTitle="Ask Reassign"
       />,
     );
   }
 
   return (
     <Form
-      navigationTitle={followUp ? "Ask a Follow-Up" : "Ask Reassign"}
+      navigationTitle={props.navigationTitle}
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Preview Changes" icon={Icon.Stars} onSubmit={submit} />
