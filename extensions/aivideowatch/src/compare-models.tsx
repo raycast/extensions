@@ -1,12 +1,12 @@
-import { Action, ActionPanel, Color, Icon, List, showToast, Toast } from '@raycast/api';
-import { useEffect, useMemo, useState } from 'react';
+import { Action, ActionPanel, Color, Icon, List } from '@raycast/api';
+import { useCachedPromise } from '@raycast/utils';
+import { useMemo, useState } from 'react';
 import {
   fetchModels,
   formatPps,
   formatUsd,
   getModelOffers,
   type ModelRecord,
-  type ModelsResponse,
 } from './lib/api';
 
 const FEATURED_SLUGS = new Set(['seedance-2-5', 'happywan']);
@@ -78,30 +78,8 @@ function ModelOffersView({ model }: { model: ModelRecord }) {
 }
 
 export default function CompareModelsCommand() {
-  const [data, setData] = useState<ModelsResponse | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const { data, isLoading, error, revalidate } = useCachedPromise(fetchModels);
   const [filter, setFilter] = useState<'all' | 'featured' | 'key'>('all');
-
-  useEffect(() => {
-    let active = true;
-    fetchModels()
-      .then((res) => {
-        if (active) setData(res);
-      })
-      .catch((err) => {
-        showToast({
-          style: Toast.Style.Failure,
-          title: 'Failed to load AIVideoWatch models',
-          message: err instanceof Error ? err.message : String(err),
-        });
-      })
-      .finally(() => {
-        if (active) setIsLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const models = useMemo(() => {
     const list = data?.models ?? [];
@@ -134,62 +112,75 @@ export default function CompareModelsCommand() {
         </List.Dropdown>
       }
     >
-      <List.Section
-        title="Verified AI Video Models"
-        subtitle={
-          data
-            ? `${models.length} models · Verified ${data.meta.lastVerifiedAt}`
-            : 'Loading live rates...'
-        }
-      >
-        {models.map((model) => {
-          const cheapestRetail = formatPps(model.cheapestRetailPpsUsd);
-          const cheapestApi = formatPps(model.cheapestApiPpsUsd);
-          const spread =
-            model.arbitrageSpreadMultiple != null ? `${model.arbitrageSpreadMultiple.toFixed(1)}x spread` : null;
+      {error && !data ? (
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Failed to Load AI Video Models"
+          description={error.message || 'Unable to reach AIVideoWatch API. Check your connection and retry.'}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              <Action.OpenInBrowser title="Open AIVideoWatch in Browser" url="https://aivideowatch.com/models" />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <List.Section
+          title="Verified AI Video Models"
+          subtitle={
+            data
+              ? `${models.length} models · Verified ${data.meta.lastVerifiedAt}`
+              : 'Loading live rates...'
+          }
+        >
+          {models.map((model) => {
+            const cheapestRetail = formatPps(model.cheapestRetailPpsUsd);
+            const cheapestApi = formatPps(model.cheapestApiPpsUsd);
+            const spread =
+              model.arbitrageSpreadMultiple != null ? `${model.arbitrageSpreadMultiple.toFixed(1)}x spread` : null;
 
-          return (
-            <List.Item
-              key={model.slug}
-              icon={FEATURED_SLUGS.has(model.slug) ? Icon.Stars : Icon.Video}
-              title={model.name}
-              subtitle={`${model.creatorCompany} · ${model.platformCount} platforms${model.maxResolution ? ` · up to ${model.maxResolution}` : ''}`}
-              keywords={[model.slug, model.creatorCompany, model.family]}
-              accessories={[
-                ...(spread ? [{ tag: { value: spread, color: Color.Blue } }] : []),
-                {
-                  tag: {
-                    value:
-                      model.cheapestRetailPpsUsd != null
-                        ? `Sub ${cheapestRetail}`
-                        : model.cheapestApiPpsUsd != null
-                          ? `API ${cheapestApi}`
-                          : 'Tracking',
-                    color: model.platformCount > 0 ? Color.Green : Color.SecondaryText,
+            return (
+              <List.Item
+                key={model.slug}
+                icon={FEATURED_SLUGS.has(model.slug) ? Icon.Stars : Icon.Video}
+                title={model.name}
+                subtitle={`${model.creatorCompany} · ${model.platformCount} platforms${model.maxResolution ? ` · up to ${model.maxResolution}` : ''}`}
+                keywords={[model.slug, model.creatorCompany, model.family]}
+                accessories={[
+                  ...(spread ? [{ tag: { value: spread, color: Color.Blue } }] : []),
+                  {
+                    tag: {
+                      value:
+                        model.cheapestRetailPpsUsd != null
+                          ? `Sub ${cheapestRetail}`
+                          : model.cheapestApiPpsUsd != null
+                            ? `API ${cheapestApi}`
+                            : 'Tracking',
+                      color: model.platformCount > 0 ? Color.Green : Color.SecondaryText,
+                    },
                   },
-                },
-                ...(model.cheapestApiPpsUsd != null
-                  ? [{ text: `API ${cheapestApi}` }]
-                  : []),
-              ]}
-              actions={
-                <ActionPanel>
-                  <Action.Push
-                    title="Inspect Verified Platform Offers"
-                    icon={Icon.List}
-                    target={<ModelOffersView model={model} />}
-                  />
-                  <Action.OpenInBrowser title="Open on AIVideoWatch" url={model.canonicalUrl} />
-                  <Action.CopyToClipboard
-                    title="Copy Model Summary"
-                    content={`${model.name} (${model.creatorCompany}): Sub from ${cheapestRetail} (${model.cheapestRetailToolName ?? 'N/A'}), API from ${cheapestApi} (${model.cheapestApiToolName ?? 'N/A'}) — ${model.canonicalUrl}`}
-                  />
-                </ActionPanel>
-              }
-            />
-          );
-        })}
-      </List.Section>
+                  ...(model.cheapestApiPpsUsd != null ? [{ text: `API ${cheapestApi}` }] : []),
+                ]}
+                actions={
+                  <ActionPanel>
+                    <Action.Push
+                      title="Inspect Verified Platform Offers"
+                      icon={Icon.List}
+                      target={<ModelOffersView model={model} />}
+                    />
+                    <Action.OpenInBrowser title="Open on AIVideoWatch" url={model.canonicalUrl} />
+                    <Action.CopyToClipboard
+                      title="Copy Model Summary"
+                      content={`${model.name} (${model.creatorCompany}): Sub from ${cheapestRetail} (${model.cheapestRetailToolName ?? 'N/A'}), API from ${cheapestApi} (${model.cheapestApiToolName ?? 'N/A'}) — ${model.canonicalUrl}`}
+                    />
+                    <Action title="Refresh Rates" icon={Icon.ArrowClockwise} onAction={revalidate} />
+                  </ActionPanel>
+                }
+              />
+            );
+          })}
+        </List.Section>
+      )}
     </List>
   );
 }
