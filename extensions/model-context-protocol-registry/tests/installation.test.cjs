@@ -13,7 +13,12 @@ function loadSource(relativePath) {
   });
   const exports = {};
   const api = { Icon: { Terminal: "terminal", Globe: "globe" }, Color: {} };
-  new Function("require", "exports", outputText)((id) => (id === "@raycast/api" ? api : require(id)), exports);
+  const utils = { getFavicon: (url) => ({ source: url }) };
+  new Function("require", "exports", outputText)((id) => {
+    if (id === "@raycast/api") return api;
+    if (id === "@raycast/utils") return utils;
+    return require(id);
+  }, exports);
   return exports;
 }
 
@@ -24,6 +29,15 @@ const { writeMCPConfig } = loadSource("src/shared/mcp.ts");
 const linear = OFFICIAL_ENTRIES.find((entry) => entry.name === "linear");
 const elevenlabs = OFFICIAL_ENTRIES.find((entry) => entry.name === "elevenlabs");
 const kilobat = OFFICIAL_ENTRIES.find((entry) => entry.name === "kilobat-cli");
+
+test("WA Smart Sender keeps its favicon and direct HTTP registry configuration", () => {
+  const entry = OFFICIAL_ENTRIES.find((item) => item.name === "wa-smart-sender");
+  assert.ok(entry);
+  assert.deepEqual(entry.icon, { source: entry.homepage });
+  const server = getRaycastServer(entry);
+  assert.equal(server.transport, "sse");
+  assert.equal(server.url, entry.remoteUrl);
+});
 
 test("Kilobat uses the installed local executable and explains its prerequisites", () => {
   const server = getRaycastServer(kilobat);
