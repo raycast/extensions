@@ -1,4 +1,4 @@
-import { readdir, stat } from "node:fs/promises";
+import { lstat, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { createVersionedStore, isRecord, type KeyValueStore, type VersionedSpec } from "../storage/versioned";
 import { isDestructive, type Workflow } from "./types";
@@ -103,7 +103,9 @@ export async function snapshotFolder(folder: string): Promise<FolderSnapshot> {
   const out: FolderSnapshot = {};
   for (const name of await readdir(folder)) {
     if (PARTIAL.test(name)) continue;
-    const s = await stat(join(folder, name)).catch(() => undefined);
+    // lstat, the way FileKit records its own changes: symbolic links are left out, so their times can't
+    // disagree with what was recorded and make a renamed link look new on every check.
+    const s = await lstat(join(folder, name)).catch(() => undefined);
     if (s?.isFile()) out[name] = s.mtimeMs;
   }
   return out;
