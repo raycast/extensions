@@ -1,5 +1,11 @@
 # OmniFocus Changelog
 
+## [Raycast API 2] - 2026-12-06
+
+### Changed
+
+- The "Clean Up" and "Group By" actions are now "Clean up" and "Group by", following Raycast's title case rules
+
 ## [Polish and cleanup] - 2026-12-04
 
 ### Added

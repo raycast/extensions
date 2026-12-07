@@ -1,0 +1,64 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "baocode-projects",
+  "title": "BaoCode Projects",
+  "description": "Find and reopen saved local and SSH projects in the BaoCode IDE.",
+  "icon": "baocode.png",
+  "author": "ded_secer",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Developer Tools"
+  ],
+  "commands": [
+    {
+      "name": "search-projects",
+      "title": "Search Projects",
+      "subtitle": "BaoCode",
+      "description": "Search pinned, recent, and other saved BaoCode projects.",
+      "keywords": [
+        "project",
+        "folder",
+        "ssh",
+        "remote",
+        "ide"
+      ],
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "dataDirectory",
+      "type": "directory",
+      "required": false,
+      "title": "BaoCode Data Directory",
+      "description": "Leave blank to detect it automatically, or choose the BaoCode data directory that contains the state folder."
+    }
+  ],
+  "scripts": {
+    "dev": "ray develop",
+    "build": "ray build -e dist -o dist",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=22.22.2"
+  },
+  "dependencies": {
+    "@raycast/api": "1.104.25",
+    "@raycast/utils": "2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "22.19.17",
+    "@types/react": "19.0.10",
+    "eslint": "^9.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "5.9.3"
+  }
+}
