@@ -1,6 +1,6 @@
 # Visual Studio Code Changelog
 
-## [Add Grok Build] - {PR_MERGE_DATE}
+## [Add Grok Build] - 2026-12-07
 
 - Add `Grok Build` as a build option (macOS). It shares Cursor's bundle ID and data folder, so both are handled.
 
