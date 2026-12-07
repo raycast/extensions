@@ -17,13 +17,13 @@ import { useState, type ReactNode } from "react";
 import { clearCredentials, getCredentials, parseStoreName, privateAppsUrl, saveCredentials } from "../lib/credentials";
 import { verifyCredentials } from "../lib/ikas";
 
-const STEPS = `1. Mağaza adını yaz ve ⌘O ile ikas'ta Özel Uygulamalar sayfasını aç.
-2. Yeni bir özel uygulama oluştur ve "Erişim İzinleri" bölümünde şunları işaretle:
-   • Ürünler: Görüntüleme ve Düzenleme (Düzenleme stok ve fiyat güncellemek için)
-   • Siparişler: Görüntüleme ve Düzenleme (Düzenleme kargoya vermek ve not eklemek için)
-   • Müşteriler: Görüntüleme (Müşteri Ara için)
-   Ürünler ve Siparişler'de Görüntüleme zorunlu, diğerleri isteğe bağlı.
-3. Client ID ve Client Secret'ı buraya yapıştır. ikas secret'ı yalnızca bir kez gösterir.`;
+const STEPS = `1. Enter your store name and press ⌘O to open Private Apps (Özel Uygulamalar) in ikas.
+2. Create a new private app and tick these under Access Permissions (Erişim İzinleri):
+   • Products: View and Edit (Edit is for updating stock and prices)
+   • Orders: View and Edit (Edit is for shipping orders and adding notes)
+   • Customers: View (for Search Customers)
+   View for Products and Orders is required, the rest is optional.
+3. Paste the Client ID and Client Secret here. ikas shows the secret only once.`;
 
 /** Shows the connect form until the store is connected, then the command itself. */
 export function RequireConnection({ children }: { children: ReactNode }) {
@@ -49,9 +49,9 @@ export function ConnectForm({ onConnected, navigationTitle }: { onConnected: () 
   const { handleSubmit, itemProps, values, setValidationError } = useForm<ConnectValues>({
     validation: {
       storeName: (value) =>
-        parseStoreName(value ?? "") ? undefined : "magazam ya da magazam.myikas.com gibi bir mağaza adı yaz",
-      clientId: (value) => (value?.trim() ? undefined : "ikas'taki Client ID'yi yapıştır"),
-      clientSecret: (value) => (value?.trim() ? undefined : "ikas'taki Client Secret'ı yapıştır"),
+        parseStoreName(value ?? "") ? undefined : "Enter a store name such as mystore or mystore.myikas.com",
+      clientId: (value) => (value?.trim() ? undefined : "Paste the Client ID from ikas"),
+      clientSecret: (value) => (value?.trim() ? undefined : "Paste the Client Secret from ikas"),
     },
     async onSubmit(form) {
       const store = parseStoreName(form.storeName) ?? "";
@@ -59,16 +59,16 @@ export function ConnectForm({ onConnected, navigationTitle }: { onConnected: () 
       const clientSecret = form.clientSecret.trim();
 
       setIsSubmitting(true);
-      const toast = await showToast({ style: Toast.Style.Animated, title: "ikas'a bağlanılıyor…" });
+      const toast = await showToast({ style: Toast.Style.Animated, title: "Connecting to ikas…" });
       try {
         const reportedStore = await verifyCredentials({ storeName: store, clientId, clientSecret });
         await saveCredentials({ storeName: reportedStore || store, clientId, clientSecret });
         toast.style = Toast.Style.Success;
-        toast.title = `${reportedStore || store} bağlandı`;
+        toast.title = `Connected ${reportedStore || store}`;
         onConnected();
       } catch (error) {
         toast.style = Toast.Style.Failure;
-        toast.title = "Bağlanılamadı";
+        toast.title = "Could not connect";
         toast.message = error instanceof Error ? error.message : String(error);
       } finally {
         setIsSubmitting(false);
@@ -79,7 +79,7 @@ export function ConnectForm({ onConnected, navigationTitle }: { onConnected: () 
   function openPrivateApps() {
     const storeName = parseStoreName(values.storeName ?? "");
     if (!storeName) {
-      setValidationError("storeName", "Önce mağaza adını yaz");
+      setValidationError("storeName", "Enter the store name first");
       return;
     }
     open(privateAppsUrl(storeName));
@@ -91,9 +91,10 @@ export function ConnectForm({ onConnected, navigationTitle }: { onConnected: () 
       navigationTitle={navigationTitle}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Bağlan" icon={Icon.Plug} onSubmit={handleSubmit} />
+          <Action.SubmitForm title="Connect" icon={Icon.Plug} onSubmit={handleSubmit} />
           <Action
-            title="ikas'ta Özel Uygulamaları Aç"
+            // eslint-disable-next-line @raycast/prefer-title-case -- ikas writes its name in lowercase
+            title="Open Private Apps in ikas"
             icon={Icon.Globe}
             shortcut={Keyboard.Shortcut.Common.Open}
             onAction={openPrivateApps}
@@ -101,16 +102,16 @@ export function ConnectForm({ onConnected, navigationTitle }: { onConnected: () 
         </ActionPanel>
       }
     >
-      <Form.Description title="Kurulum" text={STEPS} />
+      <Form.Description title="Setup" text={STEPS} />
       <Form.TextField
-        title="Mağaza Adı"
-        placeholder="magazam ya da magazam.myikas.com"
-        info="Panel adresinde .myikas.com'dan önceki kısım."
+        title="Store Name"
+        placeholder="mystore or mystore.myikas.com"
+        info="The part before .myikas.com in your admin address."
         {...itemProps.storeName}
       />
       <Form.Separator />
-      <Form.TextField title="Client ID" placeholder="ikas'tan yapıştır" {...itemProps.clientId} />
-      <Form.PasswordField title="Client Secret" placeholder="ikas'tan yapıştır" {...itemProps.clientSecret} />
+      <Form.TextField title="Client ID" placeholder="Paste from ikas" {...itemProps.clientId} />
+      <Form.PasswordField title="Client Secret" placeholder="Paste from ikas" {...itemProps.clientSecret} />
     </Form>
   );
 }
@@ -118,18 +119,18 @@ export function ConnectForm({ onConnected, navigationTitle }: { onConnected: () 
 export function DisconnectAction() {
   return (
     <Action
-      title="Mağaza Bağlantısını Kes"
+      title="Disconnect Store"
       icon={Icon.Logout}
       style={Action.Style.Destructive}
       onAction={async () => {
         const confirmed = await confirmAlert({
-          title: "ikas mağazanın bağlantısı kesilsin mi?",
-          message: "Client ID ve Client Secret Raycast'ten silinir. Özel uygulama ikas'ta kalır.",
-          primaryAction: { title: "Bağlantıyı Kes", style: Alert.ActionStyle.Destructive },
+          title: "Disconnect your ikas store?",
+          message: "The Client ID and Client Secret are removed from Raycast. The private app stays in ikas.",
+          primaryAction: { title: "Disconnect", style: Alert.ActionStyle.Destructive },
         });
         if (!confirmed) return;
         await clearCredentials();
-        await showToast({ style: Toast.Style.Success, title: "ikas bağlantısı kesildi" });
+        await showToast({ style: Toast.Style.Success, title: "Disconnected from ikas" });
         await popToRoot({ clearSearchBar: true });
       }}
     />

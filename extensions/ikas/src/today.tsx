@@ -21,7 +21,7 @@ const MENU_BAR_ICON = { source: "menubar-icon.png", tintColor: Color.PrimaryText
 
 async function copy(text: string, label: string) {
   await Clipboard.copy(text);
-  await showHUD(`${label} kopyalandı`);
+  await showHUD(`Copied ${label}`);
 }
 
 /** Loads the summary and announces what is new before the menu bar finishes its refresh. */
@@ -32,10 +32,10 @@ async function loadSummary() {
 }
 
 const COMMAND_TITLES = {
-  "search-orders": "Sipariş Ara",
-  "search-products": "Ürün Ara",
-  "search-customers": "Müşteri Ara",
-  "sales-report": "Satış Raporu",
+  "search-orders": "Search Orders",
+  "search-products": "Search Products",
+  "search-customers": "Search Customers",
+  "sales-report": "Sales Report",
 } as const;
 
 /** Opens another command. It fails when the user has disabled that command, so say which one. */
@@ -43,7 +43,7 @@ async function launch(name: keyof typeof COMMAND_TITLES, context?: OrdersLaunchC
   try {
     await launchCommand({ name, type: LaunchType.UserInitiated, context });
   } catch {
-    await showHUD(`"${COMMAND_TITLES[name]}" açılamadı. Raycast ayarlarında komutun açık olduğundan emin ol.`);
+    await showHUD(`Could not open "${COMMAND_TITLES[name]}". Make sure the command is enabled in Raycast Settings.`);
   }
 }
 
@@ -59,10 +59,10 @@ export default function Today() {
   if (error) {
     const needsSetup = error instanceof IkasError && (error.kind === "setup" || error.kind === "auth");
     return (
-      <MenuBarExtra icon={MENU_BAR_ICON} tooltip="ikas: bugünün satışları yüklenemedi" isLoading={isLoading}>
+      <MenuBarExtra icon={MENU_BAR_ICON} tooltip="ikas: could not load today's sales" isLoading={isLoading}>
         <MenuBarExtra.Item title={error.message} icon={Icon.Warning} />
         <MenuBarExtra.Item
-          title={needsSetup ? "ikas Mağazasını Bağla" : "Tekrar Dene"}
+          title={needsSetup ? "Connect ikas Store" : "Try Again"}
           icon={needsSetup ? Icon.Plug : Icon.ArrowClockwise}
           onAction={needsSetup ? () => launch("search-orders") : revalidate}
         />
@@ -72,54 +72,55 @@ export default function Today() {
 
   const count = summary?.orders.length ?? 0;
   const countText = `${count}${summary?.truncated ? "+" : ""}`;
+  const ordersWord = count === 1 && !summary?.truncated ? "order" : "orders";
   const revenue = summary ? formatRevenue(summary.revenue) : "";
 
   return (
     <MenuBarExtra
       icon={MENU_BAR_ICON}
       title={summary ? countText : undefined}
-      tooltip={summary ? `ikas bugün: ${countText} sipariş, ${revenue}` : "ikas"}
+      tooltip={summary ? `ikas today: ${countText} ${ordersWord}, ${revenue}` : "ikas"}
       isLoading={isLoading}
     >
       {summary && (
-        <MenuBarExtra.Section title="Bugün">
+        <MenuBarExtra.Section title="Today">
           <MenuBarExtra.Item
-            title={`${countText} sipariş`}
+            title={`${countText} ${ordersWord}`}
             subtitle={revenue}
             icon={Icon.Cart}
-            tooltip="Bugünün siparişlerini göster. Özeti kopyalamak için ⌥ tuşuna bas."
+            tooltip="Show today's orders. Hold ⌥ to copy the summary."
             onAction={() => launch("search-orders", { date: "today" })}
             alternate={
               <MenuBarExtra.Item
-                title="Bugünün Özetini Kopyala"
+                title="Copy Today's Summary"
                 icon={Icon.Clipboard}
-                onAction={() => copy(`${countText} sipariş, ${revenue}`, "Özet")}
+                onAction={() => copy(`${countText} ${ordersWord}, ${revenue}`, "summary")}
               />
             }
           />
           <MenuBarExtra.Item
-            title={`${summary.waitingShipment} sipariş kargo bekliyor`}
+            title={`${summary.waitingShipment} ${summary.waitingShipment === 1 ? "order" : "orders"} waiting for shipment`}
             icon={summary.waitingShipment > 0 ? Icon.Box : Icon.CheckCircle}
-            tooltip="Kargo bekleyen siparişleri göster. ikas panelini açmak için ⌥ tuşuna bas."
+            tooltip="Show orders waiting for shipment. Hold ⌥ to open the ikas admin."
             onAction={() => launch("search-orders", { packageStatus: "waiting" })}
             alternate={
               ordersPage ? (
-                <MenuBarExtra.Item title="ikas'ta Siparişleri Aç" icon={Icon.Globe} onAction={() => open(ordersPage)} />
+                <MenuBarExtra.Item title="Open Orders in ikas" icon={Icon.Globe} onAction={() => open(ordersPage)} />
               ) : undefined
             }
           />
           {summary.requestCount > 0 && (
             <MenuBarExtra.Item
-              title={`${summary.requestCount} iptal ve iade talebi`}
+              title={`${summary.requestCount} cancellation and return ${summary.requestCount === 1 ? "request" : "requests"}`}
               icon={{ source: Icon.ExclamationMark, tintColor: Color.Red }}
-              tooltip="Yanıt bekleyen iptal ve iade taleplerini göster."
+              tooltip="Show cancellation and return requests waiting for your answer."
               onAction={() => launch("search-orders", { packageStatus: "requests" })}
             />
           )}
         </MenuBarExtra.Section>
       )}
       {summary && summary.orders.length > 0 && (
-        <MenuBarExtra.Section title="Son Siparişler">
+        <MenuBarExtra.Section title="Recent Orders">
           {summary.orders.slice(0, LATEST_COUNT).map((order) => (
             <OrderMenu key={order.id} order={order} ordersPage={ordersPage} />
           ))}
@@ -127,25 +128,25 @@ export default function Today() {
       )}
       <MenuBarExtra.Section>
         <MenuBarExtra.Item
-          title="Sipariş Ara"
+          title="Search Orders"
           icon={Icon.MagnifyingGlass}
           shortcut={{ modifiers: ["cmd"], key: "f" }}
           onAction={() => launch("search-orders")}
         />
         <MenuBarExtra.Item
-          title="Satış Raporu"
+          title="Sales Report"
           icon={Icon.BarChart}
           shortcut={{ modifiers: ["cmd", "shift"], key: "r" }}
           onAction={() => launch("sales-report")}
         />
         <MenuBarExtra.Item
-          title="Müşteri Ara"
+          title="Search Customers"
           icon={Icon.PersonCircle}
           shortcut={{ modifiers: ["cmd", "shift"], key: "m" }}
           onAction={() => launch("search-customers")}
         />
         <MenuBarExtra.Item
-          title="Ürün Ara"
+          title="Search Products"
           icon={Icon.Box}
           shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
           onAction={() => launch("search-products")}
@@ -154,7 +155,7 @@ export default function Today() {
       <MenuBarExtra.Section>
         {admin && (
           <MenuBarExtra.Item
-            title="ikas Panelini Aç"
+            title="Open ikas Admin"
             icon={Icon.Globe}
             shortcut={Keyboard.Shortcut.Common.Open}
             onAction={() => open(admin)}
@@ -162,7 +163,7 @@ export default function Today() {
         )}
         {storefrontUrl && (
           <MenuBarExtra.Item
-            title="Mağazayı Aç"
+            title="Open Storefront"
             icon={Icon.House}
             shortcut={{ modifiers: ["cmd", "opt"], key: "o" }}
             onAction={() => open(storefrontUrl)}
@@ -184,30 +185,28 @@ function OrderMenu({ order, ordersPage }: { order: Order; ordersPage: string | u
     >
       <MenuBarExtra.Item title={orderStatusText(order)} />
       <MenuBarExtra.Item
-        title="Sipariş Numarasını Kopyala"
+        title="Copy Order Number"
         icon={Icon.Clipboard}
-        onAction={() => copy(number, "Sipariş numarası")}
+        onAction={() => copy(number, "order number")}
       />
       {tracking?.trackingNumber && (
         <MenuBarExtra.Item
-          title="Takip Numarasını Kopyala"
+          title="Copy Tracking Number"
           subtitle={tracking.cargoCompany ?? undefined}
           icon={Icon.Clipboard}
-          onAction={() => copy(tracking.trackingNumber ?? "", "Takip numarası")}
+          onAction={() => copy(tracking.trackingNumber ?? "", "tracking number")}
         />
       )}
       {tracking?.trackingLink && (
         <MenuBarExtra.Item
-          title="Kargo Takip Sayfasını Aç"
+          title="Open Tracking Page"
           icon={Icon.Airplane}
           onAction={() => open(tracking.trackingLink ?? "")}
         />
       )}
-      {phone && (
-        <MenuBarExtra.Item title="Telefonu Kopyala" icon={Icon.Phone} onAction={() => copy(phone, "Telefon")} />
-      )}
+      {phone && <MenuBarExtra.Item title="Copy Phone" icon={Icon.Phone} onAction={() => copy(phone, "phone")} />}
       {ordersPage && (
-        <MenuBarExtra.Item title="ikas'ta Siparişleri Aç" icon={Icon.Globe} onAction={() => open(ordersPage)} />
+        <MenuBarExtra.Item title="Open Orders in ikas" icon={Icon.Globe} onAction={() => open(ordersPage)} />
       )}
     </MenuBarExtra.Submenu>
   );

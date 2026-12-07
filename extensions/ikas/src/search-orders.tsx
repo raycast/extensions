@@ -91,7 +91,7 @@ export function SearchOrders({ initialFilters }: { initialFilters: OrderFilters 
       {(orders?.length ?? 0) > 0 && (
         <ActionPanel.Section>
           <Action.CopyToClipboard
-            title="Listedeki Siparişleri Kopyala"
+            title="Copy Listed Orders"
             icon={Icon.CopyClipboard}
             content={ordersAsText(orders ?? [])}
             shortcut={{ modifiers: ["cmd", "shift"], key: "l" }}
@@ -106,22 +106,22 @@ export function SearchOrders({ initialFilters }: { initialFilters: OrderFilters 
     <List
       isLoading={isLoading}
       isShowingDetail={showDetail && !error && (orders?.length ?? 0) > 0}
-      searchBarPlaceholder="Sipariş no, müşteri adı ya da e-posta"
+      searchBarPlaceholder="Order number, customer name or email"
       onSearchTextChange={setSearchText}
       throttle
       pagination={pagination}
       searchBarAccessory={
         <List.Dropdown
-          tooltip="Sipariş Durumu"
+          tooltip="Order Status"
           value={filters.packageStatus ?? "all"}
           onChange={(value) => {
             const next = value === "all" ? undefined : (value as PackageFilter);
             setFilters((current) => (current.packageStatus === next ? current : { ...current, packageStatus: next }));
           }}
         >
-          <List.Dropdown.Item title="Tüm Durumlar" value="all" icon={Icon.List} />
-          <List.Dropdown.Item title="Kargo Bekleyenler" value="waiting" icon={Icon.Box} />
-          <List.Dropdown.Item title="İptal ve İade Talepleri" value="requests" icon={Icon.ExclamationMark} />
+          <List.Dropdown.Item title="All Statuses" value="all" icon={Icon.List} />
+          <List.Dropdown.Item title="Waiting for Shipment" value="waiting" icon={Icon.Box} />
+          <List.Dropdown.Item title="Cancellation and Return Requests" value="requests" icon={Icon.ExclamationMark} />
           {PACKAGE_STATUS_GROUPS.map((group) => (
             <List.Dropdown.Section key={group.title} title={group.title}>
               {group.statuses.map((status) => (
@@ -138,13 +138,13 @@ export function SearchOrders({ initialFilters }: { initialFilters: OrderFilters 
         <>
           <List.EmptyView
             icon={active.length ? Icon.Filter : searchText ? Icon.MagnifyingGlass : Icon.Tray}
-            title={searchText || active.length ? "Sipariş bulunamadı" : "Henüz sipariş yok"}
-            description={active.length ? `Filtreler: ${active.join(", ")}` : undefined}
+            title={searchText || active.length ? "No orders found" : "No orders yet"}
+            description={active.length ? `Filters: ${active.join(", ")}` : undefined}
             actions={<ActionPanel>{filterActions}</ActionPanel>}
           />
           <List.Section
-            title={active.length ? active.join(" · ") : searchText ? "Sonuçlar" : "Son Siparişler"}
-            subtitle={count != null ? `${count} sipariş` : undefined}
+            title={active.length ? active.join(" · ") : searchText ? "Results" : "Recent Orders"}
+            subtitle={count != null ? `${count} ${count === 1 ? "order" : "orders"}` : undefined}
           >
             {(orders ?? []).map((order) => (
               <OrderItem
@@ -180,13 +180,9 @@ function FilterActions({
   const check = (selected: boolean) => (selected ? Icon.CheckCircle : Icon.Circle);
 
   return (
-    <ActionPanel.Section title="Filtreler">
-      <ActionPanel.Submenu
-        title="Tarihe Göre Filtrele"
-        icon={Icon.Calendar}
-        shortcut={{ modifiers: ["cmd"], key: "d" }}
-      >
-        <Action title="Tüm Tarihler" icon={check(!filters.date)} onAction={() => set({ date: undefined })} />
+    <ActionPanel.Section title="Filters">
+      <ActionPanel.Submenu title="Filter by Date" icon={Icon.Calendar} shortcut={{ modifiers: ["cmd"], key: "d" }}>
+        <Action title="All Dates" icon={check(!filters.date)} onAction={() => set({ date: undefined })} />
         {(Object.keys(DATE_PRESETS) as DatePreset[]).map((preset) => (
           <Action
             key={preset}
@@ -196,18 +192,18 @@ function FilterActions({
           />
         ))}
         <Action.Push
-          title="Özel Aralık…"
+          title="Custom Range…"
           icon={check(typeof filters.date === "object")}
           target={<DateRangeForm onSubmit={(range) => set({ date: range })} />}
         />
       </ActionPanel.Submenu>
       <ActionPanel.Submenu
-        title="Ödeme Durumuna Göre Filtrele"
+        title="Filter by Payment Status"
         icon={Icon.CreditCard}
         shortcut={{ modifiers: ["cmd", "shift"], key: "m" }}
       >
         <Action
-          title="Tüm Ödeme Durumları"
+          title="All Payment Statuses"
           icon={check(!filters.paymentStatus)}
           onAction={() => set({ paymentStatus: undefined })}
         />
@@ -221,12 +217,8 @@ function FilterActions({
         ))}
       </ActionPanel.Submenu>
       {tags.length > 0 && (
-        <ActionPanel.Submenu
-          title="Etikete Göre Filtrele"
-          icon={Icon.Tag}
-          shortcut={{ modifiers: ["cmd", "shift"], key: "t" }}
-        >
-          <Action title="Tüm Etiketler" icon={check(!filters.tag)} onAction={() => set({ tag: undefined })} />
+        <ActionPanel.Submenu title="Filter by Tag" icon={Icon.Tag} shortcut={{ modifiers: ["cmd", "shift"], key: "t" }}>
+          <Action title="All Tags" icon={check(!filters.tag)} onAction={() => set({ tag: undefined })} />
           {tags.map((tag) => (
             <Action
               key={tag.id}
@@ -239,13 +231,13 @@ function FilterActions({
       )}
       {channels.length > 1 && (
         <ActionPanel.Submenu
-          title="Satış Kanalına Göre Filtrele"
+          title="Filter by Sales Channel"
           icon={Icon.Store}
           // Not Common.Duplicate: on macOS that is ⌘D, which the date filter already uses.
           shortcut={{ modifiers: ["cmd", "opt"], key: "s" }}
         >
           <Action
-            title="Tüm Satış Kanalları"
+            title="All Sales Channels"
             icon={check(!filters.salesChannel)}
             onAction={() => set({ salesChannel: undefined })}
           />
@@ -261,7 +253,7 @@ function FilterActions({
       )}
       {hasFilters(filters) && (
         <Action
-          title="Filtreleri Temizle"
+          title="Clear Filters"
           icon={Icon.XMarkCircle}
           shortcut={Keyboard.Shortcut.Common.RemoveAll}
           onAction={() => setFilters(() => ({}))}
@@ -290,7 +282,7 @@ function DateRangeForm({ onSubmit }: { onSubmit: (range: { from: number; to: num
       // The next calendar day's midnight, not +24 hours: a daylight saving day is 23 or 25 hours long.
       const to = new Date(values.to.getFullYear(), values.to.getMonth(), values.to.getDate() + 1);
       if (from.getTime() >= to.getTime()) {
-        showToast({ style: Toast.Style.Failure, title: "Başlangıç tarihi bitiş tarihinden önce olmalı" });
+        showToast({ style: Toast.Style.Failure, title: "The start date must be before the end date" });
         return false;
       }
       onSubmit({ from: from.getTime(), to: to.getTime() });
@@ -300,15 +292,15 @@ function DateRangeForm({ onSubmit }: { onSubmit: (range: { from: number; to: num
 
   return (
     <Form
-      navigationTitle="Özel Tarih Aralığı"
+      navigationTitle="Custom Date Range"
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Filtreyi Uygula" icon={Icon.Calendar} onSubmit={handleSubmit} />
+          <Action.SubmitForm title="Apply Filter" icon={Icon.Calendar} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
-      <Form.DatePicker title="Başlangıç" type={Form.DatePicker.Type.Date} {...itemProps.from} />
-      <Form.DatePicker title="Bitiş" type={Form.DatePicker.Type.Date} {...itemProps.to} />
+      <Form.DatePicker title="From" type={Form.DatePicker.Type.Date} {...itemProps.from} />
+      <Form.DatePicker title="To" type={Form.DatePicker.Type.Date} {...itemProps.to} />
     </Form>
   );
 }
@@ -365,17 +357,17 @@ function OrderItem({
         <ActionPanel>
           <ActionPanel.Section>
             <Action.Push
-              title="Siparişi Göster"
+              title="Show Order"
               icon={Icon.Receipt}
               target={<OrderView order={order} storeName={storeName} merchantId={merchantId} onChanged={onChanged} />}
             />
             <Action
-              title={showDetail ? "Paneli Gizle" : "Paneli Göster"}
+              title={showDetail ? "Hide Details" : "Show Details"}
               icon={Icon.Sidebar}
               shortcut={Keyboard.Shortcut.Common.ToggleQuickLook}
               onAction={toggleDetail}
             />
-            <Action title="Paneldeki Alanları Seç" icon={Icon.Gear} onAction={openExtensionPreferences} />
+            <Action title="Choose Detail Fields" icon={Icon.Gear} onAction={openExtensionPreferences} />
           </ActionPanel.Section>
           <OrderActions order={order} storeName={storeName} />
           <OrderWriteActions order={order} onChanged={onChanged} />
@@ -398,14 +390,14 @@ function OrderActions({ order, storeName }: { order: Order; storeName: string | 
     <>
       <ActionPanel.Section>
         <Action.CopyToClipboard
-          title="Sipariş Numarasını Kopyala"
+          title="Copy Order Number"
           icon={Icon.Clipboard}
           content={order.orderNumber ?? ""}
           shortcut={Keyboard.Shortcut.Common.Copy}
         />
         {tracking[0] && (
           <Action.CopyToClipboard
-            title="Takip Numarasını Kopyala"
+            title="Copy Tracking Number"
             icon={Icon.Clipboard}
             content={tracking[0].trackingNumber ?? ""}
             shortcut={{ modifiers: ["cmd", "opt"], key: "k" }}
@@ -413,17 +405,17 @@ function OrderActions({ order, storeName }: { order: Order; storeName: string | 
         )}
         {tracking[0]?.trackingLink && (
           <Action.OpenInBrowser
-            title="Kargo Takip Sayfasını Aç"
+            title="Open Tracking Page"
             icon={Icon.Airplane}
             url={tracking[0].trackingLink}
             shortcut={{ modifiers: ["cmd", "shift"], key: "k" }}
           />
         )}
       </ActionPanel.Section>
-      <ActionPanel.Section title="Müşteri">
+      <ActionPanel.Section title="Customer">
         {order.shippingAddress && (
           <Action.CopyToClipboard
-            title="Teslimat Adresini Kopyala"
+            title="Copy Shipping Address"
             icon={Icon.Pin}
             content={formatAddress(order.shippingAddress)}
             shortcut={{ modifiers: ["cmd", "shift"], key: "a" }}
@@ -431,7 +423,7 @@ function OrderActions({ order, storeName }: { order: Order; storeName: string | 
         )}
         {phone && (
           <Action.CopyToClipboard
-            title="Telefonu Kopyala"
+            title="Copy Phone"
             icon={Icon.Phone}
             content={phone}
             shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
@@ -439,7 +431,7 @@ function OrderActions({ order, storeName }: { order: Order; storeName: string | 
         )}
         {order.customer?.email && (
           <Action.CopyToClipboard
-            title="E-postayı Kopyala"
+            title="Copy Email"
             icon={Icon.Envelope}
             content={order.customer.email}
             shortcut={{ modifiers: ["cmd", "shift"], key: "e" }}
@@ -449,7 +441,8 @@ function OrderActions({ order, storeName }: { order: Order; storeName: string | 
       {admin && (
         <ActionPanel.Section>
           <Action.OpenInBrowser
-            title="ikas'ta Siparişleri Aç"
+            // eslint-disable-next-line @raycast/prefer-title-case -- ikas writes its name in lowercase
+            title="Open Orders in ikas"
             icon={Icon.Globe}
             url={admin}
             shortcut={Keyboard.Shortcut.Common.Open}
@@ -475,45 +468,45 @@ function OrderSummary({ order }: { order: Order }) {
 
   return (
     <>
-      {show.showCustomer && <M.Label title="Müşteri" text={customerName(order)} />}
-      {show.showTotal && <M.Label title="Toplam" text={formatMoney(order.totalFinalPrice, order.currencyCode)} />}
-      {show.showItems && <M.Label title="Ürün" text={`${units} adet`} />}
+      {show.showCustomer && <M.Label title="Customer" text={customerName(order)} />}
+      {show.showTotal && <M.Label title="Total" text={formatMoney(order.totalFinalPrice, order.currencyCode)} />}
+      {show.showItems && <M.Label title="Items" text={String(units)} />}
       {show.showStatus && (
-        <M.TagList title="Durum">
+        <M.TagList title="Status">
           <M.TagList.Item text={orderStatusText(order)} color={orderStatusColor(order)} />
         </M.TagList>
       )}
       {show.showPayment && (
-        <M.TagList title="Ödeme">
+        <M.TagList title="Payment">
           <M.TagList.Item
             text={paymentStatusText(order.orderPaymentStatus)}
             color={paymentStatusColor(order.orderPaymentStatus)}
           />
         </M.TagList>
       )}
-      {show.showOrdered && <M.Label title="Sipariş Tarihi" text={formatDateTime(order.orderedAt)} />}
-      {show.showPhone && phone && <M.Label title="Telefon" text={phone} />}
-      {show.showEmail && order.customer?.email && <M.Label title="E-posta" text={order.customer.email} />}
-      {show.showCity && place && <M.Label title="Şehir" text={place} />}
+      {show.showOrdered && <M.Label title="Ordered" text={formatDateTime(order.orderedAt)} />}
+      {show.showPhone && phone && <M.Label title="Phone" text={phone} />}
+      {show.showEmail && order.customer?.email && <M.Label title="Email" text={order.customer.email} />}
+      {show.showCity && place && <M.Label title="City" text={place} />}
       {show.showTracking &&
         tracking.map((info) =>
           info.trackingLink ? (
             <M.Link
               key={info.packageNumber}
-              title={info.cargoCompany ?? "Kargo Takibi"}
+              title={info.cargoCompany ?? "Tracking"}
               text={info.trackingNumber ?? ""}
               target={info.trackingLink}
             />
           ) : (
             <M.Label
               key={info.packageNumber}
-              title={info.cargoCompany ?? "Kargo Takibi"}
+              title={info.cargoCompany ?? "Tracking"}
               text={info.trackingNumber ?? ""}
             />
           ),
         )}
       {show.showSalesChannel && order.salesChannel?.name && (
-        <M.Label title="Satış Kanalı" text={order.salesChannel.name} />
+        <M.Label title="Sales Channel" text={order.salesChannel.name} />
       )}
     </>
   );
@@ -532,41 +525,37 @@ function OrderFacts({ order }: { order: Order }) {
   const place = address ? [address.district?.name, address.city?.name].filter(Boolean).join(" / ") : "";
   return (
     <>
-      <M.TagList title="Durum">
+      <M.TagList title="Status">
         <M.TagList.Item text={orderStatusText(order)} color={orderStatusColor(order)} />
       </M.TagList>
-      <M.TagList title="Ödeme">
+      <M.TagList title="Payment">
         <M.TagList.Item
           text={paymentStatusText(order.orderPaymentStatus)}
           color={paymentStatusColor(order.orderPaymentStatus)}
         />
       </M.TagList>
       <M.Separator />
-      <M.Label title="Toplam" text={formatMoney(order.totalFinalPrice, order.currencyCode)} />
+      <M.Label title="Total" text={formatMoney(order.totalFinalPrice, order.currencyCode)} />
       <M.Separator />
-      <M.Label title="Müşteri" text={customerName(order)} />
-      {phone && <M.Label title="Telefon" text={phone} />}
-      {order.customer?.email && <M.Label title="E-posta" text={order.customer.email} />}
-      {place && <M.Label title="Şehir" text={place} />}
+      <M.Label title="Customer" text={customerName(order)} />
+      {phone && <M.Label title="Phone" text={phone} />}
+      {order.customer?.email && <M.Label title="Email" text={order.customer.email} />}
+      {place && <M.Label title="City" text={place} />}
       {tracking.map((info) =>
         info.trackingLink ? (
           <M.Link
             key={info.packageNumber}
-            title={info.cargoCompany ?? "Kargo Takibi"}
+            title={info.cargoCompany ?? "Tracking"}
             text={info.trackingNumber ?? ""}
             target={info.trackingLink}
           />
         ) : (
-          <M.Label
-            key={info.packageNumber}
-            title={info.cargoCompany ?? "Kargo Takibi"}
-            text={info.trackingNumber ?? ""}
-          />
+          <M.Label key={info.packageNumber} title={info.cargoCompany ?? "Tracking"} text={info.trackingNumber ?? ""} />
         ),
       )}
       <M.Separator />
-      <M.Label title="Sipariş Tarihi" text={formatDateTime(order.orderedAt)} />
-      {order.salesChannel?.name && <M.Label title="Satış Kanalı" text={order.salesChannel.name} />}
+      <M.Label title="Ordered" text={formatDateTime(order.orderedAt)} />
+      {order.salesChannel?.name && <M.Label title="Sales Channel" text={order.salesChannel.name} />}
     </>
   );
 }
@@ -604,7 +593,7 @@ function OrderView({
     });
   const markdown = [
     `## #${md(order.orderNumber ?? "-")}  ${md(customerName(order))}`,
-    ["|   | Ürün | Adet | Fiyat |", "|:-:|:--|:-:|--:|", ...rows].join("\n"),
+    ["|   | Item | Qty | Price |", "|:-:|:--|:-:|--:|", ...rows].join("\n"),
     order.note ? `> ${md(order.note)}` : "",
   ]
     .filter(Boolean)
@@ -612,7 +601,7 @@ function OrderView({
 
   return (
     <Detail
-      navigationTitle={`Sipariş #${order.orderNumber ?? "-"}`}
+      navigationTitle={`Order #${order.orderNumber ?? "-"}`}
       markdown={markdown}
       metadata={
         <Detail.Metadata>

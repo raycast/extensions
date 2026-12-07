@@ -2,10 +2,10 @@
 
 ## [Initial Version] - {PR_MERGE_DATE}
 
-- Sipariş Ara: siparişleri numara, müşteri adı ya da e-postayla bul; durum, ödeme, tarih, etiket ve satış kanalına göre filtrele.
-- Ürün Ara: varyant ve stok konumuna göre fiyat ve stok.
-- Bugünün Satışları: menü çubuğunda bugünün siparişleri, cirosu ve kargo bekleyenler.
-- Sipariş işlemleri: kargoya hazırla, kargoya ver, teslim edildi, not ekle.
-- Stok ve fiyat güncelleme, az stok filtresi.
-- Müşteri Ara ve Satış Raporu komutları.
-- Menü çubuğunda iptal ve iade talepleri, yeni sipariş ve talep bildirimleri.
+- Search Orders: find orders by number, customer name or email; filter by status, payment, date, tag and sales channel.
+- Search Products: price and stock per variant and stock location.
+- Today's Sales: today's orders, revenue and orders waiting for shipment in the menu bar.
+- Order actions: mark as ready for shipment, ship, mark as delivered, add a note.
+- Stock and price updates, low stock filter.
+- Search Customers and Sales Report commands.
+- Cancellation and return requests in the menu bar, notifications for new orders and requests.

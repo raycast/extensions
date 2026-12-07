@@ -1,38 +1,38 @@
-/** Order filters, matching the ones in the ikas admin order list, with its Turkish labels. */
+/** Order filters, matching the ones in the ikas admin order list. */
 
 import { LOCALE } from "./locale";
 
 export const PACKAGE_STATUSES = {
-  UNFULFILLED: "Oluşturuldu",
-  WAITING_FOR_PACKAGING: "Paketlenmeyi Bekliyor",
-  READY_FOR_SHIPMENT: "Kargoya Hazır",
-  PARTIALLY_READY_FOR_SHIPMENT: "Kısmi Kargoya Hazır",
-  FULFILLED: "Gönderildi",
-  PARTIALLY_FULFILLED: "Kısmi Gönderildi",
-  READY_FOR_PICK_UP: "Teslimata Hazır",
-  DELIVERED: "Teslim Edildi",
-  PARTIALLY_DELIVERED: "Kısmi Teslim Edildi",
-  UNABLE_TO_DELIVER: "Teslim Edilemedi",
-  PLANNED: "Planlandı",
-  CANCELLED: "İptal Edildi",
-  PARTIALLY_CANCELLED: "Kısmi İptal Edildi",
-  CANCEL_REQUESTED: "İptal Talep Edildi",
-  CANCEL_REJECTED: "İptal Talebi Reddedildi",
-  REFUND_REQUESTED: "İade Talep Edildi",
-  REFUND_REQUEST_ACCEPTED: "İade Talebi Onaylandı",
-  REFUND_REJECTED: "İade Talebi Reddedildi",
-  RETURN_PARCEL_WAITING: "Müşteriden İade Kargo Teslimi Bekleniyor",
-  RETURN_IN_TRANSIT: "İade Kargosu Gönderildi",
-  RETURN_DELIVERED: "İade Kargosu Teslim Alındı",
-  RETURN_REJECTED: "İade Reddedildi",
-  REFUNDED: "İade Edildi",
-  PARTIALLY_REFUNDED: "Kısmi İade Edildi",
+  UNFULFILLED: "Created",
+  WAITING_FOR_PACKAGING: "Waiting for Packaging",
+  READY_FOR_SHIPMENT: "Ready for Shipment",
+  PARTIALLY_READY_FOR_SHIPMENT: "Partially Ready for Shipment",
+  FULFILLED: "Shipped",
+  PARTIALLY_FULFILLED: "Partially Shipped",
+  READY_FOR_PICK_UP: "Ready for Pickup",
+  DELIVERED: "Delivered",
+  PARTIALLY_DELIVERED: "Partially Delivered",
+  UNABLE_TO_DELIVER: "Unable to Deliver",
+  PLANNED: "Planned",
+  CANCELLED: "Cancelled",
+  PARTIALLY_CANCELLED: "Partially Cancelled",
+  CANCEL_REQUESTED: "Cancellation Requested",
+  CANCEL_REJECTED: "Cancellation Rejected",
+  REFUND_REQUESTED: "Return Requested",
+  REFUND_REQUEST_ACCEPTED: "Return Request Accepted",
+  REFUND_REJECTED: "Return Request Rejected",
+  RETURN_PARCEL_WAITING: "Waiting for Return Parcel",
+  RETURN_IN_TRANSIT: "Return in Transit",
+  RETURN_DELIVERED: "Return Received",
+  RETURN_REJECTED: "Return Rejected",
+  REFUNDED: "Refunded",
+  PARTIALLY_REFUNDED: "Partially Refunded",
 } as const satisfies Record<string, string>;
 
 /** Statuses grouped the way the ikas admin lists them. */
 export const PACKAGE_STATUS_GROUPS: { title: string; statuses: (keyof typeof PACKAGE_STATUSES)[] }[] = [
   {
-    title: "Kargo",
+    title: "Shipping",
     statuses: [
       "UNFULFILLED",
       "WAITING_FOR_PACKAGING",
@@ -47,11 +47,11 @@ export const PACKAGE_STATUS_GROUPS: { title: string; statuses: (keyof typeof PAC
     ],
   },
   {
-    title: "İptal",
+    title: "Cancellation",
     statuses: ["CANCELLED", "PARTIALLY_CANCELLED", "CANCEL_REQUESTED", "CANCEL_REJECTED"],
   },
   {
-    title: "İade",
+    title: "Returns",
     statuses: [
       "REFUND_REQUESTED",
       "REFUND_REQUEST_ACCEPTED",
@@ -79,25 +79,25 @@ export const WAITING_FOR_SHIPMENT = [
 export const OPEN_REQUESTS = ["CANCEL_REQUESTED", "REFUND_REQUESTED"];
 
 export const PAYMENT_STATUSES = {
-  PAID: "Ödeme Alındı",
-  WAITING: "Ödeme Bekleniyor",
-  PARTIALLY_PAID: "Kısmi Ödendi",
-  FAILED: "Ödeme Başarısız",
-  REFUNDED: "Ödeme İade Edildi",
-  OVER_PAID: "Fazla Ödeme Alındı",
+  PAID: "Paid",
+  WAITING: "Awaiting Payment",
+  PARTIALLY_PAID: "Partially Paid",
+  FAILED: "Payment Failed",
+  REFUNDED: "Payment Refunded",
+  OVER_PAID: "Overpaid",
 } as const satisfies Record<string, string>;
 
 export const DATE_PRESETS = {
-  today: "Bugün",
-  yesterday: "Dün",
-  thisWeek: "Bu Hafta",
-  lastWeek: "Geçen Hafta",
-  thisMonth: "Bu Ay",
-  lastMonth: "Geçen Ay",
-  last7Days: "Son 7 Gün",
-  last30Days: "Son 30 Gün",
-  last3Months: "Son 3 Ay",
-  thisYear: "Bu Yıl",
+  today: "Today",
+  yesterday: "Yesterday",
+  thisWeek: "This Week",
+  lastWeek: "Last Week",
+  thisMonth: "This Month",
+  lastMonth: "Last Month",
+  last7Days: "Last 7 Days",
+  last30Days: "Last 30 Days",
+  last3Months: "Last 3 Months",
+  thisYear: "This Year",
 } as const;
 
 export type DatePreset = keyof typeof DATE_PRESETS;
@@ -205,8 +205,8 @@ export function dateLabel(date: DatePreset | DateRange): string {
 }
 
 export function packageLabel(status: PackageFilter): string {
-  if (status === "waiting") return "Kargo Bekleyenler";
-  if (status === "requests") return "İptal ve İade Talepleri";
+  if (status === "waiting") return "Waiting for Shipment";
+  if (status === "requests") return "Cancellation and Return Requests";
   return PACKAGE_STATUSES[status];
 }
 

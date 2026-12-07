@@ -1,33 +1,33 @@
 # ikas
 
-[ikas](https://ikas.com) mağazanın siparişlerini ve ürünlerini ara, bugünün satışlarını menü çubuğunda gör; paneli açmadan.
+Search the orders and products of your [ikas](https://ikas.com) store and see today's sales in the menu bar, without opening the admin.
 
-> Bu resmi bir eklenti değildir. ikas tarafından yapılmamış, onaylanmamış ve desteklenmemektedir.
+> This is not an official extension. It is not made, endorsed or supported by ikas.
 
-## Komutlar
+## Commands
 
-- **Sipariş Ara**: siparişi numarası, müşteri adı ya da e-postasıyla bul. Durum, ödeme, tarih, etiket ve satış kanalına göre filtrele. Takip numarasını, teslimat adresini, telefonu ya da e-postayı kopyala, kargo takip sayfasını aç. Siparişi kargoya hazır ya da gönderildi olarak işaretle, takip numarası gir, teslim edildi yap, zaman akışına not ekle. Listedeki siparişleri adres ve ürünleriyle tek seferde kopyala. Sağ panelde hangi bilgilerin görüneceğini eklentinin ayarlarından seçebilirsin.
-- **Ürün Ara**: ad, SKU ya da barkodla ara; her varyantın fiyatını ve stok konumlarına göre stoğunu gör, ürün sayfasını aç. Az stoklu ve stokta olmayan ürünleri listele, varyantın stoğunu ve fiyatını güncelle.
-- **Müşteri Ara**: müşteriyi adı, e-postası ya da telefonuyla bul; sipariş sayısı, toplam harcama, ortalama sepet ve tüm siparişleri.
-- **Satış Raporu**: bugün, bu hafta ve bu ayın cirosu, sipariş sayısı ve ortalama sepeti, önceki dönemin aynı süresine göre değişimle. Ayın en çok satan ürünleri.
-- **Bugünün Satışları**: bugünkü sipariş sayısı menü çubuğunda; ciro, son siparişler, kargo bekleyenler ve yanıt bekleyen iptal ve iade talepleri. 10 dakikada bir yenilenir; yeni sipariş ve talep gelince macOS bildirimi gösterir.
+- **Search Orders**: find an order by number, customer name or email. Filter by status, payment, date, tag and sales channel. Copy the tracking number, shipping address, phone or email, and open the carrier's tracking page. Mark the order as ready for shipment or shipped, enter a tracking number, mark it as delivered and add a note to its timeline. Copy the listed orders with their addresses and items in one go. Choose which fields the side panel shows in the extension's preferences.
+- **Search Products**: search by name, SKU or barcode; see each variant's price and its stock at each stock location, and open the product page. List products that are low on stock or out of stock, and update a variant's stock and price.
+- **Search Customers**: find a customer by name, email or phone; see their order count, total spent, average order and all their orders.
+- **Sales Report**: revenue, order count and average order for today, this week and this month, with the change against the same stretch of the period before. This month's top selling products.
+- **Today's Sales**: today's order count in the menu bar, with revenue, the latest orders, orders waiting for shipment and cancellation and return requests waiting for an answer. Refreshes every 10 minutes and shows a macOS notification when a new order or request comes in.
 
-## Kurulum
+## Setup
 
-Eklenti mağazana, kendi ikas panelinde oluşturduğun özel bir uygulama üzerinden bağlanır. Neleri yapabileceğini o uygulamaya verdiğin izinler belirler; mağazada değişiklik yapan her işlem bir formdan ya da onay penceresinden geçer. Bir komutu ilk açtığında kısa bir form adım adım yol gösterir:
+The extension connects to your store through a private app you create in your own ikas admin. The permissions you give that app decide what the extension can do, and every action that changes something in your store goes through a form or a confirmation first. The first time you open a command, a short form walks you through it:
 
-1. Mağaza adını (`.myikas.com`'dan önceki kısım) yaz ve `⌘O`'ya bas. ikas'ta **Uygulamalar > Uygulamalarım > Özel Uygulamalar** açılır.
-2. Yeni bir özel uygulama oluştur. **Erişim İzinleri** bölümünde şunları işaretle:
+1. Enter your store name (the part before `.myikas.com`) and press `⌘O`. This opens **Apps > My Apps > Private Apps** (**Uygulamalar > Uygulamalarım > Özel Uygulamalar**) in ikas.
+2. Create a new private app. Under **Access Permissions** (**Erişim İzinleri**), tick:
 
-   | Bölüm | Görüntüleme | Düzenleme |
+   | Section | View | Edit |
    |---|---|---|
-   | Ürünler | Zorunlu | Stok ve fiyat güncellemek için |
-   | Siparişler | Zorunlu | Kargoya vermek, durum değiştirmek ve not eklemek için |
-   | Müşteriler | Müşteri Ara için | Gerekmez |
+   | Products (Ürünler) | Required | To update stock and prices |
+   | Orders (Siparişler) | Required | To ship orders, change their status and add notes |
+   | Customers (Müşteriler) | For Search Customers | Not needed |
 
-   Kampanyalar, Envanter ve Online Mağaza izinleri gerekmez. İzinleri sonradan değiştirirsen eklentiyi yeniden bağlaman gerekmez.
-3. **Client ID** ve **Client Secret**'ı forma yapıştır, **Bağlan**'a bas. ikas secret'ı yalnızca bir kez gösterir.
+   Campaigns, Inventory and Online Store permissions are not needed. If you change the permissions later, you do not need to reconnect the extension.
+3. Paste the **Client ID** and **Client Secret** into the form and press **Connect**. ikas shows the secret only once.
 
-Eklenti bilgileri kaydetmeden önce bağlantıyı ve izinleri dener; eksik bir şey varsa ne olduğunu söyler.
+Before saving anything, the extension tests the connection and the permissions, and tells you what is missing if something is.
 
-Bilgiler ve erişim anahtarı Raycast'in şifreli yerel deposunda tutulur ve yalnızca `api.myikas.com`'a gönderilir. Silmek için işlem menüsünden **Mağaza Bağlantısını Kes**'i kullan.
+The credentials and the access token are kept in Raycast's encrypted local storage and are only sent to `api.myikas.com`. To remove them, use **Disconnect Store** from the action panel.

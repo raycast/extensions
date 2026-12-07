@@ -46,17 +46,17 @@ export async function notifyChanges(summary: TodaySummary): Promise<void> {
       if (fresh.length === 1) {
         const order = fresh[0];
         await notify(
-          `Yeni sipariş #${order.orderNumber ?? "-"}`,
+          `New order #${order.orderNumber ?? "-"}`,
           `${customerName(order)} · ${formatMoney(order.totalFinalPrice, order.currencyCode)}`,
         );
       } else if (fresh.length > 1) {
-        await notify(`${fresh.length} yeni sipariş`, fresh.map((order) => `#${order.orderNumber ?? "-"}`).join(", "));
+        await notify(`${fresh.length} new orders`, fresh.map((order) => `#${order.orderNumber ?? "-"}`).join(", "));
       }
     }
     if (prefs.notifyRequests) {
       const known = new Set(seen.requestIds);
       for (const request of summary.requests.filter((item) => !known.has(item.id)).slice(0, 3)) {
-        const status = PACKAGE_STATUSES[request.orderPackageStatus as keyof typeof PACKAGE_STATUSES] ?? "Talep";
+        const status = PACKAGE_STATUSES[request.orderPackageStatus as keyof typeof PACKAGE_STATUSES] ?? "Request";
         const name =
           request.customer?.fullName ||
           [request.shippingAddress?.firstName, request.shippingAddress?.lastName].filter(Boolean).join(" ");

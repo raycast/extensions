@@ -28,7 +28,7 @@ function SearchCustomers() {
     <List
       isLoading={isLoading}
       isShowingDetail={!error && (customers?.length ?? 0) > 0}
-      searchBarPlaceholder="Müşteri adı, e-posta ya da telefon"
+      searchBarPlaceholder="Customer name, email or phone"
       onSearchTextChange={setSearchText}
       throttle
     >
@@ -38,9 +38,9 @@ function SearchCustomers() {
         <>
           <List.EmptyView
             icon={searchText ? Icon.MagnifyingGlass : Icon.PersonCircle}
-            title={searchText ? "Müşteri bulunamadı" : "Henüz müşteri yok"}
+            title={searchText ? "No customers found" : "No customers yet"}
           />
-          <List.Section title={searchText ? "Sonuçlar" : "Son Güncellenenler"}>
+          <List.Section title={searchText ? "Results" : "Recently Updated"}>
             {(customers ?? []).map((customer) => (
               <CustomerItem key={customer.id} customer={customer} />
             ))}
@@ -76,27 +76,27 @@ function CustomerItem({ customer }: { customer: Customer }) {
         <List.Item.Detail
           metadata={
             <M>
-              <M.Label title="Sipariş Sayısı" text={String(orders)} />
+              <M.Label title="Orders" text={String(orders)} />
               {/* ikas reports the total in the store's currency. */}
-              <M.Label title="Toplam Harcama" text={formatMoney(customer.totalOrderPrice ?? 0, "TRY")} />
+              <M.Label title="Total Spent" text={formatMoney(customer.totalOrderPrice ?? 0, "TRY")} />
               {orders > 0 && (
-                <M.Label title="Ortalama Sepet" text={formatMoney((customer.totalOrderPrice ?? 0) / orders, "TRY")} />
+                <M.Label title="Average Order" text={formatMoney((customer.totalOrderPrice ?? 0) / orders, "TRY")} />
               )}
-              <M.Label title="Son Sipariş" text={formatDateTime(customer.lastOrderDate)} />
-              <M.Label title="İlk Sipariş" text={formatDateTime(customer.firstOrderDate)} />
+              <M.Label title="Last Order" text={formatDateTime(customer.lastOrderDate)} />
+              <M.Label title="First Order" text={formatDateTime(customer.firstOrderDate)} />
               <M.Separator />
-              {customer.phone && <M.Label title="Telefon" text={customer.phone} />}
-              {customer.email && <M.Label title="E-posta" text={customer.email} />}
-              {city && <M.Label title="Şehir" text={city} />}
-              <M.Label title="Kayıt Tarihi" text={formatDateTime(customer.createdAt)} />
+              {customer.phone && <M.Label title="Phone" text={customer.phone} />}
+              {customer.email && <M.Label title="Email" text={customer.email} />}
+              {city && <M.Label title="City" text={city} />}
+              <M.Label title="Signed Up" text={formatDateTime(customer.createdAt)} />
               {(customer.tags ?? []).length > 0 && (
-                <M.TagList title="Etiketler">
+                <M.TagList title="Tags">
                   {(customer.tags ?? []).map((tag) => (
                     <M.TagList.Item key={tag.name} text={tag.name} />
                   ))}
                 </M.TagList>
               )}
-              {customer.note && <M.Label title="Not" text={customer.note} />}
+              {customer.note && <M.Label title="Note" text={customer.note} />}
             </M>
           }
         />
@@ -104,13 +104,13 @@ function CustomerItem({ customer }: { customer: Customer }) {
       actions={
         <ActionPanel>
           <Action.Push
-            title="Siparişlerini Göster"
+            title="Show Orders"
             icon={Icon.Receipt}
             target={<SearchOrders initialFilters={{ customer: { id: customer.id, name } }} />}
           />
           {customer.phone && (
             <Action.CopyToClipboard
-              title="Telefonu Kopyala"
+              title="Copy Phone"
               icon={Icon.Phone}
               content={customer.phone}
               shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
@@ -118,14 +118,14 @@ function CustomerItem({ customer }: { customer: Customer }) {
           )}
           {customer.email && (
             <Action.CopyToClipboard
-              title="E-postayı Kopyala"
+              title="Copy Email"
               icon={Icon.Envelope}
               content={customer.email}
               shortcut={{ modifiers: ["cmd", "shift"], key: "e" }}
             />
           )}
           <Action.CopyToClipboard
-            title="Adını Kopyala"
+            title="Copy Name"
             icon={Icon.Clipboard}
             content={name}
             shortcut={Keyboard.Shortcut.Common.Copy}

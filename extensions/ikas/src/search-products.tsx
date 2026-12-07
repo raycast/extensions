@@ -66,14 +66,14 @@ function SearchProducts() {
     <List
       isLoading={isLoading}
       isShowingDetail={!error && (products?.length ?? 0) > 0}
-      searchBarPlaceholder="Ürün adı, SKU ya da barkod"
+      searchBarPlaceholder="Product name, SKU or barcode"
       onSearchTextChange={setSearchText}
       throttle
       searchBarAccessory={
-        <List.Dropdown tooltip="Stok" value={stockView} onChange={(value) => setStockView(value as StockView)}>
-          <List.Dropdown.Item title="Tüm Ürünler" value="all" icon={Icon.List} />
-          <List.Dropdown.Item title={`Az Stoklu (${limit} ve altı)`} value="low" icon={Icon.ExclamationMark} />
-          <List.Dropdown.Item title="Stokta Olmayanlar" value="out" icon={Icon.XMarkCircle} />
+        <List.Dropdown tooltip="Stock" value={stockView} onChange={(value) => setStockView(value as StockView)}>
+          <List.Dropdown.Item title="All Products" value="all" icon={Icon.List} />
+          <List.Dropdown.Item title={`Low Stock (${limit} or Fewer)`} value="low" icon={Icon.ExclamationMark} />
+          <List.Dropdown.Item title="Out of Stock" value="out" icon={Icon.XMarkCircle} />
         </List.Dropdown>
       }
     >
@@ -83,17 +83,17 @@ function SearchProducts() {
         <>
           <List.EmptyView
             icon={searchText ? Icon.MagnifyingGlass : Icon.Box}
-            title={searchText ? "Ürün bulunamadı" : "Henüz ürün yok"}
+            title={searchText ? "No products found" : "No products yet"}
           />
           <List.Section
             title={
               stockView === "low"
-                ? "Az Stoklu"
+                ? "Low Stock"
                 : stockView === "out"
-                  ? "Stokta Olmayanlar"
+                  ? "Out of Stock"
                   : searchText
-                    ? "Sonuçlar"
-                    : "Son Güncellenenler"
+                    ? "Results"
+                    : "Recently Updated"
             }
           >
             {(products ?? []).map((product) => (
@@ -148,7 +148,7 @@ function ProductItem({
       accessories={[
         {
           tag: {
-            value: stock > 0 ? `${stock} stokta` : "Stokta yok",
+            value: stock > 0 ? `${stock} in stock` : "Out of stock",
             color: stock > 0 ? Color.Green : Color.Red,
           },
         },
@@ -156,10 +156,10 @@ function ProductItem({
       detail={<List.Item.Detail markdown={productMarkdown(product, merchantId, locationNames)} />}
       actions={
         <ActionPanel>
-          {productUrl && <Action.OpenInBrowser title="Ürün Sayfasını Aç" icon={Icon.Globe} url={productUrl} />}
+          {productUrl && <Action.OpenInBrowser title="Open Product Page" icon={Icon.Globe} url={productUrl} />}
           {productUrl && (
             <Action.CopyToClipboard
-              title="Ürün Linkini Kopyala"
+              title="Copy Product Link"
               icon={Icon.Link}
               content={productUrl}
               shortcut={{ modifiers: ["cmd", "shift"], key: "l" }}
@@ -167,15 +167,15 @@ function ProductItem({
           )}
           {firstPrice && (
             <Action.CopyToClipboard
-              title="Fiyatı Kopyala"
+              title="Copy Price"
               icon={Icon.Coins}
               content={formatMoney(firstPrice.price, firstPrice.currency)}
             />
           )}
-          <Action.CopyToClipboard title="Ürün Adını Kopyala" icon={Icon.Clipboard} content={product.name} />
+          <Action.CopyToClipboard title="Copy Product Name" icon={Icon.Clipboard} content={product.name} />
           {sku && (
             <Action.CopyToClipboard
-              title="SKU'yu Kopyala"
+              title="Copy SKU"
               icon={Icon.BarCode}
               content={sku}
               shortcut={Keyboard.Shortcut.Common.Copy}
@@ -183,21 +183,22 @@ function ProductItem({
           )}
           {admin && (
             <Action.OpenInBrowser
-              title="ikas Panelini Aç"
+              // eslint-disable-next-line @raycast/prefer-title-case -- ikas writes its name in lowercase
+              title="Open ikas Admin"
               icon={Icon.Globe}
               url={admin}
               shortcut={Keyboard.Shortcut.Common.Open}
             />
           )}
-          <ActionPanel.Section title="Düzenle">
+          <ActionPanel.Section title="Edit">
             <Action.Push
-              title="Stok Güncelle"
+              title="Update Stock"
               icon={Icon.Box}
               shortcut={{ modifiers: ["cmd", "opt"], key: "s" }}
               target={<StockForm product={product} locations={locations} onChanged={onChanged} />}
             />
             <Action.Push
-              title="Fiyat Güncelle"
+              title="Update Price"
               icon={Icon.Coins}
               shortcut={{ modifiers: ["cmd", "shift"], key: "f" }}
               target={<PriceForm product={product} onChanged={onChanged} />}
@@ -228,7 +229,7 @@ function productMarkdown(product: Product, merchantId: string | undefined, locat
       .map((stock) => `${md(locationNames.get(stock.stockLocationId) ?? "?")}: ${stock.stockCount}`)
       .join(", ");
     const stockText = `${variantStock(variant)}${showLocations && perLocation ? ` (${perLocation})` : ""}`;
-    const label = md(variantLabel(variant)) + (variant.isActive ? "" : " *(pasif)*");
+    const label = md(variantLabel(variant)) + (variant.isActive ? "" : " *(inactive)*");
     return `| ${label} | ${md(variant.sku ?? "-")} | ${priceText} | ${stockText} |`;
   });
 
@@ -236,7 +237,7 @@ function productMarkdown(product: Product, merchantId: string | undefined, locat
     `## ${md(product.name)}`,
     product.brand?.name ? `*${md(product.brand.name)}*` : "",
     image ? `![](${image}?raycast-height=180)` : "",
-    "| Varyant | SKU | Fiyat | Stok |\n|---|---|---|---|\n" + rows.join("\n"),
+    "| Variant | SKU | Price | Stock |\n|---|---|---|---|\n" + rows.join("\n"),
   ]
     .filter(Boolean)
     .join("\n\n");

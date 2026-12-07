@@ -69,22 +69,22 @@ async function loadReport(): Promise<Report> {
   const periods: Period[] = [
     {
       key: "today",
-      title: "Bugün",
-      against: "dünün aynı saatine göre",
+      title: "Today",
+      against: "vs. yesterday at the same hour",
       current: between(today.getTime(), now.getTime() + 60_000),
       previous: between(yesterday.getTime(), yesterday.getTime() + elapsed(today)),
     },
     {
       key: "week",
-      title: "Bu Hafta",
-      against: "geçen haftanın aynı dönemine göre",
+      title: "This Week",
+      against: "vs. the same stretch of last week",
       current: between(week.getTime(), now.getTime() + 60_000),
       previous: between(lastWeek.getTime(), lastWeek.getTime() + elapsed(week)),
     },
     {
       key: "month",
-      title: "Bu Ay",
-      against: "geçen ayın aynı dönemine göre",
+      title: "This Month",
+      against: "vs. the same stretch of last month",
       current: between(month.getTime(), now.getTime() + 60_000),
       previous: between(lastMonth.getTime(), lastMonthEnd),
     },
@@ -115,7 +115,7 @@ function mainCurrency(revenue: Record<string, number>): string {
 }
 
 function change(current: number, previous: number): List.Item.Accessory | undefined {
-  if (previous === 0) return current > 0 ? { tag: { value: "yeni", color: Color.Green } } : undefined;
+  if (previous === 0) return current > 0 ? { tag: { value: "new", color: Color.Green } } : undefined;
   const percent = ((current - previous) / previous) * 100;
   const text = `${percent >= 0 ? "+" : ""}${percent.toLocaleString(LOCALE, { maximumFractionDigits: 0 })}%`;
   return { tag: { value: text, color: percent >= 0 ? Color.Green : Color.Red } };
@@ -134,7 +134,7 @@ function SalesReport() {
 
   const actions = (
     <ActionPanel>
-      <Action title="Yenile" icon={Icon.ArrowClockwise} onAction={revalidate} />
+      <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />
       <ActionPanel.Section>
         <DisconnectAction />
       </ActionPanel.Section>
@@ -142,11 +142,13 @@ function SalesReport() {
   );
 
   return (
-    <List isLoading={isLoading} searchBarPlaceholder="Dönem ya da ürün ara">
+    <List isLoading={isLoading} searchBarPlaceholder="Search periods or products">
       {report && (
         <List.Section
-          title="Ciro"
-          subtitle={report.truncated ? "Sipariş çok fazla, sonuçlar eksik olabilir" : "iptal ve iadeler hariç"}
+          title="Revenue"
+          subtitle={
+            report.truncated ? "Too many orders, the numbers may be incomplete" : "excluding cancellations and refunds"
+          }
         >
           {report.periods.map((period) => {
             const revenue = sumRevenue(period.current);
@@ -164,12 +166,15 @@ function SalesReport() {
                 subtitle={formatRevenue(revenue)}
                 icon={Icon.BarChart}
                 accessories={[
-                  { text: `${count} sipariş`, tooltip: `Önceki dönem: ${period.previous.length} sipariş` },
                   {
-                    text: inCurrency ? `ort. ${formatMoney(average, currency)}` : undefined,
-                    tooltip: "Ortalama sepet tutarı",
+                    text: `${count} ${count === 1 ? "order" : "orders"}`,
+                    tooltip: `Previous period: ${period.previous.length} ${period.previous.length === 1 ? "order" : "orders"}`,
                   },
-                  ...(delta ? [{ ...delta, tooltip: `Ciro, ${period.against}` }] : []),
+                  {
+                    text: inCurrency ? `avg. ${formatMoney(average, currency)}` : undefined,
+                    tooltip: "Average order value",
+                  },
+                  ...(delta ? [{ ...delta, tooltip: `Revenue, ${period.against}` }] : []),
                 ]}
                 actions={actions}
               />
@@ -178,14 +183,14 @@ function SalesReport() {
         </List.Section>
       )}
       {report && report.topProducts.length > 0 && (
-        <List.Section title="Bu Ayın En Çok Satanları">
+        <List.Section title="Top Sellers This Month">
           {report.topProducts.map((product, index) => (
             <List.Item
               key={`${product.name}-${product.currency}`}
               title={product.name}
               icon={{ source: Icon.Trophy, tintColor: index < 3 ? Color.Yellow : Color.SecondaryText }}
               accessories={[
-                { text: `${product.quantity} adet` },
+                { text: `${product.quantity} sold` },
                 { text: formatMoney(product.revenue, product.currency) },
               ]}
               actions={actions}

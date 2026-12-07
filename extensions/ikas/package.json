@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "ikas",
   "title": "ikas",
-  "description": "ikas mağazanın siparişlerini ve ürünlerini ara, bugünün satışlarını menü çubuğundan takip et. Resmi değildir, ikas ile bağlantılı değildir.",
+  "description": "Search the orders, products and customers of your ikas store and follow today's sales from the menu bar. Unofficial, not affiliated with ikas.",
   "icon": "icon.png",
   "author": "merttopuz",
   "platforms": [
@@ -15,39 +15,39 @@
   "keywords": [
     "e-commerce",
     "ikas",
-    "kargo",
-    "müşteri",
     "orders",
-    "rapor",
-    "satış",
+    "products",
+    "customers",
+    "inventory",
+    "stock",
+    "shipping",
+    "sales",
+    "report",
     "shop",
-    "sipariş",
-    "stok",
-    "store",
-    "ürün"
+    "store"
   ],
   "license": "MIT",
   "commands": [
     {
       "name": "search-orders",
-      "title": "Sipariş Ara",
+      "title": "Search Orders",
       "subtitle": "ikas",
-      "description": "Siparişi numarası, müşteri adı ya da e-postasıyla bul; takip numarasını, adresi ya da telefonu kopyala.",
+      "description": "Find an order by number, customer name or email and copy its tracking number, address or phone.",
       "mode": "view"
     },
     {
       "name": "search-products",
-      "title": "Ürün Ara",
+      "title": "Search Products",
       "subtitle": "ikas",
-      "description": "Bir ürünün ve varyantlarının fiyatını ve stok konumlarına göre stoğunu gör.",
+      "description": "See the price of a product and its variants, and its stock at each stock location.",
       "mode": "view",
       "preferences": [
         {
           "name": "lowStockThreshold",
           "type": "textfield",
           "required": false,
-          "title": "Az Stok Sınırı",
-          "description": "Bu adet ve altındaki ürünler Az Stoklu filtresinde görünür.",
+          "title": "Low Stock Limit",
+          "description": "Products with this many or fewer in stock show in the Low Stock filter.",
           "default": "5",
           "placeholder": "5"
         }
@@ -55,23 +55,23 @@
     },
     {
       "name": "search-customers",
-      "title": "Müşteri Ara",
+      "title": "Search Customers",
       "subtitle": "ikas",
-      "description": "Müşteriyi adı, e-postası ya da telefonuyla bul; sipariş sayısını, harcamasını ve siparişlerini gör.",
+      "description": "Find a customer by name, email or phone and see their order count, spending and orders.",
       "mode": "view"
     },
     {
       "name": "sales-report",
-      "title": "Satış Raporu",
+      "title": "Sales Report",
       "subtitle": "ikas",
-      "description": "Bugün, bu hafta ve bu ayın cirosu, sipariş sayısı ve ortalama sepeti; önceki dönemle kıyaslı. Ayın en çok satanları.",
+      "description": "Revenue, order count and average order for today, this week and this month, compared with the period before. This month's top sellers.",
       "mode": "view"
     },
     {
       "name": "today",
-      "title": "Bugünün Satışları",
+      "title": "Today's Sales",
       "subtitle": "ikas",
-      "description": "Bugünkü sipariş sayısını ve ciroyu menü çubuğunda gösterir; son siparişler ve kargo bekleyenlerle birlikte.",
+      "description": "Shows today's order count and revenue in the menu bar, with the latest orders and those waiting for shipment.",
       "mode": "menu-bar",
       "interval": "10m",
       "preferences": [
@@ -79,18 +79,18 @@
           "name": "notifyNewOrders",
           "type": "checkbox",
           "required": false,
-          "title": "Bildirimler",
-          "label": "Yeni sipariş gelince bildir",
+          "title": "Notifications",
+          "label": "Notify me of new orders",
           "default": true,
-          "description": "Menü çubuğu her yenilendiğinde yeni siparişleri bildirir."
+          "description": "Announces new orders each time the menu bar refreshes."
         },
         {
           "name": "notifyRequests",
           "type": "checkbox",
           "required": false,
-          "label": "İptal ve iade taleplerini bildir",
+          "label": "Notify me of cancellation and return requests",
           "default": true,
-          "description": "Yeni iptal ya da iade talebi gelince bildirir."
+          "description": "Announces new cancellation or return requests."
         }
       ]
     }
@@ -100,90 +100,90 @@
       "name": "showCustomer",
       "type": "checkbox",
       "required": false,
-      "label": "Müşteri",
+      "label": "Customer",
       "default": true,
-      "description": "Sipariş panelinde gösterilsin.",
-      "title": "Sipariş Paneli"
+      "description": "Show in the order details panel.",
+      "title": "Order Details Panel"
     },
     {
       "name": "showTotal",
       "type": "checkbox",
       "required": false,
-      "label": "Toplam",
+      "label": "Total",
       "default": true,
-      "description": "Sipariş panelinde gösterilsin."
+      "description": "Show in the order details panel."
     },
     {
       "name": "showItems",
       "type": "checkbox",
       "required": false,
-      "label": "Ürün Adedi",
+      "label": "Items",
       "default": true,
-      "description": "Sipariş panelinde gösterilsin."
+      "description": "Show in the order details panel."
     },
     {
       "name": "showStatus",
       "type": "checkbox",
       "required": false,
-      "label": "Durum",
+      "label": "Status",
       "default": true,
-      "description": "Sipariş panelinde gösterilsin."
+      "description": "Show in the order details panel."
     },
     {
       "name": "showPayment",
       "type": "checkbox",
       "required": false,
-      "label": "Ödeme",
+      "label": "Payment",
       "default": true,
-      "description": "Sipariş panelinde gösterilsin."
+      "description": "Show in the order details panel."
     },
     {
       "name": "showOrdered",
       "type": "checkbox",
       "required": false,
-      "label": "Sipariş Tarihi",
+      "label": "Order Date",
       "default": true,
-      "description": "Sipariş panelinde gösterilsin."
+      "description": "Show in the order details panel."
     },
     {
       "name": "showPhone",
       "type": "checkbox",
       "required": false,
-      "label": "Telefon",
+      "label": "Phone",
       "default": false,
-      "description": "Sipariş panelinde gösterilsin."
+      "description": "Show in the order details panel."
     },
     {
       "name": "showEmail",
       "type": "checkbox",
       "required": false,
-      "label": "E-posta",
+      "label": "Email",
       "default": false,
-      "description": "Sipariş panelinde gösterilsin."
+      "description": "Show in the order details panel."
     },
     {
       "name": "showCity",
       "type": "checkbox",
       "required": false,
-      "label": "Şehir",
+      "label": "City",
       "default": false,
-      "description": "Sipariş panelinde gösterilsin."
+      "description": "Show in the order details panel."
     },
     {
       "name": "showTracking",
       "type": "checkbox",
       "required": false,
-      "label": "Kargo Takibi",
+      "label": "Tracking",
       "default": false,
-      "description": "Sipariş panelinde gösterilsin."
+      "description": "Show in the order details panel."
     },
     {
       "name": "showSalesChannel",
       "type": "checkbox",
       "required": false,
-      "label": "Satış Kanalı",
+      "label": "Sales Channel",
       "default": false,
-      "description": "Sipariş panelinde gösterilsin."
+      "description": "Show in the order details panel."
     }
   ],
   "dependencies": {

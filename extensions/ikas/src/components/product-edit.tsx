@@ -32,7 +32,7 @@ async function save(title: string, done: string, task: () => Promise<void>): Pro
     return true;
   } catch (error) {
     toast.style = Toast.Style.Failure;
-    toast.title = "Kaydedilemedi";
+    toast.title = "Could not save";
     toast.message = error instanceof Error ? error.message : String(error);
     return false;
   }
@@ -44,7 +44,7 @@ function VariantDropdown({
 }: { variants: Variant[] } & Partial<Form.Dropdown.Props> & { id: string }) {
   if (variants.length < 2) return null;
   return (
-    <Form.Dropdown title="Varyant" {...props}>
+    <Form.Dropdown title="Variant" {...props}>
       {variants.map((variant) => (
         <Form.Dropdown.Item
           key={variant.id}
@@ -86,18 +86,18 @@ export function StockForm({
   const { handleSubmit, itemProps, values, setValue } = useForm<StockValues>({
     initialValues: { variantId: firstVariant, locationId: firstLocation, count: countFor(firstVariant, firstLocation) },
     validation: {
-      variantId: (value) => (value ? undefined : "Varyant seç"),
-      locationId: (value) => (value ? undefined : "Stok konumu seç"),
+      variantId: (value) => (value ? undefined : "Choose a variant"),
+      locationId: (value) => (value ? undefined : "Choose a stock location"),
       count: (value) => {
         const count = parseNumber(value ?? "");
         return count !== undefined && count >= 0 && Number.isInteger(count)
           ? undefined
-          : "0 ya da daha büyük bir tam sayı yaz";
+          : "Enter a whole number, 0 or more";
       },
     },
     async onSubmit(form) {
       const count = parseNumber(form.count) ?? 0;
-      const ok = await save("Stok kaydediliyor…", `Stok ${count} olarak kaydedildi`, () =>
+      const ok = await save("Saving stock…", `Stock set to ${count}`, () =>
         saveStock(product, form.variantId, form.locationId, count),
       );
       if (ok) {
@@ -116,24 +116,24 @@ export function StockForm({
 
   return (
     <Form
-      navigationTitle={`${product.name} · Stok`}
+      navigationTitle={`${product.name} · Stock`}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Stoğu Kaydet" icon={Icon.Box} onSubmit={handleSubmit} />
+          <Action.SubmitForm title="Save Stock" icon={Icon.Box} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
-      <Form.Description title="Ürün" text={product.name} />
+      <Form.Description title="Product" text={product.name} />
       <VariantDropdown variants={variants} {...itemProps.variantId} onChange={(id) => select(id, values.locationId)} />
-      <Form.Dropdown title="Stok Konumu" {...itemProps.locationId} onChange={(id) => select(values.variantId, id)}>
+      <Form.Dropdown title="Stock Location" {...itemProps.locationId} onChange={(id) => select(values.variantId, id)}>
         {locations.map((location) => (
           <Form.Dropdown.Item key={location.id} value={location.id} title={location.name} />
         ))}
       </Form.Dropdown>
       <Form.TextField
-        title="Stok Adedi"
+        title="Stock Quantity"
         placeholder="0"
-        info={`Şu anki stok: ${countFor(values.variantId, values.locationId)}`}
+        info={`Current stock: ${countFor(values.variantId, values.locationId)}`}
         {...itemProps.count}
       />
     </Form>
@@ -164,20 +164,22 @@ export function PriceForm({ product, onChanged }: { product: Product; onChanged:
     validation: {
       sell: (value) => {
         const price = parseNumber(value ?? "");
-        return price !== undefined && price > 0 ? undefined : "Geçerli bir fiyat yaz";
+        return price !== undefined && price > 0 ? undefined : "Enter a valid price";
       },
       discount: (value) => {
         if (!value?.trim()) return undefined;
         const discount = parseNumber(value);
         const sell = parseNumber(values.sell);
-        if (discount === undefined || discount <= 0) return "Geçerli bir fiyat yaz ya da boş bırak";
-        return sell !== undefined && discount >= sell ? "İndirimli fiyat satış fiyatından düşük olmalı" : undefined;
+        if (discount === undefined || discount <= 0) return "Enter a valid price or leave it empty";
+        return sell !== undefined && discount >= sell
+          ? "The discount price must be lower than the sell price"
+          : undefined;
       },
     },
     async onSubmit(form) {
       const sellPrice = parseNumber(form.sell) ?? 0;
       const discountPrice = form.discount.trim() ? (parseNumber(form.discount) ?? null) : null;
-      const ok = await save("Fiyat kaydediliyor…", "Fiyat kaydedildi", () =>
+      const ok = await save("Saving price…", "Price saved", () =>
         savePrice(product, form.variantId, sellPrice, discountPrice),
       );
       if (ok) {
@@ -197,22 +199,22 @@ export function PriceForm({ product, onChanged }: { product: Product; onChanged:
 
   return (
     <Form
-      navigationTitle={`${product.name} · Fiyat`}
+      navigationTitle={`${product.name} · Price`}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Fiyatı Kaydet" icon={Icon.Coins} onSubmit={handleSubmit} />
+          <Action.SubmitForm title="Save Price" icon={Icon.Coins} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
-      <Form.Description title="Ürün" text={product.name} />
+      <Form.Description title="Product" text={product.name} />
       <VariantDropdown variants={variants} {...itemProps.variantId} onChange={select} />
-      <Form.TextField title={`Satış Fiyatı (${currency})`} placeholder="149,90" {...itemProps.sell} />
+      <Form.TextField title={`Sell Price (${currency})`} placeholder="149.90" {...itemProps.sell} />
       <Form.TextField
-        title={`İndirimli Fiyat (${currency})`}
-        placeholder="İndirim yoksa boş bırak"
+        title={`Discount Price (${currency})`}
+        placeholder="Leave empty for no discount"
         {...itemProps.discount}
       />
-      <Form.Description text="Ana fiyat listesindeki fiyat değişir. Diğer fiyat listeleri olduğu gibi kalır." />
+      <Form.Description text="Changes the price in the main price list. Other price lists stay as they are." />
     </Form>
   );
 }

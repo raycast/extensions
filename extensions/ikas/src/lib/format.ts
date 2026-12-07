@@ -5,19 +5,21 @@ import { LOCALE } from "./locale";
 
 /** Order states other than CREATED, which shows the package status instead. */
 const ORDER_STATUSES: Record<string, string> = {
-  CANCELLED: "İptal Edildi",
-  DRAFT: "Taslak",
-  PARTIALLY_CANCELLED: "Kısmi İptal Edildi",
-  PARTIALLY_REFUNDED: "Kısmi İade Edildi",
-  REFUNDED: "İade Edildi",
-  REFUND_REJECTED: "İade Talebi Reddedildi",
-  REFUND_REQUESTED: "İade Talep Edildi",
-  WAITING_UPSELL_ACTION: "Ek Satış Bekleniyor",
+  CANCELLED: "Cancelled",
+  DRAFT: "Draft",
+  PARTIALLY_CANCELLED: "Partially Cancelled",
+  PARTIALLY_REFUNDED: "Partially Refunded",
+  REFUNDED: "Refunded",
+  REFUND_REJECTED: "Refund Rejected",
+  REFUND_REQUESTED: "Refund Requested",
+  WAITING_UPSELL_ACTION: "Waiting for Upsell",
 };
 
 export function formatMoney(amount: number, currency: string): string {
   try {
-    return new Intl.NumberFormat(LOCALE, { style: "currency", currency }).format(amount);
+    return new Intl.NumberFormat(LOCALE, { style: "currency", currency, currencyDisplay: "narrowSymbol" }).format(
+      amount,
+    );
   } catch {
     return `${amount.toFixed(2)} ${currency}`;
   }
@@ -88,7 +90,7 @@ export function customerName(order: Order): string {
   const fromAddress = order.shippingAddress
     ? `${order.shippingAddress.firstName} ${order.shippingAddress.lastName}`.trim()
     : "";
-  return order.customer?.fullName?.trim() || fromAddress || "Misafir";
+  return order.customer?.fullName?.trim() || fromAddress || "Guest";
 }
 
 export function formatAddress(address: OrderAddress): string {
@@ -113,7 +115,7 @@ export function activeTracking(order: Order) {
 
 export function variantLabel(variant: Variant): string {
   const values = (variant.variantValues ?? []).map((value) => value.variantValueName).filter(Boolean);
-  return values.length ? values.join(" / ") : "Varsayılan";
+  return values.length ? values.join(" / ") : "Default";
 }
 
 /** The price shoppers see: the base price list, discounted if a discount is set. */

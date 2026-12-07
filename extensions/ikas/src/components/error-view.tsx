@@ -9,18 +9,18 @@ export function ErrorView({ error, onReconnected }: { error: Error; onReconnecte
   return (
     <List.EmptyView
       icon={isAuth ? Icon.Key : Icon.Warning}
-      title={isAuth ? "ikas özel uygulamanı kontrol et" : "Bir şeyler ters gitti"}
+      title={isAuth ? "Check your ikas private app" : "Something went wrong"}
       description={error.message}
       actions={
         <ActionPanel>
           {isAuth ? (
             <Action
-              title="Mağazayı Yeniden Bağla"
+              title="Reconnect Store"
               icon={Icon.Plug}
               onAction={() =>
                 push(
                   <ConnectForm
-                    navigationTitle="ikas Mağazasını Yeniden Bağla"
+                    navigationTitle="Reconnect ikas Store"
                     onConnected={() => {
                       pop();
                       onReconnected();
@@ -30,7 +30,7 @@ export function ErrorView({ error, onReconnected }: { error: Error; onReconnecte
               }
             />
           ) : (
-            <Action title="Tekrar Dene" icon={Icon.ArrowClockwise} onAction={onReconnected} />
+            <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={onReconnected} />
           )}
           <DisconnectAction />
         </ActionPanel>

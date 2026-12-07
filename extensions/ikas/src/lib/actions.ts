@@ -44,7 +44,7 @@ type Package = NonNullable<Order["orderPackages"]>[number];
 export class PartialChangeError extends Error {
   constructor(cause: unknown) {
     const reason = cause instanceof Error ? cause.message : String(cause);
-    super(`İşlemin bir kısmı yapıldı, kalanı yapılamadı: ${reason} Sipariş yenilendi, kontrol edip tekrar dene.`);
+    super(`Only part of the change went through: ${reason} The order was reloaded; check it and try again.`);
     this.name = "PartialChangeError";
   }
 }
@@ -171,7 +171,7 @@ export async function saveStock(product: Product, variantId: string, stockLocati
     "write_products",
   );
   const error = data.saveVariantStocks.errors?.[0];
-  if (error) throw new Error(`ikas stoğu kaydetmedi (${error.errorCode}).`);
+  if (error) throw new Error(`ikas did not save the stock (${error.errorCode}).`);
 }
 
 export async function savePrice(product: Product, variantId: string, sellPrice: number, discountPrice: number | null) {
@@ -185,5 +185,5 @@ export async function savePrice(product: Product, variantId: string, sellPrice: 
     "write_products",
   );
   const error = data.updateVariantPrices.errors?.[0];
-  if (error) throw new Error(`ikas fiyatı kaydetmedi (${error.errorCode}).`);
+  if (error) throw new Error(`ikas did not save the price (${error.errorCode}).`);
 }

@@ -23,7 +23,7 @@ export class IkasError extends Error {
   }
 }
 
-const NETWORK_MESSAGE = "ikas'a ulaşılamadı. İnternet bağlantını kontrol et.";
+const NETWORK_MESSAGE = "Could not reach ikas. Check your internet connection.";
 
 async function requestToken(clientId: string, clientSecret: string): Promise<StoredToken> {
   let response: Response;
@@ -39,7 +39,7 @@ async function requestToken(clientId: string, clientSecret: string): Promise<Sto
 
   const body = (await response.json().catch(() => null)) as { access_token?: string; expires_in?: number } | null;
   if (!response.ok || !body?.access_token) {
-    throw new IkasError("ikas bu Client ID ve Client Secret'ı kabul etmedi.", "auth");
+    throw new IkasError("ikas did not accept this Client ID and Client Secret.", "auth");
   }
 
   const lifetimeMs = (body.expires_in ?? 14400) * 1000;
@@ -48,7 +48,7 @@ async function requestToken(clientId: string, clientSecret: string): Promise<Sto
 
 async function getToken(forceNew = false): Promise<string> {
   const credentials = await getCredentials();
-  if (!credentials) throw new IkasError("Başlamak için ikas mağazanı bağla.", "setup");
+  if (!credentials) throw new IkasError("Connect your ikas store to get started.", "setup");
 
   if (!forceNew) {
     const raw = await LocalStorage.getItem<string>(TOKEN_KEY);
@@ -82,26 +82,26 @@ async function post(query: string, variables: Record<string, unknown>, token: st
 async function readResponse<T>(response: Response): Promise<T> {
   if (response.status === 401 || response.status === 403) {
     throw new IkasError(
-      "Özel uygulamanın erişimi yok. Erişim İzinleri'nde Ürünler ve Siparişler için Görüntüleme'yi işaretle.",
+      "The private app has no access. In Access Permissions (Erişim İzinleri), tick View for Products and Orders.",
       "auth",
     );
   }
   if (response.status === 429) {
-    throw new IkasError("ikas'a çok fazla istek gitti. Birkaç saniye sonra tekrar dene.", "api");
+    throw new IkasError("Too many requests to ikas. Try again in a few seconds.", "api");
   }
   const body = (await response.json().catch(() => null)) as { data?: T; errors?: { message: string }[] } | null;
   if (body?.errors?.length) throw new IkasError(body.errors[0].message, "api");
-  if (!response.ok || !body?.data) throw new IkasError(`ikas bir hata döndürdü (HTTP ${response.status}).`, "api");
+  if (!response.ok || !body?.data) throw new IkasError(`ikas returned an error (HTTP ${response.status}).`, "api");
   return body.data;
 }
 
 /** ikas scope codes as the admin's access permissions screen names them. */
 const SCOPE_LABELS: Record<string, string> = {
-  read_orders: "Siparişler > Görüntüleme",
-  write_orders: "Siparişler > Düzenleme",
-  read_products: "Ürünler > Görüntüleme",
-  write_products: "Ürünler > Düzenleme",
-  read_customers: "Müşteriler > Görüntüleme",
+  read_orders: "Orders > View",
+  write_orders: "Orders > Edit",
+  read_products: "Products > View",
+  write_products: "Products > Edit",
+  read_customers: "Customers > View",
 };
 
 const PERMISSION_ERROR = /permission|scope|yetki|forbidden|unauthori[sz]ed|not allowed/i;
@@ -122,7 +122,7 @@ export async function ikasQuery<T>(query: string, variables: Record<string, unkn
   if (!scope) return readResponse<T>(response);
 
   const missingScope = new IkasError(
-    `Bu işlem için özel uygulamanın Erişim İzinleri'nde "${SCOPE_LABELS[scope] ?? scope}" iznini işaretle.`,
+    `For this action, tick "${SCOPE_LABELS[scope] ?? scope}" in the private app's Access Permissions (Erişim İzinleri).`,
     "api",
   );
   const refused = (error: unknown) =>
@@ -164,7 +164,7 @@ export async function verifyCredentials(credentials: Credentials): Promise<strin
   const data = await readResponse<{ getMerchant: { storeName: string | null } }>(response).catch((error: unknown) => {
     if (error instanceof IkasError && error.kind === "api" && PERMISSION_ERROR.test(error.message)) {
       throw new IkasError(
-        "Özel uygulamada Erişim İzinleri'nden Ürünler ve Siparişler için Görüntüleme'yi işaretle.",
+        "In the private app's Access Permissions (Erişim İzinleri), tick View for Products and Orders.",
         "auth",
       );
     }

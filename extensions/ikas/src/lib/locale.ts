@@ -1,2 +1,2 @@
-/** The extension speaks Turkish, as ikas does, so numbers and dates follow Turkish too. */
-export const LOCALE = "tr-TR";
+/** Numbers and dates follow the extension's language, US English. */
+export const LOCALE = "en-US";
