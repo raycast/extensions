@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "kamai",
+    title: "Kamai",
+    description:
+      "Upload PDF plans; get rooms, areas, walls, doors, windows and plumbing fixtures. Measured takeoff tables and a marked-up PDF of each plan.",
+    icon: "https://kamai.io/brand/kamai-app-icon.png",
+    homepage: "https://kamai.io/developers/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.kamai.io/mcp"],
+    },
+    remoteUrl: "https://mcp.kamai.io/mcp",
+  },
+  {
     name: "keenable",
     title: "Keenable",
     description:
