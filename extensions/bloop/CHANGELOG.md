@@ -1,6 +1,6 @@
 # Bloop Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-07
 
 - Inbox: every account's mail, or one account's, grouped by day, with Unread in the dropdown
 - Search Mail: Bloop's plain-language search
