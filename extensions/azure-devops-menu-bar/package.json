@@ -3,7 +3,7 @@
   "name": "azure-devops-menu-bar",
   "private": true,
   "title": "Azure DevOps Menu Bar",
-  "description": "Monitor Azure DevOps PR reviews, pipelines, and approvals from the menu bar. Requires an Azure DevOps account and personal access token.",
+  "description": "Monitor Azure DevOps PR reviews, pipelines, and approvals from the menu bar with an Azure DevOps account and personal access token.",
   "icon": "icon.png",
   "author": "niwre",
   "license": "MIT",
