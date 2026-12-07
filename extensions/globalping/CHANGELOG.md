@@ -1,6 +1,6 @@
 # Globalping Changelog
 
-## [Failure labels and location search] - {PR_MERGE_DATE}
+## [Failure labels and location search] - 2026-12-07
 
 - Show whether a measurement failed at the target, at the DNS resolver, or inside the probe, and identify offline probes.
 - Keep available Ping and HTTP metrics in copied Markdown, and show a dash for successful DNS lookups with no answers.
