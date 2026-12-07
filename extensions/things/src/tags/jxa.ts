@@ -1,6 +1,6 @@
 // The JXA (JavaScript for Automation) that runs inside Things, written as a normal
 // TypeScript function so it is type-checked and linted. `buildScript` turns it into the
-// source text that `osascript` runs, so `jxaMain` must stay self-contained: it can't use
+// body that `executeJxa` runs, so `jxaMain` must stay self-contained: it can't use
 // imports or anything outside its own body, and it only runs inside `osascript`.
 //
 // Facts it relies on (probed against Things 3, 2026-12-03):
@@ -122,8 +122,9 @@ export function jxaMain(cmd: Command, appId: string): unknown {
   }
 }
 
+// Body for `executeJxa` in `api-jxa.ts` (it wraps this in `JSON.stringify((function(){ … })())`).
 // The command and app identifier go in as JSON literals, which are valid JavaScript, so names need no escaping.
 // `appId` is the bundle identifier of the Things app chosen in the extension preferences (Things or Things Beta).
 export function buildScript(cmd: Command, appId: string): string {
-  return `JSON.stringify((${jxaMain.toString()})(${JSON.stringify(cmd)}, ${JSON.stringify(appId)}) ?? null);`;
+  return `return (${jxaMain.toString()})(${JSON.stringify(cmd)}, ${JSON.stringify(appId)}) ?? null;`;
 }
