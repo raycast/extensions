@@ -1,5 +1,12 @@
 # Messages Changelog
 
+## [Improve Paste Latest OTP Code] - {PR_MERGE_DATE}
+
+- Check the plain message text when a message has no rich body, so codes in some SMS are found.
+- Add a `Paste Method` preference: Paste, Type as Keystrokes, or Copy Only.
+- Show a HUD with the code after pasting, typing, or copying it.
+- Show separate errors for no recent messages, no code found (with the latest sender), and copy or paste failures.
+
 ## [Fix Send Message] - 2026-11-07
 
 - Keep saved contacts searchable when their recent chats are missing contact names.
