@@ -1,6 +1,6 @@
 # ikas Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-08
 
 - Search Orders: find orders by number, customer name or email; filter by status, payment, date, tag and sales channel.
 - Search Products: price and stock per variant and stock location.
