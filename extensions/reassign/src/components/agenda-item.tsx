@@ -7,15 +7,21 @@ import {
   areaActivityNames,
   Calendar,
   eventMeeting,
+  groupOverMinutes,
+  groupTag,
   homeCalendarId,
+  isGroupEvent,
   isRecurring,
   isReflected,
+  isTickedDone,
   MIRROR_STYLE_LABELS,
   reflectState,
   resolveActivity,
   resolveArea,
   ScheduleEvent,
+  shieldLabel,
   spanMinutes,
+  taskGroupId,
 } from "../lib/schedule-model";
 
 /**
@@ -31,8 +37,10 @@ export function AgendaItem(props: {
   calendars?: Calendar[];
   defaultCalendarId?: string | null;
   isShowingDetail?: boolean;
+  // The name of the group that holds this task, from the same day's read.
+  groupName?: string;
 }) {
-  const { event, areas, actions, activityTypes, isShowingDetail, defaultCalendarId } = props;
+  const { event, areas, actions, activityTypes, isShowingDetail, defaultCalendarId, groupName } = props;
   const calendars = props.calendars ?? [];
   return (
     <List.Item
@@ -40,7 +48,7 @@ export function AgendaItem(props: {
       title={event.name || "(untitled)"}
       subtitle={isShowingDetail ? (allDayLabel(event) ?? clockPart(event.start)) : undefined}
       keywords={eventKeywords(event, areas, activityTypes ?? [], calendars, defaultCalendarId)}
-      accessories={isShowingDetail ? undefined : accessories(event, areas, calendars, defaultCalendarId)}
+      accessories={isShowingDetail ? undefined : accessories(event, areas, calendars, defaultCalendarId, groupName)}
       detail={
         isShowingDetail ? (
           <BlockDetail
@@ -49,6 +57,7 @@ export function AgendaItem(props: {
             activityTypes={activityTypes ?? []}
             calendars={calendars}
             defaultCalendarId={defaultCalendarId}
+            groupName={groupName}
           />
         ) : undefined
       }
@@ -64,8 +73,12 @@ export function BlockDetail(props: {
   activityTypes: ActivityType[];
   calendars: Calendar[];
   defaultCalendarId?: string | null;
+  groupName?: string;
 }) {
   const { event, areas, activityTypes, calendars, defaultCalendarId } = props;
+  const group = isGroupEvent(event);
+  const over = groupOverMinutes(event);
+  const inGroup = taskGroupId(event) ? (props.groupName ?? "A group") : "";
   const title = event.name || "(untitled)";
   const area = resolveArea(event, areas);
   const activity = resolveActivity(event, activityTypes);
@@ -102,6 +115,12 @@ export function BlockDetail(props: {
             </List.Item.Detail.Metadata.TagList>
           ) : null}
           {activity ? <List.Item.Detail.Metadata.Label title="Activity" text={activity.name} /> : null}
+          {group ? <List.Item.Detail.Metadata.Label title="Group" text={groupTag(event)} /> : null}
+          {group ? (
+            <List.Item.Detail.Metadata.Label title="Shield" text={shieldLabel(event, areas, activityTypes)} />
+          ) : null}
+          {over > 0 ? <List.Item.Detail.Metadata.Label title="Over by" text={humanDuration(over)} /> : null}
+          {inGroup ? <List.Item.Detail.Metadata.Label title="In group" text={inGroup} /> : null}
           <List.Item.Detail.Metadata.Label title="Calendar" text={source || "Reassign"} />
           {mirrors ? <List.Item.Detail.Metadata.Label title="Mirrored to" text={mirrors} /> : null}
           {status ? <List.Item.Detail.Metadata.Label title="Status" text={status} /> : null}
@@ -129,6 +148,7 @@ function eventKeywords(
   defaultCalendarId?: string | null,
 ): string[] {
   const words = areaActivityNames(event, areas, activityTypes);
+  if (isGroupEvent(event)) words.push("Group");
   const source = homeCalendarName(event, calendars, defaultCalendarId);
   if (source) words.push(source);
   return words;
@@ -136,7 +156,8 @@ function eventKeywords(
 
 function eventIcon(event: ScheduleEvent) {
   if (event.readOnly) return { source: Icon.Lock, tintColor: Color.SecondaryText };
-  if (isReflected(event)) return { source: Icon.CheckCircle, tintColor: Color.Green };
+  if (isReflected(event) || isTickedDone(event)) return { source: Icon.CheckCircle, tintColor: Color.Green };
+  if (isGroupEvent(event)) return { source: Icon.Layers, tintColor: Color.SecondaryText };
   return { source: Icon.Dot, tintColor: Color.PrimaryText };
 }
 
@@ -145,8 +166,16 @@ function accessories(
   areas: Area[],
   calendars: Calendar[],
   defaultCalendarId?: string | null,
+  groupName?: string,
 ): List.Item.Accessory[] {
   const items: List.Item.Accessory[] = [];
+  // A group has no area. Its tag and an overfill show in its place.
+  if (isGroupEvent(event)) {
+    items.push({ tag: groupTag(event) });
+    const over = groupOverMinutes(event);
+    if (over > 0) items.push({ icon: Icon.Warning, tooltip: `Over by ${humanDuration(over)}` });
+  }
+  if (taskGroupId(event)) items.push({ icon: Icon.Layers, tooltip: `In ${groupName ?? "a group"}` });
   const area = resolveArea(event, areas);
   if (area) items.push({ tag: { value: area.name, color: area.color } });
   if (isRecurring(event)) items.push({ icon: Icon.Repeat, tooltip: "Repeats" });
@@ -217,8 +246,9 @@ function calendarText(event: ScheduleEvent, calendars: Calendar[], defaultCalend
   return label && event.homePending ? `${label} (move pending)` : label;
 }
 
-/** A human status label for a reflected block, or "" when it is still open. */
+/** A human status label for a reflected or ticked block, or "" when it is still open. */
 function reflectLabel(event: ScheduleEvent): string {
   const state = reflectState(event);
-  return state ? state.charAt(0).toUpperCase() + state.slice(1) : "";
+  if (state) return state.charAt(0).toUpperCase() + state.slice(1);
+  return isTickedDone(event) ? "Done" : "";
 }

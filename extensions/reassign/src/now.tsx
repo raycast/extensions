@@ -10,12 +10,10 @@ import {
   showHUD,
 } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import { useEffect, useState } from "react";
-import { getScheduleRange } from "./lib/api";
+import { countInbox, getScheduleRange, inboxCountLabel } from "./lib/api";
 import { needsSignIn } from "./lib/envelope";
 import { SUBSCRIPTION_REQUIRED_TITLE } from "./lib/feedback";
 import { addDaysISO, allDayLabel, clockPart, humanDuration, localMinutesBetween, todayISO } from "./lib/format";
-import { maybeNotifyTransitions } from "./lib/notify";
 import { signOut } from "./lib/oauth";
 import {
   buildMenuBarModel,
@@ -31,20 +29,23 @@ import { PLAN_URL, WEB_BASE, webDayUrl } from "./lib/wire";
 
 export default function Command() {
   const prefs = getPreferenceValues();
-  const { data, isLoading, revalidate } = useCachedPromise(loadAroundToday, [todayISO()], {
+  const {
+    data,
+    isLoading,
+    revalidate: revalidateDay,
+  } = useCachedPromise(loadAroundToday, [todayISO()], {
     keepPreviousData: true,
   });
-
-  // Fire block-transition notifications on each background tick. Skip the cached
-  // payload at launch: its `now` is old. Raycast unloads the command when
-  // isLoading is false, so the bar stays loading until the notify work completes.
-  const [notified, setNotified] = useState<typeof data>(undefined);
-  const notifyPending = prefs.notifyTransitions && !isLoading && Boolean(data?.ok) && notified !== data;
-  useEffect(() => {
-    if (!notifyPending || !data?.ok) return;
-    const payload = data;
-    void maybeNotifyTransitions(payload.data).finally(() => setNotified(payload));
-  }, [notifyPending, data]);
+  // A separate read, so a slow Inbox never holds back the current block. A failure only hides the item.
+  const {
+    data: inboxRead,
+    isLoading: inboxLoading,
+    revalidate: revalidateInbox,
+  } = useCachedPromise(countInbox, [], { keepPreviousData: true });
+  const revalidate = () => {
+    revalidateDay();
+    revalidateInbox();
+  };
 
   if (!data || !data.ok) {
     const noSubscription = data && !data.ok && data.code === "permission";
@@ -73,19 +74,19 @@ export default function Command() {
   }
 
   const model = buildMenuBarModel(data.data);
-  const backlogCount = data.data.backlogCount ?? 0;
+  const inboxLabel = inboxRead?.ok ? inboxCountLabel(inboxRead.data) : undefined;
   const todayIso = nowWallClock(data.data.now).date;
   const currentMeeting = model.current ? eventMeeting(model.current) : null;
   const { title, icon } = barTitle(model.current, model.upcoming[0], prefs.showBlockName);
 
   return (
-    <MenuBarExtra icon={icon} title={title} isLoading={isLoading || notifyPending} tooltip="Reassign">
+    <MenuBarExtra icon={icon} title={title} isLoading={isLoading || inboxLoading} tooltip="Reassign">
       {model.current && (
         <MenuBarExtra.Section title="Now">
           <MenuBarExtra.Item
             title={model.current.name || "(untitled)"}
             subtitle={currentSubtitle(model.current, model.now)}
-            onAction={() => launchCommand({ name: "agenda", type: LaunchType.UserInitiated })}
+            onAction={() => openFromMenuBar("agenda", "Agenda")}
           />
           {currentMeeting && (
             <MenuBarExtra.Item
@@ -108,7 +109,7 @@ export default function Command() {
               key={`${event.id}-${event.start}`}
               icon={{ source: Icon.Dot, tintColor: areaColor(event, model.areas) }}
               title={`${clockPart(event.start)}  ${event.name || "(untitled)"}`}
-              onAction={() => launchCommand({ name: "agenda", type: LaunchType.UserInitiated })}
+              onAction={() => openFromMenuBar("agenda", "Agenda")}
             />
           ))}
         </MenuBarExtra.Section>
@@ -121,7 +122,7 @@ export default function Command() {
               icon={{ source: Icon.Dot, tintColor: areaColor(event, model.areas) }}
               title={`${allDayLabel(event) ?? clockPart(event.start)}  ${event.name || "(untitled)"}`}
               subtitle={kindLabel(event)}
-              onAction={() => launchCommand({ name: "agenda", type: LaunchType.UserInitiated })}
+              onAction={() => openFromMenuBar("agenda", "Agenda")}
             />
           ))}
         </MenuBarExtra.Section>
@@ -134,21 +135,13 @@ export default function Command() {
         </MenuBarExtra.Section>
       )}
       <MenuBarExtra.Section>
-        <MenuBarExtra.Item
-          title="Add Block…"
-          icon={Icon.Plus}
-          onAction={() => launchCommand({ name: "add", type: LaunchType.UserInitiated })}
-        />
-        <MenuBarExtra.Item
-          title="Open Agenda"
-          icon={Icon.List}
-          onAction={() => launchCommand({ name: "agenda", type: LaunchType.UserInitiated })}
-        />
-        {backlogCount > 0 && (
+        <MenuBarExtra.Item title="Add Block…" icon={Icon.Plus} onAction={() => openFromMenuBar("add", "Add Block")} />
+        <MenuBarExtra.Item title="Open Agenda" icon={Icon.List} onAction={() => openFromMenuBar("agenda", "Agenda")} />
+        {inboxLabel && (
           <MenuBarExtra.Item
-            title={`Inbox (${backlogCount})`}
+            title={`Inbox (${inboxLabel})`}
             icon={Icon.Tray}
-            onAction={() => launchCommand({ name: "inbox", type: LaunchType.UserInitiated })}
+            onAction={() => openFromMenuBar("inbox", "Inbox")}
           />
         )}
         <MenuBarExtra.Item title="Open Reassign" icon={Icon.Globe} onAction={() => open(WEB_BASE)} />
@@ -165,6 +158,15 @@ export default function Command() {
       </MenuBarExtra.Section>
     </MenuBarExtra>
   );
+}
+
+/** The user can turn a command off, and then launchCommand throws. A menu bar shows a HUD, not a toast. */
+async function openFromMenuBar(name: string, label: string) {
+  try {
+    await launchCommand({ name, type: LaunchType.UserInitiated });
+  } catch {
+    await showHUD(`Could not open ${label}`);
+  }
 }
 
 /** Build the static bar title. It never counts down (the bar re-renders on tick). */

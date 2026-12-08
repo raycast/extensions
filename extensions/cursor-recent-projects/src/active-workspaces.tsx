@@ -82,7 +82,7 @@ function buildFocusScript(): string {
       set listedTitleCount to item 3 of argv as integer
       tell application "Cursor" to activate
       set {windowMenuIndex, identifiers} to my getWindowMenuData()
-      if windowMenuIndex is 0 then error "No open Cursor windows found"
+      if windowMenuIndex is 0 then error "No open Grok Build windows found"
       tell application "System Events" to tell process "Cursor"
         set windowNames to name of every menu item of menu 1 of menu bar item windowMenuIndex of menu bar 1
       end tell
@@ -252,7 +252,7 @@ export default function ActiveWorkspaces() {
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search active workspaces...">
-      <List.EmptyView title="No Active Workspaces" description="Open a Cursor window to see it listed here." />
+      <List.EmptyView title="No Active Workspaces" description="Open a Grok Build window to see it listed here." />
       {windows.map((window) => {
         const titleCount = windows.filter((candidate) => candidate.rawTitle === window.rawTitle).length;
         const accessories: List.Item.Accessory[] = [];

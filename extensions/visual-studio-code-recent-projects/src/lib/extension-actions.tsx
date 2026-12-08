@@ -69,7 +69,14 @@ export function OpenExtensionByIDInVSCodeAction(props: { extensionID: string; on
   const url = `${getBuildScheme()}:extension/${props.extensionID}`;
   const title = `Open in ${buildName}`;
 
-  return <Action.OpenInBrowser title={title} url={url} icon={editorApp ? { fileIcon: editorApp.path } : "icon.png"} />;
+  return (
+    <Action.Open
+      title={title}
+      target={url}
+      application={editorApp}
+      icon={editorApp ? { fileIcon: editorApp.path } : "icon.png"}
+    />
+  );
 }
 
 export function OpenExtensionByIDInBrowserAction(props: { extensionID: string }) {

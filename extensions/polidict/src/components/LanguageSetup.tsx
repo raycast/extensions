@@ -1,8 +1,8 @@
 import { Action, ActionPanel, Form, showToast, Toast } from "@raycast/api";
 import { useState } from "react";
 import { useSupportedLanguages } from "../hooks/use-supported-languages";
-import type { SupportedLanguage } from "../types";
-import { formatRaycastError } from "../utils";
+import type { SupportedLanguage, SupportedNativeLanguage } from "../types";
+import { formatRaycastError, getLanguageDisplayName } from "../utils";
 
 export interface LanguageSetupProps {
   onComplete?: () => void;
@@ -11,7 +11,7 @@ export interface LanguageSetupProps {
 }
 
 export function LanguageSetup({ onComplete, addLanguage, setNativeLanguage }: LanguageSetupProps) {
-  const { supportedLanguages, isLoading } = useSupportedLanguages();
+  const { supportedLanguages, supportedNativeLanguages, isLoading } = useSupportedLanguages();
   const [learningLanguage, setLearningLanguage] = useState<string>("");
   const [nativeLanguageCode, setNativeLanguageCode] = useState<string>("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -50,7 +50,7 @@ export function LanguageSetup({ onComplete, addLanguage, setNativeLanguage }: La
     }
   }
 
-  const availableForNative = supportedLanguages.filter((l) => l.languageCode !== learningLanguage);
+  const availableForNative = supportedNativeLanguages.filter((l) => l.languageCode !== learningLanguage);
 
   return (
     <Form
@@ -76,7 +76,7 @@ export function LanguageSetup({ onComplete, addLanguage, setNativeLanguage }: La
       >
         <Form.Dropdown.Item value="" title="Select a language..." />
         {supportedLanguages.map((lang: SupportedLanguage) => (
-          <Form.Dropdown.Item key={lang.languageCode} value={lang.languageCode} title={lang.languageName} />
+          <Form.Dropdown.Item key={lang.languageCode} value={lang.languageCode} title={getLanguageDisplayName(lang)} />
         ))}
       </Form.Dropdown>
 
@@ -88,8 +88,8 @@ export function LanguageSetup({ onComplete, addLanguage, setNativeLanguage }: La
         onChange={setNativeLanguageCode}
       >
         <Form.Dropdown.Item value="" title="None" />
-        {availableForNative.map((lang: SupportedLanguage) => (
-          <Form.Dropdown.Item key={lang.languageCode} value={lang.languageCode} title={lang.languageName} />
+        {availableForNative.map((lang: SupportedNativeLanguage) => (
+          <Form.Dropdown.Item key={lang.languageCode} value={lang.languageCode} title={getLanguageDisplayName(lang)} />
         ))}
       </Form.Dropdown>
     </Form>
