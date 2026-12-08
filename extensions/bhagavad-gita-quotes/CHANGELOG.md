@@ -1,5 +1,9 @@
 # Bhagavad Gita Quotes Changelog
 
+## [Update API URLs] - {PR_MERGE_DATE}
+
+- Update Vedic Scriptures API endpoints to `/bhagavad-gita/` and `/bhagavad-gita/<chapter>/<verse>/`
+
 ## [Fix] - 2026-05-13
 
 - Fix eslint config error
