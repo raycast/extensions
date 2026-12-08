@@ -54,6 +54,7 @@ export function useMonitor(mode: "view" | "menu" | "background" = "view") {
   }, [result.snapshot, mode, visibleResult]);
   const { isLoading: loading, revalidate } = usePromise(
     async (currentMode: typeof mode): Promise<Result> => {
+      const started = Date.now();
       active.current = true;
       const scheduled = automatic.current && currentMode === "background";
       automatic.current = false;
@@ -69,6 +70,7 @@ export function useMonitor(mode: "view" | "menu" | "background" = "view") {
         const next = await refresh(environment.supportPath, getPreferenceValues<Preferences>(), scheduled, {
           onCached: (snapshot) => setResult(visibleResult({ snapshot })),
           reuseOverlappingRefresh: currentMode !== "view",
+          reuseOverlappingRefreshSince: currentMode === "menu" ? started : undefined,
           observeNewReviews: currentMode === "menu",
         });
         if (next.events?.length) {

@@ -325,6 +325,7 @@ export async function refresh(
     clock?: () => number;
     onCached?: (snapshot: Snapshot | undefined) => void;
     reuseOverlappingRefresh?: boolean;
+    reuseOverlappingRefreshSince?: number;
     observeNewReviews?: boolean;
   } = {},
 ): Promise<Result> {
@@ -366,12 +367,13 @@ export async function refresh(
     fallback = visibleSnapshot(cached?.snapshot, clock());
     const start = clock();
     const elapsed = start - (cached?.refreshStarted ?? cached?.snapshot.updated ?? 0);
+    const overlapSince = options.reuseOverlappingRefreshSince ?? waitingSince;
     if (
       cached?.includesApprovedReviews &&
       cached.snapshot.approvalQueueVersion === approvalQueueVersion &&
       cached.snapshot.reviews.every((pr) => pr.requiredChecks !== undefined) &&
       ((scheduled && elapsed >= 0 && elapsed < config.refreshMs) ||
-        (options.reuseOverlappingRefresh && waitingSince !== undefined && cached.snapshot.updated >= waitingSince))
+        (options.reuseOverlappingRefresh && overlapSince !== undefined && cached.snapshot.updated >= overlapSince))
     ) {
       if (options.observeNewReviews) {
         const snapshot = observeNewReviews(cached.snapshot, clock());
