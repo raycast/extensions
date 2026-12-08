@@ -165,6 +165,7 @@
 /extensions/archisteamfarm                                          @luinbytes
 /extensions/architect-inference                                     @loc-nguyen-architect
 /extensions/archiver                                                @404J @3llomi @ridemountainpig @sam32j
+/extensions/ardia                                                   @droidnik
 /extensions/are-na                                                  @alvinashiatey @xmok @0xdhrv
 /extensions/area-code-lookup                                        @camerondare
 /extensions/area-code-search                                        @mjking
@@ -211,6 +212,7 @@
 /extensions/awx-deploy                                              @AliHMIMS
 /extensions/axios-docs                                              @denizyoldas @xmok
 /extensions/aztu-lms                                                @yusifaliyevpro
+/extensions/azure-devops-menu-bar                                   @erwinc1
 /extensions/azure-icons                                             @tjduarte
 /extensions/azure-tts-raycast-extension                             @realiualex
 /extensions/baalda                                                  @owendavidprice
@@ -389,7 +391,7 @@
 /extensions/cangjie                                                 @jimmyclchu
 /extensions/canva                                                   @xmok
 /extensions/canvascast                                              @YodaLightsabr @yug2005
-/extensions/capacities                                              @sbleh @xmok @mikolajadamowicz
+/extensions/capacities                                              @sbleh @xmok @mikolajadamowicz @p-dros
 /extensions/capd                                                    @jamiedavenport
 /extensions/caps-lock                                               @itsdanielsultan
 /extensions/capso                                                   @rfscouto
@@ -1618,6 +1620,7 @@
 /extensions/knowyourmeme                                            @muhammadrizo-y
 /extensions/kobbe                                                   @michael-andreuzza
 /extensions/kofa                                                    @yovkov
+/extensions/kombine                                                 @asvid
 /extensions/kommand                                                 @UemitGuel
 /extensions/korean-add-calendar                                     @hjm79
 /extensions/korean-date-converter                                   @youngkyo0504
@@ -1762,7 +1765,7 @@
 /extensions/lokalbot                                                @stevyhacker
 /extensions/lokalise                                                @ikupenov
 /extensions/lol-esports                                             @vimtor
-/extensions/lookaway                                                @kushsolitary @pernielsentikaer
+/extensions/lookaway                                                @kushsolitary @pernielsentikaer @radouane-tamouss
 /extensions/looksee                                                 @olavgjerde @pernielsentikaer
 /extensions/looma-fm                                                @asgu
 /extensions/looped                                                  @SenpaiHunters
@@ -2516,6 +2519,7 @@
 /extensions/psn                                                     @kylinwowo
 /extensions/public-bug-bounty-and-vulnerability-disclosure-programs @securibee
 /extensions/publico                                                 @caasols
+/extensions/publishq                                                @alexand-ro
 /extensions/publora                                                 @T0ha @publora-team
 /extensions/pubme                                                   @justspacedog
 /extensions/pulse                                                   @fatwang2 @1weiho
@@ -3072,7 +3076,7 @@
 /extensions/split-video-scenes                                      @remorses
 /extensions/splix                                                   @cwooldridge1
 /extensions/spoiler-converter                                       @Visual-Studio-Coder @varunsatish2017
-/extensions/spokenly                                                @05bmckay @pernielsentikaer @itsdanielsultan
+/extensions/spokenly                                                @05bmckay @pernielsentikaer @itsdanielsultan @arjanflac
 /extensions/sponge                                                  @0thernet
 /extensions/spoqify                                                 @ajtruex
 /extensions/sportssync                                              @daniyalmaster693

@@ -13,6 +13,8 @@ import { useRef } from "react";
 import { AddForm } from "./components/replacement-form";
 import { ConnectionError } from "./components/replacements-connection-error";
 import { sameOriginal } from "./lib/word-replacements";
+import { showFailureToast } from "@raycast/utils";
+import { openSpokenlyURL, WORD_REPLACEMENTS_URL } from "./lib/urls";
 import { useSpokenly } from "./lib/use-word-replacements";
 
 export default function Command() {
@@ -73,6 +75,15 @@ export default function Command() {
       <Action.CopyToClipboard
         title="Copy JSON Backup"
         content={JSON.stringify(rules, null, 2)}
+      />
+      <Action
+        title="Open Word Replacements in Spokenly"
+        icon={Icon.Text}
+        onAction={() =>
+          openSpokenlyURL(WORD_REPLACEMENTS_URL).catch((error) =>
+            showFailureToast(error, { title: "Could not open Spokenly" }),
+          )
+        }
       />
       <Action
         title="Refresh"

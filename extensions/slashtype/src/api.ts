@@ -1,4 +1,4 @@
-import { getPreferenceValues } from "@raycast/api";
+import { getPreferenceValues, LocalStorage } from "@raycast/api";
 
 /** Slashtype's website: the library lives there, and every request of this extension goes there and nowhere else. */
 export const SITE = "https://slashtype.co";
@@ -14,6 +14,12 @@ export const PLAN_PAGE = siteLink("/app/plan");
 
 /** The one command that installs Slashtype on a Mac, so the snippets type in every app there. */
 export const INSTALL_COMMAND = `curl -fsSL ${SITE}/install/raycast | sh`;
+
+/** Slashtype for Mac as a download (a disk image, notarized by Apple), for people who would rather not use Terminal. */
+export const MAC_DOWNLOAD = siteLink("/download/Slashtype.dmg");
+
+/** Where the key that connecting in the browser made is kept (Raycast's own storage for this extension). */
+const STORED_KEY = "slashtype-key";
 
 export type Snippet = { keyword: string; name: string; text: string; uses: number; updated_at: string };
 
@@ -44,6 +50,70 @@ export class SlashtypeError extends Error {
   get badKey(): boolean {
     return this.status === 401;
   }
+
+  /** No key yet: this Raycast was never connected to a library. */
+  get notConnected(): boolean {
+    return this.reason === "not_connected";
+  }
+}
+
+/** The key typed in the extension's preferences, if any. */
+export function typedKey(): string {
+  return (getPreferenceValues<Preferences>().apiKey ?? "").trim();
+}
+
+/** The key the extension opens the library with: the one typed in its preferences, else the one connecting made. */
+export async function currentKey(): Promise<string | undefined> {
+  return typedKey() || (await LocalStorage.getItem<string>(STORED_KEY)) || undefined;
+}
+
+export type Pairing = { code: string; secret: string; url: string };
+
+/** Starts connecting in the browser: the website gives a code to show and the page where the person approves it. */
+export async function startPairing(): Promise<Pairing> {
+  let response: Response;
+  try {
+    response = await fetch(`${SITE}/api/apps/pair`, {
+      method: "POST",
+      headers: { Accept: "application/json" },
+      body: new URLSearchParams({ app: "raycast", from: "raycast" }),
+    });
+  } catch {
+    throw new SlashtypeError("Slashtype could not be reached. Check your connection and try again.", "offline", 0);
+  }
+  const data = (await response.json().catch(() => null)) as Partial<Pairing> & { error?: string };
+  if (!response.ok || !data?.code || !data.secret || !data.url) {
+    throw new SlashtypeError(
+      response.status === 429
+        ? "Many people are connecting right now. Try again in a few minutes."
+        : "Slashtype could not start connecting. Try again.",
+      data?.error,
+      response.status,
+    );
+  }
+  return { code: data.code, secret: data.secret, url: data.url };
+}
+
+/** Persists the key produced by browser pairing in Raycast's extension storage. */
+export async function saveKey(key: string): Promise<void> {
+  await LocalStorage.setItem(STORED_KEY, key);
+}
+
+export type PairingCheck = { state: "waiting" } | { state: "ready"; key: string } | { state: "ended" };
+
+/** Whether the person approved the code in the browser yet. Returns the key without saving it so callers can verify the pairing is still current. */
+export async function checkPairing(secret: string): Promise<PairingCheck> {
+  const response = await fetch(`${SITE}/api/apps/pair/poll`, {
+    method: "POST",
+    headers: { Accept: "application/json" },
+    body: new URLSearchParams({ secret }),
+  });
+  const data = (await response.json().catch(() => null)) as { state?: string; key?: string } | null;
+  if (data?.state === "ready" && data.key) {
+    return { state: "ready", key: data.key };
+  }
+  if (data?.state === "waiting" || response.status >= 500 || !data) return { state: "waiting" };
+  return { state: "ended" };
 }
 
 /** One request to the library's API, with the key from the extension's preferences. */
@@ -51,13 +121,15 @@ export async function slashtype<T>(
   path: string,
   options: { method?: "GET" | "POST"; body?: unknown } = {},
 ): Promise<T> {
-  const { apiKey } = getPreferenceValues<Preferences>();
+  const typed = typedKey();
+  const key = typed || (await LocalStorage.getItem<string>(STORED_KEY));
+  if (!key) throw new SlashtypeError("Connect Raycast to your Slashtype library first.", "not_connected", 401);
   let response: Response;
   try {
     response = await fetch(`${SITE}${path}`, {
       method: options.method ?? "GET",
       headers: {
-        Authorization: `Bearer ${apiKey.trim()}`,
+        Authorization: `Bearer ${key}`,
         Accept: "application/json",
         ...(options.body === undefined ? {} : { "Content-Type": "application/json" }),
       },
@@ -71,6 +143,9 @@ export async function slashtype<T>(
     reason?: string;
     upgrade?: string;
   } | null;
+  // A key connecting made that no longer opens the library (turned off on the website) is forgotten, so the next
+  // command offers to connect again. A key typed in the preferences stays there for the person to change.
+  if (response.status === 401 && !typed) await LocalStorage.removeItem(STORED_KEY);
   if (!response.ok) {
     throw new SlashtypeError(
       data?.error ?? `Slashtype answered ${response.status}.`,

@@ -1,5 +1,10 @@
 # Slashtype Changelog
 
+## [Connect in the Browser] - 2026-12-08
+
+- Connect Raycast to your Slashtype library in the browser: no key to make or paste. A key in the preferences still works.
+- Download Slashtype for Mac (notarized) from the extension, beside the Terminal install command.
+
 ## [Initial Version] - 2026-12-07
 
 - Search Snippets: search your Slashtype library, then paste or copy a snippet.
