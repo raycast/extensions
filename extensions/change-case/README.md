@@ -32,7 +32,7 @@ Included case transformations:
 
 Preserve Casing is off by default. Capital Case, Title Case, and Sentence Case lowercase the input before converting it, then apply your casing exceptions. For example, Sentence Case converts `THIS IS A TEST SENTENCE` to `This is a test sentence`.
 
-Turn on Preserve Casing to pass the original casing to those three conversions. If you used Preserve Casing before this update, you can turn it back on in the extension settings.
+Turn on Preserve Casing to pass the original casing to Capital Case and Title Case. Sentence Case always lowercases the input before applying casing exceptions.
 
 Code cases always use the original casing to find word boundaries. For example, Snake Case converts `hereAreSomeWords` to `here_are_some_words`. Upper First and Lower First change only the first letter.
 

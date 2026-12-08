@@ -1,7 +1,7 @@
-import { List, ActionPanel, Action, Icon } from "@raycast/api";
-import OpenInCapacities from "./components/OpenInCapacities";
+import { List, ActionPanel, Action, Icon, popToRoot } from "@raycast/api";
 import { useEffect } from "react";
 import { useCapacitiesStore } from "./helpers/storage";
+import { switchToSpace } from "./helpers/switchSpace";
 
 export default function Command() {
   const { isLoading, store, triggerLoading } = useCapacitiesStore();
@@ -19,7 +19,21 @@ export default function Command() {
           icon={Icon.Desktop}
           actions={
             <ActionPanel>
-              <OpenInCapacities target={space.id} />
+              <Action
+                title="Open in Capacities"
+                icon="capacities.png"
+                onAction={async () => {
+                  await switchToSpace(space, store.spaces);
+                  await popToRoot();
+                }}
+              />
+              <Action.OpenInBrowser
+                url={`https://app.capacities.io/${space.id}`}
+                title="Open in Browser"
+                onOpen={() => {
+                  popToRoot();
+                }}
+              />
               <Action.CopyToClipboard content={space.id} title="Copy Space ID" />
             </ActionPanel>
           }

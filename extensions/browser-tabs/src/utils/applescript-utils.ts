@@ -75,7 +75,11 @@ const jumpToChromeTab = async (browser: string, tab: Tab) => {
 
 export const jumpToBrowserTab = async (browser: Application, tab: Tab) => {
   if (browser.bundleId === ARC_BUNDLE_ID || browser.bundleId === DIA_BUNDLE_ID) {
-    return await runAppleScriptOnArcAndDiaTab(browser, tab, "select", true);
+    const ret = await runAppleScriptOnArcAndDiaTab(browser, tab, "select", true);
+    if (isEmpty(ret)) {
+      return ret;
+    }
+    return await open(tab.url, browser);
   } else {
     const webKitRet = await jumpToWebkitTab(browser.name, tab);
     if (isEmpty(webKitRet)) {
@@ -92,33 +96,38 @@ export const jumpToBrowserTab = async (browser: Application, tab: Tab) => {
 };
 
 function scriptOnArcAndDia(browser: Application, tab: Tab, action: string, activate = false) {
+  const windowTarget = tab.windowId ? `first window where id is ${tab.windowId}` : "front window";
   return `
-tell application "${browser.name}"
-    if (count of windows) is 0 then
-        make new window
-    end if
-    set foundTab to false
-    repeat with aTab in every tab of first window
-        set currentURL to URL of aTab
-        if currentURL is equal to "${tab.url}" then
-            set foundTab to true
-            tell aTab to ${action}
-            exit repeat 
+on run argv
+    set targetURL to item 1 of argv
+    tell application "${browser.name}"
+        if (count of windows) is 0 then
+            make new window
         end if
-    end repeat
-    if foundTab is false then
-        error "Tab not found"
-    end if
-    if ${activate} then
-        activate
-    end if
-end tell
+        set foundTab to false
+        set targetWindow to ${windowTarget}
+        repeat with aTab in every tab of targetWindow
+            set currentURL to URL of aTab
+            if currentURL is equal to targetURL then
+                set foundTab to true
+                tell aTab to ${action}
+                exit repeat
+            end if
+        end repeat
+        if foundTab is false then
+            error "Tab not found"
+        end if
+        if ${activate} then
+            activate
+        end if
+    end tell
+end run
     `;
 }
 
 const runAppleScriptOnArcAndDiaTab = async (browser: Application, tab: Tab, action: string, activate = false) => {
   try {
-    return await runAppleScript(scriptOnArcAndDia(browser, tab, action, activate));
+    return await runAppleScript(scriptOnArcAndDia(browser, tab, action, activate), [tab.url]);
   } catch (e) {
     console.error(`Error runAppleScriptOnArcAndDiaTab for ${browser.name}`);
     return String(e);
