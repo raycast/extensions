@@ -5,7 +5,9 @@
   "description": "Open recent projects in VS Code, Cursor, Windsurf, VSCodium and other compatible editors, run Command Palette commands, and manage extensions.",
   "icon": "icon.png",
   "author": "thomas",
-  "categories": ["Developer Tools"],
+  "categories": [
+    "Developer Tools"
+  ],
   "contributors": [
     "iainsimmons",
     "macbookandrew",
@@ -37,7 +39,8 @@
     "sillashead",
     "KamilDev",
     "muhammadrizo",
-    "Tambouil"
+    "Tambouil",
+    "alexi.build"
   ],
   "keywords": [
     "vscode",
@@ -97,6 +100,58 @@
       "title": "Open Agents Window",
       "description": "Open the Agents Window",
       "mode": "no-view"
+    }
+  ],
+  "tools": [
+    {
+      "name": "list-recent-projects",
+      "title": "List Recent Projects",
+      "description": "Find recently opened folders and workspaces for the selected editor."
+    },
+    {
+      "name": "list-installed-extensions",
+      "title": "List Installed Extensions",
+      "description": "Look up installed extensions and their versions for the selected editor."
+    },
+    {
+      "name": "list-pinned-projects",
+      "title": "List Pinned Projects",
+      "description": "Find folders and workspaces pinned in Search Recent Projects."
+    },
+    {
+      "name": "open-recent-project",
+      "title": "Open Recent Project",
+      "description": "Open an exact URI returned by List Recent Projects in the selected editor."
+    },
+    {
+      "name": "get-project-branch",
+      "title": "Get Project Git Branch",
+      "description": "Get the current Git branch of a local recent or pinned project."
+    },
+    {
+      "name": "search-marketplace",
+      "title": "Search Extension Marketplace",
+      "description": "Find extensions in the selected editor's marketplace by name, publisher, ID, or keyword."
+    },
+    {
+      "name": "open-extension-in-browser",
+      "title": "Open Extension in Browser",
+      "description": "Open an extension's marketplace page in the default browser."
+    },
+    {
+      "name": "install-extension",
+      "title": "Install Extension",
+      "description": "Install an extension by its exact ID in the selected editor after confirmation."
+    },
+    {
+      "name": "uninstall-extension",
+      "title": "Uninstall Extension",
+      "description": "Uninstall an installed extension by its exact ID after confirmation."
+    },
+    {
+      "name": "search-editor-commands",
+      "title": "Search Editor Commands",
+      "description": "Find Command Palette entries by title, category, or ID using the Raycast for VS Code companion extension."
     }
   ],
   "preferences": [
@@ -248,8 +303,8 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.5.0",
-    "@raycast/utils": "^2.3.2",
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3",
     "cache-func": "^1.1.1",
     "tildify": "^3.0.0"
   },
