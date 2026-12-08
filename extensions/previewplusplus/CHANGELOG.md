@@ -6,4 +6,3 @@
 - Added **Open Workspace** command to search and open saved Preview++ workspaces, reveal folders in Finder, and copy folder paths or workspace IDs
 - Added **Open Group** command to browse Workspace Groups (`Workspace >> Group`) and Independent Groups, with scope filtering and quick opening of the parent workspace
 - Added **Default Open Behavior** preference to switch the active Preview++ window or always open a new window (`⌘⏎` always opens a new window)
-- Added SQLite loading for Preview++ workspaces and groups

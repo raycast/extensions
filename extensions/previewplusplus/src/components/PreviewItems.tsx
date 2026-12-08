@@ -130,6 +130,11 @@ export function WorkspaceGroupsDetailView({
                     icon={Icon.ArrowRight}
                     onAction={() => openWorkspaceInPreview(workspace)}
                   />
+                  <Action
+                    title="Open in New Window"
+                    icon={Icon.AppWindow}
+                    onAction={() => openWorkspaceInPreview(workspace, true)}
+                  />
                   <Action.ShowInFinder path={tab.file_path} />
                   <Action.CopyToClipboard
                     title="Copy File Path"
