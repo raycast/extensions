@@ -172,6 +172,10 @@
           "value": "Cursor"
         },
         {
+          "title": "Grok Build",
+          "value": "Grok Build"
+        },
+        {
           "title": "IBM Bob",
           "value": "IBM Bob"
         },

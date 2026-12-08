@@ -53,7 +53,7 @@ import {
   uppercaseWindowsDriveLetter,
 } from "./lib/utils";
 import { Shortcut } from "./lib/shortcuts";
-import { getEditorApplication } from "./utils/editor";
+import { getEditorApplication, openUrlInEditor } from "./utils/editor";
 import { execFilePromise } from "./utils/exec";
 import { getGitBranch } from "./utils/git";
 import { OpenInShell } from "./lib/actions";
@@ -397,11 +397,11 @@ function RemoteItem(
               </>
             ) : (
               <>
-                <Action.OpenInBrowser title={getTitle()} icon="action-icon.png" url={getUrl()} />
-                <Action.OpenInBrowser
+                <Action title={getTitle()} icon="action-icon.png" onAction={() => openUrlInEditor(getUrl(), build)} />
+                <Action
                   title={getTitle(true)}
                   icon="action-icon.png"
-                  url={getUrl(true)}
+                  onAction={() => openUrlInEditor(getUrl(true), build)}
                   shortcut={Shortcut.AlternateOpen}
                 />
               </>

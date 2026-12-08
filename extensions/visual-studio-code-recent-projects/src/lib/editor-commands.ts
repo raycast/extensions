@@ -1,7 +1,7 @@
 import * as afs from "fs/promises";
 import * as os from "os";
 import path from "path";
-import { getBuildNamePreference } from "./vscode";
+import { getDataFolderName } from "./vscode";
 import { fileExists, isWin } from "./utils";
 
 export interface CommandMetadata {
@@ -11,7 +11,7 @@ export interface CommandMetadata {
 }
 
 function transitFolder(): string {
-  const build = getBuildNamePreference();
+  const build = getDataFolderName();
 
   let ts = path.join(os.homedir(), `Library/Application Support/${build}/User/globalStorage/tonka3000.raycast/transit`);
 

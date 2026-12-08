@@ -8,7 +8,7 @@ import { build } from "./preferences";
 import { EntryLike, RecentEntries } from "./types";
 import { isSameEntry, isWin } from "./utils";
 import { execFilePromise } from "../utils/exec";
-import { getBuildNamePreference, getProductJSONPath } from "./vscode";
+import { getDataFolderName, getProductJSONPath } from "./vscode";
 
 // VS Code currently persists recent workspaces under `recently.opened`, while
 // older Electron-main builds used `history.recentlyOpenedPathsList`.
@@ -341,7 +341,7 @@ function getStorageJsonPath() {
 }
 
 function getGlobalStorageDirectory() {
-  const build = getBuildNamePreference();
+  const build = getDataFolderName();
 
   if (isWin) {
     const appDataPath = process.env.APPDATA ?? path.join(homedir(), "AppData", "Roaming");

@@ -1,11 +1,10 @@
-import { open } from "@raycast/api";
 import { getRecentEntries } from "../lib/db";
 import { getRemoteProjectUrl, openLocalProject, openRemoteProjectInWindows } from "../lib/open-project";
 import { closeOtherWindows } from "../lib/preferences";
 import { listProjects } from "../lib/projects";
 import { isRemoteWorkspaceEntry, isWin } from "../lib/utils";
 import { getBuildNamePreference } from "../lib/vscode";
-import { getEditorApplication } from "../utils/editor";
+import { getEditorApplication, openUrlInEditor } from "../utils/editor";
 
 type Input = {
   /** Exact URI returned by list-recent-projects. Ask the user to choose if multiple projects match. */
@@ -25,7 +24,7 @@ export default async function openRecentProject({ uri }: Input) {
       );
       openRemoteProjectInWindows(project.uri, workspace, closeOtherWindows);
     } else {
-      await open(getRemoteProjectUrl(project.uri, closeOtherWindows));
+      await openUrlInEditor(getRemoteProjectUrl(project.uri, closeOtherWindows), editor);
     }
   } else {
     const app = await getEditorApplication(editor);

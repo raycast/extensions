@@ -1,9 +1,10 @@
-import { Action, ActionPanel, Icon, List, open, popToRoot, showHUD, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, Icon, List, popToRoot, showHUD, showToast, Toast } from "@raycast/api";
 import { useEffect, useState } from "react";
 import { Shortcut } from "./lib/shortcuts";
-import { getBuildScheme } from "./lib/vscode";
+import { getBuildNamePreference, getBuildScheme } from "./lib/vscode";
 import { getErrorMessage } from "./lib/utils";
 import { CommandMetadata, getCommandFromVSCode } from "./lib/editor-commands";
+import { openUrlInEditor } from "./utils/editor";
 
 function CreateCommandQuickLinkAction(props: { command: CommandMetadata }) {
   const c = props.command;
@@ -24,7 +25,7 @@ function raycastForVSCodeURI(uri: string) {
 }
 
 async function openURIinVSCode(uri: string) {
-  await open(raycastForVSCodeURI(uri));
+  await openUrlInEditor(raycastForVSCodeURI(uri), getBuildNamePreference());
 }
 
 function CommandListItem(props: { command: CommandMetadata }) {
@@ -65,10 +66,11 @@ function CommandListItem(props: { command: CommandMetadata }) {
 
 function InstallRaycastForVSCodeAction() {
   return (
-    <Action.OpenInBrowser
+    <Action
       title="Install Raycast for VS Code"
-      url={`${getBuildScheme()}:extension/tonka3000.raycast`}
-      onOpen={() => {
+      icon={Icon.Globe}
+      onAction={async () => {
+        await openUrlInEditor(`${getBuildScheme()}:extension/tonka3000.raycast`, getBuildNamePreference());
         popToRoot();
         showHUD("Open VSCode Extension");
       }}
