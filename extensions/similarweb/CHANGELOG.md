@@ -1,6 +1,6 @@
 # Similarweb Changelog
 
-## [Extension Retirement] - {PR_MERGE_DATE}
+## [Extension Retirement] - 2026-12-08
 
 - Replaced live website lookups with a retirement notice.
 - Kept History available so you can browse and copy saved snapshots before uninstalling.
