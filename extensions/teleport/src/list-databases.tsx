@@ -12,6 +12,7 @@ import {
   getApplications,
   Keyboard,
   openExtensionPreferences,
+  showHUD,
 } from "@raycast/api";
 import {
   databasesList,
@@ -72,7 +73,7 @@ async function open(
     title: "Connecting...",
   });
 
-  const prefs = getPreferenceValues();
+  const prefs = getPreferenceValues<Preferences.ListDatabases>();
   const windowMode = prefs.openInNewWindow ? "isolated" : "tabbed";
 
   const failure = (err: unknown, primaryAction?: Toast.ActionOptions) => {
@@ -93,7 +94,9 @@ async function open(
       toast.style = Toast.Style.Success;
       toast.title = "Proxy started in terminal";
     } catch (err) {
-      failure(err);
+      // Raycast's window is closed by then: a toast would not be seen.
+      await toast.hide();
+      await showHUD(`Could not start the proxy in the terminal: ${err instanceof Error ? err.message : String(err)}`);
     }
     return;
   }
@@ -298,7 +301,7 @@ export default function Command() {
     set: setEnvironment,
     unset: unsetEnvironment,
   } = usePreferences("database-environments");
-  const prefs = getPreferenceValues();
+  const prefs = getPreferenceValues<Preferences.ListDatabases>();
   const environments = resolveEnvironments(prefs);
   const cluster = String(prefs.proxy ?? "");
   const results = useMemo(() => JSON.parse(data || "[]") || [], [data, defaults]).reduce(

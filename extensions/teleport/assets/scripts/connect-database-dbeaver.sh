@@ -21,6 +21,8 @@ done
 LOG="$(mktemp -t teleport-dbeaver)"
 nohup tsh proxy db --port "${PORT}" --tunnel "${CONNECTION}" --db-user="${USERNAME}" --db-name="${DATABASE}" >"${LOG}" 2>&1 &
 TSH_PID=$!
+# If this script is stopped (Raycast's time limit), stop the tunnel with it.
+trap 'kill "${TSH_PID}" 2>/dev/null; rm -f "${LOG}"; exit 1' TERM INT
 
 # Wait until this tsh listens on the port, instead of sleeping blindly. Another
 # tunnel may have taken the port since it was found free: checking that the
@@ -43,6 +45,7 @@ if [ "${READY}" != 1 ]; then
   exit 1
 fi
 rm -f "${LOG}"
+trap - TERM INT
 
 # DBeaver reuses an existing connection with the same name without updating its
 # port, so the port is part of the name to always target the current tunnel.
@@ -51,4 +54,9 @@ if [ -n "$DATABASE" ]; then
   SPEC="${SPEC}|database=${DATABASE}"
 fi
 
-open -n -b org.jkiss.dbeaver.core.product --args -nosplash -bringToFront -con "${SPEC}"
+# Nothing will use the tunnel if DBeaver does not open.
+if ! open -n -b org.jkiss.dbeaver.core.product --args -nosplash -bringToFront -con "${SPEC}"; then
+  kill "${TSH_PID}" 2>/dev/null
+  echo "Could not open DBeaver." >&2
+  exit 1
+fi

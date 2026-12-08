@@ -22,13 +22,16 @@ fi
 # The tunnel's output goes to a log file: it keeps running after this script,
 # and must not hold the script's output open.
 LOG="$(mktemp -t teleport-tableplus)"
-nohup tsh proxy db --port ${PORT} --tunnel $1 --db-user=$2 --db-name=$4 >"${LOG}" 2>&1 &
+nohup tsh proxy db --port "${PORT}" --tunnel "$1" --db-user="$2" --db-name="$4" >"${LOG}" 2>&1 &
 TSH_PID=$!
+# If this script is stopped (Raycast's time limit), stop the tunnel with it.
+trap 'kill "${TSH_PID}" 2>/dev/null; rm -f "${LOG}"; exit 1' TERM INT
 
 # Another tunnel may have taken the port since it was found free: only open the
 # client once this tsh listens on it, so it never connects to another database.
 READY=0
-for _ in $(seq 1 20); do
+# 15 tries stay well under the 15 second limit of the extension.
+for _ in $(seq 1 15); do
   if /usr/sbin/lsof -nP -iTCP:"${PORT}" -sTCP:LISTEN -t 2>/dev/null | grep -qx "${TSH_PID}"; then
     READY=1
     break
@@ -44,5 +47,11 @@ if [ "${READY}" != 1 ]; then
   exit 1
 fi
 rm -f "${LOG}"
+trap - TERM INT
 
-open "$3://$2@127.0.0.1:${PORT}/$4?${QUERY}"
+# Nothing will use the tunnel if the client does not open.
+if ! open "$3://$2@127.0.0.1:${PORT}/$4?${QUERY}"; then
+  kill "${TSH_PID}" 2>/dev/null
+  echo "Could not open the $3:// link. Install TablePlus or choose another Database Client in the extension preferences." >&2
+  exit 1
+fi

@@ -95,7 +95,9 @@ export function connectToDatabase(
     { env: env(), timeout: 15000, encoding: "utf-8" },
   );
   if (result.error) {
-    throw result.error;
+    throw (result.error as NodeJS.ErrnoException).code === "ETIMEDOUT"
+      ? new Error("The Teleport tunnel did not start in time.")
+      : result.error;
   }
   if (result.status !== 0) {
     throw new Error(result.stderr.replace(ANSI_COLORS, "").trim() || `Exited with status ${result.status}`);
@@ -135,6 +137,9 @@ export async function connectToDatabaseWithDBeaver(
     const stderr = String((error as { stderr?: string }).stderr ?? "")
       .replace(ANSI_COLORS, "")
       .trim();
+    if ((error as { killed?: boolean }).killed) {
+      throw new Error("The Teleport tunnel did not start in time.");
+    }
     throw new Error(stderr || (error instanceof Error ? error.message : String(error)));
   }
 }
