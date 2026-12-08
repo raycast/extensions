@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Update ZeroAi MCP warranty wording] - 2026-12-08
+
+- Update the ZeroAi community entry: Subscription warranty included, with after-sales support for account bans.
+
 ## [Add Global Database MCP Server] - 2026-12-08
 
 - Add Global Database to the official registry: company search and verification, KYB (officers, shareholders, UBOs, group structure), filed financials, people search and B2B prospecting from 400+ official company registries. Hosted Streamable HTTP server at https://mcp.globaldatabase.com/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
