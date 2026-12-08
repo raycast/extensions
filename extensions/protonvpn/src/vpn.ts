@@ -107,7 +107,7 @@ export const connectedIp = () => helper("status").catch(() => "");
  */
 export async function flagIcon(country: string, dim = false) {
   const dir = join(environment.supportPath, "icons");
-  const base = join(dir, `${country}${dim ? "-dim" : ""}-v3`);
+  const base = join(dir, `${country}${dim ? "-dim" : ""}-v4`);
   const image = join(
     environment.assetsPath,
     `flags/${iso(country).toLowerCase()}.png`,
@@ -115,15 +115,16 @@ export async function flagIcon(country: string, dim = false) {
   const icon = { light: `${base}-light.png`, dark: `${base}-dark.png` };
   if (!existsSync(icon.light) || !existsSync(icon.dark)) {
     await mkdir(dir, { recursive: true });
-    await run("/usr/bin/osascript", [
-      "-l",
-      "JavaScript",
-      join(environment.assetsPath, "flag-icon.js"),
-      join(environment.assetsPath, "proton-on.png"),
-      existsSync(image) ? image : flag(country),
-      base,
-      dim ? "1" : "0",
-    ]);
+    await runAppleScript(
+      readFileSync(join(environment.assetsPath, "flag-icon.js"), "utf8"),
+      [
+        join(environment.assetsPath, "proton-on.png"),
+        existsSync(image) ? image : flag(country),
+        base,
+        dim ? "1" : "0",
+      ],
+      { language: "JavaScript" },
+    );
   }
   return icon;
 }
