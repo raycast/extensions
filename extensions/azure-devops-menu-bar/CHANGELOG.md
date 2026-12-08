@@ -1,6 +1,6 @@
 # Changelog
 
-## [Initial Release] - {PR_MERGE_DATE}
+## [Initial Release] - 2026-12-08
 
 - Initial menu-bar monitor, pull request reviewer views, and project pipeline inventory.
 - Added read-only build, approval, environment, and optional classic Release coverage with persistent event deduplication.
