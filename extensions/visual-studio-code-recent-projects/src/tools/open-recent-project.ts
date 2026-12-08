@@ -1,3 +1,4 @@
+import { Tool } from "@raycast/api";
 import { getRecentEntries } from "../lib/db";
 import { getRemoteProjectUrl, openLocalProject, openRemoteProjectInWindows } from "../lib/open-project";
 import { closeOtherWindows } from "../lib/preferences";
@@ -11,13 +12,27 @@ type Input = {
   uri: string;
 };
 
-export default async function openRecentProject({ uri }: Input) {
+async function getRecentProject(uri: string) {
   const entries = await getRecentEntries();
   const project = listProjects(entries).find((project) => project.uri === uri);
   if (!project) throw new Error("Choose an available project from the recent projects list.");
+  return { entries, project, isRemote: project.uri.startsWith("vscode-remote://") };
+}
 
+export const confirmation: Tool.Confirmation<Input> = async ({ uri }) => {
+  const { project, isRemote } = await getRecentProject(uri);
   const editor = getBuildNamePreference();
-  if (project.uri.startsWith("vscode-remote://")) {
+  let message = `Open ${project.name} in ${editor}?`;
+  if (closeOtherWindows) {
+    message += isRemote ? " This may reuse an existing editor window." : " This will close other editor windows.";
+  }
+  return { message, info: [{ name: "Project URI", value: project.uri }] };
+};
+
+export default async function openRecentProject({ uri }: Input) {
+  const { entries, project, isRemote } = await getRecentProject(uri);
+  const editor = getBuildNamePreference();
+  if (isRemote) {
     if (isWin) {
       const workspace = entries.some(
         (entry) => entry && isRemoteWorkspaceEntry(entry) && entry.workspace?.configPath === project.uri,
