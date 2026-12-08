@@ -73,7 +73,7 @@ Chart shortcuts:
 | Open Chart Options | ⌘⇧P |
 | Cycle all views | ⌘D |
 
-The following dark-theme chart screenshots use sample history. Real history starts collecting after installation.
+The following light-theme chart screenshots use sample history. Real history starts collecting after installation.
 
 ![Seven-day forecast](media/forecast.png)
 
