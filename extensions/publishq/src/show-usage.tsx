@@ -2,6 +2,7 @@ import type { ResourceUsage } from "@publishq/sdk";
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import { getProgressIcon, useCachedPromise } from "@raycast/utils";
 import { ApiKeyRequired } from "./components/api-key-required";
+import { ListLoadError } from "./components/load-error";
 import { ClientProps, withApiKey } from "./components/with-api-key";
 import { APP_URL, PublishQApiError, unwrap } from "./lib/api";
 import { platformLabel } from "./lib/posts";
@@ -30,7 +31,7 @@ function formatDay(value: string) {
 }
 
 function ShowUsage({ client }: ClientProps) {
-  const { data, isLoading, error } = useCachedPromise(async () => unwrap(client.usage.get()), [], {
+  const { data, isLoading, error, revalidate } = useCachedPromise(async () => unwrap(client.usage.get()), [], {
     failureToastOptions: { title: "Could not load your usage" },
   });
 
@@ -39,7 +40,8 @@ function ShowUsage({ client }: ClientProps) {
   }
 
   return (
-    <List isLoading={isLoading}>
+    <List isLoading={isLoading} searchBarPlaceholder="Search usage">
+      {error && !data && <ListLoadError title="Could not load your usage" error={error} onRetry={revalidate} />}
       {data && (
         <>
           <List.Section

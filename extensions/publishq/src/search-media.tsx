@@ -1,8 +1,10 @@
 import type { Media } from "@publishq/sdk";
-import { Action, ActionPanel, Grid, Icon, Keyboard, launchCommand, LaunchType } from "@raycast/api";
+import { Action, ActionPanel, Grid, Icon, Keyboard } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
 import { ApiKeyRequired } from "./components/api-key-required";
+import { launchCreatePost } from "./components/launch-create-post";
+import { GridLoadError } from "./components/load-error";
 import { ClientProps, withApiKey } from "./components/with-api-key";
 import { MEDIA_URL, PublishQApiError, unwrap } from "./lib/api";
 import { mediaTitle } from "./lib/media";
@@ -12,11 +14,7 @@ import type { CreatePostLaunchContext } from "./create-post";
 const PAGE_SIZE = 60;
 
 function createPostWith(media: Media) {
-  return launchCommand({
-    name: "create-post",
-    type: LaunchType.UserInitiated,
-    context: { media: [{ id: media.id, type: media.type }] } satisfies CreatePostLaunchContext,
-  });
+  return launchCreatePost({ media: [{ id: media.id, type: media.type }] } satisfies CreatePostLaunchContext);
 }
 
 function SearchMedia({ client }: ClientProps) {
@@ -26,7 +24,7 @@ function SearchMedia({ client }: ClientProps) {
     onError: () => undefined,
   });
 
-  const { data, isLoading, error, pagination } = useCachedPromise(
+  const { data, isLoading, error, pagination, revalidate } = useCachedPromise(
     (current: MediaFilter) =>
       async (options: { page: number }): Promise<{ data: Media[]; hasMore: boolean }> => {
         const { media, pagination } = await unwrap(
@@ -72,16 +70,20 @@ function SearchMedia({ client }: ClientProps) {
         </Grid.Dropdown>
       }
     >
-      <Grid.EmptyView
-        icon={Icon.Image}
-        title="No media"
-        description="Upload images and videos in PublishQ or attach them in Create Post."
-        actions={
-          <ActionPanel>
-            <Action.OpenInBrowser title="Open Media Library" url={MEDIA_URL} />
-          </ActionPanel>
-        }
-      />
+      {error && !data?.length ? (
+        <GridLoadError title="Could not load your media" error={error} onRetry={revalidate} />
+      ) : (
+        <Grid.EmptyView
+          icon={Icon.Image}
+          title="No media"
+          description="Upload images and videos in PublishQ or attach them in Create Post."
+          actions={
+            <ActionPanel>
+              <Action.OpenInBrowser title="Open Media Library" url={MEDIA_URL} />
+            </ActionPanel>
+          }
+        />
+      )}
       {(data ?? []).map((item) => (
         <Grid.Item
           key={item.id}

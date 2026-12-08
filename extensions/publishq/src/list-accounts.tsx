@@ -1,9 +1,11 @@
 import type PublishQ from "@publishq/sdk";
 import type { Account } from "@publishq/sdk";
-import { Action, ActionPanel, Icon, launchCommand, LaunchType, List } from "@raycast/api";
+import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
 import { ApiKeyRequired } from "./components/api-key-required";
+import { launchCreatePost } from "./components/launch-create-post";
+import { ListLoadError } from "./components/load-error";
 import { ClientProps, withApiKey } from "./components/with-api-key";
 import { ALL_WORKSPACES, WorkspaceListDropdown } from "./components/workspace-dropdown";
 import { ACCOUNTS_URL, PublishQApiError, unwrap } from "./lib/api";
@@ -62,6 +64,7 @@ function ListAccounts({ client }: ClientProps) {
     data: accounts = [],
     isLoading,
     error,
+    revalidate,
   } = useCachedPromise(
     async (workspace: string) =>
       (await unwrap(client.accounts.list(workspace ? { workspaceId: workspace } : undefined))).accounts,
@@ -84,12 +87,18 @@ function ListAccounts({ client }: ClientProps) {
       searchBarPlaceholder="Search accounts"
       searchBarAccessory={<WorkspaceListDropdown client={client} onChange={setWorkspaceId} />}
     >
-      <List.EmptyView
-        icon={Icon.Person}
-        title="No connected accounts"
-        description={workspaceId ? "No accounts in this workspace." : "Connect your social accounts in PublishQ first."}
-        actions={<ActionPanel>{connectAction}</ActionPanel>}
-      />
+      {error && accounts.length === 0 ? (
+        <ListLoadError title="Could not load your accounts" error={error} onRetry={revalidate} />
+      ) : (
+        <List.EmptyView
+          icon={Icon.Person}
+          title="No connected accounts"
+          description={
+            workspaceId ? "No accounts in this workspace." : "Connect your social accounts in PublishQ first."
+          }
+          actions={<ActionPanel>{connectAction}</ActionPanel>}
+        />
+      )}
       {PLATFORMS.map((platform) => {
         const platformAccounts = accounts.filter((account) => account.platform === platform);
         if (platformAccounts.length === 0) return null;
@@ -107,13 +116,7 @@ function ListAccounts({ client }: ClientProps) {
                     <Action
                       title="Create Post"
                       icon={Icon.Plus}
-                      onAction={() =>
-                        launchCommand({
-                          name: "create-post",
-                          type: LaunchType.UserInitiated,
-                          context: { accountIds: [account.id] } satisfies CreatePostLaunchContext,
-                        })
-                      }
+                      onAction={() => launchCreatePost({ accountIds: [account.id] } satisfies CreatePostLaunchContext)}
                     />
                     <Action.CopyToClipboard title="Copy Username" content={account.platformUsername} />
                     <Action.CopyToClipboard title="Copy Account ID" content={account.id} />

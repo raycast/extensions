@@ -1,23 +1,12 @@
 import type PublishQ from "@publishq/sdk";
 import type { Media, Post, PostAccount, PostStatus } from "@publishq/sdk";
-import {
-  Action,
-  ActionPanel,
-  Alert,
-  Color,
-  confirmAlert,
-  Icon,
-  Keyboard,
-  launchCommand,
-  LaunchType,
-  List,
-  showToast,
-  Toast,
-} from "@raycast/api";
+import { Action, ActionPanel, Alert, Color, confirmAlert, Icon, Keyboard, List, showToast, Toast } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useMemo, useState } from "react";
 import { ApiKeyRequired } from "./components/api-key-required";
 import { EditPostForm } from "./components/edit-post-form";
+import { launchCreatePost } from "./components/launch-create-post";
+import { ListLoadError } from "./components/load-error";
 import { ClientProps, withApiKey } from "./components/with-api-key";
 import { postUrl, POSTS_URL, PublishQApiError, unwrap } from "./lib/api";
 import { canEditPost, retryableAccounts } from "./lib/edit-post";
@@ -196,7 +185,7 @@ function SearchPosts({ client }: ClientProps) {
     );
   }
 
-  const createPost = () => launchCommand({ name: "create-post", type: LaunchType.UserInitiated });
+  const createPost = () => launchCreatePost();
 
   return (
     <List
@@ -217,17 +206,21 @@ function SearchPosts({ client }: ClientProps) {
         </List.Dropdown>
       }
     >
-      <List.EmptyView
-        icon={Icon.Document}
-        title={status === "ALL" ? "No posts yet" : `No ${STATUS_LABELS[status].toLowerCase()} posts`}
-        description="Create one with the Create Post command."
-        actions={
-          <ActionPanel>
-            <Action title="Create Post" icon={Icon.Plus} onAction={createPost} />
-            <Action.OpenInBrowser title="Open PublishQ" url={POSTS_URL} />
-          </ActionPanel>
-        }
-      />
+      {error && posts.length === 0 ? (
+        <ListLoadError title="Could not load your posts" error={error} onRetry={revalidate} />
+      ) : (
+        <List.EmptyView
+          icon={Icon.Document}
+          title={status === "ALL" ? "No posts yet" : `No ${STATUS_LABELS[status].toLowerCase()} posts`}
+          description="Create one with the Create Post command."
+          actions={
+            <ActionPanel>
+              <Action title="Create Post" icon={Icon.Plus} onAction={createPost} />
+              <Action.OpenInBrowser title="Open PublishQ" url={POSTS_URL} />
+            </ActionPanel>
+          }
+        />
+      )}
       {posts.map((post) => (
         <List.Item
           key={post.id}
@@ -290,11 +283,7 @@ function SearchPosts({ client }: ClientProps) {
                   content={post.content}
                   shortcut={Keyboard.Shortcut.Common.Copy}
                 />
-                <Action.CopyToClipboard
-                  title="Copy PublishQ Link"
-                  content={postUrl(post.id)}
-                  shortcut={Keyboard.Shortcut.Common.CopyDeeplink}
-                />
+                <Action.CopyToClipboard title="Copy PublishQ Link" content={postUrl(post.id)} />
               </ActionPanel.Section>
               <ActionPanel.Section>
                 <Action

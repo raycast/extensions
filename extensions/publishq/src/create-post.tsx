@@ -1,7 +1,7 @@
 import type { MediaType, TikTokCreatorInfoResponse } from "@publishq/sdk";
 import { Action, ActionPanel, Form, Icon, LaunchProps, open, showToast, Toast } from "@raycast/api";
 import { useCachedPromise, useCachedState, useForm } from "@raycast/utils";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { ApiKeyRequired } from "./components/api-key-required";
 import { ClientProps, withApiKey } from "./components/with-api-key";
 import { ALL_WORKSPACES, WorkspaceFormDropdown } from "./components/workspace-dropdown";
@@ -69,8 +69,15 @@ function CreatePost({
   client,
   draftValues,
   libraryMedia,
-}: ClientProps & { draftValues?: Partial<FormValues>; libraryMedia: LibraryMedia[] }) {
-  const [workspaceId, setWorkspaceId] = useCachedState("create-post-workspace", ALL_WORKSPACES);
+  startInAllWorkspaces,
+}: ClientProps & { draftValues?: Partial<FormValues>; libraryMedia: LibraryMedia[]; startInAllWorkspaces: boolean }) {
+  const [savedWorkspaceId, setSavedWorkspaceId] = useCachedState("create-post-workspace", ALL_WORKSPACES);
+  const [showAllWorkspaces, setShowAllWorkspaces] = useState(startInAllWorkspaces);
+  const workspaceId = showAllWorkspaces ? ALL_WORKSPACES : savedWorkspaceId;
+  const setWorkspaceId = (id: string) => {
+    setShowAllWorkspaces(false);
+    setSavedWorkspaceId(id);
+  };
 
   const {
     data: accounts = [],
@@ -308,5 +315,7 @@ export default function Command(
           ...(accountIds ? { accountIds } : {}),
         }
       : undefined;
-  return <CreatePostCommand draftValues={draftValues} libraryMedia={media} />;
+  return (
+    <CreatePostCommand draftValues={draftValues} libraryMedia={media} startInAllWorkspaces={Boolean(accountIds)} />
+  );
 }

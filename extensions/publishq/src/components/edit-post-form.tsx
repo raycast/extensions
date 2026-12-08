@@ -68,7 +68,12 @@ export function EditPostForm({ client, post, onUpdated }: { client: PublishQ; po
         </ActionPanel>
       }
     >
-      <Form.TextArea title="Post" enableMarkdown={false} {...itemProps.content} />
+      <Form.TextArea
+        title="Post"
+        placeholder="What do you want to share?"
+        enableMarkdown={false}
+        {...itemProps.content}
+      />
       <Form.Dropdown title="When" {...itemProps.mode}>
         {modes.map((mode) => (
           <Form.Dropdown.Item key={mode.value} value={mode.value} title={mode.title} />
