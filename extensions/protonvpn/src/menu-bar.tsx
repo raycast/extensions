@@ -87,8 +87,11 @@ export default function Command() {
 
   return (
     <MenuBarExtra
-      // Connected: just the country's flag.
-      icon={current ? undefined : data?.ip ? Icon.Lock : Icon.LockUnlocked}
+      // Proton-style glyph with an on/off badge; the country's flag beside it when connected.
+      icon={{
+        source: data?.ip ? "vpn-on.png" : "vpn-off.png",
+        tintColor: Color.PrimaryText,
+      }}
       title={current ? flag(current.country) : undefined}
       tooltip={
         current
