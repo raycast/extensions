@@ -4,6 +4,8 @@ import {
   Action,
   ActionPanel,
   Alert,
+  Clipboard,
+  Color,
   Detail,
   Icon,
   Keyboard,
@@ -17,7 +19,7 @@ import {
 } from "@raycast/api";
 import { OAuthService, getAccessToken, useCachedState, withAccessToken } from "@raycast/utils";
 import type { Repository } from "@/types";
-import { showFailure } from "@/lib/failure";
+import { errorMessage, showFailure } from "@/lib/failure";
 import type { GitHubConnection } from "@/lib/github";
 import { octicon } from "@/lib/icons";
 import {
@@ -335,16 +337,41 @@ function ClearVisitedAction(props: { onClear: () => Promise<void> }) {
 
 function ReleaseView(props: { repository: Repository; connection: GitHubConnection }) {
   const { repository } = props;
-  const { data: releases, isLoading, error } = useRepositoryReleases(repository, props.connection);
+  const { data: releases, isLoading, error, revalidate } = useRepositoryReleases(repository, props.connection);
 
+  // One surface per failure: the empty view below when nothing is listed, a toast when cached releases hide it.
   useEffect(() => {
-    if (error) {
+    if (error && releases.length > 0) {
       showFailure("Failed fetching repository releases", error);
     }
   }, [error]);
 
   return (
     <List isLoading={isLoading}>
+      {error && !isLoading ? (
+        <List.EmptyView
+          icon={{ source: Icon.Warning, tintColor: Color.Red }}
+          title="Couldn't Load Releases"
+          description="Check your connection or access token, then try again."
+          actions={
+            <ActionPanel>
+              <Action
+                title="Try Again"
+                icon={Icon.ArrowClockwise}
+                shortcut={Keyboard.Shortcut.Common.Refresh}
+                onAction={revalidate}
+              />
+              <Action.OpenInBrowser title="Open Releases on GitHub" url={`${repository.url}/releases`} />
+              <Action
+                title="Copy Error"
+                icon={Icon.CopyClipboard}
+                shortcut={Keyboard.Shortcut.Common.Copy}
+                onAction={() => Clipboard.copy(errorMessage(error))}
+              />
+            </ActionPanel>
+          }
+        />
+      ) : null}
       {releases.map((release) => {
         const publishedAt = new Date(release.publishedAt);
         const publishedAtString = `${publishedAt.toLocaleDateString()} ${publishedAt.toLocaleTimeString()}`;
