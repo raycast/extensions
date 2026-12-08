@@ -15,6 +15,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { useState } from "react";
 import { api } from "./auth";
+import { maxPhotoBytes, photo } from "./images";
 import {
   AccountActions,
   Refresh,
@@ -66,39 +67,65 @@ async function signed(id: string, preview = false) {
   return url.href;
 }
 
+async function readAsset(
+  url: string,
+  limit: number,
+  timeout: number,
+  error: string,
+) {
+  const response = await fetch(url, {
+    redirect: "error",
+    signal: AbortSignal.timeout(timeout),
+  });
+  if (
+    !response.ok ||
+    !response.body ||
+    Number(response.headers.get("content-length")) > limit
+  )
+    throw new InputError(error);
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  const reader = response.body.getReader();
+  try {
+    for (;;) {
+      const next = await reader.read();
+      if (next.done) break;
+      total += next.value.length;
+      if (total > limit) throw new InputError(error);
+      chunks.push(next.value);
+    }
+    return Buffer.concat(chunks, total);
+  } finally {
+    await reader.cancel().catch(() => undefined);
+  }
+}
+
+async function modelPreview(id: string) {
+  const image = photo(
+    await readAsset(
+      await signed(id, true),
+      maxPhotoBytes,
+      15_000,
+      "The model preview could not be downloaded.",
+    ),
+  );
+  return image.mime_type === "image/png"
+    ? `data:image/png;base64,${image.data}`
+    : "";
+}
+
 async function download(job: Job) {
   const toast = await showToast({
     title: "Downloading GLB",
     style: Toast.Style.Animated,
   });
   try {
-    const url = await signed(job.id);
-    const response = await fetch(url, {
-      redirect: "error",
-      signal: AbortSignal.timeout(75_000),
-    });
-    const limit = 48_000_000;
-    if (
-      !response.ok ||
-      !response.body ||
-      Number(response.headers.get("content-length")) > limit
-    )
-      throw new InputError("The model could not be downloaded.");
-    const chunks: Uint8Array[] = [];
-    let total = 0;
-    const reader = response.body.getReader();
-    try {
-      for (;;) {
-        const next = await reader.read();
-        if (next.done) break;
-        total += next.value.length;
-        if (total > limit) throw new InputError("The download exceeds 48 MB.");
-        chunks.push(next.value);
-      }
-    } finally {
-      await reader.cancel().catch(() => undefined);
-    }
-    const bytes = Buffer.concat(chunks, total);
+    const bytes = await readAsset(
+      await signed(job.id),
+      48_000_000,
+      75_000,
+      "The model could not be downloaded or exceeds 48 MB.",
+    );
     if (
       bytes.length < 20 ||
       bytes.toString("ascii", 0, 4) !== "glTF" ||
@@ -218,7 +245,7 @@ export function JobDetail({ id, initial }: { id: string; initial?: Job }) {
     async (jobId: string) => {
       const job = await api<Job>("status", { id: jobId });
       const preview = job.has_preview
-        ? await signed(job.id, true).catch(() => "")
+        ? await modelPreview(job.id).catch(() => "")
         : "";
       return { job, preview };
     },
@@ -242,7 +269,7 @@ export function JobDetail({ id, initial }: { id: string; initial?: Job }) {
       markdown={[
         job ? `# ${modelTitle(job)}\n\n${jobLabel(job)}` : "# Model Status",
         remote.value?.preview
-          ? `![Generated model preview](${remote.value.preview})`
+          ? `<img src="${remote.value.preview}" alt="Generated model preview" width="240" height="240" />`
           : "",
         job?.state === "completed"
           ? `GLB · ${job.credits_charged} AI credits charged`
