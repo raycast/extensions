@@ -1,5 +1,9 @@
 # Bloop Changelog
 
+## [Store Screenshots] - 2026-12-07
+
+- New Store screenshots on Bloop.email's own artwork
+
 ## [Initial Version] - 2026-12-07
 
 - Inbox: every account's mail, or one account's, grouped by day, with Unread in the dropdown

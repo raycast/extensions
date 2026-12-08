@@ -24,13 +24,13 @@ export default async function (input: Input) {
 
   const { newNoteOpenMode, prependTimeAndDate, pinNote } = getPreferenceValues<Preferences.NewNote>();
   await open(
-    `bear://x-callback-url/create?title=${input.title}&tags=${input.tags}&open_note=${
+    `bear://x-callback-url/create?title=${encodeURIComponent(input.title)}&tags=${encodeURIComponent(input.tags ?? "")}&open_note=${
       newNoteOpenMode !== "no" ? "yes" : "no"
     }&new_window=${newNoteOpenMode === "new" ? "yes" : "no"}&show_window=${
       newNoteOpenMode !== "no" ? "yes" : "no"
-    }&edit=${newNoteOpenMode === "no" ? "no" : "yes"}&timestamp=${prependTimeAndDate ? "yes" : "no"}&text=${
-      input.text
-    }&pin=${pinNote ? "yes" : "no"}`,
+    }&edit=${newNoteOpenMode === "no" ? "no" : "yes"}&timestamp=${prependTimeAndDate ? "yes" : "no"}&text=${encodeURIComponent(
+      input.text,
+    )}&pin=${pinNote ? "yes" : "no"}`,
     { background: newNoteOpenMode === "no" },
   );
 }
