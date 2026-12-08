@@ -4,7 +4,7 @@ import os from "os";
 import path from "path";
 import { showToast, Toast, getPreferenceValues, environment } from "@raycast/api";
 
-import { excludeIgnoredVolumes } from "./ignored-volumes";
+import { excludeIgnoredVolumes, parseIgnoredVolumes } from "./ignored-volumes";
 import { Volume, Preferences } from "./types";
 
 const exec = util.promisify(child_process.exec);
@@ -85,7 +85,7 @@ async function listVolumesWindows(): Promise<Volume[]> {
 
 function getVolumesFromPowerShellWindows(raw: string): Volume[] {
   const prefs = getPreferenceValues<Preferences>();
-  const volumesToIgnore = prefs?.ignoredVolumes?.split(",").map((v) => v.trim());
+  const volumesToIgnore = parseIgnoredVolumes(prefs?.ignoredVolumes);
 
   try {
     // Parse CSV output from PowerShell
@@ -117,7 +117,7 @@ function getVolumesFromPowerShellWindows(raw: string): Volume[] {
       .filter((v): v is Volume => v !== null);
 
     // Apply ignored volumes filter
-    if (volumesToIgnore != null && volumesToIgnore.length > 0) {
+    if (volumesToIgnore.length > 0) {
       volumes = volumes.filter((v) => !volumesToIgnore.some((ignored) => v.name.includes(ignored)));
     }
 

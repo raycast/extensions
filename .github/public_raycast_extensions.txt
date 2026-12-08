@@ -91,3 +91,4 @@ prisma-postgres
 prisma-cli-commands
 corsair
 nohead
+bloop
