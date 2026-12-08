@@ -169,7 +169,7 @@ function Command(props: LaunchProps) {
     error: eventsError,
     pagination,
     revalidate,
-  } = useEvents(selectedCalendarId, visibleCalendarIds);
+  } = useEvents(selectedCalendarId, visibleCalendarIds, !calendarsIsLoading);
 
   // Cached Promise hooks return data and pagination before the native List mounts; populating the List too
   // early can report selection state while the React fiber has no alternate and trigger an invalid state update.

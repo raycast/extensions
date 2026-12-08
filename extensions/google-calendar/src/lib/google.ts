@@ -172,8 +172,9 @@ export function useCalendars() {
 
 /**
  * Upcoming events of one calendar, or of every calendar in `allCalendarIds` when the All Calendars view is selected.
+ * `calendarsLoaded` tells the All Calendars view that `allCalendarIds` is final.
  */
-export function useEvents(calendarId?: string | null, allCalendarIds: string[] = []) {
+export function useEvents(calendarId?: string | null, allCalendarIds: string[] = [], calendarsLoaded = true) {
   const { showBirthdays } = getPreferenceValues<Preferences.ListEvents>();
   const isAllCalendars = isAllCalendarsView(calendarId);
 
@@ -263,8 +264,9 @@ export function useEvents(calendarId?: string | null, allCalendarIds: string[] =
     [calendarId, showBirthdays, isAllCalendars ? allCalendarIds : []],
     {
       keepPreviousData: true,
-      // Wait for the calendar list before loading the All Calendars view.
-      execute: !isAllCalendars || allCalendarIds.length > 0,
+      // Wait for the calendar list before loading the All Calendars view. Once it's loaded, an empty list still runs
+      // and returns no events, so hiding every calendar clears the old ones.
+      execute: !isAllCalendars || calendarsLoaded,
     },
   );
 }

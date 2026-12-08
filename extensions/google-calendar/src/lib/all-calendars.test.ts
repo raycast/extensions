@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { calendar_v3 } from "@googleapis/calendar";
-import { AllCalendarsCursor, FetchCalendarPage, getEventStartTime, listEventsAcrossCalendars } from "./all-calendars";
+import {
+  AllCalendarsCursor,
+  CalendarPage,
+  FetchCalendarPage,
+  getEventStartTime,
+  listEventsAcrossCalendars,
+} from "./all-calendars";
 
 const NOW = new Date("2026-12-07T08:00:00Z");
 
@@ -129,6 +135,50 @@ describe("listEventsAcrossCalendars", () => {
       page.data.map((event) => event.id),
       ["b-1", "a-1"],
     );
+    assert.equal(page.hasMore, false);
+  });
+
+  it("doesn't skip events when a partly listed page changes before the next page", async () => {
+    // Page tokens that don't depend on what's left on earlier pages, like Google's.
+    const pages: Record<string, CalendarPage> = {
+      "busy:": {
+        items: [timed("b1", "2026-12-08T10:00:00Z"), timed("b2", "2026-12-10T10:00:00Z")],
+        nextPageToken: "b2",
+      },
+      "busy:b2": { items: [timed("b3", "2026-12-12T10:00:00Z")] },
+      "quiet:": {
+        items: [timed("q1", "2026-12-09T10:00:00Z"), timed("q2", "2026-12-13T10:00:00Z")],
+        nextPageToken: "q2",
+      },
+      "quiet:q2": { items: [timed("q3", "2026-12-14T10:00:00Z")] },
+    };
+    const fetchPage: FetchCalendarPage = async (calendarId, timeMin, pageToken) =>
+      pages[`${calendarId}:${pageToken ?? ""}`];
+
+    const first = await listEventsAcrossCalendars(["busy", "quiet"], fetchPage, undefined, NOW);
+    assert.deepEqual(
+      first.data.map((event) => event.id),
+      ["b1", "q1", "b2"],
+    );
+
+    // Another client deletes q1, which was already listed, so quiet's first page now starts at q2.
+    pages["quiet:"] = { items: [timed("q2", "2026-12-13T10:00:00Z")], nextPageToken: "q2" };
+
+    const events: string[] = [];
+    let cursor: AllCalendarsCursor | undefined = first.cursor;
+    while (cursor) {
+      const page = await listEventsAcrossCalendars(["busy", "quiet"], fetchPage, cursor, NOW);
+      events.push(...page.data.map((event) => event.id ?? ""));
+      cursor = page.hasMore ? page.cursor : undefined;
+    }
+
+    assert.deepEqual(events, ["b3", "q2", "q3"]);
+  });
+
+  it("returns no events when there are no visible calendars", async () => {
+    const page = await listEventsAcrossCalendars([], async () => ({ items: [] }), undefined, NOW);
+
+    assert.deepEqual(page.data, []);
     assert.equal(page.hasMore, false);
   });
 
