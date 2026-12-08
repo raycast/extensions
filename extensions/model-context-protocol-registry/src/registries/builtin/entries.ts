@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "node4",
+    title: "Node4",
+    description:
+      "Ask about your Node4 proxy account in plain language: open connections against your limit, bandwidth by day and by product, proxies and proxy logins, health checks, renewal dates, orders and invoices, plus connection strings with country, city and session targeting as curl, Python, Node.js, Scrapy, Playwright or Puppeteer snippets. Read-only unless you allow changes when you connect; with changes allowed it can manage allowed IPs and proxy logins, replace and refresh IPs (after a preview you confirm) and open support tickets. It never buys, cancels or changes billing. Official server run by Node4. Hosted Streamable HTTP server at https://node4.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration and client ID metadata documents). A Node4 account is required; free accounts can connect.",
+    icon: "https://node4.io/android-chrome-512x512.9f8d6961.png",
+    homepage: "https://node4.io/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://node4.io/mcp"],
+    },
+    remoteUrl: "https://node4.io/mcp",
+  },
+  {
     name: "badgebeacon",
     title: "BadgeBeacon",
     description:
