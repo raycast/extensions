@@ -1,0 +1,114 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "cuewake",
+  "title": "Cuewake",
+  "description": "Leave and find cues on apps and websites, set reminders, and revisit recent work with the required paid Cuewake Mac app.",
+  "icon": "extension-icon.png",
+  "author": "im_danny",
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "where-was-i",
+      "title": "Where Was I",
+      "subtitle": "Cuewake",
+      "description": "Where you were before you got interrupted: pages, documents and apps you worked in and left, with what took you away. Then the cues waiting elsewhere.",
+      "mode": "view"
+    },
+    {
+      "name": "leave-cue",
+      "title": "Leave Cue",
+      "subtitle": "Cuewake",
+      "description": "Write your next step, then choose where it waits: here, or any app or website, with its icon. Works as a fallback command.",
+      "mode": "view"
+    },
+    {
+      "name": "remind-me",
+      "title": "Remind Me",
+      "subtitle": "Cuewake",
+      "description": "A reminder in one line: what, and when.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "text",
+          "type": "text",
+          "placeholder": "Reminder",
+          "required": true
+        },
+        {
+          "name": "when",
+          "type": "dropdown",
+          "placeholder": "When",
+          "required": true,
+          "data": [
+            {
+              "title": "In 10 Minutes",
+              "value": "in 10 minutes"
+            },
+            {
+              "title": "In 30 Minutes",
+              "value": "in 30 minutes"
+            },
+            {
+              "title": "In 1 Hour",
+              "value": "in 1 hour"
+            },
+            {
+              "title": "In 3 Hours",
+              "value": "in 3 hours"
+            },
+            {
+              "title": "Tomorrow Morning",
+              "value": "tomorrow at 9 am"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "leave-selected-text",
+      "title": "Leave Selected Text",
+      "subtitle": "Cuewake",
+      "description": "Select a line in any app and it waits right there for when you come back.",
+      "mode": "no-view"
+    },
+    {
+      "name": "open-library",
+      "title": "Open Library",
+      "subtitle": "Cuewake",
+      "description": "Open everything you've left in Cuewake.",
+      "mode": "no-view"
+    },
+    {
+      "name": "search-cues",
+      "title": "Search Cues",
+      "subtitle": "Cuewake",
+      "description": "Open Cuewake's search.",
+      "mode": "no-view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.104.0",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/node": "22.13.10",
+    "@types/react": "19.0.10",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

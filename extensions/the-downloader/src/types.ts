@@ -19,6 +19,8 @@ export type Format = {
   /** The soundtrack's language (`de-DE`) and how much the site prefers it: the original track ranks highest. */
   language?: string | null;
   language_preference?: number | null;
+  /** Extractor note for the format (e.g. "1080p Premium" when YouTube Premium is active). */
+  format_note?: string | null;
 };
 
 export type Video = {

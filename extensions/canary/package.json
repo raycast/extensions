@@ -93,11 +93,11 @@
     {
       "name": "versionPath",
       "title": "Canary Version Path",
-      "description": "Optional. File on the canary that returns the commit it runs, looked up in each folder of the canary URL down to the host root. Empty = /build-info.json. It can return JSON with a commit, sha, revision or version field, or plain text holding only the commit.",
+      "description": "Optional. File on the canary that returns the commit it runs, looked up in each folder of the canary URL down to the host root. Empty = /index.html. It can be an HTML page that sets a global like window.__cxVersion=\"d2e2463\", JSON with a commit, sha, revision or version field, or plain text holding only the commit.",
       "type": "textfield",
       "required": false,
-      "default": "/build-info.json",
-      "placeholder": "/build-info.json"
+      "default": "/index.html",
+      "placeholder": "/index.html"
     }
   ]
 }
