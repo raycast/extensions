@@ -106,7 +106,8 @@ async function open(
     if (!driver) {
       toast.style = Toast.Style.Failure;
       toast.title = `${capitalize(protocol)} is not supported in DBeaver`;
-      toast.message = "Choose another Database Client in the extension preferences.";
+      toast.message =
+        "Use the Terminal (proxy only) Database Client to connect with another client, from the extension preferences.";
       toast.primaryAction = changeClient;
       return;
     }

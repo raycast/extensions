@@ -4,7 +4,7 @@
 
 - Add a "Database Client" preference, below "Terminal", to open databases in TablePlus (default), DBeaver, or Terminal (starts the `tsh proxy db` tunnel in the configured terminal for any other client)
 - Only open the database client once its own tunnel listens, so a tunnel started at the same time for another database can never be used instead
-- DBeaver opens a temporary connection through the Teleport tunnel and a SQL console; supported protocols are PostgreSQL and MySQL
+- DBeaver opens a temporary connection through the Teleport tunnel and a SQL console; supported protocols are PostgreSQL, CockroachDB, MySQL and SQL Server (others can use Terminal mode)
 - Label the "Window Behavior" preference as TablePlus only (DBeaver and Terminal ignore it)
 - Update to Raycast API 2, ESLint 9 and Prettier 3
 
