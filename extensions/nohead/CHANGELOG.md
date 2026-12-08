@@ -1,6 +1,6 @@
 # Nohead Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-08
 
 - Sign in with your Nohead account, choosing the projects Raycast may use.
 - Records: search a project's records, or browse a collection's latest, with details beside the list and when each is scheduled to publish or unpublish.
