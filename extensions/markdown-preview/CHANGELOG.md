@@ -1,6 +1,6 @@
 # Markdown Preview Changelog
 
-## [New Commands, Raycast AI and Accurate HTML] - {PR_MERGE_DATE}
+## [New Commands, Raycast AI and Accurate HTML] - 2026-12-08
 
 ### Added
 
