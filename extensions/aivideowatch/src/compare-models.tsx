@@ -99,7 +99,11 @@ export default function CompareModelsCommand() {
   return (
     <List
       isLoading={isLoading}
-      searchBarPlaceholder="Search 32 AI video models (Seedance 2.5, HappyWan, Wan 3.0...)"
+      searchBarPlaceholder={
+        data
+          ? `Search ${data.models.filter((m) => m.status === 'active').length} AI video models (Seedance 2.5, HappyWan, Wan 3.0...)`
+          : 'Search AI video models (Seedance 2.5, HappyWan, Wan 3.0...)'
+      }
       searchBarAccessory={
         <List.Dropdown
           tooltip="Filter models"
