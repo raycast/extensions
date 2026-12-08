@@ -1,4 +1,15 @@
-import { Action, ActionPanel, Clipboard, Form, Icon, Toast, showHUD, showToast, useNavigation } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Clipboard,
+  Form,
+  Icon,
+  Keyboard,
+  Toast,
+  showHUD,
+  showToast,
+  useNavigation,
+} from "@raycast/api";
 import { useForm } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import { DEFAULT_LOCK_DELAY, MAX_LOCK_DELAY, delayChoices, delayLabel } from "./lock-delay";
@@ -15,8 +26,8 @@ import {
 import { PassCliError } from "./types";
 
 interface LockViewProps {
-  /** The session's lock from now on, or nothing when pass-cli must be asked: an attempt failed. */
-  onChanged: (lock?: SessionLock) => void;
+  /** The session's lock from now on, or nothing when pass-cli must be asked: an attempt failed, or Check Again. */
+  onChanged: (lock?: SessionLock) => void | Promise<void>;
   /** pass-cli ended the session, e.g. after too many wrong codes. */
   onLoggedOut: () => void;
 }
@@ -153,6 +164,34 @@ function logOutAction(logOut: LogOut, close: () => void) {
   return <Action title="Logout" icon={Icon.Logout} style={Action.Style.Destructive} onAction={() => logOut(close)} />;
 }
 
+/**
+ * After PowerShell's commands, which the extension can't follow: Login asks pass-cli what they left of the lock, so that
+ * its actions and the delay they start from are current, then the screen closes.
+ */
+function useCheckAgain(onChanged: LockViewProps["onChanged"], close: () => void) {
+  const [isChecking, setIsChecking] = useState(false);
+  const checkAgain = async () => {
+    setIsChecking(true);
+    try {
+      await onChanged();
+    } finally {
+      setIsChecking(false);
+    }
+    close();
+  };
+  return {
+    isChecking,
+    checkAgainAction: (
+      <Action
+        title="Check Again"
+        icon={Icon.ArrowClockwise}
+        shortcut={Keyboard.Shortcut.Common.Refresh}
+        onAction={checkAgain}
+      />
+    ),
+  };
+}
+
 function delayItems(current?: number) {
   return delayChoices(current).map((seconds) => (
     <Form.Dropdown.Item key={seconds} value={String(seconds)} title={delayLabel(seconds)} />
@@ -163,8 +202,17 @@ function delayItems(current?: number) {
  * Where the extension can't type the code at pass-cli's prompt: the commands to run in a terminal instead, to change
  * the lock's delay, or to create a lock when the session has none: nothing then has a code to forget.
  */
-function LockDelayCommandView({ lockAfterSeconds, logOut }: { lockAfterSeconds?: number; logOut?: LogOut }) {
+function LockDelayCommandView({
+  lockAfterSeconds,
+  onChanged,
+  logOut,
+}: {
+  lockAfterSeconds?: number;
+  onChanged: LockViewProps["onChanged"];
+  logOut?: LogOut;
+}) {
   const close = useClose();
+  const { isChecking, checkAgainAction } = useCheckAgain(onChanged, close);
   const hasLock = lockAfterSeconds !== undefined;
   const name = hasLock ? "Commands" : "Command";
   const { handleSubmit, itemProps } = useForm<{ delay: string }>({
@@ -177,9 +225,11 @@ function LockDelayCommandView({ lockAfterSeconds, logOut }: { lockAfterSeconds?:
   return (
     <Form
       navigationTitle={hasLock ? "Change Lock Delay" : "Create Lock"}
+      isLoading={isChecking}
       actions={
         <ActionPanel>
           <Action.SubmitForm title={`Copy ${name}`} icon={Icon.Clipboard} onSubmit={handleSubmit} />
+          {checkAgainAction}
           {logOut && logOutAction(logOut, close)}
         </ActionPanel>
       }
@@ -204,14 +254,17 @@ function LockCommandsView({
   title,
   text,
   commands,
+  onChanged,
   logOut,
 }: {
   title: string;
   text: string;
   commands: () => Promise<string>;
+  onChanged: LockViewProps["onChanged"];
   logOut: LogOut;
 }) {
   const close = useClose();
+  const { isChecking, checkAgainAction } = useCheckAgain(onChanged, close);
   const copy = async () => {
     await Clipboard.copy(await commands());
     await showHUD("Commands Copied");
@@ -219,9 +272,11 @@ function LockCommandsView({
   return (
     <Form
       navigationTitle={title}
+      isLoading={isChecking}
       actions={
         <ActionPanel>
           <Action title="Copy Commands" icon={Icon.Clipboard} onAction={copy} />
+          {checkAgainAction}
           {logOutAction(logOut, close)}
         </ActionPanel>
       }
@@ -411,7 +466,9 @@ type CurrentLockViewProps = CodeViewProps & { lockAfterSeconds?: number };
 
 export function ChangeLockDelayView({ lockAfterSeconds, ...props }: CurrentLockViewProps) {
   const current = lockAfterSeconds ?? DEFAULT_LOCK_DELAY;
-  if (!canTypeCode) return <LockDelayCommandView lockAfterSeconds={current} logOut={props.logOut} />;
+  if (!canTypeCode) {
+    return <LockDelayCommandView lockAfterSeconds={current} onChanged={props.onChanged} logOut={props.logOut} />;
+  }
   return <ChangeLockDelayForm lockAfterSeconds={current} {...props} />;
 }
 
@@ -423,6 +480,7 @@ export function ChangeLockCodeView({ lockAfterSeconds, ...props }: CurrentLockVi
         title="Change Lock Code"
         text={`${RUN_COMMANDS}, then your new code once they ask for it.`}
         commands={() => lockCodeCommand(current)}
+        onChanged={props.onChanged}
         logOut={props.logOut}
       />
     );
@@ -437,6 +495,7 @@ export function RemoveLockView(props: CodeViewProps) {
         title="Remove Lock"
         text={`${RUN_COMMANDS}. ${NO_LOCK}`}
         commands={removeLockCommand}
+        onChanged={props.onChanged}
         logOut={props.logOut}
       />
     );
@@ -445,6 +504,6 @@ export function RemoveLockView(props: CodeViewProps) {
 }
 
 export function CreateLockView(callbacks: LockViewProps) {
-  if (!canTypeCode) return <LockDelayCommandView />;
+  if (!canTypeCode) return <LockDelayCommandView onChanged={callbacks.onChanged} />;
   return <CreateLockForm {...callbacks} />;
 }

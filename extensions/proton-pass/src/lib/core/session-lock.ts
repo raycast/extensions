@@ -91,7 +91,7 @@ export async function removeSessionLock(
 
 /**
  * Removes the lock, then creates it again with `next`'s code and delay: pass-cli has no command that changes either.
- * Rejects when the lock is still as it was.
+ * Rejects when the lock is still as it was, or when pass-cli can't say whether it's there after the creation failed.
  */
 async function replaceLock(
   command: CommandDescriptor,
@@ -105,10 +105,13 @@ async function replaceLock(
   const creation = await typeCreation(command, next.code, next.seconds, options);
   if (!creation.error) return { state: "changed" };
   if (isEnded(creation.error)) throw creation.error;
-  if (await hasLock(command, options)) {
+  const lock = await hasLock(command, options);
+  if (lock) {
     if (creation.mayBeDone) return { state: "changed" };
     throw creation.error;
   }
+  // Only a lock pass-cli says is gone is: what was known of the lock stays until then, as Proton may have created it.
+  if (lock === undefined) throw creation.error;
   return { state: "lock_removed", reason: creation.error };
 }
 

@@ -126,13 +126,6 @@ test(
     assert.equal(result.reason.type, "network_error");
     assert.deepEqual(lock, { code: undefined, seconds: undefined });
 
-    // Also when pass-cli can't say whether the lock is there, e.g. offline.
-    const offline = await onSession(
-      { ...locked5Minutes, createFails: "refused", checkFails: true },
-      change(LOCK_CODE, 600),
-    );
-    assert.equal(offline.result?.state, "lock_removed");
-
     const again = await onSession({}, (options) => createLock(command, LOCK_CODE, 600, options));
     assert.equal(again.error, undefined);
     assert.deepEqual(again.lock, { code: LOCK_CODE, seconds: 600 });
@@ -160,6 +153,30 @@ test(
       assert.equal(creation.result?.state, "changed");
       assert.deepEqual(creation.lock, { code: LOCK_CODE, seconds: 600 });
     }
+  },
+);
+
+test(
+  "a lock that pass-cli can't say is there, after a creation Proton may have done, is never reported as removed",
+  onMac,
+  async () => {
+    // Proton created the lock, but its answer and the check after it were both lost, e.g. offline.
+    for (const failure of ["answer-lost", "refused"] as const) {
+      const unknown = await onSession(
+        { ...locked5Minutes, createFails: failure, checkFails: true },
+        change(LOCK_CODE, 600),
+      );
+      assert.equal(unknown.result, undefined);
+      assert.ok(unknown.error instanceof PassCliError);
+      assert.doesNotMatch(unknown.error.message, /example-/);
+    }
+
+    const changedCode = await onSession(
+      { ...locked5Minutes, createFails: "answer-lost", checkFails: true },
+      (options) => changeLockCode(command, LOCK_CODE, NEW_CODE, 300, options),
+    );
+    assert.equal(changedCode.result, undefined);
+    assert.ok(changedCode.error instanceof PassCliError);
   },
 );
 

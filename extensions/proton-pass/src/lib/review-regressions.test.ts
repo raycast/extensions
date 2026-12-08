@@ -5837,6 +5837,7 @@ function lockScreen(
           toasts.push(shown);
           return shown;
         },
+        Keyboard: { Shortcut: { Common: { Refresh: {} } } },
         useNavigation: () => ({ pop: () => void events.push("pop") }),
         Clipboard: { copy: async (value: string) => void copied.push(value) },
         showHUD: async (title: string) => void events.push(`hud: ${title}`),
@@ -6126,6 +6127,20 @@ test("on Windows, the lock screens give the commands for PowerShell, and never a
   await (remove.action("Copy Commands").onAction as () => Promise<void>)();
   assert.deepEqual(remove.copied, ["remove command"]);
   assert.deepEqual(remove.events, ["hud: Commands Copied"]);
+});
+
+test("on Windows, Check Again reads the lock that PowerShell's commands left, for Login, then closes the screen", async () => {
+  for (const view of ["ChangeLockDelayView", "ChangeLockCodeView", "RemoveLockView", "CreateLockView"] as const) {
+    const screen = lockScreen(view, { platform: "win32" });
+    const titles = actions(screen.render().props.actions)
+      .map((entry) => entry.title)
+      .filter(Boolean);
+    // Right after copying the commands.
+    assert.equal(titles[1], "Check Again", view);
+    await (screen.action("Check Again").onAction as () => Promise<void>)();
+    // Login asks pass-cli, as after a failed attempt, before the screen closes.
+    assert.deepEqual(screen.events, ["changed ?", "pop"], view);
+  }
 });
 
 test("Change Lock Code asks for the current code, then the new one twice, and keeps the delay", async () => {
