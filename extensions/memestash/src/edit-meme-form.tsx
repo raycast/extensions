@@ -38,7 +38,7 @@ export function EditMemeForm({
       .filter(Boolean);
 
     try {
-      updateMeme(meme.id, { name: values.name.trim(), keywords });
+      await updateMeme(meme.id, { name: values.name.trim(), keywords });
       await showToast({
         style: Toast.Style.Success,
         title: "Saved",

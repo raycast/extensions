@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A [Raycast](https://raycast.com) extension (macOS-only) named **MemeStash** — a personal, curated image/meme library, modeled on Raycast's "Search Emoji & Symbols". Search by keyword, pick an image, and it pastes into the frontmost app. Two commands: `search-memes` (Grid) and `add-to-memestash` (Form).
+A [Raycast](https://raycast.com) extension (macOS-only) named **MemeStash** — a personal, curated image/meme library, modeled on Raycast's "Search Emoji & Symbols". Search by keyword, pick an image, and it pastes into the frontmost app. Three commands: `search-memes` (Grid), `save-meme` (no-view, saves the clipboard with one key), and `add-to-memestash` (Form).
 
 ## Commands & tooling
 
@@ -15,7 +15,7 @@ A [Raycast](https://raycast.com) extension (macOS-only) named **MemeStash** — 
 - `npx ray lint` / `npx ray lint --fix` — lint / autofix.
 - `npm run publish` — publish to the Raycast Store. Do **not** `npm publish`; a `prepublishOnly` guard aborts that path.
 
-**Use npm, not pnpm or yarn.** The Raycast toolchain and store pipeline assume npm + a `package-lock.json`; pnpm's `node_modules` layout causes friction with `ray build`. There is no test runner — `ray build` and `ray lint` are the verification steps.
+**Use npm, not pnpm or yarn.** The Raycast toolchain and store pipeline assume npm + a `package-lock.json`; pnpm's `node_modules` layout causes friction with `ray build`. `npm test` runs `node --test` on `test/*.test.mts` (the pure `store.ts`); with `ray build` and `ray lint` these are the verification steps.
 
 ## Architecture
 
@@ -23,15 +23,17 @@ Raycast extensions are driven by the `commands` array in `package.json`. Each en
 
 The code is split into two halves that must stay separated:
 
-- **Read/search/write the library** (`src/lib/`, platform-neutral): `types.ts` (data model), `manifest.ts` (pure, path-parameterized JSON I/O — no preference deps, to avoid an import cycle with `library.ts`), `library.ts` (resolves the configurable folder, lists memes in memory), `ingest.ts` (hash + measure + copy + upsert).
+- **Read/search/write the library** (`src/lib/`, platform-neutral): `types.ts` (data model, types only), `store.ts` (pure Node, no Raycast imports: manifest I/O, the locked `changeManifest` writer, and the Save Meme pipeline — download, X/Giphy links, ffmpeg and gifsicle, thumbnails), `library.ts` (resolves the configurable folder, lists memes in memory), `ingest.ts` (hash + measure + copy + upsert), `save.ts` (reads the clipboard for Save Meme).
+- **Add Text editor** (`swift/`): a native AppKit window, called from the grid through `swift:../swift`. Raycast compiles it with Xcode.
 - **Insert into the frontmost app** (`src/lib/insert.ts`, platform-specific): the ONLY place that knows how an image is represented on the clipboard. Currently a thin `imageClipboardContent()` returning `{ file }`, consumed by the built-in `Action.Paste`/`Action.CopyToClipboard`. A future raw-data/AppleScript mode changes here and nowhere else.
 
 ### Data model
 
-The library is **one folder of image files + a single `index.json` manifest** (the single source of truth). The folder is a configurable preference (`libraryPath`, default `~/Pictures/MemeStash`; `~` is expanded in `library.ts`). The manifest is **keyed by sha256 of the file's bytes**, NOT by filename — re-adding the same image is deduped, and IDs stay stable for a possible future iOS keyboard sharing this library.
+The library is **one folder of image files + a single `index.json` manifest** (the single source of truth). The folder is a configurable preference (`libraryPath`, default `~/Pictures/MemeStash`; `~` is expanded in `library.ts`). The manifest is **keyed by sha256 of the file's bytes**, NOT by filename — re-adding the same image is deduped (Save Meme also matches `sourceHash`, the hash of the bytes before MP4 → GIF conversion or gifsicle compression), and IDs stay stable for a possible future iOS keyboard sharing this library.
 
 ```ts
-type MemeEntry = { file: string; name: string; keywords: string[]; w: number; h: number; bytes: number; updatedAt: string };
+type MemeEntry = { file: string; name: string; keywords: string[]; w: number; h: number; bytes: number; updatedAt: string;
+  sourceHash?: string; lastUsedAt?: string; useCount?: number }; // optional fields added by Save Meme
 type Manifest  = { version: number; items: Record<string /* sha256 */, MemeEntry> };
 ```
 

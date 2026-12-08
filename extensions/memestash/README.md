@@ -4,8 +4,32 @@ A [Raycast](https://raycast.com) extension for your own curated library of image
 
 ## Commands
 
-- **Search Memes** — a grid of your images, fuzzy-filtered across each image's name and keywords. The primary action pastes the picked image into the frontmost app; a secondary action copies it to the clipboard for a manual ⌘V.
+- **Search MemeStash** — a grid of your images, fuzzy-filtered across each image's name and keywords. The primary action pastes the picked image into the frontmost app; a secondary action (⇧⌘C) copies it to the clipboard for a manual ⌘V. Recently used images come first, and the selected GIF plays.
+- **Save Meme** — saves what you just copied with one key and no form. Add a name and keywords later with Edit Details (⌘E).
 - **Add to MemeStash** — add an image from a file picker, the clipboard, or your current Finder selection, with a name and comma-separated keywords.
+
+Tip: give Save Meme and Search MemeStash hotkeys in Raycast Settings → Extensions.
+
+## Save Meme
+
+| Where                       | What to copy                                                                                                                    |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| X                           | On the post, **Share → Copy link**. Save Meme downloads the MP4 and converts it to a looping GIF.                               |
+| Threads                     | Click the GIF to open it, then right-click → **Copy Image**. A post link alone does not work, because Threads needs a login.    |
+| Any web page                | Right-click the image → **Copy Image** or **Copy Image Address**. Save Meme downloads the original file, so GIFs stay animated. |
+| Giphy                       | Copy the page link or the image. Save Meme gets the full-size GIF, not the small preview.                                       |
+| Finder                      | Select image files and run Save Meme while Finder is in front.                                                                  |
+| A screenshot or another app | Copy the image (for example ⌃⇧⌘4). It is saved as a PNG.                                                                        |
+| Earlier clipboard entries   | In Search MemeStash, press ⌘N and pick one of your last 6 clipboard entries.                                                    |
+
+Optional tools (install with Homebrew):
+
+- [ffmpeg](https://ffmpeg.org) converts X videos and animated WebP files to GIFs: `brew install ffmpeg`.
+- [gifsicle](https://www.lcdf.org/gifsicle/) makes GIFs over 1 MB smaller when you save them: `brew install gifsicle`. Without it, GIFs keep their original size.
+
+## Add Text
+
+Select a meme and press ⌘T. A small editor opens: type a caption, drag it into place, pick a font and colors, and press ⌘↩. The copy with text goes on the clipboard, and every GIF frame keeps the text. The original image does not change.
 
 ## How it works
 
@@ -26,6 +50,7 @@ npm install
 npm run dev                 # develop with live reload in Raycast
 npx ray build -e dist       # build / typecheck
 npx ray lint                # lint (add --fix to autofix)
+npm test                    # tests for the Save Meme pipeline (src/lib/store.ts)
 ```
 
-Requires macOS (uses the built-in `sips` tool to read image dimensions).
+Requires macOS (uses the built-in `sips` tool to read image dimensions and make thumbnails) and Xcode to compile the Add Text editor in `swift/`.
