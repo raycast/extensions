@@ -39,16 +39,25 @@ export default function SearchPlatformsCommand() {
       .sort((a, b) => (b.valueScore ?? -1) - (a.valueScore ?? -1));
   }, [data, category]);
 
+  const activePlatformCount = useMemo(
+    () => (data?.tools ?? []).filter((t) => t.status === 'active').length,
+    [data]
+  );
+
   const showErrorView = Boolean(error && !data);
 
   return (
     <List
       isLoading={isLoading}
       isShowingDetail={!showErrorView}
-      searchBarPlaceholder="Search 90 AI video platforms by name, category, or billing model..."
+      searchBarPlaceholder={
+        activePlatformCount > 0
+          ? `Search ${activePlatformCount} AI video platforms by name, category, or billing model...`
+          : 'Search AI video platforms by name, category, or billing model...'
+      }
       searchBarAccessory={
         <List.Dropdown tooltip="Filter by category" value={category} onChange={setCategory}>
-          <List.Dropdown.Item title="All Categories (90 Platforms)" value="all" />
+          <List.Dropdown.Item title={activePlatformCount > 0 ? `All Categories (${activePlatformCount} Platforms)` : 'All Categories'} value="all" />
           <List.Dropdown.Item title="Multi-Model Aggregators" value="multi-model-aggregators" />
           <List.Dropdown.Item title="Pay-Per-Second APIs" value="ai-video-apis" />
           <List.Dropdown.Item title="AI Video Studios" value="ai-video-studios" />
