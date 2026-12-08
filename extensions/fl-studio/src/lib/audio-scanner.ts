@@ -1,0 +1,130 @@
+import { readdir, realpath, stat } from "node:fs/promises";
+import { basename, extname, join } from "node:path";
+import type { Location } from "../models/location.js";
+import { getPathHealth, normalizePathForCompare, type PathHealth } from "./paths.js";
+import { AUDIO_FILE_EXTENSIONS, GLOBAL_IGNORED_FOLDERS } from "./project-scanner.js";
+
+export const AUDIO_SCAN_DEPTH = 6;
+export const AUDIO_SCAN_CAP = 5000;
+const GLOBAL_AUDIO_IGNORED_FOLDERS = new Set(GLOBAL_IGNORED_FOLDERS.map((name) => name.toLowerCase()));
+const FL_STUDIO_AUDIO_IGNORED_FOLDERS = new Set([
+  ...GLOBAL_AUDIO_IGNORED_FOLDERS,
+  "audio",
+  "renders",
+  "samples",
+  "recorded",
+  "sliced audio",
+  "backup",
+  "templates",
+  "project bones",
+]);
+
+export type AudioFile = {
+  id: string;
+  name: string;
+  path: string;
+  extension: string;
+  size: number;
+  modifiedAt: number;
+  locationId: string;
+  locationName: string;
+  projectName?: string;
+  projectFolder?: string;
+};
+
+export type LocationAudioScan = { location: Location; health: PathHealth; files: AudioFile[]; truncated: boolean };
+
+type AudioScanOptions = { isPrimary?: boolean; maxDepth?: number; cap?: number };
+type Directory = { path: string; canonicalPath: string; depth: number; projectFolder?: string };
+
+export async function scanLocationAudio(
+  location: Location,
+  { isPrimary = false, maxDepth = AUDIO_SCAN_DEPTH, cap = AUDIO_SCAN_CAP }: AudioScanOptions = {},
+): Promise<LocationAudioScan> {
+  const health = await getPathHealth(location.path);
+  const files: AudioFile[] = [];
+  if (health.status !== "available") return { location, health, files, truncated: false };
+
+  const canonicalRoot = await realpath(location.path).catch(() => location.path);
+  const queue: Directory[] = [{ path: location.path, canonicalPath: canonicalRoot, depth: 0 }];
+
+  // Carry the nearest FLP folder down the breadth-first walk, including through audio-only folders.
+  for (const directory of queue) {
+    const entries = await readdir(directory.path, { withFileTypes: true }).catch(() => undefined);
+    if (!entries) {
+      if (directory.depth !== 0) continue;
+      const currentHealth = await getPathHealth(location.path);
+      return {
+        location,
+        health:
+          currentHealth.status === "available"
+            ? { status: "inaccessible", message: "Could not finish scanning this folder." }
+            : currentHealth,
+        files,
+        truncated: false,
+      };
+    }
+
+    const hasProject = entries.some((entry) => entry.isFile() && extname(entry.name).toLowerCase() === ".flp");
+    const projectFolder = hasProject ? directory.path : directory.projectFolder;
+    const ignored =
+      isPrimary || projectFolder !== undefined ? FL_STUDIO_AUDIO_IGNORED_FOLDERS : GLOBAL_AUDIO_IGNORED_FOLDERS;
+    for (const entry of entries) {
+      if (entry.isDirectory() && directory.depth < maxDepth && !ignored.has(entry.name.toLowerCase())) {
+        queue.push({
+          path: join(directory.path, entry.name),
+          canonicalPath: join(directory.canonicalPath, entry.name),
+          depth: directory.depth + 1,
+          projectFolder,
+        });
+      }
+      if (!entry.isFile()) continue;
+      const extension = extname(entry.name).toLowerCase();
+      if (!AUDIO_FILE_EXTENSIONS.has(extension)) continue;
+
+      const path = join(directory.path, entry.name);
+      const info = await stat(path).catch(() => undefined);
+      if (!info?.isFile()) continue;
+      if (files.length >= cap) return { location, health, files, truncated: true };
+      files.push({
+        id: normalizePathForCompare(join(directory.canonicalPath, entry.name)),
+        name: entry.name,
+        path,
+        extension,
+        size: info.size,
+        modifiedAt: info.mtimeMs,
+        locationId: location.id,
+        locationName: location.name,
+        ...(projectFolder ? { projectName: basename(projectFolder), projectFolder } : {}),
+      });
+    }
+  }
+  return { location, health, files, truncated: false };
+}
+
+export async function scanAllLocationsAudio(
+  locations: Location[],
+  primaryLocationId: string,
+): Promise<LocationAudioScan[]> {
+  const ordered = locations.toSorted((a, b) => Number(b.id === primaryLocationId) - Number(a.id === primaryLocationId));
+  const seenRoots = new Set<string>();
+  const uniqueLocations = ordered.filter(({ path }) => {
+    const id = normalizePathForCompare(path);
+    if (seenRoots.has(id)) return false;
+    seenRoots.add(id);
+    return true;
+  });
+  const scans = await Promise.all(
+    uniqueLocations.map((location) => scanLocationAudio(location, { isPrimary: location.id === primaryLocationId })),
+  );
+
+  const seenFiles = new Set<string>();
+  return scans.map((scan) => ({
+    ...scan,
+    files: scan.files.filter(({ id }) => {
+      if (seenFiles.has(id)) return false;
+      seenFiles.add(id);
+      return true;
+    }),
+  }));
+}
