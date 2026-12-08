@@ -4,7 +4,7 @@
   "title": "SI Resets",
   "description": "Check when Claude Code, Codex, Gemini and other AI tools last reset their usage limits.",
   "icon": "icon.png",
-  "author": "legitimate-apps",
+  "author": "si-resets",
   "homepage": "https://si-resets.com",
   "bugs": {
     "email": "hello@si-resets.com"
