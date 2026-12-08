@@ -144,6 +144,28 @@
       "type": "appPicker",
       "required": true,
       "title": "Terminal"
+    },
+    {
+      "name": "databaseApp",
+      "description": "The application used to open databases. Terminal (proxy only) starts the Teleport proxy in your terminal for any other client.",
+      "type": "dropdown",
+      "required": true,
+      "title": "Database Client",
+      "default": "tableplus",
+      "data": [
+        {
+          "title": "TablePlus",
+          "value": "tableplus"
+        },
+        {
+          "title": "DBeaver",
+          "value": "dbeaver"
+        },
+        {
+          "title": "Terminal (proxy only)",
+          "value": "terminal"
+        }
+      ]
     }
   ],
   "dependencies": {
@@ -153,7 +175,7 @@
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
-    "@types/node": "26.6.5",
+    "@types/node": "22.20.7",
     "@types/react": "19.3.0",
     "eslint": "^9.39.5",
     "prettier": "^3.10.2",

@@ -18,13 +18,29 @@ for ((port=10000; port<=65535; port++)); do
   (echo >/dev/tcp/localhost/$port) &>/dev/null && continue || { PORT=$port; break; }
 done
 
-nohup tsh proxy db --port "${PORT}" --tunnel "${CONNECTION}" --db-user="${USERNAME}" --db-name="${DATABASE}" >/dev/null 2>&1 &
+LOG="$(mktemp -t teleport-dbeaver)"
+nohup tsh proxy db --port "${PORT}" --tunnel "${CONNECTION}" --db-user="${USERNAME}" --db-name="${DATABASE}" >"${LOG}" 2>&1 &
+TSH_PID=$!
 
-# Wait for the tunnel to accept connections instead of sleeping blindly.
-for _ in $(seq 1 20); do
-  (echo >/dev/tcp/localhost/$PORT) &>/dev/null && break
+# Wait for the tunnel to accept connections instead of sleeping blindly; stop
+# and report tsh's error if it exits or never listens.
+READY=0
+for _ in $(seq 1 40); do
+  if (echo >/dev/tcp/localhost/$PORT) &>/dev/null; then
+    READY=1
+    break
+  fi
+  kill -0 "${TSH_PID}" 2>/dev/null || break
   sleep 0.5
 done
+if [ "${READY}" != 1 ]; then
+  kill "${TSH_PID}" 2>/dev/null
+  cat "${LOG}" >&2
+  rm -f "${LOG}"
+  echo "The Teleport tunnel did not start." >&2
+  exit 1
+fi
+rm -f "${LOG}"
 
 # DBeaver reuses an existing connection with the same name without updating its
 # port, so the port is part of the name to always target the current tunnel.
