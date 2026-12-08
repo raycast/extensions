@@ -1,0 +1,38 @@
+# Proton VPN for Raycast
+
+Connect to the fastest Proton VPN server in any country, in under a second, without opening the Proton app.
+
+Unofficial: not made by or affiliated with Proton AG.
+
+## Commands
+
+- **Connect VPN**: countries, most used first, each with its fastest server and load.
+- **Quick Connect VPN**: the fastest server in your last country, or off if you're connected. Give it a hotkey.
+- **VPN Menu Bar**: the current country's flag, your recent countries, and Disconnect.
+
+## Setup
+
+Open **Connect VPN** and follow the checklist:
+
+1. **Proton VPN app**: install it and sign in once. The extension reads its server list and loads, so it never sees your Proton password.
+2. **WireGuard tools**: one click installs `wireguard-tools` with Homebrew.
+3. **WireGuard key**: create one on [Proton's WireGuard page](https://account.proton.me/vpn/WireGuard) and click Download. The extension finds it in Downloads.
+4. **Install VPN helper**: one macOS password prompt.
+
+A paid Proton VPN plan is needed for WireGuard configs and most countries.
+
+## How it works
+
+- **Server choice**: the same as Proton's. The lowest-scored server that's online and in your plan, skipping Secure Core and Tor servers. Loads come from the Proton VPN app, which refreshes them every 15 minutes while it runs.
+- **Tunnel**: WireGuard (`wireguard-go`), with all IPv4 and IPv6 traffic routed through it. Switching countries swaps the server in place.
+- **DNS**: Proton's DNS (with your NetShield setting) is set as a temporary system setting. Disconnecting, a crash or a restart can never leave your Mac without working DNS.
+
+## Security
+
+The helper runs as root without a password prompt, so it is kept narrow:
+
+- It accepts only a server IP address and public key, both validated.
+- It runs only macOS's own tools and root-owned copies of `wg` and `wireguard-go` in `/usr/local/libexec/protonvpn`, never anything your user account can modify.
+- Your private key is stored in `/etc/protonvpn`, readable by root only. The downloaded config is deleted.
+
+To uninstall: `sudo rm -rf /usr/local/libexec/protonvpn /etc/protonvpn /etc/sudoers.d/protonvpn-raycast`

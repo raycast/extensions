@@ -1,0 +1,131 @@
+#!/bin/bash
+# Root helper for the Proton VPN Raycast extension: one WireGuard tunnel, switched between servers.
+#   protonvpn-wg up <server-ip> <server-public-key>   connect, or switch servers in place
+#   protonvpn-wg down
+#   protonvpn-wg status                                prints the server IP, or nothing
+#   protonvpn-wg version
+# It runs via passwordless sudo, so it takes only a validated IP and key, and runs only root-owned
+# programs: macOS's own tools and the copies of wg and wireguard-go that install.sh put in $DIR.
+# DNS goes through configd's dynamic store rather than saved network settings, so a crash or reboot
+# can never leave DNS pointing at a tunnel that is gone.
+set -euo pipefail
+DIR=/usr/local/libexec/protonvpn
+CONF=/etc/protonvpn/interface.conf
+RUN=/var/run/protonvpn
+SERVICE=State:/Network/Service/ProtonVPN-Raycast
+PORT=51820
+export PATH=$DIR:/usr/bin:/bin:/usr/sbin:/sbin
+umask 077
+
+iface() { [[ -f $RUN/name ]] && ifconfig "$(cat "$RUN/name")" >/dev/null 2>&1 && cat "$RUN/name"; }
+# A value from the key file; values keep their own "=" (keys end in one).
+conf() { awk -v k="$1" '{ split($0, kv, /[ \t]*=/) } kv[1] == k { sub(/^[^=]*=[ \t]*/, ""); print; exit }' "$CONF"; }
+gateway() { netstat -nr -f inet | awk '$1 == "default" && $4 !~ /^utun/ && $2 ~ /^[0-9.]+$/ {print $2; exit}'; }
+
+# Route the server outside the tunnel, through the current gateway.
+route_server() {
+  route -q -n delete -inet "$1" >/dev/null 2>&1 || true
+  route -q -n add -inet "$1" -gateway "$(gateway)" >/dev/null 2>&1 || true
+}
+
+set_dns() {
+  local addr dns
+  addr=$(conf Address | cut -d, -f1 | cut -d/ -f1)
+  dns=$(conf DNS | tr ',' ' ')
+  # OverridePrimary makes this the primary service, so its DNS answers every lookup.
+  scutil >/dev/null <<EOF
+d.init
+d.add ServerAddresses * $dns
+set $SERVICE/DNS
+d.init
+d.add Addresses * $addr
+d.add SubnetMasks * 255.255.255.255
+d.add Router $addr
+d.add InterfaceName $1
+d.add OverridePrimary # 1
+set $SERVICE/IPv4
+EOF
+}
+
+teardown() {
+  scutil >/dev/null <<EOF || true
+remove $SERVICE/DNS
+remove $SERVICE/IPv4
+EOF
+  for pid in monitor route; do [[ -f $RUN/$pid ]] && kill "$(cat "$RUN/$pid")" 2>/dev/null || true; done
+  [[ -f $RUN/server ]] && route -q -n delete -inet "$(cat "$RUN/server")" >/dev/null 2>&1 || true
+  # Removing the socket stops wireguard-go, which deletes the interface and its routes.
+  [[ -f $RUN/name ]] && rm -f "/var/run/wireguard/$(cat "$RUN/name").sock"
+  rm -rf "$RUN"
+}
+
+# Keeps the server routed outside the tunnel when the network changes (new Wi-Fi, new gateway),
+# and cleans up if wireguard-go dies.
+monitor() {
+  trap '' HUP
+  mkfifo "$RUN/events"
+  route -n monitor > "$RUN/events" &
+  echo $! > "$RUN/route"
+  while read -r event; do
+    [[ $event == RTM_* ]] || continue
+    [[ -n "$(iface)" ]] || { teardown; exit 0; }
+    local gw; gw=$(gateway)
+    [[ $gw == "$(cat "$RUN/gateway" 2>/dev/null)" ]] && continue
+    echo "$gw" > "$RUN/gateway"
+    route_server "$(cat "$RUN/server")"
+  done < "$RUN/events"
+}
+
+case "${1:-}" in
+  up)
+    [[ "${2:-}" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || { echo "invalid server IP" >&2; exit 2; }
+    [[ "${3:-}" =~ ^[A-Za-z0-9+/]{43}=$ ]] || { echo "invalid server key" >&2; exit 2; }
+    [[ -f $CONF ]] || { echo "no key installed" >&2; exit 3; }
+    IF=$(iface || true)
+    if [[ -n $IF ]]; then
+      # Switch in place: the new server's route goes in before its first packet.
+      route_server "$2"
+      for peer in $(wg show "$IF" peers); do [[ $peer == "$3" ]] || wg set "$IF" peer "$peer" remove; done
+      wg set "$IF" peer "$3" endpoint "$2:$PORT" allowed-ips 0.0.0.0/0,::/0
+      old=$(cat "$RUN/server"); [[ $old == "$2" ]] || route -q -n delete -inet "$old" >/dev/null 2>&1 || true
+      echo "$2" > "$RUN/server"
+      # Cached answers point at the old country's CDNs.
+      killall -HUP mDNSResponder 2>/dev/null || true
+    else
+      teardown
+      mkdir -p "$RUN" /var/run/wireguard
+      WG_TUN_NAME_FILE=$RUN/name wireguard-go utun >/dev/null 2>&1
+      IF=$(cat "$RUN/name")
+      echo "$2" > "$RUN/server"
+      gateway > "$RUN/gateway"
+      conf PrivateKey > "$RUN/key"
+      wg set "$IF" private-key "$RUN/key" peer "$3" endpoint "$2:$PORT" allowed-ips 0.0.0.0/0,::/0
+      rm -f "$RUN/key"
+      for addr in $(conf Address | tr ',' ' '); do
+        if [[ $addr == *:* ]]; then ifconfig "$IF" inet6 "$addr" alias
+        else ifconfig "$IF" inet "$addr" "${addr%/*}" alias; fi
+      done
+      ifconfig "$IF" mtu 1420 up
+      route_server "$2"
+      # Two halves beat the default route without replacing it; IPv6 goes in too, so it can't leak.
+      for net in 0.0.0.0/1 128.0.0.0/1; do route -q -n add -inet "$net" -interface "$IF" >/dev/null; done
+      for net in ::/1 8000::/1; do route -q -n add -inet6 "$net" -interface "$IF" >/dev/null 2>&1 || true; done
+      set_dns "$IF"
+      monitor </dev/null >/dev/null 2>&1 &
+      echo $! > "$RUN/monitor"
+    fi
+    # Connected means a handshake, not just an interface. A ping to Proton's DNS starts one right away.
+    ping -c 1 -t 3 "$(conf DNS | cut -d, -f1)" >/dev/null 2>&1 &
+    for _ in {1..40}; do
+      [[ "$(wg show "$IF" latest-handshakes | awk '{print $2}')" != 0 ]] && exit 0
+      sleep 0.2
+    done
+    teardown
+    echo "no handshake with $2" >&2; exit 1 ;;
+  down) teardown ;;
+  status)
+    [[ -f $CONF ]] || { echo "no key installed" >&2; exit 3; }
+    [[ -z "$(iface || true)" ]] || cat "$RUN/server" ;;
+  version) echo 1 ;;
+  *) echo "usage: protonvpn-wg up <ip> <key> | down | status | version" >&2; exit 2 ;;
+esac
