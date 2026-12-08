@@ -1,6 +1,6 @@
 # PublishQ Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-08
 
 - Create Post: text, images and videos to any connected accounts, as a draft, scheduled for a date and time, or published now, with TikTok's posting options and a workspace filter
 - Search Posts: browse posts by status with their media and stats, edit, reschedule, publish a draft now, retry a failed account, open or delete
