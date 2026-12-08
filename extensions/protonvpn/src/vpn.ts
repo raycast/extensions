@@ -7,6 +7,7 @@ import {
   launchCommand,
   showHUD,
   showToast,
+  trash,
 } from "@raycast/api";
 import { executeSQL, runAppleScript, showFailureToast } from "@raycast/utils";
 import { execFile } from "node:child_process";
@@ -15,7 +16,6 @@ import {
   readFileSync,
   readdirSync,
   statSync,
-  unlinkSync,
   writeFileSync,
 } from "node:fs";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
@@ -335,11 +335,11 @@ export async function installHelper(config?: string) {
       // No time limit: the password prompt waits for the user.
       { timeout: 0 },
     );
-    if (config) unlinkSync(config);
+    if (config) await trash(config);
     toast.style = Toast.Style.Success;
     toast.title = "Ready to connect";
     toast.message = config
-      ? "Your key is stored for root only, and the download is deleted"
+      ? "Your key is stored for root only, and the download is in the Trash"
       : undefined;
   } catch (error) {
     const cancelled = String(error).includes("-128");
