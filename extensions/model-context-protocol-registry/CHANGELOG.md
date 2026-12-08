@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Daiku MCP Server] - {PR_MERGE_DATE}
+
+- Add Daiku to the official registry: your own browser in the cloud, logged in to your sites, which your AI assistant uses to do whole jobs and which holds anything that pays, buys, sends or deletes until you approve it. Hosted Streamable HTTP server at https://daiku.ai/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Fastero MCP Server] - 2026-12-08
 
 - Add Fastero to the official registry: dashboards, Streamlit apps and scheduled notebooks built on your own databases, which your team opens with their own login. Hosted Streamable HTTP server at https://api.fastero.com/api/v1/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
