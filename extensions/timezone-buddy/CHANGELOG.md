@@ -1,6 +1,6 @@
 # Timezone Buddy Changelog
 
-## [Add Multiple Buddies, Import, and Sorting] - {PR_MERGE_DATE}
+## [Add Multiple Buddies, Import, and Sorting] - 2026-12-08
 
 - Added an "Add Multiple Buddies" form (`⌘⇧N`) with a name, timezone dropdown, and optional Twitter/X handle per row; add more rows with `⌘N`
 - Added a "Sort Buddies…" submenu (`⌘⇧S`) to sort by name, local time, or timezone; the new order also applies to the menu bar
