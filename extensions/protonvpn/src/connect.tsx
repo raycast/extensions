@@ -22,6 +22,7 @@ import {
   loadsAgeMinutes,
   refreshIfStale,
   refreshLoads,
+  serverByIp,
 } from "./vpn";
 
 export default function Command() {
@@ -35,11 +36,12 @@ const loadColor = (load: number) =>
   load < 50 ? Color.Green : load < 80 ? Color.Yellow : Color.Red;
 
 function Countries() {
-  const { data, isLoading, revalidate } = usePromise(async () => {
+  const { data, error, isLoading, revalidate } = usePromise(async () => {
     const [servers, ip] = await Promise.all([bestServers(), connectedIp()]);
     return {
       servers,
       ip,
+      current: ip ? await serverByIp(ip) : undefined,
       age: loadsAgeMinutes(),
       refreshing: refreshIfStale(),
     };
@@ -49,11 +51,10 @@ function Countries() {
     key: (s) => s.country,
     namespace: "countries",
   });
-  const connectedCountry = servers.find((s) => s.ip === data?.ip)?.country;
+  const connectedCountry = data?.current?.country;
 
   const go = (server: Server) => async () => {
-    visitItem(server);
-    await connect(server);
+    if (await connect(server)) visitItem(server);
     revalidate();
   };
   const off = async () => {
@@ -98,26 +99,46 @@ function Countries() {
       isLoading={isLoading}
       searchBarPlaceholder="Search countries or cities"
     >
-      {!isLoading && servers.length === 0 && (
+      {error ? (
         <List.EmptyView
-          icon={Icon.Globe}
-          title="No servers yet"
-          description="Sign in to the Proton VPN app so it can download the server list"
+          icon={Icon.Warning}
+          title="Couldn't read Proton's server list"
+          description={error.message}
           actions={
             <ActionPanel>
-              <Action.Open
-                title="Open Proton VPN"
-                target="/Applications/ProtonVPN.app"
+              <Action
+                title="Try Again"
+                icon={Icon.ArrowClockwise}
+                onAction={revalidate}
               />
             </ActionPanel>
           }
         />
+      ) : (
+        !isLoading &&
+        servers.length === 0 && (
+          <List.EmptyView
+            icon={Icon.Globe}
+            title="No servers yet"
+            description="Sign in to the Proton VPN app so it can download the server list"
+            actions={
+              <ActionPanel>
+                <Action.Open
+                  title="Open Proton VPN"
+                  target="/Applications/ProtonVPN.app"
+                />
+              </ActionPanel>
+            }
+          />
+        )
       )}
       {servers[0] && (
         <List.Section
           title={
             data?.ip
-              ? `Connected to ${countryName(connectedCountry ?? "")}`
+              ? connectedCountry
+                ? `Connected to ${countryName(connectedCountry)}`
+                : "Connected"
               : "Quick Connect"
           }
         >

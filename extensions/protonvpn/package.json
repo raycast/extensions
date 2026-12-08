@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "protonvpn",
   "title": "Proton VPN",
-  "description": "Connect to the fastest Proton VPN server in any country, from Raycast or the menu bar. Unofficial: not made by Proton.",
+  "description": "Unofficial Proton VPN client that connects to the fastest server in any country, using the Proton VPN app, a paid plan and WireGuard tools.",
   "icon": "icon.png",
   "author": "mohamed3on",
   "categories": [

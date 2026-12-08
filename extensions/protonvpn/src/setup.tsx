@@ -41,7 +41,7 @@ export function SetupView({
 
   return (
     <List
-      navigationTitle="Set Up Proton VPN"
+      searchBarPlaceholder="Setup steps"
       isShowingDetail
       selectedItemId={next}
     >

@@ -17,6 +17,11 @@ PORT=51820
 export PATH=$DIR:/usr/bin:/bin:/usr/sbin:/sbin
 umask 077
 
+# One change at a time: Connect, Quick Connect, the menu bar and the network monitor all call this.
+case "${1:-}" in
+  up | down | refresh) [[ ${PROTONVPN_LOCKED:-} == 1 ]] || PROTONVPN_LOCKED=1 exec lockf -k -t 30 /var/run/protonvpn.lock "$0" "$@" ;;
+esac
+
 iface() { [[ -f $RUN/name ]] && ifconfig "$(cat "$RUN/name")" >/dev/null 2>&1 && cat "$RUN/name"; }
 # A value from the key file; values keep their own "=" (keys end in one).
 conf() { awk -v k="$1" '{ split($0, kv, /[ \t]*=/) } kv[1] == k { sub(/^[^=]*=[ \t]*/, ""); print; exit }' "$CONF"; }
@@ -59,20 +64,15 @@ EOF
   rm -rf "$RUN"
 }
 
-# Keeps the server routed outside the tunnel when the network changes (new Wi-Fi, new gateway),
-# and cleans up if wireguard-go dies.
+# Watches routing changes; each one runs `refresh` under the lock.
 monitor() {
   trap '' HUP
+  unset PROTONVPN_LOCKED
   mkfifo "$RUN/events"
   route -n monitor > "$RUN/events" &
   echo $! > "$RUN/route"
   while read -r event; do
-    [[ $event == RTM_* ]] || continue
-    [[ -n "$(iface)" ]] || { teardown; exit 0; }
-    local gw; gw=$(gateway)
-    [[ $gw == "$(cat "$RUN/gateway" 2>/dev/null)" ]] && continue
-    echo "$gw" > "$RUN/gateway"
-    route_server "$(cat "$RUN/server")"
+    [[ $event == RTM_* ]] && { "$0" refresh || true; }
   done < "$RUN/events"
 }
 
@@ -93,6 +93,8 @@ case "${1:-}" in
       killall -HUP mDNSResponder 2>/dev/null || true
     else
       teardown
+      # A failed step must not leave a half-built tunnel that later connects would reuse.
+      trap '[[ $? == 0 ]] || teardown' EXIT
       mkdir -p "$RUN" /var/run/wireguard
       WG_TUN_NAME_FILE=$RUN/name wireguard-go utun >/dev/null 2>&1
       IF=$(cat "$RUN/name")
@@ -109,23 +111,33 @@ case "${1:-}" in
       route_server "$2"
       # Two halves beat the default route without replacing it; IPv6 goes in too, so it can't leak.
       for net in 0.0.0.0/1 128.0.0.0/1; do route -q -n add -inet "$net" -interface "$IF" >/dev/null; done
-      for net in ::/1 8000::/1; do route -q -n add -inet6 "$net" -interface "$IF" >/dev/null 2>&1 || true; done
+      for net in ::/1 8000::/1; do route -q -n add -inet6 "$net" -interface "$IF" >/dev/null; done
       set_dns "$IF"
       monitor </dev/null >/dev/null 2>&1 &
       echo $! > "$RUN/monitor"
+      trap - EXIT
     fi
     # Connected means a handshake, not just an interface. A ping to Proton's DNS starts one right away.
     ping -c 1 -t 3 "$(conf DNS | cut -d, -f1)" >/dev/null 2>&1 &
     for _ in {1..40}; do
-      [[ "$(wg show "$IF" latest-handshakes | awk '{print $2}')" != 0 ]] && exit 0
+      handshake=$(wg show "$IF" latest-handshakes 2>/dev/null | awk -v peer="$3" '$1 == peer {print $2}' || true)
+      [[ $handshake =~ ^[1-9][0-9]*$ ]] && exit 0
       sleep 0.2
     done
     teardown
     echo "no handshake with $2" >&2; exit 1 ;;
   down) teardown ;;
+  # The network changed: clean up if wireguard-go died, and keep the server routed outside the tunnel.
+  refresh)
+    [[ -d $RUN ]] || exit 0
+    [[ -n "$(iface || true)" ]] || { teardown; exit 0; }
+    gw=$(gateway)
+    [[ $gw == "$(cat "$RUN/gateway" 2>/dev/null)" ]] && exit 0
+    echo "$gw" > "$RUN/gateway"
+    route_server "$(cat "$RUN/server")" ;;
   status)
     [[ -f $CONF ]] || { echo "no key installed" >&2; exit 3; }
     [[ -z "$(iface || true)" ]] || cat "$RUN/server" ;;
-  version) echo 2 ;;
+  version) echo 3 ;;
   *) echo "usage: protonvpn-wg up <ip> <key> | down | status | version" >&2; exit 2 ;;
 esac

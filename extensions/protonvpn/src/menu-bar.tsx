@@ -1,4 +1,4 @@
-import { Icon, LaunchType, MenuBarExtra, launchCommand } from "@raycast/api";
+import { Icon, MenuBarExtra } from "@raycast/api";
 import { useFrecencySorting, usePromise } from "@raycast/utils";
 import {
   Server,
@@ -9,6 +9,7 @@ import {
   countryName,
   disconnect,
   flag,
+  openConnect,
   serverByIp,
 } from "./vpn";
 
@@ -26,11 +27,8 @@ export default function Command() {
     namespace: "countries",
   });
   const current = data?.current;
-  const openConnect = () =>
-    launchCommand({ name: "connect", type: LaunchType.UserInitiated });
   const go = (server: Server) => async () => {
-    visitItem(server);
-    await connect(server);
+    if (await connect(server)) visitItem(server);
     revalidate();
   };
 

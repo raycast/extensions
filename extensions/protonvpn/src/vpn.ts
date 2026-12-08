@@ -8,6 +8,7 @@ import {
   showHUD,
   showToast,
 } from "@raycast/api";
+import { executeSQL, runAppleScript, showFailureToast } from "@raycast/utils";
 import { execFile } from "node:child_process";
 import {
   existsSync,
@@ -31,7 +32,7 @@ const container = join(
 const DB = join(container, "Application Support/database.sqlite");
 const HELPER = "/usr/local/libexec/protonvpn/protonvpn-wg";
 /** Bump with assets/helper/protonvpn-wg; an older installed helper asks to be updated. */
-const HELPER_VERSION = "2";
+const HELPER_VERSION = "3";
 const PREFIXES = ["/opt/homebrew", "/usr/local"];
 export const KEY_PAGE = "https://account.proton.me/vpn/WireGuard";
 
@@ -54,14 +55,7 @@ export const flag = (code: string) =>
 
 // ---- Servers
 
-const sqlite = async <T>(sql: string): Promise<T[]> => {
-  const { stdout } = await run(
-    "/usr/bin/sqlite3",
-    ["-readonly", "-json", DB, sql],
-    { maxBuffer: 1 << 24 },
-  );
-  return stdout.trim() ? JSON.parse(stdout) : [];
-};
+const sqlite = <T>(sql: string) => executeSQL<T>(DB, sql);
 
 async function userTier() {
   const { stdout } = await run("/usr/bin/defaults", [
@@ -147,6 +141,7 @@ function reason(error: unknown) {
   return text.trim().split("\n").pop() ?? text;
 }
 
+/** Connects, reporting progress and failure itself; resolves to whether it connected. */
 export async function connect(server: Server) {
   const where = `${flag(server.country)} ${countryName(server.country)}`;
   const toast = await showToast({
@@ -161,10 +156,12 @@ export async function connect(server: Server) {
     await showHUD(
       `Connected to ${where} · ${server.name} · ${server.load}% load`,
     );
+    return true;
   } catch (error) {
     toast.style = Toast.Style.Failure;
     toast.title = `Couldn't connect to ${countryName(server.country)}`;
     toast.message = reason(error);
+    return false;
   }
 }
 
@@ -175,6 +172,15 @@ export async function disconnect() {
 }
 
 export const lastCountry = () => LocalStorage.getItem<string>("lastCountry");
+
+/** Opens Connect VPN, for the full list or to finish setup. */
+export async function openConnect() {
+  try {
+    await launchCommand({ name: "connect", type: LaunchType.UserInitiated });
+  } catch (error) {
+    await showFailureToast(error, { title: "Couldn't open Connect VPN" });
+  }
+}
 
 // ---- Setup
 
@@ -263,18 +269,18 @@ export async function installHelper(config?: string) {
       writeFileSync(key, readFileSync(config, "utf8").split(/^\[Peer\]/m)[0], {
         mode: 0o600,
       });
-    const script = [
-      "on run argv",
-      'do shell script "/bin/bash " & quoted form of item 1 of argv & " " & quoted form of item 2 of argv & " " & quoted form of item 3 of argv with prompt "Proton VPN for Raycast wants to install its VPN helper." with administrator privileges',
-      "end run",
-    ].join("\n");
-    await run("/usr/bin/osascript", [
-      "-e",
-      script,
-      join(environment.assetsPath, "helper/install.sh"),
-      userInfo().username,
-      config ? key : "",
-    ]);
+    await runAppleScript(
+      `on run argv
+        do shell script "/bin/bash " & quoted form of item 1 of argv & " " & quoted form of item 2 of argv & " " & quoted form of item 3 of argv with prompt "Proton VPN for Raycast wants to install its VPN helper." with administrator privileges
+      end run`,
+      [
+        join(environment.assetsPath, "helper/install.sh"),
+        userInfo().username,
+        config ? key : "",
+      ],
+      // No time limit: the password prompt waits for the user.
+      { timeout: 0 },
+    );
     if (config) unlinkSync(config);
     toast.style = Toast.Style.Success;
     toast.title = "Ready to connect";
