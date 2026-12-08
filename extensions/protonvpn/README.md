@@ -33,6 +33,7 @@ The helper runs as root without a password prompt, so it is kept narrow:
 
 - It accepts only a server IP address and public key, both validated.
 - It runs only macOS's own tools and root-owned copies of `wg` and `wireguard-go` in `/usr/local/libexec/protonvpn`, never anything your user account can modify.
-- Your private key is stored in `/etc/protonvpn`, readable by root only. The downloaded config is deleted.
+- Your private key is stored in `/etc/protonvpn`, readable by root only, after its values are checked (base64 key, IP addresses only). The downloaded config is deleted.
+- Like any VPN switch, it lets programs running as you choose the VPN server. Those programs can already change your DNS and proxy settings without a password, so this gives them nothing new.
 
 To uninstall: `sudo rm -rf /usr/local/libexec/protonvpn /etc/protonvpn /etc/sudoers.d/protonvpn-raycast`

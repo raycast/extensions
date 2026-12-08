@@ -8,7 +8,7 @@
 # programs: macOS's own tools and the copies of wg and wireguard-go that install.sh put in $DIR.
 # DNS goes through configd's dynamic store rather than saved network settings, so a crash or reboot
 # can never leave DNS pointing at a tunnel that is gone.
-set -euo pipefail
+set -euo pipefail -f # -f: no filename expansion of values
 DIR=/usr/local/libexec/protonvpn
 CONF=/etc/protonvpn/interface.conf
 RUN=/var/run/protonvpn
@@ -126,6 +126,6 @@ case "${1:-}" in
   status)
     [[ -f $CONF ]] || { echo "no key installed" >&2; exit 3; }
     [[ -z "$(iface || true)" ]] || cat "$RUN/server" ;;
-  version) echo 1 ;;
+  version) echo 2 ;;
   *) echo "usage: protonvpn-wg up <ip> <key> | down | status | version" >&2; exit 2 ;;
 esac
