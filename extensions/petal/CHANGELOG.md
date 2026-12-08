@@ -1,6 +1,6 @@
 # Petal Changelog
 
-## [Paste Last Transcription, Dynamic Models, and Search Cursor Fix] - {PR_MERGE_DATE}
+## [Paste Last Transcription, Dynamic Models, and Search Cursor Fix] - 2026-12-08
 
 - Added `Paste Last Transcription` command to paste the latest transcription directly into the frontmost app
 - Updated `Switch Model` to read `model-catalog.json` dynamically from the configured models directory, refresh on open, and include Cohere Transcribe 2.0 Nano, Cohere Transcribe 2B, Oruk Fourier 2B, Nemotron Unified 0.6B, and Parakeet 0.6B V3 with provider icons
