@@ -1389,7 +1389,6 @@ pub fn close_duplicate_tabs(executable: &str) -> Result<DuplicateCleanupResult, 
 
     let mut closed_count = 0i32;
     let mut skipped_count = 0i32;
-    let mut confirmed_keepers: HashMap<(usize, String), bool> = HashMap::new();
 
     for plan in plans {
         let keeper = &all_tabs[plan.keeper_idx];
@@ -1401,15 +1400,12 @@ pub fn close_duplicate_tabs(executable: &str) -> Result<DuplicateCleanupResult, 
             continue;
         }
 
-        // Re-confirm the surviving keeper tab is still at the same live URL (cached per keeper)
-        let keeper_ok = *confirmed_keepers
-            .entry((plan.keeper_idx, plan.url_key.clone()))
-            .or_insert_with(|| {
-                probed_windows.insert(keeper.hwnd.0 as isize, keeper.hwnd);
-                unsafe { confirm_tab_live_url(&automation, keeper.hwnd, &keeper.element) }
-                    .map(|u| normalize_url_for_dedup(&u) == plan.url_key)
-                    .unwrap_or(false)
-            });
+        // Always re-confirm the surviving keeper tab's live URL right before each close
+        // (never cached across multiple duplicates in case the keeper navigated away)
+        probed_windows.insert(keeper.hwnd.0 as isize, keeper.hwnd);
+        let keeper_ok = unsafe { confirm_tab_live_url(&automation, keeper.hwnd, &keeper.element) }
+            .map(|u| normalize_url_for_dedup(&u) == plan.url_key)
+            .unwrap_or(false);
         if !keeper_ok {
             skipped_count += 1;
             continue;
