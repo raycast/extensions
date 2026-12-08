@@ -2,6 +2,7 @@
 
 ## [Copy files to the clipboard] - {PR_MERGE_DATE}
 
+- Add a Copy File action (`⌘C`) that puts the highlighted file, or every selected file, on the clipboard as files
 - Compress to ZIP no longer reads a file name that starts with `-` as a `zip` or `ditto` option
 
 ## [Initial release] - 2026-10-26
