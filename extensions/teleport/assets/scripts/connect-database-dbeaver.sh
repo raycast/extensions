@@ -28,7 +28,7 @@ TSH_PID=$!
 # Stop and report tsh's error if it exits or never listens.
 READY=0
 for _ in $(seq 1 40); do
-  if lsof -nP -iTCP:"${PORT}" -sTCP:LISTEN -t 2>/dev/null | grep -qx "${TSH_PID}"; then
+  if /usr/sbin/lsof -nP -iTCP:"${PORT}" -sTCP:LISTEN -t 2>/dev/null | grep -qx "${TSH_PID}"; then
     READY=1
     break
   fi

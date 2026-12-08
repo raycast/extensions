@@ -141,9 +141,8 @@ async function open(
     );
     toast.style = Toast.Style.Success;
     toast.title = "Success !";
-  } catch {
-    toast.style = Toast.Style.Failure;
-    toast.title = "Failure !";
+  } catch (err) {
+    failure(err);
   }
 }
 

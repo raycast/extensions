@@ -67,6 +67,10 @@ export function kubernetesClustersPodsList(cluster: string) {
   });
 }
 
+// tsh colors its error messages; toasts show raw text.
+// eslint-disable-next-line no-control-regex
+const ANSI_COLORS = /\u001b\[[0-9;]*m/g;
+
 export function connectToDatabase(
   connection: string,
   username: string,
@@ -76,7 +80,7 @@ export function connectToDatabase(
   environmentTag: string,
   statusColor: string,
 ) {
-  return spawnSync(
+  const result = spawnSync(
     "sh",
     [
       `${environment.assetsPath}/scripts/connect-database.sh`,
@@ -88,8 +92,15 @@ export function connectToDatabase(
       environmentTag,
       statusColor,
     ],
-    { env: env(), timeout: 15000 },
-  ).stdout.toString();
+    { env: env(), timeout: 15000, encoding: "utf-8" },
+  );
+  if (result.error) {
+    throw result.error;
+  }
+  if (result.status !== 0) {
+    throw new Error(result.stderr.replace(ANSI_COLORS, "").trim() || `Exited with status ${result.status}`);
+  }
+  return result.stdout;
 }
 
 // DBeaver driver id (`<provider>:<driver>`) for each Teleport database protocol.
@@ -105,10 +116,6 @@ export const DBEAVER_BUNDLE_ID = "org.jkiss.dbeaver.core.product";
 export function dbeaverDriver(protocol: string): string | undefined {
   return DBEAVER_DRIVERS.get(protocol);
 }
-
-// tsh colors its error messages; toasts show raw text.
-// eslint-disable-next-line no-control-regex
-const ANSI_COLORS = /\u001b\[[0-9;]*m/g;
 
 // Starts a `tsh proxy db` tunnel, then opens DBeaver on it. Rejects with tsh's
 // error when the tunnel does not start.

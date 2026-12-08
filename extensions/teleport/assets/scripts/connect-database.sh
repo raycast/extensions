@@ -19,14 +19,17 @@ if [ -n "$ENVIRONMENT" ]; then
   QUERY="${QUERY}&env=${ENVIRONMENT}"
 fi
 
-tsh proxy db --port ${PORT} --tunnel $1 --db-user=$2 --db-name=$4 &
+# The tunnel's output goes to a log file: it keeps running after this script,
+# and must not hold the script's output open.
+LOG="$(mktemp -t teleport-tableplus)"
+nohup tsh proxy db --port ${PORT} --tunnel $1 --db-user=$2 --db-name=$4 >"${LOG}" 2>&1 &
 TSH_PID=$!
 
 # Another tunnel may have taken the port since it was found free: only open the
 # client once this tsh listens on it, so it never connects to another database.
 READY=0
 for _ in $(seq 1 20); do
-  if lsof -nP -iTCP:"${PORT}" -sTCP:LISTEN -t 2>/dev/null | grep -qx "${TSH_PID}"; then
+  if /usr/sbin/lsof -nP -iTCP:"${PORT}" -sTCP:LISTEN -t 2>/dev/null | grep -qx "${TSH_PID}"; then
     READY=1
     break
   fi
@@ -35,8 +38,11 @@ for _ in $(seq 1 20); do
 done
 if [ "${READY}" != 1 ]; then
   kill "${TSH_PID}" 2>/dev/null
+  cat "${LOG}" >&2
+  rm -f "${LOG}"
   echo "The Teleport tunnel did not start." >&2
   exit 1
 fi
+rm -f "${LOG}"
 
 open "$3://$2@127.0.0.1:${PORT}/$4?${QUERY}"
