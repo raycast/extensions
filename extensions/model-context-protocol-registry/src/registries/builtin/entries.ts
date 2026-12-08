@@ -31,6 +31,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://api.badgebeacon.com/api/mcp",
   },
   {
+    name: "perspectask",
+    title: "PerspecTask",
+    description:
+      "Manage PerspecTask tasks from your AI assistant: list, create and update tasks across day, week, month, quarter, year and lifetime deadlines, change status, priority, deadlines and parent tasks, start and stop timers, log KPI targets and readings, read task history, link GitHub pull requests, and read or update the system map. Official server run by PerspecTask. Hosted Streamable HTTP server at https://api.perspectask.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration), or a PerspecTask API key as a Bearer header. End-to-end encrypted tasks stay unreadable to the server. A PerspecTask account is required.",
+    icon: "https://perspectask.com/web-app-manifest-512x512.png",
+    homepage: "https://perspectask.com/agents",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.perspectask.com/mcp"],
+    },
+    remoteUrl: "https://api.perspectask.com/mcp",
+  },
+  {
     name: "agent-desk",
     title: "Agent Desk",
     description:
