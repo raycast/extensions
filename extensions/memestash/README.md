@@ -4,7 +4,7 @@ A [Raycast](https://raycast.com) extension for your own curated library of image
 
 ## Commands
 
-- **Search MemeStash** — a grid of your images, fuzzy-filtered across each image's name and keywords. The primary action pastes the picked image into the frontmost app; a secondary action (⇧⌘C) copies it to the clipboard for a manual ⌘V. Recently used images come first, and the selected GIF plays.
+- **Search MemeStash** — a grid of your images, fuzzy-filtered across each image's name and keywords. The primary action pastes the picked image into the frontmost app; a secondary action (⌥⇧⌘C) copies it to the clipboard for a manual ⌘V. The **Primary Action** preference swaps them, so Enter copies. Recently used images come first, the selected GIF plays, and images you add to or delete from the library folder in Finder show up at once. ⌘O opens the library folder.
 - **Save Meme** — saves what you just copied with one key and no form. Add a name and keywords later with Edit Details (⌘E).
 - **Add to MemeStash** — add an image from a file picker, the clipboard, or your current Finder selection, with a name and comma-separated keywords.
 
@@ -50,7 +50,6 @@ npm install
 npm run dev                 # develop with live reload in Raycast
 npx ray build -e dist       # build / typecheck
 npx ray lint                # lint (add --fix to autofix)
-npm test                    # tests for the Save Meme pipeline (src/lib/store.ts)
 ```
 
 Requires macOS (uses the built-in `sips` tool to read image dimensions and make thumbnails) and Xcode to compile the Add Text editor in `swift/`.

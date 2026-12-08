@@ -39,12 +39,9 @@ export function getThumbnailDir(): string {
 
 /**
  * Load the library in a single pass, partitioning entries by whether their
- * backing file still exists on disk. Pure read (no writes): it reports the
- * stale ids rather than deleting them, so the caller can decide to prune (see
- * pruneEntries in ingest.ts). Recently used memes come first, then the newest.
- *
- * The `existsSync` checks here are the only filesystem stats needed for both
- * listing AND pruning — pruning reuses these results, adding no extra stat cost.
+ * backing file still exists on disk. Pure read (no writes); the grid runs
+ * reconcileLibrary (ingest.ts) first, which prunes and imports under the lock.
+ * Recently used memes come first, then the newest.
  */
 export function loadLibrary(): { memes: Meme[]; missingIds: string[] } {
   const dir = ensureLibraryDir();

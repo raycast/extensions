@@ -21,6 +21,7 @@ import { ensureLibraryDir, getThumbnailDir } from "./library";
 import {
   changeManifest,
   findEntry,
+  imageSize,
   isImagePath,
   makeThumbnail,
   MANIFEST_FILENAME,
@@ -163,26 +164,6 @@ export async function deleteMeme(id: string): Promise<void> {
   await rm(thumbnailPath(getThumbnailDir(), id), { force: true });
 }
 
-/**
- * Drop the given (already-known-stale) entries from the manifest. Takes ids
- * discovered by loadLibrary's existing stat pass, so it re-reads the small
- * manifest JSON but performs NO additional filesystem stats. Cheap enough to
- * call on every load.
- */
-export async function pruneEntries(ids: string[]): Promise<number> {
-  if (ids.length === 0) return 0;
-  return changeManifest(ensureLibraryDir(), (manifest) => {
-    let removed = 0;
-    for (const id of ids) {
-      if (manifest.items[id]) {
-        delete manifest.items[id];
-        removed++;
-      }
-    }
-    return removed;
-  });
-}
-
 export type ReconcileResult = { removed: number; added: number; total: number };
 
 /**
@@ -190,12 +171,15 @@ export type ReconcileResult = { removed: number; added: number; total: number };
  *  - prune entries whose backing file was deleted outside the extension, and
  *  - import image files sitting in the folder that aren't tracked yet (named
  *    after the filename, no keywords — edit afterwards to add them).
- * Non-destructive to real files; idempotent thanks to hash-keying. A damaged
- * index.json is kept as a backup and replaced.
+ * The grid runs it on open, so images added or deleted in Finder show up at
+ * once. Each file is checked inside the lock, so an image that Save Meme just
+ * restored keeps its entry. Non-destructive to real files; idempotent thanks
+ * to hash-keying. Writes only when something changed. A damaged index.json is
+ * kept as a backup and replaced.
  */
 export async function reconcileLibrary(): Promise<ReconcileResult> {
   const dir = ensureLibraryDir();
-  return changeManifest(dir, (manifest) => {
+  return changeManifest(dir, async (manifest) => {
     let removed = 0;
     for (const [id, entry] of Object.entries(manifest.items)) {
       if (!existsSync(join(dir, entry.file))) {
@@ -219,7 +203,8 @@ export async function reconcileLibrary(): Promise<ReconcileResult> {
       const id = sha256File(filePath);
       if (findEntry(manifest, id)) continue; // same bytes already tracked under another name
 
-      const { w, h } = imageDimensions(filePath);
+      // Async, so the lock heartbeat keeps running during a big import.
+      const { w, h } = await imageSize(filePath);
       manifest.items[id] = {
         file: name,
         name: nameFromFilename(name),

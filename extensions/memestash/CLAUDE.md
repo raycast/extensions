@@ -15,7 +15,7 @@ A [Raycast](https://raycast.com) extension (macOS-only) named **MemeStash** — 
 - `npx ray lint` / `npx ray lint --fix` — lint / autofix.
 - `npm run publish` — publish to the Raycast Store. Do **not** `npm publish`; a `prepublishOnly` guard aborts that path.
 
-**Use npm, not pnpm or yarn.** The Raycast toolchain and store pipeline assume npm + a `package-lock.json`; pnpm's `node_modules` layout causes friction with `ray build`. `npm test` runs `node --test` on `test/*.test.mts` (the pure `store.ts`); with `ray build` and `ray lint` these are the verification steps.
+**Use npm, not pnpm or yarn.** The Raycast toolchain and store pipeline assume npm + a `package-lock.json`; pnpm's `node_modules` layout causes friction with `ray build`. There is no test runner in the extension (the Store does not accept new test folders) — `ray build` and `ray lint` are the verification steps. `store.ts` has no Raycast imports, so plain Node can exercise it from outside the extension.
 
 ## Architecture
 

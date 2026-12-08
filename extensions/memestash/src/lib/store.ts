@@ -2,9 +2,9 @@
  * Pure Node half of the library: safe index writes and the Save Meme pipeline
  * (clipboard source → download → GIF conversion → compression → library).
  *
- * It has no Raycast imports and imports only types, so `node --test` runs it
- * without a build step (see test/store.test.mts). Callers pass in the library
- * and thumbnail folders, which library.ts resolves from the preferences.
+ * It has no Raycast imports and imports only types, so plain Node can run it
+ * without a build step. Callers pass in the library and thumbnail folders,
+ * which library.ts resolves from the preferences.
  */
 import { execFile } from "child_process";
 import { createHash, randomUUID } from "crypto";
@@ -12,10 +12,12 @@ import { existsSync, readFileSync } from "fs";
 import {
   mkdir,
   mkdtemp,
+  readdir,
   readFile,
   rename,
   rm,
   stat,
+  utimes,
   writeFile,
 } from "fs/promises";
 import { tmpdir } from "os";
@@ -135,33 +137,73 @@ export function findEntry(
 }
 
 const LOCK_FOLDER = ".memestash.lock";
+// A command that holds the lock touches it every few seconds. A lock that no
+// command touched for this long belongs to a command that stopped (crashed).
 const STALE_LOCK_MS = 30_000;
+const HEARTBEAT_MS = 5_000;
 
 // Each Raycast command runs in its own JavaScript context, so this queue alone
 // cannot stop Save Meme and the grid from writing at the same time. The lock
-// folder can, because mkdir is atomic.
+// folder can, because mkdir is atomic. A token file in the folder names the
+// command that owns it.
 const queues = new Map<string, Promise<unknown>>();
+
+const exists = (path: string) =>
+  stat(path).then(
+    () => true,
+    () => false,
+  );
 
 async function withLock<T>(folder: string, work: () => Promise<T>): Promise<T> {
   const lock = join(folder, LOCK_FOLDER);
+  const token = join(lock, randomUUID());
   for (;;) {
     try {
       await mkdir(lock);
+      await writeFile(token, "");
       break;
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-      // A command that crashed can leave the lock behind.
-      const age =
-        Date.now() -
-        ((await stat(lock).catch(() => undefined))?.mtimeMs ?? Date.now());
-      if (age > STALE_LOCK_MS) await rm(lock, { recursive: true, force: true });
-      else await new Promise((resolve) => setTimeout(resolve, 20));
+      const code = (error as NodeJS.ErrnoException).code;
+      // ENOENT: a stale-lock check removed the folder before the token was written.
+      if (code !== "EEXIST" && code !== "ENOENT") throw error;
+      await removeIfStale(lock);
+      await new Promise((resolve) => setTimeout(resolve, 20));
     }
   }
+  const heartbeat = setInterval(() => {
+    const now = new Date();
+    utimes(lock, now, now).catch(() => undefined);
+  }, HEARTBEAT_MS);
   try {
     return await work();
   } finally {
-    await rm(lock, { recursive: true, force: true });
+    clearInterval(heartbeat);
+    // Release the lock only if this command still owns it.
+    if (await exists(token)) await rm(lock, { recursive: true, force: true });
+  }
+}
+
+// Removes the lock only when its owner stopped touching it. The rename is
+// atomic, so if another command took the lock in the meantime, the moved
+// folder holds a different token and goes back.
+async function removeIfStale(lock: string): Promise<void> {
+  const info = await stat(lock).catch(() => undefined);
+  if (!info || Date.now() - info.mtimeMs <= STALE_LOCK_MS) return;
+  const owners = (await readdir(lock).catch(() => [])).join();
+  const moved = `${lock}.stale-${randomUUID()}`;
+  if (
+    !(await rename(lock, moved).then(
+      () => true,
+      () => false,
+    ))
+  )
+    return;
+  if ((await readdir(moved).catch(() => [])).join() === owners) {
+    await rm(moved, { recursive: true, force: true });
+  } else {
+    await rename(moved, lock).catch(() =>
+      rm(moved, { recursive: true, force: true }),
+    );
   }
 }
 
@@ -179,8 +221,10 @@ export function changeManifest<T>(
     return withLock(folder, async () => {
       const manifestPath = join(folder, MANIFEST_FILENAME);
       let manifest: Manifest;
+      let before = "";
       try {
         manifest = loadManifest(manifestPath);
+        if (existsSync(manifestPath)) before = JSON.stringify(manifest);
       } catch (error) {
         if (!(error instanceof DamagedManifestError)) throw error;
         await rename(
@@ -190,6 +234,7 @@ export function changeManifest<T>(
         manifest = { version: MANIFEST_VERSION, items: {} };
       }
       const result = await change(manifest);
+      if (JSON.stringify(manifest) === before) return result;
       // Write a temp file and rename it, so a crash cannot leave half a file.
       const temp = `${manifestPath}.${randomUUID()}.tmp`;
       await writeFile(temp, JSON.stringify(manifest, null, 2) + "\n", "utf8");
@@ -253,7 +298,7 @@ export function pickSource(content: {
 // macOS also puts a bitmap on the clipboard, which is saved as a PNG.
 const SAVABLE_EXTENSIONS = [".gif", ".png", ".jpg", ".jpeg", ".webp", ".heic"];
 
-function isSavable(path: string): boolean {
+export function isSavable(path: string): boolean {
   return SAVABLE_EXTENSIONS.includes(extname(path).toLowerCase());
 }
 
@@ -651,7 +696,9 @@ export async function makeThumbnails(
 // Save Meme
 
 /** Pixel size from macOS sips. 0 × 0 if sips cannot read it; the save still works. */
-async function imageSize(path: string): Promise<{ w: number; h: number }> {
+export async function imageSize(
+  path: string,
+): Promise<{ w: number; h: number }> {
   try {
     const { stdout } = await promisify(execFile)("/usr/bin/sips", [
       "-g",

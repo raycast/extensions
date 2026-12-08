@@ -2,19 +2,20 @@ import {
   getFrontmostApplication,
   getSelectedFinderItems,
   showHUD,
-  showToast,
-  Toast,
 } from "@raycast/api";
-import { isImagePath } from "./lib/store";
+import { showFailureToast } from "@raycast/utils";
+import { isSavable } from "./lib/store";
 import { readClipboardSource, saveSource } from "./lib/save";
 
+// GIF, PNG, JPEG, WebP, and HEIC files. A selection of other files (such as
+// TIFF or BMP) falls through to the clipboard, where macOS also puts a bitmap.
 async function selectedFinderImages(): Promise<string[]> {
   try {
     const app = await getFrontmostApplication();
     if (app.bundleId !== "com.apple.finder") return [];
     return (await getSelectedFinderItems())
       .map((item) => item.path)
-      .filter(isImagePath);
+      .filter(isSavable);
   } catch {
     return [];
   }
@@ -62,10 +63,6 @@ export default async function Command() {
         : `Saved ${entry.file.endsWith(".gif") ? "GIF" : "image"} to MemeStash`,
     );
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Could not save meme",
-      message: error instanceof Error ? error.message : String(error),
-    });
+    await showFailureToast(error, { title: "Could not save meme" });
   }
 }

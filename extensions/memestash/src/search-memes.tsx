@@ -9,9 +9,11 @@ import {
   List,
   PopToRootType,
   Toast,
+  Keyboard,
   closeMainWindow,
   confirmAlert,
   environment,
+  getPreferenceValues,
   openExtensionPreferences,
   popToRoot,
   showHUD,
@@ -21,13 +23,8 @@ import {
 import { usePromise } from "@raycast/utils";
 import { join } from "path";
 import { addText } from "swift:../swift";
-import { getThumbnailDir, loadLibrary } from "./lib/library";
-import {
-  deleteMeme,
-  markUsed,
-  pruneEntries,
-  reconcileLibrary,
-} from "./lib/ingest";
+import { getLibraryDir, getThumbnailDir, loadLibrary } from "./lib/library";
+import { deleteMeme, markUsed, reconcileLibrary } from "./lib/ingest";
 import { imageClipboardContent } from "./lib/insert";
 import { readClipboardSource, saveSource } from "./lib/save";
 import { makeThumbnails, Source } from "./lib/store";
@@ -39,19 +36,19 @@ function errorMessage(error: unknown): string {
 }
 
 export default function Command() {
+  const { primaryAction } = getPreferenceValues<Preferences>();
   const [columns, setColumns] = useState(5);
   const [selected, setSelected] = useState<string | null>(null);
-  // Single stat pass returns present memes + stale ids; pruneEntries self-heals
-  // entries whose file was deleted in Finder (reuses those stats — no extra I/O).
+  // Images added or deleted in Finder show up at once: the index is
+  // reconciled with the folder (under the lock) before the grid lists it.
   const {
     data: memes,
     isLoading,
     error,
     revalidate,
   } = usePromise(async () => {
-    const { memes, missingIds } = loadLibrary();
-    await pruneEntries(missingIds);
-    return memes;
+    await reconcileLibrary();
+    return loadLibrary().memes;
   });
 
   // Show the grid at once, then make missing thumbnails (for example, for
@@ -88,8 +85,13 @@ export default function Command() {
       <Action.Push
         title="Save from Clipboard History"
         icon={Icon.Plus}
-        shortcut={{ modifiers: ["cmd"], key: "n" }}
+        shortcut={Keyboard.Shortcut.Common.New}
         target={<ClipboardHistory onSave={revalidate} />}
+      />
+      <Action.ShowInFinder
+        title="Open Library Folder"
+        path={getLibraryDir()}
+        shortcut={Keyboard.Shortcut.Common.Open}
       />
       <Action
         title="Rebuild Index"
@@ -128,7 +130,8 @@ export default function Command() {
   return (
     <Grid
       columns={columns}
-      inset={Grid.Inset.Small}
+      fit={Grid.Fit.Fill}
+      aspectRatio="1"
       isLoading={isLoading}
       filtering // built-in fuzzy match across each item's title + keywords
       onSelectionChange={setSelected}
@@ -139,8 +142,8 @@ export default function Command() {
           storeValue
           onChange={(value) => setColumns(parseInt(value, 10))}
         >
-          <Grid.Dropdown.Item title="Large" value="3" />
           <Grid.Dropdown.Item title="Medium" value="5" />
+          <Grid.Dropdown.Item title="Large" value="3" />
           <Grid.Dropdown.Item title="Small" value="8" />
         </Grid.Dropdown>
       }
@@ -169,7 +172,7 @@ export default function Command() {
         <Grid.EmptyView
           icon={Icon.Image}
           title="No memes yet"
-          description="Copy an image, a GIF, or an X post link and run “Save Meme”. You can also use “Add to MemeStash”, or drop images into the library folder and rebuild the index."
+          description="Copy an image, a GIF, or an X post link, then run Save Meme. Or press ⌘N to save from your clipboard history."
           actions={<ActionPanel>{libraryActions}</ActionPanel>}
         />
       ) : (
@@ -188,6 +191,7 @@ export default function Command() {
                     : (meme.thumbnail ?? meme.path),
               }}
               title={meme.name}
+              subtitle={meme.keywords.join(", ")}
               keywords={meme.keywords}
               accessory={
                 isGif ? { icon: Icon.Play, tooltip: "Animated GIF" } : undefined
@@ -195,26 +199,17 @@ export default function Command() {
               actions={
                 <ActionPanel>
                   <ActionPanel.Section>
-                    {/* Primary: paste into the frontmost app at the cursor. */}
-                    <Action
-                      title="Paste to Frontmost App"
-                      icon={Icon.Clipboard}
-                      onAction={async () => {
-                        await Clipboard.paste(imageClipboardContent(meme.path));
-                        await markUsed(meme.id);
-                      }}
-                    />
-                    {/* Fallback: leave it on the clipboard for a manual ⌘V. */}
-                    <Action
-                      title="Copy to Clipboard"
-                      icon={Icon.CopyClipboard}
-                      shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
-                      onAction={async () => {
-                        await Clipboard.copy(imageClipboardContent(meme.path));
-                        await markUsed(meme.id);
-                        await showHUD("Copied to clipboard");
-                      }}
-                    />
+                    {primaryAction === "copy" ? (
+                      <>
+                        <CopyAction meme={meme} />
+                        <PasteAction meme={meme} />
+                      </>
+                    ) : (
+                      <>
+                        <PasteAction meme={meme} />
+                        <CopyAction meme={meme} />
+                      </>
+                    )}
                     <AddTextAction meme={meme} />
                   </ActionPanel.Section>
                   <ActionPanel.Section>
@@ -225,7 +220,7 @@ export default function Command() {
                     <Action.Push
                       title="Edit Details"
                       icon={Icon.Pencil}
-                      shortcut={{ modifiers: ["cmd"], key: "e" }}
+                      shortcut={Keyboard.Shortcut.Common.Edit}
                       target={<EditMemeForm meme={meme} onSaved={revalidate} />}
                     />
                     <Action
@@ -249,6 +244,35 @@ export default function Command() {
         })
       )}
     </Grid>
+  );
+}
+
+function PasteAction({ meme }: { meme: Meme }) {
+  return (
+    <Action
+      title="Paste to Frontmost App"
+      icon={Icon.Clipboard}
+      onAction={async () => {
+        await Clipboard.paste(imageClipboardContent(meme.path));
+        await markUsed(meme.id);
+      }}
+    />
+  );
+}
+
+/** Leaves the meme on the clipboard for a manual ⌘V. */
+function CopyAction({ meme }: { meme: Meme }) {
+  return (
+    <Action
+      title="Copy to Clipboard"
+      icon={Icon.CopyClipboard}
+      shortcut={{ modifiers: ["cmd", "opt", "shift"], key: "c" }}
+      onAction={async () => {
+        await Clipboard.copy(imageClipboardContent(meme.path));
+        await markUsed(meme.id);
+        await showHUD("Copied to clipboard");
+      }}
+    />
   );
 }
 
@@ -313,7 +337,11 @@ function ClipboardHistory({ onSave }: { onSave: () => void }) {
   });
 
   return (
-    <List isLoading={isLoading} navigationTitle="Save from Clipboard History">
+    <List
+      isLoading={isLoading}
+      navigationTitle="Save from Clipboard History"
+      searchBarPlaceholder="Search your last 6 clipboard entries"
+    >
       <List.EmptyView
         icon={Icon.Clipboard}
         title="No images in your last 6 clipboard entries"

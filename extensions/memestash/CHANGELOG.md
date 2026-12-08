@@ -7,6 +7,8 @@
 - New **Save from Clipboard History** action (⌘N) to save one of your last 6 clipboard entries
 - The grid shows small static thumbnails and plays the selected GIF, so large libraries open quickly
 - Recently pasted or copied memes come first
+- New **Primary Action** preference: Enter can paste (default) or copy. Copy to Clipboard is now ⌥⇧⌘C, and Open Library Folder is ⌘O
+- Images added to or deleted from the library folder in Finder show up when you open Search MemeStash, with no Rebuild Index needed
 - GIFs over 1 MB are made smaller with gifsicle when you save them, if it is installed
 - Index writes are locked, so two commands cannot overwrite each other's changes. A damaged `index.json` is kept as a backup when Rebuild Index replaces it
 - Existing libraries and `index.json` files work without changes

@@ -3,11 +3,10 @@
  * pure pipeline in store.ts.
  */
 import { Clipboard } from "@raycast/api";
-import { execFile } from "child_process";
+import { runAppleScript } from "@raycast/utils";
 import { readFile, rm } from "fs/promises";
 import { tmpdir } from "os";
 import { basename, join } from "path";
-import { promisify } from "util";
 import { ensureLibraryDir, getThumbnailDir } from "./library";
 import {
   download,
@@ -26,18 +25,16 @@ import {
 async function readRawClipboardImage(): Promise<Buffer | undefined> {
   const target = join(tmpdir(), `memestash-${Date.now()}.png`);
   try {
-    await promisify(execFile)("/usr/bin/osascript", [
-      "-e",
-      `set f to open for access POSIX file ${JSON.stringify(target)} with write permission`,
-      "-e",
-      "try",
-      "-e",
-      "write (the clipboard as «class PNGf») to f",
-      "-e",
-      "end try",
-      "-e",
-      "close access f",
-    ]);
+    await runAppleScript(
+      `on run argv
+  set f to open for access POSIX file (item 1 of argv) with write permission
+  try
+    write (the clipboard as «class PNGf») to f
+  end try
+  close access f
+end run`,
+      [target],
+    );
     const data = await readFile(target);
     return data.length > 0 ? data : undefined;
   } catch {
