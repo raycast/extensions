@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "all-ai-data-api",
+    title: "All AI Data API",
+    description:
+      "Hosted tools for documents, PDFs, codes and data (over 1,100 tools). Client configs and docs are MIT. Connect over streamable HTTP at https://allai-api.allaihq.workers.dev/mcp, with direct HTTP in Raycast and an mcp-remote fallback for other clients. No key to connect, or for the 3 free calls a day; then one-time prepaid credits or x402 in USDC on Base. No subscription. Official server run by All AI LLC.",
+    icon: Icon.Document,
+    homepage: "https://allai-api.allaihq.workers.dev/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://allai-api.allaihq.workers.dev/mcp"],
+    },
+    remoteUrl: "https://allai-api.allaihq.workers.dev/mcp",
+  },
+  {
     name: "badgebeacon",
     title: "BadgeBeacon",
     description:
