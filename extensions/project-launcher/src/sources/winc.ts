@@ -126,8 +126,9 @@ async function readRecentProjects(): Promise<string[]> {
  *
  * Winc saves that same file by itself. Swapping in a copy that was read before
  * one of those saves would drop whatever it wrote in between — unrelated to the
- * removed project — so the file is checked again right before the swap and the
- * whole read/modify cycle is repeated when Winc got there first.
+ * removed project — so the swap is refused unless the file still holds exactly
+ * the bytes this cycle started from, and the whole read/modify cycle is repeated
+ * when Winc got there first.
  */
 async function removeRecentProject(targetId: string): Promise<RemoveOutcome> {
   const statePath = path.join(stateDirectory(), "state.json");
@@ -160,16 +161,40 @@ async function removeRecentProject(targetId: string): Promise<RemoveOutcome> {
 
     await writeFile(temporaryPath, JSON.stringify({ ...parsed, recent: remaining }, null, 2), "utf8");
 
-    if (!(await holdsExactly(statePath, raw))) {
-      await discard(temporaryPath);
-      continue;
+    if (await swapIfUnchanged(statePath, temporaryPath, raw)) {
+      return "removed";
     }
-
-    await rename(temporaryPath, statePath);
-    return "removed";
   }
 
   throw new Error("Winc kept saving state.json while it was being rewritten, so nothing was removed. Try again.");
+}
+
+/**
+ * Replaces `file` with `temporaryPath` only while it still holds `content`.
+ *
+ * Winc writes `state.json` on its own schedule, so a copy taken earlier must
+ * never win over one of its saves: the verification is the last thing to happen
+ * before the swap, and the swap is abandoned — temp file discarded, nothing
+ * written — as soon as the content moved. macOS and Windows have no
+ * compare-and-swap for files, so a save landing inside the microseconds between
+ * the verification and the rename is unavoidable; a save landing after the swap
+ * is expected and simply wins, as the README notes under known limitations.
+ *
+ * Returns whether the file was replaced.
+ */
+async function swapIfUnchanged(file: string, temporaryPath: string, content: string): Promise<boolean> {
+  if (!(await holdsExactly(file, content))) {
+    await discard(temporaryPath);
+    return false;
+  }
+
+  try {
+    await rename(temporaryPath, file);
+    return true;
+  } catch (error) {
+    await discard(temporaryPath);
+    throw error;
+  }
 }
 
 /** Whether the file still holds `content`, i.e. Winc has not saved in the meantime. */
