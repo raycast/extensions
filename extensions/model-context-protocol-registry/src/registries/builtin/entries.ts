@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "global-database",
+    title: "Global Database",
+    description:
+      "Company data from 400+ official company registries for your AI assistant: search and verify companies, KYB checks (officers, shareholders, ultimate beneficial owners, group structure), filed financials, people search and B2B prospect lists. Official server run by Global Database. Hosted Streamable HTTP server at https://mcp.globaldatabase.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration), no API key in the configuration. A Global Database account is required (free sign-up available).",
+    icon: "https://raw.githubusercontent.com/global-database/mcp-server/main/logo.png",
+    homepage: "https://mcp.globaldatabase.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.globaldatabase.com/mcp"],
+    },
+    remoteUrl: "https://mcp.globaldatabase.com/mcp",
+  },
+  {
     name: "postsyncer",
     title: "PostSyncer",
     description:
