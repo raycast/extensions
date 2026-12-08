@@ -15,8 +15,9 @@ export type Linked = Extract<Link, { state: "linked" }>;
 
 export const GET_BEVIA = "https://bevia.co";
 export const CLIENT_NAME = "Raycast";
-export const CODE_PLACE = "Settings → Out of Bevia → Notes & AI apps → Another app? Pair it with a one-time code";
-export const KEYS_PLACE = "Settings → Out of Bevia → Keys";
+export const CODE_PLACE =
+  "Settings → Share your World → Your AI apps → Somewhere else → Another app: pair it with a one-time code";
+export const KEYS_PLACE = "Settings → Share your World → Keys";
 export const CLOSED_LINE = "Open Bevia, then try again.";
 export const NOT_CONNECTED_LINE = "Raycast isn't connected to Bevia yet.";
 
@@ -113,7 +114,7 @@ const CODE_ERRORS: Record<string, string> = {
   code_mismatch: "That code doesn't match. Check it, or press Show a code again for a fresh one.",
   code_expired: "That code has expired. Press Show a code again in Bevia for a fresh one.",
   no_active_code: "Bevia isn't waiting for a code right now. Press Show a code in Bevia first.",
-  reserved_kind: "That code is from another card in Bevia. Use the one under Notes & AI apps.",
+  reserved_kind: "That code is from another card in Bevia. Use the one under Somewhere else.",
 };
 
 /** Connect with the one-time code the Bevia app shows. */

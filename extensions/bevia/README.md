@@ -25,12 +25,13 @@ You need the free Bevia app from [bevia.co](https://bevia.co), open on the same 
 
 The first time you run a command, Raycast asks for a one-time code:
 
-1. In the Bevia app, open **Settings → Out of Bevia → Notes & AI apps**.
-2. Open **Another app? Pair it with a one-time code**, choose how long the key lasts, and press **Show a code**.
+1. In the Bevia app, open **Settings → Share your World → Your AI apps**.
+2. Under **Somewhere else**, open **Another app: pair it with a one-time code**, choose how long the key lasts, and
+   press **Show a code**.
 3. Type the code into Raycast and press **Connect**.
 
 Raycast finds Bevia on your computer by itself, so there is no address or port to type. When the key reaches its
-end date, Raycast asks for a new code. To turn the key off sooner, open **Settings → Out of Bevia → Keys** in Bevia.
+end date, Raycast asks for a new code. To turn the key off sooner, open **Settings → Share your World → Keys** in Bevia.
 Each World has its own key, so a World you haven't used from Raycast before asks for a code once.
 
 If a command says **Open Bevia, then try again**, the Bevia app isn't running. Open it and run the command again.
