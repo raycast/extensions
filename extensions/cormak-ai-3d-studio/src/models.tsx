@@ -1,0 +1,329 @@
+import {
+  Action,
+  ActionPanel,
+  Clipboard,
+  Detail,
+  Icon,
+  List,
+  showToast,
+  Toast,
+} from "@raycast/api";
+import { mkdir, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { useCallback, useState } from "react";
+import { api } from "./auth";
+import { AccountActions, Refresh, report, useRemote } from "./session";
+import { activeJob, cormakLink, InputError, message, type Job } from "./wire";
+
+const labels: Record<Job["state"], string> = {
+  queued: "Queued",
+  starting: "Starting",
+  running: "Generating",
+  completed: "Ready",
+  failed: "Failed · reservation released",
+  cancelled: "Cancelled · reservation released",
+};
+
+function jobLabel(job: Job) {
+  return (
+    labels[job.state] +
+    (activeJob(job) && job.progress != null ? ` · ${job.progress}%` : "")
+  );
+}
+
+function modelTitle(job: Job) {
+  return "3D Model " + job.id.slice(0, 8).toUpperCase();
+}
+
+type Asset = { url: string; mime_type: string };
+
+async function signed(id: string, preview = false) {
+  const asset = await api<Asset>(preview ? "preview" : "asset", { id });
+  const url = new URL(asset.url);
+  if (
+    url.protocol !== "https:" ||
+    url.port ||
+    url.username ||
+    url.password ||
+    url.hash ||
+    !url.hostname.endsWith(".supabase.co") ||
+    !/^\/storage\/v1\/object\/sign\/developer-studio\/[a-f0-9-]{36}\/[a-f0-9-]{36}(?:-preview)?$/.test(
+      url.pathname,
+    ) ||
+    !url.pathname.endsWith("/" + id + (preview ? "-preview" : "")) ||
+    asset.mime_type !== (preview ? "image/png" : "model/gltf-binary")
+  )
+    throw new InputError("Cormak returned an invalid file link.");
+  return url.href;
+}
+
+async function download(job: Job) {
+  const toast = await showToast({
+    title: "Downloading GLB",
+    style: Toast.Style.Animated,
+  });
+  try {
+    const url = await signed(job.id);
+    const response = await fetch(url, {
+      redirect: "error",
+      signal: AbortSignal.timeout(75_000),
+    });
+    const limit = 48_000_000;
+    if (
+      !response.ok ||
+      !response.body ||
+      Number(response.headers.get("content-length")) > limit
+    )
+      throw new InputError("The model could not be downloaded.");
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    const reader = response.body.getReader();
+    try {
+      for (;;) {
+        const next = await reader.read();
+        if (next.done) break;
+        total += next.value.length;
+        if (total > limit) throw new InputError("The download exceeds 48 MB.");
+        chunks.push(next.value);
+      }
+    } finally {
+      await reader.cancel().catch(() => undefined);
+    }
+    const bytes = Buffer.concat(chunks, total);
+    if (
+      bytes.length < 20 ||
+      bytes.toString("ascii", 0, 4) !== "glTF" ||
+      bytes.readUInt32LE(4) !== 2 ||
+      bytes.readUInt32LE(8) !== bytes.length
+    )
+      throw new InputError("The download was not a complete GLB file.");
+    const folder = join(homedir(), "Downloads");
+    await mkdir(folder, { recursive: true });
+    const file = join(folder, `cormak-${job.id}.glb`);
+    await writeFile(file, bytes, { flag: "wx", mode: 0o600 }).catch(
+      (error: NodeJS.ErrnoException) => {
+        if (error.code === "EEXIST")
+          throw new InputError("This model already exists in Downloads.");
+        throw error;
+      },
+    );
+    toast.style = Toast.Style.Success;
+    toast.title = "Saved GLB to Downloads";
+    toast.primaryAction = {
+      title: "Reveal in Finder",
+      onAction: () => {
+        void import("@raycast/api")
+          .then(({ showInFinder }) => showInFinder(file))
+          .catch(report);
+      },
+    };
+  } catch (error) {
+    toast.style = Toast.Style.Failure;
+    toast.title = "Download Failed";
+    toast.message = message(error);
+  }
+}
+
+function ModelActions({
+  job,
+  refresh,
+  detail,
+}: {
+  job: Job;
+  refresh: () => void;
+  detail?: boolean;
+}) {
+  return (
+    <>
+      {!detail && (
+        <Action.Push
+          title="View Model"
+          icon={Icon.Eye}
+          target={<JobDetail id={job.id} initial={job} />}
+        />
+      )}
+      {job.state === "completed" &&
+        job.content_type === "model/gltf-binary" && (
+          <>
+            <Action
+              title="Download Model"
+              icon={Icon.Download}
+              onAction={() => download(job)}
+            />
+            <Action
+              title="Copy Download Link"
+              icon={Icon.Clipboard}
+              onAction={async () => {
+                try {
+                  await Clipboard.copy(await signed(job.id), {
+                    concealed: true,
+                  });
+                  await showToast({
+                    title: "Private link copied",
+                    message: "This link expires in five minutes.",
+                  });
+                } catch (error) {
+                  await report(error);
+                }
+              }}
+            />
+          </>
+        )}
+      <Action.OpenInBrowser
+        title="Open in Cormak"
+        url={cormakLink("/integrations/raycast/models/" + job.id)}
+      />
+      {job.state === "queued" && (
+        <Action
+          title="Cancel Queued Job"
+          icon={Icon.XMarkCircle}
+          onAction={async () => {
+            try {
+              await api("cancel", { id: job.id });
+              refresh();
+            } catch (error) {
+              await report(error);
+            }
+          }}
+        />
+      )}
+      <Refresh onAction={refresh} />
+    </>
+  );
+}
+
+export function JobDetail({ id, initial }: { id: string; initial?: Job }) {
+  const [polling, setPolling] = useState(!initial || activeJob(initial));
+  const load = useCallback(async () => {
+    const job = await api<Job>("status", { id });
+    // A thumbnail may finish immediately after the GLB becomes available.
+    if (!activeJob(job) && (job.state !== "completed" || job.has_preview))
+      setPolling(false);
+    const preview = job.has_preview
+      ? await signed(job.id, true).catch(() => "")
+      : "";
+    return { job, preview };
+  }, [id]);
+  const remote = useRemote(load, polling);
+  const job = remote.value?.job ?? initial;
+  return (
+    <Detail
+      isLoading={remote.busy}
+      navigationTitle={job ? modelTitle(job) : "Model Status"}
+      markdown={[
+        job ? `# ${modelTitle(job)}\n\n${jobLabel(job)}` : "# Model Status",
+        remote.value?.preview
+          ? `![Generated model preview](${remote.value.preview})`
+          : "",
+        job?.state === "completed"
+          ? `GLB · ${job.credits_charged} AI credits charged`
+          : "",
+        job && activeJob(job)
+          ? `${job.credits_quoted} AI credits reserved. You can close Raycast and return from My 3D Models.`
+          : "",
+        remote.error ? message(remote.error) : "",
+      ]
+        .filter(Boolean)
+        .join("\n\n")}
+      actions={
+        <ActionPanel>
+          {job ? (
+            <ModelActions job={job} refresh={remote.refresh} detail />
+          ) : (
+            <Refresh onAction={remote.refresh} />
+          )}
+        </ActionPanel>
+      }
+    />
+  );
+}
+
+export function ModelList({ charges = false }: { charges?: boolean }) {
+  const [page, setPage] = useState(0);
+  const load = useCallback(
+    () => api<{ jobs: Job[] }>("jobs?offset=" + page * 50),
+    [page],
+  );
+  const remote = useRemote(load, page === 0 && !charges);
+  const jobs = remote.value?.jobs ?? [];
+  const visible = charges
+    ? jobs.filter((job) => job.credits_charged > 0)
+    : jobs;
+  const pageActions = (
+    <>
+      {page > 0 && (
+        <Action
+          title="Previous Page"
+          icon={Icon.ChevronLeft}
+          onAction={() => setPage(page - 1)}
+        />
+      )}
+      {jobs.length === 50 && (
+        <Action
+          title="Next Page"
+          icon={Icon.ChevronRight}
+          onAction={() => setPage(page + 1)}
+        />
+      )}
+    </>
+  );
+  return (
+    <List
+      isLoading={remote.busy}
+      navigationTitle={charges ? "Generation Charges" : "My 3D Models"}
+      searchBarPlaceholder="Filter models on this page"
+      actions={
+        <ActionPanel>
+          <Refresh onAction={remote.refresh} />
+          {pageActions}
+          <AccountActions />
+        </ActionPanel>
+      }
+    >
+      {visible.length === 0 && (
+        <List.EmptyView
+          icon={Icon.Box}
+          title={
+            remote.error
+              ? "Couldn’t Load Models"
+              : charges
+                ? "No Charges on This Page"
+                : "No Models Yet"
+          }
+          description={
+            remote.error
+              ? message(remote.error)
+              : charges
+                ? "Successful generations appear here after settlement."
+                : "Start from Image to 3D, Multi-View to 3D, or Text to 3D."
+          }
+        />
+      )}
+      {visible.map((job) => (
+        <List.Item
+          key={job.id}
+          icon={job.state === "completed" ? Icon.CheckCircle : Icon.Box}
+          title={modelTitle(job)}
+          subtitle={jobLabel(job)}
+          accessories={[
+            {
+              text: charges
+                ? `${job.credits_charged} credits`
+                : job.content_type === "model/gltf-binary"
+                  ? "GLB"
+                  : "",
+            },
+            { date: new Date(job.created_at) },
+          ]}
+          actions={
+            <ActionPanel>
+              <ModelActions job={job} refresh={remote.refresh} />
+              {pageActions}
+            </ActionPanel>
+          }
+        />
+      ))}
+    </List>
+  );
+}
