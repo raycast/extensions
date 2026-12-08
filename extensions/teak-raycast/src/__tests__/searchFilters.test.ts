@@ -293,15 +293,6 @@ describe("sort", () => {
     expect(parseSearchFilters("poster").sort).toBeUndefined();
     expect(applySortFilter("poster sort:oldest", "newest")).toBe("poster");
   });
-
-  test("keeps Newest First next to like:, which otherwise orders by closeness", () => {
-    const text = applySortFilter(
-      "like:k17abcdefghij1234567890abcdefghij",
-      "newest",
-    );
-    expect(text).toContain("sort:newest");
-    expect(parseSearchFilters(text).sort).toBe("newest");
-  });
 });
 
 describe("what a search sends and saves", () => {

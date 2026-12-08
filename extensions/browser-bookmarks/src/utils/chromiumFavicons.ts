@@ -9,10 +9,6 @@ import initSqlJs from "sql.js";
 import { createFaviconLookup } from "./faviconDatabase";
 import { analyzePNG } from "./pngAnalysis";
 
-type FaviconBookmark = {
-  url: string;
-};
-
 function createFaviconTile(imageData: Uint8Array, backgroundColor: string) {
   const embeddedPNG = Buffer.from(imageData).toString("base64");
 
@@ -53,10 +49,10 @@ export async function loadChromiumFavicons(
   browserDataPath: string,
   profile: string,
   browserBundleId: string,
-  bookmarks: FaviconBookmark[],
+  urls: string[],
 ) {
   const faviconDatabasePath = join(browserDataPath, profile, "Favicons");
-  if (!existsSync(faviconDatabasePath) || bookmarks.length === 0) {
+  if (!existsSync(faviconDatabasePath) || urls.length === 0) {
     return {};
   }
 
@@ -72,7 +68,7 @@ export async function loadChromiumFavicons(
     const faviconLookup = createFaviconLookup(database);
 
     try {
-      for (const url of new Set(bookmarks.map((bookmark) => bookmark.url))) {
+      for (const url of urls) {
         let row;
         try {
           row = faviconLookup.find(url);

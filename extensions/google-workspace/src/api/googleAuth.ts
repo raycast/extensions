@@ -3,6 +3,8 @@ import { OAuthService, getAccessToken } from "@raycast/utils";
 
 let email: string | undefined;
 
+const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.readonly";
+
 function decodeJWT(token: string): { email?: string } {
   const payload = token.split(".")[1];
   const decoded = Buffer.from(payload, "base64").toString("utf-8");
@@ -17,8 +19,7 @@ export const google = OAuthService.google({
       : "859594387706-uunbhp90efuesm18epbs0pakuft1m1kt.apps.googleusercontent.com",
   authorizeUrl: "https://accounts.google.com/o/oauth2/v2/auth",
   tokenUrl: "https://oauth2.googleapis.com/token",
-  scope:
-    "https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/drive.readonly",
+  scope: `https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile ${DRIVE_SCOPE}`,
   onAuthorize({ idToken }) {
     if (!idToken) return;
 
@@ -26,6 +27,16 @@ export const google = OAuthService.google({
     email = decodedEmail;
   },
 });
+
+// Google lets users leave Drive access unchecked on the consent screen. Such a token fails every
+// Drive request with "insufficient authentication scopes", so drop it to ask for access again.
+export async function authorize() {
+  const tokens = await google.client.getTokens();
+  if (tokens?.scope && !tokens.scope.split(" ").includes(DRIVE_SCOPE)) {
+    await google.client.removeTokens();
+  }
+  return google.authorize();
+}
 
 export function getOAuthToken(): string {
   const { token } = getAccessToken();

@@ -82,11 +82,11 @@ export function OpenExtensionByIDInCursorAction(props: {
 }): JSX.Element {
   return (
     <Action.OpenInBrowser
-      title="Open in Cursor"
+      title="Open in Grok Build"
       url={`cursor:extension/${props.extensionID}`}
       icon={"icon.png"}
       onOpen={(url) => {
-        showHUD("Open Cursor Extension");
+        showHUD("Open Grok Build Extension");
         if (props.onOpen) {
           props.onOpen(url);
         }
@@ -103,7 +103,7 @@ export function OpenExtensionByIDInBrowserAction(props: { extensionID: string })
       url={url}
       shortcut={shortcut(["cmd"], "b")}
       onOpen={() => {
-        showHUD("Open Cursor Extension in Browser");
+        showHUD("Open Grok Build Extension in Browser");
       }}
     />
   );
