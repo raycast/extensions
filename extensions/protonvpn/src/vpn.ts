@@ -151,7 +151,16 @@ export async function connect(server: Server) {
   });
   try {
     await helper("up", server.ip, server.key);
-    await LocalStorage.setItem("lastCountry", server.country);
+    const recent = await recentCountries();
+    await LocalStorage.setItem(
+      "recentCountries",
+      JSON.stringify(
+        [server.country, ...recent.filter((c) => c !== server.country)].slice(
+          0,
+          10,
+        ),
+      ),
+    );
     await refreshMenuBar();
     await showHUD(
       `Connected to ${where} · ${server.name} · ${server.load}% load`,
@@ -171,7 +180,15 @@ export async function disconnect() {
   await showHUD("VPN disconnected");
 }
 
-export const lastCountry = () => LocalStorage.getItem<string>("lastCountry");
+/** Countries you connected to, most recent first. */
+export async function recentCountries(): Promise<string[]> {
+  const saved = await LocalStorage.getItem<string>("recentCountries");
+  if (saved) return JSON.parse(saved);
+  const last = await LocalStorage.getItem<string>("lastCountry");
+  return last ? [last] : [];
+}
+
+export const lastCountry = async () => (await recentCountries())[0];
 
 /** Opens Connect VPN, for the full list or to finish setup. */
 export async function openConnect() {
