@@ -5,6 +5,7 @@ import { phraseUrl } from "./site";
 type Rewrite = { text: string; to: string; where: string; note: string };
 type Phrase = {
   slug: string;
+  url?: string;
   question: string;
   blunt: string;
   group: string;
@@ -45,7 +46,7 @@ function Rewrites({ page }: { page: Phrase }) {
                 <Action.CopyToClipboard title="Copy Phrase" content={r.text} />
                 <Action.OpenInBrowser
                   title="Open Full Guide"
-                  url={phraseUrl(page.slug)}
+                  url={page.url ?? phraseUrl(page.slug)}
                   shortcut={{ modifiers: ["cmd"], key: "o" }}
                 />
               </ActionPanel>
@@ -75,7 +76,7 @@ export default function Command() {
                   {p.rewrites[0] && <Action.Paste title="Paste First Phrase" content={p.rewrites[0].text} />}
                   <Action.OpenInBrowser
                     title="Open Full Guide"
-                    url={phraseUrl(p.slug)}
+                    url={p.url ?? phraseUrl(p.slug)}
                     shortcut={{ modifiers: ["cmd"], key: "o" }}
                   />
                 </ActionPanel>

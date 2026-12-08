@@ -1,6 +1,7 @@
 [
   {
     "slug": "eod",
+    "url": "https://brisktype.com/email-abbreviations/eod/",
     "abbr": "EOD",
     "standsFor": "End of day",
     "group": "Deadlines and timing",
@@ -20,6 +21,7 @@
   },
   {
     "slug": "cob",
+    "url": "https://brisktype.com/email-abbreviations/cob/",
     "abbr": "COB",
     "standsFor": "Close of business",
     "group": "Deadlines and timing",
@@ -39,6 +41,7 @@
   },
   {
     "slug": "eob",
+    "url": "https://brisktype.com/email-abbreviations/eob/",
     "abbr": "EOB",
     "standsFor": "End of business",
     "group": "Deadlines and timing",
@@ -57,6 +60,7 @@
   },
   {
     "slug": "asap",
+    "url": "https://brisktype.com/email-abbreviations/asap/",
     "abbr": "ASAP",
     "standsFor": "As soon as possible",
     "group": "Deadlines and timing",
@@ -80,6 +84,7 @@
   },
   {
     "slug": "eta",
+    "url": "https://brisktype.com/email-abbreviations/eta/",
     "abbr": "ETA",
     "standsFor": "Estimated time of arrival",
     "group": "Deadlines and timing",
@@ -99,6 +104,7 @@
   },
   {
     "slug": "pfa",
+    "url": "https://brisktype.com/email-abbreviations/pfa/",
     "abbr": "PFA",
     "standsFor": "Please find attached",
     "group": "Sending, replying and forwarding",
@@ -122,6 +128,7 @@
   },
   {
     "slug": "re",
+    "url": "https://brisktype.com/email-abbreviations/re/",
     "abbr": "Re:",
     "standsFor": "Regarding (in reply to)",
     "group": "Sending, replying and forwarding",
@@ -141,6 +148,7 @@
   },
   {
     "slug": "fwd",
+    "url": "https://brisktype.com/email-abbreviations/fwd/",
     "abbr": "Fwd:",
     "standsFor": "Forwarded",
     "group": "Sending, replying and forwarding",
@@ -159,6 +167,7 @@
   },
   {
     "slug": "cc",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "CC",
     "standsFor": "Carbon copy",
     "group": "Sending, replying and forwarding",
@@ -178,6 +187,7 @@
   },
   {
     "slug": "bcc",
+    "url": "https://brisktype.com/email-abbreviations/bcc/",
     "abbr": "BCC",
     "standsFor": "Blind carbon copy",
     "group": "Sending, replying and forwarding",
@@ -197,6 +207,7 @@
   },
   {
     "slug": "attn",
+    "url": "https://brisktype.com/email-abbreviations/attn/",
     "abbr": "Attn",
     "standsFor": "Attention",
     "group": "Sending, replying and forwarding",
@@ -215,6 +226,7 @@
   },
   {
     "slug": "fyi",
+    "url": "https://brisktype.com/email-abbreviations/fyi/",
     "abbr": "FYI",
     "standsFor": "For your information",
     "group": "Sharing information and opinions",
@@ -238,6 +250,7 @@
   },
   {
     "slug": "fwiw",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "FWIW",
     "standsFor": "For what it's worth",
     "group": "Sharing information and opinions",
@@ -256,6 +269,7 @@
   },
   {
     "slug": "imo",
+    "url": "https://brisktype.com/email-abbreviations/imo/",
     "abbr": "IMO",
     "standsFor": "In my opinion",
     "group": "Sharing information and opinions",
@@ -275,6 +289,7 @@
   },
   {
     "slug": "iirc",
+    "url": "https://brisktype.com/email-abbreviations/iirc/",
     "abbr": "IIRC",
     "standsFor": "If I recall correctly",
     "group": "Sharing information and opinions",
@@ -293,6 +308,7 @@
   },
   {
     "slug": "afaik",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "AFAIK",
     "standsFor": "As far as I know",
     "group": "Sharing information and opinions",
@@ -311,6 +327,7 @@
   },
   {
     "slug": "tldr",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "TL;DR",
     "standsFor": "Too long; didn't read",
     "group": "Sharing information and opinions",
@@ -329,6 +346,7 @@
   },
   {
     "slug": "nb",
+    "url": "https://brisktype.com/email-abbreviations/nb/",
     "abbr": "NB",
     "standsFor": "Nota bene (note well)",
     "group": "Sharing information and opinions",
@@ -347,6 +365,7 @@
   },
   {
     "slug": "ps",
+    "url": "https://brisktype.com/email-abbreviations/ps/",
     "abbr": "PS",
     "standsFor": "Postscript",
     "group": "Sharing information and opinions",
@@ -365,6 +384,7 @@
   },
   {
     "slug": "lmk",
+    "url": "https://brisktype.com/email-abbreviations/lmk/",
     "abbr": "LMK",
     "standsFor": "Let me know",
     "group": "Sharing information and opinions",
@@ -387,6 +407,7 @@
   },
   {
     "slug": "tbd",
+    "url": "https://brisktype.com/email-abbreviations/tbd/",
     "abbr": "TBD",
     "standsFor": "To be determined",
     "group": "Plans and status",
@@ -406,6 +427,7 @@
   },
   {
     "slug": "tbc",
+    "url": "https://brisktype.com/email-abbreviations/tbc/",
     "abbr": "TBC",
     "standsFor": "To be confirmed",
     "group": "Plans and status",
@@ -425,6 +447,7 @@
   },
   {
     "slug": "wip",
+    "url": "https://brisktype.com/email-abbreviations/wip/",
     "abbr": "WIP",
     "standsFor": "Work in progress",
     "group": "Plans and status",
@@ -444,6 +467,7 @@
   },
   {
     "slug": "na",
+    "url": "https://brisktype.com/email-abbreviations/na/",
     "abbr": "N/A",
     "standsFor": "Not applicable (or not available)",
     "group": "Plans and status",
@@ -462,6 +486,7 @@
   },
   {
     "slug": "rsvp",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "RSVP",
     "standsFor": "Répondez s'il vous plaît (please reply)",
     "group": "Plans and status",
@@ -481,6 +506,7 @@
   },
   {
     "slug": "aob",
+    "url": "https://brisktype.com/email-abbreviations/aob/",
     "abbr": "AOB",
     "standsFor": "Any other business",
     "group": "Plans and status",
@@ -500,6 +526,7 @@
   },
   {
     "slug": "ooo",
+    "url": "https://brisktype.com/email-abbreviations/ooo/",
     "abbr": "OOO",
     "standsFor": "Out of office",
     "group": "Work, leave and business terms",
@@ -522,6 +549,7 @@
   },
   {
     "slug": "pto",
+    "url": "https://brisktype.com/email-abbreviations/pto/",
     "abbr": "PTO",
     "standsFor": "Paid time off",
     "group": "Work, leave and business terms",
@@ -541,6 +569,7 @@
   },
   {
     "slug": "wfh",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "WFH",
     "standsFor": "Working from home",
     "group": "Work, leave and business terms",
@@ -560,6 +589,7 @@
   },
   {
     "slug": "nda",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "NDA",
     "standsFor": "Non-disclosure agreement",
     "group": "Work, leave and business terms",
@@ -579,6 +609,7 @@
   },
   {
     "slug": "kpi",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "KPI",
     "standsFor": "Key performance indicator",
     "group": "Work, leave and business terms",
@@ -598,6 +629,7 @@
   },
   {
     "slug": "roi",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "ROI",
     "standsFor": "Return on investment",
     "group": "Work, leave and business terms",
@@ -616,6 +648,7 @@
   },
   {
     "slug": "yoy",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "YoY",
     "standsFor": "Year over year",
     "group": "Work, leave and business terms",
@@ -635,6 +668,7 @@
   },
   {
     "slug": "poc",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "POC",
     "standsFor": "Proof of concept, or point of contact",
     "group": "Work, leave and business terms",
@@ -657,6 +691,7 @@
   },
   {
     "slug": "eg",
+    "url": "https://brisktype.com/email-abbreviations/eg/",
     "abbr": "e.g.",
     "standsFor": "Exempli gratia (for example)",
     "group": "Latin and writing shorthand",
@@ -676,6 +711,7 @@
   },
   {
     "slug": "ie",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "i.e.",
     "standsFor": "Id est (that is)",
     "group": "Latin and writing shorthand",
@@ -695,6 +731,7 @@
   },
   {
     "slug": "eom",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "EOM",
     "standsFor": "End of message (or end of month)",
     "group": "Deadlines and timing",
@@ -718,6 +755,7 @@
   },
   {
     "slug": "eow",
+    "url": "https://brisktype.com/email-abbreviations/eow/",
     "abbr": "EOW",
     "standsFor": "End of week",
     "group": "Deadlines and timing",
@@ -736,6 +774,7 @@
   },
   {
     "slug": "etd",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "ETD",
     "standsFor": "Estimated time of departure",
     "group": "Deadlines and timing",
@@ -754,6 +793,7 @@
   },
   {
     "slug": "fyr",
+    "url": "https://brisktype.com/email-abbreviations/fyr/",
     "abbr": "FYR",
     "standsFor": "For your reference",
     "group": "Sharing information and opinions",
@@ -772,6 +812,7 @@
   },
   {
     "slug": "icymi",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "ICYMI",
     "standsFor": "In case you missed it",
     "group": "Sharing information and opinions",
@@ -790,6 +831,7 @@
   },
   {
     "slug": "wdyt",
+    "url": "https://brisktype.com/email-abbreviations/wdyt/",
     "abbr": "WDYT",
     "standsFor": "What do you think?",
     "group": "Sharing information and opinions",
@@ -812,6 +854,7 @@
   },
   {
     "slug": "tia",
+    "url": "https://brisktype.com/email-abbreviations/tia/",
     "abbr": "TIA",
     "standsFor": "Thanks in advance",
     "group": "Sharing information and opinions",
@@ -830,6 +873,7 @@
   },
   {
     "slug": "tba",
+    "url": "https://brisktype.com/email-abbreviations/tba/",
     "abbr": "TBA",
     "standsFor": "To be announced",
     "group": "Plans and status",
@@ -849,6 +893,7 @@
   },
   {
     "slug": "bau",
+    "url": "https://brisktype.com/email-abbreviations/bau/",
     "abbr": "BAU",
     "standsFor": "Business as usual",
     "group": "Work, leave and business terms",
@@ -868,6 +913,7 @@
   },
   {
     "slug": "sme",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "SME",
     "standsFor": "Subject-matter expert (or small and medium-sized enterprise)",
     "group": "Work, leave and business terms",
@@ -887,6 +933,7 @@
   },
   {
     "slug": "rfp",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "RFP",
     "standsFor": "Request for proposal",
     "group": "Work, leave and business terms",
@@ -909,6 +956,7 @@
   },
   {
     "slug": "sla",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "SLA",
     "standsFor": "Service-level agreement",
     "group": "Work, leave and business terms",
@@ -927,6 +975,7 @@
   },
   {
     "slug": "wc",
+    "url": "https://brisktype.com/email-abbreviations/wc/",
     "abbr": "w/c",
     "standsFor": "Week commencing",
     "group": "Deadlines and timing",
@@ -950,6 +999,7 @@
   },
   {
     "slug": "we",
+    "url": "https://brisktype.com/email-abbreviations/we/",
     "abbr": "w/e",
     "standsFor": "Week ending",
     "group": "Deadlines and timing",
@@ -973,6 +1023,7 @@
   },
   {
     "slug": "eoq",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "EOQ",
     "standsFor": "End of quarter",
     "group": "Deadlines and timing",
@@ -996,6 +1047,7 @@
   },
   {
     "slug": "eoy",
+    "url": "https://brisktype.com/email-abbreviations/eoy/",
     "abbr": "EOY",
     "standsFor": "End of year",
     "group": "Deadlines and timing",
@@ -1019,6 +1071,7 @@
   },
   {
     "slug": "ytd",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "YTD",
     "standsFor": "Year to date",
     "group": "Work, leave and business terms",
@@ -1042,6 +1095,7 @@
   },
   {
     "slug": "mtd",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "MTD",
     "standsFor": "Month to date",
     "group": "Work, leave and business terms",
@@ -1065,6 +1119,7 @@
   },
   {
     "slug": "fy",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "FY",
     "standsFor": "Fiscal year (US) or financial year (UK)",
     "group": "Work, leave and business terms",
@@ -1088,6 +1143,7 @@
   },
   {
     "slug": "qoq",
+    "url": "https://brisktype.com/email-abbreviations/qoq/",
     "abbr": "QoQ",
     "standsFor": "Quarter over quarter (quarter on quarter)",
     "group": "Work, leave and business terms",
@@ -1111,6 +1167,7 @@
   },
   {
     "slug": "nrn",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "NRN",
     "standsFor": "No reply needed",
     "group": "Sending, replying and forwarding",
@@ -1134,6 +1191,7 @@
   },
   {
     "slug": "nntr",
+    "url": "https://brisktype.com/email-abbreviations/nntr/",
     "abbr": "NNTR",
     "standsFor": "No need to reply",
     "group": "Sending, replying and forwarding",
@@ -1157,6 +1215,7 @@
   },
   {
     "slug": "fao",
+    "url": "https://brisktype.com/email-abbreviations/fao/",
     "abbr": "FAO",
     "standsFor": "For the attention of",
     "group": "Sending, replying and forwarding",
@@ -1180,6 +1239,7 @@
   },
   {
     "slug": "encl",
+    "url": "https://brisktype.com/email-abbreviations/encl/",
     "abbr": "Encl.",
     "standsFor": "Enclosure, enclosed",
     "group": "Sending, replying and forwarding",
@@ -1203,6 +1263,7 @@
   },
   {
     "slug": "kr",
+    "url": "https://brisktype.com/email-abbreviations/kr/",
     "abbr": "KR",
     "standsFor": "Kind regards",
     "group": "Sending, replying and forwarding",
@@ -1218,6 +1279,7 @@
   },
   {
     "slug": "rgds",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "Rgds",
     "standsFor": "Regards",
     "group": "Sending, replying and forwarding",
@@ -1237,6 +1299,7 @@
   },
   {
     "slug": "thx",
+    "url": "https://brisktype.com/email-abbreviations/thx/",
     "abbr": "Thx",
     "standsFor": "Thanks",
     "group": "Sending, replying and forwarding",
@@ -1256,6 +1319,7 @@
   },
   {
     "slug": "pls",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "Pls",
     "standsFor": "Please",
     "group": "Sending, replying and forwarding",
@@ -1279,6 +1343,7 @@
   },
   {
     "slug": "pp",
+    "url": "https://brisktype.com/email-abbreviations/pp/",
     "abbr": "p.p.",
     "standsFor": "Per procurationem (signed on behalf of)",
     "group": "Latin and writing shorthand",
@@ -1302,6 +1367,7 @@
   },
   {
     "slug": "ack",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "ACK",
     "standsFor": "Acknowledged",
     "group": "Sending, replying and forwarding",
@@ -1325,6 +1391,7 @@
   },
   {
     "slug": "ptal",
+    "url": "https://brisktype.com/email-abbreviations/ptal/",
     "abbr": "PTAL",
     "standsFor": "Please take a look",
     "group": "Sending, replying and forwarding",
@@ -1348,6 +1415,7 @@
   },
   {
     "slug": "lgtm",
+    "url": "https://brisktype.com/email-abbreviations/lgtm/",
     "abbr": "LGTM",
     "standsFor": "Looks good to me",
     "group": "Sharing information and opinions",
@@ -1371,6 +1439,7 @@
   },
   {
     "slug": "dm",
+    "url": "https://brisktype.com/email-abbreviations/dm/",
     "abbr": "DM",
     "standsFor": "Direct message",
     "group": "Sending, replying and forwarding",
@@ -1394,6 +1463,7 @@
   },
   {
     "slug": "pps",
+    "url": "https://brisktype.com/email-abbreviations/pps/",
     "abbr": "P.P.S.",
     "standsFor": "Post-postscript (post post scriptum)",
     "group": "Latin and writing shorthand",
@@ -1417,6 +1487,7 @@
   },
   {
     "slug": "tbh",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "TBH",
     "standsFor": "To be honest",
     "group": "Sharing information and opinions",
@@ -1440,6 +1511,7 @@
   },
   {
     "slug": "btw",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "BTW",
     "standsFor": "By the way",
     "group": "Sharing information and opinions",
@@ -1463,6 +1535,7 @@
   },
   {
     "slug": "imho",
+    "url": "https://brisktype.com/email-abbreviations/imho/",
     "abbr": "IMHO",
     "standsFor": "In my humble opinion",
     "group": "Sharing information and opinions",
@@ -1486,6 +1559,7 @@
   },
   {
     "slug": "wrt",
+    "url": "https://brisktype.com/email-abbreviations/wrt/",
     "abbr": "WRT",
     "standsFor": "With respect to (with regard to)",
     "group": "Latin and writing shorthand",
@@ -1509,6 +1583,7 @@
   },
   {
     "slug": "aka",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "AKA",
     "standsFor": "Also known as",
     "group": "Latin and writing shorthand",
@@ -1528,6 +1603,7 @@
   },
   {
     "slug": "idk",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "IDK",
     "standsFor": "I don't know",
     "group": "Sharing information and opinions",
@@ -1551,6 +1627,7 @@
   },
   {
     "slug": "atm",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "ATM",
     "standsFor": "At the moment",
     "group": "Deadlines and timing",
@@ -1574,6 +1651,7 @@
   },
   {
     "slug": "wfo",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "WFO",
     "standsFor": "Work from office",
     "group": "Work, leave and business terms",
@@ -1597,6 +1675,7 @@
   },
   {
     "slug": "ooto",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "OOTO",
     "standsFor": "Out of the office",
     "group": "Work, leave and business terms",
@@ -1620,6 +1699,7 @@
   },
   {
     "slug": "dri",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "DRI",
     "standsFor": "Directly responsible individual",
     "group": "Work, leave and business terms",
@@ -1643,6 +1723,7 @@
   },
   {
     "slug": "raci",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "RACI",
     "standsFor": "Responsible, Accountable, Consulted, Informed",
     "group": "Work, leave and business terms",
@@ -1666,6 +1747,7 @@
   },
   {
     "slug": "okr",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "OKR",
     "standsFor": "Objectives and key results",
     "group": "Work, leave and business terms",
@@ -1689,6 +1771,7 @@
   },
   {
     "slug": "sow",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "SOW",
     "standsFor": "Statement of work",
     "group": "Work, leave and business terms",
@@ -1712,6 +1795,7 @@
   },
   {
     "slug": "msa",
+    "url": "https://brisktype.com/email-abbreviations/msa/",
     "abbr": "MSA",
     "standsFor": "Master service agreement",
     "group": "Work, leave and business terms",
@@ -1735,6 +1819,7 @@
   },
   {
     "slug": "sop",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "SOP",
     "standsFor": "Standard operating procedure",
     "group": "Work, leave and business terms",
@@ -1754,6 +1839,7 @@
   },
   {
     "slug": "po",
+    "url": "https://brisktype.com/email-abbreviations/po/",
     "abbr": "PO",
     "standsFor": "Purchase order",
     "group": "Work, leave and business terms",
@@ -1773,6 +1859,7 @@
   },
   {
     "slug": "toil",
+    "url": "https://brisktype.com/email-abbreviations/toil/",
     "abbr": "TOIL",
     "standsFor": "Time off in lieu",
     "group": "Work, leave and business terms",
@@ -1796,6 +1883,7 @@
   },
   {
     "slug": "al",
+    "url": "https://brisktype.com/email-abbreviations/al/",
     "abbr": "AL",
     "standsFor": "Annual leave",
     "group": "Work, leave and business terms",
@@ -1815,6 +1903,7 @@
   },
   {
     "slug": "fte",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "FTE",
     "standsFor": "Full-time equivalent",
     "group": "Work, leave and business terms",
@@ -1838,6 +1927,7 @@
   },
   {
     "slug": "p-and-l",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "P&L",
     "standsFor": "Profit and loss",
     "group": "Work, leave and business terms",
@@ -1861,6 +1951,7 @@
   },
   {
     "slug": "b2b",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "B2B",
     "standsFor": "Business-to-business",
     "group": "Work, leave and business terms",
@@ -1884,6 +1975,7 @@
   },
   {
     "slug": "b2c",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "B2C",
     "standsFor": "Business-to-consumer",
     "group": "Work, leave and business terms",
@@ -1903,6 +1995,7 @@
   },
   {
     "slug": "cta",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "CTA",
     "standsFor": "Call to action",
     "group": "Work, leave and business terms",
@@ -1922,6 +2015,7 @@
   },
   {
     "slug": "eoi",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "EOI",
     "standsFor": "Expression of interest",
     "group": "Work, leave and business terms",
@@ -1941,6 +2035,7 @@
   },
   {
     "slug": "loi",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "LOI",
     "standsFor": "Letter of intent",
     "group": "Work, leave and business terms",
@@ -1960,6 +2055,7 @@
   },
   {
     "slug": "etc",
+    "url": "https://brisktype.com/email-abbreviations/",
     "abbr": "etc.",
     "standsFor": "Et cetera (and so on)",
     "group": "Latin and writing shorthand",
@@ -1979,6 +2075,7 @@
   },
   {
     "slug": "et-al",
+    "url": "https://brisktype.com/email-abbreviations/et-al/",
     "abbr": "et al.",
     "standsFor": "Et alii (and others)",
     "group": "Latin and writing shorthand",
@@ -1998,6 +2095,7 @@
   },
   {
     "slug": "cf",
+    "url": "https://brisktype.com/email-abbreviations/cf/",
     "abbr": "cf.",
     "standsFor": "Confer (compare)",
     "group": "Latin and writing shorthand",
@@ -2017,6 +2115,7 @@
   },
   {
     "slug": "viz",
+    "url": "https://brisktype.com/email-abbreviations/viz/",
     "abbr": "viz.",
     "standsFor": "Videlicet (namely)",
     "group": "Latin and writing shorthand",
@@ -2040,6 +2139,7 @@
   },
   {
     "slug": "pa",
+    "url": "https://brisktype.com/email-abbreviations/pa/",
     "abbr": "p.a.",
     "standsFor": "Per annum (per year)",
     "group": "Latin and writing shorthand",

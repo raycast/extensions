@@ -1,6 +1,7 @@
 [
   {
     "slug": "say-no",
+    "url": "https://brisktype.com/how-to-say/say-no/",
     "question": "How to say no professionally",
     "blunt": "No.",
     "group": "Saying no and setting limits",
@@ -63,6 +64,7 @@
   },
   {
     "slug": "not-my-job",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to say \"that's not my job\" professionally",
     "blunt": "That's not my job.",
     "group": "Saying no and setting limits",
@@ -119,6 +121,7 @@
   },
   {
     "slug": "stop-emailing-me",
+    "url": "https://brisktype.com/how-to-say/stop-emailing-me/",
     "question": "How to politely ask someone to stop emailing you",
     "blunt": "Stop emailing me.",
     "group": "Saying no and setting limits",
@@ -169,6 +172,7 @@
   },
   {
     "slug": "do-your-job",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to professionally tell someone to do their job",
     "blunt": "Do your job.",
     "group": "Saying no and setting limits",
@@ -222,6 +226,7 @@
   },
   {
     "slug": "as-i-mentioned-before",
+    "url": "https://brisktype.com/how-to-say/as-i-mentioned-before/",
     "question": "How to professionally say \"as I mentioned before\"",
     "blunt": "As I already told you…",
     "group": "Chasing and following up",
@@ -275,6 +280,7 @@
   },
   {
     "slug": "can-i-get-an-update",
+    "url": "https://brisktype.com/how-to-say/can-i-get-an-update/",
     "question": "How to professionally ask for an update",
     "blunt": "Where is it?",
     "group": "Chasing and following up",
@@ -328,6 +334,7 @@
   },
   {
     "slug": "hurry-up",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to politely tell someone to hurry up",
     "blunt": "Hurry up.",
     "group": "Chasing and following up",
@@ -372,6 +379,7 @@
   },
   {
     "slug": "im-busy",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to say you're busy professionally",
     "blunt": "I'm too busy.",
     "group": "Time, delays and availability",
@@ -422,6 +430,7 @@
   },
   {
     "slug": "i-need-more-time",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to ask for more time professionally",
     "blunt": "I need more time.",
     "group": "Time, delays and availability",
@@ -466,6 +475,7 @@
   },
   {
     "slug": "i-cant-make-it",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to politely say you can't make it",
     "blunt": "I can't come.",
     "group": "Time, delays and availability",
@@ -513,6 +523,7 @@
   },
   {
     "slug": "im-running-late",
+    "url": "https://brisktype.com/how-to-say/im-running-late/",
     "question": "How to say you're running late professionally",
     "blunt": "I'm late.",
     "group": "Time, delays and availability",
@@ -560,6 +571,7 @@
   },
   {
     "slug": "sorry-for-the-late-reply",
+    "url": "https://brisktype.com/how-to-say/sorry-for-the-late-reply/",
     "question": "How to say sorry for the late reply",
     "blunt": "Sorry I took so long.",
     "group": "Apologising and owning mistakes",
@@ -607,6 +619,7 @@
   },
   {
     "slug": "i-made-a-mistake",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to admit a mistake professionally",
     "blunt": "I messed up.",
     "group": "Apologising and owning mistakes",
@@ -654,6 +667,7 @@
   },
   {
     "slug": "i-disagree",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to disagree professionally",
     "blunt": "I disagree.",
     "group": "Disagreeing and correcting",
@@ -704,6 +718,7 @@
   },
   {
     "slug": "youre-wrong",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to tell someone they're wrong politely",
     "blunt": "You're wrong.",
     "group": "Disagreeing and correcting",
@@ -748,6 +763,7 @@
   },
   {
     "slug": "calm-down",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to professionally say \"calm down\"",
     "blunt": "Calm down.",
     "group": "Disagreeing and correcting",
@@ -792,6 +808,7 @@
   },
   {
     "slug": "i-dont-know",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to say \"I don't know\" professionally",
     "blunt": "I don't know.",
     "group": "Asking, checking and thanking",
@@ -839,6 +856,7 @@
   },
   {
     "slug": "does-that-make-sense",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to professionally ask \"does that make sense?\"",
     "blunt": "Do you understand?",
     "group": "Asking, checking and thanking",
@@ -886,6 +904,7 @@
   },
   {
     "slug": "thank-you",
+    "url": "https://brisktype.com/how-to-say/thank-you/",
     "question": "How to say thank you professionally",
     "blunt": "Thanks.",
     "group": "Asking, checking and thanking",
@@ -933,6 +952,7 @@
   },
   {
     "slug": "i-need-help",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to ask for help professionally",
     "blunt": "I need help.",
     "group": "Asking, checking and thanking",
@@ -998,6 +1018,7 @@
   },
   {
     "slug": "can-you-clarify",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to ask for clarification professionally",
     "blunt": "What do you mean?",
     "group": "Asking, checking and thanking",
@@ -1060,6 +1081,7 @@
   },
   {
     "slug": "politely-remind-someone",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to politely remind someone",
     "blunt": "Don't forget.",
     "group": "Chasing and following up",
@@ -1128,6 +1150,7 @@
   },
   {
     "slug": "sorry-for-the-inconvenience",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to apologise for an inconvenience professionally",
     "blunt": "Sorry for the hassle.",
     "group": "Apologising and owning mistakes",
@@ -1187,6 +1210,7 @@
   },
   {
     "slug": "thats-not-possible",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to say \"that's not possible\" professionally",
     "blunt": "That's not possible.",
     "group": "Saying no and setting limits",
@@ -1252,6 +1276,7 @@
   },
   {
     "slug": "we-cant-afford-it",
+    "url": "https://brisktype.com/how-to-say/we-cant-afford-it/",
     "question": "How to say you can't afford something professionally",
     "blunt": "We can't afford it.",
     "group": "Saying no and setting limits",
@@ -1314,6 +1339,7 @@
   },
   {
     "slug": "not-interested",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to politely say you're not interested",
     "blunt": "I'm not interested.",
     "group": "Saying no and setting limits",
@@ -1376,6 +1402,7 @@
   },
   {
     "slug": "accept-a-job-offer",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to accept a job offer professionally",
     "blunt": "Yes, I'll take it.",
     "group": "Career moments",
@@ -1435,6 +1462,7 @@
   },
   {
     "slug": "decline-a-job-offer",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to decline a job offer professionally",
     "blunt": "Thanks, but no thanks.",
     "group": "Career moments",
@@ -1494,6 +1522,7 @@
   },
   {
     "slug": "resign",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to say you're quitting your job professionally",
     "blunt": "I quit.",
     "group": "Career moments",
@@ -1559,6 +1588,7 @@
   },
   {
     "slug": "ask-for-a-raise",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to ask for a raise professionally",
     "blunt": "Pay me more.",
     "group": "Career moments",
@@ -1618,6 +1648,7 @@
   },
   {
     "slug": "follow-up-after-an-interview",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to follow up after an interview professionally",
     "blunt": "So, did I get the job?",
     "group": "Career moments",
@@ -1674,6 +1705,7 @@
   },
   {
     "slug": "ask-for-feedback",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to ask for feedback professionally",
     "blunt": "What did you think, honestly?",
     "group": "Career moments",
@@ -1736,6 +1768,7 @@
   },
   {
     "slug": "introduce-yourself",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to introduce yourself professionally in an email",
     "blunt": "Hi, I'm new, who are you?",
     "group": "Career moments",
@@ -1795,6 +1828,7 @@
   },
   {
     "slug": "congratulations",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to say congratulations professionally",
     "blunt": "Well done.",
     "group": "Goodwill and occasions",
@@ -1866,6 +1900,7 @@
   },
   {
     "slug": "condolences",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to offer condolences professionally",
     "blunt": "Sorry for your loss.",
     "group": "Goodwill and occasions",
@@ -1931,6 +1966,7 @@
   },
   {
     "slug": "welcome-to-the-team",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to welcome someone to the team professionally",
     "blunt": "Welcome.",
     "group": "Goodwill and occasions",
@@ -1996,6 +2032,7 @@
   },
   {
     "slug": "farewell-to-a-colleague",
+    "url": "https://brisktype.com/how-to-say/farewell-to-a-colleague/",
     "question": "How to say goodbye to a colleague professionally",
     "blunt": "Bye, good luck.",
     "group": "Goodwill and occasions",
@@ -2055,6 +2092,7 @@
   },
   {
     "slug": "calling-in-sick",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to call in sick professionally",
     "blunt": "I'm sick, not coming in.",
     "group": "Goodwill and occasions",
@@ -2120,6 +2158,7 @@
   },
   {
     "slug": "great-to-meet-you",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to say \"it was great meeting you\" professionally",
     "blunt": "Nice meeting you, let's talk again.",
     "group": "Goodwill and occasions",
@@ -2185,6 +2224,7 @@
   },
   {
     "slug": "seasons-greetings",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to send holiday greetings professionally",
     "blunt": "Happy holidays.",
     "group": "Goodwill and occasions",
@@ -2250,6 +2290,7 @@
   },
   {
     "slug": "decline-a-meeting",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to decline a meeting professionally",
     "blunt": "I'm not coming to your meeting.",
     "group": "Meetings and scheduling",
@@ -2309,6 +2350,7 @@
   },
   {
     "slug": "decline-an-invitation",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to decline an invitation professionally",
     "blunt": "Thanks, but I don't want to go.",
     "group": "Saying no and setting limits",
@@ -2374,6 +2416,7 @@
   },
   {
     "slug": "cancel-a-meeting",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to cancel a meeting professionally",
     "blunt": "The meeting's off.",
     "group": "Meetings and scheduling",
@@ -2433,6 +2476,7 @@
   },
   {
     "slug": "reschedule-a-meeting",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to reschedule a meeting professionally",
     "blunt": "Can we move this?",
     "group": "Meetings and scheduling",
@@ -2498,6 +2542,7 @@
   },
   {
     "slug": "confirm-a-meeting",
+    "url": "https://brisktype.com/how-to-say/confirm-a-meeting/",
     "question": "How to confirm a meeting professionally",
     "blunt": "We're still on, right?",
     "group": "Meetings and scheduling",
@@ -2557,6 +2602,7 @@
   },
   {
     "slug": "ask-for-a-meeting",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to ask for a meeting professionally",
     "blunt": "I need to meet you.",
     "group": "Meetings and scheduling",
@@ -2616,6 +2662,7 @@
   },
   {
     "slug": "ask-for-a-quick-call",
+    "url": "https://brisktype.com/how-to-say/ask-for-a-quick-call/",
     "question": "How to ask for a quick call professionally",
     "blunt": "Can you just ring me?",
     "group": "Meetings and scheduling",
@@ -2675,6 +2722,7 @@
   },
   {
     "slug": "send-a-meeting-recap",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to send a meeting recap professionally",
     "blunt": "Here's what we said, so nobody can pretend otherwise.",
     "group": "Meetings and scheduling",
@@ -2731,6 +2779,7 @@
   },
   {
     "slug": "follow-up-after-a-meeting",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to follow up after a meeting professionally",
     "blunt": "So, are we doing this or not?",
     "group": "Chasing and following up",
@@ -2790,6 +2839,7 @@
   },
   {
     "slug": "suggest-async-instead",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to suggest handling something async instead of a meeting",
     "blunt": "This meeting could have been an email.",
     "group": "Meetings and scheduling",
@@ -2849,6 +2899,7 @@
   },
   {
     "slug": "say-youre-available",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to say you're available professionally",
     "blunt": "I'm free. When do you want me?",
     "group": "Time, delays and availability",
@@ -2908,6 +2959,7 @@
   },
   {
     "slug": "say-youre-leaving-early",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to say you're leaving early professionally",
     "blunt": "I'm off early today.",
     "group": "Time, delays and availability",
@@ -2964,6 +3016,7 @@
   },
   {
     "slug": "out-of-office-message",
+    "url": "https://brisktype.com/how-to-say/out-of-office-message/",
     "question": "How to write an out-of-office message professionally",
     "blunt": "I'm away. Leave me alone.",
     "group": "Time, delays and availability",
@@ -3029,6 +3082,7 @@
   },
   {
     "slug": "ask-for-a-day-off",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to ask for a day off professionally",
     "blunt": "I want Friday off.",
     "group": "Time, delays and availability",
@@ -3088,6 +3142,7 @@
   },
   {
     "slug": "ask-to-work-from-home",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to ask to work from home professionally",
     "blunt": "I'd rather not come in.",
     "group": "Asking, checking and thanking",
@@ -3147,6 +3202,7 @@
   },
   {
     "slug": "set-a-boundary-after-hours",
+    "url": "https://brisktype.com/how-to-say/set-a-boundary-after-hours/",
     "question": "How to set a boundary about after-hours messages professionally",
     "blunt": "Stop messaging me at 10 pm.",
     "group": "Saying no and setting limits",
@@ -3206,6 +3262,7 @@
   },
   {
     "slug": "say-no-to-a-client",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to say no to a client professionally",
     "blunt": "No, we're not doing that for you.",
     "group": "Clients and money",
@@ -3271,6 +3328,7 @@
   },
   {
     "slug": "ask-for-payment",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to ask for payment professionally",
     "blunt": "Pay me.",
     "group": "Clients and money",
@@ -3336,6 +3394,7 @@
   },
   {
     "slug": "payment-reminder",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to write a payment reminder professionally",
     "blunt": "You still haven't paid.",
     "group": "Chasing and following up",
@@ -3401,6 +3460,7 @@
   },
   {
     "slug": "follow-up-on-a-proposal",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to follow up on a proposal professionally",
     "blunt": "Did you even read my proposal?",
     "group": "Chasing and following up",
@@ -3463,6 +3523,7 @@
   },
   {
     "slug": "ask-for-a-budget",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to ask a client about their budget professionally",
     "blunt": "How much money have you actually got?",
     "group": "Clients and money",
@@ -3528,6 +3589,7 @@
   },
   {
     "slug": "ask-for-a-refund",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to ask for a refund professionally",
     "blunt": "I want my money back.",
     "group": "Clients and money",
@@ -3593,6 +3655,7 @@
   },
   {
     "slug": "respond-to-a-complaint",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to respond to a customer complaint professionally",
     "blunt": "Fine, what's your problem?",
     "group": "Clients and money",
@@ -3658,6 +3721,7 @@
   },
   {
     "slug": "make-a-complaint",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to make a complaint professionally",
     "blunt": "This is rubbish and I'm fed up.",
     "group": "Disagreeing and correcting",
@@ -3723,6 +3787,7 @@
   },
   {
     "slug": "apologise-to-a-client",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to apologise to a client professionally",
     "blunt": "We messed up.",
     "group": "Apologising and owning mistakes",
@@ -3788,6 +3853,7 @@
   },
   {
     "slug": "handle-a-difficult-client",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to handle a difficult client professionally",
     "blunt": "You're impossible to work with.",
     "group": "Clients and money",
@@ -3853,6 +3919,7 @@
   },
   {
     "slug": "reject-a-vendor",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to reject a vendor professionally",
     "blunt": "We're not choosing you.",
     "group": "Saying no and setting limits",
@@ -3918,6 +3985,7 @@
   },
   {
     "slug": "end-a-business-relationship",
+    "url": "https://brisktype.com/how-to-say/end-a-business-relationship/",
     "question": "How to end a business relationship professionally",
     "blunt": "We're done working with you.",
     "group": "Clients and money",
@@ -3983,6 +4051,7 @@
   },
   {
     "slug": "turn-down-a-project",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to turn down a project professionally",
     "blunt": "I don't want this job.",
     "group": "Saying no and setting limits",
@@ -4048,6 +4117,7 @@
   },
   {
     "slug": "announce-a-delay",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to announce a delay professionally",
     "blunt": "It's going to be late.",
     "group": "Time, delays and availability",
@@ -4110,6 +4180,7 @@
   },
   {
     "slug": "thanks-for-your-patience",
+    "url": "https://brisktype.com/how-to-say/thanks-for-your-patience/",
     "question": "How to say \"thanks for your patience\" professionally",
     "blunt": "Sorry it took so long.",
     "group": "Time, delays and availability",
@@ -4175,6 +4246,7 @@
   },
   {
     "slug": "reach-out-to-a-new-contact",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to reach out to a new contact professionally",
     "blunt": "You don't know me, but I want something.",
     "group": "Asking, checking and thanking",
@@ -4240,6 +4312,7 @@
   },
   {
     "slug": "delegate-a-task",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to delegate a task professionally",
     "blunt": "Here, you do this.",
     "group": "Managing people",
@@ -4305,6 +4378,7 @@
   },
   {
     "slug": "ask-someone-to-do-something",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to ask someone to do something professionally",
     "blunt": "Do this for me.",
     "group": "Asking, checking and thanking",
@@ -4367,6 +4441,7 @@
   },
   {
     "slug": "hand-over-work",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to hand over work professionally",
     "blunt": "This is yours now, good luck.",
     "group": "Managing people",
@@ -4432,6 +4507,7 @@
   },
   {
     "slug": "give-positive-feedback",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to give positive feedback professionally",
     "blunt": "You did well. Keep it up.",
     "group": "Managing people",
@@ -4494,6 +4570,7 @@
   },
   {
     "slug": "deliver-negative-feedback",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to give negative feedback professionally",
     "blunt": "Your work isn't good enough.",
     "group": "Managing people",
@@ -4556,6 +4633,7 @@
   },
   {
     "slug": "accept-criticism",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to accept criticism professionally",
     "blunt": "Fine, you're right, I got it wrong.",
     "group": "Apologising and owning mistakes",
@@ -4621,6 +4699,7 @@
   },
   {
     "slug": "give-bad-news",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to give bad news professionally",
     "blunt": "Bad news: it's not happening.",
     "group": "Managing people",
@@ -4683,6 +4762,7 @@
   },
   {
     "slug": "announce-a-change",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to announce a change professionally",
     "blunt": "Things are changing. Deal with it.",
     "group": "Managing people",
@@ -4748,6 +4828,7 @@
   },
   {
     "slug": "announce-a-new-hire",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to announce a new hire professionally",
     "blunt": "New person starting. Be nice.",
     "group": "Managing people",
@@ -4813,6 +4894,7 @@
   },
   {
     "slug": "decline-a-candidate",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to reject a job candidate professionally",
     "blunt": "You didn't get the job.",
     "group": "Managing people",
@@ -4878,6 +4960,7 @@
   },
   {
     "slug": "say-good-job",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to say good job professionally",
     "blunt": "Good job.",
     "group": "Asking, checking and thanking",
@@ -4946,6 +5029,7 @@
   },
   {
     "slug": "raise-a-concern",
+    "url": "https://brisktype.com/how-to-say/raise-a-concern/",
     "question": "How to raise a concern at work professionally",
     "blunt": "I think this is a bad idea.",
     "group": "Disagreeing and correcting",
@@ -5011,6 +5095,7 @@
   },
   {
     "slug": "escalate-an-issue",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to escalate an issue professionally",
     "blunt": "This isn't getting fixed, so I'm going over your head.",
     "group": "Chasing and following up",
@@ -5076,6 +5161,7 @@
   },
   {
     "slug": "report-a-problem",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to report a problem at work professionally",
     "blunt": "Something's broken.",
     "group": "Disagreeing and correcting",
@@ -5141,6 +5227,7 @@
   },
   {
     "slug": "say-youre-overwhelmed",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to say you're overwhelmed at work professionally",
     "blunt": "I can't cope with all this.",
     "group": "Saying no and setting limits",
@@ -5203,6 +5290,7 @@
   },
   {
     "slug": "push-back-on-a-deadline",
+    "url": "https://brisktype.com/how-to-say/push-back-on-a-deadline/",
     "question": "How to push back on a deadline professionally",
     "blunt": "That deadline is ridiculous.",
     "group": "Time, delays and availability",
@@ -5265,6 +5353,7 @@
   },
   {
     "slug": "ask-for-approval",
+    "url": "https://brisktype.com/how-to-say/ask-for-approval/",
     "question": "How to ask for approval professionally",
     "blunt": "Can you just sign this off so I can get on with it?",
     "group": "Asking, checking and thanking",
@@ -5330,6 +5419,7 @@
   },
   {
     "slug": "ask-for-a-favour",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to ask for a favour professionally",
     "blunt": "Can you do something for me that isn't your job?",
     "group": "Asking, checking and thanking",
@@ -5389,6 +5479,7 @@
   },
   {
     "slug": "ask-for-a-reference",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to ask for a reference professionally",
     "blunt": "Will you say nice things about me to my next employer?",
     "group": "Career moments",
@@ -5448,6 +5539,7 @@
   },
   {
     "slug": "ask-for-a-promotion",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to ask for a promotion professionally",
     "blunt": "I want the next job up.",
     "group": "Career moments",
@@ -5507,6 +5599,7 @@
   },
   {
     "slug": "negotiate-salary",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to negotiate salary professionally",
     "blunt": "That offer is too low.",
     "group": "Career moments",
@@ -5572,6 +5665,7 @@
   },
   {
     "slug": "ask-for-input",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to ask for input professionally",
     "blunt": "Tell me what you think before I finalise this.",
     "group": "Asking, checking and thanking",
@@ -5634,6 +5728,7 @@
   },
   {
     "slug": "ask-for-an-introduction",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to ask for an introduction professionally",
     "blunt": "You know someone useful. Put me in touch.",
     "group": "Asking, checking and thanking",
@@ -5693,6 +5788,7 @@
   },
   {
     "slug": "introduce-two-people",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to introduce two people by email professionally",
     "blunt": "You two should talk. Over to you.",
     "group": "Goodwill and occasions",
@@ -5758,6 +5854,7 @@
   },
   {
     "slug": "say-you-need-a-decision",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to say you need a decision professionally",
     "blunt": "Just decide already. I'm stuck until you do.",
     "group": "Chasing and following up",
@@ -5823,6 +5920,7 @@
   },
   {
     "slug": "ask-to-be-removed-from-an-email-thread",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to ask to be removed from an email thread politely",
     "blunt": "Stop copying me in on this.",
     "group": "Saying no and setting limits",
@@ -5882,6 +5980,7 @@
   },
   {
     "slug": "sent-to-the-wrong-person",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to say you sent an email to the wrong person",
     "blunt": "Oops, that wasn't meant for you.",
     "group": "Apologising and owning mistakes",
@@ -5941,6 +6040,7 @@
   },
   {
     "slug": "correct-a-mistake-in-an-email",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to correct a mistake in an email you sent",
     "blunt": "I got something wrong in that email. Here's the right version.",
     "group": "Apologising and owning mistakes",
@@ -6000,6 +6100,7 @@
   },
   {
     "slug": "admit-you-forgot",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to admit you forgot something professionally",
     "blunt": "I completely forgot.",
     "group": "Apologising and owning mistakes",
@@ -6056,6 +6157,7 @@
   },
   {
     "slug": "say-sorry-for-the-confusion",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to say sorry for the confusion professionally",
     "blunt": "My message was unclear. Let me try again.",
     "group": "Apologising and owning mistakes",
@@ -6115,6 +6217,7 @@
   },
   {
     "slug": "respond-to-a-rude-email",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to respond to a rude email professionally",
     "blunt": "How dare you talk to me like that.",
     "group": "Disagreeing and correcting",
@@ -6180,6 +6283,7 @@
   },
   {
     "slug": "decline-a-request-from-your-boss",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to decline a request from your boss professionally",
     "blunt": "No, boss, I can't take that on.",
     "group": "Saying no and setting limits",
@@ -6242,6 +6346,7 @@
   },
   {
     "slug": "say-noted",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to say noted professionally",
     "blunt": "Noted.",
     "group": "Quick replies",
@@ -6307,6 +6412,7 @@
   },
   {
     "slug": "say-understood",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "Other ways to say understood",
     "blunt": "Understood.",
     "group": "Quick replies",
@@ -6372,6 +6478,7 @@
   },
   {
     "slug": "say-let-me-check",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to say let me check professionally",
     "blunt": "No idea. Let me check.",
     "group": "Quick replies",
@@ -6437,6 +6544,7 @@
   },
   {
     "slug": "say-ill-look-into-it",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to say I'll look into it professionally",
     "blunt": "I'll look into it (and maybe forget).",
     "group": "Quick replies",
@@ -6496,6 +6604,7 @@
   },
   {
     "slug": "say-sounds-good",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "Other ways to say sounds good",
     "blunt": "Sounds good.",
     "group": "Quick replies",
@@ -6561,6 +6670,7 @@
   },
   {
     "slug": "say-no-worries",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "Other ways to say no worries",
     "blunt": "No worries.",
     "group": "Quick replies",
@@ -6626,6 +6736,7 @@
   },
   {
     "slug": "say-please-advise",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "Other ways to say please advise",
     "blunt": "Tell me what to do.",
     "group": "Asking, checking and thanking",
@@ -6691,6 +6802,7 @@
   },
   {
     "slug": "say-hope-this-helps",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "Other ways to say hope this helps",
     "blunt": "There, that's your answer.",
     "group": "Quick replies",
@@ -6753,6 +6865,7 @@
   },
   {
     "slug": "say-thanks-for-reaching-out",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to say thanks for reaching out",
     "blunt": "Yes, I got your message.",
     "group": "Asking, checking and thanking",
@@ -6818,6 +6931,7 @@
   },
   {
     "slug": "say-thanks-for-the-reminder",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to say thanks for the reminder professionally",
     "blunt": "Yes, I know, I forgot.",
     "group": "Asking, checking and thanking",
@@ -6883,6 +6997,7 @@
   },
   {
     "slug": "say-welcome-back",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to welcome back a colleague",
     "blunt": "You're back. Here's everything you missed.",
     "group": "Goodwill and occasions",
@@ -6948,6 +7063,7 @@
   },
   {
     "slug": "say-get-well-soon",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to say get well soon to a colleague",
     "blunt": "Hope you feel better. When are you back?",
     "group": "Goodwill and occasions",
@@ -7013,6 +7129,7 @@
   },
   {
     "slug": "say-happy-birthday-to-a-colleague",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to say happy birthday to a colleague",
     "blunt": "Happy birthday, I guess.",
     "group": "Goodwill and occasions",
@@ -7075,6 +7192,7 @@
   },
   {
     "slug": "say-happy-retirement",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to say happy retirement to a colleague",
     "blunt": "Lucky you, no more work.",
     "group": "Goodwill and occasions",
@@ -7140,6 +7258,7 @@
   },
   {
     "slug": "say-thanks-for-the-opportunity",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to say thank you for the opportunity",
     "blunt": "Thanks for the chance.",
     "group": "Career moments",
@@ -7205,6 +7324,7 @@
   },
   {
     "slug": "say-i-look-forward-to-working-with-you",
+    "url": "https://brisktype.com/how-to-say/",
     "question": "How to say I look forward to working with you",
     "blunt": "Okay, let's get started.",
     "group": "Career moments",

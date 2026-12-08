@@ -4,6 +4,7 @@ import { abbrUrl } from "./site";
 
 type Abbreviation = {
   slug: string;
+  url?: string;
   abbr: string;
   standsFor: string;
   group: string;
@@ -52,7 +53,7 @@ export default function Command() {
                   )}
                   <Action.OpenInBrowser
                     title="Open Full Guide"
-                    url={abbrUrl(a.slug)}
+                    url={a.url ?? abbrUrl(a.slug)}
                     shortcut={{ modifiers: ["cmd"], key: "o" }}
                   />
                 </ActionPanel>
