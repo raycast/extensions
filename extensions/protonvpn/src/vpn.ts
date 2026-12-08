@@ -3,6 +3,7 @@ import {
   LocalStorage,
   Toast,
   environment,
+  getPreferenceValues,
   launchCommand,
   showHUD,
   showToast,
@@ -105,7 +106,24 @@ export const loadsAgeMinutes = () =>
   60000;
 
 export const refreshLoads = () =>
-  run("/usr/bin/open", ["-g", "-b", "ch.protonvpn.mac"]);
+  run("/usr/bin/open", ["-g", "-j", "-b", "ch.protonvpn.mac"]);
+
+let refreshed = false;
+/**
+ * Opens the Proton app hidden when its loads are over an hour old, once per run, so they refresh
+ * without the user doing anything. Returns whether it did.
+ */
+export function refreshIfStale() {
+  if (
+    refreshed ||
+    loadsAgeMinutes() < 60 ||
+    !getPreferenceValues<Preferences>().refreshLoads
+  )
+    return false;
+  refreshed = true;
+  refreshLoads().catch(() => undefined);
+  return true;
+}
 
 // ---- Tunnel
 
@@ -211,7 +229,7 @@ export async function checkSetup(): Promise<Setup> {
   };
 }
 
-export async function installTools(brew: string) {
+export async function installTools(brew: string): Promise<boolean> {
   const toast = await showToast({
     style: Toast.Style.Animated,
     title: "Installing WireGuard tools…",
@@ -222,10 +240,12 @@ export async function installTools(brew: string) {
     });
     toast.style = Toast.Style.Success;
     toast.title = "WireGuard tools installed";
+    return true;
   } catch (error) {
     toast.style = Toast.Style.Failure;
     toast.title = "Homebrew couldn't install wireguard-tools";
     toast.message = reason(error);
+    return false;
   }
 }
 

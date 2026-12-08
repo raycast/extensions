@@ -3,6 +3,7 @@ import { useFrecencySorting, usePromise } from "@raycast/utils";
 import {
   Server,
   bestServers,
+  refreshIfStale,
   connect,
   connectedIp,
   countryName,
@@ -13,6 +14,7 @@ import {
 
 export default function Command() {
   const { data, isLoading, revalidate } = usePromise(async () => {
+    refreshIfStale();
     const [servers, ip] = await Promise.all([
       bestServers().catch(() => [] as Server[]),
       connectedIp(),

@@ -8,6 +8,7 @@ import {
   popToRoot,
 } from "@raycast/api";
 import { useFrecencySorting, usePromise } from "@raycast/utils";
+import { useEffect } from "react";
 import { SetupView } from "./setup";
 import {
   Server,
@@ -19,6 +20,7 @@ import {
   disconnect,
   flag,
   loadsAgeMinutes,
+  refreshIfStale,
   refreshLoads,
 } from "./vpn";
 
@@ -35,7 +37,12 @@ const loadColor = (load: number) =>
 function Countries() {
   const { data, isLoading, revalidate } = usePromise(async () => {
     const [servers, ip] = await Promise.all([bestServers(), connectedIp()]);
-    return { servers, ip, age: loadsAgeMinutes() };
+    return {
+      servers,
+      ip,
+      age: loadsAgeMinutes(),
+      refreshing: refreshIfStale(),
+    };
   });
   const servers = data?.servers ?? [];
   const { data: sorted, visitItem } = useFrecencySorting(servers, {
@@ -74,9 +81,16 @@ function Countries() {
       />
     </>
   );
-  const stale =
-    data && data.age > 60
-      ? `Loads from ${Math.round(data.age / 60)} h ago. Open Proton VPN to refresh them`
+  // The Proton app refreshes loads a few seconds after it opens.
+  useEffect(() => {
+    if (!data?.refreshing) return;
+    const timer = setTimeout(revalidate, 8000);
+    return () => clearTimeout(timer);
+  }, [data?.refreshing]);
+  const stale = data?.refreshing
+    ? "Refreshing server loads…"
+    : data && data.age > 60
+      ? `Loads from ${Math.round(data.age / 60)} h ago. Press ⌘R to refresh them`
       : undefined;
 
   return (

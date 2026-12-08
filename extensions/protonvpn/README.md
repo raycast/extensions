@@ -14,10 +14,9 @@ Unofficial: not made by or affiliated with Proton AG.
 
 Open **Connect VPN** and follow the checklist:
 
-1. **Proton VPN app**: install it and sign in once. The extension reads its server list and loads, so it never sees your Proton password.
-2. **WireGuard tools**: one click installs `wireguard-tools` with Homebrew.
-3. **WireGuard key**: create one on [Proton's WireGuard page](https://account.proton.me/vpn/WireGuard) and click Download. The extension finds it in Downloads.
-4. **Install VPN helper**: one macOS password prompt.
+1. **Proton VPN app**: install it and sign in once. The extension reads its server list and loads, so it never sees your Proton password. When the loads are over an hour old, it opens the app hidden in the background to refresh them (you can turn this off in the preferences).
+2. **WireGuard key**: on [Proton's WireGuard page](https://account.proton.me/vpn/WireGuard), name a key, click Create, then Download. The extension finds it in Downloads.
+3. **Install VPN helper**: one macOS password prompt. It also installs `wireguard-tools` with Homebrew if needed.
 
 A paid Proton VPN plan is needed for WireGuard configs and most countries.
 
