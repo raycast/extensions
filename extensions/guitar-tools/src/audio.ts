@@ -1,6 +1,8 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { existsSync } from "node:fs";
 import { Analyzer, PCMFrames, SAMPLE_RATE, type Reading } from "./detector";
+import { findSox } from "./sox";
+
+export { findSox };
 
 type SpawnProcess = (command: string, args: string[]) => ChildProcessWithoutNullStreams;
 type Options = {
@@ -11,12 +13,6 @@ type Options = {
   soxPath?: string;
 };
 const session: { current?: Capture } = {};
-
-export function findSox(): string {
-  const path = ["/opt/homebrew/bin/sox", "/usr/local/bin/sox", "/usr/bin/sox"].find(existsSync);
-  if (!path) throw new Error("SoX is not installed. Run: brew install sox.");
-  return path;
-}
 
 export class Capture {
   private child?: ChildProcessWithoutNullStreams;
