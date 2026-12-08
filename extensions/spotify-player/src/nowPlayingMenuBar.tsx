@@ -102,6 +102,7 @@ function NowPlayingMenuBarCommand({ launchType }: LaunchProps) {
   }
 
   const isPlaying = isSpotifyAppMissing ? !!currentlyPlayingData?.is_playing : spotifyAppData?.state === "PLAYING";
+  const revalidatePlayback = isSpotifyAppMissing ? currentlyPlayingRevalidate : spotifyAppDataRevalidate;
   const trackAlreadyLiked = containsMySavedTracksData?.[0];
   const isTrack = currentlyPlayingData?.currently_playing_type !== "episode";
 
@@ -273,7 +274,7 @@ function NowPlayingMenuBarCommand({ launchType }: LaunchProps) {
           onAction={async () => {
             try {
               await pause();
-              await spotifyAppDataRevalidate();
+              await revalidatePlayback();
             } catch (err) {
               const error = getErrorMessage(err);
               showHUD(error);
@@ -288,7 +289,7 @@ function NowPlayingMenuBarCommand({ launchType }: LaunchProps) {
           onAction={async () => {
             try {
               await play();
-              await spotifyAppDataRevalidate();
+              await revalidatePlayback();
             } catch (err) {
               const error = getErrorMessage(err);
               showHUD(error);
