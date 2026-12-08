@@ -1,0 +1,82 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "wikivectors",
+  "title": "WikiVectors",
+  "description": "Ask Wikipedia a question and get a short answer that cites its paragraphs, or search current English Wikipedia by meaning.",
+  "icon": "icon.png",
+  "author": "wikivectors",
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "Web",
+    "Developer Tools",
+    "Productivity"
+  ],
+  "keywords": [
+    "wikipedia",
+    "wiki",
+    "encyclopedia",
+    "answer",
+    "citations",
+    "semantic search"
+  ],
+  "commands": [
+    {
+      "name": "ask-wikipedia",
+      "title": "Ask Wikipedia",
+      "subtitle": "WikiVectors",
+      "description": "Ask a question and get a short answer from current Wikipedia, with the paragraphs it used and links to them.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "question",
+          "placeholder": "Question",
+          "type": "text",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "search-wikipedia",
+      "title": "Search Wikipedia",
+      "subtitle": "WikiVectors",
+      "description": "Find the Wikipedia paragraphs that best match what you type, by meaning, not just words.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiKey",
+      "title": "API Key",
+      "description": "Your WikiVectors key (starts with wv_live_). Get one at wikivectors.com/account.",
+      "type": "password",
+      "required": true,
+      "placeholder": "wv_live_..."
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3",
+    "wikivectors": "^0.7.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.11",
+    "@types/react": "19.3.0",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2",
+    "typescript": "~6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/format.test.ts",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
