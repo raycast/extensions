@@ -1,6 +1,6 @@
 # The Downloader Changelog
 
-## [Account-Safe Rate Limits and Documentation Updates] - {PR_MERGE_DATE}
+## [Account-Safe Rate Limits and Documentation Updates] - 2026-12-08
 
 - **Automatic YouTube rate-limit protection** — automatically detects whether a YouTube download is running as a guest session, a signed-in account, or a YouTube Premium account (via **Video: Browser Cookies**), enforces a conservative rolling hourly limit (15 videos/hour guest, 30 videos/hour signed in), and pauses with a *"Try again in XX minutes"* message — plus an automatic protective cooldown if YouTube returns a rate-limit or bot-check error. This lowers the chance of a rate limit or an account block; it can't rule one out, and transcripts and Chat About Link aren't counted.
 - **Polite batch caps and pauses** — playlists download at most 10 videos (5 for audio) per run with short pauses between items, a whole channel is refused (one of its tabs, such as Videos, works like a playlist), subtitles add a short delay, and image galleries cap at 30 files per run with pauses between files. Fast Download applies the playlist cap to any link that turns out to be a list.
