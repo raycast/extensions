@@ -48,6 +48,7 @@ interface CursorWindow {
   windowIndex: number;
   rawTitle: string;
   handle?: number;
+  appName?: string;
   fileName: string;
   workspaceName: string;
   workspacePath: string | null;
@@ -91,7 +92,9 @@ function buildFocusScript(): string {
       set windowTitle to item 1 of argv
       set windowIndex to item 2 of argv as integer
       set listedTitleCount to item 3 of argv as integer
-      set targetProcess to my resolveTargetProcess("${appName}")
+      set targetProcess to ""
+      if (count of argv) >= 4 then set targetProcess to item 4 of argv
+      if targetProcess is "" then set targetProcess to my resolveTargetProcess("${appName}")
       tell application targetProcess to activate
       set {windowMenuIndex, identifiers} to my getWindowMenuData(targetProcess)
       if windowMenuIndex is 0 then error "No open Grok Build windows found"
@@ -154,7 +157,7 @@ function getActiveWindowsScript(): string {
       if item i of identifiers contains "makeKeyAndOrderFront:" then
         -- Keep the window-entry position so identical titles select distinct windows.
         set windowIndex to windowIndex + 1
-        set output to output & windowIndex & tab & item i of windowNames & linefeed
+        set output to output & targetProcess & tab & windowIndex & tab & item i of windowNames & linefeed
       end if
     end repeat
     return output
@@ -200,7 +203,7 @@ async function getRecentEntriesMap(): Promise<Map<string, string[]>> {
   return map;
 }
 
-async function listWindows(): Promise<{ index: number; title: string; handle?: number }[]> {
+async function listWindows(): Promise<{ index: number; title: string; handle?: number; appName?: string }[]> {
   if (isWindows) {
     return (await getCursorWindows()).map(({ title, handle }, position) => ({ index: position + 1, title, handle }));
   }
@@ -209,8 +212,13 @@ async function listWindows(): Promise<{ index: number; title: string; handle?: n
     .split("\n")
     .filter((entry: string) => entry.length > 0)
     .map((entry: string) => {
-      const separator = entry.indexOf("\t");
-      return { index: Number(entry.slice(0, separator)), title: entry.slice(separator + 1) };
+      const firstTab = entry.indexOf("\t");
+      const secondTab = entry.indexOf("\t", firstTab + 1);
+      return {
+        appName: entry.slice(0, firstTab),
+        index: Number(entry.slice(firstTab + 1, secondTab)),
+        title: entry.slice(secondTab + 1),
+      };
     });
 }
 
@@ -218,7 +226,12 @@ async function focusCursorWindow(window: CursorWindow, titleCount: number) {
   if (isWindows && window.handle !== undefined) {
     await focusWindow(window.handle);
   } else {
-    await runAppleScript(buildFocusScript(), [window.rawTitle, String(window.windowIndex), String(titleCount)]);
+    await runAppleScript(buildFocusScript(), [
+      window.rawTitle,
+      String(window.windowIndex),
+      String(titleCount),
+      window.appName ?? "",
+    ]);
   }
 }
 
@@ -230,7 +243,11 @@ function useActiveWindows() {
     setIsLoading(true);
     try {
       const [openWindows, recentEntries] = await Promise.all([listWindows(), getRecentEntriesMap()]);
-      const parsed = openWindows.map(({ index, title, handle }) => ({ ...parseWindowTitle(title, index), handle }));
+      const parsed = openWindows.map(({ index, title, handle, appName }) => ({
+        ...parseWindowTitle(title, index),
+        handle,
+        appName,
+      }));
       const enriched = await Promise.all(
         parsed.map(async (win) => {
           const candidates = recentEntries.get(win.workspaceName) ?? [];
