@@ -7,18 +7,20 @@ import {
   Action,
   ActionPanel,
   Clipboard,
-  closeMainWindow,
   Form,
   getPreferenceValues,
   open,
   popToRoot,
+  showHUD,
   showToast,
   Toast,
 } from "@raycast/api";
 import { showFailureToast, useForm } from "@raycast/utils";
 
 import {
+  ACCEPTABLE_CLONE_TOOLS,
   AcceptableCloneProtocol,
+  CLONE_TOOLS_TO_LABELS,
   buildCloneCommandArgs,
   buildGhCloneCommandArgs,
   formatRepositoryUrl,
@@ -40,7 +42,12 @@ export default function CheckoutPullRequestForm({ pullRequest }: CheckoutPullReq
 
   const { itemProps, handleSubmit } = useForm<{
     clonePath: string[];
+    checkoutTool: string;
   }>({
+    // Git is the default: it works with whatever credentials git already has (an SSH key for a
+    // private repository, say), and it checks out pull requests from forks too. The GitHub CLI is
+    // opt-in, because its signed-in account may not be the one with access to the repository.
+    initialValues: { checkoutTool: "git" },
     async onSubmit(values) {
       const repoName = pullRequest.repository.name;
       const nameWithOwner = pullRequest.repository.nameWithOwner;
@@ -48,14 +55,25 @@ export default function CheckoutPullRequestForm({ pullRequest }: CheckoutPullReq
       const execFileAsync = promisify(execFile);
 
       try {
-        // Finding gh runs the login shell and can take a few seconds, so say something first.
         await showToast({ title: `Checking out PR #${pullRequest.number}`, style: Toast.Style.Animated });
 
-        // The GitHub CLI checks out any pull request, including one from a fork, and names the local
-        // branch itself. Without it, git fetches the pull request's ref (see below).
-        const gh = await getGhAvailability();
+        let successMessage: string;
+        if (values.checkoutTool === "gh") {
+          // Finding gh runs the login shell and can take a few seconds; the toast above covers it.
+          const gh = await getGhAvailability();
+          if (!gh.available) {
+            const message =
+              gh.reason === "not-installed"
+                ? "Install it with `brew install gh` or visit https://cli.github.com, then try again."
+                : "Run `gh auth login` in your terminal to authenticate, then try again.";
+            await showFailureToast(message, {
+              title: gh.reason === "not-installed" ? "GitHub CLI is not installed" : "GitHub CLI is not authenticated",
+              primaryAction: copyErrorAction(message),
+            });
+            return;
+          }
 
-        if (gh.available) {
+          // gh checks out any pull request, including one from a fork, and names the local branch itself.
           if (!existsSync(targetDir)) {
             await showToast({
               title: `Cloning ${nameWithOwner}`,
@@ -74,13 +92,9 @@ export default function CheckoutPullRequestForm({ pullRequest }: CheckoutPullReq
             cwd: targetDir,
           });
 
-          await showToast({
-            style: Toast.Style.Success,
-            title: "Checked out pull request",
-            message: `PR #${pullRequest.number} in ${targetDir}`,
-          });
+          successMessage = `Checked out PR #${pullRequest.number} in ${repoName}`;
         } else {
-          // Without gh, fetch the pull request's refs/pull/<number>/head from the base repository's own
+          // With git, fetch the pull request's refs/pull/<number>/head from the base repository's own
           // URL: every pull request has it, fork or not, and a remote name could point at a fork whose
           // pull request numbers mean something else. It is checked out detached, so no branch is
           // created, moved or reset. `switch` (unlike `checkout`) refuses during a merge or rebase.
@@ -106,16 +120,13 @@ export default function CheckoutPullRequestForm({ pullRequest }: CheckoutPullReq
           await execFileAsync("git", ["fetch", baseUrl, `refs/pull/${pullRequest.number}/head`], { cwd: targetDir });
           await execFileAsync("git", ["switch", "--detach", "FETCH_HEAD"], { cwd: targetDir });
 
-          await showToast({
-            style: Toast.Style.Success,
-            title: `Checked out PR #${pullRequest.number}`,
-            message: "On a detached HEAD; run git switch -c <name> to keep changes on a branch.",
-          });
+          successMessage = `Checked out PR #${pullRequest.number} on a detached HEAD (git switch -c <name> to keep work)`;
         }
 
         await open(targetDir);
         await popToRoot();
-        await closeMainWindow();
+        // A HUD, not a toast: the window closes here, and a toast would close with it unread.
+        await showHUD(successMessage);
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
 
@@ -167,6 +178,16 @@ export default function CheckoutPullRequestForm({ pullRequest }: CheckoutPullReq
         canChooseFiles={false}
         storeValue
       />
+      <Form.Dropdown
+        {...itemProps.checkoutTool}
+        title="Checkout Tool"
+        info="Git uses your existing git credentials and checks out the pull request on a detached HEAD. The GitHub CLI uses the account gh is signed into and creates a local branch."
+        storeValue
+      >
+        {ACCEPTABLE_CLONE_TOOLS.map((tool) => (
+          <Form.Dropdown.Item key={tool} value={tool} title={CLONE_TOOLS_TO_LABELS[tool]} />
+        ))}
+      </Form.Dropdown>
     </Form>
   );
 }

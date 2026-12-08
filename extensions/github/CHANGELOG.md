@@ -2,7 +2,7 @@
 
 ## [Pull Request Checkout from Forks, Safer Commands and Updated Dependencies] - {PR_MERGE_DATE}
 
-- Check Out Pull Request now works for pull requests from forks: it uses the GitHub CLI (`gh`) when installed, and otherwise checks out the pull request's current commit on a detached HEAD.
+- Check Out Pull Request now works for pull requests from forks, and lets you pick the tool: Git (the default, using your existing git credentials) checks out the pull request's current commit on a detached HEAD; the GitHub CLI creates a local branch.
 - Git and `open` commands no longer go through a shell, so a branch name or folder path containing shell characters or spaces can't break them or run commands.
 - Check Out Pull Request failures offer Copy Error.
 - Clone and Open is now ⌘⌥O, so it no longer shares ⌘⌥C with Copy Name with Owner.
