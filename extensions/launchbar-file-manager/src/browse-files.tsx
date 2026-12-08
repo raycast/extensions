@@ -18,7 +18,7 @@ import {
   Keyboard,
   LocalStorage,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
 import {
@@ -56,11 +56,7 @@ async function copyFiles(paths: string[]) {
     const count = await copyFilesToClipboard(paths);
     await showHUD(`Copied ${count} ${count === 1 ? "file" : "files"}`);
   } catch (e) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Could not copy files",
-      message: shortError(e),
-    });
+    await showFailureToast(e, { title: "Could not copy files" });
   }
 }
 
