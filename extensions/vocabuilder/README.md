@@ -9,7 +9,7 @@ A [Raycast](https://raycast.com) extension that translates words and short text 
 - **Typo correction** — misspelled word input is auto-corrected before translating, with a visual indicator showing the original input
 - **Word pronunciation** — hear the source word or its translation through Gemini or OpenAI speech, or the macOS system voice for providers without a speech model
 - **Flashcards** — review saved word translations with spaced repetition
-- **Separate history per language pair** — 17 languages in any pairing, switchable from a dropdown inside each command; each pair keeps its own history and flashcard deck
+- **Separate history per language pair** — 17 languages in any pairing, switchable from a dropdown inside each command; each pair keeps its own flashcard deck and its latest 1,000 history entries
 - **History export** — export saved history as JSON, an Anki-ready `Basic` note file, or Quizlet-ready TSV
 - **Clipboard suggestion** — optionally prefill a safe word or short phrase from the clipboard when the command opens
 
@@ -18,14 +18,16 @@ A [Raycast](https://raycast.com) extension that translates words and short text 
 1. Get an API key from [Google AI Studio](https://aistudio.google.com) (Gemini, free tier available), the [Anthropic Console](https://console.anthropic.com), or the [OpenAI Platform](https://platform.openai.com).
 2. Run the **Translate** command and paste the key when prompted. With **Provider** left on Auto-Detect, the extension recognizes Gemini (`AIza…`), Anthropic (`sk-ant-…`), and OpenAI (`sk-…`) keys.
 3. For an OpenAI-compatible server, open the extension preferences, set **Provider** to OpenAI-Compatible Server, and fill in **API Server URL** (for example `https://openrouter.ai/api/v1` or `http://localhost:11434/v1`) and **Translation Model**. Local servers that need no key accept any value in **API Key**.
-4. (Optional) In the preferences, set default languages, override the translation or speech model, choose the macOS system voice for pronunciation, or enable clipboard suggestions on open.
+4. (Optional) In the preferences, set default languages, override the translation or speech model, add a separate key for pronunciation, choose the macOS system voice for pronunciation, or enable clipboard suggestions on open.
 
 | Provider | Default translation model | Pronunciation |
 | --- | --- | --- |
 | Gemini | `gemini-3.5-flash-lite` | `gemini-3.1-flash-tts-preview` |
-| Anthropic | `claude-haiku-5-5` | macOS system voice |
+| Anthropic | `claude-haiku-5-5` | macOS system voice, or a **Pronunciation API Key** |
 | OpenAI | `gpt-6-luna` | `gpt-4o-mini-tts` |
-| OpenAI-compatible | none — set **Translation Model** | macOS system voice |
+| OpenAI-compatible | none — set **Translation Model** | macOS system voice, or a **Pronunciation API Key** |
+
+To hear Gemini or OpenAI speech while another provider translates, for example Anthropic, paste a Gemini or OpenAI key into **Pronunciation API Key**. It is used only for pronunciation and always goes to that provider's official endpoint. **Pronunciation Model** then applies to that provider.
 
 OpenAI speech overrides `tts-1` and `tts-1-hd` use the macOS system voice to preserve the selected pronunciation language. Pronunciation is unavailable when that language has no system voice.
 
@@ -55,7 +57,7 @@ English, Ukrainian, Polish, German, French, Spanish, Italian, Portuguese, Dutch,
 | `⌘ ⇧ T` | Toggle source and target languages |
 | `⌘ D` | Delete entry (from History) |
 | `⌘ ⇧ D` | Clear all history |
-| `⌘ E` | Export history as JSON |
+| `⌘ ⇧ J` | Export history as JSON |
 | `⌘ ⇧ A` | Export word history for Anki |
 | `⌘ ⇧ Q` | Export word history for Quizlet |
 
@@ -73,7 +75,7 @@ npm run dev
 
 Built with the [Raycast API](https://developers.raycast.com), TypeScript + React, and [Zod](https://zod.dev) for runtime validation. Each provider is a small adapter over plain `fetch` in `src/lib/providers/`; the prompt, response validation, and sense de-duplication are shared in `src/lib/translation.ts`.
 
-Tests run with `npm test`. The translation quality evals read their keys from `.env` — copy `.env.example` to start. `npm run eval` scores the Gemini provider and needs only `GEMINI_API_KEY`, which the eval judge also uses; `npm run eval:all` scores Gemini, Anthropic, and OpenAI side by side and also needs `ANTHROPIC_API_KEY` and `OPENAI_API_KEY`.
+Tests run with `npm test`.
 
 ## License
 

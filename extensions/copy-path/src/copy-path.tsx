@@ -9,18 +9,23 @@ import {
   copyWindowPath,
   copyQSpacePath,
   copySelectedPickerPath,
+  startReads,
 } from "./utils/common-utils";
 
 export default async () => {
   await closeMainWindow();
-  await showLoadingHUD("Copying...");
   const frontmostApp = await getFrontmostApplication();
   if (frontmostApp.bundleId === finderBundleId) {
+    await showLoadingHUD("Copying...");
     // get finder path
     await copyFinderPath();
   } else if (frontmostApp.bundleId === qSpaceBundleId) {
+    await showLoadingHUD("Copying...");
     await copyQSpacePath();
   } else {
+    // Start reading from the app before waiting for anything else, the loading tip included.
+    startReads(frontmostApp);
+    await showLoadingHUD("Copying...");
     if (await copySelectedPickerPath(frontmostApp)) return;
     const windowPath = await copyWindowPath(frontmostApp);
     if (!isEmpty(windowPath)) {
