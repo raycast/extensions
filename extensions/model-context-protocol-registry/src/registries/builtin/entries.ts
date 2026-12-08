@@ -7009,6 +7009,18 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://kite.new/api/mcp",
   },
+  {
+    name: "visdenda-free",
+    title: "Visdenda Free",
+    description: "anonymous SEO MCP (remote Streamable HTTP, no auth) + stdio bridge via npx @visdenda/mcp-free-bridge",
+    icon: getFavicon("https://visdenda.com"),
+    homepage: "https://github.com/Visdenda/mcp-free-bridge",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@visdenda/mcp-free-bridge"],
+    },
+    remoteUrl: "https://visdenda.com/v1/mcp/free",
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
