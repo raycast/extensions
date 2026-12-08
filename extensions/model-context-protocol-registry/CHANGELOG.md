@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Update Glasp entry] - {PR_MERGE_DATE}
+## [Update Glasp entry] - 2026-12-08
 
 - Glasp: saving pages to bookmarks is now a separate checkbox on the consent screen (starts ticked only for ChatGPT), and reading chats is another.
 
