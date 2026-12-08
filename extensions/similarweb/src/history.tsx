@@ -42,52 +42,49 @@ export default function Command() {
   }, []);
 
   return (
-    <List
-      isLoading={isLoading}
-      isShowingDetail={showingDetail}
-      navigationTitle="Similarweb History · Extension Being Retired"
-      searchBarPlaceholder="Search saved snapshots"
-    >
-      {snapshots.map((snapshot) => (
-        <List.Item
-          key={snapshot.domain}
-          icon={Icon.Clock}
-          title={snapshot.domain}
-          accessories={showingDetail ? undefined : buildAccessories(snapshot)}
-          detail={<List.Item.Detail markdown={formatWebsiteMarkdown(snapshot)} />}
-          actions={
-            <ActionPanel>
-              <Action
-                title={showingDetail ? "Hide Details" : "Show Details"}
-                icon={showingDetail ? Icon.EyeDisabled : Icon.Eye}
-                onAction={() => setShowingDetail((v) => !v)}
-              />
-              <Action.OpenInBrowser
-                title="Open Website"
-                url={`https://${snapshot.domain}`}
-                shortcut={Keyboard.Shortcut.Common.Open}
-              />
-              <Action.CopyToClipboard
-                title="Copy Stored JSON"
-                content={JSON.stringify(snapshot.data, null, 2)}
-                shortcut={Keyboard.Shortcut.Common.Copy}
-              />
-              <Action
-                title="Delete Snapshot"
-                icon={Icon.Trash}
-                shortcut={Keyboard.Shortcut.Common.Remove}
-                onAction={() => void handleDeleteSnapshot(snapshot, setSnapshots)}
-              />
-              <Action
-                title="Clear All History"
-                icon={Icon.XMarkCircle}
-                shortcut={Keyboard.Shortcut.Common.RemoveAll}
-                onAction={() => void handleClearHistory(setSnapshots)}
-              />
-            </ActionPanel>
-          }
-        />
-      ))}
+    <List isLoading={isLoading} isShowingDetail={showingDetail} searchBarPlaceholder="Search saved snapshots">
+      <List.Section title="Similarweb Is Being Retired">
+        {snapshots.map((snapshot) => (
+          <List.Item
+            key={snapshot.domain}
+            icon={Icon.Clock}
+            title={snapshot.domain}
+            accessories={showingDetail ? undefined : buildAccessories(snapshot)}
+            detail={<List.Item.Detail markdown={formatWebsiteMarkdown(snapshot)} />}
+            actions={
+              <ActionPanel>
+                <Action
+                  title={showingDetail ? "Hide Details" : "Show Details"}
+                  icon={showingDetail ? Icon.EyeDisabled : Icon.Eye}
+                  onAction={() => setShowingDetail((v) => !v)}
+                />
+                <Action.OpenInBrowser
+                  title="Open Website"
+                  url={`https://${snapshot.domain}`}
+                  shortcut={Keyboard.Shortcut.Common.Open}
+                />
+                <Action.CopyToClipboard
+                  title="Copy Stored JSON"
+                  content={JSON.stringify(snapshot.data, null, 2)}
+                  shortcut={Keyboard.Shortcut.Common.Copy}
+                />
+                <Action
+                  title="Delete Snapshot"
+                  icon={Icon.Trash}
+                  shortcut={Keyboard.Shortcut.Common.Remove}
+                  onAction={() => void handleDeleteSnapshot(snapshot, setSnapshots)}
+                />
+                <Action
+                  title="Clear All History"
+                  icon={Icon.XMarkCircle}
+                  shortcut={Keyboard.Shortcut.Common.RemoveAll}
+                  onAction={() => void handleClearHistory(setSnapshots)}
+                />
+              </ActionPanel>
+            }
+          />
+        ))}
+      </List.Section>
       <List.EmptyView
         icon={Icon.Clock}
         title="No Stored Website History"
