@@ -1,4 +1,5 @@
-import { Action, ActionPanel, Icon, List } from "@raycast/api";
+import { Action, ActionPanel, Icon, launchCommand, LaunchType, List, LocalStorage } from "@raycast/api";
+import { useEffect, useState } from "react";
 import type { ConnectionPreview, Session } from "./auth";
 import { avatarIcon, initialAvatar } from "./avatars";
 import { ComposeMessage } from "./compose-message";
@@ -6,6 +7,16 @@ import { Connection, ManageConnectionAction } from "./connection";
 import { ViewProfileAction } from "./person-profile";
 import { chatLink, personName } from "./presentation";
 import { useFindPeople } from "./use-find-people";
+
+const backgroundRefreshPromptKey = "webex-background-refresh-prompt-seen";
+
+function openBackgroundRefreshSettings() {
+  return launchCommand({
+    name: "refresh-recent-contacts",
+    type: LaunchType.UserInitiated,
+    context: { openPreferences: true },
+  }).catch(() => undefined);
+}
 
 export function PeopleSearch({ composeFirst = false }: Readonly<{ composeFirst?: boolean }>) {
   return (
@@ -21,6 +32,21 @@ function People({
   composeFirst,
 }: Readonly<{ session?: Session; preview?: ConnectionPreview; composeFirst: boolean }>) {
   const webex = session?.webex;
+  const [showBackgroundRefreshPrompt, setShowBackgroundRefreshPrompt] = useState(false);
+  useEffect(() => {
+    if (!composeFirst || !webex) return;
+    let active = true;
+    void LocalStorage.getItem<string>(backgroundRefreshPromptKey)
+      .then(async (seen) => {
+        if (!active || seen === "true") return;
+        setShowBackgroundRefreshPrompt(true);
+        await LocalStorage.setItem(backgroundRefreshPromptKey, "true").catch(() => undefined);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [composeFirst, webex]);
   const {
     search,
     setSearch,
@@ -57,9 +83,13 @@ function People({
   const emptyDescription = webex && !enabled ? searchPrompt : (error ?? restrictionHint);
 
   const refreshAction = enabled && <Action title="Refresh Results" icon={Icon.ArrowClockwise} onAction={reload} />;
-  const viewActions = webex && query.length > 0 && (
+  const backgroundRefreshAction = composeFirst && webex && (
+    <Action title="Background Refresh Settings" icon={Icon.Clock} onAction={openBackgroundRefreshSettings} />
+  );
+  const viewActions = webex && (query.length > 0 || composeFirst) && (
     <ActionPanel>
       {refreshAction}
+      {backgroundRefreshAction}
       <ManageConnectionAction />
     </ActionPanel>
   );
@@ -81,6 +111,20 @@ function People({
         description={emptyDescription}
         actions={viewActions}
       />
+      {showBackgroundRefreshPrompt && webex && !query && (
+        <List.Item
+          key="background-refresh-prompt"
+          title="Enable Background Refresh"
+          subtitle="Keep recent contacts up to date every five minutes."
+          icon={Icon.Clock}
+          actions={
+            <ActionPanel>
+              <Action title="Enable Background Refresh" icon={Icon.Clock} onAction={openBackgroundRefreshSettings} />
+              <Action title="Dismiss" onAction={() => setShowBackgroundRefreshPrompt(false)} />
+            </ActionPanel>
+          }
+        />
+      )}
       {people.map((person) => {
         const name = personName(person);
         const email = isFullEmail
@@ -111,6 +155,7 @@ function People({
                   {composeFirst && openChat}
                   <ViewProfileAction person={person} webex={webex} photo={avatarImages.get(person.id)} />
                   {refreshAction}
+                  {backgroundRefreshAction}
                   <ManageConnectionAction />
                 </ActionPanel>
               )
