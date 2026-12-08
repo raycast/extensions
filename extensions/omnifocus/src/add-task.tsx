@@ -5,6 +5,7 @@ import { addTask, AddTaskResult } from "./lib/api/add-task";
 import { getProjects } from "./lib/api/list-projects";
 import { listTags } from "./lib/api/list-tags";
 import { ValidateRequirements } from "./lib/components/with-requirements";
+import { getProjectLabel } from "./lib/types/project";
 import { CreateOmniFocusTaskOptions } from "./lib/types/task";
 
 interface FormValues extends CreateOmniFocusTaskOptions {
@@ -68,6 +69,9 @@ function AddTaskForm({ draftValues }: { draftValues?: FormValues }) {
       // would repeat the typed tags on every retry.
       const tags = [...new Set([...(options.tags ?? []), ...parseTagsToCreate(tagsToCreate)])];
 
+      // Adding a task with tags and a project takes a few seconds, so show progress until it's done.
+      const toast = await showToast({ style: Toast.Style.Animated, title: "Adding task…" });
+
       let result: AddTaskResult;
       try {
         result = await addTask({ ...options, tags });
@@ -80,15 +84,16 @@ function AddTaskForm({ draftValues }: { draftValues?: FormValues }) {
       // submitting again would create a second task.
       const warnings = getWarnings(result);
       if (warnings.length === 1) {
-        await showToast({ style: Toast.Style.Failure, ...warnings[0] });
+        toast.style = Toast.Style.Failure;
+        toast.title = warnings[0].title;
+        toast.message = warnings[0].message;
       } else if (warnings.length > 1) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Task added with some details missing",
-          message: warnings.map((warning) => warning.message).join(" "),
-        });
+        toast.style = Toast.Style.Failure;
+        toast.title = "Task added with some details missing";
+        toast.message = warnings.map((warning) => warning.message).join(" ");
       } else {
-        await showToast({ style: Toast.Style.Success, title: "Task added!" });
+        toast.style = Toast.Style.Success;
+        toast.title = "Task added!";
       }
       await popToRoot();
     },
@@ -121,7 +126,7 @@ function AddTaskForm({ draftValues }: { draftValues?: FormValues }) {
       enableDrafts
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Submit" onSubmit={handleSubmit} />
+          <Action.SubmitForm title="Add Task" onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
@@ -138,13 +143,17 @@ function AddTaskForm({ draftValues }: { draftValues?: FormValues }) {
       <Form.DatePicker title="Due Date" {...itemProps.dueDate} id="dueDate" type={Form.DatePicker.Type.Date} />
       <Form.Separator />
       <Form.TagPicker title="Tags" {...itemProps.tags}>
-        {tags?.map((tag) => <Form.TagPicker.Item key={tag} value={tag} title={tag} icon={{ source: Icon.Tag }} />)}
+        {tags?.map((tag) => (
+          <Form.TagPicker.Item key={tag} value={tag} title={tag} icon={{ source: Icon.Tag }} />
+        ))}
       </Form.TagPicker>
       <Form.Description text="If you want to assign tags that don't exist yet, you can add them here. They will be created in OmniFocus." />
       <Form.TextField title="Tags to create" placeholder="tag1,tag2,tag3" {...itemProps.tagsToCreate} />
       <Form.Dropdown title="Projects" {...itemProps.projectId}>
         <Form.Dropdown.Item value="" title="No Project (Inbox)" />
-        {projects?.map((p) => <Form.Dropdown.Item key={p.id} value={p.id} title={p.name} />)}
+        {projects?.map((p) => (
+          <Form.Dropdown.Item key={p.id} value={p.id} title={getProjectLabel(p)} />
+        ))}
       </Form.Dropdown>
       <Form.Separator />
       <Form.TextArea title="Note" {...itemProps.note} />

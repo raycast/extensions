@@ -6,17 +6,23 @@ import { showApiError } from "../lib/feedback";
 import type { ActivityType, Area, ScheduleEvent } from "../lib/schedule-model";
 import {
   allDaySpanOf,
+  groupAcceptsOf,
+  hasShield,
   homeCalendarId,
+  isGroupEvent,
   isRecurring,
   occurrenceTarget,
   parseReach,
   resolveActivity,
   resolveArea,
+  sameIdSet,
+  shieldIds,
   splitOccurrenceId,
 } from "../lib/schedule-model";
 import { localMinutesBetween, localToDate, textLimitError, toLocalDateTime } from "../lib/format";
 import { MAX_SPAN_MINUTES, MIN_SPAN_MINUTES } from "../lib/wire";
 import { ScopeDropdown } from "./scope-dropdown";
+import { ShieldFields } from "./shield-fields";
 import {
   CALENDAR_NONE,
   CalendarFields,
@@ -61,16 +67,33 @@ export function EditForm(props: {
   // A block homed in a calendar we cannot write to cannot be re-homed here.
   // A missing `calendarId` follows the default calendar; null is Reassign only.
   const home = homeCalendarId(event, defaultId);
-  const canPickCalendar = !home || writableIds.has(home);
+  // A group is only a layer on the dial: the server refuses an area, an activity
+  // and a home calendar on it (reassign#2046). Edit Copies edits its copies.
+  const group = isGroupEvent(event);
+  const canEditShield = group && !recurring;
+  const canPickCalendar = !group && (!home || writableIds.has(home));
   const mirrorIds = Array.isArray(event.mirrorCalendarIds) ? event.mirrorCalendarIds : [];
   const knownMirrors = mirrorIds.filter((id) => writableIds.has(id));
   const hiddenMirrors = mirrorIds.filter((id) => !writableIds.has(id));
-  // Only a one-off block keeps mirrors without a home; a series cannot.
-  const mirrorsWithoutHome = home === null && !recurring && !isRecurring(event);
 
   const [showDetails, setShowDetails] = useState(false);
   const [details, setDetails] = useState<Partial<EditFormValues>>({});
   const [calendarValues, setCalendarValues] = useState<CalendarFormValues>({});
+  // The pickers show only the ids that the read names. Keep the others, as the
+  // form keeps the copies that it cannot show.
+  const storedShield = shieldIds(event);
+  const areaIdSet = new Set(areas.map((a) => a.id));
+  const typeIdSet = new Set(activityTypes.map((t) => t.id));
+  const currentShield = {
+    areaIds: storedShield.areaIds.filter((id) => areaIdSet.has(id)),
+    activityTypeIds: storedShield.activityTypeIds.filter((id) => typeIdSet.has(id)),
+  };
+  const hiddenShield = {
+    areaIds: storedShield.areaIds.filter((id) => !areaIdSet.has(id)),
+    activityTypeIds: storedShield.activityTypeIds.filter((id) => !typeIdSet.has(id)),
+  };
+  const shieldWasOn = hasShield(event);
+  const [shield, setShield] = useState({ on: shieldWasOn, ...currentShield });
 
   // A forked day shows no copy styles of its own, but the server pushes its copies
   // with the series map. Read it only when the calendar fields show. This read is
@@ -128,24 +151,39 @@ export function EditForm(props: {
       patch.activityTypeId = values.activityTypeId || null;
     }
     if (values.notes !== currentNotes) patch.notes = values.notes;
+    // Null turns the shield off; {} keeps it on and accepts any block (reassign#2112).
+    if (canEditShield) {
+      if (!shield.on) {
+        if (shieldWasOn) patch.accepts = null;
+      } else if (
+        !shieldWasOn ||
+        !sameIdSet(shield.areaIds, currentShield.areaIds) ||
+        !sameIdSet(shield.activityTypeIds, currentShield.activityTypeIds)
+      ) {
+        patch.accepts = groupAcceptsOf(
+          [...shield.areaIds, ...hiddenShield.areaIds],
+          [...shield.activityTypeIds, ...hiddenShield.activityTypeIds],
+        );
+      }
+    }
+    const reach = recurring ? parseReach(values.scope) : "this";
+    // A split or a fork to Reassign only keeps its copies (reassign#2079); an unlink removes them.
+    const keepsCopies = occurrence !== null && reach !== "all";
     if (canPickCalendar) {
-      const cal = calendarEditFields(values, {
-        calendarId: home,
-        mirrorIds: knownMirrors,
-        hiddenMirrorIds: hiddenMirrors,
-        mirrorStyles,
-      });
+      const cal = calendarEditFields(
+        values,
+        { calendarId: home, mirrorIds: knownMirrors, hiddenMirrorIds: hiddenMirrors, mirrorStyles },
+        { keepsCopies },
+      );
       if (cal.calendarId !== undefined) patch.calendarId = cal.calendarId;
-      // An unlink of the whole series also removes the mirrors, and it takes no mirror field.
-      if (cal.calendarId !== null && cal.mirrorCalendarIds) {
+      // An unlink takes no mirror field.
+      if ((cal.calendarId !== null || keepsCopies) && cal.mirrorCalendarIds) {
         // Keep the mirrors the picker could not show; the server accepts an id
         // that is already on the event and checks only the added ones.
         patch.mirrorCalendarIds = [...cal.mirrorCalendarIds, ...hiddenMirrors];
       }
-      if (cal.calendarId !== null && cal.mirrorStyles) patch.mirrorStyles = cal.mirrorStyles;
+      if ((cal.calendarId !== null || keepsCopies) && cal.mirrorStyles) patch.mirrorStyles = cal.mirrorStyles;
     }
-
-    const reach = recurring ? parseReach(values.scope) : "this";
     // One occurrence takes a new home or copy set, but the copy styles belong
     // to the series: the server refuses `mirrorStyles` on an occurrence id.
     if (occurrence && reach === "this" && patch.mirrorStyles) {
@@ -160,9 +198,45 @@ export function EditForm(props: {
       // The style did not change, only the copy set: the web also drops the map here.
       delete patch.mirrorStyles;
     }
-    // A split to Reassign only cannot keep copies: the new series has no home.
-    // The server reads the series copies, which this row may not show, so always send [].
-    if (occurrence && reach === "future" && patch.calendarId === null) patch.mirrorCalendarIds = [];
+    // Only the series row names the home of every day: a changed day can omit it.
+    const addsCopies = (patch.mirrorCalendarIds?.length ?? 0) > 0;
+    let homeRow: SeriesRow | undefined;
+    if (occurrence && addsCopies && (reach === "this" || (!defaultId && patch.calendarId === undefined))) {
+      const row = await readSeries(occurrence.seriesId, occurrence.date);
+      if (!row.ok) {
+        await showApiError(row);
+        return;
+      }
+      homeRow = row.data;
+    }
+    // The copies of a Reassign-only series that repeats cover every day: the server
+    // refuses a copy set on one day (reassign#2079).
+    if (occurrence && reach === "this" && homeRow?.calendarId === null) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "The copies cover the whole series",
+        message: "Set “Applies to” to “This and all later blocks” or “Every block in the series”.",
+      });
+      return;
+    }
+    // A series with no named home and no default calendar refuses copies (reassign#2079).
+    const unnamedHome = occurrence
+      ? homeRow !== undefined && homeRow.calendarId === undefined
+      : isRecurring(event) && event.calendarId === undefined;
+    if (!defaultId && patch.calendarId === undefined && addsCopies && unnamedHome) {
+      // A split, or a day that shows no home, can name Reassign in the same op, as the form
+      // shows. A day with its own calendar keeps it.
+      const dayHome = typeof event.calendarId === "string";
+      if (occurrence && (reach === "future" || (reach === "this" && !dayHome))) patch.calendarId = null;
+      else if (!(occurrence && reach === "this")) {
+        await showToast({
+          style: Toast.Style.Failure,
+          title: "This series has no calendar",
+          message: "Choose a default calendar in Reassign, or add the copies to “This and all later blocks”.",
+        });
+        return;
+      }
+    }
     // A split replaces an explicit copy set, but a style-only split inherits
     // the series copies. Check that set before replacing its style map too.
     let series: SeriesRow | undefined;
@@ -227,13 +301,28 @@ export function EditForm(props: {
       )}
       <Form.Checkbox
         id="showDetails"
-        label="Show area, activity, calendar, and notes"
+        label={group ? "Show the shield and notes" : "Show area, activity, calendar, and notes"}
         value={showDetails}
         onChange={setShowDetails}
       />
       {showDetails && (
         <>
-          {areas.length > 0 && (
+          {canEditShield && (
+            <ShieldFields
+              areas={areas}
+              activityTypes={activityTypes}
+              value={shield}
+              onChange={(next) => setShield((current) => ({ ...current, ...next }))}
+            />
+          )}
+          {group && recurring && (
+            <Form.Description title="Shield" text="Change the shield of a repeating group in Reassign." />
+          )}
+          {canEditShield && isRecurring(event) && (
+            <Form.Description title="Repeats" text="The shield applies to every day of this group." />
+          )}
+          {group && <Form.Description title="Copies" text="Use Edit Copies… to block time on other calendars." />}
+          {!group && areas.length > 0 && (
             <Form.Dropdown
               id="areaId"
               title="Area"
@@ -251,7 +340,7 @@ export function EditForm(props: {
               ))}
             </Form.Dropdown>
           )}
-          {activityTypes.length > 0 && (
+          {!group && activityTypes.length > 0 && (
             <Form.Dropdown
               id="activityTypeId"
               title="Activity"
@@ -280,8 +369,19 @@ export function EditForm(props: {
               mirrorDefault={calendarValues.mirrorIds ?? knownMirrors}
               styleDefault={calendarValues.mirrorStyle ?? currentStyle}
               allowMixed={currentStyle === MIRROR_STYLE_MIXED}
-              mirrorsWithoutHome={mirrorsWithoutHome}
+              previousHome={home}
+              unlinkRemovesCopies={!occurrence && !recurring && !isRecurring(event)}
               onChange={setCalendarValues}
+            />
+          )}
+          {canPickCalendar && home !== null && calendarValues.calendarId === CALENDAR_NONE && (
+            <Form.Description
+              title="Copies"
+              text={
+                occurrence
+                  ? "With “Every block in the series”, Reassign only also removes the copies."
+                  : "Reassign only also removes the copies."
+              }
             />
           )}
         </>

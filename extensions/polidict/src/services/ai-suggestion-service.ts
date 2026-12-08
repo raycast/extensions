@@ -1,6 +1,8 @@
 import { AI, environment } from "@raycast/api";
-import type { AiPrompt, Group, SuggestionResponse, SupportedLanguage } from "../types";
+import type { AiPrompt, Group, SuggestionResponse, SupportedLanguage, SupportedNativeLanguage } from "../types";
 import { createApiClient } from "../api";
+import { getLanguageDisplayName } from "../utils";
+import { isAiLimitError } from "./ai-quota";
 
 export type AISuggestionSource = "raycast" | "polidict";
 
@@ -22,13 +24,13 @@ function buildGroupsContext(groups: Group[]): string {
 function buildPrompt(
   text: string,
   targetLanguage: SupportedLanguage,
-  nativeLanguage: SupportedLanguage | undefined,
+  nativeLanguage: SupportedNativeLanguage | undefined,
   availableGroups: Group[] = [],
 ): string {
-  const translationPart = nativeLanguage ? ` Translate definitions to ${nativeLanguage.languageName}.` : "";
+  const translationPart = nativeLanguage ? ` Translate definitions to ${getLanguageDisplayName(nativeLanguage)}.` : "";
   const groupsPart = buildGroupsContext(availableGroups);
 
-  return `Define "${text}" in ${targetLanguage.languageName}.${translationPart}${groupsPart}
+  return `Define "${text}" in ${getLanguageDisplayName(targetLanguage)}.${translationPart}${groupsPart}
 Return ONLY valid JSON with this exact structure:
 {"text":"${text}","definitions":[{"definition":"...","translation":"...","examples":["..."]}],"groupIds":["id1","id2"]}
 No markdown, no explanation, just the JSON object.`;
@@ -56,13 +58,14 @@ function parseAIResponse(response: string): SuggestionResponse | undefined {
       }
     }
   }
+  console.error("Failed to parse AI response:", response.substring(0, 200));
   return undefined;
 }
 
 async function getRaycastAISuggestion(
   text: string,
   targetLanguage: SupportedLanguage,
-  nativeLanguage: SupportedLanguage | undefined,
+  nativeLanguage: SupportedNativeLanguage | undefined,
   availableGroups: Group[] = [],
 ): Promise<SuggestionResponse | undefined> {
   const prompt = buildPrompt(text, targetLanguage, nativeLanguage, availableGroups);
@@ -88,17 +91,17 @@ async function getPolidictAISuggestion(
 }
 
 export interface AISuggestionOptions {
-  isPlusUser?: boolean;
+  useServerAI?: boolean;
   availableGroups?: Group[];
 }
 
 export async function getAISuggestion(
   text: string,
   targetLanguage: SupportedLanguage,
-  nativeLanguage: SupportedLanguage | undefined,
+  nativeLanguage: SupportedNativeLanguage | undefined,
   options: AISuggestionOptions = {},
 ): Promise<AISuggestionResult | undefined> {
-  const { isPlusUser = false, availableGroups = [] } = options;
+  const { useServerAI = false, availableGroups = [] } = options;
 
   if (environment.canAccess(AI)) {
     try {
@@ -111,13 +114,14 @@ export async function getAISuggestion(
     }
   }
 
-  if (isPlusUser) {
+  if (useServerAI) {
     try {
       const suggestion = await getPolidictAISuggestion(text, targetLanguage, availableGroups);
       if (suggestion?.definitions?.length) {
         return { suggestion, source: "polidict" };
       }
     } catch (error) {
+      if (isAiLimitError(error)) throw error;
       console.error("Polidict AI suggestion failed:", error);
     }
   }
@@ -125,25 +129,20 @@ export async function getAISuggestion(
   return undefined;
 }
 
-export function canAccessAI(isPlusUser: boolean): boolean {
-  return environment.canAccess(AI) || isPlusUser;
+export function canAccessAI(hasServerAI: boolean): boolean {
+  return environment.canAccess(AI) || hasServerAI;
 }
 
 export async function executeAiPrompt(aiPrompt: AiPrompt): Promise<SuggestionResponse | undefined> {
   if (!environment.canAccess(AI)) {
-    return undefined;
+    throw new Error("Raycast AI is not available");
   }
 
-  try {
-    const prompt = `${aiPrompt.systemMessage}\n\n${aiPrompt.userMessage}`;
-    const response = await AI.ask(prompt, {
-      model: AI.Model["Anthropic_Claude_4.5_Haiku"],
-      creativity: "low",
-    });
+  const prompt = `${aiPrompt.systemMessage}\n\n${aiPrompt.userMessage}`;
+  const response = await AI.ask(prompt, {
+    model: AI.Model["Anthropic_Claude_4.5_Haiku"],
+    creativity: "low",
+  });
 
-    return parseAIResponse(response);
-  } catch (error) {
-    console.error("Raycast AI prompt execution failed:", error);
-    return undefined;
-  }
+  return parseAIResponse(response);
 }
