@@ -12,13 +12,6 @@ import {
   type UpscaleMode,
 } from "bulk-image-upscaler";
 
-export interface ExtensionPreferences {
-  apiKey?: string;
-  defaultMode?: string;
-  defaultTarget?: string;
-  defaultOutputSubfolder?: string;
-}
-
 export type TargetPresetKey = "4k" | "8k" | "print16x20";
 
 export const TARGET_OPTIONS: ReadonlyArray<{
@@ -194,13 +187,38 @@ async function readImageHeaderInfo(filePath: string): Promise<ImageInfo> {
   return readImageInfo(filePath);
 }
 
+const MAX_CONCURRENT_HEADER_READS = 16;
+
+async function mapWithConcurrency<T, R>(
+  items: readonly T[],
+  concurrency: number,
+  worker: (item: T, index: number) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let nextIndex = 0;
+
+  async function runWorker(): Promise<void> {
+    while (nextIndex < items.length) {
+      const currentIndex = nextIndex;
+      nextIndex += 1;
+      results[currentIndex] = await worker(items[currentIndex], currentIndex);
+    }
+  }
+
+  const workerCount = Math.min(concurrency, items.length);
+  await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
+  return results;
+}
+
 export async function loadImageEntriesFromPaths(
   rawPaths: readonly string[],
 ): Promise<LoadedImageEntry[]> {
   const imagePaths = await expandTopLevelPaths(rawPaths);
 
-  return Promise.all(
-    imagePaths.map(async (filePath): Promise<LoadedImageEntry> => {
+  return mapWithConcurrency(
+    imagePaths,
+    MAX_CONCURRENT_HEADER_READS,
+    async (filePath): Promise<LoadedImageEntry> => {
       const fileName = path.basename(filePath);
       try {
         const info = await readImageHeaderInfo(filePath);
@@ -216,7 +234,7 @@ export async function loadImageEntriesFromPaths(
               : "Unable to parse image header.",
         };
       }
-    }),
+    },
   );
 }
 

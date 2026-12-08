@@ -2,6 +2,7 @@ import {
   Action,
   ActionPanel,
   Color,
+  confirmAlert,
   Form,
   getPreferenceValues,
   Icon,
@@ -11,6 +12,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
 import {
   BulkImageUpscaler,
   type ImageInfo,
@@ -18,13 +20,13 @@ import {
   type UpscaleBatchResult,
   type UpscaleMode,
 } from "bulk-image-upscaler";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  type ExtensionPreferences,
   formatBytes,
   getAvailableScalesForMode,
   getModePoliciesList,
   getModePolicy,
+  type LoadedImageEntry,
   loadImageEntriesFromPaths,
   loadSelectedFinderImages,
   resolveOutputDirectory,
@@ -106,19 +108,38 @@ function UpscaleResultsView({
   );
 }
 
+function formatSkippedEntries(
+  entries: readonly LoadedImageEntry[],
+  maxItems = 5,
+): string {
+  const shown = entries.slice(0, maxItems).map((entry) => {
+    const reason = entry.error ?? "Unable to parse image header.";
+    return `• ${entry.fileName}: ${reason}`;
+  });
+  const remaining = entries.length - shown.length;
+  if (remaining > 0) {
+    shown.push(
+      `• ...and ${remaining} more unreadable file${remaining === 1 ? "" : "s"}`,
+    );
+  }
+  return shown.join("\n");
+}
+
 export function UpscaleImagesView({
   initialFiles,
   initialMode,
   initialScale,
 }: UpscaleImagesViewProps) {
-  const preferences = getPreferenceValues<ExtensionPreferences>();
+  const preferences = getPreferenceValues<Preferences>();
   const { push } = useNavigation();
 
   const apiKey = (preferences.apiKey ?? "").trim();
   const hasApiKey = apiKey.length > 0;
 
+  const hasInitialFiles = Boolean(initialFiles && initialFiles.length > 0);
+  const hasUserEditedFilesRef = useRef(hasInitialFiles);
+
   const [files, setFiles] = useState<string[]>(initialFiles ?? []);
-  const [imageInfos, setImageInfos] = useState<ImageInfo[]>([]);
   const [mode, setMode] = useState<UpscaleMode>(() =>
     safeNormalizeMode(initialMode ?? preferences.defaultMode),
   );
@@ -131,47 +152,52 @@ export function UpscaleImagesView({
   const [isBusy, setIsBusy] = useState(false);
   const [quote, setQuote] = useState<QuoteResponse | null>(null);
 
-  useEffect(() => {
-    if (initialFiles && initialFiles.length > 0) {
-      return;
-    }
-    let cancelled = false;
-    void loadSelectedFinderImages().then((entries) => {
-      if (cancelled) {
-        return;
-      }
-      const validPaths = entries
-        .filter((entry) => entry.info !== null)
-        .map((entry) => entry.filePath);
-      if (validPaths.length > 0) {
-        setFiles(validPaths);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [initialFiles]);
+  const { isLoading: isLoadingFinder } = usePromise(
+    loadSelectedFinderImages,
+    [],
+    {
+      execute: !hasInitialFiles,
+      onData: (entries) => {
+        if (hasUserEditedFilesRef.current) {
+          return;
+        }
+        const finderPaths = entries.map((entry) => entry.filePath);
+        if (finderPaths.length > 0) {
+          setFiles(finderPaths);
+        }
+      },
+    },
+  );
 
-  useEffect(() => {
-    let cancelled = false;
-    if (files.length === 0) {
-      setImageInfos([]);
-      return;
-    }
-    void loadImageEntriesFromPaths(files).then((entries) => {
-      if (cancelled) {
-        return;
+  const { data: loadedEntries = [], isLoading: isLoadingEntries } = usePromise(
+    async (selectedFiles: string[]) => {
+      if (selectedFiles.length === 0) {
+        return [];
       }
-      setImageInfos(
-        entries
-          .map((entry) => entry.info)
-          .filter((info): info is ImageInfo => info !== null),
-      );
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [files]);
+      return loadImageEntriesFromPaths(selectedFiles);
+    },
+    [files],
+  );
+
+  const validEntries = useMemo(
+    () => loadedEntries.filter((entry) => entry.info !== null),
+    [loadedEntries],
+  );
+  const invalidEntries = useMemo(
+    () => loadedEntries.filter((entry) => entry.info === null),
+    [loadedEntries],
+  );
+  const validFilePaths = useMemo(
+    () => validEntries.map((entry) => entry.filePath),
+    [validEntries],
+  );
+  const imageInfos = useMemo(
+    () =>
+      validEntries
+        .map((entry) => entry.info)
+        .filter((info): info is ImageInfo => info !== null),
+    [validEntries],
+  );
 
   const activePolicy = getModePolicy(mode);
   const modePolicies = useMemo(() => getModePoliciesList(), []);
@@ -221,13 +247,38 @@ export function UpscaleImagesView({
     const valid = entries
       .filter((entry) => entry.info !== null)
       .map((entry) => entry.filePath);
+    const invalid = entries.filter((entry) => entry.info === null);
     if (valid.length === 0) {
       await showToast({
         style: Toast.Style.Failure,
         title: "No valid images found",
-        message: "Only JPG, PNG, and WebP files are supported.",
+        message:
+          invalid.length > 0
+            ? invalid
+                .slice(0, 3)
+                .map(
+                  (entry) =>
+                    `${entry.fileName}: ${entry.error ?? "Unable to parse image header."}`,
+                )
+                .join(" | ")
+            : "Only JPG, PNG, and WebP files are supported.",
       });
       return null;
+    }
+    if (invalid.length > 0) {
+      const shouldContinue = await confirmAlert({
+        title: `${invalid.length} image${invalid.length === 1 ? "" : "s"} could not be read`,
+        message: `${formatSkippedEntries(invalid)}\n\nContinue with the remaining ${valid.length} valid image${valid.length === 1 ? "" : "s"}?`,
+        primaryAction: {
+          title: `Continue with ${valid.length} Image${valid.length === 1 ? "" : "s"}`,
+        },
+        dismissAction: {
+          title: "Cancel & Fix Selection",
+        },
+      });
+      if (!shouldContinue) {
+        return null;
+      }
     }
     return valid;
   }
@@ -324,14 +375,22 @@ export function UpscaleImagesView({
   }
 
   const resolvedOutputPreview = resolveOutputDirectory(
-    files,
+    validFilePaths,
     outputDirs,
     preferences.defaultOutputSubfolder,
   );
+  const outputDirInfo =
+    outputDirs.length > 0
+      ? `Saving into: ${resolvedOutputPreview}`
+      : isLoadingFinder || isLoadingEntries
+        ? "Calculating default output folder..."
+        : validFilePaths.length === 0
+          ? "Select valid images to preview the default output folder, or choose a custom folder."
+          : `Leave empty to save into: ${resolvedOutputPreview}`;
 
   return (
     <Form
-      isLoading={isBusy}
+      isLoading={isBusy || isLoadingFinder || isLoadingEntries}
       actions={
         <ActionPanel>
           <Action.SubmitForm
@@ -342,16 +401,16 @@ export function UpscaleImagesView({
           <Action
             title="Preview Credit Quote"
             icon={Icon.Coins}
-            shortcut={{ modifiers: ["cmd"], key: "q" }}
+            shortcut={{ modifiers: ["cmd", "shift"], key: "q" }}
             onAction={() => void handlePreviewQuote()}
           />
           <Action
-            title="Configure Api Key"
+            title="Configure API Key"
             icon={Icon.Key}
             onAction={() => void openExtensionPreferences()}
           />
           <Action.OpenInBrowser
-            title="Get Api Key in Dashboard"
+            title="Get API Key in Dashboard"
             url={SITE_URLS.dashboard}
           />
           <Action.OpenInBrowser
@@ -376,10 +435,18 @@ export function UpscaleImagesView({
         canChooseFiles
         value={files}
         onChange={(nextFiles) => {
+          hasUserEditedFilesRef.current = true;
           setFiles(nextFiles);
           setQuote(null);
         }}
       />
+
+      {invalidEntries.length > 0 && (
+        <Form.Description
+          title={`Unreadable Files (${invalidEntries.length})`}
+          text={formatSkippedEntries(invalidEntries)}
+        />
+      )}
 
       <Form.Dropdown
         id="mode"
@@ -437,7 +504,7 @@ export function UpscaleImagesView({
         canChooseFiles={false}
         value={outputDirs}
         onChange={setOutputDirs}
-        info={`Leave empty to save into: ${resolvedOutputPreview}`}
+        info={outputDirInfo}
       />
 
       {quote && (

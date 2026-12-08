@@ -8,16 +8,17 @@ import {
   List,
   useNavigation,
 } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
 import {
   type ImageInfo,
   planUpscale,
   type PlanItem,
   type UpscaleMode,
 } from "bulk-image-upscaler";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
-  type ExtensionPreferences,
   formatBytes,
+  getAvailableScalesForMode,
   getModePoliciesList,
   getModePolicy,
   type LoadedImageEntry,
@@ -37,10 +38,88 @@ interface PlannedRow {
   isBelowTarget: boolean | null;
 }
 
+type SelectionSource = { type: "finder" } | { type: "manual"; paths: string[] };
+
+interface ScaleGroup {
+  scale: number | null;
+  filePaths: string[];
+}
+
+interface BatchScaleRecommendation {
+  scale: number | null;
+  label: string;
+}
+
+function groupRowsByScale(batchRows: readonly PlannedRow[]): ScaleGroup[] {
+  const groups = new Map<number | null, string[]>();
+  for (const row of batchRows) {
+    if (!row.entry.info) {
+      continue;
+    }
+    const scale = row.planItem?.recommendedScale ?? null;
+    const existing = groups.get(scale);
+    if (existing) {
+      existing.push(row.entry.filePath);
+    } else {
+      groups.set(scale, [row.entry.filePath]);
+    }
+  }
+  return Array.from(groups.entries())
+    .sort(([a], [b]) => {
+      if (a === null) return 1;
+      if (b === null) return -1;
+      return a - b;
+    })
+    .map(([scale, filePaths]) => ({ scale, filePaths }));
+}
+
+function computeBatchScale(
+  mode: UpscaleMode,
+  batchRows: readonly PlannedRow[],
+): BatchScaleRecommendation {
+  const policy = getModePolicy(mode);
+  if (policy.scaleSelectionType === "none") {
+    return { scale: null, label: "Auto" };
+  }
+
+  const infos = batchRows
+    .map((row) => row.entry.info)
+    .filter((info): info is ImageInfo => info !== null);
+  const allowedScales = getAvailableScalesForMode(mode, infos);
+  if (allowedScales.length === 0) {
+    return { scale: null, label: "Exceeds Mode Cap" };
+  }
+
+  const neededScales = batchRows
+    .map((row) => row.planItem?.recommendedScale ?? null)
+    .filter((scale): scale is number => scale !== null && scale > 0);
+  if (neededScales.length === 0) {
+    return { scale: allowedScales[0], label: `${allowedScales[0]}x` };
+  }
+
+  const maxNeeded = Math.max(...neededScales);
+  const allEqual = neededScales.every((scale) => scale === maxNeeded);
+  const matchingScale = allowedScales.find((scale) => scale >= maxNeeded);
+  if (matchingScale !== undefined) {
+    return {
+      scale: matchingScale,
+      label: allEqual
+        ? `${matchingScale}x`
+        : `${matchingScale}x — Highest Needed`,
+    };
+  }
+
+  const cappedScale = allowedScales[allowedScales.length - 1];
+  return {
+    scale: cappedScale,
+    label: `${cappedScale}x — Capped for Batch`,
+  };
+}
+
 function SelectImagesForPlanForm({
   onSelect,
 }: {
-  onSelect: (paths: string[]) => Promise<void>;
+  onSelect: (paths: string[]) => void;
 }) {
   const { pop } = useNavigation();
   const [selectedPaths, setSelectedPaths] = useState<string[]>([]);
@@ -49,7 +128,7 @@ function SelectImagesForPlanForm({
     if (selectedPaths.length === 0) {
       return;
     }
-    void onSelect(selectedPaths);
+    onSelect(selectedPaths);
     pop();
   }
 
@@ -81,11 +160,10 @@ function SelectImagesForPlanForm({
 }
 
 export default function PlanUpscaleCommand() {
-  const preferences = getPreferenceValues<ExtensionPreferences>();
+  const preferences = getPreferenceValues<Preferences>();
   const { push } = useNavigation();
 
-  const [entries, setEntries] = useState<LoadedImageEntry[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [source, setSource] = useState<SelectionSource>({ type: "finder" });
   const [target, setTarget] = useState<TargetPresetKey>(() =>
     safeNormalizeTarget(preferences.defaultTarget),
   );
@@ -93,29 +171,31 @@ export default function PlanUpscaleCommand() {
     safeNormalizeMode(preferences.defaultMode),
   );
 
-  async function refreshSelection() {
-    setIsLoading(true);
-    try {
-      const loaded = await loadSelectedFinderImages();
-      setEntries(loaded);
-    } finally {
-      setIsLoading(false);
+  const {
+    data: entries = [],
+    isLoading,
+    revalidate,
+  } = usePromise(
+    async (currentSource: SelectionSource) => {
+      if (currentSource.type === "finder") {
+        return loadSelectedFinderImages();
+      }
+      return loadImageEntriesFromPaths(currentSource.paths);
+    },
+    [source],
+  );
+
+  function refreshSelection() {
+    if (source.type === "finder") {
+      void revalidate();
+    } else {
+      setSource({ type: "finder" });
     }
   }
 
-  async function loadManualPaths(paths: string[]) {
-    setIsLoading(true);
-    try {
-      const loaded = await loadImageEntriesFromPaths(paths);
-      setEntries(loaded);
-    } finally {
-      setIsLoading(false);
-    }
+  function loadManualPaths(paths: string[]) {
+    setSource({ type: "manual", paths });
   }
-
-  useEffect(() => {
-    void refreshSelection();
-  }, []);
 
   const validInfos = useMemo(
     () =>
@@ -164,20 +244,42 @@ export default function PlanUpscaleCommand() {
     return lines.join("\n");
   }, [plan]);
 
+  const selectedValidRows = useMemo(
+    () => rows.filter((row) => row.entry.info !== null),
+    [rows],
+  );
+
   const selectedValidPaths = useMemo(
+    () => selectedValidRows.map((row) => row.entry.filePath),
+    [selectedValidRows],
+  );
+
+  const belowTargetRows = useMemo(
     () =>
-      entries
-        .filter((entry) => entry.info !== null)
-        .map((entry) => entry.filePath),
-    [entries],
+      rows.filter(
+        (row) => row.entry.info !== null && row.isBelowTarget === true,
+      ),
+    [rows],
   );
 
   const belowTargetPaths = useMemo(
-    () =>
-      rows
-        .filter((row) => row.entry.info !== null && row.isBelowTarget === true)
-        .map((row) => row.entry.filePath),
-    [rows],
+    () => belowTargetRows.map((row) => row.entry.filePath),
+    [belowTargetRows],
+  );
+
+  const belowTargetScaleGroups = useMemo(
+    () => groupRowsByScale(belowTargetRows),
+    [belowTargetRows],
+  );
+
+  const belowTargetBatchScale = useMemo(
+    () => computeBatchScale(mode, belowTargetRows),
+    [mode, belowTargetRows],
+  );
+
+  const allSelectedBatchScale = useMemo(
+    () => computeBatchScale(mode, selectedValidRows),
+    [mode, selectedValidRows],
   );
 
   const modePolicies = useMemo(() => getModePoliciesList(), []);
@@ -233,7 +335,7 @@ export default function PlanUpscaleCommand() {
                 url={SITE_URLS.resolutionScaler}
               />
               <Action.OpenInBrowser
-                title="Open 4k Image Upscaler"
+                title="Open 4K Image Upscaler"
                 url={SITE_URLS.fourK}
               />
             </ActionPanel>
@@ -323,14 +425,87 @@ export default function PlanUpscaleCommand() {
               actions={
                 <ActionPanel>
                   <ActionPanel.Section title="Upscale">
-                    {belowTargetPaths.length > 0 && (
+                    {belowTargetScaleGroups.length === 1 && (
                       <Action
-                        title={`Upscale Below Target Images (${belowTargetPaths.length})`}
+                        title={`Upscale Below Target Images (${belowTargetPaths.length} at ${belowTargetBatchScale.label})`}
                         icon={Icon.Wand}
                         onAction={() =>
                           push(
                             <UpscaleImagesView
                               initialFiles={belowTargetPaths}
+                              initialMode={mode}
+                              initialScale={belowTargetScaleGroups[0].scale}
+                            />,
+                          )
+                        }
+                      />
+                    )}
+                    {belowTargetScaleGroups.length > 1 && (
+                      <>
+                        <ActionPanel.Submenu
+                          title={`Upscale Below Target by Scale (${belowTargetScaleGroups.length} Groups)`}
+                          icon={Icon.Wand}
+                        >
+                          {belowTargetScaleGroups.map((group) => (
+                            <Action
+                              key={String(group.scale)}
+                              title={
+                                group.scale === null
+                                  ? `Auto (${group.filePaths.length} ${group.filePaths.length === 1 ? "Image" : "Images"})`
+                                  : `Upscale ${group.filePaths.length} ${group.filePaths.length === 1 ? "Image" : "Images"} at ${group.scale}x`
+                              }
+                              icon={Icon.Wand}
+                              onAction={() =>
+                                push(
+                                  <UpscaleImagesView
+                                    initialFiles={group.filePaths}
+                                    initialMode={mode}
+                                    initialScale={group.scale}
+                                  />,
+                                )
+                              }
+                            />
+                          ))}
+                        </ActionPanel.Submenu>
+                        <Action
+                          title={`Upscale All Below Target (${belowTargetPaths.length} at ${belowTargetBatchScale.label})`}
+                          icon={Icon.Layers}
+                          onAction={() =>
+                            push(
+                              <UpscaleImagesView
+                                initialFiles={belowTargetPaths}
+                                initialMode={mode}
+                                initialScale={belowTargetBatchScale.scale}
+                              />,
+                            )
+                          }
+                        />
+                      </>
+                    )}
+                    {selectedValidPaths.length > 0 &&
+                      belowTargetPaths.length !== selectedValidPaths.length && (
+                        <Action
+                          title={`Upscale All Selected Images (${selectedValidPaths.length} at ${allSelectedBatchScale.label})`}
+                          icon={Icon.Layers}
+                          onAction={() =>
+                            push(
+                              <UpscaleImagesView
+                                initialFiles={selectedValidPaths}
+                                initialMode={mode}
+                                initialScale={allSelectedBatchScale.scale}
+                              />,
+                            )
+                          }
+                        />
+                      )}
+                    {entry.info && selectedValidPaths.length > 1 && (
+                      <Action
+                        title={`Upscale This Image (${recommendedScale === null ? "Auto" : `${recommendedScale}x`})`}
+                        icon={Icon.Image}
+                        onAction={() =>
+                          push(
+                            <UpscaleImagesView
+                              initialFiles={[entry.filePath]}
                               initialMode={mode}
                               initialScale={recommendedScale}
                             />,
@@ -338,22 +513,6 @@ export default function PlanUpscaleCommand() {
                         }
                       />
                     )}
-                    {selectedValidPaths.length > 0 &&
-                      belowTargetPaths.length !== selectedValidPaths.length && (
-                        <Action
-                          title={`Upscale All Selected Images (${selectedValidPaths.length})`}
-                          icon={Icon.Layers}
-                          onAction={() =>
-                            push(
-                              <UpscaleImagesView
-                                initialFiles={selectedValidPaths}
-                                initialMode={mode}
-                                initialScale={recommendedScale}
-                              />,
-                            )
-                          }
-                        />
-                      )}
                     <ActionPanel.Submenu
                       title={`Switch AI Mode (${activePolicy.modeName})`}
                       icon={Icon.Layers}
@@ -405,7 +564,7 @@ export default function PlanUpscaleCommand() {
                       url={SITE_URLS.resolutionScaler}
                     />
                     <Action.OpenInBrowser
-                      title="Open 4k Image Upscaler"
+                      title="Open 4K Image Upscaler"
                       url={SITE_URLS.fourK}
                     />
                   </ActionPanel.Section>

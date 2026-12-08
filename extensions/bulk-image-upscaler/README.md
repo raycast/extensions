@@ -11,7 +11,7 @@ Select one or more JPG, PNG, or WebP images (or a folder) in Finder and run **Pl
 - Recommends the smallest clean scale factor that respects each mode's output megapixel cap.
 - Jump directly to **Batch Upscale Images** with your selected files, mode, and recommended scale prefilled, or open the [online resolution scaler](https://www.bulkimageupscaler.com/resolution-scaler) / [4K image upscaler](https://www.bulkimageupscaler.com/4k-image-upscaler) in your browser.
 
-### 2. Batch Upscale Images (Personal API Key)
+### 2. Batch Upscale Images (Account & Personal API Key)
 - Pre-populates files from Finder or lets you pick multiple images in the form.
 - **Preview Credit Quote** checks exact credit cost and estimated output dimensions before charging.
 - **Run Batch Upscale** uploads the batch, saves results to a local subfolder (default: `upscaled/`), and shows per-image status with one-click **Show in Finder** and **Open Output Folder** actions.
