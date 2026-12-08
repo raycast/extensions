@@ -40,5 +40,7 @@ If a command says **Open Bevia, then try again**, the Bevia app isn't running. O
 - The extension talks only to the Bevia app on this computer (`127.0.0.1`). It cannot be pointed at another address.
 - It collects nothing and sends nothing anywhere else. There is no analytics.
 - Its key is kept in Raycast's own encrypted storage for this extension.
+- Before it sends that key, it asks your computer which program is listening on Bevia's port, and sends the key
+  only when that program is Bevia. If another program has taken the port, nothing is sent.
 - Ask Bevia has Bevia write the answer with the AI you chose in the Bevia app, under the limits you set there.
   Brief Me, Check Selected Text, Keep in Bevia and Show Bevia Status make no AI call for an answer.

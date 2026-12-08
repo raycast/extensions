@@ -2,7 +2,7 @@
 
 import { Action, ActionPanel, Detail, Icon, Keyboard, type LaunchProps, useNavigation } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { Gate, problemMd, TextForm } from "./lib/gate";
+import { Gate, isUnpaired, problemMd, TextForm, useReconnect } from "./lib/gate";
 import { tool, type Linked } from "./lib/link";
 import { askReply, linesMd, listMd, quoteMd, type AskReply } from "./lib/replies";
 
@@ -32,7 +32,11 @@ function answerMd(question: string, r: Extract<AskReply, { kind: "answer" }>): s
   return parts.join("\n\n");
 }
 
-async function ask(link: Linked, question: string, picked?: Picked): Promise<{ md: string; reply?: AskReply }> {
+async function ask(
+  link: Linked,
+  question: string,
+  picked?: Picked,
+): Promise<{ md: string; reply?: AskReply; unpaired?: boolean }> {
   try {
     const reply = askReply(
       await tool(link, "bevia_ask", {
@@ -49,21 +53,25 @@ async function ask(link: Linked, question: string, picked?: Picked): Promise<{ m
     }
     return { md: answerMd(question, reply), reply };
   } catch (e) {
-    return { md: problemMd(e) };
+    return { md: problemMd(e), unpaired: isUnpaired(e) };
   }
 }
 
-function Answer({ link, question, picked }: { link: Linked; question: string; picked?: Picked }) {
+/** `title` is set only when this screen is pushed: at the command's root Raycast shows the command's own title. */
+function Answer(props: { link: Linked; question: string; picked?: Picked; title?: string }) {
+  const { question, picked } = props;
   const { push } = useNavigation();
+  const { link, reconnect } = useReconnect(props.link);
   const { data, isLoading, revalidate } = usePromise(ask, [link, question, picked]);
   const reply = data?.reply;
   return (
     <Detail
       isLoading={isLoading}
-      navigationTitle="Ask Bevia"
+      navigationTitle={props.title}
       markdown={data?.md ?? ""}
       actions={
         <ActionPanel>
+          {data?.unpaired ? <Action title="Connect Again" icon={Icon.Link} onAction={reconnect} /> : null}
           {reply?.kind === "clarify"
             ? reply.choices.map((c, i) => (
                 <Action
@@ -74,6 +82,7 @@ function Answer({ link, question, picked }: { link: Linked; question: string; pi
                     push(
                       <Answer
                         link={link}
+                        title="Ask Bevia"
                         question={question}
                         picked={{ answers: reply.id, chosen: c.value, attempts_used: reply.attemptsUsed }}
                       />,
@@ -103,7 +112,7 @@ function AskForm({ link }: { link: Linked }) {
       title="Question"
       placeholder="What did I decide about…"
       submit="Ask Bevia"
-      onSubmit={(q) => push(<Answer link={link} question={q} />)}
+      onSubmit={(q) => push(<Answer link={link} title="Ask Bevia" question={q} />)}
     />
   );
 }

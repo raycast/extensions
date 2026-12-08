@@ -1,7 +1,7 @@
 // What every command shows before it can do its work: Bevia isn't open, or Raycast isn't connected to it yet.
 
-import { Action, ActionPanel, Detail, Form, Icon, showToast, Toast } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { Action, ActionPanel, Detail, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
+import { showFailureToast, useForm, usePromise } from "@raycast/utils";
 import { useState } from "react";
 import {
   BeviaError,
@@ -32,8 +32,7 @@ async function settle(handoff?: Handoff): Promise<Link> {
       await showToast({ style: Toast.Style.Success, title: "Connected to Bevia" });
       return link;
     } catch (e) {
-      const message = e instanceof BeviaError ? e.message : undefined;
-      await showToast({ style: Toast.Style.Failure, title: "Not connected", message });
+      await showFailureToast(e, { title: "Not connected" });
     }
   }
   return resolveLink();
@@ -54,38 +53,37 @@ export function Closed({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-/** Bevia is open; Raycast has no key for it. One code, typed once. */
-export function Connect({ onDone }: { onDone: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | undefined>();
+/** A typed box must hold more than spaces. */
+const typed = (line: string) => (v: string | undefined) => (v && v.trim() ? undefined : line);
 
-  async function submit(values: { code: string }) {
-    const code = values.code.trim();
-    if (!code) {
-      setError("Type the code Bevia shows");
-      return;
-    }
-    setBusy(true);
-    try {
-      await connectWithCode(code);
-      await showToast({ style: Toast.Style.Success, title: "Connected to Bevia" });
-      onDone();
-    } catch (e) {
-      const line = e instanceof BeviaError ? e.message : "Bevia didn't accept that code.";
-      if (e instanceof BeviaError && e.link === "closed") onDone();
-      else await showToast({ style: Toast.Style.Failure, title: "Not connected", message: line });
-    } finally {
-      setBusy(false);
-    }
-  }
+/** Bevia is open; Raycast has no key for it. One code, typed once. `onDone` gets the new link, or nothing when the
+ *  code wasn't needed after all (Bevia closed meanwhile). `title` is set only when this screen is pushed. */
+export function Connect({ onDone, title }: { onDone: (link?: Link) => void; title?: string }) {
+  const [busy, setBusy] = useState(false);
+  const { handleSubmit, itemProps } = useForm<{ code: string }>({
+    validation: { code: typed("Type the code Bevia shows") },
+    async onSubmit(values) {
+      setBusy(true);
+      try {
+        const link = await connectWithCode(values.code.trim());
+        await showToast({ style: Toast.Style.Success, title: "Connected to Bevia" });
+        onDone(link);
+      } catch (e) {
+        if (e instanceof BeviaError && e.link === "closed") onDone();
+        else await showFailureToast(e, { title: "Not connected" });
+      } finally {
+        setBusy(false);
+      }
+    },
+  });
 
   return (
     <Form
       isLoading={busy}
-      navigationTitle="Connect Raycast to Bevia"
+      navigationTitle={title}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Connect" icon={Icon.Link} onSubmit={submit} />
+          <Action.SubmitForm title="Connect" icon={Icon.Link} onSubmit={handleSubmit} />
           <Action.OpenInBrowser title="Get Bevia" url={GET_BEVIA} />
         </ActionPanel>
       }
@@ -94,17 +92,31 @@ export function Connect({ onDone }: { onDone: () => void }) {
         title="Connect once"
         text={`In the Bevia app, open ${CODE_PLACE}, and press Show a code. Then type the code here.`}
       />
-      <Form.TextField
-        id="code"
-        title="Code"
-        placeholder="The code Bevia shows"
-        error={error}
-        onChange={() => setError(undefined)}
-        autoFocus
-      />
+      <Form.TextField {...itemProps.code} title="Code" placeholder="The code Bevia shows" autoFocus />
     </Form>
   );
 }
+
+/** For a screen that holds the person's words: when Bevia no longer knows Raycast's key, `reconnect` opens the code
+ *  screen on top, and once connected the screen carries on with the new link. Nothing typed is lost. */
+export function useReconnect(initial: Linked): { link: Linked; reconnect: () => void } {
+  const { push, pop } = useNavigation();
+  const [link, setLink] = useState<Linked>(initial);
+  const reconnect = () =>
+    push(
+      <Connect
+        title="Connect Raycast to Bevia"
+        onDone={(next) => {
+          pop();
+          if (next?.state === "linked") setLink(next);
+        }}
+      />,
+    );
+  return { link, reconnect };
+}
+
+/** True when an error means Bevia no longer knows Raycast's key. */
+export const isUnpaired = (e: unknown): boolean => e instanceof BeviaError && e.link === "unpaired";
 
 /** Runs a command's own screen once Bevia is open and connected. */
 export function Gate({
@@ -120,16 +132,17 @@ export function Gate({
   const revalidate = () => (first && handoff ? setFirst(false) : again());
   if (!link) return isLoading ? <Detail isLoading markdown="" /> : <Closed onRetry={revalidate} />;
   if (link.state === "closed") return <Closed onRetry={revalidate} />;
-  if (link.state === "unpaired") return <Connect onDone={revalidate} />;
+  if (link.state === "unpaired") return <Connect onDone={() => revalidate()} />;
   return children(link, revalidate);
 }
 
 /** A line shown in place of a result, with a way to try again. */
 export function problemMd(e: unknown): string {
   const line = e instanceof BeviaError ? e.message : "Bevia couldn't answer that just now. Try again in a moment.";
-  return e instanceof BeviaError && e.link === "closed"
-    ? `# Open Bevia, then try again\n\nBevia isn't open on this computer.\n\nNo Bevia yet? It is a free app for Mac and Windows: [bevia.co](${GET_BEVIA})`
-    : line;
+  if (e instanceof BeviaError && e.link === "closed") {
+    return `# Open Bevia, then try again\n\nBevia isn't open on this computer.\n\nNo Bevia yet? It is a free app for Mac and Windows: [bevia.co](${GET_BEVIA})`;
+  }
+  return isUnpaired(e) ? `${line}\n\nPress Enter to connect again. What you typed is kept.` : line;
 }
 
 /** One box to type into, used when a command has nothing to start from. */
@@ -139,30 +152,19 @@ export function TextForm(props: {
   submit: string;
   onSubmit: (text: string) => void;
 }) {
-  const [error, setError] = useState<string | undefined>();
+  const { handleSubmit, itemProps } = useForm<{ text: string }>({
+    validation: { text: typed("Type something first") },
+    onSubmit: (v) => props.onSubmit(v.text.trim()),
+  });
   return (
     <Form
       actions={
         <ActionPanel>
-          <Action.SubmitForm
-            title={props.submit}
-            onSubmit={(v: { text: string }) => {
-              const text = v.text.trim();
-              if (text) props.onSubmit(text);
-              else setError("Type something first");
-            }}
-          />
+          <Action.SubmitForm title={props.submit} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
-      <Form.TextArea
-        id="text"
-        title={props.title}
-        placeholder={props.placeholder}
-        error={error}
-        onChange={() => setError(undefined)}
-        autoFocus
-      />
+      <Form.TextArea {...itemProps.text} title={props.title} placeholder={props.placeholder} autoFocus />
     </Form>
   );
 }

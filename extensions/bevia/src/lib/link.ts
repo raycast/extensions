@@ -3,7 +3,7 @@
 // extension, never in a file or a setting.
 
 import { LocalStorage } from "@raycast/api";
-import { findRunningBevia } from "./discover";
+import { findRunningBevia, trusted } from "./discover";
 import { call } from "./http";
 import { mcpCall } from "./replies";
 
@@ -55,11 +55,14 @@ async function drop(token: string): Promise<void> {
   await LocalStorage.setItem(STORE, JSON.stringify(all));
 }
 
-/** Does Bevia still know this key? */
+/** Does Bevia still know this key? Only a 401 or 403 from Bevia itself means no: a key is forgotten only then. A
+ *  server error, a timeout, or a port the computer can't confirm is Bevia's is "unreachable", and the key is kept. */
 async function keyState(port: number, token: string): Promise<"linked" | "rejected" | "unreachable"> {
+  if (!(await trusted(port))) return "unreachable";
   try {
     const res = await call(port, "GET", "/whoami", undefined, token, 5000);
-    return res.status >= 200 && res.status < 300 ? "linked" : "rejected";
+    if (res.status >= 200 && res.status < 300) return "linked";
+    return res.status === 401 || res.status === 403 ? "rejected" : "unreachable";
   } catch {
     return "unreachable";
   }
@@ -70,6 +73,7 @@ export async function resolveLink(): Promise<Link> {
   const ports = await findRunningBevia();
   if (ports.length === 0) return { state: "closed" };
   const keys = await saved();
+  let unreachable = false;
   for (const port of ports) {
     // The key Bevia handed over works in every World; a key made with a code belongs to one World's port.
     for (const token of [keys[APP_KEY], keys[String(port)]]) {
@@ -77,8 +81,11 @@ export async function resolveLink(): Promise<Link> {
       const state = await keyState(port, token);
       if (state === "linked") return { state: "linked", port, token };
       if (state === "rejected" && token !== keys[APP_KEY]) await drop(token);
+      if (state === "unreachable") unreachable = true;
     }
   }
+  // A saved key Bevia couldn't check just now is kept, and the person is asked to try again rather than connect again.
+  if (unreachable) return { state: "closed" };
   return { state: "unpaired", port: ports[0] };
 }
 
@@ -139,16 +146,20 @@ export async function forget(link: Linked): Promise<void> {
 
 /** One call to Bevia. Throws a BeviaError with a line to show when it can't be sent. */
 export async function tool(link: Linked, name: string, args: Record<string, unknown>): Promise<unknown> {
+  // The key goes only to a port the computer confirms is Bevia's, checked again on every call.
+  if (!(await trusted(link.port))) throw new BeviaError(CLOSED_LINE, "closed");
   let res;
   try {
     res = await call(link.port, "POST", "/mcp", mcpCall(rpcId++, name, args), link.token);
   } catch {
     throw new BeviaError(CLOSED_LINE, "closed");
   }
-  if (res.status === 401) {
-    if ((await keyState(link.port, link.token)) === "linked") {
+  if (res.status === 401 || res.status === 403) {
+    const state = await keyState(link.port, link.token);
+    if (state === "linked") {
       throw new BeviaError(`Bevia knows Raycast, but doesn't let it do that. You can change that in ${KEYS_PLACE}.`);
     }
+    if (state === "unreachable") throw new BeviaError("Bevia couldn't answer that just now. Try again in a moment.");
     await drop(link.token);
     throw new BeviaError(`${NOT_CONNECTED_LINE} Its key ended or was turned off.`, "unpaired");
   }

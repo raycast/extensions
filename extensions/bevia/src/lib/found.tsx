@@ -3,7 +3,7 @@
 
 import { Action, ActionPanel, Detail, Icon } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { problemMd } from "./gate";
+import { isUnpaired, problemMd, useReconnect } from "./gate";
 import { tool, type Linked } from "./link";
 import { foundReply, groupsMd, listMd, quoteMd } from "./replies";
 
@@ -18,14 +18,17 @@ interface Props {
   nothing: string;
 }
 
-async function load(p: Props): Promise<string> {
-  const head = `# ${p.heading}\n\n${quoteMd(p.words)}`;
-  let reply;
+async function load(p: Props, link: Linked): Promise<{ md: string; unpaired?: boolean }> {
   try {
-    reply = foundReply(await tool(p.link, p.door.name, { [p.door.field]: p.words }));
+    return { md: await found(p, link) };
   } catch (e) {
-    return problemMd(e);
+    return { md: problemMd(e), unpaired: isUnpaired(e) };
   }
+}
+
+async function found(p: Props, link: Linked): Promise<string> {
+  const head = `# ${p.heading}\n\n${quoteMd(p.words)}`;
+  const reply = foundReply(await tool(link, p.door.name, { [p.door.field]: p.words }));
   if (reply.kind === "unavailable") return `${head}\n\n${reply.reason}`;
   const parts = [head];
   if (reply.near.length > 0) parts.push(`## ${p.nearTitle}\n\n*${p.nearNote}*\n\n${listMd(reply.near)}`);
@@ -37,14 +40,16 @@ async function load(p: Props): Promise<string> {
 }
 
 export function Found(props: Props) {
-  const { data, isLoading, revalidate } = usePromise(load, [props]);
+  const { link, reconnect } = useReconnect(props.link);
+  const { data, isLoading, revalidate } = usePromise(load, [props, link]);
   return (
     <Detail
       isLoading={isLoading}
-      markdown={data ?? ""}
+      markdown={data?.md ?? ""}
       actions={
         <ActionPanel>
-          {data ? <Action.CopyToClipboard title="Copy Result" content={data} /> : null}
+          {data?.unpaired ? <Action title="Connect Again" icon={Icon.Link} onAction={reconnect} /> : null}
+          {data && !data.unpaired ? <Action.CopyToClipboard title="Copy Result" content={data.md} /> : null}
           <Action title="Look Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
         </ActionPanel>
       }

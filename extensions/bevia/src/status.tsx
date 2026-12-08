@@ -3,11 +3,11 @@
 
 import { Action, ActionPanel, Alert, confirmAlert, Icon, type LaunchProps, List, showToast, Toast } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { Gate, handoffOf } from "./lib/gate";
+import { Gate, handoffOf, isUnpaired } from "./lib/gate";
 import { BeviaError, forget, GET_BEVIA, KEYS_PLACE, tool, type Linked } from "./lib/link";
 import { otherWorlds, read, statusReply, type StatusReply } from "./lib/replies";
 
-async function load(link: Linked): Promise<{ status: StatusReply; worlds: string[] }> {
+async function load(link: Linked): Promise<{ status: StatusReply; worlds: string[]; unpaired?: boolean }> {
   try {
     const status = statusReply(await tool(link, "bevia_status", {}));
     // Not every connection may switch Worlds. One that may not simply shows no others.
@@ -20,6 +20,7 @@ async function load(link: Linked): Promise<{ status: StatusReply; worlds: string
     return {
       status: { world: null, waiting: null, countedAt: null, publishedAt: null, hasPublished: false, problem },
       worlds: [],
+      unpaired: isUnpaired(e),
     };
   }
 }
@@ -63,6 +64,8 @@ function Status({ link, recheck }: { link: Linked; recheck: () => void }) {
 
   const actions = (
     <ActionPanel>
+      {/* Bevia no longer knows Raycast's key: back to the code screen. Status holds nothing typed. */}
+      {data?.unpaired ? <Action title="Connect Again" icon={Icon.Link} onAction={recheck} /> : null}
       <Action title="Look Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
       <Action.OpenInBrowser title="Open Bevia Website" url={GET_BEVIA} />
       <Action
