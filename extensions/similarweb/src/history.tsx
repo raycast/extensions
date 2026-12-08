@@ -85,16 +85,18 @@ export default function Command() {
           />
         ))}
       </List.Section>
-      <List.EmptyView
-        icon={Icon.Clock}
-        title="No Stored Website History"
-        description="The Similarweb extension is being retired. There are no snapshots to copy."
-        actions={
-          <ActionPanel>
-            <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
-          </ActionPanel>
-        }
-      />
+      {snapshots.length === 0 && (
+        <List.EmptyView
+          icon={Icon.Clock}
+          title="No Stored Website History"
+          description="The Similarweb extension is being retired. There are no snapshots to copy."
+          actions={
+            <ActionPanel>
+              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+            </ActionPanel>
+          }
+        />
+      )}
     </List>
   );
 }
