@@ -1,6 +1,6 @@
 # Jira Changelog
 
-## [Fix sprint rate limiting] - {PR_MERGE_DATE}
+## [Fix sprint rate limiting] - 2026-12-08
 
 - Load sprint details a few at a time on the Create Issue form instead of all at once, so large sprint lists no longer trip Jira's rate limit, which could also stop assignees from loading (#29015).
 - Skip sprints whose details fail to load instead of failing the whole sprint dropdown.
