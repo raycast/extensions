@@ -1,5 +1,9 @@
 # X Search Changelog
 
+## [Past Dates Only] - {PR_MERGE_DATE}
+
+- In Advanced Search, the From and To dates now stop at today, so the date suggestions no longer offer days in the future.
+
 ## [Initial Version] - 2026-12-08
 
 - Run Advanced Search to search X posts by words, language, accounts, replies, links, engagement, and dates, and open the search on x.com in any results tab.
