@@ -120,7 +120,7 @@ export default function CheckoutPullRequestForm({ pullRequest }: CheckoutPullReq
           await execFileAsync("git", ["fetch", baseUrl, `refs/pull/${pullRequest.number}/head`], { cwd: targetDir });
           await execFileAsync("git", ["switch", "--detach", "FETCH_HEAD"], { cwd: targetDir });
 
-          successMessage = `Checked out PR #${pullRequest.number} on a detached HEAD (git switch -c <name> to keep work)`;
+          successMessage = `Checked out PR #${pullRequest.number} (detached HEAD)`;
         }
 
         await open(targetDir);
@@ -181,7 +181,7 @@ export default function CheckoutPullRequestForm({ pullRequest }: CheckoutPullReq
       <Form.Dropdown
         {...itemProps.checkoutTool}
         title="Checkout Tool"
-        info="Git uses your existing git credentials and checks out the pull request on a detached HEAD. The GitHub CLI uses the account gh is signed into and creates a local branch."
+        info="Git uses your existing git credentials and checks out the pull request on a detached HEAD (run git switch -c <name> to keep work on a branch). The GitHub CLI uses the account gh is signed into and creates a local branch."
         storeValue
       >
         {ACCEPTABLE_CLONE_TOOLS.map((tool) => (
