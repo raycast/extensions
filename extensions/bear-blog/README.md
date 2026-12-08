@@ -20,6 +20,6 @@ Each key connects one blog. See the [Bear Blog API guide](https://docs.bearblog.
 
 Raycast displays a Markdown reading view. Open the web preview to see Bear's rendering of your theme, HTML, and LaTeX.
 
-## Preview
+## Screenshot credits
 
-The [16-second recording](media/bear-blog-demo.mp4) shows a photo uploaded to Bear Blog, opened in Browse Images, and identified by filename in Ask Bear Blog. The screenshots feature Yosemite photography by the National Park Service, including Cindy Jacoby, Bob Roney, and Christine Fey. [Yosemite photographs](https://www.nps.gov/yose/index.htm)
+The screenshots feature Yosemite photography by the National Park Service, including Cindy Jacoby, Bob Roney, and Christine Fey. [Yosemite photographs](https://www.nps.gov/yose/index.htm)
