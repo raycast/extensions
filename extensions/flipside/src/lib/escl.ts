@@ -90,6 +90,19 @@ export async function discoverScanner(host: string | undefined, signal: AbortSig
 }
 
 const DNS_SD = "/usr/bin/dns-sd";
+const DNS_SD_TXT_GRACE_MS = 500;
+const ADF_STATUS_TIMEOUT_MS = 3000;
+
+function buildEsclBase(address: string, port: string | number, rs?: string): string {
+  const path = (rs ?? "eSCL").trim().replace(/^\/+|\/+$/g, "");
+  return path ? `http://${address}:${port}/${path}` : `http://${address}:${port}`;
+}
+
+function parseDnsSdRs(line: string): string | undefined {
+  const m = /(?:^|\s)rs=((?:\\.|[^\s])*)/.exec(line);
+  if (!m) return undefined;
+  return m[1].replace(/\\032/g, " ").replace(/\\(.)/g, "$1");
+}
 
 /** Run `dns-sd`, scanning stdout line-by-line until `match` returns a value. */
 function dnsSd<T>(
@@ -134,6 +147,76 @@ function dnsSd<T>(
   });
 }
 
+/** Resolve an eSCL service via `dns-sd -L`, capturing both host/port and the TXT `rs` path. */
+function dnsSdResolve(
+  instance: string,
+  timeoutMs: number,
+  signal: AbortSignal,
+): Promise<{ host: string; port: string; rs?: string }> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(DNS_SD, ["-L", instance, "_uscan._tcp"]);
+    let buffer = "";
+    let settled = false;
+    let target: { host: string; port: string } | undefined;
+    let txtTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const finish = (action: () => void) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (txtTimer) clearTimeout(txtTimer);
+      signal.removeEventListener("abort", onAbort);
+      try {
+        child.kill("SIGKILL");
+      } catch {
+        // already exited
+      }
+      action();
+    };
+    const onAbort = () => finish(() => reject(new Error("Cancelled.")));
+    const timer = setTimeout(() => {
+      const resolved = target;
+      if (resolved) {
+        finish(() => resolve({ ...resolved, rs: parseDnsSdRs(buffer) }));
+      } else {
+        finish(() => reject(new Error("dns-sd timed out.")));
+      }
+    }, timeoutMs);
+    signal.addEventListener("abort", onAbort);
+    child.on("error", (err) => finish(() => reject(err)));
+    child.on("close", () => {
+      const resolved = target;
+      if (resolved) {
+        finish(() => resolve({ ...resolved, rs: parseDnsSdRs(buffer) }));
+      } else {
+        finish(() => reject(new Error("dns-sd exited without a match.")));
+      }
+    });
+    child.stdout.on("data", (chunk: Buffer) => {
+      buffer += chunk.toString();
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+      for (const line of lines) {
+        if (!target) {
+          const m = /can be reached at\s+(\S+?)\.?:(\d+)/.exec(line);
+          if (m) {
+            const matched = { host: m[1], port: m[2] };
+            target = matched;
+            txtTimer = setTimeout(() => {
+              finish(() => resolve({ ...matched, rs: parseDnsSdRs(buffer) }));
+            }, DNS_SD_TXT_GRACE_MS);
+          }
+        } else {
+          const resolved = target;
+          const rs = parseDnsSdRs(line);
+          finish(() => resolve({ ...resolved, rs }));
+          return;
+        }
+      }
+    });
+  });
+}
+
 async function discoverViaDnsSd(signal: AbortSignal): Promise<Scanner> {
   // 1) Browse for the first eSCL service instance.
   const instance = await dnsSd(
@@ -145,16 +228,8 @@ async function discoverViaDnsSd(signal: AbortSignal): Promise<Scanner> {
     5000,
     signal,
   );
-  // 2) Resolve it to a host and port.
-  const resolved = await dnsSd(
-    ["-L", instance, "_uscan._tcp"],
-    (line) => {
-      const m = /can be reached at\s+(\S+?)\.?:(\d+)/.exec(line);
-      return m ? { host: m[1], port: m[2] } : undefined;
-    },
-    5000,
-    signal,
-  );
+  // 2) Resolve it to a host, port, and advertised `rs` path.
+  const resolved = await dnsSdResolve(instance, 5000, signal);
   // 3) Resolve the `.local` host to an IPv4 via the system resolver.
   let address = resolved.host;
   try {
@@ -163,7 +238,7 @@ async function discoverViaDnsSd(signal: AbortSignal): Promise<Scanner> {
   } catch {
     // fall back to the .local host if it can't be resolved to an IP
   }
-  return { base: `http://${address}:${resolved.port}/eSCL`, name: instance };
+  return { base: buildEsclBase(address, resolved.port, resolved.rs), name: instance };
 }
 
 function discoverViaBonjour(signal: AbortSignal): Promise<Scanner> {
@@ -199,9 +274,9 @@ function discoverViaBonjour(signal: AbortSignal): Promise<Scanner> {
       const ipv4 = (service.addresses ?? []).find((a) => /^\d+\.\d+\.\d+\.\d+$/.test(a));
       const referer = (service as unknown as { referer?: { address?: string } }).referer?.address;
       const address = ipv4 ?? referer ?? service.host;
-      const rs = (service.txt as Record<string, string> | undefined)?.rs ?? "eSCL";
+      const rs = (service.txt as Record<string, string> | undefined)?.rs;
       cleanup();
-      resolve({ base: `http://${address}:${service.port}/${rs.replace(/^\/|\/$/g, "")}`, name: service.name });
+      resolve({ base: buildEsclBase(address, service.port, rs), name: service.name });
     });
   });
 }
@@ -209,8 +284,16 @@ function discoverViaBonjour(signal: AbortSignal): Promise<Scanner> {
 /** Read whether the ADF currently has paper loaded. */
 export async function getAdfState(scanner: Scanner, signal: AbortSignal): Promise<AdfState> {
   const url = `${scanner.base}/ScannerStatus`;
+  const reqCtrl = new AbortController();
+  const onAbort = () => reqCtrl.abort();
+  if (signal.aborted) {
+    reqCtrl.abort();
+  } else {
+    signal.addEventListener("abort", onAbort, { once: true });
+  }
+  const timer = setTimeout(() => reqCtrl.abort(), ADF_STATUS_TIMEOUT_MS);
   try {
-    const res = await fetch(url, { signal });
+    const res = await fetch(url, { signal: reqCtrl.signal });
     const text = await res.text();
     const adf = /<scan:AdfState>([^<]*)<\/scan:AdfState>/.exec(text)?.[1];
     const state: AdfState = text.includes("ScannerAdfLoaded")
@@ -223,6 +306,9 @@ export async function getAdfState(scanner: Scanner, signal: AbortSignal): Promis
   } catch (e) {
     debug(`getAdfState: ${url} -> ERROR ${e instanceof Error ? e.message : String(e)}`);
     return "unknown";
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", onAbort);
   }
 }
 

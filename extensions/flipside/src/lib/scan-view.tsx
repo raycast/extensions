@@ -1,10 +1,30 @@
-import { Action, ActionPanel, Detail, Form, Icon, Toast, open, popToRoot, showHUD, showToast } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Detail,
+  Form,
+  Icon,
+  Toast,
+  open,
+  popToRoot,
+  showHUD,
+  showToast,
+  useNavigation,
+} from "@raycast/api";
+import { showFailureToast, useForm } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
-import { writeFile } from "fs/promises";
 import { join } from "path";
 import { type AdfState, type Scanner, discoverScanner, getAdfState, scanPass } from "./escl";
 import { collateDuplex, singleSidedPdf } from "./pdf";
-import { type FlipsidePreferences, debug, defaultSaveDir, delay, getPrefs, scanOptions, timestampName } from "./util";
+import {
+  debug,
+  defaultSaveDir,
+  delay,
+  getPrefs,
+  scanOptions,
+  timestampName,
+  writeFileWithOverwritePrompt,
+} from "./util";
 
 type Sides = "duplex" | "simplex";
 
@@ -23,16 +43,22 @@ interface ScanResult {
   pageCount: number;
 }
 
+interface SaveFormValues {
+  filename: string;
+  directory: string[];
+}
+
 const POLL_INTERVAL_MS = 1000;
 
 export function ScanView({ sides }: { sides: Sides }) {
   const prefs = getPrefs();
+  const { push } = useNavigation();
   const [phase, setPhase] = useState<Phase>("preparing");
   const [detail, setDetail] = useState("Preparing…");
   const [error, setError] = useState<string>();
   const [result, setResult] = useState<ScanResult>();
   const abortRef = useRef<AbortController | null>(null);
-  const proceedRef = useRef(false);
+  const proceedCtrlRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     // Create a fresh controller per effect run. React StrictMode mounts the
@@ -50,26 +76,42 @@ export function ScanView({ sides }: { sides: Sides }) {
 
   // Poll the ADF until it reaches `target`, or the user clicks "Continue Now".
   async function waitForAdf(scanner: Scanner, target: AdfState, signal: AbortSignal) {
-    proceedRef.current = false;
+    const stepCtrl = new AbortController();
+    proceedCtrlRef.current = stepCtrl;
+    const pollCtrl = new AbortController();
+    const abortPoll = () => pollCtrl.abort();
+    signal.addEventListener("abort", abortPoll, { once: true });
+    stepCtrl.signal.addEventListener("abort", abortPoll, { once: true });
+
     let unreachable = 0;
-    for (;;) {
-      if (signal.aborted) throw new Error("Cancelled.");
-      if (proceedRef.current) {
-        proceedRef.current = false;
-        return;
-      }
-      const state = await getAdfState(scanner, signal);
-      if (state === target) return;
-      if (state === "unknown") {
-        if (++unreachable >= 8) {
-          throw new Error(
-            `Can't reach the scanner at ${scanner.base}. Check the Scanner Host preference and your network.`,
-          );
+    try {
+      for (;;) {
+        if (signal.aborted) throw new Error("Cancelled.");
+        if (stepCtrl.signal.aborted) return;
+        const state = await getAdfState(scanner, pollCtrl.signal);
+        if (signal.aborted) throw new Error("Cancelled.");
+        if (stepCtrl.signal.aborted) return;
+        if (state === target) return;
+        if (state === "unknown") {
+          if (++unreachable >= 8) {
+            throw new Error(
+              `Can't reach the scanner at ${scanner.base}. Check the Scanner Host preference and your network.`,
+            );
+          }
+        } else {
+          unreachable = 0;
         }
-      } else {
-        unreachable = 0;
+        try {
+          await delay(POLL_INTERVAL_MS, pollCtrl.signal);
+        } catch (e) {
+          if (stepCtrl.signal.aborted && !signal.aborted) return;
+          throw e;
+        }
       }
-      await delay(POLL_INTERVAL_MS, signal);
+    } finally {
+      proceedCtrlRef.current = null;
+      signal.removeEventListener("abort", abortPoll);
+      stepCtrl.signal.removeEventListener("abort", abortPoll);
     }
   }
 
@@ -106,9 +148,13 @@ export function ScanView({ sides }: { sides: Sides }) {
       setDetail("Building PDF…");
       toast.title = "Building PDF…";
       const bytes = await singleSidedPdf(fronts, dpi);
+      if (signal.aborted) return;
       await toast.hide();
-      setResult({ bytes, pageCount: fronts.length });
+      const scanResult: ScanResult = { bytes, pageCount: fronts.length };
+      setResult(scanResult);
+      setDetail(`Scanned ${scanResult.pageCount} page${scanResult.pageCount === 1 ? "" : "s"} — ready to save.`);
       setPhase("ready");
+      push(<SaveForm result={scanResult} prefs={prefs} />);
       return;
     }
 
@@ -130,13 +176,13 @@ export function ScanView({ sides }: { sides: Sides }) {
     setDetail("Collating pages…");
     toast.title = "Building PDF…";
     const bytes = await collateDuplex(fronts, backs, dpi);
+    if (signal.aborted) return;
     await toast.hide();
-    setResult({ bytes, pageCount: fronts.length + backs.length });
+    const scanResult: ScanResult = { bytes, pageCount: fronts.length + backs.length };
+    setResult(scanResult);
+    setDetail(`Scanned ${scanResult.pageCount} page${scanResult.pageCount === 1 ? "" : "s"} — ready to save.`);
     setPhase("ready");
-  }
-
-  if (phase === "ready" && result) {
-    return <SaveForm result={result} prefs={prefs} />;
+    push(<SaveForm result={scanResult} prefs={prefs} />);
   }
 
   if (phase === "error") {
@@ -162,19 +208,22 @@ export function ScanView({ sides }: { sides: Sides }) {
       markdown={statusMarkdown(sides, phase, detail)}
       actions={
         <ActionPanel>
+          {phase === "ready" && result && (
+            <Action.Push title="Save PDF" icon={Icon.Download} target={<SaveForm result={result} prefs={prefs} />} />
+          )}
           {waiting && (
             <Action
               title="Continue Now"
               icon={Icon.ArrowRight}
               onAction={() => {
-                proceedRef.current = true;
+                proceedCtrlRef.current?.abort();
               }}
             />
           )}
           <Action
-            title="Cancel"
+            title={phase === "ready" ? "Close" : "Cancel"}
             icon={Icon.Xmark}
-            style={Action.Style.Destructive}
+            style={phase === "ready" ? Action.Style.Regular : Action.Style.Destructive}
             onAction={() => {
               abortRef.current?.abort();
               popToRoot();
@@ -186,34 +235,35 @@ export function ScanView({ sides }: { sides: Sides }) {
   );
 }
 
-function SaveForm({ result, prefs }: { result: ScanResult; prefs: FlipsidePreferences }) {
+function SaveForm({ result, prefs }: { result: ScanResult; prefs: Preferences }) {
   const dir = defaultSaveDir(prefs);
-  const [filename, setFilename] = useState(timestampName());
-
-  async function onSubmit(values: { directory?: string[]; filename: string }) {
-    try {
-      const folder = values.directory?.[0] ?? dir;
-      let name = values.filename.trim() || timestampName();
-      if (!name.toLowerCase().endsWith(".pdf")) name += ".pdf";
-      const path = join(folder, name);
-      await writeFile(path, result.bytes);
-      if (prefs.openAfterSave) await open(path);
-      await showHUD(`Saved ${result.pageCount}-page PDF`);
-      await popToRoot();
-    } catch (e) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could not save PDF",
-        message: e instanceof Error ? e.message : String(e),
-      });
-    }
-  }
+  const { handleSubmit, itemProps } = useForm<SaveFormValues>({
+    initialValues: {
+      filename: timestampName(),
+      directory: [dir],
+    },
+    async onSubmit(values) {
+      try {
+        const folder = values.directory?.[0] ?? dir;
+        let name = values.filename.trim() || timestampName();
+        if (!name.toLowerCase().endsWith(".pdf")) name += ".pdf";
+        const path = join(folder, name);
+        const saved = await writeFileWithOverwritePrompt(path, result.bytes);
+        if (!saved) return;
+        if (prefs.openAfterSave) await open(path);
+        await showHUD(`Saved ${result.pageCount}-page PDF`);
+        await popToRoot();
+      } catch (e) {
+        await showFailureToast(e, { title: "Could not save PDF" });
+      }
+    },
+  });
 
   return (
     <Form
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Save PDF" icon={Icon.Download} onSubmit={onSubmit} />
+          <Action.SubmitForm title="Save PDF" icon={Icon.Download} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
@@ -221,14 +271,13 @@ function SaveForm({ result, prefs }: { result: ScanResult; prefs: FlipsidePrefer
         title="Scanned"
         text={`${result.pageCount} page${result.pageCount === 1 ? "" : "s"} ready to save.`}
       />
-      <Form.TextField id="filename" title="File Name" value={filename} onChange={setFilename} />
+      <Form.TextField title="File Name" placeholder="scan-YYYYMMDD-HHMMSS.pdf" {...itemProps.filename} />
       <Form.FilePicker
-        id="directory"
         title="Folder"
         allowMultipleSelection={false}
         canChooseDirectories
         canChooseFiles={false}
-        defaultValue={[dir]}
+        {...itemProps.directory}
       />
     </Form>
   );
@@ -248,7 +297,7 @@ function statusMarkdown(sides: Sides, phase: Phase, detail: string): string {
     "awaiting-flip": 1,
     "scanning-backs": 2,
     assembling: sides === "duplex" ? 3 : 1,
-    ready: sides === "duplex" ? 3 : 1,
+    ready: steps.length,
     error: -1,
   };
   const active = activeIndex[phase];
