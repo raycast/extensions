@@ -1,6 +1,6 @@
 # Spokenly Changelog
 
-## [Mode-Aware Dictation] - {PR_MERGE_DATE}
+## [Mode-Aware Dictation] - 2026-12-08
 
 - Choose a saved Spokenly mode in Raycast and start recording with it.
 - Restore Toggle Dictation and Run Quick Command on current Spokenly versions.
