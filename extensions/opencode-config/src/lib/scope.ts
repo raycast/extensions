@@ -1,6 +1,7 @@
 import path from "node:path";
 import { ConfigDocument, JsonObject, readConfigFile } from "./config-file";
 import { mergeLayers, MergeResult } from "./merge";
+import { migrateConfig } from "./migrations";
 import {
   cliConfigFile,
   ConfigLayer,
@@ -130,8 +131,12 @@ export async function loadScopeState(
     const docs = await Promise.all(
       layers.map((layer) => (layer.path === scope.path ? doc : readConfigFile(layer.path))),
     );
-    layerDocs = layers.map((layer, i) => ({ layer, data: docs[i].errors.length ? {} : docs[i].data }));
-    merged = mergeLayers(layerDocs.map(({ layer, data }) => ({ id: layer.id, data })));
+    // OpenCode still reads V1 keys (`agent`, `provider`…), so the other files and the effective
+    // config are seen through a read-only V2 copy. This file keeps its own keys, for edits.
+    const v2 = (data: JsonObject) => migrateConfig(data).data;
+    const raw = layers.map((_, i) => (docs[i].errors.length ? {} : docs[i].data));
+    layerDocs = layers.map((layer, i) => ({ layer, data: layer.id === scope.id ? raw[i] : v2(raw[i]) }));
+    merged = mergeLayers(layers.map((layer, i) => ({ id: layer.id, data: v2(raw[i]) })));
   }
   const fresh = { ...scope, exists: doc.exists };
   return { scope: fresh, doc, schema, health: checkHealth(doc, schema.schema), layers, merged, layerDocs };

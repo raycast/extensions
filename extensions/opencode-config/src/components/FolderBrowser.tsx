@@ -113,12 +113,7 @@ export function FolderBrowser({ dir, navigationTitle }: { dir: string; navigatio
                 icon={Icon.ChevronRight}
                 target={<FolderBrowser dir={folder.path} navigationTitle={folder.name} />}
               />
-              <Action
-                title="Open OpenCode Config"
-                icon={Icon.Gear}
-                shortcut={{ modifiers: ["cmd"], key: "return" }}
-                onAction={() => openProject(folder.path)}
-              />
+              <Action title="Open OpenCode Config" icon={Icon.Gear} onAction={() => openProject(folder.path)} />
               <Action.ShowInFinder path={folder.path} />
               <Action.CopyToClipboard
                 title="Copy Path"

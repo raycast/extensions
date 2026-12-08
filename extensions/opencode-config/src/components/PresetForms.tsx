@@ -201,6 +201,7 @@ export function EditPresetForm({ preset, onSaved }: { preset: Preset; onSaved?: 
       <Form.TextField
         id="name"
         title="Name"
+        placeholder="Team Defaults"
         value={name}
         error={errors.name}
         onChange={(v) => {
@@ -208,7 +209,13 @@ export function EditPresetForm({ preset, onSaved }: { preset: Preset; onSaved?: 
           setErrors({});
         }}
       />
-      <Form.TextArea id="description" title="Description" value={description} onChange={setDescription} />
+      <Form.TextArea
+        id="description"
+        title="Description"
+        placeholder="Optional"
+        value={description}
+        onChange={setDescription}
+      />
       <Form.Description
         title="For"
         text={preset.kind === "cli" ? "CLI & TUI settings (cli.json)" : "OpenCode config (opencode.json)"}
@@ -221,6 +228,7 @@ export function EditPresetForm({ preset, onSaved }: { preset: Preset; onSaved?: 
       <Form.TextArea
         id="config"
         title="Settings"
+        placeholder='{ "model": "provider/model" }'
         value={configText}
         error={errors.config}
         enableMarkdown={false}
@@ -291,6 +299,7 @@ export function ImportPresetForm({ onSaved }: { onSaved?: (preset: Preset) => vo
       <Form.TextArea
         id="text"
         title="Or Paste JSON"
+        placeholder='{ "model": "provider/model" }'
         value={text}
         enableMarkdown={false}
         onChange={(v) => {

@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Form, Icon, useNavigation } from "@raycast/api";
-import { useState } from "react";
+import { useForm } from "@raycast/utils";
 import { entryNameError, renameChanges } from "../lib/entries";
 import { buildMcpServer, describeMcpServer, McpFormValues, mcpFormValues } from "../lib/forms";
 import { diffToChanges } from "../lib/migrations";
@@ -37,40 +37,28 @@ export function McpServerList({
 
 export function McpServerForm({ state, name, value, existing, onSaved }: EntryFormArgs) {
   const { pop } = useNavigation();
-  const [serverName, setServerName] = useState(name ?? "");
-  const [values, setValues] = useState<McpFormValues>(() => mcpFormValues(value ?? { type: "local" }));
-  const [errors, setErrors] = useState<Partial<Record<keyof McpFormValues | "name", string>>>({});
-
-  function field<K extends keyof McpFormValues>(key: K) {
-    return {
-      id: key,
-      value: values[key],
-      error: errors[key],
-      onChange: (next: McpFormValues[K]) => {
-        setValues((v) => ({ ...v, [key]: next }));
-        setErrors((e) => ({ ...e, [key]: undefined }));
-      },
-    };
-  }
-
-  async function submit() {
-    const nameError = entryNameError(serverName, existing, name);
-    const built = buildMcpServer(value, values);
-    if (nameError || !built.value) {
-      setErrors({ ...built.errors, name: nameError });
-      return;
-    }
-    const changes =
-      name && name !== serverName
-        ? renameChanges(BASE, name, serverName, built.value)
-        : name
-          ? diffToChanges(value, built.value, [...BASE, serverName])
-          : [{ path: [...BASE, serverName], value: built.value }];
-    if (await commit(state.scope, changes, name ? `Saved ${serverName}` : `Added ${serverName}`)) {
+  const { handleSubmit, itemProps, values, setValue, setValidationError } = useForm<McpFormValues & { name: string }>({
+    initialValues: { ...mcpFormValues(value ?? { type: "local" }), name: name ?? "" },
+    validation: { name: (v) => entryNameError(v ?? "", existing, name) },
+    async onSubmit() {
+      // The hook's values, not the submitted ones: fields of the other server type aren't shown.
+      const { name: serverName, ...fields } = values;
+      const built = buildMcpServer(value, fields);
+      if (!built.value) {
+        for (const [key, error] of Object.entries(built.errors)) setValidationError(key as keyof McpFormValues, error);
+        return false;
+      }
+      const changes =
+        name && name !== serverName
+          ? renameChanges(BASE, name, serverName, built.value)
+          : name
+            ? diffToChanges(value, built.value, [...BASE, serverName])
+            : [{ path: [...BASE, serverName], value: built.value }];
+      if (!(await commit(state.scope, changes, name ? `Saved ${serverName}` : `Added ${serverName}`))) return false;
       onSaved();
       pop();
-    }
-  }
+    },
+  });
 
   const local = values.type === "local";
   const sample = { mcp: { servers: { x: { type: values.type } } } };
@@ -85,31 +73,26 @@ export function McpServerForm({ state, name, value, existing, onSaved }: EntryFo
       navigationTitle={name ? `Edit ${name}` : "Add MCP Server"}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title={name ? "Save Server" : "Add Server"} icon={Icon.Check} onSubmit={submit} />
+          <Action.SubmitForm title={name ? "Save Server" : "Add Server"} icon={Icon.Check} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
       <Form.TextField
-        id="name"
         title="Name"
         placeholder="github"
-        value={serverName}
-        error={errors.name}
         info="Tools from this server are named <name>_<tool>, which is also how permissions refer to them."
-        onChange={(v) => {
-          setServerName(v);
-          setErrors((e) => ({ ...e, name: undefined }));
-        }}
+        {...itemProps.name}
       />
       <Form.Dropdown
         title="Type"
-        {...field("type")}
-        onChange={(v) => field("type").onChange(v as McpFormValues["type"])}
+        id="type"
+        value={values.type}
+        onChange={(v) => setValue("type", v as McpFormValues["type"])}
       >
         <Form.Dropdown.Item title="Local (runs a command)" value="local" icon={Icon.Terminal} />
         <Form.Dropdown.Item title="Remote (URL)" value="remote" icon={Icon.Globe} />
       </Form.Dropdown>
-      <Form.Checkbox label="Enabled" {...field("enabled")} />
+      <Form.Checkbox label="Enabled" {...itemProps.enabled} />
       <Form.Separator />
       {local ? (
         <>
@@ -117,29 +100,30 @@ export function McpServerForm({ state, name, value, existing, onSaved }: EntryFo
             title="Command"
             placeholder="npx -y @modelcontextprotocol/server-everything"
             info="The program and its arguments. Quote arguments that contain spaces."
-            {...field("command")}
+            {...itemProps.command}
           />
-          <Form.TextField title="Working Directory" placeholder="Optional" {...field("cwd")} />
+          <Form.TextField title="Working Directory" placeholder="Optional" {...itemProps.cwd} />
           <Form.TextArea
             title="Environment"
             placeholder="GITHUB_TOKEN={env:GITHUB_TOKEN}"
             info="One NAME=value per line. Use {env:NAME} or {file:~/path} instead of pasting secrets."
-            {...field("environment")}
+            {...itemProps.environment}
           />
         </>
       ) : (
         <>
-          <Form.TextField title="URL" placeholder="https://mcp.example.com/mcp" {...field("url")} />
+          <Form.TextField title="URL" placeholder="https://mcp.example.com/mcp" {...itemProps.url} />
           <Form.TextArea
             title="Headers"
             placeholder="Authorization: Bearer {env:EXAMPLE_TOKEN}"
             info="One Name: value per line. Use {env:NAME} or {file:~/path} for tokens."
-            {...field("headers")}
+            {...itemProps.headers}
           />
           <Form.Dropdown
             title="OAuth"
-            {...field("oauth")}
-            onChange={(v) => field("oauth").onChange(v as McpFormValues["oauth"])}
+            id="oauth"
+            value={values.oauth}
+            onChange={(v) => setValue("oauth", v as McpFormValues["oauth"])}
           >
             <Form.Dropdown.Item title="Automatic" value="default" />
             <Form.Dropdown.Item title="Off" value="off" />
@@ -149,10 +133,10 @@ export function McpServerForm({ state, name, value, existing, onSaved }: EntryFo
       )}
       <Form.Separator />
       <Form.Description text="Timeouts in milliseconds. Leave empty to use the MCP-wide or built-in defaults." />
-      <Form.TextField title="Startup Timeout" placeholder="Default" {...field("startup")} />
-      <Form.TextField title="Tool List Timeout" placeholder="Default" {...field("catalog")} />
-      <Form.TextField title="Tool Call Timeout" placeholder="Default" {...field("execution")} />
-      <Form.Dropdown title="Protocol" {...field("protocol")}>
+      <Form.TextField title="Startup Timeout" placeholder="Default" {...itemProps.startup} />
+      <Form.TextField title="Tool List Timeout" placeholder="Default" {...itemProps.catalog} />
+      <Form.TextField title="Tool Call Timeout" placeholder="Default" {...itemProps.execution} />
+      <Form.Dropdown title="Protocol" {...itemProps.protocol}>
         <Form.Dropdown.Item title="Default" value="" />
         {protocols.map((p) => (
           <Form.Dropdown.Item key={p} title={p.charAt(0).toUpperCase() + p.slice(1)} value={p} />

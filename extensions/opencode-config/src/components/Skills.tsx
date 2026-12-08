@@ -14,7 +14,7 @@ import {
   trash,
   useNavigation,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { useState } from "react";
@@ -78,11 +78,7 @@ export function SkillList({ scope, onDidChange }: { scope: Scope; onDidChange?: 
       });
       changed();
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Couldn't change skill",
-        message: (error as Error).message,
-      });
+      await showFailureToast(error, { title: "Couldn't change skill" });
     }
   }
 

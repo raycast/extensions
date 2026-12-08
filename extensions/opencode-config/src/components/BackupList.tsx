@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Alert, confirmAlert, Icon, List, showToast, Toast, useNavigation } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import fs from "node:fs/promises";
 import { listBackups, restoreBackup } from "../lib/config-file";
 import { contractHome } from "../lib/paths";
@@ -35,7 +35,7 @@ export function BackupList({ scope, onDidChange }: { scope: Scope; onDidChange?:
       onDidChange?.();
       pop();
     } catch (error) {
-      await showToast({ style: Toast.Style.Failure, title: "Couldn't restore backup", message: String(error) });
+      await showFailureToast(error, { title: "Couldn't restore backup" });
     }
   }
 

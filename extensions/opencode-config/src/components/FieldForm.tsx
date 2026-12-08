@@ -54,8 +54,9 @@ const NEEDS_NULL_SWITCH: EditorKind[] = ["text", "number", "string-list", "strin
 
 function initialText(kind: EditorKind, value: unknown, path: JsonPath, suggested: boolean): string {
   if (value === undefined) return kind === "enum" || kind === "boolean" || suggested ? UNSET : "";
-  // `null` is a value of its own (the None switch or dropdown item), never the text "null".
-  if (value === null) return kind === "enum" || kind === "boolean" ? "null" : suggested ? UNSET : "";
+  // In text controls `null` is a value of its own (the None switch), never the text "null".
+  // Dropdowns have a None item, and the JSON editor can say `null` itself.
+  if (value === null) return NEEDS_NULL_SWITCH.includes(kind) ? (suggested ? UNSET : "") : "null";
   switch (kind) {
     case "enum":
     case "boolean":

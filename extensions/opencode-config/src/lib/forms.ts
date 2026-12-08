@@ -298,9 +298,14 @@ export function entityFormValues(kind: "agents" | "commands", entry: unknown, bo
   const e = asObject(entry);
   const text = (v: unknown) => (typeof v === "string" ? v : "");
   const subagent = e.subagent ?? e.subtask;
+  // A V1 `variant` is part of the model in V2 (`model#variant`), as the migration writes it.
+  const model =
+    typeof e.model === "string" && typeof e.variant === "string" && !e.model.includes("#")
+      ? `${e.model}#${e.variant}`
+      : text(e.model);
   return {
     description: text(e.description),
-    model: text(e.model),
+    model,
     mode: text(e.mode),
     steps: typeof e.steps === "number" ? String(e.steps) : typeof e.maxSteps === "number" ? String(e.maxSteps) : "",
     color: text(e.color),

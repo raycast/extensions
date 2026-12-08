@@ -1,6 +1,5 @@
 import { Action, ActionPanel, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
-import { runAppleScript } from "@raycast/utils";
-import { useState } from "react";
+import { runAppleScript, useForm } from "@raycast/utils";
 import { entryNameError, renameChanges } from "../lib/entries";
 import { ApiKeyMode, buildProvider, describeProvider, ProviderFormValues, providerFormValues } from "../lib/forms";
 import { diffToChanges } from "../lib/migrations";
@@ -99,59 +98,50 @@ const KEY_MODES: { value: ApiKeyMode; title: string }[] = [
   { value: "plain", title: "In This Config File" },
 ];
 
+type ProviderFields = ProviderFormValues & { id: string; packageChoice: string; customPackage: string };
+
 export function ProviderForm({ state, name, value, existing, onSaved }: EntryFormArgs) {
   const { pop } = useNavigation();
-  const [id, setId] = useState(name ?? "");
-  const [values, setValues] = useState<ProviderFormValues>(() => providerFormValues(value));
-  const [customPackage, setCustomPackage] = useState(
-    values.package && !PROVIDER_PACKAGES.includes(values.package) ? values.package : "",
-  );
-  const [packageChoice, setPackageChoice] = useState(
-    values.package === "" ? "" : PROVIDER_PACKAGES.includes(values.package) ? values.package : CUSTOM_PACKAGE,
-  );
-  const [errors, setErrors] = useState<Partial<Record<keyof ProviderFormValues | "id", string>>>({});
-
-  function field<K extends keyof ProviderFormValues>(key: K) {
-    return {
-      id: key,
-      value: values[key],
-      error: errors[key],
-      onChange: (next: ProviderFormValues[K]) => {
-        setValues((v) => ({ ...v, [key]: next }));
-        setErrors((e) => ({ ...e, [key]: undefined }));
-      },
-    };
-  }
-
-  async function submit() {
-    const idError = entryNameError(id, existing, name);
-    const pkg = packageChoice === CUSTOM_PACKAGE ? customPackage.trim() : packageChoice;
-    const formValues = { ...values, package: pkg };
-    // Check everything (including a blank key) before the key file is written.
-    const check = buildProvider(value, formValues, values.apiKeyMode === "file" ? "{file:pending}" : undefined);
-    if (idError || !check.value) {
-      setErrors({ ...check.errors, id: idError });
-      return;
-    }
-    let reference: string | undefined;
-    if (values.apiKeyMode === "file") {
-      const move = await moveSecretToFile(values.apiKey.trim(), [...BASE, id, "settings", "apiKey"], secretsDir());
-      reference = String(move.change.value);
-      await showToast({ style: Toast.Style.Success, title: `Key saved to ${contractHome(move.file)}` });
-    }
-    const built = buildProvider(value, formValues, reference);
-    if (!built.value) return setErrors(built.errors);
-    const changes =
-      name && name !== id
-        ? renameChanges(BASE, name, id, built.value)
-        : name
-          ? diffToChanges(value, built.value, [...BASE, id])
-          : [{ path: [...BASE, id], value: built.value }];
-    if (await commit(state.scope, changes, name ? `Saved ${id}` : `Added ${id}`)) {
+  const initial = providerFormValues(value);
+  const { handleSubmit, itemProps, values, setValue, setValidationError } = useForm<ProviderFields>({
+    initialValues: {
+      ...initial,
+      id: name ?? "",
+      packageChoice:
+        initial.package === "" ? "" : PROVIDER_PACKAGES.includes(initial.package) ? initial.package : CUSTOM_PACKAGE,
+      customPackage: initial.package && !PROVIDER_PACKAGES.includes(initial.package) ? initial.package : "",
+    },
+    validation: { id: (v) => entryNameError(v ?? "", existing, name) },
+    async onSubmit() {
+      // The hook's values, not the submitted ones: hidden fields (such as the key) aren't submitted.
+      const { id, packageChoice, customPackage, ...rest } = values;
+      const formValues = { ...rest, package: packageChoice === CUSTOM_PACKAGE ? customPackage.trim() : packageChoice };
+      const showErrors = (errors: Partial<Record<keyof ProviderFormValues, string>>) => {
+        for (const [key, error] of Object.entries(errors)) setValidationError(key as keyof ProviderFields, error);
+        return false;
+      };
+      // Check everything (including a blank key) before the key file is written.
+      const check = buildProvider(value, formValues, values.apiKeyMode === "file" ? "{file:pending}" : undefined);
+      if (!check.value) return showErrors(check.errors);
+      let reference: string | undefined;
+      if (values.apiKeyMode === "file") {
+        const move = await moveSecretToFile(values.apiKey.trim(), [...BASE, id, "settings", "apiKey"], secretsDir());
+        reference = String(move.change.value);
+        await showToast({ style: Toast.Style.Success, title: `Key saved to ${contractHome(move.file)}` });
+      }
+      const built = buildProvider(value, formValues, reference);
+      if (!built.value) return showErrors(built.errors);
+      const changes =
+        name && name !== id
+          ? renameChanges(BASE, name, id, built.value)
+          : name
+            ? diffToChanges(value, built.value, [...BASE, id])
+            : [{ path: [...BASE, id], value: built.value }];
+      if (!(await commit(state.scope, changes, name ? `Saved ${id}` : `Added ${id}`))) return false;
       onSaved();
       pop();
-    }
-  }
+    },
+  });
 
   const keyModes =
     values.apiKeyMode === "keep" ? [{ value: "keep" as const, title: "Keep Current Key" }, ...KEY_MODES] : KEY_MODES;
@@ -161,46 +151,40 @@ export function ProviderForm({ state, name, value, existing, onSaved }: EntryFor
       navigationTitle={name ? `Edit ${name}` : "Add Provider"}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title={name ? "Save Provider" : "Add Provider"} icon={Icon.Check} onSubmit={submit} />
+          <Action.SubmitForm
+            title={name ? "Save Provider" : "Add Provider"}
+            icon={Icon.Check}
+            onSubmit={handleSubmit}
+          />
           <Action title="Log in with OpenCode" icon={Icon.Key} onAction={openLoginInTerminal} />
         </ActionPanel>
       }
     >
       <Form.TextField
-        id="id"
         title="Provider ID"
         placeholder="acme"
-        value={id}
-        error={errors.id}
         info="Models are referred to as <provider-id>/<model-id>. Use a built-in ID (e.g. anthropic) to change a built-in provider."
-        onChange={(v) => {
-          setId(v);
-          setErrors((e) => ({ ...e, id: undefined }));
-        }}
+        {...itemProps.id}
       />
-      <Form.TextField title="Display Name" placeholder="Optional" {...field("name")} />
-      <Form.Dropdown id="package" title="API Type" value={packageChoice} onChange={setPackageChoice}>
+      <Form.TextField title="Display Name" placeholder="Optional" {...itemProps.name} />
+      <Form.Dropdown title="API Type" {...itemProps.packageChoice}>
         <Form.Dropdown.Item title="Built-in / Not Set" value="" />
         {PROVIDER_PACKAGES.map((pkg) => (
           <Form.Dropdown.Item key={pkg} title={pkg.replace("@opencode/ai/providers/", "")} value={pkg} />
         ))}
         <Form.Dropdown.Item title="Other Package…" value={CUSTOM_PACKAGE} />
       </Form.Dropdown>
-      {packageChoice === CUSTOM_PACKAGE && (
-        <Form.TextField
-          id="customPackage"
-          title="Package"
-          placeholder="aisdk:@ai-sdk/openai-compatible"
-          value={customPackage}
-          onChange={setCustomPackage}
-        />
+      {values.packageChoice === CUSTOM_PACKAGE && (
+        <Form.TextField title="Package" placeholder="aisdk:@ai-sdk/openai-compatible" {...itemProps.customPackage} />
       )}
-      <Form.TextField title="Base URL" placeholder="https://api.example.com/v1" {...field("baseURL")} />
+      <Form.TextField title="Base URL" placeholder="https://api.example.com/v1" {...itemProps.baseURL} />
       <Form.Separator />
       <Form.Dropdown
         title="API Key"
-        {...field("apiKeyMode")}
-        onChange={(v) => field("apiKeyMode").onChange(v as ApiKeyMode)}
+        id="apiKeyMode"
+        value={values.apiKeyMode}
+        error={itemProps.apiKeyMode.error}
+        onChange={(v) => setValue("apiKeyMode", v as ApiKeyMode)}
         info="OpenCode can also store keys itself: choose None and use Log in with OpenCode."
       >
         {keyModes.map((mode) => (
@@ -208,10 +192,10 @@ export function ProviderForm({ state, name, value, existing, onSaved }: EntryFor
         ))}
       </Form.Dropdown>
       {values.apiKeyMode === "env" && (
-        <Form.TextField title="Variable Name" placeholder="ACME_API_KEY" {...field("envName")} />
+        <Form.TextField title="Variable Name" placeholder="ACME_API_KEY" {...itemProps.envName} />
       )}
       {(values.apiKeyMode === "file" || values.apiKeyMode === "plain") && (
-        <Form.PasswordField title="Key" placeholder="Paste the API key" {...field("apiKey")} />
+        <Form.PasswordField title="Key" placeholder="Paste the API key" {...itemProps.apiKey} />
       )}
       {values.apiKeyMode === "file" && (
         <Form.Description
@@ -226,13 +210,13 @@ export function ProviderForm({ state, name, value, existing, onSaved }: EntryFor
         title="Models"
         placeholder={"acme-large = Acme Large\nacme-small"}
         info="One model ID per line, optionally followed by = Display Name. Removing a line removes the model."
-        {...field("models")}
+        {...itemProps.models}
       />
       <Form.TextArea
         title="Headers"
         placeholder="X-Team: platform"
         info="One Name: value per line, sent with every request."
-        {...field("headers")}
+        {...itemProps.headers}
       />
     </Form>
   );

@@ -368,6 +368,7 @@ function RenameEntryForm({
       <Form.TextField
         id="name"
         title="Name"
+        placeholder={row.name}
         value={name}
         error={error}
         onChange={(v) => {
@@ -493,6 +494,7 @@ export function AddEntryForm({
       <Form.TextArea
         id="value"
         title="Value"
+        placeholder='{ "key": "value" }'
         value={jsonText}
         error={jsonError}
         enableMarkdown={false}

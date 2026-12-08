@@ -1,4 +1,5 @@
 import { Action, Alert, confirmAlert, Icon, showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import fs from "node:fs/promises";
 import { getAt, readConfigFile, SCHEMA_URLS } from "../lib/config-file";
 import type { Fix, Issue } from "../lib/doctor";
@@ -43,7 +44,7 @@ export async function renameDir(from: string, to: string): Promise<boolean> {
     await showToast({ style: Toast.Style.Success, title: `Renamed to ${contractHome(to)}` });
     return true;
   } catch (error) {
-    await showToast({ style: Toast.Style.Failure, title: "Couldn't rename folder", message: String(error) });
+    await showFailureToast(error, { title: "Couldn't rename folder" });
     return false;
   }
 }

@@ -14,10 +14,9 @@ import {
   trash,
   useNavigation,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { useForm, usePromise } from "@raycast/utils";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { useState } from "react";
 import { getAt, JsonObject, writeTextFile } from "../lib/config-file";
 import { checkEntity, entityDirs, EntityKind, listEntities, modernFrontmatter } from "../lib/entities";
 import {
@@ -400,6 +399,7 @@ export function EntityList({
 // ---------------------------------------------------------------------------------------------
 
 type SaveTarget = "json" | "markdown";
+type EntityFields = EntityFormValues & { id: string; target: SaveTarget };
 
 export function EntityForm({
   kind,
@@ -426,25 +426,35 @@ export function EntityForm({
   const { pop } = useNavigation();
   const labels = LABELS[kind];
   const editing = json?.name ?? markdown?.id;
-  const [id, setId] = useState(editing ?? presetId ?? "");
-  const [target, setTarget] = useState<SaveTarget>(markdown ? "markdown" : json || presetId ? "json" : "markdown");
-  const [values, setValues] = useState<EntityFormValues>(() =>
-    markdown ? entityFormValues(kind, markdown.frontmatter, markdown.body) : entityFormValues(kind, json?.value),
-  );
-  const [errors, setErrors] = useState<Partial<Record<keyof EntityFormValues | "id", string>>>({});
   const previous = markdown ? markdown.frontmatter : json?.value;
-
-  function field<K extends keyof EntityFormValues>(key: K) {
-    return {
-      id: key,
-      value: values[key],
-      error: errors[key],
-      onChange: (next: EntityFormValues[K]) => {
-        setValues((v) => ({ ...v, [key]: next }));
-        setErrors((e) => ({ ...e, [key]: undefined }));
+  const cleanId = (id: string) => id.trim().replace(/^\//, "");
+  const { handleSubmit, itemProps, values, setValue, setValidationError } = useForm<EntityFields>({
+    initialValues: {
+      ...(markdown ? entityFormValues(kind, markdown.frontmatter, markdown.body) : entityFormValues(kind, json?.value)),
+      id: editing ?? presetId ?? "",
+      target: markdown ? "markdown" : json || presetId ? "json" : "markdown",
+    },
+    validation: {
+      id: (v: string | undefined): string | undefined => {
+        const id = cleanId(v ?? "");
+        return entryNameError(id, existing, editing) ?? (values.target === "markdown" ? entityIdError(id) : undefined);
       },
-    };
-  }
+    },
+    async onSubmit(): Promise<boolean | void> {
+      // The hook's values, not the submitted ones: fields that aren't shown aren't submitted.
+      const finalId = cleanId(values.id);
+      const below = valueBelow(layerData(data.state), scope.id, [kind, finalId]);
+      const { fields, errors } = entityFields(kind, values, previous, below);
+      if (Object.keys(errors).length > 0) {
+        for (const [key, error] of Object.entries(errors)) setValidationError(key as keyof EntityFields, error);
+        return false;
+      }
+      const ok = values.target === "markdown" ? await saveMarkdown(finalId, fields) : await saveJson(finalId, fields);
+      if (!ok) return false;
+      onSaved();
+      pop();
+    },
+  });
 
   async function saveMarkdown(finalId: string, fields: JsonObject): Promise<boolean> {
     // V1 keys (permission, tools, maxSteps…) are converted, or V2 would reject the file.
@@ -470,7 +480,7 @@ export function EntityForm({
         () => false,
       );
       if (exists) {
-        setErrors({ id: `${contractHome(file)} already exists` });
+        setValidationError("id", `${contractHome(file)} already exists`);
         return false;
       }
     }
@@ -504,23 +514,6 @@ export function EntityForm({
     return commit(scope, changes, json ? `Saved ${finalId}` : `Added ${finalId}`);
   }
 
-  async function submit() {
-    const trimmed = id.trim().replace(/^\//, "");
-    const idError =
-      entryNameError(trimmed, existing, editing) ?? (target === "markdown" ? entityIdError(trimmed) : undefined);
-    const below = valueBelow(layerData(data.state), scope.id, [kind, trimmed]);
-    const { fields, errors: fieldErrors } = entityFields(kind, values, previous, below);
-    if (idError || Object.keys(fieldErrors).length > 0) {
-      setErrors({ ...fieldErrors, id: idError });
-      return;
-    }
-    const ok = target === "markdown" ? await saveMarkdown(trimmed, fields) : await saveJson(trimmed, fields);
-    if (ok) {
-      onSaved();
-      pop();
-    }
-  }
-
   const modelIsObject = getAt(previous, ["model"]) !== undefined && typeof getAt(previous, ["model"]) !== "string";
 
   return (
@@ -528,28 +521,27 @@ export function EntityForm({
       navigationTitle={editing ? `Edit ${editing}` : presetId ? `Customize ${presetId}` : `New ${labels.noun}`}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title={`Save ${labels.noun}`} icon={Icon.Check} onSubmit={submit} />
+          <Action.SubmitForm title={`Save ${labels.noun}`} icon={Icon.Check} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
       <Form.TextField
-        id="id"
         title={kind === "commands" ? "Command Name" : "Agent ID"}
         placeholder={kind === "commands" ? "review" : "reviewer"}
-        value={id}
-        error={errors.id}
+        {...itemProps.id}
         info={
           kind === "commands"
             ? "Run it in OpenCode as /<name>. Slashes create sub-folders, e.g. team/review."
             : "Use a built-in ID (build, plan, general, explore) to change a built-in agent."
         }
-        onChange={(v) => {
-          setId(v);
-          setErrors((e) => ({ ...e, id: undefined }));
-        }}
       />
       {!json && !markdown && (
-        <Form.Dropdown id="target" title="Save In" value={target} onChange={(v) => setTarget(v as SaveTarget)}>
+        <Form.Dropdown
+          id="target"
+          title="Save In"
+          value={values.target}
+          onChange={(v) => setValue("target", v as SaveTarget)}
+        >
           <Form.Dropdown.Item
             title={`Markdown File (${contractHome(entityDirs(scope, kind)[0])}/…)`}
             value="markdown"
@@ -558,9 +550,9 @@ export function EntityForm({
           <Form.Dropdown.Item title="This Config File" value="json" icon={Icon.Code} />
         </Form.Dropdown>
       )}
-      <Form.TextField title="Description" placeholder="What it does and when to use it" {...field("description")} />
+      <Form.TextField title="Description" placeholder="What it does and when to use it" {...itemProps.description} />
       {kind === "agents" && (
-        <Form.Dropdown title="Mode" {...field("mode")}>
+        <Form.Dropdown title="Mode" {...itemProps.mode}>
           <Form.Dropdown.Item title="Not Set" value="" />
           <Form.Dropdown.Item title="Primary (Switch to It with Tab)" value="primary" />
           <Form.Dropdown.Item title="Subagent (Called by Other Agents)" value="subagent" />
@@ -574,9 +566,9 @@ export function EntityForm({
           kind="agent"
           scope={scope}
           value={values.agent || UNSET}
-          error={errors.agent}
+          error={itemProps.agent.error}
           unsetTitle="Current Agent"
-          onChange={(v) => field("agent").onChange(v === UNSET ? "" : v)}
+          onChange={(v) => setValue("agent", v === UNSET ? "" : v)}
         />
       )}
       {modelIsObject ? (
@@ -588,14 +580,14 @@ export function EntityForm({
           kind="model"
           scope={scope}
           value={values.model || UNSET}
-          error={errors.model}
+          error={itemProps.model.error}
           unsetTitle={kind === "commands" ? "Agent's or Session's Model" : "Default Model"}
           info="provider/model, optionally with #variant."
-          onChange={(v) => field("model").onChange(v === UNSET ? "" : v)}
+          onChange={(v) => setValue("model", v === UNSET ? "" : v)}
         />
       )}
       {kind === "commands" && (
-        <Form.Dropdown title="Run As" {...field("subagent")}>
+        <Form.Dropdown title="Run As" {...itemProps.subagent}>
           <Form.Dropdown.Item title="Depends on the Agent" value="" />
           <Form.Dropdown.Item title="Background Subagent" value="true" />
           <Form.Dropdown.Item title="Current Session" value="false" />
@@ -603,10 +595,10 @@ export function EntityForm({
       )}
       {kind === "agents" && (
         <>
-          <Form.TextField title="Max Steps" placeholder="No limit" {...field("steps")} />
-          <Form.TextField title="Color" placeholder="#ff6b6b" {...field("color")} />
-          <Form.Checkbox label="Hidden from the agent list" {...field("hidden")} />
-          <Form.Checkbox label="Disabled" {...field("disabled")} />
+          <Form.TextField title="Max Steps" placeholder="No limit" {...itemProps.steps} />
+          <Form.TextField title="Color" placeholder="#ff6b6b" {...itemProps.color} />
+          <Form.Checkbox label="Hidden from the agent list" {...itemProps.hidden} />
+          <Form.Checkbox label="Disabled" {...itemProps.disabled} />
         </>
       )}
       <Form.TextArea
@@ -622,7 +614,7 @@ export function EntityForm({
             : "Leave empty to keep the built-in prompt."
         }
         enableMarkdown={false}
-        {...field("body")}
+        {...itemProps.body}
       />
     </Form>
   );

@@ -1,4 +1,5 @@
 import { environment, getPreferenceValues, LocalStorage } from "@raycast/api";
+import { executeSQL } from "@raycast/utils";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -80,7 +81,7 @@ export async function discoverProjects(): Promise<string[]> {
 /** Folders the user has run OpenCode in, unless turned off in the preferences. */
 export async function recentOpenCodeProjects(): Promise<RecentProject[]> {
   if (preferences().includeRecentProjects === false) return [];
-  return recentProjects({ exclude: [globalConfigDir()] });
+  return recentProjects({ exclude: [globalConfigDir()], query: executeSQL });
 }
 
 /** Pinned, discovered and recently used projects, as shown in the extension. */

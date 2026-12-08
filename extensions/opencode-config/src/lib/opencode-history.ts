@@ -1,13 +1,11 @@
-import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { promisify } from "node:util";
 
 /**
  * Folders the user has run OpenCode in, read from OpenCode's own session database. The database
- * is opened read-only with the `sqlite3` tool that ships with macOS; when anything is missing
- * (no database, a different layout in another OpenCode version) the list is simply empty.
+ * is opened read-only by `query` (`executeSQL` in Raycast); when anything is missing (no database, a different
+ * layout in another OpenCode version) the list is simply empty.
  */
 
 export interface RecentProject {
@@ -17,8 +15,6 @@ export interface RecentProject {
   /** Last activity, in milliseconds since the epoch. */
   lastUsed: number;
 }
-
-const run = promisify(execFile);
 
 /** Newer OpenCode versions keep sessions in `session_v2`, older ones in `session`. */
 const SESSION_TABLES = ["session_v2", "session"];
@@ -55,16 +51,14 @@ export function projectFolders(recent: RecentProject[], home: string, exclude: s
   );
 }
 
-async function queryTable(sqlite: string, db: string, table: string): Promise<RecentProject[]> {
+export type QuerySQL = (db: string, sql: string) => Promise<unknown[]>;
+
+async function queryTable(query: QuerySQL, db: string, table: string): Promise<RecentProject[]> {
   const sql =
     `select directory as dir, count(*) as sessions, max(time_updated) as lastUsed ` +
     `from ${table} where parent_id is null group by directory`;
   try {
-    const { stdout } = await run(sqlite, ["-readonly", "-json", db, sql], {
-      timeout: 5000,
-      maxBuffer: 4 * 1024 * 1024,
-    });
-    return stdout.trim() ? (JSON.parse(stdout) as RecentProject[]) : [];
+    return (await query(db, sql)) as RecentProject[];
   } catch (error) {
     // Expected for the table an OpenCode version doesn't have; anything else is worth seeing.
     if (!String((error as Error).message).includes("no such table")) {
@@ -87,16 +81,16 @@ export interface RecentOptions {
   dataDir?: string;
   home?: string;
   exclude?: string[];
-  sqlite?: string;
   limit?: number;
+  /** Runs a read-only query, such as `executeSQL` from `@raycast/utils`. */
+  query: QuerySQL;
 }
 
-export async function recentProjects(options: RecentOptions = {}): Promise<RecentProject[]> {
+export async function recentProjects(options: RecentOptions): Promise<RecentProject[]> {
   const home = options.home ?? os.homedir();
   const db = path.join(options.dataDir ?? opencodeDataDir(process.env, home), "opencode.db");
   if (!(await isA(db, "file"))) return [];
-  const sqlite = options.sqlite ?? "/usr/bin/sqlite3";
-  const rows = (await Promise.all(SESSION_TABLES.map((t) => queryTable(sqlite, db, t)))).flat();
+  const rows = (await Promise.all(SESSION_TABLES.map((t) => queryTable(options.query, db, t)))).flat();
   const candidates = projectFolders(mergeRecent(rows), home, options.exclude);
   // Folders that were deleted, or are on a disconnected drive, are left out.
   const exists = await Promise.all(candidates.map((r) => isA(r.dir, "dir")));
