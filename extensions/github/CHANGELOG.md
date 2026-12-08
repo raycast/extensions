@@ -1,5 +1,9 @@
 # GitHub Changelog
 
+## [Fix Notification Links] - 2026-12-08
+
+- Notifications: Open the repository's web page instead of a GitHub API URL for notifications without a subject link, and open repository invitations and Dependabot alerts on their own pages (#16096).
+
 ## [Consistent GitHub Icon Size] - 2026-11-21
 
 - The extension icon now matches GitHub Gist in light and dark appearances.
