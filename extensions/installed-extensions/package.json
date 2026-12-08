@@ -12,7 +12,8 @@
     "ridemountainpig",
     "xmok",
     "Undolog",
-    "tofrankie"
+    "tofrankie",
+    "alexi.build"
   ],
   "platforms": [
     "macOS",
@@ -83,6 +84,13 @@
           "default": "{count} installed extensions"
         }
       ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "list-installed-extensions",
+      "title": "List Installed Extensions",
+      "description": "Read installed Raycast extensions with their titles, developers, local or Store origin, command counts, and last update dates. Use this to answer questions about what is installed."
     }
   ],
   "dependencies": {

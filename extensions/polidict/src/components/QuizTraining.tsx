@@ -13,6 +13,7 @@ import { createApiClient } from "../api";
 import { formatDefinitionText, formatRaycastError } from "../utils";
 import { playSpeech } from "../utils";
 import type { TrainingProgress } from "./MixedTrainingRouter";
+import { formatTrainingProgress } from "../utils/training-progress";
 
 interface QuizTrainingProps {
   items: MixedTrainingItem[];
@@ -121,7 +122,7 @@ export function QuizTraining({ items, userLanguage, trainingType, onComplete, pr
 
   return (
     <List
-      navigationTitle={`${isQuiz ? "Quiz" : "Quiz Reverse"} (${(progress?.offset ?? 0) + currentIndex + 1}/${(progress?.total ?? items.length) + queue.length - items.length})`}
+      navigationTitle={`${isQuiz ? "Quiz" : "Quiz Reverse"} (${formatTrainingProgress(currentIndex, items.length, progress)})`}
     >
       <List.Section title={questionText}>
         {options.map((option, index) => {
