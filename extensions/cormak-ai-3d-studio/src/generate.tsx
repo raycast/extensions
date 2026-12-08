@@ -10,9 +10,9 @@ import {
   useNavigation,
 } from "@raycast/api";
 import { randomUUID } from "node:crypto";
-import { useCallback, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { api } from "./auth";
-import { importPhoto, readPhoto } from "./images";
+import { importPhoto, readClipboardPhoto, readPhoto } from "./images";
 import { JobDetail, ModelList } from "./models";
 import {
   AccountActions,
@@ -73,11 +73,10 @@ function Generator({
   refreshAccount: () => void;
 }) {
   const { push } = useNavigation();
-  const load = useCallback(
+  const remote = useRemote(
     () => api<{ presets: Preset[] }>("capabilities"),
     [],
   );
-  const remote = useRemote(load);
   const presets =
     remote.value?.presets.filter(
       (preset) => preset.kind === "model3d" && preset.options.input === mode,
@@ -165,7 +164,6 @@ function Generator({
   if (!account.consent || !presets.length) {
     return (
       <Detail
-        navigationTitle={titles[mode]}
         isLoading={remote.busy}
         markdown={[
           "# " + titles[mode],
@@ -191,7 +189,10 @@ function Generator({
                 remote.refresh();
               }}
             />
-            <Action.Push title="My 3D Models" target={<ModelList />} />
+            <Action.Push
+              title="My 3D Models"
+              target={<ModelList navigationTitle="My 3D Models" />}
+            />
             <AccountActions />
           </ActionPanel>
         }
@@ -201,7 +202,6 @@ function Generator({
 
   return (
     <Form
-      navigationTitle={titles[mode]}
       isLoading={busy || remote.busy}
       actions={
         <ActionPanel>
@@ -226,20 +226,17 @@ function Generator({
                     throw new InputError(
                       "Copy an image file in Finder, or paste a direct HTTPS link into the URL field.",
                     );
-                  setClipboard(
-                    await readPhoto(
-                      String(file).startsWith("file:")
-                        ? new URL(String(file)).pathname
-                        : String(file),
-                    ),
-                  );
+                  setClipboard(await readClipboardPhoto(String(file)));
                 } catch (error) {
                   await report(error);
                 }
               }}
             />
           )}
-          <Action.Push title="My 3D Models" target={<ModelList />} />
+          <Action.Push
+            title="My 3D Models"
+            target={<ModelList navigationTitle="My 3D Models" />}
+          />
           <AccountActions />
         </ActionPanel>
       }
@@ -418,7 +415,10 @@ function Review({
             />
           )}
           {!uncertain && <Refresh onAction={refresh} />}
-          <Action.Push title="My 3D Models" target={<ModelList />} />
+          <Action.Push
+            title="My 3D Models"
+            target={<ModelList navigationTitle="My 3D Models" />}
+          />
           <Action.OpenInBrowser title="Buy Credits" url={billing} />
         </ActionPanel>
       }

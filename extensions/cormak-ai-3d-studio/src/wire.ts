@@ -46,6 +46,7 @@ export type Job = {
   credits_quoted: number;
   credits_charged: number;
   created_at: string;
+  finished_at: string | null;
   progress: number | null;
   has_preview: boolean;
   content_type: string | null;

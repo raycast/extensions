@@ -7,7 +7,6 @@ export default function Command() {
     <Session>
       {(account, refresh, signOut) => (
         <Detail
-          navigationTitle="Credits & Balance"
           markdown={[
             "# Credits & Balance",
             `**${account.credits.toLocaleString()} AI credits total**`,
@@ -22,7 +21,9 @@ export default function Command() {
               <Action.Push
                 title="View Generation Charges"
                 icon={Icon.List}
-                target={<ModelList charges />}
+                target={
+                  <ModelList charges navigationTitle="Generation Charges" />
+                }
               />
               <Action title="Sign out" icon={Icon.Logout} onAction={signOut} />
             </ActionPanel>

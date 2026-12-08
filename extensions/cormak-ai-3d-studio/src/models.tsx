@@ -1,6 +1,8 @@
 import {
   Action,
   ActionPanel,
+  Alert,
+  confirmAlert,
   Clipboard,
   Detail,
   Icon,
@@ -11,9 +13,15 @@ import {
 import { mkdir, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { api } from "./auth";
-import { AccountActions, Refresh, report, useRemote } from "./session";
+import {
+  AccountActions,
+  Refresh,
+  report,
+  usePolling,
+  useRemote,
+} from "./session";
 import { activeJob, cormakLink, InputError, message, type Job } from "./wire";
 
 const labels: Record<Job["state"], string> = {
@@ -178,7 +186,19 @@ function ModelActions({
         <Action
           title="Cancel Queued Job"
           icon={Icon.XMarkCircle}
+          style={Action.Style.Destructive}
           onAction={async () => {
+            const confirmed = await confirmAlert({
+              title: "Cancel this queued model?",
+              message:
+                "Cormak will release the eligible credit reservation if the job is still queued.",
+              primaryAction: {
+                title: "Cancel Job",
+                style: Alert.ActionStyle.Destructive,
+              },
+              dismissAction: { title: "Keep Job" },
+            });
+            if (!confirmed) return;
             try {
               await api("cancel", { id: job.id });
               refresh();
@@ -194,19 +214,27 @@ function ModelActions({
 }
 
 export function JobDetail({ id, initial }: { id: string; initial?: Job }) {
-  const [polling, setPolling] = useState(!initial || activeJob(initial));
-  const load = useCallback(async () => {
-    const job = await api<Job>("status", { id });
-    // A thumbnail may finish immediately after the GLB becomes available.
-    if (!activeJob(job) && (job.state !== "completed" || job.has_preview))
-      setPolling(false);
-    const preview = job.has_preview
-      ? await signed(job.id, true).catch(() => "")
-      : "";
-    return { job, preview };
-  }, [id]);
-  const remote = useRemote(load, polling);
+  const remote = useRemote(
+    async (jobId: string) => {
+      const job = await api<Job>("status", { id: jobId });
+      const preview = job.has_preview
+        ? await signed(job.id, true).catch(() => "")
+        : "";
+      return { job, preview };
+    },
+    [id],
+  );
   const job = remote.value?.job ?? initial;
+  const waitingForPreview =
+    job?.state === "completed" &&
+    !job.has_preview &&
+    job.finished_at !== null &&
+    Date.now() - Date.parse(job.finished_at) < 60_000;
+  usePolling(
+    remote.refresh,
+    Boolean(job && (activeJob(job) || waitingForPreview)),
+    remote.busy,
+  );
   return (
     <Detail
       isLoading={remote.busy}
@@ -239,13 +267,19 @@ export function JobDetail({ id, initial }: { id: string; initial?: Job }) {
   );
 }
 
-export function ModelList({ charges = false }: { charges?: boolean }) {
+export function ModelList({
+  charges = false,
+  navigationTitle,
+}: {
+  charges?: boolean;
+  navigationTitle?: string;
+}) {
   const [page, setPage] = useState(0);
-  const load = useCallback(
-    () => api<{ jobs: Job[] }>("jobs?offset=" + page * 50),
-    [page],
+  const remote = useRemote(
+    (offset: number) => api<{ jobs: Job[] }>("jobs?offset=" + offset),
+    [page * 50],
   );
-  const remote = useRemote(load, page === 0 && !charges);
+  usePolling(remote.refresh, page === 0 && !charges, remote.busy);
   const jobs = remote.value?.jobs ?? [];
   const visible = charges
     ? jobs.filter((job) => job.credits_charged > 0)
@@ -271,7 +305,7 @@ export function ModelList({ charges = false }: { charges?: boolean }) {
   return (
     <List
       isLoading={remote.busy}
-      navigationTitle={charges ? "Generation Charges" : "My 3D Models"}
+      navigationTitle={navigationTitle}
       searchBarPlaceholder="Filter models on this page"
       actions={
         <ActionPanel>
@@ -300,6 +334,13 @@ export function ModelList({ charges = false }: { charges?: boolean }) {
           }
         />
       )}
+      {remote.error && visible.length > 0 ? (
+        <List.Item
+          title="Couldn’t Refresh Models"
+          subtitle={message(remote.error)}
+          icon={Icon.ExclamationMark}
+        />
+      ) : null}
       {visible.map((job) => (
         <List.Item
           key={job.id}

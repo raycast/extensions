@@ -3,6 +3,7 @@ import { open } from "node:fs/promises";
 import { lookup } from "node:dns/promises";
 import { get } from "node:https";
 import { BlockList, isIPv4 } from "node:net";
+import { fileURLToPath } from "node:url";
 import { InputError, type ImageInput } from "./wire.ts";
 
 export const maxPhotoBytes = 2_250_000;
@@ -112,6 +113,10 @@ export async function readPhoto(path: string) {
   } finally {
     await file.close();
   }
+}
+
+export function readClipboardPhoto(file: string) {
+  return readPhoto(file.startsWith("file:") ? fileURLToPath(file) : file);
 }
 
 export async function importPhoto(value: string) {

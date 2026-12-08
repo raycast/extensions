@@ -1,13 +1,6 @@
-import {
-  Action,
-  ActionPanel,
-  Detail,
-  Icon,
-  showToast,
-  Toast,
-  Keyboard,
-} from "@raycast/api";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { Action, ActionPanel, Detail, Icon, Keyboard } from "@raycast/api";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { useEffect, useState, type ReactNode } from "react";
 import { api, signIn, signOut } from "./auth";
 import { ApiError, cormakLink, message, type Account } from "./wire";
 
@@ -16,39 +9,27 @@ export const aiSettings = cormakLink("/settings");
 export const help =
   "https://cormak.app/integrations/raycast?utm_source=raycast&utm_medium=extension&utm_campaign=cormak_ai_3d_studio";
 
-export function useRemote<T>(load: () => Promise<T>, polling = false) {
-  const [value, setValue] = useState<T>();
-  const [error, setError] = useState<unknown>();
-  const [busy, setBusy] = useState(true);
-  const [attempt, setAttempt] = useState(0);
-  const refresh = useCallback(() => setAttempt((previous) => previous + 1), []);
+export function useRemote<T, Args extends unknown[]>(
+  load: (...args: Args) => Promise<T>,
+  args: Args,
+) {
+  const { data, error, isLoading, revalidate } = usePromise(load, args, {
+    // The command renders account, network, and stale-data errors in context.
+    onError: () => undefined,
+  });
+  return { value: data, error, busy: isLoading, refresh: revalidate };
+}
+
+export function usePolling(
+  refresh: () => unknown,
+  enabled: boolean,
+  busy: boolean,
+) {
   useEffect(() => {
-    let alive = true;
-    let timer: ReturnType<typeof setTimeout>;
-    setBusy(true);
-    async function run() {
-      try {
-        const next = await load();
-        if (alive) {
-          setValue(next);
-          setError(undefined);
-        }
-      } catch (error) {
-        if (alive) setError(error);
-      } finally {
-        if (alive) {
-          setBusy(false);
-          if (polling) timer = setTimeout(() => void run(), 12_000);
-        }
-      }
-    }
-    void run();
-    return () => {
-      alive = false;
-      clearTimeout(timer);
-    };
-  }, [attempt, load, polling]);
-  return { value, error, busy, refresh };
+    if (!enabled || busy) return;
+    const timer = setTimeout(() => void refresh(), 12_000);
+    return () => clearTimeout(timer);
+  }, [refresh, enabled, busy]);
 }
 
 export function Refresh({ onAction }: { onAction: () => void }) {
@@ -73,11 +54,7 @@ export function AccountActions() {
 }
 
 export async function report(error: unknown) {
-  await showToast({
-    style: Toast.Style.Failure,
-    title: "Cormak",
-    message: message(error),
-  });
+  await showFailureToast(new Error(message(error)), { title: "Cormak" });
 }
 
 export function Session({
@@ -89,8 +66,7 @@ export function Session({
     logout: () => Promise<void>,
   ) => ReactNode;
 }) {
-  const load = useCallback(() => api<Account>("account"), []);
-  const state = useRemote(load);
+  const state = useRemote(() => api<Account>("account"), []);
   const [changing, setChanging] = useState(false);
   const [loginError, setLoginError] = useState("");
   const connect = async (signup: boolean) => {

@@ -32,18 +32,3 @@ See the [integration guide](https://cormak.app/integrations/raycast) and [Cormak
 **Which output formats are available?** GLB. For another format, import the model into a compatible 3D editor and convert it there.
 
 **What if a job fails?** Check **My 3D Models** for its final status. A technical failure releases eligible reserved credits. If Raycast lost the response when starting the job, use **Retry Same Request** or check history before starting a new job.
-
-## Local development
-
-Use Node.js 24 and Raycast on macOS. From this directory run:
-
-```sh
-npm ci
-npm run typecheck
-npm test
-npm run lint
-npm run build
-npm run dev
-```
-
-The client connects to Cormak’s Raycast API. Generation presets must be enabled by Cormak before they are available in the extension.
