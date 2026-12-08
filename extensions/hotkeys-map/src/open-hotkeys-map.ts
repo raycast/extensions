@@ -8,9 +8,8 @@ export default async function Command() {
   try {
     const htmlPath = path.join(environment.assetsPath, "raycast-hotkeys.html");
     await showHUD("Opening Raycast Hotkeys Map");
-    const { mcpBearerToken } = getPreferenceValues<{
-      mcpBearerToken?: string;
-    }>();
+    const { mcpBearerToken } =
+      getPreferenceValues<Preferences.OpenHotkeysMap>();
     await withViewerToken(mcpBearerToken?.trim() ?? "", (socketPath) =>
       runViewer(htmlPath, socketPath),
     );
