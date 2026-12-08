@@ -11,6 +11,11 @@ import {
   useWorkspaceTabs,
 } from "../lib/previewPlusPlus";
 
+const showFolderInFinderShortcut: Keyboard.Shortcut = {
+  modifiers: ["cmd", "shift"],
+  key: "f",
+};
+
 export function WorkspaceGroupsDetailView({
   workspace,
   groups,
@@ -74,7 +79,10 @@ export function WorkspaceGroupsDetailView({
                 onAction={() => openWorkspaceInPreview(workspace, true)}
               />
               {workspace.root_path ? (
-                <Action.ShowInFinder path={workspace.root_path} />
+                <Action.ShowInFinder
+                  path={workspace.root_path}
+                  shortcut={showFolderInFinderShortcut}
+                />
               ) : null}
             </ActionPanel>
           }
@@ -229,7 +237,10 @@ export function WorkspaceListItem({
           </ActionPanel.Section>
           <ActionPanel.Section>
             {workspace.root_path ? (
-              <Action.ShowInFinder path={workspace.root_path} />
+              <Action.ShowInFinder
+                path={workspace.root_path}
+                shortcut={showFolderInFinderShortcut}
+              />
             ) : null}
             {workspace.root_path ? (
               <Action.CopyToClipboard
@@ -335,7 +346,10 @@ export function GroupListItem({
           </ActionPanel.Section>
           <ActionPanel.Section>
             {group.workspace_root_path ? (
-              <Action.ShowInFinder path={group.workspace_root_path} />
+              <Action.ShowInFinder
+                path={group.workspace_root_path}
+                shortcut={showFolderInFinderShortcut}
+              />
             ) : null}
             <Action.CopyToClipboard title="Copy Group ID" content={group.id} />
             {onReload ? (
