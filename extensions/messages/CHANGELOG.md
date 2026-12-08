@@ -1,6 +1,6 @@
 # Messages Changelog
 
-## [Improve Paste Latest OTP Code] - {PR_MERGE_DATE}
+## [Improve Paste Latest OTP Code] - 2026-12-08
 
 - Check the plain message text when a message has no rich body, so codes in some SMS are found.
 - Add a `Paste Method` preference: Paste, Type as Keystrokes, or Copy Only.
