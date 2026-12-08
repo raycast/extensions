@@ -334,7 +334,14 @@ export function neuter(device: Neuterable): void {
 export async function withDevice<T>(
   config: DeviceConfig,
   fn: (io: DeviceIO) => Promise<T>,
-  { timeoutMs = TIMEOUT_MS }: { timeoutMs?: number } = {},
+  {
+    timeoutMs = TIMEOUT_MS,
+    connectTimeoutMs,
+  }: {
+    timeoutMs?: number;
+    /** Bounds only the connect step; the operation after it keeps the rest of `timeoutMs` (Codex R19-1). */
+    connectTimeoutMs?: number;
+  } = {},
 ): Promise<T> {
   const budget = Math.min(TIMEOUT_MS, timeoutMs);
   const device = new TuyAPI({
@@ -357,7 +364,9 @@ export async function withDevice<T>(
   try {
     return await withTimeout(
       (async () => {
-        await device.connect();
+        await (connectTimeoutMs === undefined
+          ? device.connect()
+          : withTimeout(device.connect(), Math.min(connectTimeoutMs, budget)));
         connected = true;
         log.debug("Connected", { elapsedMs: performance.now() - connectStart });
         return fn(io);

@@ -11,6 +11,20 @@ export function convert(value: number, from: Unit, to: Unit): number {
   return to === "c" ? toC(value) : toF(value);
 }
 
+/** Enough steps to cross any rounding gap: one °C is 1.8°F, so a °F setting changes the °C shown within two steps. */
+const MAX_STEPS = 3;
+
+/**
+ * The nearest heater setting, in `direction`, whose value shown in the display unit differs from the current one, so a
+ * one-step raise or lower always changes what the user sees. Not clamped: range and cap apply where it is written.
+ */
+export function nextTarget(current: number, heaterUnit: Unit, displayUnit: Unit, direction: 1 | -1): number {
+  const shown = convert(current, heaterUnit, displayUnit);
+  let next = current + direction;
+  for (let i = 1; i < MAX_STEPS && convert(next, heaterUnit, displayUnit) === shown; i++) next += direction;
+  return next;
+}
+
 export const RANGE: Record<Unit, { min: number; max: number }> = {
   f: { min: 40, max: 86 },
   c: { min: 5, max: 30 },

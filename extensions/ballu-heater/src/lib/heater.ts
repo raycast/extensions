@@ -2,7 +2,7 @@ import { logger } from "@chrismessina/raycast-logger";
 import { DP, parseState } from "./dps";
 import type { HeaterState, Level, Mode, RawDps, RoomSize, Timer, Unit } from "./dps";
 import { HeaterError } from "./errors";
-import { CAP, convert, formatTemp, isOverCap, planTarget, RANGE } from "./temperature";
+import { CAP, convert, formatTemp, isOverCap, nextTarget, planTarget, RANGE } from "./temperature";
 
 const log = logger.child("[heater]");
 
@@ -130,13 +130,14 @@ export class Heater {
    * value is never replaced by the cap. If the target isn't confirmed, nothing powers on. If power-on fails after it,
    * the error surfaces and the (safe) target stays.
    */
-  private async applyTemperature(state: HeaterState, value: number): Promise<OpResult> {
+  private async applyTemperature(state: HeaterState, value: number, inputUnit?: Unit): Promise<OpResult> {
     const notes: string[] = [];
     const displayUnit = this.displayUnit(state);
-    const plan = planTarget(value, displayUnit, state.unit, this.settings.preventOverheating);
+    const requestedUnit = inputUnit ?? displayUnit;
+    const plan = planTarget(value, requestedUnit, state.unit, this.settings.preventOverheating);
     log.debug("Target planned", {
       requested: value,
-      requestedUnit: displayUnit,
+      requestedUnit,
       planned: plan.value,
       heaterUnit: plan.heaterUnit,
       capped: plan.capped,
@@ -176,11 +177,15 @@ export class Heater {
     throw new HeaterError("invalid-temperature");
   }
 
-  async adjustTemperature(delta: number): Promise<OpResult> {
-    log.debug("Operation started", { op: "adjustTemperature", delta });
+  /**
+   * Moves the target one step in the display unit: to the nearest heater setting that shows a different value, so the
+   * step never rounds back to the current setting. The value is planned in the heater's unit, with no round trip.
+   */
+  async adjustTemperature(direction: 1 | -1): Promise<OpResult> {
+    log.debug("Operation started", { op: "adjustTemperature", direction });
     const state = await this.getState();
-    const current = convert(state.target, state.unit, this.displayUnit(state));
-    return this.applyTemperature(state, current + delta);
+    const next = nextTarget(state.target, state.unit, this.displayUnit(state), direction);
+    return this.applyTemperature(state, next, state.unit);
   }
 
   async setMode(mode: Mode): Promise<OpResult> {

@@ -10,7 +10,7 @@ import { HEATER_ERROR_MESSAGE, HeaterError } from "./lib/errors";
 import type { Heater, OpResult } from "./lib/heater";
 import { levelNote } from "./lib/level-watch";
 import { errorCode } from "./lib/log";
-import { CAP, convert, formatTemp, isOverCap } from "./lib/temperature";
+import { CAP, convert, formatTemp, isOverCap, nextTarget } from "./lib/temperature";
 
 const log = logger.child("[menu-bar]");
 
@@ -125,6 +125,9 @@ export default function Command() {
   }
 
   const target = convert(state.target, state.unit, unit);
+  // The display value of the setting each step writes, so the label matches the write.
+  const stepLabel = (direction: 1 | -1) =>
+    formatTemp(convert(nextTarget(state.target, state.unit, unit, direction), state.unit, unit), unit);
   // Cap checks use the heater's own unit; only the labels are converted.
   const cap = convert(CAP[state.unit], state.unit, unit);
   const overCap = preventOverheating && isOverCap(state);
@@ -145,16 +148,10 @@ export default function Command() {
       <MenuBarExtra.Section>
         <MenuBarExtra.Item title={`Target: ${formatTemp(target, unit)}`} />
         {state.power && !atOrAboveCap && (
-          <MenuBarExtra.Item
-            title={`Raise to ${formatTemp(target + 1, unit)}`}
-            onAction={() => act((h) => h.adjustTemperature(1))}
-          />
+          <MenuBarExtra.Item title={`Raise to ${stepLabel(1)}`} onAction={() => act((h) => h.adjustTemperature(1))} />
         )}
         {state.power && !overCap && (
-          <MenuBarExtra.Item
-            title={`Lower to ${formatTemp(target - 1, unit)}`}
-            onAction={() => act((h) => h.adjustTemperature(-1))}
-          />
+          <MenuBarExtra.Item title={`Lower to ${stepLabel(-1)}`} onAction={() => act((h) => h.adjustTemperature(-1))} />
         )}
       </MenuBarExtra.Section>
 

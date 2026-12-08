@@ -67,7 +67,7 @@ Set Temperature, Set Mode and Set Power Level turn the heater on first if it's o
 
 ### Raycast AI
 
-Mention `@ballu-heater` in Raycast AI. Tools are available for status, temperature, mode, power level, timer, child lock and power. Only turning the heater on with the power tool asks you to confirm first. Setting the temperature, mode or power level turns the heater on without asking, and says it did.
+Mention `@ballu-heater` in Raycast AI. Tools are available for status, temperature, mode, power level, timer, child lock and power. Every change asks you to confirm first, except turning the heater off. Setting the temperature, mode or power level turns the heater on if it's off, and says so.
 
 ## Prevent overheating
 

@@ -11,7 +11,8 @@ import {
   Keyboard,
   List,
   openExtensionPreferences,
-  showHUD,
+  showToast,
+  Toast,
 } from "@raycast/api";
 import { useCachedState } from "@raycast/utils";
 import { loadConfig, openHeater } from "./lib/config";
@@ -288,7 +289,7 @@ export default function Command() {
   const needsPrefs = checks.some((c) => c.status === "fail" && c.id !== "state");
 
   return (
-    <List isLoading={running} isShowingDetail={showDetail}>
+    <List isLoading={running} isShowingDetail={showDetail} searchBarPlaceholder="Search Checks…">
       {checks.map((check) => {
         const prefs = (
           <Action key="prefs" title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
@@ -320,7 +321,7 @@ export default function Command() {
                   shortcut={Keyboard.Shortcut.Common.Copy}
                   onAction={async () => {
                     await Clipboard.copy(diagnostics(checks, protocolVersion));
-                    await showHUD("Copied Diagnostics");
+                    await showToast({ style: Toast.Style.Success, title: "Copied Diagnostics" });
                   }}
                 />
                 <Action

@@ -36,6 +36,8 @@ export function loadConfig(): { device: DeviceConfig; settings: HeaterSettings }
 const MIN_ATTEMPT_MS = 500;
 /** Longest a network search may take inside one call. */
 const DISCOVERY_MS = 3000;
+/** Longest the cached discovered address may try to connect, so a search and a retry still fit in the budget. */
+const CACHED_ATTEMPT_MS = 2500;
 
 /** LocalStorage key for the address discovery last found. Used only when the IP Address preference is empty. */
 export const DISCOVERED_IP_KEY = "discoveredIp";
@@ -49,13 +51,15 @@ async function discoverAndCache(deviceId: string, timeoutMs: number): Promise<st
   return found.ip;
 }
 
-const isConnectUnreachable = (e: unknown) =>
-  e instanceof HeaterError && e.stage === "connect" && e.code === "unreachable";
+/** A failure before anything was sent: the address didn't answer, so trying another one can't repeat a write. */
+const isConnectFailure = (e: unknown) =>
+  e instanceof HeaterError && e.stage === "connect" && (e.code === "unreachable" || e.code === "timeout");
 
 /**
  * Runs `fn` against the heater. The address is, in order: `options.ip`, the IP Address preference (never rediscovered),
- * the cached discovered address, or a fresh search. A cached address that fails to connect, before anything was sent,
- * is searched for again once and the operation retried once.
+ * the cached discovered address, or a fresh search. The cached address gets only part of the budget. If it fails to
+ * connect (unreachable or timeout, before anything was sent), it is removed from the cache first, then searched for
+ * again once and the operation retried once in the time left. If no time is left, the next call searches.
  */
 export async function openHeater<T>(
   fn: (heater: Heater) => Promise<T>,
@@ -67,10 +71,10 @@ export async function openHeater<T>(
   // stretch past the operation's budget (Codex R14-1). Each step gets only the time that is left.
   const deadline = performance.now() + Math.min(options.timeoutMs ?? TIMEOUT_MS, TIMEOUT_MS);
   const left = () => deadline - performance.now();
-  const run = (ip: string) => {
+  const run = (ip: string, connectTimeoutMs?: number) => {
     const ms = left();
     if (ms < MIN_ATTEMPT_MS) throw new HeaterError("timeout");
-    return withDevice({ ...device, ip }, (io) => fn(new Heater(io, settings)), { timeoutMs: ms });
+    return withDevice({ ...device, ip }, (io) => fn(new Heater(io, settings)), { timeoutMs: ms, connectTimeoutMs });
   };
   const search = () => {
     const ms = Math.min(DISCOVERY_MS, left() - MIN_ATTEMPT_MS);
@@ -87,10 +91,12 @@ export async function openHeater<T>(
     return run(await search());
   }
   try {
-    return await run(cached);
+    return await run(cached, CACHED_ATTEMPT_MS);
   } catch (e) {
-    if (!isConnectUnreachable(e)) throw e;
-    log.info("Cached address didn't connect, searching the network again");
+    if (!isConnectFailure(e)) throw e;
+    // Forget it before anything else, so a call that runs out of time here still leaves the next one to search.
+    await LocalStorage.removeItem(DISCOVERED_IP_KEY);
+    log.info("Cached address didn't connect, cleared it and searching the network again");
     return run(await search());
   }
 }

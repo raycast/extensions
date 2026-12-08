@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "ballu-heater",
   "title": "Ballu Heater",
-  "description": "Set a Ballu space heater's temperature, mode, power level and timer over your home network from Raycast, the menu bar or AI. Requires a free Tuya developer account.",
+  "description": "Control a Ballu heater's temperature, mode, power and timer over your home network, with a free Tuya developer account.",
   "icon": "extension-icon.png",
   "author": "chrismessina",
   "platforms": [
@@ -17,6 +17,7 @@
     {
       "name": "menu-bar",
       "title": "Show Ballu Heater in Menu Bar",
+      "subtitle": "Ballu Heater",
       "description": "Show the room temperature in the menu bar and control the heater from its menu.",
       "mode": "menu-bar",
       "interval": "1m"
@@ -24,6 +25,7 @@
     {
       "name": "set-temperature",
       "title": "Set Temperature",
+      "subtitle": "Ballu Heater",
       "description": "Set the heater's target temperature in your display unit.",
       "mode": "no-view",
       "arguments": [
@@ -38,6 +40,7 @@
     {
       "name": "set-mode",
       "title": "Set Mode",
+      "subtitle": "Ballu Heater",
       "description": "Switch the heater between Comfort, Eco, and Boost.",
       "mode": "no-view",
       "arguments": [
@@ -66,6 +69,7 @@
     {
       "name": "set-power-level",
       "title": "Set Power Level",
+      "subtitle": "Ballu Heater",
       "description": "Choose 750 W or 1500 W heating power.",
       "mode": "no-view",
       "arguments": [
@@ -73,7 +77,7 @@
           "name": "level",
           "type": "dropdown",
           "required": true,
-          "placeholder": "Power level",
+          "placeholder": "Power Level",
           "data": [
             {
               "title": "750 W",
@@ -90,6 +94,7 @@
     {
       "name": "set-timer",
       "title": "Set Timer",
+      "subtitle": "Ballu Heater",
       "description": "Turn the heater off after 1 to 6 hours, or cancel the timer.",
       "mode": "no-view",
       "arguments": [
@@ -134,18 +139,21 @@
     {
       "name": "toggle-child-lock",
       "title": "Toggle Child Lock",
+      "subtitle": "Ballu Heater",
       "description": "Lock or unlock the heater's control panel.",
       "mode": "no-view"
     },
     {
       "name": "toggle-heater",
       "title": "Toggle Heater",
+      "subtitle": "Ballu Heater",
       "description": "Turn the heater on if it is off, or off if it is on.",
       "mode": "no-view"
     },
     {
       "name": "doctor",
       "title": "Ballu Doctor",
+      "subtitle": "Ballu Heater",
       "description": "Check the heater's settings and connection, and say what to fix.",
       "mode": "view"
     }
@@ -298,8 +306,7 @@
     "@types/react": "19.3.0",
     "eslint": "^10.13.0",
     "prettier": "^3.9.10",
-    "typescript": "^6.0.3",
-    "vitest": "^5.1.2"
+    "typescript": "^6.0.3"
   },
   "scripts": {
     "build": "ray build",
@@ -307,8 +314,7 @@
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
     "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
-    "publish": "npx @raycast/api@latest publish",
-    "test": "vitest run"
+    "publish": "npx @raycast/api@latest publish"
   },
   "ai": {
     "instructions": "Temperatures are in the unit returned by get-heater-status. If a tool returns notes, tell the user each note. Never claim a change succeeded when ok is false.",
