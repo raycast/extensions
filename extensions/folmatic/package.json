@@ -33,8 +33,8 @@
     {
       "name": "folmaticConfigDir",
       "title": "Config Folder",
-      "description": "Only needed when Folmatic runs with FOLMATIC_CONFIG_DIR. Otherwise, the extension uses the folder that Folmatic uses.",
-      "type": "textfield",
+      "description": "Only needed when Folmatic runs with FOLMATIC_CONFIG_DIR. Otherwise, the extension uses the folder that Folmatic uses. To pick a hidden folder such as ~/.config, press ⌘⇧. in the folder picker.",
+      "type": "directory",
       "required": false,
       "placeholder": "~/.config/folmatic"
     },
@@ -42,7 +42,7 @@
       "name": "folmaticDownloadsFolder",
       "title": "Downloads Folder",
       "description": "The folder that the dl and latest features list.",
-      "type": "textfield",
+      "type": "directory",
       "required": false,
       "placeholder": "~/Downloads",
       "default": "~/Downloads"
@@ -65,7 +65,7 @@
       "arguments": [
         {
           "name": "input",
-          "placeholder": "feature and arguments",
+          "placeholder": "Feature and Arguments",
           "type": "text",
           "required": false
         }
