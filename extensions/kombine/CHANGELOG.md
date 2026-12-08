@@ -1,6 +1,6 @@
 # Kombine Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-08
 
 - Today: overdue and due-today open tasks.
 - Search Tasks: Kombine search rules (accent-insensitive, multi-word AND, `#tag`) with All / Today / Upcoming / No date filter.
