@@ -1,15 +1,14 @@
 import { Application, getFrontmostApplication } from "@raycast/api";
 import { runAppleScript } from "@raycast/utils";
 import { CacheKey, defaultCache } from "./constants";
+import { isSameApp } from "./common-utils";
 
 function isAppStillAutoQuitEnabled(app: Application): boolean {
   try {
     const raw = defaultCache.get(CacheKey.QUIT_APP);
     if (typeof raw !== "string") return false;
     const enabled: Application[] = JSON.parse(raw);
-    return enabled.some((item) =>
-      item.bundleId && app.bundleId ? item.bundleId === app.bundleId : item.path === app.path,
-    );
+    return enabled.some((item) => isSameApp(item, app));
   } catch {
     return false;
   }
