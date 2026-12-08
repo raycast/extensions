@@ -1201,9 +1201,40 @@ unsafe fn read_address_bar_url(automation: &IUIAutomation, hwnd: HWND) -> String
         .unwrap_or_default()
 }
 
+/// Selects `el` in `hwnd`, confirms it is selected both before and after reading the address bar,
+/// and returns its live URL (or `None` if selection could not be confirmed).
+unsafe fn confirm_tab_live_url(
+    automation: &IUIAutomation,
+    hwnd: HWND,
+    el: &IUIAutomationElement,
+) -> Option<String> {
+    if !is_tab_selected(el) {
+        if select_tab_element(el).is_err() {
+            return None;
+        }
+        let deadline = Instant::now() + Duration::from_millis(250);
+        while !is_tab_selected(el) {
+            if Instant::now() >= deadline {
+                return None;
+            }
+            thread::sleep(Duration::from_millis(20));
+        }
+        thread::sleep(Duration::from_millis(40));
+    }
+
+    if !is_tab_selected(el) {
+        return None;
+    }
+    let url = read_address_bar_url(automation, hwnd);
+    if url.is_empty() || !is_tab_selected(el) {
+        return None;
+    }
+    Some(url)
+}
+
 /// Closes duplicate open tabs across visible Edge windows after confirming every candidate tab's
 /// live URL directly from Edge's address bar. Never closes pinned tabs, currently active tabs,
-/// or tabs with unverified/different URLs.
+/// or tabs whose live URL cannot be re-confirmed right before closing.
 pub fn close_duplicate_tabs(executable: &str) -> Result<DuplicateCleanupResult, String> {
     let _com = ComGuard::init()?;
     let automation: IUIAutomation =
@@ -1213,7 +1244,6 @@ pub fn close_duplicate_tabs(executable: &str) -> Result<DuplicateCleanupResult, 
         win_idx: usize,
         hwnd: HWND,
         tab_index: usize,
-        raw_name: String,
         clean_title: String,
         selected: bool,
         pinned: bool,
@@ -1243,7 +1273,8 @@ pub fn close_duplicate_tabs(executable: &str) -> Result<DuplicateCleanupResult, 
             if selected {
                 windows_original_selected.insert(hwnd.0 as isize, el.clone());
             }
-            let live_url = if selected && !active_url.is_empty() {
+            let live_url = if selected && !active_url.is_empty() && unsafe { is_tab_selected(&el) }
+            {
                 Some(active_url.clone())
             } else {
                 None
@@ -1252,7 +1283,6 @@ pub fn close_duplicate_tabs(executable: &str) -> Result<DuplicateCleanupResult, 
                 win_idx,
                 hwnd,
                 tab_index,
-                raw_name,
                 clean_title,
                 selected,
                 pinned,
@@ -1281,7 +1311,7 @@ pub fn close_duplicate_tabs(executable: &str) -> Result<DuplicateCleanupResult, 
         *title_counts.entry(key).or_insert(0) += 1;
     }
 
-    // Confirm live URLs for candidate background tabs per window, then immediately restore selection
+    // Confirm live URLs for candidate background tabs (skipping any whose selection wasn't confirmed)
     let mut probed_windows: HashMap<isize, HWND> = HashMap::new();
     for tab in &mut all_tabs {
         if tab.live_url.is_some() {
@@ -1291,30 +1321,9 @@ pub fn close_duplicate_tabs(executable: &str) -> Result<DuplicateCleanupResult, 
         if title_counts.get(&key).copied().unwrap_or(0) < 2 {
             continue;
         }
-
-        unsafe {
-            if select_tab_element(&tab.element).is_ok() {
-                probed_windows.insert(tab.hwnd.0 as isize, tab.hwnd);
-                // Wait briefly for Edge to reflect the selected tab and update its address bar
-                let deadline = Instant::now() + Duration::from_millis(250);
-                while !is_tab_selected(&tab.element) && Instant::now() < deadline {
-                    thread::sleep(Duration::from_millis(20));
-                }
-                thread::sleep(Duration::from_millis(40));
-                let url = read_address_bar_url(&automation, tab.hwnd);
-                if !url.is_empty() {
-                    tab.live_url = Some(url);
-                }
-            }
-        }
-    }
-
-    // Restore original active tab in every window we probed before deciding what to close
-    for (hwnd_key, _) in &probed_windows {
-        if let Some(orig) = windows_original_selected.get(hwnd_key) {
-            unsafe {
-                let _ = select_tab_element(orig);
-            }
+        probed_windows.insert(tab.hwnd.0 as isize, tab.hwnd);
+        if let Some(url) = unsafe { confirm_tab_live_url(&automation, tab.hwnd, &tab.element) } {
+            tab.live_url = Some(url);
         }
     }
 
@@ -1337,10 +1346,16 @@ pub fn close_duplicate_tabs(executable: &str) -> Result<DuplicateCleanupResult, 
         url_groups.entry(key).or_default().push(idx);
     }
 
-    let mut duplicate_groups = 0i32;
-    let mut to_close_indices: Vec<usize> = Vec::new();
+    struct ClosePlan {
+        target_idx: usize,
+        keeper_idx: usize,
+        url_key: String,
+    }
 
-    for mut group in url_groups.into_values() {
+    let mut duplicate_groups = 0i32;
+    let mut plans: Vec<ClosePlan> = Vec::new();
+
+    for (url_key, mut group) in url_groups {
         if group.len() < 2 {
             continue;
         }
@@ -1350,18 +1365,23 @@ pub fn close_duplicate_tabs(executable: &str) -> Result<DuplicateCleanupResult, 
             let t = &all_tabs[i];
             (!t.pinned, !t.selected, t.win_idx, t.tab_index)
         });
+        let keeper_idx = group[0];
         for &i in group.iter().skip(1) {
             let t = &all_tabs[i];
             if !t.pinned && !t.selected {
-                to_close_indices.push(i);
+                plans.push(ClosePlan {
+                    target_idx: i,
+                    keeper_idx,
+                    url_key: url_key.clone(),
+                });
             }
         }
     }
 
-    // Close from highest tab_index to lowest per window so remaining indices stay valid
-    to_close_indices.sort_by(|&a, &b| {
-        let ta = &all_tabs[a];
-        let tb = &all_tabs[b];
+    // Close from highest tab_index to lowest per window
+    plans.sort_by(|a, b| {
+        let ta = &all_tabs[a.target_idx];
+        let tb = &all_tabs[b.target_idx];
         (ta.hwnd.0 as isize)
             .cmp(&(tb.hwnd.0 as isize))
             .then_with(|| tb.tab_index.cmp(&ta.tab_index))
@@ -1369,18 +1389,75 @@ pub fn close_duplicate_tabs(executable: &str) -> Result<DuplicateCleanupResult, 
 
     let mut closed_count = 0i32;
     let mut skipped_count = 0i32;
-    for idx in to_close_indices {
-        let t = &all_tabs[idx];
-        match close_tab(t.hwnd.0 as isize as i64, t.tab_index as i32, &t.raw_name) {
-            Ok(()) => closed_count += 1,
-            Err(_) => skipped_count += 1,
+    let mut confirmed_keepers: HashMap<(usize, String), bool> = HashMap::new();
+
+    for plan in plans {
+        let keeper = &all_tabs[plan.keeper_idx];
+        let target = &all_tabs[plan.target_idx];
+
+        if !unsafe { IsWindow(target.hwnd).as_bool() } || !unsafe { IsWindow(keeper.hwnd).as_bool() }
+        {
+            skipped_count += 1;
+            continue;
+        }
+
+        // Re-confirm the surviving keeper tab is still at the same live URL (cached per keeper)
+        let keeper_ok = *confirmed_keepers
+            .entry((plan.keeper_idx, plan.url_key.clone()))
+            .or_insert_with(|| {
+                probed_windows.insert(keeper.hwnd.0 as isize, keeper.hwnd);
+                unsafe { confirm_tab_live_url(&automation, keeper.hwnd, &keeper.element) }
+                    .map(|u| normalize_url_for_dedup(&u) == plan.url_key)
+                    .unwrap_or(false)
+            });
+        if !keeper_ok {
+            skipped_count += 1;
+            continue;
+        }
+
+        // Re-confirm the target tab's CURRENT live URL right before closing (guards against mid-scan navigation)
+        probed_windows.insert(target.hwnd.0 as isize, target.hwnd);
+        let Some(current_url) =
+            (unsafe { confirm_tab_live_url(&automation, target.hwnd, &target.element) })
+        else {
+            skipped_count += 1;
+            continue;
+        };
+        if normalize_url_for_dedup(&current_url) != plan.url_key {
+            skipped_count += 1;
+            continue;
+        }
+
+        let before_count = match unsafe { find_tab_elements(&automation, target.hwnd) } {
+            Ok(els) => els.len(),
+            Err(_) => {
+                skipped_count += 1;
+                continue;
+            }
+        };
+
+        let closed = unsafe {
+            if let Some(btn) = find_close_button(&automation, &target.element) {
+                invoke_button(&btn).is_ok()
+                    && wait_until_tab_count_drops(&automation, target.hwnd, before_count)
+            } else {
+                false
+            }
+        };
+
+        if closed {
+            closed_count += 1;
+        } else {
+            skipped_count += 1;
         }
     }
 
-    // Re-ensure each window ends on its original active tab
-    for orig in windows_original_selected.values() {
-        unsafe {
-            let _ = select_tab_element(orig);
+    // Restore each probed window back to its original active tab
+    for hwnd_key in probed_windows.keys() {
+        if let Some(orig) = windows_original_selected.get(hwnd_key) {
+            unsafe {
+                let _ = select_tab_element(orig);
+            }
         }
     }
 
