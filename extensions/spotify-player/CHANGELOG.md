@@ -1,6 +1,6 @@
 # Spotify Player Changelog
 
-## [Fix Sign-Outs, Menu Bar and Windows Playback] - {PR_MERGE_DATE}
+## [Fix Sign-Outs, Menu Bar and Windows Playback] - 2026-12-08
 
 - Stay signed in when two commands refresh the Spotify session at the same time, for example the menu bar in the background and the command you opened, or when Spotify is briefly unavailable or rate limits the refresh. A session Spotify revoked still asks you to sign in again (#9988, #23517, #23731, #24265).
 - The menu bar shows what's playing from Spotify's API when Raycast can't find the Spotify app, for example when it's installed on an external drive, instead of always showing "Nothing is playing right now" (#16493, #7688).
