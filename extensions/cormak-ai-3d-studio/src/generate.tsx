@@ -386,16 +386,25 @@ function Review({
     }
   };
 
+  const reviewRuns = quote.review_runs_remaining;
+  const sponsored = reviewRuns !== undefined;
+  const pricing = sponsored
+    ? `**0 AI credits** · ${reviewRuns} sponsored review runs remaining`
+    : `**${quote.credits} AI credits maximum**`;
+  const funding = sponsored
+    ? "Cormak funds this review run. Submitting uses one run from the review allowance."
+    : quote.funded
+      ? "Cormak reserves the maximum. When the model is ready, Cormak charges the settled price and releases unused credits."
+      : "Your verified purchased balance does not cover this quote. Open Cormak Billing, then refresh the quote.";
+
   return (
     <Detail
       navigationTitle="Review and Generate"
       isLoading={busy}
       markdown={[
         "# Review and Generate",
-        `**${quote.credits} AI credits maximum** · ${titles[preset.options.input]} · GLB`,
-        quote.funded
-          ? "Cormak reserves the maximum. When the model is ready, Cormak charges the settled price and releases unused credits."
-          : "Your verified purchased balance does not cover this quote. Open Cormak Billing, then refresh the quote.",
+        `${pricing} · ${titles[preset.options.input]} · GLB`,
+        funding,
         "Cormak sends your selected inputs to its 3D provider for generation.",
         ...images.map(
           ({ label, value }) =>
@@ -419,7 +428,9 @@ function Review({
             title="My 3D Models"
             target={<ModelList navigationTitle="My 3D Models" />}
           />
-          <Action.OpenInBrowser title="Buy Credits" url={billing} />
+          {!sponsored && (
+            <Action.OpenInBrowser title="Buy Credits" url={billing} />
+          )}
         </ActionPanel>
       }
     />

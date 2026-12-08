@@ -37,6 +37,7 @@ export type Quote = {
   ticket: string;
   expires_at: string;
   funded: boolean;
+  review_runs_remaining?: number;
 };
 export type Job = {
   id: string;
