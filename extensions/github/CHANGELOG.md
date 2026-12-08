@@ -1,5 +1,26 @@
 # GitHub Changelog
 
+## [Fix Notification Links] - 2026-12-08
+
+- Notifications: Open the repository's web page instead of a GitHub API URL for notifications without a subject link, and open repository invitations and Dependabot alerts on their own pages (#16096).
+
+## [Consistent GitHub Icon Size] - 2026-11-21
+
+- The extension icon now matches GitHub Gist in light and dark appearances.
+
+## [Fix AI Chat Mention Icons] - 2026-11-12
+
+- Make pull request and issue icons readable in dark mode in the AI Chat `@` menu and mention pills.
+
+## [Windows Action Shortcuts] - 2026-11-06
+
+- Support Windows shortcuts for actions, submenus, and toast actions, and align macOS bindings with Raycast's standard action shortcuts where they match.
+
+## [Update] - 2026-11-06
+
+- Add **Create Repository** command (disabled by default) to create a repository on your account or in one of your organizations.
+- AI: Add a **Create Repository** tool, which always asks for confirmation before creating the repository.
+
 ## [Create Release and Dispatch Workflow Commands] - 2026-10-31
 
 - New **Create Release** command to publish a release with auto-suggested next tag, generated release notes, draft and pre-release options.

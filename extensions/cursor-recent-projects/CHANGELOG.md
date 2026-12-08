@@ -1,4 +1,27 @@
-# Cursor Changelog
+# Grok Build Changelog
+
+## [Fix Recent Projects Crash] - 2026-12-08
+
+- Fix Search Recent Projects crashing with React error #185 by giving every list item a stable `id` (file path for local entries, full URI for remote entries)
+
+## [Rebrand to Grok Build] - 2026-12-07
+
+- Rename the extension from Cursor to Grok Build in the Raycast UI, preferences and README
+- Keep "cursor" as a search keyword so existing users can still find the commands
+
+## [Windows Support] - 2026-11-21
+
+- Add Windows support for all commands
+- `Open with Cursor` opens the items selected in File Explorer, or the current folder when nothing is selected
+- `Show Active Workspaces` lists and focuses Cursor windows on Windows
+- Use cross-platform keyboard shortcuts
+- Stop showing a "Git Error" toast when the Git branch of a recent project can't be resolved (e.g. a deleted folder or no Git installed); the branch is hidden instead
+- Fix project paths containing encoded characters (e.g. spaces) being passed to the Cursor Directory integration and cross-extension callbacks
+- Update to the latest Raycast API
+
+## [Fix Remote Project Icons] - 2026-11-09
+
+- Add the missing remote icon so SSH and other remote projects no longer show an empty placeholder
 
 ## [Fix Active Workspaces Across Spaces] - 2026-11-04
 

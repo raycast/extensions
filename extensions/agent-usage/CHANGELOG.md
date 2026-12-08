@@ -1,5 +1,21 @@
 # Agent Usage Changelog
 
+## [Show Mistral API quota in the accessory] - 2026-12-07
+
+- Summarize the Mistral **API** allowance in the list accessory and menu bar instead of the Vibe & Studio block, which Raycast and CLI usage does not drain
+- List the API allowance first in the Mistral details so the relevant quota is not buried under Vibe & Studio
+
+## [Add Mistral subscription usage] - 2026-12-02
+
+- Track monthly Vibe & Studio and API allowances and reset times, with a menu bar summary and background refresh
+- Connect your account by pasting a Vibe CLI key into the **Mistral Vibe API Key** preference
+
+## [Fix Cursor "not configured" for non-JWT access tokens] - 2026-11-06
+
+### Bug Fixes
+
+- Detect Cursor 3.27+ access tokens that are no longer JWTs and show a helpful message pointing to the Cookie header fallback, instead of a generic "not configured" error
+
 ## [Menu bar rate-limit submenus] - 2026-11-05
 
 - Hover over Claude and Codex accounts to view 5-hour and 7-day quota bars, percentages, and reset countdowns

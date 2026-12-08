@@ -1,9 +1,9 @@
 import { ConfigIniParser } from "config-ini-parser";
 import * as fs from "fs-extra";
 import * as async from "modern-async";
+import * as NBT from "nbtify";
 import * as os from "os";
 import * as path from "path";
-import nbt from "prismarine-nbt";
 import { pathToFileURL } from "url";
 import type { Instance, Screenshot, Server } from "../types";
 import { getPreferences } from "./preferences";
@@ -296,23 +296,26 @@ export async function saveScreenshotToDownloads(screenshot: Screenshot): Promise
 }
 
 /**
+ * The parts of Minecraft's servers.dat the extension uses
+ */
+type ServersDat = {
+  servers?: { name?: string; ip?: string; icon?: string }[];
+};
+
+/**
  * Parse servers.dat NBT file and extract server list
  */
 async function parseServersDat(filePath: string): Promise<Server[]> {
   try {
     const buffer = await fs.readFile(filePath);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { parsed } = await (nbt as any).parse(buffer);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const simplified = (nbt as any).simplify(parsed);
+    const { data: serversDat } = await NBT.read<ServersDat>(buffer);
 
-    const serversList = simplified.servers || [];
+    const serversList = serversDat.servers ?? [];
 
     const servers: Server[] = [];
 
     for (let index = 0; index < serversList.length; index++) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const server: any = serversList[index];
+      const server = serversList[index];
 
       servers.push({
         name: server.name || `Server ${index + 1}`,

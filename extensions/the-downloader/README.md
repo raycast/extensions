@@ -1,17 +1,18 @@
 # The Downloader
 
-Download videos, audio, image galleries, Spotify music, and complete webpages from the web — straight from Raycast. Then chat with AI about any video, post or article.
+Download videos, audio, image galleries and complete webpages from the web — straight from Raycast. Then chat with AI about any video, post or article.
 
-![The Downloader — Download form](media/the-downloader-1.png)
+![The Downloader — Download form](https://raw.githubusercontent.com/raycast/extensions/main/extensions/the-downloader/media/the-downloader-1.png)
 
 The Downloader started as a fork of [Video Downloader](https://www.raycast.com/vimtor/video-downloader) by vimtor and its contributors — thank you.
 
 ## Commands
 
-- **Download** — paste a URL, choose what to grab (video, audio, image, transcript, or webpage) and the quality, then download. A live view follows the download: a progress ring, speed, time left and size, a download-speed chart, and the steps (prepare → video → audio → merge → saved), with the title, channel, format and folder alongside. Press Esc to go back to the form; the download keeps running and its toast keeps reporting progress.
-- **Fast Download** — pass a URL as a command argument and download it instantly using your saved defaults — no form.
-- **Download History** — everything you've downloaded, grouped by day, with thumbnails, search, type filters, and one-keystroke Open, Show in Finder and Download Again.
-- **Chat About Link** — paste a link and ask anything about it: a video (YouTube, TikTok, X, Vimeo…), a social post (Instagram, Reddit, Pinterest…) or any article. The Downloader loads its details and statistics and its text — a video's transcript with timestamps, a post's caption, an article's text — then answers, with clickable timestamps for videos. Suggested questions fit each kind of link. Chats are saved, so you can continue them later. Also available from the Download form, the preview, the live view and the history (⌘⇧A). Articles are read without ever touching your local network (routers, `.local` and private addresses are refused), and in the page's own text encoding. When a page blocks apps, is gone or needs JavaScript, you can read the Internet Archive's saved copy instead (not for pages behind a login, a paywall or a legal block).
+- **Download** — paste a URL, choose what to grab (video, audio, image, transcript, or webpage) and the quality, then download. A **playlist** link, or one tab of a channel (Videos, say), lists its videos, so you can pick the ones you want (up to 10 videos or 5 audio tracks per download); they go into a folder named after the playlist. **Clip** downloads only part of a video (`1:30-2:45`), **Audio Language** picks the soundtrack of a video that has several (YouTube's dubbed audio), and **Subtitles** puts a caption track inside the video or next to it as an `.srt` file. A webpage is saved as one self-contained `.html` file, or as **Markdown** — the article's text, links and images in a `.md` file with its title, source and date on top (⌘⇧C copies that Markdown instead of saving it). With **Images** on, the page's images are saved into an `assets` folder beside the note, so it works offline; **Webpage: Markdown Folder** in preferences sends Markdown saves to a folder of their own, such as your Obsidian vault. With **Linked Files** on, the files a page links to on its own site (a paper's PDF, slides, archives, data) are downloaded into that `assets` folder too: the form lists them to choose from, and in a Markdown note the links then point at the copies. A live view follows the download: a progress ring, speed, time left and size, a download-speed chart, and the steps (prepare → video → audio → merge → saved), with the title, channel, format and folder alongside. Press Esc to go back to the form; the download keeps running and its toast keeps reporting progress.
+- **Fast Download** — pass a URL as a command argument and download it instantly using your saved defaults — no form. Without a URL it takes the link in your clipboard, or the browser tab you're on (with the Raycast browser extension), so it works from a hotkey. A deeplink does the same from Shortcuts or a script: `raycast://extensions/Stheno/the-downloader/fast-download?arguments=%7B%22url%22%3A%22https%3A%2F%2Fexample.com%2Fvideo%22%7D`.
+- **Download History** — everything you've downloaded, grouped by day, with thumbnails, search, type filters, and one-keystroke Open, Show in Finder and Download Again. Export the list as CSV or JSON, or remove the entries whose files are gone.
+- **Check Tools** — every tool The Downloader uses, with its version, where it was found and whether it runs. Reads a test link and copies diagnostics for a bug report.
+- **Chat About Link** — paste a link and ask anything about it: a video (YouTube, TikTok, X, Vimeo…), a social post (Instagram, Reddit, Pinterest…) or any article. The Downloader loads its details and statistics and its text — a video's transcript with timestamps, a post's caption, an article's text — then answers, with clickable timestamps for videos; **Download a Moment** on an answer opens the Download form with that part of the video set as the clip. An article is read as Markdown, so the model sees its headings, lists, tables, code and links, along with the page's outline, tags, dates and structured data (a product's price and rating, a recipe's times, an event's date); a link to a text or Markdown file, such as a raw README, is read as it is. For a video the model also knows where viewers replayed it most. Suggested questions fit each kind of link. Chats are saved, so you can continue them later. Also available from the Download form, the preview, the live view and the history (⌘⇧A). Articles are read without ever touching your local network (routers, `.local` and private addresses are refused), and in the page's own text encoding. When a page blocks apps, is gone or needs JavaScript, you can read the Internet Archive's saved copy instead (not for pages behind a login, a paywall or a legal block).
 
 Before downloading, the form shows what yt-dlp found — channel, duration, views and the best quality — and each Quality choice lists the resolution and estimated size it will fetch. Press ⌘Y for a full preview with the description and every available format.
 
@@ -27,19 +28,20 @@ Chat About Link's settings also set the **Answer Style** (Balanced, Short with a
 
 **Automatic** uses Raycast AI when you have it, then Apple Intelligence, then a running Ollama. You can also switch engines from the dropdown in the chat. When a transcript or article is longer than the model's context, Chat About Link sends the passages that match the question, and reads summaries part by part so nothing is skipped.
 
-In Raycast AI Chat, mention **@the-downloader** to download videos, read any link (`read-link`: a video's timestamped transcript, a post's caption or an article) or get its details and statistics (`get-link-info`). The extension also includes three Skills: **Summarize Link**, **Study Notes** and **Performance Check**.
+In Raycast AI Chat, mention **@the-downloader** to download videos or only their audio (it asks first), read any link (`read-link`: a video's timestamped transcript, a post's caption or an article) or get its details and statistics (`get-link-info`). The extension also includes three Skills: **Summarize Link**, **Study Notes** and **Performance Check**.
 
-Privacy: when `read-link` or `get-link-info` can't read an article (it blocks apps, is gone or needs JavaScript), they look up its saved copy on the Internet Archive automatically, which sends the link to archive.org. In Chat About Link that only happens when you choose **Read Archived Copy**.
+Type **@** in the AI Chat composer and choose **Recent Links** to mention a link you downloaded or chatted about before: its transcript, caption or article is attached to your message, so you don't need to paste the link again.
+
+Privacy: when `read-link`, `get-link-info` or a mentioned Recent Link can't read an article (it blocks apps, is gone or needs JavaScript), they look up its saved copy on the Internet Archive automatically, which sends the link to archive.org. Saving or copying a webpage as Markdown does the same when the page blocks apps or is gone. In Chat About Link that only happens when you choose **Read Archived Copy**.
 
 ## What you need
 
 The Downloader drives a few command-line tools:
 
 - **yt-dlp** — videos and audio
-- **Deno** — JavaScript runtime yt-dlp uses for YouTube extraction
+- **Deno** — JavaScript runtime used by yt-dlp
 - **ffmpeg** (with **ffprobe**) — audio extraction and format conversion
 - **gallery-dl** — image galleries
-- **spotDL** — Spotify tracks, albums, and playlists
 - **monolith** — complete webpages saved as a single HTML file
 
 The extension installs any that are missing for you on first use. yt-dlp, ffmpeg, gallery-dl, Deno, and monolith install via Homebrew on macOS:
@@ -48,16 +50,29 @@ The extension installs any that are missing for you on first use. yt-dlp, ffmpeg
 brew install yt-dlp ffmpeg gallery-dl deno monolith
 ```
 
-spotDL isn't installed with the others: the first time you use the Spotify feature, the extension downloads its prebuilt binary from [spotDL's official GitHub Releases](https://github.com/spotDL/spotify-downloader/releases) over HTTPS, checks it against the SHA-256 published with the release, and ad-hoc codesigns it on macOS. The prebuilt binary is x86_64-only, so Apple Silicon Macs need Rosetta 2 (`softwareupdate --install-rosetta --agree-to-license`); alternatively, install spotDL via `brew install spotdl` for a native Apple-Silicon Python build.
+## Video options
+
+In the extension's preferences:
+
+- **Video: Audio Format** — MP3, M4A, Opus, FLAC or WAV.
+- **Video: Metadata** — write the title, channel, date and chapters into the file, with the thumbnail as cover art.
+- **Video: SponsorBlock** — cut sponsors out of YouTube downloads, or also self-promotion, intros and outros, using [SponsorBlock](https://sponsor.ajay.app)'s community data (yt-dlp asks its server about the video). The Download form has the same choice for one download.
+- **Video: Browser Cookies** — use your browser's login for videos that need one. See [BROWSER_COOKIES.md](https://github.com/raycast/extensions/blob/main/extensions/the-downloader/BROWSER_COOKIES.md).
 
 ## Supported sites
 
-See [SUPPORTED_SITES.md](SUPPORTED_SITES.md).
+See [SUPPORTED_SITES.md](https://github.com/raycast/extensions/blob/main/extensions/the-downloader/SUPPORTED_SITES.md).
 
 ## Login-gated galleries
 
-To download from sites that require a login, point the extension at a browser you're already signed into. See [BROWSER_COOKIES.md](BROWSER_COOKIES.md).
+To download from sites that require a login, point the extension at a browser you're already signed into. See [BROWSER_COOKIES.md](https://github.com/raycast/extensions/blob/main/extensions/the-downloader/BROWSER_COOKIES.md).
 
-## Spotify downloads
+## Responsible use
 
-Spotify links need a one-time Developer app setup so spotDL can fetch track metadata. See [SPOTIFY.md](SPOTIFY.md).
+The Downloader is for content you have the right to save: your own uploads, public-domain and openly licensed work, and anything its owner lets you download. Whether a download is allowed by the site's terms and by the copyright law where you live is yours to check.
+
+The Downloader does not remove DRM; a protected video says it can't be downloaded. It does not download from Spotify either: a Spotify link is refused.
+
+To protect your account and stay polite to servers, downloads are paced and capped by default: playlists take up to 10 videos (5 for audio) with short pauses between items, a whole channel isn't downloaded at once (one of its tabs works like a playlist), galleries take up to 30 files per run, and YouTube downloads follow an automatic per-hour safety limit (15 videos/hour for guest sessions, 30 videos/hour when signed in via **Video: Browser Cookies**, with an automatic cooldown if YouTube asks to slow down). You can turn these off under **Advanced: Disable Download Limits** in preferences at your own risk (not recommended — doing so can trigger IP rate limits or temporary YouTube account blocks).
+
+If you are a rights holder or site owner with a concern about how The Downloader handles your content or service, please open an issue in [raycast/extensions](https://github.com/raycast/extensions/issues) mentioning `the-downloader`.
