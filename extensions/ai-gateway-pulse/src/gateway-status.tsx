@@ -13,7 +13,6 @@ import {
   COMPANION_MCP_REPO_URL,
   GatewayType,
   buildMcpClientConfigJson,
-  buildX402SpecJson,
   probeOpenAiGateway,
 } from "./lib/router";
 
@@ -60,10 +59,7 @@ export default function GatewayStatusCommand() {
     },
   );
 
-  const mcpConfigJson = buildMcpClientConfigJson({
-    licenseKey: prefs.mcpProLicenseKey,
-  });
-  const x402SpecJson = buildX402SpecJson();
+  const mcpConfigJson = buildMcpClientConfigJson();
 
   const query = searchText.trim().toLowerCase();
   const filteredModels = (probe?.models ?? []).filter((m) =>
@@ -101,7 +97,7 @@ export default function GatewayStatusCommand() {
         "",
         "## Quick Actions",
         "- Copy MCP client configuration JSON for Claude Code or Cursor",
-        "- View companion MCP server docs or copy dual-chain x402 USDC spec",
+        "- Open the open-source companion MCP server repository",
       ].join("\n")
     : "Probing configured `/v1/models` endpoint...";
 
@@ -132,7 +128,6 @@ export default function GatewayStatusCommand() {
               <Action.CopyToClipboard
                 title="Copy MCP Config JSON"
                 content={mcpConfigJson}
-                concealed={true}
               />
             </ActionPanel>
           }
@@ -157,7 +152,6 @@ export default function GatewayStatusCommand() {
               <Action.CopyToClipboard
                 title="Copy MCP Config JSON"
                 content={mcpConfigJson}
-                concealed={true}
               />
             </ActionPanel>
           }
@@ -207,15 +201,10 @@ export default function GatewayStatusCommand() {
                     <Action.CopyToClipboard
                       title="Copy MCP Config JSON"
                       content={mcpConfigJson}
-                      concealed={true}
                     />
                     <Action.OpenInBrowser
                       title="Open Companion MCP Repository"
                       url={COMPANION_MCP_REPO_URL}
-                    />
-                    <Action.CopyToClipboard
-                      title="Copy X402 USDC Spec JSON"
-                      content={x402SpecJson}
                     />
                   </ActionPanel.Section>
                 </ActionPanel>
@@ -280,7 +269,6 @@ export default function GatewayStatusCommand() {
                     <Action.CopyToClipboard
                       title="Copy MCP Config JSON"
                       content={mcpConfigJson}
-                      concealed={true}
                     />
                     <Action
                       title="Refresh Gateway Probe"

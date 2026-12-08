@@ -11,17 +11,15 @@ import { useCachedPromise } from "@raycast/utils";
 import { useMemo, useRef, useState } from "react";
 import {
   COMPANION_MCP_REPO_URL,
-  DEFAULT_PAYHIP_CHECKOUT_URL,
+  buildCompanionMcpMarkdown,
   buildMcpClientConfigJson,
-  buildUpgradeMarkdown,
-  buildX402SpecJson,
   fetchOpenRouterCatalog,
   findFreeHighContextModels,
   recommendCostOptimalRoute,
 } from "./lib/router";
 
 type RouterViewMode =
-  "route-compare" | "free-128k" | "free-256k" | "mcp-upgrade";
+  "route-compare" | "free-128k" | "free-256k" | "mcp-config";
 
 export default function CostRouterCommand() {
   const prefs = getPreferenceValues<Preferences.CostRouter>();
@@ -84,15 +82,10 @@ export default function CostRouterCommand() {
     [models, searchText],
   );
 
-  const mcpConfigJson = buildMcpClientConfigJson({
-    licenseKey: prefs.mcpProLicenseKey,
-  });
-  const x402SpecJson = buildX402SpecJson();
-  const upgradeMarkdown = buildUpgradeMarkdown(
-    paidRoute?.baselineFound ? paidRoute.savingPer1kCallsUsd : 140,
-  );
+  const mcpConfigJson = buildMcpClientConfigJson();
+  const companionMcpMarkdown = buildCompanionMcpMarkdown();
   const showErrorEmptyView = Boolean(
-    error && models.length === 0 && mode !== "mcp-upgrade",
+    error && models.length === 0 && mode !== "mcp-config",
   );
   const showBaselineNotFoundView = Boolean(
     !showErrorEmptyView &&
@@ -131,10 +124,7 @@ export default function CostRouterCommand() {
             title="Free Text Models (>=256k ctx)"
             value="free-256k"
           />
-          <List.Dropdown.Item
-            title="MCP Pro & Payment Config"
-            value="mcp-upgrade"
-          />
+          <List.Dropdown.Item title="Companion MCP Config" value="mcp-config" />
         </List.Dropdown>
       }
     >
@@ -151,9 +141,8 @@ export default function CostRouterCommand() {
                 onAction={() => revalidate()}
               />
               <Action.CopyToClipboard
-                title="Copy MCP Pro Config JSON"
+                title="Copy MCP Config JSON"
                 content={mcpConfigJson}
-                concealed={true}
               />
             </ActionPanel>
           }
@@ -178,9 +167,8 @@ export default function CostRouterCommand() {
                 onAction={() => revalidate()}
               />
               <Action.CopyToClipboard
-                title="Copy MCP Pro Config JSON"
+                title="Copy MCP Config JSON"
                 content={mcpConfigJson}
-                concealed={true}
               />
             </ActionPanel>
           }
@@ -250,7 +238,6 @@ export default function CostRouterCommand() {
                   <Action.CopyToClipboard
                     title="Copy MCP Config JSON"
                     content={mcpConfigJson}
-                    concealed={true}
                   />
                   <Action.OpenInBrowser
                     title="Open Companion MCP Repository"
@@ -295,9 +282,8 @@ export default function CostRouterCommand() {
                       content={JSON.stringify(freeRoute.fallbackChain, null, 2)}
                     />
                     <Action.CopyToClipboard
-                      title="Copy MCP Pro Config JSON"
+                      title="Copy MCP Config JSON"
                       content={mcpConfigJson}
-                      concealed={true}
                     />
                   </ActionPanel>
                 }
@@ -334,9 +320,8 @@ export default function CostRouterCommand() {
                       onAction={() => void openExtensionPreferences()}
                     />
                     <Action.CopyToClipboard
-                      title="Copy MCP Pro Config JSON"
+                      title="Copy MCP Config JSON"
                       content={mcpConfigJson}
-                      concealed={true}
                     />
                   </ActionPanel>
                 }
@@ -381,9 +366,8 @@ export default function CostRouterCommand() {
                         content={alt.id}
                       />
                       <Action.CopyToClipboard
-                        title="Copy MCP Pro Config JSON"
+                        title="Copy MCP Config JSON"
                         content={mcpConfigJson}
-                        concealed={true}
                       />
                     </ActionPanel>
                   }
@@ -430,9 +414,8 @@ export default function CostRouterCommand() {
                     content={m.id}
                   />
                   <Action.CopyToClipboard
-                    title="Copy MCP Pro Config JSON"
+                    title="Copy MCP Config JSON"
                     content={mcpConfigJson}
-                    concealed={true}
                   />
                   <Action
                     title="Refresh OpenRouter Pricing"
@@ -446,10 +429,10 @@ export default function CostRouterCommand() {
         </List.Section>
       ) : null}
 
-      {mode === "mcp-upgrade" ? (
-        <List.Section title="MCP Pro Configuration & Payment Rails">
+      {mode === "mcp-config" ? (
+        <List.Section title="Companion MCP Configuration">
           <List.Item
-            title="Copy Claude / Cursor MCP Pro Config"
+            title="Copy Claude / Cursor MCP Config"
             subtitle="llm-cost-router-mcp (stdio JSON-RPC)"
             icon={{ source: Icon.Terminal, tintColor: Color.Purple }}
             detail={
@@ -460,9 +443,12 @@ export default function CostRouterCommand() {
             actions={
               <ActionPanel>
                 <Action.CopyToClipboard
-                  title="Copy MCP Pro Config JSON"
+                  title="Copy MCP Config JSON"
                   content={mcpConfigJson}
-                  concealed={true}
+                />
+                <Action.OpenInBrowser
+                  title="Open Companion MCP Repository"
+                  url={COMPANION_MCP_REPO_URL}
                 />
                 <Action
                   title="Open Extension Preferences"
@@ -473,10 +459,10 @@ export default function CostRouterCommand() {
             }
           />
           <List.Item
-            title="Companion MCP Server & Licensing"
-            subtitle="Open-source llm-cost-router-mcp (MIT)"
+            title="Open-Source Companion MCP Server"
+            subtitle="talkingape/llm-cost-router-mcp (MIT)"
             icon={{ source: Icon.Globe, tintColor: Color.Green }}
-            detail={<List.Item.Detail markdown={upgradeMarkdown} />}
+            detail={<List.Item.Detail markdown={companionMcpMarkdown} />}
             actions={
               <ActionPanel>
                 <Action.OpenInBrowser
@@ -488,35 +474,8 @@ export default function CostRouterCommand() {
                   content={COMPANION_MCP_REPO_URL}
                 />
                 <Action.CopyToClipboard
-                  title="Copy X402 USDC Spec JSON"
-                  content={x402SpecJson}
-                />
-                <Action.OpenInBrowser
-                  title="Open Pro License Page"
-                  url={DEFAULT_PAYHIP_CHECKOUT_URL}
-                />
-              </ActionPanel>
-            }
-          />
-          <List.Item
-            title="x402 Native USDC (X Layer Primary + Base Fallback)"
-            subtitle="0.01 USDC per 100 extra agent calls"
-            icon={{ source: Icon.Link, tintColor: Color.Blue }}
-            detail={
-              <List.Item.Detail
-                markdown={`\`\`\`json\n${x402SpecJson}\n\`\`\``}
-              />
-            }
-            actions={
-              <ActionPanel>
-                <Action.CopyToClipboard
-                  title="Copy X402 USDC Spec JSON"
-                  content={x402SpecJson}
-                />
-                <Action.CopyToClipboard
                   title="Copy MCP Config JSON"
                   content={mcpConfigJson}
-                  concealed={true}
                 />
               </ActionPanel>
             }

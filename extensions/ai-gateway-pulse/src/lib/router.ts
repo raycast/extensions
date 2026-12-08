@@ -1,30 +1,6 @@
 export const OPENROUTER_MODELS_URL = "https://openrouter.ai/api/v1/models";
 export const COMPANION_MCP_REPO_URL =
   "https://github.com/talkingape/llm-cost-router-mcp";
-export const DEFAULT_PAYHIP_CHECKOUT_URL = "https://payhip.com/b/AgDFy";
-export const DEFAULT_X402_RECIPIENT =
-  "0x13523bEBaf8d054beB8470911F5A6d5275E7E60a";
-export const XLAYER_NETWORK = "xlayer-mainnet";
-export const XLAYER_CHAIN_ID = "eip155:196";
-export const XLAYER_USDC_CONTRACT =
-  "0x74b7f16337b8972027f6196a17a631ac6de26d22";
-export const BASE_NETWORK = "base-mainnet";
-export const BASE_CHAIN_ID = "eip155:8453";
-export const BASE_USDC_CONTRACT = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
-export const X402_AMOUNT_USDC = "0.01";
-
-export interface X402AcceptOption {
-  scheme: "exact";
-  network: string;
-  chainId: string;
-  currency: "USDC";
-  asset: string;
-  amount_usdc: string;
-  maxAmountRequired: string;
-  payTo: string;
-  maxTimeoutSeconds: number;
-  description: string;
-}
 
 export type GatewayType = "sub2api" | "new-api" | "litellm" | "custom";
 
@@ -134,9 +110,6 @@ export type RouteRecommendation =
 
 export interface McpConfigOptions {
   serverScriptPath?: string;
-  licenseKey?: string;
-  payhipCheckoutUrl?: string;
-  x402Recipient?: string;
 }
 
 function roundTo(value: number, decimals: number): number {
@@ -591,39 +564,6 @@ export function recommendCostOptimalRoute(
   };
 }
 
-export function buildX402Accepts(
-  payTo = DEFAULT_X402_RECIPIENT,
-  amountUsdc = X402_AMOUNT_USDC,
-): X402AcceptOption[] {
-  const maxAmountRequired = String(Math.round(Number(amountUsdc) * 1_000_000));
-  return [
-    {
-      scheme: "exact",
-      network: XLAYER_NETWORK,
-      chainId: XLAYER_CHAIN_ID,
-      currency: "USDC",
-      asset: XLAYER_USDC_CONTRACT,
-      amount_usdc: amountUsdc,
-      maxAmountRequired,
-      payTo,
-      maxTimeoutSeconds: 300,
-      description: "Primary: OKX X Layer Mainnet Native USDC",
-    },
-    {
-      scheme: "exact",
-      network: BASE_NETWORK,
-      chainId: BASE_CHAIN_ID,
-      currency: "USDC",
-      asset: BASE_USDC_CONTRACT,
-      amount_usdc: amountUsdc,
-      maxAmountRequired,
-      payTo,
-      maxTimeoutSeconds: 300,
-      description: "Fallback: Base Mainnet Native USDC",
-    },
-  ];
-}
-
 export function buildMcpClientConfigJson(
   options: McpConfigOptions = {},
 ): string {
@@ -634,51 +574,20 @@ export function buildMcpClientConfigJson(
       "llm-cost-router": {
         command: "python3",
         args: [scriptPath],
-        env: {
-          MCR_LICENSE_KEY: options.licenseKey?.trim() ?? "",
-          MCR_PAYHIP_CHECKOUT_URL:
-            options.payhipCheckoutUrl?.trim() || DEFAULT_PAYHIP_CHECKOUT_URL,
-          MCR_X402_RECIPIENT:
-            options.x402Recipient?.trim() || DEFAULT_X402_RECIPIENT,
-        },
       },
     },
   };
   return JSON.stringify(config, null, 2);
 }
 
-export function buildX402SpecJson(payTo = DEFAULT_X402_RECIPIENT): string {
-  return JSON.stringify(
-    {
-      x402Version: 2,
-      scheme: "exact",
-      payTo,
-      currency: "USDC",
-      amount_usdc: X402_AMOUNT_USDC,
-      accepts: buildX402Accepts(payTo, X402_AMOUNT_USDC),
-      wallet_note:
-        "OKX Web3 self-custody wallet (X Layer primary, Base fallback); never use an exchange deposit address.",
-    },
-    null,
-    2,
-  );
-}
-
-export function buildUpgradeMarkdown(savedPer1kUsd = 140): string {
+export function buildCompanionMcpMarkdown(): string {
   return [
-    "# Upgrade to AI Cost-Router MCP Pro",
+    "# Companion MCP Server (`llm-cost-router-mcp`)",
     "",
-    `Your current route simulation saves **$${savedPer1kUsd.toFixed(2)} per 1,000 calls** compared with flagship API pricing.`,
+    "Open-source MIT companion MCP server (JSON-RPC 2.0 over `stdio`) for Claude Code, Cursor, and other MCP clients.",
     "",
-    "## Companion MCP Server (`llm-cost-router-mcp`)",
-    `- **Repository & License Guide**: ${COMPANION_MCP_REPO_URL}`,
-    `- **Pro License (Payhip)**: ${DEFAULT_PAYHIP_CHECKOUT_URL}`,
-    "- **Included Modes**: SQLite daily free quota + offline `MCR1` / Payhip v2 licensing",
-    "",
-    "## Optional x402 Dual-Chain Native USDC (X Layer + Base)",
-    `- **PayTo Address**: \`${DEFAULT_X402_RECIPIENT}\``,
-    `- **Amount**: \`${X402_AMOUNT_USDC} USDC\` per 100 extra agent calls`,
-    `- **Primary Network**: \`${XLAYER_NETWORK}\` (\`${XLAYER_CHAIN_ID}\`) — USDC \`${XLAYER_USDC_CONTRACT}\``,
-    `- **Fallback Network**: \`${BASE_NETWORK}\` (\`${BASE_CHAIN_ID}\`) — USDC \`${BASE_USDC_CONTRACT}\``,
+    `- **Repository**: ${COMPANION_MCP_REPO_URL}`,
+    "- **Tools**: `probe_openai_gateway`, `list_free_high_context_models`, `recommend_cost_optimal_route`",
+    "- **Quickstart**: Clone the repository and point your MCP client to `mcp_server.py`.",
   ].join("\n");
 }

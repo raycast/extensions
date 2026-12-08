@@ -81,14 +81,6 @@
       "required": false,
       "default": "anthropic/claude-sonnet-4.5",
       "placeholder": "anthropic/claude-sonnet-4.5"
-    },
-    {
-      "name": "mcpProLicenseKey",
-      "title": "Companion MCP License Key (Optional)",
-      "description": "Optional MCR1 or Payhip license key injected when copying companion MCP client JSON",
-      "type": "password",
-      "required": false,
-      "placeholder": "MCR1...."
     }
   ],
   "dependencies": {
