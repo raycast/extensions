@@ -2,7 +2,7 @@
 
 ## [Open Space respects "Where I left off"] - {PR_MERGE_DATE}
 
-- Open Space on macOS now uses Capacities' native space switcher instead of the `capacities://{spaceId}` deep link, so Settings → Editor → "When this space opens" (including "Where I left off") is honored instead of always landing on Today.
+- Open Space on macOS uses Capacities' native switcher when it can confirm the selected space, so Settings → Editor → "When this space opens" can be honored. If the switcher cannot confirm the match, Open Space uses the existing space deep link.
 
 ## [Fix README links] - 2026-11-27
 

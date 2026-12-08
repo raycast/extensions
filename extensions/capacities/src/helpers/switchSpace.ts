@@ -40,40 +40,72 @@ on run argv
     if not appReady then error "Capacities window did not become ready"
 
     tell process "Capacities"
+      set originalWindow to window 1
+      set originalFocus to value of attribute "AXFocusedUIElement"
+      set originalMatches to my pressableResults(originalWindow, spaceName)
       keystroke "o" using {command down, shift down}
 
-      set searchReady to false
+      set searchField to missing value
       repeat 20 times
+        if not frontmost then error "Capacities lost focus"
         try
           set focusedElem to value of attribute "AXFocusedUIElement"
-          set elemRole to role of focusedElem
-          if elemRole is in {"AXTextField", "AXSearchField", "AXComboBox"} then
-            set searchReady to true
-            exit repeat
+          if focusedElem is not originalFocus then
+            set elemRole to role of focusedElem
+            if elemRole is in {"AXTextField", "AXSearchField", "AXComboBox"} and value of attribute "AXValue" of focusedElem is "" then
+              set searchField to focusedElem
+              exit repeat
+            end if
           end if
         end try
         delay 0.1
       end repeat
-      if not searchReady then error "Capacities space switcher search field did not appear"
+      if searchField is missing value then error "Capacities space switcher search field did not appear"
 
-      keystroke spaceName
+      -- Set the field directly rather than typing into whichever view has keyboard focus.
+      set switcherWindow to window 1
+      if not frontmost or (value of attribute "AXFocusedUIElement") is not searchField then error "Switcher lost focus"
+      set value of attribute "AXValue" of searchField to spaceName
 
-      set resultFound to false
       repeat 15 times
-        try
-          if exists (first UI element of entire contents of window 1 whose (role is "AXStaticText" or role is "AXButton" or role is "AXMenuItem") and (name is spaceName or value is spaceName)) then
-            set resultFound to true
-            exit repeat
+        if not frontmost or (value of attribute "AXFocusedUIElement") is not searchField then error "Switcher lost focus"
+        if window 1 is not switcherWindow then error "Switcher window changed"
+        considering case
+          if value of attribute "AXValue" of searchField is not spaceName then error "Switcher query changed"
+        end considering
+        set candidates to my pressableResults(switcherWindow, spaceName)
+        if (count of candidates) is 1 then
+          set candidate to item 1 of candidates
+          if originalMatches does not contain candidate then
+            -- Activate that result itself, not whichever row Return would choose.
+            perform action "AXPress" of candidate
+            return
           end if
-        end try
+        end if
         delay 0.1
       end repeat
-      if not resultFound then error "Expected space did not appear in switcher results"
-
-      key code 36
+      error "No uniquely actionable space appeared in the switcher"
     end tell
   end tell
 end run
+
+on pressableResults(targetWindow, spaceName)
+  set matches to {}
+  tell application "System Events"
+    set candidates to entire contents of targetWindow
+    repeat with itemRef in candidates
+      set candidate to contents of itemRef
+      try
+        if role of candidate is in {"AXButton", "AXMenuItem", "AXRow"} and enabled of candidate and (name of every action of candidate) contains "AXPress" then
+          considering case
+            if name of candidate is spaceName or value of candidate is spaceName then set end of matches to candidate
+          end considering
+        end if
+      end try
+    end repeat
+  end tell
+  return matches
+end pressableResults
 `,
       [space.title],
       { timeout: 10000 },
