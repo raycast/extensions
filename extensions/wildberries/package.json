@@ -1,0 +1,162 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "wildberries",
+  "title": "Wildberries",
+  "description": "Search Wildberries products, compare prices, inspect reviews, and track orders; supports optional wreq-js, impit, or curl-impersonate TLS helpers.",
+  "icon": "extension-icon.png",
+  "author": "ooodnakov",
+  "platforms": ["Windows", "macOS"],
+  "categories": ["Web", "Productivity"],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "search-products",
+      "title": "Search Products",
+      "subtitle": "Wildberries",
+      "description": "Search the Wildberries catalog with sorting, price and rating filters, WB Wallet pricing, and product details",
+      "mode": "view"
+    },
+    {
+      "name": "inspect-product",
+      "title": "Inspect Product",
+      "subtitle": "Wildberries",
+      "description": "Look up a Wildberries product by URL or article ID with specs, sizes, price history, seller profile, reviews, and Q&A",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "query",
+          "type": "text",
+          "required": false,
+          "placeholder": "Product URL or Article ID"
+        }
+      ]
+    },
+    {
+      "name": "my-wildberries",
+      "title": "My Wildberries",
+      "subtitle": "Wildberries",
+      "description": "View your Wildberries active deliveries, purchase history, shopping cart, favorites, and account summary",
+      "mode": "view"
+    },
+    {
+      "name": "session-status",
+      "title": "Session & Transport",
+      "subtitle": "Wildberries",
+      "description": "Manage encrypted Wildberries session cookies, inspect TLS transport status, and clear cooldown or cache",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "sessionCookies",
+      "type": "password",
+      "required": false,
+      "title": "Session Cookies",
+      "placeholder": "Paste Cookie header, Cookie-Editor JSON, Netscape cookies.txt, or cURL",
+      "description": "Optional Wildberries session cookies stored encrypted by Raycast. Leave empty to use Session & Transport storage or browse public CDN cards."
+    },
+    {
+      "name": "cookieFilePath",
+      "type": "file",
+      "required": false,
+      "title": "Cookie File",
+      "description": "Optional local JSON, HAR, or Netscape cookies.txt file containing wildberries.ru cookies."
+    },
+    {
+      "name": "transportMode",
+      "type": "dropdown",
+      "required": false,
+      "default": "auto",
+      "title": "HTTP Transport",
+      "description": "Preferred HTTP transport tier for Wildberries requests. Auto tries wreq-js, then impit, then curl-impersonate, then built-in Node fetch.",
+      "data": [
+        { "title": "Auto (wreq-js -> impit -> curl-impersonate -> fetch)", "value": "auto" },
+        { "title": "wreq-js (Global or Custom Path)", "value": "wreq-js" },
+        { "title": "impit (Global or Custom Path)", "value": "impit" },
+        { "title": "curl-impersonate", "value": "curl-impersonate" },
+        { "title": "Built-in Node fetch", "value": "fetch" }
+      ]
+    },
+    {
+      "name": "tlsBrowser",
+      "type": "dropdown",
+      "required": false,
+      "default": "firefox",
+      "title": "TLS Browser Profile",
+      "description": "Browser TLS fingerprint profile for wreq-js, impit, and curl-impersonate auto-detection. Match the browser family you exported cookies from.",
+      "data": [
+        { "title": "Firefox (Firefox, Zen, Floorp, LibreWolf)", "value": "firefox" },
+        { "title": "Chrome (Chrome, Edge, Brave, Arc, Opera, Vivaldi)", "value": "chrome" }
+      ]
+    },
+    {
+      "name": "tlsModulePath",
+      "type": "textfield",
+      "required": false,
+      "title": "TLS Module Path",
+      "placeholder": "Auto-detect global wreq-js or impit",
+      "description": "Optional directory containing node_modules/wreq-js or node_modules/impit (or a global npm node_modules folder). Leave empty to auto-detect."
+    },
+    {
+      "name": "curlImpersonatePath",
+      "type": "textfield",
+      "required": false,
+      "title": "curl-impersonate Path",
+      "placeholder": "Auto-detect curl-impersonate",
+      "description": "Optional path to a curl-impersonate executable (for example curl_ff117, curl_chrome116, curl_safari15_5, or curl_edge101). Leave empty to auto-detect on PATH."
+    },
+    {
+      "name": "proxyUrl",
+      "type": "textfield",
+      "required": false,
+      "title": "HTTP/SOCKS Proxy URL",
+      "placeholder": "http://127.0.0.1:8080",
+      "description": "Optional proxy URL for Wildberries requests when using wreq-js, impit, or curl-impersonate. Credentials are redacted from logs and errors."
+    },
+    {
+      "name": "userAgent",
+      "type": "textfield",
+      "required": false,
+      "title": "Custom User-Agent",
+      "placeholder": "Auto-matched from x_wbaas_token or TLS profile",
+      "description": "Optional User-Agent string matching the browser used to export your Wildberries cookies. Leave empty to auto-match the signed User-Agent in x_wbaas_token."
+    },
+    {
+      "name": "geoDest",
+      "type": "textfield",
+      "required": false,
+      "title": "Delivery Region Dest ID",
+      "placeholder": "-1257786 (Moscow default)",
+      "description": "Optional numeric Wildberries delivery destination ID (for example -1257786 for Moscow) used for regional prices, stock, and delivery estimates."
+    },
+    {
+      "name": "showDetailByDefault",
+      "type": "checkbox",
+      "required": false,
+      "default": true,
+      "title": "Preview Pane",
+      "label": "Show product preview pane by default",
+      "description": "Display the right-hand product preview pane in Search Products."
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.13.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^9.39.0",
+    "prettier": "^3.5.0",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish",
+    "typecheck": "tsc --noEmit"
+  }
+}
