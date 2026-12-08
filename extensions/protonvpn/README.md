@@ -36,3 +36,7 @@ The helper runs as root without a password prompt, so it is kept narrow:
 - Like any VPN switch, it lets programs running as you choose the VPN server. Those programs can already change your DNS and proxy settings without a password, so this gives them nothing new.
 
 To uninstall: `sudo rm -rf /usr/local/libexec/protonvpn /etc/protonvpn /etc/sudoers.d/protonvpn-raycast`
+
+## Credits
+
+Flags in the menu bar icon: [flag-icons](https://github.com/lipis/flag-icons) by Panayiotis Lipiridis, MIT license.
