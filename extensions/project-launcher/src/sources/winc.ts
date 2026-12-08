@@ -1,7 +1,9 @@
 import { Color } from "@raycast/api";
+import { execFile } from "child_process";
 import { readFile, rename, unlink, writeFile } from "fs/promises";
 import { homedir } from "os";
 import path from "path";
+import { promisify } from "util";
 import { createProject, projectId, remoteProjectId, type Project, type RemoteTarget } from "../core/project";
 import type { RemoveOutcome, SourceDefinition } from "./types";
 
@@ -10,6 +12,14 @@ const MAX_ENTRIES = 200;
 
 /** Read/modify/write cycles allowed before a busy Winc is reported instead. */
 const WRITE_ATTEMPTS = 3;
+
+/** A process listing answers in milliseconds; anything slower is treated as unknown. */
+const PROCESS_PROBE_TIMEOUT = 2_000;
+
+/** `ps -A` prints a few hundred KB; a bigger buffer would only hide a runaway. */
+const PROCESS_LIST_LIMIT = 4 * 1024 * 1024;
+
+const execFileAsync = promisify(execFile);
 
 /**
  * A remote workspace is stored as a pseudo path:
@@ -126,13 +136,20 @@ async function readRecentProjects(): Promise<string[]> {
  *
  * Winc saves that same file by itself. Swapping in a copy that was read before
  * one of those saves would drop whatever it wrote in between — unrelated to the
- * removed project — so the swap is refused unless the file still holds exactly
- * the bytes this cycle started from, and the whole read/modify cycle is repeated
- * when Winc got there first.
+ * removed project — so removal is refused while Winc is running (no write of
+ * ours could survive its next save), and with the app closed the swap is refused
+ * unless the file still holds exactly the bytes this cycle started from. The
+ * whole read/modify cycle is repeated when the file moved anyway.
  */
 async function removeRecentProject(targetId: string): Promise<RemoveOutcome> {
   const statePath = path.join(stateDirectory(), "state.json");
   const temporaryPath = `${statePath}.tmp`;
+
+  if (await isWincRunning()) {
+    throw new Error(
+      "Winc is running and rewrites state.json itself, so this change would be undone when it quits. Quit Winc, then try again.",
+    );
+  }
 
   for (let attempt = 0; attempt < WRITE_ATTEMPTS; attempt++) {
     let raw: string;
@@ -170,15 +187,49 @@ async function removeRecentProject(targetId: string): Promise<RemoveOutcome> {
 }
 
 /**
- * Replaces `file` with `temporaryPath` only while it still holds `content`.
+ * Whether Winc is running right now.
  *
- * Winc writes `state.json` on its own schedule, so a copy taken earlier must
- * never win over one of its saves: the verification is the last thing to happen
- * before the swap, and the swap is abandoned — temp file discarded, nothing
- * written — as soon as the content moved. macOS and Windows have no
- * compare-and-swap for files, so a save landing inside the microseconds between
- * the verification and the rename is unavoidable; a save landing after the swap
- * is expected and simply wins, as the README notes under known limitations.
+ * Winc keeps `state.json` for the whole session and writes the entire file back
+ * — on its own schedule and again when it quits — so any removal attempted while
+ * it runs is either undone by the next save or, worse, races the swap and drops
+ * what it just wrote. There is no protocol to coordinate with it and no
+ * compare-and-swap for files on macOS or Windows, so the only reliable rule is
+ * to leave the file alone while the app can still save it.
+ *
+ * A probe that fails is reported as "not running": the guarded swap refuses to
+ * replace a file that moved, so the failure stays the documented one instead of
+ * blocking removal on systems where the listing is unavailable.
+ */
+async function isWincRunning(): Promise<boolean> {
+  try {
+    if (process.platform === "win32") {
+      const { stdout } = await execFileAsync("tasklist", ["/FI", "IMAGENAME eq Winc.exe", "/NH"], {
+        timeout: PROCESS_PROBE_TIMEOUT,
+      });
+
+      return /winc\.exe/i.test(stdout);
+    }
+
+    const { stdout } = await execFileAsync("ps", ["-Ao", "comm="], {
+      timeout: PROCESS_PROBE_TIMEOUT,
+      maxBuffer: PROCESS_LIST_LIMIT,
+    });
+
+    // `comm` is the executable path: `/Applications/Winc.app/Contents/MacOS/Winc`.
+    return stdout.split("\n").some((line) => path.basename(line.trim()).toLowerCase() === "winc");
+  } catch {
+    return false;
+  }
+}
+
+/** Replaces `file` with `temporaryPath` only while it still holds `content`.
+ *
+ * Winc writes `state.json` itself, so a copy taken earlier must never win over
+ * one of its saves: the verification is the last thing to happen before the
+ * swap, and the swap is abandoned — temp file discarded, nothing written — as
+ * soon as the content moved. Removal already refuses to start while Winc is up
+ * (see `isWincRunning`), so this only has to absorb a Winc started in the
+ * meantime; with the app closed, nothing else writes the file.
  *
  * Returns whether the file was replaced.
  */

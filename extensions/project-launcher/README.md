@@ -86,7 +86,7 @@ _Remove from Recent Projects…_ opens a submenu rather than acting directly: on
 ## Limitations
 
 - Remote workspaces have no local directory, so terminal, Finder and _Open With_ are hidden for them; they are reopened in the editor instead.
-- _Remove from &lt;editor&gt;_ edits that editor's own history. The editor only reads it at startup, so its window list shows the change after a restart. Winc writes the whole `state.json` back on exit, so a removal made while it is running can be undone by that save. The extension re-reads the file immediately before writing and retries when Winc saved in between, so nothing Winc wrote is overwritten — but a save that lands after the removal still wins.
+- _Remove from &lt;editor&gt;_ edits that editor's own history. The editor only reads it at startup, so its window list shows the change after a restart. Winc writes its whole `state.json` whenever it likes, so _Remove from Winc_ is refused while Winc is running: quit the app and try again. With it closed, the removal re-reads the file and swaps its copy in only when the file still holds exactly the bytes it started from — retrying up to three times when it does not — so no state Winc wrote is dropped.
 - Projects that exist only in `storage.json` (`profileAssociations`) cannot be removed: the profile map belongs to the editor, and the action reports it instead of editing it.
 - Projects are de-duplicated by path, so two different checkouts of the same repository stay two entries.
 
