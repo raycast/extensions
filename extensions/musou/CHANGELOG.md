@@ -1,6 +1,6 @@
 # Musou Changelog
 
-## [Search Keywords] - {PR_MERGE_DATE}
+## [Search Keywords] - 2026-12-08
 
 - Added high-intent Raycast Store search keywords at the extension root and across all eight commands to improve discovery for focus, blackout, OLED, dimming, clamshell, and video workflows.
 
