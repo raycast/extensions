@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Visdenda Free MCP Server] - {PR_MERGE_DATE}
+## [Add Visdenda Free MCP Server] - 2026-12-08
 
 - Add Visdenda Free to the official registry: anonymous SEO MCP over remote Streamable HTTP with no auth, plus a stdio bridge via `npx @visdenda/mcp-free-bridge`. Hosted remote Streamable HTTP server at https://visdenda.com/v1/mcp/free with a direct HTTP connection in Raycast and the bridge as the local fallback for other clients.
 
