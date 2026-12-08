@@ -146,8 +146,7 @@ export function remoteDisplayPath(remote: RemoteTarget): string {
 /** `ssh-remote+host` → `ssh://host`, `wsl+Ubuntu` → `wsl://Ubuntu`. */
 export function formatRemoteAuthority(authority: string): string {
   if (authority.startsWith("ssh-remote+")) {
-    const target = authority.slice("ssh-remote+".length);
-    return `ssh://${decodeSshTarget(target) ?? target}`;
+    return `ssh://${sshTargetHost(authority)}`;
   }
 
   if (authority.startsWith("wsl+")) {
@@ -159,6 +158,16 @@ export function formatRemoteAuthority(authority: string): string {
   }
 
   return authority;
+}
+
+/**
+ * Host a remote authority connects to: `ssh-remote+myhost` → `myhost`, and the
+ * hex-encoded form some builds store → `user@host`. Anything that is not an SSH
+ * authority is returned as it is.
+ */
+export function sshTargetHost(authority: string): string {
+  const target = authority.startsWith("ssh-remote+") ? authority.slice("ssh-remote+".length) : authority;
+  return decodeSshTarget(target) ?? target;
 }
 
 /**

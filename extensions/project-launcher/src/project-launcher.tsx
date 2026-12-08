@@ -68,7 +68,8 @@ export default function ProjectLauncher() {
 
   // A source that fails only removes its projects from the list. When another
   // source still returns results the empty state never renders, so the warning
-  // has to be raised on its own or it is lost.
+  // has to be raised on its own or it is lost. Warnings are not only failures —
+  // a scan that hit its entry cap reports one too — so the title stays neutral.
   const warnings = data?.warnings;
   useEffect(() => {
     if (!warnings || warnings.length === 0) {
@@ -77,7 +78,7 @@ export default function ProjectLauncher() {
 
     void showToast({
       style: Toast.Style.Failure,
-      title: warnings.length === 1 ? "One source could not be read" : `${warnings.length} sources could not be read`,
+      title: warnings.length === 1 ? "One source reported a problem" : `${warnings.length} sources reported problems`,
       message: warnings.slice(0, 3).join("\n"),
     });
   }, [warnings]);
@@ -513,21 +514,25 @@ function ProjectItem({ project, preferences, onUsageChange, onRefresh }: Project
             // histories to edit, so the choice is made in a submenu instead of
             // binding a shortcut per source — ⌘⌫ always opens the same list and
             // the source is picked explicitly before anything is written.
+            // Children name the editor only: the submenu title already says what
+            // is being removed, and repeating it in every row only pushes the
+            // part that differs out of view.
             <ActionPanel.Submenu title="Remove from Recent Projects" icon={Icon.Trash} shortcut={Shortcut.Remove}>
               {removableSources.map((source) => (
                 <Action
                   key={source.id}
-                  title={`Remove from ${source.label}`}
+                  title={source.label}
                   icon={Icon.Trash}
                   style={Action.Style.Destructive}
                   onAction={() => removeFromSource(source)}
                 />
               ))}
               {/* Always offered, even with one source: the menu stays the same
-                  shape however many editors happen to know the project. */}
-              <ActionPanel.Section title="All Editors">
+                  shape however many editors happen to know the project. The
+                  empty section separates it without repeating the label. */}
+              <ActionPanel.Section>
                 <Action
-                  title="Remove from All Editors"
+                  title="All Editors"
                   icon={Icon.Trash}
                   style={Action.Style.Destructive}
                   onAction={removeFromAll}

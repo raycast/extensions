@@ -73,18 +73,18 @@ score = frecency(own openings) + 120 / (1 + rank / 3)
 
 快捷键沿用了 Quick Open Project，肌肉记忆可以直接迁移。Windows 上表中 `⌘` 一律换成 `Ctrl`（如 `⌘ ⇧ C` → `Ctrl + Shift + C`）。
 
-_Remove from Recent Projects…_ 打开的是一个二级面板，而不是直接执行：每个能写历史的来源（VS Code、Cursor、Windsurf、VSCodium、Winc）一行，末尾另有独立分组的 _Remove from All Editors_。用 ↑↓ 选择（或直接输入筛选）后按 ↵，再由一次不可撤销操作确认弹窗二次确认，才会改写对应编辑器的历史。_Remove from All Editors_ 只确认一次，随后依次改写各编辑器历史；即使只有单个编辑器持有该项目，这一项也始终存在。
+_Remove from Recent Projects…_ 打开的是一个二级面板，而不是直接执行：每个能写历史的来源（VS Code、Cursor、Windsurf、VSCodium、Winc）一行，末尾另有独立分组的 _All Editors_。二级面板标题已经说明了动作，行内只写编辑器名。用 ↑↓ 选择（或直接输入筛选）后按 ↵，再由一次不可撤销操作确认弹窗二次确认，才会改写对应编辑器的历史。_All Editors_ 只确认一次，随后依次改写各编辑器历史；即使只有单个编辑器持有该项目，这一项也始终存在。
 
 ## 设置项
 
 - **数据来源**：VS Code、Cursor、Windsurf、VSCodium、Winc —— 各一个勾选框。前四个读取其 `state.vscdb` / `storage.json` 历史（或共享数据副本，见上文）；Winc 读取 `~/Library/Application Support/winc/state.json`（Windows 上为 `%APPDATA%\winc\state.json`）里的 `recent`。
-- **要扫描的目录**：逗号分隔，`~` 会展开。扫描始终可用，一旦填了这个字段就参与发现。目录只索引一层，文件夹和散落文件都算；含 `.git`、`package.json`、`Cargo.toml`、`go.mod`、`pyproject.toml` 等的文件夹会按技术栈打标签。对于单个文件，“在终端中打开”和“在编辑器和终端中打开”作用于它所在的目录。
+- **要扫描的目录**：逗号分隔，`~` 会展开。扫描始终可用，一旦填了这个字段就参与发现。目录只索引一层，文件夹和散落文件都算；含 `.git`、`package.json`、`Cargo.toml`、`go.mod`、`pyproject.toml` 等的文件夹会按技术栈打标签。每个目录最多索引 500 项，超出时会在警告里点出该目录名——没进索引的条目连搜索也找不到。对于单个文件，“在终端中打开”和“在编辑器和终端中打开”作用于它所在的目录。
 - **默认编辑器**（`⌘E`）、**备用编辑器**（`⌘⇧E`）、**终端**（`⌘T`）：可以是任意应用。选 `Visual Studio Code`、`Cursor`…… 决定“在编辑器中打开”启动哪个应用，与项目是从哪里发现的无关。
 
 ## 已知限制
 
 - 远程工作区没有本地目录，所以终端、Finder 和 _Open With_ 对它们隐藏，改为在编辑器中重新打开。
-- _Remove from &lt;editor&gt;_ 改的是那个编辑器自己的历史。编辑器只在启动时读它，所以它自己的窗口列表要重启后才会变化。Winc 会在退出时重写 `state.json`，这可能会撤销它在运行期间做的删除。
+- _Remove from &lt;editor&gt;_ 改的是那个编辑器自己的历史。编辑器只在启动时读它，所以它自己的窗口列表要重启后才会变化。Winc 退出时会把整个 `state.json` 写回，所以它在运行期间做的删除可能被这次写入撤销。扩展在写入前会重新读一遍文件，若期间 Winc 保存过就重试，因此不会覆盖 Winc 写过的东西；但在删除之后才落盘的那次保存仍会赢。
 - 只存在于 `storage.json`（`profileAssociations`）里的项目无法删除：那张 profile 映射归编辑器管，动作只做提示，不去编辑它。
 - 项目按路径去重，所以同一个仓库的两份 checkout 仍是两个条目。
 

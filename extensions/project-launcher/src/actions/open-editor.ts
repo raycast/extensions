@@ -4,7 +4,7 @@ import { spawn } from "child_process";
 import { existsSync } from "fs";
 import path from "path";
 import type { Project, RemoteTarget } from "../core/project";
-import { projectDirectory } from "../core/project";
+import { projectDirectory, sshTargetHost } from "../core/project";
 import { recordProjectOpen, type UsageStore } from "../core/usage";
 import { sourceById, sourceForApplication } from "../sources";
 import { remoteUriForScheme } from "../lib/editor-paths";
@@ -134,13 +134,13 @@ function wincExecutable(application?: Application): string | undefined {
   return existsSync(executable) ? executable : undefined;
 }
 
-/** `ssh-remote+host` and the remote path back into the `ssh://host/path` Winc expects. */
+/**
+ * `ssh-remote+host` and the remote path back into the `ssh://host/path` Winc
+ * expects. The host goes through the same decoding the display path uses: some
+ * builds store the SSH details hex-encoded, and Winc cannot connect to that.
+ */
 function sshTarget(remote: RemoteTarget): string {
-  const host = remote.authority.startsWith("ssh-remote+")
-    ? remote.authority.slice("ssh-remote+".length)
-    : remote.authority;
-
-  return `ssh://${host}${remote.path}`;
+  return `ssh://${sshTargetHost(remote.authority)}${remote.path}`;
 }
 
 /**

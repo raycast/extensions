@@ -1,5 +1,5 @@
 import { Color } from "@raycast/api";
-import { readFile, rename, writeFile } from "fs/promises";
+import { readFile, rename, unlink, writeFile } from "fs/promises";
 import { homedir } from "os";
 import path from "path";
 import { createProject, projectId, remoteProjectId, type Project, type RemoteTarget } from "../core/project";
@@ -7,6 +7,9 @@ import type { RemoveOutcome, SourceDefinition } from "./types";
 
 /** Guards against pathological histories; plenty for a launcher. */
 const MAX_ENTRIES = 200;
+
+/** Read/modify/write cycles allowed before a busy Winc is reported instead. */
+const WRITE_ATTEMPTS = 3;
 
 /**
  * A remote workspace is stored as a pseudo path:
@@ -70,8 +73,9 @@ function stateDirectory(): string {
 }
 
 /**
- * Reads `recent` from `state.json`. The file is only ever read: Winc rewrites it
- * itself, and a missing or half-written file simply yields no projects.
+ * Reads `recent` from `state.json`. Loading never writes the file — Winc
+ * rewrites it itself, and a missing or half-written file simply yields no
+ * projects.
  */
 async function readRecentProjects(): Promise<string[]> {
   let raw: string;
@@ -119,33 +123,70 @@ async function readRecentProjects(): Promise<string[]> {
  * of the editor's state too: only the `recent` array is replaced. The write
  * goes through a temporary file, so a failure cannot leave Winc with a half
  * written state.
+ *
+ * Winc saves that same file by itself. Swapping in a copy that was read before
+ * one of those saves would drop whatever it wrote in between — unrelated to the
+ * removed project — so the file is checked again right before the swap and the
+ * whole read/modify cycle is repeated when Winc got there first.
  */
 async function removeRecentProject(targetId: string): Promise<RemoveOutcome> {
   const statePath = path.join(stateDirectory(), "state.json");
+  const temporaryPath = `${statePath}.tmp`;
 
-  let state: Record<string, unknown>;
-  try {
-    const parsed: unknown = JSON.parse(await readFile(statePath, "utf8"));
+  for (let attempt = 0; attempt < WRITE_ATTEMPTS; attempt++) {
+    let raw: string;
+    try {
+      raw = await readFile(statePath, "utf8");
+    } catch {
+      return "not-found";
+    }
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return "not-found";
+    }
+
     if (!isRecord(parsed)) {
       return "not-found";
     }
 
-    state = parsed;
+    const recent: unknown[] = Array.isArray(parsed.recent) ? parsed.recent : [];
+    const remaining = recent.filter((entry) => typeof entry !== "string" || entryId(entry) !== targetId);
+    if (remaining.length === recent.length) {
+      return "not-found";
+    }
+
+    await writeFile(temporaryPath, JSON.stringify({ ...parsed, recent: remaining }, null, 2), "utf8");
+
+    if (!(await holdsExactly(statePath, raw))) {
+      await discard(temporaryPath);
+      continue;
+    }
+
+    await rename(temporaryPath, statePath);
+    return "removed";
+  }
+
+  throw new Error("Winc kept saving state.json while it was being rewritten, so nothing was removed. Try again.");
+}
+
+/** Whether the file still holds `content`, i.e. Winc has not saved in the meantime. */
+async function holdsExactly(file: string, content: string): Promise<boolean> {
+  try {
+    return (await readFile(file, "utf8")) === content;
   } catch {
-    return "not-found";
+    return false;
   }
+}
 
-  const recent: unknown[] = Array.isArray(state.recent) ? state.recent : [];
-  const remaining = recent.filter((entry) => typeof entry !== "string" || entryId(entry) !== targetId);
-  if (remaining.length === recent.length) {
-    return "not-found";
+async function discard(file: string): Promise<void> {
+  try {
+    await unlink(file);
+  } catch {
+    // Nothing left to clean up.
   }
-
-  const temporaryPath = `${statePath}.tmp`;
-  await writeFile(temporaryPath, JSON.stringify({ ...state, recent: remaining }, null, 2), "utf8");
-  await rename(temporaryPath, statePath);
-
-  return "removed";
 }
 
 /** Identity of a stored entry, matching `Project.id` so removal can find it. */

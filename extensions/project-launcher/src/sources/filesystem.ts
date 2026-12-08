@@ -68,10 +68,19 @@ async function getFilesystemProjects(directories: string[]): Promise<SourceLoadR
       continue;
     }
 
-    const candidates = entries
+    const indexable = entries
       .filter((entry) => !IGNORED_NAMES.has(entry.name))
-      .filter((entry) => entry.isDirectory() || isIndexableFile(entry))
-      .slice(0, MAX_PROJECTS_PER_DIRECTORY);
+      .filter((entry) => entry.isDirectory() || isIndexableFile(entry));
+    const candidates = indexable.slice(0, MAX_PROJECTS_PER_DIRECTORY);
+
+    // The cap protects the list from pathological directories, but a project
+    // left out of the index cannot be found by search either — say which
+    // directory was cut short instead of letting the count look complete.
+    if (candidates.length < indexable.length) {
+      warnings.push(
+        `${absoluteDirectory}: indexed ${candidates.length} of ${indexable.length} entries; the rest cannot be searched. Point the scan at a subfolder to reach them.`,
+      );
+    }
 
     const scanned = await mapWithConcurrency(candidates, SCAN_CONCURRENCY, async (entry) => {
       const projectPath = path.join(absoluteDirectory, entry.name);

@@ -75,18 +75,18 @@ score = match quality + 0.35 × (frecency + 120 / (1 + rank / 3))
 
 The shortcuts follow Quick Open Project, so muscle memory carries over. On Windows each one uses `Ctrl` where the table shows `⌘` (`⌘ ⇧ C` → `Ctrl + Shift + C`).
 
-_Remove from Recent Projects…_ opens a submenu rather than acting directly: one row per source that can write its history (VS Code, Cursor, Windsurf, VSCodium, Winc), then _Remove from All Editors_ in its own section. Pick a source with ↑↓ — or type to filter — and press ↵; a destructive confirmation then asks once more before the history is edited. _Remove from All Editors_ asks once and then edits every list in turn, and stays available even when a single editor holds the project.
+_Remove from Recent Projects…_ opens a submenu rather than acting directly: one row per source that can write its history (VS Code, Cursor, Windsurf, VSCodium, Winc), then _All Editors_ in its own section. The submenu title already says what happens, so rows carry the editor name alone. Pick a source with ↑↓ — or type to filter — and press ↵; a destructive confirmation then asks once more before the history is edited. _All Editors_ asks once and then edits every list in turn, and stays available even when a single editor holds the project.
 
 ## Preferences
 
 - **Data sources**: VS Code, Cursor, Windsurf, VSCodium, Winc — one checkbox each. The first four read their `state.vscdb` / `storage.json` history (or the shared data copy, see below); Winc reads `recent` from `~/Library/Application Support/winc/state.json` (`%APPDATA%\winc\state.json` on Windows).
-- **Directories to scan**: comma separated, `~` is expanded. Scanning is always on; it takes part in discovery as soon as this field is filled. A directory is indexed one level deep, folders and loose files alike; folders containing `.git`, `package.json`, `Cargo.toml`, `go.mod`, `pyproject.toml` and friends are tagged with their stack. For a single file, the terminal and _Open in editor + terminal_ actions work in the containing folder.
+- **Directories to scan**: comma separated, `~` is expanded. Scanning is always on; it takes part in discovery as soon as this field is filled. A directory is indexed one level deep, folders and loose files alike; folders containing `.git`, `package.json`, `Cargo.toml`, `go.mod`, `pyproject.toml` and friends are tagged with their stack. At most 500 entries per directory are indexed — a directory that goes over is named in a warning, because entries left out of the index cannot be reached by search either. For a single file, the terminal and _Open in editor + terminal_ actions work in the containing folder.
 - **Default editor** (`⌘E`), **Alternate editor** (`⌘⇧E`), **Terminal** (`⌘T`): any application. Picking `Visual Studio Code`, `Cursor`, … decides what "Open in editor" launches, independently of where the project was discovered.
 
 ## Limitations
 
 - Remote workspaces have no local directory, so terminal, Finder and _Open With_ are hidden for them; they are reopened in the editor instead.
-- _Remove from &lt;editor&gt;_ edits that editor's own history. The editor only reads it at startup, so its window list shows the change after a restart. Winc rewrites `state.json` on exit, which can undo a removal made while it is running.
+- _Remove from &lt;editor&gt;_ edits that editor's own history. The editor only reads it at startup, so its window list shows the change after a restart. Winc writes the whole `state.json` back on exit, so a removal made while it is running can be undone by that save. The extension re-reads the file immediately before writing and retries when Winc saved in between, so nothing Winc wrote is overwritten — but a save that lands after the removal still wins.
 - Projects that exist only in `storage.json` (`profileAssociations`) cannot be removed: the profile map belongs to the editor, and the action reports it instead of editing it.
 - Projects are de-duplicated by path, so two different checkouts of the same repository stay two entries.
 
