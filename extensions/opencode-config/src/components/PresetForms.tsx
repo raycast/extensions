@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { useState } from "react";
@@ -42,7 +42,7 @@ async function reportSaved(preset: Preset, replaced: { path: string; env?: strin
 /** Save some sections of a config file as a new preset. Secrets are never stored. */
 export function SavePresetForm({ scope, onSaved }: { scope: Scope; onSaved?: (preset: Preset) => void }) {
   const { pop } = useNavigation();
-  const { data: state, isLoading } = usePromise(loadScopeState, [scope, loadExtensionSchema]);
+  const { data: state, isLoading, error, revalidate } = usePromise(loadScopeState, [scope, loadExtensionSchema]);
   const [name, setName] = useState("");
   const [nameError, setNameError] = useState<string | undefined>();
   const [sectionIds, setSectionIds] = useState<string[] | undefined>();
@@ -62,6 +62,13 @@ export function SavePresetForm({ scope, onSaved }: { scope: Scope; onSaved?: (pr
   const outdated = state ? state.health.outdated.filter((u) => keys.includes(String(u.path[0]))).length : 0;
 
   async function submit() {
+    if (!state) {
+      // Without the file there is nothing to save; never report "choose a section" instead.
+      await showFailureToast(error ?? new Error("The config file is still loading"), {
+        title: "Couldn't read the config",
+      });
+      return;
+    }
     if (!name.trim()) return setNameError("Enter a name");
     if (keys.length === 0) {
       await showToast({ style: Toast.Style.Failure, title: "Choose at least one section" });
@@ -90,10 +97,12 @@ export function SavePresetForm({ scope, onSaved }: { scope: Scope; onSaved?: (pr
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Save Preset" icon={Icon.Check} onSubmit={submit} />
+          {error && <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />}
         </ActionPanel>
       }
     >
       <Form.Description title="From" text={scopeDisplayName(scope)} />
+      {error && !state && <Form.Description title="Error" text={`⚠️ Couldn't read this config: ${error.message}`} />}
       <Form.TextField
         id="name"
         title="Name"

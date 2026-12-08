@@ -68,6 +68,7 @@ export function MigrationPreview({ scope, groups, onDidChange }: MigrationPrevie
       markdown={lines.join("\n")}
       actions={
         <ActionPanel>
+          {error && <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />}
           {canApply && <Action title="Apply Migration" icon={Icon.Check} onAction={apply} />}
           {data && <Action.CopyToClipboard title="Copy Diff" content={data.diff.text} />}
         </ActionPanel>

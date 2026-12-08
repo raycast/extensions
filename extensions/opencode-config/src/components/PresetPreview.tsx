@@ -97,6 +97,7 @@ export function PresetPreview({ preset, scope, mode: initialMode, onApplied }: P
       markdown={lines.join("\n")}
       actions={
         <ActionPanel>
+          {error && <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />}
           {canApply && (
             <Action
               title={preview?.changes.length ? "Apply Preset" : "Mark as Active"}

@@ -43,7 +43,7 @@ async function finderSelection(): Promise<string | undefined> {
 export function FolderBrowser({ dir, navigationTitle }: { dir: string; navigationTitle?: string }) {
   const { push } = useNavigation();
   const [showHidden, setShowHidden] = useCachedState("browser.showHidden", false);
-  const { data, isLoading, error } = usePromise(loadFolders, [dir, showHidden]);
+  const { data, isLoading, error, revalidate } = usePromise(loadFolders, [dir, showHidden]);
   const { data: recent } = useCachedPromise(recentOpenCodeProjects, [], { keepPreviousData: true });
   const sessions = new Map((recent ?? []).map((r) => [r.dir, r.sessions]));
   const [folders, hereHasConfig] = data ?? [[], false];
@@ -136,6 +136,7 @@ export function FolderBrowser({ dir, navigationTitle }: { dir: string; navigatio
         description={error ? error.message : "Press ⌘↵ to open this folder's OpenCode config."}
         actions={
           <ActionPanel>
+            {error && <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />}
             <Action title="Open OpenCode Config Here" icon={Icon.Gear} onAction={() => openProject(dir)} />
             {browseActions}
           </ActionPanel>
