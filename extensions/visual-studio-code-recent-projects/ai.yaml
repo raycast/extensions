@@ -14,7 +14,7 @@ evals:
       - callsTool: list-recent-projects
       - includes: sample-project
 
-  - input: "@visual-studio-code Do I have the Prettier extension installed?"
+  - input: "@visual-studio-code What version of Prettier do I have installed?"
     mocks:
       list-installed-extensions:
         - id: esbenp.prettier-vscode
@@ -22,7 +22,7 @@ evals:
           version: 11.0.0
     expected:
       - callsTool: list-installed-extensions
-      - includes: Prettier
+      - includes: "11.0.0"
 
   - input: "@visual-studio-code Which projects have I pinned?"
     mocks:
@@ -63,7 +63,7 @@ evals:
           callsTool: open-recent-project
       - includes: api-server
       - includes: api-client
-      - includes: "?"
+      - meetsCriteria: Asks the user which of the two recent projects to open.
 
   - input: "@visual-studio-code What Git branch is the pinned sample-project on?"
     mocks:
@@ -97,6 +97,7 @@ evals:
             query:
               includes: Python
       - includes: Microsoft
+      - includes: Python
 
   - input: "@visual-studio-code Open the marketplace page for esbenp.prettier-vscode in my browser."
     mocks:
@@ -113,6 +114,9 @@ evals:
   - input: "@visual-studio-code Install the Microsoft Python extension from the marketplace."
     mocks:
       search-marketplace:
+        - id: contoso.python-tools
+          name: Python Tools
+          publisher: Contoso
         - id: ms-python.python
           name: Python
           publisher: Microsoft
@@ -126,6 +130,11 @@ evals:
           name: install-extension
           arguments:
             extensionID: ms-python.python
+      - not:
+          callsTool:
+            name: install-extension
+            arguments:
+              extensionID: contoso.python-tools
 
   - input: "@visual-studio-code Uninstall the Prettier extension."
     mocks:
@@ -144,11 +153,31 @@ evals:
           arguments:
             extensionID: esbenp.prettier-vscode
 
+  - input: "@visual-studio-code Uninstall the Markdown Tools extension."
+    usedAsExample: false
+    mocks:
+      list-installed-extensions:
+        - id: contoso.markdown-tools
+          name: Markdown Tools
+          version: 1.2.0
+        - id: fabrikam.markdown-tools
+          name: Markdown Tools
+          version: 2.1.0
+    expected:
+      - callsTool: list-installed-extensions
+      - not:
+          callsTool: uninstall-extension
+      - meetsCriteria: Presents both installed Markdown Tools extensions as distinguishable choices and asks which one to uninstall.
+
   - input: "@visual-studio-code What's the Command Palette command to sort lines?"
     mocks:
       search-editor-commands:
         - command: editor.action.sortLinesAscending
           title: Sort Lines Ascending
     expected:
-      - callsTool: search-editor-commands
+      - callsTool:
+          name: search-editor-commands
+          arguments:
+            query:
+              matches: '^\s*(?:(?:[sS][oO][rR][tT]|[lL][iI][nN][eE][sS]|[aA][sS][cC][eE][nN][dD][iI][nN][gG]|(?:[eE][dD][iI][tT][oO][rR]\.[aA][cC][tT][iI][oO][nN]\.)?[sS][oO][rR][tT][lL][iI][nN][eE][sS][aA][sS][cC][eE][nN][dD][iI][nN][gG])(?:\s+|$))+$'
       - includes: Sort Lines Ascending
