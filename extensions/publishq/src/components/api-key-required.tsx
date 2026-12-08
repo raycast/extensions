@@ -11,9 +11,9 @@ interface Props {
  * never gets here, because the required preference makes Raycast show its setup form.
  */
 export function ApiKeyRequired({ reason }: Props) {
-  const steps = "Press Enter to create a key in PublishQ, then ⌘E to paste it into the API Key field.";
+  const steps = "Press Enter to create a key in PublishQ, then use Enter API Key to paste it into the API Key field.";
   return (
-    <List>
+    <List searchBarPlaceholder="Add your PublishQ API key">
       <List.EmptyView
         icon="connect-icon.png"
         title={reason ? "PublishQ refused the API key" : "Add your PublishQ API key"}

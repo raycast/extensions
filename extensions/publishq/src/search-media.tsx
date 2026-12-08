@@ -21,7 +21,7 @@ function SearchMedia({ client }: ClientProps) {
   const [filter, setFilter] = useState<MediaFilter>(ALL_MEDIA);
 
   const { data: folders = [] } = useCachedPromise(async () => (await unwrap(client.media.listFolders())).folders, [], {
-    onError: () => undefined,
+    failureToastOptions: { title: "Could not load your media folders" },
   });
 
   const { data, isLoading, error, pagination, revalidate } = useCachedPromise(

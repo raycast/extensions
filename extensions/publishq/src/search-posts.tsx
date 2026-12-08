@@ -34,7 +34,7 @@ function PostDetail({ client, post, media }: { client: PublishQ; post: Post; med
   const isPublished = post.accounts.some((account) => account.status === "PUBLISHED");
   const { data: analytics } = useCachedPromise(async (id: string) => unwrap(client.posts.getAnalytics(id)), [post.id], {
     execute: isPublished,
-    onError: () => undefined,
+    failureToastOptions: { title: "Could not load post stats" },
   });
 
   return (
@@ -131,7 +131,11 @@ function SearchPosts({ client }: ClientProps) {
       return Object.fromEntries(pages.flatMap((page) => page.media).map((item) => [item.id, item]));
     },
     [mediaIds],
-    { execute: mediaIds.length > 0, keepPreviousData: true, onError: () => undefined },
+    {
+      execute: mediaIds.length > 0,
+      keepPreviousData: true,
+      failureToastOptions: { title: "Could not load post media" },
+    },
   );
 
   if (error instanceof PublishQApiError && error.isAuthError) {
@@ -250,14 +254,6 @@ function SearchPosts({ client }: ClientProps) {
                 {post.status === "DRAFT" && post.source !== "IMPORTED" && (
                   <Action title="Publish Now" icon={Icon.Upload} onAction={() => publishNow(post)} />
                 )}
-                {retryableAccounts(post).map((account) => (
-                  <Action
-                    key={`retry-${account.accountId}`}
-                    title={`Retry on ${platformLabel(account.platform)}`}
-                    icon={Icon.RotateClockwise}
-                    onAction={() => retry(post, account)}
-                  />
-                ))}
                 {post.accounts
                   .filter((account) => account.externalUrl)
                   .map((account) => (
@@ -285,6 +281,18 @@ function SearchPosts({ client }: ClientProps) {
                 />
                 <Action.CopyToClipboard title="Copy PublishQ Link" content={postUrl(post.id)} />
               </ActionPanel.Section>
+              {retryableAccounts(post).length > 0 && (
+                <ActionPanel.Section>
+                  {retryableAccounts(post).map((account) => (
+                    <Action
+                      key={`retry-${account.accountId}`}
+                      title={`Retry on ${platformLabel(account.platform)}`}
+                      icon={Icon.RotateClockwise}
+                      onAction={() => retry(post, account)}
+                    />
+                  ))}
+                </ActionPanel.Section>
+              )}
               <ActionPanel.Section>
                 <Action
                   title="Create Post"

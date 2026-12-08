@@ -6,7 +6,7 @@ import { workspaceIcon } from "../lib/ui";
 
 export const ALL_WORKSPACES = "";
 
-/** A key without workspaces:read just hides the filter, so older keys keep working. */
+/** Best-effort: a key without workspaces:read just hides the filter, so older keys keep working. */
 export function useWorkspaces(client: PublishQ) {
   const { data } = useCachedPromise(async () => (await unwrap(client.workspaces.list())).workspaces, [], {
     onError: () => undefined,

@@ -18,7 +18,7 @@ function AccountDetail({ client, account }: { client: PublishQ; account: Account
   const { data, isLoading } = useCachedPromise(
     async (id: string) => unwrap(client.accounts.getAnalytics(id)),
     [account.id],
-    { onError: () => undefined },
+    { failureToastOptions: { title: "Could not load account stats" } },
   );
   const metrics = (data?.metrics ?? []).filter((metric) => metric.value !== null);
 
