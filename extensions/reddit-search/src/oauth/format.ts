@@ -98,11 +98,12 @@ export function formatShortDate(iso: string | undefined): string {
 
 /**
  * Escapes inline Markdown formatting characters in dynamic plain text.
- * Intentionally avoids escaping `]`, `(`, `)`, and `-` so Raycast Windows KaTeX
- * never misparses `\[...\]` or `\(...\)` as LaTeX math expressions.
+ * Intentionally avoids escaping `[`, `]`, `(`, `)`, and `-` because Raycast for Windows
+ * treats even an unpaired `\[` as opening KaTeX display math; breaks `[label](url)` and
+ * `![img](url)` link syntax safely using a zero-width space instead.
  */
 export function escapeMarkdownText(text: string): string {
-  return text.replace(/[\\`*_~[]/g, "\\$&");
+  return text.replace(/[\\`*_~|<]/g, "\\$&").replace(/\]\(/g, "]\u200B(");
 }
 
 /** Collapses newlines and escapes unescaped pipe characters for a single GFM table cell. */

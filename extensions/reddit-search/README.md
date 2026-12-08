@@ -21,7 +21,7 @@ The public RSS feed is rate limited to roughly one request per minute. To stay w
 
 - Runs searches on **Enter** rather than on every keystroke, then filters loaded results locally.
 - Caches public RSS results for 5 minutes (use **Refresh**, `⌘R` / `Ctrl+R`, to fetch fresh results).
-- Shows a live cooldown indicator across search commands when rate limited.
+- Shares a live cooldown across public RSS commands when rate limited.
 
 ### Optional Official Reddit OAuth2 Sign-In
 
@@ -31,7 +31,7 @@ Sign in with your own free Reddit **installed app** to unlock `oauth.reddit.com`
 2. Choose **installed app** (no client secret is needed).
 3. Set **redirect uri** to `https://raycast.com/redirect?packageName=Extension`.
 4. Copy the Client ID shown directly underneath **installed app** into **Extension Preferences** -> **Reddit OAuth Client ID**.
-5. Open the **Reddit Account** command in Raycast and run **Sign In with Reddit**.
+5. Open the **Reddit Account** command in Raycast and run **Sign in with Reddit**.
 
 ### Privacy & Security
 

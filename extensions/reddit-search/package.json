@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "reddit-search",
   "title": "Reddit Search",
-  "description": "Search Reddit posts and subreddits, browse feeds, read nested comment threads, and manage your inbox with official Reddit OAuth2.",
+  "description": "Search Reddit posts and subreddits, browse feeds, read comment threads, and manage your inbox with optional official Reddit OAuth2.",
   "icon": "reddit_icon_512.png",
   "author": "ewlcheng",
   "license": "MIT",
@@ -15,7 +15,7 @@
       "name": "index",
       "title": "Search Reddit",
       "subtitle": "Reddit",
-      "description": "Search Reddit posts and list the results with the option to sort, read threads, or open them on Reddit.",
+      "description": "Search Reddit posts and filter results locally, with options to sort, read comment threads, or open on Reddit.",
       "mode": "view"
     },
     {
@@ -50,7 +50,7 @@
       "name": "browse-feed",
       "title": "Browse Feed",
       "subtitle": "Reddit",
-      "description": "Browse Home, Popular, All, favorite, or subscribed subreddits with full comment thread reading.",
+      "description": "Browse Popular, All, Home, favorite, or subscribed subreddits and read nested comment threads.",
       "mode": "view"
     },
     {
@@ -64,7 +64,7 @@
       "name": "account",
       "title": "Reddit Account",
       "subtitle": "Reddit",
-      "description": "Sign in with official Reddit OAuth2, verify your account status, and manage API tokens.",
+      "description": "Sign in with optional official Reddit OAuth2, verify account status, and manage API tokens.",
       "mode": "view"
     }
   ],
