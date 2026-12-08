@@ -1,6 +1,6 @@
 import { Detail } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 import { isAttentionStatus, markSeen } from "@/lib/attention";
 import { RunActions } from "@/lib/components/RunActions";
 import {
@@ -89,7 +89,12 @@ export function RunDetailView({ run, onChange }: { run: RunView; onChange: () =>
   const goal = run.goal;
   const tokens = runTokens(run);
   const { data: catalog } = usePromise(readModelCatalog, []);
-  const { data: activity } = useRunActivity(run.dir, run.isActive);
+  const { data: activity, revalidate: revalidateActivity } = useRunActivity(run.dir, run.isActive);
+  // Refresh reloads both the run record and its activity.
+  const refresh = useCallback(() => {
+    onChange();
+    revalidateActivity();
+  }, [onChange, revalidateActivity]);
   const now = Date.now();
   const model = run.state?.model ?? run.meta.model;
   const budget = goal?.tokenBudget ?? run.meta.tokenBudget;
@@ -142,7 +147,7 @@ export function RunDetailView({ run, onChange }: { run: RunView; onChange: () =>
           <Detail.Metadata.Label title="Run" text={run.meta.id} />
         </Detail.Metadata>
       }
-      actions={<RunActions run={run} onChange={onChange} />}
+      actions={<RunActions run={run} onChange={refresh} />}
     />
   );
 }

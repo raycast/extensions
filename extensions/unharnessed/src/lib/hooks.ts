@@ -1,5 +1,5 @@
 import { usePromise } from "@raycast/utils";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { listProjects } from "@/lib/projects";
 import { readActivity } from "@/lib/runs/activity";
 import { listRuns, readRun } from "@/lib/runs/store";
@@ -36,6 +36,12 @@ export function useRun(runId: string) {
 export function useRunActivity(dir: string, active: boolean) {
   const result = usePromise(readActivity, [dir]);
   usePolling(active, result.revalidate);
+  // A run may end between two polls: read its last events once when it stops.
+  const wasActive = useRef(active);
+  useEffect(() => {
+    if (wasActive.current && !active) result.revalidate();
+    wasActive.current = active;
+  }, [active, result.revalidate]);
   return result;
 }
 
