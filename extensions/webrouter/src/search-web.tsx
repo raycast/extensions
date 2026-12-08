@@ -1,5 +1,5 @@
-import { Action, ActionPanel, Icon, LaunchProps, List, Keyboard } from "@raycast/api";
-import { showFailureToast, usePromise } from "@raycast/utils";
+import { Action, ActionPanel, Icon, Keyboard, LaunchProps, List, openExtensionPreferences } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
 import { useRef, useState } from "react";
 import { PageDetail } from "./page-detail";
 import { search, SearchResult } from "./webrouter";
@@ -26,7 +26,7 @@ function ResultItem({ result }: { result: SearchResult }) {
       detail={<List.Item.Detail markdown={markdown} />}
       actions={
         <ActionPanel>
-          <Action.Push title="Read Page" icon={Icon.Document} target={<PageDetail url={result.url} />} />
+          <Action.Push title="Read Page" icon={Icon.Document} target={<PageDetail url={result.url} pushed />} />
           <Action.OpenInBrowser url={result.url} />
           <Action.CopyToClipboard title="Copy URL" content={result.url} />
           <Action.CopyToClipboard
@@ -43,14 +43,12 @@ function ResultItem({ result }: { result: SearchResult }) {
 export default function Command(props: LaunchProps<{ arguments: Arguments.SearchWeb }>) {
   const [query, setQuery] = useState(props.arguments.query ?? "");
   const abortable = useRef<AbortController>(null);
-  const { data, isLoading } = usePromise(
+  const { data, isLoading, error, revalidate } = usePromise(
     async (text: string) => (text.trim() ? search(text.trim(), RESULT_COUNT, abortable.current?.signal) : undefined),
     [query],
     {
       abortable,
-      onError: (err) => {
-        showFailureToast(err, { title: "Search failed" });
-      },
+      failureToastOptions: { title: "Search failed" },
     },
   );
 
@@ -64,7 +62,19 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Search
       throttle
       searchBarPlaceholder="Search the web"
     >
-      {query.trim() ? (
+      {error && !isLoading ? (
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Search failed"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+            </ActionPanel>
+          }
+        />
+      ) : query.trim() ? (
         <List.Section title="Results" subtitle={data ? `via ${data.provider}` : undefined}>
           {results.map((result) => (
             <ResultItem key={result.url} result={result} />

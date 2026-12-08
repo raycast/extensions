@@ -1,18 +1,16 @@
 import { Action, ActionPanel, Detail, Icon, Keyboard } from "@raycast/api";
-import { showFailureToast, usePromise } from "@raycast/utils";
+import { usePromise } from "@raycast/utils";
 import { useRef } from "react";
 import { readPage } from "./webrouter";
 
-export function PageDetail({ url }: { url: string }) {
+export function PageDetail({ url, pushed = false }: { url: string; pushed?: boolean }) {
   const abortable = useRef<AbortController>(null);
-  const { data, isLoading, error } = usePromise(
+  const { data, isLoading, error, revalidate } = usePromise(
     (target: string) => readPage(target, abortable.current?.signal),
     [url],
     {
       abortable,
-      onError: (err) => {
-        showFailureToast(err, { title: "Could not read page" });
-      },
+      failureToastOptions: { title: "Could not read page" },
     },
   );
 
@@ -25,7 +23,7 @@ export function PageDetail({ url }: { url: string }) {
   return (
     <Detail
       isLoading={isLoading}
-      navigationTitle={data?.title || url}
+      navigationTitle={pushed ? data?.title || url : undefined}
       markdown={markdown}
       metadata={
         data ? (
@@ -40,6 +38,7 @@ export function PageDetail({ url }: { url: string }) {
       actions={
         <ActionPanel>
           {data ? <Action.CopyToClipboard title="Copy Markdown" content={data.content} /> : null}
+          {error ? <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} /> : null}
           <Action.OpenInBrowser url={url} />
           <Action.CopyToClipboard
             title="Copy URL"

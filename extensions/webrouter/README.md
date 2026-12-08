@@ -6,7 +6,7 @@ No account or API key is needed: the extension runs WebRouter's keyless backends
 
 ## Setup
 
-The extension runs the `webrouter` command through [uv](https://docs.astral.sh/uv/getting-started/installation/), which downloads WebRouter from PyPI on first use and caches it. Install uv once:
+The extension needs [uv](https://docs.astral.sh/uv/getting-started/installation/). Install it once:
 
 ```bash
 brew install uv
@@ -18,7 +18,9 @@ or
 curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
-The extension looks for `uvx` in `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin`. If yours is somewhere else, set its full path in the **uvx Path** preference. The first search takes a few seconds longer while uv downloads WebRouter.
+The extension looks for `uv` in `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin`. If yours is somewhere else, set its full path in the **uv Path** preference.
+
+On first use, the extension installs WebRouter 0.18.0 into its own support folder with uv. The exact versions of WebRouter and its dependencies are pinned in `assets/requirements.txt` with SHA-256 hashes, and uv refuses any file whose hash does not match. uv also downloads Python 3.11 or newer if none is installed. This takes a few seconds once; later calls reuse the installed copy.
 
 ## Commands
 
@@ -32,4 +34,4 @@ Read any web page as clean Markdown, without ads or navigation. Copy the Markdow
 
 ## Privacy and cost
 
-The extension starts WebRouter with a minimal environment: only `PATH`, `HOME`, `TMPDIR`, `LANG` and proxy settings. API keys in your shell or in a `.env` file are never passed to it, so every call uses the free keyless backends and nothing is billed. Your query, or the URL you read, is sent to the backend that serves the call. See the [WebRouter documentation](https://docs.webrouter.net/) for the list of backends.
+The extension runs WebRouter with a minimal environment: only `PATH`, `HOME`, `TMPDIR`, `LANG` and proxy settings. API keys in your shell or in a `.env` file are never passed to it, so every call uses the free keyless backends and nothing is billed. Your query, or the URL you read, is sent to the backend that serves the call. See the [WebRouter documentation](https://docs.webrouter.net/) for the list of backends.
