@@ -1,6 +1,6 @@
 # Bear Blog Changelog
 
-## [Initial Release] - {PR_MERGE_DATE}
+## [Initial Release] - 2026-12-08
 
 - Browse, write, schedule, and publish posts and pages on macOS and Windows.
 - Upload images, search your media library, and insert images into posts.
