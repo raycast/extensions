@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "appling",
   "title": "Appling - Launch AI-Built Projects",
-  "description": "Search, start, stop and open the local apps you built with Claude Code and Codex, and read their output. Needs the Appling Mac app.",
+  "description": "Search, start, stop and open the projects you built with AI, using Appling, a paid Mac app with a free 7-day trial.",
   "icon": "icon.png",
   "author": "appling",
   "categories": [

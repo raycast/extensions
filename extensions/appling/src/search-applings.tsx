@@ -150,7 +150,21 @@ export default function Command() {
   if (error) {
     return (
       <List>
-        <List.EmptyView icon={Icon.Warning} title="Couldn't read Appling" description={error.message} />
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Couldn't read Appling"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Try Again"
+                icon={Icon.ArrowClockwise}
+                shortcut={Keyboard.Shortcut.Common.Refresh}
+                onAction={revalidate}
+              />
+            </ActionPanel>
+          }
+        />
       </List>
     );
   }
@@ -163,6 +177,16 @@ export default function Command() {
         icon={Icon.AppWindowGrid3x3}
         title="No applings yet"
         description="Add one with /appling in Claude Code or $appling in Codex."
+        actions={
+          <ActionPanel>
+            <Action
+              title="Refresh"
+              icon={Icon.ArrowClockwise}
+              shortcut={Keyboard.Shortcut.Common.Refresh}
+              onAction={revalidate}
+            />
+          </ActionPanel>
+        }
       />
       {items.map((item) => {
         const running = live.includes(item.state);
@@ -198,7 +222,7 @@ export default function Command() {
                   <Action
                     title="Stop"
                     icon={Icon.Stop}
-                    shortcut={Keyboard.Shortcut.Common.Pin}
+                    shortcut={{ modifiers: ["cmd", "shift"], key: "k" }}
                     onAction={() => act(`Stopping ${item.name}…`, ["stop", item.id], revalidate)}
                   />
                 )}
@@ -206,7 +230,7 @@ export default function Command() {
                   <Action
                     title="Restart"
                     icon={Icon.RotateClockwise}
-                    shortcut={Keyboard.Shortcut.Common.Refresh}
+                    shortcut={{ modifiers: ["cmd", "shift"], key: "r" }}
                     onAction={() => act(`Restarting ${item.name}…`, ["restart", item.id], revalidate)}
                   />
                 )}
@@ -235,7 +259,7 @@ export default function Command() {
                 <Action
                   title="Refresh"
                   icon={Icon.ArrowClockwise}
-                  shortcut={{ modifiers: ["cmd", "shift"], key: "r" }}
+                  shortcut={Keyboard.Shortcut.Common.Refresh}
                   onAction={revalidate}
                 />
               </ActionPanel>
