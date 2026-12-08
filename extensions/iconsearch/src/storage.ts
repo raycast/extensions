@@ -1,4 +1,5 @@
 import { LocalStorage } from "@raycast/api";
+import { getPreviewUrls } from "./api";
 import type { IconSearchIcon } from "./types";
 
 export async function readJson<T>(key: string, fallback: T): Promise<T> {
@@ -37,6 +38,8 @@ function normalizeStoredIcon(value: unknown): IconSearchIcon | undefined {
     return undefined;
   }
   const library = String(item.library);
+  const previewUrls = getPreviewUrls(item, library, String(item.name));
+  if (previewUrls.length === 0) return undefined;
 
   return {
     id: String(item.id),
@@ -61,10 +64,8 @@ function normalizeStoredIcon(value: unknown): IconSearchIcon | undefined {
     exportAllowed:
       library !== "untitled-ui-icons" && item.exportAllowed === true,
     sourceUrl: item.sourceUrl ? String(item.sourceUrl) : undefined,
-    svgUrl: String(item.svgUrl),
-    previewUrls: Array.isArray(item.previewUrls)
-      ? item.previewUrls.filter((url): url is string => typeof url === "string")
-      : [String(item.svgUrl)],
+    svgUrl: previewUrls[0],
+    previewUrls,
     reactImport: item.reactImport ? String(item.reactImport) : undefined,
     reactUsage: item.reactUsage ? String(item.reactUsage) : undefined,
     tags: Array.isArray(item.tags)

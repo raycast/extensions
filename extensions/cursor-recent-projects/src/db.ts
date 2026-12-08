@@ -44,7 +44,7 @@ export function useRecentEntries() {
     try {
       await saveEntries(parsedEntries.filter((currentEntry) => !isSameEntry(currentEntry, entry)));
       await revalidate();
-      showToast(Toast.Style.Success, "Entry removed", `Restart Cursor to sync the list in Cursor (optional)`);
+      showToast(Toast.Style.Success, "Entry removed", `Restart Grok Build to sync the list in Grok Build (optional)`);
     } catch (error) {
       showToast(Toast.Style.Failure, "Failed to remove entry");
     }
@@ -69,7 +69,11 @@ export function useRecentEntries() {
       ) {
         await saveEntries([]);
         await revalidate();
-        showToast(Toast.Style.Success, "All entries removed", `Restart Cursor to sync the list in Cursor (optional)`);
+        showToast(
+          Toast.Style.Success,
+          "All entries removed",
+          `Restart Grok Build to sync the list in Grok Build (optional)`
+        );
       }
     } catch (error) {
       showToast(Toast.Style.Failure, "Failed to remove entries");
