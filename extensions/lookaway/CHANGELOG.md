@@ -1,6 +1,6 @@
 # LookAway Raycast Extension Changelog
 
-## [1.0.3] - {PR_MERGE_DATE}
+## [1.0.3] - 2026-12-08
 
 - Fixed Start Long Break / Start Next Break reporting success while LookAway was stopped (commands were silent no-ops). The extension now starts LookAway first when needed so the break actually begins.
 

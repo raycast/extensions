@@ -91,5 +91,8 @@
     "format:check": "prettier --check . --ignore-path .gitignore",
     "format:write": "prettier --write . --ignore-path .gitignore",
     "publish": "ray publish"
-  }
+  },
+  "platforms": [
+    "macOS"
+  ]
 }
