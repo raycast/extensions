@@ -33,4 +33,4 @@ Select an opening to preview the final position on the right. Press `↵` to ope
 ## Data & Credits
 
 * Opening data: [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (CC0), stored in `assets/eco/*.tsv`.
-* Piece set: Sahne by BarioIsCoding (MIT), inlined by `scripts/gen-pieces.mjs`. See `assets/pieces/sahne/`.
+* Piece set: Sahne by BarioIsCoding (MIT). See `assets/pieces/sahne/`.
