@@ -20,6 +20,14 @@ export function elapsedSeconds(
   return Math.max(0, (end - Date.parse(timer.started_at)) / 1000);
 }
 
+/** The part of a timer after local midnight, for "Tracked Today". */
+export function secondsToday(timer: Pick<Timer, "started_at" | "ended_at">, now: Date = new Date()) {
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const start = Math.max(Date.parse(timer.started_at), midnight);
+  const end = timer.ended_at ? Date.parse(timer.ended_at) : now.getTime();
+  return Math.max(0, (end - start) / 1000);
+}
+
 /** Local midnight with its UTC offset, so "worked today" follows the user's clock. */
 export function localDayStart(now: Date = new Date()): string {
   const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());

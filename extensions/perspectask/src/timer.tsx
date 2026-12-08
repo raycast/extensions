@@ -6,7 +6,7 @@ import { useRecentTimers, useTasks, useTimerStatus } from "./components/use-task
 import { getApiKey } from "./lib/api-key";
 import { API_KEYS_URL, createClient, taskUrl, unwrap } from "./lib/api";
 import { deadlineLabel, findTask, recentTimerTasks, taskTitle, taskTotalSeconds } from "./lib/tasks";
-import { elapsedSeconds, formatDuration } from "./lib/time";
+import { elapsedSeconds, formatDuration, secondsToday } from "./lib/time";
 
 const MAX_TASKS = 8;
 const MAX_BAR_TITLE = 24;
@@ -32,7 +32,7 @@ function TimerMenu({ apiKey }: { apiKey: string }) {
   const runningTask = findTask(tasksById, running?.task_id);
   const runningSeconds = running ? elapsedSeconds(running, now) : 0;
   const runningTotal = taskTotalSeconds(runningTask, runningSeconds);
-  const workedToday = (status.data?.worked_today ?? 0) + runningSeconds;
+  const workedToday = (status.data?.worked_today ?? 0) + (running ? secondsToday(running, now) : 0);
   const recentTasks = recentTimerTasks(timers.data ?? [], tasksById, { max: MAX_TASKS, excludeId: running?.task_id });
 
   const run = async (action: () => Promise<unknown>, done: string, failure: string) => {

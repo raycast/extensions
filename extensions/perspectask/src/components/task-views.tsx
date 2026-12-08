@@ -13,7 +13,7 @@ import {
   useNavigation,
 } from "@raycast/api";
 import { useCachedPromise, useForm } from "@raycast/utils";
-import { taskUrl, unwrap } from "../lib/api";
+import { accountKey, clientFor, taskUrl, unwrap } from "../lib/api";
 import {
   childIds,
   DEADLINE_OPTIONS,
@@ -337,7 +337,7 @@ export function TaskActions({ task, context }: { task: Task; context: TaskContex
 }
 
 export function SubtasksView({ parent, context }: { parent: Task; context: TaskContext }) {
-  const { tasksById, isLoading, revalidate } = useTasks(context.client);
+  const { tasks, tasksById, isLoading, error, revalidate } = useTasks(context.client);
   const live: TaskContext = {
     ...context,
     tasksById,
@@ -358,7 +358,11 @@ export function SubtasksView({ parent, context }: { parent: Task; context: TaskC
       isShowingDetail={children.length > 0}
       searchBarPlaceholder="Search subtasks"
     >
-      <List.EmptyView icon={Icon.List} title="No subtasks to show" />
+      {error && tasks.length === 0 ? (
+        <ListLoadError title="Could not load the subtasks" error={error} onRetry={revalidate} />
+      ) : (
+        <List.EmptyView icon={Icon.List} title="No subtasks to show" />
+      )}
       {children.map((task) => (
         <TaskListItem key={task.id} task={task} context={live} />
       ))}
@@ -415,9 +419,13 @@ export function TaskHistoryView({ task, context }: { task: Task; context: TaskCo
     isLoading,
     error,
     revalidate,
-  } = useCachedPromise(async (id: string) => unwrap(context.client.tasks.history.get(id)), [task.id as string], {
-    failureToastOptions: { title: "Could not load the history" },
-  });
+  } = useCachedPromise(
+    async (account: string, id: string) => unwrap(clientFor(account).tasks.history.get(id)),
+    [accountKey(context.client), task.id as string],
+    {
+      failureToastOptions: { title: "Could not load the history" },
+    },
+  );
   return (
     <List isLoading={isLoading} navigationTitle={`History of ${taskTitle(task)}`} searchBarPlaceholder="Search changes">
       {error && data.length === 0 ? (
@@ -451,9 +459,13 @@ export function KpisView({ task, context }: { task: Task; context: TaskContext }
     isLoading,
     error,
     revalidate,
-  } = useCachedPromise(async (taskId: string) => unwrap(context.client.tasks.kpis.list(taskId)), [id], {
-    failureToastOptions: { title: "Could not load the KPIs" },
-  });
+  } = useCachedPromise(
+    async (account: string, taskId: string) => unwrap(clientFor(account).tasks.kpis.list(taskId)),
+    [accountKey(context.client), id],
+    {
+      failureToastOptions: { title: "Could not load the KPIs" },
+    },
+  );
   const entries = [...data].reverse();
 
   const remove = async (entry: KpiEntry) => {
@@ -588,9 +600,13 @@ export function PullRequestsView({ task, context }: { task: Task; context: TaskC
     isLoading,
     error,
     revalidate,
-  } = useCachedPromise(async (taskId: string) => unwrap(context.client.tasks.pullRequests.list(taskId)), [id], {
-    failureToastOptions: { title: "Could not load the pull requests" },
-  });
+  } = useCachedPromise(
+    async (account: string, taskId: string) => unwrap(clientFor(account).tasks.pullRequests.list(taskId)),
+    [accountKey(context.client), id],
+    {
+      failureToastOptions: { title: "Could not load the pull requests" },
+    },
+  );
 
   const unlink = async (pr: PullRequest) => {
     const confirmed = await confirmAlert({
@@ -719,7 +735,7 @@ function LinkPullRequestForm({
 /** Every other open task, so the user can search for the one to put this task under. */
 export function ParentPicker({ task, context }: { task: Task; context: TaskContext }) {
   const { pop } = useNavigation();
-  const { tasks, isLoading } = useTasks(context.client, { includeDone: false });
+  const { tasks, isLoading, error, revalidate } = useTasks(context.client, { includeDone: false });
   const current = new Set(task.parents ?? []);
   const candidates = tasks
     .filter((candidate) => !candidate.encrypted && candidate.id !== task.id && !current.has(candidate.id as string))
@@ -744,7 +760,11 @@ export function ParentPicker({ task, context }: { task: Task; context: TaskConte
       navigationTitle={`Add Parent to ${taskTitle(task)}`}
       searchBarPlaceholder="Search for the parent task"
     >
-      <List.EmptyView icon={Icon.ArrowUpCircle} title="No other open tasks" />
+      {error && tasks.length === 0 ? (
+        <ListLoadError title="Could not load your tasks" error={error} onRetry={revalidate} />
+      ) : (
+        <List.EmptyView icon={Icon.ArrowUpCircle} title="No other open tasks" />
+      )}
       {candidates.map((candidate) => (
         <List.Item
           key={candidate.id}

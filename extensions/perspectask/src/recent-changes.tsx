@@ -5,7 +5,7 @@ import { ApiKeyRequired } from "./components/api-key-required";
 import { ListLoadError } from "./components/load-error";
 import { useTasks } from "./components/use-tasks";
 import { ClientProps, withApiKey } from "./components/with-api-key";
-import { PerspecTaskApiError, taskUrl, unwrap } from "./lib/api";
+import { PerspecTaskApiError, accountKey, clientFor, taskUrl, unwrap } from "./lib/api";
 import { findTask, taskTitle } from "./lib/tasks";
 import { describeChange } from "./lib/time";
 
@@ -23,10 +23,13 @@ function RecentChanges({ client }: ClientProps) {
     isLoading,
     error,
     revalidate,
-  } = useCachedPromise(async () => unwrap(client.tasks.history.list({ since: since(), limit: LIMIT })), [], {
-    keepPreviousData: true,
-    failureToastOptions: { title: "Could not load recent changes" },
-  });
+  } = useCachedPromise(
+    async (account: string) => unwrap(clientFor(account).tasks.history.list({ since: since(), limit: LIMIT })),
+    [accountKey(client)],
+    {
+      failureToastOptions: { title: "Could not load recent changes" },
+    },
+  );
 
   if (error instanceof PerspecTaskApiError && error.isAuthError) {
     return <ApiKeyRequired reason={error.message} />;

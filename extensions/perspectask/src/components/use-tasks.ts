@@ -2,16 +2,15 @@ import type PerspecTask from "@perspectask/sdk";
 import type { Task } from "@perspectask/sdk";
 import { useCachedPromise } from "@raycast/utils";
 import { useMemo } from "react";
-import { unwrap } from "../lib/api";
+import { accountKey, clientFor, unwrap } from "../lib/api";
 import { localDayStart } from "../lib/time";
 
 /** Done tasks are included by default, so titles of parents and of old timers always resolve. */
 export function useTasks(client: PerspecTask, { includeDone = true }: { includeDone?: boolean } = {}) {
   const result = useCachedPromise(
-    async (done: boolean) => unwrap(client.tasks.list({ showCompleted: done })),
-    [includeDone],
+    async (account: string, done: boolean) => unwrap(clientFor(account).tasks.list({ showCompleted: done })),
+    [accountKey(client), includeDone],
     {
-      keepPreviousData: true,
       failureToastOptions: { title: "Could not load your tasks" },
     },
   );
@@ -23,16 +22,20 @@ export function useTasks(client: PerspecTask, { includeDone = true }: { includeD
 }
 
 export function useTimerStatus(client: PerspecTask) {
-  return useCachedPromise(async () => unwrap(client.timers.status({ day_start: localDayStart() })), [], {
-    keepPreviousData: true,
-    failureToastOptions: { title: "Could not load your timer" },
-  });
+  return useCachedPromise(
+    async (account: string) => unwrap(clientFor(account).timers.status({ day_start: localDayStart() })),
+    [accountKey(client)],
+    {
+      failureToastOptions: { title: "Could not load your timer" },
+    },
+  );
 }
 
 /** Newest first; enough entries to find the last few tasks even after many timers on one task. */
 export function useRecentTimers(client: PerspecTask, limit = 200) {
-  return useCachedPromise(async (max: number) => unwrap(client.timers.list({ limit: max })), [limit], {
-    keepPreviousData: true,
-    failureToastOptions: { title: "Could not load your timers" },
-  });
+  return useCachedPromise(
+    async (account: string, max: number) => unwrap(clientFor(account).timers.list({ limit: max })),
+    [accountKey(client), limit],
+    { failureToastOptions: { title: "Could not load your timers" } },
+  );
 }

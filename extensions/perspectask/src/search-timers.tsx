@@ -6,9 +6,9 @@ import { ListLoadError } from "./components/load-error";
 import { runWithToast } from "./components/run";
 import { useTasks, useTimerStatus } from "./components/use-tasks";
 import { ClientProps, withApiKey } from "./components/with-api-key";
-import { PerspecTaskApiError, taskUrl, unwrap } from "./lib/api";
+import { PerspecTaskApiError, accountKey, clientFor, taskUrl, unwrap } from "./lib/api";
 import { findTask, taskTitle } from "./lib/tasks";
-import { elapsedSeconds, formatDuration, validateTimerEdit } from "./lib/time";
+import { elapsedSeconds, formatDuration, secondsToday, validateTimerEdit } from "./lib/time";
 import type PerspecTask from "@perspectask/sdk";
 
 const LIMIT = 100;
@@ -67,10 +67,13 @@ function SearchTimers({ client }: ClientProps) {
     isLoading,
     error,
     revalidate,
-  } = useCachedPromise(async () => unwrap(client.timers.list({ limit: LIMIT })), [], {
-    keepPreviousData: true,
-    failureToastOptions: { title: "Could not load your timers" },
-  });
+  } = useCachedPromise(
+    async (account: string) => unwrap(clientFor(account).timers.list({ limit: LIMIT })),
+    [accountKey(client)],
+    {
+      failureToastOptions: { title: "Could not load your timers" },
+    },
+  );
 
   if (error instanceof PerspecTaskApiError && error.isAuthError) {
     return <ApiKeyRequired reason={error.message} />;
@@ -81,7 +84,7 @@ function SearchTimers({ client }: ClientProps) {
     status.revalidate();
   };
   const running = status.data?.running;
-  const workedToday = (status.data?.worked_today ?? 0) + (running ? elapsedSeconds(running) : 0);
+  const workedToday = (status.data?.worked_today ?? 0) + (running ? secondsToday(running) : 0);
 
   const days = new Map<string, Timer[]>();
   for (const timer of data) {

@@ -1,4 +1,5 @@
 import PerspecTask from "@perspectask/sdk";
+import { createHash } from "crypto";
 
 export const APP_URL = "https://app.perspectask.com";
 export const API_KEYS_URL = `${APP_URL}/account`;
@@ -7,8 +8,31 @@ export const taskUrl = (id: string) => `${APP_URL}/kanban?tasks=${encodeURICompo
 
 export type FetchLike = (input: Request) => Promise<Response>;
 
+const accountKeys = new WeakMap<PerspecTask, string>();
+const clientsByAccount = new Map<string, PerspecTask>();
+
 export function createClient(apiKey: string, fetchImpl?: FetchLike): PerspecTask {
-  return new PerspecTask({ apiKey, ...(fetchImpl ? { fetch: fetchImpl as typeof fetch } : {}) });
+  const client = new PerspecTask({ apiKey, ...(fetchImpl ? { fetch: fetchImpl as typeof fetch } : {}) });
+  const key = hashApiKey(apiKey);
+  accountKeys.set(client, key);
+  clientsByAccount.set(key, client);
+  return client;
+}
+
+/** A short hash of the API key: cached data is keyed by it, so another key never shows this account's tasks. */
+export function hashApiKey(apiKey: string): string {
+  return createHash("sha256").update(apiKey).digest("hex").slice(0, 16);
+}
+
+export function accountKey(client: PerspecTask): string {
+  return accountKeys.get(client) ?? "";
+}
+
+/** The client of an account key from `accountKey`, so cached hooks get their client through their arguments. */
+export function clientFor(account: string): PerspecTask {
+  const client = clientsByAccount.get(account);
+  if (!client) throw new Error("No PerspecTask client for this account");
+  return client;
 }
 
 export class PerspecTaskApiError extends Error {
