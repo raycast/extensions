@@ -1,7 +1,7 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
-  "name": "account-swapper",
-  "title": "Account Swapper",
+  "name": "account-swapper-microsoft-teams-accounts",
+  "title": "Account Swapper - Microsoft Teams Accounts",
   "description": "Switch or list the Microsoft Teams desktop accounts you configured in Account Swapper Desktop.",
   "icon": "icon.png",
   "author": "BenThomas",
