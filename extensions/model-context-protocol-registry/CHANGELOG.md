@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add SummitScribe MCP Server] - {PR_MERGE_DATE}
+## [Add SummitScribe MCP Server] - 2026-12-08
 
 - Add SummitScribe, a hosted read-only MCP server for searching meeting notes, transcripts and action items. It connects over HTTP with OAuth sign-in.
 
