@@ -10,7 +10,7 @@ import {
   showToast,
   useNavigation,
 } from "@raycast/api";
-import { useForm } from "@raycast/utils";
+import { showFailureToast, useForm } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import { DEFAULT_LOCK_DELAY, MAX_LOCK_DELAY, delayChoices, delayLabel } from "./lock-delay";
 import {
@@ -179,17 +179,13 @@ function useCheckAgain({ onChanged, onLoggedOut }: LockViewProps, close: () => v
       onChanged(await getSessionLock());
       close();
     } catch (error) {
-      const isEnded = error instanceof PassCliError && error.type === "not_authenticated";
-      await showToast({
-        style: Toast.Style.Failure,
-        ...(isEnded
-          ? LOGGED_OUT
-          : { title: "Couldn't Check Lock", message: error instanceof Error ? error.message : String(error) }),
-      });
-      if (isEnded) {
-        onLoggedOut();
-        close();
+      if (!(error instanceof PassCliError && error.type === "not_authenticated")) {
+        await showFailureToast(error, { title: "Couldn't Check Lock" });
+        return;
       }
+      await showToast({ style: Toast.Style.Failure, ...LOGGED_OUT });
+      onLoggedOut();
+      close();
     } finally {
       setIsChecking(false);
     }

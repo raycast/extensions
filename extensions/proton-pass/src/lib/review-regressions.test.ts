@@ -5817,7 +5817,8 @@ function lockScreen(
 ) {
   const harness = hookHarness();
   const events: string[] = [];
-  const toasts: { style: string; title: string; message?: string; shown: string[] }[] = [];
+  // `helper`: shown with showFailureToast, which adds Report Error, as Raycast's review rules ask for caught errors.
+  const toasts: { style: string; title: string; message?: string; shown: string[]; helper?: boolean }[] = [];
   const copied: string[] = [];
   const module = loadView(
     "lock-delay-view.tsx",
@@ -5844,7 +5845,15 @@ function lockScreen(
         Clipboard: { copy: async (value: string) => void copied.push(value) },
         showHUD: async (title: string) => void events.push(`hud: ${title}`),
       },
-      "@raycast/utils": { useForm: fakeUseForm(harness.react, []) },
+      "@raycast/utils": {
+        useForm: fakeUseForm(harness.react, []),
+        showFailureToast: async (error: unknown, options: { title: string; message?: string }) => {
+          const message = options.message ?? (error instanceof Error ? error.message : String(error));
+          const shown = { style: "failure", title: options.title, message, shown: [options.title], helper: true };
+          toasts.push(shown);
+          return shown;
+        },
+      },
       "./pass-cli": {
         changeLockDelay: async (code: string, seconds: number) => {
           events.push(`change ${seconds}`);
@@ -6165,6 +6174,7 @@ test("on Windows, a Check Again that can't read the lock says why and keeps the 
     // Login keeps what it knew: nothing tells it the lock is unknown, and the screen stays.
     assert.deepEqual(screen.events, ["read lock"], view);
     assert.equal(screen.lastToast(), "failure | Couldn't Check Lock | Error checking session lock: connection failed");
+    assert.equal(screen.toasts[screen.toasts.length - 1].helper, true, view);
     assert.equal(screen.render().props.isLoading, false, view);
 
     await (screen.action("Check Again").onAction as () => Promise<void>)();
