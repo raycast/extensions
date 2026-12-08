@@ -5804,6 +5804,7 @@ function lockScreen(
     changeLockCode = async () => ({ state: "changed" }),
     removeLock = async () => undefined,
     createLock = async () => undefined,
+    getSessionLock = async () => ({ hasLock: true, lockAfterSeconds: 600 }),
   }: {
     platform?: string;
     lockAfterSeconds?: number;
@@ -5811,6 +5812,7 @@ function lockScreen(
     changeLockCode?: (code: string, newCode: string, seconds: number) => Promise<unknown>;
     removeLock?: (code: string) => Promise<void>;
     createLock?: (code: string, seconds: number) => Promise<void>;
+    getSessionLock?: () => Promise<LockNow>;
   } = {},
 ) {
   const harness = hookHarness();
@@ -5863,6 +5865,10 @@ function lockScreen(
         lockDelayCommand: async (seconds: number, hasLock: boolean) => `command ${seconds} ${hasLock}`,
         lockCodeCommand: async (seconds: number) => `code command ${seconds}`,
         removeLockCommand: async () => "remove command",
+        getSessionLock: async () => {
+          events.push("read lock");
+          return getSessionLock();
+        },
       },
     },
     { process: { platform, env: {} } },
@@ -6138,9 +6144,43 @@ test("on Windows, Check Again reads the lock that PowerShell's commands left, fo
     // Right after copying the commands.
     assert.equal(titles[1], "Check Again", view);
     await (screen.action("Check Again").onAction as () => Promise<void>)();
-    // Login asks pass-cli, as after a failed attempt, before the screen closes.
-    assert.deepEqual(screen.events, ["changed ?", "pop"], view);
+    // Login gets the lock pass-cli read, then the screen closes.
+    assert.deepEqual(screen.events, ["read lock", "changed 600", "pop"], view);
+    assert.deepEqual(screen.toasts, [], view);
   }
+});
+
+test("on Windows, a Check Again that can't read the lock says why and keeps the screen for another try", async () => {
+  for (const view of ["ChangeLockDelayView", "ChangeLockCodeView", "RemoveLockView", "CreateLockView"] as const) {
+    let reads = 0;
+    const screen = lockScreen(view, {
+      platform: "win32",
+      getSessionLock: async () => {
+        reads += 1;
+        if (reads === 1) throw new PassCliError("Error checking session lock: connection failed", "network_error");
+        return { hasLock: false };
+      },
+    });
+    await (screen.action("Check Again").onAction as () => Promise<void>)();
+    // Login keeps what it knew: nothing tells it the lock is unknown, and the screen stays.
+    assert.deepEqual(screen.events, ["read lock"], view);
+    assert.equal(screen.lastToast(), "failure | Couldn't Check Lock | Error checking session lock: connection failed");
+    assert.equal(screen.render().props.isLoading, false, view);
+
+    await (screen.action("Check Again").onAction as () => Promise<void>)();
+    assert.deepEqual(screen.events, ["read lock", "read lock", "changed none", "pop"], view);
+  }
+
+  // A session pass-cli ended shows the login, as after an attempt.
+  const ended = lockScreen("RemoveLockView", {
+    platform: "win32",
+    getSessionLock: async () => {
+      throw new PassCliError("Not logged in", "not_authenticated");
+    },
+  });
+  await (ended.action("Check Again").onAction as () => Promise<void>)();
+  assert.deepEqual(ended.events, ["read lock", "logged out", "pop"]);
+  assert.equal(ended.lastToast(), "failure | Logged Out | pass-cli ended the session. Log in again.");
 });
 
 test("Change Lock Code asks for the current code, then the new one twice, and keeps the delay", async () => {

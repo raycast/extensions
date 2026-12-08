@@ -18,6 +18,7 @@ import {
   changeLockCode,
   changeLockDelay,
   createLock,
+  getSessionLock,
   lockCodeCommand,
   lockDelayCommand,
   removeLock,
@@ -26,7 +27,7 @@ import {
 import { PassCliError } from "./types";
 
 interface LockViewProps {
-  /** The session's lock from now on, or nothing when pass-cli must be asked: an attempt failed, or Check Again. */
+  /** The session's lock from now on, or nothing when pass-cli must be asked, after an attempt failed. */
   onChanged: (lock?: SessionLock) => void | Promise<void>;
   /** pass-cli ended the session, e.g. after too many wrong codes. */
   onLoggedOut: () => void;
@@ -46,6 +47,7 @@ const NO_LOCK = "Your session will no longer lock itself.";
 const RUN_COMMANDS = "Copy the commands, run them in PowerShell and enter your lock code when asked";
 
 const locksAfter = (seconds: number) => `Locks after ${delayLabel(seconds)} unused`;
+const LOGGED_OUT = { title: "Logged Out", message: "pass-cli ended the session. Log in again." };
 
 /** Closes the screen, unless it was closed meanwhile, e.g. with Esc: nothing then closes another. */
 function useClose() {
@@ -89,8 +91,8 @@ function useLockAttempts({ onChanged, onLoggedOut }: LockViewProps) {
       } catch (error) {
         toast.style = Toast.Style.Failure;
         if (error instanceof PassCliError && error.type === "not_authenticated") {
-          toast.title = "Logged Out";
-          toast.message = "pass-cli ended the session. Log in again.";
+          toast.title = LOGGED_OUT.title;
+          toast.message = LOGGED_OUT.message;
           onLoggedOut();
           close();
           return;
@@ -165,19 +167,32 @@ function logOutAction(logOut: LogOut, close: () => void) {
 }
 
 /**
- * After PowerShell's commands, which the extension can't follow: Login asks pass-cli what they left of the lock, so that
- * its actions and the delay they start from are current, then the screen closes.
+ * After PowerShell's commands, which the extension can't follow: reads what they left of the lock, so that Login's
+ * actions and the delay they start from are current, then the screen closes. When pass-cli can't tell, e.g. offline,
+ * the screen says why and stays for another try, and Login keeps what it knew.
  */
-function useCheckAgain(onChanged: LockViewProps["onChanged"], close: () => void) {
+function useCheckAgain({ onChanged, onLoggedOut }: LockViewProps, close: () => void) {
   const [isChecking, setIsChecking] = useState(false);
   const checkAgain = async () => {
     setIsChecking(true);
     try {
-      await onChanged();
+      onChanged(await getSessionLock());
+      close();
+    } catch (error) {
+      const isEnded = error instanceof PassCliError && error.type === "not_authenticated";
+      await showToast({
+        style: Toast.Style.Failure,
+        ...(isEnded
+          ? LOGGED_OUT
+          : { title: "Couldn't Check Lock", message: error instanceof Error ? error.message : String(error) }),
+      });
+      if (isEnded) {
+        onLoggedOut();
+        close();
+      }
     } finally {
       setIsChecking(false);
     }
-    close();
   };
   return {
     isChecking,
@@ -204,15 +219,11 @@ function delayItems(current?: number) {
  */
 function LockDelayCommandView({
   lockAfterSeconds,
-  onChanged,
   logOut,
-}: {
-  lockAfterSeconds?: number;
-  onChanged: LockViewProps["onChanged"];
-  logOut?: LogOut;
-}) {
+  ...callbacks
+}: LockViewProps & { lockAfterSeconds?: number; logOut?: LogOut }) {
   const close = useClose();
-  const { isChecking, checkAgainAction } = useCheckAgain(onChanged, close);
+  const { isChecking, checkAgainAction } = useCheckAgain(callbacks, close);
   const hasLock = lockAfterSeconds !== undefined;
   const name = hasLock ? "Commands" : "Command";
   const { handleSubmit, itemProps } = useForm<{ delay: string }>({
@@ -254,17 +265,11 @@ function LockCommandsView({
   title,
   text,
   commands,
-  onChanged,
   logOut,
-}: {
-  title: string;
-  text: string;
-  commands: () => Promise<string>;
-  onChanged: LockViewProps["onChanged"];
-  logOut: LogOut;
-}) {
+  ...callbacks
+}: CodeViewProps & { title: string; text: string; commands: () => Promise<string> }) {
   const close = useClose();
-  const { isChecking, checkAgainAction } = useCheckAgain(onChanged, close);
+  const { isChecking, checkAgainAction } = useCheckAgain(callbacks, close);
   const copy = async () => {
     await Clipboard.copy(await commands());
     await showHUD("Commands Copied");
@@ -467,7 +472,7 @@ type CurrentLockViewProps = CodeViewProps & { lockAfterSeconds?: number };
 export function ChangeLockDelayView({ lockAfterSeconds, ...props }: CurrentLockViewProps) {
   const current = lockAfterSeconds ?? DEFAULT_LOCK_DELAY;
   if (!canTypeCode) {
-    return <LockDelayCommandView lockAfterSeconds={current} onChanged={props.onChanged} logOut={props.logOut} />;
+    return <LockDelayCommandView lockAfterSeconds={current} {...props} />;
   }
   return <ChangeLockDelayForm lockAfterSeconds={current} {...props} />;
 }
@@ -480,8 +485,7 @@ export function ChangeLockCodeView({ lockAfterSeconds, ...props }: CurrentLockVi
         title="Change Lock Code"
         text={`${RUN_COMMANDS}, then your new code once they ask for it.`}
         commands={() => lockCodeCommand(current)}
-        onChanged={props.onChanged}
-        logOut={props.logOut}
+        {...props}
       />
     );
   }
@@ -495,8 +499,7 @@ export function RemoveLockView(props: CodeViewProps) {
         title="Remove Lock"
         text={`${RUN_COMMANDS}. ${NO_LOCK}`}
         commands={removeLockCommand}
-        onChanged={props.onChanged}
-        logOut={props.logOut}
+        {...props}
       />
     );
   }
@@ -504,6 +507,7 @@ export function RemoveLockView(props: CodeViewProps) {
 }
 
 export function CreateLockView(callbacks: LockViewProps) {
-  if (!canTypeCode) return <LockDelayCommandView onChanged={callbacks.onChanged} />;
+  // Only the callbacks: without a lock, there's no delay in use and no code to forget.
+  if (!canTypeCode) return <LockDelayCommandView onChanged={callbacks.onChanged} onLoggedOut={callbacks.onLoggedOut} />;
   return <CreateLockForm {...callbacks} />;
 }
