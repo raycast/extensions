@@ -16,6 +16,9 @@ import {
   QUEUE_STORAGE_KEY,
   buildExecEnv,
   downloadBook,
+  fileFormatArgs,
+  matchesFileFormats,
+  parseFileFormats,
   resolveZlibPath,
   runBulkDownload,
   truncate,
@@ -42,6 +45,7 @@ export default function Command() {
   const zlibPath = resolveZlibPath(prefs.zlibPath);
   const downloadDir = prefs.downloadDir || "~/Downloads";
   const execEnv = buildExecEnv(prefs.zlibDomain);
+  const fileFormats = parseFileFormats(prefs.fileFormats);
 
   const { value: queue = [], setValue: setQueue } = useLocalStorage<
     QueueItem[]
@@ -49,7 +53,14 @@ export default function Command() {
 
   const { isLoading, data } = useExec(
     zlibPath,
-    ["search", searchText, "--json", "--count", "30"],
+    [
+      "search",
+      searchText,
+      "--json",
+      "--count",
+      "30",
+      ...fileFormatArgs(fileFormats),
+    ],
     {
       execute: searchText.trim().length > 0,
       env: execEnv,
@@ -72,7 +83,11 @@ export default function Command() {
     },
   );
 
-  const books = data?.books ?? [];
+  // The CLI already filters by format; this also drops anything it lets
+  // through, so excluded formats never show up.
+  const books = (data?.books ?? []).filter((book) =>
+    matchesFileFormats(book, fileFormats),
+  );
   const isQueued = (id: string) => queue.some((item) => item.id === id);
 
   async function handleDownload(book: Book) {
@@ -150,7 +165,11 @@ export default function Command() {
     <List
       isLoading={isLoading}
       onSearchTextChange={setSearchText}
-      searchBarPlaceholder="Search Z-Library…"
+      searchBarPlaceholder={
+        fileFormats.length > 0
+          ? `Search Z-Library (${fileFormats.join(", ").toUpperCase()} only)…`
+          : "Search Z-Library…"
+      }
       throttle
     >
       {searchText.trim().length === 0 ? (
@@ -262,7 +281,8 @@ export default function Command() {
                       url={websiteSearchUrl(
                         searchText,
                         prefs.zlibDomain,
-                        books[0]?.url,
+                        data?.books?.[0]?.url,
+                        fileFormats,
                       )}
                     />
                   </ActionPanel>

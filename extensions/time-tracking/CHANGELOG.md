@@ -1,5 +1,7 @@
 # Time Tracking Changelog
 
+## [Export Timestamps With Timezone Offset] - 2026-12-07
+- Include the local UTC offset in exported start_datetime / end_datetime timestamps.
 ## [Summary Dashboard, Full History, Enhanced Export, Long Session Detection] - 2026-04-12
 
 - Add "Time Summary" command with project summaries and daily breakdowns for configurable date ranges (today, past week, past 30 days, custom)

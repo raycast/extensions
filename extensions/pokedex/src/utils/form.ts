@@ -32,10 +32,6 @@ export const FORM_RULES: Record<number, FormRule> = {
     forms: { official: [] },
   },
 
-  445: {
-    varieties: { official: ["garchomp", "garchomp-mega"] },
-  },
-
   493: {
     forms: { official: [] },
   },
@@ -81,12 +77,23 @@ export const FORM_RULES: Record<number, FormRule> = {
     forms: { official: ["red"] },
   },
 
+  670: {
+    forms: { official: ["red"] },
+  },
+
   671: {
     forms: { official: ["red"] },
   },
 
   676: {
     forms: { official: ["natural", "heart", "star", "diamond"] },
+  },
+
+  678: {
+    // pokemon.com has no artwork for meowstic-female-mega yet
+    varieties: {
+      official: ["meowstic-male", "meowstic-female", "meowstic-male-mega"],
+    },
   },
 
   716: {
@@ -122,10 +129,6 @@ export const FORM_RULES: Record<number, FormRule> = {
 
   778: {
     varieties: { official: ["mimikyu-disguised"] },
-  },
-
-  801: {
-    varieties: { official: ["magearna", "magearna-mega"] },
   },
 
   845: {
