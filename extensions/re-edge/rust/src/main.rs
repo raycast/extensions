@@ -53,6 +53,15 @@ struct MuteAllResult {
     unchecked_minimized_windows: i32,
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DuplicateCleanupResult {
+    closed_count: i32,
+    duplicate_groups: i32,
+    skipped_count: i32,
+    unchecked_minimized_windows: i32,
+}
+
 #[raycast]
 fn list_tabs(executable: String) -> Result<Vec<WindowInfo>, String> {
     #[cfg(windows)]
@@ -123,6 +132,19 @@ fn mute_all_playing(executable: String) -> Result<MuteAllResult, String> {
     #[cfg(windows)]
     {
         edge::mute_all_playing(&executable)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = executable;
+        Err("Windows only".into())
+    }
+}
+
+#[raycast]
+fn close_duplicate_tabs(executable: String) -> Result<DuplicateCleanupResult, String> {
+    #[cfg(windows)]
+    {
+        edge::close_duplicate_tabs(&executable)
     }
     #[cfg(not(windows))]
     {

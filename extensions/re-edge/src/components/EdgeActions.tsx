@@ -159,11 +159,15 @@ function TabListItemActions({ tab, allTabs, onRefresh }: { tab: Tab; allTabs?: T
     try {
       const res = await closeDuplicateTabs();
       onRefresh?.();
+      const suffix =
+        res.uncheckedMinimizedWindows > 0
+          ? ` (${res.uncheckedMinimizedWindows} minimized ${res.uncheckedMinimizedWindows === 1 ? "window" : "windows"} skipped)`
+          : "";
       toast.style = Toast.Style.Success;
       toast.title =
         res.closedCount > 0
-          ? `Closed ${res.closedCount} duplicate ${res.closedCount === 1 ? "tab" : "tabs"}`
-          : "No confirmed duplicate tabs found";
+          ? `Closed ${res.closedCount} duplicate ${res.closedCount === 1 ? "tab" : "tabs"}${suffix}`
+          : `No duplicate tabs found${suffix}`;
     } catch (err) {
       await toast.hide();
       await showFailureToast(err, { title: "Couldn't close duplicates" });

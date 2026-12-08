@@ -9,10 +9,14 @@ export default async function Command() {
   try {
     const res = await closeDuplicateTabs();
     await toast.hide();
+    const uncheckedNote =
+      res.uncheckedMinimizedWindows > 0
+        ? ` (${res.uncheckedMinimizedWindows} minimized ${res.uncheckedMinimizedWindows === 1 ? "window" : "windows"} skipped)`
+        : "";
     if (res.closedCount === 0) {
-      await showHUD("No confirmed duplicate Edge tabs found");
+      await showHUD(`No duplicate Edge tabs found${uncheckedNote}`);
     } else {
-      await showHUD(`Closed ${res.closedCount} duplicate ${res.closedCount === 1 ? "tab" : "tabs"}`);
+      await showHUD(`Closed ${res.closedCount} duplicate ${res.closedCount === 1 ? "tab" : "tabs"}${uncheckedNote}`);
     }
   } catch (error: unknown) {
     await toast.hide();

@@ -1,4 +1,5 @@
 use std::{
+    collections::HashMap,
     ffi::c_void,
     mem::size_of,
     thread,
@@ -30,7 +31,9 @@ use windows::{
     },
 };
 
-use crate::{ActiveTabResult, MuteAllResult, TabInfo, ToggleMuteResult, WindowInfo};
+use crate::{
+    ActiveTabResult, DuplicateCleanupResult, MuteAllResult, TabInfo, ToggleMuteResult, WindowInfo,
+};
 
 fn err_str(e: windows::core::Error) -> String {
     e.to_string()
@@ -264,28 +267,29 @@ fn focus_hwnd(hwnd: HWND) -> Result<bool, String> {
 pub(crate) fn clean_tab_title(raw: &str) -> String {
     let mut t = raw.replace('\u{200B}', "").trim().to_string();
     let static_suffixes = [
-        " - Audio playing",
-        " - Audio muted",
-        " - Playing audio",
-        " - Muted",
-        " - Video playing in picture-in-picture mode",
-        " - Sleeping tab",
-        " - Sleeping",
-        " - Pinned",
-        " - Memory Saver",
+        " - audio playing",
+        " - audio muted",
+        " - playing audio",
+        " - muted",
+        " - video playing in picture-in-picture mode",
+        " - sleeping tab",
+        " - sleeping",
+        " - pinned",
+        " - memory saver",
     ];
     let marker_suffixes = [
-        " - High memory usage - ",
-        " - Memory usage - ",
-        " - Inactive tab - ",
+        " - high memory usage - ",
+        " - memory usage - ",
+        " - inactive tab - ",
     ];
 
+    // All Edge metadata suffixes are ASCII, so ASCII-only lowercasing preserves exact UTF-8
+    // byte offsets even when the tab title contains multi-byte Unicode like `ẞ` or `İ`.
     loop {
         let mut changed = false;
-        let lower = t.to_lowercase();
+        let ascii_lower = t.to_ascii_lowercase();
         for suffix in static_suffixes {
-            let sl = suffix.to_lowercase();
-            if lower.ends_with(&sl) {
+            if ascii_lower.ends_with(suffix) {
                 t.truncate(t.len() - suffix.len());
                 t = t.trim().to_string();
                 changed = true;
@@ -296,8 +300,7 @@ pub(crate) fn clean_tab_title(raw: &str) -> String {
             continue;
         }
         for marker in marker_suffixes {
-            let ml = marker.to_lowercase();
-            if let Some(pos) = lower.rfind(&ml) {
+            if let Some(pos) = ascii_lower.rfind(marker) {
                 t.truncate(pos);
                 t = t.trim().to_string();
                 changed = true;
@@ -309,6 +312,68 @@ pub(crate) fn clean_tab_title(raw: &str) -> String {
         }
     }
     t
+}
+
+/// Normalizes a URL for duplicate comparison while preserving case-sensitive
+/// paths, query parameters, and hash routes (such as `/Report` vs `/report` or `#/inbox` vs `#/sent`).
+pub(crate) fn normalize_url_for_dedup(url: &str) -> String {
+    let trimmed = url.trim();
+    let Some(scheme_end) = trimmed.find("://") else {
+        return trimmed.to_string();
+    };
+    let scheme = trimmed[..scheme_end].to_ascii_lowercase();
+    let rest = &trimmed[scheme_end + 3..];
+    let authority_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let authority = &rest[..authority_end];
+    let suffix = &rest[authority_end..];
+
+    let (userinfo, hostport) = match authority.rfind('@') {
+        Some(at) => (&authority[..=at], &authority[at + 1..]),
+        None => ("", authority),
+    };
+
+    let normalized_hostport = if hostport.starts_with('[') {
+        // IPv6 literal, optionally followed by :port
+        match hostport.rfind("]:") {
+            Some(idx) => {
+                let host = hostport[..=idx].to_ascii_lowercase();
+                let port = &hostport[idx + 2..];
+                if (scheme == "http" && port == "80") || (scheme == "https" && port == "443") {
+                    host
+                } else {
+                    format!("{host}:{port}")
+                }
+            }
+            None => hostport.to_ascii_lowercase(),
+        }
+    } else {
+        match hostport.rsplit_once(':') {
+            Some((host, port)) if !port.is_empty() && port.bytes().all(|b| b.is_ascii_digit()) => {
+                let host_l = host.to_ascii_lowercase();
+                if (scheme == "http" && port == "80") || (scheme == "https" && port == "443") {
+                    host_l
+                } else {
+                    format!("{host_l}:{port}")
+                }
+            }
+            _ => hostport.to_ascii_lowercase(),
+        }
+    };
+
+    // Strip a bare trailing "/" only when there is no path segment (keep case-sensitive paths, queries, and hashes)
+    let normalized_suffix = if suffix == "/" {
+        ""
+    } else if let Some(after_slash) = suffix.strip_prefix('/') {
+        if after_slash.starts_with('?') || after_slash.starts_with('#') {
+            after_slash
+        } else {
+            suffix
+        }
+    } else {
+        suffix
+    };
+
+    format!("{scheme}://{userinfo}{normalized_hostport}{normalized_suffix}")
 }
 
 fn looks_like_url(s: &str) -> bool {
@@ -799,27 +864,51 @@ pub(crate) fn match_tab_index(
     let clean_target = clean_tab_title(tab_title);
 
     if !tab_title.trim().is_empty() {
-        // 1. Exact raw name match (closest index if duplicates exist)
-        let exact = names
+        // 1. Exact raw name match
+        let exact_matches: Vec<usize> = names
             .iter()
             .enumerate()
             .filter(|(_, n)| n.as_str() == tab_title)
-            .min_by_key(|(idx, _)| (*idx as i32 - tab_index).abs())
-            .map(|(idx, _)| idx);
-        if exact.is_some() {
-            return exact;
+            .map(|(idx, _)| idx)
+            .collect();
+        if !exact_matches.is_empty() {
+            if exact_matches.len() == 1 {
+                return Some(exact_matches[0]);
+            }
+            if tab_index >= 0 && exact_matches.contains(&(tab_index as usize)) {
+                return Some(tab_index as usize);
+            }
+            if allow_index_fallback {
+                return exact_matches
+                    .into_iter()
+                    .min_by_key(|idx| (*idx as i32 - tab_index).abs());
+            }
+            // Multiple tabs share this exact title and the saved index no longer matches:
+            // refuse to guess on destructive/mutating actions.
+            return None;
         }
 
-        // 2. Exact cleaned-title match (case-insensitive, closest index)
+        // 2. Exact cleaned-title match (case-insensitive)
         if !clean_target.is_empty() {
-            let clean_exact = names
+            let clean_matches: Vec<usize> = names
                 .iter()
                 .enumerate()
                 .filter(|(_, n)| clean_tab_title(n).eq_ignore_ascii_case(&clean_target))
-                .min_by_key(|(idx, _)| (*idx as i32 - tab_index).abs())
-                .map(|(idx, _)| idx);
-            if clean_exact.is_some() {
-                return clean_exact;
+                .map(|(idx, _)| idx)
+                .collect();
+            if !clean_matches.is_empty() {
+                if clean_matches.len() == 1 {
+                    return Some(clean_matches[0]);
+                }
+                if tab_index >= 0 && clean_matches.contains(&(tab_index as usize)) {
+                    return Some(tab_index as usize);
+                }
+                if allow_index_fallback {
+                    return clean_matches
+                        .into_iter()
+                        .min_by_key(|idx| (*idx as i32 - tab_index).abs());
+                }
+                return None;
             }
         }
     }
@@ -1106,6 +1195,203 @@ pub fn mute_all_playing(executable: &str) -> Result<MuteAllResult, String> {
     })
 }
 
+unsafe fn read_address_bar_url(automation: &IUIAutomation, hwnd: HWND) -> String {
+    inspect_window_chrome(automation, hwnd, false)
+        .map(|(_, url, _)| url)
+        .unwrap_or_default()
+}
+
+/// Closes duplicate open tabs across visible Edge windows after confirming every candidate tab's
+/// live URL directly from Edge's address bar. Never closes pinned tabs, currently active tabs,
+/// or tabs with unverified/different URLs.
+pub fn close_duplicate_tabs(executable: &str) -> Result<DuplicateCleanupResult, String> {
+    let _com = ComGuard::init()?;
+    let automation: IUIAutomation =
+        unsafe { CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER).map_err(err_str)? };
+
+    struct ScannedTab {
+        win_idx: usize,
+        hwnd: HWND,
+        tab_index: usize,
+        raw_name: String,
+        clean_title: String,
+        selected: bool,
+        pinned: bool,
+        live_url: Option<String>,
+        element: IUIAutomationElement,
+    }
+
+    let hwnds = find_edge_windows(executable)?;
+    let mut unchecked_minimized_windows = 0i32;
+    let mut windows_original_selected: HashMap<isize, IUIAutomationElement> = HashMap::new();
+    let mut all_tabs: Vec<ScannedTab> = Vec::new();
+
+    for (win_idx, hwnd) in hwnds.into_iter().enumerate() {
+        if unsafe { IsIconic(hwnd).as_bool() } {
+            unchecked_minimized_windows += 1;
+            continue;
+        }
+        let Ok(tab_els) = (unsafe { find_tab_elements(&automation, hwnd) }) else {
+            continue;
+        };
+        let active_url = unsafe { read_address_bar_url(&automation, hwnd) };
+
+        for (tab_index, (el, raw_name)) in tab_els.into_iter().enumerate() {
+            let selected = unsafe { is_tab_selected(&el) };
+            let pinned = raw_name.to_ascii_lowercase().contains(" - pinned");
+            let clean_title = clean_tab_title(&raw_name);
+            if selected {
+                windows_original_selected.insert(hwnd.0 as isize, el.clone());
+            }
+            let live_url = if selected && !active_url.is_empty() {
+                Some(active_url.clone())
+            } else {
+                None
+            };
+            all_tabs.push(ScannedTab {
+                win_idx,
+                hwnd,
+                tab_index,
+                raw_name,
+                clean_title,
+                selected,
+                pinned,
+                live_url,
+                element: el,
+            });
+        }
+    }
+
+    if all_tabs.len() < 2 {
+        return Ok(DuplicateCleanupResult {
+            closed_count: 0,
+            duplicate_groups: 0,
+            skipped_count: 0,
+            unchecked_minimized_windows,
+        });
+    }
+
+    // Only probe background tabs whose cleaned title appears more than once (candidate duplicates)
+    let mut title_counts: HashMap<String, usize> = HashMap::new();
+    for tab in &all_tabs {
+        let key = tab.clean_title.trim().to_lowercase();
+        if key.is_empty() || key == "new tab" || key == "untitled" {
+            continue;
+        }
+        *title_counts.entry(key).or_insert(0) += 1;
+    }
+
+    // Confirm live URLs for candidate background tabs per window, then immediately restore selection
+    let mut probed_windows: HashMap<isize, HWND> = HashMap::new();
+    for tab in &mut all_tabs {
+        if tab.live_url.is_some() {
+            continue;
+        }
+        let key = tab.clean_title.trim().to_lowercase();
+        if title_counts.get(&key).copied().unwrap_or(0) < 2 {
+            continue;
+        }
+
+        unsafe {
+            if select_tab_element(&tab.element).is_ok() {
+                probed_windows.insert(tab.hwnd.0 as isize, tab.hwnd);
+                // Wait briefly for Edge to reflect the selected tab and update its address bar
+                let deadline = Instant::now() + Duration::from_millis(250);
+                while !is_tab_selected(&tab.element) && Instant::now() < deadline {
+                    thread::sleep(Duration::from_millis(20));
+                }
+                thread::sleep(Duration::from_millis(40));
+                let url = read_address_bar_url(&automation, tab.hwnd);
+                if !url.is_empty() {
+                    tab.live_url = Some(url);
+                }
+            }
+        }
+    }
+
+    // Restore original active tab in every window we probed before deciding what to close
+    for (hwnd_key, _) in &probed_windows {
+        if let Some(orig) = windows_original_selected.get(hwnd_key) {
+            unsafe {
+                let _ = select_tab_element(orig);
+            }
+        }
+    }
+
+    // Group strictly by live-confirmed normalized URL (case-sensitive path, query, and hash)
+    let mut url_groups: HashMap<String, Vec<usize>> = HashMap::new();
+    for (idx, tab) in all_tabs.iter().enumerate() {
+        let Some(ref url) = tab.live_url else {
+            continue;
+        };
+        let lower = url.to_ascii_lowercase();
+        if lower == "edge://newtab"
+            || lower == "edge://newtab/"
+            || lower == "chrome://newtab"
+            || lower == "chrome://newtab/"
+            || lower == "about:blank"
+        {
+            continue;
+        }
+        let key = normalize_url_for_dedup(url);
+        url_groups.entry(key).or_default().push(idx);
+    }
+
+    let mut duplicate_groups = 0i32;
+    let mut to_close_indices: Vec<usize> = Vec::new();
+
+    for mut group in url_groups.into_values() {
+        if group.len() < 2 {
+            continue;
+        }
+        duplicate_groups += 1;
+        // Keep pinned and originally-selected tabs first, otherwise keep the earliest tab
+        group.sort_by_key(|&i| {
+            let t = &all_tabs[i];
+            (!t.pinned, !t.selected, t.win_idx, t.tab_index)
+        });
+        for &i in group.iter().skip(1) {
+            let t = &all_tabs[i];
+            if !t.pinned && !t.selected {
+                to_close_indices.push(i);
+            }
+        }
+    }
+
+    // Close from highest tab_index to lowest per window so remaining indices stay valid
+    to_close_indices.sort_by(|&a, &b| {
+        let ta = &all_tabs[a];
+        let tb = &all_tabs[b];
+        (ta.hwnd.0 as isize)
+            .cmp(&(tb.hwnd.0 as isize))
+            .then_with(|| tb.tab_index.cmp(&ta.tab_index))
+    });
+
+    let mut closed_count = 0i32;
+    let mut skipped_count = 0i32;
+    for idx in to_close_indices {
+        let t = &all_tabs[idx];
+        match close_tab(t.hwnd.0 as isize as i64, t.tab_index as i32, &t.raw_name) {
+            Ok(()) => closed_count += 1,
+            Err(_) => skipped_count += 1,
+        }
+    }
+
+    // Re-ensure each window ends on its original active tab
+    for orig in windows_original_selected.values() {
+        unsafe {
+            let _ = select_tab_element(orig);
+        }
+    }
+
+    Ok(DuplicateCleanupResult {
+        closed_count,
+        duplicate_groups,
+        skipped_count,
+        unchecked_minimized_windows,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1125,6 +1411,33 @@ mod tests {
             "Lo-Fi Radio"
         );
         assert_eq!(clean_tab_title("Docs - Audio muted"), "Docs");
+        // Multi-byte Unicode characters whose lowercase changes UTF-8 byte length must never panic
+        assert_eq!(clean_tab_title("ẞ - Memory usage - 1 MB"), "ẞ");
+        assert_eq!(clean_tab_title("İstanbul - Audio playing"), "İstanbul");
+        assert_eq!(
+            clean_tab_title("日本語 - Inactive tab - 12 MB freed up"),
+            "日本語"
+        );
+    }
+
+    #[test]
+    fn dedup_url_normalization_preserves_case_and_hash_routes() {
+        assert_ne!(
+            normalize_url_for_dedup("https://example.com/Report"),
+            normalize_url_for_dedup("https://example.com/report")
+        );
+        assert_ne!(
+            normalize_url_for_dedup("https://example.com/#/inbox"),
+            normalize_url_for_dedup("https://example.com/#/sent")
+        );
+        assert_eq!(
+            normalize_url_for_dedup("HTTPS://Example.COM:443/Docs?a=1#Top"),
+            normalize_url_for_dedup("https://example.com/Docs?a=1#Top")
+        );
+        assert_eq!(
+            normalize_url_for_dedup("https://example.com/"),
+            normalize_url_for_dedup("https://example.com")
+        );
     }
 
     #[test]
@@ -1139,6 +1452,15 @@ mod tests {
             match_tab_index(&names, 1, "Google Docs - Memory usage - 20 MB", false),
             Some(1)
         );
+
+        // Shifted duplicate titles must refuse to guess on destructive actions
+        let dup_names = vec![
+            "Inbox".to_string(),
+            "Docs".to_string(),
+            "Inbox".to_string(),
+        ];
+        assert_eq!(match_tab_index(&dup_names, 1, "Inbox", false), None);
+        assert_eq!(match_tab_index(&dup_names, 2, "Inbox", false), Some(2));
     }
 
     #[test]
@@ -1206,21 +1528,23 @@ mod tests {
         // Strict matching must reject nonexistent tab title on close_tab
         assert!(close_tab(w.hwnd, 0, "Nonexistent Tab Title").is_err());
 
-        // Close a background Example Domain tab and confirm count drops while active stays IANA
-        let dup = w_min
-            .tabs
-            .iter()
-            .rfind(|t| t.title.contains("Example Domain"))
-            .expect("Example Domain tab missing");
-        close_tab(w.hwnd, dup.index, &dup.title).expect("close_tab background failed");
+        // Close duplicate Example Domain background tab via live-verified close_duplicate_tabs
+        let dedup = close_duplicate_tabs(exe).expect("close_duplicate_tabs failed");
+        println!(
+            "after close_duplicate_tabs: closed={} groups={} skipped={}",
+            dedup.closed_count, dedup.duplicate_groups, dedup.skipped_count
+        );
+        assert_eq!(dedup.closed_count, 1);
+
         let after_close = list_tabs(exe).expect("list_tabs after close failed");
         let w_after = after_close.iter().find(|x| x.hwnd == w.hwnd).expect("window missing after close");
         println!(
-            "after close_tab: tabs {} -> {}, activeStill='{}'",
+            "after close_duplicate_tabs: tabs {} -> {}, activeStill='{}'",
             w.tabs.len(),
             w_after.tabs.len(),
             w_after.active_tab_title
         );
         assert_eq!(w_after.tabs.len(), w.tabs.len() - 1);
+        assert!(w_after.active_tab_title.contains("IANA"));
     }
 }

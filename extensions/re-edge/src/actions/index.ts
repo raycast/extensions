@@ -3,6 +3,7 @@ import { spawn } from "child_process";
 import {
   activate_tab,
   active_tab,
+  close_duplicate_tabs,
   close_tab,
   focus_window,
   list_tabs,
@@ -49,7 +50,7 @@ export interface DuplicateCleanupResult {
   closedCount: number;
   duplicateGroups: number;
   skippedCount: number;
-  unverifiedSkipped: number;
+  uncheckedMinimizedWindows: number;
 }
 
 const EDGE_TAB_SUFFIXES = [
@@ -461,70 +462,18 @@ export async function muteAllPlayingTabs(): Promise<MuteAllResult> {
 }
 
 /**
- * Closes duplicate open tabs only when their live URL has been directly confirmed.
- * Never closes pinned tabs, active (selected) tabs, or tabs with guessed/history URLs.
+ * Closes duplicate open tabs across visible Edge windows after confirming each candidate tab's
+ * live URL directly from Edge's address bar. Never closes pinned or active (selected) tabs.
  */
 export async function closeDuplicateTabs(): Promise<DuplicateCleanupResult> {
-  const tabs = await getOpenTabs();
-  if (tabs.length < 2) {
-    return { closedCount: 0, duplicateGroups: 0, skippedCount: 0, unverifiedSkipped: 0 };
-  }
-
-  const groups = new Map<string, Tab[]>();
-  let unverifiedSkipped = 0;
-
-  for (const tab of tabs) {
-    if (!tab.urlVerified || !tab.url) {
-      unverifiedSkipped++;
-      continue;
-    }
-    if (/^(edge|chrome):\/\/newtab\/?$/i.test(tab.url) || tab.url === "about:blank") {
-      continue;
-    }
-    const key = normalizeUrlForDedup(tab.url);
-    const list = groups.get(key) ?? [];
-    list.push(tab);
-    groups.set(key, list);
-  }
-
-  const toClose: Tab[] = [];
-  let duplicateGroups = 0;
-
-  for (const group of groups.values()) {
-    if (group.length < 2) continue;
-    duplicateGroups++;
-    // Keep pinned and selected tabs first, otherwise keep the earliest tab
-    const sorted = [...group].sort((a, b) => {
-      if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
-      if (a.selected !== b.selected) return a.selected ? -1 : 1;
-      if (a.windowsIndex !== b.windowsIndex) return a.windowsIndex - b.windowsIndex;
-      return a.tabIndex - b.tabIndex;
-    });
-    // Never close pinned or currently selected (active) tabs
-    for (let i = 1; i < sorted.length; i++) {
-      if (!sorted[i].pinned && !sorted[i].selected) {
-        toClose.push(sorted[i]);
-      }
-    }
-  }
-
-  toClose.sort((a, b) => {
-    if (a.hwnd !== b.hwnd) return a.hwnd - b.hwnd;
-    return b.tabIndex - a.tabIndex;
-  });
-
-  let closedCount = 0;
-  let skippedCount = 0;
-  for (const tab of toClose) {
-    try {
-      await closeTab(tab);
-      closedCount++;
-    } catch {
-      skippedCount++;
-    }
-  }
-
-  return { closedCount, duplicateGroups, skippedCount, unverifiedSkipped };
+  await validateAppIsInstalled();
+  const res = await close_duplicate_tabs(getAppExecutablePath());
+  return {
+    closedCount: Number(res.closedCount ?? 0),
+    duplicateGroups: Number(res.duplicateGroups ?? 0),
+    skippedCount: Number(res.skippedCount ?? 0),
+    uncheckedMinimizedWindows: Number(res.uncheckedMinimizedWindows ?? 0),
+  };
 }
 
 export async function getActiveTabInfo(): Promise<ActiveTabInfo> {
