@@ -34,14 +34,23 @@ function Spaces({ session, preview }: Readonly<{ session?: Session; preview?: Co
     loadMore,
   } = useBrowseSpaces(session, preview);
   const filteredSpaces = spaces.filter((space) => spaceType === "all" || space.type === spaceType);
-  const postingAccessFor = useSpacePosting(session?.webex, session?.person, filteredSpaces);
+  const posting = useSpacePosting(session?.webex, session?.person, filteredSpaces);
   const noSpacesOfType = spaces.length > 0 && filteredSpaces.length === 0;
   const typeEmptyTitle = spaceType === "direct" ? "No Direct Spaces" : "No Group Spaces";
   const emptyTitle = noSpacesOfType
     ? typeEmptyTitle
     : spaceListTitle(error, showEmptyResult, hasSearched, isLoading, connecting);
 
-  const refreshAction = <Action title="Refresh Results" icon={Icon.ArrowClockwise} onAction={reload} />;
+  const refreshAction = (
+    <Action
+      title="Refresh Results"
+      icon={Icon.ArrowClockwise}
+      onAction={() => {
+        posting.reload();
+        void reload();
+      }}
+    />
+  );
   const loadMoreAction = loadMore && <Action title="Load More Spaces" icon={Icon.ArrowDown} onAction={loadMore} />;
   const showLoadMoreRow = !hasSearched && !!loadMore;
   const viewActions = session && (
@@ -83,9 +92,9 @@ function Spaces({ session, preview }: Readonly<{ session?: Session; preview?: Co
       {filteredSpaces.map((space) => {
         const name = spaceName(space);
         const person = peopleByRoom.get(space.id);
-        const posting = postingAccessFor(space);
+        const postingAccess = posting.accessFor(space);
         const accessories: List.Item.Accessory[] = [];
-        if (!posting.canPost) accessories.push({ icon: Icon.Lock, tooltip: posting.reason });
+        if (!postingAccess.canPost) accessories.push({ icon: Icon.Lock, tooltip: postingAccess.reason });
         if (space.lastActivity) accessories.push({ date: new Date(space.lastActivity), tooltip: "Last activity" });
         return (
           <List.Item
@@ -103,7 +112,7 @@ function Spaces({ session, preview }: Readonly<{ session?: Session; preview?: Co
                     icon={Icon.Message}
                     target={<Conversation space={space} person={session.person} webex={session.webex} />}
                   />
-                  {posting.canPost && (
+                  {postingAccess.canPost && (
                     <Action.Push
                       title="Send Message"
                       icon={Icon.Pencil}

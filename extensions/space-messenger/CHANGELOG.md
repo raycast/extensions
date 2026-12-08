@@ -4,7 +4,7 @@
 
 - Filter Browse Spaces by direct or group conversations and use room avatars when available.
 - Preserve Webex chat links and prevent sending messages to read-only spaces or announcement spaces where you are not a moderator.
-- Improve saved contact avatars and add an opt-in background refresh for recent contacts.
+- Improve saved contact avatars and add an opt-in background refresh for up to six direct spaces among the 50 most recently active spaces.
 - Add Windows support.
 
 ## [Initial Release] - 2026-12-04

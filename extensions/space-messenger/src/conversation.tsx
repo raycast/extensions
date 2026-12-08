@@ -14,7 +14,8 @@ export function Conversation({ space, person, webex }: Readonly<{ space: Space; 
     [webex, space.id],
   );
   const { items, error, isLoading, reload, loadMore } = usePages(load);
-  const posting = useSpacePosting(webex, person, [space])(space);
+  const posting = useSpacePosting(webex, person, [space]);
+  const postingAccess = posting.accessFor(space);
   const name = spaceName(space);
   const messages = items.map((message) => {
     const fallbackText = message.files?.length ? "Attachment" : "Message text unavailable";
@@ -25,7 +26,7 @@ export function Conversation({ space, person, webex }: Readonly<{ space: Space; 
     return `**${plainTextMarkdown(sender)}**\n\n${time}\n\n${plainTextMarkdown(text)}`;
   });
   const markdown = [
-    !posting.canPost && `_${plainTextMarkdown(posting.reason)}_`,
+    !postingAccess.canPost && `_${plainTextMarkdown(postingAccess.reason)}_`,
     error && plainTextMarkdown(error),
     ...messages,
     !isLoading && !error && items.length === 0 && (loadMore ? "No messages on this page." : "No messages yet."),
@@ -40,7 +41,7 @@ export function Conversation({ space, person, webex }: Readonly<{ space: Space; 
       markdown={markdown}
       actions={
         <ActionPanel>
-          {posting.canPost && (
+          {postingAccess.canPost && (
             <Action.Push
               title="Send Message"
               icon={Icon.Message}
@@ -55,7 +56,14 @@ export function Conversation({ space, person, webex }: Readonly<{ space: Space; 
           )}
           {loadMore && <Action title="Load Older Messages" icon={Icon.ArrowDown} onAction={loadMore} />}
           <Action.Open title="Open in Webex" target={spaceLink(space.id)} icon={Icon.AppWindow} />
-          <Action title="Reload Messages" icon={Icon.ArrowClockwise} onAction={reload} />
+          <Action
+            title="Reload Messages"
+            icon={Icon.ArrowClockwise}
+            onAction={() => {
+              posting.reload();
+              void reload();
+            }}
+          />
           <ManageConnectionAction />
         </ActionPanel>
       }

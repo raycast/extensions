@@ -1,5 +1,5 @@
 import { usePromise } from "@raycast/utils";
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { ReadCache } from "./read-cache";
 import type { Person, Space, WebexClient } from "./webex";
 
@@ -33,10 +33,12 @@ export function useSpacePosting(
   webex: WebexClient | undefined,
   account: Person | undefined,
   spaces: Space[],
-): (space: Space) => PostingAccess {
+): { accessFor: (space: Space) => PostingAccess; reload: () => void } {
   const abortable = useRef<AbortController>(null);
+  const [retryVersion, setRetryVersion] = useState(0);
   const roomIdsKey = JSON.stringify(spaces.filter(needsModeratorCheck).map(({ id }) => id));
   const roomIds = useMemo(() => JSON.parse(roomIdsKey) as string[], [roomIdsKey]);
+  const reload = useCallback(() => setRetryVersion((version) => version + 1), []);
   const loadModerators = useCallback(
     async (ids: string[], signal: AbortSignal) => {
       const moderators = new Map<string, boolean | null>();
@@ -60,17 +62,21 @@ export function useSpacePosting(
     [account, webex],
   );
   const { data } = usePromise(
-    (load: typeof loadModerators, ids: string[]) => load(ids, abortable.current!.signal),
-    [loadModerators, roomIds],
+    (load: typeof loadModerators, ids: string[], version: number) =>
+      load(ids, abortable.current!.signal).then((result) => ({ ...result, version })),
+    [loadModerators, roomIds, retryVersion],
     { abortable, execute: !!webex && !!account && roomIds.length > 0 },
   );
 
-  return (space) => {
-    if (!needsModeratorCheck(space) || !account) return postingAccess(space, undefined);
-    const moderators = data && data.webex === webex ? data.moderators : undefined;
-    const isModerator = moderators?.has(space.id)
-      ? moderators.get(space.id)
-      : moderatorCache.peek(moderatorKey(account.id, space.id));
-    return postingAccess(space, isModerator);
+  return {
+    accessFor: (space) => {
+      if (!needsModeratorCheck(space) || !account) return postingAccess(space, undefined);
+      const moderators = data && data.webex === webex && data.version === retryVersion ? data.moderators : undefined;
+      const isModerator = moderators?.has(space.id)
+        ? moderators.get(space.id)
+        : moderatorCache.peek(moderatorKey(account.id, space.id));
+      return postingAccess(space, isModerator);
+    },
+    reload,
   };
 }

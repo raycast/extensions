@@ -142,9 +142,18 @@ export async function readSavedConversations(accountId: string, signal?: AbortSi
 export async function saveJoinedSpaces(accountId: string, spaces: Space[]) {
   await saveForAccount(
     accountId,
-    spaces.map(({ id, title, type, lastActivity, created, isAnnouncementOnly, isReadOnly, errors }) => [
+    spaces.map(({ id, title, avatar, type, lastActivity, created, isAnnouncementOnly, isReadOnly, errors }) => [
       `space:${id}`,
-      { id, title: errors?.title ? undefined : title, type, lastActivity, created, isAnnouncementOnly, isReadOnly },
+      {
+        id,
+        title: errors?.title ? undefined : title,
+        avatar,
+        type,
+        lastActivity,
+        created,
+        isAnnouncementOnly,
+        isReadOnly,
+      },
     ]),
   );
 }

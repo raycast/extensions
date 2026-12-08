@@ -1,4 +1,5 @@
-import { Action, ActionPanel, Icon, launchCommand, LaunchType, List, LocalStorage } from "@raycast/api";
+import { Action, ActionPanel, Icon, launchCommand, LaunchType, List } from "@raycast/api";
+import { showFailureToast, useLocalStorage } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import type { ConnectionPreview, Session } from "./auth";
 import { avatarIcon, initialAvatar } from "./avatars";
@@ -10,12 +11,19 @@ import { useFindPeople } from "./use-find-people";
 
 const backgroundRefreshPromptKey = "webex-background-refresh-prompt-seen";
 
-function openBackgroundRefreshSettings() {
-  return launchCommand({
-    name: "refresh-recent-contacts",
-    type: LaunchType.UserInitiated,
-    context: { openPreferences: true },
-  }).catch(() => undefined);
+async function openBackgroundRefreshSettings() {
+  try {
+    await launchCommand({
+      name: "refresh-recent-contacts",
+      type: LaunchType.UserInitiated,
+      context: { openPreferences: true },
+    });
+  } catch (error) {
+    await showFailureToast(error, {
+      title: "Could Not Open Background Refresh Settings",
+      message: "Enable the Refresh Recent Contacts command in Raycast Settings, then try again.",
+    });
+  }
 }
 
 export function PeopleSearch({ composeFirst = false }: Readonly<{ composeFirst?: boolean }>) {
@@ -33,20 +41,24 @@ function People({
 }: Readonly<{ session?: Session; preview?: ConnectionPreview; composeFirst: boolean }>) {
   const webex = session?.webex;
   const [showBackgroundRefreshPrompt, setShowBackgroundRefreshPrompt] = useState(false);
+  const {
+    value: backgroundRefreshPromptSeen,
+    setValue: setBackgroundRefreshPromptSeen,
+    isLoading: isBackgroundRefreshPromptLoading,
+  } = useLocalStorage<boolean>(backgroundRefreshPromptKey, false);
   useEffect(() => {
-    if (!composeFirst || !webex) return;
-    let active = true;
-    void LocalStorage.getItem<string>(backgroundRefreshPromptKey)
-      .then(async (seen) => {
-        if (!active || seen === "true") return;
-        setShowBackgroundRefreshPrompt(true);
-        await LocalStorage.setItem(backgroundRefreshPromptKey, "true").catch(() => undefined);
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [composeFirst, webex]);
+    if (!composeFirst || !webex || isBackgroundRefreshPromptLoading || backgroundRefreshPromptSeen) return;
+    setShowBackgroundRefreshPrompt(true);
+    void setBackgroundRefreshPromptSeen(true).catch((error) =>
+      showFailureToast(error, { title: "Could Not Save Background Refresh Prompt Setting" }),
+    );
+  }, [
+    backgroundRefreshPromptSeen,
+    composeFirst,
+    isBackgroundRefreshPromptLoading,
+    setBackgroundRefreshPromptSeen,
+    webex,
+  ]);
   const {
     search,
     setSearch,
@@ -120,7 +132,7 @@ function People({
           actions={
             <ActionPanel>
               <Action title="Enable Background Refresh" icon={Icon.Clock} onAction={openBackgroundRefreshSettings} />
-              <Action title="Dismiss" onAction={() => setShowBackgroundRefreshPrompt(false)} />
+              <Action title="Dismiss" icon={Icon.Xmark} onAction={() => setShowBackgroundRefreshPrompt(false)} />
             </ActionPanel>
           }
         />
