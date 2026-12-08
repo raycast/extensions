@@ -12,7 +12,7 @@ import {
 } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import type { ReactNode } from "react";
-import { openInVSCode, resumeInTerminal } from "@/lib/handoff";
+import { openInVSCode, openTranscript, resumeInTerminal } from "@/lib/handoff";
 import { fileManagerName } from "@/lib/platform";
 import { deleteRun, killRun, runFiles } from "@/lib/runs/store";
 import type { RunView } from "@/lib/runs/types";
@@ -34,6 +34,17 @@ export function RunActions({ run, onChange, primary }: Props) {
       await resumeInTerminal(await sessionFileFor(sessionId), run.state?.sessionCwd ?? run.meta.cwd);
     } catch (error) {
       await showFailureToast(error, { title: "Could not open the terminal" });
+    }
+  }
+
+  async function transcript() {
+    if (!sessionId) return;
+    const toast = await showToast({ style: Toast.Style.Animated, title: "Exporting the transcript…" });
+    try {
+      await openTranscript(await sessionFileFor(sessionId), runFiles.transcript(run.dir));
+      await toast.hide();
+    } catch (error) {
+      await showFailureToast(error, { title: "Could not export the transcript" });
     }
   }
 
@@ -72,7 +83,16 @@ export function RunActions({ run, onChange, primary }: Props) {
     <ActionPanel>
       <ActionPanel.Section>
         {primary}
-        {sessionId && <Action title="Resume in Terminal" icon={Icon.Terminal} onAction={resume} />}
+        {/* While the run is active its process holds the session, and Unharnessed refuses to resume it. */}
+        {sessionId && !run.isActive && <Action title="Resume in Terminal" icon={Icon.Terminal} onAction={resume} />}
+        {sessionId && (
+          <Action
+            title="View Transcript in Browser"
+            icon={Icon.Globe}
+            shortcut={{ macOS: { modifiers: ["cmd"], key: "t" }, Windows: { modifiers: ["ctrl"], key: "t" } }}
+            onAction={transcript}
+          />
+        )}
         <Action
           title="Open Project in VS Code"
           icon={Icon.Code}

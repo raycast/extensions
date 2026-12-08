@@ -14,23 +14,68 @@ import {
   runTokens,
   statusColor,
 } from "@/lib/format";
-import { useRun } from "@/lib/hooks";
+import { useRun, useRunActivity } from "@/lib/hooks";
 import { modelName, readModelCatalog } from "@/lib/models";
 import { displayPath } from "@/lib/platform";
+import type { RunActivity, ToolStep } from "@/lib/runs/activity";
 import type { RunView } from "@/lib/runs/types";
 
 function fence(text: string): string {
   return "```\n" + text.replace(/```/g, "ˋˋˋ") + "\n```";
 }
 
-function markdown(run: RunView): string {
+function code(text: string): string {
+  return "`" + text.replace(/`/g, "ˋ") + "`";
+}
+
+function quote(text: string): string {
+  // Clipped text may open a code fence it never closes: neutralize fences as in `fence`.
+  return text
+    .replace(/```/g, "ˋˋˋ")
+    .split(/\r?\n/)
+    .map((line) => `> ${line}`)
+    .join("\n");
+}
+
+function hasActivity(activity: RunActivity | undefined): boolean {
+  return Boolean(activity?.currentTool || activity?.latestThinking || activity?.recentSteps.length);
+}
+
+function nowSection(activity: RunActivity, now: number): string {
+  const tool = activity.currentTool;
+  if (!tool) {
+    const since = activity.lastEventAt
+      ? ` · last event ${formatDuration(now - activity.lastEventAt.getTime())} ago`
+      : "";
+    return `**Thinking**${since}`;
+  }
+  const since = tool.startedAt
+    ? ` for ${formatDuration(now - tool.startedAt.getTime())} (since ${tool.startedAt.toLocaleTimeString()})`
+    : "";
+  const line = `**Running ${code(tool.name)}**${since}`;
+  return tool.summary ? `${line}\n\n${fence(tool.summary)}` : line;
+}
+
+function stepLine(step: ToolStep): string {
+  const mark = step.failed ? "✗" : "✓";
+  const duration = step.durationMs !== null ? ` · ${formatDuration(step.durationMs)}` : "";
+  const summary = step.summary ? ` — ${code(step.summary)}` : "";
+  return `- ${mark} ${code(step.name)}${duration}${summary}`;
+}
+
+function markdown(run: RunView, activity: RunActivity | undefined, now: number): string {
   const parts = [`# ${KIND_LABEL[run.meta.kind]}`, run.meta.objective];
   const reason = runReason(run);
   if (reason) parts.push(`## ${run.status === "blocked" ? "Why it stopped" : "What went wrong"}`, fence(reason));
   if (run.meta.gates?.length) parts.push("## Gates", fence(run.meta.gates.join("\n")));
+  if (run.isActive && activity && hasActivity(activity)) {
+    parts.push("## Now", nowSection(activity, now));
+    if (activity.latestThinking) parts.push("## Latest thinking", quote(activity.latestThinking));
+  }
   const last = run.state?.lastAssistantText;
   if (last) parts.push("## Last message", last);
-  else if (run.isActive) parts.push("_Waiting for the first answer…_");
+  else if (run.isActive && !hasActivity(activity)) parts.push("_Waiting for the first answer…_");
+  if (activity?.recentSteps.length) parts.push("## Recent steps", activity.recentSteps.map(stepLine).join("\n"));
   if (run.stderrTail && run.status !== "failed") parts.push("## Error log (end)", fence(run.stderrTail));
   if (!run.meta.supervised) {
     parts.push(
@@ -44,6 +89,8 @@ export function RunDetailView({ run, onChange }: { run: RunView; onChange: () =>
   const goal = run.goal;
   const tokens = runTokens(run);
   const { data: catalog } = usePromise(readModelCatalog, []);
+  const { data: activity } = useRunActivity(run.dir, run.isActive);
+  const now = Date.now();
   const model = run.state?.model ?? run.meta.model;
   const budget = goal?.tokenBudget ?? run.meta.tokenBudget;
   const seen = !run.isActive && isAttentionStatus(run.status);
@@ -52,7 +99,7 @@ export function RunDetailView({ run, onChange }: { run: RunView; onChange: () =>
   }, [seen, run.meta.id]);
   return (
     <Detail
-      markdown={markdown(run)}
+      markdown={markdown(run, activity, now)}
       navigationTitle={`${KIND_LABEL[run.meta.kind]} · ${STATUS_LABEL[run.status]}`}
       metadata={
         <Detail.Metadata>
@@ -61,7 +108,13 @@ export function RunDetailView({ run, onChange }: { run: RunView; onChange: () =>
           </Detail.Metadata.TagList>
           <Detail.Metadata.Label title="Project" text={displayPath(run.meta.cwd)} />
           <Detail.Metadata.Label title="Started" text={run.startedAt.toLocaleString()} />
-          <Detail.Metadata.Label title="Duration" text={formatDuration(runDuration(run))} />
+          <Detail.Metadata.Label title="Duration" text={formatDuration(runDuration(run, now))} />
+          {run.isActive && activity?.lastEventAt && (
+            <Detail.Metadata.Label
+              title="Last Activity"
+              text={`${formatDuration(now - activity.lastEventAt.getTime())} ago`}
+            />
+          )}
           <Detail.Metadata.Separator />
           <Detail.Metadata.Label
             title="Tokens"
@@ -72,6 +125,9 @@ export function RunDetailView({ run, onChange }: { run: RunView; onChange: () =>
           {goal?.status && <Detail.Metadata.Label title="Goal State" text={goal.status} />}
           {goal?.continuationsUsed !== undefined && (
             <Detail.Metadata.Label title="Continuations" text={String(goal.continuationsUsed)} />
+          )}
+          {Boolean(run.state?.assistantMessages) && (
+            <Detail.Metadata.Label title="Assistant Turns" text={String(run.state?.assistantMessages)} />
           )}
           {Boolean(run.state?.compactions) && (
             <Detail.Metadata.Label title="Compactions" text={String(run.state?.compactions)} />

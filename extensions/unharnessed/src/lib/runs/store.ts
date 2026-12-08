@@ -29,6 +29,7 @@ export const runFiles = {
   stderr: (dir: string) => path.join(dir, "stderr.log"),
   killed: (dir: string) => path.join(dir, "killed.json"),
   supervisorLog: (dir: string) => path.join(dir, "supervisor.log"),
+  transcript: (dir: string) => path.join(dir, "transcript.html"),
 };
 
 export function newRunId(): string {

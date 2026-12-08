@@ -1,4 +1,5 @@
 import { summarizeRun } from "@/lib/run-summary";
+import { readActivity } from "@/lib/runs/activity";
 import { findRun } from "@/lib/runs/store";
 
 type Input = {
@@ -20,5 +21,20 @@ export default async function tool(input: Input) {
           : "No runs yet.",
     );
   }
-  return summarizeRun(run, true);
+  const summary = summarizeRun(run, true);
+  if (!run.isActive) return summary;
+  // An agent may work for hours without writing a message: say what it is doing now.
+  const activity = await readActivity(run.dir);
+  return {
+    ...summary,
+    currentTool: activity.currentTool
+      ? {
+          name: activity.currentTool.name,
+          command: activity.currentTool.summary,
+          startedAt: activity.currentTool.startedAt?.toISOString(),
+        }
+      : undefined,
+    latestThinking: activity.latestThinking ?? undefined,
+    lastActivityAt: activity.lastEventAt?.toISOString(),
+  };
 }

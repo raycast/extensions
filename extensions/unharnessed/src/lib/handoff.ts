@@ -96,6 +96,25 @@ export async function resumeInTerminal(sessionFile: string, cwd: string): Promis
   });
 }
 
+/**
+ * Exports a session to an HTML transcript and opens it. This only reads the session
+ * file, so it works while a run still holds the session and resuming is refused.
+ */
+export async function openTranscript(sessionFile: string, output: string): Promise<void> {
+  const { binary } = getSettings();
+  if (!fs.existsSync(sessionFile)) throw new Error(`Session file not found: ${sessionFile}`);
+  const env = await getSpawnEnv();
+  await new Promise<void>((resolve, reject) => {
+    execFile(
+      binary,
+      ["session", "export", sessionFile, output],
+      { env, timeout: 60_000, windowsHide: true },
+      (error, _stdout, stderr) => (error ? reject(new Error(stderr.trim() || error.message)) : resolve()),
+    );
+  });
+  await open(output);
+}
+
 /** Opens a folder in VS Code through its URL handler (works on macOS and Windows). */
 export async function openInVSCode(folder: string): Promise<void> {
   const segments = folder.replace(/\\/g, "/").split("/").filter(Boolean);

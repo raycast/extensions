@@ -1,6 +1,7 @@
 import { usePromise } from "@raycast/utils";
 import { useEffect } from "react";
 import { listProjects } from "@/lib/projects";
+import { readActivity } from "@/lib/runs/activity";
 import { listRuns, readRun } from "@/lib/runs/store";
 import { listRunningSessions } from "@/lib/sessions";
 
@@ -28,6 +29,13 @@ export function useRuns() {
 export function useRun(runId: string) {
   const result = usePromise(readRun, [runId]);
   usePolling(Boolean(result.data?.isActive), result.revalidate);
+  return result;
+}
+
+/** What a run is doing now, read from its event log; refreshed while the run is active. */
+export function useRunActivity(dir: string, active: boolean) {
+  const result = usePromise(readActivity, [dir]);
+  usePolling(active, result.revalidate);
   return result;
 }
 
