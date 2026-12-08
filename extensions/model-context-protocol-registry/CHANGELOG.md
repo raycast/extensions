@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Blaze AI MCP Server] - {PR_MERGE_DATE}
+
+- Add Blaze AI to the official registry: small-business marketing that writes posts in your brand, adds your photos or makes graphics and short videos, and schedules posts to Instagram, Facebook, LinkedIn, X, Threads, Bluesky and Google Business Profile. Hosted Streamable HTTP server at https://dfy.blaze.ai/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Node4 MCP Server] - 2026-12-08
 
 - Add Node4 to the official registry: ask about a Node4 proxy account (connection limits, bandwidth, proxies and logins, health checks, renewals and invoices) and get connection strings with targeting. Hosted Streamable HTTP server at https://node4.io/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
