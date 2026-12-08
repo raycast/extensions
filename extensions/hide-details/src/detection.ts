@@ -52,6 +52,27 @@ type Range = { start: number; end: number };
 const emailExpression = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
 const secretSource =
   "(?:sk|rk)[_\\s]+(?:live|test)[_\\s]+(?:[A-Za-z]+[ \\t]+[0-9]{8,19}(?![0-9])|[A-Za-z0-9]+)|ghp[_\\s]+[A-Za-z0-9]{20,}|github[_\\s]+pat[_\\s]+[A-Za-z0-9_]+|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]+|eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}";
+const passwordLabel = /^\s*(?:password|passwort|mot\s+de\s+passe|passwd|pwd)\s*(?::\s*|\s+)(\S.*)$/i;
+const passwordLabelOnly = /^\s*(?:password|passwort|mot\s+de\s+passe|passwd|pwd)\s*:?\s*$/i;
+
+export function passwordSecretFlags(lines: string[]): boolean[] {
+  let redactNextValue = false;
+  return lines.map((text) => {
+    if (passwordLabelOnly.test(text)) {
+      redactNextValue = true;
+      return false;
+    }
+    if (passwordLabel.test(text)) {
+      redactNextValue = false;
+      return true;
+    }
+    if (redactNextValue && text.trim()) {
+      redactNextValue = false;
+      return true;
+    }
+    return false;
+  });
+}
 
 function ranges(source: string, text: string, from = 0, to = text.length): Range[] {
   const expression = new RegExp(source, "g");
@@ -152,6 +173,7 @@ export function classify(
   options: { categories: Set<string>; extraWords: string[]; padding: number; width: number; height: number },
 ): { hits: Detection[]; regions: Box[] } {
   const hits: Detection[] = [];
+  const passwordSecrets = passwordSecretFlags(lines.map(({ text }) => text));
   function add(kind: DetectedKind, text: string, box: Box, confidenceSource: Detection["confidenceSource"] = "ocr") {
     if (kind !== "custom" && !options.categories.has(kind)) return;
     const trimmed = text.trim();
@@ -165,12 +187,12 @@ export function classify(
       box: regionBox(box, options.padding, options.width, options.height),
     });
   }
-  for (const { text, box, custom } of lines) {
+  for (const [index, { text, box, custom }] of lines.entries()) {
     const compact = text.replace(/\s/g, "");
     const lowered = compact.toLocaleLowerCase();
     if (custom) add("custom", text, box);
     if (emailExpression.test(compact)) add("email", text, box);
-    if (new RegExp(secretSource).test(text)) add("secret", text, box);
+    if (new RegExp(secretSource).test(text) || passwordSecrets[index]) add("secret", text, box);
     const numeric = numericDetections(text);
     if (numeric.hasIP) add("ip", text, box);
     if (numeric.hasCard) add("card", text, box);

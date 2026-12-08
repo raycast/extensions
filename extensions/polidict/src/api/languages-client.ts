@@ -1,9 +1,9 @@
-import type { SupportedLanguage } from "../types";
+import type { SupportedLanguage, SupportedNativeLanguage } from "../types";
 import { RestClient } from "./rest-client";
 
 export interface UserLanguages {
   languages: SupportedLanguage[];
-  nativeLanguage?: SupportedLanguage;
+  nativeLanguage?: SupportedNativeLanguage;
 }
 
 export class LanguagesClient {
@@ -16,9 +16,9 @@ export class LanguagesClient {
     return response.languages;
   }
 
-  async getNativeLanguage(): Promise<SupportedLanguage | null> {
+  async getNativeLanguage(): Promise<SupportedNativeLanguage | null> {
     try {
-      return await this.restClient.get<SupportedLanguage>("/api/languages/native");
+      return await this.restClient.get<SupportedNativeLanguage>("/api/languages/native");
     } catch {
       return null;
     }
@@ -38,8 +38,8 @@ export class LanguagesClient {
     return response.languages;
   }
 
-  async setNativeLanguage(languageCode: string): Promise<SupportedLanguage> {
-    return this.restClient.put<SupportedLanguage>(`/api/languages/native/${languageCode}`);
+  async setNativeLanguage(languageCode: string): Promise<SupportedNativeLanguage> {
+    return this.restClient.put<SupportedNativeLanguage>(`/api/languages/native/${languageCode}`);
   }
 
   async removeNativeLanguage(): Promise<void> {

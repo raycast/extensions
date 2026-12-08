@@ -109,6 +109,15 @@ export function getMovieStatus(movie: Movie): string {
   }
 }
 
+export type MissingMovieAvailability = "missing" | "upcoming" | "notReleased";
+
+/** Classifies a monitored movie without a file: released (missing), dated in the future (upcoming), or undated (not released). */
+export function getMissingMovieAvailability(movie: Movie): MissingMovieAvailability {
+  const releaseDate = movie.inCinemas || movie.digitalRelease || movie.physicalRelease;
+  if (!releaseDate) return "notReleased";
+  return new Date(releaseDate) > new Date() ? "upcoming" : "missing";
+}
+
 export function truncateText(text: string, maxLength: number = 100): string {
   if (text.length <= maxLength) {
     return text;

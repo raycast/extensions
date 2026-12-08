@@ -5,7 +5,7 @@ import { partition } from "lodash";
 import React, { useMemo } from "react";
 import { getCompletedReminders } from "swift:../../swift/AppleReminders";
 
-import { displayDueDate, getDateString, isFullDay, isOverdue, isToday } from "../helpers";
+import { displayDueDate, getDateString, isBeforeToday, isFullDay, isOverdue, isToday } from "../helpers";
 
 import { Data, Priority, Reminder } from "./useData";
 
@@ -112,7 +112,7 @@ export function groupByDueDates(reminders: Reminder[]) {
   const today = format(startOfDay(new Date()), "yyyy-MM-dd");
 
   const overdueReminders = useTimeOfDayGrouping
-    ? overdue.filter((reminder) => reminder.dueDate && isBefore(reminder.dueDate, today))
+    ? overdue.filter((reminder) => reminder.dueDate && isBeforeToday(reminder.dueDate))
     : overdue;
 
   if (overdueReminders.length > 0) {
