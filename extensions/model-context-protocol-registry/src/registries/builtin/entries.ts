@@ -8,6 +8,18 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "pod-preflight",
+    title: "POD Preflight",
+    description:
+      "Checks print-on-demand artwork and listings before you upload: PNG and JPEG size, transparency, margins and color rules for Amazon Merch on Demand, Redbubble, Printful and TeePublic, plus Merch and Etsy listing text, platform specs, print-size math and Etsy fees. Official server run by its maker. Hosted Streamable HTTP server at https://pod-preflight.vercel.app/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no account and no API key.",
+    homepage: "https://pod-preflight.vercel.app",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://pod-preflight.vercel.app/mcp"],
+    },
+    remoteUrl: "https://pod-preflight.vercel.app/mcp",
+  },
+  {
     name: "global-database",
     title: "Global Database",
     description:
