@@ -8,7 +8,7 @@ import * as fs from "fs";
 import * as path from "path";
 import { execFilePromise } from "./utils/exec";
 import { showGitBranch, gitBranchColor } from "./preferences";
-import { isValidHexColor } from "./utils";
+import { isValidHexColor, resolveCursorAppName } from "./utils";
 import { shortcut } from "./utils/shortcuts";
 import { getPath } from "./db";
 import { focusWindow, getCursorWindows, isWindows, readRecentEntriesJSON } from "./utils/windows";
@@ -17,9 +17,10 @@ const DB_PATH = getPath();
 const RECENT_ENTRIES_QUERY =
   "SELECT json_extract(value, '$.entries') as entries FROM ItemTable WHERE key = 'history.recentlyOpenedPathsList'";
 
-const WINDOW_MENU_SCRIPT = `
+function getWindowMenuScript(appName: string): string {
+  return `
   on getWindowMenuData()
-    tell application "System Events" to tell process "Cursor"
+    tell application "System Events" to tell process "${appName}"
       -- Batch identifiers for all top-level menus to find windows regardless of locale.
       set menuIdentifiers to value of (every attribute of every menu item of menu 1 of every menu bar item of menu bar 1 whose name is "AXIdentifier")
     end tell
@@ -33,6 +34,7 @@ const WINDOW_MENU_SCRIPT = `
     return {0, {}}
   end getWindowMenuData
 `;
+}
 
 interface CursorWindow {
   windowIndex: number;
@@ -75,15 +77,16 @@ function parseWindowTitle(rawTitle: string, windowIndex: number): CursorWindow {
 }
 
 function buildFocusScript(): string {
+  const appName = resolveCursorAppName();
   return `
     on run argv
       set windowTitle to item 1 of argv
       set windowIndex to item 2 of argv as integer
       set listedTitleCount to item 3 of argv as integer
-      tell application "Cursor" to activate
+      tell application "${appName}" to activate
       set {windowMenuIndex, identifiers} to my getWindowMenuData()
       if windowMenuIndex is 0 then error "No open Grok Build windows found"
-      tell application "System Events" to tell process "Cursor"
+      tell application "System Events" to tell process "${appName}"
         set windowNames to name of every menu item of menu 1 of menu bar item windowMenuIndex of menu bar 1
       end tell
       -- Count only window entries: native utility items may change between reads.
@@ -109,7 +112,7 @@ function buildFocusScript(): string {
       if menuItemIndex is 0 and listedTitleCount is 1 then set menuItemIndex to titleMatchIndex
       if menuItemIndex is 0 then error "Window list changed. Refresh and try again."
       tell application "System Events"
-        tell process "Cursor"
+        tell process "${appName}"
           -- Keep an indexed reference; resolving it would turn it into a name-based reference.
           set windowMenuItem to a reference to menu item menuItemIndex of menu 1 of menu bar item windowMenuIndex of menu bar 1
           if name of windowMenuItem is not windowTitle then error "Window list changed. Refresh and try again."
@@ -119,21 +122,22 @@ function buildFocusScript(): string {
         end tell
       end tell
     end run
-    ${WINDOW_MENU_SCRIPT}
+    ${getWindowMenuScript(appName)}
   `;
 }
 
 function getActiveWindowsScript(): string {
+  const appName = resolveCursorAppName();
   return `
     tell application "System Events"
-      if not (exists process "Cursor") then return ""
+      if not (exists process "${appName}") then return ""
     end tell
     -- Cursor's Window menu lists user-facing windows across all Spaces;
     -- its AXWindows list omits other Spaces. Core Graphics is faster but
     -- needs a native bridge and can require Screen Recording access for titles.
     set {windowMenuIndex, identifiers} to my getWindowMenuData()
     if windowMenuIndex is 0 then return ""
-    tell application "System Events" to tell process "Cursor"
+    tell application "System Events" to tell process "${appName}"
       set windowNames to name of every menu item of menu 1 of menu bar item windowMenuIndex of menu bar 1
     end tell
     -- Filter the fetched values locally, outside the System Events tell block.
@@ -147,7 +151,7 @@ function getActiveWindowsScript(): string {
       end if
     end repeat
     return output
-    ${WINDOW_MENU_SCRIPT}
+    ${getWindowMenuScript(appName)}
   `;
 }
 
