@@ -46,7 +46,12 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Search
   const { data, isLoading } = usePromise(
     async (text: string) => (text.trim() ? search(text.trim(), RESULT_COUNT, abortable.current?.signal) : undefined),
     [query],
-    { abortable, onError: (err) => showFailureToast(err, { title: "Search failed" }) },
+    {
+      abortable,
+      onError: (err) => {
+        showFailureToast(err, { title: "Search failed" });
+      },
+    },
   );
 
   const results = data?.results ?? [];

@@ -10,7 +10,9 @@ export function PageDetail({ url }: { url: string }) {
     [url],
     {
       abortable,
-      onError: (err) => showFailureToast(err, { title: "Could not read page" }),
+      onError: (err) => {
+        showFailureToast(err, { title: "Could not read page" });
+      },
     },
   );
 
