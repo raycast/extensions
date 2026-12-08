@@ -55,7 +55,11 @@ export default function Command() {
     error,
     revalidate,
   } = usePromise(async () => {
-    await reconcileLibrary();
+    // A damaged index.json throws here, so the grid shows the error and the
+    // user chooses Rebuild Index. Opening the grid never replaces it.
+    loadLibrary();
+    // If the folder scan fails, the grid still shows the memes it has.
+    await reconcileLibrary().catch(() => undefined);
     return loadLibrary().memes;
   });
 

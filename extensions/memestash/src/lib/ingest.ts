@@ -200,7 +200,18 @@ export async function reconcileLibrary(): Promise<ReconcileResult> {
       )
         continue;
       const filePath = join(dir, name);
-      const id = sha256File(filePath);
+      // A folder named like an image, a broken link, or a file that cannot
+      // be read is skipped, so one bad entry cannot stop the others.
+      let id: string;
+      let bytes: number;
+      try {
+        const info = statSync(filePath);
+        if (!info.isFile()) continue;
+        bytes = info.size;
+        id = sha256File(filePath);
+      } catch {
+        continue;
+      }
       if (findEntry(manifest, id)) continue; // same bytes already tracked under another name
 
       // Async, so the lock heartbeat keeps running during a big import.
@@ -211,7 +222,7 @@ export async function reconcileLibrary(): Promise<ReconcileResult> {
         keywords: [],
         w,
         h,
-        bytes: statSync(filePath).size,
+        bytes,
         updatedAt: new Date().toISOString(),
       };
       added++;

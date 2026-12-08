@@ -841,14 +841,33 @@ export async function importMemeLibrary(params: {
       "This is your MemeStash folder. Choose the Meme Library folder",
     );
   }
+  // With no index, the images are named after their files. A damaged index
+  // stops the import before it copies anything, so no titles or tags are lost.
   let index: Record<string, unknown> = {};
+  const indexPath = join(from, MEME_LIBRARY_INDEX);
+  let text: string | undefined;
   try {
-    const parsed: unknown = JSON.parse(
-      await readFile(join(from, MEME_LIBRARY_INDEX), "utf8"),
-    );
-    if (isObject(parsed)) index = parsed;
-  } catch {
-    // No index (or a damaged one): the images are named after their files.
+    text = await readFile(indexPath, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+      throw new Error(
+        `Could not read ${indexPath}: ${(error as Error).message}`,
+      );
+    }
+  }
+  if (text !== undefined) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      parsed = undefined;
+    }
+    if (!isObject(parsed)) {
+      throw new Error(
+        `${indexPath} is damaged, so titles and tags cannot be imported. Nothing was copied`,
+      );
+    }
+    index = parsed;
   }
   const files = (await readdir(from))
     .filter((file) => !file.startsWith(".") && isSavable(file))
