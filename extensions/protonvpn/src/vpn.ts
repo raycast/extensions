@@ -32,7 +32,7 @@ const container = join(
 const DB = join(container, "Application Support/database.sqlite");
 const HELPER = "/usr/local/libexec/protonvpn/protonvpn-wg";
 /** Bump with assets/helper/protonvpn-wg; an older installed helper asks to be updated. */
-const HELPER_VERSION = "4";
+const HELPER_VERSION = "5";
 const PREFIXES = ["/opt/homebrew", "/usr/local"];
 export const KEY_PAGE = "https://account.proton.me/vpn/WireGuard";
 
@@ -43,6 +43,8 @@ export type Server = {
   load: number;
   ip: string;
   key: string;
+  /** Measured ping in ms, once measured (Infinity when it didn't answer). */
+  ms?: number;
 };
 
 // ---- Countries
@@ -69,18 +71,74 @@ async function userTier() {
 }
 
 /**
- * The fastest server in each country, fastest country first. Proton's own pick: the lowest score
- * among servers that are online, in your plan, and not Secure Core (1), Tor (2) or restricted (32).
+ * Servers ranked within their country, fastest first. Proton's own pick: the lowest score among
+ * servers that are online, in your plan, and not Secure Core (1), Tor (2) or restricted (32).
  */
+const ranked = async () => `
+  select l.name, l.exitCountryCode as country, l.city, s.score, s.load, e.entryIP as ip, e.x25519PublicKey as key,
+    row_number() over (partition by l.exitCountryCode order by s.score) as rank
+  from logical l join logicalStatus s on s.logicalId = l.id join endpoint e on e.logicalId = l.id
+  where s.status = 1 and e.status = 1 and l.tier <= ${await userTier()} and l.feature & 35 = 0
+    and l.gatewayName is null and e.x25519PublicKey is not null`;
+
+/** The fastest server in each country, fastest country first. */
 export async function bestServers(): Promise<Server[]> {
-  return sqlite<Server>(`
-    select name, country, city, load, ip, key from (
-      select l.name, l.exitCountryCode as country, l.city, s.score, s.load, e.entryIP as ip, e.x25519PublicKey as key,
-        row_number() over (partition by l.exitCountryCode order by s.score) as rank
-      from logical l join logicalStatus s on s.logicalId = l.id join endpoint e on e.logicalId = l.id
-      where s.status = 1 and e.status = 1 and l.tier <= ${await userTier()} and l.feature & 35 = 0
-        and l.gatewayName is null and e.x25519PublicKey is not null
-    ) where rank = 1 order by score`);
+  return sqlite<Server>(
+    `select name, country, city, load, ip, key from (${await ranked()}) where rank = 1 order by score`,
+  );
+}
+
+/** Round trip to `ip` in ms, measured outside the tunnel; Infinity when it doesn't answer. */
+async function ping(ip: string, ifname?: string) {
+  const args = ["-c", "3", "-i", "0.2", "-t", "1", "-q", ip];
+  const { stdout } = await run(
+    "/sbin/ping",
+    ifname ? ["-b", ifname, ...args] : args,
+  ).catch((error) => ({ stdout: String(error.stdout ?? "") }));
+  const avg = stdout.match(/= [\d.]+\/([\d.]+)\//)?.[1];
+  return avg ? Number(avg) : Infinity;
+}
+
+/** The interface of the real default route, so pings skip the tunnel's routes. */
+const physicalInterface = () =>
+  run("/usr/sbin/netstat", ["-rn", "-f", "inet"])
+    .then(
+      ({ stdout }) =>
+        stdout
+          .split("\n")
+          .map((line) => line.trim().split(/\s+/))
+          .find((c) => c[0] === "default" && !c[3]?.startsWith("utun"))?.[3],
+    )
+    .catch(() => undefined);
+
+/**
+ * The machine with the lowest ping from here among the country's 8 best by Proton's score (which
+ * weighs load), skipping `exclude`. Many logical servers share one machine: each counts once, under
+ * its best name. Undefined when the country has no other server.
+ */
+async function fastestIn(country: string, exclude?: string) {
+  if (!/^[A-Z]{2}$/.test(country)) return undefined;
+  const rows = await sqlite<Server>(
+    `select name, country, city, load, ip, key from (${await ranked()}) where country = '${country}' order by rank`,
+  );
+  const seen = new Set<string>(exclude ? [exclude] : []);
+  const candidates = rows
+    .filter((s) => !seen.has(s.ip) && seen.add(s.ip))
+    .slice(0, 8);
+  const ifname = await physicalInterface();
+  const timed = await Promise.all(
+    candidates.map(async (s) => ({ ...s, ms: await ping(s.ip, ifname) })),
+  );
+  // Stable sort: servers that don't answer keep Proton's order.
+  return timed.sort((a, b) => (a.ms === b.ms ? 0 : a.ms < b.ms ? -1 : 1))[0];
+}
+
+/** Switches to the fastest other server in the connected country, for when this one is slow or full. */
+export async function switchServer(ip: string, country: string) {
+  const server = await fastestIn(country, ip);
+  if (server) return connect(server);
+  await showHUD(`No other server in ${countryName(country)}`);
+  return false;
 }
 
 export async function serverByIp(ip: string) {
@@ -162,9 +220,15 @@ function reason(error: unknown) {
   return text.trim().split("\n").pop() ?? text;
 }
 
-/** Connects, reporting progress and failure itself; resolves to whether it connected. */
-export async function connect(server: Server) {
-  const where = `${flag(server.country)} ${countryName(server.country)}`;
+/** The city, or the server's name when Proton gives none. */
+const place = (s: Server) => s.city || s.name;
+
+/**
+ * Connects to the fastest server in `pick`'s country, measured by ping, or to `pick` itself once
+ * measured. Reports progress and failure itself; resolves to whether it connected.
+ */
+export async function connect(pick: Server) {
+  const where = `${flag(pick.country)} ${countryName(pick.country)}`;
   // A menu bar launched in the background can't show toasts; its icon shows the progress instead.
   const toast =
     environment.launchType === LaunchType.Background
@@ -172,14 +236,20 @@ export async function connect(server: Server) {
       : await showToast({
           style: Toast.Style.Animated,
           title: `Connecting to ${where}…`,
-          message: server.name,
+          message:
+            pick.ms === undefined ? "Finding the fastest server" : place(pick),
         });
   // The menu bar shows the country dimmed right away, while the tunnel comes up.
   await LocalStorage.setItem(
     "connecting",
-    JSON.stringify({ country: server.country, at: Date.now() }),
+    JSON.stringify({ country: pick.country, at: Date.now() }),
   );
   refreshMenuBar();
+  const server =
+    pick.ms === undefined
+      ? ((await fastestIn(pick.country).catch(() => undefined)) ?? pick)
+      : pick;
+  if (toast) toast.message = place(server);
   try {
     await helper("up", server.ip, server.key);
     await LocalStorage.removeItem("connecting");
@@ -196,7 +266,15 @@ export async function connect(server: Server) {
     );
     await refreshMenuBar();
     await showHUD(
-      `Connected to ${where} · ${server.name} · ${server.load}% load`,
+      [
+        `Connected to ${where}`,
+        place(server),
+        Number.isFinite(server.ms) && `${Math.round(server.ms!)} ms`,
+        // Load only when it's high enough to slow you down (red in the lists).
+        server.load >= 80 && `${server.load}% load`,
+      ]
+        .filter(Boolean)
+        .join(" · "),
     );
     return true;
   } catch (error) {

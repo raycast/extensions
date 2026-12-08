@@ -119,6 +119,11 @@ case "${1:-}" in
       # Two halves beat the default route without replacing it; IPv6 goes in too, so it can't leak.
       for net in 0.0.0.0/1 128.0.0.0/1; do route -q -n add -inet "$net" -interface "$IF" >/dev/null; done
       for net in ::/1 8000::/1; do route -q -n add -inet6 "$net" -interface "$IF" >/dev/null; done
+      # Proton's DNS (10.2.0.1) as a host route, so another VPN's narrower route (AWS's 10.2/16) can't take it.
+      for dns in $(conf DNS | tr ',' ' '); do
+        [[ $dns == *:* ]] && family=inet6 || family=inet
+        route -q -n add -$family "$dns" -interface "$IF" >/dev/null
+      done
       for net in inet:0/1 inet:128.0/1 inet6:::/1 inet6:8000::/1; do
         routed "${net%%:*}" "${net#*:}" "$IF" || { echo "couldn't route ${net#*:} through the tunnel" >&2; exit 1; }
       done
@@ -148,6 +153,6 @@ case "${1:-}" in
   status)
     [[ -f $CONF ]] || { echo "no key installed" >&2; exit 3; }
     [[ -z "$(iface || true)" ]] || cat "$RUN/server" ;;
-  version) echo 4 ;;
+  version) echo 5 ;;
   *) echo "usage: protonvpn-wg up <ip> <key> | down | status | version" >&2; exit 2 ;;
 esac

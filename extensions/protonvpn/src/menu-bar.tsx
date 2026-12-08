@@ -20,6 +20,7 @@ import {
   onMenuBarChange,
   openConnect,
   recentCountries,
+  switchServer,
   serverByIp,
 } from "./vpn";
 
@@ -128,6 +129,14 @@ export default function Command() {
                 .join(" · ")}
               onAction={openConnect}
             />
+            {current && (
+              <MenuBarExtra.Item
+                icon={Icon.Shuffle}
+                title={`Switch Server in ${countryName(current.country)}`}
+                shortcut={{ modifiers: ["cmd"], key: "]" }}
+                onAction={() => switchServer(data.ip, current.country)}
+              />
+            )}
             <MenuBarExtra.Item
               icon={Icon.Stop}
               title="Disconnect"

@@ -9,6 +9,9 @@ Unofficial: not made by or affiliated with Proton AG.
 - **Connect VPN**: countries, most used first, each with its fastest server and load.
 - **Quick Connect VPN**: the fastest server in your last country, or off if you're connected. Give it a hotkey.
 - **VPN Menu Bar**: the current country's flag, your recent countries, and Disconnect.
+- **Switch Server**: in Connect VPN or the menu bar (⌘]), move to the fastest other server in the same country when yours is slow or full.
+
+Every connect pings the country's 8 best servers by Proton's score, which weighs load, and takes the one with the lowest ping from your Mac.
 
 ## Setup
 

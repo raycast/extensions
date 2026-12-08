@@ -18,6 +18,7 @@ import {
   disconnect,
   flag,
   loadColor,
+  switchServer,
   serverByIp,
 } from "./vpn";
 
@@ -120,6 +121,26 @@ function Countries() {
               actions={
                 <ActionPanel>
                   <Action title="Disconnect" icon={Icon.Stop} onAction={off} />
+                </ActionPanel>
+              }
+            />
+          )}
+          {data?.ip && connectedCountry && (
+            <List.Item
+              title={`Switch Server in ${countryName(connectedCountry)}`}
+              subtitle={`Now ${data.current?.name} · ${data.current?.load}% load`}
+              icon={Icon.Shuffle}
+              actions={
+                <ActionPanel>
+                  <Action
+                    title="Switch Server"
+                    icon={Icon.Shuffle}
+                    onAction={async () => {
+                      await switchServer(data.ip, connectedCountry);
+                      revalidate();
+                    }}
+                  />
+                  {common}
                 </ActionPanel>
               }
             />
