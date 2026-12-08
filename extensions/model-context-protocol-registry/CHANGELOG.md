@@ -2,7 +2,7 @@
 
 ## [Add Contrast MCP Server] - {PR_MERGE_DATE}
 
-- Add Contrast to the official registry: connect data to Lakeserve and query it with SQL. 23 tools to set up a warehouse, connect sources, run ingestion, search the catalog, and run read-only SQL. Hosted Streamable HTTP server at https://contrastdb.com/api/mcp with OAuth 2.0 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Contrast account is required.
+- Add Contrast to the official registry: connect data to Lakeserve and query it with SQL. 26 tools to set up a warehouse, connect sources, run ingestion, search the catalog, and run read-only SQL. Hosted Streamable HTTP server at https://contrastdb.com/api/mcp with OAuth 2.0 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Contrast account is required.
 
 ## [Add Global Database MCP Server] - 2026-12-08
 
