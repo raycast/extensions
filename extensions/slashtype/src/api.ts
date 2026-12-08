@@ -94,8 +94,15 @@ export async function startPairing(): Promise<Pairing> {
   return { code: data.code, secret: data.secret, url: data.url };
 }
 
-/** Whether the person approved the code in the browser yet. Once they did, the key is kept and "ready" answered. */
-export async function checkPairing(secret: string): Promise<"waiting" | "ready" | "ended"> {
+/** Persists the key produced by browser pairing in Raycast's extension storage. */
+export async function saveKey(key: string): Promise<void> {
+  await LocalStorage.setItem(STORED_KEY, key);
+}
+
+export type PairingCheck = { state: "waiting" } | { state: "ready"; key: string } | { state: "ended" };
+
+/** Whether the person approved the code in the browser yet. Returns the key without saving it so callers can verify the pairing is still current. */
+export async function checkPairing(secret: string): Promise<PairingCheck> {
   const response = await fetch(`${SITE}/api/apps/pair/poll`, {
     method: "POST",
     headers: { Accept: "application/json" },
@@ -103,11 +110,10 @@ export async function checkPairing(secret: string): Promise<"waiting" | "ready" 
   });
   const data = (await response.json().catch(() => null)) as { state?: string; key?: string } | null;
   if (data?.state === "ready" && data.key) {
-    await LocalStorage.setItem(STORED_KEY, data.key);
-    return "ready";
+    return { state: "ready", key: data.key };
   }
-  if (data?.state === "waiting" || response.status >= 500 || !data) return "waiting";
-  return "ended";
+  if (data?.state === "waiting" || response.status >= 500 || !data) return { state: "waiting" };
+  return { state: "ended" };
 }
 
 /** One request to the library's API, with the key from the extension's preferences. */

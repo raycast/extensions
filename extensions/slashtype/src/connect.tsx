@@ -1,6 +1,7 @@
 import { Action, ActionPanel, Detail, Icon, open, openExtensionPreferences } from "@raycast/api";
-import { useEffect, useState } from "react";
-import { checkPairing, MAC_DOWNLOAD, startPairing, typedKey, type Pairing } from "./api";
+import { usePromise } from "@raycast/utils";
+import { useEffect, useRef, useState } from "react";
+import { checkPairing, MAC_DOWNLOAD, saveKey, startPairing, typedKey, type Pairing } from "./api";
 
 type Step =
   | { name: "start" }
@@ -47,11 +48,32 @@ function markdown(step: Step): string {
 /** Shown by every command while this Raycast has no key: connects it in the browser, then hands back to the command. */
 export function Connect(props: { onConnected: () => void }) {
   const [step, setStep] = useState<Step>({ name: "start" });
+  const activeSecretRef = useRef<string | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const waitingSecret = step.name === "waiting" ? step.pairing.secret : null;
+
+  function clearPollTimer() {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = undefined;
+    }
+  }
+
+  useEffect(() => {
+    activeSecretRef.current = waitingSecret;
+    return () => {
+      activeSecretRef.current = null;
+      clearPollTimer();
+    };
+  }, [waitingSecret]);
 
   async function begin() {
+    activeSecretRef.current = null;
+    clearPollTimer();
     setStep({ name: "starting" });
     try {
       const pairing = await startPairing();
+      activeSecretRef.current = pairing.secret;
       setStep({ name: "waiting", pairing });
       await open(pairing.url);
     } catch (error) {
@@ -59,28 +81,42 @@ export function Connect(props: { onConnected: () => void }) {
     }
   }
 
-  useEffect(() => {
-    if (step.name !== "waiting") return;
-    let stopped = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const check = async () => {
-      let state: "waiting" | "ready" | "ended" = "waiting";
-      try {
-        state = await checkPairing(step.pairing.secret);
-      } catch {
-        // Offline for a moment: the next check tries again.
-      }
-      if (stopped) return;
-      if (state === "ready") props.onConnected();
-      else if (state === "ended") setStep({ name: "ended" });
-      else timer = setTimeout(check, 3000);
-    };
-    timer = setTimeout(check, 3000);
-    return () => {
-      stopped = true;
-      if (timer) clearTimeout(timer);
-    };
-  }, [step]);
+  const { revalidate } = usePromise(
+    async (secret: string) => {
+      const result = await checkPairing(secret);
+      return { secret, result };
+    },
+    [waitingSecret ?? ""],
+    {
+      execute: Boolean(waitingSecret),
+      onData: async ({ secret, result }) => {
+        if (activeSecretRef.current !== secret) return;
+        if (result.state === "ready") {
+          clearPollTimer();
+          await saveKey(result.key);
+          if (activeSecretRef.current !== secret) return;
+          props.onConnected();
+        } else if (result.state === "ended") {
+          clearPollTimer();
+          setStep({ name: "ended" });
+        } else {
+          clearPollTimer();
+          timerRef.current = setTimeout(() => {
+            if (activeSecretRef.current === secret) revalidate();
+          }, 3000);
+        }
+      },
+      onError: () => {
+        // Offline for a moment: try again on the next interval if this pairing is still current.
+        const secret = activeSecretRef.current;
+        if (!secret) return;
+        clearPollTimer();
+        timerRef.current = setTimeout(() => {
+          if (activeSecretRef.current === secret) revalidate();
+        }, 3000);
+      },
+    },
+  );
 
   const waiting = step.name === "waiting";
   return (
