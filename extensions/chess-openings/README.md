@@ -9,7 +9,7 @@ Quickly search chess openings in Raycast by **ECO code, name, or moves**, and st
 | `B90` | Exact ECO code |
 | `B` / `B9` | ECO volume / prefix (**uppercase**) |
 | `najdorf` / `sicilian` | Opening name (fuzzy matching supported) |
-| `1.e4 c5 2.Nf3` / `e4 e5 Nf3 Nc6 Bb5` | Moves (**lowercase**): shows the opening you have already reached, then its continuations |
+| `1.e4 c5 2.Nf3` / `e4 e5 Nf3 Nc6 Bb5` | Moves (pawn letters lowercase; piece letters uppercase): shows the opening you have already reached, then its continuations |
 
 Use the dropdown in the search bar to filter by ECO volume (A–E).
 

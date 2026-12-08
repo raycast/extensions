@@ -88,8 +88,6 @@
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
-    "gen:pieces": "node scripts/gen-pieces.mjs",
-    "check": "esbuild scripts/check.ts --bundle --platform=node --format=cjs --outfile=/tmp/chess-check.cjs --log-level=error && node /tmp/chess-check.cjs",
     "publish": "npx @raycast/api@latest publish"
   }
 }

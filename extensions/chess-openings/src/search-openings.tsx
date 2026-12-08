@@ -23,13 +23,8 @@ const ECO_COLORS: Record<string, Color> = {
   E: Color.Purple,
 };
 
-interface Prefs {
-  pieceStyle?: BoardTheme;
-  defaultOrientation?: Orientation;
-}
-
 export default function Command() {
-  const prefs = getPreferenceValues<Prefs>();
+  const prefs = getPreferenceValues<Preferences.SearchOpenings>();
   const theme = prefs.pieceStyle ?? "brown";
   const orientation = prefs.defaultOrientation ?? "white";
   const dark = environment.appearance === "dark";
