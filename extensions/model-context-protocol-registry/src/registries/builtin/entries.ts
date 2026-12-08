@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "launch-videos",
+    title: "Launch Videos",
+    description:
+      "Make a launch video teaser for your software product from its website: Launch Videos reads the site, plans a launch film and renders the key stills, a storyboard and the film's first seconds as a moving clip, landscape or vertical. Official server run by Launch Videos. Hosted Streamable HTTP server at https://launchvideos.app/mcp with no account or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://launchvideos.app/icon-512.png",
+    homepage: "https://github.com/Mahad-007/launch-videos-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://launchvideos.app/mcp"],
+    },
+    remoteUrl: "https://launchvideos.app/mcp",
+  },
+  {
     name: "badgebeacon",
     title: "BadgeBeacon",
     description:
