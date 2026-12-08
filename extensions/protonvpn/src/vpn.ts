@@ -105,13 +105,14 @@ export const connectedIp = () => helper("status").catch(() => "");
  * Proton's menu bar glyph with the country's flag in its badge, for light and dark menu bars;
  * dimmed while connecting. Drawn once per country by macOS (JavaScript for Automation), then cached.
  */
+/** The countries in assets/flags.png, in order (flags from flag-icons, MIT). */
+const FLAGS =
+  "ad ae af al am ao ar at au az ba bd be bg bh bn bo br bt by ca cd ch ci cl cm cn co cr cu cy cz de dk do dz ec ee eg er es et fi fr ga gb ge gh gl gn gr gt hk hn hr ht hu id ie il in iq is it jm jo jp ke kg kh km kr kw kz la lb li lk lt lu lv ly ma mc md me mk mm mn mo mr mt mu mx my mz ng ni nl no np nz om pa pe pg ph pk pl pr ps pt py qa ro rs ru rw sa sd se sg si sk sn so ss sv sy td tg th tj tm tn tr tw tz ua ug us uy uz ve vn xk ye za zw";
+
 export async function flagIcon(country: string, dim = false) {
   const dir = join(environment.supportPath, "icons");
-  const base = join(dir, `${country}${dim ? "-dim" : ""}-v4`);
-  const image = join(
-    environment.assetsPath,
-    `flags/${iso(country).toLowerCase()}.png`,
-  );
+  const base = join(dir, `${country}${dim ? "-dim" : ""}-v5`);
+  const index = FLAGS.split(" ").indexOf(iso(country).toLowerCase());
   const icon = { light: `${base}-light.png`, dark: `${base}-dark.png` };
   if (!existsSync(icon.light) || !existsSync(icon.dark)) {
     await mkdir(dir, { recursive: true });
@@ -119,9 +120,10 @@ export async function flagIcon(country: string, dim = false) {
       readFileSync(join(environment.assetsPath, "flag-icon.js"), "utf8"),
       [
         join(environment.assetsPath, "proton-on.png"),
-        existsSync(image) ? image : flag(country),
+        index >= 0 ? join(environment.assetsPath, "flags.png") : flag(country),
         base,
         dim ? "1" : "0",
+        String(index),
       ],
       { language: "JavaScript" },
     );

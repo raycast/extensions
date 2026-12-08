@@ -1,8 +1,9 @@
 ObjC.import("AppKit");
-// osascript -l JavaScript flag-icon.js <glyph.png> <square flag image, or a flag emoji> <out base path> <dim 0|1>
+// osascript -l JavaScript flag-icon.js <glyph.png> <flag sprite, or a flag emoji> <out base path> <dim 0|1> <index in the sprite>
+// The sprite holds 64 px square flags, 16 a row.
 // Writes <base>-light.png and <base>-dark.png: Proton's glyph with the flag in its round badge.
 function run(argv) {
-  const [glyphPath, flag, base, dim] = argv;
+  const [glyphPath, flag, base, dim, index] = argv;
   const glyph = $.NSImage.alloc.initWithContentsOfFile(glyphPath);
   const S = 64, cx = 43, cy = S - 21, r = 21, gap = 24;
   for (const [name, color] of [["light", $.NSColor.blackColor], ["dark", $.NSColor.whiteColor]]) {
@@ -22,7 +23,8 @@ function run(argv) {
     $.NSBezierPath.bezierPathWithOvalInRect($.NSMakeRect(cx - r, cy - r, r * 2, r * 2)).addClip;
     const image = $.NSImage.alloc.initWithContentsOfFile(flag);
     if (!image.isNil()) {
-      image.drawInRectFromRectOperationFraction($.NSMakeRect(cx - r, cy - r, r * 2, r * 2), $.NSZeroRect, $.NSCompositingOperationSourceOver, 1);
+      const from = $.NSMakeRect((index % 16) * 64, image.size.height - (Math.floor(index / 16) + 1) * 64, 64, 64);
+      image.drawInRectFromRectOperationFraction($.NSMakeRect(cx - r, cy - r, r * 2, r * 2), from, $.NSCompositingOperationSourceOver, 1);
     } else {
     const font = $.NSFont.fontWithNameSize("Apple Color Emoji", r * 3.4);
     const text = $(flag);
