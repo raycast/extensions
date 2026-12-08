@@ -1,6 +1,6 @@
 # Pokédex Changelog
 
-## [Mega Polyglot] - {PR_MERGE_DATE}
+## [Mega Polyglot] - 2026-12-08
 
 - Fixed the search argument (quick search from the root) matching only English names: it now also matches names in the selected language, ignoring accents and hyphens (e.g. `Salamèche` or `salameche`).
 - Added descriptions for newer moves and abilities (Gen 8+) by falling back to their in-game flavor text when no effect text is available.
