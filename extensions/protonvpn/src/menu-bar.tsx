@@ -17,7 +17,6 @@ import {
   loadColor,
   openConnect,
   recentCountries,
-  refreshIfStale,
   serverByIp,
 } from "./vpn";
 
@@ -36,7 +35,6 @@ function since(time?: number) {
 
 export default function Command() {
   const { data, isLoading, revalidate } = usePromise(async () => {
-    refreshIfStale();
     const [servers, ip, recent, connectedAt] = await Promise.all([
       bestServers().catch(() => [] as Server[]),
       connectedIp(),

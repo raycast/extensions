@@ -14,7 +14,7 @@ Unofficial: not made by or affiliated with Proton AG.
 
 Open **Connect VPN** and follow the checklist:
 
-1. **Proton VPN app**: install it and sign in once. The extension reads its server list and loads, so it never sees your Proton password. When the loads are over an hour old, it opens the app hidden in the background to refresh them (you can turn this off in the preferences).
+1. **Proton VPN app**: install it and sign in once. The extension reads its server list and loads, so it never sees your Proton password.
 2. **WireGuard key**: on [Proton's WireGuard page](https://account.proton.me/vpn/WireGuard), name a key, click Create, then Download. The extension finds it in Downloads.
 3. **Install VPN helper**: one macOS password prompt. It also installs `wireguard-tools` with Homebrew if needed.
 
@@ -22,7 +22,7 @@ A paid Proton VPN plan is needed for WireGuard configs and most countries.
 
 ## How it works
 
-- **Server choice**: the same as Proton's. The lowest-scored server that's online and in your plan, skipping Secure Core and Tor servers. Loads come from the Proton VPN app, which refreshes them every 15 minutes while it runs.
+- **Server choice**: the same as Proton's. The lowest-scored server that's online and in your plan, skipping Secure Core and Tor servers. Loads and scores come from the Proton VPN app's last download, so opening the app now and then keeps them current.
 - **Tunnel**: WireGuard (`wireguard-go`), with all IPv4 and IPv6 traffic routed through it. Switching countries swaps the server in place.
 - **DNS**: Proton's DNS (with your NetShield setting) is set as a temporary system setting. Disconnecting, a crash or a restart can never leave your Mac without working DNS.
 

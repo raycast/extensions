@@ -3,12 +3,10 @@ import {
   ActionPanel,
   Color,
   Icon,
-  Keyboard,
   List,
   popToRoot,
 } from "@raycast/api";
 import { useFrecencySorting, usePromise } from "@raycast/utils";
-import { useEffect } from "react";
 import { SetupView } from "./setup";
 import {
   Server,
@@ -20,9 +18,6 @@ import {
   disconnect,
   flag,
   loadColor,
-  loadsAgeMinutes,
-  refreshIfStale,
-  refreshLoads,
   serverByIp,
 } from "./vpn";
 
@@ -40,8 +35,6 @@ function Countries() {
       servers,
       ip,
       current: ip ? await serverByIp(ip) : undefined,
-      age: loadsAgeMinutes(),
-      refreshing: refreshIfStale(),
     };
   });
   const servers = data?.servers ?? [];
@@ -69,28 +62,8 @@ function Countries() {
           onAction={off}
         />
       )}
-      <Action
-        title="Refresh Server Loads"
-        icon={Icon.ArrowClockwise}
-        shortcut={Keyboard.Shortcut.Common.Refresh}
-        onAction={async () => {
-          await refreshLoads();
-          revalidate();
-        }}
-      />
     </>
   );
-  // The Proton app refreshes loads a few seconds after it opens.
-  useEffect(() => {
-    if (!data?.refreshing) return;
-    const timer = setTimeout(revalidate, 8000);
-    return () => clearTimeout(timer);
-  }, [data?.refreshing]);
-  const stale = data?.refreshing
-    ? "Refreshing server loads…"
-    : data && data.age > 60
-      ? `Loads from ${Math.round(data.age / 60)} h ago. Press ⌘R to refresh them`
-      : undefined;
 
   return (
     <List
@@ -177,7 +150,7 @@ function Countries() {
           />
         </List.Section>
       )}
-      <List.Section title="Countries" subtitle={stale}>
+      <List.Section title="Countries">
         {sorted.map((s) => (
           <List.Item
             key={s.country}

@@ -7,7 +7,6 @@ import {
   disconnect,
   lastCountry,
   openConnect,
-  refreshIfStale,
 } from "./vpn";
 
 // Toggle: off if connected, otherwise the fastest server in your last country (anywhere, the first time).
@@ -15,7 +14,6 @@ export default async function Command() {
   try {
     if (!(await checkSetup()).ready) return await openConnect();
     if (await connectedIp()) return await disconnect();
-    refreshIfStale();
     const [servers, last] = await Promise.all([bestServers(), lastCountry()]);
     const server = servers.find((s) => s.country === last) ?? servers[0];
     if (!server)

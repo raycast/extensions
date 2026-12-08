@@ -50,7 +50,7 @@ export function SetupView({
         title="Proton VPN app"
         icon={setup.app ? done : todo}
         detail={
-          <List.Item.Detail markdown="The Proton VPN app supplies the server list and loads. Install it and sign in once. It never has to connect, and this extension opens it in the background when the loads get old." />
+          <List.Item.Detail markdown="The Proton VPN app supplies the server list, with loads and scores. Install it and sign in once; it never has to connect. Opening it now and then keeps the loads current." />
         }
         actions={
           <ActionPanel>

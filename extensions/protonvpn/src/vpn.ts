@@ -4,7 +4,6 @@ import {
   LocalStorage,
   Toast,
   environment,
-  getPreferenceValues,
   launchCommand,
   showHUD,
   showToast,
@@ -29,7 +28,7 @@ const container = join(
   homedir(),
   "Library/Containers/ch.protonvpn.mac/Data/Library",
 );
-// The Proton VPN app's own server list; it refreshes loads every 15 minutes while it runs.
+// The Proton VPN app's own server list, with the loads and scores from its last download.
 const DB = join(container, "Application Support/database.sqlite");
 const HELPER = "/usr/local/libexec/protonvpn/protonvpn-wg";
 /** Bump with assets/helper/protonvpn-wg; an older installed helper asks to be updated. */
@@ -92,36 +91,6 @@ export async function serverByIp(ip: string) {
     `select l.name, l.exitCountryCode as country, l.city, s.load from endpoint e join logical l on l.id = e.logicalId left join logicalStatus s on s.logicalId = l.id where e.entryIP = '${ip}' limit 1`,
   );
   return server;
-}
-
-/** Minutes since the Proton app last refreshed server loads. */
-export const loadsAgeMinutes = () =>
-  (Date.now() -
-    Math.max(
-      ...[DB, `${DB}-wal`].map(
-        (f) => statSync(f, { throwIfNoEntry: false })?.mtimeMs ?? 0,
-      ),
-    )) /
-  60000;
-
-export const refreshLoads = () =>
-  run("/usr/bin/open", ["-g", "-j", "-b", "ch.protonvpn.mac"]);
-
-let refreshed = false;
-/**
- * Opens the Proton app hidden when its loads are over an hour old, once per run, so they refresh
- * without the user doing anything. Returns whether it did.
- */
-export function refreshIfStale() {
-  if (
-    refreshed ||
-    loadsAgeMinutes() < 60 ||
-    !getPreferenceValues<Preferences>().refreshLoads
-  )
-    return false;
-  refreshed = true;
-  refreshLoads().catch(() => undefined);
-  return true;
 }
 
 // ---- Tunnel

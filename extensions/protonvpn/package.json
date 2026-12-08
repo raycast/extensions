@@ -61,16 +61,5 @@
     "protonvpn",
     "wireguard",
     "privacy"
-  ],
-  "preferences": [
-    {
-      "name": "refreshLoads",
-      "title": "Server Loads",
-      "label": "Refresh automatically",
-      "description": "Open Proton VPN hidden in the background when its server loads are over an hour old",
-      "type": "checkbox",
-      "default": true,
-      "required": false
-    }
   ]
 }
