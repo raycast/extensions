@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Spatial Compiler MCP Server] - {PR_MERGE_DATE}
+## [Add Spatial Compiler MCP Server] - 2026-12-08
 
 - Add Spatial Compiler to the official registry: a hosted compiler that returns engine-ready 3D from a .spc.toml spec for Godot, three.js, Unity, and Unreal, including games, robotics, and ecommerce. Hosted Streamable HTTP server at https://spatialcompiler.dev/mcp with OAuth sign-in or an API key, a direct HTTP connection in Raycast and an mcp-remote fallback for other clients. Get Free API Key at https://console.appliedmanifold.com.
 
