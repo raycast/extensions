@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Launch Videos MCP Server] - 2026-12-08
+## [Add Launch Videos MCP Server] - {PR_MERGE_DATE}
 
 - Add Launch Videos to the official registry: make a launch video teaser for a software product from its website (plan, storyboard, key stills and an opening clip). Hosted Streamable HTTP server at https://launchvideos.app/mcp without credentials, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
