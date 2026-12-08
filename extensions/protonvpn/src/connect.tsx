@@ -19,6 +19,7 @@ import {
   countryName,
   disconnect,
   flag,
+  loadColor,
   loadsAgeMinutes,
   refreshIfStale,
   refreshLoads,
@@ -31,9 +32,6 @@ export default function Command() {
   if (!setup.ready) return <SetupView setup={setup} recheck={revalidate} />;
   return <Countries />;
 }
-
-const loadColor = (load: number) =>
-  load < 50 ? Color.Green : load < 80 ? Color.Yellow : Color.Red;
 
 function Countries() {
   const { data, error, isLoading, revalidate } = usePromise(async () => {

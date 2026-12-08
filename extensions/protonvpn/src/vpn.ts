@@ -1,4 +1,5 @@
 import {
+  Color,
   LaunchType,
   LocalStorage,
   Toast,
@@ -50,6 +51,8 @@ export type Server = {
 const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
 const iso = (code: string) => (code === "UK" ? "GB" : code);
 export const countryName = (code: string) => regionNames.of(iso(code)) ?? code;
+export const loadColor = (load: number) =>
+  load < 50 ? Color.Green : load < 80 ? Color.Yellow : Color.Red;
 export const flag = (code: string) =>
   String.fromCodePoint(...[...iso(code)].map((c) => 0x1f1a5 + c.charCodeAt(0)));
 
@@ -83,8 +86,10 @@ export async function bestServers(): Promise<Server[]> {
 
 export async function serverByIp(ip: string) {
   if (!/^[0-9.]+$/.test(ip)) return undefined;
-  const [server] = await sqlite<Pick<Server, "name" | "country" | "city">>(
-    `select l.name, l.exitCountryCode as country, l.city from endpoint e join logical l on l.id = e.logicalId where e.entryIP = '${ip}' limit 1`,
+  const [server] = await sqlite<
+    Pick<Server, "name" | "country" | "city" | "load">
+  >(
+    `select l.name, l.exitCountryCode as country, l.city, s.load from endpoint e join logical l on l.id = e.logicalId left join logicalStatus s on s.logicalId = l.id where e.entryIP = '${ip}' limit 1`,
   );
   return server;
 }
@@ -151,6 +156,7 @@ export async function connect(server: Server) {
   });
   try {
     await helper("up", server.ip, server.key);
+    await LocalStorage.setItem("connectedAt", Date.now());
     const recent = await recentCountries();
     await LocalStorage.setItem(
       "recentCountries",
@@ -176,6 +182,7 @@ export async function connect(server: Server) {
 
 export async function disconnect() {
   await helper("down");
+  await LocalStorage.removeItem("connectedAt");
   await refreshMenuBar();
   await showHUD("VPN disconnected");
 }
