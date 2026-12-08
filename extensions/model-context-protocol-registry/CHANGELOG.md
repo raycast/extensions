@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Agent Desk MCP Server] - 2026-12-08
+
+- Add Agent Desk by Yellow Stake to the official registry. It gives U.S. insurance agencies source-cited contact checks for manual calls, autodialed calls, and texts. Hosted Streamable HTTP with a direct connection in Raycast and an mcp-remote fallback for other clients.
+
 ## [Add Trustline Sign MCP Server] - 2026-12-08
 
 - Add Trustline Sign to the official registry: e-signature for AI agents and people. Hosted Streamable HTTP server at https://trustline.app/api/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration) or an API key in the `Authorization` header, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
