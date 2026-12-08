@@ -1,6 +1,6 @@
 # Grok Build Changelog
 
-## [Fix Recent Projects Crash] - {PR_MERGE_DATE}
+## [Fix Recent Projects Crash] - 2026-12-08
 
 - Fix Search Recent Projects crashing with React error #185 by giving every list item a stable `id` (file path for local entries, full URI for remote entries)
 
