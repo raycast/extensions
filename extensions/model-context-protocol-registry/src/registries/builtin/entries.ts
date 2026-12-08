@@ -7012,8 +7012,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
     name: "visdenda-free",
     title: "Visdenda Free",
-    description:
-      "anonymous SEO MCP (remote Streamable HTTP, no auth) + stdio bridge via npx @visdenda/mcp-free-bridge",
+    description: "anonymous SEO MCP (remote Streamable HTTP, no auth) + stdio bridge via npx @visdenda/mcp-free-bridge",
     icon: getFavicon("https://visdenda.com"),
     homepage: "https://github.com/Visdenda/mcp-free-bridge",
     configuration: {
