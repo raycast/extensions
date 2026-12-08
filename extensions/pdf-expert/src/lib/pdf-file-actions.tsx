@@ -119,8 +119,10 @@ export function ShareSubmenu({ path }: { path: string }) {
     title: "AirDrop",
   };
   const others = services.filter((s) => s.id !== AIRDROP_SERVICE_ID);
+  const [isLoading, setIsLoading] = useState(false);
 
   const loadServices = useCallback(async () => {
+    setIsLoading(true);
     try {
       setServices(await listSharingServices(path, SHARE_ICONS_DIR));
     } catch (err) {
@@ -129,6 +131,8 @@ export function ShareSubmenu({ path }: { path: string }) {
         title: "Could Not Load Share Destinations",
         message: errorMessage(err),
       });
+    } finally {
+      setIsLoading(false);
     }
   }, [path]);
 
@@ -136,7 +140,8 @@ export function ShareSubmenu({ path }: { path: string }) {
     <ActionPanel.Submenu
       title="Share"
       icon={Icon.Upload}
-      shortcut={Keyboard.Shortcut.Common.Duplicate}
+      shortcut={{ modifiers: ["cmd", "shift"], key: "a" }}
+      isLoading={isLoading}
       onOpen={loadServices}
     >
       <ShareWithServiceAction path={path} service={airDrop} />
