@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add PublishQ MCP Server] - {PR_MERGE_DATE}
+
+- Add PublishQ to the official registry: schedule and publish social media posts to YouTube, TikTok, X, LinkedIn, Instagram, Facebook, Threads and Bluesky, manage media, accounts and workspaces, and read analytics and usage. Hosted Streamable HTTP server at https://publishq.com/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Fastero MCP Server] - 2026-12-08
 
 - Add Fastero to the official registry: dashboards, Streamlit apps and scheduled notebooks built on your own databases, which your team opens with their own login. Hosted Streamable HTTP server at https://api.fastero.com/api/v1/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
