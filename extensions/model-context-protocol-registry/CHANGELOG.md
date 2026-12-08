@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add BadgeBeacon MCP Server] - 2026-12-08
+
+- Add BadgeBeacon to the official registry: verify certificates, validate Open Badges, and issue Ed25519-signed digital credentials. Hosted remote MCP server at https://api.badgebeacon.com/api/mcp with a direct HTTP connection in Raycast and an `@badgebeacon/mcp` (npx) fallback for other clients. Free 14-day trial (10 certificates, no credit card); Starter $99/year (200/year); Core $19/month (200/month); no free tier.
+
 ## [Update Glasp entry] - 2026-12-08
 
 - Glasp: saving pages to bookmarks is now a separate checkbox on the consent screen (starts ticked only for ChatGPT), and reading chats is another.
