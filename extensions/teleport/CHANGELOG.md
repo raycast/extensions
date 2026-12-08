@@ -6,7 +6,7 @@
 - Only open the database client once its own tunnel listens, so a tunnel started at the same time for another database can never be used instead
 - DBeaver opens a temporary connection through the Teleport tunnel and a SQL console; supported protocols are PostgreSQL, CockroachDB, MySQL and SQL Server (others can use Terminal mode)
 - Label the "Window Behavior" preference as TablePlus only (DBeaver and Terminal ignore it)
-- Update to Raycast API 2, ESLint 9 and Prettier 3
+- Update to Raycast API 2
 
 ## [Window Behavior and Environment Colors] - 2026-07-30
 

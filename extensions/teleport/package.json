@@ -149,7 +149,7 @@
       "name": "databaseApp",
       "description": "The application used to open databases. Terminal (proxy only) starts the Teleport proxy in your terminal for any other client.",
       "type": "dropdown",
-      "required": true,
+      "required": false,
       "title": "Database Client",
       "default": "tableplus",
       "data": [

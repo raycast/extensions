@@ -89,8 +89,8 @@ async function open(
 
   if (prefs.databaseApp === "terminal") {
     try {
-      pop?.();
       await runInTerminal(prefs.terminal, databaseProxyCommand(name, prefs.username, database));
+      pop?.();
       toast.style = Toast.Style.Success;
       toast.title = "Proxy started in terminal";
     } catch (err) {
@@ -121,9 +121,9 @@ async function open(
     }
 
     try {
-      pop?.();
       toast.title = "Starting the Teleport tunnel...";
       await connectToDatabaseWithDBeaver(name, prefs.username, database, driver);
+      pop?.();
       toast.style = Toast.Style.Success;
       toast.title = "Opened in DBeaver";
     } catch (err) {
@@ -133,7 +133,6 @@ async function open(
   }
 
   try {
-    pop?.();
     connectToDatabase(
       name,
       prefs.username,
@@ -143,6 +142,7 @@ async function open(
       environment?.value ?? "",
       environment?.color ?? "",
     );
+    pop?.();
     toast.style = Toast.Style.Success;
     toast.title = "Success !";
   } catch (err) {
