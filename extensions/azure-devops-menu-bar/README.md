@@ -2,8 +2,6 @@
 
 A read-only Raycast extension for macOS. See pull requests assigned to you and pipeline approvals you can act on. Open any item in Azure DevOps to review or approve it.
 
-![Azure DevOps menu with assigned pull requests and pipeline requests](media/menu-bar.png)
-
 ## Commands
 
 | Command                   | Purpose                                                                            |
