@@ -19,14 +19,14 @@
       "name": "compare-models",
       "title": "Compare AI Video Models",
       "subtitle": "AIVideoWatch",
-      "description": "Compare live verified $/sec pricing across 32 AI video models including Seedance 2.5 and HappyWan (Wan 4.0).",
+      "description": "Compare live verified $/sec pricing across active AI video models including Seedance 2.5 and HappyWan (Wan 4.0).",
       "mode": "view"
     },
     {
       "name": "search-platforms",
       "title": "Search AI Video Platforms",
       "subtitle": "AIVideoWatch",
-      "description": "Search and audit 90 AI video platforms by Value Score, 1080p $/sec, API rate, and entry-tier lock flags.",
+      "description": "Search and audit active AI video platforms by Value Score, 1080p $/sec, API rate, and entry-tier lock flags.",
       "mode": "view"
     },
     {
