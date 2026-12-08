@@ -85,7 +85,9 @@ export function convert(input: string, c: string) {
   if (!READABLE_CASES.has(c)) return functions[c](input, options);
 
   const exceptions = getExceptions(preferences.exceptions);
-  if (!preferences.preserveReadableCase) {
+  // Sentence Case always lowercases first: title-case does not rewrite ALL CAPS
+  // or existing Title Case into sentence case without it (issue #34151).
+  if (!preferences.preserveReadableCase || c === "Sentence Case") {
     input = input.toLowerCase();
   } else if (exceptions && c === "Capital Case") {
     // Keep change-case from splitting exception words like iPhone.

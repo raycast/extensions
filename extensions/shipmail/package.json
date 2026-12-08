@@ -1,0 +1,99 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "shipmail",
+  "title": "Shipmail",
+  "description": "Read and answer your Shipmail email, copy login codes and booking links, and join your next meeting from your Shipmail account.",
+  "icon": "icon.png",
+  "author": "jcoulaud",
+  "categories": [
+    "Communication",
+    "Productivity"
+  ],
+  "keywords": [
+    "email",
+    "inbox",
+    "mail",
+    "otp",
+    "calendar",
+    "booking"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "inbox",
+      "title": "Inbox",
+      "subtitle": "Shipmail",
+      "description": "Conversations that need you, then the rest of your Inbox.",
+      "mode": "view"
+    },
+    {
+      "name": "search-email",
+      "title": "Search Email",
+      "subtitle": "Shipmail",
+      "description": "Search the email in your mailboxes.",
+      "mode": "view"
+    },
+    {
+      "name": "compose-email",
+      "title": "Compose Email",
+      "subtitle": "Shipmail",
+      "description": "Write a new email, with the selected text and Finder files.",
+      "mode": "view"
+    },
+    {
+      "name": "copy-login-code",
+      "title": "Copy Login Code",
+      "subtitle": "Shipmail",
+      "description": "Copy the sign-in code from an email that arrived in the last 15 minutes.",
+      "mode": "no-view"
+    },
+    {
+      "name": "login-codes",
+      "title": "Login Codes",
+      "subtitle": "Shipmail",
+      "description": "Choose among the sign-in codes that arrived in the last 15 minutes.",
+      "mode": "view"
+    },
+    {
+      "name": "copy-booking-link",
+      "title": "Copy Booking Link",
+      "subtitle": "Shipmail",
+      "description": "Copy the link to one of your booking pages.",
+      "mode": "view"
+    },
+    {
+      "name": "join-next-meeting",
+      "title": "Join Next Meeting",
+      "subtitle": "Shipmail",
+      "description": "Open the video call of the meeting that is about to start.",
+      "mode": "no-view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.14.1",
+    "@raycast/utils": "^2.3.3",
+    "node-html-markdown": "^2.0.0",
+    "shipmail": "^0.6.12",
+    "tldts": "^7.6.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.39.4",
+    "prettier": "^3.10.1",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nThis extension is published to the Raycast Store with 'npm run publish', not to npm.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
