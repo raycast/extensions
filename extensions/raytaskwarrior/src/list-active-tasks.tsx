@@ -1,4 +1,4 @@
-import { showToast, Toast, List, popToRoot, Action, ActionPanel } from "@raycast/api";
+import { showToast, Toast, List, popToRoot, Action, ActionPanel, Icon, Color } from "@raycast/api";
 import { useState, useEffect } from "react";
 import { deleteTask, getActiveTasks, getAllProjects, getTasksForProject, markTaskAsDone, updateTask } from "./api";
 import ProjectsDropdown from "./components/ProjectsDropdown";
@@ -92,6 +92,9 @@ const ListActiveTasks = () => {
     await getTasks();
   };
 
+  const isTaskInProgress = (task: Task): boolean =>
+    Boolean(task.start) || Boolean(task.tags && Array.from(task.tags).includes("next"));
+
   return (
     <List
       navigationTitle="Tasks"
@@ -108,13 +111,19 @@ const ListActiveTasks = () => {
           }
         />
       ) : (
-        tasks.map((task) => (
-          <List.Item
-            id={task.uuid}
-            keywords={[task.tags ? [...task.tags].join(" ") : "", task.project || ""]}
-            title={task.description}
-            key={task.uuid}
-            accessories={[{ text: task.project }]}
+        tasks.map((task) => {
+          const inProgress = isTaskInProgress(task);
+          return (
+            <List.Item
+              id={task.uuid}
+              keywords={[task.tags ? [...task.tags].join(" ") : "", task.project || ""]}
+              icon={inProgress ? { source: Icon.Clock, tintColor: Color.Green } : Icon.Circle}
+              title={task.description}
+              key={task.uuid}
+              accessories={[
+                ...(inProgress ? [{ tag: { value: "In Progress", color: Color.Green } }] : []),
+                ...(task.project ? [{ text: task.project }] : []),
+              ]}
             actions={
               <ActionPanel>
                 <Action.Push key="Details" title="Details" target={<Details task={task} />} />
@@ -140,8 +149,9 @@ const ListActiveTasks = () => {
                 />
               </ActionPanel>
             }
-          />
-        ))
+            />
+          );
+        })
       )}
     </List>
   );
