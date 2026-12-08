@@ -737,7 +737,8 @@ export class WildberriesHttpClient {
     return headers;
   }
 
-  private async persistMutatedCookies(): Promise<void> {
+  private async persistMutatedCookies(expectedSessionEpoch: number): Promise<void> {
+    if (this.sessionEpoch !== expectedSessionEpoch) return;
     const res = this.activeResolution;
     if (!res) return;
     const cookies = this.cookieJar.toArray();
@@ -747,6 +748,7 @@ export class WildberriesHttpClient {
     try {
       if (res.source === "local_storage") {
         const existing = await loadStoredSession();
+        if (this.sessionEpoch !== expectedSessionEpoch) return;
         if (existing) {
           await saveStoredSession({
             ...existing,
@@ -756,6 +758,7 @@ export class WildberriesHttpClient {
           });
         }
       } else if ((res.source === "preference" || res.source === "cookie_file") && res.sourceFp) {
+        if (this.sessionEpoch !== expectedSessionEpoch) return;
         await saveCookieOverlay(res.sourceFp, cookies, updatedBearer);
       }
     } catch {
@@ -787,6 +790,7 @@ export class WildberriesHttpClient {
     if (opts.signal?.aborted) throw createAbortError(opts.signal);
 
     await this.ensureSessionLoaded(opts.signal);
+    const sessionVersion = this.sessionEpoch;
 
     const method = (opts.method || "GET").trim().toUpperCase() as "GET" | "POST" | "HEAD";
     const initialParsed = assertAllowedWbUrl(opts.url);
@@ -870,6 +874,7 @@ export class WildberriesHttpClient {
         timeoutMs: opts.timeoutMs ?? DEFAULT_HTTP_TIMEOUT_MS,
         responseType,
         allowHttpStatuses: opts.allowHttpStatuses,
+        sessionVersion,
         signal: callerSignal,
       });
 
@@ -878,7 +883,7 @@ export class WildberriesHttpClient {
       const shared = wireCall(undefined);
       shared
         .then((res) => {
-          if (opts.cacheTtlMs && opts.cacheTtlMs > 0 && res.status === 200) {
+          if (this.sessionEpoch === sessionVersion && opts.cacheTtlMs && opts.cacheTtlMs > 0 && res.status === 200) {
             this.setMemoryCache(dedupeKey, res as WbHttpResponse<unknown>, opts.cacheTtlMs);
           }
         })
@@ -909,6 +914,7 @@ export class WildberriesHttpClient {
     timeoutMs: number;
     responseType: "json" | "text";
     allowHttpStatuses?: readonly number[];
+    sessionVersion: number;
     signal?: AbortSignal;
   }): Promise<WbHttpResponse<T>> {
     await this.paceLane(params.lane, params.signal);
@@ -973,14 +979,15 @@ export class WildberriesHttpClient {
         });
 
         if (
+          this.sessionEpoch === params.sessionVersion &&
           params.allowCookies !== false &&
           hopClass !== "cdn" &&
           hopClass !== "public_service" &&
           resp.rawSetCookies.length > 0
         ) {
           const absorbed = this.cookieJar.absorbResponseCookies(resp.rawSetCookies, currentUrl, resp.status);
-          if (absorbed.mutated) {
-            await this.persistMutatedCookies();
+          if (absorbed.mutated && this.sessionEpoch === params.sessionVersion) {
+            await this.persistMutatedCookies(params.sessionVersion);
           }
         }
 
@@ -1018,15 +1025,17 @@ export class WildberriesHttpClient {
         const allowed = params.allowHttpStatuses?.includes(resp.status) ?? false;
 
         if (looksLikeWbaasChallenge(resp.status, resp.headers, snippet) && hopClass !== "cdn") {
-          await setCooldownState({
-            cooldownMs: DEFAULT_WBAAS_COOLDOWN_MS,
-            scope: "wbaas",
-            code: "ANTIBOT_BLOCKED",
-            message: `Wildberries WBAAS anti-bot challenge (HTTP ${resp.status}) on ${parsed.hostname}.`,
-            sourceFp: this.activeResolution?.sourceFp,
-            transportSummary: `${resp.tier} (${tlsBrowser})`,
-            cookieSourceLabel,
-          });
+          if (this.sessionEpoch === params.sessionVersion) {
+            await setCooldownState({
+              cooldownMs: DEFAULT_WBAAS_COOLDOWN_MS,
+              scope: "wbaas",
+              code: "ANTIBOT_BLOCKED",
+              message: `Wildberries WBAAS anti-bot challenge (HTTP ${resp.status}) on ${parsed.hostname}.`,
+              sourceFp: this.activeResolution?.sourceFp,
+              transportSummary: `${resp.tier} (${tlsBrowser})`,
+              cookieSourceLabel,
+            });
+          }
           if (!allowed) {
             throw new WbError(
               `Wildberries WBAAS anti-bot blocked request (HTTP ${resp.status}) on ${parsed.origin}${parsed.pathname}.${diagSuffix}`,
@@ -1043,15 +1052,17 @@ export class WildberriesHttpClient {
 
         if (resp.status === 429 && hopClass !== "cdn") {
           const retryMs = parseRetryAfterMs(resp.headers) ?? DEFAULT_RATE_LIMIT_COOLDOWN_MS;
-          await setCooldownState({
-            cooldownMs: retryMs,
-            scope: "rate_limit",
-            code: "RATE_LIMITED",
-            message: `HTTP 429 Too Many Requests on ${parsed.hostname}.`,
-            sourceFp: this.activeResolution?.sourceFp,
-            transportSummary: `${resp.tier} (${tlsBrowser})`,
-            cookieSourceLabel,
-          });
+          if (this.sessionEpoch === params.sessionVersion) {
+            await setCooldownState({
+              cooldownMs: retryMs,
+              scope: "rate_limit",
+              code: "RATE_LIMITED",
+              message: `HTTP 429 Too Many Requests on ${parsed.hostname}.`,
+              sourceFp: this.activeResolution?.sourceFp,
+              transportSummary: `${resp.tier} (${tlsBrowser})`,
+              cookieSourceLabel,
+            });
+          }
           if (!allowed) {
             throw new WbError(
               `Wildberries rate-limited request (HTTP 429) on ${parsed.origin}${parsed.pathname}.${diagSuffix}`,
@@ -1067,15 +1078,17 @@ export class WildberriesHttpClient {
         }
 
         if (resp.status === 401 && params.requireAuth) {
-          await setCooldownState({
-            cooldownMs: DEFAULT_AUTH_COOLDOWN_MS,
-            scope: "auth",
-            code: "AUTH_EXPIRED",
-            message: `HTTP 401 Unauthorized on ${parsed.hostname}${parsed.pathname}.`,
-            sourceFp: this.activeResolution?.sourceFp,
-            transportSummary: `${resp.tier} (${tlsBrowser})`,
-            cookieSourceLabel,
-          });
+          if (this.sessionEpoch === params.sessionVersion) {
+            await setCooldownState({
+              cooldownMs: DEFAULT_AUTH_COOLDOWN_MS,
+              scope: "auth",
+              code: "AUTH_EXPIRED",
+              message: `HTTP 401 Unauthorized on ${parsed.hostname}${parsed.pathname}.`,
+              sourceFp: this.activeResolution?.sourceFp,
+              transportSummary: `${resp.tier} (${tlsBrowser})`,
+              cookieSourceLabel,
+            });
+          }
           if (!allowed) {
             throw new WbError(
               `Wildberries rejected authorization (HTTP 401) on ${parsed.origin}${parsed.pathname}.${diagSuffix}`,

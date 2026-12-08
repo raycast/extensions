@@ -104,6 +104,7 @@ export interface WbEnrichedCartItem {
   unit_price_rub?: number;
   old_price_rub?: number;
   wallet_unit_price_rub?: number;
+  price_snapshot_rub?: number;
   line_total_rub?: number;
   wallet_line_total_rub?: number;
   in_stock: boolean;
@@ -681,33 +682,45 @@ export function buildEnrichedCart(
   for (const row of sync.items) {
     const prod = productsMap.get(row.nm_id);
     const sizes = Array.isArray(prod?.sizes) ? prod!.sizes : [];
-    const matchedSize = sizes.find((s) => {
-      const rec = asRecord(s);
-      return rec && asPositiveInt(rec.optionId ?? rec.chrtId ?? rec.chrt_id) === row.chrt_id;
-    });
+    const matchedSize =
+      row.chrt_id > 0
+        ? sizes.find((s) => {
+            const rec = asRecord(s);
+            return rec && asPositiveInt(rec.optionId ?? rec.chrtId ?? rec.chrt_id) === row.chrt_id;
+          })
+        : sizes.length === 1
+          ? sizes[0]
+          : undefined;
     const szRec = asRecord(matchedSize);
     const szPriceObj = asRecord(szRec?.price);
-    const bestPricing = prod ? extractBestSizePricing(prod, walletDiscountPct) : null;
+    // Only fall back to product-level bestPricing when the cart item has no specific chrt_id and at most one size
+    const allowProductFallback = row.chrt_id === 0 && sizes.length <= 1;
+    const bestPricing = allowProductFallback && prod ? extractBestSizePricing(prod, walletDiscountPct) : null;
 
-    const unitPrice =
-      kopecksToRub(szPriceObj?.product ?? szPriceObj?.total) ??
-      bestPricing?.price ??
-      row.price_snapshot_rub ??
-      undefined;
+    const unitPrice = kopecksToRub(szPriceObj?.product ?? szPriceObj?.total) ?? bestPricing?.price ?? undefined;
     const oldPrice = kopecksToRub(szPriceObj?.basic) ?? bestPricing?.old_price ?? undefined;
     const walletUnit =
-      kopecksToRub(szPriceObj?.wallet) ?? computeWalletPrice(unitPrice, walletDiscountPct) ?? unitPrice;
+      unitPrice !== undefined
+        ? (kopecksToRub(szPriceObj?.wallet) ?? computeWalletPrice(unitPrice, walletDiscountPct) ?? unitPrice)
+        : undefined;
 
     let availQty = 0;
-    if (Array.isArray(szRec?.stocks)) {
-      for (const st of szRec!.stocks) {
-        availQty += asNonNegInt(asRecord(st)?.qty) ?? 0;
+    let inStock = false;
+    if (szRec) {
+      if (Array.isArray(szRec.stocks)) {
+        for (const st of szRec.stocks) {
+          availQty += asNonNegInt(asRecord(st)?.qty) ?? 0;
+        }
+        inStock = availQty > 0;
+      } else if (allowProductFallback && prod) {
+        availQty = asNonNegInt(prod.totalQuantity) ?? 0;
+        inStock = availQty > 0;
       }
-    } else if (prod) {
+    } else if (allowProductFallback && prod) {
       availQty = asNonNegInt(prod.totalQuantity) ?? 0;
+      inStock = availQty > 0;
     }
 
-    const inStock = availQty > 0 || Boolean(prod && unitPrice !== undefined);
     const lineTotal = unitPrice !== undefined ? (round2(unitPrice * row.quantity) ?? undefined) : undefined;
     const walletLineTotal = walletUnit !== undefined ? (round2(walletUnit * row.quantity) ?? undefined) : undefined;
     totalQty += row.quantity;
@@ -727,6 +740,9 @@ export function buildEnrichedCart(
       ...(unitPrice !== undefined ? { unit_price_rub: unitPrice } : {}),
       ...(oldPrice !== undefined && unitPrice !== undefined && oldPrice > unitPrice ? { old_price_rub: oldPrice } : {}),
       ...(walletUnit !== undefined ? { wallet_unit_price_rub: walletUnit } : {}),
+      ...(unitPrice === undefined && row.price_snapshot_rub !== undefined
+        ? { price_snapshot_rub: row.price_snapshot_rub }
+        : {}),
       ...(lineTotal !== undefined ? { line_total_rub: lineTotal } : {}),
       ...(walletLineTotal !== undefined ? { wallet_line_total_rub: walletLineTotal } : {}),
       in_stock: inStock,

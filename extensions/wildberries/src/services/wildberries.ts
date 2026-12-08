@@ -206,17 +206,16 @@ export async function searchCatalog(
   const query = params.query.trim();
   const dest = client.getEffectiveDest();
   const page = Math.max(1, Math.min(50, Number.parseInt(params.cursor || "1", 10) || 1));
+  const walletDiscountPct = await resolveWalletDiscountPct(client, signal);
+  if (signal?.aborted) throw createAbortError(signal);
 
-  const cacheKey = `search:${dest}:${params.sort}:${JSON.stringify(params.filters)}:${page}:${query.toLowerCase()}`;
+  const cacheKey = `search:${dest}:w${walletDiscountPct}:${params.sort}:${JSON.stringify(params.filters)}:${page}:${query.toLowerCase()}`;
   if (!params.bypassPublicCache) {
     const cached = getPublicCache<SearchCatalogResult>(cacheKey);
     if (cached) return cached;
   }
 
-  const [walletDiscountPct] = await Promise.all([
-    resolveWalletDiscountPct(client, signal),
-    client.ensureBasketUpstreams(signal).catch(() => false),
-  ]);
+  await client.ensureBasketUpstreams(signal).catch(() => false);
   if (signal?.aborted) throw createAbortError(signal);
 
   const uSearchUrl = buildSearchUrl({
@@ -358,8 +357,10 @@ export async function fetchProductDetail(
   const nmId = extractNmId(idOrUrl);
   const dest = client.getEffectiveDest();
   const hasWbaas = await client.hasUsableWbaas(signal);
+  const walletDiscountPct = await resolveWalletDiscountPct(client, signal);
+  if (signal?.aborted) throw createAbortError(signal);
 
-  const cacheKey = `product:${dest}:${hasWbaas ? 1 : 0}:${nmId}`;
+  const cacheKey = `product:${dest}:${hasWbaas ? 1 : 0}:w${walletDiscountPct}:${nmId}`;
   if (!opts.bypassPublicCache) {
     const cached = getPublicCache<ProductDetailData>(cacheKey);
     if (cached) return cached;
@@ -371,7 +372,7 @@ export async function fetchProductDetail(
   const detailPromise = client
     .getJson<Record<string, unknown>>(buildCardsDetailUrl([nmId], dest), {
       lane: "api",
-      cacheTtlMs: 2 * 60_000,
+      cacheTtlMs: opts.bypassPublicCache ? 0 : 2 * 60_000,
       signal,
     })
     .catch((err) => {
@@ -381,13 +382,8 @@ export async function fetchProductDetail(
     });
 
   const staticPromise = fetchCardStatic(client, nmId, signal);
-  const walletPctPromise = resolveWalletDiscountPct(client, signal);
 
-  const [detailRaw, cardStatic, walletDiscountPct] = await Promise.all([
-    detailPromise,
-    staticPromise,
-    walletPctPromise,
-  ]);
+  const [detailRaw, cardStatic] = await Promise.all([detailPromise, staticPromise]);
   if (signal?.aborted) throw createAbortError(signal);
 
   const detailProducts = Array.isArray(detailRaw?.products) ? detailRaw!.products : [];
@@ -562,8 +558,10 @@ export async function fetchSellerProfile(
   const dest = client.getEffectiveDest();
   const includeProducts = opts.includeProducts !== false;
   const hasWbaas = await client.hasUsableWbaas(signal);
+  const effectiveWallet = await resolveWalletDiscountPct(client, signal);
+  if (signal?.aborted) throw createAbortError(signal);
 
-  const cacheKey = `seller:${dest}:${includeProducts ? 1 : 0}:${hasWbaas ? 1 : 0}:${sid}`;
+  const cacheKey = `seller:${dest}:${includeProducts ? 1 : 0}:${hasWbaas ? 1 : 0}:w${effectiveWallet}:${sid}`;
   if (!opts.bypassPublicCache) {
     const cached = getPublicCache<SellerProfileData>(cacheKey);
     if (cached) return cached;
@@ -571,7 +569,6 @@ export async function fetchSellerProfile(
 
   const warnings: string[] = [];
   const canFetchCatalog = includeProducts && hasWbaas;
-  const walletPctPromise = resolveWalletDiscountPct(client, signal);
 
   const catalogUrl = (() => {
     const sp = new URLSearchParams({
@@ -590,7 +587,7 @@ export async function fetchSellerProfile(
     return `${WB_INTERNAL_BASE}/catalog/sellers/v4/catalog?${sp.toString()}`;
   })();
 
-  const [statsRes, legalRes, catalogRes, walletPct] = await Promise.allSettled([
+  const [statsRes, legalRes, catalogRes] = await Promise.allSettled([
     client.getJson<unknown>(buildSupplierInfoUrl(sid, "RUB"), {
       lane: "api",
       requireAuth: false,
@@ -614,7 +611,6 @@ export async function fetchSellerProfile(
           signal,
         })
       : Promise.resolve(null),
-    walletPctPromise,
   ]);
   if (signal?.aborted) throw createAbortError(signal);
 
@@ -627,7 +623,6 @@ export async function fetchSellerProfile(
     warnings.push(`Seller registration info unavailable: ${redactSecrets(String(legalRes.reason))}`);
   }
 
-  const effectiveWallet = walletPct.status === "fulfilled" ? walletPct.value : DEFAULT_WALLET_DISCOUNT_PCT;
   let products: SearchProductItem[] = [];
   let totalProducts: number | undefined;
   if (catalogRes.status === "fulfilled" && catalogRes.value) {

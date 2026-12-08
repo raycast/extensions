@@ -32,7 +32,7 @@ import {
 import { useScopedError } from "./lib/hooks";
 import { buildProductUrl, isAllowedImageUrl, tryExtractNmId } from "./lib/urls";
 import type { SearchProductItem } from "./parsers/catalog";
-import { type SearchCatalogResult, searchCatalog } from "./services/wildberries";
+import { searchCatalog } from "./services/wildberries";
 import type { ExtensionPreferences, RecentProductEntry, SearchFilterState, WbSearchSort } from "./types/wildberries";
 
 const SORT_OPTIONS: ReadonlyArray<{ value: WbSearchSort; title: string }> = [
@@ -45,6 +45,20 @@ const SORT_OPTIONS: ReadonlyArray<{ value: WbSearchSort; title: string }> = [
 ];
 
 const SEARCH_DEBOUNCE_MS = 380;
+
+interface SearchRow {
+  requestKey: string;
+  item: SearchProductItem;
+  total?: number;
+  walletDiscountPct: number;
+}
+
+interface SearchPageMeta {
+  key: string;
+  total?: number;
+  walletDiscountPct: number;
+  warnings: string[];
+}
 
 function formatFilterSummary(filters: SearchFilterState): string {
   const parts: string[] = [];
@@ -134,9 +148,8 @@ export default function SearchProductsCommand(props: { fallbackText?: string }) 
   const [showPreview, setShowPreview] = useState<boolean>(
     () => getPreferenceValues<ExtensionPreferences>().showDetailByDefault ?? true,
   );
-  const [pageState, setPageState] = useState<{ baseKey: string; page: number }>({ baseKey: "", page: 1 });
-  const [accumulatedItems, setAccumulatedItems] = useState<SearchProductItem[]>([]);
   const [refreshNonce, setRefreshNonce] = useState(0);
+  const [pageMeta, setPageMeta] = useState<SearchPageMeta | null>(null);
   const [recentProducts] = useState<RecentProductEntry[]>(() => getRecentProducts());
 
   const abortable = useRef<AbortController>(undefined);
@@ -158,45 +171,55 @@ export default function SearchProductsCommand(props: { fallbackText?: string }) 
   const directNmId = useMemo(() => tryExtractNmId(searchText), [searchText]);
   const filtersKey = useMemo(() => JSON.stringify(filters), [filters]);
   const baseQueryKey = `${debouncedQuery}|${sort}|${filtersKey}|${refreshNonce}`;
-  const effectivePage = pageState.baseKey === baseQueryKey ? pageState.page : 1;
-
-  // Clear accumulated pagination rows when query/sort/filters/refresh change
-  useEffect(() => {
-    setAccumulatedItems([]);
-  }, [baseQueryKey]);
-
   const shouldSearch = debouncedQuery.length > 0 && directNmId === null && tryExtractNmId(debouncedQuery) === null;
-  const requestKey = `${baseQueryKey}|p=${effectivePage}`;
 
   const {
-    data: result,
+    data: rawRows,
     isLoading,
     error,
+    pagination,
   } = usePromise(
-    async (
-      query: string,
-      sortMode: WbSearchSort,
-      filterObj: SearchFilterState,
-      pageNum: number,
-      bypassCache: boolean,
-      key: string,
-    ): Promise<{ key: string; baseKey: string; page: number; data: SearchCatalogResult }> => {
-      activeFetchKeyRef.current = key;
-      const client = getWildberriesClient();
-      const data = await searchCatalog(
-        client,
-        {
-          query,
-          sort: sortMode,
-          filters: filterObj,
-          cursor: String(pageNum),
-          bypassPublicCache: bypassCache,
-        },
-        abortable.current?.signal,
-      );
-      return { key, baseKey: baseQueryKey, page: pageNum, data };
-    },
-    [debouncedQuery, sort, filters, effectivePage, refreshNonce > 0, requestKey],
+    (query: string, sortMode: WbSearchSort, filterObj: SearchFilterState, nonce: number, key: string) =>
+      async (options: {
+        page: number;
+        cursor?: string;
+      }): Promise<{
+        data: SearchRow[];
+        hasMore: boolean;
+        cursor?: string;
+      }> => {
+        activeFetchKeyRef.current = key;
+        const cursor = options.cursor ?? "1";
+        const client = getWildberriesClient();
+        const res = await searchCatalog(
+          client,
+          {
+            query,
+            sort: sortMode,
+            filters: filterObj,
+            cursor,
+            bypassPublicCache: nonce > 0,
+          },
+          abortable.current?.signal,
+        );
+        setPageMeta({
+          key,
+          total: res.total,
+          walletDiscountPct: res.walletDiscountPct,
+          warnings: res.warnings,
+        });
+        return {
+          data: res.items.map((item) => ({
+            requestKey: key,
+            item,
+            total: res.total,
+            walletDiscountPct: res.walletDiscountPct,
+          })),
+          hasMore: res.hasMore,
+          cursor: res.nextCursor,
+        };
+      },
+    [debouncedQuery, sort, filters, refreshNonce, baseQueryKey],
     {
       execute: shouldSearch,
       abortable,
@@ -204,36 +227,28 @@ export default function SearchProductsCommand(props: { fallbackText?: string }) 
     },
   );
 
-  // Merge paginated items safely when result matches current baseQueryKey
-  useEffect(() => {
-    if (!result || result.baseKey !== baseQueryKey) return;
-    if (result.page === 1) {
-      setAccumulatedItems(result.data.items);
-    } else {
-      setAccumulatedItems((prev) => {
-        const seen = new Set(prev.map((it) => it.nm_id));
-        const next = [...prev];
-        for (const item of result.data.items) {
-          if (!seen.has(item.nm_id)) {
-            seen.add(item.nm_id);
-            next.push(item);
-          }
-        }
-        return next;
-      });
+  const items = useMemo(() => {
+    const matched = (rawRows ?? []).filter((r) => r.requestKey === baseQueryKey);
+    const seen = new Set<number>();
+    const out: SearchProductItem[] = [];
+    for (const row of matched) {
+      if (!seen.has(row.item.nm_id)) {
+        seen.add(row.item.nm_id);
+        out.push(row.item);
+      }
     }
-  }, [result, baseQueryKey]);
+    return out;
+  }, [rawRows, baseQueryKey]);
 
-  const activeError = useScopedError(requestKey, error, isLoading, activeFetchKeyRef);
-  const currentResult = result && result.baseKey === baseQueryKey ? result.data : undefined;
-  const items = accumulatedItems.length > 0 ? accumulatedItems : (currentResult?.items ?? []);
-  const walletDiscountPct = currentResult?.walletDiscountPct ?? 3;
+  const activeMeta = pageMeta?.key === baseQueryKey ? pageMeta : null;
+  const activeError = useScopedError(baseQueryKey, error, isLoading, activeFetchKeyRef);
+  const walletDiscountPct = activeMeta?.walletDiscountPct ?? 3;
+  const searchWarnings = activeMeta?.warnings ?? [];
   const filterBadge = formatFilterSummary(filters);
 
   function triggerFreshReload() {
     getWildberriesClient().clearMemoryCache();
-    setPageState({ baseKey: "", page: 1 });
-    setAccumulatedItems([]);
+    setPageMeta(null);
     setRefreshNonce((n) => n + 1);
   }
 
@@ -281,22 +296,24 @@ export default function SearchProductsCommand(props: { fallbackText?: string }) 
 
   const sessionSection = (
     <ActionPanel.Section title="Session & Settings">
-      <ImportCookiesFromClipboardAction shortcut={modShortcut(["shift"], "b")} onImported={triggerFreshReload} />
       <Action.Push
         title="Update Session Cookies"
         icon={Icon.Key}
         target={<SessionCookiesForm onSaved={triggerFreshReload} />}
       />
+      <ImportCookiesFromClipboardAction shortcut={modShortcut(["shift"], "b")} onImported={triggerFreshReload} />
       <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
     </ActionPanel.Section>
   );
 
   const errorInfo = activeError ? describeWbError(activeError) : null;
+  const hasMorePages = Boolean(shouldSearch && !activeError && pagination?.hasMore);
 
   return (
     <List
       isLoading={isLoading}
       isShowingDetail={showPreview && items.length > 0}
+      pagination={shouldSearch && !activeError ? pagination : undefined}
       searchText={searchText}
       onSearchTextChange={setSearchText}
       searchBarPlaceholder="Search Wildberries products, paste a URL, or enter an article ID..."
@@ -445,13 +462,41 @@ export default function SearchProductsCommand(props: { fallbackText?: string }) 
         )
       ) : null}
 
+      {/* Search warnings (e.g. decoy response notice) */}
+      {shouldSearch && searchWarnings.length > 0 && items.length > 0 ? (
+        <List.Section title="Notices">
+          <List.Item
+            key="search-warnings"
+            icon={{ source: Icon.ExclamationMark, tintColor: Color.Orange }}
+            title="Search Notice"
+            subtitle={searchWarnings[0]}
+            detail={
+              showPreview ? (
+                <List.Item.Detail
+                  markdown={`### Search Notices\n\n${buildKeyValueTable(
+                    searchWarnings.map((w, i): [string, string] => [`Notice ${i + 1}`, w]),
+                    ["Notice", "Details"],
+                  )}`}
+                />
+              ) : undefined
+            }
+            actions={
+              <ActionPanel>
+                <Action title="Refresh Results" icon={Icon.ArrowClockwise} onAction={triggerFreshReload} />
+                {sessionSection}
+              </ActionPanel>
+            }
+          />
+        </List.Section>
+      ) : null}
+
       {/* Search results */}
       {shouldSearch && items.length > 0 ? (
         <List.Section
           title={`Results for "${truncateText(debouncedQuery, 42)}"`}
           subtitle={[
-            currentResult?.total !== undefined
-              ? `${items.length} shown of ${formatCompactCount(currentResult.total)}`
+            activeMeta?.total !== undefined
+              ? `${items.length} shown of ${formatCompactCount(activeMeta.total)}`
               : `${items.length} shown`,
             filterBadge ? `Filters: ${filterBadge}` : undefined,
           ]
@@ -560,42 +605,33 @@ export default function SearchProductsCommand(props: { fallbackText?: string }) 
               />
             );
           })}
-
-          {currentResult?.hasMore ? (
-            <List.Item
-              key={`load-more-${effectivePage}`}
-              icon={Icon.PlusCircle}
-              title={`Load Page ${effectivePage + 1}`}
-              subtitle="Fetch the next batch of Wildberries results"
-              actions={
-                <ActionPanel>
-                  <Action
-                    title={`Load Page ${effectivePage + 1}`}
-                    icon={Icon.PlusCircle}
-                    onAction={() => setPageState({ baseKey: baseQueryKey, page: effectivePage + 1 })}
-                  />
-                  {filterAndSessionSection}
-                  {sessionSection}
-                </ActionPanel>
-              }
-            />
-          ) : null}
         </List.Section>
       ) : null}
 
-      {/* Empty search result state */}
+      {/* Empty search result state (preserves Load Next Page whenever pagination.hasMore is true) */}
       {shouldSearch && !isLoading && !errorInfo && items.length === 0 ? (
         <List.EmptyView
-          icon={Icon.MagnifyingGlass}
-          title="No Matching Products Found"
-          description={
-            hasActiveFilters(filters)
-              ? `No Wildberries products matched "${debouncedQuery}" with active filters (${filterBadge}). Try clearing filters or adjusting your query.`
-              : `No Wildberries products matched "${debouncedQuery}". Try a broader query or paste a product URL / article ID directly.`
+          icon={
+            searchWarnings.length > 0 ? { source: Icon.ExclamationMark, tintColor: Color.Orange } : Icon.MagnifyingGlass
           }
+          title={hasMorePages ? "No Matches on Loaded Pages" : "No Matching Products Found"}
+          description={[
+            hasMorePages
+              ? hasActiveFilters(filters)
+                ? `All results on the loaded page(s) for "${debouncedQuery}" were excluded by active filters (${filterBadge}), but more pages are available. Load the next page or adjust your filters.`
+                : `No matching products appeared on the loaded page(s) for "${debouncedQuery}", but more pages are available.`
+              : hasActiveFilters(filters)
+                ? `No Wildberries products matched "${debouncedQuery}" with active filters (${filterBadge}). Try clearing filters or adjusting your query.`
+                : `No Wildberries products matched "${debouncedQuery}". Try a broader query or paste a product URL / article ID directly.`,
+            ...searchWarnings,
+          ]
+            .filter(Boolean)
+            .join("\n\n")}
           actions={
             <ActionPanel>
-              {hasActiveFilters(filters) ? (
+              {hasMorePages ? (
+                <Action title="Load Next Page" icon={Icon.PlusCircle} onAction={() => pagination?.onLoadMore?.()} />
+              ) : hasActiveFilters(filters) ? (
                 <Action title="Clear Active Filters" icon={Icon.XMarkCircle} onAction={() => setFilters({})} />
               ) : (
                 <Action title="Retry Search" icon={Icon.ArrowClockwise} onAction={triggerFreshReload} />
@@ -606,6 +642,14 @@ export default function SearchProductsCommand(props: { fallbackText?: string }) 
                 shortcut={modShortcut(["shift"], "f")}
                 onAction={openFilterForm}
               />
+              {hasMorePages && hasActiveFilters(filters) ? (
+                <Action
+                  title="Clear Active Filters"
+                  icon={Icon.XMarkCircle}
+                  shortcut={modShortcut(["shift"], "x")}
+                  onAction={() => setFilters({})}
+                />
+              ) : null}
               <ImportCookiesFromClipboardAction
                 shortcut={modShortcut(["shift"], "b")}
                 onImported={triggerFreshReload}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Action, ActionPanel, Color, Icon, Keyboard, List, openExtensionPreferences } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { getWildberriesClient } from "./api/client";
@@ -29,7 +29,6 @@ import type {
   WbUserAddress,
 } from "./parsers/account";
 import {
-  type PurchaseHistoryPageResult,
   type WbAccountSummaryData,
   fetchAccountSummary,
   fetchActiveDeliveries,
@@ -47,12 +46,18 @@ const VIEW_MODES: ReadonlyArray<{ value: WbAccountViewMode; title: string }> = [
   { value: "summary", title: "Account & Pickup Summary" },
 ];
 
+type NonHistoryMode = Exclude<WbAccountViewMode, "history">;
+
 type HubPayload =
   | { mode: "deliveries"; data: ParsedActiveDeliveries }
-  | { mode: "history"; data: PurchaseHistoryPageResult }
   | { mode: "cart"; data: EnrichedCartResult }
   | { mode: "favorites"; data: EnrichedFavoritesResult }
   | { mode: "summary"; data: WbAccountSummaryData };
+
+interface HistoryRow {
+  requestKey: string;
+  purchase: WbPurchaseItem;
+}
 
 function formatPurchaseStatusLabel(status: WbPurchaseItem["status"]): { label: string; color: Color } {
   switch (status) {
@@ -151,7 +156,14 @@ function buildCartItemMarkdown(item: WbEnrichedCartItem, walletPct: number): str
   if (item.wallet_unit_price_rub !== undefined) {
     rows.push([`WB Wallet Unit (-${walletPct}%)`, formatRub(item.wallet_unit_price_rub)]);
   }
-  if (item.unit_price_rub !== undefined) rows.push(["Regular Unit Price", formatRub(item.unit_price_rub)]);
+  if (item.unit_price_rub !== undefined) {
+    rows.push(["Regular Unit Price", formatRub(item.unit_price_rub)]);
+  } else {
+    rows.push(["Live Unit Price", "Unavailable for selected size"]);
+    if (item.price_snapshot_rub !== undefined) {
+      rows.push(["Saved Price (Snapshot)", formatRub(item.price_snapshot_rub)]);
+    }
+  }
   if (item.old_price_rub !== undefined) rows.push(["Original Unit Price", formatRub(item.old_price_rub)]);
   if (item.wallet_line_total_rub !== undefined) {
     rows.push(["WB Wallet Line Total", formatRub(item.wallet_line_total_rub)]);
@@ -283,16 +295,24 @@ function buildAddressMarkdown(addr: WbUserAddress): string {
   return `### Saved Delivery Address\n\n${buildKeyValueTable(rows, ["Field", "Details"])}`;
 }
 
+function buildNoticesMarkdown(sectionTitle: string, warnings: readonly string[]): string {
+  return `### ${escapeMarkdownText(sectionTitle)} Notices\n\n${buildKeyValueTable(
+    warnings.map((w, i): [string, string] => [`Notice ${i + 1}`, w]),
+    ["Notice", "Details"],
+  )}`;
+}
+
 export default function MyWildberriesCommand() {
   const [mode, setMode] = useState<WbAccountViewMode>("deliveries");
   const [showDetail, setShowDetail] = useState(true);
-  const [historyCursor, setHistoryCursor] = useState<string | undefined>(undefined);
-  const [accumulatedHistory, setAccumulatedHistory] = useState<WbPurchaseItem[]>([]);
   const [refreshNonce, setRefreshNonce] = useState(0);
+  const [historyMeta, setHistoryMeta] = useState<{ key: string; warnings: string[] } | null>(null);
 
   const authAbortable = useRef<AbortController>(undefined);
   const dataAbortable = useRef<AbortController>(undefined);
-  const activeFetchKeyRef = useRef<string>("");
+  const historyAbortable = useRef<AbortController>(undefined);
+  const activeDataFetchKeyRef = useRef<string>("");
+  const activeHistoryFetchKeyRef = useRef<string>("");
 
   // Zero-network local auth preflight
   const { data: authState, isLoading: authLoading } = usePromise(
@@ -307,32 +327,23 @@ export default function MyWildberriesCommand() {
   );
 
   const isSignedIn = Boolean(authState?.authenticated);
-
-  const effectiveCursor = mode === "history" ? historyCursor : undefined;
-  const requestKey = `${mode}|${effectiveCursor ?? "0"}|${refreshNonce}`;
+  const isHistoryMode = mode === "history";
+  const nonHistoryMode: NonHistoryMode = isHistoryMode ? "deliveries" : mode;
+  const dataRequestKey = `${nonHistoryMode}|${refreshNonce}`;
+  const historyRequestKey = `history|${refreshNonce}`;
 
   const {
     data: result,
     isLoading: dataLoading,
-    error,
+    error: dataError,
   } = usePromise(
-    async (
-      viewMode: WbAccountViewMode,
-      cursor: string | undefined,
-      key: string,
-    ): Promise<{ key: string; cursor?: string; payload: HubPayload }> => {
-      activeFetchKeyRef.current = key;
+    async (viewMode: NonHistoryMode, key: string): Promise<{ key: string; payload: HubPayload }> => {
+      activeDataFetchKeyRef.current = key;
       const client = getWildberriesClient();
       const signal = dataAbortable.current?.signal;
       switch (viewMode) {
         case "deliveries":
           return { key, payload: { mode: "deliveries", data: await fetchActiveDeliveries(client, signal) } };
-        case "history":
-          return {
-            key,
-            cursor,
-            payload: { mode: "history", data: await fetchPurchaseHistory(client, { cursor, limit: 50 }, signal) },
-          };
         case "cart":
           return { key, payload: { mode: "cart", data: await fetchCartReadOnly(client, signal) } };
         case "favorites":
@@ -341,54 +352,87 @@ export default function MyWildberriesCommand() {
           return { key, payload: { mode: "summary", data: await fetchAccountSummary(client, signal) } };
       }
     },
-    [mode, effectiveCursor, requestKey],
+    [nonHistoryMode, dataRequestKey],
     {
-      execute: isSignedIn,
+      execute: isSignedIn && !isHistoryMode,
       abortable: dataAbortable,
       failureToastOptions: { title: "Failed to Load My Wildberries" },
     },
   );
 
-  // Merge paginated purchase history
-  useEffect(() => {
-    if (!result || result.payload.mode !== "history") return;
-    const incomingPurchases = result.payload.data.purchases;
-    if (!result.cursor) {
-      setAccumulatedHistory(incomingPurchases);
-    } else {
-      setAccumulatedHistory((prev) => {
-        const seen = new Set(prev.map((p) => p.shk_id || p.rid || `${p.order_id}:${p.nm_id}:${p.purchased_at}`));
-        const next = [...prev];
-        for (const item of incomingPurchases) {
-          const id = item.shk_id || item.rid || `${item.order_id}:${item.nm_id}:${item.purchased_at}`;
-          if (!seen.has(id)) {
-            seen.add(id);
-            next.push(item);
-          }
-        }
-        return next;
-      });
-    }
-  }, [result]);
+  const {
+    data: historyRows,
+    isLoading: historyLoading,
+    error: historyError,
+    pagination: historyPagination,
+  } = usePromise(
+    (nonce: number, key: string) =>
+      async (options: { cursor?: string }): Promise<{ data: HistoryRow[]; hasMore: boolean; cursor?: string }> => {
+        void nonce;
+        activeHistoryFetchKeyRef.current = key;
+        const client = getWildberriesClient();
+        const res = await fetchPurchaseHistory(
+          client,
+          { cursor: options.cursor, limit: 50 },
+          historyAbortable.current?.signal,
+        );
+        setHistoryMeta({ key, warnings: res.warnings ?? [] });
+        return {
+          data: res.purchases.map((purchase) => ({ requestKey: key, purchase })),
+          hasMore: res.hasMore,
+          cursor: res.nextCursor,
+        };
+      },
+    [refreshNonce, historyRequestKey],
+    {
+      execute: isSignedIn && isHistoryMode,
+      abortable: historyAbortable,
+      failureToastOptions: { title: "Failed to Load Purchase History" },
+    },
+  );
 
-  const activeError = useScopedError(requestKey, error, dataLoading, activeFetchKeyRef);
-  const currentPayload = result && result.payload.mode === mode ? result.payload : undefined;
+  const scopedDataError = useScopedError(dataRequestKey, dataError, dataLoading, activeDataFetchKeyRef);
+  const scopedHistoryError = useScopedError(historyRequestKey, historyError, historyLoading, activeHistoryFetchKeyRef);
+  const activeError = isHistoryMode ? scopedHistoryError : scopedDataError;
+  const activeLoading = authLoading || (isHistoryMode ? historyLoading : dataLoading);
+
+  const currentPayload =
+    !isHistoryMode && result && result.key === dataRequestKey && result.payload.mode === mode
+      ? result.payload
+      : undefined;
+
+  const historyItems = useMemo(() => {
+    const matched = (historyRows ?? []).filter((r) => r.requestKey === historyRequestKey);
+    const seen = new Set<string>();
+    const out: WbPurchaseItem[] = [];
+    for (const row of matched) {
+      const p = row.purchase;
+      const id = p.shk_id || p.rid || `${p.order_id}:${p.nm_id}:${p.purchased_at}`;
+      if (!seen.has(id)) {
+        seen.add(id);
+        out.push(p);
+      }
+    }
+    return out;
+  }, [historyRows, historyRequestKey]);
+
+  const historyLoaded = isHistoryMode && (historyMeta?.key === historyRequestKey || historyItems.length > 0);
+  const historyWarnings = historyMeta?.key === historyRequestKey ? historyMeta.warnings : [];
 
   function triggerRefresh() {
     getWildberriesClient().clearMemoryCache();
-    setHistoryCursor(undefined);
-    setAccumulatedHistory([]);
+    setHistoryMeta(null);
     setRefreshNonce((n) => n + 1);
   }
 
   const sessionSettingsSection = (
     <ActionPanel.Section title="Session & Settings">
-      <ImportCookiesFromClipboardAction shortcut={modShortcut(["shift"], "b")} onImported={triggerRefresh} />
       <Action.Push
         title="Update Session Cookies"
         icon={Icon.Key}
         target={<SessionCookiesForm onSaved={triggerRefresh} />}
       />
+      <ImportCookiesFromClipboardAction shortcut={modShortcut(["shift"], "b")} onImported={triggerRefresh} />
       <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
     </ActionPanel.Section>
   );
@@ -412,6 +456,27 @@ export default function MyWildberriesCommand() {
       {sessionSettingsSection}
     </>
   );
+
+  function renderNoticesSection(sectionTitle: string, warnings: readonly string[] | undefined, keyPrefix: string) {
+    if (!warnings || warnings.length === 0) return null;
+    return (
+      <List.Section title="Notices" subtitle={`${warnings.length} warning${warnings.length === 1 ? "" : "s"}`}>
+        <List.Item
+          key={`${keyPrefix}-notices`}
+          icon={{ source: Icon.ExclamationMark, tintColor: Color.Orange }}
+          title={warnings.length === 1 ? "Partial Data Notice" : `${warnings.length} Partial Data Notices`}
+          subtitle={truncateText(warnings[0], 72)}
+          detail={<List.Item.Detail markdown={buildNoticesMarkdown(sectionTitle, warnings)} />}
+          actions={
+            <ActionPanel>
+              <Action title="Refresh Section" icon={Icon.ArrowClockwise} onAction={triggerRefresh} />
+              {sessionSettingsSection}
+            </ActionPanel>
+          }
+        />
+      </List.Section>
+    );
+  }
 
   // Signed-out gate (zero network calls)
   if (!authLoading && !isSignedIn) {
@@ -441,22 +506,27 @@ export default function MyWildberriesCommand() {
   }
 
   const errorInfo = activeError ? describeWbError(activeError) : null;
-  const hasVisibleContent = Boolean(currentPayload);
+  const hasVisibleListItems = isHistoryMode
+    ? historyItems.length > 0
+    : currentPayload?.mode === "deliveries"
+      ? currentPayload.data.deliveries.length > 0
+      : currentPayload?.mode === "cart"
+        ? currentPayload.data.items.length > 0
+        : currentPayload?.mode === "favorites"
+          ? currentPayload.data.items.length > 0
+          : currentPayload?.mode === "summary";
 
   return (
     <List
-      isLoading={authLoading || dataLoading}
-      isShowingDetail={showDetail && hasVisibleContent}
+      isLoading={activeLoading}
+      isShowingDetail={showDetail && hasVisibleListItems}
+      pagination={isSignedIn && isHistoryMode && !activeError ? historyPagination : undefined}
       searchBarPlaceholder="Filter loaded items in this section..."
       searchBarAccessory={
         <List.Dropdown
           tooltip="My Wildberries Section"
           value={mode}
-          onChange={(val) => {
-            setHistoryCursor(undefined);
-            setAccumulatedHistory([]);
-            setMode(val as WbAccountViewMode);
-          }}
+          onChange={(val) => setMode(val as WbAccountViewMode)}
         >
           {VIEW_MODES.map((m) => (
             <List.Dropdown.Item key={m.value} value={m.value} title={m.title} />
@@ -465,7 +535,7 @@ export default function MyWildberriesCommand() {
       }
     >
       {/* Error state */}
-      {errorInfo && !currentPayload ? (
+      {errorInfo && !hasVisibleListItems ? (
         <List.EmptyView
           icon={{ source: Icon.ExclamationMark, tintColor: Color.Orange }}
           title={errorInfo.title}
@@ -490,9 +560,22 @@ export default function MyWildberriesCommand() {
       {currentPayload?.mode === "deliveries" ? (
         currentPayload.data.deliveries.length === 0 ? (
           <List.EmptyView
-            icon={Icon.Box}
-            title="No Active Deliveries"
-            description="You have no items currently in transit or waiting for pickup on Wildberries."
+            icon={
+              currentPayload.data.warnings?.length
+                ? { source: Icon.ExclamationMark, tintColor: Color.Orange }
+                : Icon.Box
+            }
+            title={
+              currentPayload.data.warnings?.length ? "Active Deliveries May Be Incomplete" : "No Active Deliveries"
+            }
+            description={
+              currentPayload.data.warnings?.length
+                ? [
+                    "No active deliveries were returned, but one or more delivery feeds reported a warning:",
+                    ...currentPayload.data.warnings,
+                  ].join("\n\n")
+                : "You have no items currently in transit or waiting for pickup on Wildberries."
+            }
             actions={
               <ActionPanel>
                 <Action title="Refresh Deliveries" icon={Icon.ArrowClockwise} onAction={triggerRefresh} />
@@ -505,99 +588,106 @@ export default function MyWildberriesCommand() {
             }
           />
         ) : (
-          <List.Section
-            title="Active Deliveries"
-            subtitle={[
-              `${currentPayload.data.total_count} items`,
-              currentPayload.data.ready_for_pickup_count > 0
-                ? `${currentPayload.data.ready_for_pickup_count} ready for pickup`
-                : undefined,
-              currentPayload.data.total_price_rub > 0 ? formatRub(currentPayload.data.total_price_rub) : undefined,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          >
-            {currentPayload.data.deliveries.map((item, idx) => {
-              const productUrl = item.nm_id
-                ? buildProductUrl(item.nm_id)
-                : "https://www.wildberries.ru/lk/myorders/delivery";
-              const accessories: List.Item.Accessory[] = [];
-              if (item.is_ready_for_pickup) {
-                accessories.push({ tag: { value: "Ready", color: Color.Green } });
-              } else if (item.status) {
-                accessories.push({ tag: { value: truncateText(item.status, 24), color: Color.Blue } });
-              }
-              if (!showDetail && item.total_price_rub !== undefined) {
-                accessories.push({ text: formatRub(item.total_price_rub) });
-              }
+          <>
+            {renderNoticesSection("Active Deliveries", currentPayload.data.warnings, "deliv")}
+            <List.Section
+              title="Active Deliveries"
+              subtitle={[
+                `${currentPayload.data.total_count} items`,
+                currentPayload.data.ready_for_pickup_count > 0
+                  ? `${currentPayload.data.ready_for_pickup_count} ready for pickup`
+                  : undefined,
+                currentPayload.data.total_price_rub > 0 ? formatRub(currentPayload.data.total_price_rub) : undefined,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            >
+              {currentPayload.data.deliveries.map((item, idx) => {
+                const productUrl = item.nm_id
+                  ? buildProductUrl(item.nm_id)
+                  : "https://www.wildberries.ru/lk/myorders/delivery";
+                const accessories: List.Item.Accessory[] = [];
+                if (item.is_ready_for_pickup) {
+                  accessories.push({ tag: { value: "Ready", color: Color.Green } });
+                } else if (item.status) {
+                  accessories.push({ tag: { value: truncateText(item.status, 24), color: Color.Blue } });
+                }
+                if (!showDetail && item.total_price_rub !== undefined) {
+                  accessories.push({ text: formatRub(item.total_price_rub) });
+                }
 
-              return (
-                <List.Item
-                  key={`deliv-${item.shk_id || item.rid || item.order_id || item.nm_id || "item"}-${idx}`}
-                  icon={item.image_url && isAllowedImageUrl(item.image_url) ? { source: item.image_url } : Icon.Box}
-                  title={item.name || (item.nm_id ? `Article #${item.nm_id}` : "Active Delivery")}
-                  subtitle={item.brand || item.office_address || undefined}
-                  accessories={accessories}
-                  detail={<List.Item.Detail markdown={buildDeliveryMarkdown(item)} />}
-                  actions={
-                    <ActionPanel>
-                      <ActionPanel.Section title="Delivery">
-                        {item.nm_id !== undefined ? (
-                          <>
-                            <Action.Push
-                              title="Inspect Product Details"
-                              icon={Icon.Eye}
-                              target={<ProductDetailView nmIdOrUrl={item.nm_id} initialTitle={item.name} />}
+                return (
+                  <List.Item
+                    key={`deliv-${item.shk_id || item.rid || item.order_id || item.nm_id || "item"}-${idx}`}
+                    icon={item.image_url && isAllowedImageUrl(item.image_url) ? { source: item.image_url } : Icon.Box}
+                    title={item.name || (item.nm_id ? `Article #${item.nm_id}` : "Active Delivery")}
+                    subtitle={item.brand || item.office_address || undefined}
+                    accessories={accessories}
+                    detail={<List.Item.Detail markdown={buildDeliveryMarkdown(item)} />}
+                    actions={
+                      <ActionPanel>
+                        <ActionPanel.Section title="Delivery">
+                          {item.nm_id !== undefined ? (
+                            <>
+                              <Action.Push
+                                title="Inspect Product Details"
+                                icon={Icon.Eye}
+                                target={<ProductDetailView nmIdOrUrl={item.nm_id} initialTitle={item.name} />}
+                              />
+                              <Action.OpenInBrowser title="Open on Wildberries" url={productUrl} />
+                            </>
+                          ) : (
+                            <Action.OpenInBrowser
+                              title="Open Deliveries on Wildberries"
+                              url="https://www.wildberries.ru/lk/myorders/delivery"
                             />
-                            <Action.OpenInBrowser title="Open on Wildberries" url={productUrl} />
-                          </>
-                        ) : (
-                          <Action.OpenInBrowser
-                            title="Open Deliveries on Wildberries"
-                            url="https://www.wildberries.ru/lk/myorders/delivery"
-                          />
-                        )}
-                        {item.pickup_code ? (
-                          <Action.CopyToClipboard
-                            title="Copy Pickup Code"
-                            content={item.pickup_code}
-                            concealed
-                            shortcut={modShortcut(["shift"], "e")}
-                          />
-                        ) : null}
-                        {item.office_address ? (
-                          <Action.CopyToClipboard
-                            title="Copy Pickup Point Address"
-                            content={item.office_address}
-                            concealed
-                            shortcut={modShortcut(["shift"], "a")}
-                          />
-                        ) : null}
-                        {item.nm_id !== undefined ? (
-                          <Action.CopyToClipboard
-                            title="Copy Product URL"
-                            content={productUrl}
-                            shortcut={Keyboard.Shortcut.Common.Copy}
-                          />
-                        ) : null}
-                      </ActionPanel.Section>
-                      {sharedSections}
-                    </ActionPanel>
-                  }
-                />
-              );
-            })}
-          </List.Section>
+                          )}
+                          {item.pickup_code ? (
+                            <Action.CopyToClipboard
+                              title="Copy Pickup Code"
+                              content={item.pickup_code}
+                              concealed
+                              shortcut={modShortcut(["shift"], "e")}
+                            />
+                          ) : null}
+                          {item.office_address ? (
+                            <Action.CopyToClipboard
+                              title="Copy Pickup Point Address"
+                              content={item.office_address}
+                              concealed
+                              shortcut={modShortcut(["shift"], "a")}
+                            />
+                          ) : null}
+                          {item.nm_id !== undefined ? (
+                            <Action.CopyToClipboard
+                              title="Copy Product URL"
+                              content={productUrl}
+                              shortcut={Keyboard.Shortcut.Common.Copy}
+                            />
+                          ) : null}
+                        </ActionPanel.Section>
+                        {sharedSections}
+                      </ActionPanel>
+                    }
+                  />
+                );
+              })}
+            </List.Section>
+          </>
         )
       ) : null}
 
-      {/* Purchase History */}
-      {currentPayload?.mode === "history" ? (
-        accumulatedHistory.length === 0 ? (
+      {/* Purchase History (Paginated via @raycast/utils usePromise) */}
+      {isHistoryMode && !activeError && historyLoaded ? (
+        historyItems.length === 0 ? (
           <List.EmptyView
-            icon={Icon.Receipt}
-            title="No Purchase History Found"
-            description="No completed or past Wildberries purchases were returned for this account."
+            icon={historyWarnings.length > 0 ? { source: Icon.ExclamationMark, tintColor: Color.Orange } : Icon.Receipt}
+            title={historyWarnings.length > 0 ? "Purchase History May Be Incomplete" : "No Purchase History Found"}
+            description={
+              historyWarnings.length > 0
+                ? ["No purchases were returned, and the feed reported warnings:", ...historyWarnings].join("\n\n")
+                : "No completed or past Wildberries purchases were returned for this account."
+            }
             actions={
               <ActionPanel>
                 <Action title="Refresh Purchase History" icon={Icon.ArrowClockwise} onAction={triggerRefresh} />
@@ -610,82 +700,69 @@ export default function MyWildberriesCommand() {
             }
           />
         ) : (
-          <List.Section
-            title="Purchase History"
-            subtitle={`${accumulatedHistory.length} loaded · ${accumulatedHistory.filter((p) => p.status === "purchased").length} purchased`}
-          >
-            {accumulatedHistory.map((item, idx) => {
-              const badge = formatPurchaseStatusLabel(item.status);
-              const productUrl = item.nm_id
-                ? buildProductUrl(item.nm_id)
-                : "https://www.wildberries.ru/lk/myorders/archive";
-              const accessories: List.Item.Accessory[] = [{ tag: { value: badge.label, color: badge.color } }];
-              if (!showDetail && item.price_rub !== null) {
-                accessories.push({ text: formatRub(item.price_rub) });
-              }
-
-              return (
-                <List.Item
-                  key={`hist-${item.shk_id || item.rid || item.order_id || item.nm_id || "row"}-${idx}`}
-                  icon={item.image_url && isAllowedImageUrl(item.image_url) ? { source: item.image_url } : Icon.Receipt}
-                  title={item.name || (item.nm_id ? `Article #${item.nm_id}` : "Purchase Item")}
-                  subtitle={
-                    [item.brand, formatDateShort(item.purchased_at || item.created_at)].filter(Boolean).join(" · ") ||
-                    undefined
-                  }
-                  accessories={accessories}
-                  detail={<List.Item.Detail markdown={buildPurchaseMarkdown(item)} />}
-                  actions={
-                    <ActionPanel>
-                      <ActionPanel.Section title="Purchase">
-                        {item.nm_id !== undefined ? (
-                          <>
-                            <Action.Push
-                              title="Inspect Product Details"
-                              icon={Icon.Eye}
-                              target={<ProductDetailView nmIdOrUrl={item.nm_id} initialTitle={item.name} />}
-                            />
-                            <Action.OpenInBrowser title="Open on Wildberries" url={productUrl} />
-                          </>
-                        ) : (
-                          <Action.OpenInBrowser
-                            title="Open Archive on Wildberries"
-                            url="https://www.wildberries.ru/lk/myorders/archive"
-                          />
-                        )}
-                        {item.nm_id !== undefined ? (
-                          <Action.CopyToClipboard
-                            title="Copy Product URL"
-                            content={productUrl}
-                            shortcut={Keyboard.Shortcut.Common.Copy}
-                          />
-                        ) : null}
-                      </ActionPanel.Section>
-                      {sharedSections}
-                    </ActionPanel>
-                  }
-                />
-              );
-            })}
-            {currentPayload.data.hasMore && currentPayload.data.nextCursor ? (
-              <List.Item
-                key={`hist-more-${currentPayload.data.nextCursor}`}
-                icon={Icon.PlusCircle}
-                title="Load More Purchases"
-                subtitle="Fetch the next 50 purchase history entries"
-                actions={
-                  <ActionPanel>
-                    <Action
-                      title="Load More Purchases"
-                      icon={Icon.PlusCircle}
-                      onAction={() => setHistoryCursor(currentPayload.data.nextCursor)}
-                    />
-                    {sharedSections}
-                  </ActionPanel>
+          <>
+            {renderNoticesSection("Purchase History", historyWarnings, "hist")}
+            <List.Section
+              title="Purchase History"
+              subtitle={`${historyItems.length} loaded · ${historyItems.filter((p) => p.status === "purchased").length} purchased`}
+            >
+              {historyItems.map((item, idx) => {
+                const badge = formatPurchaseStatusLabel(item.status);
+                const productUrl = item.nm_id
+                  ? buildProductUrl(item.nm_id)
+                  : "https://www.wildberries.ru/lk/myorders/archive";
+                const accessories: List.Item.Accessory[] = [{ tag: { value: badge.label, color: badge.color } }];
+                if (!showDetail && item.price_rub !== null) {
+                  accessories.push({ text: formatRub(item.price_rub) });
                 }
-              />
-            ) : null}
-          </List.Section>
+
+                return (
+                  <List.Item
+                    key={`hist-${item.shk_id || item.rid || item.order_id || item.nm_id || "row"}-${idx}`}
+                    icon={
+                      item.image_url && isAllowedImageUrl(item.image_url) ? { source: item.image_url } : Icon.Receipt
+                    }
+                    title={item.name || (item.nm_id ? `Article #${item.nm_id}` : "Purchase Item")}
+                    subtitle={
+                      [item.brand, formatDateShort(item.purchased_at || item.created_at)].filter(Boolean).join(" · ") ||
+                      undefined
+                    }
+                    accessories={accessories}
+                    detail={<List.Item.Detail markdown={buildPurchaseMarkdown(item)} />}
+                    actions={
+                      <ActionPanel>
+                        <ActionPanel.Section title="Purchase">
+                          {item.nm_id !== undefined ? (
+                            <>
+                              <Action.Push
+                                title="Inspect Product Details"
+                                icon={Icon.Eye}
+                                target={<ProductDetailView nmIdOrUrl={item.nm_id} initialTitle={item.name} />}
+                              />
+                              <Action.OpenInBrowser title="Open on Wildberries" url={productUrl} />
+                            </>
+                          ) : (
+                            <Action.OpenInBrowser
+                              title="Open Archive on Wildberries"
+                              url="https://www.wildberries.ru/lk/myorders/archive"
+                            />
+                          )}
+                          {item.nm_id !== undefined ? (
+                            <Action.CopyToClipboard
+                              title="Copy Product URL"
+                              content={productUrl}
+                              shortcut={Keyboard.Shortcut.Common.Copy}
+                            />
+                          ) : null}
+                        </ActionPanel.Section>
+                        {sharedSections}
+                      </ActionPanel>
+                    }
+                  />
+                );
+              })}
+            </List.Section>
+          </>
         )
       ) : null}
 
@@ -693,9 +770,22 @@ export default function MyWildberriesCommand() {
       {currentPayload?.mode === "cart" ? (
         currentPayload.data.items.length === 0 ? (
           <List.EmptyView
-            icon={Icon.Cart}
-            title="Shopping Cart Is Empty"
-            description="Your Wildberries shopping cart currently has no items. This view is strictly read-only."
+            icon={
+              currentPayload.data.warnings?.length
+                ? { source: Icon.ExclamationMark, tintColor: Color.Orange }
+                : Icon.Cart
+            }
+            title={
+              currentPayload.data.warnings?.length ? "Shopping Cart Sync Reported a Warning" : "Shopping Cart Is Empty"
+            }
+            description={
+              currentPayload.data.warnings?.length
+                ? [
+                    "No cart items were returned, and Wildberries reported a sync notice:",
+                    ...currentPayload.data.warnings,
+                  ].join("\n\n")
+                : "Your Wildberries shopping cart currently has no items. This view is strictly read-only."
+            }
             actions={
               <ActionPanel>
                 <Action title="Refresh Cart" icon={Icon.ArrowClockwise} onAction={triggerRefresh} />
@@ -705,54 +795,66 @@ export default function MyWildberriesCommand() {
             }
           />
         ) : (
-          <List.Section
-            title="Shopping Cart (Read-Only)"
-            subtitle={`${currentPayload.data.total_quantity} qty · WB Wallet ${formatRub(currentPayload.data.wallet_total_rub)} · Regular ${formatRub(currentPayload.data.total_rub)}`}
-          >
-            {currentPayload.data.items.map((item, idx) => (
-              <List.Item
-                key={`cart-${item.nm_id}-${item.chrt_id}-${idx}`}
-                icon={item.image_url && isAllowedImageUrl(item.image_url) ? { source: item.image_url } : Icon.Cart}
-                title={item.name || `Article #${item.nm_id}`}
-                subtitle={[item.brand, item.size ? `Size ${item.size}` : undefined, `Qty ${item.quantity}`]
-                  .filter(Boolean)
-                  .join(" · ")}
-                accessories={[
-                  ...(item.wallet_line_total_rub !== undefined
-                    ? [{ tag: { value: formatRub(item.wallet_line_total_rub), color: Color.Purple } }]
-                    : item.line_total_rub !== undefined
-                      ? [{ tag: { value: formatRub(item.line_total_rub), color: Color.PrimaryText } }]
-                      : []),
-                  ...(!item.in_stock ? [{ tag: { value: "Out of Stock", color: Color.Red } }] : []),
-                ]}
-                detail={
-                  <List.Item.Detail markdown={buildCartItemMarkdown(item, currentPayload.data.wallet_discount_pct)} />
-                }
-                actions={
-                  <ActionPanel>
-                    <ActionPanel.Section title="Cart Item (Read-Only)">
-                      <Action.Push
-                        title="Inspect Product Details"
-                        icon={Icon.Eye}
-                        target={<ProductDetailView nmIdOrUrl={item.nm_id} initialTitle={item.name} />}
-                      />
-                      <Action.OpenInBrowser
-                        title="Open Cart on Wildberries"
-                        url="https://www.wildberries.ru/lk/basket"
-                      />
-                      <Action.OpenInBrowser title="Open Product Page" url={item.url} />
-                      <Action.CopyToClipboard
-                        title="Copy Product URL"
-                        content={item.url}
-                        shortcut={Keyboard.Shortcut.Common.Copy}
-                      />
-                    </ActionPanel.Section>
-                    {sharedSections}
-                  </ActionPanel>
-                }
-              />
-            ))}
-          </List.Section>
+          <>
+            {renderNoticesSection("Shopping Cart", currentPayload.data.warnings, "cart")}
+            <List.Section
+              title="Shopping Cart (Read-Only)"
+              subtitle={`${currentPayload.data.total_quantity} qty · WB Wallet ${formatRub(currentPayload.data.wallet_total_rub)} · Regular ${formatRub(currentPayload.data.total_rub)}`}
+            >
+              {currentPayload.data.items.map((item, idx) => (
+                <List.Item
+                  key={`cart-${item.nm_id}-${item.chrt_id}-${idx}`}
+                  icon={item.image_url && isAllowedImageUrl(item.image_url) ? { source: item.image_url } : Icon.Cart}
+                  title={item.name || `Article #${item.nm_id}`}
+                  subtitle={[item.brand, item.size ? `Size ${item.size}` : undefined, `Qty ${item.quantity}`]
+                    .filter(Boolean)
+                    .join(" · ")}
+                  accessories={[
+                    ...(item.wallet_line_total_rub !== undefined
+                      ? [{ tag: { value: formatRub(item.wallet_line_total_rub), color: Color.Purple } }]
+                      : item.line_total_rub !== undefined
+                        ? [{ tag: { value: formatRub(item.line_total_rub), color: Color.PrimaryText } }]
+                        : item.price_snapshot_rub !== undefined
+                          ? [
+                              {
+                                tag: {
+                                  value: `Saved ${formatRub(item.price_snapshot_rub)}`,
+                                  color: Color.SecondaryText,
+                                },
+                              },
+                            ]
+                          : [{ tag: { value: "Price N/A", color: Color.SecondaryText } }]),
+                    ...(!item.in_stock ? [{ tag: { value: "Out of Stock", color: Color.Red } }] : []),
+                  ]}
+                  detail={
+                    <List.Item.Detail markdown={buildCartItemMarkdown(item, currentPayload.data.wallet_discount_pct)} />
+                  }
+                  actions={
+                    <ActionPanel>
+                      <ActionPanel.Section title="Cart Item (Read-Only)">
+                        <Action.Push
+                          title="Inspect Product Details"
+                          icon={Icon.Eye}
+                          target={<ProductDetailView nmIdOrUrl={item.nm_id} initialTitle={item.name} />}
+                        />
+                        <Action.OpenInBrowser
+                          title="Open Cart on Wildberries"
+                          url="https://www.wildberries.ru/lk/basket"
+                        />
+                        <Action.OpenInBrowser title="Open Product Page" url={item.url} />
+                        <Action.CopyToClipboard
+                          title="Copy Product URL"
+                          content={item.url}
+                          shortcut={Keyboard.Shortcut.Common.Copy}
+                        />
+                      </ActionPanel.Section>
+                      {sharedSections}
+                    </ActionPanel>
+                  }
+                />
+              ))}
+            </List.Section>
+          </>
         )
       ) : null}
 
@@ -760,9 +862,20 @@ export default function MyWildberriesCommand() {
       {currentPayload?.mode === "favorites" ? (
         currentPayload.data.items.length === 0 ? (
           <List.EmptyView
-            icon={Icon.Heart}
-            title="No Saved Favorites"
-            description="Your Wildberries favorites list is currently empty."
+            icon={
+              currentPayload.data.warnings?.length
+                ? { source: Icon.ExclamationMark, tintColor: Color.Orange }
+                : Icon.Heart
+            }
+            title={currentPayload.data.warnings?.length ? "Favorites Sync Reported a Warning" : "No Saved Favorites"}
+            description={
+              currentPayload.data.warnings?.length
+                ? [
+                    "No favorite items were returned, and Wildberries reported a sync notice:",
+                    ...currentPayload.data.warnings,
+                  ].join("\n\n")
+                : "Your Wildberries favorites list is currently empty."
+            }
             actions={
               <ActionPanel>
                 <Action title="Refresh Favorites" icon={Icon.ArrowClockwise} onAction={triggerRefresh} />
@@ -775,48 +888,51 @@ export default function MyWildberriesCommand() {
             }
           />
         ) : (
-          <List.Section
-            title="Favorites"
-            subtitle={`${currentPayload.data.total_items} saved${currentPayload.data.folders.length > 0 ? ` · ${currentPayload.data.folders.length} folders` : ""}`}
-          >
-            {currentPayload.data.items.map((item, idx) => (
-              <List.Item
-                key={`fav-${item.nm_id}-${idx}`}
-                icon={item.image_url && isAllowedImageUrl(item.image_url) ? { source: item.image_url } : Icon.Heart}
-                title={item.name || `Article #${item.nm_id}`}
-                subtitle={[item.brand, item.folders?.join(", ")].filter(Boolean).join(" · ") || undefined}
-                accessories={[
-                  ...(item.wallet_price_rub !== undefined
-                    ? [{ tag: { value: formatRub(item.wallet_price_rub), color: Color.Purple } }]
-                    : item.price_rub !== undefined
-                      ? [{ tag: { value: formatRub(item.price_rub), color: Color.PrimaryText } }]
-                      : []),
-                  ...(item.in_stock === false ? [{ tag: { value: "Out of Stock", color: Color.Red } }] : []),
-                ]}
-                detail={
-                  <List.Item.Detail markdown={buildFavoriteMarkdown(item, currentPayload.data.wallet_discount_pct)} />
-                }
-                actions={
-                  <ActionPanel>
-                    <ActionPanel.Section title="Favorite">
-                      <Action.Push
-                        title="Inspect Product Details"
-                        icon={Icon.Eye}
-                        target={<ProductDetailView nmIdOrUrl={item.nm_id} initialTitle={item.name} />}
-                      />
-                      <Action.OpenInBrowser title="Open on Wildberries" url={item.url} />
-                      <Action.CopyToClipboard
-                        title="Copy Product URL"
-                        content={item.url}
-                        shortcut={Keyboard.Shortcut.Common.Copy}
-                      />
-                    </ActionPanel.Section>
-                    {sharedSections}
-                  </ActionPanel>
-                }
-              />
-            ))}
-          </List.Section>
+          <>
+            {renderNoticesSection("Favorites", currentPayload.data.warnings, "fav")}
+            <List.Section
+              title="Favorites"
+              subtitle={`${currentPayload.data.total_items} saved${currentPayload.data.folders.length > 0 ? ` · ${currentPayload.data.folders.length} folders` : ""}`}
+            >
+              {currentPayload.data.items.map((item, idx) => (
+                <List.Item
+                  key={`fav-${item.nm_id}-${idx}`}
+                  icon={item.image_url && isAllowedImageUrl(item.image_url) ? { source: item.image_url } : Icon.Heart}
+                  title={item.name || `Article #${item.nm_id}`}
+                  subtitle={[item.brand, item.folders?.join(", ")].filter(Boolean).join(" · ") || undefined}
+                  accessories={[
+                    ...(item.wallet_price_rub !== undefined
+                      ? [{ tag: { value: formatRub(item.wallet_price_rub), color: Color.Purple } }]
+                      : item.price_rub !== undefined
+                        ? [{ tag: { value: formatRub(item.price_rub), color: Color.PrimaryText } }]
+                        : []),
+                    ...(item.in_stock === false ? [{ tag: { value: "Out of Stock", color: Color.Red } }] : []),
+                  ]}
+                  detail={
+                    <List.Item.Detail markdown={buildFavoriteMarkdown(item, currentPayload.data.wallet_discount_pct)} />
+                  }
+                  actions={
+                    <ActionPanel>
+                      <ActionPanel.Section title="Favorite">
+                        <Action.Push
+                          title="Inspect Product Details"
+                          icon={Icon.Eye}
+                          target={<ProductDetailView nmIdOrUrl={item.nm_id} initialTitle={item.name} />}
+                        />
+                        <Action.OpenInBrowser title="Open on Wildberries" url={item.url} />
+                        <Action.CopyToClipboard
+                          title="Copy Product URL"
+                          content={item.url}
+                          shortcut={Keyboard.Shortcut.Common.Copy}
+                        />
+                      </ActionPanel.Section>
+                      {sharedSections}
+                    </ActionPanel>
+                  }
+                />
+              ))}
+            </List.Section>
+          </>
         )
       ) : null}
 

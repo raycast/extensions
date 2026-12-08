@@ -22,6 +22,7 @@ import { clearCookieOverlay, clearStoredSession } from "./lib/cookies";
 import { clearCooldownState } from "./lib/cooldown";
 import {
   buildKeyValueTable,
+  describeWbError,
   escapeMarkdownText,
   formatDateShort,
   formatDurationSec,
@@ -29,6 +30,7 @@ import {
   modShortcut,
   redactProxyUrl,
 } from "./lib/format";
+import { useScopedError } from "./lib/hooks";
 import { type LiveSessionVerifyResult, verifyLiveSession } from "./services/wildberries";
 import type { ExtensionPreferences, TransportAvailability } from "./types/wildberries";
 
@@ -190,14 +192,21 @@ function buildRuntimeMarkdown(snapshot: SessionStatusSnapshot): string {
 
 export default function SessionStatusCommand() {
   const abortable = useRef<AbortController>(undefined);
+  const activeFetchKeyRef = useRef<string>("");
   const verifyingRef = useRef(false);
   const [refreshNonce, setRefreshNonce] = useState(0);
   const [isVerifying, setIsVerifying] = useState(false);
   const [liveVerify, setLiveVerify] = useState<LiveSessionVerifyResult | null>(null);
+  const requestKey = `status:${refreshNonce}`;
 
-  const { data: snapshot, isLoading } = usePromise(
-    async (nonce: number): Promise<SessionStatusSnapshot> => {
+  const {
+    data: snapshot,
+    isLoading,
+    error,
+  } = usePromise(
+    async (nonce: number, key: string): Promise<SessionStatusSnapshot> => {
       void nonce;
+      activeFetchKeyRef.current = key;
       const client = getWildberriesClient();
       const status = await client.getStatusLocal(abortable.current?.signal);
       const prefs = getPreferenceValues<ExtensionPreferences>();
@@ -207,12 +216,15 @@ export default function SessionStatusCommand() {
         prefs,
       };
     },
-    [refreshNonce],
+    [refreshNonce, requestKey],
     {
       abortable,
       failureToastOptions: { title: "Failed to Load Session Status" },
     },
   );
+
+  const activeError = useScopedError(requestKey, error, isLoading, activeFetchKeyRef);
+  const errorInfo = activeError ? describeWbError(activeError) : null;
 
   function refreshLocal() {
     setRefreshNonce((n) => n + 1);
@@ -481,9 +493,29 @@ export default function SessionStatusCommand() {
   return (
     <List
       isLoading={isLoading || isVerifying}
-      isShowingDetail
+      isShowingDetail={Boolean(snapshot) && !activeError}
       searchBarPlaceholder="Filter session diagnostics and transport tiers..."
     >
+      {errorInfo && !snapshot ? (
+        <List.EmptyView
+          icon={{ source: Icon.ExclamationMark, tintColor: Color.Orange }}
+          title={errorInfo.title || "Failed to Load Session Status"}
+          description={[errorInfo.message, errorInfo.hint].filter(Boolean).join("\n\n")}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={refreshLocal} />
+              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+              <Action.Push
+                title="Update Session Cookies"
+                icon={Icon.Key}
+                target={<SessionCookiesForm onSaved={refreshLocal} />}
+              />
+              <ImportCookiesFromClipboardAction shortcut={modShortcut(["shift"], "b")} onImported={refreshLocal} />
+            </ActionPanel>
+          }
+        />
+      ) : null}
+
       {snapshot ? (
         <>
           <List.Section title="Session Overview" subtitle="Local status (0 network calls until Verify)">
