@@ -1,6 +1,5 @@
 import * as fs from "fs";
 import { useSQL } from "@raycast/utils";
-import { NoHistoryError } from "../components/error/NoHistoryError";
 import { HistoryEntry, SearchResult } from "../types/interfaces";
 import { getHistoryDbPath } from "../utils/pathUtils";
 import { useIsAppInstalled } from "./useIsAppInstalled";
@@ -31,24 +30,25 @@ export function useHistorySearch(profile: string, query?: string): SearchResult<
   const terms = query ? query.trim().split(/\s+/) : [];
   const queries = getHistoryQuery("urls", "last_visit_time", terms);
   const dbPath = getHistoryDbPath(profile);
-  const { errorView } = useIsAppInstalled();
+  const { isInstalled, errorView: notInstalledView } = useIsAppInstalled();
   const dbExists = fs.existsSync(dbPath);
 
-  const { data, isLoading, permissionView, revalidate } = useSQL<HistoryEntry>(dbPath, queries, {
-    execute: !errorView && dbExists,
+  const { data, isLoading, error, permissionView, revalidate } = useSQL<HistoryEntry>(dbPath, queries, {
+    execute: isInstalled && dbExists,
   });
 
-  if (errorView) {
-    return { isLoading: false, data: [], errorView };
+  if (!isInstalled) {
+    return { isLoading: false, data: [], errorView: notInstalledView };
   }
 
   if (!dbExists) {
-    return { isLoading: false, data: [], errorView: <NoHistoryError /> };
+    return { isLoading: false, data: [], revalidate };
   }
 
   return {
     data,
     isLoading,
+    error,
     errorView: permissionView,
     revalidate,
   };

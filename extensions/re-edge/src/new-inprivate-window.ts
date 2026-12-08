@@ -1,19 +1,15 @@
-import { LaunchProps, showToast, Toast } from "@raycast/api";
+import { LaunchProps } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { openInPrivateWindow } from "./actions";
-import { DEFAULT_ERROR_TITLE } from "./constants";
 import { getApplicationName } from "./utils/appUtils";
 import { geNotInstalledMessage } from "./utils/messageUtils";
-
-interface Arguments {
-  target?: string;
-}
 
 function looksLikeUrl(input: string): boolean {
   if (/^https?:\/\//i.test(input) || /^edge:\/\//i.test(input)) return true;
   return !input.includes(" ") && input.includes(".");
 }
 
-export default async function Command(props: LaunchProps<{ arguments: Arguments }>) {
+export default async function Command(props: LaunchProps<{ arguments: Arguments.NewInprivateWindow }>) {
   const target = props.arguments?.target?.trim();
   try {
     if (!target) {
@@ -25,15 +21,12 @@ export default async function Command(props: LaunchProps<{ arguments: Arguments 
       await openInPrivateWindow({ query: target });
     }
   } catch (error: unknown) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: DEFAULT_ERROR_TITLE,
-      message:
-        error instanceof Error && error.message === geNotInstalledMessage()
-          ? `${getApplicationName()} browser is not installed`
-          : error instanceof Error
-            ? error.message
-            : String(error),
-    });
+    if (error instanceof Error && error.message === geNotInstalledMessage()) {
+      await showFailureToast(new Error(`${getApplicationName()} browser is not installed`), {
+        title: "Couldn't open InPrivate window",
+      });
+    } else {
+      await showFailureToast(error, { title: "Couldn't open InPrivate window" });
+    }
   }
 }

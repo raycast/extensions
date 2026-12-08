@@ -1,7 +1,7 @@
-import { List } from "@raycast/api";
+import { Icon, List } from "@raycast/api";
 import { useCachedState } from "@raycast/utils";
 import { ReactElement, useState } from "react";
-import { EdgeListItems } from "./components";
+import { EdgeListItems, ErrorEmptyView } from "./components";
 import EdgeProfileDropDown from "./components/EdgeProfileDropdown";
 import { DEFAULT_PROFILE_ID } from "./constants";
 import { useHistorySearch } from "./hooks/useHistorySearch";
@@ -30,7 +30,7 @@ const groupEntries = (allEntries?: HistoryEntry[]): GroupedEntries =>
 export default function Command(): ReactElement {
   const [searchText, setSearchText] = useState<string>();
   const [profile] = useCachedState<string>(getCurrentProfileCacheKey(), DEFAULT_PROFILE_ID);
-  const { data, isLoading, errorView, revalidate } = useHistorySearch(profile, searchText);
+  const { data, isLoading, error, errorView, revalidate } = useHistorySearch(profile, searchText);
 
   if (errorView) {
     return errorView as ReactElement;
@@ -44,15 +44,26 @@ export default function Command(): ReactElement {
       onSearchTextChange={setSearchText}
       isLoading={isLoading}
       throttle={true}
-      searchBarAccessory={<EdgeProfileDropDown onProfileSelected={revalidate} />}
+      searchBarPlaceholder="Search Microsoft Edge history..."
+      searchBarAccessory={<EdgeProfileDropDown />}
     >
-      {groups.map((group) => (
-        <List.Section title={group} key={group}>
-          {groupedEntries.get(group)?.map((e) => (
-            <EdgeListItems.TabHistory key={e.id} entry={e} profile={profile} />
-          ))}
-        </List.Section>
-      ))}
+      {error ? (
+        <ErrorEmptyView title="Couldn't Load History" error={error} onRetry={revalidate} />
+      ) : !isLoading && groups.length === 0 ? (
+        <List.EmptyView
+          icon={Icon.Clock}
+          title="No History Found"
+          description="No matching Microsoft Edge history for this profile."
+        />
+      ) : (
+        groups.map((group) => (
+          <List.Section title={group} key={group}>
+            {groupedEntries.get(group)?.map((e) => (
+              <EdgeListItems.TabHistory key={e.id} entry={e} profile={profile} />
+            ))}
+          </List.Section>
+        ))
+      )}
     </List>
   );
 }

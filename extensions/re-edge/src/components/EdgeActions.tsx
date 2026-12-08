@@ -11,7 +11,7 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { useCachedState } from "@raycast/utils";
+import { showFailureToast, useCachedState } from "@raycast/utils";
 import {
   closeDuplicateTabs,
   closeTab,
@@ -24,8 +24,28 @@ import {
   toggleMuteTab,
 } from "../actions";
 import { DEFAULT_PROFILE_ID } from "../constants";
-import { Preferences, SettingsProfileOpenBehaviour, Tab, Workspace } from "../types/interfaces";
+import { SettingsProfileOpenBehaviour, Tab, Workspace } from "../types/interfaces";
 import { getCurrentProfileCacheKey } from "../utils/appUtils";
+
+const SHORTCUT_COPY_MARKDOWN: Keyboard.Shortcut = {
+  macOS: { modifiers: ["cmd", "shift"], key: "m" },
+  Windows: { modifiers: ["ctrl", "shift"], key: "m" },
+};
+
+const SHORTCUT_INPRIVATE: Keyboard.Shortcut = {
+  macOS: { modifiers: ["cmd", "shift"], key: "n" },
+  Windows: { modifiers: ["ctrl", "shift"], key: "n" },
+};
+
+const SHORTCUT_MUTE: Keyboard.Shortcut = {
+  macOS: { modifiers: ["cmd"], key: "m" },
+  Windows: { modifiers: ["ctrl"], key: "m" },
+};
+
+const SHORTCUT_CLOSE_TAB: Keyboard.Shortcut = {
+  macOS: { modifiers: ["cmd"], key: "w" },
+  Windows: { modifiers: ["ctrl"], key: "w" },
+};
 
 export class EdgeActions {
   public static NewTab = NewTabActions;
@@ -39,6 +59,12 @@ function formatMarkdownLink(title: string, url: string): string {
   return `[${safeTitle}](${url})`;
 }
 
+function resolveOpenBehaviour(raw?: string): SettingsProfileOpenBehaviour {
+  if (raw === SettingsProfileOpenBehaviour.ProfileCurrent) return SettingsProfileOpenBehaviour.ProfileCurrent;
+  if (raw === SettingsProfileOpenBehaviour.ProfileOriginal) return SettingsProfileOpenBehaviour.ProfileOriginal;
+  return SettingsProfileOpenBehaviour.Default;
+}
+
 function NewTabActions({ query }: { query?: string }): ReactElement {
   const { openTabInProfile } = getPreferenceValues<Preferences>();
   const [profileCurrent] = useCachedState(getCurrentProfileCacheKey(), DEFAULT_PROFILE_ID);
@@ -47,48 +73,50 @@ function NewTabActions({ query }: { query?: string }): ReactElement {
     <ActionPanel title="New Tab">
       <Action
         icon={Icon.Plus}
-        onAction={() => openNewTab({ query, profileCurrent, openTabInProfile })}
+        onAction={async () => {
+          try {
+            await openNewTab({
+              query,
+              profileCurrent,
+              openTabInProfile: resolveOpenBehaviour(openTabInProfile),
+            });
+          } catch (err) {
+            await showFailureToast(err, { title: "Couldn't open tab" });
+          }
+        }}
         title={query ? `Search "${query}"` : "Open Empty Tab"}
       />
       <Action
         icon={Icon.EyeDisabled}
         title={query ? `Search "${query}" in InPrivate` : "Open InPrivate Window"}
-        shortcut={{ modifiers: ["ctrl", "shift"], key: "n" }}
-        onAction={() => openInPrivateWindow({ query })}
+        shortcut={SHORTCUT_INPRIVATE}
+        onAction={async () => {
+          try {
+            await openInPrivateWindow({ query });
+          } catch (err) {
+            await showFailureToast(err, { title: "Couldn't open InPrivate window" });
+          }
+        }}
       />
     </ActionPanel>
   );
 }
 
-function TabListItemActions({
-  tab,
-  allTabs,
-  onTabClosed,
-  onRefresh,
-}: {
-  tab: Tab;
-  allTabs?: Tab[];
-  onTabClosed?: (tab: Tab) => void;
-  onRefresh?: () => void;
-}) {
+function TabListItemActions({ tab, allTabs, onRefresh }: { tab: Tab; allTabs?: Tab[]; onRefresh?: () => void }) {
   const tabsForCopy = allTabs && allTabs.length > 0 ? allTabs : [tab];
   const anyPlaying = tabsForCopy.some((t) => t.audio === "playing");
 
   async function handleCloseTab() {
     try {
       await closeTab(tab);
-      onTabClosed?.(tab);
+      onRefresh?.();
       await showToast({
         style: Toast.Style.Success,
         title: "Closed tab",
         message: tab.title,
       });
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Couldn't close tab",
-        message: err instanceof Error ? err.message : String(err),
-      });
+      await showFailureToast(err, { title: "Couldn't close tab" });
     }
   }
 
@@ -102,11 +130,7 @@ function TabListItemActions({
         message: tab.title,
       });
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Couldn't toggle audio",
-        message: err instanceof Error ? err.message : String(err),
-      });
+      await showFailureToast(err, { title: "Couldn't toggle audio" });
     }
   }
 
@@ -114,19 +138,19 @@ function TabListItemActions({
     try {
       const res = await muteAllPlayingTabs();
       onRefresh?.();
+      const suffix =
+        res.uncheckedMinimizedWindows > 0
+          ? ` (${res.uncheckedMinimizedWindows} minimized ${res.uncheckedMinimizedWindows === 1 ? "window" : "windows"} couldn't be checked)`
+          : "";
       await showToast({
         style: Toast.Style.Success,
         title:
           res.mutedCount > 0
-            ? `Muted ${res.mutedCount} playing ${res.mutedCount === 1 ? "tab" : "tabs"}`
-            : "No tabs playing audio",
+            ? `Muted ${res.mutedCount} playing ${res.mutedCount === 1 ? "tab" : "tabs"}${suffix}`
+            : `No tabs playing audio${suffix}`,
       });
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Couldn't mute tabs",
-        message: err instanceof Error ? err.message : String(err),
-      });
+      await showFailureToast(err, { title: "Couldn't mute tabs" });
     }
   }
 
@@ -139,11 +163,10 @@ function TabListItemActions({
       toast.title =
         res.closedCount > 0
           ? `Closed ${res.closedCount} duplicate ${res.closedCount === 1 ? "tab" : "tabs"}`
-          : "No duplicate tabs found";
+          : "No confirmed duplicate tabs found";
     } catch (err) {
-      toast.style = Toast.Style.Failure;
-      toast.title = "Couldn't close duplicates";
-      toast.message = err instanceof Error ? err.message : String(err);
+      await toast.hide();
+      await showFailureToast(err, { title: "Couldn't close duplicates" });
     }
   }
 
@@ -156,51 +179,54 @@ function TabListItemActions({
   async function handleCopyAllUrls() {
     const urls = tabsForCopy.map((t) => t.url).filter(Boolean);
     if (urls.length === 0) {
-      await showToast({ style: Toast.Style.Failure, title: "No URLs available to copy" });
+      await showFailureToast(new Error("None of the open tabs have a readable URL."), {
+        title: "No URLs available to copy",
+      });
       return;
     }
+    const skipped = tabsForCopy.length - urls.length;
     await Clipboard.copy(urls.join("\n"));
-    await showHUD(`Copied ${urls.length} ${urls.length === 1 ? "URL" : "URLs"}`);
+    await showHUD(
+      skipped > 0
+        ? `Copied ${urls.length} ${urls.length === 1 ? "URL" : "URLs"} (${skipped} skipped)`
+        : `Copied ${urls.length} ${urls.length === 1 ? "URL" : "URLs"}`,
+    );
   }
 
   return (
     <ActionPanel title={tab.title}>
+      {/* Primary and secondary actions are strictly non-mutating */}
       <ActionPanel.Section>
         <GoToTab tab={tab} />
-        {tab.audio !== "none" ? (
-          <Action
-            title={tab.audio === "muted" ? "Unmute Tab" : "Mute Tab"}
-            icon={tab.audio === "muted" ? Icon.SpeakerOn : Icon.SpeakerOff}
-            shortcut={{ modifiers: ["ctrl"], key: "m" }}
-            onAction={handleToggleMute}
-          />
-        ) : null}
-        <Action
-          title="Close Tab"
-          icon={Icon.XMarkCircle}
-          style={Action.Style.Destructive}
-          shortcut={{ modifiers: ["ctrl"], key: "w" }}
-          onAction={handleCloseTab}
-        />
-      </ActionPanel.Section>
-
-      <ActionPanel.Section title="Copy & Open">
         {tab.url ? (
           <Action.CopyToClipboard title="Copy URL" content={tab.url} shortcut={Keyboard.Shortcut.Common.Copy} />
+        ) : onRefresh ? (
+          <Action
+            title="Refresh Tabs"
+            icon={Icon.ArrowClockwise}
+            shortcut={Keyboard.Shortcut.Common.Refresh}
+            onAction={onRefresh}
+          />
         ) : null}
         {tab.url ? (
           <Action.CopyToClipboard
             title="Copy as Markdown"
             content={tab.markdownLink()}
-            shortcut={Keyboard.Shortcut.Common.Copy}
+            shortcut={SHORTCUT_COPY_MARKDOWN}
           />
         ) : null}
         {tab.url ? (
           <Action
             title="Open in InPrivate Window"
             icon={Icon.EyeDisabled}
-            shortcut={{ modifiers: ["ctrl", "shift"], key: "n" }}
-            onAction={() => openInPrivateWindow({ url: tab.url })}
+            shortcut={SHORTCUT_INPRIVATE}
+            onAction={async () => {
+              try {
+                await openInPrivateWindow({ url: tab.url });
+              } catch (err) {
+                await showFailureToast(err, { title: "Couldn't open InPrivate window" });
+              }
+            }}
           />
         ) : null}
         {tab.minimized ? (
@@ -209,10 +235,32 @@ function TabListItemActions({
             icon={Icon.AppWindow}
             onAction={async () => {
               await closeMainWindow();
-              await focusWindow(tab.hwnd);
+              try {
+                await focusWindow(tab.hwnd);
+              } catch (err) {
+                await showFailureToast(err, { title: "Couldn't restore window" });
+              }
             }}
           />
         ) : null}
+      </ActionPanel.Section>
+
+      <ActionPanel.Section title="Tab Controls">
+        {tab.audio !== "none" ? (
+          <Action
+            title={tab.audio === "muted" ? "Unmute Tab" : "Mute Tab"}
+            icon={tab.audio === "muted" ? Icon.SpeakerOn : Icon.SpeakerOff}
+            shortcut={SHORTCUT_MUTE}
+            onAction={handleToggleMute}
+          />
+        ) : null}
+        <Action
+          title="Close Tab"
+          icon={Icon.XMarkCircle}
+          style={Action.Style.Destructive}
+          shortcut={SHORTCUT_CLOSE_TAB}
+          onAction={handleCloseTab}
+        />
       </ActionPanel.Section>
 
       <ActionPanel.Section title="All Tabs">
@@ -225,7 +273,7 @@ function TabListItemActions({
           style={Action.Style.Destructive}
           onAction={handleCloseDuplicates}
         />
-        {onRefresh ? (
+        {tab.url && onRefresh ? (
           <Action
             title="Refresh Tabs"
             icon={Icon.ArrowClockwise}
@@ -250,51 +298,45 @@ function HistoryItemActions({
   const { openTabInProfile } = getPreferenceValues<Preferences>();
   const [profileCurrent] = useCachedState(getCurrentProfileCacheKey(), DEFAULT_PROFILE_ID);
 
+  async function openWith(behaviour: SettingsProfileOpenBehaviour) {
+    try {
+      await openNewTab({ url, profileOriginal, profileCurrent, openTabInProfile: behaviour });
+    } catch (err) {
+      await showFailureToast(err, { title: "Couldn't open URL in Edge" });
+    }
+  }
+
   return (
     <ActionPanel title={title}>
-      <Action
-        icon={Icon.Globe}
-        onAction={() => openNewTab({ url, profileOriginal, profileCurrent, openTabInProfile })}
-        title="Open"
+      <Action icon={Icon.Globe} onAction={() => openWith(resolveOpenBehaviour(openTabInProfile))} title="Open" />
+      <Action.CopyToClipboard title="Copy URL" content={url} shortcut={Keyboard.Shortcut.Common.Copy} />
+      <Action.CopyToClipboard
+        title="Copy as Markdown"
+        content={formatMarkdownLink(title, url)}
+        shortcut={SHORTCUT_COPY_MARKDOWN}
       />
       <Action
         icon={Icon.EyeDisabled}
         title="Open in InPrivate Window"
-        shortcut={{ modifiers: ["ctrl", "shift"], key: "n" }}
-        onAction={() => openInPrivateWindow({ url })}
+        shortcut={SHORTCUT_INPRIVATE}
+        onAction={async () => {
+          try {
+            await openInPrivateWindow({ url });
+          } catch (err) {
+            await showFailureToast(err, { title: "Couldn't open InPrivate window" });
+          }
+        }}
       />
       <ActionPanel.Section title="Open in Profile">
         <Action
           icon={Icon.Person}
-          onAction={() =>
-            openNewTab({
-              url,
-              profileOriginal,
-              profileCurrent,
-              openTabInProfile: SettingsProfileOpenBehaviour.ProfileCurrent,
-            })
-          }
+          onAction={() => openWith(SettingsProfileOpenBehaviour.ProfileCurrent)}
           title="Open in Current Profile"
         />
         <Action
           icon={Icon.Person}
-          onAction={() =>
-            openNewTab({
-              url,
-              profileOriginal,
-              profileCurrent,
-              openTabInProfile: SettingsProfileOpenBehaviour.ProfileOriginal,
-            })
-          }
+          onAction={() => openWith(SettingsProfileOpenBehaviour.ProfileOriginal)}
           title="Open in Original Profile"
-        />
-      </ActionPanel.Section>
-      <ActionPanel.Section title="Copy">
-        <Action.CopyToClipboard title="Copy URL" content={url} shortcut={Keyboard.Shortcut.Common.Copy} />
-        <Action.CopyToClipboard
-          title="Copy as Markdown"
-          content={formatMarkdownLink(title, url)}
-          shortcut={Keyboard.Shortcut.Common.Copy}
         />
       </ActionPanel.Section>
     </ActionPanel>
@@ -314,10 +356,8 @@ function WorkspaceItemActions({ workspace, profile }: { workspace: Workspace; pr
       toast.title = "Workspace launched";
       await closeMainWindow();
     } catch (err) {
-      toast.style = Toast.Style.Failure;
-      toast.title = "Failed to launch workspace";
-      toast.message =
-        err instanceof Error ? err.message : "An unknown error occurred while trying to launch the workspace";
+      await toast.hide();
+      await showFailureToast(err, { title: "Failed to launch workspace" });
     }
   };
 
@@ -337,16 +377,11 @@ function WorkspaceItemActions({ workspace, profile }: { workspace: Workspace; pr
 
 function GoToTab(props: { tab: Tab }) {
   async function handleAction() {
-    // Close Raycast first so Windows lets Microsoft Edge cleanly take foreground focus
     await closeMainWindow();
     try {
       await setActiveTab(props.tab);
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Couldn't switch tab",
-        message: err instanceof Error ? err.message : String(err),
-      });
+      await showFailureToast(err, { title: "Couldn't switch tab" });
     }
   }
 

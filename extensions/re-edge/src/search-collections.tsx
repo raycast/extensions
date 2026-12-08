@@ -1,7 +1,7 @@
 import { Icon, List } from "@raycast/api";
 import { useCachedState } from "@raycast/utils";
 import { ReactElement, useState } from "react";
-import { EdgeListItems } from "./components";
+import { EdgeListItems, ErrorEmptyView } from "./components";
 import EdgeProfileDropDown from "./components/EdgeProfileDropdown";
 import { DEFAULT_PROFILE_ID } from "./constants";
 import { useCollectionSearch } from "./hooks/useCollectionSearch";
@@ -30,7 +30,7 @@ const groupEntries = (allEntries?: HistoryEntry[]): GroupedEntries =>
 export default function Command(): ReactElement {
   const [searchText, setSearchText] = useState<string>();
   const [profile] = useCachedState<string>(getCurrentProfileCacheKey(), DEFAULT_PROFILE_ID);
-  const { data, isLoading, errorView, revalidate } = useCollectionSearch(profile, searchText);
+  const { data, isLoading, error, errorView, revalidate } = useCollectionSearch(profile, searchText);
 
   if (errorView) {
     return errorView as ReactElement;
@@ -44,13 +44,16 @@ export default function Command(): ReactElement {
       onSearchTextChange={setSearchText}
       isLoading={isLoading}
       throttle={true}
-      searchBarAccessory={<EdgeProfileDropDown onProfileSelected={revalidate} />}
+      searchBarPlaceholder="Search Microsoft Edge collections..."
+      searchBarAccessory={<EdgeProfileDropDown />}
     >
-      {!isLoading && groups.length === 0 ? (
+      {error ? (
+        <ErrorEmptyView title="Couldn't Load Collections" error={error} onRetry={revalidate} />
+      ) : !isLoading && groups.length === 0 ? (
         <List.EmptyView
           icon={Icon.Bookmark}
           title="No Collection Items"
-          description="Items you save to Microsoft Edge Collections will appear here."
+          description="Items you save to Microsoft Edge Collections for this profile will appear here."
         />
       ) : (
         groups.map((group) => (

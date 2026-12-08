@@ -1,65 +1,32 @@
 import { existsSync, promises } from "fs";
-import { ReactNode, useCallback, useEffect, useState } from "react";
+import { usePromise } from "@raycast/utils";
 import { validateAppIsInstalled } from "../actions";
-import { NotInstalledError, NoWorkspacesError, UnknownError } from "../components";
+import { NotInstalledError } from "../components";
 import { SearchResult, Workspace, WorkspaceCache } from "../types/interfaces";
-import { geNotInstalledMessage, getNoWorkspacesMessage } from "../utils/messageUtils";
+import { geNotInstalledMessage } from "../utils/messageUtils";
 import { getWorkspacesCachePath } from "../utils/pathUtils";
 
-const getWorkspaces = async (profile?: string): Promise<Workspace[]> => {
+async function fetchWorkspaces(profile: string): Promise<Workspace[]> {
   await validateAppIsInstalled();
 
   const workspaceCacheFilePath = getWorkspacesCachePath(profile);
   if (!existsSync(workspaceCacheFilePath)) {
-    throw new Error(getNoWorkspacesMessage());
+    return [];
   }
 
   const fileBuffer = await promises.readFile(workspaceCacheFilePath, { encoding: "utf-8" });
   const cache = JSON.parse(fileBuffer) as WorkspaceCache;
   return cache.workspaces ?? [];
-};
+}
 
-export function useWorkspaceSearch(): SearchResult<Workspace> {
-  const [data, setData] = useState<Workspace[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [profile, setProfile] = useState<string>();
-  const [errorView, setErrorView] = useState<ReactNode>();
-
-  const revalidate = useCallback((profileId: string) => {
-    setProfile(profileId);
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    setIsLoading(true);
-    getWorkspaces(profile)
-      .then((workspaces) => {
-        if (cancelled) return;
-        setData(workspaces);
-        setErrorView(undefined);
-        setIsLoading(false);
-      })
-      .catch((e) => {
-        if (cancelled) return;
-        if (e instanceof Error && e.message === geNotInstalledMessage()) {
-          setErrorView(<NotInstalledError />);
-        } else if (e instanceof Error && e.message === getNoWorkspacesMessage()) {
-          setErrorView(<NoWorkspacesError />);
-        } else {
-          console.error(e);
-          setErrorView(<UnknownError />);
-        }
-        setIsLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [profile]);
+export function useWorkspaceSearch(profile: string): SearchResult<Workspace> {
+  const { data, isLoading, error, revalidate } = usePromise(fetchWorkspaces, [profile]);
+  const errorView = error?.message === geNotInstalledMessage() ? <NotInstalledError /> : undefined;
 
   return {
-    data,
+    data: data ?? [],
     isLoading,
+    error: errorView ? undefined : error,
     errorView,
     revalidate,
   };

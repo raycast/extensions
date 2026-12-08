@@ -1,14 +1,20 @@
 import { Action, ActionPanel, Color, getPreferenceValues, Icon, Keyboard, List } from "@raycast/api";
-import { useCachedState } from "@raycast/utils";
+import { showFailureToast, useCachedState } from "@raycast/utils";
 import { existsSync } from "fs";
 import path from "path";
 import { ReactElement, useState } from "react";
 import { openNewTab } from "./actions";
+import { ErrorEmptyView } from "./components";
 import EdgeProfileDropDown from "./components/EdgeProfileDropdown";
 import { DEFAULT_PROFILE_ID } from "./constants";
 import { useDownloadSearch } from "./hooks/useDownloadSearch";
-import { DownloadEntry, Preferences } from "./types/interfaces";
+import { DownloadEntry, SettingsProfileOpenBehaviour } from "./types/interfaces";
 import { getCurrentProfileCacheKey } from "./utils/appUtils";
+
+const SHORTCUT_REVEAL_EXPLORER: Keyboard.Shortcut = {
+  macOS: { modifiers: ["cmd", "shift"], key: "e" },
+  Windows: { modifiers: ["ctrl", "shift"], key: "e" },
+};
 
 function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "";
@@ -20,6 +26,12 @@ function formatBytes(bytes: number): string {
     unit++;
   }
   return `${value >= 10 || unit === 0 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
+}
+
+function resolveOpenBehaviour(raw?: string): SettingsProfileOpenBehaviour {
+  if (raw === SettingsProfileOpenBehaviour.ProfileCurrent) return SettingsProfileOpenBehaviour.ProfileCurrent;
+  if (raw === SettingsProfileOpenBehaviour.ProfileOriginal) return SettingsProfileOpenBehaviour.ProfileOriginal;
+  return SettingsProfileOpenBehaviour.Default;
 }
 
 function DownloadListItem({ entry, profile }: { entry: DownloadEntry; profile: string }) {
@@ -64,28 +76,32 @@ function DownloadListItem({ entry, profile }: { entry: DownloadEntry; profile: s
             <Action.ShowInFinder
               title="Show in File Explorer"
               path={entry.targetPath}
-              shortcut={{ modifiers: ["ctrl", "shift"], key: "e" }}
+              shortcut={SHORTCUT_REVEAL_EXPLORER}
             />
           ) : null}
           {sourcePageUrl ? (
             <Action
               title="Open Source Page in Edge"
               icon={Icon.Globe}
-              onAction={() =>
-                openNewTab({
-                  url: sourcePageUrl,
-                  profileCurrent,
-                  profileOriginal: profile,
-                  openTabInProfile,
-                })
-              }
+              onAction={async () => {
+                try {
+                  await openNewTab({
+                    url: sourcePageUrl,
+                    profileCurrent,
+                    profileOriginal: profile,
+                    openTabInProfile: resolveOpenBehaviour(openTabInProfile),
+                  });
+                } catch (err) {
+                  await showFailureToast(err, { title: "Couldn't open source page" });
+                }
+              }}
             />
           ) : null}
           <ActionPanel.Section title="Copy">
             <Action.CopyToClipboard
               title="Copy File Path"
               content={entry.targetPath}
-              shortcut={Keyboard.Shortcut.Common.Copy}
+              shortcut={Keyboard.Shortcut.Common.CopyPath}
             />
             {entry.sourceUrl ? (
               <Action.CopyToClipboard
@@ -104,7 +120,7 @@ function DownloadListItem({ entry, profile }: { entry: DownloadEntry; profile: s
 export default function Command(): ReactElement {
   const [searchText, setSearchText] = useState<string>();
   const [profile] = useCachedState<string>(getCurrentProfileCacheKey(), DEFAULT_PROFILE_ID);
-  const { data, isLoading, errorView, revalidate } = useDownloadSearch(profile, searchText);
+  const { data, isLoading, error, errorView, revalidate } = useDownloadSearch(profile, searchText);
 
   if (errorView) {
     return errorView as ReactElement;
@@ -116,13 +132,15 @@ export default function Command(): ReactElement {
       isLoading={isLoading}
       throttle={true}
       searchBarPlaceholder="Search Microsoft Edge downloads..."
-      searchBarAccessory={<EdgeProfileDropDown onProfileSelected={revalidate} />}
+      searchBarAccessory={<EdgeProfileDropDown />}
     >
-      {!isLoading && (!data || data.length === 0) ? (
+      {error ? (
+        <ErrorEmptyView title="Couldn't Load Downloads" error={error} onRetry={revalidate} />
+      ) : !isLoading && (!data || data.length === 0) ? (
         <List.EmptyView
           icon={Icon.Download}
           title="No Downloads Found"
-          description="Files you download in Microsoft Edge will appear here."
+          description="Files you download in Microsoft Edge for this profile will appear here."
         />
       ) : (
         data?.map((entry) => <DownloadListItem key={entry.id} entry={entry} profile={profile} />)

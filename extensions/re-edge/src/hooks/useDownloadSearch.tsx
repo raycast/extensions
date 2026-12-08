@@ -1,6 +1,5 @@
 import * as fs from "fs";
 import { useSQL } from "@raycast/utils";
-import { NoHistoryError } from "../components/error/NoHistoryError";
 import { DownloadEntry, SearchResult } from "../types/interfaces";
 import { getHistoryDbPath } from "../utils/pathUtils";
 import { useIsAppInstalled } from "./useIsAppInstalled";
@@ -43,24 +42,25 @@ export function useDownloadSearch(profile: string, query?: string): SearchResult
   const terms = query ? query.trim().split(/\s+/) : [];
   const sql = getDownloadsQuery(terms);
   const dbPath = getHistoryDbPath(profile);
-  const { errorView } = useIsAppInstalled();
+  const { isInstalled, errorView: notInstalledView } = useIsAppInstalled();
   const dbExists = fs.existsSync(dbPath);
 
-  const { data, isLoading, permissionView, revalidate } = useSQL<DownloadEntry>(dbPath, sql, {
-    execute: !errorView && dbExists,
+  const { data, isLoading, error, permissionView, revalidate } = useSQL<DownloadEntry>(dbPath, sql, {
+    execute: isInstalled && dbExists,
   });
 
-  if (errorView) {
-    return { isLoading: false, data: [], errorView };
+  if (!isInstalled) {
+    return { isLoading: false, data: [], errorView: notInstalledView };
   }
 
   if (!dbExists) {
-    return { isLoading: false, data: [], errorView: <NoHistoryError /> };
+    return { isLoading: false, data: [], revalidate };
   }
 
   return {
     data,
     isLoading,
+    error,
     errorView: permissionView,
     revalidate,
   };

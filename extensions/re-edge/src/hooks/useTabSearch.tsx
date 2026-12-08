@@ -1,10 +1,10 @@
-import { ReactNode, useCallback, useEffect, useState } from "react";
+import { usePromise } from "@raycast/utils";
 import { getOpenTabs } from "../actions";
-import { NotInstalledError, UnknownError } from "../components";
+import { NotInstalledError } from "../components";
 import { SearchResult, Tab } from "../types/interfaces";
 import { geNotInstalledMessage } from "../utils/messageUtils";
 
-const getTabs = async (query?: string) => {
+async function fetchTabs(query?: string): Promise<Tab[]> {
   let tabs = await getOpenTabs();
 
   if (query) {
@@ -14,42 +14,18 @@ const getTabs = async (query?: string) => {
     );
   }
   return tabs;
-};
+}
 
 export function useTabSearch(query?: string): SearchResult<Tab> {
-  const [data, setData] = useState<Tab[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [errorView, setErrorView] = useState<ReactNode | undefined>();
-  const [profile, setProfile] = useState<string>();
+  const { data, isLoading, error, revalidate } = usePromise(fetchTabs, [query]);
 
-  const revalidate = useCallback((profileId: string) => {
-    setProfile(profileId);
-  }, []);
+  const errorView = error?.message === geNotInstalledMessage() ? <NotInstalledError /> : undefined;
 
-  useEffect(() => {
-    let cancelled = false;
-    setIsLoading(true);
-    getTabs(query)
-      .then((tabs) => {
-        if (cancelled) return;
-        setData(tabs);
-        setIsLoading(false);
-      })
-      .catch((e) => {
-        if (cancelled) return;
-        if (e instanceof Error && e.message === geNotInstalledMessage()) {
-          setErrorView(<NotInstalledError />);
-        } else {
-          console.error(e);
-          setErrorView(<UnknownError />);
-        }
-        setIsLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [query, profile]);
-
-  return { data, isLoading, errorView, revalidate };
+  return {
+    data: data ?? [],
+    isLoading,
+    error: errorView ? undefined : error,
+    errorView,
+    revalidate,
+  };
 }

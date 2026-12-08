@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "re-edge",
   "title": "Re-Edge",
-  "description": "Power-user control for Microsoft Edge on Windows: search and jump to tabs (even in minimized windows), mute playing audio, close duplicates, browse recently closed tabs, downloads, history, bookmarks, collections, and workspaces.",
+  "description": "Search Microsoft Edge tabs, history, bookmarks, collections, workspaces, and downloads; restore windows, mute tabs, and close duplicates.",
   "icon": "re-edge.png",
   "author": "dylan_andersen",
   "categories": [

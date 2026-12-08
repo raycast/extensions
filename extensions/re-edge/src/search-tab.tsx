@@ -1,9 +1,8 @@
 import { Icon, List } from "@raycast/api";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { getOpenTabs } from "./actions";
-import { EdgeListItems, NotInstalledError, UnknownError } from "./components";
+import { useMemo } from "react";
+import { EdgeListItems, ErrorEmptyView } from "./components";
+import { useTabSearch } from "./hooks/useTabSearch";
 import { Tab } from "./types/interfaces";
-import { geNotInstalledMessage } from "./utils/messageUtils";
 
 interface WindowGroup {
   hwnd: number;
@@ -13,35 +12,7 @@ interface WindowGroup {
 }
 
 export default function Command() {
-  const [tabs, setTabs] = useState<Tab[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [errorView, setErrorView] = useState<React.ReactNode | undefined>();
-
-  const loadTabs = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const result = await getOpenTabs();
-      setTabs(result);
-      setErrorView(undefined);
-    } catch (error: unknown) {
-      if (error instanceof Error && error.message === geNotInstalledMessage()) {
-        setErrorView(<NotInstalledError />);
-      } else {
-        console.error(error);
-        setErrorView(<UnknownError />);
-      }
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadTabs();
-  }, [loadTabs]);
-
-  const handleTabClosed = useCallback((closedTab: Tab) => {
-    setTabs((prev) => prev.filter((t) => t.key() !== closedTab.key()));
-  }, []);
+  const { data: tabs = [], isLoading, error, errorView, revalidate } = useTabSearch();
 
   const playingTabs = useMemo(() => tabs.filter((t) => t.audio === "playing"), [tabs]);
 
@@ -71,7 +42,9 @@ export default function Command() {
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search open Edge tabs...">
-      {!isLoading && tabs.length === 0 ? (
+      {error ? (
+        <ErrorEmptyView title="Couldn't Load Open Tabs" error={error} onRetry={revalidate} />
+      ) : !isLoading && tabs.length === 0 ? (
         <List.EmptyView
           icon={Icon.Globe}
           title="No Open Tabs"
@@ -82,13 +55,7 @@ export default function Command() {
           {playingTabs.length > 0 ? (
             <List.Section title="Playing Audio" subtitle={`${playingTabs.length}`}>
               {playingTabs.map((tab) => (
-                <EdgeListItems.TabList
-                  key={`audio-${tab.key()}`}
-                  tab={tab}
-                  allTabs={tabs}
-                  onTabClosed={handleTabClosed}
-                  onRefresh={loadTabs}
-                />
+                <EdgeListItems.TabList key={`audio-${tab.key()}`} tab={tab} allTabs={tabs} onRefresh={revalidate} />
               ))}
             </List.Section>
           ) : null}
@@ -105,25 +72,13 @@ export default function Command() {
                     subtitle={`${group.tabs.length} ${group.tabs.length === 1 ? "tab" : "tabs"}`}
                   >
                     {group.tabs.map((tab) => (
-                      <EdgeListItems.TabList
-                        key={tab.key()}
-                        tab={tab}
-                        allTabs={tabs}
-                        onTabClosed={handleTabClosed}
-                        onRefresh={loadTabs}
-                      />
+                      <EdgeListItems.TabList key={tab.key()} tab={tab} allTabs={tabs} onRefresh={revalidate} />
                     ))}
                   </List.Section>
                 );
               })
             : tabs.map((tab) => (
-                <EdgeListItems.TabList
-                  key={tab.key()}
-                  tab={tab}
-                  allTabs={tabs}
-                  onTabClosed={handleTabClosed}
-                  onRefresh={loadTabs}
-                />
+                <EdgeListItems.TabList key={tab.key()} tab={tab} allTabs={tabs} onRefresh={revalidate} />
               ))}
         </>
       )}

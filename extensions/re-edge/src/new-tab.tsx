@@ -51,7 +51,8 @@ export default function Command() {
       onSearchTextChange={setSearchText}
       isLoading={isLoading}
       throttle={true}
-      searchBarAccessory={<EdgeProfileDropdown onProfileSelected={revalidate} />}
+      searchBarPlaceholder="Search or open a new Microsoft Edge tab..."
+      searchBarAccessory={<EdgeProfileDropdown />}
     >
       <List.Section key="new-tab" title="New Tab">
         <List.Item
@@ -63,7 +64,7 @@ export default function Command() {
       {tabs && tabs.length > 0 ? (
         <List.Section key="open-tabs" title="Open Tabs - All">
           {tabs.map((tab) => (
-            <EdgeListItems.TabList key={tab.key()} tab={tab} />
+            <EdgeListItems.TabList key={tab.key()} tab={tab} allTabs={tabs} onRefresh={revalidate} />
           ))}
         </List.Section>
       ) : null}

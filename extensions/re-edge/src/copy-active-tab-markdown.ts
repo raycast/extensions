@@ -1,6 +1,6 @@
 import { Clipboard, showHUD, showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { getActiveTabInfo } from "./actions";
-import { DEFAULT_ERROR_TITLE } from "./constants";
 import { getApplicationName } from "./utils/appUtils";
 import { geNotInstalledMessage } from "./utils/messageUtils";
 
@@ -14,12 +14,13 @@ export default async function Command() {
     await toast.hide();
     await showHUD(`Copied Markdown: ${info.title}`);
   } catch (error: unknown) {
-    toast.style = Toast.Style.Failure;
-    toast.title = DEFAULT_ERROR_TITLE;
+    await toast.hide();
     if (error instanceof Error && error.message === geNotInstalledMessage()) {
-      toast.message = `${getApplicationName()} browser is not installed`;
+      await showFailureToast(new Error(`${getApplicationName()} browser is not installed`), {
+        title: "Couldn't copy active tab",
+      });
     } else {
-      toast.message = error instanceof Error ? error.message : String(error);
+      await showFailureToast(error, { title: "Couldn't copy active tab" });
     }
   }
 }

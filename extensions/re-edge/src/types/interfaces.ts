@@ -2,11 +2,6 @@ import { ReactNode } from "react";
 import { Icon, Image } from "@raycast/api";
 import { getFavicon } from "@raycast/utils";
 
-export interface Preferences {
-  readonly buildChoice: SettingsBuildChoice;
-  readonly openTabInProfile: SettingsProfileOpenBehaviour;
-}
-
 export enum SettingsBuildChoice {
   Stable = "stable",
   Dev = "dev",
@@ -23,8 +18,9 @@ export enum SettingsProfileOpenBehaviour {
 export interface SearchResult<T> {
   readonly isLoading: boolean;
   readonly errorView?: ReactNode;
+  readonly error?: Error;
   readonly data?: T[];
-  readonly revalidate?: (profileId: string) => void;
+  readonly revalidate?: () => void;
 }
 
 export interface HistoryEntry {
@@ -72,6 +68,7 @@ export class Tab {
     public readonly selected: boolean = false,
     public readonly audio: TabAudioState = "none",
     public readonly pinned: boolean = false,
+    public readonly urlVerified: boolean = false,
   ) {}
 
   key(): string {

@@ -33,7 +33,7 @@ function HistoryItem({
   );
 }
 
-function TabListItem(props: { tab: Tab; allTabs?: Tab[]; onTabClosed?: (tab: Tab) => void; onRefresh?: () => void }) {
+function TabListItem(props: { tab: Tab; allTabs?: Tab[]; onRefresh?: () => void }) {
   const { tab } = props;
   const accessories: List.Item.Accessory[] = [];
 
@@ -79,14 +79,7 @@ function TabListItem(props: { tab: Tab; allTabs?: Tab[]; onTabClosed?: (tab: Tab
       subtitle={tab.urlWithoutScheme()}
       keywords={keywords}
       accessories={accessories}
-      actions={
-        <EdgeActions.TabList
-          tab={tab}
-          allTabs={props.allTabs}
-          onTabClosed={props.onTabClosed}
-          onRefresh={props.onRefresh}
-        />
-      }
+      actions={<EdgeActions.TabList tab={tab} allTabs={props.allTabs} onRefresh={props.onRefresh} />}
       icon={tab.googleFavicon()}
     />
   );

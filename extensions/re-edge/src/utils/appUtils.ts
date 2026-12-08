@@ -3,7 +3,6 @@ import os from "os";
 import path from "path";
 import { getPreferenceValues } from "@raycast/api";
 import { ApplicationType } from "../types/enums";
-import { Preferences } from "../types/interfaces";
 
 export function getApplicationType(): ApplicationType {
   const { buildChoice } = getPreferenceValues<Preferences>();

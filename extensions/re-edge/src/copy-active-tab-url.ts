@@ -1,23 +1,24 @@
-import { Clipboard, showToast, Toast } from "@raycast/api";
+import { Clipboard, showHUD, showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { getActiveTabUrl } from "./actions";
-import { DEFAULT_ERROR_TITLE } from "./constants";
 import { getApplicationName } from "./utils/appUtils";
 import { geNotInstalledMessage } from "./utils/messageUtils";
 
 export default async function CopyActiveTabUrl() {
-  const toast = await showToast(Toast.Style.Animated, "Fetching URL");
+  const toast = await showToast(Toast.Style.Animated, "Fetching URL...");
   try {
     const url = await getActiveTabUrl();
     await Clipboard.copy(url);
-    toast.style = Toast.Style.Success;
-    toast.title = `Copied '${url}' to Clipboard`;
+    await toast.hide();
+    await showHUD(`Copied '${url}'`);
   } catch (error: unknown) {
-    toast.style = Toast.Style.Failure;
-    toast.title = DEFAULT_ERROR_TITLE;
+    await toast.hide();
     if (error instanceof Error && error.message === geNotInstalledMessage()) {
-      toast.message = `${getApplicationName()} browser is not installed`;
+      await showFailureToast(new Error(`${getApplicationName()} browser is not installed`), {
+        title: "Couldn't copy active tab URL",
+      });
     } else {
-      toast.message = error instanceof Error ? error.message : String(error);
+      await showFailureToast(error, { title: "Couldn't copy active tab URL" });
     }
   }
 }

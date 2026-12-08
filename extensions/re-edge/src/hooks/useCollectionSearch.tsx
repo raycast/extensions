@@ -1,6 +1,5 @@
 import * as fs from "fs";
 import { useSQL } from "@raycast/utils";
-import { NoCollectionsError } from "../components/error/NoCollectionsError";
 import { HistoryEntry, SearchResult } from "../types/interfaces";
 import { getCollectionsDbPath } from "../utils/pathUtils";
 import { useIsAppInstalled } from "./useIsAppInstalled";
@@ -35,24 +34,25 @@ export function useCollectionSearch(profile: string, query?: string): SearchResu
   const terms = query ? query.trim().split(/\s+/) : [];
   const queries = getCollectionQuery("items", "date_modified", terms);
   const dbPath = getCollectionsDbPath(profile);
-  const { errorView } = useIsAppInstalled();
+  const { isInstalled, errorView: notInstalledView } = useIsAppInstalled();
   const dbExists = fs.existsSync(dbPath);
 
-  const { data, isLoading, permissionView, revalidate } = useSQL<HistoryEntry>(dbPath, queries, {
-    execute: !errorView && dbExists,
+  const { data, isLoading, error, permissionView, revalidate } = useSQL<HistoryEntry>(dbPath, queries, {
+    execute: isInstalled && dbExists,
   });
 
-  if (errorView) {
-    return { isLoading: false, data: [], errorView };
+  if (!isInstalled) {
+    return { isLoading: false, data: [], errorView: notInstalledView };
   }
 
   if (!dbExists) {
-    return { isLoading: false, data: [], errorView: <NoCollectionsError /> };
+    return { isLoading: false, data: [], revalidate };
   }
 
   return {
     data: data?.map((d) => ({ ...d, url: extractCollectionUrl(d.url) })).filter((d) => d.url.length > 0),
     isLoading,
+    error,
     errorView: permissionView,
     revalidate,
   };
