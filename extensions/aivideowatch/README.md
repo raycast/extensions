@@ -2,14 +2,14 @@
 
 Compare live verified AI video output-second pricing (`$/sec`), audit multi-model platforms, and estimate real USD clip budgets directly from [Raycast](https://www.raycast.com) — powered by [AIVideoWatch](https://aivideowatch.com) with **zero API key required**.
 
-Track **90 AI video platforms** and **32 canonical models** — spotlighting **[Seedance 2.5](https://aivideowatch.com/models/seedance-2-5)**, **[HappyWan (Wan 4.0)](https://aivideowatch.com/models/happywan)**, and independent **[anti-deception billing audits](https://aivideowatch.com/methodology)**.
+Track **active AI video platforms** and **canonical models** — spotlighting **[Seedance 2.5](https://aivideowatch.com/models/seedance-2-5)**, **[HappyWan (Wan 4.0)](https://aivideowatch.com/models/happywan)**, and independent **[anti-deception billing audits](https://aivideowatch.com/methodology)**.
 
 ## Commands
 
 | Command | What You Can Do |
 | --- | --- |
-| **Compare AI Video Models** | Browse all 32 canonical video models, filter spotlight releases (`Seedance 2.5`, `HappyWan`), inspect cross-platform arbitrage spreads, and drill into cheapest verified retail and pay-per-second API hosts. |
-| **Search AI Video Platforms** | Filter 90 AI video platforms by category (Multi-Model Aggregators, Pay-Per-Second APIs, AI Video Studios, Hybrid Suites, Avatar/UGC), compare Value Scores, 1080p `$/sec`, and spot entry-tier lock flags. |
+| **Compare AI Video Models** | Browse all active canonical video models, filter spotlight releases (`Seedance 2.5`, `HappyWan`), inspect cross-platform arbitrage spreads, and drill into cheapest verified retail and pay-per-second API hosts. |
+| **Search AI Video Platforms** | Filter active AI video platforms by category (Multi-Model Aggregators, Pay-Per-Second APIs, AI Video Studios, Hybrid Suites, Avatar/UGC), compare Value Scores, 1080p `$/sec`, and spot entry-tier lock flags. |
 | **Clip Cost Calculator** | Pick any model, clip duration (whole seconds), clip count, resolution, and billing channel to calculate exact clip and batch USD totals plus savings versus the market median. |
 
 ## Setup & Privacy
