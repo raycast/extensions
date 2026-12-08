@@ -4,7 +4,7 @@
 
 - Shorten quota window labels (`7d`, `5h`, and compact Antigravity labels like `Claude/GPT 7d`) so inline limits and headers fit cleanly.
 - Order `7d` above `5h` across Details, Limits, and Overview while keeping model groups together (with Gemini limits at the top).
-- Connect missing-data gaps linearly in Forecast charts and plot idle/unobserved hours at `0` in Drain Rate charts.
+- Connect missing-data gaps linearly in Forecast charts and draw Drain Rate at `0` for hours without observations, including before history is available.
 
 ## [Fix Author Attribution] - 2026-10-29
 

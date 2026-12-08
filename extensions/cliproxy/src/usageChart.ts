@@ -86,7 +86,8 @@ export function usageChartSvg(input: ChartInput): string {
           : date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
     pieces.push(svgText(x(at), 278, label, 11, muted, "400", i === 0 ? "start" : i === 4 ? "end" : "middle"));
   }
-  const hasData = input.history.some((p) => p.value !== null) || (mode === "forecast" && input.projection);
+  const lastHistory = input.history.filter((p) => p.value !== null && p.at >= since && p.at <= now).at(-1);
+  const hasData = Boolean(lastHistory || (mode === "forecast" && input.projection));
   const draw = (points: Point[], dashed: boolean, nullAsZero = false) => {
     const visible = points
       .filter((point) => point.at >= since && point.at <= end)
@@ -107,12 +108,21 @@ export function usageChartSvg(input: ChartInput): string {
     if (visible.length === 1)
       pieces.push(`<circle cx="${x(visible[0].at)}" cy="${y(visible[0].value)}" r="3" fill="${accent}"/>`);
   };
-  const lastHistory = input.history.filter((p) => p.value !== null && p.at >= since && p.at <= now).at(-1);
   const historyPoints =
     mode === "forecast" && input.left !== null && lastHistory && lastHistory.at < now
       ? [...input.history, { at: now, value: input.left }]
       : input.history;
-  draw(historyPoints, false, mode === "drain" && Boolean(hasData));
+  if (mode === "drain" && !hasData && !input.historyError) {
+    draw(
+      [
+        { at: since, value: 0 },
+        { at: now, value: 0 },
+      ],
+      false,
+    );
+  } else {
+    draw(historyPoints, false, mode === "drain" && hasData);
+  }
   if (mode === "forecast") {
     pieces.push(
       `<line x1="${x(now)}" y1="${plotTop}" x2="${x(now)}" y2="254" stroke="${muted}" stroke-dasharray="2 4"/>`,
