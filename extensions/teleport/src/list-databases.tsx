@@ -414,12 +414,6 @@ export default function Command() {
                             }
                           />
                           <Action
-                            title="Change Database Client"
-                            shortcut={Keyboard.Shortcut.Common.OpenWith}
-                            icon={Icon.AppWindow}
-                            onAction={openExtensionPreferences}
-                          />
-                          <Action
                             title={list.has(name) ? "Unfavorite" : "Favorite"}
                             shortcut={{ modifiers: ["cmd", "shift"], key: "f" }}
                             icon={Icon.Star}

@@ -20,5 +20,23 @@ if [ -n "$ENVIRONMENT" ]; then
 fi
 
 tsh proxy db --port ${PORT} --tunnel $1 --db-user=$2 --db-name=$4 &
-sleep 5
+TSH_PID=$!
+
+# Another tunnel may have taken the port since it was found free: only open the
+# client once this tsh listens on it, so it never connects to another database.
+READY=0
+for _ in $(seq 1 20); do
+  if lsof -nP -iTCP:"${PORT}" -sTCP:LISTEN -t 2>/dev/null | grep -qx "${TSH_PID}"; then
+    READY=1
+    break
+  fi
+  kill -0 "${TSH_PID}" 2>/dev/null || break
+  sleep 0.5
+done
+if [ "${READY}" != 1 ]; then
+  kill "${TSH_PID}" 2>/dev/null
+  echo "The Teleport tunnel did not start." >&2
+  exit 1
+fi
+
 open "$3://$2@127.0.0.1:${PORT}/$4?${QUERY}"

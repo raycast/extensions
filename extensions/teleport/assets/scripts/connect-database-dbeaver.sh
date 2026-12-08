@@ -22,11 +22,13 @@ LOG="$(mktemp -t teleport-dbeaver)"
 nohup tsh proxy db --port "${PORT}" --tunnel "${CONNECTION}" --db-user="${USERNAME}" --db-name="${DATABASE}" >"${LOG}" 2>&1 &
 TSH_PID=$!
 
-# Wait for the tunnel to accept connections instead of sleeping blindly; stop
-# and report tsh's error if it exits or never listens.
+# Wait until this tsh listens on the port, instead of sleeping blindly. Another
+# tunnel may have taken the port since it was found free: checking that the
+# listener is this tsh makes sure DBeaver never connects to another database.
+# Stop and report tsh's error if it exits or never listens.
 READY=0
 for _ in $(seq 1 40); do
-  if (echo >/dev/tcp/localhost/$PORT) &>/dev/null; then
+  if lsof -nP -iTCP:"${PORT}" -sTCP:LISTEN -t 2>/dev/null | grep -qx "${TSH_PID}"; then
     READY=1
     break
   fi
