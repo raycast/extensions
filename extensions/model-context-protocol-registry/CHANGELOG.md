@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Aient Security Advisories] - {PR_MERGE_DATE}
+## [Add Aient Security Advisories] - 2026-12-08
 
 - Add a public, read-only MCP server for dependency advisories and CVE lookup. It connects over Streamable HTTP without credentials.
 
