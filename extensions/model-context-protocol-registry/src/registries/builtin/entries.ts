@@ -8,6 +8,20 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "spatial-compiler",
+    title: "Spatial Compiler",
+    description:
+      "Your agent gets fully simulated, engine-ready 3D in seconds, from one call. Compiles a .spc.toml spec into assets that load in Godot, three.js, Unity, and Unreal, for games, robotics, and ecommerce. Official server run by Applied Manifold. Hosted Streamable HTTP server at https://spatialcompiler.dev/mcp with a direct HTTP connection in Raycast and an mcp-remote fallback for other clients; OAuth sign-in, or an API key from the console. Get Free API Key at https://console.appliedmanifold.com.",
+    icon: "https://appliedmanifold.com/icon-512.png",
+    homepage: "https://appliedmanifold.com",
+    apiKeyUrl: "https://console.appliedmanifold.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://spatialcompiler.dev/mcp"],
+    },
+    remoteUrl: "https://spatialcompiler.dev/mcp",
+  },
+  {
     name: "fastero",
     title: "Fastero",
     description:
