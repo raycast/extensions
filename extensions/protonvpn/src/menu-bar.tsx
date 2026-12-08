@@ -5,16 +5,19 @@ import {
   LocalStorage,
   MenuBarExtra,
 } from "@raycast/api";
-import { useFrecencySorting, usePromise } from "@raycast/utils";
+import { useCachedPromise, useFrecencySorting } from "@raycast/utils";
 import {
   Server,
   bestServers,
   connect,
   connectedIp,
+  connecting,
   countryName,
   disconnect,
   flag,
+  flagIcon,
   loadColor,
+  onMenuBarChange,
   openConnect,
   recentCountries,
   serverByIp,
@@ -34,21 +37,26 @@ function since(time?: number) {
 }
 
 export default function Command() {
-  const { data, isLoading, revalidate } = usePromise(async () => {
-    const [servers, ip, recent, connectedAt] = await Promise.all([
+  // Cached, so the last state shows at once while the menu bar reloads.
+  const { data, isLoading, revalidate } = useCachedPromise(async () => {
+    const [servers, ip, recent, connectedAt, pending] = await Promise.all([
       bestServers().catch(() => [] as Server[]),
       connectedIp(),
       recentCountries(),
       LocalStorage.getItem<number>("connectedAt"),
+      connecting(),
     ]);
-    return {
-      servers,
-      ip,
-      recent,
-      connectedAt,
-      current: ip ? await serverByIp(ip) : undefined,
-    };
-  });
+    const current = ip ? await serverByIp(ip) : undefined;
+    const badge =
+      pending && pending !== current?.country
+        ? await flagIcon(pending, true).catch(() => undefined)
+        : current
+          ? await flagIcon(current.country).catch(() => undefined)
+          : undefined;
+    return { servers, ip, recent, connectedAt, current, badge };
+  }, []);
+  // Connecting or disconnecting from this menu redraws it in place.
+  onMenuBarChange(revalidate);
   const { data: sorted, visitItem } = useFrecencySorting(data?.servers ?? [], {
     key: (s) => s.country,
     namespace: "countries",
@@ -71,7 +79,6 @@ export default function Command() {
   );
   const go = (server: Server) => async () => {
     if (await connect(server)) visitItem(server);
-    revalidate();
   };
   const countryItem = (s: Server, shortcut?: Keyboard.Shortcut) => (
     <MenuBarExtra.Item
@@ -87,12 +94,15 @@ export default function Command() {
 
   return (
     <MenuBarExtra
-      // Proton VPN's own status glyph (from its app), with the country's flag beside it when connected.
-      icon={{
-        source: data?.ip ? "proton-on.png" : "proton-off.png",
-        tintColor: Color.PrimaryText,
-      }}
-      title={current ? flag(current.country) : undefined}
+      // Proton VPN's own glyph; the country's flag in its badge when connected (dimmed while connecting).
+      icon={
+        data?.badge
+          ? { source: data.badge }
+          : {
+              source: data?.ip ? "proton-on.png" : "proton-off.png",
+              tintColor: Color.PrimaryText,
+            }
+      }
       tooltip={
         current
           ? `Proton VPN: ${countryName(current.country)} · ${current.name}`
@@ -122,10 +132,7 @@ export default function Command() {
               icon={Icon.Stop}
               title="Disconnect"
               shortcut={{ modifiers: ["cmd"], key: "d" }}
-              onAction={async () => {
-                await disconnect();
-                revalidate();
-              }}
+              onAction={disconnect}
             />
           </>
         ) : (

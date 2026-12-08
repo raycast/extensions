@@ -18,7 +18,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { homedir, tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -101,10 +101,54 @@ const helper = (...args: string[]) =>
 /** IP of the connected server, or "" when off. */
 export const connectedIp = () => helper("status").catch(() => "");
 
-const refreshMenuBar = () =>
-  launchCommand({ name: "menu-bar", type: LaunchType.Background }).catch(
+/**
+ * Proton's menu bar glyph with the country's flag in its badge, for light and dark menu bars;
+ * dimmed while connecting. Drawn once per country by macOS (JavaScript for Automation), then cached.
+ */
+export async function flagIcon(country: string, dim = false) {
+  const dir = join(environment.supportPath, "icons");
+  const base = join(dir, `${country}${dim ? "-dim" : ""}-v3`);
+  const image = join(
+    environment.assetsPath,
+    `flags/${iso(country).toLowerCase()}.png`,
+  );
+  const icon = { light: `${base}-light.png`, dark: `${base}-dark.png` };
+  if (!existsSync(icon.light) || !existsSync(icon.dark)) {
+    await mkdir(dir, { recursive: true });
+    await run("/usr/bin/osascript", [
+      "-l",
+      "JavaScript",
+      join(environment.assetsPath, "flag-icon.js"),
+      join(environment.assetsPath, "proton-on.png"),
+      existsSync(image) ? image : flag(country),
+      base,
+      dim ? "1" : "0",
+    ]);
+  }
+  return icon;
+}
+
+/** The country being connected to, while it is (for 20 s at most, should a connect die). */
+export async function connecting() {
+  const saved = await LocalStorage.getItem<string>("connecting");
+  const pending = saved
+    ? (JSON.parse(saved) as { country: string; at: number })
+    : undefined;
+  return pending && Date.now() - pending.at < 20000
+    ? pending.country
+    : undefined;
+}
+
+// Redraws the menu bar. Inside the menu bar itself a relaunch would replace the running command
+// mid-connect, so there it only reloads its data.
+let redraw: (() => void) | undefined;
+export const onMenuBarChange = (callback: () => void) => (redraw = callback);
+const refreshMenuBar = async () => {
+  if (redraw) return redraw();
+  await launchCommand({ name: "menu-bar", type: LaunchType.Background }).catch(
     () => undefined,
   );
+};
 
 function reason(error: unknown) {
   const text = String((error as { stderr?: string }).stderr || error);
@@ -123,8 +167,15 @@ export async function connect(server: Server) {
     title: `Connecting to ${where}…`,
     message: server.name,
   });
+  // The menu bar shows the country dimmed right away, while the tunnel comes up.
+  await LocalStorage.setItem(
+    "connecting",
+    JSON.stringify({ country: server.country, at: Date.now() }),
+  );
+  refreshMenuBar();
   try {
     await helper("up", server.ip, server.key);
+    await LocalStorage.removeItem("connecting");
     await LocalStorage.setItem("connectedAt", Date.now());
     const recent = await recentCountries();
     await LocalStorage.setItem(
@@ -142,6 +193,8 @@ export async function connect(server: Server) {
     );
     return true;
   } catch (error) {
+    await LocalStorage.removeItem("connecting");
+    await refreshMenuBar();
     toast.style = Toast.Style.Failure;
     toast.title = `Couldn't connect to ${countryName(server.country)}`;
     toast.message = reason(error);
