@@ -232,6 +232,7 @@ export function ThreadReaderView({
   const [spoilersMode, setSpoilersMode] = useState<SpoilersMode>(() => mippedClient.getDefaultSpoilersMode());
   const sessionVersion = useSessionVersion();
   const abortable = useRef<AbortController | undefined>(undefined);
+  const resolvedThreadRef = useRef<{ forRef: string; url: string } | null>(null);
 
   const pageKey = pageMode.kind === "page" ? `p:${pageMode.page}` : pageMode.kind === "latest" ? "latest" : "initial";
   const requestKey = `${String(threadRef)}|${pageKey}|${sessionVersion}`;
@@ -239,17 +240,23 @@ export function ThreadReaderView({
 
   const { data, error, isLoading, revalidate } = usePromise(
     async (ref: string | number, modeKey: string, ver: number): Promise<{ key: string; bundle: ThreadPageBundle }> => {
-      const key = `${String(ref)}|${modeKey}|${ver}`;
+      const refStr = String(ref);
+      const key = `${refStr}|${modeKey}|${ver}`;
       activeFetchKeyRef.current = key;
       const pageArg = modeKey.startsWith("p:") ? Number(modeKey.slice(2)) : undefined;
       const latestArg = modeKey === "latest";
+      const canonicalRef =
+        modeKey !== "initial" && resolvedThreadRef.current?.forRef === refStr ? resolvedThreadRef.current.url : ref;
       const bundle = await mippedClient.fetchThreadPage({
-        threadRef: ref,
+        threadRef: canonicalRef,
         ...(pageArg !== undefined ? { page: pageArg } : {}),
         ...(latestArg ? { latest: true } : {}),
         spoilersMode: mippedClient.getDefaultSpoilersMode(),
         signal: abortable.current?.signal,
       });
+      if (bundle.info.url.includes("/threads/")) {
+        resolvedThreadRef.current = { forRef: refStr, url: bundle.info.url };
+      }
       return { key, bundle };
     },
     [threadRef, pageKey, sessionVersion],

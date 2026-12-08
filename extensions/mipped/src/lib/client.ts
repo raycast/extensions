@@ -58,6 +58,15 @@ import {
 const CATEGORIES_MEM_TTL_MS = 10 * 60 * 1000;
 const SEARCH_URL_CACHE_TTL_MS = 5 * 60 * 1000;
 const MAX_SEARCH_CACHE_ENTRIES = 24;
+const MAX_POST_THREAD_CACHE_ENTRIES = 64;
+
+function safeDecodePathSegment(raw: string): string {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
 
 export interface ThreadPageBundle {
   html: string;
@@ -90,6 +99,7 @@ export class MippedClient {
   private inFlightCategories: Promise<ForumCategory[]> | null = null;
   private categoriesMemCache: { items: ForumCategory[]; expiresAt: number } | null = null;
   private searchUrlCache = new Map<string, { searchUrl: string; expiresAt: number }>();
+  private postThreadUrlCache = new Map<number, string>();
 
   getDefaultSpoilersMode(): SpoilersMode {
     try {
@@ -632,11 +642,9 @@ export class MippedClient {
     page = 1,
     signal?: AbortSignal,
   ): Promise<{ tag: string; page: number; total_pages: number; items: SearchItem[] }> {
-    const slug = tagSlug.trim().replace(/^\/+|\/+$/g, "");
-    const url =
-      page > 1
-        ? `${FORUM_BASE}tags/${encodeURIComponent(slug)}/page-${page}`
-        : `${FORUM_BASE}tags/${encodeURIComponent(slug)}/`;
+    const slug = safeDecodePathSegment(tagSlug.trim().replace(/^\/+|\/+$/g, ""));
+    const encodedSlug = encodeURIComponent(slug);
+    const url = page > 1 ? `${FORUM_BASE}tags/${encodedSlug}/page-${page}` : `${FORUM_BASE}tags/${encodedSlug}/`;
     const { html } = await this.fetchHtmlInternal(url, { signal });
     const parsed = parseSearchResults(html);
     return {
@@ -649,6 +657,15 @@ export class MippedClient {
 
   // ── 3. Thread Reading & Search ────────────────────────────────────────────
 
+  private rememberPostThreadUrl(postId: number | undefined, canonicalUrl: string): void {
+    if (!postId || !canonicalUrl.includes("/threads/")) return;
+    if (this.postThreadUrlCache.size >= MAX_POST_THREAD_CACHE_ENTRIES && !this.postThreadUrlCache.has(postId)) {
+      const oldestKey = this.postThreadUrlCache.keys().next().value;
+      if (oldestKey !== undefined) this.postThreadUrlCache.delete(oldestKey);
+    }
+    this.postThreadUrlCache.set(postId, canonicalUrl);
+  }
+
   async fetchThreadPage(opts: {
     threadRef: string | number;
     page?: number;
@@ -657,20 +674,57 @@ export class MippedClient {
     signal?: AbortSignal;
   }): Promise<ThreadPageBundle> {
     const norm = normalizeThreadRef(opts.threadRef);
+    const spoilersMode = opts.spoilersMode ?? this.getDefaultSpoilersMode();
+    const isPostOnlyRef = Boolean(norm.postId) && !norm.threadId;
+
+    let baseUrl = norm.url;
+    if (isPostOnlyRef && norm.postId) {
+      const cachedCanonical = this.postThreadUrlCache.get(norm.postId);
+      if (cachedCanonical) {
+        baseUrl = cachedCanonical;
+      } else if (opts.page !== undefined || opts.latest) {
+        // Resolve the post permalink once to discover its canonical thread URL before paginating.
+        const initialRes = await this.fetchHtmlInternal(`${FORUM_BASE}posts/${norm.postId}/`, { signal: opts.signal });
+        const initialParsed = parseThreadPage(initialRes.html, initialRes.finalUrl, {
+          includeQuotes: true,
+          includeAuthorStats: true,
+          spoilersMode,
+          maxPostLength: 0,
+        });
+        this.rememberPostThreadUrl(norm.postId, initialParsed.info.url);
+        if (initialParsed.info.url.includes("/threads/")) {
+          baseUrl = initialParsed.info.url;
+          const alreadyAtTarget =
+            (opts.page !== undefined && initialParsed.info.current_page === Math.max(1, opts.page)) ||
+            (Boolean(opts.latest) && initialParsed.info.current_page >= initialParsed.info.total_pages);
+          if (alreadyAtTarget) {
+            return {
+              html: initialRes.html,
+              finalUrl: initialRes.finalUrl,
+              info: initialParsed.info,
+              posts: initialParsed.posts,
+              loggedIn: initialRes.loggedIn,
+            };
+          }
+        }
+      }
+    }
+
     const usePostRedirect = Boolean(norm.postId) && opts.page === undefined && norm.page === undefined && !opts.latest;
     const targetUrl = usePostRedirect
       ? `${FORUM_BASE}posts/${norm.postId}/`
       : opts.latest
-        ? `${norm.url.replace(/\/+$/, "")}/latest`
-        : buildThreadPageUrl(norm.url, Math.max(1, opts.page ?? norm.page ?? 1));
+        ? `${baseUrl.replace(/\/+$/, "")}/latest`
+        : buildThreadPageUrl(baseUrl, Math.max(1, opts.page ?? norm.page ?? 1));
 
     const { html, finalUrl, loggedIn } = await this.fetchHtmlInternal(targetUrl, { signal: opts.signal });
     const parsed = parseThreadPage(html, finalUrl, {
       includeQuotes: true,
       includeAuthorStats: true,
-      spoilersMode: opts.spoilersMode ?? this.getDefaultSpoilersMode(),
+      spoilersMode,
       maxPostLength: 0,
     });
+    this.rememberPostThreadUrl(norm.postId, parsed.info.url);
 
     return {
       html,

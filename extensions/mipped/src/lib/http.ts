@@ -150,6 +150,7 @@ export class MippedHttp {
   private rotatedOverlay = new Map<string, CookieEntry>();
   private sessionFingerprint = "";
   private sourceFp = "none";
+  private sessionGeneration = 0;
   private userAgent = getDefaultUserAgent();
   private proxyUrl: URL | null = null;
   private proxyUrlRaw = "";
@@ -170,6 +171,7 @@ export class MippedHttp {
       return false;
     }
 
+    this.sessionGeneration += 1;
     this.sessionFingerprint = resolved.fingerprint;
     this.sourceFp = resolved.sourceFp;
     this.jar.clear();
@@ -209,7 +211,13 @@ export class MippedHttp {
     return pairs.join("; ");
   }
 
-  private absorbSetCookies(headers: Record<string, string | string[]>, hostname: string, urlStr: string): void {
+  private absorbSetCookies(
+    headers: Record<string, string | string[]>,
+    hostname: string,
+    urlStr: string,
+    requestGeneration?: number,
+  ): void {
+    if (requestGeneration !== undefined && requestGeneration !== this.sessionGeneration) return;
     if (!isMippedCookieHost(hostname)) return;
     const rawList = headers["set-cookie"];
     if (!rawList) return;
@@ -260,8 +268,10 @@ export class MippedHttp {
     }
 
     if (mutated && this.sourceFp && this.sourceFp !== "none") {
+      const overlayFp = this.sourceFp;
+      const overlaySnapshot = Array.from(this.rotatedOverlay.values());
       // Persist rotated cookies asynchronously into encrypted LocalStorage overlay keyed by sourceFp.
-      void saveRotatedCookieOverlay(this.sourceFp, Array.from(this.rotatedOverlay.values())).catch(() => {
+      void saveRotatedCookieOverlay(overlayFp, overlaySnapshot).catch(() => {
         // Ignore overlay write errors so live network calls stay resilient.
       });
     }
@@ -682,6 +692,7 @@ export class MippedHttp {
       }
 
       const deadline = Date.now() + timeoutMs;
+      const attemptGeneration = this.sessionGeneration;
       let currentUrl = initialUrl.toString();
       let currentMethod: "GET" | "POST" = method;
       let currentBody = bodyBuf;
@@ -701,7 +712,7 @@ export class MippedHttp {
             signal: opts.signal,
           });
 
-          this.absorbSetCookies(raw.headers, targetUrl.hostname, currentUrl);
+          this.absorbSetCookies(raw.headers, targetUrl.hostname, currentUrl, attemptGeneration);
 
           const locationHeader = headerString(raw.headers, "location").trim() || undefined;
           const isRedirect =

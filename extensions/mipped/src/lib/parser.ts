@@ -1282,6 +1282,14 @@ export function parseBookmarksPage(html: string): { bookmarks: BookmarkItem[]; t
   return { bookmarks, total_pages: parseMaxPage($, 1) };
 }
 
+function safeDecodeSlug(raw: string): string {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
 export function parseTagsPage(html: string): TagSummary[] {
   const $ = cheerio.load(html);
   const tags: TagSummary[] = [];
@@ -1290,9 +1298,9 @@ export function parseTagsPage(html: string): TagSummary[] {
     const href = $(a).attr("href") || "";
     const m = href.match(/\/f\/tags\/([^/?#]+)/);
     if (!m) return;
-    const slug = m[1];
+    const slug = safeDecodeSlug(m[1]).trim();
     const tag = cleanWs($(a).text());
-    if (!tag || seen.has(slug)) return;
+    if (!tag || !slug || seen.has(slug)) return;
     seen.add(slug);
     tags.push({ tag, slug, url: absolutizeUrl(href) });
   });
