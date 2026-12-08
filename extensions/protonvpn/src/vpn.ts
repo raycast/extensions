@@ -162,11 +162,15 @@ function reason(error: unknown) {
 /** Connects, reporting progress and failure itself; resolves to whether it connected. */
 export async function connect(server: Server) {
   const where = `${flag(server.country)} ${countryName(server.country)}`;
-  const toast = await showToast({
-    style: Toast.Style.Animated,
-    title: `Connecting to ${where}…`,
-    message: server.name,
-  });
+  // A menu bar launched in the background can't show toasts; its icon shows the progress instead.
+  const toast =
+    environment.launchType === LaunchType.Background
+      ? undefined
+      : await showToast({
+          style: Toast.Style.Animated,
+          title: `Connecting to ${where}…`,
+          message: server.name,
+        });
   // The menu bar shows the country dimmed right away, while the tunnel comes up.
   await LocalStorage.setItem(
     "connecting",
@@ -195,9 +199,13 @@ export async function connect(server: Server) {
   } catch (error) {
     await LocalStorage.removeItem("connecting");
     await refreshMenuBar();
-    toast.style = Toast.Style.Failure;
-    toast.title = `Couldn't connect to ${countryName(server.country)}`;
-    toast.message = reason(error);
+    const title = `Couldn't connect to ${countryName(server.country)}`;
+    if (!toast) await showHUD(`${title}: ${reason(error)}`);
+    else {
+      toast.style = Toast.Style.Failure;
+      toast.title = title;
+      toast.message = reason(error);
+    }
     return false;
   }
 }
