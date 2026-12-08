@@ -18,7 +18,7 @@ import {
 
 export default function PullRequests() {
   const { filters, change, selected } = useFilters();
-  const { snapshot, loading, run, problem } = useMonitor();
+  const { snapshot, loading, run, problem, markReviewOpened } = useMonitor();
   const { visibility, toggles } = useReviewVisibility(filters.draft, () => change("draft", ""));
   const [search, setSearch] = useState("");
   const defaultApplied = useRef(false);
@@ -114,7 +114,11 @@ export default function PullRequests() {
               ]}
               actions={
                 <ActionPanel>
-                  <Action.OpenInBrowser title="Review in Azure DevOps" url={pr.url} />
+                  <Action.OpenInBrowser
+                    title="Review in Azure DevOps"
+                    url={pr.url}
+                    onOpen={() => void markReviewOpened(pr.key)}
+                  />
                   {core}
                 </ActionPanel>
               }

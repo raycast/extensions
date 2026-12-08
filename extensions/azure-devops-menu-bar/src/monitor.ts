@@ -24,6 +24,7 @@ export interface Snapshot extends PipelineData {
   updated: number;
   reviews: Review[];
   newReviewKeys?: string[];
+  newReviewExpires?: Record<string, number>;
   projectUrl: string;
   approvalQueueVersion?: number;
 }
@@ -31,6 +32,7 @@ export interface Snapshot extends PipelineData {
 interface Event {
   fingerprint: string;
   kind: EventKind;
+  detail?: string;
   source?: "approvals" | "release";
   finishedAt?: string;
 }
@@ -54,6 +56,7 @@ export function eventsIn(snapshot: Snapshot): Event[] {
         ? [
             {
               kind: row.event,
+              detail: `${row.title.startsWith(row.pipeline) ? row.title : `${row.pipeline}: ${row.title}`} (${row.state})`,
               fingerprint: requestSignature(row),
               source: row.key.startsWith("approval:")
                 ? "approvals"
@@ -169,6 +172,12 @@ export class Store {
     return typeof row?.data === "string" ? (JSON.parse(row.data) as Stored) : undefined;
   }
 
+  updateCached(tag: string, value: Stored) {
+    this.#db
+      .prepare("UPDATE snapshots SET data = ? WHERE scope = (SELECT scope FROM auth WHERE tag = ?)")
+      .run(JSON.stringify(value), tag);
+  }
+
   snapshot(scope: string) {
     return this.#read<Stored>("snapshots", scope);
   }
@@ -197,7 +206,41 @@ const busy = (error: unknown) =>
   typeof error.errcode === "number" &&
   [5, 6].includes(error.errcode & 0xff);
 
-function visibleSnapshot(snapshot: Snapshot | undefined) {
+export function expireNewReviews(snapshot: Snapshot, now = Date.now()): Snapshot {
+  const keys = snapshot.newReviewKeys?.filter((key) => (snapshot.newReviewExpires?.[key] ?? Infinity) > now);
+  if (
+    snapshot.newReviewKeys?.length !== 0 &&
+    keys?.length === snapshot.newReviewKeys?.length &&
+    Object.keys(snapshot.newReviewExpires ?? {}).every((key) => keys?.includes(key))
+  )
+    return snapshot;
+  const rest = { ...snapshot };
+  delete rest.newReviewKeys;
+  delete rest.newReviewExpires;
+  return {
+    ...rest,
+    ...(keys?.length && {
+      newReviewKeys: keys,
+      newReviewExpires: Object.fromEntries(
+        keys.flatMap((key) => (snapshot.newReviewExpires?.[key] ? [[key, snapshot.newReviewExpires[key]]] : [])),
+      ),
+    }),
+  };
+}
+
+function observeNewReviews(snapshot: Snapshot, now: number): Snapshot {
+  const current = expireNewReviews(snapshot, now);
+  if (!current.newReviewKeys?.length) return current;
+  return {
+    ...current,
+    newReviewExpires: Object.fromEntries(
+      current.newReviewKeys.map((key) => [key, current.newReviewExpires?.[key] ?? now + 5 * 60_000]),
+    ),
+  };
+}
+
+function visibleSnapshot(snapshot: Snapshot | undefined, now = Date.now()) {
+  if (snapshot) snapshot = expireNewReviews(snapshot, now);
   if (!snapshot || snapshot.approvalQueueVersion === approvalQueueVersion) return snapshot;
   return {
     ...snapshot,
@@ -206,18 +249,70 @@ function visibleSnapshot(snapshot: Snapshot | undefined) {
   };
 }
 
-export function readCachedSnapshot(folder: string, prefs: Prefs): Result {
+export function readCachedSnapshot(folder: string, prefs: Prefs, now = Date.now()): Result {
   let store: Store | undefined;
   try {
     const { pat, snapshotScope } = configure(prefs);
     if (!statSync(join(folder, storeFile), { throwIfNoEntry: false })) return {};
     store = new Store(folder, { readOnly: true });
     const tag = store.authTag(snapshotScope, pat, false);
-    return { snapshot: visibleSnapshot(tag ? store.cached(tag)?.snapshot : undefined) };
+    return { snapshot: visibleSnapshot(tag ? store.cached(tag)?.snapshot : undefined, now) };
   } catch (error) {
     return { problem: error instanceof UserError ? error.message : "Local monitor state could not be read." };
   } finally {
     store?.close();
+  }
+}
+
+export async function acknowledgeNewReviews(
+  folder: string,
+  prefs: Prefs,
+  key?: string,
+  clock = Date.now,
+): Promise<Result> {
+  let store: Store | undefined;
+  let transaction = false;
+  try {
+    const { pat, snapshotScope } = configure(prefs);
+    if (!statSync(join(folder, storeFile), { throwIfNoEntry: false })) return {};
+    const deadline = performance.now() + refreshLockWaitMs;
+    for (;;) {
+      try {
+        store ??= new Store(folder);
+        store.begin();
+        transaction = true;
+        break;
+      } catch (error) {
+        if (!busy(error) || performance.now() >= deadline) throw error;
+        await delay(250);
+      }
+    }
+    const tag = store.authTag(snapshotScope, pat, false);
+    const cached = tag ? store.cached(tag) : undefined;
+    if (!tag || !cached) return {};
+    const now = clock();
+    const snapshot =
+      key === undefined
+        ? observeNewReviews(cached.snapshot, now)
+        : expireNewReviews(
+            { ...cached.snapshot, newReviewKeys: cached.snapshot.newReviewKeys?.filter((value) => value !== key) },
+            now,
+          );
+    store.updateCached(tag, { ...cached, snapshot });
+    store.finish(true);
+    transaction = false;
+    return { snapshot: visibleSnapshot(snapshot, now) };
+  } catch (error) {
+    return {
+      problem:
+        error instanceof UserError ? error.message : "Could not save NEW pull request badges. Try again shortly.",
+    };
+  } finally {
+    try {
+      if (transaction) store?.finish(false);
+    } finally {
+      store?.close();
+    }
   }
 }
 
@@ -230,6 +325,7 @@ export async function refresh(
     clock?: () => number;
     onCached?: (snapshot: Snapshot | undefined) => void;
     reuseOverlappingRefresh?: boolean;
+    observeNewReviews?: boolean;
   } = {},
 ): Promise<Result> {
   let store: Store | undefined;
@@ -252,12 +348,12 @@ export async function refresh(
         if (waitingSince === undefined) {
           waitingSince = clock();
           retryUntil = performance.now() + refreshLockWaitMs;
-          fallback = readCachedSnapshot(folder, prefs).snapshot;
+          fallback = readCachedSnapshot(folder, prefs, clock()).snapshot;
           options.onCached?.(fallback);
         }
         if (performance.now() >= retryUntil) {
           return {
-            snapshot: readCachedSnapshot(folder, prefs).snapshot,
+            snapshot: readCachedSnapshot(folder, prefs, clock()).snapshot,
             problem: "The other refresh did not finish in time. Try again shortly.",
           };
         }
@@ -267,7 +363,7 @@ export async function refresh(
     tag = store.authTag(config.snapshotScope, pat);
     if (!tag) throw new UserError("Could not establish the local credential binding.");
     const cached = store.cached(tag);
-    fallback = visibleSnapshot(cached?.snapshot);
+    fallback = visibleSnapshot(cached?.snapshot, clock());
     const start = clock();
     const elapsed = start - (cached?.refreshStarted ?? cached?.snapshot.updated ?? 0);
     if (
@@ -276,8 +372,16 @@ export async function refresh(
       cached.snapshot.reviews.every((pr) => pr.requiredChecks !== undefined) &&
       ((scheduled && elapsed >= 0 && elapsed < config.refreshMs) ||
         (options.reuseOverlappingRefresh && waitingSince !== undefined && cached.snapshot.updated >= waitingSince))
-    )
-      return { snapshot: cached.snapshot };
+    ) {
+      if (options.observeNewReviews) {
+        const snapshot = observeNewReviews(cached.snapshot, clock());
+        store.updateCached(tag, { ...cached, snapshot });
+        store.finish(true);
+        transaction = false;
+        return { snapshot: visibleSnapshot(snapshot, clock()) };
+      }
+      return { snapshot: fallback };
+    }
     options.onCached?.(fallback);
     store.startRefresh();
     const requests = new RequestPool();
@@ -287,7 +391,7 @@ export async function refresh(
     const scope = digest(JSON.stringify([config.scope, userKey]));
     const snapshotKey = digest(JSON.stringify([config.snapshotScope, userKey]));
     const prior = store.snapshot(snapshotKey);
-    fallback = cached ? visibleSnapshot(prior?.snapshot) : undefined;
+    fallback = cached ? visibleSnapshot(prior?.snapshot, clock()) : undefined;
     const cachedGroups = store.groups(userKey);
     let groupData: Memberships;
     if (cachedGroups && cached && cachedGroups.expires > start && cachedGroups.expires - start <= 30 * 60_000) {
@@ -339,8 +443,11 @@ export async function refresh(
     );
     const before = cached ? prior?.snapshot : undefined;
     const knownReviews = before ? new Set(before.reviews.map(({ key }) => key)) : undefined;
-    const newReviewKeys = knownReviews ? reviewRows.map(({ key }) => key).filter((key) => !knownReviews.has(key)) : [];
-    const snapshot: Snapshot = {
+    const pendingReviews = new Set(before ? expireNewReviews(before, clock()).newReviewKeys : []);
+    const newReviewKeys = knownReviews
+      ? reviewRows.map(({ key }) => key).filter((key) => pendingReviews.has(key) || !knownReviews.has(key))
+      : [];
+    let snapshot: Snapshot = {
       ...pipelineData,
       notes: [
         ...pipelineData.notes,
@@ -350,9 +457,17 @@ export async function refresh(
       updated: clock(),
       reviews: reviewRows.sort((a, b) => Date.parse(b.date) - Date.parse(a.date)),
       ...(newReviewKeys.length && { newReviewKeys }),
+      ...(newReviewKeys.length && {
+        newReviewExpires: Object.fromEntries(
+          newReviewKeys.flatMap((key) =>
+            before?.newReviewExpires?.[key] ? [[key, before.newReviewExpires[key]]] : [],
+          ),
+        ),
+      }),
       projectUrl: config.projectRoot,
       approvalQueueVersion,
     };
+    if (options.observeNewReviews) snapshot = observeNewReviews(snapshot, clock());
     const events = transitions(
       before,
       snapshot,

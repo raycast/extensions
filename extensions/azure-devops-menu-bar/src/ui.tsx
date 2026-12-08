@@ -7,14 +7,15 @@ import {
   Icon,
   Keyboard,
   List,
+  open,
   openExtensionPreferences,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
-import { useCallback, useRef, useState } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { actionStates, type PipelineRow } from "./azure/pipelines.ts";
 import { needsReview, type Review, type ReviewVisibility } from "./azure/reviews.ts";
 import { demoSnapshot } from "./demo.ts";
-import { readCachedSnapshot, refresh, type Result } from "./monitor.ts";
+import { acknowledgeNewReviews, expireNewReviews, readCachedSnapshot, refresh, type Result } from "./monitor.ts";
 import { notify } from "./refresh-feedback.ts";
 
 function readMonitorSnapshot(): Result {
@@ -30,6 +31,27 @@ export function useMonitor(mode: "view" | "menu" | "background" = "view") {
   const [result, setResult] = useState<Result>(() => (mode === "view" ? {} : readMonitorSnapshot()));
   const active = useRef(false);
   const automatic = useRef(true);
+  const openedReviews = useRef(new Set<string>());
+  const visibleResult = useCallback((next: Result): Result => {
+    if (!next.snapshot) return next;
+    const snapshot = openedReviews.current.size
+      ? {
+          ...next.snapshot,
+          newReviewKeys: next.snapshot.newReviewKeys?.filter((key) => !openedReviews.current.has(key)),
+        }
+      : next.snapshot;
+    return { ...next, snapshot: expireNewReviews(snapshot) };
+  }, []);
+  useEffect(() => {
+    if (mode === "background") return;
+    const deadlines = Object.values(result.snapshot?.newReviewExpires ?? {});
+    if (!deadlines.length) return;
+    const timer = setTimeout(
+      () => setResult((current) => visibleResult(current)),
+      Math.max(0, Math.min(...deadlines) - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [result.snapshot, mode, visibleResult]);
   const { isLoading: loading, revalidate } = usePromise(
     async (currentMode: typeof mode): Promise<Result> => {
       active.current = true;
@@ -39,9 +61,15 @@ export function useMonitor(mode: "view" | "menu" | "background" = "view") {
         if (environment.isDevelopment && demoSnapshot) {
           return { snapshot: demoSnapshot };
         }
+        if (currentMode === "menu") {
+          const observed = await acknowledgeNewReviews(environment.supportPath, getPreferenceValues<Preferences>());
+          if (observed.problem) return observed;
+          if (observed.snapshot) setResult(visibleResult(observed));
+        }
         const next = await refresh(environment.supportPath, getPreferenceValues<Preferences>(), scheduled, {
-          onCached: (snapshot) => setResult({ snapshot }),
+          onCached: (snapshot) => setResult(visibleResult({ snapshot })),
           reuseOverlappingRefresh: currentMode !== "view",
+          observeNewReviews: currentMode === "menu",
         });
         if (next.events?.length) {
           try {
@@ -58,12 +86,32 @@ export function useMonitor(mode: "view" | "menu" | "background" = "view") {
       }
     },
     [mode],
-    { onData: setResult },
+    { onData: (next) => setResult(visibleResult(next)) },
   );
   const run = useCallback(() => {
     if (!active.current) return revalidate();
   }, [revalidate]);
-  return { ...result, loading, run };
+  async function markReviewOpened(key: string) {
+    openedReviews.current.add(key);
+    setResult((current) => visibleResult(current));
+    if (environment.isDevelopment && demoSnapshot) return;
+    try {
+      const saved = await acknowledgeNewReviews(environment.supportPath, getPreferenceValues<Preferences>(), key);
+      if (saved.problem) throw new Error(saved.problem);
+    } catch (error) {
+      await showFailureToast(error, { title: "Could Not Save NEW Badge" });
+    }
+  }
+  async function openReview(review: Pick<Review, "key" | "url">) {
+    try {
+      await open(review.url);
+    } catch (error) {
+      await showFailureToast(error, { title: "Could Not Open Pull Request" });
+      return;
+    }
+    await markReviewOpened(review.key);
+  }
+  return { ...result, loading, run, openReview, markReviewOpened };
 }
 
 export type Filters = Record<string, string>;

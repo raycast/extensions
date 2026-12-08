@@ -16,7 +16,7 @@ import { statusIcon, useReviewVisibility, useMonitor } from "./ui.tsx";
 
 export default function MenuBar() {
   const background = environment.launchType === LaunchType.Background;
-  const { snapshot, loading, problem } = useMonitor(background ? "background" : "menu");
+  const { snapshot, loading, problem, openReview } = useMonitor(background ? "background" : "menu");
   const { visibility, toggles } = useReviewVisibility();
   const requests = snapshot?.rows.filter((row) => actionStates.has(row.state) && row.kind !== "Pipeline") ?? [];
   const reviews = snapshot?.reviews.filter((pr) => matchesReviewVisibility(pr, visibility)) ?? [];
@@ -92,7 +92,7 @@ export default function MenuBar() {
                       key={pr.key}
                       title={[pr.title, ...badges.map(({ icon }) => icon)].join(" ")}
                       tooltip={badges.map(({ label }) => label).join(", ")}
-                      onAction={() => open(pr.url)}
+                      onAction={() => openReview(pr)}
                     />
                   );
                 })}

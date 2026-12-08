@@ -17,7 +17,15 @@ const eventNames: Record<EventKind, string> = {
 export async function notify(events: NonNullable<Result["events"]>, mode: "view" | "menu" | "background") {
   const counts = new Map<EventKind, number>();
   for (const event of events) counts.set(event.kind, (counts.get(event.kind) ?? 0) + 1);
-  const summary = [...counts].map(([kind, count]) => `${count} ${eventNames[kind]}`).join(", ");
+  const summary = [...counts]
+    .map(([kind, count]) => {
+      const details = events
+        .filter((event) => event.kind === kind)
+        .map((event) => event.detail)
+        .filter(Boolean);
+      return `${count} ${eventNames[kind]}${details.length ? `: ${details.join("; ")}` : ""}`;
+    })
+    .join(", ");
   if (mode === "view") {
     await showToast({ style: Toast.Style.Success, title: "Azure DevOps", message: summary });
   } else {
