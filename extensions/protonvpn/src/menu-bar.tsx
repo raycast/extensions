@@ -87,9 +87,9 @@ export default function Command() {
 
   return (
     <MenuBarExtra
-      // Proton-style glyph with an on/off badge; the country's flag beside it when connected.
+      // Proton VPN's own status glyph (from its app), with the country's flag beside it when connected.
       icon={{
-        source: data?.ip ? "vpn-on.png" : "vpn-off.png",
+        source: data?.ip ? "proton-on.png" : "proton-off.png",
         tintColor: Color.PrimaryText,
       }}
       title={current ? flag(current.country) : undefined}
