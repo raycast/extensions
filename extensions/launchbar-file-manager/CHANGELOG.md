@@ -1,5 +1,9 @@
 # LaunchBar File Manager Changelog
 
+## [Copy files to the clipboard] - {PR_MERGE_DATE}
+
+- Compress to ZIP no longer reads a file name that starts with `-` as a `zip` or `ditto` option
+
 ## [Initial release] - 2026-10-26
 
 - Browse the filesystem LaunchBar-style: `→` enters folders, `←` goes up, type to filter
