@@ -1,6 +1,6 @@
 # Capacities Changelog
 
-## [Revert Open Space switcher] - {PR_MERGE_DATE}
+## [Revert Open Space switcher] - 2026-12-08
 
 - Revert the native space switcher for Open Space. It did not confirm the selected space and fell back to the deep link after a delay, so Open Space again opens the space directly.
 - The proper fix should be on the Capacities resolver side, so a space link honors Settings → Editor → "When this space opens".
