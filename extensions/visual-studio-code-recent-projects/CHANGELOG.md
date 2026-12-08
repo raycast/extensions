@@ -6,7 +6,6 @@
 - List installed extensions and their versions, search the marketplace, and open extension pages in the browser.
 - Install and uninstall extensions after confirming the exact extension ID.
 - Search Command Palette entries with the Raycast for VS Code companion extension.
-- Update the Raycast API and utilities packages.
 
 ## [Add Grok Build] - 2026-12-07
 
