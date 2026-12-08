@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Agent Desk MCP Server] - {PR_MERGE_DATE}
+## [Add Agent Desk MCP Server] - 2026-12-08
 
 - Add Agent Desk by Yellow Stake to the official registry. It gives U.S. insurance agencies source-cited contact checks for manual calls, autodialed calls, and texts. Hosted Streamable HTTP with a direct connection in Raycast and an mcp-remote fallback for other clients.
 
