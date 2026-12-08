@@ -108,9 +108,7 @@ export function connectToDatabase(
 // DBeaver driver id (`<provider>:<driver>`) for each Teleport database protocol.
 const DBEAVER_DRIVERS = new Map<string, string>([
   ["postgres", "postgresql:postgres-jdbc"],
-  ["cockroachdb", "postgresql:postgres-cockroach-jdbc"],
   ["mysql", "mysql:mysql8"],
-  ["sqlserver", "sqlserver:microsoft"],
 ]);
 
 export const DBEAVER_BUNDLE_ID = "org.jkiss.dbeaver.core.product";
