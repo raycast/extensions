@@ -287,11 +287,11 @@ export default function SessionStatusCommand() {
       primaryAction: { title: "Clear Saved Cookies", style: Alert.ActionStyle.Destructive },
     });
     if (!confirmed) return;
+    const client = getWildberriesClient();
+    client.invalidateSession();
     await clearStoredSession();
     await clearCookieOverlay();
     await clearCooldownState();
-    const client = getWildberriesClient();
-    client.clearMemoryCache();
     await client.reloadSession();
     setLiveVerify(null);
     await showToast({ style: Toast.Style.Success, title: "Saved Session Cookies Cleared" });

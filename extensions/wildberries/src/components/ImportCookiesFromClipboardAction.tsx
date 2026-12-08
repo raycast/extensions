@@ -47,6 +47,8 @@ export function ImportCookiesFromClipboardAction({ onImported, shortcut }: Impor
         return;
       }
 
+      const client = getWildberriesClient();
+      client.invalidateSession();
       const nowIso = new Date().toISOString();
       await saveStoredSession({
         cookies: bundle.cookies,
@@ -62,7 +64,6 @@ export function ImportCookiesFromClipboardAction({ onImported, shortcut }: Impor
       await clearCookieOverlay();
       await clearCooldownState();
 
-      const client = getWildberriesClient();
       await client.reloadSession();
 
       const authed = isAuthenticatedSession({ cookies: bundle.cookies, bearerToken: bundle.bearerToken });

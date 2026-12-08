@@ -799,7 +799,13 @@ export default function MyWildberriesCommand() {
             {renderNoticesSection("Shopping Cart", currentPayload.data.warnings, "cart")}
             <List.Section
               title="Shopping Cart (Read-Only)"
-              subtitle={`${currentPayload.data.total_quantity} qty · WB Wallet ${formatRub(currentPayload.data.wallet_total_rub)} · Regular ${formatRub(currentPayload.data.total_rub)}`}
+              subtitle={
+                currentPayload.data.live_priced_items === 0
+                  ? `${currentPayload.data.total_quantity} qty · Live Prices Unavailable`
+                  : currentPayload.data.unpriced_items > 0
+                    ? `${currentPayload.data.total_quantity} qty · Partial Total (${currentPayload.data.live_priced_items}/${currentPayload.data.total_items} priced): WB Wallet ${formatRub(currentPayload.data.wallet_total_rub)} · Regular ${formatRub(currentPayload.data.total_rub)}`
+                    : `${currentPayload.data.total_quantity} qty · WB Wallet ${formatRub(currentPayload.data.wallet_total_rub)} · Regular ${formatRub(currentPayload.data.total_rub)}`
+              }
             >
               {currentPayload.data.items.map((item, idx) => (
                 <List.Item

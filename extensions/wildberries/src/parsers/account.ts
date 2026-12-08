@@ -118,8 +118,10 @@ export interface EnrichedCartResult {
   wallet_discount_pct: number;
   total_items: number;
   total_quantity: number;
-  total_rub: number;
-  wallet_total_rub: number;
+  live_priced_items: number;
+  unpriced_items: number;
+  total_rub: number | null;
+  wallet_total_rub: number | null;
   items: WbEnrichedCartItem[];
 }
 
@@ -678,6 +680,8 @@ export function buildEnrichedCart(
   let totalQty = 0;
   let totalRub = 0;
   let walletTotalRub = 0;
+  let livePricedItems = 0;
+  let unpricedItems = 0;
 
   for (const row of sync.items) {
     const prod = productsMap.get(row.nm_id);
@@ -712,6 +716,8 @@ export function buildEnrichedCart(
           availQty += asNonNegInt(asRecord(st)?.qty) ?? 0;
         }
         inStock = availQty > 0;
+      } else if (asPositiveInt(szRec.wh) !== null) {
+        inStock = true;
       } else if (allowProductFallback && prod) {
         availQty = asNonNegInt(prod.totalQuantity) ?? 0;
         inStock = availQty > 0;
@@ -724,7 +730,12 @@ export function buildEnrichedCart(
     const lineTotal = unitPrice !== undefined ? (round2(unitPrice * row.quantity) ?? undefined) : undefined;
     const walletLineTotal = walletUnit !== undefined ? (round2(walletUnit * row.quantity) ?? undefined) : undefined;
     totalQty += row.quantity;
-    if (lineTotal !== undefined) totalRub += lineTotal;
+    if (lineTotal !== undefined) {
+      livePricedItems += 1;
+      totalRub += lineTotal;
+    } else {
+      unpricedItems += 1;
+    }
     if (walletLineTotal !== undefined) walletTotalRub += walletLineTotal;
 
     const rawSize = cleanSingleLine(szRec?.name ?? szRec?.origName);
@@ -752,13 +763,16 @@ export function buildEnrichedCart(
     });
   }
 
+  const hasNoLivePrices = items.length > 0 && livePricedItems === 0;
   return withWarningsFirst(
     {
       wallet_discount_pct: walletDiscountPct,
       total_items: items.length,
       total_quantity: totalQty,
-      total_rub: round2(totalRub) ?? 0,
-      wallet_total_rub: round2(walletTotalRub) ?? 0,
+      live_priced_items: livePricedItems,
+      unpriced_items: unpricedItems,
+      total_rub: hasNoLivePrices ? null : (round2(totalRub) ?? 0),
+      wallet_total_rub: hasNoLivePrices ? null : (round2(walletTotalRub) ?? 0),
       items,
     },
     warnings,

@@ -311,6 +311,14 @@ function getApplicableCooldownScopes(
   return scopes;
 }
 
+interface RequestSessionSnapshot {
+  epoch: number;
+  source: ActiveCookieResolution["source"];
+  sourceFp: string;
+  importedAt?: string;
+  prefsKey: string;
+}
+
 interface MemoryCacheEntry {
   expiresAt: number;
   response: WbHttpResponse<unknown>;
@@ -410,6 +418,16 @@ export class WildberriesHttpClient {
       }
     }
     await this.reloadSession(signal);
+  }
+
+  /**
+   * Immediately invalidates the active session epoch before any cookie import/clear write
+   * so in-flight responses from older requests cannot overwrite fresh cookies or overlays.
+   */
+  invalidateSession(): void {
+    this.sessionEpoch += 1;
+    this.activePrefsKey = "";
+    this.memoryCache.clear();
   }
 
   clearMemoryCache(): void {
@@ -737,28 +755,48 @@ export class WildberriesHttpClient {
     return headers;
   }
 
-  private async persistMutatedCookies(expectedSessionEpoch: number): Promise<void> {
-    if (this.sessionEpoch !== expectedSessionEpoch) return;
+  private isSessionSnapshotCurrentSync(snapshot: RequestSessionSnapshot): boolean {
+    if (this.sessionEpoch !== snapshot.epoch) return false;
+    if ((this.activeResolution?.source ?? "none") !== snapshot.source) return false;
+    if ((this.activeResolution?.sourceFp ?? "") !== snapshot.sourceFp) return false;
+    if (this.activeResolution?.importedAt !== snapshot.importedAt) return false;
+    if (this.computePrefsKey(this.readPrefs()) !== snapshot.prefsKey) return false;
+    return true;
+  }
+
+  private async persistMutatedCookies(snapshot: RequestSessionSnapshot): Promise<void> {
+    if (!this.isSessionSnapshotCurrentSync(snapshot)) return;
     const res = this.activeResolution;
     if (!res) return;
     const cookies = this.cookieJar.toArray();
     const updatedBearer = getActiveBearerToken(cookies) || this.activeBearerToken;
-    this.activeBearerToken = updatedBearer;
 
     try {
       if (res.source === "local_storage") {
         const existing = await loadStoredSession();
-        if (this.sessionEpoch !== expectedSessionEpoch) return;
-        if (existing) {
-          await saveStoredSession({
-            ...existing,
-            cookies,
-            ...(updatedBearer ? { bearerToken: updatedBearer } : {}),
-            updatedAt: new Date().toISOString(),
-          });
+        if (!this.isSessionSnapshotCurrentSync(snapshot)) return;
+        const currentStamp = existing?.importedAt || existing?.updatedAt;
+        if (!existing || currentStamp !== snapshot.importedAt) {
+          // Another command imported or cleared LocalStorage while this request was in-flight
+          this.invalidateSession();
+          return;
         }
+        this.activeBearerToken = updatedBearer;
+        await saveStoredSession({
+          ...existing,
+          cookies,
+          ...(updatedBearer ? { bearerToken: updatedBearer } : {}),
+          updatedAt: new Date().toISOString(),
+        });
       } else if ((res.source === "preference" || res.source === "cookie_file") && res.sourceFp) {
-        if (this.sessionEpoch !== expectedSessionEpoch) return;
+        const liveRes = await resolveActiveCookies(this.readPrefs());
+        if (!this.isSessionSnapshotCurrentSync(snapshot)) return;
+        if (liveRes.source !== snapshot.source || liveRes.sourceFp !== snapshot.sourceFp) {
+          // Session source changed externally (e.g. clipboard import or updated Cookie File)
+          this.invalidateSession();
+          return;
+        }
+        this.activeBearerToken = updatedBearer;
         await saveCookieOverlay(res.sourceFp, cookies, updatedBearer);
       }
     } catch {
@@ -790,7 +828,13 @@ export class WildberriesHttpClient {
     if (opts.signal?.aborted) throw createAbortError(opts.signal);
 
     await this.ensureSessionLoaded(opts.signal);
-    const sessionVersion = this.sessionEpoch;
+    const requestSession: RequestSessionSnapshot = {
+      epoch: this.sessionEpoch,
+      source: this.activeResolution?.source ?? "none",
+      sourceFp: this.activeResolution?.sourceFp ?? "",
+      importedAt: this.activeResolution?.importedAt,
+      prefsKey: this.activePrefsKey,
+    };
 
     const method = (opts.method || "GET").trim().toUpperCase() as "GET" | "POST" | "HEAD";
     const initialParsed = assertAllowedWbUrl(opts.url);
@@ -874,7 +918,7 @@ export class WildberriesHttpClient {
         timeoutMs: opts.timeoutMs ?? DEFAULT_HTTP_TIMEOUT_MS,
         responseType,
         allowHttpStatuses: opts.allowHttpStatuses,
-        sessionVersion,
+        requestSession,
         signal: callerSignal,
       });
 
@@ -883,7 +927,12 @@ export class WildberriesHttpClient {
       const shared = wireCall(undefined);
       shared
         .then((res) => {
-          if (this.sessionEpoch === sessionVersion && opts.cacheTtlMs && opts.cacheTtlMs > 0 && res.status === 200) {
+          if (
+            this.isSessionSnapshotCurrentSync(requestSession) &&
+            opts.cacheTtlMs &&
+            opts.cacheTtlMs > 0 &&
+            res.status === 200
+          ) {
             this.setMemoryCache(dedupeKey, res as WbHttpResponse<unknown>, opts.cacheTtlMs);
           }
         })
@@ -914,7 +963,7 @@ export class WildberriesHttpClient {
     timeoutMs: number;
     responseType: "json" | "text";
     allowHttpStatuses?: readonly number[];
-    sessionVersion: number;
+    requestSession: RequestSessionSnapshot;
     signal?: AbortSignal;
   }): Promise<WbHttpResponse<T>> {
     await this.paceLane(params.lane, params.signal);
@@ -979,15 +1028,15 @@ export class WildberriesHttpClient {
         });
 
         if (
-          this.sessionEpoch === params.sessionVersion &&
+          this.isSessionSnapshotCurrentSync(params.requestSession) &&
           params.allowCookies !== false &&
           hopClass !== "cdn" &&
           hopClass !== "public_service" &&
           resp.rawSetCookies.length > 0
         ) {
           const absorbed = this.cookieJar.absorbResponseCookies(resp.rawSetCookies, currentUrl, resp.status);
-          if (absorbed.mutated && this.sessionEpoch === params.sessionVersion) {
-            await this.persistMutatedCookies(params.sessionVersion);
+          if (absorbed.mutated && this.isSessionSnapshotCurrentSync(params.requestSession)) {
+            await this.persistMutatedCookies(params.requestSession);
           }
         }
 
@@ -1025,7 +1074,7 @@ export class WildberriesHttpClient {
         const allowed = params.allowHttpStatuses?.includes(resp.status) ?? false;
 
         if (looksLikeWbaasChallenge(resp.status, resp.headers, snippet) && hopClass !== "cdn") {
-          if (this.sessionEpoch === params.sessionVersion) {
+          if (this.isSessionSnapshotCurrentSync(params.requestSession)) {
             await setCooldownState({
               cooldownMs: DEFAULT_WBAAS_COOLDOWN_MS,
               scope: "wbaas",
@@ -1052,7 +1101,7 @@ export class WildberriesHttpClient {
 
         if (resp.status === 429 && hopClass !== "cdn") {
           const retryMs = parseRetryAfterMs(resp.headers) ?? DEFAULT_RATE_LIMIT_COOLDOWN_MS;
-          if (this.sessionEpoch === params.sessionVersion) {
+          if (this.isSessionSnapshotCurrentSync(params.requestSession)) {
             await setCooldownState({
               cooldownMs: retryMs,
               scope: "rate_limit",
@@ -1078,7 +1127,7 @@ export class WildberriesHttpClient {
         }
 
         if (resp.status === 401 && params.requireAuth) {
-          if (this.sessionEpoch === params.sessionVersion) {
+          if (this.isSessionSnapshotCurrentSync(params.requestSession)) {
             await setCooldownState({
               cooldownMs: DEFAULT_AUTH_COOLDOWN_MS,
               scope: "auth",

@@ -86,6 +86,8 @@ export function SessionCookiesForm({ initialUserAgent = "", initialGeoDest, onSa
         const parsedDest = tryNormalizeGeoDest(values.geoDest);
         const mergedGeo = parsedDest !== null ? { ...(bundle.geo ?? {}), dest: parsedDest } : bundle.geo;
 
+        const client = getWildberriesClient();
+        client.invalidateSession();
         const nowIso = new Date().toISOString();
         await saveStoredSession({
           cookies: bundle.cookies,
@@ -101,7 +103,6 @@ export function SessionCookiesForm({ initialUserAgent = "", initialGeoDest, onSa
         await clearCookieOverlay();
         await clearCooldownState();
 
-        const client = getWildberriesClient();
         await client.reloadSession();
 
         const authed = isAuthenticatedSession({ cookies: bundle.cookies, bearerToken: bundle.bearerToken });
