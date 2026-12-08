@@ -1,5 +1,10 @@
 # Auto Quit App Changelog
 
+## [Fix Disable Auto Quit Sync] - {PR_MERGE_DATE}
+
+- Re-check the cached Auto Quit list before quitting each app so disabling Auto Quit for an app takes effect immediately even if a background sweep is in flight
+- Refresh the menu bar command after toggling an app when enabled, and match apps safely when `bundleId` is missing
+
 ## [Increase Interval] - 2024-10-01
 
 - Increase the minimum detection interval

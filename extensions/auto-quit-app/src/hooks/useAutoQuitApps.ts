@@ -13,7 +13,11 @@ export const useAutoQuitApps = (autoQuit: boolean = false) => {
         if (typeof quitAppsString == "string") {
           const quitApps: Application[] = JSON.parse(quitAppsString);
           // filter app that is installed
-          apps = allApps.filter((allApp) => quitApps.some((quitApp) => allApp.bundleId == quitApp.bundleId));
+          apps = allApps.filter((allApp) =>
+            quitApps.some((quitApp) =>
+              allApp.bundleId && quitApp.bundleId ? allApp.bundleId === quitApp.bundleId : allApp.path === quitApp.path,
+            ),
+          );
           // cache new data
           defaultCache.set(CacheKey.QUIT_APP, JSON.stringify(apps));
 

@@ -1,14 +1,29 @@
 import { Application, getFrontmostApplication } from "@raycast/api";
 import { runAppleScript } from "@raycast/utils";
+import { CacheKey, defaultCache } from "./constants";
+
+function isAppStillAutoQuitEnabled(app: Application): boolean {
+  try {
+    const raw = defaultCache.get(CacheKey.QUIT_APP);
+    if (typeof raw !== "string") return false;
+    const enabled: Application[] = JSON.parse(raw);
+    return enabled.some((item) => (item.bundleId && app.bundleId ? item.bundleId === app.bundleId : item.path === app.path));
+  } catch {
+    return false;
+  }
+}
 
 export async function scriptQuitAppsWithoutWindow(apps: Application[]) {
   for (let i = 0; i < apps.length; i++) {
     try {
-      const appName = apps[i].name;
+      const app = apps[i];
+      const appName = app.name;
       if (
+        isAppStillAutoQuitEnabled(app) &&
         (await scriptIsRunning(appName)) &&
         !(await isFrontmostApp(appName)) &&
-        !(await scriptGetAppWindow(appName))
+        !(await scriptGetAppWindow(appName)) &&
+        isAppStillAutoQuitEnabled(app)
       ) {
         const script = `
 tell application "${appName}"
