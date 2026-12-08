@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add four Creafex Lab MCP servers] - 2026-12-08
+
+- Add SimplePost, Simple Muscle, Simple Photo Gallery, and SimpleListen to the official registry. Each uses hosted Streamable HTTP with per-user OAuth, a native Raycast connection, and an `mcp-remote` fallback for other clients.
+
 ## [Add SummitScribe MCP Server] - 2026-12-08
 
 - Add SummitScribe, a hosted read-only MCP server for searching meeting notes, transcripts and action items. It connects over HTTP with OAuth sign-in.
