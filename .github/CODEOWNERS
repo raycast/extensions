@@ -212,6 +212,7 @@
 /extensions/awx-deploy                                              @AliHMIMS
 /extensions/axios-docs                                              @denizyoldas @xmok
 /extensions/aztu-lms                                                @yusifaliyevpro
+/extensions/azure-devops-menu-bar                                   @erwinc1
 /extensions/azure-icons                                             @tjduarte
 /extensions/azure-tts-raycast-extension                             @realiualex
 /extensions/baalda                                                  @owendavidprice
