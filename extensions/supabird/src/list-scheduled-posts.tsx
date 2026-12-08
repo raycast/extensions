@@ -1,11 +1,23 @@
-import { Action, ActionPanel, Alert, Color, Icon, Keyboard, List, Toast, confirmAlert, showToast } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Alert,
+  Color,
+  Icon,
+  Keyboard,
+  List,
+  Toast,
+  confirmAlert,
+  openExtensionPreferences,
+  showToast,
+} from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { NETWORK_LABELS, ScheduledPost, api, errorMessage } from "./api";
+import { NETWORK_LABELS, ScheduledPost, SupaBirdError, api, errorMessage } from "./api";
 
 type Page = { data: ScheduledPost[]; has_more: boolean; next_cursor: string | null };
 
 export default function Command() {
-  const { isLoading, data, pagination, revalidate, mutate } = usePromise(
+  const { isLoading, data, error, pagination, revalidate, mutate } = usePromise(
     () =>
       async ({ cursor }: { page: number; cursor?: string }) => {
         const { data } = await api<Page>("GET", "/posts/scheduled", { query: { limit: 25, cursor } });
@@ -47,12 +59,33 @@ export default function Command() {
   }
 
   return (
-    <List isLoading={isLoading} pagination={pagination} isShowingDetail>
-      <List.EmptyView
-        title="No Scheduled Posts"
-        description="Posts you schedule in SupaBird show up here."
-        icon={Icon.Calendar}
-      />
+    <List
+      isLoading={isLoading}
+      pagination={pagination}
+      isShowingDetail={!error}
+      searchBarPlaceholder="Search scheduled posts…"
+    >
+      {error ? (
+        <List.EmptyView
+          title="Could Not Load Scheduled Posts"
+          description={errorMessage(error)}
+          icon={Icon.ExclamationMark}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              {error instanceof SupaBirdError && error.status === 401 && (
+                <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+              )}
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <List.EmptyView
+          title="No Scheduled Posts"
+          description="Posts you schedule in SupaBird show up here."
+          icon={Icon.Calendar}
+        />
+      )}
       {(data ?? []).map((post) => (
         <List.Item
           key={post.id}

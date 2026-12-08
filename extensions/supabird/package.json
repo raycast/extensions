@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "supabird",
   "title": "SupaBird",
-  "description": "Schedule posts to X, LinkedIn, Threads and Bluesky, review and unschedule queued posts, and generate post ideas with your SupaBird account.",
+  "description": "Schedule posts to X, LinkedIn, Threads and Bluesky, review and unschedule queued posts, and generate post ideas with your SupaBird account. Requires a SupaBird Pro plan or trial.",
   "icon": "icon.png",
   "author": "supabird",
   "categories": [

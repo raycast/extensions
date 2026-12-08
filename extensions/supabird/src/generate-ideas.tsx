@@ -9,7 +9,7 @@ type Values = { source: string; creators: string; count: string; instructions: s
 function Ideas({ ideas }: { ideas: Idea[] }) {
   const { push } = useNavigation();
   return (
-    <List isShowingDetail navigationTitle="Post Ideas">
+    <List isShowingDetail navigationTitle="Post Ideas" searchBarPlaceholder="Search ideas…">
       {ideas.map((idea, index) => (
         <List.Item
           key={idea.id}

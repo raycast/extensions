@@ -5,10 +5,12 @@ import { NETWORK_LABELS, SocialSet, SupaBirdError, api, errorMessage, listSocial
 type PostResponse = { id: string; status: string; scheduled_at?: string };
 type Values = { text: string; networks: string[]; when: string; date: Date | null };
 
+const TEXT_NETWORKS = ["x", "linkedin", "threads", "bluesky"];
+
 function postableNetworks(set: SocialSet | undefined): string[] {
   if (!set) return [];
   const networks = set.socials
-    .filter((social) => !social.needs_reconnect && NETWORK_LABELS[social.network])
+    .filter((social) => !social.needs_reconnect && TEXT_NETWORKS.includes(social.network))
     .map((social) => social.network);
   return [...new Set(networks)];
 }

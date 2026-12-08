@@ -18,7 +18,7 @@ Schedule posts, manage your queue and generate post ideas with [SupaBird](https:
 
 ## Good to know
 
-- Instagram and TikTok posts need media. This extension sends text only, so schedule those in SupaBird.
+- Instagram and TikTok are not offered here because their posts need media. This extension sends text only, so schedule those in SupaBird.
 - If your account has several social sets, pick the one to post as in the form.
 - SupaBird limits the API to 60 requests per minute. Raycast shows the wait time if you hit the limit.
 
