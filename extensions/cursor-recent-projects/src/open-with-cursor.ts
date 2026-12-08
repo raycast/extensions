@@ -35,8 +35,7 @@ const getSelectedItems = async (): Promise<{ path: string }[]> => {
   return [];
 };
 
-const openWithCursor = (target: string) =>
-  isWindows ? openInCursor(target) : open(target, resolveCursorAppName());
+const openWithCursor = (target: string) => (isWindows ? openInCursor(target) : open(target, resolveCursorAppName()));
 
 export default async function main() {
   try {

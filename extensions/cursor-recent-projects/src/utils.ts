@@ -172,5 +172,5 @@ export function resolveCursorAppName(): string {
       return name;
     }
   }
-  return "Grok Build";
+  return "Cursor";
 }
