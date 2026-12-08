@@ -89,6 +89,14 @@ function family(key: string) {
   return key === "org" ? "user" : key;
 }
 
+/**
+ * Filter families the user has chosen a value for. An exclusion (`-user:someone`) only narrows the
+ * search, so it does not replace a preference or remembered filter of the same family.
+ */
+function chosenFamilies(tokens: Token[]) {
+  return new Set(tokens.flatMap((token) => (token.key && !token.negated ? [family(token.key)] : [])));
+}
+
 export interface SearchPreferences {
   users?: string;
   additionalFilters?: string;
@@ -101,7 +109,7 @@ export interface SearchPreferences {
  */
 export function buildSearchQuery(searchText: string, prefs: SearchPreferences, sort?: string): string {
   const typed = tokenize(searchText);
-  const typedFamilies = new Set(typed.flatMap((token) => (token.key ? [family(token.key)] : [])));
+  const typedFamilies = chosenFamilies(typed);
   const parts: string[] = [];
 
   const users = (prefs.users ?? "")
@@ -206,7 +214,7 @@ export function matchesFilters(
 
 /** `text` plus the remembered `filters`, skipping any filter `text` already sets for itself. */
 export function withFilters(text: string, filters: string): string {
-  const typedFamilies = new Set(tokenize(text).flatMap((token) => (token.key ? [family(token.key)] : [])));
+  const typedFamilies = chosenFamilies(tokenize(text));
   const kept = join(tokenize(filters).filter((token) => token.key && !typedFamilies.has(family(token.key))));
   return kept ? appendTo(tokenize(text), kept) : text;
 }
