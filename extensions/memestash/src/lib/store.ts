@@ -21,7 +21,7 @@ import {
   writeFile,
 } from "fs/promises";
 import { tmpdir } from "os";
-import { basename, extname, join } from "path";
+import { basename, extname, join, resolve } from "path";
 import { promisify } from "util";
 import type { Manifest, MemeEntry } from "./types";
 
@@ -800,5 +800,131 @@ export async function saveMeme(params: {
       thumbnailPath(thumbnails, id),
     );
   }
+  return result;
+}
+
+// ---------------------------------------------------------------------------
+// Import from Meme Library
+
+// Meme Library (github.com/madeyexz/raycast-meme-library) keeps its images in
+// one folder with a `.meme-library.json` index:
+// { [file]: { title, tags, addedAt, lastUsedAt?, useCount } }, times in ms.
+const MEME_LIBRARY_INDEX = ".meme-library.json";
+
+export type ImportResult = {
+  added: number;
+  updated: number;
+  skipped: number;
+  failed: number;
+};
+
+function msToIso(value: unknown): string | undefined {
+  return typeof value === "number" && Number.isFinite(value) && value > 0
+    ? new Date(value).toISOString()
+    : undefined;
+}
+
+/**
+ * Copies the images of a Meme Library folder into MemeStash, with their
+ * titles (as names), tags (as keywords), and use counts. The Meme Library
+ * folder does not change. An image that is already in MemeStash keeps its
+ * name and gets the tags it does not have yet, so running it again is safe.
+ */
+export async function importMemeLibrary(params: {
+  from: string;
+  folder: string;
+  thumbnails: string;
+}): Promise<ImportResult> {
+  const { from, folder, thumbnails } = params;
+  if (resolve(from) === resolve(folder)) {
+    throw new Error(
+      "This is your MemeStash folder. Choose the Meme Library folder",
+    );
+  }
+  let index: Record<string, unknown> = {};
+  try {
+    const parsed: unknown = JSON.parse(
+      await readFile(join(from, MEME_LIBRARY_INDEX), "utf8"),
+    );
+    if (isObject(parsed)) index = parsed;
+  } catch {
+    // No index (or a damaged one): the images are named after their files.
+  }
+  const files = (await readdir(from))
+    .filter((file) => !file.startsWith(".") && isSavable(file))
+    .sort();
+  if (files.length === 0) throw new Error(`No images in ${from}`);
+
+  const added: { id: string; path: string }[] = [];
+  const result = await changeManifest(folder, async (manifest) => {
+    const counts: ImportResult = {
+      added: 0,
+      updated: 0,
+      skipped: 0,
+      failed: 0,
+    };
+    for (const source of files) {
+      const data = await readFile(join(from, source)).catch(() => undefined);
+      const type = data && detectImageType(data);
+      if (!data || !type) {
+        counts.failed++;
+        continue;
+      }
+      const meta = isObject(index[source]) ? index[source] : {};
+      const title =
+        typeof meta.title === "string" && meta.title.trim()
+          ? meta.title.trim()
+          : nameFromFilename(source);
+      const tags = Array.isArray(meta.tags)
+        ? meta.tags
+            .filter((tag): tag is string => typeof tag === "string")
+            .map((tag) => tag.trim())
+            .filter(Boolean)
+        : [];
+
+      const id = sha256(data);
+      const knownId = findEntry(manifest, id);
+      const known = knownId ? manifest.items[knownId] : undefined;
+      const keywords = [...new Set([...(known?.keywords ?? []), ...tags])];
+      if (knownId && known && existsSync(join(folder, known.file))) {
+        if (keywords.length > known.keywords.length) {
+          manifest.items[knownId] = { ...known, keywords };
+          counts.updated++;
+        } else {
+          counts.skipped++;
+        }
+        continue;
+      }
+
+      // Meme Library names files by hash, so the new file is named after the title.
+      const stem =
+        title
+          .replace(/[^\p{L}\p{N}._-]+/gu, "-")
+          .replace(/^-+|-+$/g, "")
+          .slice(0, 80) || basename(source, extname(source));
+      const file = uniqueDestName(folder, `${stem}${EXTENSIONS[type]}`, id);
+      await writeFile(join(folder, file), data);
+      const useCount = Number(meta.useCount);
+      if (knownId) delete manifest.items[knownId];
+      manifest.items[id] = {
+        ...known,
+        name: known?.name ?? title,
+        keywords,
+        file,
+        ...(await imageSize(join(folder, file))),
+        bytes: data.length,
+        updatedAt: msToIso(meta.addedAt) ?? new Date().toISOString(),
+        lastUsedAt: msToIso(meta.lastUsedAt) ?? known?.lastUsedAt,
+        useCount:
+          Number.isInteger(useCount) && useCount > 0
+            ? useCount
+            : known?.useCount,
+      };
+      added.push({ id, path: join(folder, file) });
+      counts.added++;
+    }
+    return counts;
+  });
+  await makeThumbnails(thumbnails, added);
   return result;
 }

@@ -27,6 +27,10 @@ Optional tools (install with Homebrew):
 - [ffmpeg](https://ffmpeg.org) converts X videos and animated WebP files to GIFs: `brew install ffmpeg`.
 - [gifsicle](https://www.lcdf.org/gifsicle/) makes GIFs over 1 MB smaller when you save them: `brew install gifsicle`. Without it, GIFs keep their original size.
 
+## Coming from Meme Library?
+
+In Search MemeStash, press ⇧⌘I (Import from Meme Library) and choose your Meme Library folder (`~/Memes` by default). MemeStash copies the memes with their titles, tags, and use counts. Your Meme Library folder does not change, and running the import again adds only what is new.
+
 ## Add Text
 
 Select a meme and press ⌘T. A small editor opens: type a caption, drag it into place, pick a font and colors, and press ⌘↩. The copy with text goes on the clipboard, and every GIF frame keeps the text. The original image does not change.

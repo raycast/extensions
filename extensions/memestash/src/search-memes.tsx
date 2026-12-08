@@ -4,6 +4,7 @@ import {
   Action,
   Alert,
   Clipboard,
+  Form,
   Grid,
   Icon,
   List,
@@ -20,14 +21,21 @@ import {
   showToast,
   useNavigation,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { existsSync } from "fs";
+import { homedir } from "os";
 import { join } from "path";
 import { addText } from "swift:../swift";
-import { getLibraryDir, getThumbnailDir, loadLibrary } from "./lib/library";
+import {
+  ensureLibraryDir,
+  getLibraryDir,
+  getThumbnailDir,
+  loadLibrary,
+} from "./lib/library";
 import { deleteMeme, markUsed, reconcileLibrary } from "./lib/ingest";
 import { imageClipboardContent } from "./lib/insert";
 import { readClipboardSource, saveSource } from "./lib/save";
-import { makeThumbnails, Source } from "./lib/store";
+import { importMemeLibrary, makeThumbnails, Source } from "./lib/store";
 import { Meme } from "./lib/types";
 import { EditMemeForm } from "./edit-meme-form";
 
@@ -87,6 +95,12 @@ export default function Command() {
         icon={Icon.Plus}
         shortcut={Keyboard.Shortcut.Common.New}
         target={<ClipboardHistory onSave={revalidate} />}
+      />
+      <Action.Push
+        title="Import from Meme Library"
+        icon={Icon.Download}
+        shortcut={{ modifiers: ["cmd", "shift"], key: "i" }}
+        target={<ImportForm onImported={revalidate} />}
       />
       <Action.ShowInFinder
         title="Open Library Folder"
@@ -307,6 +321,74 @@ function AddTextAction({ meme }: { meme: Meme }) {
         await popToRoot();
       }}
     />
+  );
+}
+
+/**
+ * Imports a Meme Library folder (the extension this one replaced in the
+ * Store), so its users keep their memes, titles, tags, and use counts.
+ */
+function ImportForm({ onImported }: { onImported: () => void }) {
+  const { pop } = useNavigation();
+  const memeLibrary = join(homedir(), "Memes");
+  return (
+    <Form
+      navigationTitle="Import from Meme Library"
+      actions={
+        <ActionPanel>
+          <Action.SubmitForm
+            title="Import"
+            icon={Icon.Download}
+            onSubmit={async (values: { from: string[] }) => {
+              const from = values.from[0];
+              if (!from) {
+                await showToast({
+                  style: Toast.Style.Failure,
+                  title: "Choose your Meme Library folder",
+                });
+                return;
+              }
+              const toast = await showToast({
+                style: Toast.Style.Animated,
+                title: "Importing memes…",
+              });
+              try {
+                const { added, updated, skipped, failed } =
+                  await importMemeLibrary({
+                    from,
+                    folder: ensureLibraryDir(),
+                    thumbnails: getThumbnailDir(),
+                  });
+                toast.style = Toast.Style.Success;
+                toast.title = `Imported ${added} meme${added === 1 ? "" : "s"}`;
+                toast.message = [
+                  updated > 0 ? `${updated} got new keywords` : "",
+                  skipped > 0 ? `${skipped} already in MemeStash` : "",
+                  failed > 0 ? `${failed} could not be read` : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
+                onImported();
+                pop();
+              } catch (error) {
+                await toast.hide();
+                await showFailureToast(error, { title: "Could not import" });
+              }
+            }}
+          />
+        </ActionPanel>
+      }
+    >
+      <Form.Description text="Copies the memes in your Meme Library folder into MemeStash, with their titles, tags, and use counts. The Meme Library folder does not change. Memes already in MemeStash keep their names and get any missing tags." />
+      <Form.FilePicker
+        id="from"
+        title="Meme Library Folder"
+        allowMultipleSelection={false}
+        canChooseDirectories
+        canChooseFiles={false}
+        defaultValue={existsSync(memeLibrary) ? [memeLibrary] : []}
+      />
+    </Form>
   );
 }
 

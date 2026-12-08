@@ -11,6 +11,7 @@
 - Images added to or deleted from the library folder in Finder show up when you open Search MemeStash, with no Rebuild Index needed
 - GIFs over 1 MB are made smaller with gifsicle when you save them, if it is installed
 - Index writes are locked, so two commands cannot overwrite each other's changes. A damaged `index.json` is kept as a backup when Rebuild Index replaces it
+- New **Import from Meme Library** action (⇧⌘I): copies a Meme Library folder into MemeStash with its titles, tags, and use counts
 - Existing libraries and `index.json` files work without changes
 
 ## [Initial Version] - 2026-09-10
