@@ -8,7 +8,7 @@ The Downloader started as a fork of [Video Downloader](https://www.raycast.com/v
 
 ## Commands
 
-- **Download** — paste a URL, choose what to grab (video, audio, image, transcript, or webpage) and the quality, then download. A **playlist or channel** link lists its videos, so you can pick the ones you want; they go into a folder named after the playlist. **Clip** downloads only part of a video (`1:30-2:45`), **Audio Language** picks the soundtrack of a video that has several (YouTube's dubbed audio), and **Subtitles** puts a caption track inside the video or next to it as an `.srt` file. A webpage is saved as one self-contained `.html` file, or as **Markdown** — the article's text, links and images in a `.md` file with its title, source and date on top (⌘⇧C copies that Markdown instead of saving it). With **Images** on, the page's images are saved into an `assets` folder beside the note, so it works offline; **Webpage: Markdown Folder** in preferences sends Markdown saves to a folder of their own, such as your Obsidian vault. With **Linked Files** on, the files a page links to on its own site (a paper's PDF, slides, archives, data) are downloaded into that `assets` folder too: the form lists them to choose from, and in a Markdown note the links then point at the copies. A live view follows the download: a progress ring, speed, time left and size, a download-speed chart, and the steps (prepare → video → audio → merge → saved), with the title, channel, format and folder alongside. Press Esc to go back to the form; the download keeps running and its toast keeps reporting progress.
+- **Download** — paste a URL, choose what to grab (video, audio, image, transcript, or webpage) and the quality, then download. A **playlist** link, or one tab of a channel (Videos, say), lists its videos, so you can pick the ones you want (up to 10 videos or 5 audio tracks per download); they go into a folder named after the playlist. **Clip** downloads only part of a video (`1:30-2:45`), **Audio Language** picks the soundtrack of a video that has several (YouTube's dubbed audio), and **Subtitles** puts a caption track inside the video or next to it as an `.srt` file. A webpage is saved as one self-contained `.html` file, or as **Markdown** — the article's text, links and images in a `.md` file with its title, source and date on top (⌘⇧C copies that Markdown instead of saving it). With **Images** on, the page's images are saved into an `assets` folder beside the note, so it works offline; **Webpage: Markdown Folder** in preferences sends Markdown saves to a folder of their own, such as your Obsidian vault. With **Linked Files** on, the files a page links to on its own site (a paper's PDF, slides, archives, data) are downloaded into that `assets` folder too: the form lists them to choose from, and in a Markdown note the links then point at the copies. A live view follows the download: a progress ring, speed, time left and size, a download-speed chart, and the steps (prepare → video → audio → merge → saved), with the title, channel, format and folder alongside. Press Esc to go back to the form; the download keeps running and its toast keeps reporting progress.
 - **Fast Download** — pass a URL as a command argument and download it instantly using your saved defaults — no form. Without a URL it takes the link in your clipboard, or the browser tab you're on (with the Raycast browser extension), so it works from a hotkey. A deeplink does the same from Shortcuts or a script: `raycast://extensions/Stheno/the-downloader/fast-download?arguments=%7B%22url%22%3A%22https%3A%2F%2Fexample.com%2Fvideo%22%7D`.
 - **Download History** — everything you've downloaded, grouped by day, with thumbnails, search, type filters, and one-keystroke Open, Show in Finder and Download Again. Export the list as CSV or JSON, or remove the entries whose files are gone.
 - **Check Tools** — every tool The Downloader uses, with its version, where it was found and whether it runs. Reads a test link and copies diagnostics for a bug report.
@@ -39,7 +39,7 @@ Privacy: when `read-link`, `get-link-info` or a mentioned Recent Link can't read
 The Downloader drives a few command-line tools:
 
 - **yt-dlp** — videos and audio
-- **Deno** — JavaScript runtime yt-dlp uses for YouTube extraction
+- **Deno** — JavaScript runtime used by yt-dlp
 - **ffmpeg** (with **ffprobe**) — audio extraction and format conversion
 - **gallery-dl** — image galleries
 - **monolith** — complete webpages saved as a single HTML file
@@ -57,7 +57,7 @@ In the extension's preferences:
 - **Video: Audio Format** — MP3, M4A, Opus, FLAC or WAV.
 - **Video: Metadata** — write the title, channel, date and chapters into the file, with the thumbnail as cover art.
 - **Video: SponsorBlock** — cut sponsors out of YouTube downloads, or also self-promotion, intros and outros, using [SponsorBlock](https://sponsor.ajay.app)'s community data (yt-dlp asks its server about the video). The Download form has the same choice for one download.
-- **Video: Browser Cookies** — use your browser's login for age-restricted, private or members-only videos. See [BROWSER_COOKIES.md](https://github.com/raycast/extensions/blob/main/extensions/the-downloader/BROWSER_COOKIES.md).
+- **Video: Browser Cookies** — use your browser's login for videos that need one. See [BROWSER_COOKIES.md](https://github.com/raycast/extensions/blob/main/extensions/the-downloader/BROWSER_COOKIES.md).
 
 ## Supported sites
 
@@ -72,3 +72,7 @@ To download from sites that require a login, point the extension at a browser yo
 The Downloader is for content you have the right to save: your own uploads, public-domain and openly licensed work, and anything its owner lets you download. Whether a download is allowed by the site's terms and by the copyright law where you live is yours to check.
 
 The Downloader does not remove DRM; a protected video says it can't be downloaded. It does not download from Spotify either: a Spotify link is refused.
+
+To protect your account and stay polite to servers, downloads are paced and capped by default: playlists take up to 10 videos (5 for audio) with short pauses between items, a whole channel isn't downloaded at once (one of its tabs works like a playlist), galleries take up to 30 files per run, and YouTube downloads follow an automatic per-hour safety limit (15 videos/hour for guest sessions, 30 videos/hour when signed in via **Video: Browser Cookies**, with an automatic cooldown if YouTube asks to slow down). You can turn these off under **Advanced: Disable Download Limits** in preferences at your own risk (not recommended — doing so can trigger IP rate limits or temporary YouTube account blocks).
+
+If you are a rights holder or site owner with a concern about how The Downloader handles your content or service, please open an issue in [raycast/extensions](https://github.com/raycast/extensions/issues) mentioning `the-downloader`.
