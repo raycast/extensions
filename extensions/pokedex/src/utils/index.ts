@@ -313,7 +313,7 @@ const normalizeSearch = (value: string) =>
   value
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
-    .replace(/[-_\s]+/g, " ")
+    .replace(/[-_\s]+/g, "")
     .trim()
     .toLowerCase();
 
