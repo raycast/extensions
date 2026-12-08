@@ -35,6 +35,7 @@ evals:
 
   - input: "@visual-studio-code Open the sample-project from my recent projects."
     mocks:
+      list-pinned-projects: []
       list-recent-projects:
         - name: sample-project
           uri: file:///Projects/sample-project
