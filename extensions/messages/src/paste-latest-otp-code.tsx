@@ -1,26 +1,15 @@
 import { homedir } from "os";
 import { resolve } from "path";
 
-import {
-  Clipboard,
-  closeMainWindow,
-  environment,
-  getPreferenceValues,
-  open,
-  showHUD,
-  showToast,
-  Toast,
-} from "@raycast/api";
+import { Clipboard, closeMainWindow, getPreferenceValues, open, showHUD, showToast, Toast } from "@raycast/api";
 import { executeSQL, runAppleScript, showFailureToast } from "@raycast/utils";
 
-import { decodeMessageBody, findLatestOTP } from "./helpers";
+import { findLatestOTP } from "./helpers";
 
 const DB_PATH = resolve(homedir(), "Library/Messages/chat.db");
 const NUMBER_OF_MINUTES = 15;
 // Seconds between the Unix epoch and the Apple epoch (2001-01-01) used by chat.db
 const APPLE_EPOCH_OFFSET = 978307200;
-
-type PasteMethod = "paste" | "type" | "copy";
 
 type OTPQueryRow = {
   body: string | null;
@@ -43,7 +32,7 @@ end run
 `;
 
 export default async function Command() {
-  const { pasteMethod = "paste" } = getPreferenceValues<{ pasteMethod?: PasteMethod }>();
+  const { pasteMethod = "paste" } = getPreferenceValues<Preferences.PasteLatestOtpCode>();
 
   let messages: OTPQueryRow[];
   try {
@@ -88,12 +77,6 @@ export default async function Command() {
     return;
   }
 
-  if (environment.isDevelopment) {
-    for (const message of messages) {
-      console.log(`[OTP] ${message.sender ?? "unknown sender"}:`, decodeMessageBody(message.body, message.text));
-    }
-  }
-
   if (messages.length === 0) {
     await showToast({
       style: Toast.Style.Failure,
@@ -116,23 +99,23 @@ export default async function Command() {
   const { otp } = result;
   let copied = false;
   try {
-    await Clipboard.copy(otp);
+    await Clipboard.copy(otp, { concealed: true });
     copied = true;
 
     if (pasteMethod === "copy") {
-      await showHUD(`Copied ${otp}`);
+      await showHUD("Copied OTP code");
     } else if (pasteMethod === "type") {
       await closeMainWindow();
       await runAppleScript(TYPE_KEYSTROKES_SCRIPT, [otp]);
-      await showHUD(`Typed ${otp}`);
+      await showHUD("Typed OTP code");
     } else {
       await Clipboard.paste(otp);
-      await showHUD(`Pasted ${otp}`);
+      await showHUD("Pasted OTP code");
     }
   } catch (error) {
     const action = pasteMethod === "type" ? "type" : "paste";
     await showFailureToast(error, {
-      title: copied ? `Copied ${otp}, but couldn't ${action} it` : "Failed to copy OTP code",
+      title: copied ? `Copied OTP code, but couldn't ${action} it` : "Failed to copy OTP code",
     });
   }
 }
