@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "careerboom",
+    title: "CareerBoom",
+    description:
+      "Connect your AI assistant to your CareerBoom job search workspace: search live jobs, compute role match scores against your Career Profile, generate and tailor ATS-optimized resumes and cover letters, manage your Apply Tracker and interview calendar, read and reply to recruiter emails, and run Auto Apply across 93 tools. Official server run by CareerBoom. Hosted Streamable HTTP server at https://mcp.careerboom.ai with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration) with granular read/write consent. A CareerBoom account is required (free plan available).",
+    icon: "https://careerboom.ai/images/logo/logo-1024.png",
+    homepage: "https://careerboom.ai/en/us/features/mcp-connect",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.careerboom.ai"],
+    },
+    remoteUrl: "https://mcp.careerboom.ai",
+  },
+  {
     name: "node4",
     title: "Node4",
     description:
