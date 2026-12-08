@@ -32,7 +32,7 @@ const container = join(
 const DB = join(container, "Application Support/database.sqlite");
 const HELPER = "/usr/local/libexec/protonvpn/protonvpn-wg";
 /** Bump with assets/helper/protonvpn-wg; an older installed helper asks to be updated. */
-const HELPER_VERSION = "3";
+const HELPER_VERSION = "4";
 const PREFIXES = ["/opt/homebrew", "/usr/local"];
 export const KEY_PAGE = "https://account.proton.me/vpn/WireGuard";
 

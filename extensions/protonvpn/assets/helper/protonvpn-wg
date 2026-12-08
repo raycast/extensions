@@ -22,6 +22,9 @@ case "${1:-}" in
   up | down | refresh) [[ ${PROTONVPN_LOCKED:-} == 1 ]] || PROTONVPN_LOCKED=1 exec lockf -k -t 30 /var/run/protonvpn.lock "$0" "$@" ;;
 esac
 
+# Whether a route to $2 goes through interface $3 (route(8) exits 0 even when adding fails).
+routed() { netstat -rn -f "$1" | awk -v net="$2" -v dev="$3" '$1 == net && $NF == dev {found = 1} END {exit !found}'; }
+
 iface() { [[ -f $RUN/name ]] && ifconfig "$(cat "$RUN/name")" >/dev/null 2>&1 && cat "$RUN/name"; }
 # A value from the key file; values keep their own "=" (keys end in one).
 conf() { awk -v k="$1" '{ split($0, kv, /[ \t]*=/) } kv[1] == k { sub(/^[^=]*=[ \t]*/, ""); print; exit }' "$CONF"; }
@@ -103,15 +106,22 @@ case "${1:-}" in
       conf PrivateKey > "$RUN/key"
       wg set "$IF" private-key "$RUN/key" peer "$3" endpoint "$2:$PORT" allowed-ips 0.0.0.0/0,::/0
       rm -f "$RUN/key"
+      v6=""
       for addr in $(conf Address | tr ',' ' '); do
-        if [[ $addr == *:* ]]; then ifconfig "$IF" inet6 "$addr" alias
+        if [[ $addr == *:* ]]; then ifconfig "$IF" inet6 "$addr" alias; v6=1
         else ifconfig "$IF" inet "$addr" "${addr%/*}" alias; fi
       done
+      # Without an IPv6 address the tunnel takes no IPv6 routes, and IPv6 would bypass it. Proton's
+      # in-tunnel address lets IPv6 in: Proton carries it, or drops it, but it never leaks.
+      [[ -n $v6 ]] || ifconfig "$IF" inet6 2a07:b944::2:2 prefixlen 128 alias
       ifconfig "$IF" mtu 1420 up
       route_server "$2"
       # Two halves beat the default route without replacing it; IPv6 goes in too, so it can't leak.
       for net in 0.0.0.0/1 128.0.0.0/1; do route -q -n add -inet "$net" -interface "$IF" >/dev/null; done
       for net in ::/1 8000::/1; do route -q -n add -inet6 "$net" -interface "$IF" >/dev/null; done
+      for net in inet:0/1 inet:128.0/1 inet6:::/1 inet6:8000::/1; do
+        routed "${net%%:*}" "${net#*:}" "$IF" || { echo "couldn't route ${net#*:} through the tunnel" >&2; exit 1; }
+      done
       set_dns "$IF"
       monitor </dev/null >/dev/null 2>&1 &
       echo $! > "$RUN/monitor"
@@ -138,6 +148,6 @@ case "${1:-}" in
   status)
     [[ -f $CONF ]] || { echo "no key installed" >&2; exit 3; }
     [[ -z "$(iface || true)" ]] || cat "$RUN/server" ;;
-  version) echo 3 ;;
+  version) echo 4 ;;
   *) echo "usage: protonvpn-wg up <ip> <key> | down | status | version" >&2; exit 2 ;;
 esac
