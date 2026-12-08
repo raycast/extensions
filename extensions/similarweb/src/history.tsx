@@ -4,11 +4,10 @@ import {
   Alert,
   Icon,
   Keyboard,
-  LaunchType,
   List,
   Toast,
   confirmAlert,
-  launchCommand,
+  openExtensionPreferences,
   showToast,
 } from "@raycast/api";
 import { useEffect, useState } from "react";
@@ -43,7 +42,12 @@ export default function Command() {
   }, []);
 
   return (
-    <List isLoading={isLoading} isShowingDetail={showingDetail} searchBarPlaceholder="Search website history">
+    <List
+      isLoading={isLoading}
+      isShowingDetail={showingDetail}
+      navigationTitle="Similarweb History · Extension Being Retired"
+      searchBarPlaceholder="Search saved snapshots"
+    >
       {snapshots.map((snapshot) => (
         <List.Item
           key={snapshot.domain}
@@ -57,17 +61,6 @@ export default function Command() {
                 title={showingDetail ? "Hide Details" : "Show Details"}
                 icon={showingDetail ? Icon.EyeDisabled : Icon.Eye}
                 onAction={() => setShowingDetail((v) => !v)}
-              />
-              <Action
-                title="Open Live Lookup"
-                icon={Icon.Globe}
-                onAction={() =>
-                  void launchCommand({
-                    name: "show-website-data",
-                    type: LaunchType.UserInitiated,
-                    arguments: { domain: snapshot.domain },
-                  })
-                }
               />
               <Action.OpenInBrowser
                 title="Open Website"
@@ -98,19 +91,10 @@ export default function Command() {
       <List.EmptyView
         icon={Icon.Clock}
         title="No Stored Website History"
-        description="Run Show Website Data to create your first snapshot."
+        description="The Similarweb extension is being retired. There are no snapshots to copy."
         actions={
           <ActionPanel>
-            <Action
-              title="Open Live Lookup"
-              icon={Icon.Globe}
-              onAction={() =>
-                void launchCommand({
-                  name: "show-website-data",
-                  type: LaunchType.UserInitiated,
-                })
-              }
-            />
+            <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
           </ActionPanel>
         }
       />
