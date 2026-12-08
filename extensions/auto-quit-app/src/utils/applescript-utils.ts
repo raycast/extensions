@@ -7,7 +7,9 @@ function isAppStillAutoQuitEnabled(app: Application): boolean {
     const raw = defaultCache.get(CacheKey.QUIT_APP);
     if (typeof raw !== "string") return false;
     const enabled: Application[] = JSON.parse(raw);
-    return enabled.some((item) => (item.bundleId && app.bundleId ? item.bundleId === app.bundleId : item.path === app.path));
+    return enabled.some((item) =>
+      item.bundleId && app.bundleId ? item.bundleId === app.bundleId : item.path === app.path,
+    );
   } catch {
     return false;
   }
