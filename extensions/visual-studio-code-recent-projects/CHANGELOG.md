@@ -1,6 +1,6 @@
 # Visual Studio Code Changelog
 
-## [Add Ask AI Support] - {PR_MERGE_DATE}
+## [Add Ask AI Support] - 2026-12-08
 
 - Find recent and pinned projects, open recent projects, and check Git branches for local projects.
 - List installed extensions and their versions, search the marketplace, and open extension pages in the browser.
