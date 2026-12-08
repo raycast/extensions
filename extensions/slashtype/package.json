@@ -12,6 +12,16 @@
   "platforms": [
     "macOS"
   ],
+  "keywords": [
+    "snippets",
+    "text expander",
+    "text expansion",
+    "text replacement",
+    "snippet sync",
+    "sync snippets across macs",
+    "cloud snippets",
+    "abbreviations"
+  ],
   "commands": [
     {
       "name": "search-snippets",
