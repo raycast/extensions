@@ -11,15 +11,11 @@ ARC Raiders 2.9 (Flickering Flames Part Two) support and MetaForge quest data sy
 - **Quest Story** - Quest details show the quest's intro text, and quest search matches it
 - **Quest Chains** - Quest details list the quests required first and the quests this one unlocks, with a View Related Quest action (Cmd/Ctrl+U)
 - **Quest Rules** - Quests with objectives that must be finished in one round are marked, and optional objectives are labelled
-- **More Quest Rewards** - Coin, Raider Token and cosmetic (outfit color and style) rewards are listed alongside item rewards
+- **More Quest Rewards** - Coin, Raider Token and cosmetic (outfit color and style) rewards are listed alongside item rewards and can be searched
 
 ### Fixed
 
 - Quest XP was missing for almost every quest after MetaForge moved it to a new rewards field
-
-### Changed
-
-- Updated `@types/react` and `@types/node` to match the `@raycast/api` runtime
 
 ## [1.7.0] - 2026-10-08
 

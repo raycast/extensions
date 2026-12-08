@@ -188,6 +188,9 @@ function matches(quest: Quest, search: string): boolean {
     quest.name.toLowerCase().includes(needle) ||
     (quest.description ?? "").toLowerCase().includes(needle) ||
     quest.objectives.some((objective) => objective.toLowerCase().includes(needle)) ||
+    (quest.additional_rewards ?? []).some((reward) =>
+      [reward.name, reward.group].some((text) => text?.toLowerCase().includes(needle)),
+    ) ||
     [...quest.rewards, ...quest.required_items].some((entry) => questItemRef(entry).name.toLowerCase().includes(needle))
   );
 }
