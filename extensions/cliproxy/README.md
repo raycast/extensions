@@ -43,7 +43,7 @@ Switch views from the search bar dropdown or the Switch View action, or cycle th
 
 ## Screenshots
 
-The six Store screenshots in `metadata` show Details, Limits, Overview, Forecast, Drain Rate and Chart Options using sample accounts and history. Overview demonstrates three accounts per provider. Every connected provider appears in the account views, Overview and Chart Options. Quota collection supports the built-in providers listed above and CPA-advertised quota plugins; providers without an exposed numeric quota remain visible with an explanation.
+The six Store screenshots in `metadata` show Overview, Details, Limits, Forecast, Drain Rate and Chart Options using sample accounts and history. Overview demonstrates three accounts per provider. Every connected provider appears in the account views, Overview and Chart Options. Quota collection supports the built-in providers listed above and CPA-advertised quota plugins; providers without an exposed numeric quota remain visible with an explanation.
 
 ## Usage history and forecasts
 
