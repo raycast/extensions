@@ -1,5 +1,9 @@
 # Capacities Changelog
 
+## [Open Space respects "Where I left off"] - 2026-12-08
+
+- Open Space on macOS uses Capacities' native switcher when it can confirm the selected space, so Settings → Editor → "When this space opens" can be honored. If the switcher cannot confirm the match, Open Space uses the existing space deep link.
+
 ## [Fix README links] - 2026-11-27
 
 - Fix the task-management and FAQ links and the tip block, and link the Capacities docs guide.

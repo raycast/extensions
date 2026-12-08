@@ -1,5 +1,10 @@
 # Browser Bookmarks Changelog
 
+## [Faster Search with Many Bookmarks] - 2026-12-07
+
+- Stopped rebuilding, re-sorting and re-caching every bookmark on each keystroke, which made searching slow with many bookmarks (#11833)
+- Cached only the bookmark lists instead of the whole Chrome, Safari and Arc bookmark files, reducing memory use with large bookmark collections (#6810, #23582)
+
 ## [Fix Keyboard Shortcuts on Windows] - 2026-11-24
 
 - Fix the Select Profile, Select Browsers, Create Quicklink and Refresh shortcuts doing nothing on Windows

@@ -289,8 +289,14 @@ function isPictureInPicture(browserWindow, url) {
 }
 let currentURL = "";
 const bundleId = ${JSON.stringify(bundleId)};
+// The first lookup in a new process can come back empty while other scripts are
+// starting, although the browser is running, so ask again for a moment.
+let instances = $.NSRunningApplication.runningApplicationsWithBundleIdentifier(bundleId);
+for (let i = 0; i < 50 && Number(instances.count) === 0; i++) {
+  $.NSThread.sleepForTimeInterval(0.002);
+  instances = $.NSRunningApplication.runningApplicationsWithBundleIdentifier(bundleId);
+}
 const frontmost = $.NSWorkspace.sharedWorkspace.frontmostApplication;
-const instances = $.NSRunningApplication.runningApplicationsWithBundleIdentifier(bundleId);
 if (instances.count > 1 && ObjC.unwrap(frontmost.bundleIdentifier) === bundleId && definesActiveTab(frontmost)) {
   const browser = $.SBApplication.applicationWithProcessIdentifier(frontmost.processIdentifier);
   const windows = browser.elementArrayWithCode(WINDOW_CLASS);
@@ -326,16 +332,15 @@ export const getChromiumFrontInstancePath = async (app: Application) => {
   }
 };
 
+// Neither script changes anything, so both run at the same time rather than one after
+// the other. The answer of the frontmost instance still wins when there is one.
 export const getChromiumBrowserPath = async (app: Application) => {
-  const frontInstanceUrl = await getChromiumFrontInstancePath(app);
-  if (frontInstanceUrl !== "") {
-    return frontInstanceUrl;
-  }
-  try {
-    return await runAppleScript(scriptChromiumBrowserPath(app.name), { timeout: APPLESCRIPT_TIMEOUT_MS });
-  } catch (e) {
-    return "";
-  }
+  const frontInstance = getChromiumFrontInstancePath(app);
+  const byName = runAppleScript(scriptChromiumBrowserPath(app.name), { timeout: APPLESCRIPT_TIMEOUT_MS }).catch(
+    () => "",
+  );
+  const frontInstanceUrl = await frontInstance;
+  return frontInstanceUrl !== "" ? frontInstanceUrl : await byName;
 };
 
 // firefox browser
@@ -428,7 +433,13 @@ function urlOf(el) {
   const u = str(attr(el, "AXURL"));
   return u && u.indexOf("http") === 0 ? u : "";
 }
-const apps = $.NSRunningApplication.runningApplicationsWithBundleIdentifier("company.thebrowser.Browser");
+// The first lookup in a new process can come back empty while other scripts are
+// starting, although Arc is running, so ask again for a moment.
+let apps = $.NSRunningApplication.runningApplicationsWithBundleIdentifier("company.thebrowser.Browser");
+for (let i = 0; i < 50 && Number(apps.count) === 0; i++) {
+  $.NSThread.sleepForTimeInterval(0.002);
+  apps = $.NSRunningApplication.runningApplicationsWithBundleIdentifier("company.thebrowser.Browser");
+}
 let result = "";
 if (apps.count > 0) {
   const app = $.AXUIElementCreateApplication(apps.objectAtIndex(0).processIdentifier);
@@ -468,18 +479,51 @@ export const getArcFocusedPageUrl = async () => {
 // found by their shortcut rather than their title so this works in every
 // display language, and pressing a menu item (instead of sending the shortcut)
 // is not affected by modifier keys still held down from the Raycast hotkey.
+// The menus are read through the accessibility API directly: asking System Events
+// to search each menu took most of a second in Notion.
 export const scriptNotionPressMenuItem = (bundleId: string, shortcutKey: string) => `
-tell application "System Events"
-  tell (first application process whose bundle identifier is "${bundleId}")
-    repeat with menuBarItem in menu bar items of menu bar 1
-      try
-        click (first menu item of menu 1 of menuBarItem whose (value of attribute "AXMenuItemCmdChar" is "${shortcutKey}") and (value of attribute "AXMenuItemCmdModifiers" is 0))
-        return true
-      end try
-    end repeat
-  end tell
-end tell
-return false
+ObjC.import("Cocoa");
+ObjC.import("ApplicationServices");
+ObjC.bindFunction("AXUIElementCreateApplication", ["id", ["int"]]);
+ObjC.bindFunction("AXUIElementCopyAttributeValue", ["int", ["id", "id", "id*"]]);
+ObjC.bindFunction("AXUIElementPerformAction", ["int", ["id", "id"]]);
+function attr(el, name) {
+  if (!el) return null;
+  const ref = Ref();
+  return $.AXUIElementCopyAttributeValue(el, $(name), ref) === 0 ? ref[0] : null;
+}
+function children(el) {
+  const list = attr(el, "AXChildren");
+  const out = [];
+  if (list) for (let i = 0; i < list.count; i++) out.push(list.objectAtIndex(i));
+  return out;
+}
+function hasShortcut(menuItem, key) {
+  const char = attr(menuItem, "AXMenuItemCmdChar");
+  const modifiers = attr(menuItem, "AXMenuItemCmdModifiers");
+  return char !== null && modifiers !== null && ObjC.unwrap(char) === key && Number(ObjC.unwrap(modifiers)) === 0;
+}
+const bundleId = ${JSON.stringify(bundleId)};
+const shortcutKey = ${JSON.stringify(shortcutKey)};
+// The first lookup in a new process can come back empty while other scripts are
+// starting, although the app is running, so ask again for a moment.
+let apps = $.NSRunningApplication.runningApplicationsWithBundleIdentifier(bundleId);
+for (let i = 0; i < 50 && Number(apps.count) === 0; i++) {
+  $.NSThread.sleepForTimeInterval(0.002);
+  apps = $.NSRunningApplication.runningApplicationsWithBundleIdentifier(bundleId);
+}
+let pressed = false;
+if (Number(apps.count) > 0) {
+  const app = $.AXUIElementCreateApplication(apps.objectAtIndex(0).processIdentifier);
+  for (const menuBarItem of children(attr(app, "AXMenuBar"))) {
+    const menuItem = children(children(menuBarItem)[0]).find(function (item) { return hasShortcut(item, shortcutKey); });
+    if (menuItem && $.AXUIElementPerformAction(menuItem, $("AXPress")) === 0) {
+      pressed = true;
+      break;
+    }
+  }
+}
+pressed;
 `;
 
 export const scriptNotionDismissPopover = `
@@ -490,6 +534,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const pressNotionMenuItem = async (bundleId: string, shortcutKey: string) => {
   const pressed = await runAppleScript(scriptNotionPressMenuItem(bundleId, shortcutKey), {
+    language: "JavaScript",
     timeout: APPLESCRIPT_TIMEOUT_MS,
   });
   return pressed.trim() === "true";
