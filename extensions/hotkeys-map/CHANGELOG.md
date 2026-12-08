@@ -2,6 +2,7 @@
 
 ## [Security and stability improvements] - {PR_MERGE_DATE}
 
+- Fix an issue that prevented the keyboard and its controls from loading in the interactive viewer.
 - Store the MCP bearer token in a Raycast password preference and restrict sync to the local Raycast MCP server.
 - Validate saved data and exports, protect local snapshot files, and restrict which links the viewer can open.
 - Warn when an unreadable saved map is replaced by a backup or the starter map.
