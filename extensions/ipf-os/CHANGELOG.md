@@ -1,6 +1,6 @@
 # iPF OS Changelog
 
-## [Appearance and ticket feedback] - {PR_MERGE_DATE}
+## [Appearance and ticket feedback] - 2026-12-09
 
 - Add separate iPF OS icons for light and dark themes.
 - Prevent repeated ticket submissions while a save is pending, and keep the form filled when saving fails.
