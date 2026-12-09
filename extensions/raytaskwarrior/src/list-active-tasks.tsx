@@ -124,31 +124,31 @@ const ListActiveTasks = () => {
                 ...(inProgress ? [{ tag: { value: "In Progress", color: Color.Green } }] : []),
                 ...(task.project ? [{ text: task.project }] : []),
               ]}
-            actions={
-              <ActionPanel>
-                <Action.Push key="Details" title="Details" target={<Details task={task} />} />
-                <Action title="Mark as Done" onAction={() => markTaskAsDoneAndUpdateList(task.uuid)} />
-                <Action
-                  key="start"
-                  title={task.tags && Array.from(task.tags).includes("next") ? "Stop" : "Start"}
-                  shortcut={{ modifiers: ["ctrl"], key: "s" }}
-                  onAction={() => startOrStopTask(task)}
-                />
-                <Action
-                  key="delete"
-                  title="Delete"
-                  style={Action.Style.Destructive}
-                  shortcut={{ modifiers: ["ctrl"], key: "x" }}
-                  onAction={() => deleteAndUpdateList(task.uuid)}
-                />
-                <Action.Push
-                  key="new"
-                  title="Add New Task"
-                  target={<AddTaskAdvanced />}
-                  shortcut={{ modifiers: ["cmd"], key: "n" }}
-                />
-              </ActionPanel>
-            }
+              actions={
+                <ActionPanel>
+                  <Action.Push key="Details" title="Details" target={<Details task={task} />} />
+                  <Action title="Mark as Done" onAction={() => markTaskAsDoneAndUpdateList(task.uuid)} />
+                  <Action
+                    key="start"
+                    title={task.tags && Array.from(task.tags).includes("next") ? "Stop" : "Start"}
+                    shortcut={{ modifiers: ["ctrl"], key: "s" }}
+                    onAction={() => startOrStopTask(task)}
+                  />
+                  <Action
+                    key="delete"
+                    title="Delete"
+                    style={Action.Style.Destructive}
+                    shortcut={{ modifiers: ["ctrl"], key: "x" }}
+                    onAction={() => deleteAndUpdateList(task.uuid)}
+                  />
+                  <Action.Push
+                    key="new"
+                    title="Add New Task"
+                    target={<AddTaskAdvanced />}
+                    shortcut={{ modifiers: ["cmd"], key: "n" }}
+                  />
+                </ActionPanel>
+              }
             />
           );
         })
