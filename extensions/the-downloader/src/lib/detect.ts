@@ -175,3 +175,26 @@ export function detectSource(url: string): SourceType {
   if (matches(host, VIDEO_DOMAINS)) return "video";
   return "webpage";
 }
+
+/** The gallery sites yt-dlp has an extractor for (Pinterest's domains are added below). */
+const GALLERY_VIDEO_DOMAINS = ["reddit.com", "redd.it", "imgur.com", "tumblr.com", "flickr.com", "instagram.com"];
+
+/**
+ * True for a gallery link that may be a video yt-dlp can download: a Reddit,
+ * Imgur, Tumblr, Flickr or Pinterest video, an Instagram video post. The form
+ * asks yt-dlp about these; the other gallery sites have no yt-dlp extractor.
+ */
+export function galleryMayHaveVideo(url: string): boolean {
+  if (detectSource(url) !== "gallery") return false;
+  const host = hostnameOf(url);
+  return isPinterest(host) || matches(host, GALLERY_VIDEO_DOMAINS);
+}
+
+/**
+ * True where the Cookies from Browser preference logs gallery-dl in: the
+ * gallery sites, and Instagram, whose reels are videos. yt-dlp gets the same
+ * login there, for the video it downloads instead.
+ */
+export function usesGalleryLogin(url: string): boolean {
+  return isInstagram(url) || detectSource(url) === "gallery";
+}

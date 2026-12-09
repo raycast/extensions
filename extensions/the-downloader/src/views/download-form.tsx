@@ -28,6 +28,8 @@ import {
   filetypeGuidance,
   installedAlternatives,
   isMarkdownMode,
+  isSingleVideo,
+  probedDefaultFiletype,
   probedFiletypes,
   probesWithYtdlp,
   requiredTools,
@@ -362,11 +364,13 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   // Probe every link whose source has yt-dlp filetypes — whatever is picked —
   // so the Filetype dropdown offers only what this link can give: no Video for
   // an audio-only track, no Transcript without captions, only Website for a
-  // page with no media (a Wikipedia article). Deno is optional here: without
-  // it a YouTube probe may fail, which only leaves the options unfiltered.
+  // page with no media (a Wikipedia article), Video next to Image for a
+  // gallery link that is a video (a Reddit or Instagram video). Deno is
+  // optional here: without it a YouTube probe may fail, which only leaves the
+  // options unfiltered.
   const shouldFetchMeta = useMemo(
-    () => validUrl && probesWithYtdlp(source) && fs.existsSync(getytdlPath()),
-    [validUrl, source, refresh],
+    () => validUrl && probesWithYtdlp(source, url) && fs.existsSync(getytdlPath()),
+    [validUrl, source, url, refresh],
   );
 
   const {
@@ -377,7 +381,9 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     async (u: string, fetchIt: boolean): Promise<{ url: string; video?: Video; error?: Error } | undefined> => {
       if (!fetchIt) return undefined;
       const denoPath = getDenoPath();
-      const cookiesFromBrowser = detectSource(u) === "video" ? getVideoExtras(u).cookiesFromBrowser : undefined;
+      const site = detectSource(u);
+      const cookiesFromBrowser =
+        site === "video" || site === "gallery" ? getVideoExtras(u).cookiesFromBrowser : undefined;
       try {
         if (isYouTube(u)) {
           const cooldown = await checkYouTubeCooldown({ url: u, cookiesFromBrowser });
@@ -391,7 +397,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           {
             signal: metaAbortable.current?.signal,
             timeoutMs: getIdleTimeoutMs(),
-            // Browser logins only for a known video site. Any other page is
+            // Browser logins only for a known video or gallery site. Any other page is
             // probed too — whatever is picked — and reading the browser's cookie
             // store for every pasted article would bring up its Keychain prompt.
             cookiesFromBrowser,
@@ -413,9 +419,11 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   );
   // Only this link's finished probe counts: while a new one runs, `probed` is the previous link's.
   const probe = shouldFetchMeta && !metaLoading && probed?.url === url ? probed : undefined;
-  const video = probe?.video;
+  // On a gallery site only one video counts: an album, a carousel or a photo stays gallery-dl's Image.
+  const video = probe?.video && (source !== "gallery" || isSingleVideo(probe.video)) ? probe.video : undefined;
   const probeFailure = probe?.error;
-  const noMedia = !!probeFailure && isNoMediaError(probeFailure.message, source === "video");
+  // A gallery link where yt-dlp finds nothing still has its images: it isn't a page to save.
+  const noMedia = source !== "gallery" && !!probeFailure && isNoMediaError(probeFailure.message, source === "video");
   const linkProbe: LinkProbe | undefined = video
     ? { kind: "media", video }
     : noMedia
@@ -433,7 +441,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     : chooseFiletype(
         filetypeOptions,
         filetypeTouched ? pickedFiletype : undefined,
-        defaultFiletype(source, audioPreferred),
+        probedDefaultFiletype(source, filetypeOptions, audioPreferred),
       );
   const ytdlpBound = resolveTool(source, filetype) === "yt-dlp";
 
@@ -472,7 +480,9 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     async (u: string, fetchIt: boolean): Promise<{ url: string; list?: PlaylistInfo } | undefined> => {
       if (!fetchIt) return undefined;
       const denoPath = getDenoPath();
-      const cookiesFromBrowser = detectSource(u) === "video" ? getVideoExtras(u).cookiesFromBrowser : undefined;
+      const site = detectSource(u);
+      const cookiesFromBrowser =
+        site === "video" || site === "gallery" ? getVideoExtras(u).cookiesFromBrowser : undefined;
       try {
         if (isYouTube(u)) {
           const cooldown = await checkYouTubeCooldown({ url: u, cookiesFromBrowser });
