@@ -1,6 +1,6 @@
 # Changelog
 
-## [Filters, Friendlier Errors and Fresh Icons] - {PR_MERGE_DATE}
+## [Filters, Friendlier Errors and Fresh Icons] - 2026-12-09
 
 - Filter by language, owner, stars and forks from the Actions panel; picks appear as qualifiers in the search bar and are remembered between launches
 - Removed the Include Forks preference: pick Forks → Include Forks from the Actions panel instead, and it stays on
