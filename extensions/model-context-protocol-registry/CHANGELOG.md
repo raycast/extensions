@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add ReUI MCP Server] - 2026-12-07
+## [Add ReUI MCP Server] - {PR_MERGE_DATE}
 
 - Add ReUI to the official registry. The ReUI MCP server connects your coding agent to the live ReUI registry. The server runs over Streamable HTTP and works with any MCP-capable agent.
 
