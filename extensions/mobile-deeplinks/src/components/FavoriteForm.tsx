@@ -7,8 +7,13 @@ import {
   showToast,
   useNavigation,
 } from "@raycast/api";
-import { useState } from "react";
+import { useForm } from "@raycast/utils";
 import { isValidDeeplink, normalizeDeeplink } from "../url";
+
+interface FavoriteFormValues {
+  label: string;
+  url: string;
+}
 
 export interface FavoriteFormProps {
   initialId?: string;
@@ -24,46 +29,41 @@ export function FavoriteForm({
   onSave,
 }: FavoriteFormProps) {
   const { pop } = useNavigation();
-  const [label, setLabel] = useState(initialLabel);
-  const [url, setUrl] = useState(initialUrl);
-  const [labelError, setLabelError] = useState<string | undefined>();
-  const [urlError, setUrlError] = useState<string | undefined>();
+  const { handleSubmit, itemProps } = useForm<FavoriteFormValues>({
+    initialValues: {
+      label: initialLabel,
+      url: initialUrl,
+    },
+    validation: {
+      label: (value) => {
+        if (!value?.trim()) {
+          return "Enter a label for this favorite.";
+        }
+      },
+      url: (value) => {
+        const cleanUrl = normalizeDeeplink(value ?? "");
+        if (!isValidDeeplink(cleanUrl)) {
+          return "Enter a valid URI such as scheme://path or https://...";
+        }
+      },
+    },
+    async onSubmit(values) {
+      const cleanLabel = values.label.trim();
+      const cleanUrl = normalizeDeeplink(values.url);
 
-  async function handleSubmit(values: { label: string; url: string }) {
-    const cleanLabel = values.label.trim();
-    const cleanUrl = normalizeDeeplink(values.url);
-
-    let hasError = false;
-    if (!cleanLabel) {
-      setLabelError("Enter a label for this favorite.");
-      hasError = true;
-    } else {
-      setLabelError(undefined);
-    }
-
-    if (!isValidDeeplink(cleanUrl)) {
-      setUrlError("Enter a valid URI such as scheme://path or https://...");
-      hasError = true;
-    } else {
-      setUrlError(undefined);
-    }
-
-    if (hasError) {
-      return;
-    }
-
-    await onSave({
-      id: initialId,
-      label: cleanLabel,
-      url: cleanUrl,
-    });
-    await showToast({
-      style: Toast.Style.Success,
-      title: initialId ? "Favorite updated" : "Favorite saved",
-      message: cleanLabel,
-    });
-    pop();
-  }
+      await onSave({
+        id: initialId,
+        label: cleanLabel,
+        url: cleanUrl,
+      });
+      await showToast({
+        style: Toast.Style.Success,
+        title: initialId ? "Favorite updated" : "Favorite saved",
+        message: cleanLabel,
+      });
+      pop();
+    },
+  });
 
   return (
     <Form
@@ -81,30 +81,14 @@ export function FavoriteForm({
       }
     >
       <Form.TextField
-        id="label"
         title="Label"
         placeholder="e.g. Onboarding flow, Staging profile"
-        value={label}
-        error={labelError}
-        onChange={(value) => {
-          setLabel(value);
-          if (labelError) {
-            setLabelError(undefined);
-          }
-        }}
+        {...itemProps.label}
       />
       <Form.TextField
-        id="url"
         title="Deeplink URL"
         placeholder="myapp://path or https://example.com/..."
-        value={url}
-        error={urlError}
-        onChange={(value) => {
-          setUrl(value);
-          if (urlError) {
-            setUrlError(undefined);
-          }
-        }}
+        {...itemProps.url}
       />
     </Form>
   );

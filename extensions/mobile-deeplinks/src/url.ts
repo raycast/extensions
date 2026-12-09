@@ -82,7 +82,7 @@ export function buildSimctlCommand(url: string, udid?: string): string {
 
 export function buildAdbCommand(url: string, serial?: string): string {
   const deviceFlag = serial ? `-s ${shellQuote(serial)} ` : "";
-  return `adb ${deviceFlag}shell am start -a android.intent.action.VIEW -d ${shellQuote(url)}`;
+  return `adb ${deviceFlag}shell am start -a android.intent.action.VIEW -d ${shellQuote(shellQuote(url))}`;
 }
 
 export function looksLikeBundleId(input: string): boolean {

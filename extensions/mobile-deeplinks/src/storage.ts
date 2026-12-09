@@ -12,9 +12,9 @@ import {
 
 export type { FavoriteDeeplink, HistoryDeeplink, SchemeBundleMap };
 
-const FAVORITES_KEY = "mobile-deeplinks:favorites:v1";
-const HISTORY_KEY = "mobile-deeplinks:history:v1";
-const SCHEME_BUNDLE_KEY = "mobile-deeplinks:scheme-bundle-map:v1";
+export const FAVORITES_KEY = "mobile-deeplinks:favorites:v1";
+export const HISTORY_KEY = "mobile-deeplinks:history:v1";
+export const SCHEME_BUNDLE_KEY = "mobile-deeplinks:scheme-bundle-map:v1";
 
 async function readJson<T>(key: string, fallback: T): Promise<T> {
   const raw = await LocalStorage.getItem<string>(key);

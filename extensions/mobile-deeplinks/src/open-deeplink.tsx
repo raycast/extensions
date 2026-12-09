@@ -5,6 +5,7 @@ import {
   Clipboard,
   Color,
   Icon,
+  Keyboard,
   LaunchProps,
   List,
   Toast,
@@ -12,9 +13,9 @@ import {
   showHUD,
   showToast,
   useNavigation,
-  Keyboard,
 } from "@raycast/api";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useLocalStorage, usePromise } from "@raycast/utils";
+import { useCallback, useMemo, useState } from "react";
 import { DeviceAppPicker } from "./components/DeviceAppPicker";
 import { FavoriteForm } from "./components/FavoriteForm";
 import { QrGuideDetail } from "./components/QrGuideDetail";
@@ -29,18 +30,20 @@ import {
 } from "./devices";
 import { getQrCodeFileUrl } from "./qr-cache";
 import {
+  FAVORITES_KEY,
   FavoriteDeeplink,
+  HISTORY_KEY,
   HistoryDeeplink,
+  SCHEME_BUNDLE_KEY,
   SchemeBundleMap,
-  clearHistory,
-  deleteFavorite,
-  loadFavorites,
-  loadHistory,
-  loadSchemeBundleMap,
-  recordHistory,
-  removeHistoryEntry,
-  saveFavorite,
 } from "./storage";
+import {
+  deleteFavoriteFromList,
+  normalizeSchemeKey,
+  removeHistoryItem,
+  upsertFavoriteList,
+  upsertHistoryList,
+} from "./storage-logic";
 import {
   buildAdbCommand,
   buildSimctlCommand,
@@ -107,54 +110,76 @@ export default function OpenDeeplinkCommand(
   const initialArgUrl = props.arguments?.url?.trim() ?? "";
 
   const [searchText, setSearchText] = useState<string>(initialArgUrl);
-  const [clipboardUrl, setClipboardUrl] = useState<string | null>(null);
-  const [favorites, setFavorites] = useState<FavoriteDeeplink[]>([]);
-  const [history, setHistory] = useState<HistoryDeeplink[]>([]);
-  const [schemeBundleMap, setSchemeBundleMap] = useState<SchemeBundleMap>({});
-  const [targets, setTargets] = useState<TargetSummary | null>(null);
-  const [isStorageLoading, setIsStorageLoading] = useState<boolean>(true);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
-  const [qrCache, setQrCache] = useState<Record<string, string>>({});
 
-  const refreshTargets = useCallback(async (showFeedback = false) => {
-    const summary = await fetchTargetSummary();
-    setTargets(summary);
-    if (showFeedback) {
-      await showToast({
-        style: Toast.Style.Success,
-        title: "Targets refreshed",
-        message: `${summary.simulators.length} sim, ${summary.physicalIos.length} iPhone, ${summary.android.length} Android`,
-      });
-    }
-  }, []);
+  const {
+    value: storedFavorites,
+    setValue: setFavorites,
+    isLoading: isFavoritesLoading,
+  } = useLocalStorage<FavoriteDeeplink[]>(FAVORITES_KEY, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    async function init() {
-      const [loadedFavorites, loadedHistory, loadedMap, clipText] =
-        await Promise.all([
-          loadFavorites(),
-          loadHistory(),
-          loadSchemeBundleMap(),
-          Clipboard.readText().catch(() => undefined),
-        ]);
-      if (cancelled) {
-        return;
-      }
-      setFavorites(loadedFavorites);
-      setHistory(loadedHistory);
-      setSchemeBundleMap(loadedMap);
+  const {
+    value: storedHistory,
+    setValue: setHistory,
+    isLoading: isHistoryLoading,
+  } = useLocalStorage<HistoryDeeplink[]>(HISTORY_KEY, []);
+
+  const {
+    value: storedSchemeBundleMap,
+    setValue: setSchemeBundleMap,
+    isLoading: isSchemeBundleLoading,
+  } = useLocalStorage<SchemeBundleMap>(SCHEME_BUNDLE_KEY, {});
+
+  const favorites = useMemo(
+    () => (Array.isArray(storedFavorites) ? storedFavorites : []),
+    [storedFavorites],
+  );
+  const history = useMemo(
+    () => (Array.isArray(storedHistory) ? storedHistory : []),
+    [storedHistory],
+  );
+  const schemeBundleMap = useMemo(
+    () =>
+      storedSchemeBundleMap &&
+      typeof storedSchemeBundleMap === "object" &&
+      !Array.isArray(storedSchemeBundleMap)
+        ? storedSchemeBundleMap
+        : {},
+    [storedSchemeBundleMap],
+  );
+
+  const { data: clipboardUrl = null, isLoading: isClipboardLoading } =
+    usePromise(async () => {
+      const clipText = await Clipboard.readText().catch(() => undefined);
       if (clipText && isValidDeeplink(clipText)) {
-        setClipboardUrl(normalizeDeeplink(clipText));
+        return normalizeDeeplink(clipText);
       }
-      setIsStorageLoading(false);
-    }
-    void init();
-    void refreshTargets(false);
-    return () => {
-      cancelled = true;
-    };
-  }, [refreshTargets]);
+      return null;
+    });
+
+  const { data: targetsData, revalidate: revalidateTargets } =
+    usePromise(fetchTargetSummary);
+  const targets = targetsData ?? null;
+
+  const isStorageLoading =
+    isFavoritesLoading ||
+    isHistoryLoading ||
+    isSchemeBundleLoading ||
+    isClipboardLoading;
+
+  const refreshTargets = useCallback(
+    async (showFeedback = false) => {
+      const summary = await revalidateTargets();
+      if (showFeedback && summary) {
+        await showToast({
+          style: Toast.Style.Success,
+          title: "Targets refreshed",
+          message: `${summary.simulators.length} sim, ${summary.physicalIos.length} iPhone, ${summary.android.length} Android`,
+        });
+      }
+    },
+    [revalidateTargets],
+  );
 
   const trimmedSearch = normalizeDeeplink(searchText);
   const directUrl = isValidDeeplink(trimmedSearch) ? trimmedSearch : null;
@@ -260,31 +285,26 @@ export default function OpenDeeplinkCommand(
 
   const selectedUrl = selectedItem?.url ?? null;
 
-  useEffect(() => {
-    if (!selectedUrl || qrCache[selectedUrl]) {
-      return;
-    }
-    let cancelled = false;
-    async function generateQr() {
-      try {
-        const fileUrl = await getQrCodeFileUrl(selectedUrl as string, 220);
-        if (!cancelled) {
-          setQrCache((prev) => ({ ...prev, [selectedUrl as string]: fileUrl }));
-        }
-      } catch {
-        // Ignore transient QR generation errors so list remains usable
-      }
-    }
-    void generateQr();
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedUrl, qrCache]);
+  const { data: selectedQr, error: selectedQrError } = usePromise(
+    async (targetUrl: string) => ({
+      url: targetUrl,
+      fileUrl: await getQrCodeFileUrl(targetUrl, 220),
+    }),
+    [selectedUrl ?? ""],
+    {
+      execute: Boolean(selectedUrl),
+      onError: () => {
+        // Keep the list usable if QR generation fails transiently
+      },
+    },
+  );
 
-  const persistHistory = useCallback(async (url: string, target: string) => {
-    const updated = await recordHistory(url, target);
-    setHistory(updated);
-  }, []);
+  const persistHistory = useCallback(
+    async (url: string, target: string) => {
+      await setHistory(upsertHistoryList(history, url, target));
+    },
+    [history, setHistory],
+  );
 
   const handleOpenBootedSimulator = useCallback(
     async (url: string) => {
@@ -367,7 +387,10 @@ export default function OpenDeeplinkCommand(
           initialDevices={devices}
           rememberedBundleId={schemeBundleMap[scheme]}
           onComplete={async (bundleId, deviceName) => {
-            setSchemeBundleMap((prev) => ({ ...prev, [scheme]: bundleId }));
+            await setSchemeBundleMap({
+              ...schemeBundleMap,
+              [normalizeSchemeKey(scheme)]: bundleId.trim(),
+            });
             if (deviceName) {
               await persistHistory(url, deviceName);
             }
@@ -375,7 +398,7 @@ export default function OpenDeeplinkCommand(
         />,
       );
     },
-    [persistHistory, push, schemeBundleMap, targets],
+    [persistHistory, push, schemeBundleMap, setSchemeBundleMap, targets],
   );
 
   const handleOpenPhysicalIos = useCallback(
@@ -451,10 +474,9 @@ export default function OpenDeeplinkCommand(
 
   const handleSaveFavorite = useCallback(
     async (input: { id?: string; label: string; url: string }) => {
-      const updated = await saveFavorite(input);
-      setFavorites(updated);
+      await setFavorites(upsertFavoriteList(favorites, input));
     },
-    [],
+    [favorites, setFavorites],
   );
 
   const handleDeleteFavorite = useCallback(
@@ -470,24 +492,36 @@ export default function OpenDeeplinkCommand(
       if (!confirmed) {
         return;
       }
-      const updated = await deleteFavorite(id);
-      setFavorites(updated);
+      await setFavorites(deleteFavoriteFromList(favorites, id));
       await showToast({
         style: Toast.Style.Success,
         title: "Favorite deleted",
       });
     },
-    [],
+    [favorites, setFavorites],
   );
 
-  const handleRemoveHistoryItem = useCallback(async (url: string) => {
-    const updated = await removeHistoryEntry(url);
-    setHistory(updated);
-    await showToast({
-      style: Toast.Style.Success,
-      title: "Removed from history",
-    });
-  }, []);
+  const handleRemoveHistoryItem = useCallback(
+    async (url: string) => {
+      const confirmed = await confirmAlert({
+        title: "Remove from History",
+        message: `Remove "${url}" from your recent deeplink history?`,
+        primaryAction: {
+          title: "Remove",
+          style: Alert.ActionStyle.Destructive,
+        },
+      });
+      if (!confirmed) {
+        return;
+      }
+      await setHistory(removeHistoryItem(history, url));
+      await showToast({
+        style: Toast.Style.Success,
+        title: "Removed from history",
+      });
+    },
+    [history, setHistory],
+  );
 
   const handleClearHistory = useCallback(async () => {
     const confirmed = await confirmAlert({
@@ -501,18 +535,26 @@ export default function OpenDeeplinkCommand(
     if (!confirmed) {
       return;
     }
-    const updated = await clearHistory();
-    setHistory(updated);
+    await setHistory([]);
     await showToast({ style: Toast.Style.Success, title: "History cleared" });
-  }, []);
+  }, [setHistory]);
 
   function renderDetail(url: string) {
     const details = parseDeeplinkDetails(url);
-    const qrFileUrl = qrCache[url];
+    const qrFileUrl = selectedQr?.url === url ? selectedQr.fileUrl : undefined;
+    const qrFailed = Boolean(
+      selectedQrError && selectedUrl === url && !qrFileUrl,
+    );
     const rememberedBundle = schemeBundleMap[details.scheme];
 
+    const qrBlock = qrFileUrl
+      ? `![QR Code](${qrFileUrl})`
+      : qrFailed
+        ? "_Could not generate QR code._"
+        : "_Generating QR code..._";
+
     const markdown = [
-      qrFileUrl ? `![QR Code](${qrFileUrl})` : "_Generating QR code..._",
+      qrBlock,
       "",
       "```",
       url,

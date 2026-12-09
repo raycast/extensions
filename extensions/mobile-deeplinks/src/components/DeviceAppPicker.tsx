@@ -10,8 +10,9 @@ import {
   showToast,
   useNavigation,
 } from "@raycast/api";
-import { useEffect, useMemo, useState } from "react";
-import { InstalledIosApp, PhysicalIosDevice } from "../device-parsers";
+import { useForm, usePromise } from "@raycast/utils";
+import { useMemo, useState } from "react";
+import { PhysicalIosDevice } from "../device-parsers";
 import {
   listConnectedPhysicalIosDevices,
   listInstalledIosApps,
@@ -20,10 +21,14 @@ import {
 import { setSchemeBundleId } from "../storage";
 import { looksLikeBundleId } from "../url";
 
+interface ManualBundleFormValues {
+  bundleId: string;
+}
+
 interface ManualBundleFormProps {
   scheme: string;
   initialBundleId?: string;
-  onSubmitBundleId: (bundleId: string) => Promise<void>;
+  onSubmitBundleId: (bundleId: string) => Promise<boolean>;
 }
 
 function ManualBundleIdForm({
@@ -32,19 +37,26 @@ function ManualBundleIdForm({
   onSubmitBundleId,
 }: ManualBundleFormProps) {
   const { pop } = useNavigation();
-  const [bundleId, setBundleId] = useState(initialBundleId);
-  const [error, setError] = useState<string | undefined>();
-
-  async function handleSubmit(values: { bundleId: string }) {
-    const trimmed = values.bundleId.trim();
-    if (!looksLikeBundleId(trimmed)) {
-      setError("Enter a valid bundle identifier such as com.example.app");
-      return;
-    }
-    setError(undefined);
-    await onSubmitBundleId(trimmed);
-    pop();
-  }
+  const { handleSubmit, itemProps } = useForm<ManualBundleFormValues>({
+    initialValues: {
+      bundleId: initialBundleId,
+    },
+    validation: {
+      bundleId: (value) => {
+        const trimmed = value?.trim() ?? "";
+        if (!looksLikeBundleId(trimmed)) {
+          return "Enter a valid bundle identifier such as com.example.app";
+        }
+      },
+    },
+    async onSubmit(values) {
+      const trimmed = values.bundleId.trim();
+      const launched = await onSubmitBundleId(trimmed);
+      if (launched) {
+        pop();
+      }
+    },
+  });
 
   return (
     <Form
@@ -60,17 +72,9 @@ function ManualBundleIdForm({
       }
     >
       <Form.TextField
-        id="bundleId"
         title="iOS Bundle ID"
         placeholder="com.example.myapp"
-        value={bundleId}
-        error={error}
-        onChange={(value) => {
-          setBundleId(value);
-          if (error) {
-            setError(undefined);
-          }
-        }}
+        {...itemProps.bundleId}
       />
       <Form.Description
         title="Remembered per scheme"
@@ -96,14 +100,24 @@ export function DeviceAppPicker({
   onComplete,
 }: DeviceAppPickerProps) {
   const { pop, push } = useNavigation();
-  const [devices, setDevices] = useState<PhysicalIosDevice[]>(initialDevices);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string>(
     initialDevices[0]?.udid ?? "",
   );
-  const [apps, setApps] = useState<InstalledIosApp[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
   const [searchText, setSearchText] = useState<string>("");
+
+  const { data: discoveredDevices, isLoading: isLoadingDevices } = usePromise(
+    async () => listConnectedPhysicalIosDevices(),
+    [],
+    {
+      execute: initialDevices.length === 0,
+    },
+  );
+
+  const devices = useMemo(
+    () =>
+      initialDevices.length > 0 ? initialDevices : (discoveredDevices ?? []),
+    [discoveredDevices, initialDevices],
+  );
 
   const selectedDevice = useMemo(
     () =>
@@ -111,68 +125,31 @@ export function DeviceAppPicker({
     [devices, selectedDeviceId],
   );
 
-  useEffect(() => {
-    let cancelled = false;
-    async function ensureDevices() {
-      if (initialDevices.length > 0) {
-        return;
-      }
-      setIsLoading(true);
-      const found = await listConnectedPhysicalIosDevices();
-      if (!cancelled) {
-        setDevices(found);
-        setSelectedDeviceId(found[0]?.udid ?? "");
-        if (found.length === 0) {
-          setIsLoading(false);
-        }
-      }
-    }
-    void ensureDevices();
-    return () => {
-      cancelled = true;
-    };
-  }, [initialDevices]);
+  const selectedDeviceUdid = selectedDevice?.udid ?? "";
+  const {
+    data: installedApps,
+    isLoading: isLoadingApps,
+    error: appsError,
+  } = usePromise(
+    async (udid: string) => listInstalledIosApps(udid, true),
+    [selectedDeviceUdid],
+    {
+      execute: selectedDeviceUdid.length > 0,
+      onError: () => {
+        // Error state is rendered inline in List.EmptyView
+      },
+    },
+  );
 
-  useEffect(() => {
-    let cancelled = false;
-    async function loadApps() {
-      if (!selectedDevice) {
-        setApps([]);
-        setIsLoading(false);
-        return;
-      }
-      setIsLoading(true);
-      setLoadError(null);
-      try {
-        const installed = await listInstalledIosApps(selectedDevice.udid, true);
-        if (!cancelled) {
-          setApps(installed);
-        }
-      } catch (error) {
-        if (!cancelled) {
-          const message =
-            error instanceof Error
-              ? error.message
-              : "Could not list installed apps.";
-          setLoadError(message);
-          setApps([]);
-        }
-      } finally {
-        if (!cancelled) {
-          setIsLoading(false);
-        }
-      }
-    }
-    void loadApps();
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedDevice]);
+  const apps = useMemo(() => installedApps ?? [], [installedApps]);
+  const loadError = appsError
+    ? appsError.message || "Could not list installed apps."
+    : null;
+  const isLoading = isLoadingDevices || isLoadingApps;
 
-  async function selectAndLaunch(bundleId: string) {
-    await setSchemeBundleId(scheme, bundleId);
-
+  async function selectAndLaunch(bundleId: string): Promise<boolean> {
     if (!selectedDevice) {
+      await setSchemeBundleId(scheme, bundleId);
       await showToast({
         style: Toast.Style.Success,
         title: `Saved ${bundleId} for ${scheme}://`,
@@ -180,7 +157,7 @@ export function DeviceAppPicker({
       });
       await onComplete(bundleId);
       pop();
-      return;
+      return true;
     }
 
     const toast = await showToast({
@@ -191,15 +168,18 @@ export function DeviceAppPicker({
 
     try {
       await openOnPhysicalIosDevice(selectedDevice.udid, bundleId, url);
+      await setSchemeBundleId(scheme, bundleId);
       toast.hide();
       await onComplete(bundleId, selectedDevice.name);
       await showHUD(`Opened on ${selectedDevice.name} (${bundleId})`);
       pop();
+      return true;
     } catch (error) {
       toast.style = Toast.Style.Failure;
       toast.title = `Failed on ${selectedDevice.name}`;
       toast.message =
         error instanceof Error ? error.message : "Could not launch app.";
+      return false;
     }
   }
 
@@ -321,6 +301,7 @@ export function DeviceAppPicker({
                   />
                   <Action.CopyToClipboard
                     title="Copy Bundle ID"
+                    icon={Icon.Clipboard}
                     content={app.bundleIdentifier}
                   />
                 </ActionPanel>
@@ -361,6 +342,7 @@ export function DeviceAppPicker({
                   />
                   <Action.CopyToClipboard
                     title="Copy Bundle ID"
+                    icon={Icon.Clipboard}
                     content={app.bundleIdentifier}
                   />
                 </ActionPanel>

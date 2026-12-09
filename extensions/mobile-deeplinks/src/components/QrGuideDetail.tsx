@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Detail, Icon, Keyboard } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { usePromise } from "@raycast/utils";
 import { getQrCodeFileUrl } from "../qr-cache";
 import {
   buildAdbCommand,
@@ -24,25 +24,35 @@ export function QrGuideDetail({
   onOpenPhysicalIos,
   onCopyUrl,
 }: QrGuideDetailProps) {
-  const [qrFileUrl, setQrFileUrl] = useState<string | null>(null);
   const details = parseDeeplinkDetails(url);
 
-  useEffect(() => {
-    let cancelled = false;
-    async function generate() {
-      const fileUrl = await getQrCodeFileUrl(url, 320);
-      if (!cancelled) {
-        setQrFileUrl(fileUrl);
-      }
-    }
-    void generate();
-    return () => {
-      cancelled = true;
-    };
-  }, [url]);
+  const {
+    data: qrFileUrl,
+    isLoading,
+    error,
+    revalidate,
+  } = usePromise(
+    async (targetUrl: string) => getQrCodeFileUrl(targetUrl, 320),
+    [url],
+    {
+      onError: () => {
+        // Error details are shown inline in the markdown body with a Retry action
+      },
+    },
+  );
+
+  const qrBlock = qrFileUrl
+    ? `![QR Code](${qrFileUrl})`
+    : error
+      ? [
+          `> **Could not generate QR code:** ${error.message || "Unexpected error."}`,
+          ">",
+          "> Use **Retry QR Generation** in the Action Panel to try again.",
+        ].join("\n")
+      : "_Generating QR code..._";
 
   const markdown = [
-    qrFileUrl ? `![QR Code](${qrFileUrl})` : "_Generating QR code..._",
+    qrBlock,
     "",
     "```",
     url,
@@ -60,7 +70,7 @@ export function QrGuideDetail({
 
   return (
     <Detail
-      isLoading={!qrFileUrl}
+      isLoading={isLoading}
       navigationTitle="QR Code & Physical iPhone Guide"
       markdown={markdown}
       metadata={
@@ -87,6 +97,16 @@ export function QrGuideDetail({
       }
       actions={
         <ActionPanel>
+          {error && (
+            <ActionPanel.Section title="QR Code">
+              <Action
+                title="Retry QR Generation"
+                icon={Icon.ArrowClockwise}
+                shortcut={Keyboard.Shortcut.Common.Refresh}
+                onAction={() => revalidate()}
+              />
+            </ActionPanel.Section>
+          )}
           <ActionPanel.Section title="Open Deeplink">
             <Action
               title="Open in iOS Simulator"
@@ -115,10 +135,12 @@ export function QrGuideDetail({
             />
             <Action.CopyToClipboard
               title="Copy Simctl Command"
+              icon={Icon.Terminal}
               content={buildSimctlCommand(url)}
             />
             <Action.CopyToClipboard
               title="Copy ADB Command"
+              icon={Icon.Terminal}
               content={buildAdbCommand(url)}
             />
           </ActionPanel.Section>
