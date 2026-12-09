@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add cloudmail MCP Server] - {PR_MERGE_DATE}
+
+- Add cloudmail to the official registry: send and receive email on your own domain from your AI assistant, with sends held for approval. Local stdio server from npm (`@cloudmail/email-mcp-server`) configured with `CLOUDMAIL_URL` and `CLOUDMAIL_TOKEN`.
+
 ## [Add Node4 MCP Server] - 2026-12-08
 
 - Add Node4 to the official registry: ask about a Node4 proxy account (connection limits, bandwidth, proxies and logins, health checks, renewals and invoices) and get connection strings with targeting. Hosted Streamable HTTP server at https://node4.io/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

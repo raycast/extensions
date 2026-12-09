@@ -8,6 +8,22 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "cloudmail",
+    title: "cloudmail",
+    description:
+      "Send and receive email on your own domain from your AI assistant: read, search, draft, send, reply, forward and schedule mail, manage labels, rules, templates and agent inboxes. Sends can be held until you approve them. Official server run by cloudmail. Local stdio server from npm (`@cloudmail/email-mcp-server`) that connects to your cloudmail deployment; set `CLOUDMAIL_URL` to your deployment address and `CLOUDMAIL_TOKEN` to an API token from Settings → Account & security → API tokens. cloudmail runs on your own Cloudflare account; a 7-day free trial is available.",
+    icon: "https://raw.githubusercontent.com/cloudmail-hq/email-mcp-server/main/logo.png",
+    homepage: "https://trycloudmail.com/features/email-mcp-server",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@cloudmail/email-mcp-server"],
+      env: {
+        CLOUDMAIL_URL: "https://mail.example.com",
+        CLOUDMAIL_TOKEN: "YOUR_CLOUDMAIL_API_TOKEN",
+      },
+    },
+  },
+  {
     name: "node4",
     title: "Node4",
     description:
