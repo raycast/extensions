@@ -16,7 +16,7 @@ Taskade is an AI-native workspace where Taskade Genesis turns one prompt into a 
 - **Create Task**: add a task to the end of a project, with an optional note on one line.
 - **Search Projects**: find a project, then open it in Taskade or copy its link.
 
-The project lists show the projects that you opened in Taskade, the most recent first.
+The project lists show up to 1,000 projects that you opened in Taskade, the most recent first. Search Tasks reads the first 10,000 tasks of a project, completed tasks included.
 
 ## Privacy
 

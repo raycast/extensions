@@ -1,7 +1,7 @@
-import { Action, ActionPanel, Icon, Keyboard, List, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, Icon, Keyboard, List, openExtensionPreferences, showToast, Toast } from "@raycast/api";
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
-import { completeTask, getProjects, getTasks, isOpenTask, projectTitle, Task, taskUrl } from "./api";
+import { completeTask, getAllProjects, getOpenTasks, projectTitle, Task, taskUrl } from "./api";
 
 const completeShortcut: Keyboard.Shortcut = {
   macOS: { modifiers: ["cmd"], key: "e" },
@@ -10,24 +10,23 @@ const completeShortcut: Keyboard.Shortcut = {
 
 export default function SearchTasks() {
   const [projectId, setProjectId] = useState<string>("");
-  const { data: projects, isLoading: isLoadingProjects } = useCachedPromise(getProjects, [1]);
+  const {
+    data: projects,
+    isLoading: isLoadingProjects,
+    error: projectsError,
+    revalidate: revalidateProjects,
+  } = useCachedPromise(getAllProjects, []);
   const {
     data: tasks,
     isLoading: isLoadingTasks,
-    pagination,
+    error: tasksError,
+    revalidate: revalidateTasks,
     mutate,
-  } = useCachedPromise(
-    (projectId: string) =>
-      async ({ cursor }: { cursor?: string }) => {
-        const page = await getTasks(projectId, cursor);
-        return { data: page.items.filter(isOpenTask), hasMore: page.hasMore, cursor: page.nextCursor ?? undefined };
-      },
-    [projectId],
-    { execute: projectId !== "" },
-  );
+  } = useCachedPromise(getOpenTasks, [projectId], { execute: projectId !== "" });
 
   // The dropdown sets the project right after the projects load. Keep loading until then.
   const isLoading = isLoadingProjects || isLoadingTasks || (projectId === "" && Boolean(projects?.length));
+  const error = projectsError ?? tasksError;
 
   async function complete(task: Task) {
     try {
@@ -43,7 +42,6 @@ export default function SearchTasks() {
   return (
     <List
       isLoading={isLoading}
-      pagination={pagination}
       searchBarPlaceholder="Filter tasks"
       searchBarAccessory={
         <List.Dropdown tooltip="Select Project" storeValue onChange={setProjectId}>
@@ -58,11 +56,29 @@ export default function SearchTasks() {
         </List.Dropdown>
       }
     >
-      <List.EmptyView
-        icon={Icon.CheckCircle}
-        title={projectId ? "No open tasks" : "No project"}
-        description={projectId ? "This project has no open tasks." : "Open a project in Taskade, then try again."}
-      />
+      {error ? (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title={projectsError ? "Could not load projects" : "Could not load tasks"}
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Retry"
+                icon={Icon.ArrowClockwise}
+                onAction={projectsError ? revalidateProjects : revalidateTasks}
+              />
+              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <List.EmptyView
+          icon={Icon.CheckCircle}
+          title={projectId ? "No open tasks" : "No project"}
+          description={projectId ? "This project has no open tasks." : "Open a project in Taskade, then try again."}
+        />
+      )}
       {tasks?.map((task) => {
         const url = taskUrl(projectId, task.id);
         return (

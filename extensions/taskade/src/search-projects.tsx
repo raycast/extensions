@@ -1,20 +1,27 @@
-import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
+import { Action, ActionPanel, Icon, Keyboard, List, openExtensionPreferences } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import { getProjects, PROJECTS_PAGE_SIZE, projectTitle, projectUrl } from "./api";
+import { getAllProjects, projectTitle, projectUrl } from "./api";
 
 export default function SearchProjects() {
-  const { data, isLoading, pagination } = useCachedPromise(
-    () =>
-      async ({ page }: { page: number }) => {
-        const projects = await getProjects(page + 1);
-        return { data: projects, hasMore: projects.length === PROJECTS_PAGE_SIZE };
-      },
-    [],
-  );
+  const { data, isLoading, error, revalidate } = useCachedPromise(getAllProjects, []);
 
   return (
-    <List isLoading={isLoading} pagination={pagination} searchBarPlaceholder="Filter projects">
-      <List.EmptyView icon={Icon.List} title="No projects" description="Open a project in Taskade, then try again." />
+    <List isLoading={isLoading} searchBarPlaceholder="Filter projects">
+      {error ? (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Could not load projects"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <List.EmptyView icon={Icon.List} title="No projects" description="Open a project in Taskade, then try again." />
+      )}
       {data?.map((project) => {
         const url = projectUrl(project.id);
         return (

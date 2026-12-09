@@ -3,8 +3,11 @@ import { getPreferenceValues } from "@raycast/api";
 const API_URL = "https://www.taskade.com/api/v1";
 const APP_URL = "https://www.taskade.com";
 
-export const PROJECTS_PAGE_SIZE = 100;
-const TASKS_PAGE_SIZE = 100;
+const PROJECTS_PAGE_SIZE = 100;
+const MAX_PROJECT_PAGES = 10;
+// The API returns at most 1,000 tasks per page.
+const TASKS_PAGE_SIZE = 1000;
+const MAX_TASK_PAGES = 10;
 
 export type Project = {
   id: string;
@@ -61,12 +64,40 @@ export async function getProjects(page: number): Promise<Project[]> {
   return result.items;
 }
 
+// Loads every page, so that the dropdowns and the search filter see all projects, up to MAX_PROJECT_PAGES.
+export async function getAllProjects(): Promise<Project[]> {
+  const projects: Project[] = [];
+  for (let page = 1; page <= MAX_PROJECT_PAGES; page++) {
+    const items = await getProjects(page);
+    projects.push(...items);
+    if (items.length < PROJECTS_PAGE_SIZE) {
+      break;
+    }
+  }
+  return projects;
+}
+
 export async function getTasks(projectId: string, after?: string): Promise<TasksPage> {
   const params = new URLSearchParams({ limit: String(TASKS_PAGE_SIZE) });
   if (after) {
     params.set("after", after);
   }
   return request<TasksPage>(`/projects/${encodeURIComponent(projectId)}/tasks?${params}`);
+}
+
+// Loads every page before it filters, so that a page of completed tasks never hides the open tasks after it.
+export async function getOpenTasks(projectId: string): Promise<Task[]> {
+  const tasks: Task[] = [];
+  let after: string | undefined;
+  for (let page = 0; page < MAX_TASK_PAGES; page++) {
+    const result = await getTasks(projectId, after);
+    tasks.push(...result.items.filter(isOpenTask));
+    if (!result.hasMore || !result.nextCursor) {
+      break;
+    }
+    after = result.nextCursor;
+  }
+  return tasks;
 }
 
 export async function createTask(projectId: string, content: string): Promise<Task> {

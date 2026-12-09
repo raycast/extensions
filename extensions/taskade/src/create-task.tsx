@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Form, Icon, open, showToast, Toast } from "@raycast/api";
 import { useCachedPromise, useForm } from "@raycast/utils";
-import { createTask, getProjects, projectTitle, setTaskNote, Task, taskUrl } from "./api";
+import { createTask, getAllProjects, projectTitle, setTaskNote, Task, taskUrl } from "./api";
 
 type Values = {
   projectId: string;
@@ -13,7 +13,7 @@ function errorMessage(error: unknown): string {
 }
 
 export default function CreateTask() {
-  const { data: projects, isLoading } = useCachedPromise(getProjects, [1]);
+  const { data: projects, isLoading } = useCachedPromise(getAllProjects, []);
   const { handleSubmit, itemProps, reset, focus } = useForm<Values>({
     initialValues: { content: "", note: "" },
     async onSubmit(values) {
