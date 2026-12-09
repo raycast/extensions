@@ -1,14 +1,23 @@
 export const PARAMETER_SPECS = {
   temperature: {
     label: "Temperature (0–2)",
+    placeholder: "e.g. 0.7",
     wire: "temperature",
     min: 0,
     max: 2,
     integer: false,
   },
-  topP: { label: "Top P (0–1)", wire: "top_p", min: 0, max: 1, integer: false },
+  topP: {
+    label: "Top P (0–1)",
+    placeholder: "e.g. 0.9",
+    wire: "top_p",
+    min: 0,
+    max: 1,
+    integer: false,
+  },
   maxTokens: {
     label: "Max Tokens",
+    placeholder: "e.g. 2048",
     wire: "max_tokens",
     min: 1,
     max: Number.MAX_SAFE_INTEGER,
@@ -16,6 +25,7 @@ export const PARAMETER_SPECS = {
   },
   maxCompletionTokens: {
     label: "Max Completion Tokens",
+    placeholder: "e.g. 2048",
     wire: "max_completion_tokens",
     min: 1,
     max: Number.MAX_SAFE_INTEGER,
@@ -23,6 +33,7 @@ export const PARAMETER_SPECS = {
   },
   frequencyPenalty: {
     label: "Frequency Penalty (−2–2)",
+    placeholder: "e.g. 0",
     wire: "frequency_penalty",
     min: -2,
     max: 2,
@@ -30,6 +41,7 @@ export const PARAMETER_SPECS = {
   },
   presencePenalty: {
     label: "Presence Penalty (−2–2)",
+    placeholder: "e.g. 0",
     wire: "presence_penalty",
     min: -2,
     max: 2,

@@ -3,6 +3,6 @@ import { WorkflowEntry } from "./components/workflow-entry";
 
 export default function Command({
   arguments: args,
-}: LaunchProps<{ arguments: { query?: string } }>) {
+}: LaunchProps<{ arguments: Arguments.AskSelected }>) {
   return <WorkflowEntry mode="ask-selected" query={args?.query} />;
 }

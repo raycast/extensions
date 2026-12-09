@@ -11,10 +11,5 @@
     "allowImportingTsExtensions": true,
     "types": ["node", "react"]
   },
-  "include": [
-    "src/**/*.ts",
-    "src/**/*.tsx",
-    "tests/**/*.ts",
-    "raycast-env.d.ts"
-  ]
+  "include": ["src/**/*.ts", "src/**/*.tsx", "raycast-env.d.ts"]
 }

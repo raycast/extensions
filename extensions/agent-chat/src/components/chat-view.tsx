@@ -186,9 +186,11 @@ function MessageBrowser({
 export function ChatView({
   profiles,
   start = {},
+  pushed = false,
 }: {
   profiles: Profile[];
   start?: ChatStart;
+  pushed?: boolean;
 }) {
   const {
     chat,
@@ -201,6 +203,7 @@ export function ChatView({
     replacing,
     locked,
     sendText,
+    regenerateLatest,
     selectProfile,
     newChat,
     cancelAutomaticReplacement,
@@ -214,7 +217,7 @@ export function ChatView({
   );
   const modelName =
     profile.id === DEFAULT_PROFILE_ID ? modelId(profile) : profile.name;
-  const title = intent.title ? `${intent.title} · ${modelName}` : modelName;
+  const title = pushed ? (intent.title ?? "Chat with AI") : undefined;
   const submit = (text: string) => Boolean(sendText(text));
   const modelPicker = (
     <Action.Push
@@ -266,7 +269,7 @@ export function ChatView({
           intent.notice ??
           (context
             ? previewText(context, 160)
-            : "Type a message and press Return.")
+            : `Type a message and press Return. · ${modelName}`)
         }
         draft={draft}
         onDraftChange={setDraft}
@@ -319,7 +322,7 @@ export function ChatView({
         }
         icon={Icon.ArrowClockwise}
         shortcut={Keyboard.Shortcut.Common.Refresh}
-        onAction={() => void chat.session.regenerateLast(latest.id, profile)}
+        onAction={() => void regenerateLatest(latest.id)}
       />
     ) : null;
   const copy = latest?.answer ? (
@@ -352,6 +355,7 @@ export function ChatView({
       metadata={
         <ChatMetadata
           request={chat.lastRequest}
+          activeModel={modelId(profile)}
           stats={chat.stats}
           balance={balance.state}
         />

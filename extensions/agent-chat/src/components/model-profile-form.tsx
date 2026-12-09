@@ -1,12 +1,5 @@
-import {
-  Action,
-  ActionPanel,
-  Form,
-  Icon,
-  showToast,
-  Toast,
-  useNavigation,
-} from "@raycast/api";
+import { Action, ActionPanel, Form, Icon, useNavigation } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { randomUUID } from "node:crypto";
 import {
   type ParameterFields,
@@ -59,11 +52,7 @@ export function ProfileEditor({
         return true;
       }
     } catch (e) {
-      await showToast(
-        Toast.Style.Failure,
-        "Invalid model profile",
-        e instanceof Error ? e.message : String(e),
-      );
+      await showFailureToast(e, { title: "Invalid model profile" });
     }
     return false;
   }
@@ -91,11 +80,13 @@ export function ProfileEditor({
         id="endpoint"
         title="API Endpoint"
         defaultValue={profile?.endpoint ?? "https://api.deepseek.com/v1"}
+        placeholder="https://api.example.com/v1"
       />
       <Form.TextField
         id="model"
         title="Model ID"
         defaultValue={profile?.model ?? DEFAULT_MODEL}
+        placeholder={DEFAULT_MODEL}
       />
       <Form.PasswordField
         id="apiKey"
@@ -118,6 +109,7 @@ export function ProfileEditor({
         id="systemPrompt"
         title="System Prompt"
         defaultValue={profile?.systemPrompt}
+        placeholder="Answer concisely and clearly."
       />
       <Form.Separator />
       <Form.Description
@@ -130,6 +122,7 @@ export function ProfileEditor({
           id={key}
           title={PARAMETER_SPECS[key].label}
           defaultValue={numberText(profile?.parameters?.[key])}
+          placeholder={PARAMETER_SPECS[key].placeholder}
         />
       ))}
       <Form.Dropdown
@@ -155,16 +148,19 @@ export function ProfileEditor({
         id="inputPrice"
         title="Input Price"
         defaultValue={numberText(profile?.pricing?.inputPerMillion)}
+        placeholder="USD per million, e.g. 2"
       />
       <Form.TextField
         id="cachedInputPrice"
         title="Cached Input Price"
         defaultValue={numberText(profile?.pricing?.cachedInputPerMillion)}
+        placeholder="USD per million, e.g. 0.5"
       />
       <Form.TextField
         id="outputPrice"
         title="Output Price"
         defaultValue={numberText(profile?.pricing?.outputPerMillion)}
+        placeholder="USD per million, e.g. 4"
       />
     </Form>
   );

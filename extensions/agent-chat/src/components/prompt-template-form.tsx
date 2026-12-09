@@ -1,12 +1,5 @@
-import {
-  Action,
-  ActionPanel,
-  Form,
-  Icon,
-  showToast,
-  Toast,
-  useNavigation,
-} from "@raycast/api";
+import { Action, ActionPanel, Form, Icon, useNavigation } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { randomUUID } from "node:crypto";
 import { type Profile, DEFAULT_PROFILE_ID } from "../lib/model";
 import { type PromptTemplate, validateTemplate } from "../lib/settings";
@@ -38,11 +31,7 @@ export function TemplateEditor({
         return true;
       }
     } catch (e) {
-      await showToast(
-        Toast.Style.Failure,
-        "Invalid prompt template",
-        e instanceof Error ? e.message : String(e),
-      );
+      await showFailureToast(e, { title: "Invalid prompt template" });
     }
     return false;
   }
@@ -65,6 +54,7 @@ export function TemplateEditor({
         id="name"
         title="Name"
         defaultValue={template?.name}
+        placeholder="Summarize meeting notes"
         autoFocus
       />
       <Form.TextArea

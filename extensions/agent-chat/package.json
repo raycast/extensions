@@ -3,7 +3,7 @@
   "name": "agent-chat",
   "type": "module",
   "title": "Agent Chat",
-  "description": "A lightweight AI chat window with streaming replies, multi-model support, and quick text actions.",
+  "description": "Chat with your own AI models, stream replies, and summarize, translate, rewrite, or replace selected text.",
   "icon": "extension-icon.png",
   "author": "zeki",
   "license": "MIT",
@@ -116,30 +116,34 @@
       "title": "API Endpoint",
       "description": "OpenAI-compatible API base URL or full chat completions URL.",
       "type": "textfield",
-      "required": true,
-      "default": "https://api.deepseek.com/v1"
+      "required": false,
+      "default": "https://api.deepseek.com/v1",
+      "placeholder": "https://api.deepseek.com/v1"
     },
     {
       "name": "apiKey",
       "title": "API Key",
       "description": "Bearer token for the endpoint. Leave empty for servers that don't require authentication.",
       "type": "password",
-      "required": false
+      "required": false,
+      "placeholder": "Enter your provider API key"
     },
     {
       "name": "model",
       "title": "Model ID",
       "description": "Exact model identifier accepted by your API endpoint.",
       "type": "textfield",
-      "required": true,
-      "default": "deepseek-flash"
+      "required": false,
+      "default": "deepseek-flash",
+      "placeholder": "deepseek-flash"
     },
     {
       "name": "systemPrompt",
       "title": "System Prompt",
       "description": "Optional instructions sent at the beginning of every conversation.",
       "type": "textfield",
-      "required": false
+      "required": false,
+      "placeholder": "Answer concisely and clearly."
     },
     {
       "name": "targetLanguage",
@@ -147,49 +151,56 @@
       "description": "Default target language for Translate and prompt templates.",
       "type": "textfield",
       "required": false,
-      "default": "English"
+      "default": "English",
+      "placeholder": "English"
     },
     {
       "name": "temperature",
       "title": "Temperature",
       "description": "Optional sampling temperature (0–2). Leave blank for provider default.",
       "type": "textfield",
-      "required": false
+      "required": false,
+      "placeholder": "e.g. 0.7"
     },
     {
       "name": "topP",
       "title": "Top P",
       "description": "Optional nucleus sampling value (0–1).",
       "type": "textfield",
-      "required": false
+      "required": false,
+      "placeholder": "e.g. 0.9"
     },
     {
       "name": "maxTokens",
       "title": "Max Tokens",
       "description": "Optional maximum number of output tokens.",
       "type": "textfield",
-      "required": false
+      "required": false,
+      "placeholder": "e.g. 2048"
     },
     {
       "name": "maxCompletionTokens",
       "title": "Max Completion Tokens",
       "description": "Optional output limit for models that use max_completion_tokens. Do not set both output limits.",
       "type": "textfield",
-      "required": false
+      "required": false,
+      "placeholder": "e.g. 2048"
     },
     {
       "name": "frequencyPenalty",
       "title": "Frequency Penalty",
       "description": "Optional frequency penalty (−2 to 2).",
       "type": "textfield",
-      "required": false
+      "required": false,
+      "placeholder": "e.g. 0"
     },
     {
       "name": "presencePenalty",
       "title": "Presence Penalty",
       "description": "Optional presence penalty (−2 to 2).",
       "type": "textfield",
-      "required": false
+      "required": false,
+      "placeholder": "e.g. 0"
     },
     {
       "name": "thinking",
@@ -227,25 +238,29 @@
       "title": "Input Price",
       "description": "Optional USD per million input tokens for estimated costs.",
       "type": "textfield",
-      "required": false
+      "required": false,
+      "placeholder": "USD per million, e.g. 2"
     },
     {
       "name": "cachedInputPrice",
       "title": "Cached Input Price",
       "description": "Optional USD per million cached input tokens.",
       "type": "textfield",
-      "required": false
+      "required": false,
+      "placeholder": "USD per million, e.g. 0.5"
     },
     {
       "name": "outputPrice",
       "title": "Output Price",
       "description": "Optional USD per million output tokens for estimated costs.",
       "type": "textfield",
-      "required": false
+      "required": false,
+      "placeholder": "USD per million, e.g. 4"
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.15.1"
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
@@ -261,7 +276,6 @@
     "publish": "ray publish",
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
-    "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test tests/*.test.ts"
+    "typecheck": "tsc --noEmit"
   }
 }

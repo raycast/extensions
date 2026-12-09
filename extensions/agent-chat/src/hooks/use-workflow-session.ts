@@ -1,9 +1,15 @@
 import { Alert, confirmAlert, showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useChat } from "./use-chat";
-import { type Profile, completionURL, DEFAULT_PROFILE_ID } from "../lib/model";
+import { type Profile, DEFAULT_PROFILE_ID } from "../lib/model";
 import { raycastSelection } from "../lib/raycast-selection";
-import type { ChatStart, ReplacementOutcome } from "../lib/workflow";
+import {
+  type ChatStart,
+  type ReplacementOutcome,
+  requiresEndpointConfirmation,
+  replacementAfterRegeneration,
+} from "../lib/workflow";
 
 export function useWorkflowSession(profiles: Profile[], start: ChatStart) {
   const chat = useChat();
@@ -95,22 +101,16 @@ export function useWorkflowSession(profiles: Profile[], start: ChatStart) {
               await (
                 outcome.status === "replaced"
                   ? showToast(Toast.Style.Success, "Selected text replaced")
-                  : showToast(
-                      Toast.Style.Failure,
-                      "Could not replace selected text",
-                      outcome.reason,
-                    )
+                  : showFailureToast(outcome.reason, {
+                      title: "Could not replace selected text",
+                    })
               ).catch(() => undefined);
             }
           }
         }
       } catch (e) {
         if (alive.current)
-          await showToast(
-            Toast.Style.Failure,
-            "Could not start request",
-            e instanceof Error ? e.message : String(e),
-          );
+          await showFailureToast(e, { title: "Could not start request" });
       } finally {
         if (alive.current) setReplacing(false);
       }
@@ -121,12 +121,15 @@ export function useWorkflowSession(profiles: Profile[], start: ChatStart) {
   async function selectProfile(next: Profile) {
     if (locked || session.getSnapshot().running) return false;
     if (
-      session.hasCompletedTurn &&
-      completionURL(next.endpoint) !== completionURL(profile.endpoint)
+      requiresEndpointConfirmation(
+        session.getSnapshot().turns,
+        profile.endpoint,
+        next.endpoint,
+      )
     ) {
       const confirmed = await confirmAlert({
         title: "Switch API Endpoint?",
-        message: `The next request will send this conversation's previous messages to ${new URL(next.endpoint).host}.`,
+        message: `Continuing or retrying may send saved questions, selected text, and conversation context to ${new URL(next.endpoint).host}.`,
         primaryAction: {
           title: "Switch Endpoint",
           style: Alert.ActionStyle.Default,
@@ -136,6 +139,17 @@ export function useWorkflowSession(profiles: Profile[], start: ChatStart) {
     }
     setProfileId(next.id);
     return true;
+  }
+
+  async function regenerateLatest(expectedId: string) {
+    if (locked) return;
+    const result = await session.regenerateLast(expectedId, profile);
+    if (result && alive.current) {
+      const visibleId = session.getSnapshot().turns.at(-1)?.id;
+      setReplacementOutcome((previous) =>
+        replacementAfterRegeneration(previous, expectedId, result, visibleId),
+      );
+    }
   }
 
   function newChat() {
@@ -158,6 +172,7 @@ export function useWorkflowSession(profiles: Profile[], start: ChatStart) {
     replacing,
     locked,
     sendText,
+    regenerateLatest,
     selectProfile,
     newChat,
     cancelAutomaticReplacement: () => {

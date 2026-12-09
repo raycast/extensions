@@ -89,10 +89,7 @@ function ModelSettings({ store }: { store: SettingsState }) {
       }));
   }
   return (
-    <List
-      navigationTitle="Manage AI Settings"
-      searchBarPlaceholder="Search model profiles and templates…"
-    >
+    <List searchBarPlaceholder="Search model profiles and templates…">
       <List.Section title="Model Profiles">
         {store.profiles.map((profile) => (
           <List.Item

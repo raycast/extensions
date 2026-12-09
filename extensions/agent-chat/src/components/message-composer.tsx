@@ -16,7 +16,7 @@ export const multilineShortcut: Keyboard.Shortcut = {
 };
 
 type ComposerProps = {
-  title: string;
+  title?: string;
   placeholder: string;
   heading: string;
   description: string;

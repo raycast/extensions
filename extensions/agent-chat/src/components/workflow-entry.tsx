@@ -8,7 +8,7 @@ import {
   List,
   useNavigation,
 } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { usePromise } from "@raycast/utils";
 import { type SettingsState, useSettings } from "../hooks/use-settings";
 import type { SelectionSnapshot } from "../lib/selection";
 import { raycastSelection } from "../lib/raycast-selection";
@@ -22,22 +22,13 @@ import { askSelectedStart, chatStart, templateStart } from "../lib/workflow";
 import { SettingsStatus } from "./settings-status";
 
 function useSelection(enabled: boolean) {
-  const [selection, setSelection] = useState<SelectionSnapshot>();
-  const [loading, setLoading] = useState(enabled);
-  useEffect(() => {
-    if (!enabled) return;
-    let alive = true;
-    void raycastSelection.capture().then((value) => {
-      if (alive) {
-        setSelection(value);
-        setLoading(false);
-      }
-    });
-    return () => {
-      alive = false;
-    };
-  }, [enabled]);
-  return { selection, loading };
+  const { data, isLoading } = usePromise(raycastSelection.capture, [], {
+    execute: enabled,
+  });
+  return {
+    selection: enabled ? data : undefined,
+    loading: enabled && isLoading,
+  };
 }
 
 function TemplatePicker({
@@ -70,6 +61,7 @@ function TemplatePicker({
     }
     push(
       <ChatView
+        pushed
         profiles={store.profiles}
         start={{
           ...templateStart(template, store.language, selection),
@@ -84,11 +76,7 @@ function TemplatePicker({
     );
   const templates = resolveTemplates(store.settings);
   return (
-    <List
-      navigationTitle={replace ? "Replace Selected Text" : "Custom Action"}
-      searchBarPlaceholder="Search prompt templates…"
-      isShowingDetail
-    >
+    <List searchBarPlaceholder="Search prompt templates…" isShowingDetail>
       {templates.map((template) => (
         <List.Item
           key={template.id}

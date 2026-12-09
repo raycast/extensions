@@ -1,17 +1,7 @@
-import {
-  getPreferenceValues,
-  LocalStorage,
-  showToast,
-  Toast,
-} from "@raycast/api";
-import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  type ChatConfig,
-  type ParameterFields,
-  type Profile,
-  DEFAULT_PROFILE_ID,
-  parseOptions,
-} from "../lib/model";
+import { getPreferenceValues, LocalStorage } from "@raycast/api";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { useRef } from "react";
+import { type Profile, DEFAULT_PROFILE_ID, parseOptions } from "../lib/model";
 import {
   type Settings,
   credentialBinding,
@@ -22,11 +12,6 @@ import {
 } from "../lib/settings";
 
 const SETTINGS_KEY = "ai-settings-v1";
-type Preferences = Pick<
-  ChatConfig,
-  "endpoint" | "model" | "apiKey" | "systemPrompt"
-> &
-  ParameterFields & { targetLanguage?: string };
 
 function preferences() {
   const pref = getPreferenceValues<Preferences>();
@@ -54,81 +39,60 @@ async function writeSettings(settings: Settings): Promise<Settings> {
   return validated;
 }
 
+async function loadSettings() {
+  const defaults = preferences();
+  let settings = await readSettings();
+  const binding = credentialBinding(defaults.profile);
+  if (credentialBindingAction(settings.defaultCredential, binding) === "save") {
+    settings = await writeSettings({ ...settings, defaultCredential: binding });
+  }
+  return { defaults, settings };
+}
+
 export function useSettings() {
-  const [settings, setSettings] = useState<Settings>(EMPTY_SETTINGS);
-  const [defaults, setDefaults] = useState<ReturnType<typeof preferences>>();
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string>();
-  const [credentialWarning, setCredentialWarning] = useState(false);
+  // Do not persist a second copy of credentials in a cached data hook.
+  const {
+    data,
+    isLoading: loading,
+    error,
+    mutate,
+  } = usePromise(loadSettings, [], {
+    onError: () => undefined,
+  });
   const busy = useRef(false);
+  const settings = data?.settings ?? EMPTY_SETTINGS;
+  const defaults = data?.defaults;
+  const credentialWarning = defaults
+    ? credentialBindingAction(
+        settings.defaultCredential,
+        credentialBinding(defaults.profile),
+      ) === "confirm"
+    : false;
 
-  useEffect(() => {
-    let alive = true;
-    async function load() {
-      try {
-        const pref = preferences();
-        let stored = await readSettings();
-        const binding = credentialBinding(pref.profile);
-        const bindingAction = credentialBindingAction(
-          stored.defaultCredential,
-          binding,
-        );
-        if (bindingAction === "save") {
-          stored = await writeSettings({
-            ...stored,
-            defaultCredential: binding,
-          });
-        }
-        if (alive) {
-          setDefaults(pref);
-          setSettings(stored);
-          setCredentialWarning(bindingAction === "confirm");
-        }
-      } catch (e) {
-        if (alive) setError(e instanceof Error ? e.message : String(e));
-      } finally {
-        if (alive) setLoading(false);
-      }
+  async function update(change: (current: Settings) => Settings) {
+    if (busy.current || !defaults) return false;
+    busy.current = true;
+    try {
+      // Read latest before modifying, so separate commands do not use a stale snapshot.
+      const next = await writeSettings(change(await readSettings()));
+      await mutate(undefined, {
+        optimisticUpdate: () => ({ defaults, settings: next }),
+        rollbackOnError: false,
+        shouldRevalidateAfter: false,
+      });
+      return true;
+    } catch (e) {
+      await showFailureToast(e, { title: "Could not save AI settings" });
+      return false;
+    } finally {
+      busy.current = false;
     }
-    void load();
-    return () => {
-      alive = false;
-    };
-  }, []);
-
-  const update = useCallback(
-    async (change: (current: Settings) => Settings) => {
-      if (busy.current) return false;
-      busy.current = true;
-      try {
-        // Read latest before modifying, so separate commands do not use a stale snapshot.
-        const next = await writeSettings(change(await readSettings()));
-        setSettings(next);
-        return true;
-      } catch (e) {
-        await showToast(
-          Toast.Style.Failure,
-          "Could not save AI settings",
-          e instanceof Error ? e.message : String(e),
-        );
-        return false;
-      } finally {
-        busy.current = false;
-      }
-    },
-    [],
-  );
+  }
 
   async function approveDefaultEndpoint() {
     if (!defaults) return false;
     const binding = credentialBinding(defaults.profile);
-    if (
-      await update((current) => ({ ...current, defaultCredential: binding }))
-    ) {
-      setCredentialWarning(false);
-      return true;
-    }
-    return false;
+    return update((current) => ({ ...current, defaultCredential: binding }));
   }
 
   const profiles: Profile[] = defaults
@@ -139,7 +103,7 @@ export function useSettings() {
     profiles,
     language: defaults?.language ?? "English",
     loading,
-    error,
+    error: error?.message,
     credentialWarning,
     approveDefaultEndpoint,
     update,

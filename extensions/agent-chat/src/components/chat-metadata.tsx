@@ -46,10 +46,12 @@ function BalanceLabels({ state }: { state: BalanceState }) {
 
 export function ChatMetadata({
   request,
+  activeModel,
   stats,
   balance,
 }: {
   request?: RequestSummary;
+  activeModel: string;
   stats: SessionStats;
   balance: BalanceState;
 }) {
@@ -60,6 +62,9 @@ export function ChatMetadata({
         <Detail.Metadata.Label key={row.title} {...row} />
       ))}
       <Detail.Metadata.Separator />
+      {request && request.model !== activeModel && (
+        <Detail.Metadata.Label title="Next model" text={activeModel} />
+      )}
       <BalanceLabels state={balance} />
       <Detail.Metadata.Separator />
       {sessionRows.map((row) => (
