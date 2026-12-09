@@ -29,7 +29,7 @@ export class SubspaceError extends Error {
 
 // Menu bar commands run in the background, where the Toast API throws. Use a HUD there.
 export async function notifyFailure(title: string, error?: unknown): Promise<void> {
-  if (environment.commandMode === "menu-bar") {
+  if (environment.entryPointMode === "menu-bar") {
     const message = error === undefined ? undefined : error instanceof Error ? error.message : String(error);
     await showHUD(message ? `${title}: ${message}` : title);
   } else if (error !== undefined) {
@@ -98,10 +98,6 @@ export async function isSubspaceRunning(): Promise<boolean> {
   return result.trim() === "true";
 }
 
-function appleScriptString(value: string): string {
-  return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
-}
-
 // osascript ends its error text with the Apple event error number, for example "... (-1743)".
 function errorNumber(error: unknown): number | undefined {
   const text = error instanceof Error ? error.message : String(error);
@@ -109,15 +105,15 @@ function errorNumber(error: unknown): number | undefined {
   return match ? Number(match[1]) : undefined;
 }
 
-async function tellSubspace(command: string, activate = false): Promise<string> {
+/**
+ * Runs fixed AppleScript statements inside a tell block to Subspace. Values never become script
+ * text: they are passed as arguments and read as `item n of argv`.
+ */
+async function tellSubspace(statements: string, args: string[] = []): Promise<string> {
   await requireSubspace();
-  // A background app cannot bring itself to the front (cooperative activation since macOS 14),
-  // so the caller activates it in the same script.
-  const script = activate
-    ? `tell application id "${SUBSPACE_BUNDLE_ID}"\n${command}\nactivate\nend tell`
-    : `tell application id "${SUBSPACE_BUNDLE_ID}" to ${command}`;
+  const script = `on run argv\ntell application id "${SUBSPACE_BUNDLE_ID}"\n${statements}\nend tell\nend run`;
   try {
-    return await runAppleScript(script);
+    return await runAppleScript(script, args);
   } catch (error) {
     switch (errorNumber(error)) {
       case -1743:
@@ -157,21 +153,23 @@ function parseResponse<T extends { schema: number }>(text: string): T {
 }
 
 export async function listHosts(): Promise<Host[]> {
-  return parseResponse<HostsResponse>(await tellSubspace("list hosts")).hosts;
+  return parseResponse<HostsResponse>(await tellSubspace("return (list hosts)")).hosts;
 }
 
 /** The open sessions, or none when Subspace is not running (it is never launched for this). */
 export async function listSessions(): Promise<Session[]> {
   if (!(await isSubspaceRunning())) return [];
-  return parseResponse<SessionsResponse>(await tellSubspace("list sessions")).sessions;
+  return parseResponse<SessionsResponse>(await tellSubspace("return (list sessions)")).sessions;
 }
 
 export async function disconnectSession(sessionId: string): Promise<void> {
-  await tellSubspace(`disconnect ${appleScriptString(sessionId)}`);
+  await tellSubspace("disconnect (item 1 of argv)", [sessionId]);
 }
 
 export async function focusSession(sessionId: string): Promise<void> {
-  await tellSubspace(`focus session ${appleScriptString(sessionId)}`, true);
+  // A background app cannot bring itself to the front (cooperative activation since macOS 14),
+  // so the script activates it after focusing the session.
+  await tellSubspace("focus session (item 1 of argv)\nactivate", [sessionId]);
 }
 
 // Percent-encode by hand: URLSearchParams turns spaces into "+".

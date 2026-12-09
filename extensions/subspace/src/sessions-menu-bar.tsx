@@ -34,20 +34,29 @@ export default function SessionsMenuBar() {
     >
       {error && <MenuBarExtra.Item title={error.message} icon={Icon.ExclamationMark} onAction={revalidate} />}
       {!error && sessions.length === 0 && <MenuBarExtra.Item title="No Open Sessions" />}
-      {sessions.map((session) => (
-        <MenuBarExtra.Section key={session.sessionId} title={`${session.name} (${STATUS_TITLES[session.status]})`}>
-          <MenuBarExtra.Item
-            title="Show Window"
-            icon={Icon.Window}
-            onAction={() => act("Could not show the session", () => focusSession(session.sessionId))}
-          />
-          <MenuBarExtra.Item
-            title="Disconnect"
-            icon={Icon.XMarkCircle}
-            onAction={() => act("Could not disconnect", () => disconnectSession(session.sessionId))}
-          />
+      {sessions.length > 0 && (
+        <MenuBarExtra.Section>
+          {sessions.map((session) => (
+            // One submenu per session, so the Show Window and Disconnect items never repeat at one level.
+            <MenuBarExtra.Submenu
+              key={session.sessionId}
+              title={`${session.name} (${STATUS_TITLES[session.status]})`}
+              icon={Icon.Desktop}
+            >
+              <MenuBarExtra.Item
+                title="Show Window"
+                icon={Icon.Window}
+                onAction={() => act("Could not show the session", () => focusSession(session.sessionId))}
+              />
+              <MenuBarExtra.Item
+                title="Disconnect"
+                icon={Icon.XMarkCircle}
+                onAction={() => act("Could not disconnect", () => disconnectSession(session.sessionId))}
+              />
+            </MenuBarExtra.Submenu>
+          ))}
         </MenuBarExtra.Section>
-      ))}
+      )}
       <MenuBarExtra.Section>
         <MenuBarExtra.Item
           title="Open Subspace"
