@@ -158,7 +158,7 @@ export function CartView({ navigationTitle }: { navigationTitle?: string }) {
       <Action
         title={`Switch to ${orderTypeTitle(otherType)}`}
         icon={ORDER_TYPE_ICON[otherType]}
-        shortcut={{ modifiers: ["cmd"], key: "t" }}
+        shortcut={{ macOS: { modifiers: ["cmd"], key: "t" }, Windows: { modifiers: ["ctrl"], key: "t" } }}
         onAction={() => chooseOrderType(otherType)}
       />
     ) : null;
@@ -272,14 +272,20 @@ export function CartView({ navigationTitle }: { navigationTitle?: string }) {
                         <Action
                           title="Increase Quantity"
                           icon={Icon.Plus}
-                          shortcut={{ modifiers: ["cmd"], key: "=" }}
+                          shortcut={{
+                            macOS: { modifiers: ["cmd"], key: "=" },
+                            Windows: { modifiers: ["ctrl"], key: "=" },
+                          }}
                           onAction={() => setQty(l, l.itemQuantity + 1)}
                         />
                         {l.itemQuantity > 1 ? (
                           <Action
                             title="Decrease Quantity"
                             icon={Icon.Minus}
-                            shortcut={{ modifiers: ["cmd"], key: "-" }}
+                            shortcut={{
+                              macOS: { modifiers: ["cmd"], key: "-" },
+                              Windows: { modifiers: ["ctrl"], key: "-" },
+                            }}
                             onAction={() => setQty(l, l.itemQuantity - 1)}
                           />
                         ) : null}

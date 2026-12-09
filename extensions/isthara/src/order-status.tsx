@@ -62,7 +62,7 @@ export default function Command() {
         <MenuBarExtra.Item
           title="View Cart"
           icon={Icon.Cart}
-          shortcut={{ modifiers: ["cmd"], key: "b" }}
+          shortcut={{ macOS: { modifiers: ["cmd"], key: "b" }, Windows: { modifiers: ["ctrl"], key: "b" } }}
           onAction={go("cart")}
         />
         <MenuBarExtra.Item

@@ -152,7 +152,7 @@ function OrderFood({ initialSearch }: { initialSearch: string }) {
     <Action.Push
       title="View Cart"
       icon={Icon.Cart}
-      shortcut={{ modifiers: ["cmd"], key: "b" }}
+      shortcut={{ macOS: { modifiers: ["cmd"], key: "b" }, Windows: { modifiers: ["ctrl"], key: "b" } }}
       target={cartScreen}
       onPop={cart.revalidate}
     />
@@ -164,7 +164,7 @@ function OrderFood({ initialSearch }: { initialSearch: string }) {
     <Action
       title={showingDetail ? "Hide Details" : "Show Details"}
       icon={Icon.Sidebar}
-      shortcut={{ modifiers: ["cmd"], key: "d" }}
+      shortcut={{ macOS: { modifiers: ["cmd"], key: "d" }, Windows: { modifiers: ["ctrl"], key: "d" } }}
       onAction={() => setShowingDetail((s) => !s)}
     />
   );

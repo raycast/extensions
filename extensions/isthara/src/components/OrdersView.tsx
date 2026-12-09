@@ -80,7 +80,7 @@ export function OrdersView({ navigationTitle }: { navigationTitle?: string }) {
             <Action.Push
               title="View Cart"
               icon={Icon.Cart}
-              shortcut={{ modifiers: ["cmd"], key: "b" }}
+              shortcut={{ macOS: { modifiers: ["cmd"], key: "b" }, Windows: { modifiers: ["ctrl"], key: "b" } }}
               target={<CartView navigationTitle="Cart" />}
             />
             <ActionPanel.Section>
@@ -168,13 +168,13 @@ function OrderRow({ order: o, showingDetail, onToggleDetail, onRefresh }: RowPro
             <Action.Push
               title="View Cart"
               icon={Icon.Cart}
-              shortcut={{ modifiers: ["cmd"], key: "b" }}
+              shortcut={{ macOS: { modifiers: ["cmd"], key: "b" }, Windows: { modifiers: ["ctrl"], key: "b" } }}
               target={<CartView navigationTitle="Cart" />}
             />
             <Action
               title={showingDetail ? "Hide Details" : "Show Details"}
               icon={Icon.Sidebar}
-              shortcut={{ modifiers: ["cmd"], key: "d" }}
+              shortcut={{ macOS: { modifiers: ["cmd"], key: "d" }, Windows: { modifiers: ["ctrl"], key: "d" } }}
               onAction={onToggleDetail}
             />
           </ActionPanel.Section>

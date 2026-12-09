@@ -1,5 +1,10 @@
 # Isthara Changelog
 
+## [Windows Support] - {PR_MERGE_DATE}
+
+- Isthara now installs on Raycast for Windows, with `Ctrl` shortcuts in place of `⌘`. Order Status stays macOS only.
+- Resend OTP works after the first code has expired.
+
 ## [Initial Version] - 2026-12-07
 
 - Order Food: search dishes and restaurants across the Isthara food courts you choose, with closed restaurants marked.
