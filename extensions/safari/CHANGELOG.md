@@ -2,7 +2,8 @@
 
 ## [Copy All Tab URLs] - {PR_MERGE_DATE}
 
-- Add a `Copy All Tab URLs to Clipboard` command that copies the URLs of the open tabs, one per line. It copies the front window by default; its settings can include all windows or copy a Markdown list of links.
+- Add a `Copy All Tab URLs to Clipboard` command that copies the URLs of all tabs in the current window, one per line.
+- Add a `Copy All Tabs as Links to Clipboard` command that copies all tabs in the current window as a Markdown list of links.
 
 ## [Improve README] - {PR_MERGE_DATE}
 
