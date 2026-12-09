@@ -27,6 +27,7 @@ import {
 } from "./lib/rate-limit.js";
 import { plural, progressMessage } from "./lib/format.js";
 import { removeSpotdlLeftovers } from "./lib/removed-spotdl.js";
+import { playlistArchivePath, pruneArchive } from "./lib/playlist-archive.js";
 import { getConfig, getVideoExtras } from "./lib/config.js";
 import { composeVideoFormat } from "./lib/video-format.js";
 import { LiveStreamError, outputTemplateIn, runVideoDownload } from "./lib/ytdlp.js";
@@ -431,8 +432,25 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
   );
   let outcome: Parameters<typeof settle>[2] = {};
   let savedCount = 0;
+  // A playlist remembers its finished videos, so running it again skips them (see playlist-archive.ts).
+  const kind = config.videoMediaType === "audio" ? "audio" : "video";
+  const archive = knownList ? playlistArchivePath(environment.supportPath, url, kind) : undefined;
+  if (archive) {
+    try {
+      pruneArchive(archive, downloadPath, kind);
+    } catch {
+      /* without the archive, yt-dlp still skips files that are there: only slower */
+    }
+  }
   try {
-    const { filePath, files, total, failure } = await runVideoDownload(
+    const {
+      filePath,
+      files,
+      total,
+      failure,
+      alreadySaved = 0,
+      blocked,
+    } = await runVideoDownload(
       ytdlPath,
       {
         url,
@@ -447,6 +465,7 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
         sponsorCut: extras.sponsorCut,
         forceIpv4: extras.forceIpv4,
         playlist: knownList || maxItems ? { maxItems } : undefined,
+        downloadArchive: archive,
         // The pauses also come before a single video, so only where the link says it is a list.
         sleep: knownList ? playlistSleep() : undefined,
         onFileSaved: (count) => {
@@ -465,12 +484,23 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
     if (failure && !wasList) throw new Error(failure);
     const folders = new Set(files.map((file) => path.dirname(file)));
     const listFolder = folders.size === 1 ? path.dirname(files[0]) : downloadPath;
+    const savedText = alreadySaved
+      ? `${plural(files.length, noun)} saved, ${alreadySaved} already there.`
+      : `${files.length}${total ? ` of ${total}` : ""} ${noun}${files.length === 1 ? "" : "s"} saved.`;
+    const again = " Run it again for the rest: saved ones are skipped.";
     // YouTube cutting a playlist short by rate-limiting is no success, and starts the cooldown.
     const notice =
       failure && isYouTube(url) && isYouTubeRateLimitError(failure)
         ? await recordYouTubeRateLimitHit({ url, cookiesFromBrowser: extras.cookiesFromBrowser, error: failure })
         : undefined;
-    if (wasList && files.length === 0) {
+    if (wasList && files.length === 0 && alreadySaved > 0 && !failure) {
+      outcome = { list: { items: 0, folder: listFolder } };
+      toast.style = Toast.Style.Success;
+      toast.title = "Already Downloaded";
+      toast.message = `All ${plural(alreadySaved, noun)} are in the folder already.`;
+      toast.primaryAction = { title: "Open Folder", onAction: () => open(listFolder) };
+      toast.secondaryAction = undefined;
+    } else if (wasList && files.length === 0 && alreadySaved === 0) {
       // Exit 0 with nothing saved (every video filtered out) is no success.
       outcome = { error: new Error("yt-dlp found no videos to download in this playlist.") };
       toast.style = Toast.Style.Failure;
@@ -482,17 +512,27 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
       outcome = { error: new Error(failure) };
       toast.style = Toast.Style.Failure;
       toast.title = notice.title;
-      toast.message = `${files.length}${total ? ` of ${total}` : ""} ${noun}${files.length === 1 ? "" : "s"} saved. ${notice.message}`;
+      toast.message = `${savedText} ${notice.message}${again}`;
       toast.primaryAction = { title: "Open Folder", onAction: () => open(listFolder) };
       toast.secondaryAction = { title: "Copy Error", onAction: () => Clipboard.copy(failure) };
-    } else if (wasList && (files.length > 1 || failure)) {
+    } else if (blocked) {
+      // The site refused further requests: the rest would only have failed, one by one.
+      outcome = { error: new Error(failure ?? "Blocked") };
+      toast.style = Toast.Style.Failure;
+      toast.title = "Site Stopped the Download";
+      toast.message = `${savedText} ${errorSummary(failure ?? "", 160)} Try again later: saved ones are skipped.`;
+      toast.primaryAction = { title: "Open Folder", onAction: () => open(listFolder) };
+      toast.secondaryAction = failure ? { title: "Copy Error", onAction: () => Clipboard.copy(failure) } : undefined;
+    } else if (wasList && (files.length > 1 || failure || alreadySaved > 0)) {
       outcome = { list: { items: files.length, folder: listFolder } };
       toast.style = Toast.Style.Success;
       toast.title = "Playlist Downloaded";
       // Some videos of a playlist are often private or gone: say how many were saved, and why not all.
       toast.message = failure
-        ? `${files.length}${total ? ` of ${total}` : ""} ${noun}${files.length === 1 ? "" : "s"} saved. ${errorSummary(failure, 200)}`
-        : plural(files.length, noun);
+        ? `${savedText} ${errorSummary(failure, 200)}${again}`
+        : alreadySaved
+          ? savedText
+          : plural(files.length, noun);
       toast.primaryAction = { title: "Open Folder", onAction: () => open(listFolder) };
       toast.secondaryAction = failure ? { title: "Copy Error", onAction: () => Clipboard.copy(failure) } : undefined;
     } else {
@@ -514,6 +554,10 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
     outcome = { error };
     if (isAbort(error)) {
       paintCancelled(toast);
+      // A stopped playlist keeps what it saved: say so, and how to get the rest.
+      if (knownList && savedCount > 0) {
+        toast.message = `${plural(savedCount, noun)} saved. Run it again for the rest: saved ones are skipped.`;
+      }
     } else if (isYouTube(url) && isYouTubeRateLimitError(error)) {
       const notice = await recordYouTubeRateLimitHit({ url, cookiesFromBrowser: extras.cookiesFromBrowser, error });
       toast.style = Toast.Style.Failure;

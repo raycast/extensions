@@ -50,6 +50,7 @@ import {
 } from "../lib/ytdlp.js";
 import { clipLabel, clipSuffix, parseClip } from "../lib/clip.js";
 import { describeVideoNumbers, parseVideoNumbers } from "../lib/video-numbers.js";
+import { playlistArchivePath, pruneArchive, seedArchive } from "../lib/playlist-archive.js";
 import { audioLanguages, languageSuffix, takesAudioLanguage } from "../lib/audio-language.js";
 import { parseSubtitleValue, subtitleTracks, subtitleValue } from "../lib/subtitles.js";
 import { getVideoExtras } from "../lib/config.js";
@@ -1096,8 +1097,28 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     );
     const { signal, done } = startAbortable(toast, session);
     let savedCount = 0;
+    // A playlist remembers its finished videos, so downloading it again (after
+    // Stop, a block or a failure) skips them without asking the site about each.
+    const kind = ft === "audio" ? "audio" : "video";
+    const archive = list ? playlistArchivePath(environment.supportPath, submitUrl, kind) : undefined;
+    if (archive) {
+      try {
+        pruneArchive(archive, folder, kind);
+        // Videos saved by a run before the archive existed, in the playlist's own folder.
+        if (isYouTube(submitUrl)) seedArchive(archive, path.join(folder, listTitle), kind, "youtube");
+      } catch {
+        /* without the archive, yt-dlp still skips files that are there: only slower */
+      }
+    }
     try {
-      const { filePath, files, total, failure } = await runVideoDownload(
+      const {
+        filePath,
+        files,
+        total,
+        failure,
+        alreadySaved = 0,
+        blocked,
+      } = await runVideoDownload(
         getytdlPath(),
         {
           url: submitUrl,
@@ -1113,6 +1134,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           audioLanguage: track && takesAudioLanguage(format.split("#")[0]) ? track.code : undefined,
           subtitles,
           playlist: list,
+          downloadArchive: archive,
           sleep: list ? playlistSleep() : undefined,
           sleepSubtitles: subtitles ? subtitleSleepSec() : undefined,
           ffmpegPath: getffmpegPath(),
@@ -1135,7 +1157,17 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         },
       );
       savedCount = Math.max(savedCount, files.length || (filePath ? 1 : 0));
-      if (list && files.length === 0) {
+      if (list && files.length === 0 && alreadySaved > 0 && !failure) {
+        const listFolder = fs.existsSync(path.join(folder, listTitle)) ? path.join(folder, listTitle) : folder;
+        toast.style = Toast.Style.Success;
+        toast.title = "Already Downloaded";
+        toast.message = `All ${plural(alreadySaved, noun)} are in the folder already.`;
+        toast.primaryAction = { title: "Open Folder", onAction: () => open(listFolder) };
+        toast.secondaryAction = undefined;
+        succeedSession(session, toast, undefined, { items: 0, folder: listFolder });
+        return;
+      }
+      if (list && files.length === 0 && alreadySaved === 0) {
         // Exit 0 with nothing saved (every video filtered out) is no success.
         toast.style = Toast.Style.Failure;
         toast.title = "Nothing downloaded";
@@ -1145,11 +1177,20 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         failSession(session, toast);
         return;
       }
-      if (list && (files.length > 1 || failure)) {
+      if (list && (files.length > 1 || failure || alreadySaved > 0)) {
         // The playlist's own folder, which yt-dlp named; a link with several lists
         // (a channel's tabs) has one for each, inside the chosen folder.
         const folders = new Set(files.map((file) => path.dirname(file)));
-        const listFolder = folders.size === 1 ? path.dirname(files[0]) : folder;
+        const listFolder =
+          folders.size === 1
+            ? path.dirname(files[0])
+            : files.length === 0 && fs.existsSync(path.join(folder, listTitle))
+              ? path.join(folder, listTitle)
+              : folder;
+        const savedText = alreadySaved
+          ? `${plural(files.length, noun)} saved, ${alreadySaved} already there.`
+          : `${files.length}${total ? ` of ${total}` : ""} ${noun}${files.length === 1 ? "" : "s"} saved.`;
+        const again = " Download it again for the rest: saved ones are skipped.";
         // YouTube cutting the playlist short by rate-limiting is no success, and starts the cooldown.
         const notice =
           failure && isYouTube(submitUrl) && isYouTubeRateLimitError(failure)
@@ -1163,9 +1204,21 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         if (failure && notice) {
           toast.style = Toast.Style.Failure;
           toast.title = notice.title;
-          toast.message = `${files.length}${total ? ` of ${total}` : ""} ${noun}${files.length === 1 ? "" : "s"} saved. ${notice.message}`;
+          toast.message = `${savedText} ${notice.message}${again}`;
           toast.primaryAction = { title: "Open Folder", onAction: () => open(listFolder) };
           toast.secondaryAction = { title: "Copy Error", onAction: () => Clipboard.copy(failure) };
+          failSession(session, toast);
+          return;
+        }
+        if (blocked) {
+          // The site refused further requests: the rest would only have failed, one by one.
+          toast.style = Toast.Style.Failure;
+          toast.title = "Site Stopped the Download";
+          toast.message = `${savedText} ${errorSummary(failure ?? "", 160)} Try again later: saved ones are skipped.`;
+          toast.primaryAction = { title: "Open Folder", onAction: () => open(listFolder) };
+          toast.secondaryAction = failure
+            ? { title: "Copy Error", onAction: () => Clipboard.copy(failure) }
+            : undefined;
           failSession(session, toast);
           return;
         }
@@ -1173,8 +1226,10 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         toast.title = "Playlist Downloaded";
         // Some videos of a playlist are often private or gone: say how many were saved, and why not all.
         toast.message = failure
-          ? `${files.length}${total ? ` of ${total}` : ""} ${noun}${files.length === 1 ? "" : "s"} saved. ${errorSummary(failure, 200)}`
-          : plural(files.length, noun);
+          ? `${savedText} ${errorSummary(failure, 200)}${again}`
+          : alreadySaved
+            ? savedText
+            : plural(files.length, noun);
         toast.primaryAction = { title: "Open Folder", onAction: () => open(listFolder) };
         toast.secondaryAction = failure ? { title: "Copy Error", onAction: () => Clipboard.copy(failure) } : undefined;
         succeedSession(session, toast, undefined, { items: files.length, folder: listFolder });
@@ -1221,6 +1276,11 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         }
       }
       if (failToast(toast, error)) await hintOutdatedTool(toast, "yt-dlp");
+      // A stopped playlist keeps what it saved: say so, and how to get the rest.
+      if (list && savedCount > 0) {
+        toast.message = `${plural(savedCount, noun)} saved. Download it again for the rest: saved ones are skipped.${toast.message ? ` ${toast.message}` : ""}`;
+        toast.primaryAction = { title: "Open Folder", onAction: () => open(folder) };
+      }
       failSession(session, toast, error);
     } finally {
       await settleYouTubeReservation({ reservationId: rateCheck.reservationId, actualCount: savedCount });

@@ -327,6 +327,12 @@ export type VideoDownloadArgs = {
    * when empty or missing).
    */
   playlist?: { items?: number[]; maxItems?: number };
+  /**
+   * yt-dlp's download archive for this playlist (see `playlist-archive.ts`):
+   * finished videos are recorded there, and skipped when the playlist is
+   * downloaded again. Only used with `playlist`.
+   */
+  downloadArchive?: string;
   /** Polite yt-dlp delays (seconds) between playlist items and metadata requests. */
   sleep?: { requests?: number; interval?: number; maxInterval?: number };
   /** Polite yt-dlp delay (seconds) before fetching subtitles. */
@@ -413,6 +419,7 @@ export function buildVideoDownloadArgs(a: VideoDownloadArgs): string[] {
   const removed = a.clip ? [] : sponsorCategories(a.sponsorCut);
   if (removed.length > 0) args.push("--sponsorblock-remove", removed.join(","));
   if (a.clip) args.push("--download-sections", sectionArg(a.clip), "--force-keyframes-at-cuts");
+  if (a.playlist && a.downloadArchive) args.push("--download-archive", a.downloadArchive);
   if (a.playlist) {
     const max =
       a.playlist.maxItems && Number.isInteger(a.playlist.maxItems) && a.playlist.maxItems > 0
@@ -477,7 +484,20 @@ export type VideoDownloadResult = {
   total?: number;
   /** yt-dlp's error output when a playlist saved some videos and failed others. */
   failure?: string;
+  /** A playlist's videos skipped because the download archive says they are saved already. */
+  alreadySaved?: number;
+  /**
+   * The site refused further downloads (HTTP 429, YouTube's bot check), so the
+   * playlist was stopped there instead of failing each of the remaining videos.
+   */
+  blocked?: boolean;
 };
+
+/** yt-dlp's error when a site refuses every further request for now: no later video of the playlist would download. */
+const BLOCKED_RE = /^ERROR:.*(?:HTTP Error 429|Too Many Requests|confirm you['’]?re not a bot)/i;
+
+/** `[download] … has already been recorded in the archive` — a saved video `--download-archive` skipped. */
+const ARCHIVED_RE = /has already been recorded in the archive/;
 
 /** How much longer than a download ffmpeg's silent merge, conversion or cut may take. */
 const POSTPROCESS_IDLE_SCALE = 10;
@@ -637,6 +657,11 @@ export async function runVideoDownload(
   // A channel's tabs are lists of their own, each counted from 1: no one total then.
   let severalLists = false;
   let skippedLive = false;
+  let alreadySaved = 0;
+  // The line yt-dlp refused further downloads with (a playlist stops there; see `BLOCKED_RE`).
+  let blockedLine: string | undefined;
+  const blockStop = new AbortController();
+  let stderrBuffer = "";
   // A caption track is being written: its progress isn't the video's.
   let writingSubtitles = false;
   const destinations: string[] = [];
@@ -655,6 +680,7 @@ export async function runVideoDownload(
   // stream chunks is still matched whole.
   const handleLine = (line: string) => {
     if (/does not pass filter \(!is_live\)/.test(line)) skippedLive = true;
+    if (ARCHIVED_RE.test(line)) alreadySaved++;
     const destination = DESTINATION_RE.exec(line.trim());
     if (destination) {
       destinations.push(destination[1].trim());
@@ -715,11 +741,38 @@ export async function runVideoDownload(
       idleScale: () => (postProcessing || options.clip ? POSTPROCESS_IDLE_SCALE : 1),
       env: { ...process.env, PYTHONUNBUFFERED: "1" },
       onStdoutLine: handleLine,
-      abortSignal: options.abortSignal,
+      // A playlist the site has stopped serving: every video left would only fail, one request each.
+      onStderrChunk: options.playlist
+        ? (chunk) => {
+            stderrBuffer += chunk;
+            const lines = stderrBuffer.split(/\r?\n/);
+            stderrBuffer = lines.pop() ?? "";
+            const blocked = lines.find((line) => BLOCKED_RE.test(line.trim()));
+            if (blocked && !blockedLine) {
+              blockedLine = blocked.trim();
+              blockStop.abort();
+            }
+          }
+        : undefined,
+      abortSignal: options.abortSignal ? AbortSignal.any([options.abortSignal, blockStop.signal]) : blockStop.signal,
     });
   } catch (error) {
     // The whole process tree has exited by now, so nothing holds the files open.
     if (error instanceof AbortError) removePartialDownloads(destinations, mergeTargets, [...thumbnails, ...captions]);
+    // Stopped because the site refused, not by the person: say so, with what was saved.
+    if (error instanceof AbortError && blockedLine && !options.abortSignal?.aborted) {
+      if (files.length > 0 || alreadySaved > 0) {
+        return {
+          filePath,
+          files,
+          total: severalLists ? undefined : total,
+          failure: blockedLine,
+          alreadySaved,
+          blocked: true,
+        };
+      }
+      throw new Error(blockedLine);
+    }
     throw error;
   } finally {
     // Only what yt-dlp itself took: a picture someone else changed meanwhile is theirs.
@@ -728,9 +781,10 @@ export async function runVideoDownload(
   const { code, stderr } = result;
   if (code === 0 && skippedLive && !filePath) throw new LiveStreamError();
   if (severalLists) total = undefined;
-  if (code === 0) return { filePath, files, total };
+  if (code === 0) return { filePath, files, total, alreadySaved: alreadySaved || undefined };
   const failure = stderr.trim() || `yt-dlp exited with code ${code}`;
-  if (options.playlist && files.length > 0) return { filePath, files, total, failure };
+  if (options.playlist && (files.length > 0 || alreadySaved > 0))
+    return { filePath, files, total, failure, alreadySaved: alreadySaved || undefined };
   throw new Error(failure);
 }
 
