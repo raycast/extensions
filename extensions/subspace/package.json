@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "subspace",
   "title": "Subspace",
-  "description": "Search your Subspace hosts, connect over VNC or RDP, wake hosts and manage open sessions. Requires the Subspace app 0.1.2 or later.",
+  "description": "Search your hosts, connect over VNC or RDP, wake hosts and manage sessions in the Subspace app (version 0.1.2 or later).",
   "icon": "icon.png",
   "author": "tarikkavaz",
   "categories": [
