@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add CareerBoom MCP Server] - {PR_MERGE_DATE}
+
+- Add CareerBoom to the official registry: AI job search workspace with 93 tools across career profile, live job search and role match scoring, ATS-optimized resumes and cover letters, apply tracker, interview calendar, recruiter mailbox, and auto apply. Hosted Streamable HTTP server at https://mcp.careerboom.ai with OAuth 2.1 sign-in (PKCE, dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Node4 MCP Server] - 2026-12-08
 
 - Add Node4 to the official registry: ask about a Node4 proxy account (connection limits, bandwidth, proxies and logins, health checks, renewals and invoices) and get connection strings with targeting. Hosted Streamable HTTP server at https://node4.io/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
