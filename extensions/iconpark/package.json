@@ -5,7 +5,8 @@
   "description": "Search 2000+ IconPark icons offline, customize style and colors, and copy SVG code or save icons.",
   "icon": "icon-park.png",
   "author": "koinzhang",
-  "contributors": [
+  "contributors": [],
+  "pastContributors": [
     "j3lte"
   ],
   "categories": [
