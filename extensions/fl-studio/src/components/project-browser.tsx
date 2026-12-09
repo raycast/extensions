@@ -10,6 +10,7 @@ import {
   openExtensionPreferences,
   showToast,
   Toast,
+  trash,
 } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { dirname } from "node:path";
@@ -458,7 +459,7 @@ export function ProjectBrowser({ initialSelectedProjectPath, initialShowingDetai
     const toast = await showToast({ style: Toast.Style.Animated, title: `Moving ${project.name}...` });
     let moved;
     try {
-      moved = await moveProject(project, sourceLocation, destination);
+      moved = await moveProject(project, sourceLocation, destination, { trash });
     } catch (error) {
       await showFailureToast(error, { title: "Could not move project" });
       return;

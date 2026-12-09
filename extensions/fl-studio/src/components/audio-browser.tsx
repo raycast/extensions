@@ -21,7 +21,7 @@ import { ProjectContents } from "./project-contents.js";
 import { SortSubmenu } from "./sort-submenu.js";
 import { useLocations } from "../hooks/use-locations.js";
 import { AUDIO_SCAN_CAP, scanAllLocationsAudio } from "../lib/audio-scanner.js";
-import { listProjectFlpFiles, type DiscoveredProject } from "../lib/project-scanner.js";
+import { listFlpFiles, listProjectFlpFiles, type DiscoveredProject } from "../lib/project-scanner.js";
 import { DEFAULT_PROJECT_SORT, filterAndSortProjects, type ProjectSort } from "../lib/project-search.js";
 import type { Location } from "../models/location.js";
 import {
@@ -58,8 +58,12 @@ async function safeGetDefaultApplication(path: string) {
 }
 
 // Look up versions at action time so the newest saved FLP can open after a rescan or a new save.
-async function openNewestProject(directory: string) {
-  const [latest] = await listProjectFlpFiles(directory);
+// Root-level loose FLPs stay scoped to that root directory so sibling project folders are not opened instead.
+async function openNewestProject(directory: string, includeNested: boolean) {
+  const versions = includeNested
+    ? await listProjectFlpFiles(directory)
+    : (await listFlpFiles(directory)).sort((a, b) => b.modifiedAt - a.modifiedAt || a.name.localeCompare(b.name, "en"));
+  const [latest] = versions;
   if (!latest) throw new Error("There are no FLP files in this folder.");
   await openProject(latest.path);
 }
@@ -391,7 +395,10 @@ export function AudioBrowser({ scopeProject }: AudioBrowserProps = {}) {
                                 Windows: { modifiers: ["ctrl", "shift"], key: "g" },
                               }}
                               onAction={() =>
-                                runFileAction(() => openNewestProject(projectFolder), "Could not open project")
+                                runFileAction(
+                                  () => openNewestProject(projectFolder, !file.projectIsRoot),
+                                  "Could not open project",
+                                )
                               }
                             />
                           )}

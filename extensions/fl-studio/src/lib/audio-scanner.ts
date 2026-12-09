@@ -27,6 +27,7 @@ export type AudioFile = {
   locationName: string;
   projectName?: string;
   projectFolder?: string;
+  projectIsRoot?: boolean;
 };
 
 export type LocationAudioScan = { location: Location; health: PathHealth; files: AudioFile[]; truncated: boolean };
@@ -83,10 +84,11 @@ export async function scanLocationAudio(
 
     const hasProject = entries.some((entry) => entry.isFile() && extname(entry.name).toLowerCase() === ".flp");
     const fileProjectFolder = directory.projectFolder ?? (hasProject ? directory.path : undefined);
+    const projectIsRoot = directory.depth === 0 && !isProjectScope && fileProjectFolder !== undefined;
     // A loose FLP at a location root does not make sibling project folders below it part of the root project.
     const childProjectFolder = directory.depth === 0 && !isProjectScope ? undefined : fileProjectFolder;
     const ignored =
-      isPrimary || childProjectFolder !== undefined
+      isPrimary || fileProjectFolder !== undefined
         ? scanRenders
           ? PROJECT_AUDIO_IGNORED_FOLDERS
           : PROJECT_AUDIO_IGNORED_WITHOUT_RENDERS
@@ -117,7 +119,13 @@ export async function scanLocationAudio(
         modifiedAt: info.mtimeMs,
         locationId: location.id,
         locationName: location.name,
-        ...(fileProjectFolder ? { projectName: basename(fileProjectFolder), projectFolder: fileProjectFolder } : {}),
+        ...(fileProjectFolder
+          ? {
+              projectName: basename(fileProjectFolder),
+              projectFolder: fileProjectFolder,
+              ...(projectIsRoot ? { projectIsRoot: true } : {}),
+            }
+          : {}),
       });
     }
   }

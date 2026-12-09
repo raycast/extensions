@@ -11,6 +11,7 @@ import {
   openExtensionPreferences,
   showToast,
   Toast,
+  trash,
 } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { useEffect, useState } from "react";
@@ -111,6 +112,7 @@ export function ManageLocations({ onLocationsChanged }: ManageLocationsProps) {
       outcome = await moveLocationProjects(source, destination, {
         primaryLocationId: PRIMARY_LOCATION_ID,
         maxDepth: DEFAULT_PROJECT_SCAN_DEPTH,
+        deps: { trash },
       });
     } catch (error) {
       await showFailureToast(error, { title: "Could not move projects" });

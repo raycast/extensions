@@ -1,12 +1,22 @@
-import { cp, lstat, realpath, rename, rm } from "node:fs/promises";
+import { constants } from "node:fs";
+import { copyFile, cp, link, lstat, mkdir, realpath, rename, rm, rmdir, unlink } from "node:fs/promises";
 import { basename, join } from "node:path";
 import type { Location } from "../models/location.js";
-import { getPathHealth, isSubpath, pathsEqual } from "./paths.js";
+import { getPathHealth, isSubpath, normalizePathForCompare, pathsEqual } from "./paths.js";
 import { relativeProjectPath, type ProjectRecordMove } from "./project-records.js";
 import { DEFAULT_PROJECT_SCAN_DEPTH, scanLocationProjects, type DiscoveredProject } from "./project-scanner.js";
 
+export type TrashPath = (path: string) => Promise<void>;
+
 type MoveFsDeps = {
+  trash: TrashPath;
+  platform?: NodeJS.Platform;
   rename?: typeof rename;
+  link?: typeof link;
+  unlink?: typeof unlink;
+  copyFile?: typeof copyFile;
+  mkdir?: typeof mkdir;
+  rmdir?: typeof rmdir;
   cp?: typeof cp;
   rm?: typeof rm;
 };
@@ -22,6 +32,8 @@ export type MoveLocationProjectsResult = {
   failed: Array<{ project: DiscoveredProject; error: Error }>;
 };
 
+const activeDestinations = new Set<string>();
+
 function errorCode(error: unknown): string | undefined {
   if (typeof error === "object" && error !== null && "code" in error && typeof error.code === "string") {
     return error.code;
@@ -29,49 +41,147 @@ function errorCode(error: unknown): string | undefined {
   return undefined;
 }
 
-async function moveEntry(sourcePath: string, destinationPath: string, isDirectory: boolean, deps: MoveFsDeps) {
+function isExistsError(error: unknown): boolean {
+  const code = errorCode(error);
+  return code === "EEXIST" || code === "ERR_FS_CP_EEXIST" || code === "ENOTEMPTY";
+}
+
+function alreadyExistsError(entryName: string, destinationName: string): Error {
+  return new Error(`"${entryName}" already exists in ${destinationName}.`);
+}
+
+async function moveFileEntry(
+  sourcePath: string,
+  destinationPath: string,
+  entryName: string,
+  destinationName: string,
+  deps: MoveFsDeps,
+) {
+  const fsLink = deps.link ?? link;
+  const fsUnlink = deps.unlink ?? unlink;
+  const fsCopyFile = deps.copyFile ?? copyFile;
+  const fsRm = deps.rm ?? rm;
+
+  // Hard-linking refuses to replace an existing file atomically on macOS, Linux, and Windows.
+  let needsCopyFallback = false;
+  try {
+    await fsLink(sourcePath, destinationPath);
+  } catch (error) {
+    if (isExistsError(error)) throw alreadyExistsError(entryName, destinationName);
+    const code = errorCode(error);
+    if (code === "EXDEV" || code === "EPERM" || code === "ENOTSUP" || code === "EACCES" || code === "EINVAL") {
+      needsCopyFallback = true;
+    } else {
+      throw error;
+    }
+  }
+
+  if (!needsCopyFallback) {
+    try {
+      // Both paths point to the same inode; remove only the old directory link.
+      await fsUnlink(sourcePath);
+      return;
+    } catch (error) {
+      await fsUnlink(destinationPath).catch(() => undefined);
+      throw error;
+    }
+  }
+
+  // Exclusive copy atomically fails with EEXIST if another move created the destination concurrently.
+  try {
+    await fsCopyFile(sourcePath, destinationPath, constants.COPYFILE_EXCL);
+  } catch (error) {
+    if (isExistsError(error)) throw alreadyExistsError(entryName, destinationName);
+    await fsRm(destinationPath, { force: true }).catch(() => undefined);
+    throw error;
+  }
+
+  try {
+    await deps.trash(sourcePath);
+  } catch {
+    const sourceStillExists = await lstat(sourcePath)
+      .then(() => true)
+      .catch(() => false);
+    if (sourceStillExists) {
+      await fsRm(destinationPath, { force: true }).catch(() => undefined);
+      throw new Error(`Could not finish moving "${entryName}" because the original could not be moved to Trash.`);
+    }
+    throw new Error(
+      `Copied "${entryName}" to ${destinationName}, but could not move the original to Trash. Review both files before deleting the original.`,
+    );
+  }
+}
+
+async function moveDirectoryEntry(
+  sourcePath: string,
+  destinationPath: string,
+  entryName: string,
+  destinationName: string,
+  deps: MoveFsDeps,
+) {
+  const platform = deps.platform ?? process.platform;
   const fsRename = deps.rename ?? rename;
+  const fsMkdir = deps.mkdir ?? mkdir;
+  const fsRmdir = deps.rmdir ?? rmdir;
   const fsCp = deps.cp ?? cp;
   const fsRm = deps.rm ?? rm;
 
-  try {
-    await fsRename(sourcePath, destinationPath);
-    return;
-  } catch (error) {
-    if (errorCode(error) !== "EXDEV") throw error;
+  let needsCrossDeviceCopy = false;
+  if (platform === "win32") {
+    try {
+      await fsRename(sourcePath, destinationPath);
+      return;
+    } catch (error) {
+      if (isExistsError(error)) throw alreadyExistsError(entryName, destinationName);
+      if (errorCode(error) === "EXDEV") {
+        needsCrossDeviceCopy = true;
+      } else {
+        throw error;
+      }
+    }
+  } else {
+    // Atomically reserve the destination on POSIX so rename can never replace a pre-existing directory.
+    try {
+      await fsMkdir(destinationPath);
+    } catch (error) {
+      if (isExistsError(error)) throw alreadyExistsError(entryName, destinationName);
+      throw error;
+    }
+
+    try {
+      await fsRename(sourcePath, destinationPath);
+      return;
+    } catch (error) {
+      await fsRmdir(destinationPath).catch(() => undefined);
+      if (errorCode(error) === "EXDEV") {
+        needsCrossDeviceCopy = true;
+      } else {
+        throw error;
+      }
+    }
   }
 
-  // Cross-device moves fall back to copy + remove, rolling back partial copies on failure.
+  if (!needsCrossDeviceCopy) return;
+
   try {
     await fsCp(sourcePath, destinationPath, {
-      recursive: isDirectory,
+      recursive: true,
       force: false,
       errorOnExist: true,
       preserveTimestamps: true,
       verbatimSymlinks: true,
     });
   } catch (error) {
-    const code = errorCode(error);
-    if (code !== "EEXIST" && code !== "ERR_FS_CP_EEXIST") {
-      await fsRm(destinationPath, { recursive: true, force: true }).catch(() => undefined);
-    }
+    if (isExistsError(error)) throw alreadyExistsError(entryName, destinationName);
+    await fsRm(destinationPath, { recursive: true, force: true }).catch(() => undefined);
     throw error;
   }
 
   try {
-    await fsRm(sourcePath, { recursive: isDirectory, force: true });
+    await deps.trash(sourcePath);
   } catch {
-    if (!isDirectory) {
-      const sourceStillExists = await lstat(sourcePath)
-        .then(() => true)
-        .catch(() => false);
-      if (sourceStillExists) {
-        await fsRm(destinationPath, { force: true }).catch(() => undefined);
-        throw new Error(`Could not finish moving "${basename(sourcePath)}" because the original could not be removed.`);
-      }
-    }
     throw new Error(
-      `Copied "${basename(sourcePath)}" to the destination, but could not remove the original. Review both folders before deleting the original.`,
+      `Copied "${entryName}" to ${destinationName}, but could not move the original to Trash. Review both folders before deleting the original.`,
     );
   }
 }
@@ -80,9 +190,13 @@ export async function moveProject(
   project: Pick<DiscoveredProject, "name" | "kind" | "path" | "locationId">,
   sourceLocation: Location,
   destinationLocation: Location,
-  deps: MoveFsDeps = {},
+  deps: MoveFsDeps,
 ): Promise<MoveProjectResult> {
-  if (sourceLocation.id === destinationLocation.id || pathsEqual(sourceLocation.path, destinationLocation.path)) {
+  const platform = deps.platform ?? process.platform;
+  if (
+    sourceLocation.id === destinationLocation.id ||
+    pathsEqual(sourceLocation.path, destinationLocation.path, platform)
+  ) {
     throw new Error("Choose a different destination location.");
   }
 
@@ -107,7 +221,8 @@ export async function moveProject(
   ]);
   if (
     project.kind === "folder" &&
-    (pathsEqual(canonicalSource, canonicalDestinationRoot) || isSubpath(canonicalSource, canonicalDestinationRoot))
+    (pathsEqual(canonicalSource, canonicalDestinationRoot, platform) ||
+      isSubpath(canonicalSource, canonicalDestinationRoot, platform))
   ) {
     throw new Error("Cannot move a project folder into itself.");
   }
@@ -115,33 +230,36 @@ export async function moveProject(
   const entryName = basename(project.path);
   const destinationPath = join(destinationLocation.path, entryName);
   if (
-    pathsEqual(project.path, destinationPath) ||
-    pathsEqual(canonicalSource, join(canonicalDestinationRoot, entryName))
+    pathsEqual(project.path, destinationPath, platform) ||
+    pathsEqual(canonicalSource, join(canonicalDestinationRoot, entryName), platform)
   ) {
     throw new Error(`"${project.name}" is already in ${destinationLocation.name}.`);
   }
 
-  const existingDestination = await lstat(destinationPath).then(
-    () => true,
-    (error: unknown) => {
-      if (errorCode(error) === "ENOENT") return false;
-      throw error;
-    },
-  );
-  if (existingDestination) {
-    throw new Error(`"${entryName}" already exists in ${destinationLocation.name}.`);
+  const reservationKey = normalizePathForCompare(join(canonicalDestinationRoot, entryName), platform);
+  if (activeDestinations.has(reservationKey)) {
+    throw new Error(`"${entryName}" is already being moved to ${destinationLocation.name}.`);
   }
+  activeDestinations.add(reservationKey);
 
-  await moveEntry(project.path, destinationPath, project.kind === "folder", deps);
+  try {
+    if (project.kind === "folder") {
+      await moveDirectoryEntry(project.path, destinationPath, entryName, destinationLocation.name, deps);
+    } else {
+      await moveFileEntry(project.path, destinationPath, entryName, destinationLocation.name, deps);
+    }
+  } finally {
+    activeDestinations.delete(reservationKey);
+  }
 
   return {
     sourcePath: project.path,
     destinationPath,
     recordMove: {
       fromLocationId: sourceLocation.id,
-      fromRelativePath: relativeProjectPath(sourceLocation.path, project.path),
+      fromRelativePath: relativeProjectPath(sourceLocation.path, project.path, platform),
       toLocationId: destinationLocation.id,
-      toRelativePath: relativeProjectPath(destinationLocation.path, destinationPath),
+      toRelativePath: relativeProjectPath(destinationLocation.path, destinationPath, platform),
       projectName: project.name,
     },
   };
@@ -153,10 +271,14 @@ export async function moveLocationProjects(
   {
     primaryLocationId,
     maxDepth = DEFAULT_PROJECT_SCAN_DEPTH,
-    deps = {},
-  }: { primaryLocationId: string; maxDepth?: number; deps?: MoveFsDeps },
+    deps,
+  }: { primaryLocationId: string; maxDepth?: number; deps: MoveFsDeps },
 ): Promise<MoveLocationProjectsResult> {
-  if (sourceLocation.id === destinationLocation.id || pathsEqual(sourceLocation.path, destinationLocation.path)) {
+  const platform = deps.platform ?? process.platform;
+  if (
+    sourceLocation.id === destinationLocation.id ||
+    pathsEqual(sourceLocation.path, destinationLocation.path, platform)
+  ) {
     throw new Error("Choose a different destination location.");
   }
 
