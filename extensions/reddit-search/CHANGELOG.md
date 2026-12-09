@@ -1,6 +1,6 @@
 # Reddit Search Changelog
 
-## [Browse Feeds, Comment Threads, Inbox, and Official Reddit OAuth] - {PR_MERGE_DATE}
+## [Browse Feeds, Comment Threads, Inbox, and Official Reddit OAuth] - 2026-12-09
 
 ### Added
 
