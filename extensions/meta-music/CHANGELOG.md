@@ -5,6 +5,7 @@
 - Edit the tags of FLAC, M4A, Ogg, Opus and WAV files as well as MP3; tags are read and written with music-metadata instead of node-id3.
 - Fix editing a FLAC or M4A file: the changes were stored in an extra ID3 tag which players ignore, and an M4A file could no longer be played.
 - Fix the success message shown when saving the tags failed.
+- Fix the list showing the old tags of a file after its tags were saved; the tags, size and modification date are read again.
 - Only the edited fields are written, so a field holding several values, such as two genres, is kept as it is.
 - Album artists, genres and composers are separated by semicolons, so a name such as AC/DC stays one value.
 - Editing the comment keeps the other comments of the file and the comment's language.

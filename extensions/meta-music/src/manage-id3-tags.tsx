@@ -39,33 +39,43 @@ export default function Command() {
   const [fileAudioMetadata, setFileAudioMetadata] = useState<AudioTags>();
   const selectedPath = useRef<string | undefined>(undefined);
 
+  /** Shows the size, dates and tags of a file; `clear` hides the tags of the file shown before. */
+  const showDetails = useCallback((path: string, isDir: boolean, clear: boolean) => {
+    setFileGeneralMetadata(getFileGeneralMetadata(path));
+    if (clear) setFileAudioMetadata(undefined);
+    selectedPath.current = path;
+
+    if (!isDir) {
+      readTags(path)
+        .then((tags) => {
+          // Ignore the tags of a file which is no longer selected.
+          if (selectedPath.current === path) setFileAudioMetadata(tags);
+        })
+        .catch((error) => {
+          // A file which is not audio music-metadata can read, such as a playlist, has no tags to show.
+          const unreadable = error instanceof Error && UNREADABLE_FILE_ERRORS.includes(error.name);
+          if (selectedPath.current === path && !unreadable) {
+            showFailureToast(error, { title: "Failed to read tags 😥" });
+          }
+        });
+    }
+  }, []);
+
   const onSelectionChange = useCallback(
     (id: string | null) => {
       const foundFile = files.find((file) => String(file.id) === id);
       if (!foundFile) return;
-      const path = `${foundFile.path}/${foundFile.name}`;
-
-      const generalMetadata = getFileGeneralMetadata(path);
-      setFileGeneralMetadata(generalMetadata);
-      setFileAudioMetadata(undefined);
-      selectedPath.current = path;
-
-      if (!foundFile.isDir) {
-        readTags(path)
-          .then((tags) => {
-            // Ignore the tags of a file which is no longer selected.
-            if (selectedPath.current === path) setFileAudioMetadata(tags);
-          })
-          .catch((error) => {
-            // A file which is not audio music-metadata can read, such as a playlist, has no tags to show.
-            const unreadable = error instanceof Error && UNREADABLE_FILE_ERRORS.includes(error.name);
-            if (selectedPath.current === path && !unreadable) {
-              showFailureToast(error, { title: "Failed to read tags 😥" });
-            }
-          });
-      }
+      showDetails(`${foundFile.path}/${foundFile.name}`, foundFile.isDir, true);
     },
-    [files],
+    [files, showDetails],
+  );
+
+  /** Shows the tags just saved, when the file is still the selected one. */
+  const onSaved = useCallback(
+    (path: string) => {
+      if (selectedPath.current === path) showDetails(path, false, false);
+    },
+    [showDetails],
   );
 
   const getSelectedItems = useCallback(async () => {
@@ -191,7 +201,7 @@ export default function Command() {
                       <Action.Push
                         title="Edit Tags"
                         icon={Icon.Pencil}
-                        target={<EditID3Tags file={`${file.path}/${file.name}`} />}
+                        target={<EditID3Tags file={`${file.path}/${file.name}`} onSaved={onSaved} />}
                         shortcut={{ modifiers: ["cmd"], key: "e" }}
                       />
                     </ActionPanel.Section>

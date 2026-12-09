@@ -8,9 +8,11 @@ import { useState } from "react";
 
 export interface EditID3TagsProps {
   file: string;
+  /** Called with the path of the file when its tags have been saved. */
+  onSaved?: (file: string) => void;
 }
 
-export const EditID3Tags = ({ file }: EditID3TagsProps) => {
+export const EditID3Tags = ({ file, onSaved }: EditID3TagsProps) => {
   const navigationTitle = normalizeFileName(getFileNameFromPath(file));
   const {
     data: tags,
@@ -39,15 +41,14 @@ export const EditID3Tags = ({ file }: EditID3TagsProps) => {
     return <Form isLoading={isLoading} navigationTitle={navigationTitle} />;
   }
 
-  return <EditTagsForm file={file} tags={tags} />;
+  return <EditTagsForm file={file} tags={tags} onSaved={onSaved} />;
 };
 
-interface EditTagsFormProps {
-  file: string;
+interface EditTagsFormProps extends EditID3TagsProps {
   tags: AudioTags;
 }
 
-const EditTagsForm = ({ file, tags }: EditTagsFormProps) => {
+const EditTagsForm = ({ file, tags, onSaved }: EditTagsFormProps) => {
   const { pop } = useNavigation();
   const [isLoading, setIsLoading] = useState(false);
 
@@ -67,6 +68,7 @@ const EditTagsForm = ({ file, tags }: EditTagsFormProps) => {
         toast.style = Toast.Style.Success;
         toast.title = "Successfully updated tags 🎉";
 
+        onSaved?.(file);
         pop();
       } catch (error) {
         toast.style = Toast.Style.Failure;
