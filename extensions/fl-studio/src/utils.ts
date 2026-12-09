@@ -17,10 +17,6 @@ export type PrimaryLocationResolution = {
   resolved: ResolvedPrimaryProjectsFolder;
 };
 
-export function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "Unknown error";
-}
-
 export function locationIcon(locationId: string): string | undefined {
   return locationId === PRIMARY_LOCATION_ID ? "fl-studio.png" : undefined;
 }

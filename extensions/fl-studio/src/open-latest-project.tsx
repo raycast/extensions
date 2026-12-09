@@ -1,12 +1,13 @@
-import { open, openExtensionPreferences, showHUD, showToast, Toast } from "@raycast/api";
+import { open, openExtensionPreferences, showHUD } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { scanAllLocationsProjects } from "./lib/project-scanner.js";
 import { DEFAULT_PROJECT_SORT, filterAndSortProjects } from "./lib/project-search.js";
 import { loadLocations } from "./repositories/locations.js";
-import { errorMessage, getProjectLocations, PRIMARY_LOCATION_ID, resolvePrimaryLocation } from "./utils.js";
+import { getProjectLocations, PRIMARY_LOCATION_ID, resolvePrimaryLocation } from "./utils.js";
 
 export default async function Command() {
   try {
-    const [primaryResolution, saved] = await Promise.all([resolvePrimaryLocation(), loadLocations().catch(() => [])]);
+    const [primaryResolution, saved] = await Promise.all([resolvePrimaryLocation(), loadLocations()]);
     const locations = getProjectLocations(primaryResolution.location, saved ?? []);
 
     if (locations.length === 0) {
@@ -33,10 +34,8 @@ export default async function Command() {
     await open(latest.latestFile.path);
     await showHUD(`Opened ${latest.name}`);
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
+    await showFailureToast(error, {
       title: "Could not open project",
-      message: errorMessage(error),
       primaryAction: {
         title: "Open Extension Preferences",
         onAction: openExtensionPreferences,

@@ -1,6 +1,7 @@
-import { Action, ActionPanel, Icon, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, Icon } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import type { DiscoveredProject } from "../lib/project-scanner.js";
-import { errorMessage, openProject } from "../utils.js";
+import { openProject } from "../utils.js";
 
 export function OpenProjectAction({ title, path }: { title: string; path: string }) {
   return (
@@ -11,11 +12,7 @@ export function OpenProjectAction({ title, path }: { title: string; path: string
         try {
           await openProject(path);
         } catch (error) {
-          await showToast({
-            style: Toast.Style.Failure,
-            title: "Could not open project",
-            message: errorMessage(error),
-          });
+          await showFailureToast(error, { title: "Could not open project" });
         }
       }}
     />

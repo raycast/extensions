@@ -12,7 +12,7 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { LocationForm } from "./location-form.js";
 import { useLocations } from "../hooks/use-locations.js";
 import type { PrimaryProjectsSource } from "../lib/fl-studio-paths.js";
@@ -20,7 +20,7 @@ import { scanLocationSummary } from "../lib/fs-scan.js";
 import type { PathHealth } from "../lib/paths.js";
 import { DEFAULT_PROJECT_SCAN_DEPTH } from "../lib/project-scanner.js";
 import type { Location } from "../models/location.js";
-import { displayPath, errorMessage, locationIcon, resolvePrimaryLocation } from "../utils.js";
+import { displayPath, locationIcon, resolvePrimaryLocation } from "../utils.js";
 
 const STATUS_LABELS = {
   available: "Available",
@@ -89,14 +89,14 @@ export function ManageLocations({ onLocationsChanged }: ManageLocationsProps) {
   }
 
   if (!isReady || isResolvingPrimary) {
-    return <List navigationTitle="Manage Locations" isLoading />;
+    return <List navigationTitle="Manage Locations" searchBarPlaceholder="Search locations" isLoading />;
   }
 
   const primaryLocation = primaryResolution?.location;
   const allLocations = primaryLocation ? [primaryLocation, ...locations] : locations;
 
   return (
-    <List navigationTitle="Manage Locations" isShowingDetail>
+    <List navigationTitle="Manage Locations" searchBarPlaceholder="Search locations" isShowingDetail>
       {!primaryLocation && (
         <List.Item
           id="missing-primary"
@@ -194,11 +194,7 @@ function LocationListItem({
       await removeLocation(location.id);
       await showToast({ style: Toast.Style.Success, title: "Location removed" });
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could not remove location",
-        message: errorMessage(error),
-      });
+      await showFailureToast(error, { title: "Could not remove location" });
     }
   }
 

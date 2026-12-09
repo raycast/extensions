@@ -70,7 +70,7 @@ function* parseWav(fileSize: number): HeaderParser {
   }
   if (!Number.isSafeInteger(end) || end > fileSize || end < offset) return null;
 
-  let audio: { channels: number; sampleRate: number; bitDepth: number } | undefined;
+  let audio: { channels: number; sampleRate: number; bitDepth?: number; uncompressed: boolean } | undefined;
   let dataSize: number | undefined;
   while (offset + 8 <= end) {
     const chunk = yield { offset, length: 8 };
@@ -82,18 +82,30 @@ function* parseWav(fileSize: number): HeaderParser {
 
     if (type === "fmt ") {
       if (size < 16) return null;
-      const fmt = yield { offset: offset + 8, length: 16 };
+      const fmtLength = size >= 40 ? 40 : 16;
+      const fmt = yield { offset: offset + 8, length: fmtLength };
+      const formatTag = read16(fmt, 0);
       const channels = read16(fmt, 2);
       const sampleRate = read32(fmt, 4);
       const bitDepth = read16(fmt, 14);
-      if (!channels || !sampleRate || !bitDepth) return null;
-      audio = { channels, sampleRate, bitDepth };
+      if (!channels || !sampleRate) return null;
+      let uncompressed = formatTag === 1 || formatTag === 3;
+      if (formatTag === 0xfffe && fmtLength >= 40) {
+        const subFormat = read16(fmt, 24);
+        uncompressed = subFormat === 1 || subFormat === 3;
+      }
+      if (uncompressed && !bitDepth) return null;
+      audio = { channels, sampleRate, ...(bitDepth ? { bitDepth } : {}), uncompressed };
     } else if (type === "data") {
       dataSize = size;
     }
     if (audio && dataSize !== undefined) {
-      const bytesPerSecond = (audio.sampleRate * audio.channels * audio.bitDepth) / 8;
-      return { format: "wav", ...audio, durationSeconds: dataSize / bytesPerSecond };
+      const { uncompressed, ...metadata } = audio;
+      if (uncompressed && metadata.bitDepth) {
+        const bytesPerSecond = (metadata.sampleRate * metadata.channels * metadata.bitDepth) / 8;
+        return { format: "wav", ...metadata, durationSeconds: dataSize / bytesPerSecond };
+      }
+      return { format: "wav", ...metadata };
     }
     offset = next;
   }

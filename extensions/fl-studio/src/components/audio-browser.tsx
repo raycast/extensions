@@ -12,7 +12,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { useMemo, useState } from "react";
 import { AudioDetail } from "./audio-detail.js";
 import { ManageLocations } from "./manage-locations.js";
@@ -25,7 +25,6 @@ import { listFlpFiles, type DiscoveredProject } from "../lib/project-scanner.js"
 import { DEFAULT_PROJECT_SORT, filterAndSortProjects, type ProjectSort } from "../lib/project-search.js";
 import type { Location } from "../models/location.js";
 import {
-  errorMessage,
   getProjectLocations,
   locationIcon,
   openProject,
@@ -45,7 +44,7 @@ async function runFileAction(action: () => Promise<void>, failure: string, succe
     await action();
     if (success) await showToast({ style: Toast.Style.Success, title: success });
   } catch (error) {
-    await showToast({ style: Toast.Style.Failure, title: failure, message: errorMessage(error) });
+    await showFailureToast(error, { title: failure });
   }
 }
 

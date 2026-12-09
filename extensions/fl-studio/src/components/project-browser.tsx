@@ -11,7 +11,7 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { dirname } from "node:path";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AudioBrowser } from "./audio-browser.js";
@@ -29,7 +29,6 @@ import { DEFAULT_PROJECT_SORT, filterAndSortProjects, type ProjectSort } from ".
 import { normalizeTags, type ProjectRecord, type ProjectRecordValues } from "../models/project-record.js";
 import {
   displayPath,
-  errorMessage,
   getProjectLocations,
   locationIcon,
   PRIMARY_LOCATION_ID,
@@ -56,7 +55,7 @@ type ProjectView = DiscoveredProject & {
 };
 
 async function showRecordError(title: string, error: unknown) {
-  await showToast({ style: Toast.Style.Failure, title, message: errorMessage(error) });
+  await showFailureToast(error, { title });
 }
 
 function ProjectDetail({ project }: { project: ProjectView }) {

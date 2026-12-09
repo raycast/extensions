@@ -52,11 +52,15 @@ export function matchProjectRecords(
     }
   }
 
+  const scannedLocationIds = new Set(scans.map(({ location }) => location.id));
   const unmatched: ProjectRecord[] = [];
   for (const record of records) {
     const match = projectsByKey.get(projectRecordKey(record.locationId, record.relativePath, platform));
-    if (!match) unmatched.push(record);
-    else if (!byProjectId.has(match.project.id)) byProjectId.set(match.project.id, record);
+    if (!match) {
+      if (scannedLocationIds.has(record.locationId)) unmatched.push(record);
+    } else if (!byProjectId.has(match.project.id)) {
+      byProjectId.set(match.project.id, record);
+    }
   }
 
   if (unmatched.length === 0 || scans.some(({ health, incomplete }) => health.status !== "available" || incomplete)) {

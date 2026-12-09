@@ -1,12 +1,12 @@
 import { Action, ActionPanel, Clipboard, Icon, Keyboard, List, showToast, Toast } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { readdir, stat } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { useMemo, useState } from "react";
 import { SortSubmenu } from "./sort-submenu.js";
 import { AUDIO_FILE_EXTENSIONS } from "../lib/project-scanner.js";
 import { compareBySort, DEFAULT_PROJECT_SORT, type ProjectSort } from "../lib/project-search.js";
-import { errorMessage, formatFileSize, openProject } from "../utils.js";
+import { formatFileSize, openProject } from "../utils.js";
 
 const IS_WINDOWS = process.platform === "win32";
 
@@ -48,7 +48,7 @@ async function runAction(action: () => Promise<void>, failure: string, success?:
     await action();
     if (success) await showToast({ style: Toast.Style.Success, title: success });
   } catch (error) {
-    await showToast({ style: Toast.Style.Failure, title: failure, message: errorMessage(error) });
+    await showFailureToast(error, { title: failure });
   }
 }
 

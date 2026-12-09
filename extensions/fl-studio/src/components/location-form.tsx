@@ -1,9 +1,8 @@
 import { Action, ActionPanel, Form, showToast, Toast, useNavigation } from "@raycast/api";
-import { useForm } from "@raycast/utils";
+import { showFailureToast, useForm } from "@raycast/utils";
 import { useRef, useState } from "react";
 import { pathsEqual } from "../lib/paths.js";
 import type { Location, LocationFormValues } from "../models/location.js";
-import { errorMessage } from "../utils.js";
 
 type LocationFormProps = {
   location?: Location;
@@ -54,10 +53,8 @@ export function LocationForm({ location, locations, onSave }: LocationFormProps)
         });
         pop();
       } catch (error) {
-        await showToast({
-          style: Toast.Style.Failure,
+        await showFailureToast(error, {
           title: isEditing ? "Failed to update location" : "Failed to add location",
-          message: errorMessage(error),
         });
         return false;
       } finally {
@@ -77,7 +74,7 @@ export function LocationForm({ location, locations, onSave }: LocationFormProps)
         </ActionPanel>
       }
     >
-      <Form.TextField title="Name" autoFocus {...itemProps.name} />
+      <Form.TextField title="Name" placeholder="Sample Library" autoFocus {...itemProps.name} />
       <Form.FilePicker
         title="Path"
         canChooseDirectories
