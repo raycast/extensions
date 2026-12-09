@@ -1,6 +1,6 @@
 # Isthara Changelog
 
-## [Windows Support] - {PR_MERGE_DATE}
+## [Windows Support] - 2026-12-09
 
 - Isthara now installs on Raycast for Windows, with `Ctrl` shortcuts in place of `⌘`. Order Status stays macOS only.
 - Resend OTP works after the first code has expired.
