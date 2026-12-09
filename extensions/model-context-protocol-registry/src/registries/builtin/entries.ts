@@ -7038,6 +7038,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
   {
+    name: "safetocall",
+    title: "SafeToCall",
+    description:
+      "Pre-transaction EVM contract check: recent upgrades, queued timelock changes, who can change it. One read-only tool, check_contract_before_send (chain ID and contract address), for Ethereum, Base, Arbitrum One, Optimism, Polygon and BSC. It returns no_flags_found, caution or stop, with the block checked, evidence links, unknowns[] and not_checked[]; no_flags_found means no warning signal in the listed checks, nothing more. It never signs or sends transactions and never asks for keys. Not an audit. Hosted Streamable HTTP server at https://safetocall.xyz/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. No account or API key; free and rate-limited (10 checks per minute, 30 per day per IP).",
+    icon: "https://safetocall.xyz/logo.png",
+    homepage: "https://safetocall.xyz/docs",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://safetocall.xyz/mcp"],
+    },
+    remoteUrl: "https://safetocall.xyz/mcp",
+  },
+  {
     name: "zeroai",
     title: "ZeroAi MCP",
     description:
