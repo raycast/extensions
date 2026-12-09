@@ -94,10 +94,11 @@ export function ContextView({ scope, keys, onDidChange }: { scope: Scope; keys: 
     );
   };
 
-  if (error && !data) {
+  if (error) {
     return (
       <LoadErrorList
         error={error}
+        isLoading={isLoading}
         title="Couldn't Read This Config"
         navigationTitle={"Skills, Instructions & References"}
         onRetry={revalidate}

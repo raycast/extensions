@@ -142,8 +142,8 @@ export function RuleList({ scope, path, title, onDidChange }: RuleListProps) {
     ? "Policies can only deny. They apply on top of permissions and can't be loosened by project config."
     : "The last rule that matches wins. Rules from earlier files run first. `*` matches anything.";
 
-  if (error && !state) {
-    return <LoadErrorList error={error} title="Couldn't Read This Config" onRetry={revalidate} />;
+  if (error) {
+    return <LoadErrorList error={error} isLoading={isLoading} title="Couldn't Read This Config" onRetry={revalidate} />;
   }
 
   return (

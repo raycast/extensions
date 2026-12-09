@@ -23,11 +23,10 @@ import {
   copyName,
   entryNameError,
   EntryRow,
-  isDisabled,
   listEntries,
   renameChanges,
-  toggleChange,
-  valueBelow,
+  switchesElsewhere,
+  toggleChanges,
 } from "../lib/entries";
 import { buildEntityEntry, EntityFormValues, entityFields, entityFormValues } from "../lib/forms";
 import { entityFilePath, entityIdError, MarkdownEntity, serializeMarkdown } from "../lib/markdown";
@@ -68,6 +67,16 @@ async function loadEntities(scope: Scope, kind: EntityKind): Promise<EntitiesDat
 
 function layerData(state: ScopeState) {
   return state.layerDocs.map(({ layer, data }) => ({ id: layer.id, data }));
+}
+
+/** Where else this entity is defined, for `switchesElsewhere`. */
+function definitions(data: EntitiesData) {
+  return {
+    layers: layerData(data.state),
+    ownId: data.state.scope.id,
+    ownData: data.state.doc.data,
+    markdown: [...data.own, ...data.inherited],
+  };
 }
 
 /** Problems in a markdown entity, for tags and details. */
@@ -173,9 +182,9 @@ export function EntityList({
                   icon={row.disabled ? Icon.CheckCircle : Icon.CircleDisabled}
                   shortcut={{ modifiers: ["cmd", "shift"], key: "e" }}
                   onAction={async () => {
-                    const below = valueBelow(layerData(current.state), scope.id, row.path);
-                    const change = toggleChange(row.path, row.value, !row.disabled, isDisabled(below));
-                    if (await commit(scope, [change], "Saved")) changed();
+                    const below = switchesElsewhere(definitions(current), kind, row.name, { json: true });
+                    const changes = toggleChanges(row.path, row.value, !row.disabled, below.disabled);
+                    if (await commit(scope, changes, "Saved")) changed();
                   }}
                 />
               )}
@@ -320,8 +329,8 @@ export function EntityList({
     );
   }
 
-  if (error && !data) {
-    return <LoadErrorList error={error} title="Couldn't Read This Config" onRetry={revalidate} />;
+  if (error) {
+    return <LoadErrorList error={error} isLoading={isLoading} title="Couldn't Read This Config" onRetry={revalidate} />;
   }
 
   return (
@@ -443,7 +452,10 @@ export function EntityForm({
     async onSubmit(): Promise<boolean | void> {
       // The hook's values, not the submitted ones: fields that aren't shown aren't submitted.
       const finalId = cleanId(values.id);
-      const below = valueBelow(layerData(data.state), scope.id, [kind, finalId]);
+      const below = switchesElsewhere(definitions(data), kind, finalId, {
+        json: values.target === "json",
+        file: values.target === "markdown" ? markdown?.file : undefined,
+      });
       const { fields, errors } = entityFields(kind, values, previous, below);
       if (Object.keys(errors).length > 0) {
         for (const [key, error] of Object.entries(errors)) setValidationError(key as keyof EntityFields, error);

@@ -39,8 +39,8 @@ export function BackupList({ scope, onDidChange }: { scope: Scope; onDidChange?:
     }
   }
 
-  if (error && !data) {
-    return <LoadErrorList error={error} title="Couldn't Read Backups" onRetry={revalidate} />;
+  if (error) {
+    return <LoadErrorList error={error} isLoading={isLoading} title="Couldn't Read Backups" onRetry={revalidate} />;
   }
 
   return (

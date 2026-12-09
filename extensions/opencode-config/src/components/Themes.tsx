@@ -31,10 +31,11 @@ export function ThemeList({ scope, keys, onDidChange }: { scope: Scope; keys: st
     if (await commit(scope, [{ path, value }], message)) changed();
   }
 
-  if (error && !state) {
+  if (error) {
     return (
       <LoadErrorList
         error={error}
+        isLoading={isLoading}
         title="Couldn't Read This Config"
         navigationTitle={"Appearance"}
         onRetry={revalidate}

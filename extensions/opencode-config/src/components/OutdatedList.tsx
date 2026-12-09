@@ -25,8 +25,8 @@ export function OutdatedList({ scope, onDidChange }: { scope: Scope; onDidChange
     />
   );
 
-  if (error && !state) {
-    return <LoadErrorList error={error} title="Couldn't Read This Config" onRetry={revalidate} />;
+  if (error) {
+    return <LoadErrorList error={error} isLoading={isLoading} title="Couldn't Read This Config" onRetry={revalidate} />;
   }
 
   return (

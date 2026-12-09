@@ -167,8 +167,10 @@ export function ModelList({ scope, onDidChange }: { scope: Scope; onDidChange?: 
     );
   }
 
-  if (error && !state) {
-    return <LoadErrorList error={error} title="Couldn't Read This Config" onRetry={revalidate} />;
+  if (error) {
+    return (
+      <LoadErrorList error={error} isLoading={loadingState} title="Couldn't Read This Config" onRetry={revalidate} />
+    );
   }
 
   return (

@@ -109,14 +109,45 @@ export function valueBelow(layers: LayerData[], ownId: string, jsonPath: JsonPat
 }
 
 /**
- * Change that turns an entry on or off, using the key the entry already uses. Enabling writes an
- * explicit `disabled: false` when another file disables the entry, since removing the key would
- * bring that back.
+ * The switches another definition of an agent or command turns on: config files below this one,
+ * and markdown files of this and other scopes. OpenCode deep-merges them, so a switch turned off
+ * here must be written as an explicit `false` to override them. `skip` is the definition being
+ * edited: this file's JSON entry, or one markdown file.
  */
-export function toggleChange(path: JsonPath, value: unknown, disable: boolean, disabledBelow = false): Change {
+export function switchesElsewhere(
+  sources: {
+    layers: LayerData[];
+    ownId: string;
+    ownData: unknown;
+    markdown: { id: string; file: string; frontmatter: unknown }[];
+  },
+  kind: string,
+  id: string,
+  skip: { json?: boolean; file?: string },
+): { hidden: boolean; disabled: boolean } {
+  const found: unknown[] = [valueBelow(sources.layers, sources.ownId, [kind, id])];
+  if (!skip.json) found.push(getAt(sources.ownData, [kind, id]));
+  for (const entity of sources.markdown) {
+    if (entity.id === id && entity.file !== skip.file) found.push(entity.frontmatter);
+  }
+  return { hidden: found.some((d) => asObject(d)?.hidden === true), disabled: found.some(isDisabled) };
+}
+
+/**
+ * Changes that turn an entry on or off, using the key the entry already uses. Enabling writes an
+ * explicit `disabled: false` when another file disables the entry, since removing the key would
+ * bring that back. An outdated `disable` alias is removed, or it would keep the entry off.
+ */
+export function toggleChanges(path: JsonPath, value: unknown, disable: boolean, disabledBelow = false): Change[] {
   const object = asObject(value) ?? {};
-  if ("enabled" in object && !("disabled" in object)) return { path: [...path, "enabled"], value: !disable };
-  return { path: [...path, "disabled"], value: disable ? true : disabledBelow ? false : undefined };
+  if ("enabled" in object && !("disabled" in object) && !("disable" in object)) {
+    return [{ path: [...path, "enabled"], value: !disable }];
+  }
+  const changes: Change[] = [
+    { path: [...path, "disabled"], value: disable ? true : disabledBelow ? false : undefined },
+  ];
+  if ("disable" in object) changes.push({ path: [...path, "disable"], value: undefined });
+  return changes;
 }
 
 export function moveItem<T>(list: T[], index: number, delta: number): T[] {

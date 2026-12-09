@@ -120,7 +120,12 @@ export interface PresetListProps {
 export function PresetList({ scope: fixedScope, onDidChange }: PresetListProps) {
   const [targetId, setTargetId] = useCachedState("presets.target", "global");
   const [showDetail, setShowDetail] = useCachedState("presets.showDetail", true);
-  const { data: targets, isLoading: loadingTargets } = useCachedPromise(() => loadTargets(true), [], {
+  const {
+    data: targets,
+    isLoading: loadingTargets,
+    error: targetsError,
+    revalidate: reloadTargets,
+  } = useCachedPromise(() => loadTargets(true), [], {
     execute: !fixedScope,
     keepPreviousData: true,
   });
@@ -297,13 +302,15 @@ export function PresetList({ scope: fixedScope, onDidChange }: PresetListProps) 
     );
   }
 
-  if (error && !data) {
+  const loadError = error ?? targetsError;
+  if (loadError) {
     return (
       <LoadErrorList
-        error={error}
+        error={loadError}
+        isLoading={isLoading || loadingTargets}
         title="Couldn't Load Presets"
         navigationTitle={fixedScope ? `Presets for ${fixedScope.title}` : undefined}
-        onRetry={revalidate}
+        onRetry={targetsError ? reloadTargets : revalidate}
       />
     );
   }

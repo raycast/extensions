@@ -103,9 +103,11 @@ export default function Command() {
 
   const total = data?.files.reduce((sum, f) => sum + f.issues.length, 0) ?? 0;
 
-  // A failed check must never read as "No Problems Found".
-  if (error && !data) {
-    return <LoadErrorList error={error} title="Couldn't Check OpenCode Config" onRetry={revalidate} />;
+  // A failed check must never read as "No Problems Found", nor show an earlier, cached report.
+  if (error) {
+    return (
+      <LoadErrorList error={error} isLoading={isLoading} title="Couldn't Check OpenCode Config" onRetry={revalidate} />
+    );
   }
 
   return (
@@ -114,16 +116,18 @@ export default function Command() {
       isShowingDetail={showDetail && total > 0}
       searchBarPlaceholder={data ? `Search ${total} issue${total === 1 ? "" : "s"}` : "Search issues"}
     >
-      <List.EmptyView
-        icon={{ source: Icon.CheckCircle, tintColor: Color.Green }}
-        title="No Problems Found"
-        description={data ? `Checked ${data.checked} config file${data.checked === 1 ? "" : "s"}.` : undefined}
-        actions={
-          <ActionPanel>
-            <Action title="Check Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
-          </ActionPanel>
-        }
-      />
+      {data && (
+        <List.EmptyView
+          icon={{ source: Icon.CheckCircle, tintColor: Color.Green }}
+          title="No Problems Found"
+          description={`Checked ${data.checked} config file${data.checked === 1 ? "" : "s"}.`}
+          actions={
+            <ActionPanel>
+              <Action title="Check Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      )}
       {data?.files.map((file) => {
         const outdated = file.issues.some((i) => i.fix?.type === "migrate");
         return (

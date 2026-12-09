@@ -343,8 +343,10 @@ export function ScopeList({ onlyProject }: { onlyProject?: string }) {
     );
   }
 
-  if (error && !data) {
-    return <LoadErrorList error={error} title="Couldn't Read OpenCode Config" onRetry={revalidate} />;
+  if (error) {
+    return (
+      <LoadErrorList error={error} isLoading={isLoading} title="Couldn't Read OpenCode Config" onRetry={revalidate} />
+    );
   }
 
   return (

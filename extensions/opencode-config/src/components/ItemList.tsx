@@ -88,8 +88,8 @@ export function ItemList({ scope, path, title, noun = "Item", onDidChange }: Ite
     );
   }
 
-  if (error && !state) {
-    return <LoadErrorList error={error} title="Couldn't Read This Config" onRetry={revalidate} />;
+  if (error) {
+    return <LoadErrorList error={error} isLoading={isLoading} title="Couldn't Read This Config" onRetry={revalidate} />;
   }
 
   return (

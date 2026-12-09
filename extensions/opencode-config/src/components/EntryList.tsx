@@ -21,7 +21,7 @@ import {
   isDisabled,
   listEntries,
   renameChanges,
-  toggleChange,
+  toggleChanges,
   valueBelow,
 } from "../lib/entries";
 import { loadExtensionSchema } from "../lib/raycast";
@@ -158,7 +158,7 @@ export function EntryList(props: EntryListProps) {
     if (
       await commit(
         scope,
-        [toggleChange(row.path, row.value, disable, disabledBelow)],
+        toggleChanges(row.path, row.value, disable, disabledBelow),
         `${row.name} ${disable ? "disabled" : "enabled"}`,
       )
     ) {
@@ -265,8 +265,8 @@ export function EntryList(props: EntryListProps) {
     );
   }
 
-  if (error && !state) {
-    return <LoadErrorList error={error} title="Couldn't Read This Config" onRetry={revalidate} />;
+  if (error) {
+    return <LoadErrorList error={error} isLoading={isLoading} title="Couldn't Read This Config" onRetry={revalidate} />;
   }
 
   return (
