@@ -48,7 +48,7 @@ export async function addToCart(
       qty > 1 ? `${qty} in cart · Total ${rupees(cartTotal(cart))}` : `Cart total ${rupees(cartTotal(cart))}`;
     toast.primaryAction = {
       title: "View Cart",
-      shortcut: { modifiers: ["cmd"], key: "b" },
+      shortcut: { macOS: { modifiers: ["cmd"], key: "b" }, Windows: { modifiers: ["ctrl"], key: "b" } },
       onAction: (t) => {
         t.hide();
         viewCart();
@@ -191,7 +191,7 @@ export async function orderAgain(
     toast.message = optionsNote ?? `Cart total ${rupees(cartTotal(cart))}`;
     toast.primaryAction = {
       title: "View Cart",
-      shortcut: { modifiers: ["cmd"], key: "b" },
+      shortcut: { macOS: { modifiers: ["cmd"], key: "b" }, Windows: { modifiers: ["ctrl"], key: "b" } },
       onAction: (t) => {
         t.hide();
         viewCart();

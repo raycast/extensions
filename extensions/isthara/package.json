@@ -2,11 +2,12 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "isthara",
   "title": "Isthara",
-  "description": "Order from Isthara food courts with your Isthara account: search dishes, pay with points or UPI, track orders in the menu bar, or ask AI.",
+  "description": "Order from Isthara food courts with your Isthara account: search dishes, pay with points or UPI, track your orders, or ask AI.",
   "icon": "isthara-icon.png",
   "author": "anupchavan",
   "platforms": [
-    "macOS"
+    "macOS",
+    "Windows"
   ],
   "categories": [
     "Productivity"
