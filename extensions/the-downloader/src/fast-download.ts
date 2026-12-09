@@ -30,7 +30,7 @@ import { removeSpotdlLeftovers } from "./lib/removed-spotdl.js";
 import { playlistArchivePath, pruneArchive } from "./lib/playlist-archive.js";
 import { getConfig, getVideoExtras } from "./lib/config.js";
 import { composeVideoFormat } from "./lib/video-format.js";
-import { LiveStreamError, outputTemplateIn, runVideoDownload } from "./lib/ytdlp.js";
+import { LiveStreamError, outputTemplateIn, runVideoDownload, unavailableVideos } from "./lib/ytdlp.js";
 import { ensureFreshTools, hintOutdatedTool } from "./lib/tool-updates.js";
 import { GalleryDownloadError, isLoginRequiredError, runGalleryDownload } from "./lib/gallerydl.js";
 import { resolveBrowser } from "./lib/browsers.js";
@@ -528,8 +528,11 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
       toast.style = Toast.Style.Success;
       toast.title = "Playlist Downloaded";
       // Some videos of a playlist are often private or gone: say how many were saved, and why not all.
+      const gone = failure ? unavailableVideos(failure) : undefined;
       toast.message = failure
-        ? `${savedText} ${errorSummary(failure, 200)}${again}`
+        ? gone
+          ? `${savedText} ${plural(gone, noun)} ${gone === 1 ? "is" : "are"} private or removed: skipped.`
+          : `${savedText} ${errorSummary(failure, 200)}${again}`
         : alreadySaved
           ? savedText
           : plural(files.length, noun);

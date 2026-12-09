@@ -47,6 +47,7 @@ import {
   playlistTemplateIn,
   runThumbnailDownload,
   runVideoDownload,
+  unavailableVideos,
 } from "../lib/ytdlp.js";
 import { clipLabel, clipSuffix, parseClip } from "../lib/clip.js";
 import { describeVideoNumbers, parseVideoNumbers } from "../lib/video-numbers.js";
@@ -1177,7 +1178,9 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         failSession(session, toast);
         return;
       }
-      if (list && (files.length > 1 || failure || alreadySaved > 0)) {
+      // `failure` with files saved, or several files: the link was a list even when
+      // the form took it for one video (none of its first videos could be read).
+      if ((list && alreadySaved > 0) || files.length > 1 || failure) {
         // The playlist's own folder, which yt-dlp named; a link with several lists
         // (a channel's tabs) has one for each, inside the chosen folder.
         const folders = new Set(files.map((file) => path.dirname(file)));
@@ -1225,8 +1228,11 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         toast.style = Toast.Style.Success;
         toast.title = "Playlist Downloaded";
         // Some videos of a playlist are often private or gone: say how many were saved, and why not all.
+        const gone = failure ? unavailableVideos(failure) : undefined;
         toast.message = failure
-          ? `${savedText} ${errorSummary(failure, 200)}${again}`
+          ? gone
+            ? `${savedText} ${plural(gone, noun)} ${gone === 1 ? "is" : "are"} private or removed: skipped.`
+            : `${savedText} ${errorSummary(failure, 200)}${again}`
           : alreadySaved
             ? savedText
             : plural(files.length, noun);

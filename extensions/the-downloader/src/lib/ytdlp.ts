@@ -137,6 +137,9 @@ async function runForJson(ytdlPath: string, args: string[], opts?: ProbeOptions)
   }
 }
 
+/** How many of a playlist's first entries the metadata probe may try before one reads (private ones fail fast). */
+const PROBE_ENTRIES = 25;
+
 /**
  * Fetch yt-dlp metadata for a URL via --dump-json. `denoPath`, when given,
  * points yt-dlp at its JS runtime. See `runForJson` for `opts`.
@@ -154,8 +157,14 @@ export async function fetchVideoInfo(
     denoPath ? "--js-runtimes" : "",
     denoPath ? `deno:${denoPath}` : "",
     "--no-playlist",
-    // A playlist or channel link would otherwise be read entry by entry before answering.
+    // A playlist or channel link would otherwise be read entry by entry before
+    // answering: the first video that reads is enough. Not just the first one:
+    // a private or removed first video would hide that the link is a playlist,
+    // and the form would download it as one video, loose and unnumbered.
     "--playlist-items",
+    `1:${PROBE_ENTRIES}`,
+    "--ignore-errors",
+    "--max-downloads",
     "1",
     ...(opts?.knownSitesOnly ? KNOWN_SITES_ONLY : []),
     ...cookieArgs(opts?.cookiesFromBrowser),
@@ -164,7 +173,16 @@ export async function fetchVideoInfo(
     "--dump-json",
     target,
   ].filter(Boolean);
-  const stdout = await runForJson(ytdlPath, args, opts);
+  let stdout: string;
+  try {
+    stdout = await runForJson(ytdlPath, args, opts);
+  } catch (error) {
+    // `--max-downloads` ends yt-dlp with code 101 once a video is read, and an
+    // unreadable entry before it leaves code 1: the JSON printed is the answer.
+    const printed = (error as { stdout?: unknown }).stdout;
+    if (typeof printed !== "string" || !printed.includes("{")) throw error;
+    stdout = printed;
+  }
   // Success with nothing printed: yt-dlp knows the site and found no video on
   // this page of it (an article of a publisher whose player it supports).
   if (!stdout.trim()) throw new Error(NO_MEDIA_FOUND);
@@ -499,6 +517,23 @@ const BLOCKED_RE = /^ERROR:.*(?:HTTP Error 429|Too Many Requests|confirm you['�
 /** `[download] … has already been recorded in the archive` — a saved video `--download-archive` skipped. */
 const ARCHIVED_RE = /has already been recorded in the archive/;
 
+/** A video no one can download: private, removed, members-only, blocked in this country. */
+const GONE_RE =
+  /private|video unavailable|no longer available|been removed|been deleted|been terminated|members[- ]only|join this channel|not available in your country|copyright/i;
+/** …but not one the site only refuses for now ("This content isn't available, try again later"). */
+const FOR_NOW_RE = /try again later|429|too many requests|not a bot|timed? ?out|connection/i;
+
+/**
+ * How many of a playlist's videos failed because they are private or removed,
+ * when that's every error in `failure`; undefined when any other error is
+ * there. Downloading the playlist again won't bring those videos.
+ */
+export function unavailableVideos(failure: string): number | undefined {
+  const errors = failure.split(/\r?\n/).filter((line) => /^ERROR:/.test(line.trim()));
+  if (errors.length === 0) return undefined;
+  return errors.every((line) => GONE_RE.test(line) && !FOR_NOW_RE.test(line)) ? errors.length : undefined;
+}
+
 /** How much longer than a download ffmpeg's silent merge, conversion or cut may take. */
 const POSTPROCESS_IDLE_SCALE = 10;
 
@@ -644,6 +679,7 @@ export function removePartialDownloads(
  *
  * A playlist that saved some of its videos resolves too, with yt-dlp's errors
  * in `failure`: one private or deleted video is common, and the rest are there.
+ * So does a link yt-dlp found to be a list although it wasn't asked for as one.
  */
 export async function runVideoDownload(
   binaryPath: string,
@@ -657,6 +693,8 @@ export async function runVideoDownload(
   // A channel's tabs are lists of their own, each counted from 1: no one total then.
   let severalLists = false;
   let skippedLive = false;
+  // yt-dlp counted the link's videos: a list, even one the form took for a single video.
+  let listed = false;
   let alreadySaved = 0;
   // The line yt-dlp refused further downloads with (a playlist stops there; see `BLOCKED_RE`).
   let blockedLine: string | undefined;
@@ -709,6 +747,7 @@ export async function runVideoDownload(
       if (writingSubtitles && event.type === "progress") return;
       if (event.type === "stream-skipped") writingSubtitles = false;
       if (event.type === "item") {
+        listed = true;
         if (event.index === 1 && total !== undefined) severalLists = true;
         total = event.total;
       }
@@ -767,7 +806,7 @@ export async function runVideoDownload(
           files,
           total: severalLists ? undefined : total,
           failure: blockedLine,
-          alreadySaved,
+          alreadySaved: alreadySaved || undefined,
           blocked: true,
         };
       }
@@ -783,7 +822,7 @@ export async function runVideoDownload(
   if (severalLists) total = undefined;
   if (code === 0) return { filePath, files, total, alreadySaved: alreadySaved || undefined };
   const failure = stderr.trim() || `yt-dlp exited with code ${code}`;
-  if (options.playlist && (files.length > 0 || alreadySaved > 0))
+  if ((options.playlist || listed) && (files.length > 0 || alreadySaved > 0))
     return { filePath, files, total, failure, alreadySaved: alreadySaved || undefined };
   throw new Error(failure);
 }
