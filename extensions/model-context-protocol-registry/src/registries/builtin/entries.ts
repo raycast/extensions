@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "staticbox",
+    title: "StaticBox",
+    description:
+      "Open and test authorized web apps in a hosted Chrome browser that keeps its tabs and signed-in sessions between tasks. Read page content, capture screenshots, and hand a private live browser link to its owner for interactive sign-in. Hosted Streamable HTTP with OAuth sign-in in Raycast and an mcp-remote fallback for other clients. Start with a seven-day trial, then $5 per browser per month.",
+    icon: "https://staticbox.co/static/img/icon-512.png",
+    homepage: "https://staticbox.co",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://staticbox.co/mcp"],
+    },
+    remoteUrl: "https://staticbox.co/mcp",
+  },
+  {
     name: "node4",
     title: "Node4",
     description:
