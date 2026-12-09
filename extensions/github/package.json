@@ -339,6 +339,14 @@
           "description": "Show the unread count in the menu bar.",
           "default": true,
           "required": false
+        },
+        {
+          "name": "maxitems",
+          "description": "Maximum notifications shown in the menu.",
+          "type": "textfield",
+          "required": false,
+          "title": "Max Notifications",
+          "placeholder": "10"
         }
       ]
     },

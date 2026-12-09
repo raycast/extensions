@@ -1,5 +1,10 @@
 # GitHub Changelog
 
+## [Shorter Unread Notifications Menu] - {PR_MERGE_DATE}
+
+- The Unread Notifications menu bar shows at most 10 notifications by default, with a "more" item that opens Notifications. Set the number with the new Max Notifications preference.
+- Status icons in the menu use the same colors as the Notifications command, and are fetched only for the notifications shown.
+
 ## [Pull Request Checkout from Forks, Safer Commands and Updated Dependencies] - 2026-12-09
 
 - Check Out Pull Request now works for pull requests from forks, and lets you pick the tool: Git (the default, using your existing git credentials) checks out the pull request's current commit on a detached HEAD; the GitHub CLI creates a local branch.
