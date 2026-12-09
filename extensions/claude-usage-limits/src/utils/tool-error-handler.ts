@@ -1,5 +1,5 @@
 /**
- * Standardized error handling utility for ccusage tools
+ * Standardized error handling utility for the usage tools
  * @param error - The error object to handle
  * @param context - Context description for the error
  * @throws Error with formatted message

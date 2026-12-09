@@ -2,6 +2,7 @@ import { execFile } from "child_process";
 import { homedir } from "os";
 import { UsageLimitData, UsageLimitDataSchema } from "../types/usage-types";
 import { getLimitRows } from "./limit-rows";
+import { readFeed } from "./claude-feed";
 
 export type UsageLimitsResult = { status: "ok"; data: UsageLimitData } | { status: "error"; message: string };
 
@@ -76,5 +77,14 @@ export const fetchClaudeUsageLimits = async (): Promise<UsageLimitsResult> => {
     if (code === 2 || code === 4) return { status: "error", message: `Brim has no Claude reading yet. ${OPEN_BRIM}` };
     return { status: "error", message: `Brim's helper failed (${code}).` };
   }
-  return { status: "error", message: "Brim isn't installed. Put Brim.app in Applications." };
+  try {
+    const feed = await readFeed();
+    const [session, weekly] = ["session", "weekly"].map((key) => {
+      const limit = feed.limits.find((row) => row.key === key);
+      return limit?.utilization != null ? { utilization: limit.utilization, resets_at: limit.resetsAt } : null;
+    });
+    return { status: "ok", data: UsageLimitDataSchema.parse({ five_hour: session, seven_day: weekly }) };
+  } catch (error) {
+    return { status: "error", message: error instanceof Error ? error.message : String(error) };
+  }
 };

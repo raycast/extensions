@@ -1,14 +1,13 @@
-import { execFile } from "child_process";
+import { getLocalUsage } from "../utils/local-report";
 import { useCCUsageDailyCli } from "./useCCUsageDailyCli";
 import { useCCUsageMonthlyCli } from "./useCCUsageMonthlyCli";
 import { useCCUsageWeeklyCli } from "./useCCUsageWeeklyCli";
 import { useCCUsageSessionCli } from "./useCCUsageSessionCli";
 import { useCCUsageTotalCli } from "./useCCUsageTotalCli";
 
-jest.mock("child_process", () => ({ execFile: jest.fn(), exec: jest.fn() }));
+jest.mock("../utils/local-report", () => ({ getLocalUsage: jest.fn(() => new Promise(() => {})) }));
 jest.mock("../preferences", () => ({
   preferences: { usageLimitsRefreshInterval: "60" },
-  getCustomNpxPath: () => undefined,
   getUsageCommandConfiguration: () => ({ summarySections: ["daily", "weekly", "monthly"] }),
 }));
 jest.mock(
@@ -34,11 +33,6 @@ jest.mock(
   { virtual: true },
 );
 jest.mock("@raycast/utils", () => ({
-  useExec: (command: string, args: string[], options: object) => {
-    // Keep the process pending, as it is while a large usage history loads.
-    jest.requireMock<typeof import("child_process")>("child_process").execFile(command, args, options, () => {});
-    return { isLoading: true, revalidate: jest.fn() };
-  },
   useCachedState: () => [undefined],
   usePromise: (load: () => Promise<unknown>) => {
     void load();
@@ -46,7 +40,7 @@ jest.mock("@raycast/utils", () => ({
   },
 }));
 
-it("shares two independent scans across all eight report consumers mounted by the main command", () => {
+it("shares one request per report across all eight consumers mounted by the main command", () => {
   useCCUsageDailyCli(); // Today
   useCCUsageWeeklyCli(); // This Week
   useCCUsageMonthlyCli(); // This Month
@@ -56,9 +50,5 @@ it("shares two independent scans across all eight report consumers mounted by th
   useCCUsageSessionCli(); // Costs
   useCCUsageSessionCli(); // Models
 
-  expect(execFile).toHaveBeenCalledTimes(2);
-  expect(jest.mocked(execFile).mock.calls.map((call) => call[1])).toEqual([
-    ["--yes", "ccusage@latest", "daily", "--json", "--sections", "daily,weekly,monthly"],
-    ["--yes", "ccusage@latest", "session", "--json"],
-  ]);
+  expect(getLocalUsage).toHaveBeenCalledTimes(2);
 });

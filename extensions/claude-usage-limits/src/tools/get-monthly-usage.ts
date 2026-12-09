@@ -1,10 +1,4 @@
-import { MonthlyUsageCommandResponseSchema } from "../types/usage-types";
-import { ccusageCommand } from "../utils/ccusage-command";
-import { execAsync } from "../utils/exec-async";
-import { getExecOptions } from "../utils/exec-options";
-import { stringToJSON } from "../utils/string-to-json-schema";
-import { describeParseFailure } from "../utils/parse-diagnostics";
-import { captureCcusageVersion } from "../utils/ccusage-version";
+import { getLocalUsage, inRange } from "../utils/local-report";
 import { validateDateFormat } from "../utils/date-validator";
 import { getCurrentLocalMonth } from "../utils/date-formatter";
 
@@ -25,7 +19,7 @@ type Input = {
  * Get current month's Claude Code usage statistics and model breakdowns
  * @param input - Optional input parameters for filtering and formatting
  * @returns Monthly usage data with model-wise breakdown
- * @throws Error when ccusage CLI is not available or returns invalid data
+ * @throws Error when Claude Code's logs cannot be read
  */
 export default async function getMonthlyUsage(input?: Input): Promise<{
   month: string;
@@ -43,52 +37,15 @@ export default async function getMonthlyUsage(input?: Input): Promise<{
     totalCost: number;
   }>;
 }> {
-  const execOptions = getExecOptions();
-
-  // Build arguments with optional parameters
-  const args = ["monthly", "--json"];
-
-  if (input?.since) {
-    validateDateFormat(input.since, "Since");
-    args.push("--since", input.since);
-  }
-
-  if (input?.until) {
-    validateDateFormat(input.until, "Until");
-    args.push("--until", input.until);
-  }
-
-  if (input?.order) {
-    args.push("--order", input.order);
-  }
-
-  if (input?.breakdown) {
-    args.push("--breakdown");
-  }
-
-  if (input?.offline) {
-    args.push("--offline");
-  }
-
-  const [command, commandArgs] = ccusageCommand(args);
-  const { stdout } = await execAsync(command, commandArgs, execOptions);
-
-  if (!stdout) {
-    throw new Error("No output received from ccusage monthly command");
-  }
-
-  const parseResult = stringToJSON.pipe(MonthlyUsageCommandResponseSchema).safeParse(stdout.toString());
-
-  if (!parseResult.success) {
-    const version = await captureCcusageVersion();
-    throw new Error(describeParseFailure("Invalid monthly usage data", stdout.toString(), parseResult.error, version));
-  }
+  if (input?.since) validateDateFormat(input.since, "Since");
+  if (input?.until) validateDateFormat(input.until, "Until");
+  const monthly = inRange((await getLocalUsage()).monthly, (month) => month.month, input?.since, input?.until);
 
   const currentMonth = getCurrentLocalMonth();
-  const monthlyEntry = parseResult.data.monthly.find((entry) => entry.month === currentMonth);
+  const monthlyEntry = monthly.find((entry) => entry.month === currentMonth);
 
   if (!monthlyEntry) {
-    const latest = parseResult.data.monthly[parseResult.data.monthly.length - 1];
+    const latest = monthly[monthly.length - 1];
     return {
       month: latest?.month || currentMonth,
       totalCost: latest?.totalCost || 0,

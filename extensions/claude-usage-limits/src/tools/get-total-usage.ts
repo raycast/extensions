@@ -1,15 +1,9 @@
-import { TotalUsageResponseSchema } from "../types/usage-types";
-import { ccusageCommand } from "../utils/ccusage-command";
-import { execAsync } from "../utils/exec-async";
-import { getExecOptions } from "../utils/exec-options";
-import { stringToJSON } from "../utils/string-to-json-schema";
-import { describeParseFailure } from "../utils/parse-diagnostics";
-import { captureCcusageVersion } from "../utils/ccusage-version";
+import { getLocalUsage } from "../utils/local-report";
 
 /**
  * Get comprehensive Claude Code usage statistics including totals and model breakdowns
  * @returns Complete usage statistics with model-wise breakdown
- * @throws Error when ccusage CLI is not available or returns invalid data
+ * @throws Error when Claude Code's logs cannot be read
  */
 export default async function getTotalUsage(): Promise<{
   totalCost: number;
@@ -26,23 +20,7 @@ export default async function getTotalUsage(): Promise<{
     totalCost: number;
   }>;
 }> {
-  const execOptions = getExecOptions();
-
-  const [command, commandArgs] = ccusageCommand(["--json"]);
-  const { stdout } = await execAsync(command, commandArgs, execOptions);
-
-  if (!stdout) {
-    throw new Error("No output received from ccusage command");
-  }
-
-  const parseResult = stringToJSON.pipe(TotalUsageResponseSchema).safeParse(stdout.toString());
-
-  if (!parseResult.success) {
-    const version = await captureCcusageVersion();
-    throw new Error(describeParseFailure("Invalid total usage data", stdout.toString(), parseResult.error, version));
-  }
-
-  const data = parseResult.data;
+  const data = await getLocalUsage();
 
   const modelBreakdowns = new Map<
     string,

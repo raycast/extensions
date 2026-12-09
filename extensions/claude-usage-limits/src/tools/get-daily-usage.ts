@@ -1,10 +1,4 @@
-import { DailyUsageCommandResponseSchema } from "../types/usage-types";
-import { ccusageCommand } from "../utils/ccusage-command";
-import { execAsync } from "../utils/exec-async";
-import { getExecOptions } from "../utils/exec-options";
-import { stringToJSON } from "../utils/string-to-json-schema";
-import { describeParseFailure } from "../utils/parse-diagnostics";
-import { captureCcusageVersion } from "../utils/ccusage-version";
+import { getLocalUsage, inRange } from "../utils/local-report";
 import { validateDateFormat } from "../utils/date-validator";
 import { getCurrentLocalDate } from "../utils/date-formatter";
 
@@ -23,7 +17,7 @@ type Input = {
  * Get today's Claude Code usage including cost, tokens, and statistics
  * @param input - Optional input parameters for filtering and formatting
  * @returns Daily usage data with cost and token information
- * @throws Error when ccusage CLI is not available or returns invalid data
+ * @throws Error when Claude Code's logs cannot be read
  */
 export default async function getDailyUsage(input?: Input): Promise<{
   cost: number;
@@ -32,48 +26,15 @@ export default async function getDailyUsage(input?: Input): Promise<{
   totalTokens: number;
   date: string;
 }> {
-  const execOptions = getExecOptions();
-
-  // Build arguments with optional parameters
-  const args = ["daily", "--json"];
-
-  if (input?.since) {
-    validateDateFormat(input.since, "Since");
-    args.push("--since", input.since);
-  }
-
-  if (input?.until) {
-    validateDateFormat(input.until, "Until");
-    args.push("--until", input.until);
-  }
-
-  if (input?.order) {
-    args.push("--order", input.order);
-  }
-
-  if (input?.breakdown) {
-    args.push("--breakdown");
-  }
-
-  const [command, commandArgs] = ccusageCommand(args);
-  const { stdout } = await execAsync(command, commandArgs, execOptions);
-
-  if (!stdout) {
-    throw new Error("No output received from ccusage daily command");
-  }
-
-  const parseResult = stringToJSON.pipe(DailyUsageCommandResponseSchema).safeParse(stdout.toString());
-
-  if (!parseResult.success) {
-    const version = await captureCcusageVersion();
-    throw new Error(describeParseFailure("Invalid daily usage data", stdout.toString(), parseResult.error, version));
-  }
+  if (input?.since) validateDateFormat(input.since, "Since");
+  if (input?.until) validateDateFormat(input.until, "Until");
+  const daily = inRange((await getLocalUsage()).daily, (day) => day.date, input?.since, input?.until);
 
   const today = getCurrentLocalDate();
-  const todayEntry = parseResult.data.daily.find((entry) => entry.date === today);
+  const todayEntry = daily.find((entry) => entry.date === today);
 
   if (!todayEntry) {
-    const latest = parseResult.data.daily[parseResult.data.daily.length - 1];
+    const latest = daily[daily.length - 1];
     return {
       cost: latest?.totalCost || 0,
       inputTokens: latest?.inputTokens || 0,

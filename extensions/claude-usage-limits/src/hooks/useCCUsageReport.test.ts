@@ -3,7 +3,7 @@
 import { act, createElement, Fragment } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { Cache, showToast, Toast } from "@raycast/api";
-import { execFile, ExecFileException } from "child_process";
+import { getLocalUsage } from "../utils/local-report";
 import { useCCUsageDailyCli } from "./useCCUsageDailyCli";
 import { REPORT_CACHE_NAMESPACE } from "../utils/usage-report";
 
@@ -41,16 +41,13 @@ jest.mock(
   },
   { virtual: true },
 );
-jest.mock("child_process", () => ({ ...jest.requireActual("child_process"), execFile: jest.fn() }));
+jest.mock("../utils/local-report", () => ({ getLocalUsage: jest.fn() }));
 jest.mock("../preferences", () => ({
   preferences: { usageLimitsRefreshInterval: "60" },
-  getCustomNpxPath: () => undefined,
   getUsageCommandConfiguration: () => ({ summarySections: ["daily"] }),
 }));
-jest.mock("../utils/exec-options", () => ({ getExecOptions: () => ({}) }));
-jest.mock("../utils/ccusage-version", () => ({ getCcusageVersionSync: () => "20.0.35" }));
 
-type Completion = (error: ExecFileException | null, stdout: string, stderr: string) => void;
+type Completion = (error: Error | null, value?: unknown) => void;
 type ReportState = ReturnType<typeof useCCUsageDailyCli>;
 const cache = new Cache({ namespace: REPORT_CACHE_NAMESPACE });
 let states: Record<string, ReportState>;
@@ -84,11 +81,11 @@ async function mount() {
 }
 
 async function complete(cost: number) {
-  await act(async () => pending.shift()!(null, JSON.stringify(report(cost)), ""));
+  await act(async () => pending.shift()!(null, report(cost)));
 }
 
 async function fail() {
-  await act(async () => pending.shift()!(new Error("offline") as never, "", ""));
+  await act(async () => pending.shift()!(new Error("unreadable")));
 }
 
 async function advance(ms: number) {
@@ -102,34 +99,37 @@ beforeEach(() => {
   states = {};
   pending = [];
   jest.clearAllMocks();
-  (execFile as unknown as jest.Mock).mockImplementation((_command, _args, _options, callback: Completion) => {
-    pending.push(callback);
-  });
+  jest.mocked(getLocalUsage).mockImplementation(
+    () =>
+      new Promise((resolve, reject) => {
+        pending.push((error, value) => (error ? reject(error) : resolve(value as never)));
+      }),
+  );
 });
 
 afterEach(async () => {
   await act(async () => {
     root?.unmount();
     root = undefined;
-    pending.splice(0).forEach((callback) => callback(null, JSON.stringify(report(0)), ""));
+    pending.splice(0).forEach((callback) => callback(null, report(0)));
   });
   jest.useRealTimers();
 });
 
 it("shares pending work, broadcasts cache changes, refreshes after expiry, and stops after unmount", async () => {
   await mount();
-  expect(execFile).toHaveBeenCalledTimes(1);
+  expect(getLocalUsage).toHaveBeenCalledTimes(1);
   await advance(120_000);
-  expect(execFile).toHaveBeenCalledTimes(1);
+  expect(getLocalUsage).toHaveBeenCalledTimes(1);
   await complete(1);
   expect(states.a.data?.totals.totalCost).toBe(1);
   expect(states.b.data?.totals.totalCost).toBe(1);
   expect(states.a.isLoading).toBe(false);
 
   await advance(59_999);
-  expect(execFile).toHaveBeenCalledTimes(1);
+  expect(getLocalUsage).toHaveBeenCalledTimes(1);
   await advance(1);
-  expect(execFile).toHaveBeenCalledTimes(2);
+  expect(getLocalUsage).toHaveBeenCalledTimes(2);
   expect(states.a.data?.totals.totalCost).toBe(1);
   await complete(2);
   expect(states.a.data?.totals.totalCost).toBe(2);
@@ -146,7 +146,7 @@ it("shares pending work, broadcasts cache changes, refreshes after expiry, and s
     root = undefined;
   });
   await advance(120_000);
-  expect(execFile).toHaveBeenCalledTimes(2);
+  expect(getLocalUsage).toHaveBeenCalledTimes(2);
 });
 
 it("keeps cached data after failure and waits a full interval before retrying", async () => {
@@ -159,9 +159,9 @@ it("keeps cached data after failure and waits a full interval before retrying", 
   expect(states.a.data?.totals.totalCost).toBe(1);
   expect(states.b.data?.totals.totalCost).toBe(1);
   await advance(59_999);
-  expect(execFile).toHaveBeenCalledTimes(2);
+  expect(getLocalUsage).toHaveBeenCalledTimes(2);
   await advance(1);
-  expect(execFile).toHaveBeenCalledTimes(3);
+  expect(getLocalUsage).toHaveBeenCalledTimes(3);
   await complete(2);
   expect(states.a.error).toBeUndefined();
   expect(states.b.data?.totals.totalCost).toBe(2);
@@ -181,7 +181,7 @@ it("forces a new request through the toast Retry action even when cached data is
     void options.primaryAction?.onAction({ hide } as unknown as Toast);
   });
   expect(hide).toHaveBeenCalled();
-  expect(execFile).toHaveBeenCalledTimes(3);
+  expect(getLocalUsage).toHaveBeenCalledTimes(3);
   await complete(2);
   expect(states.a.data?.totals.totalCost).toBe(2);
   expect(states.b.data?.totals.totalCost).toBe(2);
@@ -192,10 +192,10 @@ it("reuses a fresh persistent cache and waits for its remaining lifetime before 
   await mount();
   expect(states.a.data?.totals.totalCost).toBe(9);
   expect(states.b.data?.totals.totalCost).toBe(9);
-  expect(execFile).not.toHaveBeenCalled();
+  expect(getLocalUsage).not.toHaveBeenCalled();
   await advance(39_999);
-  expect(execFile).not.toHaveBeenCalled();
+  expect(getLocalUsage).not.toHaveBeenCalled();
   await advance(1);
-  expect(execFile).toHaveBeenCalledTimes(1);
+  expect(getLocalUsage).toHaveBeenCalledTimes(1);
   await complete(10);
 });

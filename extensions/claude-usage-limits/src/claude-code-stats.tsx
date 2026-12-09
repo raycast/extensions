@@ -1,12 +1,8 @@
 import { getPreferenceValues, updateCommandMetadata } from "@raycast/api";
-import { DailyUsageCommandResponseSchema, MonthlyUsageCommandResponseSchema } from "./types/usage-types";
-import { ccusageCommand } from "./utils/ccusage-command";
-import { execAsync } from "./utils/exec-async";
-import { getExecOptions } from "./utils/exec-options";
-import { stringToJSON } from "./utils/string-to-json-schema";
 import { formatCost, formatTokensAsMTok, getTokenEfficiency } from "./utils/data-formatter";
 import { getCurrentLocalDate, getCurrentLocalMonth } from "./utils/date-formatter";
 import { fetchClaudeUsageLimits } from "./utils/claude-api-client";
+import { getLocalUsage } from "./utils/local-report";
 
 const DAILY_PLACEHOLDERS = [
   "{dailyCost}",
@@ -18,32 +14,15 @@ const DAILY_PLACEHOLDERS = [
 const MONTHLY_PLACEHOLDERS = ["{monthlyCost}", "{monthlyTokens}", "{monthlyRatio}"] as const;
 const LIMIT_PLACEHOLDERS = ["{usageLimit}"] as const;
 
-const buildCommand = (subcommand: string) => {
-  const [command, args] = ccusageCommand([subcommand, "--json"]);
-  return { command, args };
-};
+const pick = (row?: { totalCost: number; totalTokens: number; inputTokens: number; outputTokens: number }) =>
+  row
+    ? { cost: row.totalCost, tokens: row.totalTokens, inputTokens: row.inputTokens, outputTokens: row.outputTokens }
+    : null;
 
 const fetchDailyData = async () => {
   try {
-    const { command, args } = buildCommand("daily");
-    const { stdout } = await execAsync(command, args, getExecOptions());
-
-    if (!stdout) return null;
-
-    const result = stringToJSON.pipe(DailyUsageCommandResponseSchema).safeParse(stdout.toString());
-    if (!result.success) return null;
-
     const today = getCurrentLocalDate();
-    const entry = result.data.daily.find((e) => e.date === today);
-
-    return entry
-      ? {
-          cost: entry.totalCost,
-          tokens: entry.totalTokens,
-          inputTokens: entry.inputTokens,
-          outputTokens: entry.outputTokens,
-        }
-      : null;
+    return pick((await getLocalUsage()).daily.find((e) => e.date === today));
   } catch {
     return null;
   }
@@ -51,25 +30,8 @@ const fetchDailyData = async () => {
 
 const fetchMonthlyData = async () => {
   try {
-    const { command, args } = buildCommand("monthly");
-    const { stdout } = await execAsync(command, args, getExecOptions());
-
-    if (!stdout) return null;
-
-    const result = stringToJSON.pipe(MonthlyUsageCommandResponseSchema).safeParse(stdout.toString());
-    if (!result.success) return null;
-
-    const currentMonth = getCurrentLocalMonth();
-    const entry = result.data.monthly.find((e) => e.month === currentMonth);
-
-    return entry
-      ? {
-          cost: entry.totalCost,
-          tokens: entry.totalTokens,
-          inputTokens: entry.inputTokens,
-          outputTokens: entry.outputTokens,
-        }
-      : null;
+    const month = getCurrentLocalMonth();
+    return pick((await getLocalUsage()).monthly.find((e) => e.month === month));
   } catch {
     return null;
   }

@@ -1,4 +1,4 @@
-import { MenuBarExtra, Icon, LaunchType, launchCommand, open, openCommandPreferences } from "@raycast/api";
+import { MenuBarExtra, Icon, LaunchType, launchCommand, openCommandPreferences } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import type { Image } from "@raycast/api";
 import { useDailyUsage } from "./hooks/useDailyUsage";
@@ -254,21 +254,7 @@ export default function MenuBarccusage() {
         <MenuBarExtra.Section title="Error">
           <MenuBarExtra.Item
             title={typeof hasError === "string" ? hasError : hasError.message}
-            subtitle="ccusage command failed"
             icon={Icon.ExclamationMark}
-            onAction={openCommandPreferences}
-          />
-          <MenuBarExtra.Item
-            title="Open Preferences"
-            subtitle="Configure custom npx path"
-            icon={Icon.Gear}
-            onAction={openCommandPreferences}
-          />
-          <MenuBarExtra.Item
-            title="Learn more about ccusage"
-            subtitle="Open GitHub repository"
-            icon={Icon.Code}
-            onAction={() => open("https://github.com/ryoppippi/ccusage")}
           />
         </MenuBarExtra.Section>
       )}

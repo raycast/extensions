@@ -9,12 +9,9 @@ import {
   getCostPerMTok,
 } from "../utils/data-formatter";
 import { useMonthlyUsage } from "../hooks/useMonthlyUsage";
+import { reserveValueWidths } from "../utils/reserve-value-width";
 import { ErrorMetadata } from "./ErrorMetadata";
-import { StandardActions, type ExternalLink } from "./common/StandardActions";
-
-const externalLinks: ExternalLink[] = [
-  { title: "View ccusage Repository", url: "https://github.com/ryoppippi/ccusage", icon: Icon.Code },
-];
+import { StandardActions } from "./common/StandardActions";
 
 export function MonthlyUsage() {
   const { data: monthlyUsage, previousMonthData, isLoading, error } = useMonthlyUsage();
@@ -81,8 +78,8 @@ export function MonthlyUsage() {
       id="month"
       title="This Month"
       icon={Icon.Calendar}
-      detail={<List.Item.Detail isLoading={isLoading} metadata={renderDetailMetadata()} />}
-      actions={<StandardActions externalLinks={externalLinks} />}
+      detail={<List.Item.Detail isLoading={isLoading} metadata={reserveValueWidths(renderDetailMetadata())} />}
+      actions={<StandardActions />}
     />
   );
 }

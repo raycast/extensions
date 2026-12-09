@@ -1,10 +1,4 @@
-import { SessionUsageCommandResponseSchema } from "../types/usage-types";
-import { ccusageCommand } from "../utils/ccusage-command";
-import { execAsync } from "../utils/exec-async";
-import { getExecOptions } from "../utils/exec-options";
-import { stringToJSON } from "../utils/string-to-json-schema";
-import { describeParseFailure } from "../utils/parse-diagnostics";
-import { captureCcusageVersion } from "../utils/ccusage-version";
+import { getLocalUsage, inRange } from "../utils/local-report";
 import { validateDateFormat } from "../utils/date-validator";
 
 type Input = {
@@ -22,7 +16,7 @@ type Input = {
  * Get detailed session-by-session Claude Code usage statistics
  * @param input - Optional input parameters for filtering and formatting
  * @returns Session usage data with individual session details
- * @throws Error when ccusage CLI is not available or returns invalid data
+ * @throws Error when Claude Code's logs cannot be read
  */
 export default async function getSessionUsage(input?: Input): Promise<{
   sessions: Array<{
@@ -38,45 +32,17 @@ export default async function getSessionUsage(input?: Input): Promise<{
   }>;
   sessionCount: number;
 }> {
-  const execOptions = getExecOptions();
-
-  // Build arguments with optional parameters
-  const args = ["session", "--json"];
-
-  if (input?.since) {
-    validateDateFormat(input.since, "Since");
-    args.push("--since", input.since);
-  }
-
-  if (input?.until) {
-    validateDateFormat(input.until, "Until");
-    args.push("--until", input.until);
-  }
-
-  if (input?.order) {
-    args.push("--order", input.order);
-  }
-
-  if (input?.breakdown) {
-    args.push("--breakdown");
-  }
-
-  const [command, commandArgs] = ccusageCommand(args);
-  const { stdout } = await execAsync(command, commandArgs, execOptions);
-
-  if (!stdout) {
-    throw new Error("No output received from ccusage session command");
-  }
-
-  const parseResult = stringToJSON.pipe(SessionUsageCommandResponseSchema).safeParse(stdout.toString());
-
-  if (!parseResult.success) {
-    const version = await captureCcusageVersion();
-    throw new Error(describeParseFailure("Invalid session usage data", stdout.toString(), parseResult.error, version));
-  }
+  if (input?.since) validateDateFormat(input.since, "Since");
+  if (input?.until) validateDateFormat(input.until, "Until");
+  const sessions = inRange(
+    (await getLocalUsage()).sessions,
+    (session) => (session.lastActivity ?? "").slice(0, 10),
+    input?.since,
+    input?.until,
+  ).sort((a, b) => ((a.lastActivity ?? "") < (b.lastActivity ?? "") ? 1 : -1) * (input?.order === "asc" ? -1 : 1));
 
   return {
-    sessions: parseResult.data.sessions.map((session) => ({
+    sessions: sessions.map((session) => ({
       sessionId: session.sessionId,
       totalCost: session.totalCost,
       totalTokens: session.totalTokens,
@@ -87,6 +53,6 @@ export default async function getSessionUsage(input?: Input): Promise<{
       modelName: session.modelsUsed[0] || "unknown",
       date: session.lastActivity,
     })),
-    sessionCount: parseResult.data.sessions.length,
+    sessionCount: sessions.length,
   };
 }

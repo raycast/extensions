@@ -6,9 +6,9 @@ Usage Limits comes first. Each agent gets its own subheading with its limits, re
 
 ## Setup
 
-Limits come from [Brim](https://github.com/tapariapurv/brim), a free Mac menu bar app, so install it and sign in there. The extension makes no calls to Anthropic and needs no Keychain access, so it can't use up your rate limit.
+Limits for every agent come from [Brim](https://github.com/tapariapurv/brim), a free Mac menu bar app. Without Brim, choose **Set Up Claude Code Feed** on Usage Limits: Claude Code then hands the extension its session and weekly limits after each reply in the terminal. Brim uses the same feed, so installing both adds nothing twice. The extension makes no calls to Anthropic and needs no Keychain access, so it can't use up your rate limit.
 
-The Today, This Week, This Month, Sessions, Cost and Model sections use the [ccusage](https://github.com/ryoppippi/ccusage) CLI through `npx`, which needs Node.js. They combine every agent ccusage finds on your Mac. The menu bar and AI tools show Claude limits only.
+The Today, This Week, This Month, Sessions, Cost and Model sections read Claude Code's own logs on your Mac. Costs are estimates from public model prices. The menu bar and AI tools show Claude limits only.
 
 ## Credits
 

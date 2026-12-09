@@ -1,60 +1,14 @@
-import { useState, useEffect } from "react";
-import { Cache } from "@raycast/api";
-import { useExec } from "@raycast/utils";
-import { BlocksCommandResponse, BlocksCommandResponseSchema } from "../types/usage-types";
-import { getExecOptions } from "../utils/exec-options";
-import { stringToJSON } from "../utils/string-to-json-schema";
-import { describeExecFailure, describeParseFailure } from "../utils/parse-diagnostics";
-import { getCcusageVersionSync } from "../utils/ccusage-version";
-import { ccusageCommand } from "../utils/ccusage-command";
+import { useEffect } from "react";
+import { useCachedPromise } from "@raycast/utils";
+import { getLocalUsage } from "../utils/local-report";
 import { preferences } from "../preferences";
 
-const cache = new Cache();
-const CACHE_KEY = "ccusage-blocks";
+const loadBlocks = async () => ({ blocks: (await getLocalUsage()).blocks });
 
 export const useCCUsageBlocksCli = () => {
-  const [initialData] = useState<BlocksCommandResponse | undefined>(() => {
-    const cached = cache.get(CACHE_KEY);
-    return cached ? (JSON.parse(cached) as BlocksCommandResponse) : undefined;
-  });
-
-  const [command, args] = ccusageCommand(["blocks", "--json"]);
-
-  const result = useExec(command, args, {
-    ...getExecOptions(),
-    initialData,
-    parseOutput: ({ stdout, stderr, error, exitCode, signal, timedOut }) => {
-      const failure = describeExecFailure("ccusage blocks command", { error, exitCode, signal, timedOut, stderr });
-      if (failure) {
-        throw new Error(failure);
-      }
-
-      if (!stdout) {
-        return { blocks: [] };
-      }
-
-      const parseResult = stringToJSON.pipe(BlocksCommandResponseSchema).safeParse(stdout.toString());
-
-      if (!parseResult.success) {
-        throw new Error(
-          describeParseFailure("Invalid blocks data", stdout.toString(), parseResult.error, getCcusageVersionSync()),
-        );
-      }
-
-      cache.set(CACHE_KEY, JSON.stringify(parseResult.data));
-      return parseResult.data;
-    },
+  const result = useCachedPromise(loadBlocks, [], {
     keepPreviousData: true,
-    failureToastOptions: {
-      title: "Failed to fetch blocks data",
-      primaryAction: {
-        title: "Retry",
-        onAction: (toast) => {
-          toast.hide();
-          result.revalidate();
-        },
-      },
-    },
+    failureToastOptions: { title: "Failed to read usage blocks" },
   });
 
   const intervalMs = parseInt(preferences.usageLimitsRefreshInterval || "60", 10) * 1000;

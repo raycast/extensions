@@ -45,10 +45,6 @@ export const getCostPerMTok = (totalCost: number, totalTokens: number): string =
   return `$${costPerMTok.toFixed(2)}/MTok`;
 };
 
-export const getCCUsageCommand = (): string => {
-  return "npx ccusage@latest";
-};
-
 export const formatDuration = (ms: number): string => {
   const totalSeconds = Math.floor(ms / 1000);
   const hours = Math.floor(totalSeconds / 3600);

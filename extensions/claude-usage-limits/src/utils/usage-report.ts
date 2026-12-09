@@ -1,29 +1,22 @@
-import { execFile } from "child_process";
 import { Cache } from "@raycast/api";
 import { z } from "zod";
 import { getUsageCommandConfiguration, preferences } from "../preferences";
-import { ccusageCommand } from "./ccusage-command";
 import {
   SummaryUsageReport,
   SummaryUsageReportSchema,
-  SessionUsageCommandResponseSchema,
   SessionUsageReport,
   SessionUsageReportSchema,
 } from "../types/usage-types";
-import { getExecOptions } from "./exec-options";
-import { describeExecFailure, describeParseFailure } from "./parse-diagnostics";
-import { getCcusageVersionSync } from "./ccusage-version";
-import { stringToJSON } from "./string-to-json-schema";
+import { getLocalUsage as usage } from "./local-report";
 import { calculateModelUsage, getRecentSessions } from "./usage-calculator";
 import { SummarySection } from "./command-sections";
 
-export const REPORT_CACHE_NAMESPACE = "ccusage-reports-v1";
+export const REPORT_CACHE_NAMESPACE = "usage-reports-v2";
 export type ReportKind = "summary" | "sessions";
 export type CachedReport<T> = { data: T; updatedAt: Record<string, number> };
 const cache = new Cache({ namespace: REPORT_CACHE_NAMESPACE });
 const summaryInFlight = new Map<string, Promise<SummaryUsageReport>>();
 let sessionsInFlight: Promise<SessionUsageReport> | undefined;
-let supportsSections = true;
 
 function readCache<T>(kind: ReportKind, schema: z.ZodType<T, z.ZodTypeDef, unknown>): CachedReport<T> | undefined {
   try {
@@ -51,84 +44,9 @@ export function getReportRefreshDelay(kind: ReportKind): number {
   return Math.max(100, oldest + getReportRefreshInterval() - Date.now());
 }
 
-function runReport(args: string[]): Promise<unknown> {
-  const [command, commandArgs] = ccusageCommand(args);
-
-  return new Promise((resolve, reject) => {
-    execFile(
-      command,
-      commandArgs,
-      {
-        ...getExecOptions(),
-        // Large histories can take longer than 30 seconds even without contention.
-        timeout: 120_000,
-        maxBuffer: 80 * 1024 * 1024,
-      },
-      (error, stdout, stderr) => {
-        const failure = describeExecFailure("ccusage report", {
-          error: error ?? undefined,
-          exitCode: typeof error?.code === "number" ? error.code : null,
-          signal: error?.signal ?? null,
-          timedOut: error?.killed === true && error.signal === "SIGTERM",
-          stderr,
-        });
-        if (failure) {
-          reject(new Error(failure));
-          return;
-        }
-
-        const parsed = stringToJSON.safeParse(stdout);
-        if (!parsed.success) {
-          reject(
-            new Error(describeParseFailure("Invalid usage report", stdout, parsed.error, getCcusageVersionSync())),
-          );
-          return;
-        }
-        resolve(parsed.data);
-      },
-    );
-  });
-}
-
 async function loadSummaryReport(requested: SummarySection[]): Promise<SummaryUsageReport> {
-  let raw: unknown;
-  if (requested.length === 1) {
-    raw = await runReport([requested[0], "--json"]);
-  } else if (supportsSections) {
-    try {
-      // Small summaries share a scan without waiting for the large session report.
-      raw = await runReport([requested[0], "--json", "--sections", requested.join(",")]);
-    } catch (error) {
-      // Older direct installations predate --sections. Only an unsupported-option
-      // error warrants a fallback; a timeout or network failure must stay visible.
-      if (
-        !(error instanceof Error) ||
-        !/(?:unknown|unexpected|unrecognized|unsupported)[^\n]*sections/i.test(error.message)
-      ) {
-        throw error;
-      }
-      supportsSections = false;
-    }
-  }
-
-  if (raw === undefined && !supportsSections) {
-    // Keep legacy reports sequential so they do not compete for CPU and disk.
-    const sections: unknown[] = [];
-    for (const section of requested) {
-      sections.push(await runReport([section, "--json"]));
-    }
-    raw = Object.assign({}, ...sections);
-  }
-
-  const parsed = SummaryUsageReportSchema.refine((data) => requested.every((section) => data[section] !== undefined), {
-    message: "Missing requested summary section",
-  }).safeParse(raw);
-  if (!parsed.success) {
-    throw new Error(
-      describeParseFailure("Invalid usage report", JSON.stringify(raw), parsed.error, getCcusageVersionSync()),
-    );
-  }
-  return parsed.data;
+  const { totals, ...report } = await usage();
+  return { totals, ...Object.fromEntries(requested.map((section) => [section, report[section]])) };
 }
 
 export function getSummaryReport(
@@ -163,20 +81,13 @@ export function getSummaryReport(
 }
 
 async function loadSessionReport(): Promise<SessionUsageReport> {
-  const raw = await runReport(["session", "--json"]);
-  const parsed = SessionUsageCommandResponseSchema.safeParse(raw);
-  if (!parsed.success) {
-    throw new Error(
-      describeParseFailure("Invalid session report", JSON.stringify(raw), parsed.error, getCcusageVersionSync()),
-    );
-  }
-
+  const { sessions } = await usage();
   // Aggregate before trimming. Older sessions still contribute to every model's
   // cost, token count, and session count; the views cap what they display.
   return {
-    sessionCount: parsed.data.sessions.length,
-    recentSessions: getRecentSessions(parsed.data.sessions, 5),
-    topModels: calculateModelUsage(parsed.data.sessions),
+    sessionCount: sessions.length,
+    recentSessions: getRecentSessions(sessions, 5),
+    topModels: calculateModelUsage(sessions),
   };
 }
 

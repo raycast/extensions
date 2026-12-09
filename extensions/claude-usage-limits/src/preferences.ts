@@ -1,6 +1,4 @@
 import { getPreferenceValues } from "@raycast/api";
-import { homedir } from "os";
-import { sep } from "path";
 import type { Image } from "@raycast/api";
 import { Icon } from "@raycast/api";
 import type { ProgressBarStyle } from "./utils/usage-limits-formatter";
@@ -76,15 +74,3 @@ export type MenuBarSection =
 
 export const isSectionVisible = (section: MenuBarSection): boolean =>
   checkboxPref((menuBarPreferences as Record<string, unknown>)[section], true);
-
-export const getCustomNpxPath = (): string | undefined => {
-  const customPath = preferences.customNpxPath?.trim();
-  if (!customPath) return undefined;
-  if (customPath === "~") {
-    return homedir();
-  }
-  if (customPath.startsWith("~/") || customPath.startsWith(`~${sep}`)) {
-    return homedir() + customPath.slice(1);
-  }
-  return customPath;
-};
