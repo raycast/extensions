@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Sharek MCP Server] - 2026-12-09
+## [Add Sharek MCP Server] - {PR_MERGE_DATE}
 
 - Add Sharek to the official registry: schedule and publish social media posts to your channels from AI agents. Hosted Streamable HTTP server at https://dash.sharek.app/mcp-oauth-dynamic with Sign in with Sharek (OAuth with dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
