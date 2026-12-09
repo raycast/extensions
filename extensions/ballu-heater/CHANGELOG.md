@@ -1,6 +1,6 @@
 # Ballu Heater Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-09
 
 - Ballu Doctor checks your settings, network and Local Key in order and says what to fix
 - Finds the heater on your network automatically, so IP Address is optional
