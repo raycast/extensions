@@ -49,6 +49,7 @@ import {
   runVideoDownload,
 } from "../lib/ytdlp.js";
 import { clipLabel, clipSuffix, parseClip } from "../lib/clip.js";
+import { parseVideoNumbers } from "../lib/video-numbers.js";
 import { audioLanguages, languageSuffix, takesAudioLanguage } from "../lib/audio-language.js";
 import { parseSubtitleValue, subtitleTracks, subtitleValue } from "../lib/subtitles.js";
 import { getVideoExtras } from "../lib/config.js";
@@ -299,6 +300,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   const [saveMode, setSaveMode] = useState<string>(prefs.webpageSaveMode);
   // Controlled so a mistyped time shows under the field, and so a new link starts without the last one's clip.
   const [clipText, setClipText] = useState(initialClip ?? "");
+  const [videoNumbersText, setVideoNumbersText] = useState("");
   const [refresh, setRefresh] = useState(0);
   // Ref (not state) so a rapid second submit sees the flag synchronously — a
   // re-render would race with the click. Refs update inside the same event
@@ -675,6 +677,11 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   const mediaFiletype = ytdlpBound && (filetype === "video" || filetype === "audio");
   const maxPlaylistForForm = asPlaylist ? playlistMaxItems(filetype === "audio" ? "audio" : "video") : undefined;
   const { clip, error: clipError } = mediaFiletype && !asPlaylist ? parseClip(clipText, video?.duration) : {};
+  // Videos typed by number (`533-618`), also past the ones the picker lists.
+  const playlistTotal = playlist && !playlist.truncated ? playlist.entries.length : video?.playlist_count || undefined;
+  const { items: typedVideos, error: videoNumbersError } = asPlaylist
+    ? parseVideoNumbers(videoNumbersText, playlistTotal)
+    : { items: [] as number[], error: undefined };
   const tracks = metaReady && video && !playlistLink ? subtitleTracks(video) : [];
   // The soundtracks of a video that has several (dubbed audio); empty for the usual single one.
   const soundtracks = metaReady && video && !playlistLink ? audioLanguages(video) : [];
@@ -723,6 +730,10 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     }
     if (clipError) {
       await showToast({ style: Toast.Style.Failure, title: "Clip", message: clipError });
+      return;
+    }
+    if (videoNumbersError) {
+      await showToast({ style: Toast.Style.Failure, title: "Video Numbers", message: videoNumbersError });
       return;
     }
     // Not yet: with no list to pick from, this would start the whole playlist.
@@ -989,7 +1000,12 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       return;
     }
     // The picked videos of a playlist (none picked: all of them, or up to the Store cap), a clip, a caption track.
-    const picked = ((values.playlistItems as string[] | undefined) ?? []).map(Number).filter(Number.isInteger);
+    const picked = [
+      ...new Set([
+        ...((values.playlistItems as string[] | undefined) ?? []).map(Number).filter(Number.isInteger),
+        ...typedVideos,
+      ]),
+    ].sort((a, b) => a - b);
     const maxItems = asPlaylist ? playlistMaxItems(ft === "audio" ? "audio" : "video") : undefined;
     const noun = ft === "audio" ? "file" : "video";
     if (!allowChannelDownload() && asPlaylist && (playlist?.lists?.length || isYouTubeChannelUrl(submitUrl))) {
@@ -1280,8 +1296,11 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         // Trimmed, so a pasted link's trailing space or newline doesn't make it invalid.
         onChange={(value) => {
           const next = value.trim();
-          // A clip belongs to the video it was typed for.
-          if (next !== url) setClipText("");
+          // A clip belongs to the video it was typed for, video numbers to their playlist.
+          if (next !== url) {
+            setClipText("");
+            setVideoNumbersText("");
+          }
           setUrl(next);
         }}
         placeholder="https://www.youtube.com/watch?v=ykaj0pS4A1A"
@@ -1458,8 +1477,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
               }
               info={
                 maxPlaylistForForm
-                  ? `Leave empty for the first ${maxPlaylistForForm}, or pick up to ${maxPlaylistForForm} ${filetype === "audio" ? "tracks" : "videos"} per download.${playlist.truncated ? ` Only the first ${playlistPickLimit()} are listed.` : ""}`
-                  : `Leave empty to download the whole playlist, or pick the videos you want.${playlist.truncated ? ` Only the first ${playlistPickLimit()} are listed.` : ""}`
+                  ? `Leave empty for the first ${maxPlaylistForForm}, or pick up to ${maxPlaylistForForm} ${filetype === "audio" ? "tracks" : "videos"} per download.${playlist.truncated ? ` Only the first ${playlistPickLimit()} are listed; type later ones in Video Numbers.` : ""}`
+                  : `Leave empty to download the whole playlist, or pick the videos you want.${playlist.truncated ? ` Only the first ${playlistPickLimit()} are listed; type later ones in Video Numbers.` : ""}`
               }
             >
               {playlist.entries.map((entry) => (
@@ -1470,6 +1489,17 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
                 />
               ))}
             </Form.TagPicker>
+          )}
+          {asPlaylist && listReady && playlist && playlist.entries.length > 0 && (
+            <Form.TextField
+              id="videoNumbers"
+              title="Video Numbers"
+              value={videoNumbersText}
+              onChange={setVideoNumbersText}
+              error={videoNumbersError}
+              placeholder="533-618, 700 — or pick above"
+              info={`The playlist's videos by number: a range like 533-618, single numbers, or 600- for the rest. Counts from 1, like the list above${playlistTotal ? ` (${playlistTotal} videos)` : ""}, and reaches past the videos it shows. Used together with any picked above.`}
+            />
           )}
           {asPlaylist && listReady && playlist?.lists && (
             <Form.Description
