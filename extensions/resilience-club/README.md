@@ -10,4 +10,6 @@ Check off today's habits and tasks in [Resilience Club](https://resilience.club)
 
 ## Setup
 
+You need a Resilience Club account. Create one for free at [resilience.club](https://resilience.club), or during sign-in.
+
 Open any command and press **Sign in with Resilience Club**. The website asks you to allow Raycast to see and edit your habits and tasks, then sends you back to Raycast. Disconnect it at any time in Settings → Connected apps on the website, or with **Sign out** in the actions (`⌘K`).

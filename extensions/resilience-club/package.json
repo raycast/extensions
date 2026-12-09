@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "resilience-club",
   "title": "Resilience Club",
-  "description": "Check off today's habits and tasks, and add new ones without leaving your keyboard.",
+  "description": "Check off today's habits and tasks, and add new ones, with your Resilience Club account.",
   "icon": "icon.png",
   "author": "lecoupa",
   "platforms": [
