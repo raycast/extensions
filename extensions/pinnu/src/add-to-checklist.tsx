@@ -7,7 +7,7 @@ import { pinnu } from "./lib/pinnu";
 
 export default function AddToChecklist(props: LaunchProps<{ arguments: Arguments.AddToChecklist }>) {
   const item = props.arguments.item?.trim();
-  const { data, isLoading, revalidate } = usePromise(() => pinnu.notes({ checklists: true }));
+  const { data, isLoading, error, revalidate } = usePromise(() => pinnu.notes({ checklists: true }));
 
   async function add(note: Note) {
     try {
@@ -21,13 +21,26 @@ export default function AddToChecklist(props: LaunchProps<{ arguments: Arguments
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Choose a checklist">
-      {!isLoading && (
-        <List.EmptyView
-          icon={Icon.CheckList}
-          title="No Checklists Found"
-          description="Create one with Add Note and tick the checklist box."
-        />
-      )}
+      {!isLoading &&
+        (error ? (
+          // A failed request or a cancelled sign-in must not look like an empty account.
+          <List.EmptyView
+            icon={Icon.ExclamationMark}
+            title="Could Not Load Checklists"
+            description={error.message}
+            actions={
+              <ActionPanel>
+                <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              </ActionPanel>
+            }
+          />
+        ) : (
+          <List.EmptyView
+            icon={Icon.CheckList}
+            title="No Checklists Found"
+            description="Create one with Add Note and tick the checklist box."
+          />
+        ))}
       {data?.map((note) => {
         const tasks = progress(note.body);
         return (

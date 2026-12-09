@@ -24,14 +24,3 @@ Pinnu's side, open Account → Connect AI in Pinnu and disconnect Raycast.
 The extension talks only to Pinnu. It keeps no copy of your notes on disk and has no analytics.
 Locked notes are encrypted and never returned. Images in notes are shown as links, so that nothing
 is loaded from a note someone else wrote.
-
-## Development
-
-```bash
-npm ci
-npm run dev        # adds the extension to Raycast
-npm run typecheck
-npm test
-npm run lint
-npm run build
-```

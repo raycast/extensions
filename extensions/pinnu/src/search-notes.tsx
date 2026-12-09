@@ -9,7 +9,10 @@ import { pinnu } from "./lib/pinnu";
 export default function SearchNotes() {
   const [search, setSearch] = useState("");
   // Not useCachedPromise: note text should not be kept on disk.
-  const { data, isLoading, revalidate } = usePromise((query: string) => pinnu.notes({ search: query }), [search]);
+  const { data, isLoading, error, revalidate } = usePromise(
+    (query: string) => pinnu.notes({ search: query }),
+    [search],
+  );
 
   return (
     <List
@@ -19,7 +22,22 @@ export default function SearchNotes() {
       searchBarPlaceholder="Search your Pinnu notes"
       throttle
     >
-      {!isLoading && <List.EmptyView icon={Icon.MagnifyingGlass} title="No Notes Found" />}
+      {!isLoading &&
+        (error ? (
+          // A failed request or a cancelled sign-in must not look like an empty account.
+          <List.EmptyView
+            icon={Icon.ExclamationMark}
+            title="Could Not Load Notes"
+            description={error.message}
+            actions={
+              <ActionPanel>
+                <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              </ActionPanel>
+            }
+          />
+        ) : (
+          <List.EmptyView icon={Icon.MagnifyingGlass} title="No Notes Found" />
+        ))}
       {data?.map((note) => {
         const tasks = progress(note.body);
         return (
