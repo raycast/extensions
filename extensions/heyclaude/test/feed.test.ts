@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -1247,7 +1248,50 @@ describe("Raycast feed helpers", () => {
         "first",
         "second",
       ]);
-      assert.equal(fs.existsSync(`${configPath}.heyclaude.lock`), false);
+      assert.equal(fs.existsSync(`${configPath}.heyclaude.lock.sqlite3`), true);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("can install after a previous lock holder is killed", async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "raycast-mcp-lock-"));
+    const configPath = path.join(tmpDir, "mcp.json");
+    const lockPath = `${configPath}.heyclaude.lock.sqlite3`;
+    try {
+      const previousInstaller = spawnSync(
+        process.execPath,
+        [
+          "--input-type=module",
+          "-e",
+          `import { DatabaseSync } from "node:sqlite";
+          const lock = new DatabaseSync(process.argv[1]);
+          lock.exec("BEGIN IMMEDIATE");
+          process.kill(process.pid, "SIGKILL");`,
+          lockPath,
+        ],
+        { timeout: 3000 },
+      );
+      assert.equal(previousInstaller.error, undefined);
+      assert.equal(
+        previousInstaller.signal,
+        "SIGKILL",
+        previousInstaller.stderr.toString(),
+      );
+      assert.equal(fs.existsSync(lockPath), true);
+      const plan = buildMcpInstallPlan("cursor", sampleEntry, {
+        detailMarkdown: "# Install",
+        configSnippet: JSON.stringify({
+          mcpServers: {
+            context7: { type: "http", url: "https://example.com/mcp" },
+          },
+        }),
+      });
+
+      await installMcpServer(plan, { configPath });
+
+      const config = JSON.parse(fs.readFileSync(configPath, "utf8"));
+      assert.equal(config.mcpServers.context7.url, "https://example.com/mcp");
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }

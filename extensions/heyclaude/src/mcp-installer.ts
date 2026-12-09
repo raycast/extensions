@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import {
   access,
   mkdir,
-  open,
   readFile,
   rename,
   rm,
@@ -24,6 +23,7 @@ const ENV_EXPANSION_PATTERN = /\$\{([A-Z_][A-Z0-9_]*)(?::-([^}]*))?\}/g;
 const LITERAL_PLACEHOLDER_PATTERN =
   /<[^>\n]{2,}>|\b(?:YOUR|REPLACE|TODO|INSERT)_[A-Z0-9_]+\b|(?:YOUR|REPLACE|INSERT)[ _-]?(?:KEY|TOKEN|SECRET|ID)/i;
 const ONE_CLICK_STDIO_COMMANDS = new Set(["npx", "uvx"]);
+const SQLITE_BUSY = 5;
 
 export type McpInstallTargetId =
   | "claude-code"
@@ -672,19 +672,30 @@ function backupTimestamp(now: Date) {
 }
 
 async function acquireMcpConfigLock(lockPath: string) {
-  const deadline = Date.now() + 3000;
-  while (true) {
-    try {
-      return await open(lockPath, "wx", 0o600);
-    } catch (error) {
-      if (nodeErrorCode(error) !== "EEXIST") throw error;
-      if (Date.now() >= deadline) {
-        throw new Error(
-          "Another HeyClaude install holds the config lock. Retry after it finishes.",
-        );
+  // Keep the sidecar inode in place so every command uses the same lock.
+  // SQLite releases its write transaction when the connection or process exits.
+  const { DatabaseSync } = await import("node:sqlite");
+  const lock = new DatabaseSync(lockPath);
+  const deadline = performance.now() + 3000;
+  try {
+    const begin = lock.prepare("BEGIN IMMEDIATE");
+    while (true) {
+      try {
+        begin.run();
+        return lock;
+      } catch (error) {
+        if (!isRecord(error) || error.errcode !== SQLITE_BUSY) throw error;
+        if (performance.now() >= deadline) {
+          throw new Error(
+            "Another HeyClaude install holds the config lock. Retry after it finishes.",
+          );
+        }
+        await delay(50);
       }
-      await delay(50);
     }
+  } catch (error) {
+    lock.close();
+    throw error;
   }
 }
 
@@ -702,7 +713,7 @@ async function writeMcpJsonConfig(
   }
 
   await mkdir(path.dirname(configPath), { recursive: true });
-  const lockPath = `${configPath}.heyclaude.lock`;
+  const lockPath = `${configPath}.heyclaude.lock.sqlite3`;
   const lock = await acquireMcpConfigLock(lockPath);
 
   try {
@@ -749,8 +760,7 @@ async function writeMcpJsonConfig(
       backupPath,
     } satisfies McpInstallResult;
   } finally {
-    await lock.close();
-    await rm(lockPath, { force: true });
+    lock.close();
   }
 }
 
