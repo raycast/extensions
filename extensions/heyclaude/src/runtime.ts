@@ -339,7 +339,11 @@ export async function fetchFreshFeed(options: {
       manifestSnapshot &&
       isSameFeedSnapshot(cachedMetadata, manifestSnapshot)
     ) {
-      const metadata = buildFeedSnapshotMetadata(cachedFeed, manifestSnapshot);
+      const metadata = buildFeedSnapshotMetadata(
+        cachedFeed,
+        manifestSnapshot,
+        cachedMetadata?.verifiedContentSha256,
+      );
       saveFeedSnapshotMetadata(options.cache, feedUrl, metadata);
       return {
         ...enrichFeedWithMetadata(cachedFeed, metadata),
@@ -432,12 +436,30 @@ export async function fetchRegistrySearch(options: {
   return parseRegistrySearch(await response.text());
 }
 
-export async function loadEntryDetail(options: {
+type EntryDetailOptions = {
   entry: RaycastEntry;
   cache: RaycastTextCache;
   fetchFn?: FetchLike;
   feedUrl?: string;
-}): Promise<RaycastDetail> {
+};
+
+export async function loadEntrySnippet(
+  options: EntryDetailOptions,
+  field: "installCommand" | "configSnippet",
+) {
+  const fallback = options.entry[field];
+  try {
+    const detail = await loadEntryDetail(options);
+    return detail[field]?.trim() ? detail[field] : fallback;
+  } catch (error) {
+    if (fallback.trim()) return fallback;
+    throw error;
+  }
+}
+
+export async function loadEntryDetail(
+  options: EntryDetailOptions,
+): Promise<RaycastDetail> {
   const { entry, cache } = options;
   if (!entry.detailUrl) return fallbackDetail(entry);
 

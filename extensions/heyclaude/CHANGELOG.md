@@ -12,6 +12,9 @@
   per-harness config view for each entry.
 - Show an entry's safety and privacy notes before an MCP install, and restrict
   one-click installs of local stdio servers.
+- Keep existing Claude Code and Codex servers available and direct updates to
+  their respective apps. Serialize Cursor and Antigravity config updates and
+  create a private backup before changing an existing file.
 - Refuse MCP server and submission source URLs that carry credentials or use
   cleartext remote transport; accept `0.0.0.0` loopback URLs.
 - Improve server-backed search with installable, source, platform, and trust
@@ -20,7 +23,7 @@
   tooltips, and improve icon fallbacks for entries without brand icons.
 - Add a Copy LLM Context URL action.
 - Show install and config snippet actions from feed flags, fetching the detail
-  payload when needed.
+  payload when available and using the feed snippet when details are offline.
 - Verify feed manifest hashes before trusting cached payloads.
 - Add an optional Feed URL Override preference for preview and local testing.
 - Use Raycast's common shortcuts: `Add Favorite` moves to the Pin shortcut

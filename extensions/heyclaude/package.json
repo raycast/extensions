@@ -227,6 +227,7 @@
       "title": "Feed URL Override",
       "description": "Optional advanced feed URL for preview deployments or local ray develop smoke tests. Must end with /data/raycast-index.json.",
       "type": "textfield",
+      "placeholder": "https://preview.example.com/data/raycast-index.json",
       "required": false
     }
   ],

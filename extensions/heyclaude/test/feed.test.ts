@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 
@@ -58,6 +59,7 @@ import {
   loadCachedRecentUpdates,
   loadCachedTrending,
   loadEntryDetail,
+  loadEntrySnippet,
   type RaycastTextCache,
 } from "../src/runtime";
 import {
@@ -718,7 +720,6 @@ describe("Raycast feed helpers", () => {
     assert.deepEqual(plan.addArgs.slice(0, 3), ["mcp", "add-json", "context7"]);
     assert.deepEqual(plan.addArgs.slice(-2), ["--scope", "user"]);
     assert.equal(plan.getArgs.join(" "), "mcp get context7");
-    assert.equal(plan.removeArgs.join(" "), "mcp remove context7");
     assert.match(plan.configJson, /@upstash\/context7-mcp/);
     assert.equal(plan.serverPreview, "npx -y @upstash/context7-mcp");
     assert.deepEqual(plan.envPlaceholders, ["${CONTEXT7_API_KEY}"]);
@@ -954,7 +955,7 @@ describe("Raycast feed helpers", () => {
     const execFileFn = async (file: string, args: string[]) => {
       calls.push({ file, args });
       if (args.join(" ") === "mcp get context7" && calls.length === 2) {
-        throw new Error("not installed yet");
+        throw new Error("No MCP server named context7");
       }
       return {};
     };
@@ -990,7 +991,7 @@ describe("Raycast feed helpers", () => {
     const execFileFn = async (file: string, args: string[]) => {
       calls.push({ file, args });
       if (args.join(" ") === "mcp get context7 --json" && calls.length === 2) {
-        throw new Error("not installed yet");
+        throw new Error("No MCP server named context7");
       }
       return {};
     };
@@ -1011,6 +1012,37 @@ describe("Raycast feed helpers", () => {
       "-y",
       "@upstash/context7-mcp",
     ]);
+  });
+
+  it("rejects mixed transports and Codex headers it cannot install", () => {
+    const url = "https://example.com/mcp";
+    assert.deepEqual(
+      mcpInstallTargetsForConfig({ type: "stdio", command: "npx", url }),
+      [],
+    );
+    assert.deepEqual(
+      mcpInstallTargetsForConfig({ type: "http", command: "npx", url }),
+      [],
+    );
+    assert.equal(
+      mcpConfigSupportsTarget(
+        {
+          type: "http",
+          url,
+          bearerTokenEnvVar: "MCP_TOKEN",
+          headers: { "X-Mode": "test" },
+        },
+        "codex",
+      ),
+      false,
+    );
+    assert.equal(
+      mcpConfigSupportsTarget(
+        { type: "http", url, bearerTokenEnvVar: "MCP_TOKEN" },
+        "codex",
+      ),
+      true,
+    );
   });
 
   it("writes Cursor and Antigravity MCP configs with explicit replacement", async () => {
@@ -1062,7 +1094,7 @@ describe("Raycast feed helpers", () => {
       assert.equal(replacement.replacedExisting, true);
       assert.match(
         replacement.backupPath || "",
-        /mcp\.json\.bak\.heyclaude-20260607T010203Z$/,
+        /mcp\.json\.bak\.heyclaude-20260607T010203Z-[\da-f-]+$/,
       );
       assert.equal(fs.existsSync(replacement.backupPath || ""), true);
 
@@ -1145,7 +1177,7 @@ describe("Raycast feed helpers", () => {
     );
   });
 
-  it("requires explicit replacement before removing an existing Claude MCP server", async () => {
+  it("leaves existing CLI servers intact even when replacement is requested", async () => {
     const detail = {
       detailMarkdown: "# Context7",
       configSnippet: JSON.stringify({
@@ -1153,12 +1185,72 @@ describe("Raycast feed helpers", () => {
       }),
     };
     const plan = buildClaudeMcpInstallPlan(sampleEntry, detail);
-    const execFileFn = async () => ({});
+    const calls: string[][] = [];
+    const execFileFn = async (_file: string, args: string[]) => {
+      calls.push(args);
+      return {};
+    };
 
     await assert.rejects(
-      installClaudeMcpServer(plan, { execFileFn }),
+      installClaudeMcpServer(plan, {
+        execFileFn,
+        claudeCli: "claude",
+        replaceExisting: true,
+      }),
       /already exists/,
     );
+    assert.deepEqual(calls, [["mcp", "get", "context7"]]);
+  });
+
+  it("stops a CLI install when it cannot read the existing config", async () => {
+    const plan = buildMcpInstallPlan("codex", sampleEntry, {
+      detailMarkdown: "# Install",
+      configSnippet: JSON.stringify({
+        mcpServers: {
+          context7: { type: "http", url: "https://example.com/mcp" },
+        },
+      }),
+    });
+    const calls: string[][] = [];
+    await assert.rejects(
+      installMcpServer(plan, {
+        cliPath: "codex",
+        execFileFn: async (_file, args) => {
+          calls.push(args);
+          throw new Error("Unable to read config");
+        },
+      }),
+      /Could not check the existing MCP servers/,
+    );
+    assert.deepEqual(calls, [["mcp", "get", "context7", "--json"]]);
+  });
+
+  it("keeps both entries when two Raycast installs share a JSON config", async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "raycast-mcp-lock-"));
+    const configPath = path.join(tmpDir, "mcp.json");
+    try {
+      const plans = ["first", "second"].map((name) =>
+        buildMcpInstallPlan("cursor", sampleEntry, {
+          detailMarkdown: "# Install",
+          configSnippet: JSON.stringify({
+            mcpServers: {
+              [name]: { type: "http", url: "https://example.com/mcp" },
+            },
+          }),
+        }),
+      );
+      await Promise.all(
+        plans.map((plan) => installMcpServer(plan, { configPath })),
+      );
+      const config = JSON.parse(fs.readFileSync(configPath, "utf8"));
+      assert.deepEqual(Object.keys(config.mcpServers).sort(), [
+        "first",
+        "second",
+      ]);
+      assert.equal(fs.existsSync(`${configPath}.heyclaude.lock`), false);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   });
 
   it("resolves jobs feeds from the production HeyClaude host", () => {
@@ -1574,6 +1666,7 @@ describe("Raycast feed helpers", () => {
         description:
           "Optional advanced feed URL for preview deployments or local ray develop smoke tests. Must end with /data/raycast-index.json.",
         type: "textfield",
+        placeholder: "https://preview.example.com/data/raycast-index.json",
         required: false,
       },
     ]);
@@ -2039,6 +2132,36 @@ describe("Raycast feed helpers", () => {
     assert.equal(
       JSON.parse(cache.get(feedMetadataCacheKey(devFeed)) || "{}").signature,
       "same-signature",
+    );
+    assert.equal(
+      JSON.parse(cache.get(feedMetadataCacheKey(devFeed)) || "{}")
+        .verifiedContentSha256,
+      "same-signature",
+    );
+  });
+
+  it("copies available entry snippets during a detail outage", async () => {
+    const options = {
+      entry: {
+        ...sampleEntry,
+        detailUrl: "/data/detail.json",
+        installCommand: "claude mcp list",
+        configSnippet: "{}",
+      },
+      cache: new MemoryCache(),
+      fetchFn: async () => new Response(null, { status: 503 }),
+    };
+    assert.equal(
+      await loadEntrySnippet(options, "installCommand"),
+      "claude mcp list",
+    );
+    assert.equal(await loadEntrySnippet(options, "configSnippet"), "{}");
+    await assert.rejects(
+      loadEntrySnippet(
+        { ...options, entry: { ...options.entry, configSnippet: "" } },
+        "configSnippet",
+      ),
+      /Detail responded with 503/,
     );
   });
 

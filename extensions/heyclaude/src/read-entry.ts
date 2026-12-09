@@ -16,8 +16,6 @@ export default async function (input: Input): Promise<string> {
   return readEntryMention({
     uri: input.uri,
     cache,
-    feedUrl: resolveConfiguredFeedUrl(
-      getPreferenceValues<{ feedUrlOverride?: string }>(),
-    ),
+    feedUrl: resolveConfiguredFeedUrl(getPreferenceValues<Preferences>()),
   });
 }

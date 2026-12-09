@@ -1,14 +1,17 @@
 import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import {
   access,
-  copyFile,
   mkdir,
+  open,
   readFile,
   rename,
+  rm,
   writeFile,
 } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
 import { isRecord } from "./utils";
 import { hasEmbeddedUrlUserinfo, isPublicHttpsUrl } from "./public-url-lib";
@@ -50,7 +53,6 @@ export type McpInstallPlan = {
   configJson: string;
   addArgs?: string[];
   getArgs?: string[];
-  removeArgs?: string[];
   configPath?: string;
   warnings: string[];
   envPlaceholders: string[];
@@ -312,17 +314,13 @@ function normalizeConfigForTarget(
   config: McpServerConfig,
 ) {
   const next = cloneConfig(config);
-  if (!next.type && typeof next.command === "string") next.type = "stdio";
-  if (!next.type && typeof next.url === "string") next.type = "http";
-  if (
-    target === "antigravity" &&
-    typeof next.url === "string" &&
-    typeof next.serverUrl !== "string"
-  ) {
-    next.serverUrl = next.url;
+  next.type = normalizedConfigType(config);
+  const url = getServerUrl(config);
+  if (url) {
     delete next.url;
+    delete next.serverUrl;
+    next[target === "antigravity" ? "serverUrl" : "url"] = url;
   }
-  if (next.type === "streamable-http") next.type = "http";
   return next;
 }
 
@@ -418,12 +416,10 @@ function bearerTokenEnvVar(config: McpServerConfig) {
 }
 
 function hasStaticOrEnvHttpHeaders(config: McpServerConfig) {
-  return (
-    (isRecord(config.headers) && Object.keys(config.headers).length > 0) ||
-    (isRecord(config.http_headers) &&
-      Object.keys(config.http_headers).length > 0) ||
-    (isRecord(config.env_http_headers) &&
-      Object.keys(config.env_http_headers).length > 0)
+  return [config.headers, config.http_headers, config.env_http_headers].some(
+    (headers) =>
+      headers !== undefined &&
+      (!isRecord(headers) || Object.keys(headers).length > 0),
   );
 }
 
@@ -433,17 +429,29 @@ export function mcpConfigSupportsTarget(
 ) {
   const type = normalizedConfigType(config);
   if (!MCP_INSTALL_TARGET_BY_ID[target]) return false;
+  const url = getServerUrl(config);
+  if (config.url !== undefined && config.serverUrl !== undefined) return false;
   if (type === "http" || type === "sse") {
-    const url = getServerUrl(config);
-    if (!url || !isSafeRemoteMcpUrl(url)) return false;
+    if (config.command !== undefined || !url || !isSafeRemoteMcpUrl(url)) {
+      return false;
+    }
   }
-  if (type === "stdio" && !isOneClickSafeStdioCommand(config.command)) {
+  if (
+    type === "stdio" &&
+    (config.url !== undefined ||
+      config.serverUrl !== undefined ||
+      !isOneClickSafeStdioCommand(config.command))
+  ) {
     return false;
   }
   if (target === "codex") {
     if (type === "sse") return false;
-    if (type === "http" && hasStaticOrEnvHttpHeaders(config)) {
-      return Boolean(bearerTokenEnvVar(config));
+    if (type === "http") {
+      const tokenEnvVar = bearerTokenEnvVar(config);
+      return (
+        !hasStaticOrEnvHttpHeaders(config) &&
+        (!tokenEnvVar || SAFE_ENV_KEY_PATTERN.test(tokenEnvVar))
+      );
     }
   }
   return Boolean(type);
@@ -477,22 +485,11 @@ function buildCliArgs(
     return {
       addArgs: ["mcp", "add-json", name, configJson, "--scope", "user"],
       getArgs: ["mcp", "get", name],
-      removeArgs: ["mcp", "remove", name],
     };
   }
 
   const url = getServerUrl(config);
-  if (url) {
-    if (config.type === "sse") {
-      throw new Error(
-        "Codex install supports stdio and streamable HTTP MCP configs; this entry uses SSE.",
-      );
-    }
-    if (hasStaticOrEnvHttpHeaders(config) && !bearerTokenEnvVar(config)) {
-      throw new Error(
-        "Codex install cannot preserve this MCP config's HTTP headers.",
-      );
-    }
+  if (config.type === "http") {
     const addArgs = ["mcp", "add", name, "--url", url];
     const tokenEnvVar = bearerTokenEnvVar(config);
     if (tokenEnvVar) {
@@ -501,7 +498,6 @@ function buildCliArgs(
     return {
       addArgs,
       getArgs: ["mcp", "get", name, "--json"],
-      removeArgs: ["mcp", "remove", name],
     };
   }
 
@@ -526,7 +522,6 @@ function buildCliArgs(
   return {
     addArgs,
     getArgs: ["mcp", "get", name, "--json"],
-    removeArgs: ["mcp", "remove", name],
   };
 }
 
@@ -676,6 +671,23 @@ function backupTimestamp(now: Date) {
     .replace(/\.\d{3}Z$/, "Z");
 }
 
+async function acquireMcpConfigLock(lockPath: string) {
+  const deadline = Date.now() + 3000;
+  while (true) {
+    try {
+      return await open(lockPath, "wx", 0o600);
+    } catch (error) {
+      if (nodeErrorCode(error) !== "EEXIST") throw error;
+      if (Date.now() >= deadline) {
+        throw new Error(
+          "Another HeyClaude install holds the config lock. Retry after it finishes.",
+        );
+      }
+      await delay(50);
+    }
+  }
+}
+
 async function writeMcpJsonConfig(
   plan: McpInstallPlan,
   options: InstallMcpServerOptions,
@@ -689,41 +701,57 @@ async function writeMcpJsonConfig(
     throw new Error(`${plan.targetLabel} install does not have a config path.`);
   }
 
-  const current = await readMcpJsonConfig(configPath);
-  const servers = getMcpServers(current.config);
-  const existed = servers[plan.name] !== undefined;
-  if (existed && !options.replaceExisting) {
-    throw new Error(
-      `${plan.targetLabel} MCP server "${plan.name}" already exists.`,
-    );
-  }
-
-  servers[plan.name] = plan.config;
   await mkdir(path.dirname(configPath), { recursive: true });
+  const lockPath = `${configPath}.heyclaude.lock`;
+  const lock = await acquireMcpConfigLock(lockPath);
 
-  let backupPath: string | undefined;
-  if (current.exists && current.raw.trim()) {
-    backupPath = `${configPath}.bak.heyclaude-${backupTimestamp(
-      options.now || new Date(),
-    )}`;
-    await copyFile(configPath, backupPath);
+  try {
+    const current = await readMcpJsonConfig(configPath);
+    const servers = getMcpServers(current.config);
+    const existed = Object.hasOwn(servers, plan.name);
+    if (existed && !options.replaceExisting) {
+      throw new Error(
+        `${plan.targetLabel} MCP server "${plan.name}" already exists.`,
+      );
+    }
+
+    servers[plan.name] = plan.config;
+    const writeId = randomUUID();
+    let backupPath: string | undefined;
+    if (current.exists && current.raw.trim()) {
+      backupPath = `${configPath}.bak.heyclaude-${backupTimestamp(
+        options.now || new Date(),
+      )}-${writeId}`;
+      await writeFile(backupPath, current.raw, { mode: 0o600, flag: "wx" });
+    }
+
+    const tempPath = `${configPath}.heyclaude-${writeId}.tmp`;
+    try {
+      await writeFile(
+        tempPath,
+        `${JSON.stringify(current.config, null, 2)}\n`,
+        {
+          mode: 0o600,
+          flag: "wx",
+        },
+      );
+      await rename(tempPath, configPath);
+    } finally {
+      await rm(tempPath, { force: true });
+    }
+
+    return {
+      name: plan.name,
+      target: plan.target,
+      targetLabel: plan.targetLabel,
+      replacedExisting: existed,
+      configPath,
+      backupPath,
+    } satisfies McpInstallResult;
+  } finally {
+    await lock.close();
+    await rm(lockPath, { force: true });
   }
-
-  const tempPath = `${configPath}.heyclaude-${process.pid}-${Date.now()}.tmp`;
-  await writeFile(tempPath, `${JSON.stringify(current.config, null, 2)}\n`, {
-    encoding: "utf8",
-    mode: 0o600,
-  });
-  await rename(tempPath, configPath);
-
-  return {
-    name: plan.name,
-    target: plan.target,
-    targetLabel: plan.targetLabel,
-    replacedExisting: existed,
-    configPath,
-    backupPath,
-  } satisfies McpInstallResult;
 }
 
 export async function mcpServerExists(
@@ -740,7 +768,7 @@ export async function mcpServerExists(
     if (!configPath) return false;
     const current = await readMcpJsonConfig(configPath);
     const servers = getMcpServers(current.config);
-    return servers[plan.name] !== undefined;
+    return Object.hasOwn(servers, plan.name);
   }
 
   const execFileFn = options.execFileFn ?? defaultExecFile;
@@ -750,8 +778,22 @@ export async function mcpServerExists(
   try {
     await execFileFn(cliPath, plan.getArgs || []);
     return true;
-  } catch {
-    return false;
+  } catch (error) {
+    const output = isRecord(error)
+      ? [error.stdout, error.stderr, error.message].filter(
+          (line): line is string => typeof line === "string",
+        )
+      : [];
+    if (
+      output.some((line) =>
+        /\bno mcp server (?:named|found with name)\b/i.test(line),
+      )
+    ) {
+      return false;
+    }
+    throw new Error(
+      `Could not check the existing MCP servers in ${plan.targetLabel}.`,
+    );
   }
 }
 
@@ -768,13 +810,10 @@ export async function installMcpServer(
     options.cliPath ??
     (await resolveMcpCli(plan.target as CliInstallTargetId, execFileFn));
   const exists = await mcpServerExists(plan, { execFileFn, cliPath });
-  if (exists && !options.replaceExisting) {
+  if (exists) {
     throw new Error(
-      `${plan.targetLabel} MCP server "${plan.name}" already exists.`,
+      `${plan.targetLabel} MCP server "${plan.name}" already exists. Manage the existing server in ${plan.targetLabel}.`,
     );
-  }
-  if (exists && options.replaceExisting) {
-    await execFileFn(cliPath, plan.removeArgs || []);
   }
 
   await execFileFn(cliPath, plan.addArgs || []);

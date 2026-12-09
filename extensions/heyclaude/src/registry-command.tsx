@@ -16,6 +16,7 @@ import {
   showHUD,
   showToast,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useFrecencySorting } from "@raycast/utils";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -46,6 +47,7 @@ import {
   fetchRegistrySearch,
   loadCachedFeed as loadCachedFeedFromRuntime,
   loadEntryDetail,
+  loadEntrySnippet,
 } from "./runtime";
 import { markdownLink, withRaycastUtm } from "./links";
 import { entryDetailMetadata } from "./raycast-ui";
@@ -120,7 +122,7 @@ type ResolvedRegistryFilter = {
 };
 
 const advancedFilterOptions = [
-  { value: "installable", title: "Installable" },
+  { value: "installable:true", title: "Installable" },
   { value: "source:available", title: "Source-backed" },
   { value: "platform:claude-code", title: "Claude Code" },
   { value: "trust:first-party", title: "First-party Packages" },
@@ -170,9 +172,7 @@ function raycastEntryIcon(entry: RaycastEntry, feedUrl: string) {
 
 function getConfiguredFeed() {
   return {
-    feedUrl: resolveConfiguredFeedUrl(
-      getPreferenceValues<{ feedUrlOverride?: string }>(),
-    ),
+    feedUrl: resolveConfiguredFeedUrl(getPreferenceValues<Preferences>()),
   };
 }
 
@@ -262,7 +262,7 @@ function resolveRegistryFilter(
     if (!filter.includes(":")) resolved.search.category = filter;
   }
 
-  if (filter === "installable") resolved.search.installable = "true";
+  if (filter === "installable:true") resolved.search.installable = "true";
   if (filter === "source:available") resolved.search.sourceStatus = "available";
   if (filter === "platform:claude-code")
     resolved.search.platform = "claude-code";
@@ -689,12 +689,10 @@ export function createRegistryCommand(options: RegistryCommandOptions = {}) {
 
     async function copyInstallCommand(entry: RaycastEntry) {
       try {
-        const detail = await loadEntryDetail({
-          entry,
-          cache,
-          feedUrl: configuredFeed.feedUrl,
-        });
-        const installCommand = detail.installCommand || entry.installCommand;
+        const installCommand = await loadEntrySnippet(
+          { entry, cache, feedUrl: configuredFeed.feedUrl },
+          "installCommand",
+        );
         if (!installCommand.trim()) {
           throw new Error("No install command is available for this entry.");
         }
@@ -704,22 +702,18 @@ export function createRegistryCommand(options: RegistryCommandOptions = {}) {
           popToRootType: PopToRootType.Immediate,
         });
       } catch (error) {
-        await showToast({
-          style: Toast.Style.Failure,
+        await showFailureToast(error, {
           title: "Could not copy install command",
-          message: error instanceof Error ? error.message : "Unknown error",
         });
       }
     }
 
     async function copyConfigSnippet(entry: RaycastEntry) {
       try {
-        const detail = await loadEntryDetail({
-          entry,
-          cache,
-          feedUrl: configuredFeed.feedUrl,
-        });
-        const configSnippet = detail.configSnippet || entry.configSnippet;
+        const configSnippet = await loadEntrySnippet(
+          { entry, cache, feedUrl: configuredFeed.feedUrl },
+          "configSnippet",
+        );
         if (!configSnippet.trim()) {
           throw new Error("No config snippet is available for this entry.");
         }
@@ -729,11 +723,7 @@ export function createRegistryCommand(options: RegistryCommandOptions = {}) {
           popToRootType: PopToRootType.Immediate,
         });
       } catch (error) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Could not copy config",
-          message: error instanceof Error ? error.message : "Unknown error",
-        });
+        await showFailureToast(error, { title: "Could not copy config" });
       }
     }
 
@@ -846,6 +836,11 @@ export function createRegistryCommand(options: RegistryCommandOptions = {}) {
             : undefined;
         const exists = await mcpServerExists(plan, { cliPath });
         let replaceExisting = false;
+        if (exists && plan.installKind === "cli") {
+          throw new Error(
+            `${target.label} already has an MCP server with this name. Manage it in ${target.label}.`,
+          );
+        }
         if (exists) {
           replaceExisting = await confirmAlert({
             title: `Replace existing ${plan.name}?`,
@@ -981,23 +976,6 @@ export function createRegistryCommand(options: RegistryCommandOptions = {}) {
                   actions={
                     <ActionPanel>
                       <ActionPanel.Section title="Use">
-                        {canInstallMcp
-                          ? installTargets.map((target, index) => (
-                              <Action
-                                key={target.id}
-                                title={target.actionTitle}
-                                icon={Icon.Download}
-                                shortcut={
-                                  index === 0
-                                    ? { modifiers: ["cmd"], key: "return" }
-                                    : undefined
-                                }
-                                onAction={() =>
-                                  void installMcp(entry, target.id)
-                                }
-                              />
-                            ))
-                          : null}
                         <Action
                           title="Copy Full Asset"
                           icon={Icon.Clipboard}
@@ -1010,6 +988,18 @@ export function createRegistryCommand(options: RegistryCommandOptions = {}) {
                           shortcut={{ modifiers: ["cmd", "shift"], key: "v" }}
                           onAction={() => void pasteFullAsset(entry)}
                         />
+                        {canInstallMcp
+                          ? installTargets.map((target) => (
+                              <Action
+                                key={target.id}
+                                title={target.actionTitle}
+                                icon={Icon.Download}
+                                onAction={() =>
+                                  void installMcp(entry, target.id)
+                                }
+                              />
+                            ))
+                          : null}
                         {hasInstallCommand ? (
                           <Action
                             title="Copy Install Command"

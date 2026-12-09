@@ -14,6 +14,7 @@ import {
   showHUD,
   showToast,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   FAVORITES_KEY,
@@ -46,6 +47,7 @@ import {
   loadCachedRecentUpdates,
   loadCachedTrending,
   loadEntryDetail,
+  loadEntrySnippet,
 } from "./runtime";
 import { markdownLink, withRaycastUtm } from "./links";
 import { entryDetailMetadata } from "./raycast-ui";
@@ -75,9 +77,7 @@ const categoryIcons: Record<string, Icon> = {
 
 function getConfiguredFeed() {
   return {
-    feedUrl: resolveConfiguredFeedUrl(
-      getPreferenceValues<{ feedUrlOverride?: string }>(),
-    ),
+    feedUrl: resolveConfiguredFeedUrl(getPreferenceValues<Preferences>()),
   };
 }
 
@@ -348,12 +348,10 @@ export function createDiscoveryCommand(options: DiscoveryCommandOptions) {
 
     async function copyInstallCommand(entry: RaycastDiscoveryEntry) {
       try {
-        const detail = await loadEntryDetail({
-          entry,
-          cache,
-          feedUrl: configuredFeed.feedUrl,
-        });
-        const installCommand = detail.installCommand || entry.installCommand;
+        const installCommand = await loadEntrySnippet(
+          { entry, cache, feedUrl: configuredFeed.feedUrl },
+          "installCommand",
+        );
         if (!installCommand.trim()) {
           throw new Error("No install command is available for this entry.");
         }
@@ -362,22 +360,18 @@ export function createDiscoveryCommand(options: DiscoveryCommandOptions) {
           popToRootType: PopToRootType.Immediate,
         });
       } catch (error) {
-        await showToast({
-          style: Toast.Style.Failure,
+        await showFailureToast(error, {
           title: "Could not copy install command",
-          message: error instanceof Error ? error.message : "Unknown error",
         });
       }
     }
 
     async function copyConfigSnippet(entry: RaycastDiscoveryEntry) {
       try {
-        const detail = await loadEntryDetail({
-          entry,
-          cache,
-          feedUrl: configuredFeed.feedUrl,
-        });
-        const configSnippet = detail.configSnippet || entry.configSnippet;
+        const configSnippet = await loadEntrySnippet(
+          { entry, cache, feedUrl: configuredFeed.feedUrl },
+          "configSnippet",
+        );
         if (!configSnippet.trim()) {
           throw new Error("No config snippet is available for this entry.");
         }
@@ -386,11 +380,7 @@ export function createDiscoveryCommand(options: DiscoveryCommandOptions) {
           popToRootType: PopToRootType.Immediate,
         });
       } catch (error) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Could not copy config",
-          message: error instanceof Error ? error.message : "Unknown error",
-        });
+        await showFailureToast(error, { title: "Could not copy config" });
       }
     }
 
