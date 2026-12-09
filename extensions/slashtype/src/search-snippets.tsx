@@ -1,7 +1,8 @@
 import { Action, ActionPanel, Icon, Keyboard, List, openExtensionPreferences } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useState } from "react";
-import { asCodeBlock, KEYS_PAGE, LIBRARY_PAGE, slashtype, SlashtypeError, type Snippet } from "./api";
+import { asCodeBlock, LIBRARY_PAGE, MAC_DOWNLOAD, slashtype, SlashtypeError, type Snippet } from "./api";
+import { Connect } from "./connect";
 import CreateSnippet from "./create-snippet";
 import ImportRaycastSnippets from "./import-raycast-snippets";
 
@@ -13,19 +14,18 @@ export default function Command() {
     { onError: () => undefined },
   );
 
+  if (error instanceof SlashtypeError && error.badKey) return <Connect onConnected={revalidate} />;
   if (error) {
-    const badKey = error instanceof SlashtypeError && error.badKey;
     return (
       <List>
         <List.EmptyView
-          icon={badKey ? Icon.Key : Icon.Warning}
-          title={badKey ? "This key does not open a Slashtype library" : "Your snippets could not be loaded"}
+          icon={Icon.Warning}
+          title="Your snippets could not be loaded"
           description={error.message}
           actions={
             <ActionPanel>
-              {badKey && <Action.OpenInBrowser title="Make a Raycast Key" url={KEYS_PAGE} />}
-              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
               <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
             </ActionPanel>
           }
         />
@@ -102,6 +102,7 @@ export default function Command() {
                   url={LIBRARY_PAGE}
                   shortcut={Keyboard.Shortcut.Common.Open}
                 />
+                <Action.OpenInBrowser title="Download Slashtype for Mac" icon={Icon.Download} url={MAC_DOWNLOAD} />
                 <Action
                   title="Reload"
                   icon={Icon.ArrowClockwise}

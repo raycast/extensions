@@ -1,0 +1,49 @@
+# Azure DevOps Menu Bar
+
+A read-only Raycast extension for macOS. See pull requests assigned to you and pipeline approvals you can act on. Open any item in Azure DevOps to review or approve it.
+
+## Commands
+
+| Command                   | Purpose                                                                            |
+| ------------------------- | ---------------------------------------------------------------------------------- |
+| **Azure DevOps Menu Bar** | Keep PR and pipeline-request counts in the macOS menu bar and open items directly. |
+| **Pull Requests**         | Search and filter your direct and group reviewer assignments.                      |
+| **Pipelines**             | Browse pipeline definitions, runs, deployments, approvals, and requests.           |
+
+After setup, the menu-bar workflow does not require opening Raycast's main window. Raycast must remain running.
+
+## Setup
+
+Install **Azure DevOps Menu Bar** from the Raycast Store, then run its menu-bar command and fill in the preferences. An Azure DevOps account with access to the project and a personal access token (PAT) are required. Self-hosted Server installations require HTTPS with a trusted certificate and PAT authentication.
+
+| Preference                 | Azure DevOps Services                                | Azure DevOps Server 2022.1+                               |
+| -------------------------- | ---------------------------------------------------- | --------------------------------------------------------- |
+| Platform                   | Azure DevOps Services                                | Azure DevOps Server 2022.1+                               |
+| Organization or Collection | `contoso` for `https://dev.azure.com/contoso`        | Your collection name                                      |
+| Server Base URL            | Leave blank                                          | HTTPS installation URL, without the collection or project |
+| Project                    | Exact project name or GUID. Enter spaces, not `%20`. | Same                                                      |
+| Personal Access Token      | Paste into the password field                        | Use a token issued by your server                         |
+
+Create a [personal access token](https://learn.microsoft.com/en-us/azure/devops/organizations/accounts/use-personal-access-tokens-to-authenticate) with **Code (Read)**, **Identity (Read)**, and **Build (Read)**. **Graph (Read)** is optional on Services. Add **Release (Read)** only for classic releases. No write scopes are needed. Leave REST API overrides blank unless troubleshooting.
+
+To see PRs from other projects, enter comma-separated names or GUIDs in **PR-Only Projects**. They must be in the same organization or collection. An extra project's PR only appears if one of your groups is a required or optional reviewer. Direct-only assignments still appear in the main project. Pipelines and approvals come only from the main project.
+
+After changing or clearing **PR-Only Projects**, reopen the menu to refresh with the new settings.
+
+## Use
+
+- The menu-bar badge shows the number of visible PRs and pipeline approvals or requests. PRs are grouped by repository.
+- Icons after each PR title show the votes on your direct and group review assignments, without repeating the same vote state.
+- A **NEW** icon marks newly detected PRs and their repository submenus. Badges survive refreshes until you open the menu, then expire after five minutes; reopening the menu does not restart the timer. Opening a PR from the menu or PR list clears its badge immediately. PRs that leave the list lose their badge. The first sync for a configuration establishes the list without marking existing PRs as new.
+- A warning icon means an enabled, required Azure DevOps branch policy failed, even if you approved the PR. Optional or pending checks don't trigger the warning.
+- **Filters** can show drafts or PRs you already approved. Both are hidden by default. A group approval is not treated as your personal vote.
+- **Filters → Hide Pull Requests with Failed Required Checks** is off by default. It hides only confirmed failures; PRs whose checks could not be read stay visible.
+- **Browse Pull Requests** and **Browse Pipelines** open searchable views. Pipeline approvals link to the run that needs attention.
+- Background refresh defaults to ten minutes. Choose **1**, **5**, **10**, **20**, **30**, or **60 minutes** in Extension Preferences. Raycast schedules refreshes approximately. Opening the menu starts a fresh sync without waiting for the interval, or uses the result of a sync already in progress. The header shows **Syncing...** while the last synced counts stay visible.
+- Pull requests and pipelines sync in parallel, with up to four Azure DevOps requests in flight per refresh.
+- New review assignments and pipeline events can show a brief Raycast alert. Creating a PR does not trigger an alert by itself.
+- Event alerts use toasts while browsing a list, so the results stay open, and HUDs for menu-bar or background refreshes. Pipeline alerts include the pipeline/run name and actual status, including **Partially Succeeded** results grouped under failures.
+
+If a refresh fails, use **Copy Refresh Error**. Remove internal project details before sharing it. If a PR is missing, check that it is active and assigned to you or one of your groups.
+
+[Privacy](PRIVACY.md) · [Report an Issue](https://github.com/erwinc1/azure-devops-menu-bar/issues) · [Security](https://github.com/erwinc1/azure-devops-menu-bar/blob/main/SECURITY.md) · [MIT License](https://github.com/erwinc1/azure-devops-menu-bar/blob/main/LICENSE)

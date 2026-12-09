@@ -53,9 +53,9 @@
     {
       "name": "apiKey",
       "title": "Slashtype Key",
-      "description": "Make a Raycast key on the Raycast & Alfred page of your Slashtype library.",
+      "description": "Leave empty to connect in your browser. Or paste a key made on the Raycast & Alfred page of your Slashtype library.",
       "type": "password",
-      "required": true,
+      "required": false,
       "placeholder": "sla_..."
     }
   ],

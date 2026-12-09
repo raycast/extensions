@@ -174,6 +174,20 @@ export function decodeMessageBody(hexBody: string | null | undefined, plainText?
   return decodeHexString(hexBody) || plainText || "";
 }
 
+export type OTPMessage = { body: string | null; text: string | null };
+
+/**
+ * Returns the first message (in the given order) whose body contains an OTP.
+ * Falls back to `message.text` when `attributedBody` is missing, which happens for some SMS.
+ */
+export function findLatestOTP<T extends OTPMessage>(messages: T[]): { otp: string; message: T } | null {
+  for (const message of messages) {
+    const otp = selectOTP(decodeMessageBody(message.body, message.text));
+    if (otp) return { otp, message };
+  }
+  return null;
+}
+
 export function parseMessageAttachments(value: string): MessageAttachment[] {
   try {
     const parsed: unknown = JSON.parse(value);
