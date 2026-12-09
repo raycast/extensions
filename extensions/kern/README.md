@@ -1,0 +1,41 @@
+# Kern
+
+[Kern](https://kern.do) is a to-do app for iPhone and Mac. This extension brings your tasks to Raycast.
+
+You need a Kern account: the email you sign in with in Kern for iPhone or Mac.
+
+## Signing in
+
+1. Open any Kern command, for example **Today**. Raycast asks you to connect Kern; press **Sign in with Kern**.
+2. Raycast opens Kern's **Connect Kern** page in your browser. Type the email you use in Kern and press **Send sign-in email**.
+3. Kern emails you a six-digit code. Type it on the page and press **Continue**.
+4. The page says Raycast wants to read and change your tasks. Press **Allow**. Raycast brings you back and keeps you signed in.
+
+To see which account Raycast uses, or to sign in again after logging out, run **Sign in to Kern**. To sign out, open the extension's settings in Raycast and choose **Logout**, or run **Sign in to Kern** and choose **Sign out**.
+
+Raycast talks to Kern through the same connector Claude uses, so everything it does follows Kern's own rules: a task's When day and its deadline stay separate, Later never has a date, and new tasks always land in Inbox.
+
+## Commands
+
+- **Add Task**: type what needs doing in a sentence ("call the dentist on Friday about the crown") and press Enter. Kern's own AI files it into Inbox with its dates, labels and priority, the same as a capture on your phone. Several things in one sentence become several tasks.
+- **Search Tasks**: find any open task by its title, notes or what you said. Switch to done and canceled tasks from the dropdown.
+- **Today**, **Inbox**, **Upcoming**, **To Do** and **Later**: your lists, in Kern's order. Tasks planned for an earlier day carry an **Earlier** tag. Give each list its own hotkey in Raycast's settings.
+- **Ask Kern**: ask Raycast AI about your tasks ("@kern what's due this week?") or have it change them ("@kern move the dentist to Friday"). It asks before it changes anything.
+
+## Actions on a task
+
+| Action | Shortcut |
+|---|---|
+| Open Task | ↵ |
+| Complete Task (or Reopen) | ⌘ D |
+| Move to Today | ⌘ T |
+| When… (Today, Tomorrow, This Weekend, Next Week, a date, Later) | ⌘ S |
+| Deadline… | ⌘ ⇧ D |
+| Priority… | ⌘ ⇧ P |
+| Labels… | ⌘ L |
+| Move to… a Space or Section | ⌘ M |
+| Cancel Task | ⌥ ⌘ D |
+| Copy Link | ⌘ ⇧ C |
+| Copy Title | ⌘ ⌥ C |
+| Open in Kern | ⌘ O |
+| Move to Trash | ⌃ X |

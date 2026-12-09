@@ -1,0 +1,224 @@
+// Talks to Kern: signs in through Kern's own OAuth server (the one claude.ai uses) and calls the
+// tools of Kern's connector, the MCP server, over plain HTTP. No new API: every task rule lives on the
+// server, as it does for Claude.
+import { LocalStorage, OAuth, environment } from "@raycast/api";
+
+// Kern's own address (Supabase's custom domain since 17 Oct 2026). The project's supabase.co address
+// still answers for older builds; a sign-in made there keeps working here (same server, same tokens).
+const PROJECT = "https://api.kern.do";
+const AUTH = `${PROJECT}/auth/v1`;
+export const MCP_URL = `${PROJECT}/functions/v1/mcp`;
+export const FUNCTIONS = `${PROJECT}/functions/v1`;
+/** The project's public anon key: it ships in every Kern app and on the Connect Kern page. */
+export const ANON_KEY =
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp3dmRocnVkdWV3ZXF6Z3FkanBoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE1NzI3MjcsImV4cCI6MjEwNzE0ODcyN30.Q64-FbPhWlmM1b2r0FWaexFDTcrmlpqdzPKckrqeb2s";
+const SCOPE = "email offline_access";
+const CLIENT_KEY = "kern.oauth-client";
+
+const client = new OAuth.PKCEClient({
+  redirectMethod: OAuth.RedirectMethod.Web,
+  providerName: "Kern",
+  providerIcon: "extension-icon.png",
+  providerId: "kern",
+  description: "Connect Raycast to your Kern account. Your browser opens Kern's sign-in page; press Allow.",
+});
+
+// ---------------------------------------------------------------- sign-in
+
+/** Raycast's static redirect for every extension, registered once with Kern's OAuth server (RFC 7591,
+ *  as claude.ai registers itself). The id is kept per redirect address, so a changed address registers again. */
+async function clientId(redirectURI: string): Promise<string> {
+  const saved = await LocalStorage.getItem<string>(CLIENT_KEY);
+  if (saved) {
+    const { id, redirect } = JSON.parse(saved) as { id: string; redirect: string };
+    if (redirect === redirectURI) return id;
+  }
+  const res = await fetch(`${AUTH}/oauth/clients/register`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      client_name: "Raycast",
+      redirect_uris: [redirectURI],
+      token_endpoint_auth_method: "none",
+      grant_types: ["authorization_code", "refresh_token"],
+      response_types: ["code"],
+    }),
+  });
+  if (!res.ok) throw new Error(`Kern's sign-in didn't accept Raycast (${res.status}): ${await res.text()}`);
+  const { client_id } = (await res.json()) as { client_id: string };
+  await LocalStorage.setItem(CLIENT_KEY, JSON.stringify({ id: client_id, redirect: redirectURI }));
+  return client_id;
+}
+
+async function tokenRequest(params: Record<string, string>): Promise<OAuth.TokenResponse> {
+  const res = await fetch(`${AUTH}/oauth/token`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams(params),
+  });
+  if (!res.ok) throw new Error(`Kern's sign-in failed (${res.status}): ${await res.text()}`);
+  return (await res.json()) as OAuth.TokenResponse;
+}
+
+async function signIn(): Promise<string> {
+  // the redirect address is Raycast's; ask for it first, then register it under that address
+  const probe = await client.authorizationRequest({
+    endpoint: `${AUTH}/oauth/authorize`,
+    clientId: "kern",
+    scope: SCOPE,
+  });
+  const id = await clientId(probe.redirectURI);
+  const request = await client.authorizationRequest({
+    endpoint: `${AUTH}/oauth/authorize`,
+    clientId: id,
+    scope: SCOPE,
+  });
+  const { authorizationCode } = await client.authorize(request);
+  const tokens = await tokenRequest({
+    grant_type: "authorization_code",
+    code: authorizationCode,
+    redirect_uri: request.redirectURI,
+    client_id: id,
+    code_verifier: request.codeVerifier,
+  });
+  await client.setTokens(tokens);
+  return tokens.access_token;
+}
+
+/** A fresh access token, or null when Kern refused the refresh token (signed out elsewhere, expired): then
+ *  sign in again. Offline, a timeout or a server error throws instead, so you stay signed in for next time. */
+async function refresh(refreshToken: string): Promise<string | null> {
+  const saved = await LocalStorage.getItem<string>(CLIENT_KEY);
+  if (!saved) return null;
+  const res = await fetch(`${AUTH}/oauth/token`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "refresh_token",
+      refresh_token: refreshToken,
+      client_id: (JSON.parse(saved) as { id: string }).id,
+    }),
+  });
+  if (res.status === 400 || res.status === 401) return null;
+  if (!res.ok) throw new Error(`Kern's sign-in didn't answer (${res.status})`);
+  const tokens = (await res.json()) as OAuth.TokenResponse;
+  // a refresh may not hand back a new refresh token; keep the old one then
+  await client.setTokens({ ...tokens, refresh_token: tokens.refresh_token ?? refreshToken });
+  return tokens.access_token;
+}
+
+/** No Kern sign-in on this Mac (never signed in, Raycast's Log Out, or Kern no longer takes it), in a command with no
+ *  window (Add Task, Raycast AI's tools), where Raycast can't show its Connect overlay: Sign in to Kern does. */
+export class SignedOut extends Error {
+  constructor(why?: string) {
+    super(`${why ? `${why}. ` : ""}Raycast isn't signed in to Kern. Run Sign in to Kern in Raycast first.`);
+  }
+}
+
+/** Forgets this Mac's Kern sign-in, as Raycast's own Log Out does; the next command signs in again. */
+export async function signOut(): Promise<void> {
+  await client.removeTokens();
+}
+
+let pending: Promise<string> | null = null;
+
+/** A valid access token: the stored one, a refreshed one, or a fresh sign-in (Raycast's Connect overlay, which only a
+ *  command with a window can show; elsewhere SignedOut). */
+export function accessToken(force = false): Promise<string> {
+  if (!pending) {
+    pending = (async () => {
+      const set = await client.getTokens();
+      if (set?.accessToken && !force && !set.isExpired()) return set.accessToken;
+      if (set?.refreshToken) {
+        const fresh = await refresh(set.refreshToken);
+        if (fresh) return fresh;
+      }
+      await client.removeTokens();
+      if (environment.commandMode !== "view") throw new SignedOut();
+      return signIn();
+    })().finally(() => {
+      pending = null;
+    });
+  }
+  return pending;
+}
+
+// ---------------------------------------------------------------- the connector
+
+export class KernError extends Error {}
+
+let rpcId = 0;
+
+/** Calls one tool of Kern's connector and returns its JSON answer. A refused call (a task rule said no)
+ *  throws KernError with the server's own words. */
+/** One JSON-RPC request to the connector, signed in. Refused even with a fresh token (switched off in Kern's Settings,
+ *  or the sign-in taken back): the sign-in on this Mac is forgotten, and a command with a window signs in again (Raycast's
+ *  Connect overlay), one without says to run Sign in to Kern, with Kern's reason. */
+async function rpc(method: string, params: Record<string, unknown>): Promise<Response> {
+  const send = async (token: string) =>
+    fetch(MCP_URL, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: ++rpcId, method, params }),
+    });
+  let res = await send(await accessToken());
+  if (res.status === 401) res = await send(await accessToken(true));
+  if (res.status === 401) {
+    const why = /error_description="([^"]*)"/.exec(res.headers.get("www-authenticate") ?? "")?.[1];
+    await client.removeTokens();
+    if (environment.commandMode !== "view") throw new SignedOut(why);
+    res = await send(await accessToken());
+  }
+  if (!res.ok) throw new Error(`Kern didn't answer (${res.status})`);
+  return res;
+}
+
+/** Whether Kern takes this Mac's sign-in, asked of the connector itself (the tool list: no tasks read). */
+export async function check(): Promise<void> {
+  await rpc("tools/list", {});
+}
+
+export async function call<T>(tool: string, args: Record<string, unknown> = {}): Promise<T> {
+  const res = await rpc("tools/call", { name: tool, arguments: args });
+  const body = await res.text();
+  // the server answers as an event stream (`data: {...}` lines) or as plain JSON
+  const json = body.trimStart().startsWith("{")
+    ? body
+    : body
+        .split("\n")
+        .filter((l) => l.startsWith("data:"))
+        .map((l) => l.slice(5).trim())
+        .pop();
+  if (!json) throw new Error("Kern's answer was empty");
+  const message = JSON.parse(json) as {
+    result?: { content?: { type: string; text: string }[]; isError?: boolean };
+    error?: { message: string };
+  };
+  if (message.error) throw new Error(message.error.message);
+  const text = message.result?.content?.find((c) => c.type === "text")?.text ?? "";
+  if (message.result?.isError) throw new KernError(text.replace(/^MCP error -?\d+:\s*/, ""));
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    return text as T;
+  }
+}
+
+/** The signed-in account, read from the token (it never leaves this Mac): its id and its email. */
+export async function account(): Promise<{ id: string; email: string | null }> {
+  const token = await accessToken();
+  const payload = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8")) as {
+    sub: string;
+    email?: string;
+  };
+  return { id: payload.sub, email: payload.email || null };
+}
+
+/** The signed-in account's id. */
+export async function userId(): Promise<string> {
+  return (await account()).id;
+}
