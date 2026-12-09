@@ -1,6 +1,6 @@
 # Teleport Changelog
 
-## [Database Clients] - {PR_MERGE_DATE}
+## [Database Clients] - 2026-12-09
 
 - Add a "Database Client" preference, below "Terminal", to open databases in TablePlus (default), DBeaver, or Terminal (starts the `tsh proxy db` tunnel in the configured terminal for any other client)
 - Only open the database client once its own tunnel listens, so a tunnel started at the same time for another database can never be used instead
