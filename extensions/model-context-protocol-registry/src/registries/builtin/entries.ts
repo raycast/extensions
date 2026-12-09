@@ -3973,6 +3973,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://app.hermoso.ai/mcp?tools=app-social&src=raycast",
   },
   {
+    name: "hostemi",
+    title: "Hostemi",
+    description:
+      "Run vacation rentals from Raycast: one calendar, prices and minimum stays across Airbnb, Booking.com, Vrbo, Expedia, Agoda, Trip.com and Szállás.hu; bookings and booking requests; guest messages and reply drafts; reviews; pricing advice; occupancy and revenue reports; and edits to your own direct booking website. Every change guests or platforms see is shown as a preview first and applies only after the host approves. Made for hosts with 1 to 20 rentals. Hosted remote Streamable HTTP server at https://mcp.hostemi.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with dynamic client registration and PKCE, no API key to paste. Needs a Hostemi account.",
+    icon: "https://hostemi.com/icon-512-transparent.png",
+    homepage: "https://hostemi.com/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.hostemi.com/mcp"],
+    },
+    remoteUrl: "https://mcp.hostemi.com/mcp",
+  },
+  {
     name: "house-ai",
     title: "House AI",
     description:
