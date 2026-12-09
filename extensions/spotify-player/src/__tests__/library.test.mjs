@@ -1460,3 +1460,73 @@ test("menu bar Play and Pause refresh Web API state when the app is missing", as
     await unmount(renderer);
   }
 });
+
+test("usePlaylistsContainingTrack caches membership by snapshot_id and invalidates on revalidate", async () => {
+  resetStats();
+  const client = fixture({ playlists: 2, tracks: 50, contains: (id) => id === "p0" });
+  const { usePlaylistsContainingTrack, invalidatePlaylistMembershipCache } = loadSource(
+    "../hooks/usePlaylistsContainingTrack.ts",
+  );
+  invalidatePlaylistMembershipCache();
+
+  let state;
+  function Membership({ playlists, uri }) {
+    state = usePlaylistsContainingTrack({ playlists, trackUri: uri });
+    return null;
+  }
+
+  const playlistsV1 = [
+    { id: "p0", snapshot_id: "s0-1" },
+    { id: "p1", snapshot_id: "s1-1" },
+  ];
+  const renderer = await mount(
+    React.createElement(Membership, { playlists: playlistsV1, uri: "spotify:track:target" }),
+  );
+  try {
+    assert.deepEqual(state.playlistsContainingTrack, ["p0"]);
+    const firstCalls = stats.calls.tracks;
+    assert.equal(firstCalls, 2);
+    assert.equal(stats.cacheBytes, 0);
+
+    // Remounting with identical snapshot_ids skips playlist scans
+    await unmount(renderer);
+    const renderer2 = await mount(
+      React.createElement(Membership, { playlists: playlistsV1, uri: "spotify:track:target" }),
+    );
+    try {
+      assert.deepEqual(state.playlistsContainingTrack, ["p0"]);
+      assert.equal(stats.calls.tracks, firstCalls);
+
+      // Updating one playlist's snapshot_id only re-scans that playlist
+      let p1NowContains = true;
+      client.getPlaylistsByPlaylistIdTracks = async (id) => {
+        stats.calls.tracks += 1;
+        return {
+          items: id === "p0" || (id === "p1" && p1NowContains) ? [{ track: { uri: "spotify:track:target" } }] : [],
+          next: null,
+        };
+      };
+      const playlistsV2 = [
+        { id: "p0", snapshot_id: "s0-1" },
+        { id: "p1", snapshot_id: "s1-2" },
+      ];
+      await act(async () =>
+        renderer2.update(React.createElement(Membership, { playlists: playlistsV2, uri: "spotify:track:target" })),
+      );
+      await settle();
+      assert.deepEqual(state.playlistsContainingTrack, ["p0", "p1"]);
+      assert.equal(stats.calls.tracks, firstCalls + 1);
+
+      // Explicit revalidate clears cache for the current track and re-scans
+      p1NowContains = false;
+      await act(async () => state.playlistsContainingTrackRevalidate());
+      await settle();
+      assert.deepEqual(state.playlistsContainingTrack, ["p0"]);
+      assert.equal(stats.calls.tracks, firstCalls + 3);
+    } finally {
+      await unmount(renderer2);
+    }
+  } finally {
+    invalidatePlaylistMembershipCache();
+  }
+});

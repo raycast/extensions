@@ -71,8 +71,8 @@ function NowPlayingCommand() {
   // Devices, playlists, and user profile load on next render once we have track data.
   const hasTrackData = !!currentlyPlayingData?.item;
   const { myDevicesData, myDevicesConnect } = useMyDevices({ options: { execute: hasTrackData } });
-  const { myPlaylistsData } = useMyPlaylists({ options: { execute: hasTrackData } });
-  const { meData } = useMe({ options: { execute: hasTrackData } });
+  const { myPlaylistsData, myPlaylistsIsLoading } = useMyPlaylists({ options: { execute: hasTrackData } });
+  const { meData, meIsLoading } = useMe({ options: { execute: hasTrackData } });
   const {
     containsMySavedTracksData,
     containsMySavedTracksError,
@@ -83,11 +83,14 @@ function NowPlayingCommand() {
   });
 
   const ownedPlaylists = myPlaylistsData?.items?.filter((p) => p.owner?.id === meData?.id) ?? [];
-  const { playlistsContainingTrack } = usePlaylistsContainingTrack({
-    playlists: ownedPlaylists,
-    trackUri: currentlyPlayingData?.item?.uri,
-    options: { execute: hasTrackData && ownedPlaylists.length > 0 },
-  });
+  const { playlistsContainingTrack, playlistsContainingTrackIsLoading, playlistsContainingTrackRevalidate } =
+    usePlaylistsContainingTrack({
+      playlists: ownedPlaylists,
+      trackUri: currentlyPlayingData?.item?.uri,
+      options: { execute: hasTrackData && ownedPlaylists.length > 0 },
+    });
+  const isCheckingPlaylists =
+    hasTrackData && (myPlaylistsIsLoading || meIsLoading || playlistsContainingTrackIsLoading);
 
   const { closeWindowOnAction } = getPreferenceValues<{ closeWindowOnAction?: boolean }>();
 
@@ -213,8 +216,8 @@ function NowPlayingCommand() {
                   : { source: Icon.HeartDisabled, tintColor: Color.SecondaryText }
           }
         />
-        {inPlaylists.length > 0 && (
-          <Detail.Metadata.TagList title="In Playlists">
+        {inPlaylists.length > 0 ? (
+          <Detail.Metadata.TagList title={isCheckingPlaylists ? "In Playlists (Checking…)" : "In Playlists"}>
             {inPlaylists.map((p) => (
               <Detail.Metadata.TagList.Item
                 key={p.id}
@@ -223,6 +226,14 @@ function NowPlayingCommand() {
               />
             ))}
           </Detail.Metadata.TagList>
+        ) : isCheckingPlaylists ? (
+          <Detail.Metadata.Label
+            title="In Playlists"
+            text="Loading…"
+            icon={{ source: Icon.Clock, tintColor: Color.SecondaryText }}
+          />
+        ) : (
+          <Detail.Metadata.Label title="In Playlists" text="None" />
         )}
       </Detail.Metadata>
     );
@@ -407,7 +418,7 @@ function NowPlayingCommand() {
             onAction={togglePlayback}
           />
           {trackOrEpisodeActions}
-          {uri && <AddToPlaylistAction uri={uri} />}
+          {uri && <AddToPlaylistAction uri={uri} onPlaylistChanged={() => playlistsContainingTrackRevalidate()} />}
           <ActionPanel.Submenu icon={Icon.Mobile} title="Connect Device" shortcut={ConnectDevice}>
             {myDevicesData?.devices
               ?.filter((device) => !device.is_restricted)

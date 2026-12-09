@@ -16,9 +16,18 @@ import { useMe } from "../hooks/useMe";
 import { getPlaylistSnapshot, playlistContainsTrack } from "../api/playlistContainsTrack";
 import { addToPlaylist } from "../api/addToPlaylist";
 import { removeFromPlaylist } from "../api/removeFromPlaylist";
+import { invalidatePlaylistMembershipCache } from "../hooks/usePlaylistsContainingTrack";
 import { CreateQuicklink } from "./CreateQuicklink";
 
-export function PlaylistPicker({ uri, quicklinks = false }: { uri: string; quicklinks?: boolean }) {
+export function PlaylistPicker({
+  uri,
+  quicklinks = false,
+  onPlaylistChanged,
+}: {
+  uri: string;
+  quicklinks?: boolean;
+  onPlaylistChanged?: () => void;
+}) {
   const { myPlaylistsData, myPlaylistsIsLoading } = useMyPlaylists();
   const { meData, meIsLoading } = useMe();
   const [selectedId, setSelectedId] = useState<string>();
@@ -89,6 +98,8 @@ export function PlaylistPicker({ uri, quicklinks = false }: { uri: string; quick
                         } else {
                           await addToPlaylist({ playlistId: id, trackUris: [uri] });
                         }
+                        invalidatePlaylistMembershipCache(uri, id);
+                        onPlaylistChanged?.();
                         const title = exists ? `Removed from ${playlist.name}` : `Added to ${playlist.name}`;
                         await showToast({ title });
                         await revalidate().catch(() => undefined);
