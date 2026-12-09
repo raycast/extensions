@@ -2,6 +2,20 @@
 
 Control your [Metrix.Bar](https://metrix.bar/) dashboards directly from [Raycast](https://www.raycast.com/) on macOS. Find and open dashboards in any window mode, refresh or organize them without leaving the keyboard, discover new dashboards from registries, check Plus Inboxes, or ask `@metrix-bar` in Raycast AI.
 
+## Screenshots
+
+|                Search Dashboards                |                Dashboard Actions                |
+| :---------------------------------------------: | :---------------------------------------------: |
+| ![Search Dashboards](metadata/metrix-bar-1.png) | ![Dashboard Actions](metadata/metrix-bar-2.png) |
+
+|                Dashboard Details                |                Browse Registries                |
+| :---------------------------------------------: | :---------------------------------------------: |
+| ![Dashboard Details](metadata/metrix-bar-3.png) | ![Browse Registries](metadata/metrix-bar-4.png) |
+
+|                Plus Inbox Messages                |
+| :-----------------------------------------------: |
+| ![Plus Inbox Messages](metadata/metrix-bar-5.png) |
+
 ## What You Can Do
 
 - **Search Dashboards**: Find installed dashboards by display name, author title, custom group, category, or ID. Open panels in place, in a window, full screen, or as a standalone Plus app; refresh, enable or disable, pin, rename, move across groups, inspect live status and documentation, copy panel links, or create Quicklinks.
