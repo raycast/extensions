@@ -15,3 +15,5 @@ compiled_raycast_rust
 
 raycast-env.d.ts
 node_modules/
+
+.vscode/
