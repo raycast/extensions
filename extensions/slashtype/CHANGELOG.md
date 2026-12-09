@@ -1,6 +1,6 @@
 # Slashtype Changelog
 
-## [Store Keywords] - {PR_MERGE_DATE}
+## [Store Keywords] - 2026-12-09
 
 - Find Slashtype in the Store when you search for snippets, text expansion or text replacement.
 
