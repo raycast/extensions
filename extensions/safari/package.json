@@ -23,7 +23,8 @@
     "gumadeiras",
     "adrenalin",
     "jsonMartin",
-    "Berenger"
+    "Berenger",
+    "marckohlbrugge"
   ],
   "pastContributors": [
     "axsuul",
@@ -172,6 +173,51 @@
           "label": "Clean up title with AI",
           "default": true,
           "description": "Cleans up the title with AI to make it more readable (Pro only)"
+        }
+      ]
+    },
+    {
+      "name": "copy-all-tab-urls",
+      "title": "Copy All Tab URLs to Clipboard",
+      "subtitle": "Safari",
+      "description": "Copy the URLs of all open Safari tabs to your clipboard, one per line",
+      "mode": "no-view",
+      "preferences": [
+        {
+          "name": "windows",
+          "type": "dropdown",
+          "title": "Windows",
+          "required": false,
+          "default": "front",
+          "description": "Copy the tabs of the front window or of every window",
+          "data": [
+            {
+              "title": "Front Window",
+              "value": "front"
+            },
+            {
+              "title": "All Windows",
+              "value": "all"
+            }
+          ]
+        },
+        {
+          "name": "format",
+          "type": "dropdown",
+          "title": "Format",
+          "required": false,
+          "default": "url",
+          "description": "Copy plain URLs or a Markdown list of links",
+          "data": [
+            {
+              "title": "URLs",
+              "value": "url"
+            },
+            {
+              "title": "Markdown Links",
+              "value": "markdown"
+            }
+          ]
         }
       ]
     },
