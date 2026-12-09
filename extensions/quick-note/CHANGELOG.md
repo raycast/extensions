@@ -1,6 +1,6 @@
 # Quick Note Changelog
 
-## [Update extension icon] - {PR_MERGE_DATE}
+## [Update extension icon] - 2026-12-09
 
 - New extension icon
 
