@@ -29,6 +29,15 @@
       "description": "Optional override. Leave empty to automatically use FL Studio's configured Projects folder.",
       "type": "directory",
       "required": false
+    },
+    {
+      "name": "scanRenders",
+      "title": "Scan Renders Folder",
+      "label": "Include FL Studio Renders subfolders in Browse Audio",
+      "description": "Scan FL Studio's Renders subfolder inside project folders when browsing audio.",
+      "type": "checkbox",
+      "default": true,
+      "required": false
     }
   ],
   "commands": [

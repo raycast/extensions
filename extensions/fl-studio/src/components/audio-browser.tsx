@@ -21,7 +21,7 @@ import { ProjectContents } from "./project-contents.js";
 import { SortSubmenu } from "./sort-submenu.js";
 import { useLocations } from "../hooks/use-locations.js";
 import { AUDIO_SCAN_CAP, scanAllLocationsAudio } from "../lib/audio-scanner.js";
-import { listFlpFiles, type DiscoveredProject } from "../lib/project-scanner.js";
+import { listProjectFlpFiles, type DiscoveredProject } from "../lib/project-scanner.js";
 import { DEFAULT_PROJECT_SORT, filterAndSortProjects, type ProjectSort } from "../lib/project-search.js";
 import type { Location } from "../models/location.js";
 import {
@@ -30,6 +30,7 @@ import {
   openProject,
   PRIMARY_LOCATION_ID,
   resolvePrimaryLocation,
+  shouldScanRenders,
 } from "../utils.js";
 
 const ALL_LOCATIONS = "all";
@@ -58,10 +59,16 @@ async function safeGetDefaultApplication(path: string) {
 
 // Look up versions at action time so the newest saved FLP can open after a rescan or a new save.
 async function openNewestProject(directory: string) {
-  const versions = await listFlpFiles(directory);
-  const [latest] = versions.sort((a, b) => b.modifiedAt - a.modifiedAt || a.name.localeCompare(b.name, "en"));
+  const [latest] = await listProjectFlpFiles(directory);
   if (!latest) throw new Error("There are no FLP files in this folder.");
   await openProject(latest.path);
+}
+
+function scanAudioWithPreferences(locations: Location[], primaryLocationId: string, isProjectScope: boolean) {
+  return scanAllLocationsAudio(locations, primaryLocationId, {
+    scanRenders: shouldScanRenders(),
+    isProjectScope,
+  });
 }
 
 export function AudioBrowser({ scopeProject }: AudioBrowserProps = {}) {
@@ -94,7 +101,7 @@ export function AudioBrowser({ scopeProject }: AudioBrowserProps = {}) {
     isLoading: isScanning,
     error,
     revalidate,
-  } = usePromise(scanAllLocationsAudio, [audioLocations, PRIMARY_LOCATION_ID], { execute: canScan });
+  } = usePromise(scanAudioWithPreferences, [audioLocations, PRIMARY_LOCATION_ID, isScoped], { execute: canScan });
   const scanData = useMemo(() => (canScan ? (data ?? []) : []), [canScan, data]);
 
   const formats = useMemo(

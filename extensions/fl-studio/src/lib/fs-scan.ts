@@ -31,10 +31,18 @@ type LocationSummary =
 // Calls without a project depth retain the original shallow summary. Manage Locations supplies its depth.
 export async function scanLocationSummary(
   directory: string,
-  { isPrimary = false, maxDepth }: { isPrimary?: boolean; maxDepth?: number } = {},
+  {
+    isPrimary = false,
+    maxDepth,
+    scanRenders = true,
+  }: { isPrimary?: boolean; maxDepth?: number; scanRenders?: boolean } = {},
 ): Promise<LocationSummary> {
   const location = { id: directory, name: directory, path: directory };
-  const audio = await scanLocationAudio(location, { isPrimary, maxDepth: maxDepth === undefined ? 0 : undefined });
+  const audio = await scanLocationAudio(location, {
+    isPrimary,
+    maxDepth: maxDepth === undefined ? 0 : undefined,
+    scanRenders,
+  });
   if (audio.health.status !== "available") return { health: audio.health, projectCount: null, audioCount: null };
 
   try {

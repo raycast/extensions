@@ -8,11 +8,18 @@ export const DEFAULT_PROJECT_SCAN_DEPTH = 3;
 export const GLOBAL_IGNORED_FOLDERS = [".git", "node_modules"] as const;
 export const PRIMARY_PROJECT_IGNORED_FOLDERS = [
   "Backup",
+  "Backups",
   "Templates",
   "Project bones",
   "Sliced audio",
   "Recorded",
 ] as const;
+// Built-in FL Studio Project Data Folder asset and housekeeping subfolders:
+// https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/songsettings_settings.htm
+export const PROJECT_DATA_IGNORED_FOLDERS = [...PRIMARY_PROJECT_IGNORED_FOLDERS, "Samples", "Audio"] as const;
+const PROJECT_SUBFOLDER_IGNORED = new Set(
+  [...GLOBAL_IGNORED_FOLDERS, ...PROJECT_DATA_IGNORED_FOLDERS].map((name) => name.toLowerCase()),
+);
 export const AUDIO_FILE_EXTENSIONS = new Set([
   ".wav",
   ".mp3",
@@ -28,8 +35,8 @@ export const AUDIO_FILE_EXTENSIONS = new Set([
   ".wma",
 ]);
 
-export type FlpFileEntry = { name: string; path: string; modifiedAt: number };
-export type AudioFileEntry = FlpFileEntry;
+export type FlpFileEntry = { name: string; path: string; modifiedAt: number; relativeDir?: string };
+export type AudioFileEntry = { name: string; path: string; modifiedAt: number };
 
 export type DiscoveredProject = {
   id: string;
@@ -81,8 +88,57 @@ async function readFileEntries(directory: string, entries: Dirent[], matches: (n
   return files.filter((file) => file !== undefined);
 }
 
+function sortFlpFiles(files: FlpFileEntry[]) {
+  return files.sort(
+    (a, b) =>
+      b.modifiedAt - a.modifiedAt ||
+      (a.relativeDir ?? "").localeCompare(b.relativeDir ?? "", "en") ||
+      a.name.localeCompare(b.name, "en"),
+  );
+}
+
+async function collectNestedFlpFiles(
+  projectDirectory: string,
+  rootEntries: Dirent[],
+  maxSubDepth: number,
+): Promise<{ files: FlpFileEntry[]; incomplete: boolean }> {
+  const files: FlpFileEntry[] = [];
+  let incomplete = false;
+
+  async function walk(directory: string, entries: Dirent[], relativeDir: string, depth: number) {
+    if (depth > maxSubDepth) return;
+    for (const entry of entries) {
+      if (!entry.isDirectory() || PROJECT_SUBFOLDER_IGNORED.has(entry.name.toLowerCase())) continue;
+      const nextDir = join(directory, entry.name);
+      const nextRelative = relativeDir ? `${relativeDir}/${entry.name}` : entry.name;
+      try {
+        const children = await readdir(nextDir, { withFileTypes: true });
+        const found = await readFileEntries(nextDir, children, isFlp);
+        for (const file of found) {
+          files.push({ ...file, relativeDir: nextRelative });
+        }
+        await walk(nextDir, children, nextRelative, depth + 1);
+      } catch {
+        incomplete = true;
+      }
+    }
+  }
+
+  await walk(projectDirectory, rootEntries, "", 1);
+  return { files, incomplete };
+}
+
 export async function listFlpFiles(directory: string) {
   return readFileEntries(directory, await readdir(directory, { withFileTypes: true }), isFlp);
+}
+
+export async function listProjectFlpFiles(directory: string, maxSubDepth = DEFAULT_PROJECT_SCAN_DEPTH) {
+  const rootEntries = await readdir(directory, { withFileTypes: true });
+  const [rootFiles, nested] = await Promise.all([
+    readFileEntries(directory, rootEntries, isFlp),
+    collectNestedFlpFiles(directory, rootEntries, maxSubDepth),
+  ]);
+  return sortFlpFiles([...rootFiles, ...nested.files]);
 }
 
 export async function listAudioFiles(directory: string) {
@@ -108,13 +164,16 @@ export async function discoverProjectFiles(
       const path = join(parent, entry.name);
       try {
         const children = await readdir(path, { withFileTypes: true });
-        const files = (await readFileEntries(path, children, isFlp)).sort(
-          (a, b) => b.modifiedAt - a.modifiedAt || a.name.localeCompare(b.name, "en"),
-        );
-        const [latestFile] = files;
-        if (latestFile) {
-          // Audio metadata is ancillary. A failed audio scan should still expose the project.
-          const audioFiles = await readFileEntries(path, children, isAudio).catch(() => []);
+        const rootFiles = await readFileEntries(path, children, isFlp);
+        if (rootFiles.length > 0) {
+          const [nested, audioFiles] = await Promise.all([
+            collectNestedFlpFiles(path, children, maxDepth),
+            // Audio metadata is ancillary. A failed audio scan should still expose the project.
+            readFileEntries(path, children, isAudio).catch(() => []),
+          ]);
+          if (nested.incomplete) incomplete = true;
+          const files = sortFlpFiles([...rootFiles, ...nested.files]);
+          const [latestFile] = files;
           folders.push({ name: entry.name, path, files, latestFile, audioFiles });
         } else {
           await walk(path, children, depth + 1);

@@ -13,14 +13,18 @@ import {
   Toast,
 } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
+import { useEffect, useState } from "react";
 import { LocationForm } from "./location-form.js";
 import { useLocations } from "../hooks/use-locations.js";
 import type { PrimaryProjectsSource } from "../lib/fl-studio-paths.js";
 import { scanLocationSummary } from "../lib/fs-scan.js";
-import type { PathHealth } from "../lib/paths.js";
+import { pathsEqual, type PathHealth } from "../lib/paths.js";
+import { moveLocationProjects } from "../lib/project-mover.js";
+import { moveProjectRecords, removeProjectRecordsForLocation } from "../lib/project-records.js";
 import { DEFAULT_PROJECT_SCAN_DEPTH } from "../lib/project-scanner.js";
 import type { Location } from "../models/location.js";
-import { displayPath, locationIcon, resolvePrimaryLocation } from "../utils.js";
+import { loadProjectRecords, saveProjectRecords } from "../repositories/project-records.js";
+import { displayPath, locationIcon, PRIMARY_LOCATION_ID, resolvePrimaryLocation, shouldScanRenders } from "../utils.js";
 
 const STATUS_LABELS = {
   available: "Available",
@@ -37,6 +41,10 @@ const SOURCE_LABELS = {
 
 const IS_WINDOWS = process.platform === "win32";
 
+function scanLocationSummaryForItem(directory: string, isPrimary: boolean, scanRenders: boolean) {
+  return scanLocationSummary(directory, { isPrimary, maxDepth: DEFAULT_PROJECT_SCAN_DEPTH, scanRenders });
+}
+
 type ManageLocationsProps = {
   onLocationsChanged?: () => Promise<void> | void;
 };
@@ -46,9 +54,11 @@ type LocationListItemProps = {
   allLocations: Location[];
   isPrimary: boolean;
   primarySource?: PrimaryProjectsSource;
+  refreshNonce: number;
   addLocation: ReturnType<typeof useLocations>["addLocation"];
   updateLocation: ReturnType<typeof useLocations>["updateLocation"];
-  removeLocation: ReturnType<typeof useLocations>["removeLocation"];
+  removeLocation: (id: string) => Promise<boolean>;
+  onMoveProjects: (source: Location, destination: Location, projectCount: number) => Promise<void>;
 };
 
 export function ManageLocations({ onLocationsChanged }: ManageLocationsProps) {
@@ -58,6 +68,7 @@ export function ManageLocations({ onLocationsChanged }: ManageLocationsProps) {
     isLoading: isResolvingPrimary,
     revalidate: revalidatePrimary,
   } = usePromise(resolvePrimaryLocation);
+  const [refreshNonce, setRefreshNonce] = useState(0);
 
   const handleAddLocation: typeof addLocation = async (values) => {
     await addLocation(values);
@@ -69,10 +80,79 @@ export function ManageLocations({ onLocationsChanged }: ManageLocationsProps) {
     await onLocationsChanged?.();
   };
 
-  const handleRemoveLocation: typeof removeLocation = async (id) => {
+  const handleRemoveLocation = async (id: string): Promise<boolean> => {
     await removeLocation(id);
+    let cleanedRecords = true;
+    try {
+      const records = await loadProjectRecords();
+      const pruned = removeProjectRecordsForLocation(records, id);
+      if (pruned.length !== records.length) {
+        await saveProjectRecords(pruned);
+      }
+    } catch (error) {
+      cleanedRecords = false;
+      await showFailureToast(error, { title: "Removed location, but could not clear its saved details" });
+    }
     await onLocationsChanged?.();
+    return cleanedRecords;
   };
+
+  async function handleMoveProjects(source: Location, destination: Location, projectCount: number) {
+    const confirmed = await confirmAlert({
+      title: `Move ${projectCount} ${projectCount === 1 ? "Project" : "Projects"}?`,
+      message: `Move discovered projects from ${source.name} to ${destination.name}? Files will move on disk, and saved pins, favorites, and tags will stay attached.`,
+      primaryAction: { title: "Move Projects" },
+    });
+    if (!confirmed) return;
+
+    const toast = await showToast({ style: Toast.Style.Animated, title: `Moving projects to ${destination.name}...` });
+    let outcome;
+    try {
+      outcome = await moveLocationProjects(source, destination, {
+        primaryLocationId: PRIMARY_LOCATION_ID,
+        maxDepth: DEFAULT_PROJECT_SCAN_DEPTH,
+      });
+    } catch (error) {
+      await showFailureToast(error, { title: "Could not move projects" });
+      return;
+    }
+
+    let recordUpdateFailed = false;
+    if (outcome.moved.length > 0) {
+      try {
+        const records = await loadProjectRecords();
+        const updated = moveProjectRecords(
+          records,
+          outcome.moved.map(({ result }) => result.recordMove),
+        );
+        await saveProjectRecords(updated);
+      } catch (error) {
+        recordUpdateFailed = true;
+        await showFailureToast(error, { title: "Moved projects, but could not update saved details" });
+      }
+      setRefreshNonce((count) => count + 1);
+      await onLocationsChanged?.();
+    }
+
+    if (outcome.failed.length > 0) {
+      const firstError = outcome.failed[0]?.error;
+      await showFailureToast(firstError, {
+        title:
+          outcome.moved.length > 0
+            ? `Moved ${outcome.moved.length} of ${outcome.moved.length + outcome.failed.length} projects`
+            : "Could not move projects",
+      });
+      return;
+    }
+
+    if (!recordUpdateFailed) {
+      toast.style = Toast.Style.Success;
+      toast.title =
+        outcome.moved.length === 0
+          ? "No projects to move"
+          : `Moved ${outcome.moved.length} ${outcome.moved.length === 1 ? "project" : "projects"} to ${destination.name}`;
+    }
+  }
 
   if (loadError) {
     return (
@@ -142,9 +222,11 @@ export function ManageLocations({ onLocationsChanged }: ManageLocationsProps) {
             allLocations={allLocations}
             isPrimary={isPrimary}
             primarySource={isPrimary ? primaryResolution?.source : undefined}
+            refreshNonce={refreshNonce}
             addLocation={handleAddLocation}
             updateLocation={handleUpdateLocation}
             removeLocation={handleRemoveLocation}
+            onMoveProjects={handleMoveProjects}
           />
         );
       })}
@@ -157,15 +239,26 @@ function LocationListItem({
   allLocations,
   isPrimary,
   primarySource,
+  refreshNonce,
   addLocation,
   updateLocation,
   removeLocation,
+  onMoveProjects,
 }: LocationListItemProps) {
-  const { data, isLoading, error, revalidate } = usePromise(scanLocationSummary, [
+  const scanRenders = shouldScanRenders();
+  const { data, isLoading, error, revalidate } = usePromise(scanLocationSummaryForItem, [
     location.path,
-    { isPrimary, maxDepth: DEFAULT_PROJECT_SCAN_DEPTH },
+    isPrimary,
+    scanRenders,
   ]);
+  useEffect(() => {
+    if (refreshNonce > 0) void revalidate();
+  }, [refreshNonce, revalidate]);
   const summary = isLoading || error ? undefined : data;
+  const moveTargets = allLocations.filter(
+    (candidate) => candidate.id !== location.id && !pathsEqual(candidate.path, location.path),
+  );
+  const movableProjectCount = summary?.projectCount ?? 0;
   const health = summary?.health;
   const unavailableReason =
     isLoading || health?.status === "available"
@@ -182,7 +275,8 @@ function LocationListItem({
   async function confirmRemoval() {
     const confirmed = await confirmAlert({
       title: `Remove ${location.name}`,
-      message: "This removes the saved location. Its folder and files stay on disk.",
+      message:
+        "This removes the saved location and its saved pins, favorites, and tags. Its folder and files stay on disk.",
       primaryAction: {
         title: "Remove Location",
         style: Alert.ActionStyle.Destructive,
@@ -191,8 +285,10 @@ function LocationListItem({
     if (!confirmed) return;
 
     try {
-      await removeLocation(location.id);
-      await showToast({ style: Toast.Style.Success, title: "Location removed" });
+      const cleanedRecords = await removeLocation(location.id);
+      if (cleanedRecords) {
+        await showToast({ style: Toast.Style.Success, title: "Location removed" });
+      }
     } catch (error) {
       await showFailureToast(error, { title: "Could not remove location" });
     }
@@ -247,6 +343,18 @@ function LocationListItem({
               content={location.path}
               shortcut={Keyboard.Shortcut.Common.CopyPath}
             />
+            {summary?.health.status === "available" && movableProjectCount > 0 && moveTargets.length > 0 && (
+              <ActionPanel.Submenu title="Move Projects to Location" icon={Icon.ArrowRight}>
+                {moveTargets.map((target) => (
+                  <Action
+                    key={target.id}
+                    title={target.name}
+                    icon={locationIcon(target.id) ?? Icon.Folder}
+                    onAction={() => onMoveProjects(location, target, movableProjectCount)}
+                  />
+                ))}
+              </ActionPanel.Submenu>
+            )}
           </ActionPanel.Section>
           <ActionPanel.Section>
             <Action

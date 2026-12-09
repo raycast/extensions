@@ -115,6 +115,60 @@ export function upsertProjectRecord(
   return stored ? records.map((record) => (record === stored ? next : record)) : [...records, next];
 }
 
+export type ProjectRecordMove = {
+  fromLocationId: string;
+  fromRelativePath: string;
+  toLocationId: string;
+  toRelativePath: string;
+  projectName: string;
+};
+
+export function moveProjectRecords(
+  records: readonly ProjectRecord[],
+  moves: readonly ProjectRecordMove[],
+  now = Date.now(),
+  platform = process.platform,
+): ProjectRecord[] {
+  if (moves.length === 0 || records.length === 0) return [...records];
+  const moveBySourceKey = new Map(
+    moves.map((move) => [projectRecordKey(move.fromLocationId, move.fromRelativePath, platform), move]),
+  );
+  const destinationKeys = new Set(
+    moves.map((move) => projectRecordKey(move.toLocationId, move.toRelativePath, platform)),
+  );
+  let changed = false;
+  const next: ProjectRecord[] = [];
+  for (const record of records) {
+    const key = projectRecordKey(record.locationId, record.relativePath, platform);
+    const move = moveBySourceKey.get(key);
+    if (move) {
+      changed = true;
+      next.push({
+        ...record,
+        locationId: move.toLocationId,
+        relativePath: move.toRelativePath,
+        name: move.projectName,
+        updatedAt: now,
+      });
+      continue;
+    }
+    if (destinationKeys.has(key)) {
+      changed = true;
+      continue;
+    }
+    next.push(record);
+  }
+  return changed ? next : [...records];
+}
+
+export function removeProjectRecordsForLocation(
+  records: readonly ProjectRecord[],
+  locationId: string,
+): ProjectRecord[] {
+  const next = records.filter((record) => record.locationId !== locationId);
+  return next.length === records.length ? [...records] : next;
+}
+
 export function removeTagFromRecords(
   records: readonly ProjectRecord[],
   tag: string,

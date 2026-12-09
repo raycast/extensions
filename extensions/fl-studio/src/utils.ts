@@ -46,6 +46,11 @@ export async function openProject(filePath: string): Promise<void> {
   await closeMainWindow();
 }
 
+export function shouldScanRenders(): boolean {
+  const { scanRenders } = getPreferenceValues<Preferences>();
+  return scanRenders ?? true;
+}
+
 export async function resolvePrimaryLocation(): Promise<PrimaryLocationResolution> {
   const { projectsFolder } = getPreferenceValues<Preferences>();
   const resolved = await resolvePrimaryProjectsFolder({ preferencePath: projectsFolder });

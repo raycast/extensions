@@ -23,9 +23,16 @@ import { useLocations } from "../hooks/use-locations.js";
 import { useProjectRecords } from "../hooks/use-project-records.js";
 import { readFlpMetadata } from "../lib/flp-parser.js";
 import { isSubpath, pathsEqual } from "../lib/paths.js";
-import { matchProjectRecords, removeTagFromRecords, upsertProjectRecord } from "../lib/project-records.js";
+import { moveProject } from "../lib/project-mover.js";
+import {
+  matchProjectRecords,
+  moveProjectRecords,
+  removeTagFromRecords,
+  upsertProjectRecord,
+} from "../lib/project-records.js";
 import { scanAllLocationsProjects, type DiscoveredProject, type LocationProjectScan } from "../lib/project-scanner.js";
 import { DEFAULT_PROJECT_SORT, filterAndSortProjects, type ProjectSort } from "../lib/project-search.js";
+import type { Location } from "../models/location.js";
 import { normalizeTags, type ProjectRecord, type ProjectRecordValues } from "../models/project-record.js";
 import {
   displayPath,
@@ -300,7 +307,7 @@ export function ProjectBrowser({ initialSelectedProjectPath, initialShowingDetai
           };
         }),
       })),
-    [data, recordMatch],
+    [scanData, recordMatch],
   );
 
   const savedTags = useMemo(
@@ -434,13 +441,44 @@ export function ProjectBrowser({ initialSelectedProjectPath, initialShowingDetai
   }
 
   const handleRefreshAll = async () => {
-    await Promise.all([
-      reload(),
-      revalidatePrimary(),
-      canScan ? revalidate() : undefined,
-      recordsError ? reloadRecords() : undefined,
-    ]);
+    await Promise.all([reload(), revalidatePrimary(), canScan ? revalidate() : undefined, reloadRecords()]);
   };
+
+  async function handleMoveProject(project: ProjectView, destination: Location) {
+    const sourceLocation = searchLocations.find((location) => location.id === project.locationId);
+    if (!sourceLocation) return;
+
+    const confirmed = await confirmAlert({
+      title: `Move "${project.name}"?`,
+      message: `Move this project from ${sourceLocation.name} to ${destination.name}? Its files will move on disk, and saved pins, favorites, and tags will move with it.`,
+      primaryAction: { title: "Move Project" },
+    });
+    if (!confirmed) return;
+
+    const toast = await showToast({ style: Toast.Style.Animated, title: `Moving ${project.name}...` });
+    let moved;
+    try {
+      moved = await moveProject(project, sourceLocation, destination);
+    } catch (error) {
+      await showFailureToast(error, { title: "Could not move project" });
+      return;
+    }
+
+    let recordUpdateFailed = false;
+    if (recordsReady) {
+      try {
+        await saveRecords((current) => moveProjectRecords(current, [moved.recordMove]));
+      } catch (error) {
+        recordUpdateFailed = true;
+        await showFailureToast(error, { title: "Moved project, but could not update saved details" });
+      }
+    }
+    await revalidate();
+    if (!recordUpdateFailed) {
+      toast.style = Toast.Style.Success;
+      toast.title = `Moved to ${destination.name}`;
+    }
+  }
 
   const refresh = (
     <Action
@@ -523,6 +561,20 @@ export function ProjectBrowser({ initialSelectedProjectPath, initialShowingDetai
               content={project.path}
               shortcut={Keyboard.Shortcut.Common.CopyPath}
             />
+            {searchLocations.length > 1 && (
+              <ActionPanel.Submenu title="Move Project to Location" icon={Icon.ArrowRight}>
+                {searchLocations
+                  .filter((location) => location.id !== project.locationId)
+                  .map((location) => (
+                    <Action
+                      key={location.id}
+                      title={location.name}
+                      icon={locationIcon(location.id) ?? Icon.Folder}
+                      onAction={() => handleMoveProject(project, location)}
+                    />
+                  ))}
+              </ActionPanel.Submenu>
+            )}
           </ActionPanel.Section>
           <ActionPanel.Section title="Organize">
             {recordsReady && (
