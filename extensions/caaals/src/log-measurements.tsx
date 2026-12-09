@@ -1,6 +1,6 @@
-import { Action, ActionPanel, Form, Icon } from "@raycast/api";
+import { Action, ActionPanel, Form, Icon, useNavigation } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { deleteMeasurement, getMeasurements, getProfile, saveMeasurements } from "./api";
 import { Saved, SavedChange } from "./components/Saved";
 import { gone, inSteps, withReceipt } from "./receipts";
@@ -21,7 +21,10 @@ type Values = Partial<Record<MeasurementSite, number>>;
 /** Tape measurements for today. Fill in the ones you took: the rest are left as they are. */
 export default function LogMeasurements() {
   const [errors, setErrors] = useState<Partial<Record<MeasurementSite, string>>>({});
-  const [saved, setSaved] = useState<SavedChange | null>(null);
+  const { push, pop } = useNavigation();
+  // Whether the saved screen is still on top of this form. Undo takes it off
+  // once, whichever Undo is pressed (the screen's or the receipt's).
+  const savedOpen = useRef(false);
 
   const { data, isLoading, revalidate } = useCachedPromise(async () => {
     const [profile, measurements] = await Promise.all([
@@ -32,17 +35,13 @@ export default function LogMeasurements() {
     return { profile, measurements };
   });
 
-  if (saved) {
-    return (
-      <Saved
-        change={saved}
-        onUndone={() => {
-          setSaved(null);
-          revalidate();
-        }}
-      />
-    );
-  }
+  const afterUndo = () => {
+    if (savedOpen.current) {
+      savedOpen.current = false;
+      pop();
+    }
+    revalidate();
+  };
 
   const units: UnitSystem = data?.profile.unitSystem ?? "metric";
   const unit = units === "imperial" ? "in" : "cm";
@@ -98,17 +97,12 @@ export default function LogMeasurements() {
         undo,
         undone: created ? "Measurements removed" : "Back to what it was",
       };
-      setSaved(change);
-      return {
-        title,
-        message: line,
-        undo,
-        undone: change.undone,
-        after: () => {
-          setSaved(null);
-          revalidate();
-        },
-      };
+      savedOpen.current = true;
+      push(<Saved change={change} onUndone={afterUndo} />, () => {
+        savedOpen.current = false;
+        revalidate();
+      });
+      return { title, message: line, undo, undone: change.undone, after: afterUndo };
     });
   }
 
@@ -148,9 +142,15 @@ export default function LogMeasurements() {
 
 /**
  * How to take a save back, when it can be put back exactly.
- * Nothing measured that day before (the API says so): remove the day's row.
+ * Nothing measured that day before (the API says so): remove the day's row,
+ * unless it has changed since. A measurement added later that day (on the
+ * phone, or here) is merged into the same row, and removing the row would take
+ * it too.
  * Every site entered already had a value that day: write those values back, on
- * that same day. A site that was empty before cannot be emptied again, and a
+ * that same day, unless one of them has been measured again since (the phone's
+ * newer reading would be overwritten by an older one). Sites this save did not
+ * touch are not looked at: writing back leaves them alone.
+ * A site that was empty before cannot be emptied again, and a
  * row that was there but could not be read first is not known: no Undo is
  * offered for either, because removing the day would take the earlier
  * measurements with it.
@@ -161,7 +161,18 @@ function undoFor(
   earlier: BodyMeasurement | null,
   entered: MeasurementSite[],
 ): (() => Promise<void>) | undefined {
-  if (created) return inSteps([() => gone(deleteMeasurement(written.id))]);
+  const changedSince = new Error("That day's measurements have changed since. They're left as they are.");
+  const rowNow = async () => (await getMeasurements()).find((row) => row.id === written.id);
+  if (created) {
+    return inSteps([
+      async () => {
+        const now = await rowNow();
+        if (!now) return;
+        if (SITES.some(({ site }) => now[site] !== written[site])) throw changedSince;
+        await gone(deleteMeasurement(written.id));
+      },
+    ]);
+  }
   if (!earlier) return undefined;
   const before: Values = {};
   for (const site of entered) {
@@ -169,5 +180,12 @@ function undoFor(
     if (value == null) return undefined;
     before[site] = value;
   }
-  return inSteps([() => saveMeasurements(before, written.loggedDate)]);
+  return inSteps([
+    async () => {
+      // A day that was removed meanwhile cannot be put back as it was either.
+      const now = await rowNow();
+      if (!now || entered.some((site) => now[site] !== written[site])) throw changedSince;
+      await saveMeasurements(before, written.loggedDate);
+    },
+  ]);
 }

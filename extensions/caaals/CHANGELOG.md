@@ -33,11 +33,11 @@ The extension catches up with the Caaals app.
 ### Menu bar
 
 - What is left follows your weekly budget when it is on
-- Protein still to go, planned meals with "Ate It", your on-plan days this week and your running programme
+- Protein still to go, planned meals with "Ate It", your on-plan days this week and your running program
 
 ### Everywhere
 
-- Every change ends on a toast with Undo: a log, a plan, a delete, a moved entry, a changed amount, a weigh-in, a measurement
+- A change ends on a toast with Undo whenever it can be put back exactly: a log, a new plan, a delete, a moved entry, a changed amount, a weigh-in, a measurement. Eating or removing a planned meal can't be taken back, so its toast only says what happened
 - Deleting no longer asks first. It can be undone
 - Raycast AI tools: mention @caaals to log food or a saved meal, record a weigh-in, or ask about your day and your progress
 - Caaals' new icon, in Raycast and in the menu bar

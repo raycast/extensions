@@ -50,11 +50,11 @@ Record today's weigh-in, or the tape measurements you took. Both use your unit p
 
 ### Today's Calories in Menu Bar
 
-What is left today, always in view. The menu shows calories against the day's target (your weekly budget's when it is on), protein still to go, the other macros, your Quality score, planned meals with **Ate It**, your on-plan days this week and your running programme. It refreshes every 15 minutes.
+What is left today, always in view. The menu shows calories against the day's target (your weekly budget's when it is on), protein still to go, the other macros, your Quality score, planned meals with **Ate It**, your on-plan days this week and your running program. It refreshes every 15 minutes.
 
 ## Undo
 
-Every change ends on a toast with **Undo** (⌘Z) when it can be put back exactly: a log, a plan, a delete, a moved entry, a changed amount, a weigh-in, a measurement.
+A change ends on a toast with **Undo** (⌘Z) whenever it can be put back exactly: a log, a new plan, a delete, a moved entry, a changed amount, a weigh-in, a measurement. Eating or removing a planned meal can't be taken back, so its toast only says what happened.
 
 ## Raycast AI
 

@@ -2,14 +2,28 @@
 // what an assistant should read. No snapshots, no signed links.
 
 import type { DailySummary, DiaryEntry, MealType } from "./types";
-import { calorieTarget, entryServing, formatServingWithQuantity, isDay, MEALS, plannedMealsOf, today } from "./utils";
+import {
+  calorieTarget,
+  entryServing,
+  formatServingWithQuantity,
+  hasFood,
+  isDay,
+  MEALS,
+  plannedMealsOf,
+  today,
+} from "./utils";
 
 export function entryView(entry: DiaryEntry) {
   return {
     id: entry.id,
-    food: entry.food.brand ? `${entry.food.name} (${entry.food.brand})` : entry.food.name,
+    // An entry that came without its food is named by what was typed, and its amount is not known.
+    food: hasFood(entry)
+      ? entry.food.brand
+        ? `${entry.food.name} (${entry.food.brand})`
+        : entry.food.name
+      : (entry.analysisText ?? null),
     meal: entry.meal,
-    amount: formatServingWithQuantity(entryServing(entry), entry.quantity),
+    amount: hasFood(entry) ? formatServingWithQuantity(entryServing(entry), entry.quantity) : null,
     calories: Math.round(entry.nutrition.calories),
     protein_g: entry.nutrition.protein,
     carbs_g: entry.nutrition.carbs,

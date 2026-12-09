@@ -1,6 +1,6 @@
-import { Action, ActionPanel, Form, Icon } from "@raycast/api";
+import { Action, ActionPanel, Form, Icon, useNavigation } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { deleteWeight, getProfile, getWeightEntries, getWeightStats, logWeight } from "./api";
 import { Saved, SavedChange } from "./components/Saved";
 import { gone, inSteps, withReceipt } from "./receipts";
@@ -10,7 +10,10 @@ import { formatDayInSentence, formatWeight, formatWeightChange, lbToKg, parseNum
 export default function LogWeight() {
   const [weightError, setWeightError] = useState<string | undefined>();
   const [bodyFatError, setBodyFatError] = useState<string | undefined>();
-  const [saved, setSaved] = useState<SavedChange | null>(null);
+  const { push, pop } = useNavigation();
+  // Whether the saved screen is still on top of this form. Undo takes it off
+  // once, whichever Undo is pressed (the screen's or the receipt's).
+  const savedOpen = useRef(false);
 
   const { data, isLoading, revalidate } = useCachedPromise(async () => {
     const [profile, stats, weighIns] = await Promise.all([
@@ -22,17 +25,13 @@ export default function LogWeight() {
     return { profile, stats, weighIns };
   });
 
-  if (saved) {
-    return (
-      <Saved
-        change={saved}
-        onUndone={() => {
-          setSaved(null);
-          revalidate();
-        }}
-      />
-    );
-  }
+  const afterUndo = () => {
+    if (savedOpen.current) {
+      savedOpen.current = false;
+      pop();
+    }
+    revalidate();
+  };
 
   const units = data?.profile.unitSystem ?? "metric";
   const unit = units === "imperial" ? "lb" : "kg";
@@ -98,17 +97,12 @@ export default function LogWeight() {
         undo,
         undone: created ? "Weigh-in removed" : "Back to your earlier weigh-in",
       };
-      setSaved(change);
-      return {
-        title,
-        message: line,
-        undo,
-        undone: change.undone,
-        after: () => {
-          setSaved(null);
-          revalidate();
-        },
-      };
+      savedOpen.current = true;
+      push(<Saved change={change} onUndone={afterUndo} />, () => {
+        savedOpen.current = false;
+        revalidate();
+      });
+      return { title, message: line, undo, undone: change.undone, after: afterUndo };
     });
   }
 
@@ -154,18 +148,35 @@ export default function LogWeight() {
  * time, as two steps, so trying again after the second one failed does not
  * start by removing what is already gone. One that came from Apple Health
  * cannot be written back as it was, and one that was replaced but could not be
- * read first is not known: no Undo is offered for either.
+ * read first is not known: no Undo is offered for either. And a weigh-in that
+ * was changed after this one was saved (on the phone, say) is not this one any
+ * more: Undo leaves it alone.
  */
 function undoFor(
   written: WeightEntry,
   created: boolean,
   replaced: WeightEntry | null,
 ): (() => Promise<void>) | undefined {
-  if (created) return inSteps([() => gone(deleteWeight(written.id))]);
+  const remove = async () => {
+    const now = (await getWeightEntries()).find((entry) => entry.id === written.id);
+    if (!now) return;
+    // A day keeps one row, so a later weigh-in lands on this id. Its time tells
+    // it apart even when the numbers are the same.
+    if (
+      Date.parse(now.loggedAt) !== Date.parse(written.loggedAt) ||
+      now.weightKg !== written.weightKg ||
+      (now.bodyFatPct ?? null) !== (written.bodyFatPct ?? null) ||
+      (now.note ?? null) !== (written.note ?? null)
+    ) {
+      throw new Error("That weigh-in has changed since. It's left as it is.");
+    }
+    await gone(deleteWeight(written.id));
+  };
+  if (created) return inSteps([remove]);
   if (!replaced) return undefined;
   if (replaced.source && replaced.source !== "manual") return undefined;
   return inSteps([
-    () => gone(deleteWeight(written.id)),
+    remove,
     () =>
       logWeight({
         weightKg: replaced.weightKg,

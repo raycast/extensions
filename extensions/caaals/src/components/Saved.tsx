@@ -10,8 +10,9 @@ export interface SavedChange {
 }
 
 /**
- * Where a form ends once it has saved. The command stays open on it, so the
- * receipt's Undo is still there to press, and Undo returns to the form.
+ * Where a form ends once it has saved. It is pushed on top of the form, so the
+ * receipt's Undo is still there to press and Esc goes back to the form. Undo
+ * returns to the form too: `onUndone` is the form's to pop it.
  */
 export function Saved({ change, onUndone }: { change: SavedChange; onUndone: () => void }) {
   const undo = change.undo;

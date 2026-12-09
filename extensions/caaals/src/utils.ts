@@ -1,5 +1,5 @@
 import { Color, Icon, Image } from "@raycast/api";
-import type { DailySummary, DiaryEntry, Food, FoodNutrition, MealType, Serving, UnitSystem } from "./types";
+import type { DailySummary, DiaryEntry, Food, FoodEntry, FoodNutrition, MealType, Serving, UnitSystem } from "./types";
 
 /** The Caaals web app, for what the extension points to rather than draws. */
 export const WEB_APP_URL = "https://app.caaals.com";
@@ -127,7 +127,12 @@ export function getDefaultServing(food: Food): Serving {
   };
 }
 
-export function entryServing(entry: DiaryEntry): Serving {
+/** Whether an entry came with its food. See `DiaryEntry.food` for why that is asked at all. */
+export function hasFood(entry: DiaryEntry): entry is FoodEntry {
+  return entry.food != null;
+}
+
+export function entryServing(entry: FoodEntry): Serving {
   return entry.food.servings.find((s) => s.id === entry.servingId) ?? getDefaultServing(entry.food);
 }
 
@@ -231,7 +236,13 @@ export function plannedMealsOf(day: DailySummary | null | undefined): PlannedMea
     entryId: entries[0]!.id,
     date: day.date,
     meal: entries[0]!.meal,
-    name: entries[0]!.mealGroupName || entries.map((entry) => entry.food.name).join(", "),
+    name:
+      entries[0]!.mealGroupName ||
+      entries
+        .filter(hasFood)
+        .map((entry) => entry.food.name)
+        .join(", ") ||
+      "Planned meal",
     calories: sumCalories(entries),
   }));
 }

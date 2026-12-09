@@ -27,7 +27,7 @@ import {
   updateDiaryEntry,
 } from "./api";
 import { undoWritten, withReceipt } from "./receipts";
-import type { DailySummary, DiaryEntry, MealType } from "./types";
+import type { DailySummary, DiaryEntry, FoodEntry, MealType } from "./types";
 import {
   calorieTarget,
   dayOffset,
@@ -38,6 +38,7 @@ import {
   formatMealType,
   formatServingWithQuantity,
   getDefaultServing,
+  hasFood,
   kcal,
   mealColor,
   mealIcon,
@@ -58,7 +59,7 @@ const RANGES = [
 export default function BrowseDiary() {
   const [range, setRange] = useState("7");
 
-  const { data, isLoading, revalidate } = useCachedPromise(
+  const { data, isLoading, error, revalidate } = useCachedPromise(
     async (days: string) => {
       const [summaries, todayWithPlans, tomorrowWithPlans] = await Promise.all([
         getDiarySummary(daysAgo(Number(days) - 1), today()),
@@ -96,7 +97,7 @@ export default function BrowseDiary() {
       await deleteDiaryEntry(entry.id);
       revalidate();
       return {
-        title: `Deleted ${entry.food.name}`,
+        title: hasFood(entry) ? `Deleted ${entry.food.name}` : "Deleted",
         undo: async () => {
           await restoreDiaryEntry(entry.id);
         },
@@ -106,7 +107,7 @@ export default function BrowseDiary() {
     });
   }
 
-  function handleConfirm(entry: DiaryEntry) {
+  function handleConfirm(entry: FoodEntry) {
     return withReceipt("Confirming", "Couldn't confirm that", async () => {
       await updateDiaryEntry(entry.id, { status: "confirmed" });
       revalidate();
@@ -114,7 +115,7 @@ export default function BrowseDiary() {
     });
   }
 
-  function handleChangeMeal(entry: DiaryEntry, meal: MealType) {
+  function handleChangeMeal(entry: FoodEntry, meal: MealType) {
     return withReceipt("Moving", "Couldn't move that", async () => {
       await updateDiaryEntry(entry.id, { meal });
       revalidate();
@@ -129,7 +130,7 @@ export default function BrowseDiary() {
     });
   }
 
-  function handleLogAgain(entry: DiaryEntry) {
+  function handleLogAgain(entry: FoodEntry) {
     return withReceipt("Logging", "Couldn't log that", async () => {
       const logged = await logFood(entry.food, {
         servingId: entry.servingId,
@@ -164,7 +165,7 @@ export default function BrowseDiary() {
     });
   }
 
-  function handleAddFavorite(entry: DiaryEntry) {
+  function handleAddFavorite(entry: FoodEntry) {
     return withReceipt("Saving", "Couldn't save that", async () => {
       await addFavorite(entry.food);
       return { title: "Added to Favorites" };
@@ -194,6 +195,15 @@ export default function BrowseDiary() {
         </List.Dropdown>
       }
     >
+      {error && days === undefined && (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Can't Reach Caaals"
+          description={error.message}
+          actions={<ActionPanel>{refresh}</ActionPanel>}
+        />
+      )}
+
       {days !== undefined && days.length === 0 && planned.length === 0 && (
         <List.EmptyView
           title="Nothing Logged"
@@ -236,84 +246,111 @@ export default function BrowseDiary() {
 
       {days?.map((summary) => (
         <List.Section key={summary.date} title={formatDay(summary.date)} subtitle={sectionSubtitle(summary)}>
-          {summary.entries.map((entry) => (
-            <List.Item
-              key={entry.id}
-              title={entry.food?.name ?? entry.analysisText ?? "Analyzing"}
-              subtitle={formatServingWithQuantity(entryServing(entry), entry.quantity)}
-              keywords={[entry.meal]}
-              accessories={[
-                ...(entry.status === "needs_confirmation"
-                  ? [{ tag: { value: "Needs a look", color: Color.Yellow } }]
-                  : []),
-                ...(entry.status === "analyzing" ? [{ tag: { value: "Analyzing", color: Color.SecondaryText } }] : []),
-                { text: kcal(entry.nutrition.calories) },
-                { tag: { value: formatMealType(entry.meal), color: mealColor(entry.meal) } },
-              ]}
-              actions={
-                <ActionPanel>
-                  <Action.Push title="Show Details" icon={Icon.Eye} target={<EntryDetail entry={entry} />} />
-                  {entry.status === "needs_confirmation" && (
-                    <Action title="Confirm" icon={Icon.CheckCircle} onAction={() => handleConfirm(entry)} />
-                  )}
-                  <Action.Push
-                    title="Change Amount"
-                    icon={Icon.Pencil}
-                    shortcut={Keyboard.Shortcut.Common.Edit}
-                    target={<ChangeAmount entry={entry} onChanged={revalidate} />}
-                  />
-                  <Action
-                    title="Log Again Today"
-                    icon={Icon.Plus}
-                    shortcut={{ modifiers: ["cmd"], key: "l" }}
-                    onAction={() => handleLogAgain(entry)}
-                  />
-                  <ActionPanel.Submenu
-                    title="Change Meal"
-                    icon={Icon.Calendar}
-                    shortcut={{ modifiers: ["cmd"], key: "m" }}
-                  >
-                    {MEALS.filter((m) => m !== entry.meal).map((m) => (
-                      <Action
-                        key={m}
-                        title={formatMealType(m)}
-                        icon={mealIcon(m)}
-                        onAction={() => handleChangeMeal(entry, m)}
-                      />
-                    ))}
-                  </ActionPanel.Submenu>
-                  {summary.date !== today() && (
-                    <Action
-                      title={`Copy ${formatMealType(entry.meal)} to Today`}
-                      icon={Icon.Duplicate}
-                      shortcut={Keyboard.Shortcut.Common.Duplicate}
-                      onAction={() => handleCopyMealToToday(summary.date, entry.meal)}
+          {summary.entries.map((entry) =>
+            hasFood(entry) ? (
+              <List.Item
+                key={entry.id}
+                title={entry.food.name}
+                subtitle={formatServingWithQuantity(entryServing(entry), entry.quantity)}
+                keywords={[entry.meal]}
+                accessories={[
+                  ...(entry.status === "needs_confirmation"
+                    ? [{ tag: { value: "Needs a look", color: Color.Yellow } }]
+                    : []),
+                  ...(entry.status === "analyzing"
+                    ? [{ tag: { value: "Analyzing", color: Color.SecondaryText } }]
+                    : []),
+                  { text: kcal(entry.nutrition.calories) },
+                  { tag: { value: formatMealType(entry.meal), color: mealColor(entry.meal) } },
+                ]}
+                actions={
+                  <ActionPanel>
+                    <Action.Push title="Show Details" icon={Icon.Eye} target={<EntryDetail entry={entry} />} />
+                    {entry.status === "needs_confirmation" && (
+                      <Action title="Confirm" icon={Icon.CheckCircle} onAction={() => handleConfirm(entry)} />
+                    )}
+                    <Action.Push
+                      title="Change Amount"
+                      icon={Icon.Pencil}
+                      shortcut={Keyboard.Shortcut.Common.Edit}
+                      target={<ChangeAmount entry={entry} onChanged={revalidate} />}
                     />
-                  )}
-                  <Action
-                    title="Add to Favorites"
-                    icon={Icon.Star}
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "f" }}
-                    onAction={() => handleAddFavorite(entry)}
-                  />
-                  <Action
-                    title="Copy Nutrition"
-                    icon={Icon.Clipboard}
-                    shortcut={Keyboard.Shortcut.Common.Copy}
-                    onAction={() => copyNutrition(entry)}
-                  />
-                  {refresh}
-                  <Action
-                    title="Delete"
-                    icon={Icon.Trash}
-                    style={Action.Style.Destructive}
-                    shortcut={Keyboard.Shortcut.Common.Remove}
-                    onAction={() => handleDelete(entry)}
-                  />
-                </ActionPanel>
-              }
-            />
-          ))}
+                    <Action
+                      title="Log Again Today"
+                      icon={Icon.Plus}
+                      shortcut={{ modifiers: ["cmd"], key: "l" }}
+                      onAction={() => handleLogAgain(entry)}
+                    />
+                    <ActionPanel.Submenu
+                      title="Change Meal"
+                      icon={Icon.Calendar}
+                      shortcut={{ modifiers: ["cmd"], key: "m" }}
+                    >
+                      {MEALS.filter((m) => m !== entry.meal).map((m) => (
+                        <Action
+                          key={m}
+                          title={formatMealType(m)}
+                          icon={mealIcon(m)}
+                          onAction={() => handleChangeMeal(entry, m)}
+                        />
+                      ))}
+                    </ActionPanel.Submenu>
+                    {summary.date !== today() && (
+                      <Action
+                        title={`Copy ${formatMealType(entry.meal)} to Today`}
+                        icon={Icon.Duplicate}
+                        shortcut={Keyboard.Shortcut.Common.Duplicate}
+                        onAction={() => handleCopyMealToToday(summary.date, entry.meal)}
+                      />
+                    )}
+                    <Action
+                      title="Add to Favorites"
+                      icon={Icon.Star}
+                      shortcut={{ modifiers: ["cmd", "shift"], key: "f" }}
+                      onAction={() => handleAddFavorite(entry)}
+                    />
+                    <Action
+                      title="Copy Nutrition"
+                      icon={Icon.Clipboard}
+                      shortcut={Keyboard.Shortcut.Common.Copy}
+                      onAction={() => copyNutrition(entry)}
+                    />
+                    {refresh}
+                    <Action
+                      title="Delete"
+                      icon={Icon.Trash}
+                      style={Action.Style.Destructive}
+                      shortcut={Keyboard.Shortcut.Common.Remove}
+                      onAction={() => handleDelete(entry)}
+                    />
+                  </ActionPanel>
+                }
+              />
+            ) : (
+              // An entry that came without its food: only what is known is drawn, and it can still be deleted.
+              <List.Item
+                key={entry.id}
+                title={entry.analysisText || "Analyzing"}
+                keywords={[entry.meal]}
+                accessories={[
+                  { tag: { value: "Analyzing", color: Color.SecondaryText } },
+                  { tag: { value: formatMealType(entry.meal), color: mealColor(entry.meal) } },
+                ]}
+                actions={
+                  <ActionPanel>
+                    {refresh}
+                    <Action
+                      title="Delete"
+                      icon={Icon.Trash}
+                      style={Action.Style.Destructive}
+                      shortcut={Keyboard.Shortcut.Common.Remove}
+                      onAction={() => handleDelete(entry)}
+                    />
+                  </ActionPanel>
+                }
+              />
+            ),
+          )}
         </List.Section>
       ))}
     </List>
@@ -328,14 +365,14 @@ function sectionSubtitle(summary: DailySummary): string {
   return `${calories}${score}`;
 }
 
-async function copyNutrition(entry: DiaryEntry) {
+async function copyNutrition(entry: FoodEntry) {
   const n = entry.nutrition;
   await Clipboard.copy(`${entry.food.name}: ${n.calories} kcal | P: ${n.protein}g | C: ${n.carbs}g | F: ${n.fat}g`);
   await showToast({ style: Toast.Style.Success, title: "Copied" });
 }
 
 /** Change how much of a food was eaten. The numbers are worked out again by Caaals. */
-function ChangeAmount({ entry, onChanged }: { entry: DiaryEntry; onChanged: () => void }) {
+function ChangeAmount({ entry, onChanged }: { entry: FoodEntry; onChanged: () => void }) {
   const { pop } = useNavigation();
   const [quantityError, setQuantityError] = useState<string | undefined>();
   const servings = entry.food.servings.length > 0 ? entry.food.servings : [getDefaultServing(entry.food)];
@@ -394,7 +431,7 @@ function ChangeAmount({ entry, onChanged }: { entry: DiaryEntry; onChanged: () =
   );
 }
 
-function EntryDetail({ entry }: { entry: DiaryEntry }) {
+function EntryDetail({ entry }: { entry: FoodEntry }) {
   const { food, nutrition: n, meal } = entry;
 
   const markdown = `# ${food.name}${food.brand ? ` (${food.brand})` : ""}${

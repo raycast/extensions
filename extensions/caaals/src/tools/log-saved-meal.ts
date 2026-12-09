@@ -15,6 +15,8 @@ type Input = {
 
 function match(meals: SavedMeal[], name: string): SavedMeal[] {
   const wanted = name.trim().toLowerCase();
+  // No name names no meal. An empty string is part of every name.
+  if (wanted === "") return [];
   const exact = meals.filter((meal) => meal.name.toLowerCase() === wanted);
   return exact.length > 0 ? exact : meals.filter((meal) => meal.name.toLowerCase().includes(wanted));
 }
@@ -32,9 +34,11 @@ export default async function logSavedMealTool(input: Input) {
     return {
       logged: [],
       note:
-        found.length === 0
-          ? "No saved meal has that name. Nothing was logged."
-          : "More than one saved meal matches. Nothing was logged. Ask which one.",
+        (input.name ?? "").trim() === ""
+          ? "No saved meal was named. Nothing was logged. Ask which one."
+          : found.length === 0
+            ? "No saved meal has that name. Nothing was logged."
+            : "More than one saved meal matches. Nothing was logged. Ask which one.",
       saved_meals: (found.length === 0 ? saved : found).map((candidate) => candidate.name),
     };
   }

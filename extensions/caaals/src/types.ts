@@ -60,7 +60,12 @@ export interface DiaryEntry {
   id: string;
   foodId?: string | null;
   foodKey?: string | null;
-  food: Food;
+  /**
+   * The API sends a food with every entry today. It is still read as possibly
+   * missing, because an entry being analyzed used to arrive without one, and a
+   * row that can't be drawn must not take the whole list down with it.
+   */
+  food: Food | null;
   servingId: string;
   quantity: number;
   meal: MealType;
@@ -73,6 +78,9 @@ export interface DiaryEntry {
   mealGroupId?: string | null;
   mealGroupName?: string | null;
 }
+
+/** An entry with its food: what every screen that names or re-logs a food works on. */
+export type FoodEntry = DiaryEntry & { food: Food };
 
 export interface NutritionNudge {
   message: string;

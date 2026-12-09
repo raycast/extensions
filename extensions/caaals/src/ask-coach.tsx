@@ -14,7 +14,7 @@ import {
   useNavigation,
 } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ApiError,
   coachSendKey,
@@ -51,7 +51,7 @@ const STAGES: Record<string, string> = {
   goal: "Checking your goal",
   food: "Looking that up",
   meals: "Looking through your meals",
-  programme: "Reading your programme",
+  programme: "Reading your program",
   diary: "Finding it in your diary",
   logging: "Saving it",
   writing: "Writing",
@@ -62,67 +62,58 @@ const COACH_URL = `${WEB_APP_URL}/coach`;
 export default function AskCoach(props: LaunchProps<{ arguments: Arguments.AskCoach }>) {
   // Typed after the command's name in root search: that is the user asking.
   const question = props.arguments?.question?.trim();
-  return question ? <Conversation ask={question} /> : <CoachHome />;
+  return question ? <Conversation ask={question} isRoot /> : <CoachHome />;
 }
+
+/** How many conversations the API sends a page. */
+const THREADS_PER_PAGE = 30;
 
 /** A question to ask, or a conversation to go back to. */
 function CoachHome() {
   const [searchText, setSearchText] = useState("");
-  const { data, isLoading, error, revalidate } = useCachedPromise(() => getCoachThreads());
-  // The conversations come a page at a time. `older` holds the pages after the
-  // first, and `cursor` where the next one starts (null at the end).
-  const [older, setOlder] = useState<CoachThread[]>([]);
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
-  const [moreFailed, setMoreFailed] = useState(false);
-  const loading = useRef(false);
-  // Which first page the older ones were read after: a fresh one starts over.
-  const first = useRef<typeof data>(undefined);
-
-  useEffect(() => {
-    first.current = data;
-    setOlder([]);
-    setCursor(data?.nextBefore ?? null);
-    setMoreFailed(false);
-  }, [data]);
-
-  const loadMore = useCallback(async () => {
-    if (!cursor || loading.current) return;
-    loading.current = true;
-    setIsLoadingMore(true);
-    const page = first.current;
-    try {
-      const next = await getCoachThreads(cursor);
-      // The list was read again meanwhile: this page belongs to the old one.
-      if (first.current !== page) return;
-      setOlder((before) => [...before, ...next.threads]);
-      setCursor(next.nextBefore);
-    } catch {
-      // Stop asking. The rows that are here stay, and the list says how to go on.
-      if (first.current === page) setMoreFailed(true);
-    } finally {
-      loading.current = false;
-      setIsLoadingMore(false);
-    }
-  }, [cursor]);
+  // The conversations come a page at a time, and the hook is the one owner of
+  // them: it keeps the pages read so far, where the next one starts and whether
+  // there is one. An item is a whole page, because the first one also says
+  // whether the coach can be asked and carries the pinned conversations.
+  const {
+    data: pages,
+    isLoading,
+    error,
+    revalidate,
+    pagination,
+  } = useCachedPromise(
+    () => async (options: { cursor?: string }) => {
+      const page = await getCoachThreads(options.cursor);
+      return { data: [page], hasMore: page.nextBefore !== null, cursor: page.nextBefore ?? undefined };
+    },
+    [],
+    // The list says what could not be read and how to go on. The hook's own
+    // toast offers a retry of one page, which loses the pages before it.
+    { onError: () => undefined },
+  );
+  const data = pages?.[0];
 
   const typed = searchText.trim();
-  const hasMore = cursor !== null && !moreFailed;
+  // Nothing more is asked for while a page is on its way, the first one included.
+  const hasMore = pagination?.hasMore === true && !isLoading && !error;
+  const loadMore = pagination?.onLoadMore;
   // The search is over every conversation, not only the ones read so far: while
   // something is typed, the remaining pages are read one after another.
   useEffect(() => {
-    if (typed && hasMore && !isLoadingMore) void loadMore();
-  }, [typed, hasMore, isLoadingMore, loadMore]);
+    if (typed && hasMore) loadMore?.();
+  }, [typed, hasMore, loadMore]);
 
   const matches = (thread: CoachThread) => !typed || thread.title.toLowerCase().includes(typed.toLowerCase());
   const pinned = (data?.pinned ?? []).filter(matches);
   const seen = new Set<string>();
-  const threads = [...(data?.threads ?? []), ...older].filter((thread) => {
-    // A conversation that moved between two pages is listed once.
-    if (seen.has(thread.id)) return false;
-    seen.add(thread.id);
-    return matches(thread);
-  });
+  const threads = (pages ?? [])
+    .flatMap((page) => page.threads)
+    .filter((thread) => {
+      // A conversation that moved between two pages is listed once.
+      if (seen.has(thread.id)) return false;
+      seen.add(thread.id);
+      return matches(thread);
+    });
   const canAsk = data?.available === true && !data.steppedBack;
 
   const threadRow = (thread: CoachThread) => (
@@ -164,15 +155,24 @@ function CoachHome() {
 
   return (
     <List
-      isLoading={isLoading || isLoadingMore}
+      isLoading={isLoading}
       filtering={false}
       searchText={searchText}
       onSearchTextChange={setSearchText}
       searchBarPlaceholder={canAsk ? "Ask your coach" : "Find a conversation"}
-      pagination={{ pageSize: 30, hasMore, onLoadMore: () => void loadMore() }}
+      pagination={{ pageSize: THREADS_PER_PAGE, hasMore, onLoadMore: () => loadMore?.() }}
     >
       {error && !data ? (
-        <List.EmptyView icon={Icon.Warning} title="Can't Reach Caaals" description={error.message} />
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Can't Reach Caaals"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
       ) : data && !data.available ? (
         <List.EmptyView
           icon={Icon.SpeechBubble}
@@ -202,21 +202,15 @@ function CoachHome() {
             )}
             <List.Section title="Pinned">{pinned.map(threadRow)}</List.Section>
             <List.Section title="Conversations">{threads.map(threadRow)}</List.Section>
-            {moreFailed && (
-              <List.Section title="Older Conversations">
+            {error && (
+              // A page could not be read. The first page stays, and Try Again reads the list from the top.
+              <List.Section title="More Conversations">
                 <List.Item
-                  title="Couldn't load older conversations"
+                  title="Couldn't load all your conversations"
                   icon={Icon.Warning}
                   actions={
                     <ActionPanel>
-                      <Action
-                        title="Try Again"
-                        icon={Icon.ArrowClockwise}
-                        onAction={() => {
-                          setMoreFailed(false);
-                          void loadMore();
-                        }}
-                      />
+                      <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
                       <Action.OpenInBrowser title="Open in Caaals" url={COACH_URL} />
                     </ActionPanel>
                   }
@@ -242,7 +236,16 @@ interface Pending {
  * One conversation, in words. The extension asks for words only, so the coach
  * never offers a chart or a change to apply here: those stay in the apps.
  */
-function Conversation({ threadId: openThread, ask }: { threadId?: string; ask?: string }) {
+function Conversation({
+  threadId: openThread,
+  ask,
+  isRoot = false,
+}: {
+  threadId?: string;
+  ask?: string;
+  /** The command opened straight on this conversation, so the title bar keeps the command's name. */
+  isRoot?: boolean;
+}) {
   const [threadId, setThreadId] = useState(openThread);
   const [message, setMessage] = useState<CoachMessage | null>(null);
   const [turns, setTurns] = useState<CoachTurn[]>([]);
@@ -337,7 +340,7 @@ function Conversation({ threadId: openThread, ask }: { threadId?: string; ask?: 
   return (
     <Detail
       isLoading={isLoading || pending !== null}
-      navigationTitle={message?.title ?? "Coach"}
+      navigationTitle={isRoot ? undefined : (message?.title ?? "Coach")}
       markdown={conversationMarkdown({
         message,
         turns,

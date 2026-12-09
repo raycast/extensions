@@ -64,7 +64,7 @@ export default async function logFood(input: Input) {
       food: items[written.index]?.food.name ?? "Food",
       reason: written.error ?? "Couldn't save it",
     }));
-  if (logged.length === 0) throw new Error("Caaals recognised the food but couldn't save it. Nothing was logged.");
+  if (logged.length === 0) throw new Error("Caaals recognized the food but couldn't save it. Nothing was logged.");
 
   // The log has landed. The read after it is a courtesy: when it fails, say so, and never log again.
   const dayAfter = await getDay(date, { quiet: true })

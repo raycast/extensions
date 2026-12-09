@@ -114,6 +114,9 @@ export function MealReview({
   // again (same keys, same foods, same time), which cannot save it twice.
   const [unsure, setUnsure] = useState(false);
   const [leftLine, setLeftLine] = useState<string | null>(null);
+  // The log went in but its extra (Favorites, a saved meal) did not: said in
+  // the receipt, and offered again on the logged screen.
+  const [missedExtra, setMissedExtra] = useState<"favorite" | "meal" | null>(null);
   // Each food keeps one key across retries of the same log, so a retry after a
   // lost answer never logs it twice. A new key after an Undo or a new analysis:
   // that is a new log.
@@ -163,7 +166,16 @@ export function MealReview({
   }, [analysed, attempt]);
 
   const what = source.kind === "text" ? source.description : (source.caption ?? "Your photo");
-  const retry = <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={() => setAttempt((a) => a + 1)} />;
+  const retry = (
+    <Action
+      title="Try Again"
+      icon={Icon.ArrowClockwise}
+      onAction={() => {
+        // Not while a log is on its way: a new analysis would make it a new log.
+        if (!busy.current) setAttempt((a) => a + 1);
+      }}
+    />
+  );
   const edit = form ? (
     <Action.Push
       title={source.kind === "text" ? "Edit Description" : "Add a Note"}
@@ -239,8 +251,15 @@ export function MealReview({
 
   const included = rows.filter((row) => !row.out);
   const total = included.reduce((sum, row) => sum + row.scaled.calories, 0);
-  const setEdit = (index: number, change: Edit) =>
+  // Nothing about the meal changes while a log of it is on its way: the screen
+  // would then show amounts or a meal that are not the ones being saved.
+  const setEdit = (index: number, change: Edit) => {
+    if (busy.current) return;
     setEdits((current) => ({ ...current, [index]: { ...current[index], ...change } }));
+  };
+  const changeMeal = (to: MealType) => {
+    if (!busy.current) setMeal(to);
+  };
 
   /** Take a log back, then let the same foods be logged again as a new log. */
   function undoOf(entries: DiaryEntry[]): () => Promise<void> {
@@ -259,6 +278,7 @@ export function MealReview({
         setPart(null);
         setLogged(null);
         setLeftLine(null);
+        setMissedExtra(null);
       } finally {
         busy.current = false;
         setIsBusy(false);
@@ -275,6 +295,7 @@ export function MealReview({
     let entries: DiaryEntry[];
     let undo: () => Promise<void>;
     let extra = "";
+    let missed: "favorite" | "meal" | null = null;
     try {
       let batch: BatchResult;
       try {
@@ -338,16 +359,19 @@ export function MealReview({
           () => false,
         );
         if (saved) extra = " · added to Favorites";
+        else missed = "favorite";
       } else if (extraWanted === "meal") {
         const saved = await saveMealFromEntries(entries.map((entry) => entry.id)).then(
           () => true,
           () => false,
         );
         if (saved) extra = " · saved as a meal";
+        else missed = "meal";
       }
 
       undo = undoOf(entries);
       setPart(null);
+      setMissedExtra(missed);
       setLogged({ entries, undo });
     } finally {
       busy.current = false;
@@ -368,12 +392,41 @@ export function MealReview({
       "Couldn't log that",
       async () => ({
         title: `Logged ${name}`,
-        message: `${kcal(total)} to ${formatMealType(meal).toLowerCase()}${extra}`,
+        // The food is logged either way. An extra that failed is said, not dropped.
+        message: `${kcal(total)} to ${formatMealType(meal).toLowerCase()}${extra}${
+          missed === "favorite"
+            ? ". Couldn't add it to Favorites."
+            : missed === "meal"
+              ? ". Couldn't save it as a meal."
+              : ""
+        }`,
         undo,
         undone: "Removed from your diary",
       }),
       toast,
     );
+  }
+
+  /**
+   * The extra a log asked for and did not get, tried again on its own. It is a
+   * write like the others on this screen, so it takes the same lock: pressed
+   * twice, it would save the meal twice.
+   */
+  async function saveExtra(which: "favorite" | "meal", entries: DiaryEntry[]) {
+    if (busy.current) return;
+    busy.current = true;
+    setIsBusy(true);
+    try {
+      await withReceipt("Saving", "Couldn't save that", async () => {
+        if (which === "favorite") await addFavorite(included[0]!.item.food);
+        else await saveMealFromEntries(entries.map((entry) => entry.id));
+        setMissedExtra(null);
+        return { title: which === "favorite" ? "Added to Favorites" : "Saved as a meal" };
+      });
+    } finally {
+      busy.current = false;
+      setIsBusy(false);
+    }
   }
 
   const isLogged = logged !== null;
@@ -442,10 +495,21 @@ export function MealReview({
                         })
                       }
                     />
+                    {missedExtra && (
+                      <Action
+                        title={missedExtra === "favorite" ? "Add to Favorites" : "Save as a Meal"}
+                        icon={missedExtra === "favorite" ? Icon.Star : Icon.Bookmark}
+                        shortcut={{ modifiers: ["cmd", "shift"], key: "f" }}
+                        onAction={() => saveExtra(missedExtra, logged.entries)}
+                      />
+                    )}
                     {form ? (
                       <Action.Push title="Log Something Else" icon={Icon.Plus} target={form({ meal, blank: true })} />
                     ) : null}
                   </ActionPanel>
+                ) : isBusy ? (
+                  // A log is on its way: nothing is changed or sent beside it.
+                  <ActionPanel />
                 ) : unsure ? (
                   // In doubt: the same log again is the one safe thing to do.
                   <ActionPanel>
@@ -534,7 +598,12 @@ export function MealReview({
                           shortcut={{ modifiers: ["cmd"], key: "m" }}
                         >
                           {MEALS.map((m) => (
-                            <Action key={m} title={formatMealType(m)} icon={mealIcon(m)} onAction={() => setMeal(m)} />
+                            <Action
+                              key={m}
+                              title={formatMealType(m)}
+                              icon={mealIcon(m)}
+                              onAction={() => changeMeal(m)}
+                            />
                           ))}
                         </ActionPanel.Submenu>
                         {edit}
