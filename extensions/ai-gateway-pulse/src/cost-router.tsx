@@ -10,16 +10,12 @@ import {
 import { useCachedPromise } from "@raycast/utils";
 import { useMemo, useRef, useState } from "react";
 import {
-  COMPANION_MCP_REPO_URL,
-  buildCompanionMcpMarkdown,
-  buildMcpClientConfigJson,
   fetchOpenRouterCatalog,
   findFreeHighContextModels,
   recommendCostOptimalRoute,
 } from "./lib/router";
 
-type RouterViewMode =
-  "route-compare" | "free-128k" | "free-256k" | "mcp-config";
+type RouterViewMode = "route-compare" | "free-128k" | "free-256k";
 
 export default function CostRouterCommand() {
   const prefs = getPreferenceValues<Preferences.CostRouter>();
@@ -82,11 +78,7 @@ export default function CostRouterCommand() {
     [models, searchText],
   );
 
-  const mcpConfigJson = buildMcpClientConfigJson();
-  const companionMcpMarkdown = buildCompanionMcpMarkdown();
-  const showErrorEmptyView = Boolean(
-    error && models.length === 0 && mode !== "mcp-config",
-  );
+  const showErrorEmptyView = Boolean(error && models.length === 0);
   const showBaselineNotFoundView = Boolean(
     !showErrorEmptyView &&
     mode === "route-compare" &&
@@ -124,7 +116,6 @@ export default function CostRouterCommand() {
             title="Free Text Models (>=256k ctx)"
             value="free-256k"
           />
-          <List.Dropdown.Item title="Companion MCP Config" value="mcp-config" />
         </List.Dropdown>
       }
     >
@@ -140,9 +131,10 @@ export default function CostRouterCommand() {
                 icon={Icon.ArrowClockwise}
                 onAction={() => revalidate()}
               />
-              <Action.CopyToClipboard
-                title="Copy MCP Config JSON"
-                content={mcpConfigJson}
+              <Action
+                title="Open Extension Preferences"
+                icon={Icon.Gear}
+                onAction={() => void openExtensionPreferences()}
               />
             </ActionPanel>
           }
@@ -165,10 +157,6 @@ export default function CostRouterCommand() {
                 title="Refresh OpenRouter Pricing"
                 icon={Icon.ArrowClockwise}
                 onAction={() => revalidate()}
-              />
-              <Action.CopyToClipboard
-                title="Copy MCP Config JSON"
-                content={mcpConfigJson}
               />
             </ActionPanel>
           }
@@ -235,18 +223,15 @@ export default function CostRouterCommand() {
                     title="Copy Fallback Chain JSON"
                     content={JSON.stringify(paidRoute.fallbackChain, null, 2)}
                   />
-                  <Action.CopyToClipboard
-                    title="Copy MCP Config JSON"
-                    content={mcpConfigJson}
-                  />
-                  <Action.OpenInBrowser
-                    title="Open Companion MCP Repository"
-                    url={COMPANION_MCP_REPO_URL}
-                  />
                   <Action
                     title="Refresh OpenRouter Pricing"
                     icon={Icon.ArrowClockwise}
                     onAction={() => revalidate()}
+                  />
+                  <Action
+                    title="Open Extension Preferences"
+                    icon={Icon.Gear}
+                    onAction={() => void openExtensionPreferences()}
                   />
                 </ActionPanel>
               }
@@ -281,9 +266,15 @@ export default function CostRouterCommand() {
                       title="Copy Fallback Chain JSON"
                       content={JSON.stringify(freeRoute.fallbackChain, null, 2)}
                     />
-                    <Action.CopyToClipboard
-                      title="Copy MCP Config JSON"
-                      content={mcpConfigJson}
+                    <Action
+                      title="Refresh OpenRouter Pricing"
+                      icon={Icon.ArrowClockwise}
+                      onAction={() => revalidate()}
+                    />
+                    <Action
+                      title="Open Extension Preferences"
+                      icon={Icon.Gear}
+                      onAction={() => void openExtensionPreferences()}
                     />
                   </ActionPanel>
                 }
@@ -318,10 +309,6 @@ export default function CostRouterCommand() {
                       title="Open Extension Preferences"
                       icon={Icon.Gear}
                       onAction={() => void openExtensionPreferences()}
-                    />
-                    <Action.CopyToClipboard
-                      title="Copy MCP Config JSON"
-                      content={mcpConfigJson}
                     />
                   </ActionPanel>
                 }
@@ -365,9 +352,15 @@ export default function CostRouterCommand() {
                         title="Copy Model ID"
                         content={alt.id}
                       />
-                      <Action.CopyToClipboard
-                        title="Copy MCP Config JSON"
-                        content={mcpConfigJson}
+                      <Action
+                        title="Refresh OpenRouter Pricing"
+                        icon={Icon.ArrowClockwise}
+                        onAction={() => revalidate()}
+                      />
+                      <Action
+                        title="Open Extension Preferences"
+                        icon={Icon.Gear}
+                        onAction={() => void openExtensionPreferences()}
                       />
                     </ActionPanel>
                   }
@@ -413,73 +406,20 @@ export default function CostRouterCommand() {
                     title="Copy Model ID"
                     content={m.id}
                   />
-                  <Action.CopyToClipboard
-                    title="Copy MCP Config JSON"
-                    content={mcpConfigJson}
-                  />
                   <Action
                     title="Refresh OpenRouter Pricing"
                     icon={Icon.ArrowClockwise}
                     onAction={() => revalidate()}
                   />
+                  <Action
+                    title="Open Extension Preferences"
+                    icon={Icon.Gear}
+                    onAction={() => void openExtensionPreferences()}
+                  />
                 </ActionPanel>
               }
             />
           ))}
-        </List.Section>
-      ) : null}
-
-      {mode === "mcp-config" ? (
-        <List.Section title="Companion MCP Configuration">
-          <List.Item
-            title="Copy Claude / Cursor MCP Config"
-            subtitle="llm-cost-router-mcp (stdio JSON-RPC)"
-            icon={{ source: Icon.Terminal, tintColor: Color.Purple }}
-            detail={
-              <List.Item.Detail
-                markdown={`\`\`\`json\n${mcpConfigJson}\n\`\`\``}
-              />
-            }
-            actions={
-              <ActionPanel>
-                <Action.CopyToClipboard
-                  title="Copy MCP Config JSON"
-                  content={mcpConfigJson}
-                />
-                <Action.OpenInBrowser
-                  title="Open Companion MCP Repository"
-                  url={COMPANION_MCP_REPO_URL}
-                />
-                <Action
-                  title="Open Extension Preferences"
-                  icon={Icon.Gear}
-                  onAction={() => void openExtensionPreferences()}
-                />
-              </ActionPanel>
-            }
-          />
-          <List.Item
-            title="Open-Source Companion MCP Server"
-            subtitle="talkingape/llm-cost-router-mcp (MIT)"
-            icon={{ source: Icon.Globe, tintColor: Color.Green }}
-            detail={<List.Item.Detail markdown={companionMcpMarkdown} />}
-            actions={
-              <ActionPanel>
-                <Action.OpenInBrowser
-                  title="Open Companion MCP Repository"
-                  url={COMPANION_MCP_REPO_URL}
-                />
-                <Action.CopyToClipboard
-                  title="Copy Companion MCP URL"
-                  content={COMPANION_MCP_REPO_URL}
-                />
-                <Action.CopyToClipboard
-                  title="Copy MCP Config JSON"
-                  content={mcpConfigJson}
-                />
-              </ActionPanel>
-            }
-          />
         </List.Section>
       ) : null}
     </List>

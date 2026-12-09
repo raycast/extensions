@@ -10,16 +10,21 @@ import {
 import { useCachedPromise } from "@raycast/utils";
 import { useRef, useState } from "react";
 import {
-  COMPANION_MCP_REPO_URL,
+  DEFAULT_GATEWAY_TYPE,
   GatewayType,
-  buildMcpClientConfigJson,
+  formatGatewayProbeSummary,
+  getGatewayTypeLabel,
+  isGatewayType,
   probeOpenAiGateway,
 } from "./lib/router";
 
 export default function GatewayStatusCommand() {
   const prefs = getPreferenceValues<Preferences.GatewayStatus>();
   const normalizedGatewayUrl = prefs.gatewayBaseUrl?.trim() ?? "";
-  const gatewayType: GatewayType = prefs.gatewayType ?? "sub2api";
+  const gatewayType: GatewayType = isGatewayType(prefs.gatewayType)
+    ? prefs.gatewayType
+    : DEFAULT_GATEWAY_TYPE;
+  const gatewayLabel = getGatewayTypeLabel(gatewayType);
   const [searchText, setSearchText] = useState<string>("");
   const abortable = useRef<AbortController | null>(null);
 
@@ -59,8 +64,6 @@ export default function GatewayStatusCommand() {
     },
   );
 
-  const mcpConfigJson = buildMcpClientConfigJson();
-
   const query = searchText.trim().toLowerCase();
   const filteredModels = (probe?.models ?? []).filter((m) =>
     query ? m.id.toLowerCase().includes(query) : true,
@@ -82,13 +85,16 @@ export default function GatewayStatusCommand() {
           }
       : { value: "Probing...", color: Color.Yellow };
 
+  const probeSummaryText = probe ? formatGatewayProbeSummary(probe) : "";
+
   const summaryMarkdown = probe
     ? [
-        `# ${gatewayType} Gateway Pulse`,
+        `# ${gatewayLabel} Gateway Pulse`,
         "",
         isStaleError && error
           ? `- **Status**: Error (\`${error.message}\`) — showing stale cached models from \`${probe.checkedAtIso}\``
           : `- **Status**: ${isHealthy ? "Healthy (`200 OK`)" : `Error (\`${probe.error ?? "Unknown"}\`)`}`,
+        `- **Gateway Type**: \`${gatewayLabel}\``,
         `- **Endpoint**: \`${probe.endpoint}\``,
         `- **Latency**: \`${probe.latencyMs} ms\`${isStaleError ? " (cached)" : ""}`,
         `- **Models Available**: \`${probe.modelCount}\`${isStaleError ? " (cached)" : ""}`,
@@ -96,8 +102,9 @@ export default function GatewayStatusCommand() {
         `- **Checked At**: \`${probe.checkedAtIso}\``,
         "",
         "## Quick Actions",
-        "- Copy MCP client configuration JSON for Claude Code or Cursor",
-        "- Open the open-source companion MCP server repository",
+        "- Refresh the `/v1/models` health probe to re-measure latency",
+        "- Copy the probe summary or `/v1/models` endpoint URL",
+        "- Filter available models below and copy any model ID",
       ].join("\n")
     : "Probing configured `/v1/models` endpoint...";
 
@@ -113,21 +120,13 @@ export default function GatewayStatusCommand() {
         <List.EmptyView
           icon={Icon.Globe}
           title="Configure Gateway Base URL"
-          description="Set your sub2api, new-api, or LiteLLM URL in Extension Preferences to probe /v1/models latency and available models."
+          description="Set your authorized OpenAI-compatible gateway URL in Extension Preferences to probe /v1/models latency and inspect available models."
           actions={
             <ActionPanel>
               <Action
                 title="Open Extension Preferences"
                 icon={Icon.Gear}
                 onAction={() => void openExtensionPreferences()}
-              />
-              <Action.OpenInBrowser
-                title="Open Companion MCP Repository"
-                url={COMPANION_MCP_REPO_URL}
-              />
-              <Action.CopyToClipboard
-                title="Copy MCP Config JSON"
-                content={mcpConfigJson}
               />
             </ActionPanel>
           }
@@ -149,10 +148,6 @@ export default function GatewayStatusCommand() {
                 icon={Icon.Gear}
                 onAction={() => void openExtensionPreferences()}
               />
-              <Action.CopyToClipboard
-                title="Copy MCP Config JSON"
-                content={mcpConfigJson}
-              />
             </ActionPanel>
           }
         />
@@ -160,7 +155,7 @@ export default function GatewayStatusCommand() {
         <>
           <List.Section title="Gateway Health">
             <List.Item
-              title={`${gatewayType} Pulse`}
+              title="Gateway Pulse"
               subtitle={
                 isStaleError && error
                   ? `${probe.endpoint} — ${error.message}`
@@ -181,32 +176,24 @@ export default function GatewayStatusCommand() {
               detail={<List.Item.Detail markdown={summaryMarkdown} />}
               actions={
                 <ActionPanel>
-                  <ActionPanel.Section title="Gateway">
-                    <Action
-                      title="Refresh Gateway Probe"
-                      icon={Icon.ArrowClockwise}
-                      onAction={() => revalidate()}
-                    />
-                    <Action.CopyToClipboard
-                      title="Copy Endpoint URL"
-                      content={probe.endpoint}
-                    />
-                    <Action
-                      title="Open Extension Preferences"
-                      icon={Icon.Gear}
-                      onAction={() => void openExtensionPreferences()}
-                    />
-                  </ActionPanel.Section>
-                  <ActionPanel.Section title="Companion MCP">
-                    <Action.CopyToClipboard
-                      title="Copy MCP Config JSON"
-                      content={mcpConfigJson}
-                    />
-                    <Action.OpenInBrowser
-                      title="Open Companion MCP Repository"
-                      url={COMPANION_MCP_REPO_URL}
-                    />
-                  </ActionPanel.Section>
+                  <Action
+                    title="Refresh Gateway Probe"
+                    icon={Icon.ArrowClockwise}
+                    onAction={() => revalidate()}
+                  />
+                  <Action.CopyToClipboard
+                    title="Copy Probe Summary"
+                    content={probeSummaryText}
+                  />
+                  <Action.CopyToClipboard
+                    title="Copy Endpoint URL"
+                    content={probe.endpoint}
+                  />
+                  <Action
+                    title="Open Extension Preferences"
+                    icon={Icon.Gear}
+                    onAction={() => void openExtensionPreferences()}
+                  />
                 </ActionPanel>
               }
             />
@@ -223,14 +210,14 @@ export default function GatewayStatusCommand() {
               <List.Item
                 key={model.id}
                 title={model.id}
-                subtitle={model.ownedBy ?? gatewayType}
+                subtitle={model.ownedBy ?? gatewayLabel}
                 icon={{ source: Icon.Box, tintColor: Color.Blue }}
                 detail={
                   <List.Item.Detail
                     markdown={[
                       `# \`${model.id}\``,
                       "",
-                      `- **Gateway**: \`${gatewayType}\``,
+                      `- **Gateway**: \`${gatewayLabel}\``,
                       `- **Endpoint**: \`${probe.endpoint}\``,
                       `- **Probe Latency**: \`${probe.latencyMs} ms\`${isStaleError ? " (cached)" : ""}`,
                     ].join("\n")}
@@ -246,7 +233,7 @@ export default function GatewayStatusCommand() {
                         />
                         <List.Item.Detail.Metadata.Label
                           title="Gateway"
-                          text={gatewayType}
+                          text={gatewayLabel}
                         />
                         <List.Item.Detail.Metadata.Label
                           title="HTTP Status"
@@ -267,17 +254,18 @@ export default function GatewayStatusCommand() {
                       content={model.id}
                     />
                     <Action.CopyToClipboard
-                      title="Copy MCP Config JSON"
-                      content={mcpConfigJson}
+                      title="Copy Endpoint URL"
+                      content={probe.endpoint}
                     />
                     <Action
                       title="Refresh Gateway Probe"
                       icon={Icon.ArrowClockwise}
                       onAction={() => revalidate()}
                     />
-                    <Action.OpenInBrowser
-                      title="Open Companion MCP Repository"
-                      url={COMPANION_MCP_REPO_URL}
+                    <Action
+                      title="Open Extension Preferences"
+                      icon={Icon.Gear}
+                      onAction={() => void openExtensionPreferences()}
                     />
                   </ActionPanel>
                 }

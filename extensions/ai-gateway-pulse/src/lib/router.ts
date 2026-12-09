@@ -1,8 +1,29 @@
 export const OPENROUTER_MODELS_URL = "https://openrouter.ai/api/v1/models";
-export const COMPANION_MCP_REPO_URL =
-  "https://github.com/talkingape/llm-cost-router-mcp";
 
-export type GatewayType = "sub2api" | "new-api" | "litellm" | "custom";
+export type GatewayType = "openai-compatible" | "litellm" | "local" | "custom";
+
+export const DEFAULT_GATEWAY_TYPE: GatewayType = "openai-compatible";
+
+const GATEWAY_TYPE_LABELS: Record<GatewayType, string> = {
+  "openai-compatible": "OpenAI-Compatible",
+  litellm: "LiteLLM Proxy",
+  local: "Local OpenAI-Compatible",
+  custom: "Custom OpenAI-Compatible",
+};
+
+export function isGatewayType(value: unknown): value is GatewayType {
+  return (
+    typeof value === "string" &&
+    Object.prototype.hasOwnProperty.call(GATEWAY_TYPE_LABELS, value)
+  );
+}
+
+export function getGatewayTypeLabel(gatewayType: GatewayType): string {
+  return (
+    GATEWAY_TYPE_LABELS[gatewayType] ??
+    GATEWAY_TYPE_LABELS[DEFAULT_GATEWAY_TYPE]
+  );
+}
 
 export interface GatewayProbeOptions {
   baseUrl: string;
@@ -108,10 +129,6 @@ export interface RouteRecommendationNotFound {
 export type RouteRecommendation =
   RouteRecommendationFound | RouteRecommendationNotFound;
 
-export interface McpConfigOptions {
-  serverScriptPath?: string;
-}
-
 function roundTo(value: number, decimals: number): number {
   const factor = 10 ** decimals;
   return Math.round(value * factor) / factor;
@@ -147,7 +164,7 @@ export function normalizeModelsEndpoint(baseUrl: string): string {
 export async function probeOpenAiGateway(
   options: GatewayProbeOptions,
 ): Promise<GatewayProbeResult> {
-  const gatewayType: GatewayType = options.gatewayType ?? "sub2api";
+  const gatewayType: GatewayType = options.gatewayType ?? DEFAULT_GATEWAY_TYPE;
   const authConfigured = Boolean(
     options.apiKey && options.apiKey.trim().length > 0,
   );
@@ -564,30 +581,18 @@ export function recommendCostOptimalRoute(
   };
 }
 
-export function buildMcpClientConfigJson(
-  options: McpConfigOptions = {},
-): string {
-  const scriptPath =
-    options.serverScriptPath ?? "/path/to/llm-cost-router-mcp/mcp_server.py";
-  const config = {
-    mcpServers: {
-      "llm-cost-router": {
-        command: "python3",
-        args: [scriptPath],
-      },
-    },
-  };
-  return JSON.stringify(config, null, 2);
-}
-
-export function buildCompanionMcpMarkdown(): string {
+export function formatGatewayProbeSummary(probe: GatewayProbeResult): string {
+  const gatewayLabel = getGatewayTypeLabel(probe.gatewayType);
+  const statusLine = probe.ok
+    ? `Healthy (${probe.statusCode ?? 200} OK)`
+    : `Error (${probe.error ?? (probe.statusCode ? `HTTP ${probe.statusCode}` : "Unknown")})`;
   return [
-    "# Companion MCP Server (`llm-cost-router-mcp`)",
-    "",
-    "Open-source MIT companion MCP server (JSON-RPC 2.0 over `stdio`) for Claude Code, Cursor, and other MCP clients.",
-    "",
-    `- **Repository**: ${COMPANION_MCP_REPO_URL}`,
-    "- **Tools**: `probe_openai_gateway`, `list_free_high_context_models`, `recommend_cost_optimal_route`",
-    "- **Quickstart**: Clone the repository and point your MCP client to `mcp_server.py`.",
+    `${gatewayLabel} Gateway Pulse`,
+    `Status: ${statusLine}`,
+    `Endpoint: ${probe.endpoint}`,
+    `Latency: ${probe.latencyMs} ms`,
+    `Models Available: ${probe.modelCount}`,
+    `Bearer Auth Sent: ${probe.authConfigured ? "Yes (hidden)" : "No"}`,
+    `Checked At: ${probe.checkedAtIso}`,
   ].join("\n");
 }
