@@ -1,0 +1,93 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "something",
+  "title": "Something",
+  "description": "Search every indexed file on your Mac with typo-tolerant fuzzy matching, powered by a local daemon.",
+  "icon": "search-icon.png",
+  "platforms": [
+    "macOS"
+  ],
+  "author": "stoyan_malinin",
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "search-files",
+      "title": "Search Files (Fuzzy)",
+      "subtitle": "Something",
+      "icon": "search-icon.png",
+      "description": "Fuzzy search every file the daemon has indexed",
+      "mode": "view",
+      "keywords": [
+        "find",
+        "file",
+        "fuzzy"
+      ]
+    },
+    {
+      "name": "configure",
+      "title": "Configure Search",
+      "subtitle": "Something",
+      "icon": "config-search-icon.png",
+      "description": "Choose which folders the daemon indexes, what it leaves out, and how many results a query returns",
+      "mode": "view",
+      "keywords": [
+        "settings",
+        "config",
+        "index",
+        "exclude",
+        "include"
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "socketPath",
+      "title": "Daemon Socket",
+      "description": "Unix socket the daemon listens on",
+      "type": "textfield",
+      "required": false,
+      "default": "~/Library/Caches/something/daemon.sock",
+      "placeholder": "~/Library/Caches/something/daemon.sock"
+    },
+    {
+      "name": "configPath",
+      "title": "Daemon Config File",
+      "description": "The file the daemon keeps its config in. The extension only reads it; changes go through the daemon.",
+      "type": "textfield",
+      "required": false,
+      "default": "~/Library/Application Support/something/config.json",
+      "placeholder": "~/Library/Application Support/something/config.json"
+    },
+    {
+      "name": "limit",
+      "title": "Results per Search",
+      "description": "How many matches a search returns: a whole number, 1 or more (the daemon caps it at 1000). More results can make searching slower.",
+      "type": "textfield",
+      "required": false,
+      "default": "50",
+      "placeholder": "50"
+    }
+  ],
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "typecheck": "tsc --noEmit",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.14.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.10",
+    "@types/react": "^19.3.3",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2",
+    "typescript": "^5.9.3"
+  }
+}
