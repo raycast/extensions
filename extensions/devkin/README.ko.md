@@ -11,7 +11,7 @@ DevKin 앱 소개와 설치 방법은
 ## 요구 사항
 
 - Raycast가 설치된 macOS
-- URL 스킴 등록을 위해 한 번 이상 실행한 DevKin 앱
+- URL 스킴 등록을 위해 한 번 이상 실행한 DevKin 앱 (DevKin 2.x는 macOS 14 Sonoma 이상 필요)
 
 ## Commands
 

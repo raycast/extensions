@@ -11,7 +11,7 @@ For the DevKin app overview and installation instructions, see
 ## Requirements
 
 - macOS with Raycast installed
-- DevKin installed and opened once to register its URL scheme
+- DevKin installed and opened once to register its URL scheme (DevKin 2.x requires macOS 14 Sonoma or later)
 
 ## Commands
 
