@@ -6,6 +6,8 @@ Taskade is an AI-native workspace where Taskade Genesis turns one prompt into a 
 
 ## Setup
 
+You need a Taskade account.
+
 1. Sign in to Taskade and open **[Settings > API](https://www.taskade.com/settings/api)**.
 2. Create a personal access token. It starts with `tskdp_`.
 3. Paste the token into the **Personal Access Token** field in the extension preferences.
