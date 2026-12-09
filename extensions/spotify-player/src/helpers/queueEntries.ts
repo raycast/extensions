@@ -9,20 +9,32 @@
  */
 export type QueueNumbering = { base: number; uris: (string | null)[] };
 
+/**
+ * How many entries the queue moved forward from `previous` to `next`, or undefined when `next` doesn't carry on from
+ * `previous`, for example because a song was added in another app. Both list the item playing now, or null when
+ * nothing is, followed by the upcoming items. When more than one move lines up, as with a song queued several times,
+ * the smallest is taken: the queue moves forward one song at a time, so it has most likely moved the least.
+ */
+export function queueShift(previous: readonly (string | null)[], next: readonly (string | null)[]) {
+  for (let shift = 0; shift < previous.length; shift++) {
+    // Compare only where the lists overlap. Spotify returns about 20 upcoming items, so the new list can run past the
+    // end of the old one.
+    const overlap = Math.min(previous.length - shift, next.length);
+    if (overlap === 0) break;
+    let matches = true;
+    for (let n = 0; n < overlap && matches; n++) matches = previous[shift + n] === next[n];
+    if (matches) return shift;
+  }
+  return undefined;
+}
+
 /** `uris` lists the item playing now, or null when nothing is, followed by the upcoming items. */
 export function renumberQueue(previous: QueueNumbering | undefined, uris: (string | null)[]): QueueNumbering {
   if (!previous) return { base: 0, uris };
-  for (let shift = 0; shift < previous.uris.length; shift++) {
-    // Compare only where the lists overlap. Spotify returns about 20 upcoming items, so the new list can run past the
-    // end of the old one.
-    const overlap = Math.min(previous.uris.length - shift, uris.length);
-    if (overlap === 0) break;
-    let matches = true;
-    for (let n = 0; n < overlap && matches; n++) matches = previous.uris[shift + n] === uris[n];
-    if (matches) return { base: previous.base + shift, uris };
-  }
-  // The queue changed some other way, for example a song was added in another app. Start after every number the
-  // previous list used, so no new entry takes an old entry's number.
+  const shift = queueShift(previous.uris, uris);
+  if (shift !== undefined) return { base: previous.base + shift, uris };
+  // The queue changed some other way. Start after every number the previous list used, so no new entry takes an old
+  // entry's number.
   return { base: previous.base + previous.uris.length, uris };
 }
 

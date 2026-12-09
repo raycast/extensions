@@ -6,7 +6,7 @@ import { act, create } from "react-test-renderer";
 import { createRequire } from "node:module";
 // The fixture loader selects/transpiles current or baseline TypeScript at runtime.
 const loadSource = createRequire(import.meta.url);
-const { skipToQueueItem, skipsToReach } = loadSource("../api/skipToQueueItem.ts");
+const { skipToQueueItem, selectedPosition, followsSelectedCopy } = loadSource("../api/skipToQueueItem.ts");
 const TrackListItem = loadSource("../components/TrackListItem.tsx").default;
 const QueueCommand = loadSource("../queue.tsx").default;
 const { SpotifyScriptType } = loadSource("../helpers/script.ts");
@@ -18,6 +18,9 @@ async function settle() {
 }
 
 const uri = (id) => `spotify:track:${id}`;
+
+// The list as the user saw it: the playing item, then the upcoming ones.
+const listedOf = (state) => [state.current ?? null, ...state.queue];
 
 // A fake Spotify player. Skips move through the queue: `dropSkips` lists skips (1-based) the device ignores,
 // `failSkips` lists skips that fail with a network error, `skipBy` is how many songs one skip moves, and with
@@ -51,6 +54,8 @@ function player({
     played: [],
     isPlaying,
     stale: 0,
+    // How far into the playing song Spotify reports playback, in milliseconds.
+    progress: 60000,
     // The pause and resume commands Spotify carried out, in order.
     commands: [],
   };
@@ -74,7 +79,11 @@ function player({
     if (state.lookupFails) throw new Error("Fixture lookup failure");
     const reported = state.stale > 0 ? !state.isPlaying : state.isPlaying;
     if (state.stale > 0) state.stale--;
-    return { is_playing: reported, item: state.current ? { uri: state.current } : null };
+    return {
+      is_playing: reported,
+      progress_ms: state.current ? state.progress : undefined,
+      item: state.current ? { uri: state.current } : null,
+    };
   };
   client.putMePlayerPause = async () => {
     if (pauseDelayMs) await new Promise((r) => setTimeout(r, pauseDelayMs));
@@ -173,15 +182,38 @@ async function renderQueueItem(id, index, onPlay) {
   return { renderer, primary };
 }
 
-test("skipsToReach prefers the picked position and handles a moved or playing song", () => {
-  const queue = ["a", "b", "a", "c"].map((id) => ({ uri: uri(id) }));
-  assert.equal(skipsToReach(uri("now"), queue, uri("b"), 1), 2);
+test("selectedPosition finds the picked copy, follows a moved queue and refuses to guess", () => {
+  const list = (ids) => ids.split("").map((id) => (id === "-" ? null : uri(id)));
+  const listed = list("nabac");
+  // Unchanged: the position the user picked.
+  assert.equal(selectedPosition(listed, uri("b"), 2, listed), 2);
   // The same song queued twice plays from the copy the user picked.
-  assert.equal(skipsToReach(uri("now"), queue, uri("a"), 2), 3);
-  // The queue moved on since the list loaded, so the song is found where it is now.
-  assert.equal(skipsToReach(uri("now"), queue, uri("c"), 4), 4);
-  assert.equal(skipsToReach(uri("c"), [], uri("c"), 0), 0);
-  assert.equal(skipsToReach(uri("now"), queue, uri("gone"), 0), undefined);
+  assert.equal(selectedPosition(listed, uri("a"), 3, listed), 3);
+  // The queue moved on by one, so the second a is now one closer.
+  assert.equal(selectedPosition(list("abac"), uri("a"), 3, listed), 2);
+  // Moved on to the picked song itself: it's playing, so no skips.
+  assert.equal(selectedPosition(list("ac"), uri("a"), 3, listed), 0);
+  // Moved past the picked song.
+  assert.throws(() => selectedPosition(list("c"), uri("a"), 3, listed), /no longer in the queue/);
+  // Lists that can't be lined up: a song queued once is still found, one queued twice is refused.
+  // Another app put x at the front of the queue, so the lists can't be lined up.
+  const changed = list("nxabac");
+  assert.equal(selectedPosition(changed, uri("b"), 2, listed), 3);
+  assert.throws(() => selectedPosition(changed, uri("a"), 3, listed), /isn't clear which copy/);
+  assert.throws(() => selectedPosition(changed, uri("gone"), 1, listed), /no longer in the queue/);
+});
+
+test("followsSelectedCopy checks every song after the copy and copies still ahead", () => {
+  const list = (ids) => ids.split("").map(uri);
+  // Picked the second b of a,b,c,b,c,d with 4 skips: c,d should follow.
+  assert.equal(followsSelectedCopy(list("cd"), uri("b"), 4, list("cd")), true);
+  // Stopped on the first b: c,b,c,d follows. The next song matches, but the one after it doesn't.
+  assert.equal(followsSelectedCopy(list("cbcd"), uri("b"), 4, list("cd")), false);
+  // The picked copy was last, so there's nothing after it, but another copy is still ahead.
+  assert.equal(followsSelectedCopy(list("cb"), uri("b"), 4, []), false);
+  assert.equal(followsSelectedCopy([], uri("b"), 4, []), true);
+  // Spotify returned more songs than before: only the overlap is compared.
+  assert.equal(followsSelectedCopy(list("de"), uri("b"), 4, list("d")), true);
 });
 
 test("playing a queued song skips forward to it and keeps the rest of the queue", async () => {
@@ -285,14 +317,14 @@ test("a jump to a song queued twice checks which copy it stopped on", async () =
   resetStats();
   // b is queued twice and the second copy is picked.
   let state = player({ queue: ["a", "b", "c", "b", "d"] });
-  let jump = await skipToQueueItem(uri("b"), 3);
+  let jump = await skipToQueueItem(uri("b"), 3, listedOf(state));
   assert.equal(await jump.landed, "reached");
   assert.deepEqual(state.queue, [uri("d")]);
 
   // The device drops 2 of the 4 skips, so the first copy plays. The URI matches, but d doesn't come next.
   resetStats();
   state = player({ queue: ["a", "b", "c", "b", "d"], dropSkips: [3, 4] });
-  jump = await skipToQueueItem(uri("b"), 3);
+  jump = await skipToQueueItem(uri("b"), 3, listedOf(state));
   assert.equal(await jump.landed, "short");
   assert.equal(state.current, uri("b"));
   assert.deepEqual(state.queue, [uri("c"), uri("b"), uri("d")]);
@@ -654,5 +686,74 @@ test("a jump that passed the song is reported after Playing", async () => {
   assert.equal(toasts[0].title, "Playing");
   assert.equal(toasts.at(-1).title, "Went past the song you picked");
   assert.equal(toasts.at(-1).style, "failure");
+  await act(async () => renderer.unmount());
+});
+
+test("a jump to the second copy of a song still finds that copy after the queue moved on", async () => {
+  resetStats();
+  const state = player({ queue: ["a", "b", "c", "b", "d"] });
+  const listed = listedOf(state);
+  // The list loaded, then a started playing before Play was pressed on the second b.
+  state.current = state.queue.shift();
+  const { landed } = await skipToQueueItem(uri("b"), 3, listed);
+  assert.equal(await landed, "reached");
+  assert.equal(state.skips, 3);
+  assert.equal(state.current, uri("b"));
+  assert.deepEqual(state.queue, [uri("d")]);
+});
+
+test("a jump refuses to guess which copy when the queue changed some other way", async () => {
+  resetStats();
+  const state = player({ queue: ["a", "b", "c", "b", "d"] });
+  const listed = listedOf(state);
+  // Another app added x to the front of the queue, so the list can't be lined up with Spotify's.
+  state.queue.unshift(uri("x"));
+  await assert.rejects(skipToQueueItem(uri("b"), 3, listed), /queue changed/);
+  assert.equal(state.skips, 0);
+  // A song queued once is still found.
+  const { landed } = await skipToQueueItem(uri("c"), 2, listed);
+  assert.equal(await landed, "reached");
+  assert.equal(state.current, uri("c"));
+});
+
+test("a jump that stopped on an earlier copy is reported, even when the next song matches", async () => {
+  resetStats();
+  // The second b is picked. With 2 of its 4 skips missed, the first b plays, also followed by c.
+  let state = player({ queue: ["a", "b", "c", "b", "c", "d"], dropSkips: [3, 4] });
+  let jump = await skipToQueueItem(uri("b"), 3, listedOf(state));
+  assert.equal(await jump.landed, "short");
+  assert.equal(state.current, uri("b"));
+
+  // The picked copy is the last song, so no song after it can tell the copies apart.
+  resetStats();
+  state = player({ queue: ["a", "b", "c", "b"], dropSkips: [3, 4] });
+  jump = await skipToQueueItem(uri("b"), 3, listedOf(state));
+  assert.equal(await jump.landed, "short");
+});
+
+test("the list moves on when the same song plays twice in a row, and clears when playback ends", async () => {
+  resetStats();
+  const state = player({ queue: ["now", "a", "b"] });
+  const { renderer, nowPlaying } = await openQueue();
+  const upcoming = () =>
+    renderer.root
+      .findAllByType("List.Section")
+      .find((section) => section.props.title === "Next Up")
+      .findAllByType("List.Item")
+      .map((item) => item.props.title);
+  assert.deepEqual(upcoming(), [uri("now"), uri("a"), uri("b")]);
+  // The song ends and its second copy starts from the beginning. The playing song looks the same.
+  state.current = state.queue.shift();
+  state.progress = 1000;
+  await wait(5200);
+  await settle();
+  assert.deepEqual(upcoming(), [uri("a"), uri("b")]);
+  assert.equal(nowPlaying().props.title, uri("now"));
+  // Playback ends, and nothing is left playing or queued.
+  state.current = undefined;
+  state.queue = [];
+  await wait(5200);
+  await settle();
+  assert.equal(renderer.root.findAllByType("List.Section").length, 0);
   await act(async () => renderer.unmount());
 });

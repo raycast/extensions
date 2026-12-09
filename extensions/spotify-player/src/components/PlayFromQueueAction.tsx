@@ -7,6 +7,9 @@ import { getErrorMessage } from "../helpers/getError";
 export type QueuePosition = {
   // The item's position among the upcoming items the user is looking at, or "playing" for the item playing now.
   index: number | "playing";
+  // The list the user is looking at: the item playing, or null, followed by the upcoming items. It tells a song queued
+  // more than once apart from its other copies if the queue moved on before Play was pressed.
+  listed?: (string | null)[];
   // Called after Spotify moved through the queue, so the list can reload.
   onPlay: () => void;
   // For the item playing now: whether playback is paused, and a way to show the new state while Spotify changes it.
@@ -83,7 +86,7 @@ async function showBusy() {
 
 // Plays a song from the queue by skipping forward to it, so the rest of the queue stays in place.
 export function PlayFromQueueAction({ uri, ...position }: PlayFromQueueActionProps) {
-  const { index, onPlay } = position;
+  const { index, onPlay, listed } = position;
   const { closeWindowOnAction } = getPreferenceValues<ExtensionPreferences>();
 
   if (index === "playing") return <TogglePlaybackAction {...position} />;
@@ -101,7 +104,7 @@ export function PlayFromQueueAction({ uri, ...position }: PlayFromQueueActionPro
 
     try {
       if (!uri) throw new Error("Spotify can't play this item from the queue");
-      const { landed } = await skipToQueueItem(uri, index);
+      const { landed } = await skipToQueueItem(uri, index, listed);
 
       // Report success as soon as the skips are sent, then check the song in the background. Only a wrong song is
       // reported. A failed check says nothing about the skips, so it stays quiet.

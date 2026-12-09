@@ -4,8 +4,9 @@ import { getPlaybackState } from "./getPlaybackState";
 import { pause } from "./pause";
 import { play } from "./play";
 
-// Whether playback is paused, and the song or episode Spotify is on.
-export type PlayerState = { isPaused: boolean; uri?: string };
+// Whether playback is paused, the song or episode Spotify is on and how far into it, in milliseconds. With nothing
+// playing, playback counts as paused and there's no song.
+export type PlayerState = { isPaused: boolean; uri?: string; progressMs?: number };
 
 // How often and how many times to check that Spotify reports a pause or resume. The first check runs right away.
 const CHECK_INTERVAL_MS = 250;
@@ -13,10 +14,11 @@ const CHECK_ATTEMPTS = 8;
 
 export async function getPlayerState(): Promise<PlayerState | undefined> {
   const state = await getPlaybackState();
-  if (!state) return undefined;
+  // Spotify answers with no content when nothing is playing.
+  if (!state) return { isPaused: true };
   // The generated item type can't be narrowed to a track or episode, so read only the URI.
   const item = state.item as { uri?: string } | null | undefined;
-  return { isPaused: state.is_playing === false, uri: item?.uri ?? undefined };
+  return { isPaused: state.is_playing === false, uri: item?.uri ?? undefined, progressMs: state.progress_ms };
 }
 
 // Spotify can report the old state for a moment after a pause or resume, so wait until it reports the new one.

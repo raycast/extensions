@@ -8,8 +8,12 @@ import { NowPlayingState } from "./components/nowPlayingAccessory";
 import { useQueue } from "./hooks/useQueue";
 import { usePlayerState } from "./hooks/usePlayerState";
 import { QueueItem } from "./api/getQueue";
+import { PlayerState } from "./api/getPlayerState";
 import { getErrorMessage } from "./helpers/getError";
 import { queueEntryOf, QueueNumbering, queueRowId, renumberQueue } from "./helpers/queueEntries";
+
+// How far back the playing song's progress has to go between two checks to count as starting over.
+const RESTART_MS = 3000;
 
 // Play skips forward to an upcoming item instead of replacing the queue with it.
 function QueueListItem({
@@ -40,15 +44,24 @@ function Queue() {
     playerRevalidate();
   };
 
-  // The playback state refreshes on its own. Each time it shows a different song than the list, including when the
-  // list shows nothing playing, the queue moved on, so reload it. A reload that came back out of date is retried at
-  // the next refresh. Only one reload runs at a time.
+  // The playback state refreshes on its own. The queue moved on, so reload it, each time the state shows a different
+  // song than the list, including nothing when the list shows a song or the other way around, and when the same song
+  // starts over, as when the next copy of a song queued twice in a row begins. A reload that came back out of date is
+  // retried at the next refresh. Only one reload runs at a time, and a failed lookup changes nothing.
   const latestQueue = useRef({ queueData, queueIsLoading, queueRevalidate });
   latestQueue.current = { queueData, queueIsLoading, queueRevalidate };
+  const comparedState = useRef<PlayerState | undefined>(undefined);
   useEffect(() => {
-    const playingUri = playerState?.uri;
     const { queueData, queueIsLoading, queueRevalidate } = latestQueue.current;
-    if (playingUri && !queueIsLoading && playingUri !== queueData?.current?.uri) queueRevalidate();
+    // Keep the state last compared while a reload runs, so a restart seen meanwhile is still caught next time.
+    if (!playerState || queueIsLoading) return;
+    const previous = comparedState.current;
+    comparedState.current = playerState;
+    const restarted =
+      previous?.uri !== undefined &&
+      previous.uri === playerState.uri &&
+      (playerState.progressMs ?? 0) + RESTART_MS < (previous.progressMs ?? 0);
+    if (restarted || playerState.uri !== queueData?.current?.uri) queueRevalidate();
   }, [playerState]);
 
   // Number the rows so each keeps its ID as the queue moves up. Renumbering the same list again keeps the numbers.
@@ -142,7 +155,7 @@ function Queue() {
             id={upcomingIds[i]}
             item={item}
             key={queueEntryOf(upcomingIds[i])}
-            queuePosition={{ index: i, onPlay: reload }}
+            queuePosition={{ index: i, onPlay: reload, listed: numbering.uris }}
           />
         ))}
       </List.Section>
