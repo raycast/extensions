@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Color, Detail, Icon, List, Toast, showToast, Keyboard } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { runAppleScript, usePromise } from "@raycast/utils";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
@@ -41,15 +41,15 @@ const CANDIDATES = [
 class NotInstalled extends Error {}
 
 // Asks macOS where Appling is, for a copy kept outside the Applications folders.
-function appPath(): Promise<string> {
+async function appPath(): Promise<string> {
   const script = `ObjC.import("AppKit");
     const url = $.NSWorkspace.sharedWorkspace.URLForApplicationWithBundleIdentifier("com.marquiseworks.appling");
     url.isNil() ? "" : url.path.js`;
-  return new Promise((resolve) => {
-    execFile("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { timeout: 5_000 }, (error, stdout) =>
-      resolve(error ? "" : stdout.trim()),
-    );
-  });
+  try {
+    return (await runAppleScript(script, [], { language: "JavaScript", timeout: 5_000 })).trim();
+  } catch {
+    return "";
+  }
 }
 
 // The usual places first; then wherever macOS says Appling is.
