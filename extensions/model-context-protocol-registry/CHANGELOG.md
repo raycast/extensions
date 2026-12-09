@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add StaticBox MCP Server] - {PR_MERGE_DATE}
+
+- Add StaticBox to the official registry to test authorized web apps in hosted Chrome and resume the same browser across tasks. Raycast connects directly over HTTP with OAuth. Other clients can use the `mcp-remote` fallback.
+
 ## [Add Node4 MCP Server] - 2026-12-08
 
 - Add Node4 to the official registry: ask about a Node4 proxy account (connection limits, bandwidth, proxies and logins, health checks, renewals and invoices) and get connection strings with targeting. Hosted Streamable HTTP server at https://node4.io/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
