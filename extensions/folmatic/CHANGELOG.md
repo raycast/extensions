@@ -1,6 +1,6 @@
 # Folmatic Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-09
 
 - One command, **Folmatic**, reaches every feature: type a feature and its arguments (`fav dow`, `open ~/Code`, `search readme in ~/Code`) and it runs at once, or browse the menu of features.
 - Lists of the open tabs, recent folders, favorites, tab sets, recent downloads, saved searches, tags, the current selection, new-file templates, the Collection, servers, pane layouts, Batch Rename and Image Converter presets, Automation rules, Settings sections and the YAML settings files, all read live from the app's own files.
