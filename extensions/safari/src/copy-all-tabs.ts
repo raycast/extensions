@@ -7,10 +7,14 @@ import { plural } from "./utils";
 const escapeHtml = (text: string) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
+const markdownText = (text: string) => text.replace(/[\\[\]]/g, "\\$&");
+
+const markdownUrl = (url: string) => url.replace(/\(/g, "%28").replace(/\)/g, "%29").replace(/ /g, "%20");
+
 export const urlList = (tabs: LocalTab[]) => tabs.map((tab) => tab.url).join("\n");
 
 export const linkList = (tabs: LocalTab[]): Clipboard.Content => ({
-  text: tabs.map((tab) => `- [${tab.title || tab.url}](${tab.url})`).join("\n"),
+  text: tabs.map((tab) => `- [${markdownText(tab.title || tab.url)}](${markdownUrl(tab.url)})`).join("\n"),
   html: `<ul>${tabs.map((tab) => `<li><a href="${escapeHtml(tab.url)}">${escapeHtml(tab.title || tab.url)}</a></li>`).join("")}</ul>`,
 });
 
