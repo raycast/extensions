@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.8.0] - {PR_MERGE_DATE}
+## [1.8.0] - 2026-12-09
 
 ARC Raiders 2.9 (Flickering Flames Part Two) support and MetaForge quest data sync.
 
