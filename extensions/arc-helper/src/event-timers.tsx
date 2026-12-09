@@ -17,6 +17,26 @@ interface EventWithStatus extends EventTimer {
 
 const UPCOMING_WINDOW_MINUTES = 60;
 
+/** What new map conditions do, from Embark's patch notes. Others need no explanation in-app. */
+const CONDITION_NOTES: Record<string, string> = {
+  Ceasefire:
+    "Raiders can't damage each other, but ARC threats are more dangerous. One map always has a Ceasefire, rotating between all maps.",
+  Snowblind:
+    "Pendola Pass only. Milder cold than Cold Snap and no wind shield drain, but visibility is reduced and the map shows only your immediate surroundings. Locked Storm Huts need Storm Hut Override Codes found in the snow.",
+};
+
+type Filter = { kind: "all" } | { kind: "map" | "event"; value: string };
+
+function parseFilter(value: string): Filter {
+  const [kind, ...rest] = value.split(":");
+  return kind === "map" || kind === "event" ? { kind, value: rest.join(":") } : { kind: "all" };
+}
+
+function matchesFilter(event: EventTimer, filter: Filter): boolean {
+  if (filter.kind === "all") return true;
+  return filter.kind === "map" ? event.map === filter.value : event.name === filter.value;
+}
+
 const STATUS: Record<EventStatus, { section: string; label: string; detail: string; color: Color }> = {
   active: { section: "Active Now", label: "Active", detail: "ACTIVE NOW", color: Color.Green },
   upcoming: { section: "Starting Soon", label: "Soon", detail: "Starting soon", color: Color.Yellow },
@@ -80,7 +100,7 @@ function EventDetail({
 ![Icon](${event.icon})
 
 **Map:** ${event.map}
-
+${CONDITION_NOTES[event.name] ? `\n> ${CONDITION_NOTES[event.name]}\n` : ""}
 ---
 
 ## Event Time
@@ -133,7 +153,7 @@ function accessoriesFor(event: EventWithStatus): List.Item.Accessory[] {
 }
 
 export default function EventTimers() {
-  const [mapFilter, setMapFilter] = useState<string>("all");
+  const [filterValue, setFilterValue] = useState<string>("all");
   const now = useNow();
 
   const { isLoading, data, revalidate } = useFetch<EventsScheduleResponse>(API.eventsSchedule, {
@@ -144,28 +164,35 @@ export default function EventTimers() {
   const events = data?.data ?? [];
   const region = data?.region ? data.region.charAt(0).toUpperCase() + data.region.slice(1) : undefined;
   const maps = [...new Set(events.map((event) => event.map))].sort();
+  const eventNames = [...new Set(events.map((event) => event.name))].sort();
 
   const groups = useMemo(() => {
+    const filter = parseFilter(filterValue);
     const visible = events
-      .filter((event) => event.endTime > now && (mapFilter === "all" || event.map === mapFilter))
+      .filter((event) => event.endTime > now && matchesFilter(event, filter))
       .map((event) => withStatus(event, now))
       .sort((a, b) => a.startTime - b.startTime);
     return (Object.keys(STATUS) as EventStatus[]).map((status) => ({
       status,
       events: visible.filter((event) => event.status === status),
     }));
-  }, [events, mapFilter, now]);
+  }, [events, filterValue, now]);
 
   return (
     <List
       isLoading={isLoading}
       searchBarPlaceholder="Search events..."
       searchBarAccessory={
-        <List.Dropdown tooltip="Filter by Map" value={mapFilter} onChange={setMapFilter}>
-          <List.Dropdown.Item title="All Maps" value="all" />
+        <List.Dropdown tooltip="Filter by Map or Event" value={filterValue} onChange={setFilterValue}>
+          <List.Dropdown.Item title="All Events" value="all" />
           <List.Dropdown.Section title="Maps">
             {maps.map((map) => (
-              <List.Dropdown.Item key={map} title={map} value={map} />
+              <List.Dropdown.Item key={map} title={map} value={`map:${map}`} />
+            ))}
+          </List.Dropdown.Section>
+          <List.Dropdown.Section title="Events">
+            {eventNames.map((name) => (
+              <List.Dropdown.Item key={name} title={name} value={`event:${name}`} />
             ))}
           </List.Dropdown.Section>
         </List.Dropdown>

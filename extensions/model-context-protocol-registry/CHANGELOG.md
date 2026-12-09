@@ -1,8 +1,40 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Neuro Home and NeurLead AI CRM MCP Servers] - {PR_MERGE_DATE}
+## [Add Node4 MCP Server] - 2026-12-08
 
-- Add Neuro Home (book, track, move or cancel a home repair or handyman visit from your AI assistant) and NeurLead AI CRM (run a home-service business CRM from your AI assistant) to the official registry. Both are hosted Streamable HTTP servers with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+- Add Node4 to the official registry: ask about a Node4 proxy account (connection limits, bandwidth, proxies and logins, health checks, renewals and invoices) and get connection strings with targeting. Hosted Streamable HTTP server at https://node4.io/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Visdenda Free MCP Server] - 2026-12-08
+
+- Add Visdenda Free to the official registry: anonymous SEO MCP over remote Streamable HTTP with no auth, plus a stdio bridge via `npx @visdenda/mcp-free-bridge`. Hosted remote Streamable HTTP server at https://visdenda.com/v1/mcp/free with a direct HTTP connection in Raycast and the bridge as the local fallback for other clients.
+
+## [Add BadgeBeacon MCP Server] - 2026-12-08
+
+- Add BadgeBeacon to the official registry: verify certificates, validate Open Badges, and issue Ed25519-signed digital credentials. Hosted remote MCP server at https://api.badgebeacon.com/api/mcp with a direct HTTP connection in Raycast and an `@badgebeacon/mcp` (npx) fallback for other clients. Free 14-day trial (10 certificates, no credit card); Starter $99/year (200/year); Core $19/month (200/month); no free tier.
+
+## [Update Glasp entry] - 2026-12-08
+
+- Glasp: saving pages to bookmarks is now a separate checkbox on the consent screen (starts ticked only for ChatGPT), and reading chats is another.
+
+## [Add Agent Desk MCP Server] - 2026-12-08
+
+- Add Agent Desk by Yellow Stake to the official registry. It gives U.S. insurance agencies source-cited contact checks for manual calls, autodialed calls, and texts. Hosted Streamable HTTP with a direct connection in Raycast and an mcp-remote fallback for other clients.
+
+## [Add Trustline Sign MCP Server] - 2026-12-08
+
+- Add Trustline Sign to the official registry: e-signature for AI agents and people. Hosted Streamable HTTP server at https://trustline.app/api/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration) or an API key in the `Authorization` header, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Spatial Compiler MCP Server] - 2026-12-08
+
+- Add Spatial Compiler to the official registry: a hosted compiler that returns engine-ready 3D from a .spc.toml spec for Godot, three.js, Unity, and Unreal, including games, robotics, and ecommerce. Hosted Streamable HTTP server at https://spatialcompiler.dev/mcp with OAuth sign-in or an API key, a direct HTTP connection in Raycast and an mcp-remote fallback for other clients. Get Free API Key at https://console.appliedmanifold.com.
+
+## [Add Fastero MCP Server] - 2026-12-08
+
+- Add Fastero to the official registry: dashboards, Streamlit apps and scheduled notebooks built on your own databases, which your team opens with their own login. Hosted Streamable HTTP server at https://api.fastero.com/api/v1/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Aient Security Advisories] - 2026-12-08
+
+- Add a public, read-only MCP server for dependency advisories and CVE lookup. It connects over Streamable HTTP without credentials.
 
 ## [Add Global Database MCP Server] - 2026-12-08
 

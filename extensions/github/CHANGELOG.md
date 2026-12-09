@@ -1,5 +1,15 @@
 # GitHub Changelog
 
+## [Pull Request Checkout from Forks, Safer Commands and Updated Dependencies] - 2026-12-09
+
+- Check Out Pull Request now works for pull requests from forks, and lets you pick the tool: Git (the default, using your existing git credentials) checks out the pull request's current commit on a detached HEAD; the GitHub CLI creates a local branch.
+- Git and `open` commands no longer go through a shell, so a branch name or folder path containing shell characters or spaces can't break them or run commands.
+- Check Out Pull Request failures offer Copy Error.
+- Clone and Open is now ⌘⌥O, so it no longer shares ⌘⌥C with Copy Name with Owner.
+- Open in Web IDE no longer lists Glitch, which stopped hosting projects and now redirects to its blog.
+- Replit opens at replit.com instead of the old repl.it address.
+- Update to Raycast API 2.15 and @raycast/utils 2.3, and drop `node-fetch`; resolves 43 of 51 dependency audit findings, including both critical ones.
+
 ## [Fix Notification Links] - 2026-12-08
 
 - Notifications: Open the repository's web page instead of a GitHub API URL for notifications without a subject link, and open repository invitations and Dependabot alerts on their own pages (#16096).

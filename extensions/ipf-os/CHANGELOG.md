@@ -1,5 +1,12 @@
 # iPF OS Changelog
 
+## [Appearance and ticket feedback] - 2026-12-09
+
+- Add separate iPF OS icons for light and dark themes.
+- Prevent repeated ticket submissions while a save is pending, and keep the form filled when saving fails.
+- Show pending and confirmed comments, and let users edit and retry a comment after a failed save.
+- Clarify that new comments are visible to everyone who can read the ticket.
+
 ## [Meal reminders and planning status] - 2026-12-06
 
 - Add optional Friday desktop reminders on macOS for open meal plans, with snooze and an action to resume a draft.
