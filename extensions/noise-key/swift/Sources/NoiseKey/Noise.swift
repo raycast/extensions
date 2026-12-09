@@ -24,11 +24,13 @@ func toggleNoise() throws -> String {
     guard AXIsProcessTrusted() else { throw NoiseError.message("Allow Accessibility for this app (or Raycast) in System Settings → Privacy & Security.") }
     guard let cc = NSRunningApplication.runningApplications(withBundleIdentifier:"com.apple.controlcenter").first else { throw NoiseError.message("Control Center not running.") }
     let app = AXUIElementCreateApplication(cc.processIdentifier)
-    let bars = ["AXExtrasMenuBar", "AXMenuBar"].compactMap { key -> AXUIElement? in
-        guard let value = attr(app, key), CFGetTypeID(value as CFTypeRef) == AXUIElementGetTypeID() else { return nil }
+    // macOS 27 hosts menu extras in MenuBarAgent; the panel still belongs to Control Center.
+    let hosts = (NSRunningApplication.runningApplications(withBundleIdentifier:"com.apple.MenuBarAgent").map { AXUIElementCreateApplication($0.processIdentifier) }) + [app]
+    let bars = hosts.flatMap { host in ["AXExtrasMenuBar", "AXMenuBar"].compactMap { key -> AXUIElement? in
+        guard let value = attr(host, key), CFGetTypeID(value as CFTypeRef) == AXUIElementGetTypeID() else { return nil }
         return (value as! AXUIElement)
-    }
-    guard let sound = (bars.flatMap { tree($0) } + tree(app)).first(where: {
+    } }
+    guard let sound = (bars.flatMap { tree($0) } + hosts.flatMap { tree($0) }).first(where: {
         str($0,"AXIdentifier") == "com.apple.menuextra.sound"
     }) else { throw NoiseError.message("Sound menu unavailable. Enable Sound in System Settings → Menu Bar.") }
     func content() -> [AXUIElement] { tree(app) + (attr(app,"AXWindows") as? [AXUIElement] ?? []).flatMap { tree($0) } }
