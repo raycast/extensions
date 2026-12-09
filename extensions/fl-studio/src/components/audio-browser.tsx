@@ -229,7 +229,11 @@ export function AudioBrowser({ scopeProject }: AudioBrowserProps = {}) {
       searchBarAccessory={
         showDropdown ? (
           <List.Dropdown tooltip="Filter Audio Files" value={activeFilter} onChange={setFilter}>
-            <List.Dropdown.Item title={isScoped ? "All Formats" : "All Locations"} value={ALL_LOCATIONS} />
+            <List.Dropdown.Item
+              title={isScoped ? "All Formats" : "All Locations"}
+              icon={Icon.AppWindowGrid2x2}
+              value={ALL_LOCATIONS}
+            />
             {!isScoped && audioLocations.length > 0 && (
               <List.Dropdown.Section title="Locations">
                 {audioLocations.map((location) => (

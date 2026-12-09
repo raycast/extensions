@@ -3,6 +3,9 @@ import { open, stat } from "node:fs/promises";
 import { isDataless } from "./dataless.js";
 
 const MAX_READ_BYTES = 512 * 1024;
+// FL Studio 2024+ (24/25/26) emits event ID 172 (0xAC) in the DWORD range with a 3-byte payload.
+// Reading 4 bytes consumes the next event ID and desyncs the rest of the FLP stream.
+const SHORT_DWORD_EVENTS = new Set([172]);
 const TEXT_EVENTS = {
   194: "title",
   195: "comment",
@@ -67,7 +70,7 @@ function parseFlp(buffer: Buffer, fileSize: number): FlpMetadata | null {
     const id = buffer[pos++];
     let length: number;
     if (id < 192) {
-      length = id < 64 ? 1 : id < 128 ? 2 : 4;
+      length = id < 64 ? 1 : id < 128 ? 2 : SHORT_DWORD_EVENTS.has(id) ? 3 : 4;
     } else {
       length = 0;
       // Variable-length event sizes use up to five little-endian base-128 bytes.

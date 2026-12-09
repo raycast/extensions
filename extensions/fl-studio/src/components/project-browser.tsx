@@ -72,6 +72,7 @@ function ProjectDetail({ project }: { project: ProjectView }) {
   const Label = List.Item.Detail.Metadata.Label;
   const TagList = List.Item.Detail.Metadata.TagList;
   const fields = [
+    ["BPM", metadata?.bpm ? String(metadata.bpm) : undefined],
     ["FL Studio Version", metadata?.flVersion],
     ["Title", metadata?.title],
     ["Artist", metadata?.artist],

@@ -1,4 +1,14 @@
-import { Action, ActionPanel, Clipboard, Icon, Keyboard, List, showToast, Toast } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Clipboard,
+  getDefaultApplication,
+  Icon,
+  Keyboard,
+  List,
+  showToast,
+  Toast,
+} from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { readdir, stat } from "node:fs/promises";
 import { extname, join } from "node:path";
@@ -9,6 +19,10 @@ import { compareBySort, DEFAULT_PROJECT_SORT, type ProjectSort } from "../lib/pr
 import { formatFileSize, openProject } from "../utils.js";
 
 const IS_WINDOWS = process.platform === "win32";
+
+async function safeGetDefaultApplication(path: string) {
+  return getDefaultApplication(path).catch(() => undefined);
+}
 
 type ContentEntry = {
   id: string;
@@ -54,6 +68,7 @@ async function runAction(action: () => Promise<void>, failure: string, success?:
 
 export function ProjectContents({ directory, title }: { directory: string; title: string }) {
   const [sort, setSort] = useState<ProjectSort>(DEFAULT_PROJECT_SORT);
+  const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const { data, isLoading, error, revalidate } = usePromise(listDirectoryContents, [directory]);
 
   const sortedEntries = useMemo(() => {
@@ -62,6 +77,16 @@ export function ProjectContents({ directory, title }: { directory: string; title
     const files = entries.filter((entry) => !entry.isDirectory).toSorted((a, b) => compareBySort(a, b, sort));
     return { folders, files };
   }, [data, sort]);
+
+  const selectedFile = useMemo(() => {
+    const allEntries = [...sortedEntries.folders, ...sortedEntries.files];
+    const selected = allEntries.find((entry) => entry.id === selectedItemId) ?? allEntries[0];
+    return selected && !selected.isDirectory ? selected : undefined;
+  }, [sortedEntries, selectedItemId]);
+
+  const { data: defaultApp } = usePromise(safeGetDefaultApplication, [selectedFile?.path ?? ""], {
+    execute: selectedFile !== undefined,
+  });
 
   const refresh = (
     <Action
@@ -75,6 +100,9 @@ export function ProjectContents({ directory, title }: { directory: string; title
   const renderEntry = (entry: ContentEntry) => {
     const isFlp = !entry.isDirectory && entry.extension === ".flp";
     const isAudio = !entry.isDirectory && AUDIO_FILE_EXTENSIONS.has(entry.extension);
+    const resolvedDefaultApp = entry.id === selectedFile?.id ? defaultApp : undefined;
+    const openDefaultTitle = resolvedDefaultApp ? `Open in ${resolvedDefaultApp.name}` : "Open in Default App";
+    const openDefaultIcon = resolvedDefaultApp ? { fileIcon: resolvedDefaultApp.path } : Icon.AppWindow;
 
     return (
       <List.Item
@@ -124,12 +152,12 @@ export function ProjectContents({ directory, title }: { directory: string; title
                       runAction(() => Clipboard.copy({ file: entry.path }), "Could not copy file", "Copied file")
                     }
                   />
-                  <Action.Open title="Open in Default App" target={entry.path} />
+                  <Action.Open title={openDefaultTitle} icon={openDefaultIcon} target={entry.path} />
                   <Action.ToggleQuickLook shortcut={Keyboard.Shortcut.Common.ToggleQuickLook} />
                 </>
               ) : (
                 <>
-                  <Action.Open title="Open in Default App" target={entry.path} />
+                  <Action.Open title={openDefaultTitle} icon={openDefaultIcon} target={entry.path} />
                   <Action
                     title="Copy File"
                     icon={Icon.Clipboard}
@@ -142,6 +170,7 @@ export function ProjectContents({ directory, title }: { directory: string; title
               )}
             </ActionPanel.Section>
             <ActionPanel.Section title="File">
+              {!entry.isDirectory && <Action.OpenWith path={entry.path} shortcut={Keyboard.Shortcut.Common.OpenWith} />}
               <Action.ShowInFinder path={entry.path} title={IS_WINDOWS ? "Show in Explorer" : "Show in Finder"} />
               <Action.CopyToClipboard title="Copy Path" content={entry.path} />
             </ActionPanel.Section>
@@ -158,7 +187,12 @@ export function ProjectContents({ directory, title }: { directory: string; title
   const hasEntries = sortedEntries.folders.length > 0 || sortedEntries.files.length > 0;
 
   return (
-    <List isLoading={isLoading} navigationTitle={title} searchBarPlaceholder={`Search ${title}`}>
+    <List
+      isLoading={isLoading}
+      navigationTitle={title}
+      searchBarPlaceholder={`Search ${title}`}
+      onSelectionChange={setSelectedItemId}
+    >
       {!isLoading && (error || !hasEntries) && (
         <List.EmptyView
           icon={error ? Icon.Warning : Icon.Folder}
