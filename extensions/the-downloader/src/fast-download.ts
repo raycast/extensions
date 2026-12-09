@@ -386,7 +386,7 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
     audioFormat: config.audioFormat,
   });
   const outputTemplate = outputTemplateIn(downloadPath);
-  const extras = getVideoExtras();
+  const extras = getVideoExtras(url);
   if (extras.cookieWarning) {
     return showToast({
       style: Toast.Style.Failure,

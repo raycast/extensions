@@ -116,6 +116,30 @@ export function needsJsRuntime(url: string): boolean {
   return isYouTube(url);
 }
 
+/** True for Instagram links (instagram.com and its subdomains). */
+export function isInstagram(url: string): boolean {
+  return matches(hostnameOf(url), ["instagram.com"]);
+}
+
+/**
+ * A reel or IGTV video, also under the account's name (`/<user>/reel/<id>`):
+ * the links yt-dlp's Instagram extractor reads, minus the reels audio page.
+ */
+const INSTAGRAM_VIDEO_PATH = /^\/(?:[^/]+\/)?(?:reels?|tv)\/(?!audio\/)[^/]+/;
+
+/**
+ * True for an Instagram link that is always a video. A post (`/p/`) can be
+ * photos, and a profile or story is many items: those stay with gallery-dl.
+ */
+function isInstagramVideo(url: string): boolean {
+  if (!isInstagram(url)) return false;
+  try {
+    return INSTAGRAM_VIDEO_PATH.test(new URL(normalizeUrl(url)).pathname);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * True for a link into Spotify's player (open.spotify.com). The Downloader
  * refuses these: it does not download from Spotify, and it no longer looks a
@@ -145,6 +169,7 @@ export const SPOTIFY_UNSUPPORTED = `${SPOTIFY_REFUSAL.title}. ${SPOTIFY_REFUSAL.
  */
 export function detectSource(url: string): SourceType {
   const host = hostnameOf(url);
+  if (isInstagramVideo(url)) return "video";
   if (isPinterest(host)) return "gallery";
   if (matches(host, GALLERY_DOMAINS)) return "gallery";
   if (matches(host, VIDEO_DOMAINS)) return "video";

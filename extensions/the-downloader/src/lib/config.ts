@@ -1,5 +1,6 @@
 import { getPreferenceValues } from "@raycast/api";
 import { resolveVideoBrowser } from "./browsers.js";
+import { isInstagram } from "./detect.js";
 import { SponsorCut, parseSponsorCut } from "./sponsorblock.js";
 
 export { videoFormatSelector } from "./video-format.js";
@@ -39,9 +40,15 @@ export type VideoExtras = {
   forceIpv4: boolean;
 };
 
-export function getVideoExtras(): VideoExtras {
+/**
+ * The yt-dlp options for downloading `url`. An Instagram reel gets the login
+ * Cookies from Browser gives Instagram (gallery-dl's, which reels used before
+ * they went to yt-dlp) even with Video: Browser Cookies off.
+ */
+export function getVideoExtras(url?: string): VideoExtras {
   const prefs = getPreferenceValues<ExtensionPreferences>();
-  const browser = prefs.videoCookies
+  const useLogin = prefs.videoCookies || (url !== undefined && isInstagram(url));
+  const browser = useLogin
     ? resolveVideoBrowser(prefs.cookiesFromBrowser ?? "", prefs.cookiesFromBrowserCustom)
     : undefined;
   return {

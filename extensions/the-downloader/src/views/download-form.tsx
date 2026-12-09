@@ -377,7 +377,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     async (u: string, fetchIt: boolean): Promise<{ url: string; video?: Video; error?: Error } | undefined> => {
       if (!fetchIt) return undefined;
       const denoPath = getDenoPath();
-      const cookiesFromBrowser = detectSource(u) === "video" ? getVideoExtras().cookiesFromBrowser : undefined;
+      const cookiesFromBrowser = detectSource(u) === "video" ? getVideoExtras(u).cookiesFromBrowser : undefined;
       try {
         if (isYouTube(u)) {
           const cooldown = await checkYouTubeCooldown({ url: u, cookiesFromBrowser });
@@ -472,7 +472,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     async (u: string, fetchIt: boolean): Promise<{ url: string; list?: PlaylistInfo } | undefined> => {
       if (!fetchIt) return undefined;
       const denoPath = getDenoPath();
-      const cookiesFromBrowser = detectSource(u) === "video" ? getVideoExtras().cookiesFromBrowser : undefined;
+      const cookiesFromBrowser = detectSource(u) === "video" ? getVideoExtras(u).cookiesFromBrowser : undefined;
       try {
         if (isYouTube(u)) {
           const cooldown = await checkYouTubeCooldown({ url: u, cookiesFromBrowser });
@@ -843,7 +843,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           submitUrl,
           "en",
           signal,
-          getVideoExtras().cookiesFromBrowser,
+          getVideoExtras(submitUrl).cookiesFromBrowser,
         );
         const filePath = uniqueFilePath(folder, title, "txt");
         // Defense in depth: sanitizeVideoTitle already strips separators, but
@@ -941,7 +941,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       session.working();
       try {
         const denoPath = getDenoPath();
-        const extras = getVideoExtras();
+        const extras = getVideoExtras(submitUrl);
         const { filePath } = await runThumbnailDownload(getytdlPath(), {
           url: submitUrl,
           outputTemplate: outputTemplateIn(folder),
@@ -991,7 +991,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
               audioFormat: prefs.audioFormat,
             });
     const denoPath = getDenoPath();
-    const extras = getVideoExtras();
+    const extras = getVideoExtras(submitUrl);
     if (extras.cookieWarning) {
       await showToast({
         style: Toast.Style.Failure,
