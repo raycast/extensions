@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "sharek",
+    title: "Sharek",
+    description:
+      "Lets Claude Code and other AI agents schedule and publish social media posts to your channels through Sharek, an AI social media scheduler. Official server run by Sharek. Hosted Streamable HTTP server at https://dash.sharek.app/mcp-oauth-dynamic with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; Sign in with Sharek (OAuth with dynamic client registration), no API key in the configuration. A Sharek account is required.",
+    icon: "https://sharek.app/favicon-192.png",
+    homepage: "https://sharek.app",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://dash.sharek.app/mcp-oauth-dynamic"],
+    },
+    remoteUrl: "https://dash.sharek.app/mcp-oauth-dynamic",
+  },
+  {
     name: "node4",
     title: "Node4",
     description:
