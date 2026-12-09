@@ -1,5 +1,10 @@
 # DocSearch Changelog
 
+## [Fix command icons and version crash] - {PR_MERGE_DATE}
+
+- 🐛 Show the documentation logo on each command
+- 🐛 Fix a crash when the stored version tag does not exist for a documentation
+
 ## [Added support for new documentation] - 2025-07-11
 
 - 📄 Support [TailwindCSS V4](https://tailwindcss.com/)
