@@ -11,7 +11,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "taskade",
     title: "Taskade",
     description:
-      "Manage Taskade projects, tasks, AI agents and automations from your AI assistant. Read and create projects, add, assign and complete tasks, ask an AI agent, and create or run an automation. Official server run by Taskade. Hosted Streamable HTTP server at https://www.taskade.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. OAuth sign-in (PKCE, dynamic client registration), no API key to paste. The hosted tools need a paid Taskade plan. A local stdio package, `@taskade/mcp-server` (MIT), takes a personal access token in `TASKADE_API_KEY`.",
+      "Manage Taskade projects, tasks, AI agents and automations from your AI assistant. Read and create projects, add, assign and complete tasks, ask an AI agent, and create or run an automation. Official server run by Taskade. Hosted Streamable HTTP server at https://www.taskade.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. OAuth sign-in (PKCE, dynamic client registration), no API key to paste. A local stdio package, `@taskade/mcp-server` (MIT), takes a personal access token in `TASKADE_API_KEY`.",
     icon: "https://raw.githubusercontent.com/taskade/mcp/main/assets/logo.png",
     homepage: "https://www.taskade.com/docs/mcp",
     configuration: {
