@@ -20,6 +20,29 @@ enum NoiseError: Error, LocalizedError {
     case message(String)
     var errorDescription: String? { if case .message(let s) = self { return s }; return nil }
 }
+// Listening-mode labels in every language Control Center ships, plus labels from older macOS.
+let listeningModeLabels: [String: Set<String>] = {
+    var labels: [String: Set<String>] = ["Off": ["off", "끔", "끄기", "オフ"],
+                                         "Noise Cancellation": ["noise cancellation", "노이즈 캔슬링", "ノイズキャンセリング"]]
+    let path = "/System/Library/CoreServices/ControlCenter.app/Contents/Resources/ListeningMode.loctable"
+    for case let table as [String: Any] in NSDictionary(contentsOfFile: path)?.allValues ?? [] {
+        for key in labels.keys {
+            let value = table[key]
+            if let text = value as? String ?? ((value as? [String: Any])?["NSStringDeviceSpecificRuleType"] as? [String: String])?["other"] {
+                labels[key]?.insert(text.lowercased())
+            }
+        }
+    }
+    return labels
+}()
+/// Index of the row showing `key`'s label: an exact match, else the only row containing one.
+func listeningModeRow(_ key: String, _ rows: [[String]]) -> Int? {
+    let labels = listeningModeLabels[key] ?? []
+    let texts = rows.map { $0.map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() } }
+    if let exact = texts.firstIndex(where: { !labels.isDisjoint(with: $0) }) { return exact }
+    let partial = texts.indices.filter { i in texts[i].contains { t in labels.contains { t.contains($0) } } }
+    return partial.count == 1 ? partial[0] : nil
+}
 func toggleNoise() throws -> String {
     guard AXIsProcessTrusted() else { throw NoiseError.message("Allow Accessibility for this app (or Raycast) in System Settings → Privacy & Security.") }
     guard let cc = NSRunningApplication.runningApplications(withBundleIdentifier:"com.apple.controlcenter").first else { throw NoiseError.message("Control Center not running.") }
@@ -63,17 +86,10 @@ func toggleNoise() throws -> String {
         guard let index = all.firstIndex(where: {
             str($0,"AXRole") == "AXHeading" && str($0,"AXIdentifier").contains(deviceID)
         }) else { return nil }
-        let modes = all.dropFirst(index+1).prefix(while: { str($0,"AXRole") == "AXCheckBox" })
-        let off = modes.first { e in
-            let s = label(e).lowercased()
-            return s.contains("off") || s.contains("끔") || s.contains("끄기") || s.contains("オフ")
-        }
-        let anc = modes.first { e in
-            let s = label(e).lowercased()
-            return s.contains("noise cancellation") || s.contains("노이즈 캔슬링") || s.contains("ノイズキャンセリング")
-        }
-        guard let off = off, let anc = anc, !CFEqual(off,anc) else { return nil }
-        return (off, anc)
+        let modes = Array(all.dropFirst(index+1).prefix(while: { str($0,"AXRole") == "AXCheckBox" }))
+        let rows = modes.map { e in ["AXTitle","AXDescription","AXHelp"].map { str(e,$0) } }
+        guard let off = listeningModeRow("Off", rows), let anc = listeningModeRow("Noise Cancellation", rows), off != anc else { return nil }
+        return (modes[off], modes[anc])
     }
     var pair = waitFor(0.5, { modePair() })
     if pair == nil {
