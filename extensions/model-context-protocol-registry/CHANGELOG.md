@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Kaption WhatsApp MCP Server] - {PR_MERGE_DATE}
+
+- Add Kaption WhatsApp to the official registry: search, summarize and act on your personal WhatsApp chats from your AI, with safe send limits and no bulk sending. Hosted Streamable HTTP server at https://mcp.kaptionai.com/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Node4 MCP Server] - 2026-12-08
 
 - Add Node4 to the official registry: ask about a Node4 proxy account (connection limits, bandwidth, proxies and logins, health checks, renewals and invoices) and get connection strings with targeting. Hosted Streamable HTTP server at https://node4.io/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
