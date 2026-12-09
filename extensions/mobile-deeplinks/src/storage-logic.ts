@@ -104,3 +104,37 @@ export function normalizeSchemeKey(scheme: string): string {
     .toLowerCase()
     .replace(/:\/\/$/, "");
 }
+
+export function createAsyncQueue(): <T>(task: () => Promise<T>) => Promise<T> {
+  let tail: Promise<void> = Promise.resolve();
+
+  return <T>(task: () => Promise<T>): Promise<T> => {
+    const run = tail.then(task, task);
+    tail = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  };
+}
+
+export function createSerializedUpdater<T>(
+  read: () => Promise<T>,
+  defaultWrite: (next: T) => Promise<void>,
+): (
+  updater: (current: T) => T,
+  write?: (next: T) => Promise<void>,
+) => Promise<T> {
+  const enqueue = createAsyncQueue();
+
+  return (
+    updater: (current: T) => T,
+    write: (next: T) => Promise<void> = defaultWrite,
+  ): Promise<T> =>
+    enqueue(async () => {
+      const current = await read();
+      const next = updater(current);
+      await write(next);
+      return next;
+    });
+}

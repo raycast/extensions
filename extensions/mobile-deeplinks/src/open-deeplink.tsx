@@ -36,6 +36,7 @@ import {
   HistoryDeeplink,
   SCHEME_BUNDLE_KEY,
   SchemeBundleMap,
+  updateHistory,
 } from "./storage";
 import {
   deleteFavoriteFromList,
@@ -301,9 +302,12 @@ export default function OpenDeeplinkCommand(
 
   const persistHistory = useCallback(
     async (url: string, target: string) => {
-      await setHistory(upsertHistoryList(history, url, target));
+      await updateHistory(
+        (current) => upsertHistoryList(current, url, target),
+        setHistory,
+      );
     },
-    [history, setHistory],
+    [setHistory],
   );
 
   const handleOpenBootedSimulator = useCallback(
@@ -514,13 +518,16 @@ export default function OpenDeeplinkCommand(
       if (!confirmed) {
         return;
       }
-      await setHistory(removeHistoryItem(history, url));
+      await updateHistory(
+        (current) => removeHistoryItem(current, url),
+        setHistory,
+      );
       await showToast({
         style: Toast.Style.Success,
         title: "Removed from history",
       });
     },
-    [history, setHistory],
+    [setHistory],
   );
 
   const handleClearHistory = useCallback(async () => {
@@ -535,7 +542,7 @@ export default function OpenDeeplinkCommand(
     if (!confirmed) {
       return;
     }
-    await setHistory([]);
+    await updateHistory(() => [], setHistory);
     await showToast({ style: Toast.Style.Success, title: "History cleared" });
   }, [setHistory]);
 

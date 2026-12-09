@@ -3,6 +3,7 @@ import {
   FavoriteDeeplink,
   HistoryDeeplink,
   SchemeBundleMap,
+  createSerializedUpdater,
   deleteFavoriteFromList,
   normalizeSchemeKey,
   removeHistoryItem,
@@ -56,28 +57,30 @@ export async function loadHistory(): Promise<HistoryDeeplink[]> {
   return Array.isArray(items) ? items : [];
 }
 
+export const updateHistory = createSerializedUpdater<HistoryDeeplink[]>(
+  loadHistory,
+  async (next) => {
+    await LocalStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+  },
+);
+
 export async function recordHistory(
   url: string,
   lastTarget?: string,
 ): Promise<HistoryDeeplink[]> {
-  const current = await loadHistory();
-  const next = upsertHistoryList(current, url, lastTarget);
-  await LocalStorage.setItem(HISTORY_KEY, JSON.stringify(next));
-  return next;
+  return updateHistory((current) =>
+    upsertHistoryList(current, url, lastTarget),
+  );
 }
 
 export async function removeHistoryEntry(
   url: string,
 ): Promise<HistoryDeeplink[]> {
-  const current = await loadHistory();
-  const next = removeHistoryItem(current, url);
-  await LocalStorage.setItem(HISTORY_KEY, JSON.stringify(next));
-  return next;
+  return updateHistory((current) => removeHistoryItem(current, url));
 }
 
 export async function clearHistory(): Promise<HistoryDeeplink[]> {
-  await LocalStorage.setItem(HISTORY_KEY, JSON.stringify([]));
-  return [];
+  return updateHistory(() => []);
 }
 
 export async function loadSchemeBundleMap(): Promise<SchemeBundleMap> {
