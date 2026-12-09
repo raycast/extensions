@@ -49,6 +49,8 @@ import { UpgradePreview } from "./components/installPreview";
 import { STATUS_COLOR } from "./components/palette";
 import { useTerminalApp } from "./components/runInTerminal";
 import { ensureTrusted } from "./components/trust";
+import { packageKey } from "./components/busy";
+import { inFlightLabel } from "./utils/inFlight";
 
 // Blue, not green: green CheckCircle is the engine's "upgraded" outcome icon,
 // and a selection that shares it makes the post-run list (kept open unless
@@ -227,6 +229,15 @@ function ShowUpgradesContent() {
         style: Toast.Style.Failure,
         title: "Nothing Selected",
         message: "Select at least one package to upgrade",
+      });
+      return;
+    }
+    const busyPackage = targets.find((pkg) => inFlightLabel(packageKey(pkg)) !== undefined);
+    if (busyPackage) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Brew is Busy",
+        message: inFlightLabel(packageKey(busyPackage)) ?? "An upgrade is already running",
       });
       return;
     }
