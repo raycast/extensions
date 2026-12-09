@@ -1,6 +1,6 @@
 # CLIProxyAPI Changelog
 
-## [Improve Quota Labels and Chart Continuity] - {PR_MERGE_DATE}
+## [Improve Quota Labels and Chart Continuity] - 2026-12-09
 
 - Shorten quota window labels (`7d`, `5h`, and compact Antigravity labels like `Claude/GPT 7d`) so inline limits and headers fit cleanly.
 - Order `7d` above `5h` across Details, Limits, and Overview while keeping model groups together (with Gemini limits at the top).
