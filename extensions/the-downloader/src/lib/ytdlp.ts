@@ -6,6 +6,7 @@ import { Video } from "../types.js";
 import { withAudioLanguage } from "./audio-language.js";
 import { Clip, clipSuffix, sectionArg } from "./clip.js";
 import { PROGRESS_TEMPLATE, YtdlpEvent, parseYtdlpLine } from "./progress.js";
+import { compressNumbers } from "./video-numbers.js";
 import { SubtitlePick, isSubtitleFile, subtitleArgs } from "./subtitles.js";
 import {
   AbortError,
@@ -421,7 +422,9 @@ export function buildVideoDownloadArgs(a: VideoDownloadArgs): string[] {
     if (picked.length > 0) {
       const unique = [...new Set(picked)].sort((x, y) => x - y);
       const capped = max ? unique.slice(0, max) : unique;
-      args.push("--playlist-items", capped.join(","));
+      // A long pick (Video Numbers like 1-20000) goes as ranges: one by one it
+      // could pass Windows' 32,767-character command line. Same videos either way.
+      args.push("--playlist-items", capped.length > 50 ? compressNumbers(capped) : capped.join(","));
     } else if (max) {
       args.push("--playlist-items", `1-${max}`);
     }

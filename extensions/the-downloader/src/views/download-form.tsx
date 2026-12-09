@@ -49,7 +49,7 @@ import {
   runVideoDownload,
 } from "../lib/ytdlp.js";
 import { clipLabel, clipSuffix, parseClip } from "../lib/clip.js";
-import { parseVideoNumbers } from "../lib/video-numbers.js";
+import { describeVideoNumbers, parseVideoNumbers } from "../lib/video-numbers.js";
 import { audioLanguages, languageSuffix, takesAudioLanguage } from "../lib/audio-language.js";
 import { parseSubtitleValue, subtitleTracks, subtitleValue } from "../lib/subtitles.js";
 import { getVideoExtras } from "../lib/config.js";
@@ -1471,9 +1471,12 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
               key={`playlist-${url}`}
               title="Videos"
               placeholder={
-                maxPlaylistForForm && (playlist.truncated || playlist.entries.length > maxPlaylistForForm)
-                  ? `First ${maxPlaylistForForm} of ${playlist.truncated ? `${playlistPickLimit()}+` : playlist.entries.length} videos`
-                  : `All ${playlist.truncated ? "" : `${playlist.entries.length} `}videos`
+                // With numbers typed below, say what will download instead of "All videos".
+                typedVideos.length > 0
+                  ? `${describeVideoNumbers(typedVideos)} (Video Numbers)`
+                  : maxPlaylistForForm && (playlist.truncated || playlist.entries.length > maxPlaylistForForm)
+                    ? `First ${maxPlaylistForForm} of ${playlist.truncated ? `${playlistPickLimit()}+` : playlist.entries.length} videos`
+                    : `All ${playlist.truncated ? "" : `${playlist.entries.length} `}videos`
               }
               info={
                 maxPlaylistForForm
@@ -1497,8 +1500,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
               value={videoNumbersText}
               onChange={setVideoNumbersText}
               error={videoNumbersError}
-              placeholder="533-618, 700 — or pick above"
-              info={`The playlist's videos by number: a range like 533-618, single numbers, or 600- for the rest. Counts from 1, like the list above${playlistTotal ? ` (${playlistTotal} videos)` : ""}, and reaches past the videos it shows. Used together with any picked above.`}
+              placeholder="533-618, 700, 600- … — or pick above"
+              info={`The playlist's videos by number: a range like 533-618 (or 533–618, 533..618, 533 to 618), single numbers, 600- or 600+ for the rest, -50 from the start. Counts from 1, like the list above${playlistTotal ? ` (${playlistTotal} videos)` : ""}, and reaches past the videos it shows. Used together with any picked above.`}
             />
           )}
           {asPlaylist && listReady && playlist?.lists && (
