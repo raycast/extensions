@@ -92,8 +92,9 @@ type ProbeOptions = { signal?: AbortSignal; timeoutMs?: number; knownSitesOnly?:
  * Run yt-dlp for a JSON answer and return its stdout. `opts.signal` cancels the
  * run (so a stale probe is killed when the URL changes or the form unmounts),
  * and `opts.timeoutMs` caps total runtime so a wedged extractor can't hang forever.
+ * A stderr line matching `stopOn` ends the run too, failing with that line.
  */
-async function runForJson(ytdlPath: string, args: string[], opts?: ProbeOptions): Promise<string> {
+async function runForJson(ytdlPath: string, args: string[], opts?: ProbeOptions, stopOn?: RegExp): Promise<string> {
   if (opts?.signal?.aborted) throw new AbortError();
   // Cancel and time out by ending the whole process tree: execa's own
   // cancelSignal and timeout kill only yt-dlp itself, which leaves its deno
@@ -123,10 +124,24 @@ async function runForJson(ytdlPath: string, args: string[], opts?: ProbeOptions)
         )
       : undefined;
   opts?.signal?.addEventListener("abort", stop, { once: true });
+  let refused: string | undefined;
+  if (stopOn) {
+    let pending = "";
+    subprocess.stderr?.on("data", (chunk: Buffer | string) => {
+      const lines = (pending + chunk.toString()).split(/\r?\n/);
+      pending = lines.pop() ?? "";
+      const hit = lines.find((line) => stopOn.test(line.trim()));
+      if (hit && !refused) {
+        refused = hit.trim();
+        stop();
+      }
+    });
+  }
   try {
     return (await subprocess).stdout;
   } catch (error) {
     if (opts?.signal?.aborted) throw new AbortError();
+    if (refused) throw new Error(refused);
     if (timedOut)
       throw new Error(`yt-dlp didn't answer within ${Math.max(1, Math.round((opts?.timeoutMs ?? 0) / 1000))}s.`);
     throw error;
@@ -175,7 +190,9 @@ export async function fetchVideoInfo(
   ].filter(Boolean);
   let stdout: string;
   try {
-    stdout = await runForJson(ytdlPath, args, opts);
+    // A site refusing every request (429, YouTube's bot check) would refuse the
+    // next entries too: one request each, all failing, deepening the block.
+    stdout = await runForJson(ytdlPath, args, opts, BLOCKED_RE);
   } catch (error) {
     // `--max-downloads` ends yt-dlp with code 101 once a video is read, and an
     // unreadable entry before it leaves code 1: the JSON printed is the answer.
