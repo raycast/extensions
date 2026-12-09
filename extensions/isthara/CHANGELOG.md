@@ -4,6 +4,10 @@
 
 - Isthara now installs on Raycast for Windows, with `Ctrl` shortcuts in place of `⌘`. Order Status stays macOS only.
 - Resend OTP works after the first code has expired.
+- My Orders shows an order as Ready only on the day it was placed. Isthara leaves older orders at Ready after pickup.
+- Status icons and colors are gone from My Orders, View Cart, the menus and Order Status. Status is plain text.
+- Prices always show two decimals, such as ₹63.00.
+- Dish ratings move to the row subtitle (4.2 · 195 reviews), and My Orders shows when an order was placed in the subtitle, so the price is the only column on the right.
 
 ## [Initial Version] - 2026-12-07
 

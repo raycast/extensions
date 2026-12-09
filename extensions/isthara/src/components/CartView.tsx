@@ -239,7 +239,7 @@ export function CartView({ navigationTitle }: { navigationTitle?: string }) {
         <List.EmptyView
           icon={Icon.Cart}
           title="Your Cart Is Empty"
-          description={`${rupees(points)} in points`}
+          description={`Points balance ${rupees(points)}`}
           actions={
             <ActionPanel>
               <Action title="Order Food" icon={Icon.MagnifyingGlass} onAction={() => openCommand("order-food")} />
@@ -328,7 +328,6 @@ export function CartView({ navigationTitle }: { navigationTitle?: string }) {
               ))}
             {orderTypes.length ? (
               <List.Item
-                icon={ORDER_TYPE_ICON[orderType]}
                 title="Order Type"
                 keywords={["dine in", "pick up", "takeaway", "parcel"]}
                 accessories={[{ text: orderTypeTitle(orderType) }]}
@@ -342,13 +341,12 @@ export function CartView({ navigationTitle }: { navigationTitle?: string }) {
               />
             ) : null}
             <List.Item
-              icon={{ source: Icon.Coins, tintColor: enough ? Color.Green : Color.Orange }}
               title="Total"
               subtitle={
                 enough ? `${rupees(points - total)} points left after ordering` : `You have ${rupees(points)} in points`
               }
               accessories={[
-                ...(enough ? [] : [{ tag: { value: `${rupees(total - points)} by UPI`, color: Color.Orange } }]),
+                ...(enough ? [] : [{ text: `${rupees(total - points)} by UPI` }]),
                 { text: { value: rupees(total), color: Color.PrimaryText } },
               ]}
               actions={
