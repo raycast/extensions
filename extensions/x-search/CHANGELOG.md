@@ -1,6 +1,6 @@
 # X Search Changelog
 
-## [Past Dates Only] - {PR_MERGE_DATE}
+## [Past Dates Only] - 2026-12-09
 
 - Advanced Search: set today as the max date for the From and To inputs. Dates in the future are no longer allowed, so suggestions such as "Tomorrow" or "in 1 week" won't be displayed.
 
