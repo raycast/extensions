@@ -10,7 +10,7 @@ import {
 import { useCachedPromise } from "@raycast/utils";
 import { fetchContributionData, fetchUserProfile, fetchUserRepositories } from "./api/github";
 import { ContributionHeatmap } from "./components/ContributionHeatmap";
-import { formatOSSInsight } from "./components/OSSInsight";
+import { formatActivityCharts } from "./components/ActivityCharts";
 import { formatRepositories } from "./components/RepositoryList";
 import { RepositoryBrowser } from "./components/RepositoryBrowser";
 import { formatUserProfile } from "./components/UserProfile";
@@ -108,7 +108,12 @@ export default function Command() {
               target={
                 <Detail
                   navigationTitle={`${profile.login}'s Public Activity`}
-                  markdown={formatOSSInsight(profile.id, profile.login, environment.appearance)}
+                  markdown={formatActivityCharts({
+                    username: profile.login,
+                    weeks: contributions?.contributionCalendar.weeks,
+                    repositories,
+                    appearance: environment.appearance,
+                  })}
                 />
               }
             />

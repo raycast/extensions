@@ -315,3 +315,62 @@ test("Profile text cannot introduce additional image requests through Markdown."
   assert.doesNotMatch(view.props.markdown, /!\[External image\]\(/);
   assert.match(view.props.markdown, /External image/);
 });
+
+const { summarizeActivityBreakdown, generateActivityChartsSVG, formatActivityCharts } = loadSource(
+  "src/components/ActivityCharts.ts",
+  {},
+);
+
+test("Activity breakdown aggregates monthly and weekday totals while excluding future dates.", () => {
+  const breakdown = summarizeActivityBreakdown(
+    [
+      {
+        contributionDays: [
+          day("2026-10-31", 4), // Saturday
+          day("2026-11-01", 6), // Sunday
+          day("2026-11-02", 2), // Monday
+          day("2026-11-05", 3), // Thursday
+          day("2026-11-06", 99), // Future relative to 2026-11-05
+        ],
+      },
+    ],
+    new Date("2026-11-05T12:00:00Z"),
+  );
+  assert.equal(breakdown.total, 15);
+  assert.deepEqual(breakdown.months, [
+    { key: "2026-10", label: "Oct", count: 4 },
+    { key: "2026-11", label: "Nov", count: 11 },
+  ]);
+  assert.deepEqual(breakdown.weekdays, [
+    { label: "Sun", count: 6 },
+    { label: "Mon", count: 2 },
+    { label: "Tue", count: 0 },
+    { label: "Wed", count: 0 },
+    { label: "Thu", count: 3 },
+    { label: "Fri", count: 0 },
+    { label: "Sat", count: 4 },
+  ]);
+});
+
+test("Public Activity Charts render self-contained SVG charts without third-party OSS Insight images.", () => {
+  const weeks = [{ contributionDays: [day("2026-11-11", 5), day("2026-11-12", 2)] }];
+  const svgUrl = generateActivityChartsSVG(weeks, "dark", new Date("2026-11-13T12:00:00Z"));
+  assert.match(svgUrl, /^data:image\/svg\+xml;charset=utf-8,/);
+  const svg = decodeURIComponent(svgUrl.split(",")[1]);
+  assert.match(svg, /Monthly contributions/);
+  assert.match(svg, /Contributions by day of week/);
+
+  const md = formatActivityCharts({
+    username: "fixture-user",
+    weeks,
+    repositories: [{ ...repositories[0], language: "TypeScript", stargazers_count: 12, forks_count: 3 }],
+    appearance: "light",
+  });
+  assert.doesNotMatch(md, /ossinsight\.io/i);
+  assert.match(md, /data:image\/svg\+xml;charset=utf-8,/);
+  assert.match(md, /TypeScript \(1\)/);
+  assert.match(md, /loaded-repository/);
+
+  const unavailableMd = formatActivityCharts({ username: "fixture-user", weeks: [], repositories: [] });
+  assert.match(unavailableMd, /Contribution calendar data is not available yet/);
+});
