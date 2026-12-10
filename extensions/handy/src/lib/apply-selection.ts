@@ -2,7 +2,7 @@ import { getPreferenceValues, showHUD, showToast, Toast } from "@raycast/api";
 import { restartHandyAction } from "./restart-handy";
 
 const LIVE_SWITCH_HINT =
-  "Allow Raycast in System Settings → Privacy & Security → Accessibility (macOS 27: Device control and data access), or restart Handy to apply.";
+  "Allow Raycast in Device control and data access (Accessibility), or restart Handy.";
 
 /**
  * Apply a model/language change to the running Handy app, then persist.
