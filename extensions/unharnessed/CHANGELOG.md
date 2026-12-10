@@ -1,6 +1,6 @@
 # Unharnessed Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-10
 
 - Start Goal, Autonomous Run and Quick Ask forms that start detached Unharnessed runs inside allowed project folders
 - Unharnessed Runs list across every project, with a project filter and the sessions Unharnessed is running outside Raycast
