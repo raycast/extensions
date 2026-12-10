@@ -1,6 +1,6 @@
 # Bevia Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-10
 
 - Ask Bevia: ask a question and read the answer with each source and date.
 - Brief Me: see what your record already holds on a topic.
