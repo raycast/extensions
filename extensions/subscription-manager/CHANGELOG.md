@@ -1,9 +1,5 @@
 # Subscription Manager Changelog
 
-## [Maintenance] - {PR_MERGE_DATE}
-
-- Moved the exchange-rate request used by three commands into one shared hook.
-
 ## [Customization Improvements] - 2026-12-02
 
 - Added reusable custom services, custom categories, and custom lists.
