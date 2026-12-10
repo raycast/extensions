@@ -6,6 +6,7 @@ import { effectiveRemainingPercent } from "../codex/effective-remaining.ts";
 import type { CodexUsage } from "../codex/types.ts";
 import type { DroidUsage } from "../droid/types.ts";
 import type { KimiUsage } from "../kimi/types.ts";
+import type { MinimaxCNUsage } from "../minimaxcn/types.ts";
 import type { MistralUsage } from "../mistral/types.ts";
 import type { OpencodegoUsage } from "../opencode-go/types.ts";
 import type { ZaiUsage } from "../zai/types.ts";
@@ -15,6 +16,7 @@ import {
   getCodexWindows,
   getDroidWindows,
   getKimiWindows,
+  getMinimaxCNWindows,
   getMistralWindows,
   getOpencodegoWindows,
   getZaiWindows,
@@ -156,5 +158,41 @@ test("z.ai classifies windows by their reported duration, not by field", () => {
       ["short", "1d"],
       ["month", "Month"],
     ],
+  );
+});
+
+test("MinimaxCN treats a missing percentage with a running reset timer as exhausted", () => {
+  const model = {
+    start_time: 0,
+    end_time: 0,
+    remains_time: 3_600_000,
+    current_interval_total_count: 0,
+    current_interval_usage_count: 0,
+    model_name: "MinimaxCN-M2",
+    current_weekly_total_count: 0,
+    current_weekly_usage_count: 0,
+    weekly_start_time: 0,
+    weekly_end_time: 0,
+    weekly_remains_time: 86_400_000,
+    current_interval_status: 1,
+    current_interval_remaining_percent: 64,
+    current_weekly_status: 1,
+  };
+  const windows = getMinimaxCNWindows({ modelRemains: [model], planName: null } as MinimaxCNUsage);
+  assert.deepEqual(
+    windows.map((w) => [w.key, w.remaining]),
+    [
+      ["5h", 64],
+      ["week", 0],
+    ],
+  );
+  // Without a running timer there is no reading, as in the main command.
+  const idle = getMinimaxCNWindows({
+    modelRemains: [{ ...model, weekly_remains_time: 0 }],
+    planName: null,
+  } as MinimaxCNUsage);
+  assert.deepEqual(
+    idle.map((w) => w.key),
+    ["5h"],
   );
 });

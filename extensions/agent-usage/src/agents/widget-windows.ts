@@ -171,17 +171,20 @@ export function getMiniMaxWindows(usage: MiniMaxUsage): WidgetWindow[] {
 export function getMinimaxCNWindows(usage: MinimaxCNUsage): WidgetWindow[] {
   const model = getCodingModelRemainCN(usage.modelRemains);
   if (!model) return [];
+  // Same rule as the MinimaxCN accessory and detail panel: when the API drops the
+  // percentage of an exhausted quota but its reset timer is still running, it's 0%.
+  const orExhausted = (percent: number | null, remainsMs: number) => percent ?? (remainsMs > 0 ? 0 : null);
   return windows(
     {
       key: "5h",
       label: "5h",
-      remaining: getIntervalPercentCN(model),
+      remaining: orExhausted(getIntervalPercentCN(model), model.remains_time),
       resetsIn: resetFromSeconds(model.remains_time / 1000),
     },
     {
       key: "week",
       label: "Week",
-      remaining: getWeeklyPercentCN(model),
+      remaining: orExhausted(getWeeklyPercentCN(model), model.weekly_remains_time),
       resetsIn: resetFromSeconds(model.weekly_remains_time / 1000),
     },
   );
