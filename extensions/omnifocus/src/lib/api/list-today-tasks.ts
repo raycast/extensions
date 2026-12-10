@@ -7,7 +7,10 @@ export type TodayOptions = {
   filter: TodayFilter;
   /** At most this many tasks are returned. */
   limit: number;
-  /** Leaves out tasks overdue for longer than this many days, flagged or not. `null` keeps them all. */
+  /**
+   * Leaves out tasks overdue for longer than this many days, flagged or not, unless they're planned or tagged for
+   * today. `null` keeps them all.
+   */
   overdueDays: number | null;
   /** Also treats tasks due within OmniFocus's Due Soon setting as due, not just tasks due today. */
   includeDueSoon: boolean;
@@ -149,7 +152,8 @@ function readTodayTasks(options) {
     if (!listed || !isRemaining(task)) {
       continue;
     }
-    // Long-overdue tasks are left out, flagged or not, so they don't fill the card.
+    // Long-overdue tasks are left out, flagged or not, so they don't fill the card. Only past (group 1) tasks are
+    // checked: a task planned or tagged for today was chosen for today, so it stays however overdue it is, as in Forecast.
     if (forecast !== null && forecast.group === 1 && oldest !== null && forecast.date < oldest.getTime()) {
       continue;
     }

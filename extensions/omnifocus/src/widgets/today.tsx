@@ -194,8 +194,9 @@ export default function Today() {
           actions={
             <ActionPanel>
               <Action title="Open in OmniFocus" icon={Icon.Eye} onAction={() => open(`omnifocus:///task/${task.id}`)} />
-              <Action title="Complete" icon={Icon.CheckCircle} onAction={() => complete(task)} />
               <Action title="Search Tasks" icon={Icon.MagnifyingGlass} onAction={openSearchTasks} />
+              {/* Not second: the second action has a shortcut, and an accidental press shouldn't complete a task. */}
+              <Action title="Complete" icon={Icon.CheckCircle} onAction={() => complete(task)} />
             </ActionPanel>
           }
         />
