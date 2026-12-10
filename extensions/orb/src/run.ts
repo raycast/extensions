@@ -57,3 +57,15 @@ export async function answer<T>(script: string, done: (value: T) => string | Pro
     await showFailureToast(error, { title: "Orb could not do that" });
   }
 }
+
+export async function hud<T>(script: string, done: (value: T) => string | Promise<string>, ...args: string[]) {
+  try {
+    const output = await run(script, ...args);
+    const text =
+      problem(output, "That is no longer there") ??
+      (await done(output === "ok" ? (undefined as T) : JSON.parse(output)));
+    if (text) await showHUD(text);
+  } catch (error) {
+    await showHUD(error instanceof Error ? error.message : String(error));
+  }
+}

@@ -7,6 +7,8 @@
 - Toggle Tweak, Tweak This Site and Zap Element.
 - Show What Orb Sends.
 - Search Tabs: Close Tab action.
+- Widgets for Raycast's root search: Orb Tabs, Orb Spaces and Orb Front Tab.
+- Open in Space lists every Space when it runs as a fallback command.
 
 ## [Initial Version] - 2026-12-10
 

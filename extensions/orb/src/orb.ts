@@ -89,6 +89,8 @@ export const cleanLink = newer(`const tab = orb.currentTab;
     return JSON.stringify({ title: tab.name(), url: tab.cleanURL() });`);
 
 export const blockedCount = newer(`return JSON.stringify({ blocked: orb.currentTab.blockedCount() });`);
+export const frontPage = newer(`const tab = orb.currentTab;
+    return JSON.stringify({ id: tab.id(), title: tab.name(), url: tab.cleanURL(), blocked: tab.blockedCount() });`);
 
 const front = (command: string) =>
   newer(`orb.${command}();

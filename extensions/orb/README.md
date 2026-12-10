@@ -37,6 +37,16 @@ These use scripting terms Orb 0.2.1 adds. On an older Orb each one says so and d
 
 None of them reads or changes a private window, and the ones that act on the front tab do nothing while a private window is in front.
 
+## Widgets
+
+Three widgets for the top of Raycast's root search. They ask Orb every two seconds while Raycast is open and never when it is closed, and they never read a private window.
+
+- **Orb Tabs** lists the first twelve tabs of the Space the front Orb window shows and, with Orb 0.2.1, marks the front one. Click a tab to switch to it.
+- **Orb Spaces** lists the Spaces with their tab counts and marks the current one. Click a Space to switch to it.
+- **Orb Front Tab** shows the front tab and how many requests Orb's blocker stopped on it. Click it to copy the tab's clean link; Duplicate Tab, Toggle Tweak and Zap Element are in its actions. It needs Orb 0.2.1.
+
+Add them with Raycast's Manage Widgets.
+
 ## Spaces Menu Bar
 
 Puts Orb's Spaces and their tabs in the menu bar. It asks Orb only when you open the menu; it does not run in the background and keeps nothing on disk.
@@ -47,4 +57,4 @@ Mention `@orb` in Raycast AI to list Spaces and tabs or to switch to one. This i
 
 ## Profiles
 
-Orb's Spaces scripting terms (`space`, `space tab`, `current space`, `select`) show a script only the Spaces of the profile the front Orb window is on. Searching across profiles through them, which includes tabs that are not loaded, needs **View > Developer > Let Scripts See Every Profile** turned on in Orb. It is off by default, it is kept in Orb's own encrypted store, and only a real click or key press in Orb changes it, not a scripted one. While it is off, a script that activates or opens a tab of another profile through Chromium's `window` and `tab` terms does not move the window to that profile.
+Orb's Spaces scripting terms (`space`, `space tab`, `current space`, `select`) show a script only the Spaces of the profile the front Orb window is on. Searching across profiles through them, which includes tabs that are not loaded, needs **View > Developer > Let Scripts See Every Profile** turned on in Orb. It is off by default, it is kept in Orb's own encrypted store, and only a real click or key press in Orb changes it, not a scripted one. While it is off, a script that activates or opens a tab of another profile through the `window` and `tab` terms does not move the window to that profile.
