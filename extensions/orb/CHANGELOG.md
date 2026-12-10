@@ -1,5 +1,13 @@
 # Orb Changelog
 
+## [Orb 0.2.1 Commands] - {PR_MERGE_DATE}
+
+- Open in Space, Copy Clean Link, Close Current Tab, Duplicate Current Tab.
+- Show Blocked Count.
+- Toggle Tweak, Tweak This Site and Zap Element.
+- Show What Orb Sends.
+- Search Tabs: Close Tab action.
+
 ## [Initial Version] - 2026-12-10
 
 - Search Tabs: search the tabs of every Space by title and URL, loaded or not, and switch to one. Tabs in private windows are never listed.

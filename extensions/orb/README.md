@@ -24,6 +24,19 @@ Copy the address of the tab in the front Orb window, or a `[title](address)` lin
 
 For developers. Dump Page DOM loads an http or https address in a headless `orb-cli` session, separate from your Orb profile, and shows the rendered DOM. Copy CLI Path copies the path of `orb-cli` inside Orb, to give to Playwright, Puppeteer or any DevTools protocol client as the browser executable.
 
+## Commands that need Orb 0.2.1
+
+These use scripting terms Orb 0.2.1 adds. On an older Orb each one says so and does nothing.
+
+- **Open in Space** opens an http or https address in a new tab of the Space you pick, in front or in the background. It also works as a fallback command for typed text.
+- **Copy Clean Link** copies the front tab's address with tracking parameters removed by Orb's own cleaner, the one Copy URL in Orb uses.
+- **Close Current Tab** and **Duplicate Current Tab**. Search Tabs also gains a Close Tab action.
+- **Show Blocked Count** shows how many requests Orb's blocker stopped on the front tab's page. A script cannot turn the blocker off.
+- **Toggle Tweak**, **Tweak This Site** and **Zap Element** act on the front tab's site.
+- **Show What Orb Sends** opens Orb's window listing the requests Orb itself makes. The extension reads nothing from it.
+
+None of them reads or changes a private window, and the ones that act on the front tab do nothing while a private window is in front.
+
 ## Spaces Menu Bar
 
 Puts Orb's Spaces and their tabs in the menu bar. It asks Orb only when you open the menu; it does not run in the background and keeps nothing on disk.
