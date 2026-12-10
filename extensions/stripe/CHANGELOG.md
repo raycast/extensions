@@ -37,6 +37,7 @@
 
 ### Fixed
 
+- Lists with the Account and Environment dropdown no longer switch back to Live when they open.
 - Create Payment Link loads prices in one request instead of one per product, so large catalogues no longer hit Stripe's rate limit.
 - Search Stripe's empty state no longer cuts off its hint.
 - Views opened from Manage Customers (payments, subscriptions) and other pushed screens no longer lose the active account.
