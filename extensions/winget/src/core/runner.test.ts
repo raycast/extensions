@@ -6,6 +6,7 @@ const {
   loadIndexMock,
   markUpgradeFailedMock,
   markUpdateNotApplicableMock,
+  registerHelperPidMock,
   registerWingetPidMock,
 } = vi.hoisted(() => ({
   upgradePackagesElevatedBatchMock: vi.fn(),
@@ -13,6 +14,7 @@ const {
   loadIndexMock: vi.fn(),
   markUpgradeFailedMock: vi.fn(),
   markUpdateNotApplicableMock: vi.fn(),
+  registerHelperPidMock: vi.fn(),
   registerWingetPidMock: vi.fn(),
 }));
 
@@ -47,6 +49,7 @@ vi.mock("./lock", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./lock")>();
   return {
     ...actual,
+    registerHelperPid: registerHelperPidMock,
     registerWingetPid: registerWingetPidMock,
   };
 });
@@ -117,6 +120,7 @@ describe("runElevatedBulkUpgrade", () => {
 
   it("continues after partial failures, records failed/skipped rows, and patches succeeded rows", async () => {
     upgradePackagesElevatedBatchMock.mockImplementation(async (batchTargets, options) => {
+      options.onHelperPid?.(7777);
       options.onChildPid?.(1111);
       await options.onPackageStart?.(0, batchTargets[0]!);
       await options.onPackageComplete?.(0, batchTargets[0]!, { success: true, exitCode: 0 });
@@ -159,6 +163,8 @@ describe("runElevatedBulkUpgrade", () => {
     expect(patchMutableMock).toHaveBeenCalledTimes(1);
     expect(markUpdateNotApplicableMock).toHaveBeenCalledTimes(1);
     expect(markUpgradeFailedMock).toHaveBeenCalledTimes(1);
+    expect(registerHelperPidMock).toHaveBeenCalledWith(lockPath, "op-2", 7777);
+    expect(registerHelperPidMock).toHaveBeenCalledWith(lockPath, "op-2", null);
     expect(registerWingetPidMock).toHaveBeenCalledWith(lockPath, "op-2", 1111);
     expect(registerWingetPidMock).toHaveBeenCalledWith(lockPath, "op-2", null);
 

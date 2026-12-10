@@ -868,6 +868,7 @@ const ELEVATED_BATCH_UPGRADE_FLAGS = [...BASE_FLAGS, ...PACKAGE_AGREEMENT_FLAGS,
 
 interface ElevatedBatchUpgradeOptions<T extends BatchUpgradeTarget = BatchUpgradeTarget> {
   signal?: AbortSignal;
+  onHelperPid?: (pid: number | null) => void;
   onChildPid?: (pid: number | null) => void;
   onPackageStart?: (index: number, target: T) => void | Promise<void>;
   onPackageComplete?: (index: number, target: T, result: WingetOperationResult) => void | Promise<void>;
@@ -885,6 +886,7 @@ async function upgradePackagesElevatedBatch<T extends BatchUpgradeTarget>(
   return runWingetUpgradeBatchElevated(targets, {
     flags: ELEVATED_BATCH_UPGRADE_FLAGS,
     signal: options.signal,
+    onHelperPid: options.onHelperPid,
     onChildPid: options.onChildPid,
     onPackageStart: async (index) => {
       const target = targets[index];

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { PORTABLE_UNINSTALL_FAILED } from "./errors";
 import { buildElevatedUpgradeBatchScript, parseBatchEventLines, withQuerySlot } from "./spawn";
 
 /** Flush enough microtasks for a woken queue waiter to re-enter the loop. */
@@ -91,9 +92,24 @@ describe("parseBatchEventLines", () => {
 });
 
 describe("buildElevatedUpgradeBatchScript", () => {
-  it("reads the JSON manifest, quotes Win32 args safely, streams events, and handles stopFile and retries", () => {
-    const script = buildElevatedUpgradeBatchScript();
-    expect(script).toContain("ConvertFrom-Json");
+  it("verifies manifest SHA-256, checks owner liveness, matches PORTABLE_UNINSTALL_FAILED, and fits EncodedCommand", () => {
+    const manifestPath = "C:\\Users\\Alice Smith\\AppData\\Local\\Temp\\winget's-dir\\manifest.json";
+    const expectedSha = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    const script = buildElevatedUpgradeBatchScript({
+      manifestPath,
+      expectedManifestSha256: expectedSha,
+      ownerPid: 4321,
+    });
+
+    expect(script).toContain(
+      `$ManifestPath = 'C:\\Users\\Alice Smith\\AppData\\Local\\Temp\\winget''s-dir\\manifest.json'`,
+    );
+    expect(script).toContain(`$ExpectedManifestSha256 = '${expectedSha}'`);
+    expect(script).toContain("$OwnerPid = 4321");
+    expect(script).toContain("SHA256]::Create()");
+    expect(script).toContain("throw 'Batch manifest integrity check failed.'");
+    expect(script.indexOf("Batch manifest integrity check failed")).toBeLessThan(script.indexOf("ConvertFrom-Json"));
+    expect(script).toContain("Get-Process -Id $OwnerPid -ErrorAction SilentlyContinue");
     expect(script).toContain("function Format-WinArg");
     expect(script).toContain(`if ($Arg -notmatch '[\\s"]')`);
     expect(script).toContain("CreateNoWindow = $true");
@@ -101,7 +117,12 @@ describe("buildElevatedUpgradeBatchScript", () => {
     expect(script).toContain("Write-BatchEvent @{ type = 'pid'; index = $Index; pid = $proc.Id }");
     expect(script).toContain("Test-Path -LiteralPath $manifest.stopFile");
     expect(script).toContain("Installer failed with exit code:?\\s*1618\\b");
+    expect(script).toContain(`$res.exitCode -eq ${PORTABLE_UNINSTALL_FAILED | 0}`);
+    expect(script).not.toContain("-1978335147");
     expect(script).toContain("--force");
     expect(script).toContain("Write-BatchEvent @{ type = 'done'");
+
+    const encoded = Buffer.from(script, "utf16le").toString("base64");
+    expect(encoded.length).toBeLessThan(20_000);
   });
 });

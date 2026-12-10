@@ -14,12 +14,13 @@
  */
 
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
 
-import { CancelledError, WingetNotFoundError } from "./errors";
+import { CancelledError, PORTABLE_UNINSTALL_FAILED, WingetNotFoundError } from "./errors";
 import {
   type BatchUpgradeRawResult,
   type BatchUpgradeResult,
@@ -353,6 +354,17 @@ function filterLoadingAnimation(output: string): string {
 }
 
 const BATCH_EVENT_POLL_MS = 250;
+const PORTABLE_UNINSTALL_FAILED_SIGNED = PORTABLE_UNINSTALL_FAILED | 0;
+
+function escapePowershellSingleQuoted(value: string): string {
+  return value.replace(/'/g, "''");
+}
+
+interface ElevatedBatchScriptConfig {
+  manifestPath: string;
+  expectedManifestSha256: string;
+  ownerPid?: number;
+}
 
 interface BatchUpgradeManifest {
   winget: string;
@@ -377,26 +389,48 @@ type BatchEvent =
 interface SpawnElevatedBatchOptions {
   flags: string[];
   signal?: AbortSignal;
+  onHelperPid?: (pid: number | null) => void;
   onChildPid?: (pid: number | null) => void;
   onPackageStart?: (index: number) => void | Promise<void>;
   onPackageResult?: (index: number, result: BatchUpgradeRawResult) => void | Promise<void>;
 }
 
 /**
- * PowerShell 5.1 runner executed once under UAC elevation. Reads targets from
- * a JSON manifest (never interpolating package IDs into shell strings), runs
- * each `winget upgrade` sequentially using child process stdout/stderr pipes,
- * retries transient 1618 busy locks and modified-portable `--force` prompts,
- * and appends JSONL progress events so the extension can stream live status
- * and recover per-package output across the elevation boundary.
+ * PowerShell 5.1 runner passed via `-EncodedCommand` under UAC elevation.
+ * Verifies the on-disk JSON manifest's SHA-256 digest against the immutable
+ * hash passed across the elevation boundary before reading any targets or
+ * executable path, stops between packages if `stopFile` appears or the owner
+ * worker exits, retries transient 1618 busy locks and modified-portable
+ * `--force` prompts, and appends JSONL progress events across elevation.
  */
-function buildElevatedUpgradeBatchScript(): string {
+function buildElevatedUpgradeBatchScript(config: ElevatedBatchScriptConfig): string {
+  const escapedManifestPath = escapePowershellSingleQuoted(config.manifestPath);
+  const escapedExpectedSha256 = escapePowershellSingleQuoted(config.expectedManifestSha256.toLowerCase());
+  const ownerPid = config.ownerPid && config.ownerPid > 0 ? Math.trunc(config.ownerPid) : 0;
+
   return [
-    "param([Parameter(Mandatory=$true)][string]$ManifestPath)",
     "$ErrorActionPreference = 'Stop'",
     "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8",
     "$utf8NoBom = New-Object System.Text.UTF8Encoding($false)",
-    "$manifest = [System.IO.File]::ReadAllText($ManifestPath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json",
+    `$ManifestPath = '${escapedManifestPath}'`,
+    `$ExpectedManifestSha256 = '${escapedExpectedSha256}'`,
+    `$OwnerPid = ${ownerPid}`,
+    "$manifestBytes = [System.IO.File]::ReadAllBytes($ManifestPath)",
+    "$sha256 = [System.Security.Cryptography.SHA256]::Create()",
+    "try {",
+    "  $actualSha256 = ([System.BitConverter]::ToString($sha256.ComputeHash($manifestBytes)) -replace '-', '').ToLowerInvariant()",
+    "} finally {",
+    "  $sha256.Dispose()",
+    "}",
+    "if ($actualSha256 -ne $ExpectedManifestSha256) {",
+    "  throw 'Batch manifest integrity check failed.'",
+    "}",
+    "$manifest = ([System.Text.Encoding]::UTF8.GetString($manifestBytes)) | ConvertFrom-Json",
+    "function Test-BatchShouldStop {",
+    "  if (Test-Path -LiteralPath $manifest.stopFile) { return $true }",
+    "  if ($OwnerPid -gt 0 -and $null -eq (Get-Process -Id $OwnerPid -ErrorAction SilentlyContinue)) { return $true }",
+    "  return $false",
+    "}",
     "function Write-BatchEvent([hashtable]$Payload) {",
     '  $line = ($Payload | ConvertTo-Json -Compress) + "`n"',
     "  for ($try = 0; $try -lt 5; $try++) {",
@@ -458,7 +492,7 @@ function buildElevatedUpgradeBatchScript(): string {
     "}",
     "Write-BatchEvent @{ type = 'batch_started' }",
     "foreach ($item in $manifest.items) {",
-    "  if (Test-Path -LiteralPath $manifest.stopFile) {",
+    "  if (Test-BatchShouldStop) {",
     "    Write-BatchEvent @{ type = 'cancelled'; index = [int]$item.index }",
     "    break",
     "  }",
@@ -468,15 +502,15 @@ function buildElevatedUpgradeBatchScript(): string {
     "  $res = Invoke-WingetItem $manifest.winget $baseArgs $idx",
     "  if ($res.exitCode -eq 1618 -or $res.output -match 'Installer failed with exit code:?\\s*1618\\b') {",
     "    for ($s = 0; $s -lt 30; $s++) {",
-    "      if (Test-Path -LiteralPath $manifest.stopFile) { break }",
+    "      if (Test-BatchShouldStop) { break }",
     "      Start-Sleep -Seconds 1",
     "    }",
-    "    if (-not (Test-Path -LiteralPath $manifest.stopFile)) {",
+    "    if (-not (Test-BatchShouldStop)) {",
     "      $res = Invoke-WingetItem $manifest.winget $baseArgs $idx",
     "    }",
     "  }",
     "  $usedForce = $false",
-    "  if ($res.exitCode -eq -1978335147 -or ($res.output -match 'portable package' -and $res.output -match 'modified')) {",
+    `  if ($res.exitCode -eq ${PORTABLE_UNINSTALL_FAILED_SIGNED} -or ($res.output -match 'portable package' -and $res.output -match 'modified')) {`,
     "    $usedForce = $true",
     "    $forceArgs = $baseArgs + @('--force')",
     "    $res = Invoke-WingetItem $manifest.winget $forceArgs $idx",
@@ -529,7 +563,6 @@ async function runWingetUpgradeBatchElevated(
   const eventsFile = join(batchDir, "events.jsonl");
   const stopFile = join(batchDir, "stop.flag");
   const manifestPath = join(batchDir, "manifest.json");
-  const scriptPath = join(batchDir, "runner.ps1");
 
   mkdirSync(logsDir, { recursive: true });
   const manifest: BatchUpgradeManifest = {
@@ -540,16 +573,25 @@ async function runWingetUpgradeBatchElevated(
     stopFile,
     items: targets.map((t, index) => ({ index, id: t.id, source: t.source })),
   };
-  writeFileSync(manifestPath, JSON.stringify(manifest), "utf-8");
-  writeFileSync(scriptPath, `\uFEFF${buildElevatedUpgradeBatchScript()}`, "utf-8");
+  const manifestBytes = Buffer.from(JSON.stringify(manifest), "utf-8");
+  const manifestSha256 = createHash("sha256").update(manifestBytes).digest("hex");
+  writeFileSync(manifestPath, manifestBytes);
+
+  const runnerScript = buildElevatedUpgradeBatchScript({
+    manifestPath,
+    expectedManifestSha256: manifestSha256,
+    ownerPid: process.pid,
+  });
+  const encodedRunner = Buffer.from(runnerScript, "utf16le").toString("base64");
 
   const powershell = join(env.SystemRoot!, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
-  const escapedPs = powershell.replace(/'/g, "''");
-  const escapedScript = scriptPath.replace(/'/g, "''");
-  const escapedManifest = manifestPath.replace(/'/g, "''");
+  const escapedPs = escapePowershellSingleQuoted(powershell);
+  // Passing fixed helper code via `-EncodedCommand` avoids executing a writable
+  // `.ps1` file or passing paths containing spaces through `-ArgumentList`.
   const launcherCommand = [
     "$ErrorActionPreference = 'Stop'",
-    `try { $p = Start-Process -FilePath '${escapedPs}' -ArgumentList @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', '${escapedScript}', '-ManifestPath', '${escapedManifest}') -Verb RunAs -WindowStyle Hidden -PassThru } catch { exit ${UAC_DECLINED_EXIT_CODE} }`,
+    `try { $p = Start-Process -FilePath '${escapedPs}' -ArgumentList @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', '${encodedRunner}') -Verb RunAs -WindowStyle Hidden -PassThru } catch { exit ${UAC_DECLINED_EXIT_CODE} }`,
+    "Write-Output ('ELEVATED_PID=' + $p.Id)",
     "$p.WaitForExit()",
     "exit $p.ExitCode",
   ].join("; ");
@@ -558,65 +600,87 @@ async function runWingetUpgradeBatchElevated(
   let batchStarted = false;
   let batchCancelled = false;
   let completedCount = 0;
+  let callbackError: unknown = null;
+  let stopRequested = false;
   let eventQueue = Promise.resolve();
 
+  const requestBatchStop = () => {
+    if (stopRequested) return;
+    stopRequested = true;
+    try {
+      writeFileSync(stopFile, "stop", "utf-8");
+    } catch {
+      // batchDir may already be gone
+    }
+  };
+
   const flushEvents = () => {
-    eventQueue = eventQueue.then(async () => {
-      let raw = "";
-      try {
-        raw = readFileSync(eventsFile, "utf-8");
-      } catch {
-        return;
-      }
-      const { events, nextCount } = parseBatchEventLines(raw, processedLineCount);
-      processedLineCount = nextCount;
-      for (const event of events) {
-        switch (event.type) {
-          case "batch_started":
-            batchStarted = true;
-            break;
-          case "starting":
-            await options.onPackageStart?.(event.index);
-            break;
-          case "pid":
-            options.onChildPid?.(event.pid);
-            break;
-          case "done": {
-            options.onChildPid?.(null);
-            completedCount++;
-            let logText = "";
-            if (event.logFile) {
-              try {
-                logText = readFileSync(event.logFile, "utf-8");
-              } catch {
-                logText = "";
-              }
-            }
-            await options.onPackageResult?.(event.index, {
-              exitCode: event.exitCode,
-              stdout: filterLoadingAnimation(logText),
-              usedForce: event.usedForce,
-            });
-            break;
-          }
-          case "cancelled":
-            batchCancelled = true;
-            break;
+    eventQueue = eventQueue
+      .catch(() => {})
+      .then(async () => {
+        let raw = "";
+        try {
+          raw = readFileSync(eventsFile, "utf-8");
+        } catch {
+          return;
         }
-      }
-    });
+        const { events, nextCount } = parseBatchEventLines(raw, processedLineCount);
+        processedLineCount = nextCount;
+        for (const event of events) {
+          switch (event.type) {
+            case "batch_started":
+              batchStarted = true;
+              break;
+            case "starting":
+              if (callbackError === null) {
+                try {
+                  await options.onPackageStart?.(event.index);
+                } catch (error) {
+                  callbackError = error;
+                  requestBatchStop();
+                }
+              }
+              break;
+            case "pid":
+              options.onChildPid?.(event.pid);
+              break;
+            case "done": {
+              options.onChildPid?.(null);
+              completedCount++;
+              if (callbackError === null) {
+                let logText = "";
+                if (event.logFile) {
+                  try {
+                    logText = readFileSync(event.logFile, "utf-8");
+                  } catch {
+                    logText = "";
+                  }
+                }
+                try {
+                  await options.onPackageResult?.(event.index, {
+                    exitCode: event.exitCode,
+                    stdout: filterLoadingAnimation(logText),
+                    usedForce: event.usedForce,
+                  });
+                } catch (error) {
+                  callbackError = error;
+                  requestBatchStop();
+                }
+              }
+              break;
+            }
+            case "cancelled":
+              batchCancelled = true;
+              break;
+          }
+        }
+      });
     return eventQueue;
   };
 
   let abortHandler: (() => void) | undefined;
   if (options.signal) {
-    abortHandler = () => {
-      try {
-        writeFileSync(stopFile, "stop", "utf-8");
-      } catch {
-        // batchDir may already be gone
-      }
-    };
+    abortHandler = requestBatchStop;
     if (options.signal.aborted) {
       abortHandler();
     } else {
@@ -630,6 +694,21 @@ async function runWingetUpgradeBatchElevated(
         windowsHide: true,
         env,
       });
+      const stdoutChunks: Buffer[] = [];
+      let helperPidReported = false;
+      child.stdout?.on("data", (chunk: Buffer) => {
+        stdoutChunks.push(chunk);
+        if (!helperPidReported) {
+          const match = Buffer.concat(stdoutChunks)
+            .toString("utf-8")
+            .match(/ELEVATED_PID=(\d+)/);
+          if (match) {
+            helperPidReported = true;
+            options.onHelperPid?.(Number.parseInt(match[1]!, 10));
+          }
+        }
+      });
+
       const pollTimer = setInterval(() => {
         void flushEvents();
       }, BATCH_EVENT_POLL_MS);
@@ -646,6 +725,11 @@ async function runWingetUpgradeBatchElevated(
 
     await flushEvents();
     options.onChildPid?.(null);
+    options.onHelperPid?.(null);
+
+    if (callbackError !== null) {
+      throw callbackError;
+    }
 
     if (!batchStarted && completedCount === 0 && exitCode === UAC_DECLINED_EXIT_CODE) {
       return { uacDeclined: true, cancelled: false, completedCount: 0, exitCode };
@@ -657,6 +741,8 @@ async function runWingetUpgradeBatchElevated(
       exitCode,
     };
   } finally {
+    options.onChildPid?.(null);
+    options.onHelperPid?.(null);
     if (abortHandler) {
       options.signal?.removeEventListener("abort", abortHandler);
     }

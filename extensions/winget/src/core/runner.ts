@@ -68,6 +68,7 @@ import {
   DEFAULT_ENV,
   HEARTBEAT_MS,
   heartbeatLock,
+  registerHelperPid,
   registerWingetPid,
   releaseLock,
   STALE_MS,
@@ -800,60 +801,67 @@ async function runElevatedBulkUpgrade(
     { force: true },
   );
 
-  const batchResult = await upgradePackagesElevatedBatch(targets, {
-    signal,
-    onChildPid: (pid) => {
-      registerWingetPid(lockPath, opId, pid);
-    },
-    onPackageStart: (index, target) => {
-      publish(
-        {
-          target,
-          bulk: { index: completed, ...bulkCounts(), currentPackageName: target.name },
-          message: `${target.name} (${index + 1}/${targets.length}) • Elevated`,
-          stage: "installing",
-        },
-        { force: true },
-      );
-    },
-    onPackageComplete: (index, target, result) => {
-      completedIndices.add(index);
-      completed++;
-      if (result.success && result.noop) {
-        skipped++;
-        if (!shouldStop()) {
-          markNotApplicableIfListed(indexPaths, target);
+  let batchResult: Awaited<ReturnType<typeof upgradePackagesElevatedBatch>>;
+  try {
+    batchResult = await upgradePackagesElevatedBatch(targets, {
+      signal,
+      onHelperPid: (pid) => {
+        registerHelperPid(lockPath, opId, pid);
+      },
+      onChildPid: (pid) => {
+        registerWingetPid(lockPath, opId, pid);
+      },
+      onPackageStart: (index, target) => {
+        publish(
+          {
+            target,
+            bulk: { index: completed, ...bulkCounts(), currentPackageName: target.name },
+            message: `${target.name} (${index + 1}/${targets.length}) • Elevated`,
+            stage: "installing",
+          },
+          { force: true },
+        );
+      },
+      onPackageComplete: (index, target, result) => {
+        completedIndices.add(index);
+        completed++;
+        if (result.success && result.noop) {
+          skipped++;
+          if (!shouldStop()) {
+            markNotApplicableIfListed(indexPaths, target);
+          }
+        } else if (result.success) {
+          succeeded++;
+          succeededTargets?.push(target);
+          if (!shouldStop()) {
+            patchMutable(
+              indexPaths,
+              DEFAULT_ENV,
+              {},
+              (slices) => applyOperationPatch("upgrade", target, target.version, result, slices) ?? slices,
+            );
+          }
+        } else {
+          failed++;
+          failedNames.push(target.name);
+          failedDetails.push(`${target.name}: ${result.message ?? "Unknown error"}`);
+          if (!shouldStop()) {
+            markUpgradeFailedIfListed(indexPaths, target, result);
+          }
         }
-      } else if (result.success) {
-        succeeded++;
-        succeededTargets?.push(target);
-        if (!shouldStop()) {
-          patchMutable(
-            indexPaths,
-            DEFAULT_ENV,
-            {},
-            (slices) => applyOperationPatch("upgrade", target, target.version, result, slices) ?? slices,
-          );
-        }
-      } else {
-        failed++;
-        failedNames.push(target.name);
-        failedDetails.push(`${target.name}: ${result.message ?? "Unknown error"}`);
-        if (!shouldStop()) {
-          markUpgradeFailedIfListed(indexPaths, target, result);
-        }
-      }
-      publish({
-        bulk: {
-          index: completed,
-          ...bulkCounts(),
-          currentPackageName: target.name,
-        },
-      });
-    },
-  });
-
-  registerWingetPid(lockPath, opId, null);
+        publish({
+          bulk: {
+            index: completed,
+            ...bulkCounts(),
+            currentPackageName: target.name,
+          },
+        });
+      },
+    });
+  } finally {
+    registerWingetPid(lockPath, opId, null);
+    registerHelperPid(lockPath, opId, null);
+  }
 
   if (batchResult.uacDeclined) {
     return {
