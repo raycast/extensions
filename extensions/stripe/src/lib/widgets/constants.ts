@@ -13,8 +13,7 @@ export const WIDGET_PAGE_SIZE = 100;
 export const WIDGET_MAX_PAGES = 3;
 
 /**
- * List requests per refresh for today's charges and refunds (Volume, All Accounts) and the last 24 hours of charges
- * (Needs Attention's failed payments): 10 pages, 1,000 objects. Every succeeded charge has to be read to sum the gross
+ * List requests per refresh for today's charges and refunds (Volume, All Accounts): 10 pages, 1,000 objects. Every succeeded charge has to be read to sum the gross
  * volume, so a lower cap would make the headline a lower bound for any shop with a few hundred sales a day. 10
  * sequential requests per list every 15 minutes stays far below Stripe's rate limit (100 read requests per second in
  * Live) and well inside a widget refresh's time budget. Above that the totals are marked "+".
@@ -44,11 +43,15 @@ export const PERIOD_MAX_PAGES: Record<WidgetPeriod, number> = {
 };
 
 /**
- * List requests per refresh for disputes. Stripe can't filter disputes by status, so open ones are found by reading
- * the newest disputes: 10 pages, 1,000 disputes. Open disputes are recent (evidence is due within weeks of creation),
- * so they are among the newest; past the cap, the card says there may be more instead of showing "All Clear".
+ * Balance transactions the Balance widget reads to estimate the next automatic payout, when Stripe hasn't created it
+ * yet: those created in the last {@link INCOMING_LOOKBACK_DAYS} days (pending funds become available within days to a
+ * few weeks), at most 10 pages, 1,000 transactions, newest first. Read only when no payout is pending or in transit,
+ * once per 30-minute refresh. Above the cap the estimate is marked "+".
  */
-export const DISPUTE_MAX_PAGES = 10;
+export const INCOMING_MAX_PAGES = 10;
+
+/** How far back the payout estimate looks for pending balance transactions. */
+export const INCOMING_LOOKBACK_DAYS = 60;
 
 /**
  * Currencies with a stat of their own on Volume (gross) and Balance (available). Narrow cards show four stats, so
@@ -65,22 +68,12 @@ export const WIDGET_MAX_ITEMS = 12;
  */
 export const ALL_ACCOUNTS_MAX_PROFILES = WIDGET_MAX_ITEMS - 1;
 
-/** Failed payouts older than this are no longer "needs attention". */
-export const FAILED_PAYOUT_LOOKBACK_DAYS = 30;
-
-/** Window for the failed payments row of Needs Attention. */
-export const FAILED_CHARGE_LOOKBACK_HOURS = 24;
-
-/** A dispute due within this many hours is shown in red, otherwise orange. */
-export const DISPUTE_URGENT_HOURS = 48;
-
 const MINUTE = 60 * 1000;
 
 /** Refresh intervals declared in package.json, in milliseconds. Data older than twice this is marked stale. */
 export const WIDGET_INTERVALS = {
   volume: 15 * MINUTE,
   balance: 30 * MINUTE,
-  "needs-attention": 5 * MINUTE,
   "all-accounts": 15 * MINUTE,
 } as const;
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { allAccountsStats, balanceStats, formatStatAmount, volumeStats } from "@src/lib/widgets/view";
+import { formatCalendarDate } from "@src/lib/widgets/payout-estimate";
 import type { AccountEntry } from "@src/lib/widgets/all-accounts";
 import type { BalanceSummary } from "@src/lib/widgets/balance";
 import type { VolumeSummary } from "@src/lib/widgets/volume";
@@ -145,15 +146,18 @@ describe("balanceStats", () => {
     defaultCurrency: "chf",
   };
 
-  it("leads with available per currency and the next payout, then pending", () => {
+  it("leads with available per currency and the next payout, then incoming", () => {
     const stats = balanceStats(summary, acme, 12);
     expect(stats.map((s) => s.id)).toEqual([
       "available-chf",
       "available-usd",
       "next-payout",
-      "pending-chf",
-      "pending-usd",
+      "incoming-chf",
+      "incoming-usd",
     ]);
+    expect(stats[3].title).toBe("Incoming CHF");
+    expect(plain(stats[3].value)).toBe("CHF 1.3K");
+    expect(plain(stats[3].detail)).toBe("Incoming: CHF 1,299.00, not yet available for payout");
     expect(stats[0].title).toBe("Live · Acme GmbH");
     expect(stats[1].title).toBe("Available USD");
     expect(plain(stats[0].value)).toBe("CHF 12.8K");
@@ -174,16 +178,75 @@ describe("balanceStats", () => {
       ["Live · Acme GmbH", expect.any(String)],
       ["Available EUR", "€1.00"],
       ["Other Currencies", "+4"],
-      ["Next Payout", "None"],
+      ["Next Payout", "Unknown"],
     ]);
     expect(stats.map((s) => s.id)).toContain("available-jpy");
     expect(stats[0].detail).toContain("Currencies by currency code, not converted");
   });
 
-  it("says when no payout is coming and respects the cap", () => {
-    const stats = balanceStats({ ...summary, nextPayout: undefined }, acme, 4);
+  it("says when the payout schedule is unknown and respects the cap", () => {
+    const stats = balanceStats({ ...summary, nextPayout: undefined, payoutEstimate: { kind: "unavailable" } }, acme, 4);
     expect(stats).toHaveLength(4);
+    expect(stats[2]).toMatchObject({ title: "Next Payout", value: "Unknown" });
+    expect(stats[2].detail).toMatch(/^Payout schedule unavailable/);
+  });
+
+  it("says Manual for manual payouts", () => {
+    const stats = balanceStats({ ...summary, nextPayout: undefined, payoutEstimate: { kind: "manual" } }, acme, 12);
+    expect(stats[2]).toMatchObject({ id: "next-payout", value: "Manual" });
+    expect(stats[2].detail).toMatch(/^Manual payouts/);
+  });
+
+  it("says no payout is scheduled when the schedule has nothing to pay out", () => {
+    const stats = balanceStats(
+      {
+        ...summary,
+        nextPayout: undefined,
+        payoutEstimate: { kind: "scheduled", date: "2027-01-04", amounts: [], truncated: false },
+      },
+      acme,
+      12,
+    );
     expect(stats[2]).toMatchObject({ title: "Next Payout", value: "None" });
+    expect(stats[2].detail).toMatch(/^No payout scheduled/);
+  });
+
+  it("shows the expected payout per currency, default currency first, with a '+' when capped", () => {
+    const date = formatCalendarDate("2027-01-04");
+    const stats = balanceStats(
+      {
+        ...summary,
+        nextPayout: undefined,
+        payoutEstimate: {
+          kind: "scheduled",
+          date: "2027-01-04",
+          amounts: [
+            { currency: "chf", amount: 265590 },
+            { currency: "eur", amount: 1000 },
+            { currency: "jpy", amount: 500 },
+            { currency: "usd", amount: 700 },
+          ],
+          truncated: true,
+        },
+      },
+      acme,
+      12,
+    );
+    expect(stats.map((s) => s.id)).toEqual([
+      "available-chf",
+      "available-usd",
+      "next-payout",
+      "next-payout-eur",
+      "incoming-chf",
+      "incoming-usd",
+    ]);
+    expect(stats[2].title).toBe(`Expected ${date}`);
+    expect(plain(stats[2].value)).toBe("CHF 2.7K+");
+    expect(plain(stats[2].detail)).toBe(
+      `Expected payout ${date}: CHF 2,655.90+ (at least: more incoming transactions than could be read) · Estimated from the payout schedule and balance; Stripe may differ`,
+    );
+    expect(plain(stats[3].detail)).toContain("Also expected: ¥500+ · $7.00+");
+    expect(stats[3].link).toEqual({ dashboardPath: "payouts", title: "Open Payouts" });
   });
 });
 

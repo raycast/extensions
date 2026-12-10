@@ -8,7 +8,7 @@ describe("stale marking", () => {
   it("marks data older than two refresh intervals", () => {
     expect(isStale(now - 30 * MIN, "volume", now)).toBe(false);
     expect(isStale(now - 31 * MIN, "volume", now)).toBe(true);
-    expect(isStale(now - 11 * MIN, "needs-attention", now)).toBe(true);
+    expect(isStale(now - 61 * MIN, "balance", now)).toBe(true);
     expect(isStale(now - 59 * MIN, "balance", now)).toBe(false);
   });
 

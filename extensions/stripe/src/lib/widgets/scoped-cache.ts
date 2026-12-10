@@ -10,7 +10,7 @@ import type { WidgetName } from "@src/lib/widgets/constants";
  */
 
 /** Bump when the shape of any widget's cached value changes, so data cached by an older build is dropped. */
-export const WIDGET_CACHE_VERSION = 3;
+export const WIDGET_CACHE_VERSION = 4;
 
 export type ScopedEnvelope<T> = {
   widget: WidgetName;

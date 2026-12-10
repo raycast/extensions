@@ -14,9 +14,13 @@ export type AccountCurrencyClient = {
  */
 export const loadDefaultCurrency = async (client: AccountCurrencyClient): Promise<string | undefined> => {
   try {
-    const account = await client.accounts.retrieveCurrent();
-    return account.default_currency?.toLowerCase() || undefined;
+    return readDefaultCurrency(await client.accounts.retrieveCurrent());
   } catch {
     return undefined;
   }
 };
+
+/** The account's default currency (lower case), or undefined. */
+export const readDefaultCurrency = (
+  account: Pick<Stripe.Account, "default_currency"> | undefined,
+): string | undefined => account?.default_currency?.toLowerCase() || undefined;

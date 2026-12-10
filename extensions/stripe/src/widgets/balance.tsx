@@ -11,8 +11,8 @@ import type { WidgetPreferences } from "@src/lib/widgets/target";
 import { balanceStats } from "@src/lib/widgets/view";
 
 /**
- * Available balance per currency (default currency first, then by code), the next payout, then pending, for one
- * account. Read-only.
+ * Available balance per currency (default currency first, then by code), the next or expected payout, then incoming,
+ * for one account. Read-only.
  */
 export default function BalanceWidget() {
   const preferences = getPreferenceValues<WidgetPreferences>();

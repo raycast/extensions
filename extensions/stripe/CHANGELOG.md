@@ -4,7 +4,7 @@
 
 ### Added
 
-- Widgets: Volume (gross volume, payments, refunds, failures for today, this week or this month), Balance (available, pending, next payout), Needs Attention (disputes with deadlines, failed payouts, past-due subscriptions, failed payments) and All Accounts (balance and gross volume for the chosen period). Read-only; each shows its account and environment.
+- Widgets: Volume (gross volume, payments, refunds, failures for today, this week or this month), Balance (available, incoming, next payout, or the expected payout from the payout schedule when Stripe hasn't created it yet) and All Accounts (balance and gross volume for the chosen period). Read-only; each shows its account and environment.
 - Search Stripe command: paste an ID, a Dashboard link, an email or a name. Includes a customer detail view.
 - Switch Stripe Account command, and a combined Account and Environment dropdown in every list.
 - Status filters and Stripe search on Charges and Payment Intents; category filter on Events.
@@ -20,6 +20,7 @@
 - Every confirmation names the account and Live or Test environment it will act on.
 - Subscriptions can be cancelled at period end, not only immediately.
 - Events are grouped by category.
+- The pending balance is called "Incoming", as in the Stripe Dashboard (Balance command and widget).
 - Fully refunded charges are listed under Refunded instead of Successful.
 - Open in Stripe Dashboard opens the right account when its ID is known.
 - Retrying a refund after a timeout reuses its idempotency key, so it can't refund twice.

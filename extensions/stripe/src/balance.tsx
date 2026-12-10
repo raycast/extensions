@@ -51,7 +51,7 @@ const BalanceDetail = ({ funds }: { funds: BalanceFundsViewModel }) => (
  *
  * Shows three categories of balance:
  * - Available: Funds available for payout
- * - Pending: Funds not yet available (still processing)
+ * - Incoming: Funds not yet available (Stripe's `pending` balance, "Incoming" in the Dashboard)
  * - Connect Reserved: Funds held in reserve for Stripe Connect accounts
  *
  * Each balance can be expanded to show breakdown by source type (card, bank, etc).

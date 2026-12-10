@@ -6,7 +6,7 @@ import { toBalanceSections } from "@src/lib/mappers/balance";
 describe("toBalanceSections", () => {
   it("maps each currency with its source types and drops empty sections", () => {
     const sections = toBalanceSections(balanceFixture());
-    expect(sections.map((s) => s.title)).toEqual(["Available", "Pending"]);
+    expect(sections.map((s) => s.title)).toEqual(["Available", "Incoming"]);
     expect(sections[0].funds[0]).toEqual({
       key: "available-usd",
       currency: "usd",
@@ -20,9 +20,10 @@ describe("toBalanceSections", () => {
   });
 
   it("formats zero-decimal balances in whole units", () => {
-    const [, pending] = toBalanceSections(balanceFixture());
-    expect(pending.funds[0].amount).toBe(formatAmount(5000, "jpy"));
-    expect(pending.funds[0].amount).toContain("5,000");
+    const [, incoming] = toBalanceSections(balanceFixture());
+    expect(incoming.kind).toBe("pending");
+    expect(incoming.funds[0].amount).toBe(formatAmount(5000, "jpy"));
+    expect(incoming.funds[0].amount).toContain("5,000");
   });
 
   it("handles a balance without connect_reserved or source types", () => {

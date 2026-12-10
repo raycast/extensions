@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   daysAgo,
-  formatAgo,
-  formatDueIn,
   hoursAgo,
   parseWidgetPeriod,
   startOfLocalDay,
@@ -186,22 +184,6 @@ describe("parseWidgetPeriod", () => {
 
 describe("relative times", () => {
   const now = utc("2026-12-10T09:30:00Z");
-
-  it("formats dispute deadlines", () => {
-    expect(formatDueIn(seconds("2026-12-13T10:00:00Z"), now)).toBe("due in 3d");
-    expect(formatDueIn(seconds("2026-12-11T09:29:00Z"), now)).toBe("due in 23h");
-    expect(formatDueIn(seconds("2026-12-10T09:50:00Z"), now)).toBe("due in 20m");
-    expect(formatDueIn(seconds("2026-12-10T09:30:20Z"), now)).toBe("due in 1m");
-    expect(formatDueIn(seconds("2026-12-10T09:30:00Z"), now)).toBe("overdue");
-    expect(formatDueIn(seconds("2026-12-01T00:00:00Z"), now)).toBe("overdue");
-  });
-
-  it("formats how long ago", () => {
-    expect(formatAgo(seconds("2026-12-07T09:30:00Z"), now)).toBe("3d ago");
-    expect(formatAgo(seconds("2026-12-10T04:00:00Z"), now)).toBe("5h ago");
-    expect(formatAgo(seconds("2026-12-10T09:10:00Z"), now)).toBe("20m ago");
-    expect(formatAgo(seconds("2026-12-10T09:29:30Z"), now)).toBe("just now");
-  });
 
   it("subtracts hours and days in seconds", () => {
     expect(hoursAgo(now, 24)).toBe(seconds("2026-12-09T09:30:00Z"));

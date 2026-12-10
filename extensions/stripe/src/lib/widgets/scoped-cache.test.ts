@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { ErrorScopes, WIDGET_CACHE_VERSION, readEnvelope } from "@src/lib/widgets/scoped-cache";
 import { isVolumeSummary, isVolumeSummaryFor, summarizeVolume } from "@src/lib/widgets/volume";
 import { isBalanceSummary } from "@src/lib/widgets/balance";
-import { isAttentionRows } from "@src/lib/widgets/needs-attention";
 
 const volume = summarizeVolume([], [], 0);
 const envelope = (overrides: object = {}) => ({
@@ -20,11 +19,8 @@ describe("readEnvelope", () => {
   });
 
   it("drops another widget's data even when the cache key coincides", () => {
-    // Balance and Needs Attention run the same data hook: in a dev build their cache keys can coincide.
+    // Volume and Balance run the same data hook: in a dev build their cache keys can coincide.
     expect(readEnvelope(envelope(), { widget: "balance", scope: "p:live:fp" }, isBalanceSummary)).toBeUndefined();
-    expect(
-      readEnvelope(envelope(), { widget: "needs-attention", scope: "p:live:fp" }, isAttentionRows),
-    ).toBeUndefined();
     // Data written before the widget name was stored: no name, so dropped.
     expect(
       readEnvelope(

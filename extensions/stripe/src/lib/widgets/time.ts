@@ -5,7 +5,6 @@
  */
 
 const HOUR_SECONDS = 60 * 60;
-const DAY_SECONDS = 24 * HOUR_SECONDS;
 
 /** The runtime's time zone, e.g. "Europe/Zurich". */
 export const getLocalTimeZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -29,10 +28,10 @@ const getPartsFormatter = (timeZone: string): Intl.DateTimeFormat => {
   return formatter;
 };
 
-type WallClock = { year: number; month: number; day: number; hour: number; minute: number; second: number };
+export type WallClock = { year: number; month: number; day: number; hour: number; minute: number; second: number };
 
-/** The wall-clock time in `timeZone` at the instant `ms` (unix milliseconds). */
-const wallClock = (ms: number, timeZone: string): WallClock => {
+/** The wall-clock time in `timeZone` at the instant `ms` (unix milliseconds). Throws for an unknown time zone. */
+export const wallClock = (ms: number, timeZone: string): WallClock => {
   const parts = Object.fromEntries(
     getPartsFormatter(timeZone)
       .formatToParts(new Date(ms))
@@ -143,29 +142,6 @@ export const hoursAgo = (now: Date | number, hours: number): number =>
 
 /** `now` minus `days` (24 h each), in unix seconds. */
 export const daysAgo = (now: Date | number, days: number): number => hoursAgo(now, days * 24);
-
-/**
- * How long until a deadline (unix seconds), for dispute evidence: "due in 3d", "due in 5h", "due in 20m",
- * or "overdue" once it passed. Days are rounded down, so "due in 1d" means at least 24 hours left.
- */
-export const formatDueIn = (dueBy: number, now: Date | number): string => {
-  const nowSeconds = Math.floor((typeof now === "number" ? now : now.getTime()) / 1000);
-  const left = dueBy - nowSeconds;
-  if (left <= 0) return "overdue";
-  if (left >= DAY_SECONDS) return `due in ${Math.floor(left / DAY_SECONDS)}d`;
-  if (left >= HOUR_SECONDS) return `due in ${Math.floor(left / HOUR_SECONDS)}h`;
-  return `due in ${Math.max(1, Math.floor(left / 60))}m`;
-};
-
-/** How long ago `at` (unix seconds) was: "3d ago", "5h ago", "20m ago", "just now". */
-export const formatAgo = (at: number, now: Date | number): string => {
-  const nowSeconds = Math.floor((typeof now === "number" ? now : now.getTime()) / 1000);
-  const elapsed = nowSeconds - at;
-  if (elapsed >= DAY_SECONDS) return `${Math.floor(elapsed / DAY_SECONDS)}d ago`;
-  if (elapsed >= HOUR_SECONDS) return `${Math.floor(elapsed / HOUR_SECONDS)}h ago`;
-  if (elapsed >= 60) return `${Math.floor(elapsed / 60)}m ago`;
-  return "just now";
-};
 
 /** Short "Updated 14:05" / "Updated 9 Dec, 14:05" text for a stale tooltip. `at` is unix milliseconds. */
 export const formatUpdatedAt = (at: number, now: Date | number, locale?: string): string => {

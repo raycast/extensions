@@ -4,7 +4,8 @@
  * with evidence deadlines, pending/in-transit/failed payouts, and the events that tie them together.
  *
  * `buildStore` returns one store per environment: Test mode has the same shape with `livemode: false` and fewer
- * objects, so a screenshot shows which environment it came from.
+ * objects, so a screenshot shows which environment it came from. Test mode has no pending or in-transit payout, so the
+ * Balance widget renders the expected payout from the schedule (`--env test`); Live shows the created ones.
  */
 import type Stripe from "stripe";
 import {
@@ -712,6 +713,9 @@ export const buildStore = (environment: "test" | "live"): FixtureStore => {
       created: ago(2),
       source: "po_RkChfPaid000001",
       description: "STRIPE PAYOUT",
+      // A payout debits the balance at once.
+      available_on: ago(2),
+      status: "available",
     }),
     balanceTransaction({
       id: "txn_RkAcmeDispute01",
@@ -751,6 +755,50 @@ export const buildStore = (environment: "test" | "live"): FixtureStore => {
       created: ago(5),
       description: "Radar for Fraud Teams (Nov 2026)",
       reporting_category: "fee",
+    }),
+    // Incoming (pending) funds with their availability dates, for the Balance widget's expected payout (4 Jan 2027).
+    balanceTransaction({
+      id: "txn_3RkIncomingChf01",
+      type: "charge",
+      amount: 89000,
+      fee: fee(89000),
+      currency: "chf",
+      created: ago(1),
+      available_on: inDays(5),
+      status: "pending",
+      description: "Team Plan · annual",
+    }),
+    balanceTransaction({
+      id: "txn_RkIncomingRefund",
+      type: "refund",
+      amount: -15000,
+      currency: "chf",
+      created: ago(0, 3),
+      available_on: inDays(7),
+      status: "pending",
+      description: "REFUND FOR CHARGE (Pro Plan)",
+    }),
+    balanceTransaction({
+      id: "txn_3RkIncomingEur01",
+      type: "charge",
+      amount: 45000,
+      fee: fee(45000),
+      currency: "eur",
+      created: ago(0, 5),
+      available_on: inDays(33),
+      status: "pending",
+      description: "Workshop deposit (available after the payout)",
+    }),
+    balanceTransaction({
+      id: "txn_3RkIncomingUsd01",
+      type: "charge",
+      amount: 32000,
+      fee: fee(32000),
+      currency: "usd",
+      created: ago(1),
+      available_on: inDays(3),
+      status: "pending",
+      description: "Workshop seat",
     }),
   ];
 
@@ -948,6 +996,8 @@ export const buildStore = (environment: "test" | "live"): FixtureStore => {
     store.events = store.events.slice(0, 12);
     store.balance.available = store.balance.available.map((b) => ({ ...b, amount: Math.round(b.amount / 10) }));
     store.balance.pending = store.balance.pending.map((b) => ({ ...b, amount: Math.round(b.amount / 10) }));
+    // No payout created yet (none pending or in transit), so the Balance widget shows the expected payout instead.
+    store.payouts = store.payouts.filter((p) => p.status !== "pending" && p.status !== "in_transit");
   }
   return store;
 };

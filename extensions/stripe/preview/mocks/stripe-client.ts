@@ -255,7 +255,11 @@ const makeResource = (apiKey: string, name: string) => {
         id: "acct_1RkPreviewPlatform",
         object: "account",
         business_profile: { name: "Preview Platform GmbH" },
-        settings: { dashboard: { display_name: "Preview Platform" } },
+        settings: {
+          dashboard: { display_name: "Preview Platform", timezone: "Europe/Zurich" },
+          // Automatic payouts on the 4th of each month: the Balance widget estimates the next one when none is created.
+          payouts: { schedule: { interval: "monthly", monthly_anchor: 4, delay_days: 7 } },
+        },
         // Widgets lead multi-currency totals with it (the fixtures are a Swiss account).
         default_currency: "chf",
       };

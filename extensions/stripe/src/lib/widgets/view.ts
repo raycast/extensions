@@ -1,6 +1,7 @@
 import { formatAmount, toMajorUnits } from "@src/lib/money";
 import { ACCOUNT_ERROR_LABELS, type AccountEntry } from "@src/lib/widgets/all-accounts";
 import type { BalanceSummary } from "@src/lib/widgets/balance";
+import { formatCalendarDate } from "@src/lib/widgets/payout-estimate";
 import { MAX_CURRENCY_STATS } from "@src/lib/widgets/constants";
 import {
   describeCurrencyOrder,
@@ -180,9 +181,71 @@ export const volumeStats = (summary: VolumeSummary, account: StatAccount, earlie
   return stats.map(withNote);
 };
 
+const ESTIMATE_NOTE = "Estimated from the payout schedule and balance; Stripe may differ";
+
 /**
- * Balance: available per currency (see {@link currencyStats}), the next payout, then pending per currency, then
- * available and pending of the currencies summed up in "Other Currencies", at most `maxItems` stats in all.
+ * The payout stats of the Balance card: the next created payout (pending or in transit); else the expected automatic
+ * payout per currency (at most {@link MAX_CURRENCY_STATS}, further currencies in the last one's tooltip), "Manual"
+ * for manual payouts, "None" when the schedule has nothing to pay out, or "Unknown" when the schedule couldn't be read.
+ */
+const payoutStats = (summary: BalanceSummary): StatView[] => {
+  const payouts = { dashboardPath: "payouts", title: "Open Payouts" };
+  const payout = summary.nextPayout;
+  if (payout) {
+    return [
+      {
+        id: "next-payout",
+        title: `Payout ${formatShortDate(payout.arrivalDate)}`,
+        value: formatStatAmount(payout.amount, payout.currency),
+        detail: `Next payout ${formatAmount(payout.amount, payout.currency)}, ${payout.status === "in_transit" ? "in transit" : "pending"}, arrives ${formatShortDate(payout.arrivalDate)}`,
+        link: { dashboardPath: `payouts/${payout.id}`, title: "Open Payout" },
+      },
+    ];
+  }
+  const estimate = summary.payoutEstimate;
+  const none = (value: string, detail: string): StatView[] => [
+    { id: "next-payout", title: "Next Payout", value, detail, link: payouts },
+  ];
+  if (estimate?.kind === "manual") {
+    return none("Manual", "Manual payouts: Stripe pays out only when you create a payout");
+  }
+  if (estimate?.kind !== "scheduled") {
+    return none(
+      "Unknown",
+      "Payout schedule unavailable: no pending or in-transit payout, and the schedule couldn't be read",
+    );
+  }
+  const date = formatCalendarDate(estimate.date);
+  if (estimate.amounts.length === 0) {
+    return none("None", `No payout scheduled: nothing expected to be available by ${date}`);
+  }
+  const suffix = plus(estimate.truncated);
+  const atLeast = estimate.truncated ? " (at least: more incoming transactions than could be read)" : "";
+  const exact = (a: CurrencyAmount) => `${formatAmount(a.amount, a.currency)}${suffix}`;
+  const own =
+    estimate.amounts.length <= MAX_CURRENCY_STATS + 1
+      ? estimate.amounts
+      : estimate.amounts.slice(0, MAX_CURRENCY_STATS);
+  const others = estimate.amounts.slice(own.length);
+  return own.map((a, index) => ({
+    id: index === 0 ? "next-payout" : `next-payout-${a.currency}`,
+    title: `Expected ${date}`,
+    value: `${formatStatAmount(a.amount, a.currency)}${suffix}`,
+    detail: [
+      `Expected payout ${date}: ${exact(a)}${atLeast}`,
+      index === own.length - 1 && others.length > 0 ? `Also expected: ${others.map(exact).join(" · ")}` : "",
+      ESTIMATE_NOTE,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    link: payouts,
+  }));
+};
+
+/**
+ * Balance: available per currency (see {@link currencyStats}), the next payout (or the expected one, see
+ * {@link payoutStats}), then incoming per currency (Stripe's `pending` balance, "Incoming" in the Dashboard), then
+ * available and incoming of the currencies summed up in "Other Currencies", at most `maxItems` stats in all.
  */
 export const balanceStats = (summary: BalanceSummary, account: StatAccount, maxItems: number): StatView[] => {
   const balance = { dashboardPath: "balance/overview", title: "Open Balance" };
@@ -213,35 +276,17 @@ export const balanceStats = (summary: BalanceSummary, account: StatAccount, maxI
   }
   const withOwnStat = new Set(available.map((s) => s.id.replace(/^available-/, "")));
 
-  const payout = summary.nextPayout;
-  const stats: StatView[] = [
-    ...available,
-    payout
-      ? {
-          id: "next-payout",
-          title: `Payout ${formatShortDate(payout.arrivalDate)}`,
-          value: formatStatAmount(payout.amount, payout.currency),
-          detail: `Next payout ${formatAmount(payout.amount, payout.currency)}, ${payout.status === "in_transit" ? "in transit" : "pending"}, arrives ${formatShortDate(payout.arrivalDate)}`,
-          link: { dashboardPath: `payouts/${payout.id}`, title: "Open Payout" },
-        }
-      : {
-          id: "next-payout",
-          title: "Next Payout",
-          value: "None",
-          detail: "No pending or in-transit payout",
-          link: { dashboardPath: "payouts", title: "Open Payouts" },
-        },
-  ];
-  const pending = (b: BalanceSummary["currencies"][number]): StatView => ({
-    id: `pending-${b.currency}`,
-    title: `Pending ${code(b.currency)}`,
+  const stats: StatView[] = [...available, ...payoutStats(summary)];
+  const incoming = (b: BalanceSummary["currencies"][number]): StatView => ({
+    id: `incoming-${b.currency}`,
+    title: `Incoming ${code(b.currency)}`,
     value: formatStatAmount(b.pending, b.currency),
-    detail: `Pending: ${formatAmount(b.pending, b.currency)}`,
+    detail: `Incoming: ${formatAmount(b.pending, b.currency)}, not yet available for payout`,
     link: balance,
   });
   const own = summary.currencies.filter((b) => withOwnStat.has(b.currency));
   const rest = summary.currencies.filter((b) => !withOwnStat.has(b.currency));
-  stats.push(...own.map(pending));
+  stats.push(...own.map(incoming));
   for (const b of rest) {
     stats.push(
       {
@@ -251,7 +296,7 @@ export const balanceStats = (summary: BalanceSummary, account: StatAccount, maxI
         detail: `Available: ${formatAmount(b.available, b.currency)}`,
         link: balance,
       },
-      pending(b),
+      incoming(b),
     );
   }
   return stats.slice(0, maxItems);

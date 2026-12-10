@@ -271,46 +271,8 @@
     {
       "name": "balance",
       "title": "Balance",
-      "description": "Available and pending Stripe balance, with the next payout and its arrival date.",
+      "description": "Available and incoming Stripe balance, with the next payout or the expected one and its date.",
       "interval": "30m",
-      "preferences": [
-        {
-          "name": "account",
-          "title": "Account",
-          "description": "Name of the Stripe account to show, as in Manage Stripe Accounts. Leave empty to follow the active account.",
-          "type": "textfield",
-          "required": false,
-          "default": ""
-        },
-        {
-          "name": "environment",
-          "title": "Environment",
-          "description": "Which keys to use. Follow uses the environment selected in the extension.",
-          "type": "dropdown",
-          "required": false,
-          "default": "follow",
-          "data": [
-            {
-              "title": "Follow Active",
-              "value": "follow"
-            },
-            {
-              "title": "Live",
-              "value": "live"
-            },
-            {
-              "title": "Test",
-              "value": "test"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "name": "needs-attention",
-      "title": "Needs Attention",
-      "description": "Open disputes with their deadline, failed payouts, past-due subscriptions and recent failed payments.",
-      "interval": "5m",
       "preferences": [
         {
           "name": "account",

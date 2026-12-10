@@ -44,11 +44,14 @@ const toFundsViewModel = (kind: BalanceKind, funds: BalanceFundsSource): Balance
 
 const SECTIONS: Array<{ kind: BalanceKind; title: string }> = [
   { kind: "available", title: "Available" },
-  { kind: "pending", title: "Pending" },
+  { kind: "pending", title: "Incoming" },
   { kind: "connect_reserved", title: "Connect Reserved" },
 ];
 
-/** Non-empty balance sections (Available, Pending, Connect Reserved), one item per currency. */
+/**
+ * Non-empty balance sections (Available, Incoming, Connect Reserved), one item per currency. "Incoming" is Stripe's
+ * `pending` balance, named as in the Stripe Dashboard.
+ */
 export const toBalanceSections = (balance: BalanceSource): BalanceSection[] =>
   SECTIONS.map(({ kind, title }) => ({
     kind,

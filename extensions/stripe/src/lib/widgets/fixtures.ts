@@ -1,7 +1,7 @@
 import type { VolumeCharge, VolumeRefund } from "@src/lib/widgets/volume";
-import type { PayoutSource as BalancePayout } from "@src/lib/widgets/balance";
-import type { DisputeSource, PayoutSource, SubscriptionSource } from "@src/lib/widgets/needs-attention";
+import type { PayoutSource } from "@src/lib/widgets/balance";
 import type { ListPage } from "@src/lib/widgets/list";
+import type { PendingTransactionSource } from "@src/lib/widgets/payout-estimate";
 
 /**
  * Typed builders for widget tests: the subset of each Stripe object the widgets read (a `Pick` of the SDK type).
@@ -41,39 +41,26 @@ export const refund = (overrides: Partial<VolumeRefund> = {}): VolumeRefund => (
   ...overrides,
 });
 
-export const payout = (overrides: Partial<PayoutSource & BalancePayout> = {}): PayoutSource & BalancePayout => ({
+export const payout = (
+  overrides: Partial<PayoutSource & { created: number }> = {},
+): PayoutSource & { created: number } => ({
   id: id("po"),
   amount: 10000,
   currency: "usd",
   status: "pending",
   created: NOW_S - 2 * HOUR,
   arrival_date: NOW_S + 24 * HOUR,
-  failure_code: null,
   ...overrides,
 });
 
-export const dispute = (
-  overrides: Partial<Omit<DisputeSource, "evidence_details">> & { dueBy?: number | null } = {},
-): DisputeSource => {
-  const { dueBy = NOW_S + 3 * 24 * HOUR, ...rest } = overrides;
-  return {
-    id: id("dp"),
-    amount: 5000,
-    currency: "usd",
-    status: "needs_response",
-    reason: "fraudulent",
-    created: NOW_S - 24 * HOUR,
-    evidence_details: { due_by: dueBy },
-    ...rest,
-  };
-};
-
-export const subscription = (overrides: Partial<SubscriptionSource> = {}): SubscriptionSource => ({
-  id: id("sub"),
-  status: "past_due",
-  created: NOW_S - 40 * 24 * HOUR,
+/** A pending balance transaction (a charge's net) that becomes available in two days. */
+export const balanceTransaction = (overrides: Partial<PendingTransactionSource> = {}): PendingTransactionSource => ({
+  id: id("txn"),
+  net: 1000,
   currency: "usd",
-  customer: { id: "cus_1", name: "Marco Rossi", email: "marco@example.com" },
+  status: "pending",
+  created: NOW_S - HOUR,
+  available_on: NOW_S + 48 * HOUR,
   ...overrides,
 });
 
