@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add MimikFlow MCP Server] - 2026-12-10
+
+- Add MimikFlow to the official registry: work your hot leads from your AI assistant (buying signals, post engagers and profile visitors, multichannel follow-up across LinkedIn, email and WhatsApp, who to call first, replies to approve and booked meetings). Hosted Streamable HTTP server at https://mimikflow.com/api/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add extension.dev MCP Server] - 2026-12-10
 
 - Add extension.dev MCP to the official registry: build, run, debug, test and ship Chrome, Firefox, Edge and Safari extensions from your AI agent. Hosted Streamable HTTP server at https://mcp.extension.dev/mcp with OAuth sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and the local `npx -y @extension.dev/mcp` server for other clients.
