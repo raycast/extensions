@@ -1,6 +1,6 @@
 # Pulse Changelog
 
-## [Favorites Widget, Europe, Metals and Forex] - {PR_MERGE_DATE}
+## [Favorites Widget, Europe, Metals and Forex] - 2026-12-10
 
 - Favorites widget: your favorites' prices, changes and today's charts at the top of Root Search, against the previous close and refreshed every five minutes. Until you pin a favorite it shows the major indices.
 - Europe: London, Xetra, Paris, Amsterdam and SIX Swiss listings, and the FTSE 100, DAX, CAC 40, AEX and SMI indices.
