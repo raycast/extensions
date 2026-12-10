@@ -130,14 +130,51 @@ export interface QuestItem {
   quantity: number | string;
 }
 
+/** Non-item rewards: currencies (XP, Coins, Raider Tokens) and cosmetic options such as outfit colors. */
+export interface QuestExtraReward {
+  kind: "currency" | "cosmetic-option" | string;
+  name: string;
+  quantity: number;
+  /** Cosmetic the option belongs to, e.g. "Aviator". */
+  group?: string;
+  /** Cosmetic setting the option changes, e.g. "Color". */
+  setting?: string;
+  included_with?: string;
+}
+
+export interface QuestObjectiveNode {
+  id: string;
+  kind: "ATOMIC" | "SEQUENCE" | "ALL_OF" | "ANY_OF" | "N_OF" | string;
+  description: string | null;
+  hidden: boolean;
+  optional: boolean;
+  required_count: number;
+  round_constraint?: "UNSPECIFIED" | "IN_ONE_ROUND" | string;
+  children: string[];
+}
+
+/** Quest structure from the game's own data: unlock chain and objective rules. */
+export interface QuestManifest {
+  cadence?: string;
+  prerequisites?: { quest_id: string; name: string; required_state: string }[];
+  objective_graph?: QuestObjectiveNode[];
+  objective_root?: string;
+  updated_at?: string;
+}
+
 export interface Quest {
   id: string;
   name: string;
+  description?: string | null;
   objectives: string[];
+  /** Legacy XP field; most quests now report XP in `additional_rewards` and leave this at 0. */
   xp: number;
   required_items: QuestItem[];
   granted_items: QuestItem[];
   rewards: QuestItem[];
+  additional_rewards?: QuestExtraReward[];
+  additional_granted_items?: QuestExtraReward[];
+  manifest?: QuestManifest | null;
   locations: MapLocation[];
   marker_category: string | null;
   image: string | null;
@@ -148,6 +185,34 @@ export interface Quest {
   position?: { x: number; y: number } | null;
   created_at?: string;
   updated_at?: string;
+}
+
+export function questXp(quest: Quest): number {
+  const reward = quest.additional_rewards?.find((entry) => entry.kind === "currency" && entry.name === "XP");
+  return reward?.quantity ?? quest.xp ?? 0;
+}
+
+/** Currency rewards other than XP, e.g. Coins and Raider Tokens. */
+export function questCurrencyRewards(quest: Quest): QuestExtraReward[] {
+  return (quest.additional_rewards ?? []).filter((entry) => entry.kind === "currency" && entry.name !== "XP");
+}
+
+export function questCosmeticRewards(quest: Quest): QuestExtraReward[] {
+  return (quest.additional_rewards ?? []).filter((entry) => entry.kind === "cosmetic-option");
+}
+
+/** True when at least one objective must be finished within a single round. */
+export function questInOneRound(quest: Quest): boolean {
+  return (quest.manifest?.objective_graph ?? []).some((node) => node.round_constraint === "IN_ONE_ROUND");
+}
+
+/** Descriptions of optional objectives, so the detail view can mark them. */
+export function questOptionalObjectives(quest: Quest): Set<string> {
+  return new Set(
+    (quest.manifest?.objective_graph ?? [])
+      .filter((node) => node.optional && node.description)
+      .map((node) => node.description as string),
+  );
 }
 
 export interface ArcLoot {

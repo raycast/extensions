@@ -3,7 +3,7 @@ import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import http from "node:http";
 import path from "node:path";
-import { helloNonce, isValidHello, OUTDATED_APP_MESSAGE, unverifiedMessage } from "./hello";
+import { helloNonce, isValidHello, OUTDATED_APP_MESSAGE, tokenId, unverifiedMessage } from "./hello";
 import type {
   BucketListing,
   Destination,
@@ -116,7 +116,11 @@ async function hello(connection: Connection) {
   const nonce = helloNonce();
   let reply: unknown;
   try {
-    reply = await request("GET", "hello", { query: { nonce }, connection, anonymous: true });
+    reply = await request("GET", "hello", {
+      query: { nonce, client: tokenId(connection.token) },
+      connection,
+      anonymous: true,
+    });
   } catch (error) {
     if (error instanceof AktarError && error.kind !== "not-running" && error.status !== undefined) {
       throw new AktarError("outdated", OUTDATED_APP_MESSAGE, error.status);

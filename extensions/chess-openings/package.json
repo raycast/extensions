@@ -1,0 +1,93 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "chess-openings",
+  "title": "Chess Openings",
+  "description": "Search chess openings by ECO code, name, or moves, and step through them on an interactive board.",
+  "icon": "extension-icon.png",
+  "author": "SilentMoonset",
+  "categories": [
+    "Data",
+    "Productivity",
+    "Fun"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "commands": [
+    {
+      "name": "search-openings",
+      "title": "Search Chess Openings",
+      "subtitle": "ECO",
+      "description": "Search chess openings by ECO code, opening name, or moves.",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "pieceStyle",
+          "type": "dropdown",
+          "title": "Board Theme",
+          "description": "Color scheme of the board squares",
+          "required": false,
+          "default": "brown",
+          "data": [
+            {
+              "title": "Classic Brown",
+              "value": "brown"
+            },
+            {
+              "title": "Green",
+              "value": "green"
+            },
+            {
+              "title": "Blue",
+              "value": "blue"
+            },
+            {
+              "title": "Gray",
+              "value": "gray"
+            }
+          ]
+        },
+        {
+          "name": "defaultOrientation",
+          "type": "dropdown",
+          "title": "Default Orientation",
+          "description": "Board orientation when opening a line (flip any time with ⌘F)",
+          "required": false,
+          "default": "white",
+          "data": [
+            {
+              "title": "White's Perspective",
+              "value": "white"
+            },
+            {
+              "title": "Black's Perspective",
+              "value": "black"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.14.1",
+    "chess.js": "^1.0.0",
+    "fuse.js": "^7.0.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
