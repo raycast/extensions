@@ -1,6 +1,6 @@
 # OpenCode Config Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-10
 
 - Browse and edit global, CLI/TUI, system and project OpenCode configuration with forms
 - Settings grouped into sections, with descriptions and allowed values from the OpenCode schema
