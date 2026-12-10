@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "slurm",
   "title": "Slurm",
-  "description": "Monitor Slurm HPC jobs across multiple clusters over SSH, cancel jobs, view node CPU, memory and GPU utilization, and show job counts in the menu bar.",
+  "description": "Monitor Slurm HPC jobs across multiple clusters over SSH: queue position and start estimates, live GPU usage, node utilization, job cancellation and menu bar counts.",
   "icon": "icon.png",
   "author": "p-koenig",
   "license": "MIT",
@@ -32,14 +32,14 @@
       "name": "resources",
       "title": "HPC Info",
       "subtitle": "Slurm",
-      "description": "Hardware information for all active clusters.",
+      "description": "Node types and their allocation across all active clusters.",
       "mode": "view"
     },
     {
       "name": "node-utilization",
       "title": "HPC Util",
       "subtitle": "Slurm",
-      "description": "Live per-node CPU load, memory utilization and GPU availability.",
+      "description": "Live GPU availability and utilization per node, with a per-cluster overview chart.",
       "mode": "view"
     },
     {

@@ -14,12 +14,13 @@ const ICON_BY_KIND: Record<SshErrorKind, IconSpec> = {
   timeout: { source: Icon.Clock, tintColor: Color.Orange },
   network: { source: Icon.WifiDisabled, tintColor: Color.Red },
   "remote-cmd": { source: Icon.ExclamationMark, tintColor: Color.Red },
+  "slurm-missing": { source: Icon.Terminal, tintColor: Color.Orange },
   unknown: { source: Icon.ExclamationMark, tintColor: Color.Red },
 };
 
 function accessoryFor(kind: SshErrorKind): List.Item.Accessory {
-  if (kind === "auth") return { tag: { value: "Reauth ⌘⇧R", color: Color.Yellow } };
-  return { tag: { value: "Retry ⌘R", color: Color.SecondaryText } };
+  if (kind === "auth") return { tag: { value: "Log in", color: Color.Yellow }, tooltip: "⌘⇧R" };
+  return { tag: { value: "Retry", color: Color.SecondaryText }, tooltip: "⌘R" };
 }
 
 export function ClusterAuthRow({ host, info, onReauth }: { host: string; info: SshErrorInfo; onReauth: () => void }) {
@@ -36,19 +37,17 @@ export function ClusterAuthRow({ host, info, onReauth }: { host: string; info: S
   }
 
   const icon = ICON_BY_KIND[info.kind] ?? ICON_BY_KIND.unknown;
-  const subtitle = info.hint ?? info.message;
-
   return (
     <List.Item
-      title={info.title}
-      subtitle={subtitle}
+      title={{ value: info.title, tooltip: [info.message, info.hint].filter(Boolean).join("\n") }}
+      subtitle={info.hint ?? info.message}
       icon={icon}
       accessories={[accessoryFor(info.kind)]}
       actions={
         <ActionPanel>
           {info.kind === "auth" ? (
             <Action
-              title={`Reauthenticate ${host}`}
+              title="Connect in Terminal"
               icon={Icon.Key}
               shortcut={{ modifiers: ["cmd", "shift"], key: "r" }}
               onAction={reauth}
@@ -62,19 +61,19 @@ export function ClusterAuthRow({ host, info, onReauth }: { host: string; info: S
             />
           )}
           <Action
-            title="Open Select Clusters"
+            title="Select Clusters"
             icon={Icon.List}
             onAction={() => launchCommand({ name: "select-cluster", type: LaunchType.UserInitiated })}
           />
           {info.kind !== "auth" ? (
             <Action
-              title={`Open Terminal for ${host}`}
+              title="Open Terminal"
               icon={Icon.Terminal}
               shortcut={{ modifiers: ["cmd", "shift"], key: "t" }}
               onAction={reauth}
             />
           ) : null}
-          <Action.CopyToClipboard title="Copy Error Details" content={info.raw} />
+          <Action.CopyToClipboard title="Copy Error" content={info.raw} />
         </ActionPanel>
       }
     />
