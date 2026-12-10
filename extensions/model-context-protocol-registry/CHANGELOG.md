@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add GivAgent MCP Server] - 2026-12-10
+
+- Add GivAgent to the official registry: clean-Markdown doc and OpenAPI/Swagger YAML distillation, live official error dictionaries, package supply-chain safety checks (OSV CVEs and OpenSSF Scorecard), live LLM pricing and open coding benchmarks, cloud status feeds, and community-verified developer gotchas. Hosted Streamable HTTP server at https://givagent.io/mcp with no sign-in required by default, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Propheus Digital Atlas MCP Server] - 2026-12-10
 
 - Add Propheus Digital Atlas to the official registry: real-world US location intelligence across 20 tools (demographics, spending, livability, H3-9 spatial economics, places, drive/walk trade areas, lookalike areas, and site scorecards across all 50 states). Hosted Streamable HTTP server at https://mcp.propheus.com/mcp with OAuth 2.1 sign-in (or optional Bearer API key), a direct HTTP connection in Raycast, and an `mcp-remote` fallback for other clients.

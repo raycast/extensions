@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "givagent",
+    title: "GivAgent",
+    description:
+      "GivAgent (givagent.io) by SJK Systems, Inc. cuts AI doc and OpenAPI/Swagger YAML token clutter while keeping code blocks intact, and provides live official error dictionaries (TypeScript, Rust, Node.js, PostgreSQL, Pydantic v2), package supply-chain safety checks (npm, PyPI, Cargo, Go, Docker with OSV CVEs and OpenSSF Scorecard), live LLM pricing and open-source coding benchmarks, cloud infrastructure status feeds, and community-verified developer gotchas. Hosted Streamable HTTP server at https://givagent.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in or API key required by default, with an optional Bearer passport token from https://givagent.io/me for attributing gotcha contributions.",
+    icon: "https://raw.githubusercontent.com/seankwon816/givagent-mcp/main/assets/logo-400.png",
+    homepage: "https://givagent.io",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://givagent.io/mcp"],
+    },
+    remoteUrl: "https://givagent.io/mcp",
+  },
+  {
     name: "propheus-digital-atlas",
     title: "Propheus Digital Atlas",
     description:
