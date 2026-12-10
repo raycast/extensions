@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  allAccountsStats,
-  balanceStats,
-  describePayoutSchedule,
-  formatStatAmount,
-  volumeStats,
-} from "@src/lib/widgets/view";
+import { allAccountsStats, balanceStats, formatStatAmount, volumeStats } from "@src/lib/widgets/view";
 import type { AccountEntry } from "@src/lib/widgets/all-accounts";
 import type { BalanceSummary } from "@src/lib/widgets/balance";
 import type { VolumeSummary } from "@src/lib/widgets/volume";
@@ -197,45 +191,17 @@ describe("balanceStats", () => {
       ["Live · Acme GmbH", expect.any(String)],
       ["EUR Available", "€1.00"],
       ["Currencies", "4 More"],
-      ["Payouts", "Unknown"],
+      ["CHF Incoming", expect.any(String)],
     ]);
     expect(stats.map((s) => s.id)).toContain("available-jpy");
     expect(stats[0].detail).toContain("Currencies by currency code, not converted");
   });
 
-  it("says when the payout schedule is unknown and respects the cap", () => {
-    const stats = balanceStats({ ...summary, nextPayout: undefined }, acme, 4);
-    expect(stats).toHaveLength(4);
-    expect(stats[2]).toMatchObject({ title: "Payouts", value: "Unknown" });
-    expect(stats[2].detail).toMatch(/schedule couldn't be read/);
-  });
-
-  it("shows Stripe's payout schedule, not an estimated date or amount, when no payout exists yet", () => {
-    const stats = balanceStats(
-      { ...summary, nextPayout: undefined, payoutSchedule: { interval: "monthly", monthly_anchor: 1, delay_days: 7 } },
-      acme,
-      12,
-    );
-    expect(stats[2]).toMatchObject({ id: "next-payout", title: "Payouts", value: "Monthly" });
-    expect(stats[2].detail).toBe("No pending or in-transit payout yet · Schedule: Monthly, day 1 · 7-day delay");
-    expect(stats[2].link).toEqual({ dashboardPath: "payouts", title: "Open Payouts" });
-    expect(stats.map((s) => s.id).filter((id) => id.startsWith("next-payout"))).toEqual(["next-payout"]);
-  });
-
-  it("says Manual for manual payouts", () => {
-    const stats = balanceStats({ ...summary, nextPayout: undefined, payoutSchedule: { interval: "manual" } }, acme, 12);
-    expect(stats[2]).toMatchObject({ id: "next-payout", value: "Manual" });
-  });
-});
-
-describe("describePayoutSchedule", () => {
-  it("puts Stripe's schedule fields into words without computing dates", () => {
-    expect(describePayoutSchedule({ interval: "daily", delay_days: 2 })).toBe("Daily · 2-day delay");
-    expect(describePayoutSchedule({ interval: "weekly", weekly_anchor: "friday" })).toBe("Weekly, Friday");
-    expect(describePayoutSchedule({ interval: "monthly", monthly_anchor: 4, monthly_payout_days: [1, 15] })).toBe(
-      "Monthly, day 1, 15",
-    );
-    expect(describePayoutSchedule({})).toBe("Unknown");
+  it("shows no payout stat when Stripe has no pending or in-transit payout, and respects the cap", () => {
+    const stats = balanceStats({ ...summary, nextPayout: undefined }, acme, 3);
+    expect(stats).toHaveLength(3);
+    expect(stats.map((s) => s.id)).not.toContain("next-payout");
+    expect(balanceStats({ ...summary, nextPayout: undefined }, acme, 12).map((s) => s.id)).not.toContain("next-payout");
   });
 });
 

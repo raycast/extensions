@@ -12,26 +12,15 @@ import { hasFields, isArrayOf } from "@src/lib/widgets/scoped-cache";
  *   negative). Stripe's Dashboard calls the pending balance "Incoming". The account's default currency first, then by
  *   currency code: without exchange rates, amounts in different currencies can't be ranked.
  * - Next payout: the payout with status `pending` or `in_transit` with the earliest `arrival_date`, as Stripe returns
- *   it. Without one, the account's payout schedule as Stripe returns it (`settings.payouts.schedule`). Nothing is
- *   estimated or computed: Stripe's API has no expected-payout date or amount, and the Dashboard's comes from rules
- *   (bank holidays, cut-offs, reserves) the API doesn't expose.
+ *   it. Without one, no payout stat: Stripe's API has no expected-payout date or amount, and settings such as the
+ *   payout schedule are not shown (widgets show changing data only).
  */
 
 export type BalanceSource = Pick<Stripe.Balance, "available" | "pending">;
 export type PayoutSource = Pick<Stripe.Payout, "id" | "amount" | "currency" | "status" | "arrival_date">;
 
 /** The fields of the key's own `Stripe.Account` the widget reads. Any `Stripe.Account` satisfies it. */
-export type BalanceAccountSource = Pick<Stripe.Account, "default_currency"> & {
-  settings?: { payouts?: { schedule?: PayoutSchedule | null } | null } | null;
-};
-
-/** The payout schedule fields Stripe returns, unchanged. */
-export type PayoutSchedule = Partial<
-  Pick<
-    Stripe.Account.Settings.Payouts.Schedule,
-    "interval" | "delay_days" | "weekly_anchor" | "weekly_payout_days" | "monthly_anchor" | "monthly_payout_days"
-  >
->;
+export type BalanceAccountSource = Pick<Stripe.Account, "default_currency">;
 
 export type BalanceClient = {
   accounts: { retrieveCurrent(): Promise<BalanceAccountSource> };
@@ -49,8 +38,6 @@ export type BalanceSummary = {
   /** Number of currencies in the balance, including any left out of `currencies`. */
   currencyCount: number;
   nextPayout?: NextPayout;
-  /** Stripe's payout schedule, when there is no `nextPayout` and the account could be read. */
-  payoutSchedule?: PayoutSchedule;
   /** The account's default currency, if it could be read. */
   defaultCurrency?: string;
 };
@@ -100,34 +87,17 @@ export const loadBalance = async (client: BalanceClient): Promise<BalanceSummary
   const defaultCurrency = readDefaultCurrency(account);
   const currencies = summarizeBalance(balance, defaultCurrency);
   const nextPayout = findNextPayout([...pending.data, ...inTransit.data]);
-  const schedule = nextPayout ? undefined : account?.settings?.payouts?.schedule;
-  const payoutSchedule = schedule ? pickSchedule(schedule) : undefined;
   return {
     currencies: currencies.slice(0, WIDGET_MAX_ITEMS),
     currencyCount: currencies.length,
     ...(nextPayout ? { nextPayout } : {}),
-    ...(payoutSchedule ? { payoutSchedule } : {}),
     ...(defaultCurrency ? { defaultCurrency } : {}),
   };
-};
-
-/** Copies only the schedule fields Stripe returned, so the cached value holds nothing else. */
-const pickSchedule = (schedule: PayoutSchedule): PayoutSchedule => {
-  const keys = [
-    "interval",
-    "delay_days",
-    "weekly_anchor",
-    "weekly_payout_days",
-    "monthly_anchor",
-    "monthly_payout_days",
-  ] as const;
-  return Object.fromEntries(keys.filter((k) => schedule[k] != null).map((k) => [k, schedule[k]])) as PayoutSchedule;
 };
 
 /** Minimal shape check for a cached {@link BalanceSummary}. */
 export const isBalanceSummary = (value: unknown): value is BalanceSummary =>
   hasFields(value, { currencyCount: "number" }) &&
-  ((value as BalanceSummary).payoutSchedule === undefined || hasFields((value as BalanceSummary).payoutSchedule, {})) &&
   isArrayOf((b) => hasFields(b, { currency: "string", available: "number", pending: "number" }))(
     (value as BalanceSummary).currencies,
   );

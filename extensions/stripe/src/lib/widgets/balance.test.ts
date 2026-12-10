@@ -62,14 +62,8 @@ describe("loadBalance", () => {
     const summary = await loadBalance({
       balance: { retrieve: async () => balance },
       payouts,
-      accounts: {
-        retrieveCurrent: async () => ({
-          default_currency: "CHF",
-          settings: { payouts: { schedule: { interval: "monthly" as const, monthly_anchor: 1 } } },
-        }),
-      },
+      accounts: { retrieveCurrent: async () => ({ default_currency: "CHF" }) },
     });
-    expect(summary.payoutSchedule).toBeUndefined();
     expect(payouts.calls.map((c) => c.status).sort()).toEqual(["in_transit", "pending"]);
     expect(summary.nextPayout?.id).toBe("po_b");
     expect(summary.currencies[0].currency).toBe("chf");
@@ -94,37 +88,28 @@ describe("loadBalance", () => {
 });
 
 describe("loadBalance without a created payout", () => {
-  const monthly = {
-    default_currency: "chf",
-    settings: {
-      payouts: {
-        schedule: { interval: "monthly" as const, monthly_anchor: 1, delay_days: 7, extra: "dropped" },
-      },
-    },
-  };
   const client = (account: unknown) => ({
     balance: { retrieve: async () => balance },
     payouts: listEndpoint([payout({ status: "paid" })]),
     accounts: {
       retrieveCurrent: async () => {
         if (account instanceof Error) throw account;
-        return account as typeof monthly;
+        return account as { default_currency: string };
       },
     },
   });
 
-  it("returns Stripe's payout schedule as given, without estimating a date or amount", async () => {
-    const summary = await loadBalance(client(monthly));
+  it("has no next payout and nothing estimated", async () => {
+    const summary = await loadBalance(client({ default_currency: "chf" }));
     expect(summary.nextPayout).toBeUndefined();
-    expect(summary.payoutSchedule).toEqual({ interval: "monthly", monthly_anchor: 1, delay_days: 7 });
+    expect(Object.keys(summary).sort()).toEqual(["currencies", "currencyCount", "defaultCurrency"]);
     expect(isBalanceSummary(summary)).toBe(true);
   });
 
-  it("keeps the balance when the account can't be read (restricted key), without a schedule", async () => {
+  it("keeps the balance when the account can't be read (restricted key)", async () => {
     const summary = await loadBalance(client(new Error("permission")));
     expect(summary.currencies.map((c) => c.currency)).toEqual(["chf", "eur", "jpy", "usd"]);
     expect(summary.defaultCurrency).toBeUndefined();
-    expect(summary.payoutSchedule).toBeUndefined();
   });
 });
 
@@ -136,8 +121,6 @@ describe("isBalanceSummary", () => {
     expect(isBalanceSummary({ gross: [], succeeded: 0, failed: 0, refunded: [], since: 0 })).toBe(false);
     expect(isBalanceSummary([])).toBe(false);
     const base = { currencies: [], currencyCount: 0 };
-    expect(isBalanceSummary({ ...base, payoutSchedule: { interval: "manual" } })).toBe(true);
-    expect(isBalanceSummary({ ...base, payoutSchedule: null })).toBe(false);
-    expect(isBalanceSummary({ ...base, payoutSchedule: "monthly" })).toBe(false);
+    expect(isBalanceSummary(base)).toBe(true);
   });
 });

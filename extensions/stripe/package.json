@@ -271,7 +271,7 @@
     {
       "name": "balance",
       "title": "Balance",
-      "description": "Available and incoming balance of one Stripe account, and its next payout or payout schedule.",
+      "description": "Available and incoming balance of one Stripe account, and its next payout.",
       "interval": "30m",
       "preferences": [
         {

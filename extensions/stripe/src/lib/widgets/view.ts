@@ -1,6 +1,6 @@
 import { formatAmount, toMajorUnits } from "@src/lib/money";
 import { ACCOUNT_ERROR_LABELS, type AccountEntry } from "@src/lib/widgets/all-accounts";
-import type { BalanceSummary, PayoutSchedule } from "@src/lib/widgets/balance";
+import type { BalanceSummary } from "@src/lib/widgets/balance";
 import { MAX_CURRENCY_STATS } from "@src/lib/widgets/constants";
 import {
   describeCurrencyOrder,
@@ -195,72 +195,27 @@ export const volumeStats = (summary: VolumeSummary, account: StatAccount, earlie
   return stats.map(withNote);
 };
 
-const INTERVAL_LABELS: Record<string, string> = {
-  daily: "Daily",
-  weekly: "Weekly",
-  monthly: "Monthly",
-  manual: "Manual",
-};
-
-const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-
-/** Stripe's schedule fields in words, as returned: "Monthly, day 1", "Weekly, friday", "7-day delay". */
-export const describePayoutSchedule = (schedule: PayoutSchedule): string => {
-  const interval = schedule.interval ? (INTERVAL_LABELS[schedule.interval] ?? capitalize(schedule.interval)) : "";
-  const weekly = schedule.weekly_payout_days?.length
-    ? schedule.weekly_payout_days.join(", ")
-    : (schedule.weekly_anchor ?? "");
-  const monthly = schedule.monthly_payout_days?.length
-    ? schedule.monthly_payout_days.join(", ")
-    : schedule.monthly_anchor != null
-      ? String(schedule.monthly_anchor)
-      : "";
-  const day =
-    schedule.interval === "weekly" && weekly
-      ? `, ${capitalize(weekly)}`
-      : schedule.interval === "monthly" && monthly
-        ? `, day ${monthly}`
-        : "";
-  const delay = schedule.delay_days != null ? ` · ${schedule.delay_days}-day delay` : "";
-  return `${interval}${day}${delay}` || "Unknown";
-};
-
 /**
  * The payout stat of the Balance card, only from what Stripe returns: the next created payout (pending or in
- * transit, "Payout Dec 11" with its amount and arrival date); without one, the payout schedule's interval ("Monthly",
- * details in the tooltip), or "Unknown" when the account couldn't be read. No date or amount is estimated.
+ * transit, "Payout Dec 11" with its amount and arrival date), else none. No date or amount is estimated, and the
+ * payout schedule (a setting, not news) is not shown.
  */
 const payoutStats = (summary: BalanceSummary): StatView[] => {
-  const payouts = { dashboardPath: "payouts", title: "Open Payouts" };
   const payout = summary.nextPayout;
-  if (payout) {
-    return [
-      {
-        id: "next-payout",
-        title: `Payout ${formatDayMonth(payout.arrivalDate)}`,
-        value: formatStatAmount(payout.amount, payout.currency),
-        detail: `Next payout ${formatAmount(payout.amount, payout.currency)}, ${payout.status === "in_transit" ? "in transit" : "pending"}, arrives ${formatShortDate(payout.arrivalDate)}`,
-        link: { dashboardPath: `payouts/${payout.id}`, title: "Open Payout" },
-      },
-    ];
-  }
-  const schedule = summary.payoutSchedule;
-  const interval = schedule?.interval;
+  if (!payout) return [];
   return [
     {
       id: "next-payout",
-      title: "Payouts",
-      value: interval ? (INTERVAL_LABELS[interval] ?? capitalize(interval)) : "Unknown",
-      detail: schedule
-        ? `No pending or in-transit payout yet · Schedule: ${describePayoutSchedule(schedule)}`
-        : "No pending or in-transit payout, and the payout schedule couldn't be read",
-      link: payouts,
+      title: `Payout ${formatDayMonth(payout.arrivalDate)}`,
+      value: formatStatAmount(payout.amount, payout.currency),
+      detail: `Next payout ${formatAmount(payout.amount, payout.currency)}, ${payout.status === "in_transit" ? "in transit" : "pending"}, arrives ${formatShortDate(payout.arrivalDate)}`,
+      link: { dashboardPath: `payouts/${payout.id}`, title: "Open Payout" },
     },
   ];
 };
 
 /**
- * Balance: available per currency (see {@link currencyStats}), the next payout (or the payout schedule, see
+ * Balance: available per currency (see {@link currencyStats}), the next created payout, if any (see
  * {@link payoutStats}), then incoming per currency (Stripe's `pending` balance, "Incoming" in the Dashboard), then
  * available and incoming of the currencies summed up in "Currencies", at most `maxItems` stats in all.
  */
