@@ -1,6 +1,6 @@
 # Eagle Changelog
 
-## [AI Tools] - {PR_MERGE_DATE}
+## [AI Tools] - 2026-12-10
 
 - Add AI tools to inspect the active library, find assets, import one local or remote asset, and update specified metadata.
 - Confirm writes against the active library, preserve existing tags and folder memberships, and reconcile asynchronous imports without automatic resubmission.
