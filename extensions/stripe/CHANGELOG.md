@@ -4,7 +4,7 @@
 
 ### Added
 
-- Widgets: Volume (gross volume, payments, refunds, failures for today, this week or this month), Balance (available, incoming, the next pending or in-transit payout) All Accounts (balance and gross volume for the chosen period), Volume Trend (gross volume per day over 7, 14 or 30 days, against the period before), Recent Payments (the last 3 payments: amount, status and customer as "Lena M.") and Subscriptions (new, cancelled and cancelling subscriptions). Read-only; each shows its account and environment.
+- Widgets: Volume (gross volume, payments, refunds, failures for today, this week or this month), Balance (available, incoming, the next pending or in-transit payout) All Accounts (balance and gross volume for the chosen period), Volume Trend (gross volume per day over 7, 14 or 30 days, against the period before), Recent Payments (the last 3 payments: amount, status and customer as "Lena M.") and Subscriptions (new, cancelled and cancelling subscriptions). Read-only.
 - Search Stripe command: paste an ID, a Dashboard link, an email or a name. Includes a customer detail view.
 - Switch Stripe Account command, and a combined Account and Environment dropdown in every list.
 - Status filters and Stripe search on Charges and Payment Intents; category filter on Events.
@@ -14,7 +14,7 @@
 
 ### Changed
 
-- Shorter labels: rows lead with the amount, status shows as a coloured icon with a tooltip, and titles, actions and placeholders fit Raycast's window without cutting off amounts, accounts or Live/Test. Widget titles keep the account and Live/Test visible on small cards, and All Accounts shows each account's balance and gross volume as separate stats.
+- Shorter labels: rows lead with the amount, status shows as a coloured icon with a tooltip, and titles, actions and placeholders fit Raycast's window without cutting off amounts, accounts or Live/Test. All Accounts shows each account's balance and gross volume as separate stats.
 - Lists load more results as you scroll instead of stopping at the first page.
 - Amounts are formatted correctly for zero-decimal (JPY, KRW) and three-decimal (KWD, BHD) currencies.
 - Refunds use the charge's real remaining amount, support partial refunds (⌥⇧⌘R) and send idempotency keys.

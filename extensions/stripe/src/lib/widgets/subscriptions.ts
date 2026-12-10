@@ -4,7 +4,7 @@ import { classifyWidgetError } from "@src/lib/widgets/errors";
 import { listCapped, formatCount, type ListPage } from "@src/lib/widgets/list";
 import { hasFields } from "@src/lib/widgets/scoped-cache";
 import { getLocalTimeZone, startOfPeriod, WIDGET_PERIODS, type WidgetPeriod } from "@src/lib/widgets/time";
-import { formatHeadlineTitle, type StatAccount, type StatView } from "@src/lib/widgets/view";
+import type { StatView } from "@src/lib/widgets/view";
 import { PERIOD_LABELS } from "@src/lib/widgets/volume";
 
 /**
@@ -295,14 +295,13 @@ const formatInstant = (unixSeconds: number, locale?: string, timeZone?: string):
   }).format(unixSeconds * 1000);
 
 /**
- * Subscriptions: net change (headline, titled "Live · Week · Acme GmbH"), New, Cancelled, Cancelling. A key without
+ * Subscriptions: net change (headline, titled "Net · Week"), New, Cancelled, Cancelling. A key without
  * Events read access gets New as the headline and one stat saying cancellations need that access: a net change is
  * never shown without both sides. Lower bounds end in "+"; a net change that isn't exact says so ("≥", "≤").
  * `earlierPeriod` ("Yesterday", "Last Week") marks numbers kept from an earlier period, as on the Volume card.
  */
 export const subscriptionsStats = (
   summary: SubscriptionsSummary,
-  account: StatAccount,
   earlierPeriod?: string,
   options: { locale?: string; timeZone?: string } = {},
 ): StatView[] => {
@@ -310,7 +309,7 @@ export const subscriptionsStats = (
   const phrase = earlierPeriod ?? labels.phrase;
   const suffix = earlierPeriod && (earlierPeriod === labels.previous ? earlierPeriod : "Earlier");
   const named = (title: string) => (suffix ? `${title} ${suffix}` : title);
-  const headline = formatHeadlineTitle(account, suffix || labels.title);
+  const period = suffix || labels.title;
   const note = earlierPeriod ? `${earlierPeriod}'s numbers: ${labels.phrase}'s haven't loaded yet` : "";
   const withNote = (stat: StatView): StatView =>
     earlierPeriod ? { ...stat, detail: `${note} · ${stat.detail}`, stale: true } : stat;
@@ -322,7 +321,13 @@ export const subscriptionsStats = (
 
   if (!events) {
     return [
-      { id: "new", title: headline, value: formatCount(created, createdTruncated), detail: newDetail, link: all },
+      {
+        id: "new",
+        title: `New · ${period}`,
+        value: formatCount(created, createdTruncated),
+        detail: newDetail,
+        link: all,
+      },
       {
         id: "cancelled",
         title: named("Cancelled"),
@@ -347,7 +352,7 @@ export const subscriptionsStats = (
     .join(" · ");
 
   const stats: StatView[] = [
-    { id: "net", title: headline, value: net.value, detail: netDetail, link: all },
+    { id: "net", title: `Net · ${period}`, value: net.value, detail: netDetail, link: all },
     { id: "new", title: named("New"), value: formatCount(created, createdTruncated), detail: newDetail, link: all },
     {
       id: "cancelled",

@@ -47,7 +47,7 @@ export default function BalanceWidget() {
         })}
       />
       {state.kind === "data" &&
-        balanceStats(state.data, state.target, WIDGET_MAX_ITEMS).map((stat) => (
+        balanceStats(state.data, WIDGET_MAX_ITEMS).map((stat) => (
           <Widget.Stats.Item
             key={stat.id}
             {...statProps({

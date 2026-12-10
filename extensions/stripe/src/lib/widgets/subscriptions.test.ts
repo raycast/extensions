@@ -20,7 +20,6 @@ import { startOfPeriod } from "@src/lib/widgets/time";
 
 const TZ = "Europe/Zurich";
 const since = startOfPeriod(NOW, "today", TZ);
-const acme = { environment: "live" as const, profileName: "Acme GmbH" };
 const MINUS = "−";
 
 const deleted = (subId: string, created = NOW_S - HOUR, status = "canceled") =>
@@ -312,9 +311,9 @@ const summaryOf = (overrides: Partial<SubscriptionsSummary> = {}): Subscriptions
 
 describe("subscriptionsStats", () => {
   it("leads with the net change, titled environment, period, account", () => {
-    const stats = subscriptionsStats(summaryOf(), acme);
+    const stats = subscriptionsStats(summaryOf());
     expect(stats.map((s) => [s.id, s.title, s.value])).toEqual([
-      ["net", "Live · Week · Acme GmbH", "+2"],
+      ["net", "Net · Week", "+2"],
       ["new", "New", "3"],
       ["cancelled", "Cancelled", "1"],
       ["cancelling", "Cancelling", "2"],
@@ -331,7 +330,6 @@ describe("subscriptionsStats", () => {
         createdTruncated: true,
         events: { cancelled: 4, cancelledTruncated: false, cancelling: 0, cancellingTruncated: false },
       }),
-      acme,
     );
     expect(stats.map((s) => s.value)).toEqual(["≥ +1,996", "2,000+", "4", "0"]);
     expect(stats[0].detail).toBe("Net change this week (at least): 2,000+ new, 4 cancelled");
@@ -349,7 +347,6 @@ describe("subscriptionsStats", () => {
           incompleteBefore: Date.UTC(2026, 11, 1, 11, 0) / 1000,
         },
       }),
-      acme,
       undefined,
       { locale: "en-GB", timeZone: "UTC" },
     );
@@ -360,9 +357,9 @@ describe("subscriptionsStats", () => {
   });
 
   it("shows New as the headline when the key can't read events, never a net change", () => {
-    const stats = subscriptionsStats(summaryOf({ events: null }), acme);
+    const stats = subscriptionsStats(summaryOf({ events: null }));
     expect(stats.map((s) => [s.id, s.title, s.value])).toEqual([
-      ["new", "Live · Week · Acme GmbH", "3"],
+      ["new", "New · Week", "3"],
       ["cancelled", "Cancelled", "No Access"],
     ]);
     expect(stats[1].link).toEqual({ command: "manage-profiles" });
@@ -370,9 +367,9 @@ describe("subscriptionsStats", () => {
   });
 
   it("labels and marks numbers from an earlier period", () => {
-    const stats = subscriptionsStats(summaryOf(), acme, "Last Week");
+    const stats = subscriptionsStats(summaryOf(), "Last Week");
     expect(stats.map((s) => s.title)).toEqual([
-      "Live · Last Week · Acme GmbH",
+      "Net · Last Week",
       "New Last Week",
       "Cancelled Last Week",
       "Cancelling Last Week",
@@ -380,8 +377,8 @@ describe("subscriptionsStats", () => {
     expect(stats.every((s) => s.stale)).toBe(true);
     expect(stats[0].detail).toMatch(/^Last Week's numbers: this week's haven't loaded yet · Net change Last Week/);
 
-    const older = subscriptionsStats(summaryOf(), acme, "Week of Mon, 23 Nov");
-    expect(older[0].title).toBe("Live · Earlier · Acme GmbH");
+    const older = subscriptionsStats(summaryOf(), "Week of Mon, 23 Nov");
+    expect(older[0].title).toBe("Net · Earlier");
     expect(older[1].title).toBe("New Earlier");
   });
 });

@@ -50,7 +50,7 @@ export default function VolumeTrendWidget() {
     target.revalidate();
     revalidate();
   };
-  const charts = state.kind === "data" ? volumeTrendCharts(state.data, state.target) : [];
+  const charts = state.kind === "data" ? volumeTrendCharts(state.data) : [];
   const paymentsUrl = okTarget ? dashboardUrl(okTarget, "payments") : undefined;
   const itemActions = (
     <ActionPanel>

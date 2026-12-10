@@ -76,11 +76,13 @@ export default function RecentPaymentsWidget() {
             title={item.title}
             subtitle={item.subtitle}
             icon={{ value: STATUS_ICONS[item.status], tooltip: item.iconTooltip }}
-            accessories={item.accessories.map((accessory) => ({
-              text: accessory.text,
-              tooltip: accessory.tooltip,
-              icon: accessory.stale ? { source: Icon.Clock, tintColor: Color.Orange } : undefined,
-            }))}
+            accessories={[
+              {
+                text: item.time.text,
+                tooltip: item.time.tooltip,
+                icon: item.time.stale ? { source: Icon.Clock, tintColor: Color.Orange } : undefined,
+              },
+            ]}
             actions={
               <ActionPanel>
                 <OpenInDashboardAction title="Open in Dashboard" url={dashboardUrl(state.target, item.dashboardPath)} />

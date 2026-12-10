@@ -6,7 +6,7 @@ import { classifyWidgetError } from "@src/lib/widgets/errors";
 import type { ListPage } from "@src/lib/widgets/list";
 import { hasFields, isArrayOf } from "@src/lib/widgets/scoped-cache";
 import { getStaleProps } from "@src/lib/widgets/stale";
-import { ENVIRONMENT_LABELS, type WidgetTarget } from "@src/lib/widgets/target";
+import type { WidgetTarget } from "@src/lib/widgets/target";
 import { formatDayMonth, getLocalTimeZone, wallClock } from "@src/lib/widgets/time";
 
 /**
@@ -229,20 +229,20 @@ export type RecentPaymentItemView = {
   status: PaymentStatus;
   /** "Succeeded · Visa •••• 4242". */
   iconTooltip: string;
-  accessories: { text: string; tooltip: string; kind: "context" | "time"; stale?: boolean }[];
+  /** When it was made ("5m"), with the exact time in the tooltip. */
+  time: { text: string; tooltip: string; stale?: boolean };
   dashboardPath: string;
 };
 
 /**
- * The rows of the card. A list card has no title, so the first row also carries the environment ("Live", "Test")
- * before its time, with the account in its tooltip ("Acme GmbH · Live", plus when the data was loaded once it is
- * stale). Only the environment: "Live · Acme GmbH" would take a narrow row's room from the amount, which must never be
- * cut; the EmptyState and every problem state name the account in full.
+ * The rows of the card. The account and environment are the widget's preferences, so rows don't repeat them; the
+ * EmptyState and every problem state name the account in full. Once the data is stale, the first row's time is marked
+ * and its tooltip says which account it is and when the data was loaded ("Acme GmbH · Live · Updated 09:30").
  */
 export const recentPaymentItems = (
   data: RecentPayments,
   options: {
-    target: Pick<WidgetTarget, "environment" | "label">;
+    target: Pick<WidgetTarget, "label">;
     now: number;
     updatedAt: number | undefined;
     refreshFailed: boolean;
@@ -253,24 +253,19 @@ export const recentPaymentItems = (
   const { target, now, updatedAt, refreshFailed, locale, timeZone } = options;
   const stale = getStaleProps({ updatedAt, widget: "recent-payments", label: target.label, now, refreshFailed });
   return data.payments.slice(0, RECENT_PAYMENTS_MAX_ITEMS).map((payment, index) => {
-    const time = {
-      text: formatRelativeTime(payment.created, now, locale, timeZone),
-      tooltip: formatExactTime(payment.created, locale, timeZone),
-      kind: "time" as const,
-    };
-    const context = {
-      text: ENVIRONMENT_LABELS[target.environment],
-      tooltip: stale.tooltip,
-      kind: "context" as const,
-      stale: !!stale.isStale,
-    };
+    const exact = formatExactTime(payment.created, locale, timeZone);
+    const markStale = index === 0 && !!stale.isStale;
     return {
       id: payment.id,
       title: formatAmount(payment.amount, payment.currency, { trimZeroFraction: true }),
       subtitle: payment.customer && shortenCustomer(payment.customer, payment.customerKind),
       status: payment.status,
       iconTooltip: [payment.statusLabel, payment.customer, payment.card].filter(Boolean).join(" · "),
-      accessories: index === 0 ? [context, time] : [time],
+      time: {
+        text: formatRelativeTime(payment.created, now, locale, timeZone),
+        tooltip: markStale ? `${exact} · ${stale.tooltip}` : exact,
+        ...(markStale ? { stale: true } : {}),
+      },
       dashboardPath: payment.dashboardPath,
     };
   });

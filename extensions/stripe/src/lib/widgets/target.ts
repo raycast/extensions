@@ -35,8 +35,8 @@ export type WidgetTarget = {
   /** "Acme GmbH · Live" / "Acme GmbH · Test", for sentences and tooltips. */
   label: string;
   /**
-   * "Live · Acme GmbH" / "Test · Acme GmbH", for stat titles: a narrow card cuts the end of a title, and the
-   * environment must stay visible.
+   * "Live · Acme GmbH" / "Test · Acme GmbH", for EmptyState and problem-state subtitles: a narrow card cuts the end,
+   * and the environment must stay visible.
    */
   shortLabel: string;
   /** Stripe account id (`acct_...`) if the profile has one, for dashboard links. */
@@ -56,7 +56,7 @@ export const ENVIRONMENT_LABELS: Record<Environment, string> = { live: "Live", t
 export const formatTargetLabel = (profileName: string, environment: Environment): string =>
   `${profileName} · ${ENVIRONMENT_LABELS[environment]}`;
 
-/** "Live · Acme GmbH": environment first, for titles that may be cut. */
+/** "Live · Acme GmbH": environment first, for subtitles that may be cut. */
 export const formatTargetShortLabel = (profileName: string, environment: Environment): string =>
   `${ENVIRONMENT_LABELS[environment]} · ${profileName}`;
 

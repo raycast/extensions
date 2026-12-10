@@ -5,7 +5,7 @@ import { describeCurrencyOrder, orderCurrencies, sumByCurrency } from "@src/lib/
 import { listCapped, type ListPage } from "@src/lib/widgets/list";
 import { hasFields, isArrayOf } from "@src/lib/widgets/scoped-cache";
 import { formatDayMonth, getLocalTimeZone, startOfLocalDay, startOfPreviousPeriod } from "@src/lib/widgets/time";
-import { formatHeadlineTitle, formatStatAmount, type StatAccount } from "@src/lib/widgets/view";
+import { formatStatAmount } from "@src/lib/widgets/view";
 import { summarizeVolume, type VolumeCharge } from "@src/lib/widgets/volume";
 import type Stripe from "stripe";
 
@@ -172,8 +172,7 @@ const code = (currency: string) => currency.toUpperCase();
 
 /**
  * The charts: one per currency for the first {@link MAX_CURRENCY_STATS}, then one "Currencies" item without a line
- * ("2 More", totals in the tooltip). The first is titled with environment, length and account ("Live · 14d · Acme
- * GmbH"), so a narrow card cuts only the account; the others lead with the currency ("USD · 14d").
+ * ("2 More", totals in the tooltip). Each is titled with its currency and length ("USD · 14d").
  *
  * Accessories: the N days' total (compact, exact in the tooltip; "+" when an older day of it wasn't read) and the
  * change from the N days before ("+12%"), only when every one of those days was read and had volume. The dashed line is
@@ -181,7 +180,6 @@ const code = (currency: string) => currency.toUpperCase();
  */
 export const volumeTrendCharts = (
   summary: VolumeTrendSummary,
-  account: StatAccount,
   options: { locale?: string; timeZone?: string } = {},
 ): TrendChartView[] => {
   const { days, dayStarts } = summary;
@@ -229,7 +227,7 @@ export const volumeTrendCharts = (
     const hasLine = points.some((v) => v !== null && v > 0) || (referenceLine ?? 0) > 0;
     return {
       id: `trend-${currency}`,
-      title: index === 0 ? formatHeadlineTitle(account, span) : `${code(currency)} · ${span}`,
+      title: `${code(currency)} · ${span}`,
       points,
       ...(referenceLine !== undefined ? { referenceLine } : {}),
       ...(hasLine ? { min: 0 } : {}),

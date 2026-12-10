@@ -17,7 +17,6 @@ import type { VolumeCharge } from "@src/lib/widgets/volume";
 
 const TZ = "Europe/Zurich";
 const DAY = 24 * 3600;
-const acme = { environment: "live" as const, profileName: "Acme GmbH" };
 const plain = (s: string) => s.replace(/\s/g, " ");
 
 /** Local wall-clock instant in Zurich, unix seconds (CET is UTC+1, CEST UTC+2). */
@@ -133,7 +132,7 @@ describe("summarizeVolumeTrend", () => {
       days: 7,
     });
     expect(summary.currencies).toEqual([]);
-    expect(volumeTrendCharts(summary, acme, { timeZone: TZ })).toEqual([]);
+    expect(volumeTrendCharts(summary, { timeZone: TZ })).toEqual([]);
     expect(volumeTrendEmpty(summary, "Live · Acme GmbH")).toEqual({
       title: "No Payments",
       subtitle: "Live · Acme GmbH · Last 7 days",
@@ -197,11 +196,11 @@ describe("volumeTrendCharts", () => {
   const previous = [1000, 1000, 1000, 1000, 1000, 1000, 1000];
 
   it("charts the last N days with the total, the change and the previous daily average", () => {
-    const [chart] = volumeTrendCharts(summaryOf([...previous, 1000, 2000, 1000, 2000, 1000, 2000, 1400]), acme, {
+    const [chart] = volumeTrendCharts(summaryOf([...previous, 1000, 2000, 1000, 2000, 1000, 2000, 1400]), {
       timeZone: TZ,
       locale: "en-US",
     });
-    expect(chart.title).toBe("Live · 7d · Acme GmbH");
+    expect(chart.title).toBe("USD · 7d");
     expect(chart.points).toEqual([10, 20, 10, 20, 10, 20, 14]);
     expect(chart.referenceLine).toBe(10);
     expect(chart.min).toBe(0);
@@ -212,7 +211,7 @@ describe("volumeTrendCharts", () => {
   });
 
   it("marks a drop as down", () => {
-    const [chart] = volumeTrendCharts(summaryOf([...previous, 0, 0, 0, 0, 0, 0, 3500]), acme, { timeZone: TZ });
+    const [chart] = volumeTrendCharts(summaryOf([...previous, 0, 0, 0, 0, 0, 0, 3500]), { timeZone: TZ });
     expect(chart.change).toMatchObject({ text: "-50%", tone: "down" });
   });
 
@@ -221,7 +220,6 @@ describe("volumeTrendCharts", () => {
       summaryOf([null, null, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000], {
         truncated: true,
       }),
-      acme,
       { timeZone: TZ },
     );
     expect(chart.change).toBeUndefined();
@@ -232,7 +230,7 @@ describe("volumeTrendCharts", () => {
 
   it("marks a total with gaps as a lower bound and keeps the gaps", () => {
     const daily = [null, null, null, null, null, null, null, null, null, 1000, 1000, 1000, 1000, 1000];
-    const [chart] = volumeTrendCharts(summaryOf(daily, { truncated: true }), acme, { timeZone: TZ });
+    const [chart] = volumeTrendCharts(summaryOf(daily, { truncated: true }), { timeZone: TZ });
     expect(chart.points).toEqual([null, null, 10, 10, 10, 10, 10]);
     expect(chart.total?.text).toBe("$50.00+");
     expect(chart.total?.tooltip).toContain("(at least)");
@@ -240,14 +238,14 @@ describe("volumeTrendCharts", () => {
   });
 
   it("has no change when the previous period had no volume", () => {
-    const [chart] = volumeTrendCharts(summaryOf([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 500]), acme, {
+    const [chart] = volumeTrendCharts(summaryOf([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 500]), {
       timeZone: TZ,
     });
     expect(chart.change).toBeUndefined();
     expect(chart.referenceLine).toBeUndefined();
   });
 
-  it("gives two currencies a chart each, titled by currency after the first, and sums up the rest", () => {
+  it("gives two currencies a chart each, each titled by its currency, and sums up the rest", () => {
     const zeros = Array<number>(13).fill(0);
     const charts = volumeTrendCharts(
       summaryOf([], {
@@ -259,10 +257,9 @@ describe("volumeTrendCharts", () => {
         ],
         defaultCurrency: "chf",
       }),
-      acme,
       { timeZone: TZ },
     );
-    expect(charts.map((c) => c.title)).toEqual(["Live · 7d · Acme GmbH", "EUR · 7d", "Currencies · 7d"]);
+    expect(charts.map((c) => c.title)).toEqual(["CHF · 7d", "EUR · 7d", "Currencies · 7d"]);
     expect(plain(charts[0].total!.text)).toBe("CHF 49.00");
     expect(charts[1].total?.text).toBe("€10.00");
     expect(charts[2].points).toEqual([]);
@@ -274,7 +271,6 @@ describe("volumeTrendCharts", () => {
   it("uses zero-decimal currencies' amounts as they are", () => {
     const [chart] = volumeTrendCharts(
       summaryOf([], { currencies: [{ currency: "jpy", daily: [...Array<number>(13).fill(0), 980] }] }),
-      acme,
       { timeZone: TZ },
     );
     expect(chart.points.at(-1)).toBe(980);

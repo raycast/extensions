@@ -150,7 +150,7 @@ export const isVolumeSummaryFor =
     isVolumeSummary(value) && value.period === period;
 
 /**
- * How each period is named: in sentences ("Gross volume this week"), in the headline title ("Live · Week · Acme GmbH":
+ * How each period is named: in sentences ("Gross volume this week"), in the headline title ("CHF · Week":
  * short, so a three-column card still shows it whole), and the one before.
  */
 export const PERIOD_LABELS: Record<WidgetPeriod, { phrase: string; title: string; previous: string }> = {

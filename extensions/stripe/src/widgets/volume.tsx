@@ -46,7 +46,7 @@ export default function VolumeWidget() {
     >
       <Widget.EmptyState {...getEmptyStateProps(state, { title: "Volume", subtitle: "Loading…" })} />
       {state.kind === "data" &&
-        volumeStats(state.data, state.target, describeEarlierPeriod(state.data, Date.now())).map((stat) => (
+        volumeStats(state.data, describeEarlierPeriod(state.data, Date.now())).map((stat) => (
           <Widget.Stats.Item
             key={stat.id}
             {...statProps({

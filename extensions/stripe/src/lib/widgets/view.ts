@@ -22,11 +22,11 @@ import type { Environment } from "@src/types";
  * Space: a stat's title gets one line of about 14 characters in a column of a medium card (Raycast lays out one stat
  * per page on the narrowest cards and up to four side by side at full width), and its value about 9 characters. So:
  *
- * - A widget card has no title of its own, so the first stat, the card's headline number, is titled with the
- *   environment and account ("Live · Acme GmbH"), environment first and account last: a cut title only ever loses the
- *   end of the account name, which the tooltip repeats.
- * - The stats after it lead with what tells them apart ("USD Gross", "EUR Available", "Payout Dec 11"), so a cut keeps
- *   the currency or date.
+ * - The card never repeats the account or environment chosen in the widget's preferences: titles say what the number
+ *   is, and the account is in the tooltip. The first stat, the card's headline number, also names the period
+ *   ("CHF · Today").
+ * - Titles lead with what tells them apart ("USD Gross", "EUR Available", "Payout Dec 11"), so a cut keeps the
+ *   currency or date.
  * - Long amounts are compact ("$45.7K", see {@link formatStatAmount}); the exact amount and everything secondary
  *   (status, weekday, how currencies are ordered) is in the tooltip.
  *
@@ -48,9 +48,6 @@ export type StatView = {
   stale?: boolean;
 };
 
-/** The account a card shows, for titles. */
-export type StatAccount = { environment: Environment; profileName: string };
-
 /** Longest stat value shown in full; longer amounts are shown compact ("$45.7K") with the exact one in the tooltip. */
 export const MAX_FULL_STAT_LENGTH = 9;
 
@@ -67,13 +64,6 @@ export const formatStatAmount = (amount: number, currency: string): string => {
 /** "+" for a lower bound. */
 const plus = (truncated: boolean) => (truncated ? "+" : "");
 
-/**
- * "Live · Acme GmbH", or "Live · Yesterday · Acme GmbH" with a `note`: environment first, the account last (the part a
- * narrow card may cut).
- */
-export const formatHeadlineTitle = (account: StatAccount, note?: string): string =>
-  [ENVIRONMENT_LABELS[account.environment], note, account.profileName].filter(Boolean).join(" · ");
-
 const code = (currency: string) => currency.toUpperCase();
 
 /** "2 More": the value of the stat that sums up currencies without a stat of their own (an exact count, so no "+"). */
@@ -81,7 +71,7 @@ const formatMore = (count: number) => `${count} More`;
 
 /**
  * Stats for per-currency totals: one per currency for the first {@link MAX_CURRENCY_STATS} (all of them if only one
- * more would follow), then "Currencies" with how many more there are ("2 More"); the first is titled with the account.
+ * more would follow), then "Currencies" with how many more there are ("2 More"); the first title ends with `note`.
  * No totals: one stat with `empty`.
  */
 const currencyStats = (options: {
@@ -90,9 +80,8 @@ const currencyStats = (options: {
   noun: string;
   /** Appended to every title but the first, e.g. "Yesterday". */
   suffix?: string;
-  /** In the first title, between environment and account, e.g. "This Week" (default: `suffix`). */
+  /** Ends the first title instead of `suffix`, which then leaves out `noun`: "CHF · Today". */
   note?: string;
-  account: StatAccount;
   totals: readonly CurrencyAmount[];
   truncated: boolean;
   /** "Gross volume this week (captured payments)": the tooltip says what the headline is, its title doesn't. */
@@ -101,9 +90,14 @@ const currencyStats = (options: {
   link: StatView["link"];
   empty: string;
 }): StatView[] => {
-  const { id, noun, suffix, note = suffix, account, totals, truncated, description, orderNote, link, empty } = options;
+  const { id, noun, suffix, note, totals, truncated, description, orderNote, link, empty } = options;
   const title = (what: string, first: boolean) =>
-    first ? formatHeadlineTitle(account, note) : suffix ? `${what} ${suffix}` : what;
+    // The first title drops the noun so the period always fits: "CHF · Today", not "CHF Gross · To…".
+    first && note
+      ? `${what.endsWith(` ${noun}`) ? what.slice(0, -noun.length - 1) : what} · ${note}`
+      : suffix
+        ? `${what} ${suffix}`
+        : what;
   const exact = (t: CurrencyAmount) => `${formatAmount(t.amount, t.currency)}${plus(truncated)}`;
   const atLeast = truncated ? " (at least)" : "";
   if (totals.length === 0) {
@@ -132,12 +126,12 @@ const currencyStats = (options: {
 
 /**
  * Volume: gross volume per currency (see {@link currencyStats}), successful payments, failed payments, refunded, for the
- * summary's period. The headline names the period between environment and account ("Live · Week · Acme GmbH"), so a
- * cut title loses only the end of the account name.
+ * summary's period. The headline names the period after the currency ("CHF · Week"), so a cut title keeps the
+ * currency.
  * `earlierPeriod` ("Yesterday", "Last Week") marks numbers kept from an earlier period because no refresh has succeeded
  * since it changed: every title says which period they are for, and every stat is stale.
  */
-export const volumeStats = (summary: VolumeSummary, account: StatAccount, earlierPeriod?: string): StatView[] => {
+export const volumeStats = (summary: VolumeSummary, earlierPeriod?: string): StatView[] => {
   const labels = PERIOD_LABELS[summary.period];
   const day = earlierPeriod ?? labels.phrase;
   // Titles name the period before ("Yesterday") or just "Earlier" ("Week of Mon 23 Nov" doesn't fit); tooltips say which.
@@ -157,7 +151,6 @@ export const volumeStats = (summary: VolumeSummary, account: StatAccount, earlie
       noun: "Gross",
       suffix,
       note: suffix || labels.title,
-      account,
       totals: summary.gross,
       truncated: summary.chargesTruncated,
       description: `Gross volume ${day} (captured payments)`,
@@ -219,13 +212,12 @@ const payoutStats = (summary: BalanceSummary): StatView[] => {
  * {@link payoutStats}), then incoming per currency (Stripe's `pending` balance, "Incoming" in the Dashboard), then
  * available and incoming of the currencies summed up in "Currencies", at most `maxItems` stats in all.
  */
-export const balanceStats = (summary: BalanceSummary, account: StatAccount, maxItems: number): StatView[] => {
+export const balanceStats = (summary: BalanceSummary, maxItems: number): StatView[] => {
   const balance = { dashboardPath: "balance/overview", title: "Open Balance" };
   const order: CurrencyOrder = "code";
   const available = currencyStats({
     id: "available",
     noun: "Available",
-    account,
     totals: summary.currencies.map((b) => ({ currency: b.currency, amount: b.available })),
     truncated: false,
     description: "Available balance",
@@ -289,8 +281,7 @@ const plural = (count: number, one: string, many = `${one}s`) => `${count} ${cou
  *   "Last Week · Acme GmbH" when no refresh has succeeded since the period changed: stale).
  *
  * With more accounts than that, each gets one stat, its balance, and the gross volume is in its tooltip. Tooltips list
- * every currency of both. The environment is named once, in the first stat: the summary, or else the first account
- * ("Live · Acme GmbH"); it is the same for every account of the card.
+ * every currency of both. The environment is not named: the widget's preferences choose it, and tooltips say it.
  *
  * A summary stat comes first whenever something would otherwise go unseen on a narrow card (four stats): an error,
  * profiles without a key for this environment, accounts not loaded, or more accounts than fit.
@@ -319,9 +310,8 @@ export const allAccountsStats = (
   const paired = pairStats <= slots;
 
   const ordered = [...entries.filter((e) => !e.result.ok), ...entries.filter((e) => e.result.ok)];
-  const stats = ordered.flatMap((entry, index): AccountStat[] => {
-    // The environment heads the card: in the summary if there is one, else in the first account's title.
-    const name = index === 0 && !needsSummary ? `${env} · ${entry.profileName}` : entry.profileName;
+  const stats = ordered.flatMap((entry): AccountStat[] => {
+    const name = entry.profileName;
     const base = { profileId: entry.profileId };
     if (!entry.result.ok) {
       const reason = ACCOUNT_ERROR_LABELS[entry.result.errorKind];
@@ -390,8 +380,8 @@ export const allAccountsStats = (
   ];
   const summary: AccountStat = {
     id: "summary",
-    // "Live · 1 Error · 1 No Key": the environment, then what needs a look, most important first.
-    title: parts.length > 0 ? [env, ...parts].join(" · ") : `${env} Accounts`,
+    // "1 Error · 1 No Key": what needs a look, most important first.
+    title: parts.length > 0 ? parts.join(" · ") : "Accounts",
     value: ok === total + withoutKey ? String(ok) : `${ok} of ${total + withoutKey}`,
     detail: [
       `${ok} of ${plural(total + withoutKey, "account")} loaded`,

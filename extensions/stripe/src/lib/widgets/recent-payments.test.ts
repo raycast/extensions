@@ -241,7 +241,7 @@ describe("recentPaymentItems", () => {
     });
   };
 
-  it("leads with the exact amount and puts the account on the first row only", async () => {
+  it("leads with the exact amount and shows only the time, without the account", async () => {
     const items = await build([
       charge({
         amount: 125000,
@@ -255,24 +255,24 @@ describe("recentPaymentItems", () => {
     expect(items[0].title.replace(/\s/g, " ")).toBe("CHF 1,250");
     expect(items[0].subtitle).toBe("Lena");
     expect(items[0].iconTooltip).toBe("Succeeded · Lena · Visa •••• 4242");
-    expect(items[0].accessories.map((a) => [a.kind, a.text])).toEqual([
-      ["context", "Live"],
-      ["time", "5m"],
-    ]);
-    expect(items[0].accessories[0].tooltip).toBe("Acme GmbH · Live");
-    expect(items[0].accessories[1].tooltip).toContain("2026");
+    expect(items[0].time.text).toBe("5m");
+    expect(items[0].time.tooltip).toContain("2026");
+    expect(items[0].time.tooltip).not.toContain("Acme");
+    expect(items[0].time.stale).toBeUndefined();
     expect(items[1].title).toBe("¥980");
-    expect(items[1].accessories.map((a) => a.kind)).toEqual(["time"]);
+    expect(items[1].time.text).toBe("2h");
   });
 
-  it("marks the context stale when the data is old or the refresh failed", async () => {
-    const old = await build([charge()], now - 3 * WIDGET_INTERVALS["recent-payments"]);
-    expect(old[0].accessories[0].stale).toBe(true);
-    expect(old[0].accessories[0].tooltip).toMatch(/^Acme GmbH · Live · Updated/);
+  it("marks the first row's time stale when the data is old or the refresh failed", async () => {
+    const old = await build([charge(), charge()], now - 3 * WIDGET_INTERVALS["recent-payments"]);
+    expect(old[0].time.stale).toBe(true);
+    expect(old[0].time.tooltip).toMatch(/2026, .* · Acme GmbH · Live · Updated /);
+    expect(old[1].time.stale).toBeUndefined();
+    expect(old[1].time.tooltip).not.toContain("Updated");
     const failed = await build([charge()], now, true);
-    expect(failed[0].accessories[0].stale).toBe(true);
+    expect(failed[0].time.stale).toBe(true);
     const fresh = await build([charge()]);
-    expect(fresh[0].accessories[0].stale).toBe(false);
+    expect(fresh[0].time.stale).toBeUndefined();
   });
 
   it("never shows a key or more than the last four card digits", async () => {

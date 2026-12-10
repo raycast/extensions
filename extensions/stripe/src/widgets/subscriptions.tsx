@@ -50,7 +50,7 @@ export default function SubscriptionsWidget() {
     >
       <Widget.EmptyState {...getEmptyStateProps(state, { title: "Subscriptions", subtitle: "Loading…" })} />
       {state.kind === "data" &&
-        subscriptionsStats(state.data, state.target, describeEarlierPeriod(state.data, Date.now())).map((stat) => (
+        subscriptionsStats(state.data, describeEarlierPeriod(state.data, Date.now())).map((stat) => (
           <Widget.Stats.Item
             key={stat.id}
             {...statProps({
