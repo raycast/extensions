@@ -1,8 +1,8 @@
 import { Detail } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { isAttentionStatus, markSeen } from "@/lib/attention";
-import { RunActions } from "@/lib/components/RunActions";
+import { RunActions, showTranscript } from "@/lib/components/RunActions";
 import { thinkingLabel } from "@/lib/components/ThinkingDropdown";
 import {
   KIND_LABEL,
@@ -86,7 +86,14 @@ function markdown(run: RunView, activity: RunActivity | undefined, now: number):
   return parts.join("\n\n");
 }
 
-export function RunDetailView({ run, onChange }: { run: RunView; onChange: () => void }) {
+interface ViewProps {
+  run: RunView;
+  onChange: () => void;
+  /** The command's root view, where Raycast already shows the command title. */
+  isRoot?: boolean;
+}
+
+export function RunDetailView({ run, onChange, isRoot }: ViewProps) {
   const goal = run.goal;
   const tokens = runTokens(run);
   const { data: catalog } = usePromise(readModelCatalog, []);
@@ -106,7 +113,7 @@ export function RunDetailView({ run, onChange }: { run: RunView; onChange: () =>
   return (
     <Detail
       markdown={markdown(run, activity, now)}
-      navigationTitle={`${KIND_LABEL[run.meta.kind]} · ${STATUS_LABEL[run.status]}`}
+      navigationTitle={isRoot ? undefined : `${KIND_LABEL[run.meta.kind]} · ${STATUS_LABEL[run.status]}`}
       metadata={
         <Detail.Metadata>
           <Detail.Metadata.TagList title="Status">
@@ -155,8 +162,21 @@ export function RunDetailView({ run, onChange }: { run: RunView; onChange: () =>
 }
 
 /** A run detail that loads the run itself and refreshes while it is active. */
-export function RunDetail({ runId }: { runId: string }) {
+interface Props {
+  runId: string;
+  isRoot?: boolean;
+  /** Export and open the run's transcript once it has loaded, for a widget that can't run the export itself. */
+  openTranscript?: boolean;
+}
+
+export function RunDetail({ runId, isRoot, openTranscript }: Props) {
   const { data, isLoading, revalidate } = useRun(runId);
+  const exported = useRef(false);
+  useEffect(() => {
+    if (!openTranscript || !data || exported.current) return;
+    exported.current = true;
+    showTranscript(data).catch(() => undefined);
+  }, [openTranscript, data]);
   if (!data) return <Detail isLoading={isLoading} markdown={isLoading ? "" : "This run no longer exists."} />;
-  return <RunDetailView run={data} onChange={revalidate} />;
+  return <RunDetailView run={data} onChange={revalidate} isRoot={isRoot} />;
 }
