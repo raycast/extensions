@@ -5,6 +5,9 @@
   "description": "Search BoardGameGeek for board games and view details like player count, average play time and description.",
   "icon": "extension-icon.png",
   "author": "graham_hall",
+  "contributors": [
+    "radouane-tamouss"
+  ],
   "categories": [
     "Fun"
   ],
