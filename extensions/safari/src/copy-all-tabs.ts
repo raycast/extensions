@@ -11,7 +11,7 @@ const markdownText = (text: string) => text.replace(/[\\[\]]/g, "\\$&");
 
 const markdownUrl = (url: string) => url.replace(/\(/g, "%28").replace(/\)/g, "%29").replace(/ /g, "%20");
 
-export const urlList = (tabs: LocalTab[]) => tabs.map((tab) => tab.url).join("\n");
+export const urlList = (tabs: LocalTab[]): Clipboard.Content => ({ text: tabs.map((tab) => tab.url).join("\n") });
 
 export const linkList = (tabs: LocalTab[]): Clipboard.Content => ({
   text: tabs.map((tab) => `- [${markdownText(tab.title || tab.url)}](${markdownUrl(tab.url)})`).join("\n"),
