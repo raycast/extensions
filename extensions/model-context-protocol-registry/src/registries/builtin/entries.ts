@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "doesitquantum",
+    title: "Does It Quantum",
+    description:
+      "Look up documented post-quantum support for software and cloud services. Read the key exchange and signature assessments separately, follow their sources, and generate visual support cards. Hosted Streamable HTTP, with anonymous read-only access.",
+    icon: "https://doesitquantum.com/favicon.svg",
+    homepage: "https://doesitquantum.com/mcp/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.doesitquantum.com/mcp"],
+    },
+    remoteUrl: "https://mcp.doesitquantum.com/mcp",
+  },
+  {
     name: "warpsearch",
     title: "WarpSearch",
     description:

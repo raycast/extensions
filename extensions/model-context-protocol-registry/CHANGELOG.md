@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Does It Quantum MCP Server] - 2026-12-10
+
+- Add Does It Quantum to the official registry for sourced post-quantum support lookups and visual cards. The hosted server supports direct HTTP in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Update HappyHorse artwork] - 2026-12-10
 
 - Use the favicon from the official HappyHorse website for the HappyHorse registry card.
