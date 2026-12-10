@@ -1,6 +1,6 @@
 # Google Workspace Changelog
 
-## [Search Google Directory] - {PR_MERGE_DATE}
+## [Search Google Directory] - 2026-12-10
 
 - Add an opt-in `Search Google Directory` command to search colleagues and admin-shared external contacts in your Google Workspace directory.
 - Paste a person's primary email, or copy their email, name, or phone numbers; pin people and see recently used ones first.
