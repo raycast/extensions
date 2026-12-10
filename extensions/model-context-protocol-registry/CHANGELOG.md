@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add MemoryRouter MCP Server] - {PR_MERGE_DATE}
+
+- Add MemoryRouter to the official registry: one memory for every AI, with tools to search and save decisions, preferences and project context in your own vault. Hosted Streamable HTTP server at https://mcp.memoryrouter.ai/mcp with OAuth 2.1 sign-in (dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Does It Quantum MCP Server] - 2026-12-10
 
 - Add Does It Quantum to the official registry for sourced post-quantum support lookups and visual cards. The hosted server supports direct HTTP in Raycast and an `mcp-remote` fallback for other clients.
