@@ -13,7 +13,7 @@ import {
   Image,
   Color,
 } from "@raycast/api";
-import { getAvatarIcon } from "@raycast/utils";
+import { showFailureToast, useForm } from "@raycast/utils";
 import { useEffect, useMemo, useState } from "react";
 import { getCurrentTimeForTz } from "./helpers/getCurrentTimeForTz";
 import { getOffsetForTz } from "./helpers/getOffsetForTz";
@@ -25,8 +25,25 @@ import { getIconForTz } from "./helpers/getIconForTz";
 import { generateGuid } from "./helpers/guid";
 import { getCurrentTimeHeader } from "./helpers/getCurrentTimeHeader";
 import { getOffsetHrsDisplay } from "./helpers/getOffsetHrsDisplay";
+import { getAvatarForBuddy } from "./helpers/getAvatarForBuddy";
+import { formatBuddyList, parseBuddyList } from "./helpers/buddyList";
+import { BuddySortMode, sortBuddies } from "./helpers/sortBuddies";
+import { ALL_TIMEZONES, LOCAL_TIMEZONE } from "./helpers/timezones";
 
-const ALL_TIMEZONES = Intl.supportedValuesOf("timeZone");
+const INITIAL_ROW_COUNT = 3;
+
+/** Saves imported buddies. Rejects if they could not be saved, so the form can stay open. */
+type OnImport = (buddies: TimezoneBuddy[]) => Promise<void>;
+
+// Saves via `onImport`, then closes the form. On failure, keeps the form (and its input) open.
+async function importAndClose(onImport: OnImport, buddies: TimezoneBuddy[], pop: () => void) {
+  try {
+    await onImport(buddies);
+    pop();
+  } catch (err) {
+    await showFailureToast(err, { title: "Failed to save buddies" });
+  }
+}
 
 function CreateBuddyForm(props: { onCreate: (buddy: TimezoneBuddy) => void }) {
   const { pop } = useNavigation();
@@ -51,9 +68,7 @@ function CreateBuddyForm(props: { onCreate: (buddy: TimezoneBuddy) => void }) {
       name: values.name,
       twitter_handle: values.twitter_handle || "",
       tz: values.timezone,
-      avatar: values.twitter_handle
-        ? `https://unavatar.io/twitter/${values.twitter_handle}?fallback=https://source.boringavatars.com/beam/${values.twitter_handle}`
-        : getAvatarIcon(values.name),
+      avatar: getAvatarForBuddy(values.name, values.twitter_handle),
     });
     pop();
   }
@@ -116,9 +131,7 @@ function EditBuddyForm(props: {
         name: values.name,
         twitter_handle: values.twitter_handle || "",
         tz: values.timezone,
-        avatar: values.twitter_handle
-          ? `https://unavatar.io/twitter/${values.twitter_handle}?fallback=https://source.boringavatars.com/beam/${values.twitter_handle}`
-          : getAvatarIcon(values.name),
+        avatar: getAvatarForBuddy(values.name, values.twitter_handle),
       },
       props.index,
     );
@@ -158,6 +171,225 @@ function EditBuddyForm(props: {
           allTimezones.map((tz: string) => <Form.Dropdown.Item value={tz} key={tz} title={formatZoneName(tz)} />)}
       </Form.Dropdown>
     </Form>
+  );
+}
+
+// Field ids for row `i`. Rows are added at runtime, so the ids are generated.
+const rowFields = (i: number) => ({ name: `name_${i}`, tz: `tz_${i}`, handle: `handle_${i}` });
+
+function emptyRowValues(i: number): Record<string, string> {
+  const ids = rowFields(i);
+  return { [ids.name]: "", [ids.tz]: LOCAL_TIMEZONE, [ids.handle]: "" };
+}
+
+function AddMultipleBuddiesForm(props: { onImport: OnImport }) {
+  const { pop } = useNavigation();
+  const [rowCount, setRowCount] = useState(INITIAL_ROW_COUNT);
+
+  // useForm keeps every field controlled, so values survive when rows are added or removed.
+  const firstNameId = rowFields(0).name;
+  const { handleSubmit, itemProps, setValue, setValidationError, focus } = useForm<Record<string, string>>({
+    initialValues: Object.assign({}, ...Array.from({ length: INITIAL_ROW_COUNT }, (_, i) => emptyRowValues(i))),
+    async onSubmit(values) {
+      const buddies: TimezoneBuddy[] = [];
+      for (let i = 0; i < rowCount; i++) {
+        const ids = rowFields(i);
+        const name = (values[ids.name] ?? "").trim();
+        if (!name) {
+          continue; // rows left blank are ignored
+        }
+        const twitterHandle = (values[ids.handle] ?? "").trim().replace(/^@/, "");
+        buddies.push({
+          id: generateGuid(),
+          name,
+          twitter_handle: twitterHandle,
+          tz: values[ids.tz] || LOCAL_TIMEZONE,
+          avatar: getAvatarForBuddy(name, twitterHandle),
+        });
+      }
+      if (buddies.length === 0) {
+        const message = "Enter at least one name";
+        setValidationError(firstNameId, message);
+        focus(firstNameId);
+        await showToast({ style: Toast.Style.Failure, title: message });
+        return false;
+      }
+
+      await importAndClose(props.onImport, buddies, pop);
+    },
+  });
+
+  // Typing a name in any row clears the "at least one name" error on the first row.
+  function nameProps(i: number): FieldProps {
+    const props = itemProps[rowFields(i).name];
+    return {
+      ...props,
+      onChange: (value: string) => {
+        setValidationError(firstNameId, undefined);
+        props.onChange?.(value);
+      },
+    };
+  }
+
+  function addRow() {
+    Object.entries(emptyRowValues(rowCount)).forEach(([id, value]) => setValue(id, value));
+    setRowCount((count) => count + 1);
+  }
+
+  return (
+    <Form
+      actions={
+        <ActionPanel>
+          <Action.SubmitForm title="Add Buddies" onSubmit={handleSubmit} icon={Icon.AddPerson} />
+          <Action
+            title="Add Row"
+            icon={Icon.Plus}
+            shortcut={{ macOS: { modifiers: ["cmd"], key: "n" }, Windows: { modifiers: ["ctrl"], key: "n" } }}
+            onAction={addRow}
+          />
+          {rowCount > 1 && (
+            <Action
+              title="Remove Last Row"
+              icon={Icon.Minus}
+              shortcut={{
+                macOS: { modifiers: ["cmd"], key: "backspace" },
+                Windows: { modifiers: ["ctrl"], key: "backspace" },
+              }}
+              onAction={() => setRowCount((count) => count - 1)}
+            />
+          )}
+        </ActionPanel>
+      }
+    >
+      <Form.Description text="Rows left without a name are skipped. Add Row (⌘N) for more." />
+      {Array.from({ length: rowCount }, (_, i) => {
+        const ids = rowFields(i);
+        return (
+          <BuddyRowFields
+            key={i}
+            index={i}
+            nameProps={nameProps(i)}
+            tzProps={itemProps[ids.tz]}
+            handleProps={itemProps[ids.handle]}
+          />
+        );
+      })}
+    </Form>
+  );
+}
+
+type FieldProps = Form.ItemProps<string>;
+
+function BuddyRowFields(props: { index: number; nameProps: FieldProps; tzProps: FieldProps; handleProps: FieldProps }) {
+  const i = props.index;
+  return (
+    <>
+      {i > 0 && <Form.Separator />}
+      <Form.TextField title={`Buddy ${i + 1}`} placeholder="Name" {...props.nameProps} />
+      <Form.Dropdown title="Timezone" {...props.tzProps}>
+        {ALL_TIMEZONES.map((tz) => (
+          <Form.Dropdown.Item value={tz} key={tz} title={formatZoneName(tz)} />
+        ))}
+      </Form.Dropdown>
+      <Form.TextField title="Twitter/X (optional)" placeholder="handle" {...props.handleProps} />
+    </>
+  );
+}
+
+function AddMultipleBuddiesAction(props: { onImport: OnImport }) {
+  return (
+    <Action.Push
+      icon={Icon.AddPerson}
+      title="Add Multiple Buddies"
+      shortcut={{
+        macOS: { modifiers: ["cmd", "shift"], key: "n" },
+        Windows: { modifiers: ["ctrl", "shift"], key: "n" },
+      }}
+      target={<AddMultipleBuddiesForm onImport={props.onImport} />}
+    />
+  );
+}
+
+function SortBuddiesMenu(props: { onSort: (mode: BuddySortMode) => void }) {
+  return (
+    <ActionPanel.Submenu
+      title="Sort Buddies…"
+      icon={Icon.ArrowUp}
+      shortcut={{
+        macOS: { modifiers: ["cmd", "shift"], key: "s" },
+        Windows: { modifiers: ["ctrl", "shift"], key: "s" },
+      }}
+    >
+      <Action title="By Name" icon={Icon.Person} onAction={() => props.onSort("name")} />
+      <Action title="By Local Time" icon={Icon.Clock} onAction={() => props.onSort("time")} />
+      <Action title="By Timezone" icon={Icon.Globe} onAction={() => props.onSort("timezone")} />
+    </ActionPanel.Submenu>
+  );
+}
+
+function ImportBuddiesForm(props: { onImport: OnImport }) {
+  const { pop } = useNavigation();
+
+  const { handleSubmit, itemProps } = useForm<{ list: string }>({
+    validation: {
+      list: (value) => {
+        const { buddies, errors } = parseBuddyList(value ?? "", ALL_TIMEZONES);
+        if (errors.length > 0) {
+          return errors.join("\n");
+        }
+        if (buddies.length === 0) {
+          return "Add at least one buddy";
+        }
+      },
+    },
+    async onSubmit(values) {
+      await importAndClose(props.onImport, parseBuddyList(values.list, ALL_TIMEZONES).buddies, pop);
+    },
+  });
+
+  return (
+    <Form
+      actions={
+        <ActionPanel>
+          <Action.SubmitForm title="Import Buddies" onSubmit={handleSubmit} icon={Icon.Upload} />
+        </ActionPanel>
+      }
+    >
+      <Form.Description text='One buddy per line: Name, Timezone, Twitter/X handle (optional). Tab-separated rows pasted from a spreadsheet also work. Wrap a name that contains a comma in double quotes: "Smith, John", Europe/London' />
+      <Form.TextArea
+        title="Buddies"
+        placeholder={"Ada Lovelace, Europe/London\nGrace Hopper, America/New_York, gracehopper"}
+        {...itemProps.list}
+      />
+    </Form>
+  );
+}
+
+function ImportBuddiesAction(props: { onImport: OnImport }) {
+  return (
+    <Action.Push
+      icon={Icon.Upload}
+      title="Import Buddies"
+      shortcut={{
+        macOS: { modifiers: ["cmd", "shift"], key: "i" },
+        Windows: { modifiers: ["ctrl", "shift"], key: "i" },
+      }}
+      target={<ImportBuddiesForm onImport={props.onImport} />}
+    />
+  );
+}
+
+function CopyBuddiesAction(props: { buddies: TimezoneBuddy[] }) {
+  return (
+    <Action.CopyToClipboard
+      icon={Icon.Clipboard}
+      title="Copy All Buddies"
+      content={formatBuddyList(props.buddies)}
+      shortcut={{
+        macOS: { modifiers: ["cmd", "shift"], key: "c" },
+        Windows: { modifiers: ["ctrl", "shift"], key: "c" },
+      }}
+    />
   );
 }
 
@@ -204,8 +436,8 @@ export default function Command() {
   const [loading, setLoading] = useState(true);
   const [currentHrOffset, setCurrentHrOffset] = useState(0);
   async function updateBuddies(newBuddies: TimezoneBuddy[]) {
-    setBuddies(newBuddies);
     await LocalStorage.setItem("buddies", JSON.stringify(newBuddies));
+    setBuddies(newBuddies);
   }
 
   useEffect(() => {
@@ -241,6 +473,31 @@ export default function Command() {
         toast.message = err.message;
       }
     }
+  }
+
+  async function handleImport(imported: TimezoneBuddy[]) {
+    const existing = new Set(buddies.map((b) => `${b.name.toLowerCase()}|${b.tz}`));
+    const fresh = imported.filter((b) => {
+      const key = `${b.name.toLowerCase()}|${b.tz}`;
+      if (existing.has(key)) {
+        return false;
+      }
+      existing.add(key);
+      return true;
+    });
+    const skipped = imported.length - fresh.length;
+
+    await updateBuddies([...buddies, ...fresh]);
+    await showToast({
+      style: Toast.Style.Success,
+      title: `Imported ${fresh.length} ${fresh.length === 1 ? "buddy" : "buddies"}`,
+      message: skipped > 0 ? `Skipped ${skipped} already in your list` : undefined,
+    });
+  }
+
+  async function handleSort(mode: BuddySortMode) {
+    await updateBuddies(sortBuddies(buddies, mode));
+    await showToast({ style: Toast.Style.Success, title: "Buddies sorted" });
   }
 
   async function handleUpdate(buddy: TimezoneBuddy, index: number) {
@@ -326,6 +583,8 @@ export default function Command() {
       actions={
         <ActionPanel>
           <CreateBuddyAction onCreate={handleCreate} />
+          <AddMultipleBuddiesAction onImport={handleImport} />
+          <ImportBuddiesAction onImport={handleImport} />
         </ActionPanel>
       }
     >
@@ -366,6 +625,11 @@ export default function Command() {
                     <EditBuddyAction index={index} buddy={buddy} onUpdate={handleUpdate} />
                   </ActionPanel.Section>
                   <ActionPanel.Section>
+                    <AddMultipleBuddiesAction onImport={handleImport} />
+                    <ImportBuddiesAction onImport={handleImport} />
+                    <CopyBuddiesAction buddies={buddies} />
+                  </ActionPanel.Section>
+                  <ActionPanel.Section>
                     <Action
                       icon={Icon.Plus}
                       title="Add 1 Hour"
@@ -386,6 +650,7 @@ export default function Command() {
                     />
                   </ActionPanel.Section>
                   <ActionPanel.Section>
+                    <SortBuddiesMenu onSort={handleSort} />
                     <Action
                       title="Move up"
                       icon={Icon.ArrowUp}

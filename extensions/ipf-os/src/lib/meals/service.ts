@@ -10,8 +10,23 @@ import {
   getRecentMeals,
   saveMealSelection,
 } from "../api/meals";
+import { readMealDraft } from "./drafts";
 import { WEEKDAYS, choicesMatch, createDraft, currentMonday, addDays, draftIssues, fingerprint } from "./planning";
-import type { DayChoice, MealDraft, MealSelection } from "./schemas";
+import type { DayChoice, MealDraft, MealSelection, MealsDashboard } from "./schemas";
+
+export type MealPlanningState = "waiting" | "ready" | "draft" | "submitted";
+
+export async function loadMealPlanningState(dashboard: MealsDashboard, account: string): Promise<MealPlanningState> {
+  const target = dashboard.nextWeekPlan;
+  if (!target) return "waiting";
+  if (dashboard.myNextSelection?.weekly_plan_id === target.id) return "submitted";
+
+  const options = await getMealOptions(target.id);
+  if (!options.some((option) => option.role === "main")) return "waiting";
+
+  const draft = await readMealDraft(account, target.id);
+  return draft?.weekStart === target.week_start.slice(0, 10) ? "draft" : "ready";
+}
 
 export async function loadMealsOverview(accountKey: string) {
   const [dashboard, profile, currentMenu, nextMenu, nextSelection] = await Promise.all([

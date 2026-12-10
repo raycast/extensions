@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 const execFileAsync = promisify(execFile);
 export const CLI_DOCS = "https://spokenly.app/docs/macos/cli";
 export const SETUP_MESSAGE =
-  "Install the official CLI from Spokenly → Settings → Install CLI, then keep Spokenly running. Update Spokenly if Install CLI is missing.";
+  "Install the official CLI from Spokenly → Settings → Privacy & Updates, then keep Spokenly running.";
 
 export type Timing = "before-ai" | "after-ai" | "both";
 export interface Replacement {

@@ -26,7 +26,17 @@
       "name": "open-hotkeys-map",
       "title": "Open Hotkeys Map",
       "description": "Open the interactive Raycast Hotkeys keyboard visualizer in its own window",
-      "mode": "no-view"
+      "mode": "no-view",
+      "preferences": [
+        {
+          "name": "mcpBearerToken",
+          "type": "password",
+          "placeholder": "Paste your MCP bearer token",
+          "required": false,
+          "title": "MCP Bearer Token",
+          "description": "Optional token for the local Raycast MCP server. Quit and reopen the Hotkeys Map viewer after changing it."
+        }
+      ]
     },
     {
       "name": "menu-bar-hotkeys",
