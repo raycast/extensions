@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Icon, LaunchType, Widget, launchCommand, openExtensionPreferences } from "@raycast/api";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { usePromise } from "@raycast/utils";
+import { useRef } from "react";
 import {
   AccountSnapshot,
   ZenMuxAuthenticationError,
@@ -14,66 +15,30 @@ import {
 const RECENT_SNAPSHOT_MS = 2 * 60_000;
 const REQUEST_TIMEOUT_MS = 20_000;
 
-type WidgetState = {
-  isLoading: boolean;
+type UsageResult = {
   snapshot?: AccountSnapshot;
   failure?: "authentication" | "refresh";
 };
 
 export default function ZenMuxUsage() {
-  const [state, setState] = useState<WidgetState>({ isLoading: true });
-  const activeRequest = useRef<AbortController | null>(null);
+  const abortable = useRef<AbortController>(null);
+  const forceRefresh = useRef(false);
+  const { data, isLoading, revalidate } = usePromise(
+    () => loadUsage(forceRefresh.current, abortable.current?.signal),
+    [],
+    {
+      abortable,
+    },
+  );
 
-  const refresh = useCallback(async (force = false) => {
-    if (activeRequest.current) return;
-
-    const request = new AbortController();
-    activeRequest.current = request;
-    let cached: AccountSnapshot | undefined;
-    try {
-      cached = readCachedSnapshot();
-      if (
-        !force &&
-        cached &&
-        cached.warnings.length === 0 &&
-        Date.now() - Date.parse(cached.fetchedAt) < RECENT_SNAPSHOT_MS
-      ) {
-        setState({ isLoading: false, snapshot: cached });
-        return;
-      }
-
-      setState((previous) => ({ ...previous, isLoading: true }));
-      const signal = AbortSignal.any([request.signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]);
-      const snapshot = await fetchAccountSnapshot({ cache: true, signal });
-      if (!request.signal.aborted) setState({ isLoading: false, snapshot });
-    } catch (error) {
-      if (request.signal.aborted) return;
-      if (error instanceof ZenMuxAuthenticationError) {
-        setState({ isLoading: false, failure: "authentication" });
-      } else {
-        setState({ isLoading: false, snapshot: cached, failure: "refresh" });
-      }
-    } finally {
-      if (activeRequest.current === request) activeRequest.current = null;
-    }
-  }, []);
-
-  useEffect(() => {
-    void refresh();
-    return () => {
-      activeRequest.current?.abort();
-      activeRequest.current = null;
-    };
-  }, [refresh]);
-
-  const { snapshot, failure } = state;
+  const { snapshot, failure } = data ?? {};
   const needsKey = failure === "authentication";
   const cachedTooltip =
     snapshot && failure === "refresh" ? `Cached · ${formatDateTime(snapshot.fetchedAt)}` : undefined;
 
   return (
     <Widget.List
-      isLoading={state.isLoading}
+      isLoading={isLoading}
       layout={Widget.List.Layout.Rows}
       actions={
         <ActionPanel>
@@ -82,10 +47,18 @@ export default function ZenMuxUsage() {
           ) : (
             <Action
               title="Show ZenMux Usage"
+              icon={Icon.Gauge}
               onAction={() => launchCommand({ name: "show-details", type: LaunchType.UserInitiated })}
             />
           )}
-          <Action title="Refresh Usage" icon={Icon.ArrowClockwise} onAction={() => refresh(true)} />
+          <Action
+            title="Refresh Usage"
+            icon={Icon.ArrowClockwise}
+            onAction={async () => {
+              forceRefresh.current = true;
+              await revalidate();
+            }}
+          />
         </ActionPanel>
       }
     >
@@ -106,6 +79,31 @@ export default function ZenMuxUsage() {
       ))}
     </Widget.List>
   );
+}
+
+async function loadUsage(force: boolean, signal?: AbortSignal): Promise<UsageResult> {
+  let cached: AccountSnapshot | undefined;
+  try {
+    cached = readCachedSnapshot();
+    if (
+      !force &&
+      cached &&
+      cached.warnings.length === 0 &&
+      Date.now() - Date.parse(cached.fetchedAt) < RECENT_SNAPSHOT_MS
+    ) {
+      return { snapshot: cached };
+    }
+
+    const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+    const snapshot = await fetchAccountSnapshot({
+      cache: true,
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    });
+    return { snapshot };
+  } catch (error) {
+    if (error instanceof ZenMuxAuthenticationError) return { failure: "authentication" };
+    return { snapshot: cached, failure: "refresh" };
+  }
 }
 
 function getUsageReadings(snapshot?: AccountSnapshot): { title: string; value?: string }[] {
