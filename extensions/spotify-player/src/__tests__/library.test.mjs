@@ -1385,3 +1385,78 @@ test("Play reports other errors without looking up devices or apps", async () =>
   assert.deepEqual(requests, [["play", undefined]]);
   assert.equal(stats.calls.apps, undefined);
 });
+
+test("Windows starts Spotify without waiting for media controls, then retries playback", async (t) => {
+  resetStats();
+  const platform = Object.getOwnPropertyDescriptor(process, "platform");
+  Object.defineProperty(process, "platform", { ...platform, value: "win32" });
+  t.after(() => Object.defineProperty(process, "platform", platform));
+
+  host.spotifyInstalled = true;
+  host.runSpotifyScript = async () => assert.fail("Windows cold start must not invoke the media shortcut");
+
+  const launched = [];
+  api.open = async (url) => {
+    launched.push(url);
+  };
+  t.after(() => delete api.open);
+
+  const client = fixture();
+  let reads = 0;
+  client.getMePlayerDevices = async () => ({
+    devices: ++reads < 3 ? [] : [{ id: "spotify-desktop", is_active: false }],
+  });
+  const plays = [];
+  client.putMePlayerPlay = async (body, { deviceId }) => {
+    plays.push({ body, deviceId });
+    if (!deviceId) throw new Error("No active device found");
+  };
+
+  await loadSource("../api/play.ts").play({ id: "selected", type: "playlist" });
+
+  assert.deepEqual(launched, ["spotify:"]);
+  assert.equal(reads, 3);
+  assert.equal(plays.length, 3);
+  assert.deepEqual(plays.at(-1), {
+    body: { context_uri: "spotify:playlist:selected" },
+    deviceId: "spotify-desktop",
+  });
+});
+
+test("menu bar Play and Pause refresh Web API state when the app is missing", async () => {
+  resetStats();
+  const client = fixture();
+  let playing = true;
+  let reads = 0;
+  client.getMePlayerCurrentlyPlaying = async () => {
+    reads += 1;
+    return { item: track("target"), currently_playing_type: "track", is_playing: playing };
+  };
+  client.putMePlayerPause = async () => {
+    playing = false;
+  };
+  client.putMePlayerPlay = async () => {
+    playing = true;
+  };
+  host.spotifyAppData = async () => undefined;
+
+  const Command = loadSource("../nowPlayingMenuBar.tsx").default;
+  const renderer = await mount(React.createElement(Command, { launchType: api.LaunchType.UserInitiated }));
+  const playbackAction = (title) =>
+    renderer.root.findAllByType("MenuBarExtra.Item").find((item) => item.props.title === title);
+  try {
+    const initialReads = reads;
+    await act(async () => playbackAction("Pause").props.onAction());
+    await settle();
+    assert.ok(playbackAction("Play"));
+    assert.ok(reads > initialReads);
+
+    const pausedReads = reads;
+    await act(async () => playbackAction("Play").props.onAction());
+    await settle();
+    assert.ok(playbackAction("Pause"));
+    assert.ok(reads > pausedReads);
+  } finally {
+    await unmount(renderer);
+  }
+});

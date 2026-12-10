@@ -6,7 +6,7 @@ import { ConnectionEmptyView } from "./components/ConnectionEmptyView";
 import { UploadForm } from "./components/UploadForm";
 import { showAktarFailure } from "./lib/errors";
 import { destinationIcon } from "./lib/format";
-import { kindName, providerText } from "./lib/kinds";
+import { canBrowse, kindName, providerText } from "./lib/kinds";
 import { primaryShortcut } from "./lib/platform";
 
 export default function Command() {
@@ -22,7 +22,8 @@ export default function Command() {
   });
 
   // With a single destination there's nothing to choose: go straight into its bucket.
-  if (destinations?.length === 1 && !error) {
+  // A destination that can't be listed (a custom uploader, Immich, SCP) stays listed with its upload action.
+  if (destinations?.length === 1 && !error && canBrowse(destinations[0])) {
     return <BucketBrowser destination={destinations[0]} />;
   }
 
@@ -34,7 +35,7 @@ export default function Command() {
         <List.EmptyView
           icon={Icon.Cloud}
           title="No Destinations"
-          description="Add your storage (S3-compatible, WebDAV, or SFTP) in Aktar's Settings first."
+          description="Add your storage (S3-compatible, WebDAV, SFTP, FTP, GitHub, a custom uploader, and more) in Aktar's Settings first."
           actions={
             <ActionPanel>
               <Action title="Open Aktar Settings" icon={Icon.Gear} onAction={() => open("aktar://settings")} />
@@ -48,18 +49,20 @@ export default function Command() {
           icon={destinationIcon(destination)}
           title={destination.name}
           subtitle={destination.bucket}
-          keywords={[destination.bucket, destination.providerName, kindName(destination.kind)]}
+          keywords={[destination.bucket, destination.providerName, kindName(destination)]}
           accessories={[
             ...(destination.isDefault ? [{ tag: "Default" }] : []),
-            { text: providerText(destination), tooltip: `Kind: ${kindName(destination.kind)}` },
+            { text: providerText(destination), tooltip: `Kind: ${kindName(destination)}` },
           ]}
           actions={
             <ActionPanel>
-              <Action.Push
-                title={destination.bucket ? "Browse Bucket" : "Browse Files"}
-                icon={Icon.ArrowRight}
-                target={<BucketBrowser destination={destination} />}
-              />
+              {canBrowse(destination) && (
+                <Action.Push
+                  title={destination.bucket ? "Browse Bucket" : "Browse Files"}
+                  icon={Icon.ArrowRight}
+                  target={<BucketBrowser destination={destination} />}
+                />
+              )}
               <Action.Push
                 title="Upload Files"
                 icon={Icon.Upload}

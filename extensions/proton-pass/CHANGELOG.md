@@ -1,5 +1,15 @@
 # proton-pass Changelog
 
+## [Session Lock Settings] - 2026-12-10
+
+- The Login command manages the lock of your pass-cli session, the code it asks for after a while unused. On "You're Logged In", its actions are Change Lock Delay, Change Lock Code and Remove Lock, or Create Lock for a session without a lock
+- Change Lock Delay sets how long the session may stay unused before it locks, from 30 seconds to 15 minutes, the most pass-cli allows. Your lock code stays the same
+- Change Lock Code replaces the code, typed twice, and keeps the delay
+- Remove Lock removes the lock: the session no longer locks itself
+- pass-cli has no command that changes a lock, so the extension removes it and creates it again with the code you type. If it can't create it again, it says so, and Create Lock Again restores it
+- These screens say what to do with a forgotten code, and offer it: Logout, then a new login
+- On Windows, they give the commands to run in PowerShell
+
 ## [Actions in the Order of the Details] - 2026-11-30
 
 - An item's Copy actions follow the order of its details: Copy Username, Copy Email, Copy Password and Copy TOTP Code, then Copy Title. Copy Password used to come first

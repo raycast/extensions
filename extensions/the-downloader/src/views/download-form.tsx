@@ -37,7 +37,6 @@ import {
 import { composeVideoFormat } from "../lib/video-format.js";
 import {
   LiveStreamError,
-  PLAYLIST_PICK_LIMIT,
   PlaylistInfo,
   suffixedTemplateIn,
   fetchPlaylist,
@@ -53,6 +52,23 @@ import { clipLabel, clipSuffix, parseClip } from "../lib/clip.js";
 import { audioLanguages, languageSuffix, takesAudioLanguage } from "../lib/audio-language.js";
 import { parseSubtitleValue, subtitleTracks, subtitleValue } from "../lib/subtitles.js";
 import { getVideoExtras } from "../lib/config.js";
+import {
+  allowChannelDownload,
+  galleryLimits,
+  playlistMaxItems,
+  playlistPickLimit,
+  playlistSleep,
+  subtitleSleepSec,
+} from "../lib/limits.js";
+import {
+  checkYouTubeCooldown,
+  isYouTubeChannelUrl,
+  isYouTubeRateLimitError,
+  recordYouTubeRateLimitHit,
+  rememberYouTubeSession,
+  reserveYouTubeDownload,
+  settleYouTubeReservation,
+} from "../lib/rate-limit.js";
 import { SPONSOR_CUTS, parseSponsorCut } from "../lib/sponsorblock.js";
 import { ensureFreshTools, hintOutdatedTool } from "../lib/tool-updates.js";
 import { uniqueFilePath } from "../lib/unique-path.js";
@@ -357,7 +373,12 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     async (u: string, fetchIt: boolean): Promise<{ url: string; video?: Video; error?: Error } | undefined> => {
       if (!fetchIt) return undefined;
       const denoPath = getDenoPath();
+      const cookiesFromBrowser = detectSource(u) === "video" ? getVideoExtras().cookiesFromBrowser : undefined;
       try {
+        if (isYouTube(u)) {
+          const cooldown = await checkYouTubeCooldown({ url: u, cookiesFromBrowser });
+          if (cooldown.blocked) return { url: u, error: new Error(cooldown.message) };
+        }
         const data = await fetchVideoInfo(
           getytdlPath(),
           u,
@@ -369,12 +390,17 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
             // Browser logins only for a known video site. Any other page is
             // probed too — whatever is picked — and reading the browser's cookie
             // store for every pasted article would bring up its Keychain prompt.
-            cookiesFromBrowser: detectSource(u) === "video" ? getVideoExtras().cookiesFromBrowser : undefined,
+            cookiesFromBrowser,
           },
         );
+        if (cookiesFromBrowser && isYouTube(u)) void rememberYouTubeSession(u, cookiesFromBrowser, data);
         return { url: u, video: { ...data, title: sanitizeVideoTitle(data.title) } };
       } catch (error) {
         if (error instanceof AbortError) throw error;
+        if (isYouTube(u) && isYouTubeRateLimitError(error)) {
+          const notice = await recordYouTubeRateLimitHit({ url: u, cookiesFromBrowser, error });
+          if (notice) return { url: u, error: new Error(notice.message) };
+        }
         return { url: u, error: error instanceof Error ? error : new Error(String(error)) };
       }
     },
@@ -442,7 +468,12 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     async (u: string, fetchIt: boolean): Promise<{ url: string; list?: PlaylistInfo } | undefined> => {
       if (!fetchIt) return undefined;
       const denoPath = getDenoPath();
+      const cookiesFromBrowser = detectSource(u) === "video" ? getVideoExtras().cookiesFromBrowser : undefined;
       try {
+        if (isYouTube(u)) {
+          const cooldown = await checkYouTubeCooldown({ url: u, cookiesFromBrowser });
+          if (cooldown.blocked) return { url: u };
+        }
         const list = await fetchPlaylist(
           getytdlPath(),
           u,
@@ -451,12 +482,16 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           {
             signal: listAbortable.current?.signal,
             timeoutMs: getIdleTimeoutMs(),
-            cookiesFromBrowser: detectSource(u) === "video" ? getVideoExtras().cookiesFromBrowser : undefined,
+            cookiesFromBrowser,
+            limit: playlistPickLimit(),
           },
         );
         return { url: u, list };
       } catch (error) {
         if (error instanceof AbortError) throw error;
+        if (isYouTube(u) && isYouTubeRateLimitError(error)) {
+          await recordYouTubeRateLimitHit({ url: u, cookiesFromBrowser, error });
+        }
         // Without the list the whole playlist is downloaded, as the form says then.
         return { url: u };
       }
@@ -574,11 +609,12 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     if (metaReady && video && asPlaylist) {
       statusLabel = "Playlist";
       statusText = listTitle;
+      const pickLimit = playlistPickLimit();
       const count = playlist?.lists
         ? `${playlist.lists.length} lists`
         : playlist
           ? playlist.truncated
-            ? `more than ${PLAYLIST_PICK_LIMIT} videos`
+            ? `more than ${pickLimit} videos`
             : plural(playlist.entries.length, "video")
           : video.playlist_count
             ? plural(video.playlist_count, "video")
@@ -637,6 +673,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
 
   // Part of one video, or a caption track of it: neither applies to a whole playlist.
   const mediaFiletype = ytdlpBound && (filetype === "video" || filetype === "audio");
+  const maxPlaylistForForm = asPlaylist ? playlistMaxItems(filetype === "audio" ? "audio" : "video") : undefined;
   const { clip, error: clipError } = mediaFiletype && !asPlaylist ? parseClip(clipText, video?.duration) : {};
   const tracks = metaReady && video && !playlistLink ? subtitleTracks(video) : [];
   // The soundtracks of a video that has several (dubbed audio); empty for the usual single one.
@@ -788,7 +825,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       const { signal, done } = startAbortable(toast, session);
       session.working();
       try {
-        // The same logins the details probe used, so a members-only video that offered Transcript can give it.
+        // The same logins the details probe used, so a login-gated video that offered Transcript can give it.
         const { transcript, title } = await extractTranscript(
           submitUrl,
           "en",
@@ -839,6 +876,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
             url: submitUrl,
             destination: folder,
             cookiesFromBrowser: browser.spec || undefined,
+            ...galleryLimits(),
             idleMs: getIdleTimeoutMs(),
             abortSignal: signal,
           },
@@ -950,9 +988,27 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       });
       return;
     }
-    // The picked videos of a playlist (none picked: all of them), a clip, a caption track.
+    // The picked videos of a playlist (none picked: all of them, or up to the Store cap), a clip, a caption track.
     const picked = ((values.playlistItems as string[] | undefined) ?? []).map(Number).filter(Number.isInteger);
-    const list = asPlaylist ? { items: picked } : undefined;
+    const maxItems = asPlaylist ? playlistMaxItems(ft === "audio" ? "audio" : "video") : undefined;
+    const noun = ft === "audio" ? "file" : "video";
+    if (!allowChannelDownload() && asPlaylist && (playlist?.lists?.length || isYouTubeChannelUrl(submitUrl))) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Channel Downloads Not Supported",
+        message: "Paste a link to a single video, a playlist or one of the channel's tabs (Videos, say) instead.",
+      });
+      return;
+    }
+    if (asPlaylist && maxItems && picked.length > maxItems) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: `Pick at Most ${plural(maxItems, noun)}`,
+        message: `Playlists download at most ${plural(maxItems, noun)} at a time to stay within safe rate limits.`,
+      });
+      return;
+    }
+    const list = asPlaylist ? { items: picked, maxItems } : undefined;
     const cut = list ? undefined : clip;
     // The soundtrack picked from the ones this link offered (the original comes first), and whether it is a dub.
     const track = list ? undefined : (soundtracks.find((s) => s.code === values.audioLanguage) ?? soundtracks[0]);
@@ -967,12 +1023,31 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       });
       return;
     }
+    // Reserve YouTube hourly slots before spawning yt-dlp so concurrent commands cannot exceed the cap.
+    const plannedCount = list
+      ? picked.length > 0
+        ? picked.length
+        : Math.min(playlist?.entries.length ?? maxItems ?? 1, maxItems ?? playlist?.entries.length ?? 1)
+      : 1;
+    const rateCheck = await reserveYouTubeDownload({
+      url: submitUrl,
+      cookiesFromBrowser: extras.cookiesFromBrowser,
+      count: plannedCount,
+      video,
+    });
+    if (!rateCheck.allowed) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: rateCheck.title,
+        message: rateCheck.message,
+      });
+      return;
+    }
     const suffix = `${cut ? clipSuffix(cut) : ""}${dub ? languageSuffix(dub) : ""}`;
     const wanted = ft === "video" && !list && !cut ? parseSubtitleValue(values.subtitles) : undefined;
     // Only a track this link offered: the dropdown's value could be an earlier link's.
     const subtitles =
       wanted && tracks.some((t) => t.code === wanted.code && t.automatic === wanted.automatic) ? wanted : undefined;
-    const noun = ft === "audio" ? "file" : "video";
     const toast = await showToast({
       style: Toast.Style.Animated,
       title: list ? "Downloading Playlist" : ft === "audio" ? "Downloading Audio" : "Downloading Video",
@@ -988,7 +1063,13 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       cut ? `Clip ${clipLabel(cut)}` : undefined,
       dub ? `Audio: ${dub.title}` : undefined,
       subtitles ? "Subtitles" : undefined,
-      list ? (picked.length > 0 ? `${plural(picked.length, noun)} picked` : "Whole playlist") : undefined,
+      list
+        ? picked.length > 0
+          ? `${plural(picked.length, noun)} picked`
+          : maxItems
+            ? `Up to ${plural(maxItems, noun)}`
+            : "Whole playlist"
+        : undefined,
     ]
       .filter(Boolean)
       .join(" · ");
@@ -998,6 +1079,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       list ? listTitle : undefined,
     );
     const { signal, done } = startAbortable(toast, session);
+    let savedCount = 0;
     try {
       const { filePath, files, total, failure } = await runVideoDownload(
         getytdlPath(),
@@ -1015,6 +1097,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           audioLanguage: track && takesAudioLanguage(format.split("#")[0]) ? track.code : undefined,
           subtitles,
           playlist: list,
+          sleep: list ? playlistSleep() : undefined,
+          sleepSubtitles: subtitles ? subtitleSleepSec() : undefined,
           ffmpegPath: getffmpegPath(),
           denoPath: fs.existsSync(denoPath) ? denoPath : undefined,
           idleMs: getIdleTimeoutMs(),
@@ -1024,6 +1108,9 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           // The form's own choice for this download; the preference where the field isn't shown.
           sponsorCut: parseSponsorCut(values.sponsorBlock ?? extras.sponsorCut),
           forceIpv4: extras.forceIpv4,
+          onFileSaved: (count) => {
+            savedCount = count;
+          },
         },
         () => undefined,
         (event) => {
@@ -1031,6 +1118,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           if (event.type === "progress") toast.message = progressMessage(session.getSnapshot()) || toast.message;
         },
       );
+      savedCount = Math.max(savedCount, files.length || (filePath ? 1 : 0));
       if (list && files.length === 0) {
         // Exit 0 with nothing saved (every video filtered out) is no success.
         toast.style = Toast.Style.Failure;
@@ -1046,11 +1134,30 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         // (a channel's tabs) has one for each, inside the chosen folder.
         const folders = new Set(files.map((file) => path.dirname(file)));
         const listFolder = folders.size === 1 ? path.dirname(files[0]) : folder;
+        // YouTube cutting the playlist short by rate-limiting is no success, and starts the cooldown.
+        const notice =
+          failure && isYouTube(submitUrl) && isYouTubeRateLimitError(failure)
+            ? await recordYouTubeRateLimitHit({
+                url: submitUrl,
+                cookiesFromBrowser: extras.cookiesFromBrowser,
+                video,
+                error: failure,
+              })
+            : undefined;
+        if (failure && notice) {
+          toast.style = Toast.Style.Failure;
+          toast.title = notice.title;
+          toast.message = `${files.length}${total ? ` of ${total}` : ""} ${noun}${files.length === 1 ? "" : "s"} saved. ${notice.message}`;
+          toast.primaryAction = { title: "Open Folder", onAction: () => open(listFolder) };
+          toast.secondaryAction = { title: "Copy Error", onAction: () => Clipboard.copy(failure) };
+          failSession(session, toast);
+          return;
+        }
         toast.style = Toast.Style.Success;
         toast.title = "Playlist Downloaded";
         // Some videos of a playlist are often private or gone: say how many were saved, and why not all.
         toast.message = failure
-          ? `${files.length}${total ? ` of ${total}` : ""} ${noun}s saved. ${errorSummary(failure, 200)}`
+          ? `${files.length}${total ? ` of ${total}` : ""} ${noun}${files.length === 1 ? "" : "s"} saved. ${errorSummary(failure, 200)}`
           : plural(files.length, noun);
         toast.primaryAction = { title: "Open Folder", onAction: () => open(listFolder) };
         toast.secondaryAction = failure ? { title: "Copy Error", onAction: () => Clipboard.copy(failure) } : undefined;
@@ -1077,9 +1184,30 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       }
       succeedSession(session, toast, filePath);
     } catch (error) {
+      if (!(error instanceof AbortError) && isYouTube(submitUrl) && isYouTubeRateLimitError(error)) {
+        const notice = await recordYouTubeRateLimitHit({
+          url: submitUrl,
+          cookiesFromBrowser: extras.cookiesFromBrowser,
+          video,
+          error,
+        });
+        if (notice) {
+          toast.style = Toast.Style.Failure;
+          toast.title = notice.title;
+          toast.message = notice.message;
+          toast.primaryAction = {
+            title: "Copy Error",
+            onAction: () => Clipboard.copy(error instanceof Error ? error.message : String(error)),
+          };
+          toast.secondaryAction = undefined;
+          failSession(session, toast, error);
+          return;
+        }
+      }
       if (failToast(toast, error)) await hintOutdatedTool(toast, "yt-dlp");
       failSession(session, toast, error);
     } finally {
+      await settleYouTubeReservation({ reservationId: rateCheck.reservationId, actualCount: savedCount });
       done();
     }
   }
@@ -1323,8 +1451,16 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
               // A new link starts with nothing picked.
               key={`playlist-${url}`}
               title="Videos"
-              placeholder={`All ${playlist.truncated ? "" : `${playlist.entries.length} `}videos`}
-              info={`Leave empty to download the whole playlist, or pick the videos you want.${playlist.truncated ? ` Only the first ${PLAYLIST_PICK_LIMIT} are listed.` : ""}`}
+              placeholder={
+                maxPlaylistForForm && (playlist.truncated || playlist.entries.length > maxPlaylistForForm)
+                  ? `First ${maxPlaylistForForm} of ${playlist.truncated ? `${playlistPickLimit()}+` : playlist.entries.length} videos`
+                  : `All ${playlist.truncated ? "" : `${playlist.entries.length} `}videos`
+              }
+              info={
+                maxPlaylistForForm
+                  ? `Leave empty for the first ${maxPlaylistForForm}, or pick up to ${maxPlaylistForForm} ${filetype === "audio" ? "tracks" : "videos"} per download.${playlist.truncated ? ` Only the first ${playlistPickLimit()} are listed.` : ""}`
+                  : `Leave empty to download the whole playlist, or pick the videos you want.${playlist.truncated ? ` Only the first ${playlistPickLimit()} are listed.` : ""}`
+              }
             >
               {playlist.entries.map((entry) => (
                 <Form.TagPicker.Item
@@ -1338,13 +1474,21 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           {asPlaylist && listReady && playlist?.lists && (
             <Form.Description
               title="Videos"
-              text={`This link holds ${playlist.lists.length} lists (${playlist.lists.slice(0, 4).join(", ")}${playlist.lists.length > 4 ? "…" : ""}), and all of them will be downloaded. To pick single videos, paste one list's own link — a channel's Videos tab, say.`}
+              text={
+                allowChannelDownload()
+                  ? `This link holds ${playlist.lists.length} lists (${playlist.lists.slice(0, 4).join(", ")}${playlist.lists.length > 4 ? "…" : ""}), and all of them will be downloaded. To pick single videos, paste one list's own link — a channel's Videos tab, say.`
+                  : "Downloading an entire channel isn't supported. Paste a link to a single video, a playlist or one of the channel's tabs (Videos, say) instead."
+              }
             />
           )}
           {asPlaylist && listReady && !playlist && (
             <Form.Description
               title="Videos"
-              text="Couldn't list this playlist's videos, so all of them will be downloaded."
+              text={
+                maxPlaylistForForm
+                  ? `Couldn't list this playlist's videos, so up to the first ${maxPlaylistForForm} will be downloaded.`
+                  : "Couldn't list this playlist's videos, so all of them will be downloaded."
+              }
             />
           )}
 
