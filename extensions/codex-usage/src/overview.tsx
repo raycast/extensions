@@ -17,12 +17,21 @@ const timestamp = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", time
 
 export default function Overview() {
   const { data, loading, refresh } = useUsage(true);
+  if (loading && !data) {
+    return (
+      <List isLoading searchBarPlaceholder="Loading Codex usage…">
+        <List.EmptyView title="Loading Codex Usage" />
+      </List>
+    );
+  }
+
   const recentChats = data?.recentChats;
   const windows = data?.windows ?? [];
   const { balance, resetsAvailable, monthlySpend } = data?.credits ?? {};
   const total = data?.session?.total;
   const now = Date.now();
   const status = quotaStatus(data);
+  const showCodexStatus = data?.status !== undefined || data?.rateStatus === "sign-in";
   const refreshAction = (
     <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={refresh} shortcut={Keyboard.Shortcut.Common.Refresh} />
   );
@@ -68,8 +77,8 @@ export default function Overview() {
         })}
         {!loading && !recentChats?.length && (
           <List.Item
-            title={data?.status ? status.title : recentChats ? "No Recent Local Chats" : "Recent Chats Unavailable"}
-            subtitle={data?.status ? status.subtitle : undefined}
+            title={showCodexStatus ? status.title : recentChats ? "No Recent Local Chats" : "Recent Chats Unavailable"}
+            subtitle={showCodexStatus ? status.subtitle : undefined}
             icon={Icon.Info}
             actions={
               <ActionPanel>

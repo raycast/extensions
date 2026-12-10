@@ -47,8 +47,6 @@ const accentPalettes = new Map<string, readonly [string, string]>([
   ["yellow", ["#e7c84c", "#b9d66d"]],
 ]);
 
-type WidgetPreferences = { indicatorStyle?: string; accentColor?: string };
-
 async function openDashboard() {
   try {
     await launchCommand({ name: "overview", type: LaunchType.UserInitiated });
@@ -60,7 +58,7 @@ async function openDashboard() {
 }
 
 export default function CodexUsage() {
-  const { indicatorStyle, accentColor } = getPreferenceValues<WidgetPreferences>();
+  const { indicatorStyle, accentColor } = getPreferenceValues<Preferences.Widgets.Usage>();
   const { data, loading, refresh } = useUsage();
   const [now, setNow] = useState(Date.now);
 
@@ -85,7 +83,7 @@ export default function CodexUsage() {
   const { balance, monthlySpend } = data?.credits ?? {};
   const { total, recordedAt } = data?.session ?? {};
   const recorded = recordedAt ? `Recorded ${time.format(recordedAt)}` : undefined;
-  const status = quotaStatus(data);
+  const status = loading ? { title: "Loading Codex Usage", subtitle: "Fetching account usage." } : quotaStatus(data);
   const showRings = indicatorStyle !== "numbers";
   const [quotaColor, resetColor] = accentPalettes.get(accentColor ?? "") ?? defaultPalette;
 

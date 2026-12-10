@@ -35,27 +35,6 @@ Click the widget or select it and press **Enter** to open **Codex Usage & Recent
 
 The widget finds Codex on `PATH`, in standard Homebrew and standalone install locations, or in your desktop app bundle. For a custom install, use **Open Extension Settings** to point **Codex Executable** to a trusted Codex binary or **Codex Home** to your Codex data directory. Regular browser chats and cloud-only sessions have no local token record. Codex used with an API key can show local conversation tokens. API billing and API rate limits live in the [OpenAI Platform](https://platform.openai.com/settings/organization/limits).
 
-## Develop and test locally
-
-Install Node.js **22.22.2 or later** and npm. Sign in to Raycast to use its developer commands.
-
-```sh
-npm ci
-npm run dev
-```
-
-Open **Manage Widgets** in Raycast, add **Codex Usage & Limits**, then clear the search field. Development mode rebuilds the widget when you save. The widget action **Show Widget Error** and the development terminal show Raycast diagnostics.
-
-```sh
-npm run check
-npm test
-npm run lint
-npm run build
-npx ray bundle --output codex-usage.rayext
-```
-
-The tests cover quota and credit parsing, recent chat metadata, reset countdowns and cumulative tokens, partially written rollouts, and a signed-out App Server response.
-
 ## Data and privacy
 
 The extension starts the installed `codex app-server` over standard input and output. It reads account usage via `account/rateLimits/read` and requests recent chats scoped to the current account via `thread/list`. For cumulative token totals, it reads `token_count` events from rollout files inside the configured Codex sessions directory. The widget displays numeric usage. The dashboard renders chat titles, project names, and update times from `thread/list`. It does not show message previews. The extension delegates authentication and the account usage request to Codex and does not open `auth.json`, request browser cookies, or start a model turn. Raycast caches the display values as part of normal widget operation.
