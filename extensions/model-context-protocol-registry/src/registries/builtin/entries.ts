@@ -21,6 +21,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.mint.gg/mcp",
   },
   {
+    name: "transcribe-so",
+    title: "transcribe.so",
+    description:
+      "Find who said what and exactly when in a YouTube video, podcast or uploaded recording. Paste a link, or upload a file in the web app, and get a transcript with speaker labels and timestamps, chapters, sections, answers cited to the exact moment, quotes with who said it and when, SRT and VTT subtitles and paste-ready chapter timestamps, then search and ask across your whole library. 28 tools; quotes are free, and a paid call can carry a max_charge_usd ceiling that refuses it before any charge. Official server run by transcribe.so. Hosted Streamable HTTP server at https://transcribe.so/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. New accounts get free credit for about 3 hours of audio.",
+    icon: "https://transcribe.so/brand/mustang-head.png",
+    homepage: "https://transcribe.so/developers",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://transcribe.so/mcp"],
+    },
+    remoteUrl: "https://transcribe.so/mcp",
+  },
+  {
     name: "emisar",
     title: "Emisar",
     description:
