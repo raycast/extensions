@@ -5,6 +5,9 @@
   "description": "Play Tetris, Snake, 2048, Wordle and the Chrome Dino game as ASCII games in Raycast, and Flappy, Snake, Tetris and Pac-Man as widgets in root search.",
   "icon": "raycast-arcade.png",
   "author": "EvanZhouDev",
+  "contributors": [
+    "andreaselia"
+  ],
   "categories": [
     "Fun"
   ],
