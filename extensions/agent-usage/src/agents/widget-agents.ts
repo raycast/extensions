@@ -64,7 +64,7 @@ import {
   getOpencodegoWindows,
   getZaiWindows,
 } from "./widget-windows.ts";
-import type { WidgetWindow } from "./widget-windows.ts";
+import type { WidgetWindow, WidgetWindowsOf } from "./widget-windows.ts";
 
 export interface WidgetAgentReading {
   accessory: Accessory;
@@ -74,7 +74,6 @@ export interface WidgetAgentReading {
 }
 
 type Loader = (force: boolean) => Promise<WidgetAgentReading>;
-type WindowsOf<TUsage> = (usage: TUsage) => WidgetWindow[];
 
 interface WidgetAgentEntry {
   name: string;
@@ -85,23 +84,24 @@ interface WidgetAgentEntry {
 type SingleRefresh<TUsage, TError> = (
   force?: boolean,
   background?: boolean,
-) => Promise<{ usage: TUsage | null; error: TError | null }>;
+) => Promise<{ usage: TUsage | null; error: TError | null; timestamp: number }>;
 
 type AccountsRefresh<TUsage, TError> = (
   force?: boolean,
   background?: boolean,
-) => Promise<{ usage: { accountId: string; usage: TUsage | null; error: TError | null }[] | null }>;
+) => Promise<{ usage: { accountId: string; usage: TUsage | null; error: TError | null }[] | null; timestamp: number }>;
 
 function single<TUsage, TError>(
   refresh: SingleRefresh<TUsage, TError>,
   getAccessory: (usage: TUsage | null, error: TError | null, isLoading: boolean) => Accessory,
-  getWindows?: WindowsOf<TUsage>,
+  getWindows?: WidgetWindowsOf<TUsage>,
 ): Loader {
   return async (force) => {
     const payload = await refresh(force, true);
     return {
       accessory: getAccessory(payload.usage, payload.error, false),
-      windows: payload.usage && !payload.error && getWindows ? getWindows(payload.usage) : [],
+      // Anchor relative countdowns to when the (possibly cached) usage was fetched.
+      windows: payload.usage && !payload.error && getWindows ? getWindows(payload.usage, payload.timestamp) : [],
     };
   };
 }
@@ -110,14 +110,14 @@ function single<TUsage, TError>(
 function firstAccount<TUsage, TError>(
   refresh: AccountsRefresh<TUsage, TError>,
   getAccessory: (usage: TUsage | null, error: TError | null, isLoading: boolean) => Accessory,
-  getWindows?: WindowsOf<TUsage>,
+  getWindows?: WidgetWindowsOf<TUsage>,
 ): Loader {
   return async (force) => {
     const payload = await refresh(force, true);
     const row = payload.usage?.[0];
     return {
       accessory: getAccessory(row?.usage ?? null, row?.error ?? null, false),
-      windows: row?.usage && !row.error && getWindows ? getWindows(row.usage) : [],
+      windows: row?.usage && !row.error && getWindows ? getWindows(row.usage, payload.timestamp) : [],
       accountId: row?.accountId,
     };
   };

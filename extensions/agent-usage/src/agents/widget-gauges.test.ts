@@ -8,14 +8,18 @@ import type { WidgetAgentReading, WidgetDisplayOptions } from "./widget-gauges.t
 import { WIDGET_GREEN, WIDGET_OUTLINE_COLOR, WIDGET_RED, WIDGET_YELLOW } from "./widget-icon.ts";
 import { buildWidgetAgentDropdownData } from "./widget-metrics.ts";
 
+const NOW = Date.UTC(2026, 11, 10, 12, 0, 0);
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+
 const claude: WidgetAgentReading = {
   id: "claude",
   name: "Claude",
   remaining: 15,
   text: "15%",
   windows: [
-    { key: "5h", label: "5h", remaining: 80, resetsIn: "2h 10m" },
-    { key: "week", label: "Week", remaining: 15, resetsIn: "3d 4h" },
+    { key: "5h", label: "5h", remaining: 80, resetsAt: NOW + 2 * HOUR + 10 * MINUTE },
+    { key: "week", label: "Week", remaining: 15, resetsAt: NOW + 76 * HOUR },
   ],
 };
 
@@ -45,7 +49,7 @@ const readings = new Map<AgentId, WidgetAgentReading>([
   ["openrouter", openrouter],
 ]);
 
-const base: WidgetDisplayOptions = { mode: "used", showName: true, showReset: false };
+const base: WidgetDisplayOptions = { mode: "used", showName: true, showReset: false, now: NOW };
 
 test("a headline slot shows the tightest limit with the name as grey subtitle", () => {
   const [gauge] = buildWidgetGauges([{ agentId: "claude", metric: "headline" }], readings, base);
@@ -84,8 +88,8 @@ test("the tightest limit is the lowest window, even when the accessory prefers a
     remaining: 90,
     text: "90%",
     windows: [
-      { key: "pro", label: "Pro", remaining: 90, resetsIn: "5h" },
-      { key: "flash", label: "Flash", remaining: 0, resetsIn: "1h" },
+      { key: "pro", label: "Pro", remaining: 90, resetsAt: NOW + 5 * HOUR },
+      { key: "flash", label: "Flash", remaining: 0, resetsAt: NOW + HOUR },
     ],
   };
   const [gauge] = buildWidgetGauges([{ agentId: "gemini", metric: "headline" }], new Map([["gemini", gemini]]), {
@@ -172,4 +176,25 @@ test("package.json widget agent dropdowns match the metric catalog", () => {
     );
   }
   assert.ok(expected.some((option) => option.value === "mistral:studio"));
+});
+
+test("reset countdowns are measured at draw time, so cached readings keep counting down", () => {
+  // Fetched with 4 minutes to go; drawn 5 minutes later from the cache.
+  const codex: WidgetAgentReading = {
+    id: "codex",
+    name: "Codex",
+    remaining: 40,
+    text: "40%",
+    windows: [{ key: "5h", label: "5h", remaining: 40, resetsAt: NOW + 4 * MINUTE }],
+  };
+  const draw = (now: number) =>
+    buildWidgetGauges([{ agentId: "codex", metric: "5h" }], new Map([["codex", codex]]), {
+      ...base,
+      showReset: true,
+      now,
+    })[0];
+  assert.equal(draw(NOW).subtitle, "Codex 5h · ↻ 4m");
+  assert.equal(draw(NOW + 2 * MINUTE).subtitle, "Codex 5h · ↻ 2m");
+  assert.equal(draw(NOW + 5 * MINUTE).subtitle, "Codex 5h · ↻ now");
+  assert.match(draw(NOW + 5 * MINUTE).tooltip, /Resets now/);
 });

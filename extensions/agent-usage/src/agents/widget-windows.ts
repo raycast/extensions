@@ -26,7 +26,7 @@ import type { MistralUsage } from "../mistral/types.ts";
 import type { OpencodegoUsage } from "../opencode-go/types.ts";
 import type { SyntheticQuotaBucket, SyntheticUsage } from "../synthetic/types.ts";
 import type { ZaiLimitEntry, ZaiUsage } from "../zai/types.ts";
-import { formatDuration, formatResetTime } from "./format.ts";
+import { parseDate } from "./format.ts";
 
 export interface WidgetWindow {
   /** Metric key from `WIDGET_METRICS`. */
@@ -34,15 +34,22 @@ export interface WidgetWindow {
   /** Short label shown on the gauge, e.g. "5h" or "API". */
   label: string;
   remaining: number;
-  /** Countdown such as "2h 10m", when the provider reports one. */
-  resetsIn?: string;
+  /**
+   * Absolute reset time (ms since epoch), when the provider reports one. Kept
+   * absolute so the countdown is computed when the gauge is drawn, not when the
+   * (possibly cached) usage was fetched.
+   */
+  resetsAt?: number;
 }
+
+/** Extractors get the payload's fetch time to anchor provider-relative countdowns. */
+export type WidgetWindowsOf<TUsage> = (usage: TUsage, fetchedAt: number) => WidgetWindow[];
 
 type Candidate = {
   key: string;
   label: string;
   remaining: number | null | undefined;
-  resetsIn?: string | null;
+  resetsAt?: number;
 };
 
 function windows(...candidates: Candidate[]): WidgetWindow[] {
@@ -50,24 +57,24 @@ function windows(...candidates: Candidate[]): WidgetWindow[] {
     .filter(
       (c): c is Candidate & { remaining: number } => typeof c.remaining === "number" && Number.isFinite(c.remaining),
     )
-    .map(({ key, label, remaining, resetsIn }) => ({
+    .map(({ key, label, remaining, resetsAt }) => ({
       key,
       label,
       remaining: Math.min(100, Math.max(0, remaining)),
-      ...(resetsIn ? { resetsIn } : {}),
+      ...(resetsAt !== undefined ? { resetsAt } : {}),
     }));
 }
 
-/** ISO / epoch reset timestamp → countdown, or undefined when unknown. */
-function resetFromDate(value: string | number | null | undefined): string | undefined {
+/** ISO / epoch reset timestamp → ms since epoch, or undefined when unknown. */
+function resetFromDate(value: string | number | null | undefined): number | undefined {
   if (value === null || value === undefined || value === "" || value === 0) return undefined;
-  const formatted = formatResetTime(String(value));
-  return formatted === "unknown" ? undefined : formatted;
+  return parseDate(String(value))?.getTime();
 }
 
-function resetFromSeconds(seconds: number | null | undefined): string | undefined {
+/** A countdown reported relative to the fetch → absolute time. */
+function resetAfter(fetchedAt: number, seconds: number | null | undefined): number | undefined {
   if (seconds == null || !Number.isFinite(seconds)) return undefined;
-  return seconds <= 0 ? "now" : formatDuration(Math.round(seconds));
+  return fetchedAt + Math.max(0, seconds) * 1000;
 }
 
 function percentOf(remaining: number, limit: number): number | undefined {
@@ -76,27 +83,42 @@ function percentOf(remaining: number, limit: number): number | undefined {
 
 export function getClaudeWindows(usage: ClaudeUsage): WidgetWindow[] {
   return windows(
-    { key: "5h", label: "5h", remaining: usage.fiveHour?.percentageRemaining, resetsIn: usage.fiveHour?.resetsIn },
-    { key: "week", label: "Week", remaining: usage.sevenDay?.percentageRemaining, resetsIn: usage.sevenDay?.resetsIn },
+    {
+      key: "5h",
+      label: "5h",
+      remaining: usage.fiveHour?.percentageRemaining,
+      resetsAt: resetFromDate(usage.fiveHour?.resetsAt),
+    },
+    {
+      key: "week",
+      label: "Week",
+      remaining: usage.sevenDay?.percentageRemaining,
+      resetsAt: resetFromDate(usage.sevenDay?.resetsAt),
+    },
   );
 }
 
 /** Same windows as the list accessory's `effectiveRemainingPercent`, so Tightest Limit matches it. */
-export function getCodexWindows(usage: CodexUsage): WidgetWindow[] {
+export function getCodexWindows(usage: CodexUsage, fetchedAt: number): WidgetWindow[] {
   const { fiveHourLimit: five, weeklyLimit: week, codeReviewLimit: review } = usage;
   return windows(
-    { key: "5h", label: "5h", remaining: five?.percentageRemaining, resetsIn: resetFromSeconds(five?.resetsInSeconds) },
+    {
+      key: "5h",
+      label: "5h",
+      remaining: five?.percentageRemaining,
+      resetsAt: resetAfter(fetchedAt, five?.resetsInSeconds),
+    },
     {
       key: "week",
       label: "Week",
       remaining: week?.percentageRemaining,
-      resetsIn: resetFromSeconds(week?.resetsInSeconds),
+      resetsAt: resetAfter(fetchedAt, week?.resetsInSeconds),
     },
     {
       key: "review",
       label: "Review",
       remaining: review?.percentageRemaining,
-      resetsIn: resetFromSeconds(review?.resetsInSeconds),
+      resetsAt: resetAfter(fetchedAt, review?.resetsInSeconds),
     },
   );
 }
@@ -107,19 +129,19 @@ export function getClinePassWindows(usage: ClinePassUsage): WidgetWindow[] {
       key: "5h",
       label: "5h",
       remaining: usage.fiveHourLimit?.percentageRemaining,
-      resetsIn: resetFromDate(usage.fiveHourLimit?.resetsAt),
+      resetsAt: resetFromDate(usage.fiveHourLimit?.resetsAt),
     },
     {
       key: "week",
       label: "Week",
       remaining: usage.weeklyLimit?.percentageRemaining,
-      resetsIn: resetFromDate(usage.weeklyLimit?.resetsAt),
+      resetsAt: resetFromDate(usage.weeklyLimit?.resetsAt),
     },
     {
       key: "month",
       label: "Month",
       remaining: usage.monthlyLimit?.percentageRemaining,
-      resetsIn: resetFromDate(usage.monthlyLimit?.resetsAt),
+      resetsAt: resetFromDate(usage.monthlyLimit?.resetsAt),
     },
   );
 }
@@ -132,24 +154,24 @@ export function getOpencodegoWindows(usage: OpencodegoUsage): WidgetWindow[] {
       key: "5h",
       label: "5h",
       remaining: remaining(usage.rolling?.percent),
-      resetsIn: resetFromDate(usage.rolling?.resetsAt),
+      resetsAt: resetFromDate(usage.rolling?.resetsAt),
     },
     {
       key: "week",
       label: "Week",
       remaining: remaining(usage.weekly?.percent),
-      resetsIn: resetFromDate(usage.weekly?.resetsAt),
+      resetsAt: resetFromDate(usage.weekly?.resetsAt),
     },
     {
       key: "month",
       label: "Month",
       remaining: remaining(usage.monthly?.percent),
-      resetsIn: resetFromDate(usage.monthly?.resetsAt),
+      resetsAt: resetFromDate(usage.monthly?.resetsAt),
     },
   );
 }
 
-export function getMiniMaxWindows(usage: MiniMaxUsage): WidgetWindow[] {
+export function getMiniMaxWindows(usage: MiniMaxUsage, fetchedAt: number): WidgetWindow[] {
   const model = getCodingModelRemain(usage.modelRemains);
   if (!model) return [];
   return windows(
@@ -157,18 +179,18 @@ export function getMiniMaxWindows(usage: MiniMaxUsage): WidgetWindow[] {
       key: "5h",
       label: "5h",
       remaining: getIntervalPercent(model),
-      resetsIn: resetFromSeconds(model.remains_time / 1000),
+      resetsAt: resetAfter(fetchedAt, model.remains_time / 1000),
     },
     {
       key: "week",
       label: "Week",
       remaining: getWeeklyPercent(model),
-      resetsIn: resetFromSeconds(model.weekly_remains_time / 1000),
+      resetsAt: resetAfter(fetchedAt, model.weekly_remains_time / 1000),
     },
   );
 }
 
-export function getMinimaxCNWindows(usage: MinimaxCNUsage): WidgetWindow[] {
+export function getMinimaxCNWindows(usage: MinimaxCNUsage, fetchedAt: number): WidgetWindow[] {
   const model = getCodingModelRemainCN(usage.modelRemains);
   if (!model) return [];
   // Same rule as the MinimaxCN accessory and detail panel: when the API drops the
@@ -179,13 +201,13 @@ export function getMinimaxCNWindows(usage: MinimaxCNUsage): WidgetWindow[] {
       key: "5h",
       label: "5h",
       remaining: orExhausted(getIntervalPercentCN(model), model.remains_time),
-      resetsIn: resetFromSeconds(model.remains_time / 1000),
+      resetsAt: resetAfter(fetchedAt, model.remains_time / 1000),
     },
     {
       key: "week",
       label: "Week",
       remaining: orExhausted(getWeeklyPercentCN(model), model.weekly_remains_time),
-      resetsIn: resetFromSeconds(model.weekly_remains_time / 1000),
+      resetsAt: resetAfter(fetchedAt, model.weekly_remains_time / 1000),
     },
   );
 }
@@ -214,7 +236,7 @@ export function getZaiWindows(usage: ZaiUsage): WidgetWindow[] {
       minutes === null ? fallbackKey : minutes >= 28 * 1440 ? "month" : minutes >= 7 * 1440 ? "week" : "short";
     const label =
       key === "week" ? "Week" : key === "month" ? "Month" : minutes === null ? "Short" : formatMinutes(minutes);
-    return [{ key, label, remaining: 100 - entry.percentage, resetsIn: resetFromDate(entry.resetTime) }];
+    return [{ key, label, remaining: 100 - entry.percentage, resetsAt: resetFromDate(entry.resetTime) }];
   });
   // Keep one window per metric if two entries classify alike.
   return windows(...candidates.filter((c, i) => candidates.findIndex((o) => o.key === c.key) === i));
@@ -229,7 +251,7 @@ export function getKimiWindows(usage: KimiUsage): WidgetWindow[] {
             key: "rate",
             label: formatMinutes(rate.windowMinutes),
             remaining: percentOf(rate.remaining, rate.limit),
-            resetsIn: resetFromDate(rate.resetTime),
+            resetsAt: resetFromDate(rate.resetTime),
           },
         ]
       : []),
@@ -237,7 +259,7 @@ export function getKimiWindows(usage: KimiUsage): WidgetWindow[] {
       key: "quota",
       label: "Quota",
       remaining: percentOf(usage.remaining, usage.limit),
-      resetsIn: resetFromDate(usage.resetTime),
+      resetsAt: resetFromDate(usage.resetTime),
     },
   );
 }
@@ -248,7 +270,7 @@ export function getGrokWindows(usage: GrokUsage): WidgetWindow[] {
     key: "credits",
     label,
     remaining: usage.percentageRemaining,
-    resetsIn: resetFromDate(usage.resetsAt),
+    resetsAt: resetFromDate(usage.resetsAt),
   });
 }
 
@@ -257,25 +279,29 @@ export function getMistralWindows(usage: MistralUsage): WidgetWindow[] {
   const api = find("API");
   const studio = find("Vibe & Studio");
   return windows(
-    { key: "api", label: "API", remaining: api?.percentageRemaining, resetsIn: resetFromDate(api?.resetAt) },
+    { key: "api", label: "API", remaining: api?.percentageRemaining, resetsAt: resetFromDate(api?.resetAt) },
     {
       key: "studio",
       label: "Studio",
       remaining: studio?.percentageRemaining,
-      resetsIn: resetFromDate(studio?.resetAt),
+      resetsAt: resetFromDate(studio?.resetAt),
     },
   );
 }
 
 export function getGeminiWindows(usage: GeminiUsage): WidgetWindow[] {
-  const reset = (value: string | undefined) => (value && value !== "unknown" ? value : undefined);
   return windows(
-    { key: "pro", label: "Pro", remaining: usage.proModel?.percentLeft, resetsIn: reset(usage.proModel?.resetsIn) },
+    {
+      key: "pro",
+      label: "Pro",
+      remaining: usage.proModel?.percentLeft,
+      resetsAt: resetFromDate(usage.proModel?.resetAt),
+    },
     {
       key: "flash",
       label: "Flash",
       remaining: usage.flashModel?.percentLeft,
-      resetsIn: reset(usage.flashModel?.resetsIn),
+      resetsAt: resetFromDate(usage.flashModel?.resetAt),
     },
   );
 }
@@ -286,19 +312,19 @@ export function getCursorWindows(usage: CursorUsage): WidgetWindow[] {
       key: "total",
       label: "Total",
       remaining: usage.total?.percentageRemaining,
-      resetsIn: resetFromDate(usage.total?.resetsAt),
+      resetsAt: resetFromDate(usage.total?.resetsAt),
     },
     {
       key: "auto",
       label: "Auto",
       remaining: usage.auto?.percentageRemaining,
-      resetsIn: resetFromDate(usage.auto?.resetsAt),
+      resetsAt: resetFromDate(usage.auto?.resetsAt),
     },
     {
       key: "api",
       label: "API",
       remaining: usage.api?.percentageRemaining,
-      resetsIn: resetFromDate(usage.api?.resetsAt),
+      resetsAt: resetFromDate(usage.api?.resetsAt),
     },
   );
 }
@@ -312,24 +338,24 @@ export function getAmpWindows(usage: AmpUsage): WidgetWindow[] {
 }
 
 export function getCopilotWindows(usage: CopilotUsage): WidgetWindow[] {
-  const resetsIn = resetFromDate(usage.quotaResetDate);
+  const resetsAt = resetFromDate(usage.quotaResetDate);
   return windows(
     {
       key: "credits",
       label: "Credits",
       remaining: usage.aiCreditsRemainingPercent ?? usage.premiumRemaining,
-      resetsIn,
+      resetsAt,
     },
-    { key: "chat", label: "Chat", remaining: usage.chatRemaining, resetsIn },
+    { key: "chat", label: "Chat", remaining: usage.chatRemaining, resetsAt },
   );
 }
 
 export function getDroidWindows(usage: DroidUsage): WidgetWindow[] {
-  const resetsIn = resetFromDate(usage.endDate);
+  const resetsAt = resetFromDate(usage.endDate);
   return windows(
-    { key: "standard", label: "Standard", remaining: (1 - usage.standard.usedRatio) * 100, resetsIn },
+    { key: "standard", label: "Standard", remaining: (1 - usage.standard.usedRatio) * 100, resetsAt },
     ...(usage.premium.totalAllowance > 0
-      ? [{ key: "premium", label: "Premium", remaining: (1 - usage.premium.usedRatio) * 100, resetsIn }]
+      ? [{ key: "premium", label: "Premium", remaining: (1 - usage.premium.usedRatio) * 100, resetsAt }]
       : []),
   );
 }
@@ -339,7 +365,7 @@ export function getSyntheticWindows(usage: SyntheticUsage): WidgetWindow[] {
     key,
     label,
     remaining: b ? percentOf(b.limit - b.requests, b.limit) : undefined,
-    resetsIn: resetFromDate(b?.renewsAt),
+    resetsAt: resetFromDate(b?.renewsAt),
   });
   return windows(
     bucket("subscription", "Sub", usage.subscription),

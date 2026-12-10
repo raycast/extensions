@@ -66,13 +66,17 @@ test("Kimi labels its rate window by duration", () => {
   ]);
 });
 
-test("Codex turns reset seconds into a countdown", () => {
+test("Codex turns reset seconds into an absolute reset time", () => {
   const usage = {
     account: "a",
     fiveHourLimit: { percentageRemaining: 40, resetsInSeconds: 7800, limitWindowSeconds: 18000 },
     credits: { hasCredits: false, unlimited: false, balance: "0" },
   } as CodexUsage;
-  assert.deepEqual(getCodexWindows(usage), [{ key: "5h", label: "5h", remaining: 40, resetsIn: "2h 10m" }]);
+  const fetchedAt = Date.UTC(2026, 11, 10, 12, 0, 0);
+  // Anchored to the fetch, not to whenever the cached payload is read.
+  assert.deepEqual(getCodexWindows(usage, fetchedAt), [
+    { key: "5h", label: "5h", remaining: 40, resetsAt: fetchedAt + 7800 * 1000 },
+  ]);
 });
 
 test("Mistral exposes API and Vibe & Studio separately", () => {
@@ -124,7 +128,7 @@ test("Codex includes Code Review so Tightest Limit matches the list accessory", 
     codeReviewLimit: window(0),
     credits: { hasCredits: false, unlimited: false, balance: "0" },
   } as CodexUsage;
-  const windows = getCodexWindows(usage);
+  const windows = getCodexWindows(usage, 0);
   assert.deepEqual(
     windows.map((w) => [w.key, w.remaining]),
     [
@@ -178,7 +182,7 @@ test("MinimaxCN treats a missing percentage with a running reset timer as exhaus
     current_interval_remaining_percent: 64,
     current_weekly_status: 1,
   };
-  const windows = getMinimaxCNWindows({ modelRemains: [model], planName: null } as MinimaxCNUsage);
+  const windows = getMinimaxCNWindows({ modelRemains: [model], planName: null } as MinimaxCNUsage, 0);
   assert.deepEqual(
     windows.map((w) => [w.key, w.remaining]),
     [
@@ -187,12 +191,27 @@ test("MinimaxCN treats a missing percentage with a running reset timer as exhaus
     ],
   );
   // Without a running timer there is no reading, as in the main command.
-  const idle = getMinimaxCNWindows({
-    modelRemains: [{ ...model, weekly_remains_time: 0 }],
-    planName: null,
-  } as MinimaxCNUsage);
+  const idle = getMinimaxCNWindows(
+    {
+      modelRemains: [{ ...model, weekly_remains_time: 0 }],
+      planName: null,
+    } as MinimaxCNUsage,
+    0,
+  );
   assert.deepEqual(
     idle.map((w) => w.key),
     ["5h"],
   );
+});
+
+test("Claude prefers the absolute reset time and skips it for caches that predate it", () => {
+  const resetsAt = "2026-12-10T14:00:00.000Z";
+  const usage = {
+    fiveHour: { percentageRemaining: 50, resetsIn: "2h", resetsAt },
+    sevenDay: { percentageRemaining: 70, resetsIn: "3d" },
+  } as unknown as ClaudeUsage;
+  assert.deepEqual(getClaudeWindows(usage), [
+    { key: "5h", label: "5h", remaining: 50, resetsAt: Date.parse(resetsAt) },
+    { key: "week", label: "Week", remaining: 70 },
+  ]);
 });

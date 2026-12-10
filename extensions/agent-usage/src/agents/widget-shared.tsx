@@ -28,6 +28,7 @@ function readDisplayOptions(prefs: Preferences.Widgets.AgentUsageWidget): Widget
     mode: resolveWidgetFillMode(prefs.widgetFillMode, getPercentageDisplayMode()),
     showName: prefs.widgetShowName !== false,
     showReset: prefs.widgetShowReset === true,
+    now: Date.now(),
   };
 }
 

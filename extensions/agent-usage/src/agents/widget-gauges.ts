@@ -2,6 +2,7 @@
  * Turns agent readings into `Widget.Gauges.Item` specs for the widget's
  * slots. Pure — no @raycast/api — so it runs under `node --test`.
  */
+import { formatDuration } from "./format.ts";
 import type { PercentageDisplayMode } from "./percentage-display.ts";
 import type { AgentId } from "./types.ts";
 import type { WidgetSlot } from "./widget-config.ts";
@@ -21,6 +22,8 @@ export interface WidgetDisplayOptions {
   mode: PercentageDisplayMode;
   showName: boolean;
   showReset: boolean;
+  /** Draw time (ms since epoch); reset countdowns are computed against it. */
+  now: number;
 }
 
 export interface WidgetAgentReading {
@@ -54,7 +57,7 @@ interface Reading {
   key?: string;
   label?: string;
   remaining: number | null;
-  resetsIn?: string;
+  resetsAt?: number;
   /** The selected quota isn't reported for this agent/account (e.g. Droid Premium on a plan without it). */
   unavailable?: boolean;
 }
@@ -68,7 +71,7 @@ function headline(agent: WidgetAgentReading): Reading {
     (min, w) => (min === undefined || w.remaining < min.remaining ? w : min),
     undefined,
   );
-  return { remaining: tightest?.remaining ?? agent.remaining ?? null, resetsIn: tightest?.resetsIn };
+  return { remaining: tightest?.remaining ?? agent.remaining ?? null, resetsAt: tightest?.resetsAt };
 }
 
 /** A chosen quota keeps its identity: when it isn't reported, it shows as unavailable instead of another quota. */
@@ -82,9 +85,17 @@ function pickReading(agent: WidgetAgentReading, metric: string): Reading {
   return { key: metric, label: definition?.label ?? metric, remaining: null, unavailable: hasUsage };
 }
 
+/** "2h 10m" until `resetsAt`, measured at draw time so cached readings don't freeze the countdown. */
+export function formatWidgetCountdown(resetsAt: number | undefined, now: number): string | undefined {
+  if (resetsAt === undefined || !Number.isFinite(resetsAt)) return undefined;
+  const seconds = Math.floor((resetsAt - now) / 1000);
+  return seconds <= 0 ? "now" : formatDuration(seconds);
+}
+
 function buildSpec(slot: WidgetSlot, agent: WidgetAgentReading, options: WidgetDisplayOptions): WidgetGaugeSpec {
   const { mode } = options;
   const reading = pickReading(agent, slot.metric);
+  const resetsIn = formatWidgetCountdown(reading.resetsAt, options.now);
   const remaining = reading.remaining;
   const fraction = remaining === null ? null : getWidgetFillFraction(remaining, mode);
   const color = remaining === null ? WIDGET_OUTLINE_COLOR : getWidgetUsageColor(remaining);
@@ -97,7 +108,7 @@ function buildSpec(slot: WidgetSlot, agent: WidgetAgentReading, options: WidgetD
 
   const subtitleParts = [
     options.showName ? name : undefined,
-    options.showReset && reading.resetsIn ? `↻ ${reading.resetsIn}` : undefined,
+    options.showReset && resetsIn ? `↻ ${resetsIn}` : undefined,
   ].filter(Boolean);
 
   const suffix = mode === "used" ? "used" : "left";
@@ -105,7 +116,7 @@ function buildSpec(slot: WidgetSlot, agent: WidgetAgentReading, options: WidgetD
     reading.unavailable
       ? `${name}: not reported for this account`
       : `${name}: ${value}${remaining === null ? "" : ` ${suffix}`}`,
-    reading.resetsIn ? `Resets in ${reading.resetsIn}` : undefined,
+    resetsIn ? (resetsIn === "now" ? "Resets now" : `Resets in ${resetsIn}`) : undefined,
     ...agent.windows
       .filter((w) => w.key !== reading.key)
       .map((w) => `${w.label}: ${formatWidgetPercent(w.remaining, mode)} ${suffix}`),
