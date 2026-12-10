@@ -1,5 +1,10 @@
 # Things Changelog
 
+## [Things Today Widget] - 2026-12-10
+
+- Added the Things Today widget to Manage Widgets. See today's to-dos and projects in Root Search, with note previews and color-coded deadline flags.
+- Click an item to open it in Things, or open the full Today list from the card.
+
 ## [Show Deadlines List] - 2026-12-10
 
 - Added Show Deadlines List: open to-dos with a real deadline (JXA; skips Trash and Things’ recurring-deadline placeholder), grouped by due date
