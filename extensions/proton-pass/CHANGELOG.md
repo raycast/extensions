@@ -2,7 +2,7 @@
 
 ## [Proton Pass CLI 2.8.1] - {PR_MERGE_DATE}
 
-- The extension downloads Proton Pass CLI 2.8.1 instead of 2.7.1. You stay logged in
+- The extension downloads Proton Pass CLI 2.8.1 instead of 2.7.1. You stay logged in. On Apple silicon Macs, macOS doesn't ask for keychain access again if the extension already ran pass-cli 2.7.1; otherwise it asks once: choose Always Allow
 - pass-cli 2.8.1 locks its saved session while it renews it, so the commands the extension runs at the same time, e.g. one per vault or per TOTP code, no longer overwrite each other's session
 
 ## [Session Lock Settings] - 2026-12-10
