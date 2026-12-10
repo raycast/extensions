@@ -248,9 +248,16 @@ export function dependencyTargets(snap: QueueSnapshot, dependency: string): Depe
       // "61994_*" → the whole array; "61994_3" → one task; drop "+time" offsets.
       const id = idPart.replace(/\+.*$/, "").replace(/_\*$/, "");
       if (!id) continue;
+      // A single task ("61994_3") matches itself exactly, or a still-pending
+      // range of its array ("61994_[1-10]"), never a sibling task; a whole
+      // array ("61994") matches any of its tasks.
       const base = id.replace(/_.*$/, "");
-      const run = snap.running.find((r) => r.jobId === id || r.jobId.replace(/_.*$/, "") === base);
-      const pend = snap.pending.find((p) => p.jobId === id || p.jobId.replace(/_.*$/, "") === base);
+      const task = id !== base;
+      const sameArray = (j: { jobId: string }) => j.jobId.replace(/_.*$/, "") === base;
+      const run = snap.running.find((r) => r.jobId === id) ?? (task ? undefined : snap.running.find(sameArray));
+      const pend =
+        snap.pending.find((p) => p.jobId === id) ??
+        (task ? snap.pending.find((p) => p.jobId.startsWith(`${base}_[`)) : snap.pending.find(sameArray));
       out.push({
         kind,
         jobId: id,

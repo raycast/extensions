@@ -112,7 +112,10 @@ export async function fetchGpuDashboard(host: string): Promise<GpuDashboard | nu
   const nodesJson = parseJson(nodesRaw);
   const rawNodes = asArray(nodesJson && (nodesJson as Record<string, unknown>).nodes);
   if (!rawNodes) {
-    dashboardHosts.set(host, false);
+    // Only a host that never answered is marked as having no dashboard. One
+    // that worked before just had a bad reply (an HTML error page, an empty
+    // body); the next tick tries again.
+    if (dashboardHosts.get(host) !== true) dashboardHosts.set(host, false);
     return null;
   }
   dashboardHosts.set(host, true);

@@ -15,6 +15,9 @@ export function expandHostlist(hl: string): string[] {
       continue;
     }
     const [, prefix, ranges, suffix] = m;
+    // The suffix may hold further bracket groups ("rack[1-2]n[01-04]"):
+    // expand it too and combine.
+    const tails = suffix.includes("[") ? expandHostlist(suffix) : [suffix];
     for (const r of ranges.split(",")) {
       const rm = /^(\d+)(?:-(\d+))?$/.exec(r.trim());
       if (!rm) continue;
@@ -22,7 +25,7 @@ export function expandHostlist(hl: string): string[] {
       const end = rm[2] ? Number(rm[2]) : start;
       const width = rm[1].length;
       for (let i = start; i <= end; i++) {
-        out.push(`${prefix}${String(i).padStart(width, "0")}${suffix}`);
+        for (const tail of tails) out.push(`${prefix}${String(i).padStart(width, "0")}${tail}`);
       }
     }
   }

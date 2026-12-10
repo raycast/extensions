@@ -77,8 +77,9 @@ export function JobDetailView({ host, jobId, owned = false }: { host: string; jo
   const running = state.startsWith("RUNNING");
   const pending = state.startsWith("PENDING");
 
-  // Tick once a second so a running job's elapsed / remaining advance live.
-  const now = useNow(running);
+  // A running job's elapsed / remaining tick every second; a pending job's
+  // "starts in …" every 30 s, matching its refresh.
+  const now = useNow(running ? 1000 : pending ? 30_000 : null);
 
   // Queue context only matters while pending: priority, position, blockers.
   const {
@@ -92,9 +93,9 @@ export function JobDetailView({ host, jobId, owned = false }: { host: string; jo
     { execute: pending, keepPreviousData: true, onError: () => {} },
   );
 
-  // Live while the job is alive: state changes (pending → running → done) show
-  // up on their own. Finished jobs don't change, so they stop polling.
-  usePoll(revalidate, pending ? 30_000 : 15_000, !data || running || pending);
+  // Live while the job is alive: state changes (pending → configuring → running
+  // → completing → done) show up on their own. Only final states stop polling.
+  usePoll(revalidate, pending ? 30_000 : 15_000, !data || !isFinalState(state));
   usePoll(revalidateQueue, 30_000, pending);
 
   const utilization = useUtilization(host, jobId, running, owned);
@@ -727,15 +728,33 @@ function gpuPick(s: MetricSample, index: number, field: "util" | "memPct"): numb
 
 // Wall-clock that re-renders once a second while `active`; frozen otherwise so
 // finished / pending jobs don't tick needlessly.
-function useNow(active: boolean): number {
+function useNow(intervalMs: number | null): number {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
-    if (!active) return;
+    if (intervalMs == null) return;
     setNow(Date.now());
-    const id = setInterval(() => setNow(Date.now()), 1000);
+    const id = setInterval(() => setNow(Date.now()), intervalMs);
     return () => clearInterval(id);
-  }, [active]);
+  }, [intervalMs]);
   return now;
+}
+
+// Slurm job states that never change again. Anything else (PENDING,
+// CONFIGURING, RUNNING, COMPLETING, SUSPENDED, REQUEUED, …) keeps polling.
+const FINAL_STATES = [
+  "COMPLETED",
+  "CANCELLED",
+  "FAILED",
+  "TIMEOUT",
+  "OUT_OF_MEMORY",
+  "NODE_FAIL",
+  "BOOT_FAIL",
+  "DEADLINE",
+  "PREEMPTED",
+  "SPECIAL_EXIT",
+];
+function isFinalState(state: string): boolean {
+  return FINAL_STATES.some((s) => state.startsWith(s));
 }
 
 // The first value that actually carries data. scontrol fills unset fields with
