@@ -5,10 +5,16 @@ export const WIDGET_ITEM_LIMIT = 12;
 
 export type UnreadThread = InboxThread & { inbox: Inbox };
 
+export type ThreadLaunchContext = { inboxId: string; thread: InboxThread };
+
+export function threadLaunchContext({ inbox, ...thread }: UnreadThread): ThreadLaunchContext {
+  return { inboxId: inbox.id, thread };
+}
+
 export type UnreadEmails =
   | { status: "signed-out" }
   | { status: "missing-inboxes"; missing: string[] }
-  | { status: "ok"; threads: UnreadThread[]; inboxCount: number };
+  | { status: "ok"; threads: UnreadThread[] };
 
 export function parseInboxFilter(value: string | undefined): string[] {
   return (value ?? "")
@@ -63,7 +69,7 @@ export async function loadUnreadEmails(resend: Resend | null, inboxFilter: strin
     threads.push(...response.data.data.map((thread) => ({ ...thread, inbox })));
   }
 
-  return { status: "ok", threads: newestFirst(threads), inboxCount: selected.length };
+  return { status: "ok", threads: newestFirst(threads) };
 }
 
 export function shortAge(date: string, now = Date.now()): string {
