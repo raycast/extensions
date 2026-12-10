@@ -36,6 +36,7 @@ export const WIDGET_METRICS: Record<AgentId, readonly WidgetMetricDefinition[]> 
   codex: [
     { key: "5h", title: "5-Hour Window", label: "5h" },
     { key: "week", title: "Weekly Window", label: "Week" },
+    { key: "review", title: "Code Review", label: "Review" },
   ],
   copilot: [
     { key: "credits", title: "AI Credits", label: "Credits" },

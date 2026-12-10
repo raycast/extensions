@@ -81,8 +81,9 @@ export function getClaudeWindows(usage: ClaudeUsage): WidgetWindow[] {
   );
 }
 
+/** Same windows as the list accessory's `effectiveRemainingPercent`, so Tightest Limit matches it. */
 export function getCodexWindows(usage: CodexUsage): WidgetWindow[] {
-  const { fiveHourLimit: five, weeklyLimit: week } = usage;
+  const { fiveHourLimit: five, weeklyLimit: week, codeReviewLimit: review } = usage;
   return windows(
     { key: "5h", label: "5h", remaining: five?.percentageRemaining, resetsIn: resetFromSeconds(five?.resetsInSeconds) },
     {
@@ -90,6 +91,12 @@ export function getCodexWindows(usage: CodexUsage): WidgetWindow[] {
       label: "Week",
       remaining: week?.percentageRemaining,
       resetsIn: resetFromSeconds(week?.resetsInSeconds),
+    },
+    {
+      key: "review",
+      label: "Review",
+      remaining: review?.percentageRemaining,
+      resetsIn: resetFromSeconds(review?.resetsInSeconds),
     },
   );
 }

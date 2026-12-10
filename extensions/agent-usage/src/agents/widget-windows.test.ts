@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import type { ClaudeUsage } from "../claude/types.ts";
+import { effectiveRemainingPercent } from "../codex/effective-remaining.ts";
 import type { CodexUsage } from "../codex/types.ts";
 import type { DroidUsage } from "../droid/types.ts";
 import type { KimiUsage } from "../kimi/types.ts";
@@ -110,4 +111,25 @@ test("extractor labels match the catalog's short labels", () => {
   assert.equal(label("mistral", "studio"), "Studio");
   assert.equal(label("droid", "standard"), "Standard");
   assert.equal(label("opencode-go", "week"), "Week");
+});
+
+test("Codex includes Code Review so Tightest Limit matches the list accessory", () => {
+  const window = (percentageRemaining: number) => ({ percentageRemaining, resetsInSeconds: 60, limitWindowSeconds: 1 });
+  const usage = {
+    account: "a",
+    fiveHourLimit: window(90),
+    weeklyLimit: window(85),
+    codeReviewLimit: window(0),
+    credits: { hasCredits: false, unlimited: false, balance: "0" },
+  } as CodexUsage;
+  const windows = getCodexWindows(usage);
+  assert.deepEqual(
+    windows.map((w) => [w.key, w.remaining]),
+    [
+      ["5h", 90],
+      ["week", 85],
+      ["review", 0],
+    ],
+  );
+  assert.equal(Math.min(...windows.map((w) => w.remaining)), effectiveRemainingPercent(usage));
 });

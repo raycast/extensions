@@ -162,6 +162,10 @@
               "value": "codex:week"
             },
             {
+              "title": "Codex · Code Review",
+              "value": "codex:review"
+            },
+            {
               "title": "Copilot · Tightest Limit",
               "value": "copilot"
             },
@@ -408,6 +412,10 @@
               "value": "codex:week"
             },
             {
+              "title": "Codex · Code Review",
+              "value": "codex:review"
+            },
+            {
               "title": "Copilot · Tightest Limit",
               "value": "copilot"
             },
@@ -652,6 +660,10 @@
             {
               "title": "Codex · Weekly Window",
               "value": "codex:week"
+            },
+            {
+              "title": "Codex · Code Review",
+              "value": "codex:review"
             },
             {
               "title": "Copilot · Tightest Limit",
