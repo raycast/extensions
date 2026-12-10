@@ -1,6 +1,6 @@
-import { Action, ActionPanel, Color, Detail, Icon, LaunchProps, List } from "@raycast/api";
-import { showFailureToast, usePromise } from "@raycast/utils";
-import { ReactNode, useEffect, useMemo, useState } from "react";
+import { Action, ActionPanel, Color, Detail, Icon, Keyboard, LaunchProps, List } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
+import { ReactNode, useMemo, useRef, useState } from "react";
 import { NoteListItem } from "./components/NoteComponents";
 import Unresponsive from "./templates/unresponsive";
 import {
@@ -9,12 +9,13 @@ import {
   formatTime,
   formatWhen,
   linkedInUrl,
+  noHistoryLabel,
   openNote,
   personIcon,
   startNote,
 } from "./utils/format";
 import { chatWithDocuments } from "./utils/granolaApi";
-import { COMMAND_NOTES, loadCalendarEvents, loadMeetingRecords, loadSelfEmail } from "./utils/meetingData";
+import { COMMAND_NOTES, loadCalendarEvents, loadMeetingHistory, loadSelfEmail } from "./utils/meetingData";
 import {
   buildPeopleIndex,
   earlierNotes,
@@ -46,13 +47,15 @@ interface MeetingPrepContext {
 type Attendee = PersonRef & Partial<PersonHistory>;
 
 async function loadPrepData(eventId?: string) {
-  const [events, records, selfEmail] = await Promise.all([
+  const [events, history, selfEmail] = await Promise.all([
     loadCalendarEvents(),
-    loadMeetingRecords(COMMAND_NOTES),
+    loadMeetingHistory(COMMAND_NOTES),
     loadSelfEmail(),
   ]);
   const meetings = prepMeetings(events, { selfEmail, now: Date.now(), days: 7, eventId });
-  return { meetings, records, selfEmail };
+  // historySince: when not every note loaded, how far back they reach, so a missing note isn't
+  // taken as proof of a first meeting.
+  return { meetings, records: history.records, historySince: history.since, selfEmail };
 }
 
 /** NoteListItem works on the note list's Doc shape; a record has what it reads. */
@@ -70,11 +73,18 @@ function toDoc(record: MeetingRecord): Doc {
 export default withGranolaAuth(MeetingPrepCommand);
 
 function MeetingPrepCommand(props: LaunchProps<{ launchContext?: MeetingPrepContext }>) {
-  const { data, isLoading, error, revalidate } = usePromise(loadPrepData, [props.launchContext?.eventId], {
-    onError: (loadError) => {
-      void showFailureToast(loadError, { title: "Couldn't load your meetings" });
-    },
+  const {
+    data: loaded,
+    isLoading,
+    error,
+    revalidate,
+  } = usePromise(loadPrepData, [props.launchContext?.eventId], {
+    failureToastOptions: { title: "Couldn't load your meetings" },
   });
+  // usePromise drops its data when a refresh fails. Keep showing what was loaded; the toast says why.
+  const lastLoaded = useRef(loaded);
+  if (loaded) lastLoaded.current = loaded;
+  const data = loaded ?? lastLoaded.current;
   const [selectedId, setSelectedId] = useState<string | undefined>(props.launchContext?.eventId);
 
   const now = Date.now();
@@ -101,7 +111,9 @@ function MeetingPrepCommand(props: LaunchProps<{ launchContext?: MeetingPrepCont
     };
   }, [data, meeting?.id]);
 
-  if (error && !data) return <Unresponsive context="meeting-prep" error={error} />;
+  if (error && !data) {
+    return <Unresponsive context="meeting-prep" error={error} onRetry={revalidate} isLoading={isLoading} />;
+  }
 
   const meetingActions = meeting ? (
     <>
@@ -120,7 +132,7 @@ function MeetingPrepCommand(props: LaunchProps<{ launchContext?: MeetingPrepCont
         <Action.CopyToClipboard
           title="Copy Attendee Emails"
           content={meeting.attendees.map((person) => person.email).join(", ")}
-          shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
+          shortcut={Keyboard.Shortcut.Common.Copy}
         />
       ) : null}
       {meeting.htmlLink ? (
@@ -129,7 +141,7 @@ function MeetingPrepCommand(props: LaunchProps<{ launchContext?: MeetingPrepCont
       <Action
         title="Refresh"
         icon={Icon.ArrowClockwise}
-        shortcut={{ modifiers: ["cmd"], key: "r" }}
+        shortcut={Keyboard.Shortcut.Common.Refresh}
         onAction={revalidate}
       />
     </>
@@ -156,8 +168,9 @@ function MeetingPrepCommand(props: LaunchProps<{ launchContext?: MeetingPrepCont
         ) : undefined
       }
     >
-      {isLoading ? null : (
-        // Only once loaded, so "No Upcoming Meetings" doesn't flash before the meetings arrive.
+      {isLoading || meetings.length > 0 ? null : (
+        // Only once loaded, so it doesn't flash before the meetings arrive, and only without meetings:
+        // a search that matches nothing gets Raycast's own "No Results".
         <List.EmptyView
           icon={Icon.Calendar}
           title="No Upcoming Meetings"
@@ -185,6 +198,7 @@ function MeetingPrepCommand(props: LaunchProps<{ launchContext?: MeetingPrepCont
               key={person.email}
               person={person}
               records={data?.records ?? []}
+              historySince={data?.historySince}
               meetingActions={meetingActions}
             />
           ))}
@@ -197,6 +211,7 @@ function MeetingPrepCommand(props: LaunchProps<{ launchContext?: MeetingPrepCont
               key={person.email}
               person={person}
               records={data?.records ?? []}
+              historySince={data?.historySince}
               meetingActions={meetingActions}
             />
           ))}
@@ -223,13 +238,16 @@ function MeetingPrepCommand(props: LaunchProps<{ launchContext?: MeetingPrepCont
 function AttendeeItem({
   person,
   records,
+  historySince,
   meetingActions,
 }: {
   person: Attendee;
   records: MeetingRecord[];
+  historySince?: number;
   meetingActions: ReactNode;
 }) {
   const last = person.lastMeeting;
+  const noHistory = noHistoryLabel(historySince);
   const role = [person.jobTitle, person.company].filter(Boolean).join(" · ");
   return (
     <List.Item
@@ -243,7 +261,12 @@ function AttendeeItem({
               { text: `${person.meetingCount} ${person.meetingCount === 1 ? "meeting" : "meetings"}` },
               { text: formatAgo(last.date), tooltip: `Last met: ${last.title}` },
             ]
-          : [{ tag: { value: "First meeting", color: Color.Green } }]
+          : [
+              {
+                tag: { value: noHistory.text, color: noHistory.isFirst ? Color.Green : Color.SecondaryText },
+                tooltip: noHistory.tooltip,
+              },
+            ]
       }
       actions={
         <ActionPanel>
@@ -261,7 +284,8 @@ function AttendeeItem({
             <Action.CopyToClipboard title="Copy Email" content={person.email} />
             <Action.OpenInBrowser title="Send Email" icon={Icon.Envelope} url={`mailto:${person.email}`} />
             {person.linkedin ? (
-              <Action.OpenInBrowser title="Open Linkedin" icon={Icon.Link} url={linkedInUrl(person.linkedin)} />
+              // eslint-disable-next-line @raycast/prefer-title-case -- LinkedIn is the official spelling
+              <Action.OpenInBrowser title="Open LinkedIn" icon={Icon.Link} url={linkedInUrl(person.linkedin)} />
             ) : null}
           </ActionPanel.Section>
           <ActionPanel.Section title="Meeting">{meetingActions}</ActionPanel.Section>
@@ -300,38 +324,40 @@ function briefPrompt(meeting: Meeting, related: RelatedNote[]) {
 
 /** Asks Granola's chat to brief you from earlier notes. Runs only when you open it: it uses Granola AI. */
 function PrepBrief({ meeting, related }: { meeting: Meeting; related: RelatedNote[] }) {
-  const [markdown, setMarkdown] = useState("");
-  const [isLoading, setIsLoading] = useState(true);
   const notes = related.slice(0, BRIEF_NOTES);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    let text = "";
-    chatWithDocuments(
-      {
-        chat_history: [{ role: "USER", text: briefPrompt(meeting, notes), file_attachments: [] }],
-        document_ids: notes.map((note) => note.record.id),
-        // With no earlier notes, leave the count to Granola rather than asking for zero.
-        num_meetings_in_context: notes.length || undefined,
-        user_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      },
-      (chunk) => {
-        text += chunk;
-        setMarkdown(text);
-      },
-      controller.signal,
-    )
-      .then((full) => setMarkdown(full || text))
-      .catch(async (briefError) => {
-        if (controller.signal.aborted) return;
-        await showFailureToast(briefError, { title: "Couldn't write the brief" });
-        setMarkdown(text || "Couldn't write the brief. Try again in a moment.");
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setIsLoading(false);
-      });
-    return () => controller.abort();
-  }, []);
+  // The brief so far, shown as Granola streams it in.
+  const [streamed, setStreamed] = useState("");
+  const abortable = useRef<AbortController | null>(null);
+  const { data, isLoading, error, revalidate } = usePromise(
+    async () => {
+      let text = "";
+      setStreamed("");
+      const full = await chatWithDocuments(
+        {
+          chat_history: [{ role: "USER", text: briefPrompt(meeting, notes), file_attachments: [] }],
+          document_ids: notes.map((note) => note.record.id),
+          // With no earlier notes, leave the count to Granola rather than asking for zero.
+          num_meetings_in_context: notes.length || undefined,
+          user_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        },
+        (chunk) => {
+          text += chunk;
+          setStreamed(text);
+        },
+        abortable.current?.signal,
+      );
+      return full || text;
+    },
+    [],
+    { abortable, failureToastOptions: { title: "Couldn't write the brief" } },
+  );
+  // While it streams, and after a failure, show what's arrived. usePromise aborts it on leaving.
+  const markdown = data || streamed;
+  const placeholder = isLoading
+    ? "_Writing your brief…_"
+    : error
+      ? "Couldn't write the brief. Try again in a moment."
+      : "_Granola didn't return a brief. Try again in a moment._";
 
   const sources = notes.length
     ? `\n\n---\n\nFrom ${notes.length} earlier ${notes.length === 1 ? "note" : "notes"}: ${notes
@@ -343,10 +369,13 @@ function PrepBrief({ meeting, related }: { meeting: Meeting; related: RelatedNot
     <Detail
       isLoading={isLoading}
       navigationTitle="Prep Brief"
-      markdown={`# ${meeting.title}\n\n${markdown || "_Writing your brief…_"}${isLoading ? "" : sources}`}
+      markdown={`# ${meeting.title}\n\n${markdown || placeholder}${isLoading ? "" : sources}`}
       actions={
         <ActionPanel>
-          <Action.CopyToClipboard title="Copy Brief" content={markdown} />
+          {markdown ? <Action.CopyToClipboard title="Copy Brief" content={markdown} /> : null}
+          {!isLoading && (error || !markdown) ? (
+            <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
+          ) : null}
           {meeting.callUrl ? <Action.OpenInBrowser title="Join Call" icon={Icon.Video} url={meeting.callUrl} /> : null}
         </ActionPanel>
       }

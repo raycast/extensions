@@ -189,7 +189,8 @@ export function toMeetingRecord(doc: Document): MeetingRecord {
   const event =
     doc.google_calendar_event && typeof doc.google_calendar_event === "object" ? doc.google_calendar_event : null;
   for (const attendee of Array.isArray(event?.attendees) ? event.attendees : []) {
-    if (attendee?.resource) continue;
+    // You, even under another address than your Granola email, aren't one of the people you met.
+    if (attendee?.resource || attendee?.self) continue;
     const person = personFromEvent(attendee);
     if (person) mergePerson(people, person);
   }
@@ -261,6 +262,9 @@ export function callUrl(event: CalendarEvent): string | undefined {
   return undefined;
 }
 
+/** Longer than a working day, such as a multi-day offsite entered with times: not a meeting. */
+const LONGEST_MEETING = 12 * HOUR;
+
 /**
  * Turns calendar events into meetings, sorted by start: timed events you haven't declined, with at
  * least one other person unless `includeSolo` is set. Duplicates from several calendars collapse.
@@ -270,15 +274,14 @@ export function toMeetings(
   options: { selfEmail?: string; includeSolo?: boolean } = {},
 ): Meeting[] {
   const self = normalizeEmail(options.selfEmail);
-  const seen = new Set<string>();
-  const meetings: Meeting[] = [];
+  const byKey = new Map<string, Meeting>();
   for (const event of events) {
     if (!event || typeof event !== "object") continue;
     if (event.status === "cancelled") continue;
     if (event.eventType && NON_MEETING_TYPES.has(event.eventType)) continue;
     const start = eventTime(event.start);
     const end = eventTime(event.end);
-    if (start === undefined || end === undefined || end <= start) continue;
+    if (start === undefined || end === undefined || end <= start || end - start > LONGEST_MEETING) continue;
     const attendees = Array.isArray(event.attendees) ? event.attendees : [];
     const isSelf = (attendee: (typeof attendees)[number]) =>
       attendee?.self === true || (!!self && normalizeEmail(attendee?.email) === self);
@@ -290,20 +293,25 @@ export function toMeetings(
     if (others.length === 0 && !options.includeSolo) continue;
     const title = text(event.summary) ?? UNTITLED;
     const key = `${title}|${start}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    meetings.push({
+    // The same meeting on several calendars: keep the copy that lists the most people, rather than
+    // a busy block a calendar-sync tool copied without the guests.
+    const existing = byKey.get(key);
+    if (existing && existing.attendees.length >= others.length) {
+      existing.callUrl ??= callUrl(event);
+      continue;
+    }
+    byKey.set(key, {
       id: text(event.id) ?? key,
       title,
       start,
       end,
       attendees: others,
-      callUrl: callUrl(event),
+      callUrl: callUrl(event) ?? existing?.callUrl,
       htmlLink: text(event.htmlLink),
       recurringEventId: text(event.recurringEventId),
     });
   }
-  return meetings.sort((a, b) => a.start - b.start || a.end - b.end);
+  return Array.from(byKey.values()).sort((a, b) => a.start - b.start || a.end - b.end);
 }
 
 /**
@@ -316,19 +324,27 @@ export function prepMeetings(
   options: { selfEmail?: string; now: number; days: number; eventId?: string },
 ): Meeting[] {
   const { selfEmail, now, eventId } = options;
-  const inWindow = (meeting: Meeting) => meeting.end > now && meeting.start < now + options.days * DAY;
-  const meetings = toMeetings(events, { selfEmail }).filter(inWindow);
-  if (!eventId || meetings.some((meeting) => meeting.id === eventId)) return meetings;
-  // Not with includeSolo throughout: a solo copy of an event from another calendar could then
-  // win the duplicate check and hide the copy that lists the attendees.
-  const requested = toMeetings(events, { selfEmail, includeSolo: true }).find((meeting) => meeting.id === eventId);
-  if (!requested || !inWindow(requested)) return meetings;
-  return [...meetings, requested].sort((a, b) => a.start - b.start || a.end - b.end);
+  return toMeetings(events, { selfEmail, includeSolo: true }).filter(
+    (meeting) =>
+      meeting.end > now &&
+      meeting.start < now + options.days * DAY &&
+      (meeting.attendees.length > 0 || meeting.id === eventId),
+  );
 }
 
-/** The meeting that's on now, or else the next one. */
+/** How soon before its start a meeting takes over from one that's still on. */
+export const STARTING_SOON = 10 * MINUTE;
+
+/**
+ * The meeting to show, from meetings sorted by start: one starting within 10 minutes, so a longer
+ * meeting that's still on doesn't hide your next call; else the one on now that started last; else
+ * the next one.
+ */
 export function focusMeeting<T extends { start: number; end: number }>(meetings: T[], now: number): T | undefined {
-  return meetings.find((meeting) => meeting.end > now);
+  const live = meetings.filter((meeting) => meeting.end > now);
+  const soon = live.find((meeting) => meeting.start > now && meeting.start - now <= STARTING_SOON);
+  const current = live.filter((meeting) => meeting.start <= now).pop();
+  return soon ?? current ?? live[0];
 }
 
 /** The note for a meeting: one made from the same event, or one with its title from around then. */
@@ -342,7 +358,12 @@ export function findNoteForMeeting(
   );
   if (byEvent) return byEvent;
   return records.find(
-    (record) => sameTitle(record.title, meeting.title) && Math.abs(recordTime(record) - meeting.start) < 12 * HOUR,
+    (record) =>
+      sameTitle(record.title, meeting.title) &&
+      // A note made for another event belongs to that event, such as an earlier standup the same
+      // morning, unless it's this meeting's copy on another calendar: same title, same start.
+      (!record.eventId || record.start === meeting.start) &&
+      Math.abs(recordTime(record) - meeting.start) < 12 * HOUR,
   );
 }
 
@@ -418,14 +439,23 @@ export function weekBounds(now: number, weekStartsOn: 0 | 1): { start: number; e
 
 export interface WeekStats {
   weekStart: number;
-  /** Notes from meetings that have started this week. */
+  /**
+   * Meetings this week that have started: those on your calendar, with a note or not, and notes
+   * from meetings that weren't on it.
+   */
   meetingsDone: number;
-  /** Meetings still on the calendar this week without a note yet. */
+  /** Meetings on your calendar this week that haven't started. */
   meetingsAhead: number;
+  /** Time in meetings so far this week. */
   hoursDone: number;
+  /** Time in meetings still to come this week, the rest of one that's on now included. */
   hoursAhead: number;
-  /** Notes this week without calendar times, so they aren't in the hours. */
+  /**
+   * Notes this week from meetings that weren't on the calendar and have no meeting times (none, or
+   * an event spanning days), so they aren't in the hours.
+   */
   untimedNotes: number;
+  /** People you met this week: in your notes, and invited to meetings on your calendar that have started. */
   people: number;
   /**
    * People whose first note with you is this week, or undefined when the loaded notes don't reach
@@ -455,23 +485,36 @@ export function computeWeekStats(input: {
     return time >= weekStart && time <= now;
   });
 
-  let hoursDone = 0;
+  // The calendar is the schedule, whether or not you took notes: meetings count from it, and a
+  // note only adds a meeting when it isn't for one that's on the calendar.
+  const inWeek = meetings.filter((meeting) => meeting.start >= weekStart && meeting.start < weekEnd);
+  const started = inWeek.filter((meeting) => meeting.start <= now);
+  const ahead = inWeek.filter((meeting) => meeting.start > now);
+  // Every note for a calendar meeting belongs to it, a second one included, so none adds a meeting.
+  const unscheduled = thisWeek.filter((record) => !inWeek.some((meeting) => findNoteForMeeting([record], meeting)));
+
+  // Time so far in meetings that have started; the rest of one that's on now is still ahead.
+  let hoursDone = started.reduce((sum, meeting) => sum + (Math.min(meeting.end, now) - meeting.start) / HOUR, 0);
   let untimedNotes = 0;
-  for (const record of thisWeek) {
-    if (record.start !== undefined && record.end !== undefined) {
+  for (const record of unscheduled) {
+    // A note from an event spanning days, like an offsite, isn't a meeting's worth of time either.
+    if (record.start !== undefined && record.end !== undefined && record.end - record.start <= LONGEST_MEETING) {
       hoursDone += (Math.min(record.end, now) - record.start) / HOUR;
     } else {
       untimedNotes += 1;
     }
   }
-
-  const ahead = meetings.filter(
-    (meeting) => meeting.end > now && meeting.start < weekEnd && !findNoteForMeeting(thisWeek, meeting),
-  );
-  const hoursAhead = ahead.reduce((sum, meeting) => sum + (meeting.end - Math.max(meeting.start, now)) / HOUR, 0);
+  const hoursAhead = inWeek
+    .filter((meeting) => meeting.end > now)
+    .reduce((sum, meeting) => sum + (Math.min(meeting.end, weekEnd) - Math.max(meeting.start, now)) / HOUR, 0);
 
   const counts = (email: string) => email !== self && !isTeammate(email, input.hideDomain);
-  const met = new Set(thisWeek.flatMap((record) => record.people.map((person) => person.email)).filter(counts));
+  const met = new Set(
+    [
+      ...thisWeek.flatMap((record) => record.people.map((person) => person.email)),
+      ...started.flatMap((meeting) => meeting.attendees.map((person) => person.email)),
+    ].filter(counts),
+  );
   // New means no earlier note with them, so it's only as good as how far back the notes go.
   const { historySince } = input;
   let newPeople: number | undefined;
@@ -486,7 +529,7 @@ export function computeWeekStats(input: {
 
   return {
     weekStart,
-    meetingsDone: thisWeek.length,
+    meetingsDone: started.length + unscheduled.length,
     meetingsAhead: ahead.length,
     hoursDone,
     hoursAhead,

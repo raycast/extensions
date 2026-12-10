@@ -7,7 +7,8 @@ import {
   staleTooltip,
   useWidgetData,
 } from "../utils/widget";
-import { formatDay } from "../utils/format";
+import { formatSince } from "../utils/format";
+import { weekBounds } from "../utils/meetings";
 import { loadWeekCard } from "../utils/widgetData";
 
 /** "0h", "6.5h", "12h". */
@@ -22,7 +23,7 @@ const plural = (count: number, one: string, many = `${one}s`) => `${count} ${cou
 function newPeopleDetail(newPeople: number | undefined, since: number | undefined) {
   if (newPeople === undefined) return "Can't tell who's new: your notes loaded don't reach back before this week";
   if (since === undefined) return "People you met for the first time this week";
-  return `People you met this week for the first time since ${formatDay(since)}, as far back as your notes loaded`;
+  return `People you met this week for the first time since ${formatSince(since)}, as far back as your notes loaded`;
 }
 
 export default function ThisWeek() {
@@ -32,7 +33,15 @@ export default function ThisWeek() {
   const budgetValue = Number.parseFloat(preferences.meetingBudget);
   const budget = Number.isFinite(budgetValue) && budgetValue > 0 ? budgetValue : undefined;
 
-  const { data, isLoading, error, signedOut, revalidate } = useWidgetData(loadWeekCard, [weekStartsOn, hideTeammates]);
+  const {
+    data: kept,
+    isLoading,
+    error,
+    signedOut,
+    revalidate,
+  } = useWidgetData(loadWeekCard, [weekStartsOn, hideTeammates]);
+  // Numbers kept from last week, when this week's first refresh fails, aren't this week's.
+  const data = kept?.weekStart === weekBounds(Date.now(), weekStartsOn).start ? kept : undefined;
   const state = { signedOut, error, hasContent: !!data, revalidate };
   // Numbers kept after a failed refresh get a clock, with why in the tooltip.
   const stale = !!error && !!data;
@@ -69,7 +78,7 @@ export default function ThisWeek() {
   const hoursDetail = [
     `${formatHours(data.hoursDone)} in meetings so far, ${formatHours(data.hoursAhead)} more scheduled`,
     budget ? `${formatHours(budget)} budget` : undefined,
-    data.untimedNotes > 0 ? `${plural(data.untimedNotes, "note")} without calendar times not counted` : undefined,
+    data.untimedNotes > 0 ? `${plural(data.untimedNotes, "note")} without meeting times not counted` : undefined,
   ]
     .filter(Boolean)
     .join(" · ");

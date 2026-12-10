@@ -74,6 +74,8 @@ function loadMeetingData(api = {}, { start = new Date(2026, 11, 2, 12).getTime()
       GranolaRequestError,
       SignInRefreshed,
     },
+    // Lets a test act as another process at a precise moment.
+    "node:fs/promises": api.fsPromises ?? require("node:fs/promises"),
     // Waiting moves the fake clock instead of taking real time.
     "node:timers/promises": {
       setTimeout: async (ms) => {
@@ -103,7 +105,7 @@ test("each sign-in gives widgets a new account key and clears their saved data",
   try {
     assert.equal(data.widgetAccountKey(), "", "no key before the first sign-in");
 
-    const saved = path.join(supportPath, "widget-cache", "notes-v1.json");
+    const saved = path.join(supportPath, "widget-cache", "default", "notes-v1.json");
     fs.mkdirSync(path.dirname(saved), { recursive: true });
     fs.writeFileSync(saved, "{}");
 
@@ -175,7 +177,7 @@ test("a load that ran out of time doesn't answer a request for more", async () =
 
 /** Makes the lock another process would hold on `name`, `ageMs` old, owned by `owner`. */
 function holdLock(supportPath, name, owner, ageMs) {
-  const lock = path.join(supportPath, "widget-cache", `${name}.lock`);
+  const lock = path.join(supportPath, "widget-cache", "default", `${name}.lock`);
   fs.mkdirSync(lock, { recursive: true });
   fs.writeFileSync(path.join(lock, "owner"), owner);
   const at = new Date(Date.now() - ageMs);
@@ -223,7 +225,7 @@ test("releasing a lock leaves it alone once another process has taken it over", 
     {
       requestDocumentsPage: async () => {
         // While this run loads, another decides the lock is stale and takes it over.
-        lock = path.join(supportPath, "widget-cache", "notes-deep-v1.lock");
+        lock = path.join(supportPath, "widget-cache", "default", "notes-deep-v1.lock");
         fs.rmSync(lock, { recursive: true, force: true });
         fs.mkdirSync(lock);
         fs.writeFileSync(path.join(lock, "owner"), "other-run");
@@ -326,6 +328,196 @@ test("loaded notes say how far back they reach, or nothing when every note loade
     const history = await data.loadMeetingHistory({ ...data.WIDGET_NOTES });
     assert.equal(history.records.length, 300);
     assert.equal(history.since, start - 299 * MINUTE);
+  } finally {
+    cleanup();
+  }
+});
+
+// Arrays made inside the sandbox have its prototypes, so compare plain copies.
+const plainIds = (records) => JSON.parse(JSON.stringify(records.map((record) => record.id)));
+
+test("a load that finishes after signing in as someone else doesn't fill the new account's cache", async () => {
+  const start = new Date(2026, 11, 2, 12).getTime();
+  let account = "a";
+  const loaded = loadMeetingData({
+    requestDocumentsPage: async () => {
+      const page = [
+        {
+          id: `${account}-note`,
+          title: `Meeting of ${account}`,
+          created_at: new Date(start).toISOString(),
+          people: null,
+          google_calendar_event: null,
+        },
+      ];
+      if (account === "a") {
+        // While account A's notes are on their way, someone signs in as B.
+        account = "b";
+        await loaded.data.clearWidgetCache();
+      }
+      return page;
+    },
+  });
+  const { data, cleanup } = loaded;
+  try {
+    await data.clearWidgetCache(); // Signed in as A.
+    const first = await data.loadMeetingRecords({ ...data.WIDGET_NOTES });
+    assert.deepEqual(plainIds(first), ["a-note"], "the widget that asked as A gets A's notes");
+    const second = await data.loadMeetingRecords({ ...data.WIDGET_NOTES });
+    assert.deepEqual(plainIds(second), ["b-note"], "B's widgets load B's notes, not the ones A's load saved");
+  } finally {
+    cleanup();
+  }
+});
+
+test("Talk Time's notes stop in time to leave its transcripts their time", async () => {
+  const start = new Date(2026, 11, 2, 12).getTime();
+  let pages = 0;
+  let pageMs = 1_000;
+  const { data, clock, cleanup } = loadMeetingData({
+    requestDocumentsPage: async ({ offset }) => {
+      pages += 1;
+      clock.now += pageMs;
+      return notesPage(start, offset);
+    },
+  });
+  try {
+    // Meeting Prep loaded three pages, so within the hour every widget's load takes on three.
+    await data.loadMeetingRecords({ ...data.WIDGET_NOTES });
+    assert.equal(pages, 3);
+    clock.now += 20 * MINUTE;
+
+    // Now Granola is slow: 9 seconds a page. Talk Time's notes must be in within 15 seconds.
+    pageMs = 9_000;
+    pages = 0;
+    const asked = clock.now;
+    await data.loadMeetingRecords({ ...data.RECENT_NOTES, deadline: asked + 15_000 });
+    assert.equal(pages, 1, "a second page could have run past the deadline, so it wasn't started");
+    assert.ok(clock.now - asked <= 15_000);
+
+    // Stopping for Talk Time's deadline isn't the shared budget running out: Meeting Prep, which
+    // has no deadline, loads its three pages rather than taking the one.
+    pages = 0;
+    pageMs = 1_000;
+    await data.loadMeetingRecords({ ...data.WIDGET_NOTES });
+    assert.equal(pages, 3);
+  } finally {
+    cleanup();
+  }
+});
+
+test("transcripts stop starting at the caller's deadline", async () => {
+  let requests = 0;
+  const { data, clock, cleanup } = loadMeetingData({
+    requestTranscriptSegments: async () => {
+      requests += 1;
+      clock.now += 4_000;
+      return [];
+    },
+  });
+  try {
+    const records = Array.from({ length: 8 }, (_, i) => ({
+      id: `note-${i}`,
+      title: `Call ${i}`,
+      createdAt: new Date(clock.now - i * MINUTE).toISOString(),
+      people: [],
+    }));
+    const result = await data.loadTalkTimes(records, { deadline: clock.now + 1_000 });
+    assert.equal(requests, 1, "only the transcript started before the deadline");
+    assert.equal(result.failed, 7, "the ones not reached count as not loaded, so the card can say so");
+  } finally {
+    cleanup();
+  }
+});
+
+test("a widget's wider notes load is kept for an hour after it asked, not for good", async () => {
+  const start = new Date(2026, 11, 2, 12).getTime();
+  let pages = 0;
+  const { data, clock, cleanup } = loadMeetingData({
+    requestDocumentsPage: async ({ offset }) => {
+      pages += 1;
+      return notesPage(start, offset);
+    },
+  });
+  try {
+    // Meetings This Week loads three pages once; then only Next Meeting runs, every 15 minutes.
+    await data.loadMeetingRecords({ ...data.WIDGET_NOTES });
+    const perRun = [];
+    for (let run = 0; run < 8; run++) {
+      clock.now += 15 * MINUTE;
+      pages = 0;
+      await data.loadMeetingRecords({ ...data.RECENT_NOTES });
+      perRun.push(pages);
+    }
+    // Within the hour it reloads all three, so it doesn't replace them with one; after it, just one.
+    assert.deepEqual(perRun, [3, 3, 3, 1, 1, 1, 1, 1]);
+  } finally {
+    cleanup();
+  }
+});
+
+test("a later page failing keeps the notes already loaded", async () => {
+  const start = new Date(2026, 11, 2, 12).getTime();
+  let pages = 0;
+  const { data, cleanup } = loadMeetingData({
+    requestDocumentsPage: async ({ offset }) => {
+      pages += 1;
+      if (offset > 0) throw new GranolaRequestError(429, "/v2/get-documents");
+      return notesPage(start, offset);
+    },
+  });
+  try {
+    const records = await data.loadMeetingRecords({ ...data.WIDGET_NOTES });
+    assert.equal(records.length, 100, "the first page's notes, rather than an error");
+    // The next widget that wants more tries again rather than taking the one page as enough.
+    await data.loadMeetingRecords({ ...data.WIDGET_NOTES });
+    assert.equal(pages, 4);
+  } finally {
+    cleanup();
+  }
+});
+
+test("a first page failing still fails the load", async () => {
+  const { data, cleanup } = loadMeetingData({
+    requestDocumentsPage: async () => {
+      throw new GranolaRequestError(503, "/v2/get-documents");
+    },
+  });
+  try {
+    await assert.rejects(data.loadMeetingRecords({ ...data.WIDGET_NOTES }), /HTTP 503/);
+  } finally {
+    cleanup();
+  }
+});
+
+test("losing a new lock to a process that took it for stale tries again instead of failing", async () => {
+  const real = require("node:fs/promises");
+  let raced = false;
+  let pages = 0;
+  const { data, cleanup } = loadMeetingData(
+    {
+      requestDocumentsPage: async () => {
+        pages += 1;
+        return [];
+      },
+      fsPromises: {
+        ...real,
+        writeFile: async (file, ...rest) => {
+          if (!raced && String(file).endsWith(`notes-v1.lock${path.sep}owner`)) {
+            // Between this process making the lock and marking it, another removes it.
+            raced = true;
+            await real.rm(path.dirname(String(file)), { recursive: true, force: true });
+          }
+          return real.writeFile(file, ...rest);
+        },
+      },
+    },
+    { start: Date.now() },
+  );
+  try {
+    await data.loadMeetingRecords({ ...data.WIDGET_NOTES });
+    assert.ok(raced);
+    assert.equal(pages, 1);
   } finally {
     cleanup();
   }

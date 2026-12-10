@@ -23,8 +23,11 @@ export default function NextMeeting() {
   const { includeSolo } = getPreferenceValues<Preferences.Widgets.NextMeeting>();
   const { data, isLoading, error, signedOut, revalidate } = useWidgetData(loadNextMeetings, [includeSolo]);
   const meetings = data?.meetings ?? [];
-  // Re-render when the card should change: the bar appears, the start nears, it starts, it ends.
-  const now = useBoundaryClock(meetings.flatMap((m) => [m.start - BAR_WINDOW, m.start - SOON, m.start, m.end]));
+  // Re-render when the card should change: the bar appears, Enter starts joining the call, the start
+  // nears, it starts, it ends.
+  const now = useBoundaryClock(
+    meetings.flatMap((m) => [m.start - BAR_WINDOW, m.start - JOIN_WINDOW, m.start - SOON, m.start, m.end]),
+  );
 
   // While the card is on screen, look at the calendar again every 15 minutes.
   useEffect(() => {
@@ -61,9 +64,14 @@ export default function NextMeeting() {
   const inProgress = meeting.start <= now;
   const untilStart = meeting.start - now;
   const people = attendeeSummary(meeting.attendees);
-  const subtitle = inProgress
-    ? [`Until ${formatTime(meeting.end)}`, people].filter(Boolean).join(" · ")
-    : [formatWhen(meeting.start, now), people].filter(Boolean).join(" · ");
+  // A timer has no stale mark, so the subtitle says when the meeting may have moved since.
+  const subtitle = [
+    error ? "Not refreshed" : undefined,
+    inProgress ? `Until ${formatTime(meeting.end)}` : formatWhen(meeting.start, now),
+    people,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   const join = meeting.callUrl ? (
     <Action.OpenInBrowser title="Join Call" icon={Icon.Video} url={meeting.callUrl} />

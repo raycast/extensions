@@ -1,5 +1,5 @@
-import { Action, Clipboard, Icon, launchCommand, LaunchType, showHUD, Widget } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { Action, Clipboard, Icon, Keyboard, launchCommand, LaunchType, showHUD, Widget } from "@raycast/api";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import { diagnosticReport } from "./diagnostics";
 import { SignInRequired } from "./getAccessToken";
@@ -9,9 +9,14 @@ import { widgetAccountKey } from "./meetingData";
 // Helpers shared by every Granola widget. They're plain functions returning elements, not
 // components, so the widget host sees Widget.EmptyState and Action elements directly in the tree.
 
-/** Opens one of the extension's commands. Only call it from an action. */
-export function openCommand(name: string, context?: Record<string, string>) {
-  return launchCommand({ name, type: LaunchType.UserInitiated, context });
+/** Opens one of the extension's commands, or says why it couldn't. Only call it from an action. */
+export async function openCommand(name: string, context?: Record<string, string>) {
+  try {
+    await launchCommand({ name, type: LaunchType.UserInitiated, context });
+  } catch (error) {
+    // Such as when the command is disabled in Raycast's settings.
+    await showFailureToast(error, { title: "Couldn't open the Granola command" });
+  }
 }
 
 /**
@@ -98,7 +103,7 @@ export function maintenanceActions(state: CardState) {
         <Action
           title="Refresh"
           icon={Icon.ArrowClockwise}
-          shortcut={{ modifiers: ["cmd"], key: "r" }}
+          shortcut={Keyboard.Shortcut.Common.Refresh}
           onAction={state.revalidate}
         />
       )}

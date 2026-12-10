@@ -32,6 +32,12 @@ export function formatDay(time: number, now = Date.now()) {
   return new Date(time).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
+/** A day to follow "since" mid-sentence: "yesterday", "Monday", "Oct 12". */
+export function formatSince(time: number, now = Date.now()) {
+  const day = formatDay(time, now);
+  return ["Today", "Yesterday", "Tomorrow"].includes(day) ? day.toLowerCase() : day;
+}
+
 /** A start time with its day, leaving the day out when it's today: "2:00 PM", "Tomorrow 9:00 AM". */
 export function formatWhen(time: number, now = Date.now()) {
   const day = formatDay(time, now);
@@ -40,12 +46,26 @@ export function formatWhen(time: number, now = Date.now()) {
 
 /** How long ago, in short form: "Today", "3d ago", "5w ago", "4mo ago". */
 export function formatAgo(time: number, now = Date.now()) {
-  const days = Math.floor((startOfDay(now) - startOfDay(time)) / DAY);
+  // Rounded, as a day changing to or from daylight saving time is 23 or 25 hours long.
+  const days = Math.round((startOfDay(now) - startOfDay(time)) / DAY);
   if (days <= 0) return "Today";
   if (days === 1) return "Yesterday";
   if (days < 14) return `${days}d ago`;
   if (days < 60) return `${Math.floor(days / 7)}w ago`;
   return `${Math.floor(days / 30)}mo ago`;
+}
+
+/**
+ * What to say about someone with no earlier note. It's only their first meeting if every note was
+ * loaded; otherwise `since` is how far back the loaded notes reach, and they may be older contacts.
+ */
+export function noHistoryLabel(since: number | undefined): { text: string; tooltip: string; isFirst: boolean } {
+  if (since === undefined) return { text: "First meeting", tooltip: "No notes with them yet", isFirst: true };
+  return {
+    text: `No notes since ${formatSince(since)}`,
+    tooltip: `No notes with them since ${formatSince(since)}, as far back as your notes loaded`,
+    isFirst: false,
+  };
 }
 
 /** "Dana, Lee +2". */

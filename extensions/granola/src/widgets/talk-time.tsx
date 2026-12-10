@@ -55,7 +55,8 @@ export default function TalkTime() {
       {meetings.length > 1 ? (
         // The week first, so the narrowest card shows the overall picture.
         <Widget.Gauges.Item
-          title="Last 7 Days"
+          // Only the newest calls are looked at, so say "recent" when that left some of the week out.
+          title={data?.wholeWeek === false ? "Recent Calls" : "Last 7 Days"}
           subtitle={`${meetings.length} calls`}
           value={percent(overall)}
           fraction={overall}

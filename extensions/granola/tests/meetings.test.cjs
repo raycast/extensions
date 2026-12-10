@@ -93,6 +93,54 @@ test("prepMeetings keeps a solo event a widget asked for, in start order", () =>
   assert.equal(m.prepMeetings([ended, call], { ...options, eventId: "ended" }).length, 1);
 });
 
+test("the same meeting on two calendars keeps the copy with the guests, whichever comes first", () => {
+  const full = event({ id: "full", hangoutLink: "https://meet.google.com/abc-defg-hij" });
+  // A busy block a calendar-sync tool copied to another calendar: same title and time, no guests.
+  const busy = event({ id: "busy", attendees: [{ email: "me@acme.com", self: true }], hangoutLink: undefined });
+  for (const events of [
+    [busy, full],
+    [full, busy],
+  ]) {
+    const [meeting] = m.toMeetings(events, { selfEmail: "me@acme.com", includeSolo: true });
+    assert.equal(meeting.id, "full");
+    assert.equal(meeting.attendees.length, 1);
+    assert.equal(meeting.callUrl, "https://meet.google.com/abc-defg-hij");
+  }
+  // Copies with the same guests, only one with the call link: the link is kept either way.
+  const noLink = event({ id: "no-link", hangoutLink: undefined });
+  for (const events of [
+    [noLink, full],
+    [full, noLink],
+  ]) {
+    const [meeting] = m.toMeetings(events, { selfEmail: "me@acme.com" });
+    assert.equal(meeting.callUrl, "https://meet.google.com/abc-defg-hij");
+  }
+});
+
+test("a timed event spanning days isn't a meeting", () => {
+  const offsite = event({
+    id: "offsite",
+    summary: "Offsite",
+    start: { dateTime: iso(NOW - 24 * HOUR) },
+    end: { dateTime: iso(NOW + 30 * HOUR) },
+  });
+  const workshop = event({ id: "workshop", start: { dateTime: iso(NOW) }, end: { dateTime: iso(NOW + 8 * HOUR) } });
+  const ids = m.toMeetings([offsite, workshop], { selfEmail: "me@acme.com" }).map((meeting) => meeting.id);
+  assert.deepEqual(plain(ids), ["workshop"]);
+});
+
+test("a meeting that's still on doesn't hide the next call", () => {
+  const offsite = { id: "offsite", start: NOW - 5 * HOUR, end: NOW + 3 * HOUR };
+  const call = { id: "call", start: NOW + 2 * HOUR, end: NOW + 2.5 * HOUR };
+  const meetings = [offsite, call];
+  assert.equal(m.focusMeeting(meetings, NOW).id, "offsite", "nothing else is about to start");
+  assert.equal(m.focusMeeting(meetings, call.start - 9 * 60_000).id, "call", "the call starts in 9 minutes");
+  assert.equal(m.focusMeeting(meetings, call.start + 60_000).id, "call", "the call started last");
+  assert.equal(m.focusMeeting(meetings, call.end + 60_000).id, "offsite", "back to the offsite after the call");
+  assert.equal(m.focusMeeting([call], NOW).id, "call", "with nothing on, the next meeting");
+  assert.equal(m.focusMeeting([offsite], NOW + 4 * HOUR), undefined);
+});
+
 test("callUrl finds Meet, conference links and call links in descriptions", () => {
   assert.equal(m.callUrl({ hangoutLink: "https://meet.google.com/abc" }), "https://meet.google.com/abc");
   assert.equal(
@@ -122,6 +170,25 @@ test("focusMeeting picks the meeting on now, else the next one", () => {
   assert.equal(m.focusMeeting(meetings, NOW), meetings[1]);
   assert.equal(m.focusMeeting(meetings, NOW + HOUR), meetings[2]);
   assert.equal(m.focusMeeting(meetings, NOW + 3 * HOUR), undefined);
+});
+
+test("you aren't one of the people on a note, even under another calendar address", () => {
+  const record = m.toMeetingRecord({
+    id: "n",
+    title: "Sync",
+    created_at: iso(NOW),
+    people: null,
+    google_calendar_event: {
+      id: "e",
+      start: { dateTime: iso(NOW) },
+      end: { dateTime: iso(NOW + HOUR) },
+      attendees: [
+        { email: "me.alias@acme.com", self: true },
+        { email: "dana@client.io", displayName: "Dana" },
+      ],
+    },
+  });
+  assert.deepEqual(plain(record.people.map((person) => person.email)), ["dana@client.io"]);
 });
 
 test("toMeetingRecord merges enriched people with calendar attendees", () => {
@@ -219,6 +286,29 @@ test("findNoteForMeeting matches by event, then by title near the start", () => 
   assert.equal(m.findNoteForMeeting([tooFar], meeting), undefined);
 });
 
+test("a note made for another event isn't taken by title for a meeting with the same name", () => {
+  const dana = { email: "dana@client.io", name: "Dana" };
+  // Two standups this morning: the 9:00 one has its note, the 11:30 one hasn't started.
+  const early = record({
+    id: "early-note",
+    title: "Standup",
+    eventId: "early",
+    start: NOW - 3 * HOUR,
+    end: NOW - 2.75 * HOUR,
+    people: [dana],
+  });
+  const later = { id: "later", title: "Standup", start: NOW + 0.5 * HOUR, end: NOW + HOUR, attendees: [dana] };
+  assert.equal(m.findNoteForMeeting([early], later), undefined, "the 11:30 standup has no note yet");
+  // So the 9:00 note is history for it, and This Week counts the 9:00 standup as done.
+  assert.deepEqual(plain(m.earlierNotes([early], later, NOW).map((r) => r.id)), ["early-note"]);
+  assert.equal(m.computeWeekStats({ records: [early], meetings: [later], now: NOW, weekStartsOn: 1 }).meetingsDone, 1);
+  // A note without an event, or for this meeting's copy on another calendar, still matches by title.
+  const untimed = record({ id: "untimed", title: "Standup", createdAt: iso(NOW - 0.4 * HOUR) });
+  assert.equal(m.findNoteForMeeting([untimed], later).id, "untimed");
+  const copy = record({ id: "copy", title: "Standup", eventId: "other-calendar", start: later.start });
+  assert.equal(m.findNoteForMeeting([copy], later).id, "copy");
+});
+
 test("untitled events and notes are never matched by their placeholder title", () => {
   const dana = { email: "dana@client.io", name: "Dana" };
   // A calendar event with no summary at 1pm, and an unrelated untitled note from 10am.
@@ -299,6 +389,58 @@ test("computeWeekStats counts done and upcoming meetings, hours and people", () 
     hideDomain: "acme.com",
   });
   assert.equal(outside.people, 2);
+});
+
+test("This Week counts meetings from the calendar, with or without a note, and notes from unscheduled ones", () => {
+  const dana = { email: "dana@client.io", name: "Dana" };
+  const lee = { email: "lee@client.io", name: "Lee" };
+  const me = { email: "me@acme.com", name: "Me" };
+  // Monday: a meeting with Dana you took no notes in, and one with Lee you did.
+  const noNote = { id: "no-note", title: "Pricing", start: NOW - 48 * HOUR, end: NOW - 47 * HOUR, attendees: [dana] };
+  const noted = { id: "noted", title: "Demo", start: NOW - 46 * HOUR, end: NOW - 45.5 * HOUR, attendees: [lee] };
+  const later = { id: "later", title: "Review", start: NOW + HOUR, end: NOW + 2 * HOUR, attendees: [dana] };
+  const records = [
+    record({ id: "demo-note", title: "Demo", eventId: "noted", start: noted.start, end: noted.end, people: [me, lee] }),
+    // A call this morning that wasn't on the calendar.
+    record({ id: "adhoc", title: "Quick call", start: NOW - 3 * HOUR, end: NOW - 2.75 * HOUR, people: [me, dana] }),
+  ];
+  const stats = m.computeWeekStats({
+    records,
+    meetings: [noNote, noted, later],
+    now: NOW,
+    weekStartsOn: 1,
+    selfEmail: "me@acme.com",
+  });
+  assert.equal(stats.meetingsDone, 3, "both calendar meetings, plus the unscheduled call, the noted one counted once");
+  assert.equal(stats.meetingsAhead, 1);
+  assert.equal(stats.hoursDone, 1 + 0.5 + 0.25);
+  assert.equal(stats.hoursAhead, 1);
+  assert.equal(stats.people, 2, "Dana from the meeting without a note, and Lee");
+});
+
+test("This Week counts a meeting once however many notes it has, and no days-long note as hours", () => {
+  const call = { id: "call", title: "Call", start: NOW - 3 * HOUR, end: NOW - 2 * HOUR, attendees: [] };
+  const notes = [
+    record({ id: "first", title: "Call", eventId: "call", start: call.start, end: call.end }),
+    record({ id: "second", title: "Call", eventId: "call", start: call.start, end: call.end }),
+    // A note from an offsite entered with times, Monday 9:00 to Thursday: the event isn't a meeting.
+    record({ id: "offsite", title: "Offsite", start: NOW - 51 * HOUR, end: NOW + 29 * HOUR }),
+  ];
+  const stats = m.computeWeekStats({ records: notes, meetings: [call], now: NOW, weekStartsOn: 1 });
+  assert.equal(stats.meetingsDone, 2, "the call once, and the offsite note");
+  assert.equal(stats.hoursDone, 1, "only the call's hour");
+  assert.equal(stats.untimedNotes, 1);
+});
+
+test("the rest of a meeting that's on now stays in the hours once it has a note", () => {
+  // An hour-long call started 15 minutes ago, and its note is open.
+  const call = { id: "call", title: "Call", start: NOW - 0.25 * HOUR, end: NOW + 0.75 * HOUR, attendees: [] };
+  const note = record({ id: "call-note", title: "Call", eventId: "call", start: call.start, end: call.end });
+  const stats = m.computeWeekStats({ records: [note], meetings: [call], now: NOW, weekStartsOn: 1 });
+  assert.equal(stats.meetingsDone, 1);
+  assert.equal(stats.meetingsAhead, 0, "it counts as done, not ahead");
+  assert.equal(stats.hoursDone, 0.25);
+  assert.equal(stats.hoursAhead, 0.75, "the 45 minutes left are still scheduled");
 });
 
 test("New People says how far back it looked, and gives no count when it can't tell", () => {

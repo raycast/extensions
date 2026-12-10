@@ -34,14 +34,23 @@ const LOCK_STALE_MS = 90_000;
 /** How long to wait for another process's result before loading anyway. */
 const LOCK_WAIT_MS = 6_000;
 
-const directory = path.join(environment.supportPath, "widget-cache");
+const cacheRoot = path.join(environment.supportPath, "widget-cache");
+
+/**
+ * The folder for the signed-in account's saved results, one per account key. Each load reads it once,
+ * after checking the sign-in, and keeps it: a load that started before signing in as someone else can
+ * then only write to the last account's folder, which nothing reads again, never to the new one's.
+ */
+function accountDirectory(): string {
+  return path.join(cacheRoot, widgetAccountKey().replace(/[^\w-]/g, "") || "default");
+}
 
 interface Saved<T> {
   savedAt: number;
   value: T;
 }
 
-async function readSaved<T>(name: string): Promise<Saved<T> | undefined> {
+async function readSaved<T>(directory: string, name: string): Promise<Saved<T> | undefined> {
   try {
     const saved = JSON.parse(await readFile(path.join(directory, `${name}.json`), "utf8")) as Saved<T>;
     return typeof saved?.savedAt === "number" ? saved : undefined;
@@ -50,7 +59,7 @@ async function readSaved<T>(name: string): Promise<Saved<T> | undefined> {
   }
 }
 
-async function writeSaved<T>(name: string, value: T) {
+async function writeSaved<T>(directory: string, name: string, value: T) {
   await mkdir(directory, { recursive: true });
   const file = path.join(directory, `${name}.json`);
   // Write then rename, so a process reading at the same time never sees half a file.
@@ -59,7 +68,7 @@ async function writeSaved<T>(name: string, value: T) {
   await rename(temporary, file);
 }
 
-/** Holds a key that changes on every sign-in. Outside `directory`, so clearing that keeps it. */
+/** Holds a key that changes on every sign-in. Outside `cacheRoot`, so clearing that keeps it. */
 const accountFile = path.join(environment.supportPath, "widget-account");
 
 /**
@@ -69,7 +78,7 @@ const accountFile = path.join(environment.supportPath, "widget-account");
 export async function clearWidgetCache() {
   await mkdir(environment.supportPath, { recursive: true });
   // Both, even if one fails: either one alone could show the last account's meetings.
-  await Promise.all([writeFile(accountFile, randomUUID()), rm(directory, { recursive: true, force: true })]);
+  await Promise.all([writeFile(accountFile, randomUUID()), rm(cacheRoot, { recursive: true, force: true })]);
 }
 
 /** The key for the session signed in now, empty before the first sign-in with widgets. */
@@ -89,32 +98,32 @@ async function shared<T>(
   name: string,
   maxAgeMs: number,
   load: () => Promise<T>,
-  options: { signal?: AbortSignal; accept?: (value: T) => boolean } = {},
+  options: { signal?: AbortSignal; accept?: (value: T) => boolean; directory?: string } = {},
 ): Promise<T> {
   // Signed out means no data, even if some was saved before signing out.
   await getAccessToken();
+  const directory = options.directory ?? accountDirectory();
   const usable = (saved?: Saved<T>): saved is Saved<T> =>
     !!saved && Date.now() - saved.savedAt < maxAgeMs && (options.accept?.(saved.value) ?? true);
-  const saved = await readSaved<T>(name);
+  const saved = await readSaved<T>(directory, name);
   if (usable(saved)) return saved.value;
 
   await mkdir(directory, { recursive: true });
   const lock = path.join(directory, `${name}.lock`);
   const token = randomUUID();
   let acquired = false;
-  for (let waited = 0; ; waited += 500) {
+  // Bounded, so a lock that keeps changing hands can't keep this from loading.
+  for (let waited = 0; waited <= 2 * LOCK_WAIT_MS; waited += 500) {
     try {
       await mkdir(lock);
-      // Mark the lock as ours, so releasing it can't remove a lock another process took over.
-      await writeFile(path.join(lock, "owner"), token);
-      acquired = true;
-      break;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
       const lockedAt = await stat(lock).then(
         (info) => info.mtimeMs,
-        () => 0,
+        () => undefined,
       );
+      // Released since mkdir: try for it again rather than take it for stale.
+      if (lockedAt === undefined) continue;
       if (Date.now() - lockedAt > LOCK_STALE_MS) {
         await rm(lock, { recursive: true, force: true });
         continue;
@@ -122,13 +131,23 @@ async function shared<T>(
       // Load without the lock rather than let the widget run out of time.
       if (waited >= LOCK_WAIT_MS) break;
       await delay(500, undefined, { signal: options.signal });
-      const updated = await readSaved<T>(name);
+      const updated = await readSaved<T>(directory, name);
       if (usable(updated)) return updated.value;
+      continue;
+    }
+    try {
+      // Mark the lock as ours, so releasing it can't remove a lock another process took over.
+      await writeFile(path.join(lock, "owner"), token);
+      acquired = true;
+      break;
+    } catch (error) {
+      // Another process took the new lock for a stale one and removed it: try for it again.
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     }
   }
   try {
     const value = await load();
-    await writeSaved(name, value);
+    await writeSaved(directory, name, value);
     return value;
   } finally {
     if (acquired) await releaseLock(lock, token);
@@ -153,8 +172,11 @@ interface SavedNotes {
   limitedTo?: number;
   /** The load stopped at its time limit, before its page limit. */
   outOfTime?: boolean;
-  /** What the load was asked for, so the next load asks for at least as much. */
-  requested: { lookbackDays: number; maxPages: number };
+  /**
+   * What the load was asked for, so the next load within the hour asks for at least as much. `at`
+   * is when a caller last asked for that much itself, rather than a load carrying it forward.
+   */
+  requested: { lookbackDays: number; maxPages: number; at?: number };
 }
 
 export interface NotesOptions {
@@ -166,6 +188,11 @@ export interface NotesOptions {
   budgetMs: number;
   /** Give up on a page after this long. */
   pageTimeoutMs: number;
+  /**
+   * When a caller has more to do after the notes, the time (epoch ms) they must be loaded by. A page
+   * is only started if it can finish by then, except the first, which is cut short instead.
+   */
+  deadline?: number;
   signal?: AbortSignal;
 }
 
@@ -228,24 +255,29 @@ async function loadNotes(options: NotesOptions): Promise<SavedNotes> {
     (!!notes.outOfTime &&
       notes.requested.maxPages >= options.maxPages &&
       notes.requested.lookbackDays >= options.lookbackDays);
-  const widgetNotes = await readSaved<SavedNotes>(WIDGET_CACHE);
+  await getAccessToken();
+  const directory = accountDirectory();
+  const widgetNotes = await readSaved<SavedNotes>(directory, WIDGET_CACHE);
   const deep = options.maxPages > WIDGET_NOTES.maxPages;
   if (deep) {
     // Commands look further back than widgets. Use the widgets' notes when they already reach far
     // enough; otherwise keep the deeper load separate, so widgets don't take on its size.
     if (widgetNotes && Date.now() - widgetNotes.savedAt < 10 * MINUTE && enough(widgetNotes.value)) {
-      await getAccessToken();
       return widgetNotes.value;
     }
     return shared<SavedNotes>(DEEP_CACHE, 10 * MINUTE, () => fetchMeetingRecords(options), {
       signal: options.signal,
       accept: enough,
+      directory,
     });
   }
-  // Widgets ask for different amounts. Within the hour, reload at least as much as the last load
-  // asked for, so one that needs little doesn't replace the notes one that needs more just loaded.
-  const recent =
-    widgetNotes && Date.now() - widgetNotes.savedAt < 60 * MINUTE ? widgetNotes.value.requested : undefined;
+  // Widgets ask for different amounts. Within the hour of a widget asking for more, reload at least
+  // that much, so one that needs little doesn't replace the notes one that needs more just loaded.
+  // The hour runs from when a widget asked, not from the last reload, or it would never end.
+  const last = widgetNotes?.value.requested;
+  const askedAt = last?.at ?? widgetNotes?.savedAt ?? 0;
+  const recent = last && Date.now() - askedAt < 60 * MINUTE ? last : undefined;
+  const widened = !!recent && (recent.maxPages > options.maxPages || recent.lookbackDays > options.lookbackDays);
   const maxPages = Math.max(options.maxPages, recent?.maxPages ?? 0);
   const load = {
     ...options,
@@ -254,19 +286,19 @@ async function loadNotes(options: NotesOptions): Promise<SavedNotes> {
     // Taking on more pages needs the time to load them, or this would stop after the first.
     budgetMs: maxPages > options.maxPages ? Math.max(options.budgetMs, WIDGET_NOTES.budgetMs) : options.budgetMs,
   };
-  return shared<SavedNotes>(WIDGET_CACHE, 10 * MINUTE, () => fetchMeetingRecords(load), {
+  const requestedAt = widened ? askedAt : Date.now();
+  return shared<SavedNotes>(WIDGET_CACHE, 10 * MINUTE, () => fetchMeetingRecords(load, requestedAt), {
     signal: options.signal,
     accept: enough,
+    directory,
   });
 }
 
-async function fetchMeetingRecords({
-  lookbackDays,
-  maxPages,
-  budgetMs,
-  pageTimeoutMs,
-  signal,
-}: NotesOptions): Promise<SavedNotes> {
+async function fetchMeetingRecords(
+  { lookbackDays, maxPages, budgetMs, pageTimeoutMs, deadline = Infinity, signal }: NotesOptions,
+  /** When a caller asked for this much; see SavedNotes.requested. */
+  requestedAt = Date.now(),
+): Promise<SavedNotes> {
   const started = Date.now();
   const cutoff = started - lookbackDays * DAY;
   const records = new Map<string, MeetingRecord>();
@@ -280,15 +312,27 @@ async function fetchMeetingRecords({
         outOfTime = true;
         break;
       }
+      // Another page might not finish before the caller's deadline. Not outOfTime: that's this
+      // caller's limit, and the others, which accept an out-of-time load, could load more.
+      if (deadline - Date.now() < pageTimeoutMs + 300) break;
       // Be gentle: Granola has rate-limited this extension before.
       await delay(300, undefined, { signal });
     }
-    const timeout = AbortSignal.timeout(pageTimeoutMs);
-    const docs = await requestDocumentsPage({
-      limit: PAGE_SIZE,
-      offset: pages * PAGE_SIZE,
-      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-    });
+    const timeout = AbortSignal.timeout(Math.max(1_000, Math.min(pageTimeoutMs, deadline - Date.now())));
+    let docs: Awaited<ReturnType<typeof requestDocumentsPage>>;
+    try {
+      docs = await requestDocumentsPage({
+        limit: PAGE_SIZE,
+        offset: pages * PAGE_SIZE,
+        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+      });
+    } catch (error) {
+      // A later page failing keeps the pages already loaded, so cards that have the notes they need
+      // still show; saved as limitedTo, the next load that wants more tries again. Signing out, or
+      // the caller giving up, still fails the load.
+      if (pages === 0 || signal?.aborted || (error as Error | undefined)?.name === "SignInRequired") throw error;
+      break;
+    }
     pages += 1;
     // A note added while paging shifts the offsets, so the same note can come back twice.
     for (const doc of docs) if (doc?.id && !doc.deleted_at) records.set(doc.id, toMeetingRecord(doc));
@@ -305,21 +349,13 @@ async function fetchMeetingRecords({
   const all = Array.from(records.values()).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   const oldest = all.length ? Date.parse(all[all.length - 1].createdAt) : started;
   const coveredDays = complete || reachedCutoff ? lookbackDays : Math.max(0, (started - oldest) / DAY);
-  if (environment.isDevelopment) {
-    // Spike: how much history one load returns. Counts and dates only, no note content.
-    console.log(
-      `[Granola widgets] Loaded ${all.length} notes in ${pages} page(s) in ${Date.now() - started} ms; ` +
-        `${complete ? "that's all of them" : `stopped at ${reachedCutoff ? "the lookback" : "the page or time limit"}`}; ` +
-        `oldest from ${new Date(oldest).toISOString().slice(0, 10)}`,
-    );
-  }
   return {
     records: all,
     complete,
     coveredDays,
     limitedTo: complete || reachedCutoff ? undefined : pages,
     outOfTime,
-    requested: { lookbackDays, maxPages },
+    requested: { lookbackDays, maxPages, at: requestedAt },
   };
 }
 
@@ -420,7 +456,7 @@ export async function loadSelfEmail(signal?: AbortSignal): Promise<string | unde
 export interface TalkTimeResult {
   /** Talk time by note id; null when the note has no transcript. */
   byNote: Record<string, TalkTime | null>;
-  /** How many transcripts couldn't be loaded this time. */
+  /** How many transcripts weren't loaded this time: they failed, or the time ran out first. */
   failed: number;
   error?: Error;
 }
@@ -429,11 +465,19 @@ const TRANSCRIPTS_BUDGET_MS = 12_000;
 // v2: v1 could keep talk time from a meeting that was still going.
 const TALK_TIME_CACHE = "talk-time-v2";
 
-/** Talk time for each note, loading at most three transcripts at a time and keeping settled ones. */
-export async function loadTalkTimes(records: MeetingRecord[], signal?: AbortSignal): Promise<TalkTimeResult> {
+/**
+ * Talk time for each note, loading at most three transcripts at a time and keeping settled ones.
+ * Transcripts stop starting after 12 seconds, or at `deadline` if that's sooner.
+ */
+export async function loadTalkTimes(
+  records: MeetingRecord[],
+  options: { signal?: AbortSignal; deadline?: number } = {},
+): Promise<TalkTimeResult> {
+  const { signal } = options;
   await getAccessToken();
+  const directory = accountDirectory();
   const now = Date.now();
-  const kept = (await readSaved<Record<string, TalkTime | null>>(TALK_TIME_CACHE))?.value ?? {};
+  const kept = (await readSaved<Record<string, TalkTime | null>>(directory, TALK_TIME_CACHE))?.value ?? {};
   const byNote: Record<string, TalkTime | null> = {};
   const missing: MeetingRecord[] = [];
   for (const record of records) {
@@ -442,12 +486,11 @@ export async function loadTalkTimes(records: MeetingRecord[], signal?: AbortSign
   }
   /** Notes whose meeting is over and quiet, so their talk time can be kept. */
   const settled: string[] = [];
-  let failed = 0;
   let firstError: Error | undefined;
   const queue = [...missing];
   // Stop starting transcripts after this, so the widget finishes in time. Notes not reached
   // this run load on the next one.
-  const deadline = Date.now() + TRANSCRIPTS_BUDGET_MS;
+  const deadline = Math.min(Date.now() + TRANSCRIPTS_BUDGET_MS, options.deadline ?? Infinity);
   await Promise.all(
     Array.from({ length: Math.min(3, queue.length) }, async () => {
       for (let record = queue.shift(); record && Date.now() < deadline; record = queue.shift()) {
@@ -464,7 +507,6 @@ export async function loadTalkTimes(records: MeetingRecord[], signal?: AbortSign
             byNote[record.id] = null;
             if (talkTimeSettled(record, undefined, now)) settled.push(record.id);
           } else {
-            failed += 1;
             firstError ??= error instanceof Error ? error : new Error(String(error));
           }
         }
@@ -477,7 +519,8 @@ export async function loadTalkTimes(records: MeetingRecord[], signal?: AbortSign
     // Only recent meetings are shown, so drop the oldest entries past a few hundred.
     const ids = Object.keys(keep);
     for (const id of ids.slice(0, Math.max(0, ids.length - 300))) delete keep[id];
-    await writeSaved(TALK_TIME_CACHE, keep);
+    await writeSaved(directory, TALK_TIME_CACHE, keep);
   }
+  const failed = missing.filter((record) => !(record.id in byNote)).length;
   return { byNote, failed, error: firstError };
 }

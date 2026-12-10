@@ -1,6 +1,15 @@
 import { Action, ActionPanel, Color, getPreferenceValues, Icon, Widget } from "@raycast/api";
-import { emailDomain, focusMeeting, withoutTeammates } from "../utils/meetings";
-import { formatAgo, formatTime, formatWhen, linkedInUrl, openNote, personIcon, startNote } from "../utils/format";
+import { emailDomain, focusMeeting, STARTING_SOON, withoutTeammates } from "../utils/meetings";
+import {
+  formatAgo,
+  formatTime,
+  formatWhen,
+  linkedInUrl,
+  noHistoryLabel,
+  openNote,
+  personIcon,
+  startNote,
+} from "../utils/format";
 import {
   emptyState,
   maintenanceActions,
@@ -14,7 +23,7 @@ import { loadPrepMeetings, PrepAttendee } from "../utils/widgetData";
 
 const MAX_ITEMS = 12; // the most a widget template shows
 
-/** People you've met before first, most recent first, then people you're meeting for the first time. */
+/** People you've met before first, most recent first, then people with no earlier notes. */
 function byHistory(people: PrepAttendee[]) {
   // Sorting is stable, so people without history keep the calendar's order.
   return [...people].sort((a, b) => (b.lastMeeting?.date ?? 0) - (a.lastMeeting?.date ?? 0));
@@ -25,7 +34,8 @@ export default function MeetingPrep() {
   const { data, isLoading, error, signedOut, revalidate } = useWidgetData(loadPrepMeetings, []);
   const meetings = data?.meetings ?? [];
   // Move on to the next meeting when this one ends.
-  const now = useBoundaryClock(meetings.map((meeting) => meeting.end));
+  // Re-render when the card should change: the next meeting takes over, starts, or ends.
+  const now = useBoundaryClock(meetings.flatMap((m) => [m.start - STARTING_SOON, m.start, m.end]));
   const meeting = focusMeeting(meetings, now);
   const state = { signedOut, error, hasContent: !!meeting, revalidate };
 
@@ -33,6 +43,7 @@ export default function MeetingPrep() {
   const hiddenTeammates = meeting ? meeting.attendees.length - shown.length : 0;
   // One tile goes to the meeting itself.
   const people = byHistory(shown).slice(0, MAX_ITEMS - 1);
+  const noHistory = noHistoryLabel(data?.historySince);
 
   const prep = meeting ? (
     <Action
@@ -86,7 +97,7 @@ export default function MeetingPrep() {
               text: String(meeting.attendees.length),
               tooltip:
                 hiddenTeammates > 0
-                  ? `${meeting.attendees.length} invited, ${hiddenTeammates} teammates hidden`
+                  ? `${meeting.attendees.length} invited, ${hiddenTeammates} ${hiddenTeammates === 1 ? "teammate" : "teammates"} hidden`
                   : `${meeting.attendees.length} invited`,
             },
             ...stale,
@@ -121,7 +132,12 @@ export default function MeetingPrep() {
                         tooltip: `Last met: ${person.lastMeeting.title}`,
                       },
                     ]
-                  : [{ text: { value: "First meeting", color: Color.Green }, tooltip: "No notes with them yet" }]
+                  : [
+                      {
+                        text: noHistory.isFirst ? { value: noHistory.text, color: Color.Green } : noHistory.text,
+                        tooltip: noHistory.tooltip,
+                      },
+                    ]
               }
               actions={
                 <ActionPanel>
@@ -136,7 +152,8 @@ export default function MeetingPrep() {
                   <Action.CopyToClipboard title="Copy Email" content={person.email} />
                   <Action.OpenInBrowser title="Send Email" icon={Icon.Envelope} url={`mailto:${person.email}`} />
                   {person.linkedin ? (
-                    <Action.OpenInBrowser title="Open Linkedin" icon={Icon.Link} url={linkedInUrl(person.linkedin)} />
+                    // eslint-disable-next-line @raycast/prefer-title-case -- LinkedIn is the official spelling
+                    <Action.OpenInBrowser title="Open LinkedIn" icon={Icon.Link} url={linkedInUrl(person.linkedin)} />
                   ) : null}
                 </ActionPanel>
               }

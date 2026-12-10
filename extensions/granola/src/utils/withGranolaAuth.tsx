@@ -1,4 +1,5 @@
 import { showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { GranolaSignInView, SignInProblem } from "../components/GranolaSignInView";
 import { ComponentType, useEffect, useRef, useState } from "react";
 import getAccessToken, { SignInRequired } from "./getAccessToken";
@@ -65,10 +66,21 @@ export function withGranolaAuth<P extends object>(Command: ComponentType<P>) {
         progressToast = undefined;
         // Widgets keep meetings on disk; don't show one account's meetings to another. Clear before
         // the command renders, so it can't load fresh data that this then deletes.
-        if (outcome === "saved") await clearWidgetCache().catch(() => undefined);
+        const cleared =
+          outcome !== "saved" ||
+          (await clearWidgetCache().then(
+            () => true,
+            async (clearError) => {
+              // Signed in, but widgets could still show the last account's meetings: say so.
+              await showFailureToast(clearError, { title: "Signed in, but couldn't reset Granola widgets" });
+              return false;
+            },
+          ));
         setReady(true);
         // When another command finished sign-in, it already showed success.
-        if (outcome === "saved") await showToast({ style: Toast.Style.Success, title: "Signed In to Granola" });
+        if (outcome === "saved" && cleared) {
+          await showToast({ style: Toast.Style.Success, title: "Signed In to Granola" });
+        }
       } catch (e) {
         diagnostic(current.signal.aborted ? "auth.sign_in_cancelled" : "auth.sign_in_failed", {
           code: e instanceof GranolaSignInError ? e.kind : "unknown",

@@ -7,7 +7,7 @@ Create, manage, and review notes in [Granola](https://www.granola.ai/). Use the 
 
 Open **Search Notes**, select **Sign In to Granola**, and approve the code in your browser. The extension uses OAuth authentication; Raycast securely stores and refreshes your session.
 
-Sign in before using AI tools. The Granola desktop app is only required for **Create Note** and **Open in Granola**. To switch accounts, sign out in Raycast Settings → Extensions → Granola, then reopen a command.
+Sign in before using AI tools. The Granola desktop app is only required for **Create Note** and for actions that start or open a note in Granola. To switch accounts, sign out in Raycast Settings → Extensions → Granola, then reopen a command.
 
 ## Granola Commands
 - **Create Note** - Start a new note and recording immediately in Granola
@@ -23,7 +23,7 @@ Sign in before using AI tools. The Granola desktop app is only required for **Cr
 Add these to Root Search with **Manage Widgets**:
 - **Next Meeting** - A countdown to your next meeting, then to its end once it starts. Press Enter to join the call when it's time
 - **Meeting Prep** - The people in your next meeting, how often you've met, and when you last met
-- **Meetings This Week** - Meetings done and still to come, hours in meetings against a weekly budget, and the people you met
+- **Meetings This Week** - Meetings done and still to come on your calendar, plus notes from meetings that weren't on it, hours in meetings against a weekly budget, and the people you met
 - **Talk Time** - How much of each recent call you spent talking, from your microphone and your computer's audio. In-person meetings put everyone on your microphone, so they're left out
 
 Upcoming meetings come from the calendars you selected in Granola.
