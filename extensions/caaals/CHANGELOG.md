@@ -1,6 +1,6 @@
 # Caaals Food Tracker Changelog
 
-## [Meals, Plans, Coach and Undo] - {PR_MERGE_DATE}
+## [Meals, Plans, Coach and Undo] - 2026-12-10
 
 The extension catches up with the Caaals app.
 
