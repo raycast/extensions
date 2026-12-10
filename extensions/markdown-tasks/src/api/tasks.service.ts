@@ -1,0 +1,401 @@
+import { promises as fs } from "fs";
+import path from "path";
+import { DateTime } from "luxon";
+import { parsedYAMLFrontmatter } from "./frontmatter";
+import { getMarkdownFilePaths } from "./taskRoot";
+import { ensureNote, insertTask, isOpenProject, ProjectQuery, resolveNote, TaskPosition } from "./captureTask.service";
+
+/** Obsidian Tasks markers. Kept as data: this is the format the files already use. */
+export const MARKERS = {
+  start: "🛫",
+  scheduled: "⏳",
+  due: "📅",
+  created: "➕",
+  done: "✅",
+  cancelled: "❌",
+} as const;
+type DateField = keyof typeof MARKERS;
+
+const DATE = "(\\d{4}-\\d{2}-\\d{2})";
+const TASK_LINE = /^(\s*)([-*+]|\d+[.)])\s+\[([ xX-])\]\s?(.*)$/;
+const FENCE = /^\s*(```|~~~)/;
+const URL_REGEX = /\b[a-zA-Z][a-zA-Z0-9.+-]+:\/\/[^\s)>\]]+/g;
+
+export type TaskStatus = "open" | "completed" | "cancelled";
+
+/** Waiting For: a plain `#waiting` tag in the title; the When date is the follow-up day. */
+export const WAITING_TAG = "#waiting";
+const WAITING_REGEX = /(^|\s)#waiting(?![\w/-])/i;
+
+export function hasWaitingTag(title: string): boolean {
+  return WAITING_REGEX.test(title);
+}
+
+/** Default follow-up: `days` from `from`, moved to Monday when it lands on a weekend. */
+export function followUpDate(days: number, from: Date = new Date()): Date {
+  const d = DateTime.fromJSDate(from).startOf("day").plus({ days });
+  return (d.weekday > 5 ? d.plus({ days: 8 - d.weekday }) : d).toJSDate();
+}
+
+/** Title without the `#waiting` tag, for display. */
+export function withoutWaitingTag(title: string): string {
+  return title.replace(new RegExp(WAITING_REGEX.source, "gi"), " ").replace(/\s+/g, " ").trim();
+}
+
+export interface MarkdownTask {
+  /** Task text without the checkbox and date markers */
+  title: string;
+  /** Exact line as read from disk, used to find the line again before writing */
+  raw: string;
+  line: number;
+  status: TaskStatus;
+  completed: boolean;
+  /** Tagged #waiting: someone else has the ball */
+  waiting: boolean;
+  start?: string;
+  scheduled?: string;
+  due?: string;
+  created?: string;
+  done?: string;
+  cancelled?: string;
+  /** Child lines (nested bullets / notes) exactly as on disk */
+  children: string[];
+  /** Folder-relative path of the note holding the task */
+  relativePath: string;
+  /** Note title (basename) */
+  note: string;
+  /** True when the note is a project per frontmatter */
+  inProject: boolean;
+  indent: number;
+}
+
+export function today(): string {
+  return DateTime.now().toISODate() ?? "";
+}
+
+export function toISO(date: Date): string {
+  return DateTime.fromJSDate(date).toISODate() ?? "";
+}
+
+function indentWidth(line: string): number {
+  return (line.match(/^\s*/)?.[0] ?? "").replace(/\t/g, "    ").length;
+}
+
+function readMarker(text: string, field: DateField): string | undefined {
+  return text.match(new RegExp(`${MARKERS[field]}\\uFE0F?\\s*${DATE}`, "u"))?.[1];
+}
+
+function stripMarkers(text: string): string {
+  let out = text;
+  for (const marker of Object.values(MARKERS)) {
+    out = out.replace(new RegExp(`\\s*${marker}\\uFE0F?\\s*${DATE}`, "gu"), "");
+  }
+  return out.trim();
+}
+
+/** Index one past the last child line of the item at `index` (lines indented deeper, no blank lines). */
+function blockEnd(lines: string[], index: number): number {
+  const base = indentWidth(lines[index]);
+  let end = index + 1;
+  while (end < lines.length && lines[end].trim() !== "" && indentWidth(lines[end]) > base) end++;
+  return end;
+}
+
+/** Child lines as plain notes: one indent level removed, leading bullet dropped. */
+export function childNotes(task: Pick<MarkdownTask, "children" | "indent">): string[] {
+  if (task.children.length === 0) return [];
+  const minIndent = Math.min(...task.children.map(indentWidth));
+  return task.children.map((l) => {
+    const extra = " ".repeat(Math.max(0, indentWidth(l) - minIndent));
+    return extra + l.trim().replace(/^[-*+]\s+/, "");
+  });
+}
+
+export function taskUrls(task: MarkdownTask): string[] {
+  return [...new Set([task.title, ...task.children].join("\n").match(URL_REGEX) ?? [])];
+}
+
+/** Parses tasks out of one note's content, skipping code fences. */
+export function parseTasks(content: string, relativePath: string, inProject: boolean): MarkdownTask[] {
+  const lines = content.split(/\r?\n/);
+  const note = path.basename(relativePath, path.extname(relativePath));
+  const tasks: MarkdownTask[] = [];
+  let inFence = false;
+  lines.forEach((raw, line) => {
+    if (FENCE.test(raw)) {
+      inFence = !inFence;
+      return;
+    }
+    if (inFence) return;
+    const match = raw.match(TASK_LINE);
+    if (!match) return;
+    const body = match[4];
+    const title = stripMarkers(body);
+    if (!title) return;
+    const char = match[3].toLowerCase();
+    const status: TaskStatus = char === "x" ? "completed" : char === "-" ? "cancelled" : "open";
+    tasks.push({
+      title,
+      raw,
+      line,
+      status,
+      completed: status !== "open",
+      waiting: hasWaitingTag(title),
+      start: readMarker(body, "start"),
+      scheduled: readMarker(body, "scheduled"),
+      due: readMarker(body, "due"),
+      created: readMarker(body, "created"),
+      done: readMarker(body, "done"),
+      cancelled: readMarker(body, "cancelled"),
+      children: lines.slice(line + 1, blockEnd(lines, line)),
+      relativePath,
+      note,
+      inProject,
+      indent: indentWidth(raw),
+    });
+  });
+  return tasks;
+}
+
+/**
+ * The task as it will look after `edit` is written, for updating a list before the write finishes.
+ * Re-parses the edited line so status and dates match what a reload would show.
+ */
+export function applyLineEdit(task: MarkdownTask, edit: (line: string) => string): MarkdownTask {
+  const raw = edit(task.raw);
+  const [parsed] = parseTasks(raw, task.relativePath, task.inProject);
+  if (!parsed) return task;
+  return { ...parsed, line: task.line, children: task.children, note: task.note, indent: task.indent };
+}
+
+/** Reads every task in the tasks folder. */
+export async function scanTasks(
+  rootPath: string,
+  query: ProjectQuery,
+  excludedFolders: string[] = []
+): Promise<MarkdownTask[]> {
+  const files = await getMarkdownFilePaths(rootPath, [...excludedFolders]);
+  const perFile = await Promise.all(
+    files.map(async (file) => {
+      const content = await fs.readFile(file, "utf8");
+      if (!/\[[ xX-]\]/.test(content)) return [];
+      const inProject = content.startsWith("---") && isOpenProject(parsedYAMLFrontmatter(content), query);
+      return parseTasks(content, path.relative(rootPath, file), inProject);
+    })
+  );
+  return perFile.flat();
+}
+
+/** Things' "When": the scheduled date wins; the start date is read for older tasks. */
+export function whenOf(task: Pick<MarkdownTask, "scheduled" | "start">): string | undefined {
+  return task.scheduled ?? task.start;
+}
+
+export type TaskGroup = "overdue" | "today" | "upcoming" | "anytime";
+
+/** Things-style buckets: overdue (due passed), today (start/scheduled reached or due today), upcoming, anytime. */
+export function groupOf(task: MarkdownTask, now = today()): TaskGroup {
+  const start = whenOf(task);
+  if (task.due && task.due < now) return "overdue";
+  if (task.due === now || (start && start <= now)) return "today";
+  if (start || task.due) return "upcoming";
+  return "anytime";
+}
+
+/**
+ * Things' "active": available to work on now, i.e. no future When date.
+ * Anytime shows every active task, including today's, overdue, and deadline-only ones.
+ * A waiting task only becomes active on its follow-up (When) date; without one it stays in Waiting For.
+ */
+export function isActive(task: MarkdownTask, now = today()): boolean {
+  const when = whenOf(task);
+  if (task.waiting) return !!when && when <= now;
+  return !(when && when > now);
+}
+
+export type TaskListName = "today" | "upcoming" | "anytime" | "inbox" | "waiting" | "all";
+
+/** Whether an open task belongs in a Things-style list. */
+export function inList(task: MarkdownTask, list: TaskListName, inbox: string, now = today()): boolean {
+  const group = groupOf(task, now);
+  if (list === "today") return group === "today" || group === "overdue";
+  if (list === "upcoming") return group === "upcoming";
+  // Things: Anytime holds every active task; Inbox loses a task once it gets a When date (a deadline alone keeps it).
+  if (list === "anytime") return isActive(task, now);
+  if (list === "inbox") return task.relativePath === inbox && !whenOf(task) && !task.waiting;
+  if (list === "waiting") return task.waiting;
+  return true;
+}
+
+/** Open tasks in a list, overdue first, then by earliest date. Used by the widgets. */
+export function listTasks(tasks: MarkdownTask[], list: TaskListName, inbox: string, now = today()): MarkdownTask[] {
+  const overdueFirst = (t: MarkdownTask) => (groupOf(t, now) === "overdue" ? 0 : 1);
+  return tasks
+    .filter((t) => t.status === "open" && inList(t, list, inbox, now))
+    .sort((a, b) => overdueFirst(a) - overdueFirst(b) || sortKey(a).localeCompare(sortKey(b)));
+}
+
+/** Earliest relevant date, for sorting upcoming tasks. */
+export function sortKey(task: MarkdownTask): string {
+  return [whenOf(task), task.due].filter(Boolean).sort()[0] ?? "9999-99-99";
+}
+
+/** True when the task was completed or cancelled today. */
+export function closedToday(task: MarkdownTask, now = today()): boolean {
+  return (task.status === "completed" && task.done === now) || (task.status === "cancelled" && task.cancelled === now);
+}
+
+function setMarker(line: string, field: DateField, value: string | null): string {
+  const re = new RegExp(`\\s*${MARKERS[field]}\\uFE0F?\\s*${DATE}`, "u");
+  const without = line.replace(re, "");
+  if (!value) return without;
+  // Keep canonical order: start, scheduled, due, then created/done/cancelled.
+  const order: DateField[] = ["start", "scheduled", "due", "created", "done", "cancelled"];
+  const later = order.slice(order.indexOf(field) + 1).map((f) => MARKERS[f]);
+  const idx = later
+    .map((m) => without.search(new RegExp(`\\s*${m}\\uFE0F?\\s*\\d{4}`, "u")))
+    .filter((i) => i >= 0)
+    .sort((a, b) => a - b)[0];
+  const token = ` ${MARKERS[field]} ${value}`;
+  return idx === undefined ? without.trimEnd() + token : without.slice(0, idx) + token + without.slice(idx);
+}
+
+function setStatusChar(line: string, char: " " | "x" | "-"): string {
+  return line.replace(/\[[ xX-]\]/, `[${char}]`);
+}
+
+/** Pure line edits, exported for tests. */
+export const lineEdits = {
+  complete(line: string, on = today()): string {
+    return setMarker(setMarker(setStatusChar(line, "x"), "cancelled", null), "done", on);
+  },
+  cancel(line: string, on = today()): string {
+    return setMarker(setMarker(setStatusChar(line, "-"), "done", null), "cancelled", on);
+  },
+  reopen(line: string): string {
+    return setMarker(setMarker(setStatusChar(line, " "), "done", null), "cancelled", null);
+  },
+  setDate(line: string, field: "start" | "due", date: Date | null): string {
+    return setMarker(line, field, date ? toISO(date) : null);
+  },
+  /** Sets Things' "When" as the scheduled date, clearing any older start date so the two never disagree. */
+  setWhen(line: string, date: Date | null): string {
+    return setMarker(setMarker(line, "start", null), "scheduled", date ? toISO(date) : null);
+  },
+  /** Adds or removes the #waiting tag. Removing it also clears the follow-up date so the task is active again. */
+  setWaiting(line: string, waiting: boolean, followUp?: Date | null): string {
+    const match = line.match(TASK_LINE);
+    if (!match) return line;
+    const title = stripMarkers(match[4]);
+    if (!waiting) return lineEdits.setWhen(lineEdits.setTitle(line, withoutWaitingTag(title)), null);
+    const tagged = hasWaitingTag(title) ? line : lineEdits.setTitle(line, `${title} ${WAITING_TAG}`);
+    return followUp === undefined ? tagged : lineEdits.setWhen(tagged, followUp);
+  },
+  /** Replaces the title text, keeping indent, status and markers. */
+  setTitle(line: string, title: string): string {
+    const match = line.match(TASK_LINE);
+    if (!match) return line;
+    const markers = [...match[4].matchAll(new RegExp(`(${Object.values(MARKERS).join("|")})\\uFE0F?\\s*${DATE}`, "gu"))]
+      .map((m) => m[0])
+      .join(" ");
+    return `${match[1]}${match[2]} [${match[3]}] ${title.trim().replace(/\s*\n\s*/g, " ")}${
+      markers ? " " + markers : ""
+    }`;
+  },
+};
+
+/** Builds child lines for notes text, indented one level under a task at `indent`. */
+export function notesToChildren(notes: string, taskLine: string): string[] {
+  const prefix = (taskLine.match(/^\s*/)?.[0] ?? "") + "\t";
+  return notes
+    .split(/\r?\n/)
+    .filter((l) => l.trim() !== "")
+    .map((l) => {
+      const lead = l.match(/^\s*/)?.[0] ?? "";
+      const text = l.trim();
+      const bullet = /^([-*+]|\d+[.)])\s/.test(text) ? text : `- ${text}`;
+      return prefix + lead.replace(/ {4}/g, "\t") + bullet;
+    });
+}
+
+interface LocatedBlock {
+  file: string;
+  lines: string[];
+  eol: string;
+  start: number;
+  end: number;
+}
+
+async function locate(rootPath: string, task: MarkdownTask): Promise<LocatedBlock> {
+  const file = await resolveNote(rootPath, task.relativePath);
+  const content = await fs.readFile(file, "utf8");
+  const eol = content.includes("\r\n") ? "\r\n" : "\n";
+  const lines = content.split(/\r?\n/);
+  const start = lines[task.line] === task.raw ? task.line : lines.indexOf(task.raw);
+  if (start === -1) throw new Error("Task changed on disk. Refresh and try again.");
+  return { file, lines, eol, start, end: blockEnd(lines, start) };
+}
+
+/** Re-reads a task after an edit: same line if it is still a task there, else the first task with the same title. */
+export async function refetchTask(rootPath: string, task: MarkdownTask): Promise<MarkdownTask | undefined> {
+  const file = await resolveNote(rootPath, task.relativePath);
+  const tasks = parseTasks(await fs.readFile(file, "utf8"), task.relativePath, task.inProject);
+  return tasks.find((t) => t.line === task.line) ?? tasks.find((t) => t.title === task.title);
+}
+
+/** Re-reads the note, finds the task's exact line (preferring its last known index), and rewrites it. */
+export async function editTaskLine(
+  rootPath: string,
+  task: MarkdownTask,
+  edit: (line: string) => string
+): Promise<void> {
+  const b = await locate(rootPath, task);
+  b.lines[b.start] = edit(b.lines[b.start]);
+  await fs.writeFile(b.file, b.lines.join(b.eol), "utf8");
+}
+
+/** Rewrites the whole block (task line + children). Return [] to delete it. */
+export async function editTaskBlock(
+  rootPath: string,
+  task: MarkdownTask,
+  edit: (block: string[]) => string[]
+): Promise<void> {
+  const b = await locate(rootPath, task);
+  b.lines.splice(b.start, b.end - b.start, ...edit(b.lines.slice(b.start, b.end)));
+  await fs.writeFile(b.file, b.lines.join(b.eol), "utf8");
+}
+
+export function deleteTask(rootPath: string, task: MarkdownTask) {
+  return editTaskBlock(rootPath, task, () => []);
+}
+
+/**
+ * Moves the task block to another note's tasks heading.
+ * Writes the destination first so a failure can duplicate the task but never lose it.
+ */
+export async function moveTask(
+  rootPath: string,
+  task: MarkdownTask,
+  targetRelativePath: string,
+  heading: string,
+  position: TaskPosition
+): Promise<void> {
+  if (path.normalize(targetRelativePath) === path.normalize(task.relativePath)) {
+    throw new Error("Task is already in that note.");
+  }
+  const b = await locate(rootPath, task);
+  const block = b.lines.slice(b.start, b.end);
+  const strip = block[0].match(/^\s*/)?.[0] ?? "";
+  const dedented = block.map((l) => (l.startsWith(strip) ? l.slice(strip.length) : l.trimStart())).join("\n");
+
+  // The Inbox may not exist yet in a new folder; other destinations are existing project notes.
+  await ensureNote(rootPath, targetRelativePath);
+  const target = await resolveNote(rootPath, targetRelativePath);
+  const targetContent = await fs.readFile(target, "utf8");
+  await fs.writeFile(target, insertTask(targetContent, dedented, heading, position), "utf8");
+
+  // Re-locate in case the source changed while writing the destination.
+  const again = await locate(rootPath, task);
+  again.lines.splice(again.start, again.end - again.start);
+  await fs.writeFile(again.file, again.lines.join(again.eol), "utf8");
+}

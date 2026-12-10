@@ -1,0 +1,85 @@
+import { Action, ActionPanel, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
+import { DateTime } from "luxon";
+import { TaskRoot } from "../../api/taskRoot";
+import {
+  applyLineEdit,
+  childNotes,
+  editTaskBlock,
+  lineEdits,
+  notesToChildren,
+  MarkdownTask,
+  whenOf,
+} from "../../api/tasks.service";
+import { taskKey } from "./taskUi";
+import { runUndoable } from "./undoUi";
+
+interface Values {
+  title: string;
+  notes: string;
+  start: Date | null;
+  due: Date | null;
+}
+
+const fromIso = (iso?: string) => (iso ? DateTime.fromISO(iso).toJSDate() : undefined);
+
+export function EditTaskForm(props: {
+  task: MarkdownTask;
+  root: TaskRoot;
+  onSaved: () => Promise<void>;
+  /** Optimistic list update, so the list shows the edit as soon as the form closes */
+  patch?: (update: (tasks: MarkdownTask[]) => MarkdownTask[]) => void;
+}) {
+  const { task, root, onSaved, patch } = props;
+  const { pop } = useNavigation();
+
+  async function submit(values: Values) {
+    if (!values.title.trim()) {
+      await showToast({ style: Toast.Style.Failure, title: "Title can't be empty" });
+      return;
+    }
+    const editLine = (line: string) =>
+      lineEdits.setDate(lineEdits.setWhen(lineEdits.setTitle(line, values.title), values.start), "due", values.due);
+    // Show the edit in the list and close the form right away; the write and reload follow.
+    if (patch) {
+      const edited = applyLineEdit(task, editLine);
+      const updated = { ...edited, children: notesToChildren(values.notes, edited.raw) };
+      patch((all) => all.map((t) => (taskKey(t) === taskKey(task) ? updated : t)));
+    }
+    pop();
+    await runUndoable({
+      rootPath: root.path,
+      files: [task.relativePath],
+      work: () =>
+        editTaskBlock(root.path, task, (block) => {
+          const line = editLine(block[0]);
+          return [line, ...notesToChildren(values.notes, line)];
+        }),
+      success: "Updated task",
+      message: values.title.trim(),
+      reload: onSaved,
+    });
+    // Reload either way: confirms the edit, or puts the list back if the write failed.
+    await onSaved();
+  }
+
+  return (
+    <Form
+      navigationTitle="Edit Task"
+      actions={
+        <ActionPanel>
+          <Action.SubmitForm title="Save" icon={Icon.Checkmark} onSubmit={submit} />
+        </ActionPanel>
+      }
+    >
+      <Form.TextField id="title" title="Title" defaultValue={task.title} />
+      <Form.TextArea
+        id="notes"
+        title="Notes"
+        defaultValue={childNotes(task).join("\n")}
+        info="Each line is a sub-item. Indent with spaces to nest."
+      />
+      <Form.DatePicker id="start" title="When" type={Form.DatePicker.Type.Date} defaultValue={fromIso(whenOf(task))} />
+      <Form.DatePicker id="due" title="Deadline" type={Form.DatePicker.Type.Date} defaultValue={fromIso(task.due)} />
+    </Form>
+  );
+}
