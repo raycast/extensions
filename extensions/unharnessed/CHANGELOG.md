@@ -1,5 +1,12 @@
 # Unharnessed Changelog
 
+## [Root Search Widgets and Editor Choice] - {PR_MERGE_DATE}
+
+- Root Search widgets: Unharnessed Runs (list), Current Run (rows), Goal Budgets (gauges), Usage Today (stats) and Usage Trends (charts of cost, tokens and sessions)
+- Current Run widget preferences to follow the newest or oldest working run, and only the runs of one project
+- Editor preference to open projects in any app instead of VS Code
+- Enter on a session running outside Raycast in a widget opens the Unharnessed Runs list on that session
+
 ## [Initial Version] - 2026-12-10
 
 - Start Goal, Autonomous Run and Quick Ask forms that start detached Unharnessed runs inside allowed project folders

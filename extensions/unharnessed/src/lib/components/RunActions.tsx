@@ -12,7 +12,7 @@ import {
 } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import type { ReactNode } from "react";
-import { openInVSCode, openTranscript, resumeInTerminal } from "@/lib/handoff";
+import { editorName, openInEditor, openTranscript, resumeInTerminal } from "@/lib/handoff";
 import { fileManagerName } from "@/lib/platform";
 import { deleteRun, killRun, runFiles } from "@/lib/runs/store";
 import type { RunView } from "@/lib/runs/types";
@@ -94,10 +94,10 @@ export function RunActions({ run, onChange, primary }: Props) {
           />
         )}
         <Action
-          title="Open Project in VS Code"
+          title={`Open Project in ${editorName()}`}
           icon={Icon.Code}
           shortcut={Keyboard.Shortcut.Common.Open}
-          onAction={() => openInVSCode(run.meta.cwd).catch((error) => showFailureToast(error))}
+          onAction={() => openInEditor(run.meta.cwd).catch((error) => showFailureToast(error))}
         />
       </ActionPanel.Section>
       <ActionPanel.Section>

@@ -1,8 +1,8 @@
-import { Action, ActionPanel, Color, Icon, Keyboard, List, showInFinder } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
+import { Action, Color, Icon, type LaunchProps, List } from "@raycast/api";
 import path from "path";
 import { useEffect, useState } from "react";
 import { isAttentionStatus, markSeen, wantsAttention } from "@/lib/attention";
+import { ElsewhereActions } from "@/lib/components/ElsewhereActions";
 import { RunActions } from "@/lib/components/RunActions";
 import { RunDetail } from "@/lib/components/RunDetail";
 import {
@@ -18,9 +18,8 @@ import {
   statusColor,
   statusIcon,
 } from "@/lib/format";
-import { openInVSCode } from "@/lib/handoff";
 import { useRunningSessions, useRuns } from "@/lib/hooks";
-import { displayPath, fileManagerName, samePathKey } from "@/lib/platform";
+import { displayPath, samePathKey } from "@/lib/platform";
 import type { RunView } from "@/lib/runs/types";
 import type { SessionInfo } from "@/lib/sessions";
 
@@ -58,7 +57,15 @@ function projectsOf(cwds: string[]): Project[] {
     .sort((a, b) => a.title.localeCompare(b.title));
 }
 
-export default function Runs() {
+/** Widgets launch this command with a run's id to open its details, or a session's id to select it in the list. */
+type LaunchContext = { runId?: string; sessionId?: string };
+
+export default function Command(props: LaunchProps<{ launchContext: LaunchContext }>) {
+  const runId = props.launchContext?.runId;
+  return runId ? <RunDetail runId={runId} /> : <Runs selectedSessionId={props.launchContext?.sessionId} />;
+}
+
+function Runs({ selectedSessionId }: { selectedSessionId?: string }) {
   const { data: runs = [], isLoading, revalidate } = useRuns();
   const { data: sessions = [], isLoading: sessionsLoading, revalidate: revalidateSessions } = useRunningSessions();
   const [filter, setFilter] = useState<Filter>("all");
@@ -114,6 +121,7 @@ export default function Runs() {
   return (
     <List
       isLoading={isLoading || sessionsLoading}
+      selectedItemId={selectedSessionId ? sessionItemId(selectedSessionId) : undefined}
       searchBarPlaceholder="Search runs by objective or project"
       searchBarAccessory={
         <List.Dropdown tooltip="Filter runs" storeValue onChange={(value) => setFilter(value as Filter)}>
@@ -159,6 +167,10 @@ export default function Runs() {
   );
 }
 
+function sessionItemId(sessionId: string): string {
+  return `session-${sessionId}`;
+}
+
 /** A session a live Unharnessed process outside Raycast holds: read from its session file, not supervised. */
 function ElsewhereItem({ session, onRefresh }: { session: SessionInfo; onRefresh: () => void }) {
   const goal = session.goal && session.goal.status !== "idle" ? session.goal : null;
@@ -182,43 +194,13 @@ function ElsewhereItem({ session, onRefresh }: { session: SessionInfo; onRefresh
   });
   return (
     <List.Item
+      id={sessionItemId(session.id)}
       icon={{ source: Icon.CircleProgress50, tintColor: Color.Blue }}
       title={oneLine(goal?.objective ?? session.title, 70)}
       subtitle={session.cwd ? path.basename(session.cwd) : "Unknown folder"}
       keywords={[session.cwd, session.id, "elsewhere"]}
       accessories={accessories}
-      actions={
-        <ActionPanel>
-          <ActionPanel.Section>
-            {session.cwd && (
-              <Action
-                title="Open Project in VS Code"
-                icon={Icon.Code}
-                onAction={() => openInVSCode(session.cwd).catch((error) => showFailureToast(error))}
-              />
-            )}
-            <Action
-              title={`Show Session File in ${fileManagerName}`}
-              icon={Icon.Finder}
-              onAction={() => showInFinder(session.file).catch((error) => showFailureToast(error))}
-            />
-          </ActionPanel.Section>
-          <ActionPanel.Section>
-            <Action.CopyToClipboard
-              title="Copy Session ID"
-              content={session.id}
-              shortcut={Keyboard.Shortcut.Common.Copy}
-            />
-            {session.cwd && <Action.CopyToClipboard title="Copy Project Path" content={session.cwd} />}
-            <Action
-              title="Refresh"
-              icon={Icon.ArrowClockwise}
-              shortcut={Keyboard.Shortcut.Common.Refresh}
-              onAction={onRefresh}
-            />
-          </ActionPanel.Section>
-        </ActionPanel>
-      }
+      actions={<ElsewhereActions session={session} onRefresh={onRefresh} />}
     />
   );
 }
