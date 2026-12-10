@@ -3,6 +3,16 @@ import { existsSync, readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { SNOOZE_MINUTES_DEFAULT, clampedSnoozeMinutes } from "./snooze-config";
+
+export {
+  SNOOZE_HARD_STOP_MINUTES,
+  SNOOZE_MINUTES_DEFAULT,
+  SNOOZE_MINUTES_MAX,
+  SNOOZE_MINUTES_MIN,
+  clampedSnoozeMinutes,
+} from "./snooze-config";
+
 export type FocusLevel = "High" | "Medium" | "Low";
 
 export type PomodoroConfig = {
@@ -10,6 +20,7 @@ export type PomodoroConfig = {
   shortBreakMinutes: number;
   longBreakMinutes: number;
   longBreakEvery: number;
+  snoozeMinutes: number;
   workVolume: number;
   breakVolume: number;
   alarmVolume: number;
@@ -19,7 +30,7 @@ export type PomodoroConfig = {
 };
 
 type PomodoroConfigOverrides = Partial<
-  Pick<PomodoroConfig, "workMinutes" | "shortBreakMinutes" | "longBreakMinutes" | "longBreakEvery">
+  Pick<PomodoroConfig, "workMinutes" | "shortBreakMinutes" | "longBreakMinutes" | "longBreakEvery" | "snoozeMinutes">
 >;
 
 const POMODORO_CONFIG_OVERRIDES_FILE = join(environment.supportPath, "pomodoro-config-overrides.json");
@@ -61,6 +72,11 @@ export function getPomodoroConfig(): PomodoroConfig {
     longBreakEvery: overrides.longBreakEvery
       ? parsePositiveInteger(String(overrides.longBreakEvery), 4)
       : parsePositiveInteger(preferences.longBreakEvery, 4),
+    snoozeMinutes: clampedSnoozeMinutes(
+      overrides.snoozeMinutes
+        ? parsePositiveInteger(String(overrides.snoozeMinutes), SNOOZE_MINUTES_DEFAULT)
+        : parsePositiveInteger(preferences.snoozeMinutes, SNOOZE_MINUTES_DEFAULT),
+    ),
     workVolume: parseVolume(preferences.workVolume, 60),
     breakVolume: parseVolume(preferences.breakVolume, 50),
     alarmVolume: parseVolume(preferences.alarmVolume, 80),

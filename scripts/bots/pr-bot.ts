@@ -92,6 +92,7 @@ export default async ({ github, context }: API) => {
     const owners = codeowners[`/extensions/${extensionFolder}`];
 
     let aiFilesOrToolsExist = false;
+    let widgetsExist = false;
     let platforms: string[] = ["macOS"]; // Default to macOS
 
     if (!owners) {
@@ -116,6 +117,20 @@ export default async ({ github, context }: API) => {
           owner: context.repo.owner,
           repo: context.repo.repo,
           labels: ["AI Extension"],
+        });
+      }
+
+      // same for widgets
+      widgetsExist = await checkForWidgetsInPullRequestDiff(extensionFolder, { github, context });
+
+      if (widgetsExist) {
+        console.log(`adding Widget label because widgets exist for ${extensionFolder}`);
+
+        await github.rest.issues.addLabels({
+          issue_number: context.issue.number,
+          owner: context.repo.owner,
+          repo: context.repo.repo,
+          labels: ["Widget"],
         });
       }
 
@@ -147,6 +162,7 @@ export default async ({ github, context }: API) => {
       const packageJsonObj = JSON.parse(packageJson);
 
       aiFilesOrToolsExist = !!packageJsonObj.tools;
+      widgetsExist = hasWidgets(packageJsonObj);
       
       // Check platforms from existing package.json
       if (packageJsonObj.platforms && Array.isArray(packageJsonObj.platforms)) {
@@ -202,6 +218,20 @@ export default async ({ github, context }: API) => {
         owner: context.repo.owner,
         repo: context.repo.repo,
         labels: ["AI Extension"],
+      });
+    }
+
+    if (!widgetsExist) {
+      // If the published package.json has no widgets, let's check the PR diff
+      widgetsExist = await checkForWidgetsInPullRequestDiff(extensionFolder, { github, context });
+    }
+
+    if (widgetsExist) {
+      await github.rest.issues.addLabels({
+        issue_number: context.issue.number,
+        owner: context.repo.owner,
+        repo: context.repo.repo,
+        labels: ["Widget"],
       });
     }
 
@@ -304,10 +334,11 @@ async function checkForAiInPullRequestDiff(
   extensionFolder: string,
   { github, context }: Pick<API, "github" | "context">
 ) {
-  const { data: files } = await github.rest.pulls.listFiles({
+  const files = await github.paginate(github.rest.pulls.listFiles, {
     owner: context.repo.owner,
     repo: context.repo.repo,
     pull_number: context.issue.number,
+    per_page: 100,
   });
 
   let aiFilesOrToolsExist: boolean = false;
@@ -355,14 +386,58 @@ async function checkForAiInPullRequestDiff(
   return aiFilesOrToolsExist;
 }
 
+function hasWidgets(packageJsonObj: { widgets?: unknown }) {
+  return Array.isArray(packageJsonObj.widgets) && packageJsonObj.widgets.length > 0;
+}
+
+// https://developers.raycast.com/widgets/getting-started
+async function checkForWidgetsInPullRequestDiff(
+  extensionFolder: string,
+  { github, context }: Pick<API, "github" | "context">
+) {
+  const files = await github.paginate(github.rest.pulls.listFiles, {
+    owner: context.repo.owner,
+    repo: context.repo.repo,
+    pull_number: context.issue.number,
+    per_page: 100,
+  });
+
+  const packageJsonPath = `extensions/${extensionFolder}/package.json`;
+  const packageJsonFile = files.find(
+    (file) => file.filename === packageJsonPath && (file.status === "added" || file.status === "modified")
+  );
+
+  if (!packageJsonFile) {
+    return false;
+  }
+
+  try {
+    const { data: content } = await github.rest.repos.getContent({
+      mediaType: {
+        format: "raw",
+      },
+      owner: context.repo.owner,
+      repo: context.repo.repo,
+      path: packageJsonPath,
+      ref: context.payload.pull_request.head.sha,
+    });
+
+    return hasWidgets(JSON.parse(content as unknown as string));
+  } catch {
+    console.log(`Could not parse package.json for ${extensionFolder}`);
+    return false;
+  }
+}
+
 async function checkForDocsInPullRequestDiff(
   { github, context }: Pick<API, "github" | "context">
 ): Promise<boolean> {
   try {
-    const { data: files } = await github.rest.pulls.listFiles({
+    const files = await github.paginate(github.rest.pulls.listFiles, {
       owner: context.repo.owner,
       repo: context.repo.repo,
       pull_number: context.issue.number,
+      per_page: 100,
     });
     return files.some((file) => file.filename.startsWith("docs/"));
   } catch (error) {
@@ -375,10 +450,11 @@ async function getPlatformsFromPullRequestDiff(
   extensionFolder: string,
   { github, context }: Pick<API, "github" | "context">
 ): Promise<string[]> {
-  const { data: files } = await github.rest.pulls.listFiles({
+  const files = await github.paginate(github.rest.pulls.listFiles, {
     owner: context.repo.owner,
     repo: context.repo.repo,
     pull_number: context.issue.number,
+    per_page: 100,
   });
 
   for (const file of files) {

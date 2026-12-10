@@ -1,16 +1,30 @@
+import { Icon } from "@raycast/api";
 import { toTransaction } from "../api/mappers";
-import { STORAGE_KEYS } from "../data/constants";
-import { Account, Subscription, SubscriptionIdentity, SubscriptionOverride, SubscriptionOverrides } from "../types";
+import { RATES_TTL, STORAGE_KEYS } from "../data/constants";
+import {
+  Account,
+  Currency,
+  CurrencyRate,
+  Subscription,
+  SubscriptionIdentity,
+  SubscriptionOverride,
+  SubscriptionOverrides,
+} from "../types";
 import { isAccount } from "../utils/accounts";
+import { costOf } from "../utils/rates";
 import { getJarTitles } from "../utils/savings";
 import {
   applySubscriptionOverrides,
   detectSubscriptions,
+  getMonthlyTotal,
   getRejectedPriceChanges,
   getSubscriptionIdentity,
+  getSubscriptionTitle,
 } from "../utils/subscriptions";
-import { LoadedClientInfo, loadClientInfo } from "./clientInfo";
+import { LoadedClientInfo, fetchClientInfo, loadClientInfo } from "./clientInfo";
+import { getDisplayNames } from "./format";
 import { LockTimeoutError, withStorageLock } from "./lock";
+import { loadRates } from "./rates";
 import { StoredStatement, getHistoryCutoff, getPeriodItems, readStoredStatement } from "./statement";
 import { readJson, writeJson } from "./storage";
 
@@ -242,4 +256,90 @@ export async function detectStoredSubscriptions(
   await syncSubscriptionOverrideIds(subscriptions).catch(console.error);
 
   return { loaded, subscriptions, statements };
+}
+
+/**
+ * A subscription with only what the menu bar and the widget show, so the cached data stays small (no charges or
+ * accounts).
+ */
+export interface MenuSubscription {
+  key: string;
+  title: string;
+  cadence: Subscription["cadence"];
+  status: Subscription["status"];
+  amount: number;
+  currency: Currency;
+  /** `amount` in UAH at monobank's rates, when it's charged in another currency and the rates are known. */
+  amountUah?: number;
+  /** How many people share it, when it's a family subscription. */
+  seats?: number;
+  nextDate: number;
+  accountId: string;
+  accountName?: string;
+  icon: Icon;
+}
+
+/** History that starts more than a day after where "Sync Statements" loads it to is still loading. */
+const HISTORY_SLACK = 86_400;
+
+/**
+ * The visible subscriptions of the token identified by `scope`, found in the stored statements, with their monthly
+ * total in UAH, for "Subscriptions Menu Bar" and the "Upcoming Subscriptions" widget. Makes no statement requests.
+ * The scope is part of the arguments, so Raycast's cache of one token's subscriptions is never shown for another
+ * token. `maxAge` is how old the cached accounts can be (see `fetchClientInfo`).
+ */
+export async function loadMenuSubscriptions(scope: string, options: { maxAge?: number } = {}) {
+  const now = Date.now();
+  const loaded = await fetchClientInfo({ maxAge: options.maxAge });
+  const { subscriptions, statements } = await detectStoredSubscriptions(loaded, now);
+  const visible = subscriptions.filter((subscription) => !subscription.hidden);
+  const names = getDisplayNames(loaded.items);
+
+  let rates: CurrencyRate[] = [];
+  let monthlyTotal: number | undefined;
+  try {
+    ({ rates } = await loadRates(RATES_TTL));
+    monthlyTotal = getMonthlyTotal(
+      visible.filter((subscription) => subscription.status === "active"),
+      rates,
+    );
+  } catch (error) {
+    // Rates only add the totals.
+    console.error(error);
+  }
+
+  const synced = statements.filter(({ statement }) => statement.syncedAt > 0);
+  const cutoff = getHistoryCutoff(now);
+  const starts = synced.map(({ statement }) => ({
+    start: getHistoryStart(statement),
+    target: Math.max(cutoff, statement.historyFrom ?? 0),
+  }));
+  const knownStarts = starts.map(({ start }) => start).filter((start): start is number => start !== undefined);
+
+  return {
+    subscriptions: visible.map((subscription): MenuSubscription => ({
+      key: subscription.key,
+      title: getSubscriptionTitle(subscription),
+      cadence: subscription.cadence,
+      status: subscription.status,
+      amount: subscription.amount,
+      currency: subscription.currency,
+      amountUah:
+        subscription.currency.code === "UAH"
+          ? undefined
+          : costOf(rates, subscription.amount, subscription.currency.code, "UAH")?.result,
+      seats: subscription.seats,
+      nextDate: subscription.nextDate,
+      accountId: subscription.account.id,
+      accountName: names.get(subscription.account.id),
+      icon: subscription.category.icon,
+    })),
+    monthlyTotal,
+    hasHistory: synced.some(({ statement }) => statement.items.length > 0),
+    historySince: knownStarts.length ? Math.max(...knownStarts) : undefined,
+    isPartial: starts.some(({ start, target }) => start === undefined || start > target + HISTORY_SLACK),
+    oldestSyncedAt: synced.length ? Math.min(...synced.map(({ statement }) => statement.syncedAt)) : undefined,
+    stale: loaded.stale,
+    scope,
+  };
 }

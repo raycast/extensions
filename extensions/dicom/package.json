@@ -5,7 +5,8 @@
   "description": "Look up DICOM tags by tag number or name, with their value representation (VR), for medical imaging work.",
   "icon": "dicom.png",
   "author": "sedghi",
-  "contributors": [
+  "contributors": [],
+  "pastContributors": [
     "j3lte"
   ],
   "categories": [

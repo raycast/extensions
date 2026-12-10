@@ -1,7 +1,7 @@
 import { Action, Icon, showToast, Toast } from "@raycast/api";
 import type { ReactNode } from "react";
 import { useAuth, useLanguageManagement } from "../hooks";
-import type { SupportedLanguage } from "../types";
+import type { SupportedLanguage, SupportedNativeLanguage } from "../types";
 import { AuthGate } from "./auth-gate";
 import { CommandErrorView } from "./command-error-view";
 import { LanguageSetup } from "../components/LanguageSetup";
@@ -10,7 +10,7 @@ export interface CommandShellContext {
   authIdentity: string;
   currentLanguage: SupportedLanguage;
   languageActions: ReturnType<typeof useLanguageManagement>["languageActions"];
-  nativeLanguage?: SupportedLanguage;
+  nativeLanguage?: SupportedNativeLanguage;
   signOutAction: ReactNode;
 }
 

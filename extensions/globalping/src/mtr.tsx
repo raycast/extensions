@@ -12,6 +12,7 @@ import {
   formatProbeListTitle,
   formatProbeSubtitle,
   getProbeFlagIcon,
+  getResultFailureLabel,
 } from "./utils/formatters";
 import { getProbeLimitPreference } from "./utils/preferences";
 import { createMtrQuicklink } from "./utils/quicklinks";
@@ -151,7 +152,7 @@ function ProbeDetail({ probeResult, target }: { probeResult: ProbeResult; target
   const result = probeResult.result as MtrResult;
   const probe = probeResult.probe;
   const label = formatProbeLabel(probe);
-  const failed = result.status === "failed" || result.status === "offline";
+  const failureLabel = getResultFailureLabel(result);
   const inProgress = result.status === "in-progress";
   const hops = result.hops ?? [];
   const lastHop = hops[hops.length - 1];
@@ -161,16 +162,16 @@ function ProbeDetail({ probeResult, target }: { probeResult: ProbeResult; target
 
   return (
     <List.Item.Detail
-      markdown={failed ? undefined : inProgress ? (hopMarkdown ?? "*Running MTR…*") : hopMarkdown}
+      markdown={failureLabel !== undefined ? undefined : inProgress ? (hopMarkdown ?? "*Running MTR…*") : hopMarkdown}
       metadata={
         <List.Item.Detail.Metadata>
           <List.Item.Detail.Metadata.Label title="Target" text={target} />
           <List.Item.Detail.Metadata.Label title="Location" text={label} icon={getProbeFlagIcon(probe)} />
           <List.Item.Detail.Metadata.Label title="Network" text={formatProbeSubtitle(probe)} />
           <List.Item.Detail.Metadata.Separator />
-          {failed ? (
+          {failureLabel !== undefined ? (
             <>
-              <List.Item.Detail.Metadata.Label title="Status" text={{ value: "Failed", color: Color.Red }} />
+              <List.Item.Detail.Metadata.Label title="Status" text={{ value: failureLabel, color: Color.Red }} />
               <List.Item.Detail.Metadata.Label title="Result" text={getMtrFailureMessage(result)} />
             </>
           ) : inProgress ? (
@@ -355,7 +356,7 @@ function MtrCommand({
         const result = probeResult.result as MtrResult;
         const label = formatProbeListTitle(probeResult.probe);
         const isFinished = result.status !== "in-progress";
-        const failed = result.status === "failed" || result.status === "offline";
+        const failureLabel = getResultFailureLabel(result);
         const hopCount = result.hops?.length ?? 0;
         const lastHopAvg = result.hops?.[result.hops.length - 1]?.stats?.avg;
 
@@ -367,11 +368,11 @@ function MtrCommand({
             title={label}
             accessories={
               isFinished
-                ? failed
+                ? failureLabel !== undefined
                   ? [
                       {
                         icon: { source: Icon.XMarkCircle, tintColor: Color.Red },
-                        text: "Failed",
+                        text: failureLabel,
                         tooltip: getMtrFailureMessage(result),
                       },
                     ]

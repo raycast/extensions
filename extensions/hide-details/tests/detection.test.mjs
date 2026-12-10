@@ -59,6 +59,14 @@ const lines = [
   "Invoice 2024-05-11 total 12.50",
   "Phone 555 0132 and IP 10.1.1.1",
   "No sensitive details here",
+  "Password: correct horse battery staple",
+  "Password hunter2",
+  "Passwort: geheim",
+  "Mot de passe: valeur",
+  "passwd abc123",
+  "pwd: xyz789",
+  "Password",
+  "value-on-next-line",
   "Zahlung an Müller 4111 1111 1111 1111 ✓",
   "Call 0044 20 7946 0958 now",
 ];
@@ -66,19 +74,55 @@ const lines = [
 test("Windows text classification matches the macOS Swift rules", () => {
   const swift = JSON.parse(execFileSync(binary, { input: lines.join("\n") + "\n", encoding: "utf8" }));
   assert.equal(swift.length, lines.length);
-  lines.forEach((text, index) => {
-    const box = { x: 10, y: 10, width: 100, height: 20 };
-    const { hits } = detection.classify([{ text, box, custom: false }], [], {
+  const { hits } = detection.classify(
+    lines.map((text, index) => ({
+      text,
+      box: { x: 10, y: index * 10, width: 100, height: 5 },
+      custom: false,
+    })),
+    [],
+    {
       categories: new Set(["email", "phone", "card", "secret", "ip", "name"]),
       extraWords: [],
       padding: 0,
       width: 200,
-      height: 200,
-    });
-    const found = new Set(hits.map((hit) => hit.kind));
+      height: lines.length * 10,
+    },
+  );
+  lines.forEach((text, index) => {
+    const found = new Set(hits.filter((hit) => hit.box.y === index * 10).map((hit) => hit.kind));
     const typescript = Object.fromEntries(Object.keys(swift[index]).map((kind) => [kind, found.has(kind)]));
     assert.deepEqual(typescript, swift[index], text);
   });
+});
+
+test("macOS OCR reads slightly offset boxes on the same row left to right", () => {
+  execFileSync(binary, ["--ocr-order"]);
+});
+
+test("password labels mark inline and following OCR values as secrets", () => {
+  assert.deepEqual(
+    detection.passwordSecretFlags([
+      "Password: inline",
+      "Passwort geheim",
+      "Mot de passe: valeur",
+      "passwd abc123",
+      "pwd: xyz789",
+      "Password",
+      "",
+      "next-line-value",
+      "ordinary text",
+    ]),
+    [true, true, true, true, true, false, false, true, false],
+  );
+  assert.deepEqual(
+    detection.passwordSecretFlags(["Mot de passe :", "hunter2", "ordinary text"]),
+    [false, true, false],
+  );
+  assert.deepEqual(
+    detection.passwordSecretFlags(["Password :", "secret-value"]),
+    [false, true],
+  );
 });
 
 test("Windows classification pads, clamps, and merges regions like Swift", () => {

@@ -174,7 +174,7 @@ export default function Game2048() {
 
         svg += `
         <rect x="${(30 + 213) * j + 30 + 625}" y="${(30 + 213) * i + 30}" width="213" height="213" fill="${
-          square === "" ? "#CCC1B4" : colors[square]?.tile ?? "#3C3A31"
+          square === "" ? "#CCC1B4" : (colors[square]?.tile ?? "#3C3A31")
         }" rx="20" />
         ${
           square === ""

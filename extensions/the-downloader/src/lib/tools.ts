@@ -76,7 +76,7 @@ export type ToolInfo = { name: string; purpose: string; homepage: string };
 export const TOOL_INFO: Record<ToolId, ToolInfo> = {
   "yt-dlp": {
     name: "yt-dlp",
-    purpose: "Downloads video and audio from YouTube and 1,000+ sites",
+    purpose: "Downloads video and audio from supported sites",
     homepage: "https://github.com/yt-dlp/yt-dlp",
   },
   ffmpeg: {
@@ -91,7 +91,7 @@ export const TOOL_INFO: Record<ToolId, ToolInfo> = {
   },
   deno: {
     name: "Deno",
-    purpose: "Runs the JavaScript yt-dlp needs for YouTube",
+    purpose: "Provides the JavaScript runtime used by yt-dlp",
     homepage: "https://deno.com",
   },
   monolith: {

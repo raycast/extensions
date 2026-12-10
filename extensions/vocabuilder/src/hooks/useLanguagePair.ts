@@ -3,7 +3,7 @@ import { getLanguagePair, LanguagePair, storageKeyPrefix } from "../lib/language
 import { getActiveLanguagePair, parseLanguagePairValue, setActiveLanguagePairValue } from "../lib/languageSession";
 
 type Result = {
-  selectPairValue: (value: string) => Promise<LanguagePair | null>;
+  selectPairValue: (value: string, signal?: AbortSignal) => Promise<LanguagePair | null>;
 } & (
   | {
       pair: LanguagePair;
@@ -71,11 +71,11 @@ export function useLanguagePair(initialPair?: LanguagePair): Result {
     };
   }, [initialPairKey, preferencePairKey]);
 
-  const selectPairValue = useCallback(async (value: string): Promise<LanguagePair | null> => {
-    const selected = await setActiveLanguagePairValue(value);
-    if (selected) setPair(selected);
-    return selected;
-  }, []);
+  const selectPairValue = useCallback(
+    (value: string, signal?: AbortSignal): Promise<LanguagePair | null> =>
+      setActiveLanguagePairValue(value, { signal, onSelect: setPair, current: pair }),
+    [pair],
+  );
 
   if (!preferenceResult.pair || !pair) {
     return {
