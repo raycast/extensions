@@ -51,6 +51,8 @@ export type FormatAmountOptions = {
   signDisplay?: boolean;
   /** Compact notation for widgets, e.g. "CHF 12.4K". Default false. */
   compact?: boolean;
+  /** Leave out a zero fraction, e.g. "CHF 49" for 4900 CHF but "CHF 49.90" for 4990. Default false. */
+  trimZeroFraction?: boolean;
   /** Locale for formatting. Defaults to the runtime's locale. */
   locale?: string;
 };
@@ -64,7 +66,7 @@ export const formatAmount = (amount: number, currency: string, options: FormatAm
   const exponent = getCurrencyExponent(currency);
   const value = toMajorUnits(amount, currency);
   const base: Intl.NumberFormatOptions = {
-    minimumFractionDigits: options.compact ? 0 : exponent,
+    minimumFractionDigits: options.compact || (options.trimZeroFraction && Number.isInteger(value)) ? 0 : exponent,
     maximumFractionDigits: options.compact ? 1 : exponent,
     signDisplay: options.signDisplay ? "exceptZero" : "auto",
     notation: options.compact ? "compact" : "standard",

@@ -44,6 +44,13 @@ describe("formatAmount", () => {
     expect(formatAmount(0, "usd", { locale: L })).toBe("$0.00");
     expect(formatAmount(-500, "usd", { locale: L })).toBe("-$5.00");
   });
+  it("leaves out a zero fraction only when asked and only when it is zero", () => {
+    expect(formatAmount(4900, "usd", { locale: L, trimZeroFraction: true })).toBe("$49");
+    expect(formatAmount(4990, "usd", { locale: L, trimZeroFraction: true })).toBe("$49.90");
+    expect(formatAmount(4905, "usd", { locale: L, trimZeroFraction: true })).toBe("$49.05");
+    expect(formatAmount(12000, "kwd", { locale: L, trimZeroFraction: true }).replace(/\s/g, " ")).toBe("KWD 12");
+    expect(formatAmount(4900, "usd", { locale: L })).toBe("$49.00");
+  });
   it("does not divide zero-decimal currencies by 100", () => {
     expect(formatAmount(1000, "jpy", { locale: L })).toBe("¥1,000");
   });

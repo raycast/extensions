@@ -2,7 +2,6 @@ import type Stripe from "stripe";
 import { formatAmount } from "@src/lib/money";
 import { redactSecrets } from "@src/lib/redact-secrets";
 import { toChargeViewModel, type ChargeSource } from "@src/lib/mappers/charges";
-import { WIDGET_MAX_ITEMS } from "@src/lib/widgets/constants";
 import { classifyWidgetError } from "@src/lib/widgets/errors";
 import type { ListPage } from "@src/lib/widgets/list";
 import { hasFields, isArrayOf } from "@src/lib/widgets/scoped-cache";
@@ -21,6 +20,9 @@ import { formatDayMonth, getLocalTimeZone, wallClock } from "@src/lib/widgets/ti
 
 /** The fields of a `Stripe.Charge` the widget reads. Any `Stripe.Charge` satisfies it. */
 export type RecentChargeSource = ChargeSource & Pick<Stripe.Charge, "receipt_email">;
+
+/** Payments the card shows: few enough that every row has room for its amount and customer. */
+export const RECENT_PAYMENTS_MAX_ITEMS = 3;
 
 export type RecentPaymentsClient = {
   charges: { list(params: Stripe.ChargeListParams): Promise<ListPage<RecentChargeSource>> };
@@ -42,6 +44,8 @@ export type RecentPayment = {
   statusLabel: string;
   /** Customer name or email, billing name or email, receipt email, else a short description. */
   customer?: string;
+  /** What `customer` is, so the card can shorten it: a person's name, an email, or a description. */
+  customerKind?: CustomerKind;
   /** "Visa •••• 4242": brand and last four digits only. */
   card?: string;
   /** Below the Dashboard's base URL: the payment intent's page, else the charge's. */
@@ -79,15 +83,39 @@ const customerName = (customer: RecentChargeSource["customer"]): string | undefi
   return clean(c.name) ?? clean(c.email);
 };
 
-export const describeCustomer = (charge: RecentChargeSource): string | undefined => {
+export type CustomerKind = "name" | "email" | "description";
+
+const isEmail = (text: string) => /^[^\s@]+@[^\s@]+$/.test(text);
+
+/** Who paid, and what kind of text that is. */
+export const describeCustomerWithKind = (
+  charge: RecentChargeSource,
+): { text: string; kind: CustomerKind } | undefined => {
+  const named = customerName(charge.customer) ?? clean(charge.billing_details?.name);
+  if (named) return { text: named, kind: isEmail(named) ? "email" : "name" };
+  const email = clean(charge.billing_details?.email) ?? clean(charge.receipt_email);
+  if (email) return { text: email, kind: "email" };
   const description = clean(charge.description);
-  return (
-    customerName(charge.customer) ??
-    clean(charge.billing_details?.name) ??
-    clean(charge.billing_details?.email) ??
-    clean(charge.receipt_email) ??
-    (description ? cut(description, MAX_DESCRIPTION_LENGTH) : undefined)
-  );
+  return description ? { text: cut(description, MAX_DESCRIPTION_LENGTH), kind: "description" } : undefined;
+};
+
+export const describeCustomer = (charge: RecentChargeSource): string | undefined =>
+  describeCustomerWithKind(charge)?.text;
+
+/** Longest shortened customer shown in a row. */
+export const MAX_SHORT_CUSTOMER_LENGTH = 16;
+
+/**
+ * The customer as a row shows it: "Lena Müller" → "Lena M.", "lena@example.com" → "lena", a description cut short.
+ * The full text is in the status icon's tooltip.
+ */
+export const shortenCustomer = (text: string, kind: CustomerKind = "name"): string => {
+  if (kind === "email") return cut(text.split("@")[0], MAX_SHORT_CUSTOMER_LENGTH);
+  if (kind === "description") return cut(text, MAX_SHORT_CUSTOMER_LENGTH);
+  const words = text.split(/\s+/).filter(Boolean);
+  const last = words.length > 1 ? Array.from(words[words.length - 1])[0] : undefined;
+  const short = last && /\p{L}/u.test(last) ? `${words[0]} ${last.toUpperCase()}.` : text;
+  return cut(short, MAX_SHORT_CUSTOMER_LENGTH);
 };
 
 export const toRecentPayment = (charge: RecentChargeSource): RecentPayment => {
@@ -100,30 +128,33 @@ export const toRecentPayment = (charge: RecentChargeSource): RecentPayment => {
     created: charge.created,
     status,
     statusLabel: status === "uncaptured" ? `${view.iconTooltip} · Uncaptured` : view.iconTooltip,
-    customer: describeCustomer(charge),
+    ...(() => {
+      const customer = describeCustomerWithKind(charge);
+      return customer ? { customer: customer.text, customerKind: customer.kind } : {};
+    })(),
     card: view.card?.label || undefined,
     dashboardPath: view.dashboardPath,
   };
 };
 
 /**
- * The latest {@link WIDGET_MAX_ITEMS} charges, newest first, in one request. The customer is expanded; a restricted
+ * The latest {@link RECENT_PAYMENTS_MAX_ITEMS} charges, newest first, in one request. The customer is expanded; a restricted
  * key that may read charges but not customers gets a permission error for that, so the request is repeated once
  * without the expansion. Any other error is thrown.
  */
 export const loadRecentPayments = async (client: RecentPaymentsClient): Promise<RecentPayments> => {
   let page: ListPage<RecentChargeSource>;
   try {
-    page = await client.charges.list({ limit: WIDGET_MAX_ITEMS, expand: ["data.customer"] });
+    page = await client.charges.list({ limit: RECENT_PAYMENTS_MAX_ITEMS, expand: ["data.customer"] });
   } catch (error) {
     if (classifyWidgetError(error) !== "permission") throw error;
-    page = await client.charges.list({ limit: WIDGET_MAX_ITEMS });
+    page = await client.charges.list({ limit: RECENT_PAYMENTS_MAX_ITEMS });
   }
   const payments = page.data
     .map(toRecentPayment)
     // Stripe lists newest first; sort anyway (stable), so the card never depends on it.
     .sort((a, b) => b.created - a.created)
-    .slice(0, WIDGET_MAX_ITEMS);
+    .slice(0, RECENT_PAYMENTS_MAX_ITEMS);
   return { payments };
 };
 
@@ -192,7 +223,7 @@ export const formatExactTime = (createdSeconds: number, locale?: string, timeZon
 
 export type RecentPaymentItemView = {
   id: string;
-  /** The exact amount: it leads the row, so a narrow card cuts the customer, never the amount. */
+  /** The exact amount without a zero fraction ("CHF 49", "CHF 49.90"): it leads the row. */
   title: string;
   subtitle?: string;
   status: PaymentStatus;
@@ -221,7 +252,7 @@ export const recentPaymentItems = (
 ): RecentPaymentItemView[] => {
   const { target, now, updatedAt, refreshFailed, locale, timeZone } = options;
   const stale = getStaleProps({ updatedAt, widget: "recent-payments", label: target.label, now, refreshFailed });
-  return data.payments.slice(0, WIDGET_MAX_ITEMS).map((payment, index) => {
+  return data.payments.slice(0, RECENT_PAYMENTS_MAX_ITEMS).map((payment, index) => {
     const time = {
       text: formatRelativeTime(payment.created, now, locale, timeZone),
       tooltip: formatExactTime(payment.created, locale, timeZone),
@@ -235,10 +266,10 @@ export const recentPaymentItems = (
     };
     return {
       id: payment.id,
-      title: formatAmount(payment.amount, payment.currency),
-      subtitle: payment.customer,
+      title: formatAmount(payment.amount, payment.currency, { trimZeroFraction: true }),
+      subtitle: payment.customer && shortenCustomer(payment.customer, payment.customerKind),
       status: payment.status,
-      iconTooltip: [payment.statusLabel, payment.card].filter(Boolean).join(" · "),
+      iconTooltip: [payment.statusLabel, payment.customer, payment.card].filter(Boolean).join(" · "),
       accessories: index === 0 ? [context, time] : [time],
       dashboardPath: payment.dashboardPath,
     };

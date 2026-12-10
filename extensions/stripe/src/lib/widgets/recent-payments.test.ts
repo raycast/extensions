@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type Stripe from "stripe";
 import { formatAmount } from "@src/lib/money";
-import { WIDGET_MAX_ITEMS, WIDGET_INTERVALS } from "@src/lib/widgets/constants";
+import { WIDGET_INTERVALS } from "@src/lib/widgets/constants";
 import { NOW, NOW_S, HOUR } from "@src/lib/widgets/fixtures";
 import {
+  RECENT_PAYMENTS_MAX_ITEMS,
+  shortenCustomer,
   describeCustomer,
   formatRelativeTime,
   isRecentPayments,
@@ -107,6 +109,21 @@ describe("toRecentPayment status", () => {
   });
 });
 
+describe("shortenCustomer", () => {
+  it("shows a first name and last initial, an email's name part, or a cut description", () => {
+    expect(shortenCustomer("Lena Müller")).toBe("Lena M.");
+    expect(shortenCustomer("Anna Maria von Steiger")).toBe("Anna S.");
+    expect(shortenCustomer("Yuki")).toBe("Yuki");
+    expect(shortenCustomer("Lena Ölz")).toBe("Lena Ö.");
+    expect(shortenCustomer("Bäckerei Schulz")).toBe("Bäckerei S.");
+    expect(shortenCustomer("Max 2")).toBe("Max 2");
+    expect(shortenCustomer("Bartholomew-Alexander Smith")).toBe("Bartholomew-Ale…");
+    expect(shortenCustomer("lena.mueller@example.com", "email")).toBe("lena.mueller");
+    expect(shortenCustomer("Pro Plan, annual", "description")).toBe("Pro Plan, annual");
+    expect(shortenCustomer("Pro Plan, annual billing", "description")).toBe("Pro Plan, annua…");
+  });
+});
+
 describe("describeCustomer", () => {
   const billing = (name: string | null, email: string | null) => ({
     address: null,
@@ -146,20 +163,23 @@ describe("loadRecentPayments", () => {
     const middle = charge({ created: NOW_S - 2 * HOUR });
     const { client, calls } = fakeClient(() => [older, newest, middle]);
     const result = await loadRecentPayments(client);
-    expect(calls).toEqual([{ limit: WIDGET_MAX_ITEMS, expand: ["data.customer"] }]);
+    expect(calls).toEqual([{ limit: RECENT_PAYMENTS_MAX_ITEMS, expand: ["data.customer"] }]);
     expect(result.payments.map((p) => p.id)).toEqual([newest.id, middle.id, older.id]);
   });
 
   it("never returns more than the card can show", async () => {
     const { client } = fakeClient(() => Array.from({ length: 20 }, (_, i) => charge({ created: NOW_S - i })));
-    expect((await loadRecentPayments(client)).payments).toHaveLength(WIDGET_MAX_ITEMS);
+    expect((await loadRecentPayments(client)).payments).toHaveLength(RECENT_PAYMENTS_MAX_ITEMS);
   });
 
   it("retries without the expansion when the key may not read customers", async () => {
     const c = charge({ billing_details: { address: null, email: "b@x.ch", name: null, phone: null, tax_id: null } });
     const { client, calls } = fakeClient((params) => (params.expand ? permissionError() : [c]));
     const result = await loadRecentPayments(client);
-    expect(calls).toEqual([{ limit: WIDGET_MAX_ITEMS, expand: ["data.customer"] }, { limit: WIDGET_MAX_ITEMS }]);
+    expect(calls).toEqual([
+      { limit: RECENT_PAYMENTS_MAX_ITEMS, expand: ["data.customer"] },
+      { limit: RECENT_PAYMENTS_MAX_ITEMS },
+    ]);
     expect(result.payments[0].customer).toBe("b@x.ch");
   });
 
@@ -231,10 +251,10 @@ describe("recentPaymentItems", () => {
       }),
       charge({ amount: 980, currency: "jpy", created: NOW_S - 2 * HOUR }),
     ]);
-    expect(items[0].title).toBe(formatAmount(125000, "chf"));
-    expect(items[0].title.replace(/\s/g, " ")).toBe("CHF 1,250.00");
+    expect(items[0].title).toBe(formatAmount(125000, "chf", { trimZeroFraction: true }));
+    expect(items[0].title.replace(/\s/g, " ")).toBe("CHF 1,250");
     expect(items[0].subtitle).toBe("Lena");
-    expect(items[0].iconTooltip).toBe("Succeeded · Visa •••• 4242");
+    expect(items[0].iconTooltip).toBe("Succeeded · Lena · Visa •••• 4242");
     expect(items[0].accessories.map((a) => [a.kind, a.text])).toEqual([
       ["context", "Live"],
       ["time", "5m"],
@@ -261,7 +281,8 @@ describe("recentPaymentItems", () => {
       charge({ description: `Paid with ${fakeKey}` }),
       charge({ status: "failed", receipt_email: `${fakeKey}@x.ch` }),
     ]);
-    expect(items[0].subtitle).toBe("Paid with [redacted key]");
+    expect(items[0].subtitle).toBe("Paid with [reda…");
+    expect(items[0].iconTooltip).toContain("Paid with [redacted key]");
     const { client } = fakeClient(() => [charge()]);
     const cached = JSON.stringify(await loadRecentPayments(client));
     for (const text of [JSON.stringify(items), cached]) {
