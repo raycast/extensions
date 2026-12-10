@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Update HappyHorse artwork] - 2026-12-10
+
+- Use the favicon from the official HappyHorse website for the HappyHorse registry card.
+
 ## [Add WarpSearch MCP Server] - 2026-12-10
 
 - Add WarpSearch to the official registry: serverless full-text, vector and hybrid search for apps, RAG and agents. Hosted Streamable HTTP server at https://api.warpsearch.io/mcp with a Bearer API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
