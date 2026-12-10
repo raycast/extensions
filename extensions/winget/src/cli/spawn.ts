@@ -614,9 +614,31 @@ async function runWingetUpgradeBatchElevated(
     }
   };
 
-  const flushEvents = () => {
+  const recordCallbackFailure = (error: unknown) => {
+    if (callbackError === null) {
+      callbackError = error;
+    }
+    requestBatchStop();
+  };
+
+  const invokeChildPid = (pid: number | null) => {
+    try {
+      options.onChildPid?.(pid);
+    } catch (error) {
+      recordCallbackFailure(error);
+    }
+  };
+
+  const invokeHelperPid = (pid: number | null) => {
+    try {
+      options.onHelperPid?.(pid);
+    } catch (error) {
+      recordCallbackFailure(error);
+    }
+  };
+
+  const flushEvents = (): Promise<void> => {
     eventQueue = eventQueue
-      .catch(() => {})
       .then(async () => {
         let raw = "";
         try {
@@ -636,16 +658,15 @@ async function runWingetUpgradeBatchElevated(
                 try {
                   await options.onPackageStart?.(event.index);
                 } catch (error) {
-                  callbackError = error;
-                  requestBatchStop();
+                  recordCallbackFailure(error);
                 }
               }
               break;
             case "pid":
-              options.onChildPid?.(event.pid);
+              invokeChildPid(event.pid);
               break;
             case "done": {
-              options.onChildPid?.(null);
+              invokeChildPid(null);
               completedCount++;
               if (callbackError === null) {
                 let logText = "";
@@ -663,8 +684,7 @@ async function runWingetUpgradeBatchElevated(
                     usedForce: event.usedForce,
                   });
                 } catch (error) {
-                  callbackError = error;
-                  requestBatchStop();
+                  recordCallbackFailure(error);
                 }
               }
               break;
@@ -674,6 +694,9 @@ async function runWingetUpgradeBatchElevated(
               break;
           }
         }
+      })
+      .catch((error) => {
+        recordCallbackFailure(error);
       });
     return eventQueue;
   };
@@ -704,7 +727,7 @@ async function runWingetUpgradeBatchElevated(
             .match(/ELEVATED_PID=(\d+)/);
           if (match) {
             helperPidReported = true;
-            options.onHelperPid?.(Number.parseInt(match[1]!, 10));
+            invokeHelperPid(Number.parseInt(match[1]!, 10));
           }
         }
       });
@@ -724,8 +747,8 @@ async function runWingetUpgradeBatchElevated(
     });
 
     await flushEvents();
-    options.onChildPid?.(null);
-    options.onHelperPid?.(null);
+    invokeChildPid(null);
+    invokeHelperPid(null);
 
     if (callbackError !== null) {
       throw callbackError;
@@ -741,8 +764,16 @@ async function runWingetUpgradeBatchElevated(
       exitCode,
     };
   } finally {
-    options.onChildPid?.(null);
-    options.onHelperPid?.(null);
+    try {
+      options.onChildPid?.(null);
+    } catch {
+      // Best-effort PID cleanup
+    }
+    try {
+      options.onHelperPid?.(null);
+    } catch {
+      // Best-effort PID cleanup
+    }
     if (abortHandler) {
       options.signal?.removeEventListener("abort", abortHandler);
     }

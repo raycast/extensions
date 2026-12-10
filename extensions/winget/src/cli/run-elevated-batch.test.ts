@@ -193,4 +193,66 @@ describe("runWingetUpgradeBatchElevated", () => {
     expect(childPids).toContain(6666);
     expect(childPids.at(-1)).toBeNull();
   });
+
+  it("handles async callback rejections and pid callback throws without unhandled rejections", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => {
+      unhandled.push(reason);
+    };
+    process.on("unhandledRejection", onUnhandled);
+
+    let stopFlagObserved = false;
+    spawnMock.mockImplementation((_exe: string, args: string[]) => {
+      const child = createFakeChild();
+      queueMicrotask(() => {
+        const command = args.at(-1) ?? "";
+        const encodedMatch = command.match(/'-EncodedCommand',\s*'([A-Za-z0-9+/=]+)'/);
+        const decodedScript = Buffer.from(encodedMatch![1]!, "base64").toString("utf16le");
+        const manifestMatch = decodedScript.match(/\$ManifestPath = '([^']+)'/);
+        const manifest = JSON.parse(readFileSync(manifestMatch![1]!, "utf-8")) as {
+          eventsFile: string;
+          logsDir: string;
+          stopFile: string;
+        };
+        mkdirSync(manifest.logsDir, { recursive: true });
+        writeFileSync(
+          manifest.eventsFile,
+          [
+            JSON.stringify({ type: "batch_started" }),
+            JSON.stringify({ type: "starting", index: 0 }),
+            JSON.stringify({ type: "pid", index: 0, pid: 7777 }),
+            JSON.stringify({ type: "done", index: 0, exitCode: 0 }),
+          ].join("\n") + "\n",
+          "utf-8",
+        );
+
+        setTimeout(() => {
+          stopFlagObserved = existsSync(manifest.stopFile);
+          child.emit("close", 0);
+        }, 300);
+      });
+      return child;
+    });
+
+    try {
+      await expect(
+        runWingetUpgradeBatchElevated([{ id: "Pkg.Async", name: "Pkg Async", source: "winget" }], {
+          flags: ["--silent"],
+          onChildPid: (pid) => {
+            if (pid !== null) {
+              throw new Error("PID lock write failed");
+            }
+          },
+          onPackageResult: async () => {
+            await Promise.reject(new Error("Async result error"));
+          },
+        }),
+      ).rejects.toThrow("PID lock write failed");
+
+      expect(stopFlagObserved).toBe(true);
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
 });
