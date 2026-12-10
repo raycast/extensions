@@ -10,6 +10,7 @@ import {
   LocalStorage,
   Toast,
   getPreferenceValues,
+  LaunchProps,
   openExtensionPreferences,
   showHUD,
   showToast,
@@ -64,7 +65,7 @@ import {
 import { loadConfiguredHugeiconsApiKey } from "./lib/hugeicons-auth";
 import { copyPng, downloadPng, downloadSvg } from "./lib/icon-export";
 import { colorSvg, svgToDataUri, svgToJsx, svgToSvelte, svgToVue } from "./lib/icon-utils";
-import type { BookmarkFolder, HugeIcon, QuickActionPreference } from "./lib/types";
+import type { BookmarkFolder, BrowseLaunchContext, HugeIcon, QuickActionPreference } from "./lib/types";
 
 interface SearchErrorState {
   title: string;
@@ -812,12 +813,14 @@ function SearchResultActions({
   );
 }
 
-export default function Command() {
+export default function Command(props: LaunchProps<{ launchContext?: BrowseLaunchContext }>) {
   const { apiKey: preferenceApiKey, gridSize, defaultColor, quickAction } = getPreferenceValues<Preferences>();
+  // Set when another part of the extension, such as the widget, opens one icon's styles directly.
+  const launchIconName = props.launchContext?.iconName?.trim() || undefined;
 
   const [isLoadingSearch, setIsLoadingSearch] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
-  const [searchText, setSearchText] = useState("");
+  const [searchText, setSearchText] = useState(launchIconName ? "" : (props.fallbackText ?? ""));
   const [searchedText, setSearchedText] = useState("");
   const [iconMetas, setIconMetas] = useState<SearchResultMeta[]>([]);
   const [icons, setIcons] = useState<SearchResultIcon[]>([]);
@@ -1257,6 +1260,22 @@ export default function Command() {
       />
     );
   };
+
+  if (launchIconName) {
+    return (
+      <IconDetailView
+        iconName={launchIconName}
+        apiKey={resolvedApiKey}
+        selectedColor={selectedColor}
+        onColorChange={handleColorChange}
+        bookmarkFolders={bookmarkFolders}
+        onAddToFolder={addToFolder}
+        onRemoveFromFolder={removeFromFolder}
+        isInFolder={isInFolder}
+        onRefreshFolders={loadData}
+      />
+    );
+  }
 
   return (
     <Grid
