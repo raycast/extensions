@@ -9,10 +9,13 @@ import {
   openExtensionPreferences,
 } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
-import { actionStates, pipelineMenuRows } from "./azure/pipelines.ts";
+import { actionStates, pipelineMenuRows } from "./pipeline-state.ts";
 import { groupReviewsByRepository, matchesReviewVisibility } from "./azure/reviews.ts";
 import { newReviewBadge, reviewBadges } from "./review-votes.ts";
-import { statusIcon, useFavoriteRepositories, usePipelineVisibility, useReviewVisibility, useMonitor } from "./ui.tsx";
+import { useFavoriteRepositories } from "./hooks/use-favorite-repositories.ts";
+import { useMonitor } from "./hooks/use-monitor.ts";
+import { usePipelineVisibility, useReviewVisibility } from "./hooks/use-visibility.ts";
+import { statusIcon } from "./ui.tsx";
 
 export default function MenuBar() {
   const background = environment.launchType === LaunchType.Background;
