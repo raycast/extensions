@@ -15,7 +15,7 @@ import {
   type Memberships,
   type Review,
 } from "./azure/reviews.ts";
-import { pipelines, requestSignature, type PipelineData } from "./azure/pipelines.ts";
+import { pipelineActivityVersion, pipelines, requestSignature, type PipelineData } from "./azure/pipelines.ts";
 import { configure, digest, type EventKind, type Prefs, UserError } from "./config.ts";
 
 const approvalQueueVersion = 2;
@@ -370,6 +370,7 @@ export async function refresh(
     const overlapSince = options.reuseOverlappingRefreshSince ?? waitingSince;
     if (
       cached?.includesApprovedReviews &&
+      cached.snapshot.activityVersion === pipelineActivityVersion &&
       cached.snapshot.approvalQueueVersion === approvalQueueVersion &&
       cached.snapshot.reviews.every((pr) => pr.requiredChecks !== undefined) &&
       ((scheduled && elapsed >= 0 && elapsed < config.refreshMs) ||

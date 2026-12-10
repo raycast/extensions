@@ -162,12 +162,44 @@ export interface Memberships {
   groups: Identity[];
 }
 
-const reviewer = ref.extend({ vote: z.number().optional(), isRequired: z.boolean().optional() });
+const reviewer = ref.extend({
+  vote: z.number().optional(),
+  isRequired: z.boolean().optional(),
+  isContainer: z.boolean().optional(),
+});
 const repository = z.object({
   id: z.string(),
   name: z.string(),
-  project: z.object({ id: z.guid() }).nullish().catch(undefined),
+  project: z.object({ id: z.guid(), name: z.string().optional() }).nullish().catch(undefined),
 });
+
+export async function repositoryInventory(api: Azure) {
+  const projects = await mapBounded([api.config.project, ...api.config.prOnlyProjects], async (project) => {
+    try {
+      const entries = await api.list("git", "git/repositories", repository, { project, paging: "token" });
+      return {
+        repositories: entries.map((entry) => ({
+          id: normalizeId(entry.id),
+          name: entry.name,
+          project: entry.project?.name ?? project,
+        })),
+        notes: [],
+      };
+    } catch (error) {
+      if (!(error instanceof ApiError) || ![403, 404].includes(error.status)) throw error;
+      return {
+        repositories: [],
+        notes: [`Repositories in "${project}" are unavailable (HTTP ${error.status}). Check its name and access.`],
+      };
+    }
+  });
+  return {
+    repositories: [
+      ...new Map(projects.flatMap((project) => project.repositories).map((repo) => [repo.id, repo])).values(),
+    ].sort((a, b) => a.name.localeCompare(b.name) || a.project.localeCompare(b.project) || a.id.localeCompare(b.id)),
+    notes: projects.flatMap((project) => project.notes),
+  };
+}
 export const pullRequest = z.object({
   pullRequestId: z.number().int(),
   title: z.string(),
@@ -200,6 +232,7 @@ export interface Review {
   date: string;
   draft: boolean;
   assignments: Assignment[];
+  approvalVotes?: number[];
   url: string;
   policyTarget?: { projectId: string; pullRequestId: number };
   requiredChecks?: "failed" | "no-failures" | "unavailable";
@@ -211,7 +244,7 @@ export interface ReviewVisibility {
   hideFailedChecks?: boolean;
 }
 
-export function groupReviewsByRepository(reviews: readonly Review[]) {
+export function groupReviewsByRepository(reviews: readonly Review[], favorites: readonly string[] = []) {
   const repositories = new Map<string, { id: string; name: string; reviews: Review[] }>();
   for (const pr of reviews) {
     const id = normalizeId(pr.repositoryId);
@@ -219,7 +252,13 @@ export function groupReviewsByRepository(reviews: readonly Review[]) {
     if (group) group.reviews.push(pr);
     else repositories.set(id, { id, name: pr.repository, reviews: [pr] });
   }
-  return [...repositories.values()].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  const favoriteIds = new Set(favorites.map(normalizeId));
+  return [...repositories.values()].sort(
+    (a, b) =>
+      Number(favoriteIds.has(b.id)) - Number(favoriteIds.has(a.id)) ||
+      a.name.localeCompare(b.name) ||
+      a.id.localeCompare(b.id),
+  );
 }
 
 const personallyApproved = (assignment: Assignment) => assignment.kind === "direct" && assignment.vote >= 5;
@@ -227,7 +266,7 @@ export const needsReview = (pr: Review) => !pr.assignments.some(personallyApprov
 
 export function matchesReviewVisibility(
   pr: Review,
-  { includeDrafts, includeApproved, hideFailedChecks }: ReviewVisibility = {},
+  { includeDrafts, includeApproved = true, hideFailedChecks }: ReviewVisibility = {},
 ) {
   return (
     (includeDrafts || !pr.draft) &&
@@ -326,6 +365,9 @@ export function matchReviews(candidates: z.infer<typeof pullRequest>[], membersh
       date: pr.creationDate,
       draft: pr.isDraft ?? false,
       assignments: [...unique.values()],
+      approvalVotes: pr.reviewers.flatMap(({ vote, isContainer }) =>
+        !isContainer && vote !== undefined && vote >= 5 ? [vote] : [],
+      ),
       url: `${projectRoot}/_git/${segment(pr.repository.id)}/pullrequest/${pr.pullRequestId}`,
       ...(policyTarget && { policyTarget }),
     });

@@ -7,13 +7,16 @@ import {
   Icon,
   Keyboard,
   List,
+  LocalStorage,
   open,
   openExtensionPreferences,
 } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { actionStates, type PipelineRow } from "./azure/pipelines.ts";
-import { needsReview, type Review, type ReviewVisibility } from "./azure/reviews.ts";
+import { z } from "zod";
+import { actionStates, activePipeline, type PipelineRow } from "./azure/pipelines.ts";
+import { needsReview, normalizeId, type Review, type ReviewVisibility } from "./azure/reviews.ts";
+import { configure, digest, UserError } from "./config.ts";
 import { demoSnapshot } from "./demo.ts";
 import { acknowledgeNewReviews, expireNewReviews, readCachedSnapshot, refresh, type Result } from "./monitor.ts";
 import { notify } from "./refresh-feedback.ts";
@@ -129,7 +132,7 @@ const reviewVisibilityFilters = [
   {
     key: "includeApproved",
     label: "Pull Requests I Approved",
-    cacheKey: "include-approved-pull-requests",
+    cacheKey: "include-approved-pull-requests-v2",
     showWhenEnabled: true,
   },
   {
@@ -143,7 +146,10 @@ const reviewVisibilityFilters = [
 export function useReviewVisibility(readiness?: string, clearReadiness?: () => void) {
   const [saved, setSaved] = useState<ReviewVisibility>(() =>
     Object.fromEntries(
-      reviewVisibilityFilters.map(({ key, cacheKey }) => [key, displayCache.get(cacheKey) === "true"]),
+      reviewVisibilityFilters.map(({ key, cacheKey }) => {
+        const value = displayCache.get(cacheKey);
+        return [key, value === undefined ? key === "includeApproved" : value === "true"];
+      }),
     ),
   );
   const visibility = {
@@ -161,6 +167,74 @@ export function useReviewVisibility(readiness?: string, clearReadiness?: () => v
     },
   }));
   return { visibility, toggles };
+}
+
+export function usePipelineVisibility() {
+  const key = "include-approved-pipelines";
+  const [includeApproved, setIncludeApproved] = useState(() => displayCache.get(key) !== "false");
+  return {
+    includeApproved,
+    toggle: {
+      key,
+      title: `${includeApproved ? "Hide" : "Show"} Pipelines I Approved`,
+      onAction: () => {
+        displayCache.set(key, String(!includeApproved));
+        setIncludeApproved(!includeApproved);
+      },
+    },
+  };
+}
+
+async function readFavorites(key: string) {
+  const stored = await LocalStorage.getItem<string>(key);
+  if (stored === undefined) {
+    const repository = environment.isDevelopment && demoSnapshot?.reviews[0]?.repositoryId;
+    return repository ? [normalizeId(repository)] : [];
+  }
+  const parsed = z.array(z.string().min(1)).safeParse(JSON.parse(stored));
+  if (!parsed.success) throw new UserError("Saved favorite repositories could not be read.");
+  return [...new Set(parsed.data.map(normalizeId))];
+}
+
+export function useFavoriteRepositories() {
+  const queue = useRef(Promise.resolve());
+  const [saving, setSaving] = useState(0);
+  const { data, error, isLoading, revalidate } = usePromise(
+    async () => {
+      const config = configure(getPreferenceValues<Preferences>());
+      const key = `favorite-repositories:${digest(JSON.stringify([config.platform, config.hosts.core.toLowerCase()]))}`;
+      return { key, favorites: await readFavorites(key) };
+    },
+    [],
+    { onError: () => {} },
+  );
+  function toggle(id: string) {
+    setSaving((count) => count + 1);
+    const save = async () => {
+      try {
+        if (!data) throw new UserError("Wait for favorite repositories to load, then try again.");
+        const key = normalizeId(id);
+        const favorites = await readFavorites(data.key);
+        const next = favorites.includes(key) ? favorites.filter((favorite) => favorite !== key) : [...favorites, key];
+        await LocalStorage.setItem(data.key, JSON.stringify(next));
+        await revalidate();
+      } catch (error) {
+        await showFailureToast(error, { title: "Could Not Save Favorite Repository" });
+      } finally {
+        setSaving((count) => count - 1);
+      }
+    };
+    queue.current = queue.current.then(save, save);
+    return queue.current;
+  }
+  return {
+    favorites: data?.favorites ?? [],
+    loading: isLoading || saving > 0,
+    ready: Boolean(data) && !error,
+    problem: error ? "Could not load favorite repositories. Try reopening this view." : undefined,
+    toggle,
+    reload: revalidate,
+  };
 }
 
 const allAges = ["Last 24 Hours", "Last 7 Days", "Last 30 Days", "Older Than 30 Days"];
@@ -251,7 +325,9 @@ export function CoreActions({ run, project, reset }: { run: () => void; project?
 }
 
 export function statusIcon(row: PipelineRow) {
-  if (actionStates.has(row.state)) return Icon.Bell;
+  if (actionStates.has(row.state)) return "🔔";
+  if (row.approvedByMe) return "✅";
+  if (activePipeline(row)) return "🕒";
   if (row.state === "Failed" || row.state === "Partially Succeeded") return Icon.ExclamationMark;
   if (row.state === "Succeeded") return Icon.CheckCircle;
   if (row.state === "Canceled") return Icon.XMarkCircle;
