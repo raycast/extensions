@@ -2,7 +2,7 @@
 
 A native Raycast widget for your ChatGPT credit balance, plan allowance, and reset countdown. It appears above the results whenever you open Raycast with an empty search field.
 
-![Three Root Search widget styles with sample data](media/root-search-widget.png)
+![Weekly allowance, reset countdown, credit balance, and session tokens across two pages in Raycast](media/usage-readings.png)
 
 ## What you see
 
@@ -13,9 +13,11 @@ A native Raycast widget for your ChatGPT credit balance, plan allowance, and res
 | **Credits left**               | The credit balance reported by ChatGPT for the active account or workspace.                                                 |
 | **Session tokens**             | Cumulative tokens reported for that conversation. This includes repeated input across model requests.                       |
 
-Use two-thirds width or larger to see the primary allowance, reset countdown, and credit balance together in **Nested Rings** or **Numbers Only**. You can also page through readings with **⌘⇧↑** and **⌘⇧↓**.
+Use two-thirds width or larger to see the primary allowance, reset countdown, and credit balance together in **Nested Rings** or **Numbers Only**. A half-width card shows the allowance and reset countdown on the first page. With these sample data, the second page shows the credit balance and session tokens. Use **⌘⇧↑** and **⌘⇧↓** to switch pages.
 
 In **Configure Widget**, use **Indicator Style** to switch between **Nested Rings**, **Dials**, and **Numbers Only**. **Accent Color** sets a pair of neighboring shades for the rings and dials. Dials show whole percentages and a short reset countdown. Hover for the exact reset time, or open the dashboard for credit usage and the latest session token total.
+
+![Three Root Search widget styles with sample data](media/root-search-widget.png)
 
 ## Open the dashboard
 
