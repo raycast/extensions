@@ -7,6 +7,8 @@ const STORAGE_PREFIX = MOCK_API ? "mock:" : "";
 
 export const STORAGE_KEYS = {
   clientInfo: `${STORAGE_PREFIX}clientInfo`,
+  /** Held while `fetchClientInfo` requests the accounts (see `withStorageLock`). */
+  clientInfoLock: `${STORAGE_PREFIX}clientInfo:lock`,
   rates: `${STORAGE_PREFIX}rates`,
   pinnedAccounts: `${STORAGE_PREFIX}pinnedAccounts`,
   pinnedRates: `${STORAGE_PREFIX}pinnedRates`,

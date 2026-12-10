@@ -78,9 +78,17 @@ export default function BudgetProgress() {
   const tokenError = getTokenError(error);
   // Without a token monobank accepts, cached budgets can't be confirmed to belong to the user.
   const data = !tokenError && loaded?.scope === scope ? loaded : undefined;
-  const sync = data ? getSyncProps(data) : {};
-  // Without accounts to count, every budget would read as nothing spent.
-  const budgets = data?.hasAccounts ? data.budgets : [];
+  const freshness = data ? getSyncProps(data) : {};
+  // Without accounts to count, or before any of them was synced, every budget would read as nothing spent.
+  const hasNoHistory = !!data?.hasAccounts && !data.syncedAt;
+  const budgets = data?.hasAccounts && !hasNoHistory ? data.budgets : [];
+
+  function getEmpty() {
+    if (!data?.budgets.length) return { title: "No Budgets", subtitle: "Create one in Show Budgets" };
+    if (hasNoHistory) return { title: "No Statement History Yet", subtitle: "Sync statements to see your budgets" };
+    return { title: "No Budget Accounts", subtitle: "Choose them in Show Budgets" };
+  }
+  const sync = <Action title="Sync Statements" icon={Icon.ArrowClockwise} onAction={syncStatements} />;
 
   return (
     <Widget.Gauges
@@ -88,8 +96,9 @@ export default function BudgetProgress() {
       isLoading={isLoading}
       actions={
         <WidgetActions tokenError={tokenError} revalidate={revalidate}>
+          {hasNoHistory && sync}
           <OpenCommandAction title="Open Budgets" command="budgets" />
-          <Action title="Sync Statements" icon={Icon.ArrowClockwise} onAction={syncStatements} />
+          {!hasNoHistory && sync}
         </WidgetActions>
       }
     >
@@ -98,9 +107,7 @@ export default function BudgetProgress() {
           tokenError,
           hasFailed: !!error && !data,
           failedTitle: "Couldn't Load Budgets",
-          empty: data?.budgets.length
-            ? { title: "No Budget Accounts", subtitle: "Choose them in Show Budgets" }
-            : { title: "No Budgets", subtitle: "Create one in Show Budgets" },
+          empty: getEmpty(),
         })}
       />
       {budgets.map((budget) => {
@@ -118,7 +125,7 @@ export default function BudgetProgress() {
             fraction={Math.min(budget.ratio, 1)}
             subtitle={`${budget.spentOfLimit} · ${left}`}
             color={budgetStatusColors[budget.status]}
-            {...sync}
+            {...freshness}
             actions={
               <ActionPanel>
                 <OpenCommandAction title="Open Budgets" command="budgets" />

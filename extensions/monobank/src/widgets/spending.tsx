@@ -89,7 +89,8 @@ export default function Spending() {
   const tokenError = getTokenError(error);
   // Without a token monobank accepts, cached totals can't be confirmed to belong to the user.
   const data = !tokenError && loaded?.scope === scope ? loaded : undefined;
-  // Nothing was ever synced, or no account is switched on: zeros would read as a month without spending.
+  // No account is switched on, or none of them was ever synced: zeros would read as a month without spending.
+  // With only some synced, their totals show, marked as out of date.
   const isEmpty = !data?.hasAccounts || !data.syncedAt;
 
   return (

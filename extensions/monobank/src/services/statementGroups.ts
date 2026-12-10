@@ -55,12 +55,14 @@ export async function readStatementGroups<T extends AccountOrJar>(
 }
 
 /**
- * How up to date `groups` are: the least recent sync among them (unix milliseconds, 0 when one was never synced),
- * and whether any misses transactions of the period.
+ * How up to date `groups` are: the least recent sync among the accounts that were synced (unix milliseconds, 0 when
+ * none ever was), and whether any misses transactions of the period. An account never synced misses all of them,
+ * so it makes the groups partial rather than hiding what the others have.
  */
 export function getGroupsFreshness(groups: AccountStatementGroup<AccountOrJar>[]) {
+  const synced = groups.map((group) => group.syncedAt).filter((syncedAt) => syncedAt > 0);
   return {
-    syncedAt: groups.length ? Math.min(...groups.map((group) => group.syncedAt)) : 0,
+    syncedAt: synced.length ? Math.min(...synced) : 0,
     isPartial: groups.some((group) => group.incomplete),
   };
 }

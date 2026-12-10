@@ -13,6 +13,7 @@ import {
   formatPerPerson,
   formatPlainAmount,
   formatShortAmount,
+  formatSyncTime,
 } from "../utils";
 
 /**
@@ -47,6 +48,13 @@ export default function UpcomingSubscriptions() {
   const showsCard = new Set(data?.subscriptions.map((subscription) => subscription.accountId)).size > 1;
   const hasNoHistory = !!data && !data.hasHistory;
 
+  // The dates are only as right as the history: a charge made since the last sync still shows as expected. A list
+  // has nothing to mark as out of date, so each date's tooltip says how old the history is.
+  const history = data?.isPartial
+    ? "history still loading"
+    : `statements ${formatSyncTime(data?.oldestSyncedAt ?? 0, now)}`;
+  const sync = <Action title="Sync Statements" icon={Icon.ArrowClockwise} onAction={syncStatements} />;
+
   function getEmpty() {
     if (hasNoHistory) return { title: "No Statement History Yet", subtitle: "Sync statements to find subscriptions" };
     if (data?.subscriptions.length) return { title: "No Upcoming Charges" };
@@ -59,8 +67,9 @@ export default function UpcomingSubscriptions() {
       isLoading={isLoading}
       actions={
         <WidgetActions tokenError={tokenError} revalidate={revalidate}>
-          {hasNoHistory && <Action title="Sync Statements" icon={Icon.ArrowClockwise} onAction={syncStatements} />}
+          {hasNoHistory && sync}
           <OpenCommandAction title="Open Subscriptions" command="subscriptions" />
+          {!!data && !hasNoHistory && sync}
         </WidgetActions>
       }
     >
@@ -94,7 +103,7 @@ export default function UpcomingSubscriptions() {
                 text: formatShortAmount(subscription.amount, subscription.currency),
                 tooltip: details.filter(Boolean).join(" · "),
               },
-              { text: when, tooltip: fullWhen === when ? undefined : fullWhen },
+              { text: when, tooltip: `${fullWhen} · ${history}` },
             ]}
             actions={
               <ActionPanel>

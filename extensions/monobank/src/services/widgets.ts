@@ -55,8 +55,9 @@ export function getStaleProps(
 
 /**
  * The same for what's counted from the stored statements, which a widget can't update itself: out of date when a
- * statement wasn't synced today, which "Sync Statements" does once a day, or misses a part of the period. The
- * tooltip always says when the least recently synced one was updated (`syncedAt`, unix milliseconds, 0 for never).
+ * statement wasn't synced today, which "Sync Statements" does once a day, or misses a part of the period, e.g. of
+ * an account not synced yet. The tooltip always says when the least recently synced one was updated (`syncedAt`,
+ * unix milliseconds, 0 when none was: see `getGroupsFreshness`).
  */
 export function getSyncProps(freshness: { syncedAt: number; isPartial: boolean }, now = new Date()) {
   const { syncedAt, isPartial } = freshness;
