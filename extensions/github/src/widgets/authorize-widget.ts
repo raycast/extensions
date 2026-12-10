@@ -1,6 +1,7 @@
 import { OAuthService } from "@raycast/utils";
 
-import { WidgetSetupRequired } from "./use-widget-data";
+/** The user has to sign in from the widget before it can load data. */
+export class WidgetSetupRequired extends Error {}
 
 /** Explicit sign-in uses the normal authorization view, without launching a command. */
 export async function signInWidget(service: OAuthService) {
@@ -11,7 +12,7 @@ export async function signInWidget(service: OAuthService) {
 }
 
 /** Refresh an existing login without ever opening an authorization prompt in the background. */
-export async function authorizeWidget(service: OAuthService, signal: AbortSignal) {
+export async function authorizeWidget(service: OAuthService, signal?: AbortSignal) {
   if (service.personalAccessToken) {
     service.onAuthorize?.({ token: service.personalAccessToken, type: "personal" });
     return;

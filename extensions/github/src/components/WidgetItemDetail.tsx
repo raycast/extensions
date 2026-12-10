@@ -18,8 +18,8 @@ export default function WidgetItemDetail({ nodeId, pullRequest = false }: { node
     [nodeId, pullRequest],
   );
 
-  if (data?.pullRequest) return <PullRequestDetail initialPullRequest={data.pullRequest} />;
-  if (data?.issue) return <IssueDetail initialIssue={data.issue} />;
+  if (data?.pullRequest) return <PullRequestDetail initialPullRequest={data.pullRequest} isRoot />;
+  if (data?.issue) return <IssueDetail initialIssue={data.issue} isRoot />;
   return (
     <Detail
       isLoading={isLoading}

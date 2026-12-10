@@ -1,14 +1,40 @@
 import { Action, ActionPanel, Icon, Widget, open } from "@raycast/api";
+import { useCachedPromise } from "@raycast/utils";
+import { useEffect } from "react";
 
-import { loadSpotifyPlayback, type PlaybackCommand } from "./system-playback";
+import { findCatalogArtwork, loadSpotifyPlayback, WidgetSetupRequired } from "./spotify-playback";
 import { togglePlayback } from "../togglePlayPause";
 import { runSpotifyScript, SpotifyScriptType } from "../helpers/script";
-import { WidgetSetupRequired, useWidgetData } from "./use-widget-data";
+
+type PlaybackCommand = "toggle-play-pause" | "next-track" | "previous-track";
 
 const spotifyIcon = "extension-icon.png";
 
 export default function SpotifyPlayerWidget() {
-  const { data: playback, error, refresh, isLoading } = useWidgetData("spotify-player-v1", loadSpotifyPlayback, 2_000);
+  const {
+    data: playback,
+    error,
+    isLoading,
+    revalidate,
+  } = useCachedPromise(loadSpotifyPlayback, [], {
+    keepPreviousData: true,
+    // Widgets can't show a toast on their own, so the card shows the error instead.
+    onError: () => {},
+  });
+  // Only search the catalog when Spotify has no artwork for the track. It stays out of `isLoading`, so a slow
+  // search never holds back play/pause changes.
+  const { data: catalogArtwork } = useCachedPromise(
+    findCatalogArtwork,
+    [playback?.media.title ?? "", playback?.media.artist, playback?.album],
+    { execute: Boolean(playback && !playback.media.artwork), onError: () => {} },
+  );
+
+  // Raycast keeps the widget running while its card is visible, so follow playback while it's on screen.
+  useEffect(() => {
+    const timer = setInterval(revalidate, 2_000);
+    return () => clearInterval(timer);
+  }, [revalidate]);
+
   const perform = async (command: PlaybackCommand) => {
     try {
       if (command === "toggle-play-pause" && !playback) await runSpotifyScript(SpotifyScriptType.Play);
@@ -18,7 +44,7 @@ export default function SpotifyPlayerWidget() {
           command === "next-track" ? SpotifyScriptType.NextTrack : SpotifyScriptType.PreviousTrack,
         );
     } finally {
-      await refresh();
+      await revalidate();
     }
   };
   const actions = (
@@ -50,17 +76,15 @@ export default function SpotifyPlayerWidget() {
             }}
             onAction={() => perform("previous-track")}
           />
-          {playback.appPath && (
-            <Action
-              title={`Open ${playback.appName}`}
-              icon={{ fileIcon: playback.appPath }}
-              onAction={() => open(playback.appPath!)}
-            />
-          )}
+          <Action
+            title={`Open ${playback.appName}`}
+            icon={{ fileIcon: playback.appPath }}
+            onAction={() => open(playback.appPath)}
+          />
         </ActionPanel.Section>
       )}
       {!playback && <Action title="Open Spotify" icon={spotifyIcon} onAction={() => open("spotify:")} />}
-      <Action title="Refresh Playback" icon={Icon.ArrowClockwise} onAction={refresh} />
+      <Action title="Refresh Playback" icon={Icon.ArrowClockwise} onAction={revalidate} />
     </ActionPanel>
   );
   return (
@@ -68,7 +92,11 @@ export default function SpotifyPlayerWidget() {
       isLoading={isLoading}
       media={
         playback
-          ? { ...playback.media, appIcon: playback.appPath ? { fileIcon: playback.appPath } : spotifyIcon }
+          ? {
+              ...playback.media,
+              artwork: playback.media.artwork ?? catalogArtwork,
+              appIcon: { fileIcon: playback.appPath },
+            }
           : undefined
       }
       onTogglePlayback={() => perform("toggle-play-pause")}

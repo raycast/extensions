@@ -1,30 +1,36 @@
 import { Action, ActionPanel, Icon, Color, LaunchType, Widget, getPreferenceValues, launchCommand } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
+import { useEffect, useRef } from "react";
 
 import { getGitHubClient, githubOAuthService } from "../api/githubClient";
 
-import { authorizeWidget, signInWidget } from "./authorize-widget";
-import { useWidgetData, WidgetSetupRequired } from "./use-widget-data";
+import { authorizeWidget, signInWidget, WidgetSetupRequired } from "./authorize-widget";
 
-type WidgetPreferences = {
-  widgetPullRequestView?: "authored" | "assigned" | "review";
-  widgetIncludeDrafts?: boolean;
-};
+type PullRequestView = Preferences.Widgets.MyPullRequestsWidget["widgetPullRequestView"];
+
+const title = "My Pull Requests";
+const command = "my-pull-requests";
+
+async function openMyPullRequests(context?: { widgetNodeId: string }) {
+  try {
+    await launchCommand({ name: command, type: LaunchType.UserInitiated, context });
+  } catch (error) {
+    await showFailureToast(error, { title: `Could not open ${title}` });
+  }
+}
 
 export function GitHubItemsWidget() {
-  const preferences = getPreferenceValues<WidgetPreferences>();
-  const view = preferences.widgetPullRequestView ?? "authored";
-  const includeDrafts = preferences.widgetIncludeDrafts !== false;
-  const title = "My Pull Requests";
-  const command = "my-pull-requests";
+  const { widgetPullRequestView, widgetIncludeDrafts } =
+    getPreferenceValues<Preferences.Widgets.MyPullRequestsWidget>();
+  const abortable = useRef<AbortController>(null);
   const {
     data: items,
     error,
-    refresh,
     isLoading,
-  } = useWidgetData(
-    JSON.stringify(["github-items-v2", true, view, "open", includeDrafts]),
-    async (signal) => {
+    revalidate,
+  } = useCachedPromise(
+    async (view: PullRequestView, includeDrafts: boolean) => {
+      const signal = abortable.current?.signal;
       await authorizeWidget(githubOAuthService, signal);
       const { octokit } = getGitHubClient();
       const { data: viewer } = await octokit.rest.users.getAuthenticated({ request: { signal } });
@@ -48,12 +54,24 @@ export function GitHubItemsWidget() {
         nodeId: item.node_id,
         title: item.title,
         number: item.number,
-        url: item.html_url,
         state: item.state,
       }));
     },
-    60_000,
+    [widgetPullRequestView, widgetIncludeDrafts],
+    {
+      abortable,
+      keepPreviousData: true,
+      // Widgets can't show a toast on their own, so the card shows the error instead.
+      onError: () => {},
+    },
   );
+
+  // Raycast keeps the widget running while its card is visible, so refresh it while it's on screen.
+  useEffect(() => {
+    const timer = setInterval(revalidate, 60_000);
+    return () => clearInterval(timer);
+  }, [revalidate]);
+
   const needsLogin = error instanceof WidgetSetupRequired;
   const actions = (
     <ActionPanel>
@@ -61,16 +79,16 @@ export function GitHubItemsWidget() {
         title={needsLogin ? "Log in" : `Open ${title}`}
         icon={needsLogin ? Icon.Person : Icon.List}
         onAction={async () => {
-          if (!needsLogin) return launchCommand({ name: command, type: LaunchType.UserInitiated });
+          if (!needsLogin) return openMyPullRequests();
           try {
             await signInWidget(githubOAuthService);
-            await refresh();
+            await revalidate();
           } catch (error) {
             await showFailureToast(error, { title: "Could not sign in" });
           }
         }}
       />
-      <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={refresh} />
+      <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />
     </ActionPanel>
   );
   return (
@@ -80,7 +98,8 @@ export function GitHubItemsWidget() {
       ) : (
         <Widget.EmptyState title={title} subtitle={error ? "Couldn't load. Try refreshing." : "Nothing here"} />
       )}
-      {(items ?? []).map((item) => (
+      {/* After signing out, don't keep showing the previous account's pull requests. */}
+      {(needsLogin ? [] : (items ?? [])).map((item) => (
         <Widget.List.Item
           key={item.id}
           id={item.id}
@@ -95,13 +114,7 @@ export function GitHubItemsWidget() {
               <Action
                 title="Open Pull Request"
                 icon="pull-request-open.svg"
-                onAction={() =>
-                  launchCommand({
-                    name: command,
-                    type: LaunchType.UserInitiated,
-                    context: { widgetNodeId: item.nodeId },
-                  })
-                }
+                onAction={() => openMyPullRequests({ widgetNodeId: item.nodeId })}
               />
             </ActionPanel>
           }
