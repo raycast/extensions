@@ -10,12 +10,15 @@ function streamPathSuffix(streamUrl: string): string {
 // Scans all open documents (not just `document 1`, since QuickTime may have other,
 // unrelated documents open) for one whose file path matches the stream. Sets
 // `matchedDocument` to that document, or to `missing value` if none match.
+// The loop variable is a reference ("item N of documents"), not the document itself,
+// so dereference it with `contents of`; otherwise `document of w is matchedDocument`
+// never matches when looking for the stream's window.
 function findMatchingDocumentScript(streamUrl: string): string {
   return `set matchedDocument to missing value
         repeat with currentDocument in documents
           if (file of currentDocument) is not missing value then
             if (file of currentDocument as text) ends with "${streamPathSuffix(streamUrl)}" then
-              set matchedDocument to currentDocument
+              set matchedDocument to contents of currentDocument
               exit repeat
             end if
           end if

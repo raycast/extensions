@@ -1,4 +1,4 @@
-import { HttpError } from "oazapfts";
+import { open } from "@raycast/api";
 import { invalidateCache } from "../helpers/apiCache";
 import { getErrorMessage } from "../helpers/getError";
 import { checkSpotifyApp } from "../helpers/isSpotifyInstalled";
@@ -29,8 +29,8 @@ const uriForType: Record<ContextTypes, string> = {
 export async function play({ id, type, contextUri, uris }: PlayProps = {}) {
   // After the moves to another device asked for so far, so it plays where they leave playback.
   await transfersSettled();
-  const { spotifyClient } = getSpotifyClient();
   let isSpotifyInstalled = false;
+  let startedWindowsPlayback = false;
 
   try {
     // Usually a device is already active, and Spotify plays on it when the request names no device. Try that first, so
@@ -53,10 +53,16 @@ export async function play({ id, type, contextUri, uris }: PlayProps = {}) {
     const activeDevice = devices?.find((device) => device.is_active);
 
     if (!activeDevice && isSpotifyInstalled) {
-      // For uris array, launch Spotify and play those tracks using Web API
-      if (uris && uris.length > 0) {
-        // We can start spotify by starting script pause
-        await runSpotifyScript(SpotifyScriptType.Pause, false);
+      // For uris array, launch Spotify and play those tracks using Web API.
+      // On Windows, opening a URI in Spotify only shows it, so play everything through the Web API there.
+      if ((uris && uris.length > 0) || process.platform === "win32") {
+        if (process.platform === "win32") {
+          // Launch without waiting for Windows media controls. The device API tells us when playback is ready.
+          await open("spotify:");
+          startedWindowsPlayback = true;
+        } else {
+          await runSpotifyScript(SpotifyScriptType.Pause, false);
+        }
 
         // Retry logic to handle cases where Spotify is not open yet.
         // Use bail to immediately fail on permanent errors (auth, premium, etc.)
@@ -72,22 +78,10 @@ export async function play({ id, type, contextUri, uris }: PlayProps = {}) {
               // Start playback using Web API
               // If Spotify is not fully launched yet, this may throw an error,
               // so we catch it and retry (unless it's a permanent error)
-              await spotifyClient.putMePlayerPlay(
-                { uris },
-                {
-                  deviceId,
-                },
-              );
+              await startPlayback({ id, type, contextUri, uris }, deviceId);
             } catch (err) {
-              if (err instanceof HttpError) {
-                const errorData = JSON.parse(err.data);
-                const errorMessage = errorData?.error?.message;
-                if (errorMessage) {
-                  if (errorMessage.toLowerCase().includes("no active device")) {
-                    // Transient error - Spotify may not be ready yet, so we retry
-                    throw err;
-                  }
-                }
+              if (isMissingPlaybackDevice(getErrorMessage(err))) {
+                throw err;
               }
               // If this is a permanent error, bail immediately (don't retry)
               return bail(err);
@@ -108,7 +102,12 @@ export async function play({ id, type, contextUri, uris }: PlayProps = {}) {
   } catch (err) {
     const error = getErrorMessage(err);
 
-    if (isSpotifyInstalled && needsAnotherDevice(error)) {
+    // On Windows, opening a URI again does not play it. Surface a failed startup instead of reporting success.
+    if (
+      isSpotifyInstalled &&
+      needsAnotherDevice(error) &&
+      !(startedWindowsPlayback && isMissingPlaybackDevice(error))
+    ) {
       // Open the Spotify app and play the track there instead.
       await launchSpotifyAndPlay({ id, type });
       return;
@@ -178,11 +177,16 @@ async function startPlayback({ id, type, contextUri, uris }: PlayProps, deviceId
   }
 }
 
+function isMissingPlaybackDevice(error: string) {
+  const message = error.toLowerCase();
+  return ["no device found", "no active device"].some((text) => message.includes(text));
+}
+
 // Spotify can't play on the active device, or there isn't one, so play() has to pick a device or open the Spotify app.
 function needsAnotherDevice(error: string) {
   const message = error.toLowerCase();
-  return ["no device found", "no active device", "restricted device", "premium required"].some((text) =>
-    message.includes(text),
+  return (
+    isMissingPlaybackDevice(message) || ["restricted device", "premium required"].some((text) => message.includes(text))
   );
 }
 

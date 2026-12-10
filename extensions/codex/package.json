@@ -45,7 +45,7 @@
     },
     {
       "name": "manage-projects",
-      "title": "Browse Projects",
+      "title": "Search Projects",
       "subtitle": "Codex",
       "description": "Browse Codex Projects, folders, and assigned threads.",
       "mode": "view",
@@ -54,7 +54,9 @@
         "folders",
         "workspaces",
         "pinned",
-        "threads"
+        "threads",
+        "repos",
+        "project"
       ]
     },
     {
@@ -80,7 +82,10 @@
         "servers",
         "tools",
         "configuration",
-        "oauth"
+        "oauth",
+        "connector",
+        "config",
+        "plugins"
       ]
     },
     {
@@ -158,8 +163,8 @@
   "preferences": [
     {
       "name": "newThreadMode",
-      "title": "New Thread Mode",
-      "description": "Which mode to open new threads in (codex, work, or regular chat)",
+      "title": "Default Mode",
+      "description": "Which mode new threads open in: Codex, Work, or Chat",
       "type": "dropdown",
       "required": false,
       "default": "codex",
@@ -169,11 +174,11 @@
           "value": "codex"
         },
         {
-          "title": "ChatGPT Work",
+          "title": "Work",
           "value": "work"
         },
         {
-          "title": "ChatGPT Chat",
+          "title": "Chat",
           "value": "chat"
         }
       ]
@@ -211,20 +216,24 @@
         {
           "title": "iTerm2",
           "value": "iterm"
+        },
+        {
+          "title": "Rex",
+          "value": "rex"
         }
       ]
     },
     {
       "name": "codexCliPath",
       "title": "Codex CLI Path",
-      "description": "Path to the Codex CLI binary (leave blank to auto-detect)",
+      "description": "Codex CLI binary path (leave blank to auto-detect)",
       "type": "textfield",
       "placeholder": "/opt/homebrew/bin/codex",
       "required": false
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.1.3",
+    "@raycast/api": "^2.15.1",
     "@raycast/utils": "^2.2.6"
   },
   "devDependencies": {

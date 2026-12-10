@@ -245,7 +245,8 @@ export function resolveBudgetAccounts(items: AccountOrJar[], savedIds?: string[]
   return items.filter((item): item is Account => isBudgetEligible(item) && ids.has(item.id));
 }
 
-const statusColors = {
+/** The colors of a budget's ring or dial by status: green, orange at the warning, red when over. */
+export const budgetStatusColors = {
   ok: progressColors.green,
   warning: progressColors.orange,
   over: progressColors.red,
@@ -253,7 +254,7 @@ const statusColors = {
 
 /** A ring colored by status: green, orange at the warning, red when over. */
 export function getBudgetIcon(progress: BudgetProgress): Image.ImageLike {
-  return getProgressRing(progress.ratio, statusColors[progress.status]);
+  return getProgressRing(progress.ratio, budgetStatusColors[progress.status]);
 }
 
 /** The text color for a status: none when it's fine. */

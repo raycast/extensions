@@ -1,6 +1,7 @@
 import {
   Action,
   ActionPanel,
+  Alert,
   Clipboard,
   Color,
   confirmAlert,
@@ -23,18 +24,30 @@ import {
   usePromise,
 } from "@raycast/utils";
 import { pathToFileURL } from "node:url";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactElement,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   archiveThread,
   buildResumeCommand,
   type CodexThread,
   type CodexThreadLatestMessages,
   type CodexThreadSearchHit,
+  type CodexSharedSession,
+  type CodexThreadOccurrences,
+  createCodexSharedSession,
+  deleteThread,
   forkThread,
   getCodexHome,
   listThreads,
   readLatestThreadMessages,
   readThreads,
+  searchThreadOccurrences,
   searchThreads,
   type SetThreadNameResult,
   setThreadName,
@@ -48,14 +61,13 @@ import {
   automationColor,
   automationIcon,
   getModelTag,
-  getStatusAccessory,
   getThreadIconAccessory,
   getUpdatedAtAccessory,
   maintenanceColor,
   subagentIcon,
 } from "./utils/display";
 import { probeThreadWriterLock } from "./utils/thread-writer-lock";
-import { getChildThreadKind } from "./utils/threads";
+import { getChildThreadKind, isVisibleInThreadSearch } from "./utils/threads";
 import {
   mapTranscriptSearchResults,
   mergeThreadSearchResults,
@@ -65,6 +77,7 @@ import {
 } from "./utils/search";
 import {
   buildThreadSummaryDocument,
+  ensureAiAccess,
   summarizeCodexThread,
 } from "./utils/summary";
 import {
@@ -96,6 +109,7 @@ import {
 import { openTerminalAtPathWithCommand } from "./utils/terminal";
 import { buildCodexThreadUrl, openCodexThread } from "./utils/launch";
 import { ThreadSubagentsList } from "./thread-subagents";
+import { buildMatchMarkdown, ThreadMatchesList } from "./thread-matches";
 import { RefreshAction, ToggleDetailAction } from "./thread-actions";
 
 type ThreadScope = "active" | "archived";
@@ -104,13 +118,11 @@ type WorkingDirectoryFilter = {
   setCwd: (cwd: string | null) => Promise<void> | void;
 };
 
-type ThreadResultSection = {
-  title: "Needs Attention" | "Active Threads" | "Archived Threads";
-  results: CodexThreadSearchResult[];
-};
-
 const autoRenameBatchSizes = [5, 10, 25, 50] as const;
 const latestTurnPreviewMaxLength = 1500;
+const panelMatchLimit = 3;
+// The detail panel reads up to 200 matches; Show Matches reads them all.
+const panelOccurrenceMaxPages = 4;
 const allProjectsFilterValue = "__all_projects__";
 const emptyThreads: CodexThread[] = [];
 const emptyThreadIds: string[] = [];
@@ -139,10 +151,38 @@ export default function CodexThreadsCommand() {
     "codex-threads-show-subagents",
     false,
   );
+  const [showGuardianReviews, setShowGuardianReviews] = useCachedState(
+    "codex-threads-show-guardian-reviews",
+    false,
+  );
+  const isVisibleThread = useCallback(
+    (thread: CodexThread) =>
+      isVisibleInThreadSearch(thread, {
+        showChildThreads,
+        showGuardianReviews,
+      }),
+    [showChildThreads, showGuardianReviews],
+  );
   const [workingDirectoryFilterPath, setWorkingDirectoryFilterPath] =
     useCachedState<string | null>("codex-threads-project-filter-cwd", null);
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null);
   const [searchText, setSearchText] = useState("");
+  // Dev mode mounts a command twice, so these are made inside the effect: a
+  // remount gets fresh ones instead of reusing ones the first cleanup closed.
+  const [unmountSignal, setUnmountSignal] = useState<AbortSignal>(
+    () => new AbortController().signal,
+  );
+  const [sharedSession, setSharedSession] = useState<CodexSharedSession>();
+  useEffect(() => {
+    const controller = new AbortController();
+    const session = createCodexSharedSession();
+    setUnmountSignal(controller.signal);
+    setSharedSession(session);
+    return () => {
+      controller.abort();
+      session.dispose();
+    };
+  }, []);
   useEffect(() => {
     removeLegacyThreadSearchCache();
   }, []);
@@ -169,8 +209,8 @@ export default function CodexThreadsCommand() {
   } = useCachedPromise(listThreads, threadListArgs, {
     keepPreviousData: true,
   });
-  // Codex leaves a thread out of thread/list until it has its first message, so
-  // a fork made here is read by id until the list starts returning it.
+  // Codex can omit forks with empty previews from thread/list, so a fork made
+  // here is read by id until the list starts returning it.
   const [forkedThreadIds, setForkedThreadIds] = useState<string[]>([]);
   const listedThreadIds = useMemo(
     () => new Set((fetchedThreads ?? emptyThreads).map((thread) => thread.id)),
@@ -243,8 +283,8 @@ export default function CodexThreadsCommand() {
     [allThreads],
   );
   const visibleThreads = useMemo(
-    () => (showChildThreads ? cwdThreads : cwdThreads.filter(isRootThread)),
-    [cwdThreads, showChildThreads],
+    () => cwdThreads.filter(isVisibleThread),
+    [cwdThreads, isVisibleThread],
   );
   const trimmedSearchText = searchText.trim();
   const shouldSearchTranscripts = trimmedSearchText.length >= 3;
@@ -261,7 +301,11 @@ export default function CodexThreadsCommand() {
     hits: CodexThreadSearchHit[];
   }>({ query: "", archived: false, hits: [] });
   const searchAbortable = useRef<AbortController>(undefined);
-  const { error: searchError, isLoading: isSearching } = usePromise(
+  const {
+    error: searchError,
+    isLoading: isSearching,
+    revalidate: revalidateTranscriptSearch,
+  } = usePromise(
     (query: string, isArchived: boolean) =>
       searchThreads(
         query,
@@ -301,7 +345,7 @@ export default function CodexThreadsCommand() {
         currentTranscriptHits.filter(
           ({ thread }) =>
             matchesWorkingDirectory(thread, workingDirectoryFilterPath) &&
-            (showChildThreads || isRootThread(thread)),
+            isVisibleThread(thread),
         ),
       );
       return mergeThreadSearchResults(metadataResults, transcriptResults);
@@ -315,7 +359,7 @@ export default function CodexThreadsCommand() {
   }, [
     currentTranscriptHits,
     metadataResults,
-    showChildThreads,
+    isVisibleThread,
     trimmedSearchText,
     visibleThreads,
     workingDirectoryFilterPath,
@@ -324,25 +368,121 @@ export default function CodexThreadsCommand() {
     () => displayedThreadResults.map((result) => result.thread),
     [displayedThreadResults],
   );
-  const threadResultSections = useMemo(
-    () => buildThreadResultSections(displayedThreadResults, archived),
-    [archived, displayedThreadResults],
-  );
   const effectiveSelectedThreadId =
     selectedThreadId &&
     displayedThreads.some((thread) => thread.id === selectedThreadId)
       ? selectedThreadId
       : (displayedThreads[0]?.id ?? null);
+  const [previewMemory] = useState(
+    () => new Map<string, CodexThreadLatestMessages>(),
+  );
+  const readThreadPreview = useMemo(() => {
+    const pending = new Map<string, Promise<CodexThreadLatestMessages>>();
+    return (threadId: string) => {
+      const existing = pending.get(threadId);
+      if (existing) return existing;
+
+      const read = readLatestThreadMessages(
+        threadId,
+        unmountSignal,
+        sharedSession,
+      )
+        .then((messages) => {
+          previewMemory.set(threadId, messages);
+          return messages;
+        })
+        .finally(() => pending.delete(threadId));
+      pending.set(threadId, read);
+      return read;
+    };
+  }, [previewMemory, sharedSession, unmountSignal]);
   const {
     data: latestSelectedThreadMessages,
     error: latestSelectedThreadMessagesError,
     isLoading: isLatestSelectedThreadMessagesLoading,
     revalidate: revalidateLatestSelectedThreadMessages,
-  } = usePromise(readLatestThreadMessages, [effectiveSelectedThreadId ?? ""], {
-    execute: isShowingDetail && Boolean(effectiveSelectedThreadId),
-  });
+  } = usePromise(
+    async (threadId: string) => ({
+      threadId,
+      ...(await readThreadPreview(threadId)),
+    }),
+    [effectiveSelectedThreadId ?? ""],
+    {
+      execute:
+        isShowingDetail && Boolean(effectiveSelectedThreadId && sharedSession),
+    },
+  );
+  // Reading nearby threads ahead keeps arrowing through the list instant.
+  useEffect(() => {
+    if (
+      !isShowingDetail ||
+      latestSelectedThreadMessages?.threadId !== effectiveSelectedThreadId
+    ) {
+      return;
+    }
+    const index = displayedThreads.findIndex(
+      (thread) => thread.id === effectiveSelectedThreadId,
+    );
+    let cancelled = false;
+    async function prefetchNearby() {
+      for (const thread of displayedThreads.slice(
+        Math.max(0, index - 3),
+        index + 4,
+      )) {
+        if (cancelled) return;
+        if (previewMemory.has(thread.id)) continue;
+        // An unreadable neighbor must not interrupt loading the other previews.
+        await readThreadPreview(thread.id).catch(() => undefined);
+      }
+    }
+    void prefetchNearby();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    displayedThreads,
+    effectiveSelectedThreadId,
+    isShowingDetail,
+    latestSelectedThreadMessages?.threadId,
+    previewMemory,
+    readThreadPreview,
+  ]);
+  const matchesAbortable = useRef<AbortController>(undefined);
+  const { data: selectedThreadMatches } = usePromise(
+    async (threadId: string, term: string) => {
+      const signal = matchesAbortable.current?.signal;
+      return {
+        threadId,
+        term,
+        ...(await searchThreadOccurrences(
+          threadId,
+          term,
+          signal,
+          sharedSession,
+          panelOccurrenceMaxPages,
+        )),
+      };
+    },
+    [effectiveSelectedThreadId ?? "", trimmedSearchText],
+    {
+      execute:
+        isShowingDetail &&
+        shouldSearchTranscripts &&
+        Boolean(effectiveSelectedThreadId),
+      abortable: matchesAbortable,
+      failureToastOptions: { title: "Couldn't load matches" },
+    },
+  );
+  // Archiving or renaming changes transcript hits too, so reloads also rerun
+  // the active transcript search instead of keeping hits that moved.
+  const revalidateThreadsAndSearch = async () => {
+    if (shouldSearchTranscripts) {
+      void revalidateTranscriptSearch();
+    }
+    return revalidateThreads();
+  };
   const refreshThreadsAndSelectedMessages = async () => {
-    const threadsResult = await revalidateThreads();
+    const threadsResult = await revalidateThreadsAndSearch();
     if (isShowingDetail && effectiveSelectedThreadId) {
       const messagesResult = await revalidateLatestSelectedThreadMessages();
       return threadsResult ?? messagesResult;
@@ -367,6 +507,26 @@ export default function CodexThreadsCommand() {
       />
     );
   }
+
+  const visibilityActions = (
+    <>
+      <Action
+        title={showChildThreads ? "Hide Child Threads" : "Show Child Threads"}
+        icon={showChildThreads ? Icon.EyeDisabled : subagentIcon}
+        shortcut={{ modifiers: ["cmd", "shift"], key: "." }}
+        onAction={() => setShowChildThreads(!showChildThreads)}
+      />
+      <Action
+        title={
+          showGuardianReviews
+            ? "Hide Guardian Reviews"
+            : "Show Guardian Reviews"
+        }
+        icon={showGuardianReviews ? Icon.EyeDisabled : Icon.Eye}
+        onAction={() => setShowGuardianReviews(!showGuardianReviews)}
+      />
+    </>
+  );
 
   return (
     <List
@@ -408,22 +568,34 @@ export default function CodexThreadsCommand() {
       }
       throttle
     >
-      {threadResultSections.map((section) => (
+      {displayedThreadResults.length > 0 ? (
         <List.Section
-          key={section.title}
-          title={section.title}
+          title={archived ? "Archived Threads" : "Active Threads"}
           subtitle={
             transcriptSearchWarning
-              ? `${section.results.length} (transcript search unavailable)`
-              : String(section.results.length)
+              ? `${displayedThreadResults.length} (transcript search unavailable)`
+              : String(displayedThreadResults.length)
           }
         >
-          {section.results.map(({ thread, match }) => {
+          {displayedThreadResults.map(({ thread, match }) => {
             const threadChildCounts = childCounts.get(thread.id) ?? noChildren;
             const isSelected = thread.id === effectiveSelectedThreadId;
-            const selectedLatestMessages = isSelected
-              ? latestSelectedThreadMessages
+            // The preview keeps its last result while loading or hidden, so
+            // only a row it was read for may use it.
+            const selectedLatestMessages =
+              isSelected && latestSelectedThreadMessages?.threadId === thread.id
+                ? latestSelectedThreadMessages
+                : undefined;
+            // The panel shows a remembered turn at once; copy actions wait for
+            // this visit's read so they never copy an older turn.
+            const rememberedMessages = isSelected
+              ? previewMemory.get(thread.id)
               : undefined;
+            const selectedMatches =
+              selectedThreadMatches?.threadId === thread.id &&
+              selectedThreadMatches.term === trimmedSearchText
+                ? selectedThreadMatches
+                : undefined;
 
             const displayTitle = getThreadDisplayTitle(thread);
             return (
@@ -445,9 +617,13 @@ export default function CodexThreadsCommand() {
                         thread,
                         threadChildCounts,
                         match,
-                        selectedLatestMessages,
-                        isLatestSelectedThreadMessagesLoading,
-                        latestSelectedThreadMessagesError,
+                        selectedMatches,
+                        rememberedMessages,
+                        isLatestSelectedThreadMessagesLoading &&
+                          !rememberedMessages,
+                        rememberedMessages
+                          ? undefined
+                          : latestSelectedThreadMessagesError,
                       )
                     : undefined
                 }
@@ -455,7 +631,7 @@ export default function CodexThreadsCommand() {
                   <ThreadActions
                     archived={archived}
                     isShowingDetail={isShowingDetail}
-                    showChildThreads={showChildThreads}
+                    visibilityActions={visibilityActions}
                     onArchiveFilterChange={setThreadScope}
                     onRefresh={refreshThreadsAndSelectedMessages}
                     onForkCreated={(threadId) => {
@@ -465,19 +641,20 @@ export default function CodexThreadsCommand() {
                           : [...current, threadId],
                       );
                     }}
-                    onThreadArchived={(threadId) => {
+                    onThreadRemoved={(threadId) => {
                       setForkedThreadIds((current) =>
                         current.filter((id) => id !== threadId),
                       );
                     }}
-                    onThreadsChanged={revalidateThreads}
+                    onThreadsChanged={revalidateThreadsAndSearch}
+                    transcriptSearchTerm={
+                      shouldSearchTranscripts ? trimmedSearchText : undefined
+                    }
                     onToggleDetail={() => {
                       setIsShowingDetail(!isShowingDetail);
                     }}
-                    onToggleShowSubagents={() => {
-                      setShowChildThreads(!showChildThreads);
-                    }}
                     autoRenameCandidates={displayedThreads}
+                    autoRenameSignal={unmountSignal}
                     projectFilter={projectFilter}
                     thread={thread}
                     latestMessages={selectedLatestMessages}
@@ -487,7 +664,7 @@ export default function CodexThreadsCommand() {
             );
           })}
         </List.Section>
-      ))}
+      ) : null}
       {!isLoading &&
       !(shouldSearchTranscripts && isSearching) &&
       displayedThreadResults.length === 0 ? (
@@ -507,14 +684,7 @@ export default function CodexThreadsCommand() {
           })}
           actions={
             <ActionPanel>
-              {!showChildThreads && cwdThreads.length > 0 ? (
-                <Action
-                  title="Show Child Threads"
-                  icon={subagentIcon}
-                  shortcut={{ modifiers: ["cmd", "shift"], key: "s" }}
-                  onAction={() => setShowChildThreads(true)}
-                />
-              ) : null}
+              {visibilityActions}
               {workingDirectoryFilterPath ? (
                 <Action
                   title="Clear Folder Filter"
@@ -532,57 +702,11 @@ export default function CodexThreadsCommand() {
   );
 }
 
-function buildThreadResultSections(
-  results: CodexThreadSearchResult[],
-  archived: boolean,
-): ThreadResultSection[] {
-  if (archived) {
-    return results.length > 0 ? [{ title: "Archived Threads", results }] : [];
-  }
-
-  const needsAttention = results
-    .filter(({ thread }) => getAttentionPriority(thread) > 0)
-    .sort(
-      (left, right) =>
-        getAttentionPriority(right.thread) -
-          getAttentionPriority(left.thread) ||
-        right.thread.updatedAt - left.thread.updatedAt,
-    );
-  const activeThreads = results.filter(
-    ({ thread }) => getAttentionPriority(thread) === 0,
-  );
-
-  const sections: ThreadResultSection[] = [];
-  if (needsAttention.length > 0) {
-    sections.push({ title: "Needs Attention", results: needsAttention });
-  }
-  if (activeThreads.length > 0) {
-    sections.push({ title: "Active Threads", results: activeThreads });
-  }
-  return sections;
-}
-
-function getAttentionPriority(thread: CodexThread): number {
-  if (thread.status.type !== "active") {
-    return 0;
-  }
-
-  if (thread.status.activeFlags.includes("waitingOnApproval")) {
-    return 2;
-  }
-
-  return thread.status.activeFlags.includes("waitingOnUserInput") ? 1 : 0;
-}
-
 function matchesWorkingDirectory(
   thread: CodexThread,
   projectCwd: string | null,
 ): boolean {
   return !projectCwd || thread.cwd === projectCwd;
-}
-
-function isRootThread(thread: CodexThread): boolean {
-  return thread.parentThreadId === null;
 }
 
 function getThreadSubtitle(
@@ -615,7 +739,7 @@ function getEmptyViewTitle(
   }
 
   if (unfilteredCount > 0) {
-    return "Child Threads Hidden";
+    return "Threads Hidden";
   }
 
   return archived ? "No Archived Threads" : "No Threads Found";
@@ -649,7 +773,7 @@ function getEmptyViewDescription({
   }
 
   if (unfilteredCount > 0) {
-    return "Press ⌘⇧S to show child threads.";
+    return "Use Actions to show child threads or Guardian reviews.";
   }
 
   if (workingDirectoryFilterPath) {
@@ -666,33 +790,35 @@ function getEmptyViewDescription({
 function ThreadActions({
   archived,
   isShowingDetail,
-  showChildThreads,
+  visibilityActions,
   onArchiveFilterChange,
   onForkCreated,
-  onThreadArchived,
+  onThreadRemoved,
   onRefresh,
   onThreadsChanged,
   onToggleDetail,
-  onToggleShowSubagents,
   autoRenameCandidates,
+  autoRenameSignal,
   projectFilter,
   thread,
   latestMessages,
+  transcriptSearchTerm,
 }: {
   archived: boolean;
   isShowingDetail: boolean;
-  showChildThreads: boolean;
+  visibilityActions: ReactElement;
   onArchiveFilterChange: (scope: ThreadScope) => Promise<void> | void;
   onForkCreated: (threadId: string) => void;
-  onThreadArchived: (threadId: string) => void;
+  onThreadRemoved: (threadId: string) => void;
   onRefresh: () => Promise<unknown>;
   onThreadsChanged: () => Promise<unknown> | void;
   onToggleDetail: () => void;
-  onToggleShowSubagents: () => void;
   autoRenameCandidates: CodexThread[];
+  autoRenameSignal: AbortSignal;
   projectFilter: WorkingDirectoryFilter;
   thread: CodexThread;
   latestMessages?: CodexThreadLatestMessages;
+  transcriptSearchTerm?: string;
 }) {
   return (
     <ActionPanel>
@@ -716,6 +842,19 @@ function ThreadActions({
           await resumeThreadInTerminal(thread);
         }}
       />
+      {transcriptSearchTerm ? (
+        <Action.Push
+          title="Show Matches"
+          icon={Icon.MagnifyingGlass}
+          shortcut={{ modifiers: ["cmd", "shift"], key: "m" }}
+          target={
+            <ThreadMatchesList
+              thread={thread}
+              searchTerm={transcriptSearchTerm}
+            />
+          }
+        />
+      ) : null}
       <ToggleDetailAction
         isShowingDetail={isShowingDetail}
         onToggleDetail={onToggleDetail}
@@ -745,7 +884,12 @@ function ThreadActions({
           icon={Icon.Wand}
           shortcut={{ modifiers: ["cmd", "shift"], key: "r" }}
           onAction={async () => {
-            await autoRenameThread(thread, archived, onThreadsChanged);
+            await autoRenameThread(
+              thread,
+              archived,
+              onThreadsChanged,
+              autoRenameSignal,
+            );
           }}
         />
         <Action.Push
@@ -839,12 +983,25 @@ function ThreadActions({
               });
 
               if (archivedThread) {
-                onThreadArchived(archivedThread.id);
+                onThreadRemoved(archivedThread.id);
                 await onThreadsChanged();
               }
             }}
           />
         )}
+        <Action
+          title="Delete Thread"
+          icon={Icon.Trash}
+          style={Action.Style.Destructive}
+          shortcut={Keyboard.Shortcut.Common.Remove}
+          onAction={async () => {
+            await deleteThreadWithConfirmation(
+              thread,
+              onThreadRemoved,
+              onThreadsChanged,
+            );
+          }}
+        />
         <ActionPanel.Submenu title="Bulk Auto Rename" icon={Icon.TextCursor}>
           {autoRenameBatchSizes.map((batchSize) => (
             <Action
@@ -857,6 +1014,7 @@ function ThreadActions({
                   batchSize,
                   archived,
                   onThreadsChanged,
+                  autoRenameSignal,
                 );
               }}
             />
@@ -930,12 +1088,7 @@ function ThreadActions({
           icon={subagentIcon}
           target={<ThreadSubagentsList parent={thread} archived={archived} />}
         />
-        <Action
-          title={showChildThreads ? "Hide Child Threads" : "Show Child Threads"}
-          icon={showChildThreads ? Icon.EyeDisabled : subagentIcon}
-          shortcut={{ modifiers: ["cmd", "shift"], key: "s" }}
-          onAction={onToggleShowSubagents}
-        />
+        {visibilityActions}
       </ActionPanel.Section>
     </ActionPanel>
   );
@@ -1013,9 +1166,12 @@ function ThreadSummaryDetail({
   thread: CodexThread;
   onRenameSuccess: () => Promise<unknown> | void;
 }) {
+  const summaryAbortable = useRef<AbortController>(undefined);
   const { data, error, isLoading, revalidate } = usePromise(
-    summarizeCodexThread,
+    (summaryThread: CodexThread) =>
+      summarizeCodexThread(summaryThread, summaryAbortable.current?.signal),
     [thread],
+    { abortable: summaryAbortable },
   );
   const summaryDocument = data
     ? buildThreadSummaryDocument(thread, data)
@@ -1133,20 +1289,55 @@ async function renameThreadWithFeedback(
   }
 }
 
+async function deleteThreadWithConfirmation(
+  thread: CodexThread,
+  onThreadRemoved: (threadId: string) => void,
+  onThreadsChanged: () => Promise<unknown> | void,
+) {
+  const confirmed = await confirmAlert({
+    title: "Delete Thread?",
+    message: `"${truncate(getThreadDisplayTitle(thread), 80)}" and its history will be permanently deleted from Codex. This can't be undone.`,
+    primaryAction: { title: "Delete", style: Alert.ActionStyle.Destructive },
+  });
+  if (!confirmed) return;
+
+  const deleted = await runThreadMutation(
+    "Deleting Thread",
+    "Thread Deleted",
+    async () => {
+      await deleteThread(thread.id);
+      return thread;
+    },
+    getThreadToastLabel,
+    { failureTitle: "Couldn't delete thread" },
+  );
+
+  if (deleted) {
+    onThreadRemoved(thread.id);
+    await onThreadsChanged();
+  }
+}
+
 async function autoRenameThread(
   thread: CodexThread,
   archived: boolean,
   onThreadsChanged: () => Promise<unknown> | void,
+  signal: AbortSignal,
 ) {
   const toast = await showToast({
     style: Toast.Style.Animated,
     title: "Auto Renaming Thread",
     message: truncate(getThreadDisplayTitle(thread), 110),
   });
-  const [result] = await autoRenameCodexThreads({
+  const results = await autoRenameCodexThreads({
     archived,
+    signal,
     threads: [thread],
-  });
+  }).catch(ignoreAbort(signal));
+  if (!results || signal.aborted) {
+    return;
+  }
+  const [result] = results;
 
   if (!result || result.status === "failed") {
     toast.style = Toast.Style.Failure;
@@ -1183,6 +1374,7 @@ async function autoRenameVisibleThreads(
   requestedCount: number,
   archived: boolean,
   onThreadsChanged: () => Promise<unknown> | void,
+  signal: AbortSignal,
 ) {
   const targets = candidates.slice(0, requestedCount);
 
@@ -1192,6 +1384,13 @@ async function autoRenameVisibleThreads(
       title: "No Visible Threads",
       message: "There are no threads to rename in the current view.",
     });
+    return;
+  }
+
+  try {
+    ensureAiAccess();
+  } catch (error) {
+    await showFailureToast(error, { title: "Raycast AI Unavailable" });
     return;
   }
 
@@ -1216,11 +1415,15 @@ async function autoRenameVisibleThreads(
   });
   const results = await autoRenameCodexThreads({
     archived,
+    signal,
     threads: targets,
     onProgress: ({ completedCount, title, total }) => {
       toast.message = `${completedCount}/${total}: ${truncate(title, 54)}`;
     },
-  });
+  }).catch(ignoreAbort(signal));
+  if (!results || signal.aborted) {
+    return;
+  }
 
   try {
     await onThreadsChanged();
@@ -1251,6 +1454,15 @@ async function autoRenameVisibleThreads(
     onAction: async () => {
       await Clipboard.copy(buildAutoRenameReport(results));
     },
+  };
+}
+
+// Closing the thread list cancels a running rename; nothing is left to report to.
+function ignoreAbort(signal: AbortSignal) {
+  return (error: unknown): undefined => {
+    if (!signal.aborted) {
+      throw error;
+    }
   };
 }
 
@@ -1439,17 +1651,16 @@ function getThreadAccessories(
   }
 
   const accessories: List.Item.Accessory[] = [];
-  const statusAccessory = getStatusAccessory(thread);
 
   if (!projectCwd && thread.cwd.trim()) {
+    const path = tildeifyPath(thread.cwd);
+    const folders = path.split("/").filter(Boolean);
+    const folderLabel =
+      folders.length > 2 ? `.../${folders.slice(-2).join("/")}` : path;
     accessories.push({
-      tag: { value: getProjectName(thread.cwd), color: Color.Blue },
+      tag: { value: folderLabel, color: Color.Blue },
       tooltip: thread.cwd,
     });
-  }
-
-  if (statusAccessory) {
-    accessories.push(statusAccessory);
   }
 
   if (directSubagentCount > 0) {
@@ -1471,20 +1682,27 @@ function buildThreadDetail(
   thread: CodexThread,
   childCounts: DirectChildCounts,
   match: CodexThreadSearchMatch | null,
+  matches: CodexThreadOccurrences | undefined,
   latestMessages?: CodexThreadLatestMessages,
   isLatestMessagesLoading = false,
   latestMessagesError?: Error,
 ) {
-  const sourceDescriptor = getCodexSourceDescriptor(thread.source);
+  const sourceDescriptor = getCodexSourceDescriptor(thread);
   const agentLabel = getThreadAgentLabel(thread);
+  const showSourceTag =
+    !agentLabel || getChildThreadKind(thread.source) !== "subagent";
+  const branch = thread.gitInfo?.branch?.trim();
   const latestTurnsMarkdown = getLatestTurnsMarkdown(
     latestMessages,
     isLatestMessagesLoading,
     latestMessagesError,
   );
-  const searchMatchMarkdown = match?.snippet
-    ? `### Search Match\n\n> ${match.snippet}`
-    : null;
+  // Without matches in visible messages, the search excerpt still explains the hit.
+  const searchMatchMarkdown = matches?.occurrences.length
+    ? buildPanelMatchesMarkdown(matches)
+    : match?.snippet
+      ? `### Search Match\n\n> ${match.snippet}`
+      : null;
   return (
     <List.Item.Detail
       markdown={[searchMatchMarkdown, latestTurnsMarkdown]
@@ -1493,12 +1711,12 @@ function buildThreadDetail(
       metadata={
         <List.Item.Detail.Metadata>
           <List.Item.Detail.Metadata.TagList title="Overview">
-            {sourceDescriptor.isSubagent && agentLabel ? null : (
+            {showSourceTag ? (
               <List.Item.Detail.Metadata.TagList.Item
                 text={sourceDescriptor.label}
                 color={sourceDescriptor.color}
               />
-            )}
+            ) : null}
             {agentLabel ? (
               <List.Item.Detail.Metadata.TagList.Item
                 text={agentLabel}
@@ -1512,6 +1730,20 @@ function buildThreadDetail(
             target={pathToFileURL(thread.cwd).href}
             text={tildeifyPath(thread.cwd)}
           />
+          {branch ? (
+            <List.Item.Detail.Metadata.TagList title="Branch">
+              <List.Item.Detail.Metadata.TagList.Item
+                text={branch}
+                onAction={async () => {
+                  await Clipboard.copy(branch);
+                  await showToast({
+                    style: Toast.Style.Success,
+                    title: "Copied branch name",
+                  });
+                }}
+              />
+            </List.Item.Detail.Metadata.TagList>
+          ) : null}
           {thread.model ||
           Object.values(childCounts).some((count) => count > 0) ? (
             <List.Item.Detail.Metadata.TagList title="Model & Threads">
@@ -1560,6 +1792,23 @@ function buildThreadDetail(
       }
     />
   );
+}
+
+function buildPanelMatchesMarkdown({
+  occurrences,
+  hasMore,
+}: CodexThreadOccurrences): string {
+  const plus = hasMore ? "+" : "";
+  const remaining = occurrences.length - panelMatchLimit;
+  return [
+    `### ${occurrences.length}${plus} ${occurrences.length === 1 && !hasMore ? "match" : "matches"} in messages`,
+    ...occurrences.slice(0, panelMatchLimit).map(buildMatchMarkdown),
+    remaining > 0
+      ? `${remaining}${plus} more ${remaining === 1 && !hasMore ? "match" : "matches"}. Press ⌘⇧M to see all.`
+      : null,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 }
 
 function formatActivityTimestamp(seconds: number): string {

@@ -5,6 +5,7 @@ import { mealsAccountKey, readMealDraft, writeMealDraft } from "../lib/meals/dra
 import { DAYS, WEEKDAYS, choiceLabel, createDraft, draftIssues, weekLabel } from "../lib/meals/planning";
 import { loadMealPlanner } from "../lib/meals/service";
 import { mealId, weekday, type DayChoice } from "../lib/meals/schemas";
+import { refreshMealsStatus } from "../lib/meals/status";
 
 interface Input {
   /** Exact nextWeekPlan.id returned by get-my-meals. Never guess an ID. */
@@ -89,6 +90,7 @@ export default async function prepareMealPlan(input: Input) {
   } catch {
     reviewOpened = false;
   }
+  void refreshMealsStatus();
   return {
     submitted: false,
     draftPrepared: true,
