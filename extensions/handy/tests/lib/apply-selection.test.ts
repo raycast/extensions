@@ -56,7 +56,7 @@ describe("applyLiveOrRestart", () => {
     liveSwitch.mockImplementation(async () => {
       expect(persist).not.toHaveBeenCalled();
       expect(markCurrent).not.toHaveBeenCalled();
-      return true;
+      return "ok";
     });
 
     await applyLiveOrRestart({
@@ -75,8 +75,38 @@ describe("applyLiveOrRestart", () => {
     expect(showToast).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["not-running", "Handy isn't running. Restart Handy to apply."],
+    [
+      "no-permission",
+      "Allow Raycast in Device control and data access (Accessibility), or restart Handy.",
+    ],
+    ["no-tray", "Handy's menu bar icon is hidden. Show it, or restart Handy."],
+    ["not-found", "Not found in Handy's menu. Restart Handy to apply."],
+    ["failed", "Couldn't control Handy. Restart Handy to apply."],
+  ])(
+    "shows a specific reason when the live switch result is %s",
+    async (result, message) => {
+      liveSwitch.mockResolvedValue(result);
+
+      await applyLiveOrRestart({
+        isCurrent: false,
+        alreadyActiveMessage: "Turbo is already active",
+        persist,
+        markCurrent,
+        liveSwitch,
+        successMessage: "Model changed to Turbo",
+        failureTitle: "Couldn't switch model in Handy",
+      });
+
+      expect(showToast).toHaveBeenCalledWith(
+        expect.objectContaining({ message }),
+      );
+    },
+  );
+
   it("leaves persist and current unchanged when the live switch fails", async () => {
-    liveSwitch.mockResolvedValue(false);
+    liveSwitch.mockResolvedValue("no-permission");
 
     await applyLiveOrRestart({
       isCurrent: false,
