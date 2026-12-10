@@ -16,7 +16,7 @@ Read and search Techgedöns from Raycast. The extension uses the public RSS feed
 
 ## Widget
 
-- **Techgedöns Articles** - Shows the unread status of the latest articles, publication dates, topics, and favorites directly in Raycast. Articles can be opened, marked as read or unread, saved for later, and copied from the widget.
+- **Techgedöns Articles** - Shows only unread latest articles with their topics and favorite status directly in Raycast. Articles can be opened, marked as read, saved for later, and copied from the widget.
 
 ## Additional Features
 

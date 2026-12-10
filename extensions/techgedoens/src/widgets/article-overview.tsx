@@ -52,16 +52,19 @@ export default function ArticleOverviewWidget() {
 
       const archivedArticles = await readArticleArchive();
       const archivedArticlesById = new Map(archivedArticles.map((article) => [article.id, article]));
-
-      setState({
-        articles: articles.map((article) => {
+      const unreadArticles = articles
+        .map((article) => {
           const archivedArticle = archivedArticlesById.get(article.id);
           return {
             ...article,
             isFavorite: archivedArticle?.isFavorite ?? false,
             isRead: archivedArticle?.isRead ?? false,
           };
-        }),
+        })
+        .filter((article) => !article.isRead);
+
+      setState({
+        articles: unreadArticles,
         archiveArticleCount: archivedArticles.length,
         isLoading: false,
         isStale,
@@ -86,9 +89,9 @@ export default function ArticleOverviewWidget() {
     (articleId: string, update: Partial<Pick<WidgetArticle, "isFavorite" | "isRead">>) => {
       setState((currentState) => ({
         ...currentState,
-        articles: currentState.articles.map((article) =>
-          article.id === articleId ? { ...article, ...update } : article,
-        ),
+        articles: currentState.articles
+          .map((article) => (article.id === articleId ? { ...article, ...update } : article))
+          .filter((article) => !article.isRead),
       }));
     },
     [],
@@ -122,8 +125,8 @@ export default function ArticleOverviewWidget() {
     [updateArticle],
   );
 
-  const emptyStateTitle = state.error ? "Couldn’t Load Articles" : strings.noArticlesFound;
-  const emptyStateSubtitle = state.error ? strings.checkConnection : strings.feedHasNoArticles;
+  const emptyStateTitle = state.error ? "Couldn’t Load Articles" : "No Unread Articles";
+  const emptyStateSubtitle = state.error ? strings.checkConnection : strings.noUnreadArticles;
 
   return (
     <Widget.List
@@ -180,7 +183,6 @@ export default function ArticleOverviewWidget() {
               title={article.title}
               subtitle={getPrimaryCategory(article)}
               icon={getArticleIcon(article)}
-              accessories={[{ text: formatPublishedDate(article.publishedAt) }]}
               actions={
                 <ActionPanel>
                   <Action title={strings.openInBrowser} icon={Icon.Globe} onAction={() => openArticle(article)} />
@@ -242,10 +244,6 @@ function getArticleIcon(article: WidgetArticle) {
     },
     tooltip: article.isRead ? strings.read : strings.unread,
   };
-}
-
-function formatPublishedDate(date: Date): string {
-  return new Intl.DateTimeFormat(strings.locale, { dateStyle: "medium" }).format(date);
 }
 
 function getErrorMessage(error: unknown): string {
