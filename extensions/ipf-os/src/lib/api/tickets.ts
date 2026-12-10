@@ -44,11 +44,11 @@ export function listComments(ticketId: string): Promise<TicketComment[]> {
   return requestOne<TicketComment[]>({ path: `/tickets/${ticketId}/comments` });
 }
 
-export function addComment(ticketId: string, body: string, isInternal = false): Promise<TicketComment> {
+export function addComment(ticketId: string, body: string): Promise<TicketComment> {
   return requestOne<TicketComment>({
     method: "POST",
     path: `/tickets/${ticketId}/comments`,
-    body: { body, isInternal },
+    body: { body },
   });
 }
 

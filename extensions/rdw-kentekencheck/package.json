@@ -5,7 +5,8 @@
   "description": "Look up Dutch car details by license plate (kenteken) using RDW open data.",
   "icon": "list-icon.png",
   "author": "jeffreyvanhees",
-  "contributors": [
+  "contributors": [],
+  "pastContributors": [
     "j3lte"
   ],
   "categories": [
