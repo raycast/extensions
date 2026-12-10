@@ -1,6 +1,6 @@
 # Changelog
 
-## [Your DevOps Control Tower, Upgraded 🚀] - {PR_MERGE_DATE}
+## [Your DevOps Control Tower, Upgraded 🚀] - 2026-12-10
 
 - ⭐ **Your repos. Front and center.** Favorite repositories and bring their active PRs to the top. Manage favorites in a searchable window that stays open while you organize.
 - 🕒 **Follow the run—not just the request.** See running and queued pipelines alongside approvals, with 🔔 requests needing attention shown first.
