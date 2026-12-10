@@ -28,6 +28,7 @@ export default function MenuBar() {
     loading: favoritesLoading,
     problem: favoritesProblem,
   } = useFavoriteRepositories();
+  const showRepositories = favoritesInitialized || (!favoritesLoading && Boolean(favoritesProblem));
   const requests = snapshot?.rows.filter((row) => actionStates.has(row.state) && row.kind !== "Pipeline") ?? [];
   const pipelines = pipelineMenuRows(snapshot?.rows ?? [], includeApproved);
   const reviews = snapshot?.reviews.filter((pr) => matchesReviewVisibility(pr, visibility)) ?? [];
@@ -126,12 +127,12 @@ export default function MenuBar() {
           title="Manage Favorites…"
           onAction={() => browse("pull-requests", "Favorite Repositories", "favorites")}
         />
-        {favoritesInitialized && first.map(repositoryItem)}
+        {showRepositories && first.map(repositoryItem)}
       </MenuBarExtra.Section>
-      {favoritesInitialized && second.length > 0 && (
+      {showRepositories && second.length > 0 && (
         <MenuBarExtra.Section>{second.map(repositoryItem)}</MenuBarExtra.Section>
       )}
-      {(favoritesInitialized || (!favoritesLoading && favoritesProblem)) && (
+      {showRepositories && (
         <MenuBarExtra.Section title="Settings and Capabilities">
           {snapshot?.notes.map((note) => (
             <MenuBarExtra.Item key={note} title={note} />
