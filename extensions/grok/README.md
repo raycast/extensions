@@ -2,6 +2,8 @@
 
 Use Grok models from xAI in Raycast AI Chat, Quick AI, and AI Commands with your own xAI API key.
 
+Requires a Raycast Pro plan and an xAI API key.
+
 ## Setup
 
 1. Create an API key at [console.x.ai](https://console.x.ai).

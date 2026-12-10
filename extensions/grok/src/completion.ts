@@ -51,7 +51,13 @@ function toTools(tools: AI.ModelToolSet | undefined): ToolSet | undefined {
   );
 }
 
-// The OpenAI provider drops `propertyNames` before sending and warns about it. Dropping it
+// Keywords whose value maps arbitrary names to subschemas. Their keys are user-chosen names,
+// so a field literally called `propertyNames` must survive.
+const SCHEMA_MAPS = new Set(["properties", "patternProperties", "$defs", "definitions", "dependentSchemas"]);
+// Keywords whose value is instance data, not a schema; left untouched.
+const DATA_KEYWORDS = new Set(["const", "enum", "default", "examples"]);
+
+// The OpenAI provider drops the `propertyNames` keyword before sending and warns about it. Dropping it
 // here sends the same schema without the warning; property names are always strings anyway.
 function withoutPropertyNames<T>(schema: T): T {
   if (Array.isArray(schema)) return schema.map(withoutPropertyNames) as T;
@@ -59,6 +65,15 @@ function withoutPropertyNames<T>(schema: T): T {
   return Object.fromEntries(
     Object.entries(schema)
       .filter(([key]) => key !== "propertyNames")
-      .map(([key, value]) => [key, withoutPropertyNames(value)]),
+      .map(([key, value]) => {
+        if (DATA_KEYWORDS.has(key)) return [key, value];
+        if (SCHEMA_MAPS.has(key) && value && typeof value === "object" && !Array.isArray(value)) {
+          return [
+            key,
+            Object.fromEntries(Object.entries(value).map(([name, sub]) => [name, withoutPropertyNames(sub)])),
+          ];
+        }
+        return [key, withoutPropertyNames(value)];
+      }),
   ) as T;
 }
