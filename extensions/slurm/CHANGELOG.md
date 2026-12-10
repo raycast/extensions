@@ -2,7 +2,7 @@
 
 ## [Queue Insight, Live GPU Usage & Redesign] - {PR_MERGE_DATE}
 
-- **Where am I in the queue?** Pending jobs show their place in line and Slurm's estimated start. The job detail draws the line as tiles (your other jobs marked, estimated start under each), compares fairshare per account and QoS, and lists unfinished dependencies
+- **Where am I in the queue?** Pending jobs show their place in line and Slurm's estimated start. The job detail draws the line as tiles (your other jobs marked, estimated start under each), compares fairshare with everyone in the same line, and lists unfinished dependencies
 - **Live GPU usage in every job list**: GPU utilization and GPU memory for running jobs, as compact icons, from `sstat` or a cluster-side GPU dashboard when one is available
 - **Time left / time to start** instead of elapsed time in the job lists and the menu bar
 - **One-screen job detail**: no tabs and no scrolling; running jobs show a per-GPU utilization chart (plus CPU / RAM)

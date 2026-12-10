@@ -255,25 +255,26 @@ function buildMarkdown({
 }
 
 // Fairshare of the users with jobs in this line, best first (higher fairshare
-// → higher priority), the owner highlighted. Bars are relative to the best
-// fairshare in the line (raw values are often all < 0.1); the number is raw. At
-// most MAX_WAIT_ROWS rows; the owner is always shown.
+// → higher priority), the owner highlighted. The value is Slurm's normalized
+// fairshare (0–1, as sshare prints it), not sprio's weighted points: the same
+// number scaled by the site's PriorityWeightFairShare. Bars are relative to the
+// best value in the line (raw values are often all < 0.1). At most
+// MAX_WAIT_ROWS rows; the owner is always shown.
 function fairshareSection(queue: QueueSnapshot, line: PendingJob[], self: PendingJob): ListSection | null {
-  // One row per association × QoS that has jobs in this line. Fairshare is per
-  // association (account × user), so a user in two accounts can appear twice;
-  // QoS is shown as-is (whatever the site calls it) when the line mixes several.
-  type Row = { user: string; account: string; qos: string; fs: number };
+  // One row per association (account × user) with jobs in this line. QoS is
+  // deliberately not a dimension: it adds its own priority term but never
+  // changes fairshare, so splitting by QoS only repeated the same number.
+  type Row = { user: string; account: string; fs: number };
   const rows = new Map<string, Row>();
   for (const j of line) {
     const fs = fairshareOf(queue, j);
     if (fs == null) continue;
-    rows.set(`${j.account}|${j.user}|${j.qos}`, { user: j.user, account: j.account, qos: j.qos, fs });
+    rows.set(`${j.account}|${j.user}`, { user: j.user, account: j.account, fs });
   }
   const all = [...rows.values()].sort((a, b) => b.fs - a.fs);
-  const selfKey = (r: Row) => r.user === self.user && r.account === self.account && r.qos === self.qos;
+  const selfKey = (r: Row) => r.user === self.user && r.account === self.account;
   if (all.length < 2 || !all.some(selfKey)) return null;
 
-  const manyQos = new Set(all.map((r) => r.qos)).size > 1;
   const userAccounts = new Map<string, Set<string>>();
   for (const r of all) userAccounts.set(r.user, (userAccounts.get(r.user) ?? new Set()).add(r.account));
   const manyAccounts = [...userAccounts.values()].some((a) => a.size > 1);
@@ -282,19 +283,17 @@ function fairshareSection(queue: QueueSnapshot, line: PendingJob[], self: Pendin
   let shown = all.slice(0, MAX_WAIT_ROWS);
   if (!shown.some(selfKey)) shown = [...shown.slice(0, MAX_WAIT_ROWS - 1), all.find(selfKey)!];
   return {
-    title: manyQos ? "Fairshare in this line · QoS" : "Fairshare in this line",
-    rows: shown.map((r): ListRow => {
-      const me = selfKey(r);
-      return {
+    title: "Fairshare in this line",
+    rows: shown.map(
+      (r): ListRow => ({
         id: r.user,
         sub: manyAccounts ? r.account : undefined,
         fraction: r.fs / best,
         tone: r.user === self.user ? "purple" : "blue",
         value: r.fs.toFixed(3),
-        extra: manyQos ? r.qos : undefined,
-        highlight: me,
-      };
-    }),
+        highlight: selfKey(r),
+      }),
+    ),
     more: all.length - shown.length,
   };
 }
