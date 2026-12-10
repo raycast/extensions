@@ -2,8 +2,10 @@ import { Action, ActionPanel, Color, Icon, Keyboard, List, showToast, Toast, use
 import { useCachedPromise } from "@raycast/utils";
 import type Stripe from "stripe";
 import { withProfileContext } from "@src/components";
-import { RefundForm, RefundTarget, runMutation, useConfirmMutation } from "@src/components/mutations";
-import { useProfileContext, useStripeClient, useStripeDashboard } from "@src/hooks";
+import { useRef } from "react";
+import { RefundForm, RefundTarget, runMutation, useConfirmMutation, useInFlightGuard } from "@src/components/mutations";
+import { isSameScope, useProfileContext, useStripeClient, useStripeDashboard, useStripeScope } from "@src/hooks";
+import type { StripeScope } from "@src/hooks/use-stripe-scope";
 import { SHORTCUTS } from "@src/constants/keyboard-shortcuts";
 import { formatAmount } from "@src/lib/money";
 import { getChargeRefundableAmount } from "@src/lib/refunds";
@@ -11,8 +13,8 @@ import { createIdempotencyKey } from "@src/lib/idempotency";
 import { getCustomerLabel } from "@src/lib/customers";
 import { handleStripeError } from "@src/utils/error-handling";
 
-/** Cache key part: cached data is keyed by profile and environment so accounts never mix. */
-type CacheScope = { profileId?: string; environment: string };
+/** A loaded charge and the scope (profile, environment, key) it was loaded from. */
+type ChargeRow = { charge: Stripe.Charge; scope: StripeScope };
 
 const PAGE_SIZE = 25;
 
@@ -49,14 +51,20 @@ const getPaymentIntentId = (charge: Stripe.Charge): string | null => {
  * Exported unwrapped so a parent command can push it inside its own profile provider.
  */
 export function CustomerPaymentsList({ customerId, customerLabel }: CustomerPaymentsListProps) {
-  const { activeProfile, activeEnvironment } = useProfileContext();
+  const { activeEnvironment } = useProfileContext();
+  const scope = useStripeScope();
   const { dashboardUrl } = useStripeDashboard();
   const stripe = useStripeClient();
   const confirmMutation = useConfirmMutation();
+  const runExclusive = useInFlightGuard();
   const { push } = useNavigation();
+  // Latest scope, read after `await`s: a charge loaded from another profile, environment or key is never refunded.
+  const scopeRef = useRef(scope);
+  scopeRef.current = scope;
+  const isCurrent = (row: ChargeRow) => isSameScope(row.scope, scopeRef.current);
 
   const { isLoading, data, pagination, revalidate } = useCachedPromise(
-    (id: string, scope: CacheScope) =>
+    (id: string, scope: StripeScope) =>
       async ({ cursor }: { page: number; cursor?: string }) => {
         if (!stripe) {
           throw new Error(`Stripe ${scope.environment} API key is not configured`);
@@ -66,11 +74,16 @@ export function CustomerPaymentsList({ customerId, customerLabel }: CustomerPaym
           limit: PAGE_SIZE,
           ...(cursor ? { starting_after: cursor } : {}),
         });
-        return { data: charges.data, hasMore: charges.has_more, cursor: charges.data.at(-1)?.id };
+        return {
+          data: charges.data.map((charge): ChargeRow => ({ charge, scope })),
+          hasMore: charges.has_more,
+          cursor: charges.data.at(-1)?.id,
+        };
       },
-    [customerId, { profileId: activeProfile?.id, environment: activeEnvironment }],
+    [customerId, scope],
     {
-      keepPreviousData: true,
+      // Never show (and act on) the previous account's or environment's charges while the new scope loads.
+      keepPreviousData: false,
       onError: (error) => handleStripeError(error, "load payments", activeEnvironment),
     },
   );
@@ -96,52 +109,59 @@ export function CustomerPaymentsList({ customerId, customerLabel }: CustomerPaym
     }
   };
 
-  const handleFullRefund = async (charge: Stripe.Charge) => {
-    if (!stripe) return;
-    const target = await loadRefundTarget(charge);
-    if (!target) return;
+  const handleFullRefund = (row: ChargeRow) =>
+    runExclusive(async () => {
+      const { charge } = row;
+      if (!stripe || !isCurrent(row)) return;
+      const target = await loadRefundTarget(charge);
+      if (!target || !isCurrent(row)) return;
 
-    const amountLabel = formatAmount(target.remaining, target.currency);
-    const confirmed = await confirmMutation({
-      title: "Refund Payment?",
-      details: [
-        `Refund: ${amountLabel}`,
-        target.remaining < charge.amount
-          ? `Original payment: ${formatAmount(charge.amount, charge.currency)} (part already refunded)`
-          : null,
-        `Customer: ${target.customerLabel}`,
-        `Charge: ${target.chargeId}`,
-      ],
-      primaryActionTitle: `Refund ${amountLabel}`,
-      icon: Icon.ArrowCounterClockwise,
+      const amountLabel = formatAmount(target.remaining, target.currency);
+      const confirmed = await confirmMutation({
+        title: "Refund Payment?",
+        details: [
+          `Refund: ${amountLabel}`,
+          target.remaining < charge.amount
+            ? `Original payment: ${formatAmount(charge.amount, charge.currency)} (part already refunded)`
+            : null,
+          `Customer: ${target.customerLabel}`,
+          `Charge: ${target.chargeId}`,
+        ],
+        primaryActionTitle: `Refund ${amountLabel}`,
+        icon: Icon.ArrowCounterClockwise,
+      });
+      if (!confirmed || !isCurrent(row)) return;
+
+      const idempotencyKey = createIdempotencyKey("refund");
+      const refund = await runMutation({
+        progressTitle: "Processing refund",
+        successTitle: `Refunded ${amountLabel} to ${target.customerLabel}`,
+        failureContext: "process refund",
+        environment: activeEnvironment,
+        action: () =>
+          stripe.refunds.create(
+            { charge: target.chargeId, amount: target.remaining, reason: "requested_by_customer" },
+            { idempotencyKey },
+          ),
+      });
+      if (refund) revalidate();
     });
-    if (!confirmed) return;
 
-    const idempotencyKey = createIdempotencyKey("refund");
-    const refund = await runMutation({
-      progressTitle: "Processing refund",
-      successTitle: `Refunded ${amountLabel} to ${target.customerLabel}`,
-      failureContext: "process refund",
-      environment: activeEnvironment,
-      action: () =>
-        stripe.refunds.create(
-          { charge: target.chargeId, amount: target.remaining, reason: "requested_by_customer" },
-          { idempotencyKey },
-        ),
+  const handlePartialRefund = (row: ChargeRow) =>
+    runExclusive(async () => {
+      if (!isCurrent(row)) return;
+      const target = await loadRefundTarget(row.charge);
+      if (target && isCurrent(row)) push(<RefundForm target={target} onRefunded={revalidate} />);
     });
-    if (refund) revalidate();
-  };
-
-  const handlePartialRefund = async (charge: Stripe.Charge) => {
-    const target = await loadRefundTarget(charge);
-    if (target) push(<RefundForm target={target} onRefunded={revalidate} />);
-  };
 
   return (
     <List isLoading={isLoading} pagination={pagination} navigationTitle={`Payments - ${customerLabel || customerId}`}>
       <List.EmptyView title="No Payments Found" description="This customer has no payment history" />
-      {data?.map((charge) => {
+      {data?.map((row) => {
+        const { charge } = row;
+        // Charges from another profile, environment or key stay read-only until the current scope has loaded.
         const refundable = getChargeRefundableAmount(charge);
+        const canRefund = refundable > 0 && isSameScope(row.scope, scope);
         const isPartiallyRefunded = charge.amount_refunded > 0 && !charge.refunded;
         const paymentIntentId = getPaymentIntentId(charge);
 
@@ -185,20 +205,20 @@ export function CustomerPaymentsList({ customerId, customerLabel }: CustomerPaym
                   }
                   shortcut={Keyboard.Shortcut.Common.Open}
                 />
-                {refundable > 0 && (
+                {canRefund && (
                   <ActionPanel.Section title="Refund">
                     <Action
                       title="Refund Payment"
                       icon={Icon.ArrowCounterClockwise}
                       style={Action.Style.Destructive}
-                      onAction={() => handleFullRefund(charge)}
+                      onAction={() => handleFullRefund(row)}
                       shortcut={SHORTCUTS.REFUND}
                     />
                     <Action
                       title="Refund Partial Amount…"
                       icon={Icon.ArrowCounterClockwise}
                       style={Action.Style.Destructive}
-                      onAction={() => handlePartialRefund(charge)}
+                      onAction={() => handlePartialRefund(row)}
                       shortcut={SHORTCUTS.REFUND_PARTIAL}
                     />
                   </ActionPanel.Section>

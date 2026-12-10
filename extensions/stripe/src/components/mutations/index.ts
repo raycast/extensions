@@ -3,3 +3,4 @@ export type { ConfirmMutationOptions } from "@src/components/mutations/use-confi
 export { RefundForm } from "@src/components/mutations/refund-form";
 export type { RefundTarget } from "@src/components/mutations/refund-form";
 export { runMutation } from "@src/components/mutations/run-mutation";
+export { useInFlightGuard } from "@src/components/mutations/use-in-flight-guard";

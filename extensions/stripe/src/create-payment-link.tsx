@@ -4,13 +4,11 @@ import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import type Stripe from "stripe";
 import { withProfileContext, ListContainer } from "@src/components";
 import { useConfirmMutation } from "@src/components/mutations";
-import { useProfileContext, useStripeClient, useStripeDashboard } from "@src/hooks";
+import { isSameScope, useProfileContext, useStripeClient, useStripeDashboard, useStripeScope } from "@src/hooks";
+import type { StripeScope } from "@src/hooks/use-stripe-scope";
 import { formatAmount } from "@src/lib/money";
 import { createIdempotencyKey } from "@src/lib/idempotency";
 import { handleStripeError } from "@src/utils/error-handling";
-
-/** Cache key part: cached data is keyed by profile and environment so accounts never mix. */
-type CacheScope = { profileId?: string; environment: string };
 
 /** "$12.50 / month", "¥1,000" or "Custom amount" for prices without a unit amount. */
 const formatPrice = (price: Stripe.Price): string => {
@@ -42,8 +40,19 @@ interface PaymentLinkFormValues {
  *
  * Payment links are shareable URLs that customers can use to complete checkout.
  */
-export function CreatePaymentLinkForm({ product, price }: { product: Stripe.Product; price: Stripe.Price }) {
+export function CreatePaymentLinkForm({
+  product,
+  price,
+  scope: loadedScope,
+}: {
+  product: Stripe.Product;
+  price: Stripe.Price;
+  /** Scope the product and price were loaded from. Creating is refused if the active scope differs. */
+  scope: StripeScope;
+}) {
   const { activeEnvironment } = useProfileContext();
+  const scope = useStripeScope();
+  const { pop } = useNavigation();
   const stripe = useStripeClient();
   const confirmMutation = useConfirmMutation();
   const [isLoading, setIsLoading] = useState(false);
@@ -64,8 +73,16 @@ export function CreatePaymentLinkForm({ product, price }: { product: Stripe.Prod
       return;
     }
 
-    const quantity = values.quantity?.trim() ? Number(values.quantity) : 1;
-    if (!Number.isInteger(quantity) || quantity < 1) {
+    if (!isSameScope(loadedScope, scope)) {
+      await showFailureToast("The profile or environment changed. Go back and pick the product again.", {
+        title: "Product From Another Account",
+      });
+      return;
+    }
+
+    const quantityText = values.quantity?.trim() ?? "";
+    const quantity = quantityText ? Number(quantityText) : 1;
+    if (!/^\d*$/.test(quantityText) || !Number.isSafeInteger(quantity) || quantity < 1) {
       await showFailureToast("Quantity must be a whole number of at least 1", { title: "Invalid Quantity" });
       return;
     }
@@ -112,6 +129,8 @@ export function CreatePaymentLinkForm({ product, price }: { product: Stripe.Prod
       toast.title = "Payment link created";
       toast.message = "URL copied to clipboard";
       toast.primaryAction = { title: "Open Link", onAction: () => open(paymentLink.url) };
+      // Leave the form so a second submit cannot create a second link without the user starting over.
+      pop();
     } catch (error) {
       await toast.hide();
       await handleStripeError(error, "create payment link", activeEnvironment);
@@ -191,10 +210,13 @@ export function CreatePaymentLinkForm({ product, price }: { product: Stripe.Prod
 function ProductListItem({
   product,
   prices,
+  canCreate,
   onSelectPrice,
 }: {
   product: Stripe.Product;
   prices: Stripe.Price[];
+  /** False while the rows still belong to another profile, environment or key. */
+  canCreate: boolean;
   onSelectPrice: (product: Stripe.Product, price: Stripe.Price) => void;
 }) {
   const defaultPrice = prices[0];
@@ -211,7 +233,7 @@ function ProductListItem({
       ]}
       actions={
         <ActionPanel>
-          {prices.length > 0 && (
+          {canCreate && prices.length > 0 && (
             <>
               <Action
                 title="Create Payment Link with Default Price"
@@ -250,13 +272,14 @@ function ProductListItem({
  * Useful for quickly generating shareable payment links for existing products.
  */
 function ProductSelector() {
-  const { activeProfile, activeEnvironment } = useProfileContext();
+  const { activeEnvironment } = useProfileContext();
+  const scope = useStripeScope();
   const { dashboardUrl } = useStripeDashboard();
   const stripe = useStripeClient();
   const { push } = useNavigation();
 
   const { isLoading, data } = useCachedPromise(
-    async (scope: CacheScope) => {
+    async (scope: StripeScope) => {
       if (!stripe) {
         throw new Error(`Stripe ${scope.environment} API key is not configured`);
       }
@@ -279,22 +302,26 @@ function ProductSelector() {
         }),
       );
 
-      return productsWithPrices;
+      return { scope, products: productsWithPrices };
     },
-    [{ profileId: activeProfile?.id, environment: activeEnvironment }],
+    [scope],
     {
-      keepPreviousData: true,
+      // Never show (and act on) the previous account's or environment's products while the new scope loads.
+      keepPreviousData: false,
       onError: (error) => handleStripeError(error, "load products", activeEnvironment),
     },
   );
 
+  const loadedScope = data?.scope;
+  const canCreate = !!loadedScope && isSameScope(loadedScope, scope);
+
   const handleSelectPrice = (product: Stripe.Product, price: Stripe.Price) => {
+    if (!loadedScope || !canCreate) return;
     // Pushed unwrapped: the form shares this list's profile provider.
-    push(<CreatePaymentLinkForm product={product} price={price} />);
+    push(<CreatePaymentLinkForm product={product} price={price} scope={loadedScope} />);
   };
 
-  // Group by product type if available
-  const productsData = data || [];
+  const productsData = data?.products ?? [];
 
   return (
     <ListContainer isLoading={isLoading} searchBarPlaceholder="Search products...">
@@ -311,7 +338,13 @@ function ProductSelector() {
       ) : (
         <List.Section title={`Products (${productsData.length})`}>
           {productsData.map(({ product, prices }) => (
-            <ProductListItem key={product.id} product={product} prices={prices} onSelectPrice={handleSelectPrice} />
+            <ProductListItem
+              key={product.id}
+              product={product}
+              prices={prices}
+              canCreate={canCreate}
+              onSelectPrice={handleSelectPrice}
+            />
           ))}
         </List.Section>
       )}

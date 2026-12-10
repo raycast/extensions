@@ -27,3 +27,20 @@ export const getCustomerLabel = (customer: CustomerField, fallback = "Unknown Cu
   if (isDeletedCustomer(customer)) return `${customer.id} (deleted)`;
   return getCustomerId(customer) ?? fallback;
 };
+
+/** Stripe's customer search rejects very short queries, so shorter input lists customers instead. */
+export const MIN_CUSTOMER_SEARCH_LENGTH = 3;
+
+/**
+ * Turns search bar text into a Stripe customer search query, or null when the customer list should be shown
+ * instead (empty or shorter than `MIN_CUSTOMER_SEARCH_LENGTH`). A "mailto:" prefix is dropped. Text with a
+ * field (e.g. `name:"Jane"`) is passed through; anything else searches by email, with quotes escaped.
+ */
+export const buildCustomerSearchQuery = (input: string): string | null => {
+  const clean = input
+    .trim()
+    .replace(/^mailto:/i, "")
+    .trim();
+  if (clean.length < MIN_CUSTOMER_SEARCH_LENGTH) return null;
+  return clean.includes(":") ? clean : `email~"${clean.replace(/["\\]/g, "\\$&")}"`;
+};

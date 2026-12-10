@@ -5,7 +5,8 @@ import type Stripe from "stripe";
 import { withProfileContext } from "@src/components";
 import { runMutation, useConfirmMutation } from "@src/components/mutations";
 import { useProfileContext, useStripeClient } from "@src/hooks";
-import { formatAmount, toMinorUnits } from "@src/lib/money";
+import { formatAmount, parseMajorAmount } from "@src/lib/money";
+import { parseCurrencyCode, parseDurationInMonths, parseMaxRedemptions, parsePercentOff } from "@src/lib/coupons";
 import { createIdempotencyKey } from "@src/lib/idempotency";
 
 /**
@@ -58,38 +59,52 @@ function CreateCouponForm() {
 
     let discountLabel: string;
     if (values.discountType === "percentage") {
-      const percentOff = Number(values.percentOff);
-      if (!Number.isFinite(percentOff) || percentOff <= 0 || percentOff > 100) {
-        await showFailureToast("Enter a percentage between 0 and 100", { title: "Invalid Percent Off" });
+      const percentOff = parsePercentOff(values.percentOff);
+      if (!percentOff.ok) {
+        await showFailureToast(percentOff.error, { title: "Invalid Percent Off" });
         return;
       }
-      couponParams.percent_off = percentOff;
-      discountLabel = `${percentOff}% off`;
+      couponParams.percent_off = percentOff.value;
+      discountLabel = `${percentOff.value}% off`;
     } else {
-      const currency = (values.currency || "usd").trim().toLowerCase();
-      const major = Number(values.amountOff);
-      const amountOff = Number.isFinite(major) ? toMinorUnits(major, currency) : NaN;
-      if (!/^[a-z]{3}$/.test(currency) || !(amountOff > 0)) {
-        await showFailureToast("Enter a positive amount and a 3-letter currency code", { title: "Invalid Amount Off" });
+      const currency = parseCurrencyCode(values.currency || "usd");
+      if (!currency.ok) {
+        await showFailureToast(currency.error, { title: "Invalid Currency" });
         return;
       }
-      couponParams.amount_off = amountOff;
-      couponParams.currency = currency;
-      discountLabel = `${formatAmount(amountOff, currency)} off`;
+      // Strict: never rounds ("10.005" USD and "10.5" JPY are errors) and rejects "1e3", "0x10" and "12,50".
+      const amountOff = parseMajorAmount(values.amountOff ?? "", currency.value);
+      if (!amountOff.ok) {
+        await showFailureToast(amountOff.error, { title: "Invalid Amount Off" });
+        return;
+      }
+      couponParams.amount_off = amountOff.amount;
+      couponParams.currency = currency.value;
+      discountLabel = `${formatAmount(amountOff.amount, currency.value)} off`;
     }
 
-    if (values.duration === "repeating" && values.durationInMonths) {
-      couponParams.duration_in_months = parseInt(values.durationInMonths, 10);
+    let durationLabel: string = values.duration;
+    if (values.duration === "repeating") {
+      const months = parseDurationInMonths(values.durationInMonths);
+      if (!months.ok) {
+        await showFailureToast(months.error, { title: "Invalid Duration" });
+        return;
+      }
+      couponParams.duration_in_months = months.value;
+      durationLabel = `for ${months.value} month${months.value === 1 ? "" : "s"}`;
     }
-    if (values.maxRedemptions) {
-      couponParams.max_redemptions = parseInt(values.maxRedemptions, 10);
+    const maxRedemptions = parseMaxRedemptions(values.maxRedemptions);
+    if (!maxRedemptions.ok) {
+      await showFailureToast(maxRedemptions.error, { title: "Invalid Max Redemptions" });
+      return;
+    }
+    if (maxRedemptions.value !== undefined) {
+      couponParams.max_redemptions = maxRedemptions.value;
     }
     if (values.redeemBy) {
       couponParams.redeem_by = Math.floor(values.redeemBy.getTime() / 1000);
     }
 
-    const durationLabel =
-      values.duration === "repeating" ? `for ${couponParams.duration_in_months ?? "?"} months` : values.duration;
     const confirmed = await confirmMutation({
       title: "Create Coupon?",
       details: [
@@ -160,7 +175,12 @@ function CreateCouponForm() {
       </Form.Dropdown>
 
       {discountType === "percentage" ? (
-        <Form.TextField id="percentOff" title="Percent Off" placeholder="e.g., 25" info="Discount percentage (0-100)" />
+        <Form.TextField
+          id="percentOff"
+          title="Percent Off"
+          placeholder="e.g., 25"
+          info="Discount percentage above 0 and up to 100, with at most 2 decimals"
+        />
       ) : (
         <>
           <Form.TextField
@@ -191,7 +211,7 @@ function CreateCouponForm() {
           id="durationInMonths"
           title="Duration (Months)"
           placeholder="e.g., 3"
-          info="Number of months the coupon applies"
+          info="Number of months the coupon applies (required, at least 1)"
         />
       )}
 

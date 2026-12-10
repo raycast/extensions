@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { formatAmount, formatAmountPlain, getCurrencyExponent, toMajorUnits, toMinorUnits } from "@src/lib/money";
+import {
+  formatAmount,
+  formatAmountPlain,
+  getCurrencyExponent,
+  parseMajorAmount,
+  toMajorUnits,
+  toMinorUnits,
+} from "@src/lib/money";
 
 const L = "en-US";
 
@@ -60,5 +67,36 @@ describe("formatAmountPlain", () => {
     expect(formatAmountPlain(123456, "usd")).toBe("1234.56");
     expect(formatAmountPlain(1000, "jpy")).toBe("1000");
     expect(formatAmountPlain(1234, "kwd")).toBe("1.234");
+  });
+});
+
+describe("parseMajorAmount", () => {
+  it("parses plain and correctly grouped amounts without rounding", () => {
+    expect(parseMajorAmount("12.5", "usd")).toEqual({ ok: true, amount: 1250 });
+    expect(parseMajorAmount("1250", "usd")).toEqual({ ok: true, amount: 125000 });
+    expect(parseMajorAmount("1,250.00", "usd")).toEqual({ ok: true, amount: 125000 });
+    expect(parseMajorAmount("1,000,000", "jpy")).toEqual({ ok: true, amount: 1000000 });
+    expect(parseMajorAmount(" 1.234 ", "kwd")).toEqual({ ok: true, amount: 1234 });
+    expect(parseMajorAmount("0.29", "usd")).toEqual({ ok: true, amount: 29 });
+  });
+
+  it("rejects commas used as decimal separators or bad grouping", () => {
+    for (const input of ["12,50", "1,2,3", "1,25", "12,5000", ",100"]) {
+      const result = parseMajorAmount(input, "usd");
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.error).toContain('Use "." for decimals');
+    }
+  });
+
+  it("rejects more decimals than the currency has instead of rounding", () => {
+    expect(parseMajorAmount("10.005", "usd")).toEqual({ ok: false, error: "Use at most 2 decimals" });
+    expect(parseMajorAmount("10.5", "jpy")).toEqual({ ok: false, error: "JPY has no decimals" });
+    expect(parseMajorAmount("1.2345", "kwd")).toEqual({ ok: false, error: "Use at most 3 decimals" });
+  });
+
+  it("rejects empty, zero, negative, exponent and hex input", () => {
+    for (const input of ["", "  ", "0", "0.00", "-1", "1e3", "0x10", "abc", ".5", "5.", "Infinity"]) {
+      expect(parseMajorAmount(input, "usd").ok).toBe(false);
+    }
   });
 });

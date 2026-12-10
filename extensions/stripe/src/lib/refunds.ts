@@ -1,4 +1,4 @@
-import { formatAmount, getCurrencyExponent, toMinorUnits } from "@src/lib/money";
+import { formatAmount, parseMajorAmount } from "@src/lib/money";
 
 /**
  * Refund amount helpers. All amounts are integers in the currency's minor unit.
@@ -49,27 +49,14 @@ export const getInvoicePaymentRefundableAmount = (amountPaid: number, charge: Ch
 export type RefundAmountValidation = { ok: true; amount: number } | { ok: false; error: string };
 
 /**
- * Parses a refund amount typed in major units (e.g. "12.50" USD, "1000" JPY) and checks it against the
- * refundable remainder. Returns the amount in minor units.
+ * Parses a refund amount typed in major units (e.g. "12.50" USD, "1,000" JPY) with `parseMajorAmount` and checks
+ * it against the refundable remainder. Returns the amount in minor units.
  */
 export const parseRefundAmount = (input: string, remaining: number, currency: string): RefundAmountValidation => {
-  const trimmed = input.trim().replace(/,/g, "");
-  if (!trimmed) return { ok: false, error: "Enter an amount" };
-  if (!/^\d+(\.\d+)?$/.test(trimmed)) return { ok: false, error: "Enter a positive number, e.g. 12.50" };
-
-  const exponent = getCurrencyExponent(currency);
-  const decimals = trimmed.split(".")[1]?.length ?? 0;
-  if (decimals > exponent) {
-    return {
-      ok: false,
-      error: exponent === 0 ? `${currency.toUpperCase()} has no decimals` : `Use at most ${exponent} decimals`,
-    };
-  }
-
-  const amount = toMinorUnits(Number(trimmed), currency);
-  if (amount <= 0) return { ok: false, error: "Amount must be greater than zero" };
-  if (amount > remaining) {
+  const parsed = parseMajorAmount(input, currency);
+  if (!parsed.ok) return parsed;
+  if (parsed.amount > remaining) {
     return { ok: false, error: `At most ${formatAmount(remaining, currency)} can be refunded` };
   }
-  return { ok: true, amount };
+  return parsed;
 };

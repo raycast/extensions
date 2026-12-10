@@ -14,6 +14,7 @@ import { getActiveProfileConfig } from "@src/utils/profile-storage";
 import { handleStripeError } from "@src/utils/error-handling";
 import { createStripeClient } from "@src/lib/stripe-client";
 import { createIdempotencyKey } from "@src/lib/idempotency";
+import { parsePercentOff } from "@src/lib/coupons";
 import { formatMutationMessage, formatMutationTitle, getEnvironmentName } from "@src/lib/mutation-summary";
 
 interface QuickCouponArguments {
@@ -52,15 +53,12 @@ export default async function CreateCouponQuick(props: LaunchProps<{ arguments: 
     return;
   }
 
-  const percentOff = Number(percentage);
-  if (!Number.isFinite(percentOff) || percentOff <= 0 || percentOff > 100) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Invalid Percentage",
-      message: "Enter a number between 1 and 100",
-    });
+  const parsedPercent = parsePercentOff(percentage);
+  if (!parsedPercent.ok) {
+    await showToast({ style: Toast.Style.Failure, title: "Invalid Percentage", message: parsedPercent.error });
     return;
   }
+  const percentOff = parsedPercent.value;
 
   const code = generateCouponCode();
   const confirmed = await confirmAlert({

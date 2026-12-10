@@ -105,6 +105,26 @@ describe("parseRefundAmount", () => {
   });
 });
 
+describe("parseRefundAmount separators", () => {
+  it("treats commas only as thousands grouping", () => {
+    expect(parseRefundAmount("1,250.00", 200000, "usd")).toEqual({ ok: true, amount: 125000 });
+    expect(parseRefundAmount("1250", 200000, "usd")).toEqual({ ok: true, amount: 125000 });
+    expect(parseRefundAmount("12.5", 200000, "usd")).toEqual({ ok: true, amount: 1250 });
+  });
+
+  it("rejects a comma used as the decimal separator instead of reading 12,50 as 1,250", () => {
+    const result = parseRefundAmount("12,50", 200000, "usd");
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toContain('Use "." for decimals');
+  });
+
+  it("rejects malformed grouping such as 1,2,3", () => {
+    const result = parseRefundAmount("1,2,3", 200000, "usd");
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toContain('Use "." for decimals');
+  });
+});
+
 describe("isRefundReason", () => {
   it("accepts only reasons refunds.create takes", () => {
     expect(isRefundReason("duplicate")).toBe(true);

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type Stripe from "stripe";
-import { getCustomerId, getCustomerLabel, isDeletedCustomer, isExpandedCustomer } from "@src/lib/customers";
+import {
+  buildCustomerSearchQuery,
+  getCustomerId,
+  getCustomerLabel,
+  isDeletedCustomer,
+  isExpandedCustomer,
+} from "@src/lib/customers";
 
 const customer = (fields: Partial<Stripe.Customer>): Stripe.Customer =>
   ({ id: "cus_1", object: "customer", email: null, name: null, ...fields }) as Stripe.Customer;
@@ -45,5 +51,24 @@ describe("getCustomerLabel", () => {
     expect(getCustomerLabel(deleted)).toBe("cus_2 (deleted)");
     expect(getCustomerLabel(null)).toBe("Unknown Customer");
     expect(getCustomerLabel(undefined, "this customer")).toBe("this customer");
+  });
+});
+
+describe("buildCustomerSearchQuery", () => {
+  it("returns null for empty or short input so the list is used", () => {
+    expect(buildCustomerSearchQuery("")).toBeNull();
+    expect(buildCustomerSearchQuery("   ")).toBeNull();
+    expect(buildCustomerSearchQuery("jo")).toBeNull();
+    expect(buildCustomerSearchQuery(" mailto:a ")).toBeNull();
+  });
+
+  it("searches by email and escapes quotes", () => {
+    expect(buildCustomerSearchQuery("jane")).toBe('email~"jane"');
+    expect(buildCustomerSearchQuery("mailto:jane@x.com")).toBe('email~"jane@x.com"');
+    expect(buildCustomerSearchQuery('a"b\\c')).toBe('email~"a\\"b\\\\c"');
+  });
+
+  it("passes field queries through", () => {
+    expect(buildCustomerSearchQuery('name:"Jane"')).toBe('name:"Jane"');
   });
 });

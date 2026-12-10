@@ -79,3 +79,38 @@ export const formatAmount = (amount: number, currency: string, options: FormatAm
 /** Plain number string in major units for copying, e.g. 123456 USD -> "1234.56", 1000 JPY -> "1000". */
 export const formatAmountPlain = (amount: number, currency: string): string =>
   toMajorUnits(amount, currency).toFixed(getCurrencyExponent(currency));
+
+export type MajorAmountParseResult = { ok: true; amount: number } | { ok: false; error: string };
+
+const PLAIN_AMOUNT = /^\d+(\.\d+)?$/;
+const GROUPED_AMOUNT = /^\d{1,3}(,\d{3})+(\.\d+)?$/;
+
+/**
+ * Strictly parses an amount typed in major units ("12.50" USD, "1,000" JPY, "1.234" KWD) into a positive
+ * minor-unit integer. Accepts digits, "," only as thousands grouping and "." as the decimal separator, with at
+ * most as many decimals as the currency has. Never rounds: "10.005" USD and "10.5" JPY are errors, as are
+ * "12,50", "1e3" and "0x10". Converts by string arithmetic, so no floating-point error.
+ */
+export const parseMajorAmount = (input: string, currency: string): MajorAmountParseResult => {
+  const trimmed = input.trim();
+  if (!trimmed) return { ok: false, error: "Enter an amount" };
+  if (trimmed.includes(",") && !GROUPED_AMOUNT.test(trimmed)) {
+    return { ok: false, error: 'Use "." for decimals and "," only between thousands, e.g. 1,250.00' };
+  }
+  const plain = trimmed.replace(/,/g, "");
+  if (!PLAIN_AMOUNT.test(plain)) return { ok: false, error: "Enter a positive number, e.g. 12.50" };
+
+  const exponent = getCurrencyExponent(currency);
+  const [whole, fraction = ""] = plain.split(".");
+  if (fraction.length > exponent) {
+    return {
+      ok: false,
+      error: exponent === 0 ? `${currency.toUpperCase()} has no decimals` : `Use at most ${exponent} decimals`,
+    };
+  }
+
+  const amount = Number(`${whole}${fraction.padEnd(exponent, "0")}`);
+  if (!Number.isSafeInteger(amount)) return { ok: false, error: "Amount is too large" };
+  if (amount <= 0) return { ok: false, error: "Amount must be greater than zero" };
+  return { ok: true, amount };
+};
