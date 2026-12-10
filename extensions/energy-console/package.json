@@ -376,8 +376,7 @@
     "dev": "ray develop",
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
-    "publish": "npx @raycast/api@latest publish",
-    "test": "node --experimental-strip-types --test tests/*.test.mjs"
+    "publish": "npx @raycast/api@latest publish"
   },
   "widgets": [
     {

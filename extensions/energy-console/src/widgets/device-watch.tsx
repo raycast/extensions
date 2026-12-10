@@ -1,19 +1,10 @@
-import {
-  Action,
-  ActionPanel,
-  Color,
-  Icon,
-  LaunchType,
-  Widget,
-  getPreferenceValues,
-  launchCommand,
-  openExtensionPreferences,
-} from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Widget, getPreferenceValues, openExtensionPreferences } from "@raycast/api";
 import { useCallback, useEffect } from "react";
 import { batteryScope } from "../devices/battery-cache";
 import { createEcoFlowService } from "../devices/runtime";
 import { clearWatchedSerial, readWatchedSerial } from "../devices/watch-selection";
 import { useAsyncValue } from "../hooks/useAsyncValue";
+import { openEnergyCommand } from "../utils/open-command";
 import { formatBatteryLevel, formatWatts } from "../utils/formatters";
 
 export default function DeviceWatch() {
@@ -48,20 +39,14 @@ function Watch({ scope, serial, readings }: { scope: string; serial: string; rea
             <Action
               title="Open Watched Device"
               icon={Icon.Battery}
-              onAction={() =>
-                launchCommand({
-                  name: "device-detail",
-                  type: LaunchType.UserInitiated,
-                  arguments: { device: device.serialNumber },
-                })
-              }
+              onAction={() => openEnergyCommand("device-detail", "Device Detail", device.serialNumber)}
             />
           )}
           {scope && !serial && (
             <Action
               title="Choose Watched Device"
               icon={Icon.Eye}
-              onAction={() => launchCommand({ name: "choose-watched-device", type: LaunchType.UserInitiated })}
+              onAction={() => openEnergyCommand("choose-watched-device", "Choose Watched Device")}
             />
           )}
           {!serial && (device || error) && (

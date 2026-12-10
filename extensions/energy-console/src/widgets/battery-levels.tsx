@@ -1,20 +1,11 @@
-import {
-  Action,
-  ActionPanel,
-  Color,
-  Icon,
-  LaunchType,
-  Widget,
-  getPreferenceValues,
-  launchCommand,
-  openExtensionPreferences,
-} from "@raycast/api";
-import { useCallback, useRef } from "react";
+import { Action, ActionPanel, Color, Icon, Widget, getPreferenceValues, openExtensionPreferences } from "@raycast/api";
+import { useCallback, useEffect, useRef } from "react";
 import { EcoFlowApiError } from "../api/client";
 import { batteryScope, forgetBatteryCache, readBatteryCache, saveBatteryCache } from "../devices/battery-cache";
 import { batteryOverview, compactDeviceName } from "../devices/battery-overview";
 import { createEcoFlowService } from "../devices/runtime";
 import { useAsyncValue } from "../hooks/useAsyncValue";
+import { openEnergyCommand } from "../utils/open-command";
 import { formatBatteryLevel, formatWatts } from "../utils/formatters";
 
 export default function BatteryLevels() {
@@ -34,8 +25,7 @@ function BatteryCard({ scope }: { scope: string }) {
     try {
       const devices = await createEcoFlowService(AbortSignal.timeout(22_000)).listDeviceSnapshots();
       const overview = batteryOverview(devices);
-      saveBatteryCache(scope, overview);
-      return { overview, stale: false };
+      return saveBatteryCache(scope, overview);
     } catch (error) {
       if (error instanceof EcoFlowApiError && (error.code || error.status === 401 || error.status === 403)) {
         forgetBatteryCache(scope);
@@ -46,6 +36,14 @@ function BatteryCard({ scope }: { scope: string }) {
     }
   }, [scope]);
   const { data, error, isLoading, revalidate } = useAsyncValue(load);
+  useEffect(() => {
+    if (!scope) return;
+    const timer = setInterval(() => {
+      force.current = true;
+      void revalidate();
+    }, 5 * 60_000);
+    return () => clearInterval(timer);
+  }, [scope, revalidate]);
   const overview = error ? undefined : data?.overview;
   const { batteryDisplay, batteryDeviceFilter, batteryShowPower } = getPreferenceValues<Preferences>();
   const filter = batteryDeviceFilter?.trim().toLowerCase() ?? "";
@@ -74,20 +72,14 @@ function BatteryCard({ scope }: { scope: string }) {
         <Action
           title={filter ? "Open Matching Battery" : "Open Lowest Reported Battery"}
           icon={Icon.Battery}
-          onAction={() =>
-            launchCommand({
-              name: "device-detail",
-              type: LaunchType.UserInitiated,
-              arguments: { device: first.serial },
-            })
-          }
+          onAction={() => openEnergyCommand("device-detail", "Device Detail", first.serial)}
         />
       )}
       {!scope && <Action title="Configure Credentials" icon={Icon.Gear} onAction={openExtensionPreferences} />}
       <Action
         title="View Devices"
         icon={Icon.AppWindow}
-        onAction={() => launchCommand({ name: "list-devices", type: LaunchType.UserInitiated })}
+        onAction={() => openEnergyCommand("list-devices", "View Devices")}
       />
       {scope && (
         <Action
