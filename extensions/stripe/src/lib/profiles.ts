@@ -1,4 +1,5 @@
-import type { Environment, StripeProfile } from "@src/types";
+import type { Environment, PreferenceKeyFingerprints, StripeProfile } from "@src/types";
+import { getKeyFingerprint } from "@src/lib/key-fingerprint";
 
 /**
  * Pure profile logic: parsing stored profiles, syncing the default profile with the extension preferences,
@@ -48,23 +49,48 @@ export const parseProfile = (value: unknown): StripeProfile | null => {
   if (accountId) profile.accountId = accountId;
   if (color) profile.color = color;
   if (record.isDefault === true) profile.isDefault = true;
+  const fingerprints = parseFingerprints(record.preferenceKeyFingerprints);
+  if (fingerprints) profile.preferenceKeyFingerprints = fingerprints;
   return profile;
 };
 
+/** Keeps an empty object: it marks a profile saved by a version that tracks where the default keys came from. */
+const parseFingerprints = (value: unknown): PreferenceKeyFingerprints | undefined => {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
+  const record = value as Record<string, unknown>;
+  const fingerprints: PreferenceKeyFingerprints = {};
+  const test = optionalString(record.test);
+  const live = optionalString(record.live);
+  if (test) fingerprints.test = test;
+  if (live) fingerprints.live = live;
+  return fingerprints;
+};
+
+export type StoredProfilesResult = {
+  profiles: StripeProfile[];
+  /**
+   * The stored value is not empty but holds no usable profile: unparseable JSON, not an array, or a non-empty array
+   * without a single valid entry. Callers must not overwrite it, or every saved profile is lost.
+   */
+  corrupt: boolean;
+  /** Number of stored entries dropped as invalid or duplicate. */
+  dropped: number;
+};
+
 /**
- * Parses the JSON stored under the profiles key. Invalid JSON or a non-array yields `[]`; invalid entries and
- * duplicate ids are dropped instead of crashing the command.
+ * Parses the JSON stored under the profiles key. Invalid entries and duplicate ids are dropped instead of crashing
+ * the command; see {@link StoredProfilesResult.corrupt} for values that cannot be parsed at all.
  */
-export const parseStoredProfiles = (raw: string | undefined | null): StripeProfile[] => {
-  if (!raw) return [];
+export const parseStoredProfilesResult = (raw: string | undefined | null): StoredProfilesResult => {
+  if (!raw || !raw.trim()) return { profiles: [], corrupt: false, dropped: 0 };
 
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch {
-    return [];
+    return { profiles: [], corrupt: true, dropped: 0 };
   }
-  if (!Array.isArray(parsed)) return [];
+  if (!Array.isArray(parsed)) return { profiles: [], corrupt: true, dropped: 0 };
 
   const seen = new Set<string>();
   const profiles: StripeProfile[] = [];
@@ -74,34 +100,69 @@ export const parseStoredProfiles = (raw: string | undefined | null): StripeProfi
     seen.add(profile.id);
     profiles.push(profile);
   }
-  return profiles;
+  return { profiles, corrupt: parsed.length > 0 && profiles.length === 0, dropped: parsed.length - profiles.length };
 };
+
+/** Parses the stored profiles, returning `[]` for corrupt values. Prefer {@link parseStoredProfilesResult}. */
+export const parseStoredProfiles = (raw: string | undefined | null): StripeProfile[] =>
+  parseStoredProfilesResult(raw).profiles;
 
 export const isDefaultProfile = (profile: StripeProfile): boolean =>
   profile.id === DEFAULT_PROFILE_ID || profile.isDefault === true;
 
-export const createDefaultProfile = (keys: PreferenceKeys): StripeProfile => {
-  const profile: StripeProfile = {
-    id: DEFAULT_PROFILE_ID,
-    name: DEFAULT_PROFILE_NAME,
-    isDefault: true,
-    color: DEFAULT_PROFILE_COLOR,
-  };
-  const testApiKey = normalizeApiKey(keys.testApiKey);
-  const liveApiKey = normalizeApiKey(keys.liveApiKey);
-  if (testApiKey) profile.testApiKey = testApiKey;
-  if (liveApiKey) profile.liveApiKey = liveApiKey;
-  return profile;
+export const hasAnyApiKey = (profile: Pick<StripeProfile, "testApiKey" | "liveApiKey"> | null | undefined): boolean =>
+  !!normalizeApiKey(profile?.testApiKey) || !!normalizeApiKey(profile?.liveApiKey);
+
+const KEY_FIELDS = [
+  { field: "testApiKey", marker: "test" },
+  { field: "liveApiKey", marker: "live" },
+] as const;
+
+export const createDefaultProfile = (keys: PreferenceKeys): StripeProfile =>
+  syncDefaultProfile(
+    { id: DEFAULT_PROFILE_ID, name: DEFAULT_PROFILE_NAME, isDefault: true, color: DEFAULT_PROFILE_COLOR },
+    keys,
+  );
+
+/**
+ * Syncs one default profile's API keys with the preferences, per key:
+ *
+ * - Preference set: it wins and is recorded (by fingerprint) as coming from Preferences.
+ * - Preference empty, stored key last synced from Preferences: the key is removed, so clearing a rotated or leaked
+ *   key in Preferences really stops it being used and drops it from storage.
+ * - Preference empty, stored key entered in Manage Profiles: it is kept.
+ *
+ * A profile without {@link StripeProfile.preferenceKeyFingerprints} was saved by an older version, which copied the
+ * preference keys onto the default profile on every launch, so its keys are treated as coming from Preferences.
+ */
+const syncDefaultProfile = (profile: StripeProfile, keys: PreferenceKeys): StripeProfile => {
+  const preferences = { testApiKey: normalizeApiKey(keys.testApiKey), liveApiKey: normalizeApiKey(keys.liveApiKey) };
+  const previous = profile.preferenceKeyFingerprints;
+  const merged: StripeProfile = { ...profile };
+  const fingerprints: PreferenceKeyFingerprints = {};
+
+  for (const { field, marker } of KEY_FIELDS) {
+    const preference = preferences[field];
+    const stored = normalizeApiKey(profile[field]);
+    if (preference) {
+      merged[field] = preference;
+      fingerprints[marker] = getKeyFingerprint(preference);
+    } else if (stored) {
+      const fromPreferences = previous === undefined || previous[marker] === getKeyFingerprint(stored);
+      if (fromPreferences) delete merged[field];
+    }
+  }
+
+  merged.preferenceKeyFingerprints = fingerprints;
+  return merged;
 };
 
 /**
  * Merges the stored profiles with the API keys from the extension preferences.
  *
- * - Nothing stored (first launch, or the legacy single-key setup): returns a single default profile built from the
- *   preference keys.
- * - A default profile is stored: only its API keys are synced, and only for keys that are set in the preferences.
- *   Its name, colour and account id (which the user may have edited) are kept, and a key the user entered in
- *   Manage Profiles is not wiped when the matching preference is empty.
+ * - Nothing stored (first launch): returns a single default profile built from the preference keys.
+ * - A default profile is stored: only its API keys are synced (see {@link syncDefaultProfile}). Its name, colour and
+ *   account id (which the user may have edited) are kept.
  * - No default profile is stored (the user deleted it): the stored profiles are returned unchanged.
  *
  * Never mutates its input.
@@ -112,25 +173,19 @@ export const mergeProfilesWithPreferences = (stored: StripeProfile[], keys: Pref
   const defaultIndex = stored.findIndex(isDefaultProfile);
   if (defaultIndex < 0) return [...stored];
 
-  const testApiKey = normalizeApiKey(keys.testApiKey);
-  const liveApiKey = normalizeApiKey(keys.liveApiKey);
-
-  return stored.map((profile, index) => {
-    if (index !== defaultIndex) return profile;
-    const merged: StripeProfile = { ...profile };
-    if (testApiKey) merged.testApiKey = testApiKey;
-    if (liveApiKey) merged.liveApiKey = liveApiKey;
-    return merged;
-  });
+  return stored.map((profile, index) => (index === defaultIndex ? syncDefaultProfile(profile, keys) : profile));
 };
 
-/** Returns the stored active profile id if it still exists, otherwise the first profile's id (or `null`). */
+/**
+ * Returns the stored active profile id if it still exists. Otherwise falls back to the first profile with an API key,
+ * then to the first profile (or `null`), so a key-less default profile does not hide a configured one.
+ */
 export const resolveActiveProfileId = (
   profiles: StripeProfile[],
   storedId: string | null | undefined,
 ): string | null => {
   if (storedId && profiles.some((p) => p.id === storedId)) return storedId;
-  return profiles[0]?.id ?? null;
+  return (profiles.find(hasAnyApiKey) ?? profiles[0])?.id ?? null;
 };
 
 /**
@@ -149,9 +204,13 @@ export const resolveActiveEnvironment = (
   return hasTest && !hasLive ? "test" : "live";
 };
 
+/** Below this length (after the prefix) a key is not real; showing its last four would reveal most of it. */
+const MIN_MASKED_TAIL_LENGTH = 12;
+
 /**
  * Masks an API key for display, keeping the type prefix and the last four characters, e.g. `sk_live_…abcd`.
- * Never use the unmasked key in UI, logs or toasts.
+ * The last four are only shown when at least 12 characters follow the prefix. Never use the unmasked key in UI,
+ * logs or toasts.
  */
 export const maskApiKey = (key: string | undefined | null): string => {
   const value = normalizeApiKey(key);
@@ -159,7 +218,7 @@ export const maskApiKey = (key: string | undefined | null): string => {
   const prefixMatch = /^([a-z]{2,4}_(?:test|live)_)/.exec(value) ?? /^([a-z]{2,4}_)/.exec(value);
   const prefix = prefixMatch?.[1] ?? "";
   const rest = value.slice(prefix.length);
-  if (rest.length <= 4) return `${prefix}…`;
+  if (rest.length < MIN_MASKED_TAIL_LENGTH) return `${prefix}…`;
   return `${prefix}…${rest.slice(-4)}`;
 };
 

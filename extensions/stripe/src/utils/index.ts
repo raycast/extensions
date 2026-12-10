@@ -1,7 +1,5 @@
 import { DATE_FORMAT_OPTIONS, DATE_LOCALE } from "@src/constants/formatting";
 
-export { titleCase } from "@src/utils/title-case";
-
 /**
  * Converts a Unix timestamp to a formatted date string.
  *

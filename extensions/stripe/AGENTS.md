@@ -26,7 +26,7 @@ Run from `extensions/stripe`:
 | Lint autofix                                      | `npm run fix-lint` |
 | Production build                                  | `npm run build`    |
 
-Before handing work back, run type check, lint and build. All three must pass with no new warnings. There is no automated test suite yet (see "Testing").
+Before handing work back, run type check, lint and build. Also run `npm test`. All must pass with no new warnings.
 
 ## Layout
 
@@ -75,7 +75,7 @@ Imports use the `@src/*` path alias. Raycast maps entry points by convention: co
 
 - Every command's default export is wrapped in `withProfileContext` (pass `{ skipGuide: true }` for no-view commands). Use `useProfileContext`, `useStripeClient` and `useStripeDashboard`; do not read `getPreferenceValues()` for keys or create `Stripe` clients at module scope.
 - Profile and environment are global and persisted: switching in one command switches all commands. Any surface that shows or changes Stripe data must show which profile and environment it is using.
-- Cached data must be keyed by profile id and environment so one account's data never appears under another.
+- Cached data must be keyed by `useStripeScope()` (profile id, environment and key fingerprint) so one account's data never appears under another, and responses that arrive after a scope change are dropped.
 - Pushed views (`useNavigation().push`) should be the unwrapped component so they share the parent's provider.
 
 ### Stripe API
@@ -101,12 +101,12 @@ Imports use the `@src/*` path alias. Raycast maps entry points by convention: co
 
 ## Testing
 
-No test runner is configured yet. Until there is:
+Vitest, with `*.test.ts` next to the code (`npm test`). The `@src/*` alias works in tests.
 
-- Keep pure logic (amount formatting, mappers, query building, profile migration, expiry dates) free of Raycast imports so it can be unit tested without mocking the host.
+- Keep pure logic (amount formatting, parsing, mappers, query building, profile migration, expiry dates) in `src/lib/` free of Raycast imports, and test it there. Typed Stripe fixtures live in `src/lib/fixtures/`.
+- Where a test needs `@raycast/api`, mock it with `vi.mock` (in-memory LocalStorage, `getPreferenceValues`).
 - Verify UI changes in `npm run dev` against a Stripe **test mode** key or a sandbox. Never test mutations with live keys.
 
-When a runner is added, use Vitest with `*.test.ts` files next to the code, add an `npm test` script and record it in the table above.
 
 ## Definition of done
 

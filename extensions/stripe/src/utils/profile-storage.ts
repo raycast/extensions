@@ -3,14 +3,16 @@ import type { StripeProfile, Environment } from "@src/types";
 import {
   isEnvironment,
   mergeProfilesWithPreferences,
-  parseStoredProfiles,
+  parseStoredProfilesResult,
   profilesEqual,
+  type StoredProfilesResult,
   resolveActiveEnvironment,
   resolveActiveProfileId,
   type PreferenceKeys,
 } from "@src/lib/profiles";
 
 const STORAGE_KEY = "stripe-profiles";
+const BACKUP_KEY_PREFIX = "stripe-profiles-backup-";
 const ACTIVE_PROFILE_KEY = "stripe-active-profile-id";
 const ACTIVE_ENVIRONMENT_KEY = "stripe-active-environment";
 
@@ -21,10 +23,44 @@ export type ActiveProfileConfig = {
   activeEnvironment: Environment;
 };
 
-/** Reads the stored profiles. Corrupt storage or invalid entries are dropped rather than throwing. */
+/** Thrown when the stored profiles cannot be read. The stored value is left untouched. */
+export class CorruptProfilesError extends Error {
+  constructor() {
+    super("Your saved Stripe accounts could not be read. They have not been changed.");
+    this.name = "CorruptProfilesError";
+  }
+}
+
+type StoredProfilesRead = StoredProfilesResult & { raw: string | undefined };
+
+const readStoredProfiles = async (): Promise<StoredProfilesRead> => {
+  const raw = await LocalStorage.getItem<string>(STORAGE_KEY);
+  return { ...parseStoredProfilesResult(raw), raw };
+};
+
+/** Copies a raw stored value to a separate, timestamped key before it is rewritten or reset. */
+const backupRawProfiles = async (raw: string): Promise<void> => {
+  await LocalStorage.setItem(`${BACKUP_KEY_PREFIX}${Date.now()}`, raw);
+};
+
+/**
+ * Reads the stored profiles. Invalid entries are dropped; a stored value that cannot be read at all throws
+ * {@link CorruptProfilesError} instead of looking like "no profiles".
+ */
 export const getStoredProfiles = async (): Promise<StripeProfile[]> => {
-  const stored = await LocalStorage.getItem<string>(STORAGE_KEY);
-  return parseStoredProfiles(stored);
+  const { profiles, corrupt } = await readStoredProfiles();
+  if (corrupt) throw new CorruptProfilesError();
+  return profiles;
+};
+
+/**
+ * Backs up the unreadable stored profiles under a `stripe-profiles-backup-<timestamp>` key and removes them, so the
+ * next initialisation starts from the extension preferences. Only call after the user confirmed.
+ */
+export const resetCorruptProfiles = async (): Promise<void> => {
+  const raw = await LocalStorage.getItem<string>(STORAGE_KEY);
+  if (raw) await backupRawProfiles(raw);
+  await LocalStorage.removeItem(STORAGE_KEY);
 };
 
 export const saveProfiles = async (profiles: StripeProfile[]): Promise<void> => {
@@ -60,12 +96,16 @@ const getPreferenceKeys = (): PreferenceKeys => {
 /**
  * Loads profiles on launch: syncs the default profile's API keys from the extension preferences (see
  * {@link mergeProfilesWithPreferences}), repairs a dangling active profile id and settles the environment.
- * Writes to storage only when something changed.
+ * Writes to storage only when something changed. Unreadable storage throws {@link CorruptProfilesError} and is never
+ * overwritten; if some entries were dropped as invalid, the raw value is backed up before it is rewritten.
  */
 export const initializeProfiles = async (): Promise<ActiveProfileConfig> => {
-  const stored = await getStoredProfiles();
+  const { profiles: stored, corrupt, dropped, raw } = await readStoredProfiles();
+  if (corrupt) throw new CorruptProfilesError();
+
   const profiles = mergeProfilesWithPreferences(stored, getPreferenceKeys());
-  if (!profilesEqual(stored, profiles)) {
+  if (dropped > 0 || !profilesEqual(stored, profiles)) {
+    if (dropped > 0 && raw) await backupRawProfiles(raw);
     await saveProfiles(profiles);
   }
 
@@ -91,14 +131,16 @@ export const validateProfile = (profile: StripeProfile, environment: Environment
 };
 
 /**
- * Get the current active profile configuration without writing to storage.
+ * Get the current active profile configuration without writing to storage, for no-view commands.
  *
- * - Fetches all profiles from storage (invalid entries are dropped)
- * - Falls back to the first profile when the stored active id no longer exists
+ * - Reads the stored profiles (invalid entries are dropped; unreadable storage throws {@link CorruptProfilesError})
+ * - Applies the extension preferences in memory, as {@link initializeProfiles} does, so a fresh install with keys only
+ *   in Preferences works and a rotated preference key is used right away
+ * - Falls back like {@link resolveActiveProfileId} when the stored active id no longer exists
  * - Resolves the environment (stored value, else Test for a Test-only profile, else Live)
  */
 export const getActiveProfileConfig = async (): Promise<ActiveProfileConfig> => {
-  const profiles = await getStoredProfiles();
+  const profiles = mergeProfilesWithPreferences(await getStoredProfiles(), getPreferenceKeys());
   const activeProfileId = resolveActiveProfileId(profiles, await getActiveProfileId());
   const activeProfile = profiles.find((p) => p.id === activeProfileId) ?? null;
   const activeEnvironment = resolveActiveEnvironment(await getStoredEnvironment(), activeProfile);

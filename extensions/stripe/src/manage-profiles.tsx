@@ -17,7 +17,7 @@ import { useProfileContext } from "@src/hooks";
 import type { StripeProfile } from "@src/types";
 import { withProfileContext } from "@src/components";
 import { SHORTCUTS } from "@src/constants/keyboard-shortcuts";
-import { maskApiKey, normalizeApiKey } from "@src/lib/profiles";
+import { isDefaultProfile, maskApiKey, normalizeApiKey } from "@src/lib/profiles";
 
 /**
  * Predefined color options for profile visual identification.
@@ -114,6 +114,10 @@ const ProfileForm = ({ profile, onSubmit }: ProfileFormProps) => {
       />
 
       <Form.Separator />
+
+      {profile && isDefaultProfile(profile) && (
+        <Form.Description text="Keys set in the extension Preferences override these fields. Clear a key there to manage it here." />
+      )}
 
       <Form.PasswordField
         id="testApiKey"

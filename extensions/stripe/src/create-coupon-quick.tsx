@@ -10,6 +10,7 @@ import {
   Toast,
 } from "@raycast/api";
 import { randomInt } from "node:crypto";
+import { showFailureToast } from "@raycast/utils";
 import { getActiveProfileConfig } from "@src/utils/profile-storage";
 import { handleStripeError } from "@src/utils/error-handling";
 import { createStripeClient } from "@src/lib/stripe-client";
@@ -32,7 +33,14 @@ const generateCouponCode = () =>
  */
 export default async function CreateCouponQuick(props: LaunchProps<{ arguments: QuickCouponArguments }>) {
   const { percentage } = props.arguments;
-  const { activeProfile, activeEnvironment } = await getActiveProfileConfig();
+  let config: Awaited<ReturnType<typeof getActiveProfileConfig>>;
+  try {
+    config = await getActiveProfileConfig();
+  } catch (error) {
+    await showFailureToast(error, { title: "Couldn't Load Stripe Accounts" });
+    return;
+  }
+  const { activeProfile, activeEnvironment } = config;
 
   if (!activeProfile) {
     await showToast({

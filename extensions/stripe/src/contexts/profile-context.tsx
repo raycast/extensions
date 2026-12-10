@@ -1,15 +1,23 @@
 import { createContext, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { List } from "@raycast/api";
+import { Action, ActionPanel, Alert, confirmAlert, Icon, List, openExtensionPreferences } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import type { ProfileContextValue, StripeProfile, Environment } from "@src/types";
 import {
+  CorruptProfilesError,
   saveProfiles,
   saveActiveProfileId,
   generateProfileId,
   initializeProfiles,
+  resetCorruptProfiles,
   saveActiveEnvironment,
 } from "@src/utils/profile-storage";
-import { resolveActiveProfileId } from "@src/lib/profiles";
+import { hasAnyApiKey } from "@src/lib/profiles";
+import {
+  addProfileToState,
+  deleteProfileFromState,
+  updateProfileInState,
+  type ProfileState,
+} from "@src/lib/profile-mutations";
 import { StripeGuide } from "@src/components/organisms";
 
 export const ProfileContext = createContext<ProfileContextValue | undefined>(undefined);
@@ -19,40 +27,49 @@ interface ProfileProviderProps {
   skipGuide?: boolean;
 }
 
+type InitError = { message: string; corrupt: boolean };
+
+const EMPTY_STATE: ProfileState = { profiles: [], activeProfileId: null };
+
 export const ProfileProvider = ({ children, skipGuide = false }: ProfileProviderProps) => {
-  const [profiles, setProfiles] = useState<StripeProfile[]>([]);
-  const [activeProfileId, setActiveProfileId] = useState<string | null>(null);
+  const [state, setState] = useState<ProfileState>(EMPTY_STATE);
   const [activeEnvironment, setActiveEnvironmentState] = useState<Environment>("live");
   const [isInitialized, setIsInitialized] = useState(false);
-  const [initError, setInitError] = useState<string | null>(null);
+  const [initError, setInitError] = useState<InitError | null>(null);
+  const [loadCount, setLoadCount] = useState(0);
 
-  // Latest committed values, so mutations never compute from a stale render's closure.
-  const profilesRef = useRef<StripeProfile[]>([]);
-  const activeProfileIdRef = useRef<string | null>(null);
-  // Serialises profile writes so they reach storage in the order they were made.
+  // Latest committed state, so mutations never compute from a stale render's closure.
+  const stateRef = useRef<ProfileState>(EMPTY_STATE);
+  // Serialises storage writes so they reach storage in the order they were made.
   const writeQueueRef = useRef<Promise<void>>(Promise.resolve());
+
+  const applyState = useCallback((next: ProfileState) => {
+    stateRef.current = next;
+    setState(next);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
     initializeProfiles()
       .then((config) => {
         if (cancelled) return;
-        profilesRef.current = config.profiles;
-        activeProfileIdRef.current = config.activeProfileId;
-        setProfiles(config.profiles);
-        setActiveProfileId(config.activeProfileId);
+        applyState({ profiles: config.profiles, activeProfileId: config.activeProfileId });
         setActiveEnvironmentState(config.activeEnvironment);
+        setInitError(null);
         setIsInitialized(true);
       })
       .catch((error: unknown) => {
         if (cancelled) return;
-        setInitError(error instanceof Error ? error.message : "Failed to initialize profiles");
+        setInitError({
+          message: error instanceof Error ? error.message : "Failed to initialize profiles",
+          corrupt: error instanceof CorruptProfilesError,
+        });
         setIsInitialized(true);
       });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [applyState, loadCount]);
 
   const enqueueWrite = useCallback((write: () => Promise<void>): Promise<void> => {
     const next = writeQueueRef.current.then(write);
@@ -61,35 +78,44 @@ export const ProfileProvider = ({ children, skipGuide = false }: ProfileProvider
     return next;
   }, []);
 
-  /** Applies `update` to the latest profiles, updates state and persists the computed list. */
-  const commitProfiles = useCallback(
-    (update: (previous: StripeProfile[]) => StripeProfile[]): Promise<StripeProfile[]> => {
-      const next = update(profilesRef.current);
-      profilesRef.current = next;
-      setProfiles(next);
-      return enqueueWrite(() => saveProfiles(next)).then(() => next);
-    },
-    [enqueueWrite],
-  );
+  /**
+   * Computes the next profiles and active id from the latest state, applies both at once, then persists what
+   * changed. If a write fails, the previous state is restored (unless a later change already replaced it) and the
+   * returned promise rejects. Returning `null` from `compute` means "no change".
+   */
+  const commit = useCallback(
+    (compute: (previous: ProfileState) => ProfileState | null): Promise<void> => {
+      const previous = stateRef.current;
+      const next = compute(previous);
+      if (!next) return Promise.resolve();
 
-  const commitActiveProfileId = useCallback(
-    (profileId: string): Promise<void> => {
-      activeProfileIdRef.current = profileId;
-      setActiveProfileId(profileId);
-      return enqueueWrite(() => saveActiveProfileId(profileId));
+      applyState(next);
+      const profilesChanged = next.profiles !== previous.profiles;
+      const activeChanged = next.activeProfileId !== previous.activeProfileId;
+      return enqueueWrite(async () => {
+        if (profilesChanged) await saveProfiles(next.profiles);
+        if (activeChanged && next.activeProfileId) await saveActiveProfileId(next.activeProfileId);
+      }).catch((error: unknown) => {
+        if (stateRef.current === next) applyState(previous);
+        throw error;
+      });
     },
-    [enqueueWrite],
+    [applyState, enqueueWrite],
   );
 
   const setActiveProfile = useCallback(
     async (profileId: string): Promise<void> => {
       try {
-        await commitActiveProfileId(profileId);
+        await commit((previous) =>
+          previous.activeProfileId === profileId || !previous.profiles.some((p) => p.id === profileId)
+            ? null
+            : { ...previous, activeProfileId: profileId },
+        );
       } catch (error) {
         await showFailureToast(error, { title: "Failed to switch account" });
       }
     },
-    [commitActiveProfileId],
+    [commit],
   );
 
   const setActiveEnvironment = useCallback(
@@ -105,44 +131,45 @@ export const ProfileProvider = ({ children, skipGuide = false }: ProfileProvider
   );
 
   const addProfile = useCallback(
-    async (profileData: Omit<StripeProfile, "id">): Promise<void> => {
-      const newProfile: StripeProfile = { ...profileData, id: generateProfileId() };
-      const next = await commitProfiles((previous) => [...previous, newProfile]);
-      if (next.length === 1 || !activeProfileIdRef.current) {
-        await commitActiveProfileId(newProfile.id);
-      }
-    },
-    [commitProfiles, commitActiveProfileId],
+    (profileData: Omit<StripeProfile, "id">): Promise<void> =>
+      commit((previous) => addProfileToState(previous, { ...profileData, id: generateProfileId() })),
+    [commit],
   );
 
   const updateProfile = useCallback(
-    async (id: string, updates: Partial<Omit<StripeProfile, "id">>): Promise<void> => {
-      await commitProfiles((previous) => previous.map((p) => (p.id === id ? { ...p, ...updates, id } : p)));
-    },
-    [commitProfiles],
+    (id: string, updates: Partial<Omit<StripeProfile, "id">>): Promise<void> =>
+      commit((previous) => updateProfileInState(previous, id, updates)),
+    [commit],
   );
 
   const deleteProfile = useCallback(
-    async (id: string): Promise<void> => {
-      if (profilesRef.current.length <= 1) return;
-      const next = await commitProfiles((previous) => previous.filter((p) => p.id !== id));
-      const nextActiveId = resolveActiveProfileId(next, activeProfileIdRef.current);
-      if (nextActiveId && nextActiveId !== activeProfileIdRef.current) {
-        await commitActiveProfileId(nextActiveId);
-      }
-    },
-    [commitProfiles, commitActiveProfileId],
+    (id: string): Promise<void> => commit((previous) => deleteProfileFromState(previous, id)),
+    [commit],
   );
 
+  const resetProfiles = useCallback(async () => {
+    const confirmed = await confirmAlert({
+      title: "Reset Saved Accounts?",
+      message:
+        "The unreadable saved accounts are kept in a backup in the extension's storage, and the extension starts again from the API keys in its Preferences.",
+      primaryAction: { title: "Reset", style: Alert.ActionStyle.Destructive },
+    });
+    if (!confirmed) return;
+    try {
+      await resetCorruptProfiles();
+      setIsInitialized(false);
+      setLoadCount((count) => count + 1);
+    } catch (error) {
+      await showFailureToast(error, { title: "Failed to reset accounts" });
+    }
+  }, []);
+
+  const { profiles, activeProfileId } = state;
   const activeProfile = profiles.find((p) => p.id === activeProfileId) ?? null;
 
-  const shouldShowGuide =
-    !skipGuide &&
-    isInitialized &&
-    !initError &&
-    activeProfile?.isDefault &&
-    !activeProfile.testApiKey &&
-    !activeProfile.liveApiKey;
+  // Only a first run with no key anywhere gets the guide; with a key on any profile the commands show their own
+  // missing-key state and the profile switcher instead.
+  const shouldShowGuide = !skipGuide && isInitialized && !initError && !profiles.some(hasAnyApiKey);
 
   if (!isInitialized) {
     return <List isLoading={true} searchBarPlaceholder="Loading profiles..." />;
@@ -152,8 +179,26 @@ export const ProfileProvider = ({ children, skipGuide = false }: ProfileProvider
     return (
       <List>
         <List.EmptyView
+          icon={Icon.ExclamationMark}
           title="Failed to Initialize Profiles"
-          description={`${initError}\n\nTry restarting the extension or check your configuration.`}
+          description={
+            initError.corrupt
+              ? `${initError.message}\n\nReset them to start again from the keys in the extension Preferences.`
+              : `${initError.message}\n\nTry restarting the extension or check your configuration.`
+          }
+          actions={
+            <ActionPanel>
+              {initError.corrupt && (
+                <Action
+                  title="Reset Saved Accounts"
+                  icon={Icon.ArrowCounterClockwise}
+                  style={Action.Style.Destructive}
+                  onAction={resetProfiles}
+                />
+              )}
+              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+            </ActionPanel>
+          }
         />
       </List>
     );
