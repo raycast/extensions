@@ -160,10 +160,10 @@ export default function Today() {
     );
   }
 
-  // A failed refresh (a timeout while OmniFocus syncs, say) keeps showing the last list it loaded. The error card is
-  // only for when there's nothing to show.
+  // A failed refresh (a timeout while OmniFocus syncs, say) keeps showing the last list it loaded. With no rows to
+  // show, even after an empty list, the error card appears, so "You're all caught up" never hides a failure.
   const tasks = data?.tasks ?? [];
-  const failed = error !== undefined && data === undefined;
+  const failed = error !== undefined && tasks.length === 0;
   const perspective = perspectives[filter];
 
   return (
