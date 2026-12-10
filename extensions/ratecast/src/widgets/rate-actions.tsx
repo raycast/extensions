@@ -43,7 +43,13 @@ function ConversionCurrencySubmenu({
         <Action
           key={currency.code}
           title={`${currency.code} — ${currency.name}`}
-          icon={currency.code === quoteCurrency ? { source: Icon.Checkmark, tintColor: Color.Green } : undefined}
+          icon={
+            currency.code === quoteCurrency
+              ? { source: Icon.Checkmark, tintColor: Color.Green }
+              : currency.kind === "crypto"
+                ? Icon.Coins
+                : Icon.BankNote
+          }
           onAction={() => onSelectCurrency(currency.code)}
         />
       ))}
@@ -64,7 +70,7 @@ function DefaultCryptoProviderSubmenu({
         <Action
           key={id}
           title={provider.title}
-          icon={id === cryptoProvider ? { source: Icon.Checkmark, tintColor: Color.Green } : undefined}
+          icon={id === cryptoProvider ? { source: Icon.Checkmark, tintColor: Color.Green } : Icon.Globe}
           onAction={() => onSelect(id)}
         />
       ))}
@@ -85,7 +91,7 @@ function DefaultFiatProviderSubmenu({
         <Action
           key={id}
           title={provider.title}
-          icon={id === fiatProvider ? { source: Icon.Checkmark, tintColor: Color.Green } : undefined}
+          icon={id === fiatProvider ? { source: Icon.Checkmark, tintColor: Color.Green } : Icon.Globe}
           onAction={() => onSelect(id)}
         />
       ))}

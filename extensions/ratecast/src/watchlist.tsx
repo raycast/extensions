@@ -421,7 +421,7 @@ export default function ManageWatchlistCommand() {
                               icon={
                                 id === activeProviders.cryptoProvider
                                   ? { source: Icon.Checkmark, tintColor: Color.Green }
-                                  : undefined
+                                  : Icon.Globe
                               }
                               onAction={() => handleSelectCryptoProvider(id)}
                             />
@@ -439,7 +439,7 @@ export default function ManageWatchlistCommand() {
                               icon={
                                 id === activeProviders.fiatProvider
                                   ? { source: Icon.Checkmark, tintColor: Color.Green }
-                                  : undefined
+                                  : Icon.Globe
                               }
                               onAction={() => handleSelectFiatProvider(id)}
                             />
