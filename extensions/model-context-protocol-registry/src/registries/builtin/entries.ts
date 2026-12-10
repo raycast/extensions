@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "homelo",
+    title: "Homelo",
+    description:
+      "Search rooms, flat shares and apartments across Europe in any language, see listing details and photos, and, when you allow it, manage your own listings, messages, viewings and applications from your assistant. Free to use; a free Homelo account is needed to sign in. Official server run by Homelo (Studio 073X e.K.). Hosted Streamable HTTP server at https://homelo.app/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration and client ID metadata documents). On the consent page you can choose search only, which offers the search tools and nothing else.",
+    icon: "https://raw.githubusercontent.com/aaad-studio/homelo-mcp/main/logo.png",
+    homepage: "https://homelo.app/en/ai-agents",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://homelo.app/api/mcp"],
+    },
+    remoteUrl: "https://homelo.app/api/mcp",
+  },
+  {
     name: "node4",
     title: "Node4",
     description:
