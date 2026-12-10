@@ -30,9 +30,12 @@ Options:
   --actions            open the action panel of the selected item
   --submenu "A>B"      open an action panel submenu (implies --actions)
   --env test|live      active environment (default live)
-  --profile <id>       active profile: default (Acme GmbH), side-project, client-sandbox
+  --profile <id>       active profile: default (Acme GmbH), side-project, client-sandbox,
+                       audit-readonly (read-only)
   --search "text"      type into the search bar (onSearchTextChange, or built-in filtering)
   --run "Title"        run an action of the selected item before capturing; repeatable; "Submenu>Title" for submenus
+  --field id=value     with --run on a form's submit action: submit this value for the field (repeatable;
+                       "true"/"false" become booleans)
   --confirm            answer confirmAlert with the primary action (default: cancel)
   --pref key=value     override a preference; repeatable
   --platform macos|windows
@@ -90,6 +93,11 @@ for (let i = 0; i < args.length; i++) {
     case "--confirm":
       opts.confirm = true;
       break;
+    case "--field": {
+      const [k, ...v] = next().split("=");
+      opts.fields = { ...(opts.fields ?? {}), [k]: v.join("=") };
+      break;
+    }
     case "--pref": {
       const [k, ...v] = next().split("=");
       opts.preferences[k] = v.join("=");

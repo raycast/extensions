@@ -2,7 +2,8 @@ import { useScopedPush } from "@src/hooks/use-scoped-push";
 import { Action, ActionPanel, Color, Icon, Keyboard, List, showToast, Toast } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import type Stripe from "stripe";
-import { withProfileContext } from "@src/components";
+import { ProfileSwitcherActions, withProfileContext } from "@src/components";
+import { buildNavigationTitle } from "@src/lib/account-switch";
 import { useRef } from "react";
 import { RefundForm, RefundTarget, runMutation, useConfirmMutation, useInFlightGuard } from "@src/components/mutations";
 import { isSameScope, useProfileContext, useStripeClient, useStripeDashboard, useStripeScope } from "@src/hooks";
@@ -52,7 +53,7 @@ const getPaymentIntentId = (charge: Stripe.Charge): string | null => {
  * Exported unwrapped so a parent command can push it inside its own profile provider.
  */
 export function CustomerPaymentsList({ customerId, customerLabel }: CustomerPaymentsListProps) {
-  const { activeEnvironment } = useProfileContext();
+  const { activeEnvironment, activeProfile, isReadOnly } = useProfileContext();
   const scope = useStripeScope();
   const { dashboardUrl } = useStripeDashboard();
   const stripe = useStripeClient();
@@ -139,6 +140,8 @@ export function CustomerPaymentsList({ customerId, customerLabel }: CustomerPaym
         successTitle: `Refunded ${amountLabel} to ${target.customerLabel}`,
         failureContext: "process refund",
         environment: activeEnvironment,
+        readOnly: isReadOnly,
+        profileName: activeProfile?.name,
         action: () =>
           stripe.refunds.create(
             { charge: target.chargeId, amount: target.remaining, reason: "requested_by_customer" },
@@ -156,13 +159,22 @@ export function CustomerPaymentsList({ customerId, customerLabel }: CustomerPaym
     });
 
   return (
-    <List isLoading={isLoading} pagination={pagination} navigationTitle={`Payments - ${customerLabel || customerId}`}>
+    <List
+      isLoading={isLoading}
+      pagination={pagination}
+      navigationTitle={buildNavigationTitle(
+        `Payments · ${customerLabel || customerId}`,
+        activeProfile?.name,
+        activeEnvironment,
+      )}
+    >
       <List.EmptyView title="No Payments Found" description="This customer has no payment history" />
       {data?.map((row) => {
         const { charge } = row;
-        // Charges from another profile, environment or key stay read-only until the current scope has loaded.
+        // Charges from another profile, environment or key stay read-only until the current scope has loaded, and a
+        // read-only profile never shows refunds.
         const refundable = getChargeRefundableAmount(charge);
-        const canRefund = refundable > 0 && isSameScope(row.scope, scope);
+        const canRefund = !isReadOnly && refundable > 0 && isSameScope(row.scope, scope);
         const isPartiallyRefunded = charge.amount_refunded > 0 && !charge.refunded;
         const paymentIntentId = getPaymentIntentId(charge);
 
@@ -206,24 +218,6 @@ export function CustomerPaymentsList({ customerId, customerLabel }: CustomerPaym
                   }
                   shortcut={Keyboard.Shortcut.Common.Open}
                 />
-                {canRefund && (
-                  <ActionPanel.Section title="Refund">
-                    <Action
-                      title="Refund Payment"
-                      icon={Icon.ArrowCounterClockwise}
-                      style={Action.Style.Destructive}
-                      onAction={() => handleFullRefund(row)}
-                      shortcut={SHORTCUTS.REFUND}
-                    />
-                    <Action
-                      title="Refund Partial Amount…"
-                      icon={Icon.ArrowCounterClockwise}
-                      style={Action.Style.Destructive}
-                      onAction={() => handlePartialRefund(row)}
-                      shortcut={SHORTCUTS.REFUND_PARTIAL}
-                    />
-                  </ActionPanel.Section>
-                )}
                 <ActionPanel.Section>
                   <Action.CopyToClipboard
                     title="Copy Charge ID"
@@ -246,6 +240,25 @@ export function CustomerPaymentsList({ customerId, customerLabel }: CustomerPaym
                     />
                   )}
                 </ActionPanel.Section>
+                {canRefund && (
+                  <ActionPanel.Section title="Refund">
+                    <Action
+                      title="Refund Payment"
+                      icon={Icon.ArrowCounterClockwise}
+                      style={Action.Style.Destructive}
+                      onAction={() => handleFullRefund(row)}
+                      shortcut={SHORTCUTS.REFUND}
+                    />
+                    <Action
+                      title="Refund Partial Amount…"
+                      icon={Icon.ArrowCounterClockwise}
+                      style={Action.Style.Destructive}
+                      onAction={() => handlePartialRefund(row)}
+                      shortcut={SHORTCUTS.REFUND_PARTIAL}
+                    />
+                  </ActionPanel.Section>
+                )}
+                <ProfileSwitcherActions />
               </ActionPanel>
             }
           />

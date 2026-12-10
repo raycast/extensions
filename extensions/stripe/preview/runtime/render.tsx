@@ -26,6 +26,8 @@ export type RenderOptions = {
   search?: string;
   run?: string[];
   confirm?: boolean;
+  /** Values submitted by `Action.SubmitForm` instead of the fields' current values. */
+  fields?: Record<string, string>;
   width?: number;
   height?: number;
   full?: boolean;
@@ -316,6 +318,8 @@ const renderInner = async (opts: RenderOptions) => {
               collect(n.children);
             });
           if (form) collect(form.children);
+          for (const [id, value] of Object.entries(opts.fields ?? {}))
+            values[id] = value === "true" ? true : value === "false" ? false : value;
           await p.onSubmit?.(values);
           break;
         }

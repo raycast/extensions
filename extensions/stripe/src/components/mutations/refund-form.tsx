@@ -35,7 +35,7 @@ type RefundFormValues = {
  */
 export function RefundForm({ target, onRefunded }: { target: RefundTarget; onRefunded?: () => void }) {
   const stripe = useStripeClient();
-  const { activeEnvironment } = useProfileContext();
+  const { activeEnvironment, activeProfile, isReadOnly } = useProfileContext();
   const confirmMutation = useConfirmMutation();
   const { pop } = useNavigation();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -78,6 +78,8 @@ export function RefundForm({ target, onRefunded }: { target: RefundTarget; onRef
         successTitle: `Refunded ${amountLabel} to ${target.customerLabel}`,
         failureContext: "process refund",
         environment: activeEnvironment,
+        readOnly: isReadOnly,
+        profileName: activeProfile?.name,
         action: () =>
           stripe.refunds.create({ charge: target.chargeId, amount: parsed.amount, reason }, { idempotencyKey }),
       });

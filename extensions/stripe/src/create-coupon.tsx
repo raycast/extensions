@@ -3,7 +3,7 @@ import { showFailureToast } from "@raycast/utils";
 import { useRef, useState } from "react";
 import type Stripe from "stripe";
 import { withProfileContext } from "@src/components";
-import { runMutation, useConfirmMutation } from "@src/components/mutations";
+import { ReadOnlyForm, runMutation, useConfirmMutation } from "@src/components/mutations";
 import { useProfileContext, useStripeClient } from "@src/hooks";
 import { formatAmount, parseMajorAmount } from "@src/lib/money";
 import { parseCurrencyCode, parseDurationInMonths, parseMaxRedemptions, parsePercentOff } from "@src/lib/coupons";
@@ -39,7 +39,7 @@ interface CouponFormValues {
  */
 function CreateCouponForm() {
   const stripe = useStripeClient();
-  const { activeEnvironment } = useProfileContext();
+  const { activeEnvironment, activeProfile, isReadOnly } = useProfileContext();
   const confirmMutation = useConfirmMutation();
   const [discountType, setDiscountType] = useState<"percentage" | "fixed">("percentage");
   const [duration, setDuration] = useState<"forever" | "once" | "repeating">("forever");
@@ -126,6 +126,8 @@ function CreateCouponForm() {
       successTitle: (created) => `Coupon ${created.id} created and copied`,
       failureContext: "create coupon",
       environment: activeEnvironment,
+      readOnly: isReadOnly,
+      profileName: activeProfile?.name,
       action: () => stripe.coupons.create(couponParams, { idempotencyKey }),
     });
     inFlight.current = false;
@@ -136,6 +138,10 @@ function CreateCouponForm() {
       await popToRoot();
     }
   };
+
+  if (isReadOnly) {
+    return <ReadOnlyForm profileName={activeProfile?.name} navigationTitle="Create Coupon" />;
+  }
 
   return (
     <Form

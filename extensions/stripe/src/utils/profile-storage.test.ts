@@ -128,6 +128,40 @@ describe("initializeProfiles", () => {
     expect(config.activeProfileId).toBe("p1");
     expect(storage.get("stripe-active-profile-id")).toBe("p1");
   });
+  it("loads profiles saved before readOnly and defaultEnvironment existed, without rewriting them", async () => {
+    const raw = JSON.stringify([
+      { id: "default", name: "Default", isDefault: true, preferenceKeyFingerprints: {} },
+      { id: "p1", name: "Other", liveApiKey: fakeKey("rk", "live", "other") },
+    ]);
+    storage.set(PROFILES_KEY, raw);
+    const config = await initializeProfiles();
+    expect(config.profiles.map((p) => [p.readOnly, p.defaultEnvironment])).toEqual([
+      [undefined, undefined],
+      [undefined, undefined],
+    ]);
+    expect(storage.get(PROFILES_KEY)).toBe(raw);
+    expect(backupKeys()).toHaveLength(0);
+  });
+
+  it("round-trips readOnly and defaultEnvironment", async () => {
+    const profiles = [
+      { id: "default", name: "Default", isDefault: true, preferenceKeyFingerprints: {} },
+      {
+        id: "p1",
+        name: "Other",
+        testApiKey: fakeKey("rk", "test", "other"),
+        liveApiKey: fakeKey("rk", "live", "other"),
+        readOnly: true,
+        defaultEnvironment: "test",
+      },
+    ];
+    storage.set(PROFILES_KEY, JSON.stringify(profiles));
+    const config = await initializeProfiles();
+    expect(config.profiles[1]).toEqual(profiles[1]);
+    // Nothing stored yet: the active profile's default environment is used.
+    expect(config.activeProfileId).toBe("p1");
+    expect(config.activeEnvironment).toBe("test");
+  });
 });
 
 describe("resetCorruptProfiles", () => {

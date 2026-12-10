@@ -11,14 +11,24 @@ import {
   useNavigation,
   confirmAlert,
   Alert,
+  Keyboard,
+  openExtensionPreferences,
 } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useProfileContext } from "@src/hooks";
-import type { StripeProfile } from "@src/types";
+import type { Environment, StripeProfile } from "@src/types";
 import { withProfileContext } from "@src/components";
 import { SHORTCUTS } from "@src/constants/keyboard-shortcuts";
-import { isDefaultProfile, maskApiKey, normalizeApiKey } from "@src/lib/profiles";
+import { hasAnyApiKey, isDefaultProfile, isEnvironment, maskApiKey, normalizeApiKey } from "@src/lib/profiles";
+import { REMOVE_ALL_KEYS_UPDATE } from "@src/lib/profile-mutations";
+import {
+  checkKeyAccount,
+  suggestReadOnly,
+  validateApiKeyInput,
+  type AccountCheckResult,
+} from "@src/lib/key-validation";
+import { createStripeClient } from "@src/lib/stripe-client";
 
 /**
  * Predefined color options for profile visual identification.
@@ -34,19 +44,34 @@ const PROFILE_COLORS = [
   { name: "Teal", value: "#14B8A6" },
 ];
 
-/**
- * Props for the ProfileForm component.
- */
+/** Dropdown value for "no default environment: keep the one last used". */
+const LAST_USED = "last-used";
+
+const ENVIRONMENT_LABEL: Record<Environment, string> = { test: "Test", live: "Live" };
+
 type ProfileFormValues = {
   name: string;
   testApiKey: string;
   liveApiKey: string;
+  readOnly: boolean;
+  defaultEnvironment: string;
   accountId: string;
   color: string;
 };
 
 /** Editable profile fields as entered in the form (empty optional fields become `undefined`). */
-type ProfileInput = Pick<StripeProfile, "name" | "testApiKey" | "liveApiKey" | "accountId" | "color">;
+type ProfileInput = Pick<
+  StripeProfile,
+  "name" | "testApiKey" | "liveApiKey" | "accountId" | "color" | "readOnly" | "defaultEnvironment"
+>;
+
+type KeyErrors = Partial<Record<Environment, string>>;
+
+const KEY_FIELD: Record<Environment, "testApiKey" | "liveApiKey"> = { test: "testApiKey", live: "liveApiKey" };
+
+/** Reads the account a key belongs to (`GET /v1/account`). The key never leaves this call. */
+const checkKey = (key: string): Promise<AccountCheckResult> =>
+  checkKeyAccount(() => createStripeClient(key).accounts.retrieveCurrent());
 
 interface ProfileFormProps {
   /** The profile to edit; omit to create a new one. */
@@ -58,38 +83,39 @@ interface ProfileFormProps {
 /**
  * ProfileForm - Form for creating or editing a Stripe profile.
  *
- * Features:
- * - Profile name and optional account ID
- * - Separate Test and Live API keys (password fields)
- * - Color picker for visual identification
- * - Validation and error handling
- * - Automatic toast notifications on success/failure
+ * On submit the keys are checked locally (type, environment, whitespace), then each new or changed key is checked
+ * with Stripe by reading its account, which fills in the account id. A rejected key is a field error; a check that
+ * could not run (offline) offers "Save Anyway". Keys never appear in errors or toasts.
  */
 const ProfileForm = ({ profile, onSubmit }: ProfileFormProps) => {
   const { pop } = useNavigation();
   const [nameError, setNameError] = useState<string | undefined>();
+  const [keyErrors, setKeyErrors] = useState<KeyErrors>({});
+  const [isChecking, setIsChecking] = useState(false);
+  const [accountId, setAccountId] = useState(profile?.accountId ?? "");
+  const [readOnly, setReadOnly] = useState(profile?.readOnly === true);
+  // Until the user ticks or unticks Read-only, it follows the keys: on for restricted keys. A saved choice counts as
+  // touched, so editing a profile never flips it behind the user's back.
+  const readOnlyTouched = useRef(profile?.readOnly !== undefined);
+  const keysRef = useRef<Record<Environment, string>>({
+    test: profile?.testApiKey ?? "",
+    live: profile?.liveApiKey ?? "",
+  });
+  const submitting = useRef(false);
 
-  const handleSubmit = async (values: ProfileFormValues) => {
-    const name = values.name.trim();
-    if (!name) {
-      setNameError("Name is required");
-      return;
-    }
+  const handleKeyChange = (environment: Environment) => (value: string) => {
+    keysRef.current = { ...keysRef.current, [environment]: value };
+    if (keyErrors[environment]) setKeyErrors((errors) => ({ ...errors, [environment]: undefined }));
+    if (!readOnlyTouched.current) setReadOnly(suggestReadOnly([keysRef.current.test, keysRef.current.live]));
+  };
 
-    const input: ProfileInput = {
-      name,
-      testApiKey: normalizeApiKey(values.testApiKey),
-      liveApiKey: normalizeApiKey(values.liveApiKey),
-      accountId: values.accountId.trim() || undefined,
-      color: values.color,
-    };
-
+  const save = async (input: ProfileInput, detail?: string) => {
     try {
       await onSubmit(input);
       await showToast({
         style: Toast.Style.Success,
         title: profile ? "Profile Updated" : "Profile Created",
-        message: name,
+        message: detail ? `${input.name}: ${detail}` : input.name,
       });
       pop();
     } catch (error) {
@@ -97,11 +123,122 @@ const ProfileForm = ({ profile, onSubmit }: ProfileFormProps) => {
     }
   };
 
+  const handleSubmit = async (values: ProfileFormValues) => {
+    if (submitting.current) return;
+    const name = values.name.trim();
+    if (!name) setNameError("Name is required");
+
+    const test = validateApiKeyInput(values.testApiKey, "test");
+    const live = validateApiKeyInput(values.liveApiKey, "live");
+    const localErrors: KeyErrors = {
+      test: test.ok ? undefined : test.error,
+      live: live.ok ? undefined : live.error,
+    };
+    setKeyErrors(localErrors);
+    if (!name || !test.ok || !live.ok) return;
+
+    const input: ProfileInput = {
+      name,
+      testApiKey: test.key,
+      liveApiKey: live.key,
+      accountId: values.accountId.trim() || undefined,
+      color: values.color,
+      readOnly: values.readOnly,
+      defaultEnvironment: isEnvironment(values.defaultEnvironment) ? values.defaultEnvironment : undefined,
+    };
+
+    // Only new or changed keys are checked with Stripe: renaming a profile needs no network.
+    const toCheck = (["live", "test"] as const).filter((environment) => {
+      const key = input[KEY_FIELD[environment]];
+      return !!key && key !== normalizeApiKey(profile?.[KEY_FIELD[environment]]);
+    });
+    if (toCheck.length === 0) {
+      await save(input);
+      return;
+    }
+
+    submitting.current = true;
+    setIsChecking(true);
+    const toast = await showToast({
+      style: Toast.Style.Animated,
+      title: toCheck.length > 1 ? "Checking keys…" : "Checking key…",
+    });
+    try {
+      const results = await Promise.all(
+        toCheck.map(async (environment) => ({
+          environment,
+          result: await checkKey(input[KEY_FIELD[environment]] as string),
+        })),
+      );
+
+      const invalid = results.filter(({ result }) => result.status === "invalid");
+      if (invalid.length > 0) {
+        setKeyErrors(
+          Object.fromEntries(
+            invalid.map(({ environment, result }) => [environment, "message" in result ? result.message : undefined]),
+          ),
+        );
+        toast.style = Toast.Style.Failure;
+        toast.title = `${invalid.map(({ environment }) => ENVIRONMENT_LABEL[environment]).join(" and ")} Key Not Accepted`;
+        toast.message = "Stripe rejected the key. Check it and try again.";
+        return;
+      }
+
+      // Prefer the Live account id: a Test key may belong to a sandbox with its own id.
+      const found = results.find(({ result }) => result.status === "ok")?.result;
+      const verified = found?.status === "ok" ? found : undefined;
+      if (verified) setAccountId(verified.accountId);
+      const checkedInput: ProfileInput = verified ? { ...input, accountId: verified.accountId } : input;
+
+      const unreachable = results.find(({ result }) => result.status === "unreachable")?.result;
+      if (unreachable && unreachable.status === "unreachable") {
+        toast.style = Toast.Style.Failure;
+        toast.title = "Couldn't Check Key";
+        toast.message = unreachable.message;
+        toast.primaryAction = {
+          title: "Save Anyway",
+          onAction: (t) => {
+            void t.hide();
+            void save(checkedInput);
+          },
+        };
+        return;
+      }
+
+      await toast.hide();
+      const detail = verified
+        ? verified.displayName
+          ? `${verified.displayName} (${verified.accountId})`
+          : verified.accountId
+        : "key works; it can't read account details";
+      await save(checkedInput, detail);
+    } finally {
+      submitting.current = false;
+      setIsChecking(false);
+    }
+  };
+
+  const isDefault = !!profile && isDefaultProfile(profile);
+
   return (
     <Form
+      isLoading={isChecking}
+      navigationTitle={profile ? `Edit ${profile.name}` : "New Stripe Account"}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title={profile ? "Update Profile" : "Create Profile"} onSubmit={handleSubmit} />
+          <Action.SubmitForm
+            title={profile ? "Update Profile" : "Create Profile"}
+            icon={Icon.Check}
+            onSubmit={handleSubmit}
+          />
+          {isDefault && (
+            <Action
+              title="Open Extension Preferences"
+              icon={Icon.Gear}
+              onAction={openExtensionPreferences}
+              shortcut={SHORTCUTS.OPEN_PREFERENCES}
+            />
+          )}
         </ActionPanel>
       }
     >
@@ -116,32 +253,61 @@ const ProfileForm = ({ profile, onSubmit }: ProfileFormProps) => {
 
       <Form.Separator />
 
-      {profile && isDefaultProfile(profile) && (
+      {isDefault && (
         <Form.Description text="Keys set in the extension Preferences override these fields. Clear a key there to manage it here." />
       )}
 
       <Form.PasswordField
         id="testApiKey"
         title="Test API Key"
-        placeholder="sk_test_..."
+        placeholder="rk_test_… or sk_test_…"
         defaultValue={profile?.testApiKey}
+        error={keyErrors.test}
+        onChange={handleKeyChange("test")}
       />
 
       <Form.PasswordField
         id="liveApiKey"
         title="Live API Key"
-        placeholder="sk_live_..."
+        placeholder="rk_live_… or sk_live_…"
         defaultValue={profile?.liveApiKey}
+        error={keyErrors.live}
+        onChange={handleKeyChange("live")}
+        info="A restricted key (rk_) with read access is safest. Keys are checked with Stripe when you save."
       />
+
+      <Form.Checkbox
+        id="readOnly"
+        title="Permissions"
+        label="Read-only (hide actions that change Stripe data)"
+        value={readOnly}
+        onChange={(value) => {
+          readOnlyTouched.current = true;
+          setReadOnly(value);
+        }}
+        info="On by default for restricted (rk_) keys. Restricted keys can still have write access, so this is your choice."
+      />
+
+      <Form.Dropdown
+        id="defaultEnvironment"
+        title="Default Environment"
+        defaultValue={profile?.defaultEnvironment ?? LAST_USED}
+        info="The environment to switch to when you make this account active, if it has a key for it."
+      >
+        <Form.Dropdown.Item value={LAST_USED} title="Use Last Used" icon={Icon.Clock} />
+        <Form.Dropdown.Item value="live" title="Live" icon={Icon.Bolt} />
+        <Form.Dropdown.Item value="test" title="Test" icon={Icon.Hammer} />
+      </Form.Dropdown>
 
       <Form.Separator />
 
       <Form.TextField
         id="accountId"
-        title="Account ID (Optional)"
-        placeholder="acct_..."
-        defaultValue={profile?.accountId}
-        info="For reference only - helps identify connected accounts"
+        title="Account ID"
+        placeholder="acct_… (filled in when the key is checked)"
+        value={accountId}
+        onChange={setAccountId}
+        info="Filled in from Stripe when a key is checked. For reference only."
       />
 
       <Form.Dropdown id="color" title="Color" defaultValue={profile?.color || PROFILE_COLORS[0].value}>
@@ -150,25 +316,47 @@ const ProfileForm = ({ profile, onSubmit }: ProfileFormProps) => {
         ))}
       </Form.Dropdown>
 
-      <Form.Description text="Tip: You can get your API keys from the Stripe Dashboard under Developers > API Keys" />
+      <Form.Description text="Tip: Create keys in the Stripe Dashboard under Developers > API Keys." />
     </Form>
   );
+};
+
+/** Accessories for a profile row: key tags (masked key and default marker in the tooltip), read-only and active. */
+const profileAccessories = (profile: StripeProfile, isActive: boolean): List.Item.Accessory[] => {
+  const accessories: List.Item.Accessory[] = [];
+  if (profile.readOnly) {
+    accessories.push({
+      tag: { value: "Read-only", color: Color.SecondaryText },
+      icon: Icon.Lock,
+      tooltip: "Actions that change Stripe data are hidden",
+    });
+  }
+  for (const environment of ["test", "live"] as const) {
+    const key = profile[KEY_FIELD[environment]];
+    if (!key) continue;
+    const isDefaultEnvironment = profile.defaultEnvironment === environment;
+    accessories.push({
+      tag: { value: ENVIRONMENT_LABEL[environment], color: environment === "test" ? Color.Blue : Color.Green },
+      icon: isDefaultEnvironment ? Icon.Star : undefined,
+      tooltip: `${maskApiKey(key)}${isDefaultEnvironment ? " (default environment)" : ""}`,
+    });
+  }
+  if (!hasAnyApiKey(profile)) {
+    accessories.push({ tag: { value: "No Keys", color: Color.Red } });
+  }
+  if (isActive) {
+    accessories.push({ icon: { source: Icon.CheckCircle, tintColor: Color.Green }, tooltip: "Active" });
+  }
+  return accessories;
 };
 
 /**
  * Manage Profiles View - Create and manage multiple Stripe account profiles.
  *
- * Features:
- * - View all configured Stripe profiles
- * - Create, edit, and delete profiles
- * - Switch between profiles
- * - Color-coded profiles for easy identification
- * - Shows which API keys (Test/Live) are configured
- * - Indicates active profile with checkmark
- * - Quick copy actions for API keys
- * - Prevents deletion of last profile
- *
- * Useful for managing multiple Stripe accounts (e.g., different businesses, environments).
+ * - View, create, edit and delete profiles, and switch the active one
+ * - Shows which keys (Test/Live) are configured, read-only accounts and the account id
+ * - Remove All Keys from a profile without deleting it
+ * - Prevents deletion of the last profile
  */
 const ManageProfiles = () => {
   const { profiles, activeProfile, addProfile, updateProfile, deleteProfile, setActiveProfile } = useProfileContext();
@@ -217,32 +405,54 @@ const ManageProfiles = () => {
     }
   };
 
+  const handleRemoveAllKeys = async (profile: StripeProfile) => {
+    const isDefault = isDefaultProfile(profile);
+    const confirmed = await confirmAlert({
+      title: `Remove All Keys from "${profile.name}"?`,
+      message: [
+        `The Test and Live API keys saved for "${profile.name}" are removed from this extension. The profile and its settings stay.`,
+        isDefault
+          ? "Keys set in the extension Preferences stay in Preferences and are used again the next time a Stripe command opens. Clear them in Extension Preferences to remove them too."
+          : null,
+        "This doesn't revoke the keys. If a key leaked, roll it in the Stripe Dashboard.",
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
+      icon: { source: Icon.Key, tintColor: Color.Red },
+      primaryAction: { title: "Remove Keys", style: Alert.ActionStyle.Destructive },
+    });
+    if (!confirmed) return;
+
+    try {
+      await updateProfile(profile.id, REMOVE_ALL_KEYS_UPDATE);
+      await showToast({
+        style: Toast.Style.Success,
+        title: "Keys Removed",
+        message: isDefault ? `${profile.name}: keys in Preferences stay there` : profile.name,
+        primaryAction: isDefault
+          ? { title: "Open Extension Preferences", onAction: () => void openExtensionPreferences() }
+          : undefined,
+      });
+    } catch (error) {
+      await showFailureToast(error, { title: "Failed to remove keys" });
+    }
+  };
+
   return (
     <List navigationTitle="Manage Stripe Accounts" searchBarPlaceholder="Search profiles...">
       <List.Section title="Profiles">
         {profiles.map((profile) => {
           const isActive = activeProfile?.id === profile.id;
-          const hasTestKey = !!profile.testApiKey;
-          const hasLiveKey = !!profile.liveApiKey;
-
-          const accessories: List.Item.Accessory[] = [];
-          if (hasTestKey) {
-            accessories.push({ tag: { value: "Test", color: Color.Blue }, tooltip: maskApiKey(profile.testApiKey) });
-          }
-          if (hasLiveKey) {
-            accessories.push({ tag: { value: "Live", color: Color.Green }, tooltip: maskApiKey(profile.liveApiKey) });
-          }
-          if (isActive) {
-            accessories.push({ icon: { source: Icon.CheckCircle, tintColor: Color.Green }, tooltip: "Active" });
-          }
+          const isDefault = isDefaultProfile(profile);
 
           return (
             <List.Item
               key={profile.id}
               title={profile.name}
               subtitle={profile.accountId}
+              keywords={profile.accountId ? [profile.accountId] : undefined}
               icon={{ source: Icon.Circle, tintColor: profile.color ?? Color.SecondaryText }}
-              accessories={accessories}
+              accessories={profileAccessories(profile, isActive)}
               actions={
                 <ActionPanel>
                   <ActionPanel.Section>
@@ -261,8 +471,32 @@ const ManageProfiles = () => {
                       }
                       shortcut={SHORTCUTS.EDIT}
                     />
+                    {profile.accountId && (
+                      <Action.CopyToClipboard
+                        title="Copy Account ID"
+                        content={profile.accountId}
+                        shortcut={SHORTCUTS.COPY_ID}
+                      />
+                    )}
+                    {isDefault && (
+                      <Action
+                        title="Open Extension Preferences"
+                        icon={Icon.Gear}
+                        onAction={openExtensionPreferences}
+                        shortcut={SHORTCUTS.OPEN_PREFERENCES}
+                      />
+                    )}
                   </ActionPanel.Section>
                   <ActionPanel.Section>
+                    {hasAnyApiKey(profile) && (
+                      <Action
+                        title="Remove All Keys"
+                        icon={Icon.Key}
+                        style={Action.Style.Destructive}
+                        onAction={() => handleRemoveAllKeys(profile)}
+                        shortcut={Keyboard.Shortcut.Common.RemoveAll}
+                      />
+                    )}
                     <Action
                       title="Delete Profile"
                       icon={Icon.Trash}

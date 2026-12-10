@@ -2,7 +2,7 @@ import { useScopedPush } from "@src/hooks/use-scoped-push";
 import { Action, ActionPanel, Color, Detail, Icon, Keyboard, List, showToast, Toast } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import type Stripe from "stripe";
-import { ListContainer, withProfileContext } from "@src/components";
+import { ListContainer, ProfileSwitcherActions, withProfileContext } from "@src/components";
 import { useRef } from "react";
 import { runMutation, useConfirmMutation, useInFlightGuard } from "@src/components/mutations";
 import { isSameScope, useProfileContext, useStripeClient, useStripeDashboard, useStripeScope } from "@src/hooks";
@@ -122,7 +122,7 @@ export interface SubscriptionListProps {
  */
 export function SubscriptionList({ customerId }: SubscriptionListProps = {}) {
   const { dashboardUrl } = useStripeDashboard();
-  const { activeEnvironment } = useProfileContext();
+  const { activeEnvironment, activeProfile, isReadOnly } = useProfileContext();
   const scope = useStripeScope();
   const stripe = useStripeClient();
   const confirmMutation = useConfirmMutation();
@@ -194,6 +194,8 @@ export function SubscriptionList({ customerId }: SubscriptionListProps = {}) {
         successTitle: `Subscription ends ${periodEnd || "at period end"}`,
         failureContext: "cancel subscription",
         environment: activeEnvironment,
+        readOnly: isReadOnly,
+        profileName: activeProfile?.name,
         action: () => stripe.subscriptions.update(subscription.id, { cancel_at_period_end: true }),
       });
       if (updated) revalidate();
@@ -219,6 +221,8 @@ export function SubscriptionList({ customerId }: SubscriptionListProps = {}) {
         successTitle: "Subscription cancelled",
         failureContext: "cancel subscription",
         environment: activeEnvironment,
+        readOnly: isReadOnly,
+        profileName: activeProfile?.name,
         action: () => stripe.subscriptions.cancel(subscription.id),
       });
       if (cancelled) revalidate();
@@ -244,6 +248,8 @@ export function SubscriptionList({ customerId }: SubscriptionListProps = {}) {
         successTitle: "Subscription resumed",
         failureContext: "resume subscription",
         environment: activeEnvironment,
+        readOnly: isReadOnly,
+        profileName: activeProfile?.name,
         action: () => stripe.subscriptions.update(subscription.id, getResumeParams(subscription)),
       });
       if (resumed) revalidate();
@@ -297,6 +303,8 @@ export function SubscriptionList({ customerId }: SubscriptionListProps = {}) {
         successTitle: `Refunded ${amountLabel} to ${customerLabel}`,
         failureContext: "process refund",
         environment: activeEnvironment,
+        readOnly: isReadOnly,
+        profileName: activeProfile?.name,
         action: () =>
           stripe.refunds.create({ charge: chargeId, amount, reason: "requested_by_customer" }, { idempotencyKey }),
       });
@@ -305,6 +313,7 @@ export function SubscriptionList({ customerId }: SubscriptionListProps = {}) {
 
   return (
     <ListContainer
+      navigationTitle="Subscriptions"
       searchBarPlaceholder="Filter by customer email, name or subscription ID..."
       isLoading={isLoading}
       pagination={pagination}
@@ -312,8 +321,9 @@ export function SubscriptionList({ customerId }: SubscriptionListProps = {}) {
       <List.EmptyView title="No Subscriptions Found" icon={Icon.Calendar} />
       {rows?.map((row) => {
         const { subscription } = row;
-        // Rows from another profile, environment or key stay read-only until the current scope has loaded.
-        const canManage = isSameScope(row.scope, scope);
+        // Rows from another profile, environment or key stay read-only until the current scope has loaded, and a
+        // read-only profile never shows cancel, resume or refund.
+        const canManage = !isReadOnly && isSameScope(row.scope, scope);
         const customer = subscription.customer;
         const expanded = isExpandedCustomer(customer) ? customer : null;
         const cancellation = getCancellationState(subscription, getCurrentPeriodEnd(subscription));
@@ -405,6 +415,7 @@ export function SubscriptionList({ customerId }: SubscriptionListProps = {}) {
                     shortcut={Keyboard.Shortcut.Common.Copy}
                   />
                 </ActionPanel.Section>
+                <ProfileSwitcherActions />
               </ActionPanel>
             }
           />

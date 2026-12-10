@@ -11,7 +11,7 @@ import {
   resetCorruptProfiles,
   saveActiveEnvironment,
 } from "@src/utils/profile-storage";
-import { hasAnyApiKey } from "@src/lib/profiles";
+import { hasAnyApiKey, resolveEnvironmentForProfile } from "@src/lib/profiles";
 import {
   addProfileToState,
   deleteProfileFromState,
@@ -40,6 +40,7 @@ export const ProfileProvider = ({ children, skipGuide = false }: ProfileProvider
 
   // Latest committed state, so mutations never compute from a stale render's closure.
   const stateRef = useRef<ProfileState>(EMPTY_STATE);
+  const environmentRef = useRef<Environment>("live");
   // Serialises storage writes so they reach storage in the order they were made.
   const writeQueueRef = useRef<Promise<void>>(Promise.resolve());
 
@@ -48,13 +49,18 @@ export const ProfileProvider = ({ children, skipGuide = false }: ProfileProvider
     setState(next);
   }, []);
 
+  const applyEnvironment = useCallback((next: Environment) => {
+    environmentRef.current = next;
+    setActiveEnvironmentState(next);
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     initializeProfiles()
       .then((config) => {
         if (cancelled) return;
         applyState({ profiles: config.profiles, activeProfileId: config.activeProfileId });
-        setActiveEnvironmentState(config.activeEnvironment);
+        applyEnvironment(config.activeEnvironment);
         setInitError(null);
         setIsInitialized(true);
       })
@@ -69,7 +75,7 @@ export const ProfileProvider = ({ children, skipGuide = false }: ProfileProvider
     return () => {
       cancelled = true;
     };
-  }, [applyState, loadCount]);
+  }, [applyState, applyEnvironment, loadCount]);
 
   const enqueueWrite = useCallback((write: () => Promise<void>): Promise<void> => {
     const next = writeQueueRef.current.then(write);
@@ -80,8 +86,10 @@ export const ProfileProvider = ({ children, skipGuide = false }: ProfileProvider
 
   /**
    * Computes the next profiles and active id from the latest state, applies both at once, then persists what
-   * changed. If a write fails, the previous state is restored (unless a later change already replaced it) and the
-   * returned promise rejects. Returning `null` from `compute` means "no change".
+   * changed. When the active profile changes, the environment follows it in the same step (see
+   * {@link resolveEnvironmentForProfile}), so no render pairs the new profile with an environment it has no key for.
+   * If a write fails, the previous state is restored (unless a later change already replaced it) and the returned
+   * promise rejects. Returning `null` from `compute` means "no change".
    */
   const commit = useCallback(
     (compute: (previous: ProfileState) => ProfileState | null): Promise<void> => {
@@ -89,18 +97,32 @@ export const ProfileProvider = ({ children, skipGuide = false }: ProfileProvider
       const next = compute(previous);
       if (!next) return Promise.resolve();
 
-      applyState(next);
       const profilesChanged = next.profiles !== previous.profiles;
       const activeChanged = next.activeProfileId !== previous.activeProfileId;
+      const previousEnvironment = environmentRef.current;
+      const nextEnvironment = activeChanged
+        ? resolveEnvironmentForProfile(
+            next.profiles.find((p) => p.id === next.activeProfileId),
+            previousEnvironment,
+          )
+        : previousEnvironment;
+      const environmentChanged = nextEnvironment !== previousEnvironment;
+
+      applyState(next);
+      if (environmentChanged) applyEnvironment(nextEnvironment);
       return enqueueWrite(async () => {
         if (profilesChanged) await saveProfiles(next.profiles);
         if (activeChanged && next.activeProfileId) await saveActiveProfileId(next.activeProfileId);
+        if (environmentChanged) await saveActiveEnvironment(nextEnvironment);
       }).catch((error: unknown) => {
-        if (stateRef.current === next) applyState(previous);
+        if (stateRef.current === next) {
+          applyState(previous);
+          if (environmentChanged && environmentRef.current === nextEnvironment) applyEnvironment(previousEnvironment);
+        }
         throw error;
       });
     },
-    [applyState, enqueueWrite],
+    [applyState, applyEnvironment, enqueueWrite],
   );
 
   const setActiveProfile = useCallback(
@@ -120,14 +142,14 @@ export const ProfileProvider = ({ children, skipGuide = false }: ProfileProvider
 
   const setActiveEnvironment = useCallback(
     async (env: Environment): Promise<void> => {
-      setActiveEnvironmentState(env);
+      applyEnvironment(env);
       try {
         await enqueueWrite(() => saveActiveEnvironment(env));
       } catch (error) {
         await showFailureToast(error, { title: "Failed to switch environment" });
       }
     },
-    [enqueueWrite],
+    [applyEnvironment, enqueueWrite],
   );
 
   const addProfile = useCallback(
@@ -212,6 +234,7 @@ export const ProfileProvider = ({ children, skipGuide = false }: ProfileProvider
     activeProfile,
     activeEnvironment,
     profiles,
+    isReadOnly: activeProfile?.readOnly === true,
     setActiveProfile,
     setActiveEnvironment,
     addProfile,

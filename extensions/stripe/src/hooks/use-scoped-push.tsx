@@ -13,7 +13,8 @@ export const useScopedPush = () => {
   const context = useProfileContext();
 
   const scopedPush = useCallback(
-    (element: ReactNode) => push(<ProfileContext.Provider value={context}>{element}</ProfileContext.Provider>),
+    (element: ReactNode) =>
+      push(<ProfileContext.Provider value={{ ...context, isPinned: true }}>{element}</ProfileContext.Provider>),
     [push, context],
   );
 

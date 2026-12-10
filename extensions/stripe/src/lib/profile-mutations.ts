@@ -19,15 +19,27 @@ export const addProfileToState = (state: ProfileState, profile: StripeProfile): 
   return { profiles, activeProfileId };
 };
 
-/** Applies `updates` to the profile with `id`. The id itself cannot change. */
+/**
+ * Applies `updates` to the profile with `id`. The id itself cannot change. A field set to `undefined` is removed
+ * (e.g. `{ testApiKey: undefined }` removes the Test key), so the stored object stays clean.
+ */
 export const updateProfileInState = (
   state: ProfileState,
   id: string,
   updates: Partial<Omit<StripeProfile, "id">>,
 ): ProfileState => ({
   ...state,
-  profiles: state.profiles.map((p) => (p.id === id ? { ...p, ...updates, id } : p)),
+  profiles: state.profiles.map((p) => (p.id === id ? withoutUndefined({ ...p, ...updates, id }) : p)),
 });
+
+const withoutUndefined = (profile: StripeProfile): StripeProfile =>
+  Object.fromEntries(Object.entries(profile).filter(([, value]) => value !== undefined)) as StripeProfile;
+
+/** The update that removes every API key from a profile (other settings, such as the account id, are kept). */
+export const REMOVE_ALL_KEYS_UPDATE = {
+  testApiKey: undefined,
+  liveApiKey: undefined,
+} as const satisfies Partial<StripeProfile>;
 
 /**
  * Removes the profile with `id` and resolves the next active profile (see {@link resolveActiveProfileId}).

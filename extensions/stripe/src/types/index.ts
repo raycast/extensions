@@ -15,6 +15,17 @@ export type StripeProfile = {
    * saved by versions before this field existed, whose default keys always came from Preferences.
    */
   preferenceKeyFingerprints?: PreferenceKeyFingerprints;
+  /**
+   * Hides and refuses actions that change Stripe data (refunds, cancellations, creating coupons and links) for this
+   * profile. Defaults to on when a restricted key is entered, but it is the user's choice: restricted keys can have
+   * write permissions too. Absent on profiles saved before this field existed (= not read-only).
+   */
+  readOnly?: boolean;
+  /**
+   * Environment to switch to when this profile becomes active, if the profile has a key for it. Absent means
+   * "keep the environment last used".
+   */
+  defaultEnvironment?: Environment;
 };
 
 export type PreferenceKeyFingerprints = {
@@ -23,10 +34,20 @@ export type PreferenceKeyFingerprints = {
 };
 
 export type ProfileContextValue = {
+  /**
+   * True inside a view opened with `useScopedPush`: it is pinned to the account and environment it was opened from,
+   * so switching from it returns to the root view.
+   */
+  isPinned?: boolean;
   activeProfile: StripeProfile | null;
   activeEnvironment: Environment;
   profiles: StripeProfile[];
-  /** Switches the active profile. Never rejects: storage failures are shown as a failure toast. */
+  /** The active profile is marked read-only: hide actions that change Stripe data and refuse them if reached. */
+  isReadOnly: boolean;
+  /**
+   * Switches the active profile, and the environment to the profile's default (see `resolveEnvironmentForProfile`).
+   * Never rejects: storage failures are shown as a failure toast.
+   */
   setActiveProfile: (profileId: string) => Promise<void>;
   /** Switches the active environment. Never rejects: storage failures are shown as a failure toast. */
   setActiveEnvironment: (env: Environment) => Promise<void>;

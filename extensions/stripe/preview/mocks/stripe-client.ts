@@ -247,6 +247,17 @@ const makeResource = (apiKey: string, name: string) => {
         url: `/v1/${collection}/search`,
       };
     },
+    /** `GET /v1/account` (the key's own account): used by the profile form's key check. */
+    retrieveCurrent: async () => {
+      log("retrieveCurrent", []);
+      if (name !== "accounts") throw notFound("account");
+      return {
+        id: "acct_1RkPreviewPlatform",
+        object: "account",
+        business_profile: { name: "Preview Platform GmbH" },
+        settings: { dashboard: { display_name: "Preview Platform" } },
+      };
+    },
     retrieve: async (id: string | Params, params: Params = {}) => {
       log("retrieve", [id, params]);
       if (name === "balance") return clone(store().balance);

@@ -12,6 +12,7 @@ import {
   parseStoredProfilesResult,
   resolveActiveEnvironment,
   resolveActiveProfileId,
+  resolveEnvironmentForProfile,
 } from "@src/lib/profiles";
 import type { StripeProfile } from "@src/types";
 
@@ -27,6 +28,18 @@ const other: StripeProfile = {
 };
 
 describe("mergeProfilesWithPreferences", () => {
+  it("keeps readOnly and defaultEnvironment on the default profile while syncing its keys", () => {
+    const stored: StripeProfile[] = [
+      { id: DEFAULT_PROFILE_ID, name: "Mine", isDefault: true, readOnly: true, defaultEnvironment: "test" },
+    ];
+    const [merged] = mergeProfilesWithPreferences(stored, { testApiKey: fakeKey("rk", "test", "a") });
+    expect(merged).toMatchObject({
+      readOnly: true,
+      defaultEnvironment: "test",
+      testApiKey: fakeKey("rk", "test", "a"),
+    });
+  });
+
   it("creates the default profile from legacy preferences when nothing is stored", () => {
     expect(
       mergeProfilesWithPreferences([], {
@@ -303,6 +316,53 @@ describe("resolveActiveEnvironment", () => {
   it("ignores invalid stored values", () => {
     expect(resolveActiveEnvironment("staging", { testApiKey: fakeKey("sk", "test", "a") })).toBe("test");
   });
+
+  it("uses the profile's default environment when nothing is stored and the profile has that key", () => {
+    const both = { testApiKey: fakeKey("sk", "test", "a"), liveApiKey: fakeKey("rk", "live", "a") };
+    expect(resolveActiveEnvironment(undefined, { ...both, defaultEnvironment: "test" })).toBe("test");
+    expect(resolveActiveEnvironment(undefined, { liveApiKey: both.liveApiKey, defaultEnvironment: "test" })).toBe(
+      "live",
+    );
+  });
+
+  it("a stored value still wins over the profile's default environment", () => {
+    const both = { testApiKey: fakeKey("sk", "test", "a"), liveApiKey: fakeKey("rk", "live", "a") };
+    expect(resolveActiveEnvironment("live", { ...both, defaultEnvironment: "test" })).toBe("live");
+  });
+});
+
+describe("resolveEnvironmentForProfile", () => {
+  const test = fakeKey("sk", "test", "a");
+  const live = fakeKey("rk", "live", "a");
+
+  it("applies the default environment when the profile has a key for it", () => {
+    expect(
+      resolveEnvironmentForProfile({ testApiKey: test, liveApiKey: live, defaultEnvironment: "test" }, "live"),
+    ).toBe("test");
+    expect(
+      resolveEnvironmentForProfile({ testApiKey: test, liveApiKey: live, defaultEnvironment: "live" }, "test"),
+    ).toBe("live");
+  });
+
+  it("ignores a default environment without a key and keeps the current one if possible", () => {
+    expect(resolveEnvironmentForProfile({ testApiKey: test, defaultEnvironment: "live" }, "test")).toBe("test");
+  });
+
+  it("keeps the current environment when there is no default (last used)", () => {
+    expect(resolveEnvironmentForProfile({ testApiKey: test, liveApiKey: live }, "test")).toBe("test");
+    expect(resolveEnvironmentForProfile({ testApiKey: test, liveApiKey: live }, "live")).toBe("live");
+  });
+
+  it("falls back to whichever key exists", () => {
+    expect(resolveEnvironmentForProfile({ testApiKey: test }, "live")).toBe("test");
+    expect(resolveEnvironmentForProfile({ liveApiKey: live, defaultEnvironment: "test" }, "test")).toBe("live");
+    expect(resolveEnvironmentForProfile({ liveApiKey: live, testApiKey: "  " }, "test")).toBe("live");
+  });
+
+  it("keeps the current environment for a profile without keys", () => {
+    expect(resolveEnvironmentForProfile({}, "test")).toBe("test");
+    expect(resolveEnvironmentForProfile(null, "live")).toBe("live");
+  });
 });
 
 describe("parseStoredProfiles", () => {
@@ -351,6 +411,39 @@ describe("parseStoredProfiles", () => {
       preferenceKeyFingerprints: { test: "abc" },
     });
     expect(parseProfile({ id: "a", name: "A", preferenceKeyFingerprints: "x" })).toEqual({ id: "a", name: "A" });
+  });
+
+  it("parses readOnly and defaultEnvironment, dropping invalid values", () => {
+    expect(parseProfile({ id: "a", name: "A", readOnly: true, defaultEnvironment: "test" })).toEqual({
+      id: "a",
+      name: "A",
+      readOnly: true,
+      defaultEnvironment: "test",
+    });
+    expect(parseProfile({ id: "a", name: "A", readOnly: false, defaultEnvironment: "live" })).toEqual({
+      id: "a",
+      name: "A",
+      defaultEnvironment: "live",
+    });
+    expect(parseProfile({ id: "a", name: "A", readOnly: "yes", defaultEnvironment: "staging" })).toEqual({
+      id: "a",
+      name: "A",
+    });
+  });
+
+  it("parses profiles saved before readOnly and defaultEnvironment existed", () => {
+    const raw = JSON.stringify([
+      { id: "default", name: "Default Account", isDefault: true, testApiKey: fakeKey("sk", "test", "a") },
+      { id: "b", name: "B", liveApiKey: fakeKey("rk", "live", "b"), color: "#fff" },
+    ]);
+    const { profiles, corrupt, dropped } = parseStoredProfilesResult(raw);
+    expect(corrupt).toBe(false);
+    expect(dropped).toBe(0);
+    expect(profiles).toHaveLength(2);
+    for (const profile of profiles) {
+      expect(profile.readOnly).toBeUndefined();
+      expect(profile.defaultEnvironment).toBeUndefined();
+    }
   });
 
   it("only accepts isDefault === true", () => {

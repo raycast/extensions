@@ -21,4 +21,14 @@ export const PREVIEW_PROFILES: StripeProfile[] = [
   },
   { id: "side-project", name: "Side Project", liveApiKey: fakeKey("rk", "live", "side"), color: "#14B8A6" },
   { id: "client-sandbox", name: "Client Sandbox", testApiKey: fakeKey("sk", "test", "client"), color: "#F5A623" },
+  {
+    id: "audit-readonly",
+    name: "Audit (Read-only)",
+    testApiKey: fakeKey("rk", "test", "audit"),
+    liveApiKey: fakeKey("rk", "live", "audit"),
+    accountId: "acct_1RkAuditReadOnly",
+    color: "#F03E3E",
+    readOnly: true,
+    defaultEnvironment: "test",
+  },
 ];

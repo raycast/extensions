@@ -17,6 +17,8 @@ import { createStripeClient } from "@src/lib/stripe-client";
 import { createIdempotencyKey } from "@src/lib/idempotency";
 import { parsePercentOff } from "@src/lib/coupons";
 import { formatMutationMessage, formatMutationTitle, getEnvironmentName } from "@src/lib/mutation-summary";
+import { classifyStripeError, PERMISSION_DENIED_MESSAGE } from "@src/lib/key-validation";
+import { openManageAccounts } from "@src/components/organisms/profile-switcher";
 
 interface QuickCouponArguments {
   percentage: string;
@@ -47,6 +49,16 @@ export default async function CreateCouponQuick(props: LaunchProps<{ arguments: 
       style: Toast.Style.Failure,
       title: "No Stripe Account",
       message: "Add a profile in Manage Profiles",
+    });
+    return;
+  }
+
+  if (activeProfile.readOnly) {
+    await showToast({
+      style: Toast.Style.Failure,
+      title: "This Account Is Read-only",
+      message: `${activeProfile.name} is marked read-only. Nothing was created.`,
+      primaryAction: { title: "Open Manage Stripe Accounts", onAction: () => void openManageAccounts() },
     });
     return;
   }
@@ -95,6 +107,10 @@ export default async function CreateCouponQuick(props: LaunchProps<{ arguments: 
       `${percentOff}% off coupon ${coupon.id} created in ${activeProfile.name} (${getEnvironmentName(activeEnvironment)}) and copied`,
     );
   } catch (error) {
+    if (classifyStripeError(error) === "permission") {
+      await showFailureToast(error, { title: "Failed to create coupon", message: PERMISSION_DENIED_MESSAGE });
+      return;
+    }
     await handleStripeError(error, "create coupon", activeEnvironment);
   }
 }

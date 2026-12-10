@@ -49,6 +49,8 @@ export const parseProfile = (value: unknown): StripeProfile | null => {
   if (accountId) profile.accountId = accountId;
   if (color) profile.color = color;
   if (record.isDefault === true) profile.isDefault = true;
+  if (record.readOnly === true) profile.readOnly = true;
+  if (isEnvironment(record.defaultEnvironment)) profile.defaultEnvironment = record.defaultEnvironment;
   const fingerprints = parseFingerprints(record.preferenceKeyFingerprints);
   if (fingerprints) profile.preferenceKeyFingerprints = fingerprints;
   return profile;
@@ -188,20 +190,47 @@ export const resolveActiveProfileId = (
   return (profiles.find(hasAnyApiKey) ?? profiles[0])?.id ?? null;
 };
 
+type EnvironmentProfile = Pick<StripeProfile, "testApiKey" | "liveApiKey" | "defaultEnvironment">;
+
+/** Whether the profile has a (non-blank) key for `environment`. */
+export const hasKeyFor = (profile: EnvironmentProfile | null | undefined, environment: Environment): boolean =>
+  !!normalizeApiKey(environment === "test" ? profile?.testApiKey : profile?.liveApiKey);
+
 /**
- * Resolves the active environment.
+ * Resolves the active environment on launch.
  *
- * A stored value always wins, so existing users keep what they chose. With nothing stored, it defaults to Test when
- * the active profile only has a Test key, and to Live otherwise (the historical default).
+ * A stored value always wins, so existing users keep what they chose. With nothing stored, it uses the active
+ * profile's {@link StripeProfile.defaultEnvironment} when the profile has that key, else Test when the profile only
+ * has a Test key, and Live otherwise (the historical default).
  */
 export const resolveActiveEnvironment = (
   stored: unknown,
-  activeProfile: Pick<StripeProfile, "testApiKey" | "liveApiKey"> | null | undefined,
+  activeProfile: EnvironmentProfile | null | undefined,
 ): Environment => {
   if (isEnvironment(stored)) return stored;
-  const hasTest = !!normalizeApiKey(activeProfile?.testApiKey);
-  const hasLive = !!normalizeApiKey(activeProfile?.liveApiKey);
-  return hasTest && !hasLive ? "test" : "live";
+  const preferred = activeProfile?.defaultEnvironment;
+  if (preferred && hasKeyFor(activeProfile, preferred)) return preferred;
+  return hasKeyFor(activeProfile, "test") && !hasKeyFor(activeProfile, "live") ? "test" : "live";
+};
+
+/**
+ * The environment to use after switching to `profile`, given the environment in use now:
+ *
+ * 1. the profile's default environment, if it has one and a key for it;
+ * 2. else the current environment, if the profile has a key for it;
+ * 3. else whichever environment the profile has a key for;
+ * 4. else (no keys at all) the current environment, so the missing-key state names the one the user was in.
+ */
+export const resolveEnvironmentForProfile = (
+  profile: EnvironmentProfile | null | undefined,
+  current: Environment,
+): Environment => {
+  const preferred = profile?.defaultEnvironment;
+  if (preferred && hasKeyFor(profile, preferred)) return preferred;
+  if (hasKeyFor(profile, current)) return current;
+  const other: Environment = current === "test" ? "live" : "test";
+  if (hasKeyFor(profile, other)) return other;
+  return current;
 };
 
 /** Below this length (after the prefix) a key is not real; showing its last four would reveal most of it. */

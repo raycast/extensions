@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { Action, ActionPanel, Color, Icon, LaunchType, launchCommand } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, LaunchType, launchCommand, popToRoot } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { useProfileContext } from "@src/hooks";
 import { SHORTCUTS } from "@src/constants/keyboard-shortcuts";
@@ -24,7 +24,8 @@ export const openManageAccounts = async () => {
  * context's choice and is the last value written to storage.
  */
 export const useAccountSwitch = () => {
-  const { profiles, activeProfile, activeEnvironment, setActiveProfile, setActiveEnvironment } = useProfileContext();
+  const { profiles, activeProfile, activeEnvironment, setActiveProfile, setActiveEnvironment, isPinned } =
+    useProfileContext();
 
   return useCallback(
     async (profileId: string, environment?: Environment): Promise<void> => {
@@ -36,8 +37,10 @@ export const useAccountSwitch = () => {
         pending.push(setActiveEnvironment(environment));
       }
       await Promise.all(pending);
+      // A pushed view stays on the account it was opened from; return to the root view, which follows the switch.
+      if (isPinned && pending.length > 0) await popToRoot({ clearSearchBar: false });
     },
-    [profiles, activeProfile?.id, activeEnvironment, setActiveProfile, setActiveEnvironment],
+    [profiles, activeProfile?.id, activeEnvironment, setActiveProfile, setActiveEnvironment, isPinned],
   );
 };
 

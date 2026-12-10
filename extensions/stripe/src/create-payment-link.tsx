@@ -3,13 +3,14 @@ import { Form, ActionPanel, Action, showToast, Toast, Clipboard, open, Icon, Lis
 import { useRef, useState } from "react";
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import type Stripe from "stripe";
-import { withProfileContext, ListContainer } from "@src/components";
-import { useConfirmMutation } from "@src/components/mutations";
+import { withProfileContext, ListContainer, ProfileSwitcherActions } from "@src/components";
+import { ReadOnlyEmptyView, ReadOnlyForm, useConfirmMutation } from "@src/components/mutations";
 import { isSameScope, useProfileContext, useStripeClient, useStripeDashboard, useStripeScope } from "@src/hooks";
 import type { StripeScope } from "@src/hooks/use-stripe-scope";
 import { formatAmount } from "@src/lib/money";
 import { createIdempotencyKey } from "@src/lib/idempotency";
 import { handleStripeError } from "@src/utils/error-handling";
+import { classifyStripeError, PERMISSION_DENIED_MESSAGE } from "@src/lib/key-validation";
 
 /** "$12.50 / month", "¥1,000" or "Custom amount" for prices without a unit amount. */
 const formatPrice = (price: Stripe.Price): string => {
@@ -51,7 +52,7 @@ export function CreatePaymentLinkForm({
   /** Scope the product and price were loaded from. Creating is refused if the active scope differs. */
   scope: StripeScope;
 }) {
-  const { activeEnvironment } = useProfileContext();
+  const { activeEnvironment, activeProfile, isReadOnly } = useProfileContext();
   const scope = useStripeScope();
   const { pop } = useNavigation();
   const stripe = useStripeClient();
@@ -73,6 +74,8 @@ export function CreatePaymentLinkForm({
       }
       return;
     }
+
+    if (isReadOnly) return; // confirmMutation refuses too; the form is replaced below anyway
 
     if (!isSameScope(loadedScope, scope)) {
       await showFailureToast("The profile or environment changed. Go back and pick the product again.", {
@@ -134,12 +137,20 @@ export function CreatePaymentLinkForm({
       pop();
     } catch (error) {
       await toast.hide();
-      await handleStripeError(error, "create payment link", activeEnvironment);
+      if (classifyStripeError(error) === "permission") {
+        await showFailureToast(error, { title: "Failed to create payment link", message: PERMISSION_DENIED_MESSAGE });
+      } else {
+        await handleStripeError(error, "create payment link", activeEnvironment);
+      }
     } finally {
       inFlight.current = false;
       setIsLoading(false);
     }
   };
+
+  if (isReadOnly) {
+    return <ReadOnlyForm profileName={activeProfile?.name} navigationTitle="Create Payment Link" />;
+  }
 
   return (
     <Form
@@ -255,6 +266,7 @@ function ProductListItem({
               )}
             </>
           )}
+          <ProfileSwitcherActions />
         </ActionPanel>
       }
     />
@@ -273,7 +285,7 @@ function ProductListItem({
  * Useful for quickly generating shareable payment links for existing products.
  */
 function ProductSelector() {
-  const { activeEnvironment } = useProfileContext();
+  const { activeEnvironment, activeProfile, isReadOnly } = useProfileContext();
   const scope = useStripeScope();
   const { dashboardUrl } = useStripeDashboard();
   const stripe = useStripeClient();
@@ -309,6 +321,8 @@ function ProductSelector() {
     {
       // Never show (and act on) the previous account's or environment's products while the new scope loads.
       keepPreviousData: false,
+      // A read-only account cannot create links, so there is nothing to load.
+      execute: !isReadOnly,
       onError: (error) => handleStripeError(error, "load products", activeEnvironment),
     },
   );
@@ -325,8 +339,10 @@ function ProductSelector() {
   const productsData = data?.products ?? [];
 
   return (
-    <ListContainer isLoading={isLoading} searchBarPlaceholder="Search products...">
-      {productsData.length === 0 ? (
+    <ListContainer isLoading={!isReadOnly && isLoading} searchBarPlaceholder="Search products...">
+      {isReadOnly ? (
+        <ReadOnlyEmptyView profileName={activeProfile?.name} />
+      ) : productsData.length === 0 ? (
         <List.EmptyView
           title="No Active Products"
           description="Create a product in Stripe Dashboard first"

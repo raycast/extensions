@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   addProfileToState,
   deleteProfileFromState,
+  REMOVE_ALL_KEYS_UPDATE,
   updateProfileInState,
   type ProfileState,
 } from "@src/lib/profile-mutations";
@@ -34,6 +35,30 @@ describe("updateProfileInState", () => {
     expect(next.profiles).toEqual([defaultProfile, { id: "b", name: "Renamed" }]);
     expect(next.activeProfileId).toBe("b");
     expect(state.profiles[1]).toBe(other);
+  });
+});
+
+describe("removing keys", () => {
+  it("removes both keys and keeps the other settings", () => {
+    const profile: StripeProfile = {
+      id: "a",
+      name: "A",
+      testApiKey: fakeKey("sk", "test", "a"),
+      liveApiKey: fakeKey("rk", "live", "a"),
+      accountId: "acct_1",
+      readOnly: true,
+      defaultEnvironment: "live",
+    };
+    const next = updateProfileInState({ profiles: [profile], activeProfileId: "a" }, "a", REMOVE_ALL_KEYS_UPDATE);
+    expect(next.profiles[0]).toEqual({
+      id: "a",
+      name: "A",
+      accountId: "acct_1",
+      readOnly: true,
+      defaultEnvironment: "live",
+    });
+    expect(Object.keys(next.profiles[0])).not.toContain("testApiKey");
+    expect(JSON.stringify(next.profiles)).not.toContain(fakeKey("rk", "live", "a"));
   });
 });
 
