@@ -46,6 +46,8 @@ Browse Items opens on your items. Esc goes back to the vault list, where All Vau
 
 A vault, opened from the vault list or the vault menu, shows its Proton Pass folders first, empty ones included, then the items in none of them. Enter opens a folder on its subfolders, then its own items, and Esc goes back up. An opened folder has Sort by in its search bar, where a vault has its vault menu. The search finds what's on screen: an item in a folder shows once its folder is open, or in All Vaults. The item details say which folder an item is in, under Vault.
 
+Items pinned in Proton Pass come first, under Pinned, whatever the order, in each list and in Get TOTP Code. Pin them in Proton Pass: they show as pinned with pass-cli 2.8.1 or later.
+
 The item details show what each type of item holds: a login's username, email, password and TOTP code; a card's cardholder name, number, expiration date, security code and PIN; an identity's name, email, phone number and address, then its other fields that are filled; an alias's address; an SSH key's public and private keys; a Wi-Fi network's name, password and security. Secrets are masked, a card's number showing its last 4 digits only, and every field has a Copy action. Custom fields come last, by section, and custom items show them first.
 
 ## Preferences
@@ -62,7 +64,7 @@ The item details show what each type of item holds: a login's username, email, p
 
 ### Browse Items
 
-- **Sort items by**: Order of the items: most used from Raycast (default), name, last modified or date created. Sort by (⌘⇧S) changes it until the window closes
+- **Sort items by**: Order of the items: most used from Raycast (default), recently used (from Raycast, or filled in by Proton Pass with pass-cli 2.7.1 or later), name, last modified or date created. Sort by (⌘⇧S) changes it until the window closes
 - **Sort vaults by**: Order of the vaults in the vault list and the vault menu: name (default), item count or most used. The menu at the top right of the vault list, or Sort by (⌘⇧S) there, changes it until the window closes
 - **Sort folders by**: Order of the folders in an opened vault or folder, and in a selected folder's side panel: name (default), item count (their subfolders' items included) or most opened from Raycast. Sort Folders by (⌘⇧S) on a folder changes it until the window closes
 

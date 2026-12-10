@@ -25,6 +25,7 @@ const expectedArgs = {
   "json:item-shares": ["share", "list", "--only-items", "true", "--output", "json"],
   "json:vault-members": ["vault", "member", "list", "--share-id=vault-1", "--output", "json"],
   "json:items-full": ["item", "list", "--share-id=vault-1", "--output", "json", "--show-secrets"],
+  "json:items-2.8.1": ["item", "list", "--share-id=vault-1", "--output", "json", "--show-secrets"],
   "json:folders": ["folder", "list", "--share-id=vault-1", "--output", "json"],
   "json:folders-wrapper": ["folder", "list", "--share-id=vault-1", "--output", "json"],
   "json:item-view": ["item", "view", "--share-id=vault-1", "--item-id=item-login", "--output", "json"],
@@ -163,6 +164,45 @@ const fixtures = {
         state: "Trashed",
         content: { title: "Deleted", content: { Note: {} } },
       },
+    ],
+  },
+  // pass-cli 2.8.1's `item list --show-secrets`: each item has its last use by Proton Pass (2.7.1, null when never
+  // used) and whether it's pinned (2.8.1); the vault's folders come with the items (2.6.0, commands/item/list.rs).
+  "items-2.8.1": {
+    items: [
+      {
+        id: "item-login",
+        share_id: "vault-1",
+        vault_id: "vault-id-1",
+        state: "Active",
+        flags: [],
+        create_time: "2025-01-15T08:00:00",
+        modify_time: "2025-06-01T12:34:56",
+        last_use_time: "2026-11-30T18:45:00",
+        folder_id: "folder-cards",
+        pinned: true,
+        content: {
+          title: "Example Login",
+          content: { Login: { username: "alice", password: "must-never-be-cached", urls: [] } },
+        },
+      },
+      {
+        id: "item-note",
+        share_id: "vault-1",
+        vault_id: "vault-id-1",
+        state: "Active",
+        flags: [],
+        create_time: "2025-01-15T08:00:00",
+        modify_time: "2025-01-15T08:00:00",
+        last_use_time: null,
+        folder_id: null,
+        pinned: false,
+        content: { title: "Example Note", content: { Note: {} } },
+      },
+    ],
+    folders: [
+      { folder_id: "folder-banking", folder_name: "Banking", parent_id: null },
+      { folder_id: "folder-cards", folder_name: "Cards", parent_id: "folder-banking" },
     ],
   },
   // pass/src/domain/models/folder.rs: content is FolderData, whose only field is the name.

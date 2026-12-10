@@ -12,7 +12,7 @@ import {
   Keyboard,
 } from "@raycast/api";
 import { useState, useEffect, useRef, useMemo } from "react";
-import { useFrecencySorting } from "@raycast/utils";
+import { useCachedState, useFrecencySorting } from "@raycast/utils";
 import { listVaultsAndItems, getTotp, localTotpCode, lockedSessionError } from "./lib/pass-cli";
 import { Item, PassCliError, PassCliErrorType, Vault } from "./lib/types";
 import {
@@ -26,7 +26,16 @@ import {
 import { itemKey, monospace } from "./lib/format";
 import { getListIcon } from "./lib/item-icon";
 import { platformShortcut } from "./lib/shortcuts";
-import { SortByMenu, compareNames, preferredSortOrder, sortItems } from "./lib/sort";
+import {
+  LAST_USES_KEY,
+  LastUses,
+  SortByMenu,
+  compareNames,
+  preferredSortOrder,
+  sortItems,
+  splitPinned,
+  withUse,
+} from "./lib/sort";
 import { ALL_VAULTS_VALUE, VaultDropdown } from "./lib/vault-dropdown";
 import { countItemsByVault } from "./lib/item-counts";
 import { listedUnder, SHARED_WITH_ME } from "./lib/shared-items";
@@ -99,7 +108,11 @@ export default function Command() {
     namespace: "items",
     sortUnvisited: compareNames,
   });
-  const sortedItems = useMemo(() => sortItems(items, sortOrder, mostUsed), [items, sortOrder, mostUsed]);
+  const [lastUses, setLastUses] = useCachedState<LastUses>(LAST_USES_KEY, {});
+  const sortedItems = useMemo(
+    () => sortItems(items, sortOrder, mostUsed, lastUses),
+    [items, sortOrder, mostUsed, lastUses],
+  );
   // As in Browse Items, with the vaults that have codes, and the last selection restored.
   const [selectedVaultId, setSelectedVaultId] = useState(ALL_VAULTS_VALUE);
   const vaults = useMemo(() => vaultsWithCodes(items), [items]);
@@ -108,6 +121,8 @@ export default function Command() {
     selectedVaultId === ALL_VAULTS_VALUE
       ? sortedItems
       : sortedItems.filter((item) => listedUnder(item) === selectedVaultId);
+  // As in Browse Items: the pinned codes first, in their own section.
+  const { pinned, others } = splitPinned(shownItems);
   // As in Browse Items. Made once per list rather than on every second of the countdown.
   const icons = useMemo(
     () => new Map(items.map((item) => [itemKey(item), getListIcon(item, showWebsiteIcons)])),
@@ -312,12 +327,63 @@ export default function Command() {
       return;
     }
     await Clipboard.copy(totp, { concealed: preferences.copyPasswordTransient ?? true });
+    // A use for Most Used and Recently Used alike.
+    setLastUses((uses) => withUse(uses, item));
     visitItem(item);
     // Like Raycast's own Copy actions: the HUD closes Raycast's window.
     await showHUD("TOTP Code Copied");
   }
 
   const getTimerColor = () => totpTimerColor(remainingSeconds);
+
+  function renderItem(item: TotpItem) {
+    const code = currentCode(item);
+    return (
+      <List.Item
+        key={`${item.shareId}-${item.itemId}`}
+        icon={icons.get(itemKey(item))}
+        title={item.title}
+        subtitle={item.vaultName}
+        accessories={[
+          {
+            // Said as in Browse Items' details.
+            tag: code
+              ? {
+                  value: hideCodes && !areCodesShown ? hiddenTotpCode(code) : monospace(formatTotpCode(code)),
+                  color: getTimerColor(),
+                }
+              : { value: isLoading || isRefreshing ? "Loading…" : "Unavailable", color: Color.SecondaryText },
+          },
+          // Fixed-width digits and a circle that empties: nothing moves as the seconds go by. Codes here follow the
+          // 30-second period of getTotpRemainingSeconds.
+          {
+            text: monospace(`${String(remainingSeconds).padStart(2, "0")}s`),
+            icon: totpProgressIcon(remainingSeconds, 30, getTimerColor()),
+          },
+        ]}
+        actions={
+          <ActionPanel>
+            {code && <Action title="Copy TOTP Code" icon={Icon.Clipboard} onAction={() => copyTotp(item)} />}
+            {hideCodes && (
+              <Action
+                title={areCodesShown ? "Hide Codes" : "Show Codes"}
+                icon={areCodesShown ? Icon.EyeDisabled : Icon.Eye}
+                shortcut={platformShortcut(["cmd"], "h")}
+                onAction={() => setAreCodesShown((shown) => !shown)}
+              />
+            )}
+            <SortByMenu value={sortOrder} onChange={setSortOrder} />
+            <Action
+              title="Refresh Codes"
+              icon={Icon.ArrowClockwise}
+              shortcut={Keyboard.Shortcut.Common.Refresh}
+              onAction={refreshTotpCodes}
+            />
+          </ActionPanel>
+        }
+      />
+    );
+  }
 
   return (
     <List
@@ -333,54 +399,14 @@ export default function Command() {
         />
       }
     >
-      {shownItems.map((item) => {
-        const code = currentCode(item);
-        return (
-          <List.Item
-            key={`${item.shareId}-${item.itemId}`}
-            icon={icons.get(itemKey(item))}
-            title={item.title}
-            subtitle={item.vaultName}
-            accessories={[
-              {
-                // Said as in Browse Items' details.
-                tag: code
-                  ? {
-                      value: hideCodes && !areCodesShown ? hiddenTotpCode(code) : monospace(formatTotpCode(code)),
-                      color: getTimerColor(),
-                    }
-                  : { value: isLoading || isRefreshing ? "Loading…" : "Unavailable", color: Color.SecondaryText },
-              },
-              // Fixed-width digits and a circle that empties: nothing moves as the seconds go by. Codes here follow the
-              // 30-second period of getTotpRemainingSeconds.
-              {
-                text: monospace(`${String(remainingSeconds).padStart(2, "0")}s`),
-                icon: totpProgressIcon(remainingSeconds, 30, getTimerColor()),
-              },
-            ]}
-            actions={
-              <ActionPanel>
-                {code && <Action title="Copy TOTP Code" icon={Icon.Clipboard} onAction={() => copyTotp(item)} />}
-                {hideCodes && (
-                  <Action
-                    title={areCodesShown ? "Hide Codes" : "Show Codes"}
-                    icon={areCodesShown ? Icon.EyeDisabled : Icon.Eye}
-                    shortcut={platformShortcut(["cmd"], "h")}
-                    onAction={() => setAreCodesShown((shown) => !shown)}
-                  />
-                )}
-                <SortByMenu value={sortOrder} onChange={setSortOrder} />
-                <Action
-                  title="Refresh Codes"
-                  icon={Icon.ArrowClockwise}
-                  shortcut={Keyboard.Shortcut.Common.Refresh}
-                  onAction={refreshTotpCodes}
-                />
-              </ActionPanel>
-            }
-          />
-        );
-      })}
+      {pinned.length > 0 ? (
+        <>
+          <List.Section title="Pinned">{pinned.map(renderItem)}</List.Section>
+          <List.Section title="All Items">{others.map(renderItem)}</List.Section>
+        </>
+      ) : (
+        shownItems.map(renderItem)
+      )}
       {shownItems.length === 0 && !isLoading && !error && (
         <List.EmptyView
           icon={TOTP_ICON}
