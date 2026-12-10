@@ -143,20 +143,25 @@ export function judgeLanding(
 }
 
 // Waits for Spotify to report the selected song. For a repeated song, `copies` holds what's needed to tell which copy
-// is playing, and an earlier copy keeps it waiting, since the skips may still be landing. Missed skips are not made
-// up. A device that is only slow to apply the burst, or a song Spotify reports late, looks the same as a missed skip,
-// and skipping again then goes past the song.
+// is playing. Only a clear landing ends the wait early. An earlier copy, or a result that's unclear, keeps it waiting
+// for all the checks: before a slow device applies the skips, the queue still looks like an earlier copy is playing,
+// and a jump counts as running until this returns, so ending early would let another jump add its skips.
+// Missed skips are not made up. A device that is only slow to apply the burst, or a song Spotify reports late, looks
+// the same as a missed skip, and skipping again then goes past the song.
 async function checkLanding(uri: string, copies: { fresh: QueueUris; skips: number } | undefined): Promise<JumpResult> {
   let latest: Awaited<ReturnType<typeof getQueueUris>> | undefined;
+  let verdict: JumpResult | undefined;
   for (let attempt = 0; attempt < CHECK_ATTEMPTS; attempt++) {
     if (attempt > 0) await delay(CHECK_INTERVAL_MS);
     latest = await getQueueUris();
+    verdict = undefined;
     if (latest.current !== uri) continue;
     if (!copies) return "reached";
     const upcoming = latest.queue.map((item) => item.uri ?? null);
-    const verdict = judgeLanding(copies.fresh, copies.skips, uri, upcoming);
-    if (verdict !== "short") return verdict;
+    verdict = judgeLanding(copies.fresh, copies.skips, uri, upcoming);
+    if (verdict === "reached") return verdict;
   }
+  if (verdict === "unclear") return verdict;
   return latest?.queue.some((item) => item.uri === uri) ? "short" : "past";
 }
 

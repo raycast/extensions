@@ -719,6 +719,21 @@ test("a jump refuses to guess which copy when the queue changed some other way",
   assert.equal(state.current, uri("c"));
 });
 
+test("a jump to a repeated song keeps its turn while the device is slow to apply the skips", async () => {
+  resetStats();
+  // b is playing, then a, then b again. The second b is picked, and the device applies the skips 1.5 s late, so at
+  // first the queue looks unchanged: a copy of b is playing, followed by the right songs for an earlier copy.
+  const state = player({ current: "b", queue: ["a", "b"], applyAfterMs: 1500 });
+  const { landed } = await skipToQueueItem(uri("b"), 1, listedOf(state));
+  await new Promise((r) => setTimeout(r, 300));
+  // Still checking, so another jump can't add its skips to these.
+  await assert.rejects(skipToQueueItem(uri("b"), 1, listedOf(state)), /Still skipping ahead/);
+  assert.notEqual(await landed, "short");
+  assert.equal(state.skips, 2);
+  assert.equal(state.current, uri("b"));
+  assert.deepEqual(state.queue, []);
+});
+
 test("a jump that landed is not reported as short when a later copy comes into view", async () => {
   resetStats();
   toasts.length = 0;
