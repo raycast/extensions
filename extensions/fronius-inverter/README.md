@@ -30,6 +30,8 @@ Open **Manage Widgets** in Raycast to add **Power Flow** or **Hot Water**. Choos
 
 Each card offers numbers or a trend line. Trend mode keeps up to twelve consecutive five-minute intervals on this Mac, using the inverter's timestamps. The first reading appears immediately. A line starts with the second interval and starts over after a gap.
 
+![Power Flow and Hot Water trend charts at half width](media/power-flow-and-hot-water.png)
+
 ## Development
 
 ```bash
