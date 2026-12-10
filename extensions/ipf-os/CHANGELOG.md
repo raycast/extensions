@@ -1,6 +1,6 @@
 # iPF OS Changelog
 
-## [Lunch and assigned ticket widgets] - {PR_MERGE_DATE}
+## [Lunch and assigned ticket widgets] - 2026-12-10
 
 - Add a Lunch & Meal Plan widget that opens My Meals or the weekly planner.
 - Add an Assigned Tickets widget with direct ticket links, overdue indicators, and optional ticket titles.
