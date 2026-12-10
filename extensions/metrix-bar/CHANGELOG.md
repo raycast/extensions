@@ -1,6 +1,6 @@
 # Metrix.Bar Changelog
 
-## [0.2.0] - {PR_MERGE_DATE}
+## [0.2.0] - 2026-12-10
 
 - Display local renamed dashboard names (`name`), cleaner subtitles, and search across instance IDs, root dashboard IDs, titles, groups, and categories.
 - Organize **Search Dashboards** into Pinned and custom sidebar group sections with filter dropdowns (`All`, `Enabled`, `Disabled`, `Updates Available`, and groups), error/update indicators, and a toggleable live details pane (`⌘D`) showing snapshot errors, metadata, and documentation.
