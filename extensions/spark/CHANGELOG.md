@@ -1,6 +1,6 @@
 # Spark Changelog
 
-## [1.4.5] - {PR_MERGE_DATE}
+## [1.4.5] - 2026-12-10
 
 - New Find Verification Code command: pastes or copies the code from an email that arrived in the last 10 minutes without opening a window, and opens Pick Verification Code only when there are several
 - Choose whether the code is pasted into the frontmost app or copied to the clipboard in the extension's preferences
