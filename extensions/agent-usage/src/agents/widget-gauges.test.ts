@@ -198,3 +198,13 @@ test("reset countdowns are measured at draw time, so cached readings keep counti
   assert.equal(draw(NOW + 5 * MINUTE).subtitle, "Codex 5h · ↻ now");
   assert.match(draw(NOW + 5 * MINUTE).tooltip, /Resets now/);
 });
+
+test("providers hidden in Agent Usage have no details row to open", () => {
+  const hidden = new Map<AgentId, WidgetAgentReading>([
+    ["claude", { ...claude, rowId: "claude-work", hiddenInList: true }],
+  ]);
+  const [gauge] = buildWidgetGauges([{ agentId: "claude", metric: "headline" }], hidden, base);
+  assert.equal(gauge.detailsId, undefined);
+  assert.equal(gauge.value, "85%");
+  assert.match(gauge.tooltip, /Hidden in Agent Usage — turn on "Show Claude"/);
+});

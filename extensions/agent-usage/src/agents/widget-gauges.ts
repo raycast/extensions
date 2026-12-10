@@ -37,13 +37,15 @@ export interface WidgetAgentReading {
   detail?: string;
   /** Agent Usage row to select when opening details (`${agentId}-${accountId}` for multi-account providers). */
   rowId?: string;
+  /** The provider is turned off in Agent Usage, so it has no row to open. */
+  hiddenInList?: boolean;
 }
 
 export interface WidgetGaugeSpec {
   id: string;
   agentId: AgentId;
-  /** Agent Usage row id to select when the gauge is opened. */
-  detailsId: string;
+  /** Agent Usage row id to select when the gauge is opened; undefined when the provider is hidden there. */
+  detailsId?: string;
   title: string;
   subtitle?: string;
   value: string;
@@ -121,12 +123,14 @@ function buildSpec(slot: WidgetSlot, agent: WidgetAgentReading, options: WidgetD
       .filter((w) => w.key !== reading.key)
       .map((w) => `${w.label}: ${formatWidgetPercent(w.remaining, mode)} ${suffix}`),
     agent.windows.length === 0 ? agent.detail : undefined,
+    agent.hiddenInList ? `Hidden in Agent Usage — turn on "Show ${agent.name}" to open its details` : undefined,
   ].filter(Boolean);
 
   return {
     id: slot.metric === HEADLINE_METRIC ? slot.agentId : `${slot.agentId}-${slot.metric}`,
     agentId: slot.agentId,
-    detailsId: agent.rowId ?? slot.agentId,
+    // A hidden provider has no row in Agent Usage; selecting it would land on an unrelated one.
+    ...(agent.hiddenInList ? {} : { detailsId: agent.rowId ?? slot.agentId }),
     title: name,
     ...(subtitleParts.length ? { subtitle: subtitleParts.join(" · ") } : {}),
     value,

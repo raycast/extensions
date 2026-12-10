@@ -8,6 +8,7 @@ import {
   getPreferenceValues,
   launchCommand,
   openCommandPreferences,
+  openExtensionPreferences,
 } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useEffect, useRef } from "react";
@@ -56,11 +57,21 @@ async function loadGauges(force: boolean): Promise<WidgetGaugeSpec[]> {
           detail: accessory.tooltip,
           // Multi-account rows in Agent Usage are `${agentId}-${accountId}`; a bare id wouldn't match them.
           rowId: accountId ? `${id}-${accountId}` : id,
+          // Explicit slots may show providers turned off in Agent Usage (Auto slots never do).
+          hiddenInList: !isAgentVisible(id),
         };
       } catch (error) {
         console.error(`Widget: failed to load ${id}`, error);
         const detail = error instanceof Error ? error.message : String(error);
-        return { id, name: entry.name, remaining: null, text: "Error", windows: [], detail };
+        return {
+          id,
+          name: entry.name,
+          remaining: null,
+          text: "Error",
+          windows: [],
+          detail,
+          hiddenInList: !isAgentVisible(id),
+        };
       }
     }),
   );
@@ -134,7 +145,20 @@ export function cardActions(refresh: () => Promise<void>): ReactElement {
   );
 }
 
-export function gaugeActions(rowId: string, name: string, refresh: () => Promise<void>): ReactElement {
+/**
+ * `rowId` is undefined when the provider is turned off in Agent Usage: there's no
+ * row to select, so open the command unselected and offer to turn the provider on.
+ */
+export function gaugeActions(rowId: string | undefined, name: string, refresh: () => Promise<void>): ReactElement {
+  if (rowId === undefined) {
+    return (
+      <ActionPanel>
+        <Action title="Open Agent Usage" icon={Icon.List} onAction={() => openDetails()} />
+        <Action title={`Show ${name} in Agent Usage`} icon={Icon.Eye} onAction={openExtensionPreferences} />
+        {commonActions(refresh)}
+      </ActionPanel>
+    );
+  }
   return (
     <ActionPanel>
       <Action title={`Open ${name} Details`} icon={Icon.List} onAction={() => openDetails(rowId)} />
