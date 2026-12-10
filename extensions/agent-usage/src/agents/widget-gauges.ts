@@ -14,7 +14,7 @@ import {
   getWidgetUsageColor,
   toSvgDataUri,
 } from "./widget-icon.ts";
-import { HEADLINE_METRIC } from "./widget-metrics.ts";
+import { HEADLINE_METRIC, WIDGET_METRICS } from "./widget-metrics.ts";
 import type { WidgetWindow } from "./widget-windows.ts";
 
 export interface WidgetDisplayOptions {
@@ -32,11 +32,15 @@ export interface WidgetAgentReading {
   text: string;
   windows: WidgetWindow[];
   detail?: string;
+  /** Agent Usage row to select when opening details (`${agentId}-${accountId}` for multi-account providers). */
+  rowId?: string;
 }
 
 export interface WidgetGaugeSpec {
   id: string;
   agentId: AgentId;
+  /** Agent Usage row id to select when the gauge is opened. */
+  detailsId: string;
   title: string;
   subtitle?: string;
   value: string;
@@ -51,26 +55,31 @@ interface Reading {
   label?: string;
   remaining: number | null;
   resetsIn?: string;
+  /** The selected quota isn't reported for this agent/account (e.g. Droid Premium on a plan without it). */
+  unavailable?: boolean;
 }
 
-/** The headline: the accessory percent, else the tightest window (e.g. Cursor's "Auto 40%  API 60%"). */
+/**
+ * The tightest limit: the lowest reported window, falling back to the accessory
+ * percentage only for providers that report no windows.
+ */
 function headline(agent: WidgetAgentReading): Reading {
   const tightest = agent.windows.reduce<WidgetWindow | undefined>(
     (min, w) => (min === undefined || w.remaining < min.remaining ? w : min),
     undefined,
   );
-  const remaining = agent.remaining ?? tightest?.remaining ?? null;
-  // Borrow a reset time when the headline matches one of the windows.
-  const match = remaining === null ? undefined : agent.windows.find((w) => Math.abs(w.remaining - remaining) < 0.5);
-  return { remaining, resetsIn: match?.resetsIn };
+  return { remaining: tightest?.remaining ?? agent.remaining ?? null, resetsIn: tightest?.resetsIn };
 }
 
+/** A chosen quota keeps its identity: when it isn't reported, it shows as unavailable instead of another quota. */
 function pickReading(agent: WidgetAgentReading, metric: string): Reading {
-  if (metric !== HEADLINE_METRIC) {
-    const window = agent.windows.find((w) => w.key === metric);
-    if (window) return window;
-  }
-  return headline(agent);
+  if (metric === HEADLINE_METRIC) return headline(agent);
+  const window = agent.windows.find((w) => w.key === metric);
+  if (window) return window;
+  const definition = WIDGET_METRICS[agent.id].find((m) => m.key === metric);
+  // Without any usage (error, not configured) there's nothing to compare against; show the provider's state.
+  const hasUsage = agent.windows.length > 0 || agent.remaining !== null;
+  return { key: metric, label: definition?.label ?? metric, remaining: null, unavailable: hasUsage };
 }
 
 function buildSpec(slot: WidgetSlot, agent: WidgetAgentReading, options: WidgetDisplayOptions): WidgetGaugeSpec {
@@ -79,7 +88,11 @@ function buildSpec(slot: WidgetSlot, agent: WidgetAgentReading, options: WidgetD
   const remaining = reading.remaining;
   const fraction = remaining === null ? null : getWidgetFillFraction(remaining, mode);
   const color = remaining === null ? WIDGET_OUTLINE_COLOR : getWidgetUsageColor(remaining);
-  const value = remaining === null ? agent.text || "—" : formatWidgetPercent(remaining, mode);
+  const value = reading.unavailable
+    ? "N/A"
+    : remaining === null
+      ? agent.text || "—"
+      : formatWidgetPercent(remaining, mode);
   const name = reading.label ? `${agent.name} ${reading.label}` : agent.name;
 
   const subtitleParts = [
@@ -89,7 +102,9 @@ function buildSpec(slot: WidgetSlot, agent: WidgetAgentReading, options: WidgetD
 
   const suffix = mode === "used" ? "used" : "left";
   const tooltipLines = [
-    `${name}: ${value}${remaining === null ? "" : ` ${suffix}`}`,
+    reading.unavailable
+      ? `${name}: not reported for this account`
+      : `${name}: ${value}${remaining === null ? "" : ` ${suffix}`}`,
     reading.resetsIn ? `Resets in ${reading.resetsIn}` : undefined,
     ...agent.windows
       .filter((w) => w.key !== reading.key)
@@ -100,6 +115,7 @@ function buildSpec(slot: WidgetSlot, agent: WidgetAgentReading, options: WidgetD
   return {
     id: slot.metric === HEADLINE_METRIC ? slot.agentId : `${slot.agentId}-${slot.metric}`,
     agentId: slot.agentId,
+    detailsId: agent.rowId ?? slot.agentId,
     title: name,
     ...(subtitleParts.length ? { subtitle: subtitleParts.join(" · ") } : {}),
     value,

@@ -11,80 +11,82 @@ export interface WidgetMetricDefinition {
   key: string;
   /** Dropdown title, e.g. "5-Hour Window". */
   title: string;
+  /** Short gauge label, matching the label `widget-windows.ts` returns, e.g. "5h". */
+  label: string;
 }
 
 /** Every agent also offers its headline ("Tightest Limit"), stored as the bare agent id. */
 export const WIDGET_METRICS: Record<AgentId, readonly WidgetMetricDefinition[]> = {
   aihubmix: [],
   amp: [
-    { key: "free", title: "Amp Free" },
-    { key: "other", title: "Subscription (Other)" },
-    { key: "orb", title: "Subscription (Orb)" },
+    { key: "free", title: "Amp Free", label: "Free" },
+    { key: "other", title: "Subscription (Other)", label: "Other" },
+    { key: "orb", title: "Subscription (Orb)", label: "Orb" },
   ],
   antigravity: [],
   claude: [
-    { key: "5h", title: "5-Hour Window" },
-    { key: "week", title: "Weekly Window" },
+    { key: "5h", title: "5-Hour Window", label: "5h" },
+    { key: "week", title: "Weekly Window", label: "Week" },
   ],
   clinepass: [
-    { key: "5h", title: "5-Hour Window" },
-    { key: "week", title: "Weekly Window" },
-    { key: "month", title: "Monthly Window" },
+    { key: "5h", title: "5-Hour Window", label: "5h" },
+    { key: "week", title: "Weekly Window", label: "Week" },
+    { key: "month", title: "Monthly Window", label: "Month" },
   ],
   codex: [
-    { key: "5h", title: "5-Hour Window" },
-    { key: "week", title: "Weekly Window" },
+    { key: "5h", title: "5-Hour Window", label: "5h" },
+    { key: "week", title: "Weekly Window", label: "Week" },
   ],
   copilot: [
-    { key: "credits", title: "AI Credits" },
-    { key: "chat", title: "Chat" },
+    { key: "credits", title: "AI Credits", label: "Credits" },
+    { key: "chat", title: "Chat", label: "Chat" },
   ],
   cursor: [
-    { key: "total", title: "Total" },
-    { key: "auto", title: "Auto" },
-    { key: "api", title: "API" },
+    { key: "total", title: "Total", label: "Total" },
+    { key: "auto", title: "Auto", label: "Auto" },
+    { key: "api", title: "API", label: "API" },
   ],
   deepseek: [],
   droid: [
-    { key: "standard", title: "Standard" },
-    { key: "premium", title: "Premium" },
+    { key: "standard", title: "Standard", label: "Standard" },
+    { key: "premium", title: "Premium", label: "Premium" },
   ],
   gemini: [
-    { key: "pro", title: "Pro" },
-    { key: "flash", title: "Flash" },
+    { key: "pro", title: "Pro", label: "Pro" },
+    { key: "flash", title: "Flash", label: "Flash" },
   ],
-  grok: [{ key: "credits", title: "Credit Window" }],
+  grok: [{ key: "credits", title: "Credit Window", label: "Credits" }],
   kimi: [
-    { key: "rate", title: "Rate Window" },
-    { key: "quota", title: "Quota" },
+    { key: "rate", title: "Rate Window", label: "Rate" },
+    { key: "quota", title: "Quota", label: "Quota" },
   ],
   minimax: [
-    { key: "5h", title: "5-Hour Window" },
-    { key: "week", title: "Weekly Window" },
+    { key: "5h", title: "5-Hour Window", label: "5h" },
+    { key: "week", title: "Weekly Window", label: "Week" },
   ],
   minimaxcn: [
-    { key: "5h", title: "5-Hour Window" },
-    { key: "week", title: "Weekly Window" },
+    { key: "5h", title: "5-Hour Window", label: "5h" },
+    { key: "week", title: "Weekly Window", label: "Week" },
   ],
   mistral: [
-    { key: "api", title: "API" },
-    { key: "studio", title: "Vibe & Studio" },
+    { key: "api", title: "API", label: "API" },
+    { key: "studio", title: "Vibe & Studio", label: "Studio" },
   ],
   "opencode-go": [
-    { key: "5h", title: "5-Hour Window" },
-    { key: "week", title: "Weekly Window" },
-    { key: "month", title: "Monthly Window" },
+    { key: "5h", title: "5-Hour Window", label: "5h" },
+    { key: "week", title: "Weekly Window", label: "Week" },
+    { key: "month", title: "Monthly Window", label: "Month" },
   ],
   openrouter: [],
   raycast: [],
   synthetic: [
-    { key: "subscription", title: "Subscription" },
-    { key: "search", title: "Search (Hourly)" },
-    { key: "tools", title: "Free Tool Calls" },
+    { key: "subscription", title: "Subscription", label: "Sub" },
+    { key: "search", title: "Search (Hourly)", label: "Search" },
+    { key: "tools", title: "Free Tool Calls", label: "Tools" },
   ],
   zai: [
-    { key: "5h", title: "5-Hour Window" },
-    { key: "week", title: "Weekly Window" },
+    { key: "5h", title: "5-Hour Window", label: "5h" },
+    { key: "week", title: "Weekly Window", label: "Week" },
   ],
 };
 

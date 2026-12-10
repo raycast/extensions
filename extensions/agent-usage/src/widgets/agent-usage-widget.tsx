@@ -29,7 +29,7 @@ export default function AgentUsageWidget() {
           fraction={gauge.fraction}
           color={gauge.color}
           tooltip={gauge.tooltip}
-          actions={gaugeActions(gauge.agentId, WIDGET_AGENTS[gauge.agentId].name, refresh)}
+          actions={gaugeActions(gauge.detailsId, WIDGET_AGENTS[gauge.agentId].name, refresh)}
         />
       ))}
     </Widget.Gauges>

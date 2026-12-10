@@ -104,3 +104,10 @@ test("every extractor key is declared in the metric catalog", () => {
   for (const key of ["standard", "premium"]) assert.ok(declared("droid").has(key));
   for (const key of ["rate", "quota"]) assert.ok(declared("kimi").has(key));
 });
+
+test("extractor labels match the catalog's short labels", () => {
+  const label = (id: keyof typeof WIDGET_METRICS, key: string) => WIDGET_METRICS[id].find((m) => m.key === key)?.label;
+  assert.equal(label("mistral", "studio"), "Studio");
+  assert.equal(label("droid", "standard"), "Standard");
+  assert.equal(label("opencode-go", "week"), "Week");
+});

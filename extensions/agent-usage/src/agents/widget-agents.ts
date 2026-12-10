@@ -69,6 +69,8 @@ import type { WidgetWindow } from "./widget-windows.ts";
 export interface WidgetAgentReading {
   accessory: Accessory;
   windows: WidgetWindow[];
+  /** Account shown by a multi-account provider; its Agent Usage row id is `${agentId}-${accountId}`. */
+  accountId?: string;
 }
 
 type Loader = (force: boolean) => Promise<WidgetAgentReading>;
@@ -88,7 +90,7 @@ type SingleRefresh<TUsage, TError> = (
 type AccountsRefresh<TUsage, TError> = (
   force?: boolean,
   background?: boolean,
-) => Promise<{ usage: { usage: TUsage | null; error: TError | null }[] | null }>;
+) => Promise<{ usage: { accountId: string; usage: TUsage | null; error: TError | null }[] | null }>;
 
 function single<TUsage, TError>(
   refresh: SingleRefresh<TUsage, TError>,
@@ -116,6 +118,7 @@ function firstAccount<TUsage, TError>(
     return {
       accessory: getAccessory(row?.usage ?? null, row?.error ?? null, false),
       windows: row?.usage && !row.error && getWindows ? getWindows(row.usage) : [],
+      accountId: row?.accountId,
     };
   };
 }

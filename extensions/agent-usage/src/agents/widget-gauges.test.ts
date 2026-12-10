@@ -76,12 +76,73 @@ test("each slot can track a different metric of the same agent", () => {
   );
 });
 
-test("a missing metric falls back to the headline, which falls back to the tightest window", () => {
-  const [gauge] = buildWidgetGauges([{ agentId: "cursor", metric: "total" }], readings, base);
-  assert.equal(gauge.id, "cursor-total");
+test("the tightest limit is the lowest window, even when the accessory prefers another quota", () => {
+  // Gemini's accessory reports Pro; Flash is exhausted.
+  const gemini: WidgetAgentReading = {
+    id: "gemini",
+    name: "Gemini",
+    remaining: 90,
+    text: "90%",
+    windows: [
+      { key: "pro", label: "Pro", remaining: 90, resetsIn: "5h" },
+      { key: "flash", label: "Flash", remaining: 0, resetsIn: "1h" },
+    ],
+  };
+  const [gauge] = buildWidgetGauges([{ agentId: "gemini", metric: "headline" }], new Map([["gemini", gemini]]), {
+    ...base,
+    mode: "remaining",
+    showReset: true,
+  });
+  assert.equal(gauge.value, "0%");
+  assert.equal(gauge.color, WIDGET_RED);
+  assert.equal(gauge.subtitle, "Gemini · ↻ 1h");
+});
+
+test("the tightest limit uses the lowest window when the accessory has no percentage", () => {
+  const [gauge] = buildWidgetGauges([{ agentId: "cursor", metric: "headline" }], readings, base);
   assert.equal(gauge.value, "60%");
   assert.equal(gauge.color, WIDGET_YELLOW);
-  assert.equal(gauge.subtitle, "Cursor");
+});
+
+test("a selected quota that isn't reported shows as unavailable instead of another quota", () => {
+  const droid: WidgetAgentReading = {
+    id: "droid",
+    name: "Droid",
+    remaining: 75,
+    text: "75.0%",
+    windows: [{ key: "standard", label: "Standard", remaining: 75 }],
+  };
+  const [gauge] = buildWidgetGauges([{ agentId: "droid", metric: "premium" }], new Map([["droid", droid]]), base);
+  assert.equal(gauge.id, "droid-premium");
+  assert.equal(gauge.value, "N/A");
+  assert.equal(gauge.fraction, undefined);
+  assert.equal(gauge.color, WIDGET_OUTLINE_COLOR);
+  assert.equal(gauge.subtitle, "Droid Premium");
+  assert.match(gauge.tooltip, /Droid Premium: not reported for this account/);
+  assert.match(gauge.tooltip, /Standard: 25% used/);
+});
+
+test("a selected quota on an agent without usage shows the provider's state", () => {
+  const claudeError: WidgetAgentReading = {
+    id: "claude",
+    name: "Claude",
+    remaining: null,
+    text: "Token Expired",
+    windows: [],
+    detail: "Log in again",
+  };
+  const [gauge] = buildWidgetGauges([{ agentId: "claude", metric: "5h" }], new Map([["claude", claudeError]]), base);
+  assert.equal(gauge.value, "Token Expired");
+  assert.equal(gauge.subtitle, "Claude 5h");
+  assert.match(gauge.tooltip, /Log in again/);
+});
+
+test("gauges open the Agent Usage row of the account they show", () => {
+  const withAccount = new Map<AgentId, WidgetAgentReading>([["claude", { ...claude, rowId: "claude-work" }]]);
+  const [gauge] = buildWidgetGauges([{ agentId: "claude", metric: "5h" }], withAccount, base);
+  assert.equal(gauge.detailsId, "claude-work");
+  const [single] = buildWidgetGauges([{ agentId: "openrouter", metric: "headline" }], readings, base);
+  assert.equal(single.detailsId, "openrouter");
 });
 
 test("agents without a percentage show their text without a fraction", () => {

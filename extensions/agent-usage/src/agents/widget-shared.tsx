@@ -14,7 +14,6 @@ import { useEffect, useRef } from "react";
 import type { ReactElement } from "react";
 
 import { AGENT_ORDER_KEY, DEFAULT_AGENT_ORDER, isDefaultAgentId, parseStoredAgentOrder } from "./order.ts";
-import type { AgentId } from "./types.ts";
 import { getPercentageDisplayMode } from "./ui.tsx";
 import { WIDGET_AGENTS, isAgentVisible } from "./widget-agents.ts";
 import { resolveWidgetFillMode, resolveWidgetSlots } from "./widget-config.ts";
@@ -46,7 +45,7 @@ async function loadGauges(force: boolean): Promise<WidgetGaugeSpec[]> {
     ids.map(async (id): Promise<WidgetAgentReading> => {
       const entry = WIDGET_AGENTS[id];
       try {
-        const { accessory, windows } = await entry.load(force);
+        const { accessory, windows, accountId } = await entry.load(force);
         return {
           id,
           name: entry.name,
@@ -54,6 +53,8 @@ async function loadGauges(force: boolean): Promise<WidgetGaugeSpec[]> {
           text: accessory.text,
           windows,
           detail: accessory.tooltip,
+          // Multi-account rows in Agent Usage are `${agentId}-${accountId}`; a bare id wouldn't match them.
+          rowId: accountId ? `${id}-${accountId}` : id,
         };
       } catch (error) {
         console.error(`Widget: failed to load ${id}`, error);
@@ -101,11 +102,12 @@ export function useWidgetGauges(): {
   };
 }
 
-function openDetails(agentId?: AgentId): Promise<void> {
+/** `rowId` is an Agent Usage row: a provider id, or `${agentId}-${accountId}` for multi-account providers. */
+function openDetails(rowId?: string): Promise<void> {
   return launchCommand({
     name: "agent-usage",
     type: LaunchType.UserInitiated,
-    ...(agentId ? { context: { selectedAgentId: agentId } } : {}),
+    ...(rowId ? { context: { selectedAgentId: rowId } } : {}),
   });
 }
 
@@ -131,10 +133,10 @@ export function cardActions(refresh: () => Promise<void>): ReactElement {
   );
 }
 
-export function gaugeActions(agentId: AgentId, name: string, refresh: () => Promise<void>): ReactElement {
+export function gaugeActions(rowId: string, name: string, refresh: () => Promise<void>): ReactElement {
   return (
     <ActionPanel>
-      <Action title={`Open ${name} Details`} icon={Icon.List} onAction={() => openDetails(agentId)} />
+      <Action title={`Open ${name} Details`} icon={Icon.List} onAction={() => openDetails(rowId)} />
       {commonActions(refresh)}
     </ActionPanel>
   );
