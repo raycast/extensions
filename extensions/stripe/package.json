@@ -206,5 +206,151 @@
   "overrides": {
     "brace-expansion": "5.0.9",
     "js-yaml@4": "4.3.2"
-  }
+  },
+  "widgets": [
+    {
+      "name": "today",
+      "title": "Today",
+      "description": "Today's gross volume, successful payments, refunds and failed payments for one Stripe account.",
+      "interval": "15m",
+      "preferences": [
+        {
+          "name": "account",
+          "title": "Account",
+          "description": "Name of the Stripe account to show, as in Manage Stripe Accounts. Leave empty to follow the active account.",
+          "type": "textfield",
+          "required": false,
+          "default": ""
+        },
+        {
+          "name": "environment",
+          "title": "Environment",
+          "description": "Which keys to use. Follow uses the environment selected in the extension.",
+          "type": "dropdown",
+          "required": false,
+          "default": "follow",
+          "data": [
+            {
+              "title": "Follow Active",
+              "value": "follow"
+            },
+            {
+              "title": "Live",
+              "value": "live"
+            },
+            {
+              "title": "Test",
+              "value": "test"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "balance",
+      "title": "Balance",
+      "description": "Available and pending Stripe balance, with the next payout and its arrival date.",
+      "interval": "30m",
+      "preferences": [
+        {
+          "name": "account",
+          "title": "Account",
+          "description": "Name of the Stripe account to show, as in Manage Stripe Accounts. Leave empty to follow the active account.",
+          "type": "textfield",
+          "required": false,
+          "default": ""
+        },
+        {
+          "name": "environment",
+          "title": "Environment",
+          "description": "Which keys to use. Follow uses the environment selected in the extension.",
+          "type": "dropdown",
+          "required": false,
+          "default": "follow",
+          "data": [
+            {
+              "title": "Follow Active",
+              "value": "follow"
+            },
+            {
+              "title": "Live",
+              "value": "live"
+            },
+            {
+              "title": "Test",
+              "value": "test"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "needs-attention",
+      "title": "Needs Attention",
+      "description": "Open disputes with their deadline, failed payouts, past-due subscriptions and recent failed payments.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "account",
+          "title": "Account",
+          "description": "Name of the Stripe account to show, as in Manage Stripe Accounts. Leave empty to follow the active account.",
+          "type": "textfield",
+          "required": false,
+          "default": ""
+        },
+        {
+          "name": "environment",
+          "title": "Environment",
+          "description": "Which keys to use. Follow uses the environment selected in the extension.",
+          "type": "dropdown",
+          "required": false,
+          "default": "follow",
+          "data": [
+            {
+              "title": "Follow Active",
+              "value": "follow"
+            },
+            {
+              "title": "Live",
+              "value": "live"
+            },
+            {
+              "title": "Test",
+              "value": "test"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "all-accounts",
+      "title": "All Accounts",
+      "description": "Today's gross volume and available balance for every Stripe account you have set up.",
+      "interval": "15m",
+      "preferences": [
+        {
+          "name": "environment",
+          "title": "Environment",
+          "description": "Which keys to use. Follow uses the environment selected in the extension.",
+          "type": "dropdown",
+          "required": false,
+          "default": "follow",
+          "data": [
+            {
+              "title": "Follow Active",
+              "value": "follow"
+            },
+            {
+              "title": "Live",
+              "value": "live"
+            },
+            {
+              "title": "Test",
+              "value": "test"
+            }
+          ]
+        }
+      ]
+    }
+  ]
 }
