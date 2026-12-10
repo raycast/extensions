@@ -1,11 +1,5 @@
 import { createHash } from "node:crypto";
 
-export interface Preferences {
-  baseUrl: string;
-  username: string;
-  feverPassword: string;
-}
-
 export type ArticleView = "unread" | "saved";
 export type ArticleStatus = "read" | "unread" | "saved" | "unsaved";
 
@@ -34,13 +28,17 @@ export function createFeverClient({
   feverPassword,
 }: Preferences) {
   const endpoint = new URL(baseUrl.trim());
+  const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(
+    endpoint.hostname,
+  );
   if (
-    !["http:", "https:"].includes(endpoint.protocol) ||
+    (endpoint.protocol !== "https:" &&
+      !(endpoint.protocol === "http:" && loopback)) ||
     endpoint.username ||
     endpoint.password
   ) {
     throw new Error(
-      "Enter an HTTP or HTTPS WyrmRSS base URL without credentials.",
+      "Enter an HTTPS WyrmRSS base URL without credentials. HTTP is allowed only on loopback.",
     );
   }
   endpoint.pathname = endpoint.pathname.replace(/\/+$/, "") + "/api/fever/";

@@ -3,11 +3,13 @@ import {
   ActionPanel,
   Detail,
   getPreferenceValues,
+  Icon,
   List,
   showToast,
   Toast,
 } from "@raycast/api";
-import { useEffect, useRef, useState } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { useRef, useState } from "react";
 import TurndownService from "turndown";
 import {
   createFeverClient,
@@ -15,7 +17,6 @@ import {
   type ArticleStatus,
   type ArticleView,
   type FeverClient,
-  type Preferences,
 } from "./fever";
 
 const pageSize = 50;
@@ -40,11 +41,11 @@ function articleUrl(article: Article) {
 
 function ArticleDetail({
   initialArticle,
-  client,
+  preferences,
   onChange,
 }: {
   initialArticle: Article;
-  client: FeverClient;
+  preferences: Preferences;
   onChange: (article: Article) => void;
 }) {
   const [article, setArticle] = useState(initialArticle);
@@ -56,7 +57,7 @@ function ArticleDetail({
     if (updating.current) return;
     updating.current = true;
     try {
-      await client.mark(article.id, status);
+      await createFeverClient(preferences).mark(article.id, status);
       const updated = { ...article };
       if (status === "read" || status === "unread")
         updated.is_read = Number(status === "read");
@@ -72,11 +73,7 @@ function ArticleDetail({
       };
       await showToast({ style: Toast.Style.Success, title: titles[status] });
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Couldn’t Update Article",
-        message: String(error),
-      });
+      await showFailureToast(error, { title: "Couldn’t Update Article" });
     } finally {
       updating.current = false;
     }
@@ -90,10 +87,12 @@ function ArticleDetail({
         <ActionPanel>
           {url && <Action.OpenInBrowser url={url} />}
           <Action
+            icon={article.is_read ? Icon.Circle : Icon.CheckCircle}
             title={article.is_read ? "Mark as Unread" : "Mark as Read"}
             onAction={() => mark(article.is_read ? "unread" : "read")}
           />
           <Action
+            icon={Icon.Bookmark}
             title={
               article.is_saved ? "Remove from Read Later" : "Save for Later"
             }
@@ -130,109 +129,62 @@ async function loadArticlePage(
   return { articles: [], offset };
 }
 
+type ArticleCursor = Awaited<ReturnType<FeverClient["list"]>> & {
+  offset: number;
+};
+
+function fetchArticles(
+  preferences: Preferences,
+  view: ArticleView,
+  feed?: FeedFilter,
+) {
+  return async ({ cursor }: { cursor?: ArticleCursor }) => {
+    const client = createFeverClient(preferences);
+    const list = cursor ?? (await client.list(view));
+    const { articles, offset } = await loadArticlePage(
+      client,
+      list.ids,
+      cursor?.offset ?? 0,
+      feed,
+    );
+    return {
+      data: articles.map((article) => ({
+        ...article,
+        feedTitle: list.feeds.get(article.feed_id),
+      })),
+      hasMore: offset < list.ids.length,
+      cursor: { ...list, offset },
+    };
+  };
+}
+
 export default function ArticleList({ feed }: { feed?: FeedFilter }) {
   const { baseUrl, username, feverPassword } =
     getPreferenceValues<Preferences>();
+  const preferences = { baseUrl, username, feverPassword };
   const [view, setView] = useState<ArticleView>("unread");
-  const [items, setItems] = useState<Article[]>([]);
-  const [feeds, setFeeds] = useState(new Map<number, string>());
-  const [ids, setIds] = useState<number[]>([]);
-  const [offset, setOffset] = useState(0);
-  const [reload, setReload] = useState(0);
-  const [isLoading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const client = useRef<FeverClient | null>(null);
-  const listRevision = useRef(0);
-
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setError("");
-
-    async function load() {
-      try {
-        const api = createFeverClient({ baseUrl, username, feverPassword });
-        const result = await api.list(view);
-        const first = await loadArticlePage(api, result.ids, 0, feed);
-        if (!active) return;
-        client.current = api;
-        setFeeds(result.feeds);
-        setIds(result.ids);
-        setItems(first.articles);
-        setOffset(first.offset);
-      } catch (failure) {
-        if (active)
-          setError(
-            failure instanceof Error ? failure.message : String(failure),
-          );
-      } finally {
-        if (active) setLoading(false);
-      }
-    }
-
-    void load();
-    return () => {
-      active = false;
-    };
-  }, [baseUrl, username, feverPassword, view, reload, feed]);
-
-  function reset() {
-    listRevision.current += 1;
-    setItems([]);
-    setIds([]);
-    setOffset(0);
-    setError("");
-    setLoading(true);
-  }
-
-  function refresh() {
-    reset();
-    setReload((count) => count + 1);
-  }
-
-  async function loadMore() {
-    const api = client.current;
-    if (!api || isLoading) return;
-
-    const revision = listRevision.current;
-    setLoading(true);
-    try {
-      const next = await loadArticlePage(api, ids, offset, feed);
-      if (revision !== listRevision.current) return;
-      setItems((previous) => [...previous, ...next.articles]);
-      setOffset(next.offset);
-    } catch (failure) {
-      if (revision === listRevision.current) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Couldn’t Load More Articles",
-          message: String(failure),
-        });
-      }
-    } finally {
-      if (revision === listRevision.current) setLoading(false);
-    }
-  }
+  const {
+    data: items = [],
+    isLoading,
+    error,
+    pagination,
+    revalidate,
+    mutate,
+  } = usePromise(fetchArticles, [preferences, view, feed], {
+    failureToastOptions: { title: "Couldn’t Load Articles" },
+  });
 
   return (
     <List
       isLoading={isLoading}
       navigationTitle={feed?.title}
       searchBarPlaceholder="Filter loaded articles"
-      pagination={{
-        hasMore: offset < ids.length,
-        onLoadMore: loadMore,
-        pageSize,
-      }}
+      pagination={pagination}
       searchBarAccessory={
         <List.Dropdown
           tooltip="Article View"
           value={view}
-          onChange={(value) => {
-            if (value === view) return;
-            reset();
-            setView(value as ArticleView);
-          }}
+          onChange={(value) => setView(value === "saved" ? "saved" : "unread")}
         >
           <List.Dropdown.Item value="unread" title="Unread" />
           <List.Dropdown.Item value="saved" title="Read Later" />
@@ -241,41 +193,52 @@ export default function ArticleList({ feed }: { feed?: FeedFilter }) {
     >
       <List.EmptyView
         title={error ? "Couldn’t Load Articles" : "No Articles"}
-        description={error || undefined}
+        description={error?.message}
         actions={
           <ActionPanel>
-            <Action title="Refresh Articles" onAction={refresh} />
+            <Action
+              title="Refresh Articles"
+              icon={Icon.ArrowClockwise}
+              onAction={revalidate}
+            />
           </ActionPanel>
         }
       />
       {items.map((article) => {
-        const api = client.current;
-        if (!api) return null;
         return (
           <List.Item
             key={article.id}
             title={articleTitle(article)}
-            subtitle={feeds.get(article.feed_id)}
+            subtitle={article.feedTitle}
             accessories={article.is_read ? [{ text: "Read" }] : []}
             actions={
               <ActionPanel>
                 <Action.Push
                   title="Preview Article"
+                  icon={Icon.Document}
                   target={
                     <ArticleDetail
                       initialArticle={article}
-                      client={api}
-                      onChange={(updated) =>
-                        setItems((previous) =>
-                          previous.map((item) =>
-                            item.id === updated.id ? updated : item,
-                          ),
-                        )
-                      }
+                      preferences={preferences}
+                      onChange={(updated) => {
+                        void mutate(undefined, {
+                          optimisticUpdate: (previous = []) =>
+                            previous.map((item) =>
+                              item.id === updated.id
+                                ? { ...item, ...updated }
+                                : item,
+                            ),
+                          shouldRevalidateAfter: false,
+                        });
+                      }}
                     />
                   }
                 />
-                <Action title="Refresh Articles" onAction={refresh} />
+                <Action
+                  title="Refresh Articles"
+                  icon={Icon.ArrowClockwise}
+                  onAction={revalidate}
+                />
               </ActionPanel>
             }
           />

@@ -44,18 +44,21 @@
       "title": "Username",
       "description": "Your WyrmRSS username",
       "type": "textfield",
-      "required": true
+      "required": true,
+      "placeholder": "Your WyrmRSS Username"
     },
     {
       "name": "feverPassword",
       "title": "Fever Password",
       "description": "The Fever password configured for your WyrmRSS account",
       "type": "password",
-      "required": true
+      "required": true,
+      "placeholder": "Your Fever Password"
     }
   ],
   "dependencies": {
     "@raycast/api": "^2.16.0",
+    "@raycast/utils": "^2.3.3",
     "turndown": "^7.2.5"
   },
   "devDependencies": {
