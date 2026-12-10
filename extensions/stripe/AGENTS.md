@@ -107,7 +107,6 @@ Vitest, with `*.test.ts` next to the code (`npm test`). The `@src/*` alias works
 - Where a test needs `@raycast/api`, mock it with `vi.mock` (in-memory LocalStorage, `getPreferenceValues`).
 - Verify UI changes in `npm run dev` against a Stripe **test mode** key or a sandbox. Never test mutations with live keys.
 
-
 ## Definition of done
 
 1. `npx tsc --noEmit`, `npm run lint` and `npm run build` pass.
